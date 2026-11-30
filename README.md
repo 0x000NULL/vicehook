@@ -32,22 +32,27 @@ look there first if something doesn't work.
 
 Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad.
 
-- **Player**: god mode, heal (health and all six vitals), never wanted, clear wanted, police
-  ignore you, everyone ignores you, no ragdoll, invisible, unlimited stamina, fast run with a
-  speed choice, freeze.
-- **Weapons**: infinite ammo (no reload), the game's own cheat weapon sets (basic, gunslinger,
-  heavy, stealth).
-- **Vehicle**: repair and clean, indestructible, auto repair, speed boost, stop, flip upright,
+- **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
+  wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
+  stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
+  protagonist to you.
+- **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
+  (no reload), the game's own cheat weapon sets (basic, gunslinger, heavy, stealth).
+- **Vehicle**: repair and clean, indestructible, auto repair, engine power (up to x50), speed
+  boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
-- **Teleport**: to the map waypoint (waits for the ground to load), forward / up / down, three
-  saved positions, no-clip (W/S along the camera, Space/Ctrl up and down, Shift faster).
+- **Teleport**: to the map waypoint (waits for the ground to load), into the nearest vehicle,
+  to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
+  camera, Space/Ctrl up and down, Shift faster).
 - **Time**: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
-- **Weather**: eleven weather types, keep the weather, back to normal.
-- **World**: traffic and pedestrian density, no random police / trains / boats, clear the
-  area, explosion ahead.
-- **Misc**: show position, next radio track, stop camera shake, log position.
+- **Weather**: eleven weather types, keep the weather, back to normal, rain, wind speed.
+- **World**: traffic and pedestrian density, no random police / trains / boats, pedestrians
+  flee, gravity, clear the area, explosion ahead.
+- **Misc**: show position, speedometer, clear screen effects, next radio track, stop camera
+  shake, log position.
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
+All of it was tried in game on 2026-11-30.
 
 Not possible yet: spawning vehicles, peds and objects (GTA VI creates entities through async
 natives that need a script-owned task object), single-weapon give, money, vehicle colours.
@@ -136,7 +141,10 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
    (about 100,000 call sites in 722 programs), and once per game frame (`GET_FRAME_COUNT`
    changes) ticks the plugin scripts there: on the game's update path, with a game script thread
    current. A tick polls the keyboard, switches to each script fiber whose wait is over, and
-   publishes the frame's draw list to the overlay.
+   publishes the frame's draw list to the overlay. Ticks always happen inside the same game
+   script thread (the one calling on most frames, re-elected if it ends), because many ped and
+   entity flags are owned by the script thread that set them: one set under another thread
+   could not be cleared.
 4. It loads every `.asi` beside it. Each one registers its scripts from `DllMain`.
 
 Every native call is guarded: a fault is caught, logged once per native, and returns zeros.
