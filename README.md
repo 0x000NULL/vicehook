@@ -1,5 +1,14 @@
 # ViceHook
 
+![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
+
+[![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
+[![License: MIT](https://img.shields.io/badge/license-MIT-30363d)](LICENSE)
+
+**[Download v0.1.0](https://github.com/0x000NULL/vicehook/releases/latest)** · drop two files into
+`%LOCALAPPDATA%\victory\mods` · press **F4** in game.
+
 A script hook and `.asi` plugin loader for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
