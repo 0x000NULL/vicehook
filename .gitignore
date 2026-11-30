@@ -2,3 +2,4 @@ build/
 dist/
 *.log
 ViceHook-*.zip
+ViceHook-*.zip.sha256
