@@ -24,7 +24,7 @@ add_library(minhook STATIC
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/overlay.cpp)
+add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 
@@ -41,6 +41,18 @@ install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md LICENSE NOTICE.md DESTINATION .)
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
-add_executable(selftest tests/selftest.cpp src/overlay.cpp)
+# (without an argument: the console's argument parser only)
+add_executable(selftest tests/selftest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi)
 target_compile_options(selftest PRIVATE /EHa)
+
+# Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
+add_library(testplugin SHARED tests/testplugin.cpp)
+set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
+add_executable(reloadtest tests/reloadtest.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp)
+target_link_libraries(reloadtest PRIVATE minhook psapi)
+target_compile_options(reloadtest PRIVATE /EHa)
+
+# Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
+add_executable(overlaytest tests/overlaytest.cpp)
+target_compile_options(overlaytest PRIVATE /EHa)

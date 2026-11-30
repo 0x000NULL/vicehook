@@ -2,8 +2,10 @@
 //
 // F4 opens it. Numpad 8/2 move, 4/6 change a value, 5 selects, 0 goes back
 // (NumLock on: with it off the numpad sends the arrow keys, which the game's
-// d-pad uses). Toggles are re-applied while on, because the game's own
-// scripts set the same state back.
+// d-pad uses). On an Xbox pad, RB + d-pad right opens it; the d-pad moves and
+// changes values, A selects, B goes back, and those buttons don't reach the
+// game while it is open. Toggles are re-applied while on, because the game's
+// own scripts set the same state back.
 #include <windows.h>
 
 #include <cmath>
@@ -34,11 +36,8 @@ uint32_t joaat(const char* s) {
 
 Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 
-std::string g_note;
-ULONGLONG g_noteUntil;
 void notify(const std::string& s) {
-    g_note = s;
-    g_noteUntil = GetTickCount64() + 3000;
+    showNotification(s.c_str());
     logLine(("ViceMenu: " + s).c_str());
 }
 
@@ -594,12 +593,22 @@ Key keyOf(DWORD vk) {
         case VK_NUMPAD6: return K_RIGHT;
         case VK_NUMPAD5: return K_SELECT;
         case VK_NUMPAD0: return K_BACK;
+        case VK_GAMEPAD_DPAD_UP: return K_UP;
+        case VK_GAMEPAD_DPAD_DOWN: return K_DOWN;
+        case VK_GAMEPAD_DPAD_LEFT: return K_LEFT;
+        case VK_GAMEPAD_DPAD_RIGHT: return K_RIGHT;
+        case VK_GAMEPAD_A: return K_SELECT;
+        case VK_GAMEPAD_B: return K_BACK;
         default: return K_NONE;
     }
 }
 
+bool g_rbHeld;
+
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     Key k = keyOf(vk);
+    if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
     g_held[k] = !isUpNow;
     if (!isUpNow) InterlockedIncrement(&g_pressed[k]);
@@ -621,7 +630,10 @@ bool take(Key k) {
 
 void handleInput() {
     if (take(K_OPEN)) g_open = !g_open;
-    if (!g_open) return;
+    if (!g_open) {  // presses made while closed (the d-pad is in use by the game) don't count later
+        for (auto& p : g_pressed) InterlockedExchange(&p, 0);
+        return;
+    }
     Page& page = g_pages[g_stack.back()];
     int& cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
@@ -689,7 +701,7 @@ void draw() {
         if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
     }
     drawRect(X, y, W, 0.026f, 0x07080CF0);
-    drawText("Num 8/2 move  4/6 change  5 select  0 back", X + W / 2, y + 0.005f, 0.014f, kDim, 1);
+    drawText("Num 8/2 or d-pad move  4/6 change  5 or A select  0 or B back", X + W / 2, y + 0.005f, 0.014f, kDim, 1);
 }
 
 void drawHud() {
@@ -706,11 +718,6 @@ void drawHud() {
         snprintf(b, sizeof(b), "%.0f km/h", ENTITY::GET_ENTITY_SPEED(mover()) * 3.6f);
         drawRect(0.86f, 0.86f, 0.12f, 0.05f, 0x0E1118D0);
         drawText(b, 0.92f, 0.866f, 0.030f, kOn, 1);
-    }
-    if (GetTickCount64() < g_noteUntil) {
-        drawRect(0.35f, 0.90f, 0.30f, 0.036f, 0x0E1118E8);
-        drawRect(0.35f, 0.90f, 0.004f, 0.036f, kSel);
-        drawText(g_note.c_str(), 0.50f, 0.906f, 0.020f, kText, 1);
     }
 }
 
@@ -793,7 +800,10 @@ void scriptMain() {
     for (;;) {
         handleInput();
         tickHeld();
-        if (g_open) draw();
+        if (g_open) {
+            draw();
+            blockGameInput(VH_BLOCK_PAD_NAV);
+        }
         drawHud();
         WAIT(0);
     }

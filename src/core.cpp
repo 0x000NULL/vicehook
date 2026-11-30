@@ -16,13 +16,15 @@
 #include <unordered_map>
 #include <vector>
 
+#include <xinput.h>
+
 #include "MinHook.h"
 #include "core.h"
 #include "../sdk/inc/main.h"
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000100;  // 0.1.0
+constexpr uint32_t kHookVersion = 0x000200;  // 0.2.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
@@ -34,7 +36,47 @@ uint8_t* g_base;
 uint32_t g_build;
 std::unordered_map<uint64_t, void*> g_natives;
 
+// The NativeDB's names, parameter types and confidence, for the console and the tracer.
+const NativeInfo kTable[] = {
+#include "native_table.inc"
+};
+std::unordered_map<uint64_t, const NativeInfo*> g_infoById;
+std::unordered_map<std::string, const NativeInfo*> g_infoByName;
+
+void indexTable() {
+    for (auto& n : kTable) {
+        g_infoById[n.id] = &n;
+        g_infoByName[n.name] = &n;
+    }
+}
+
 }  // namespace
+
+thread_local bool t_ours;
+
+const NativeInfo* nativeInfo(uint64_t id) {
+    auto it = g_infoById.find(id);
+    return it == g_infoById.end() ? nullptr : it->second;
+}
+const NativeInfo* nativeByName(const std::string& upper) {
+    auto it = g_infoByName.find(upper);
+    return it == g_infoByName.end() ? nullptr : it->second;
+}
+const NativeInfo* nativeTable(size_t* count) {
+    *count = sizeof(kTable) / sizeof(kTable[0]);
+    return kTable;
+}
+void* nativeHandler(uint64_t id) {
+    auto it = g_natives.find(id);
+    return it == g_natives.end() ? nullptr : it->second;
+}
+uint8_t* gameBase() { return g_base; }
+const std::wstring& vhDir() { return g_dir; }
+int cellsOf(const char* type) {
+    if (!type || !*type) return 0;
+    if (*type == 'c') return atoi(type + 1);
+    return *type == 'e' || *type == 'v' ? 2 : 1;
+}
 
 void vhLog(const char* fmt, ...) {
     std::lock_guard<std::mutex> lock(g_logLock);
@@ -159,6 +201,24 @@ std::mutex g_kbLock;
 std::vector<KeyboardHandler> g_keyboard;
 BYTE g_keyWas[256];
 
+// Xbox pad buttons reach keyboard handlers as the VK_GAMEPAD_* keys.
+const struct { WORD bit; BYTE vk; } kPadKeys[] = {
+    {XINPUT_GAMEPAD_A, VK_GAMEPAD_A},
+    {XINPUT_GAMEPAD_B, VK_GAMEPAD_B},
+    {XINPUT_GAMEPAD_X, VK_GAMEPAD_X},
+    {XINPUT_GAMEPAD_Y, VK_GAMEPAD_Y},
+    {XINPUT_GAMEPAD_RIGHT_SHOULDER, VK_GAMEPAD_RIGHT_SHOULDER},
+    {XINPUT_GAMEPAD_LEFT_SHOULDER, VK_GAMEPAD_LEFT_SHOULDER},
+    {XINPUT_GAMEPAD_DPAD_UP, VK_GAMEPAD_DPAD_UP},
+    {XINPUT_GAMEPAD_DPAD_DOWN, VK_GAMEPAD_DPAD_DOWN},
+    {XINPUT_GAMEPAD_DPAD_LEFT, VK_GAMEPAD_DPAD_LEFT},
+    {XINPUT_GAMEPAD_DPAD_RIGHT, VK_GAMEPAD_DPAD_RIGHT},
+    {XINPUT_GAMEPAD_START, VK_GAMEPAD_MENU},
+    {XINPUT_GAMEPAD_BACK, VK_GAMEPAD_VIEW},
+    {XINPUT_GAMEPAD_LEFT_THUMB, VK_GAMEPAD_LEFT_THUMBSTICK_BUTTON},
+    {XINPUT_GAMEPAD_RIGHT_THUMB, VK_GAMEPAD_RIGHT_THUMBSTICK_BUTTON},
+};
+
 bool gameHasFocus() {
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
@@ -173,13 +233,45 @@ void pollKeyboard() {
         hs = g_keyboard;
     }
     bool focus = gameHasFocus();
-    bool alt = GetAsyncKeyState(VK_MENU) < 0;
+    bool alt = keyDownRaw(VK_MENU);
+    WORD pad = focus ? padButtonsRaw() : 0;
+    uint8_t triggers = focus ? padTriggersRaw() : 0;
     for (int vk = 1; vk < 255; vk++) {
-        bool down = focus && GetAsyncKeyState(vk) < 0;
+        bool down;
+        if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
+            down = false;
+            for (auto& k : kPadKeys) if (k.vk == vk) down = (pad & k.bit) != 0;
+            if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
+            if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
+        } else {
+            down = focus && keyDownRaw(vk);
+        }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
+        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
+        if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
+        if (down && vk == VK_INSERT) { requestReload(); continue; }
+        if (consoleOpen()) {
+            if (down) consoleKey(vk);
+            continue;
+        }
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
         for (auto h : hs) h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
+    }
+}
+
+// Only while no script fiber runs: a dead script's fiber is deleted where it
+// waits (its stack objects are not destroyed, as in Script Hook V).
+void purgeDead() {
+    std::lock_guard<std::mutex> lock(g_scriptsLock);
+    for (auto it = g_scripts.begin(); it != g_scripts.end();) {
+        if ((*it)->dead) {
+            if ((*it)->fiber) DeleteFiber((*it)->fiber);
+            delete *it;
+            it = g_scripts.erase(it);
+        } else {
+            ++it;
+        }
     }
 }
 
@@ -200,16 +292,7 @@ void runScripts() {
         SwitchToFiber(s->fiber);
         g_current = nullptr;
     }
-    std::lock_guard<std::mutex> lock(g_scriptsLock);
-    for (auto it = g_scripts.begin(); it != g_scripts.end();) {
-        if ((*it)->dead) {
-            if ((*it)->fiber) DeleteFiber((*it)->fiber);
-            delete *it;
-            it = g_scripts.erase(it);
-        } else {
-            ++it;
-        }
-    }
+    purgeDead();
 }
 
 // ---------------------------------------------------------------------------
@@ -228,13 +311,6 @@ void runScripts() {
 // cleared under that script. The thread elected is the one that calls
 // PLAYER_PED_ID on the most frames; if it stops (its script ended) a new one
 // is elected. Plugin scripts wait while an election runs (~2 s).
-struct NativeContext {
-    uint64_t* args;
-    uint64_t* ret;
-    int32_t argc;
-    int32_t retc;
-};
-using Handler = void (*)(NativeContext*);
 constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull, kGetFrameCount = 0x030EFF3E882056A7ull,
                    kThisThread = 0x9410969FAAADA3CBull;  // GET_ID_OF_THIS_THREAD
 constexpr int64_t kElectFrames = 60, kLostFrames = 90;
@@ -292,6 +368,9 @@ bool elected(int64_t frame, int64_t thread) {
     return g_chosen == thread;
 }
 
+std::atomic<bool> g_reload{false};
+void reloadPlugins();
+
 void onTick() {
     int64_t frame = callInt(g_frameCount);
     if (frame == g_lastFrame) return;
@@ -303,6 +382,10 @@ void onTick() {
     overlayBeginFrame();
     pollKeyboard();
     runScripts();
+    if (g_reload.exchange(false)) reloadPlugins();
+    traceTick();
+    overlayToasts();
+    inputEndFrame();
     overlayEndFrame();
     g_tickThread = 0;
 }
@@ -319,7 +402,9 @@ void tickGuarded() {
 void hkPlayerPedId(NativeContext* ctx) {
     bool idle = false;
     if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
+        t_ours = true;
         tickGuarded();
+        t_ours = false;
         g_ticking = false;
     }
     g_origPlayerPedId(ctx);
@@ -328,22 +413,163 @@ void hkPlayerPedId(NativeContext* ctx) {
 // ---------------------------------------------------------------------------
 // Start
 // ---------------------------------------------------------------------------
-void loadPlugins() {
+// Plugins load from copies in %TEMP%\ViceHook\<pid>-<n>\, so the .asi files in
+// the mods folder stay free to overwrite: rebuild, then Insert reloads them.
+// GetModuleFileName answers with the mods folder path for those copies, so a
+// plugin still finds its own files next to its .asi.
+struct Plugin {
+    HMODULE module;
+    uintptr_t lo, hi;
+};
+std::vector<Plugin> g_plugins;
+std::wstring g_shadowRoot;
+int g_generation;
+
+using ModNameW = DWORD(WINAPI*)(HMODULE, LPWSTR, DWORD);
+using ModNameA = DWORD(WINAPI*)(HMODULE, LPSTR, DWORD);
+ModNameW g_modNameW = GetModuleFileNameW;
+ModNameA g_modNameA = GetModuleFileNameA;
+
+// The mods folder path for a plugin copy's path, else empty.
+std::wstring unshadow(const wchar_t* path) {
+    if (g_shadowRoot.empty() || _wcsnicmp(path, g_shadowRoot.c_str(), g_shadowRoot.size()) != 0) return {};
+    return g_dir + wcsrchr(path, L'\\');
+}
+
+template <typename C>
+DWORD copyOut(const std::basic_string<C>& s, C* buf, DWORD size) {  // GetModuleFileName's truncation rules
+    if (size == 0) { SetLastError(ERROR_INSUFFICIENT_BUFFER); return 0; }
+    if (s.size() < size) { memcpy(buf, s.c_str(), (s.size() + 1) * sizeof(C)); return static_cast<DWORD>(s.size()); }
+    memcpy(buf, s.c_str(), (size - 1) * sizeof(C));
+    buf[size - 1] = 0;
+    SetLastError(ERROR_INSUFFICIENT_BUFFER);
+    return size;
+}
+
+std::wstring shadowedName(HMODULE m) {
+    wchar_t tmp[1024];
+    DWORD n = m ? g_modNameW(m, tmp, 1024) : 0;
+    return n && n < 1024 ? unshadow(tmp) : std::wstring();
+}
+
+DWORD WINAPI hkModNameW(HMODULE m, LPWSTR buf, DWORD size) {
+    std::wstring real = shadowedName(m);
+    return real.empty() ? g_modNameW(m, buf, size) : copyOut(real, buf, size);
+}
+
+DWORD WINAPI hkModNameA(HMODULE m, LPSTR buf, DWORD size) {
+    std::wstring real = shadowedName(m);
+    char a[MAX_PATH * 4];
+    if (real.empty() || !WideCharToMultiByte(CP_ACP, 0, real.c_str(), -1, a, sizeof(a), nullptr, nullptr))
+        return g_modNameA(m, buf, size);
+    return copyOut(std::string(a), buf, size);
+}
+
+void hookModuleNames() {
+    HMODULE kb = GetModuleHandleW(L"kernelbase.dll");
+    void* w = kb ? reinterpret_cast<void*>(GetProcAddress(kb, "GetModuleFileNameW")) : nullptr;
+    void* a = kb ? reinterpret_cast<void*>(GetProcAddress(kb, "GetModuleFileNameA")) : nullptr;
+    void *tw = nullptr, *ta = nullptr;
+    if (w && a && MH_CreateHook(w, reinterpret_cast<void*>(&hkModNameW), &tw) == MH_OK &&
+        MH_CreateHook(a, reinterpret_cast<void*>(&hkModNameA), &ta) == MH_OK) {
+        g_modNameW = reinterpret_cast<ModNameW>(tw);
+        g_modNameA = reinterpret_cast<ModNameA>(ta);
+        if (MH_EnableHook(w) != MH_OK || MH_EnableHook(a) != MH_OK)
+            vhLog("GetModuleFileName: a hook did not enable; plugins may see their copy's path");
+        return;
+    }
+    // Nothing is hooked, so nothing reads g_shadowRoot on another thread.
+    vhLog("GetModuleFileName not hooked: plugins load in place and can't be overwritten while the game runs");
+    g_shadowRoot.clear();
+}
+
+// Copies left by earlier runs (folders still in use by a running game stay).
+void sweepShadows() {
+    WIN32_FIND_DATAW d;
+    HANDLE h = FindFirstFileW((g_shadowRoot + L"\\*").c_str(), &d);
+    if (h == INVALID_HANDLE_VALUE) return;
+    do {
+        if (!(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || d.cFileName[0] == L'.') continue;
+        std::wstring dir = g_shadowRoot + L"\\" + d.cFileName;
+        WIN32_FIND_DATAW f;
+        HANDLE hf = FindFirstFileW((dir + L"\\*").c_str(), &f);
+        if (hf != INVALID_HANDLE_VALUE) {
+            do DeleteFileW((dir + L"\\" + f.cFileName).c_str());
+            while (FindNextFileW(hf, &f));
+            FindClose(hf);
+        }
+        RemoveDirectoryW(dir.c_str());
+    } while (FindNextFileW(h, &d));
+    FindClose(h);
+}
+
+size_t loadPlugins() {
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
         vhLog("no .asi plugins in the ViceHook folder");
-        return;
+        return 0;
+    }
+    std::wstring copies;
+    if (!g_shadowRoot.empty()) {
+        copies = g_shadowRoot + L"\\" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++g_generation);
+        CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
+        CreateDirectoryW(copies.c_str(), nullptr);
     }
     do {
         std::wstring path = g_dir + L"\\" + fd.cFileName;
-        HMODULE m = LoadLibraryW(path.c_str());
+        if (!copies.empty()) {
+            std::wstring copy = copies + L"\\" + fd.cFileName;
+            if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
+        }
+        // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
+        HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
+                                   LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         char name[MAX_PATH];
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
-        if (m) vhLog("plugin %s loaded", name);
-        else vhLog("plugin %s did not load (Windows error %lu)", name, GetLastError());
+        if (!m) {
+            vhLog("plugin %s did not load (Windows error %lu)", name, GetLastError());
+            continue;
+        }
+        MODULEINFO mi{};
+        GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
+        auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
+        g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
+        vhLog("plugin %s loaded", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
+    return g_plugins.size();
+}
+
+// On the tick thread after the scripts ran, so no plugin code is running.
+// A plugin's own threads, if it started any, are its business: they must end
+// in its DllMain (DLL_PROCESS_DETACH).
+void reloadPlugins() {
+    size_t before = g_plugins.size();
+    for (auto& p : g_plugins) {
+        {
+            std::lock_guard<std::mutex> lock(g_scriptsLock);
+            for (auto s : g_scripts) if (s->module == p.module) s->dead = true;
+            g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(), [&](Script* s) {
+                if (s->module != p.module) return false;
+                delete s;
+                return true;
+            }), g_pending.end());
+        }
+        std::lock_guard<std::mutex> lock(g_kbLock);  // for a plugin that forgets to unregister
+        g_keyboard.erase(std::remove_if(g_keyboard.begin(), g_keyboard.end(), [&](KeyboardHandler k) {
+            auto a = reinterpret_cast<uintptr_t>(k);
+            return a >= p.lo && a < p.hi;
+        }), g_keyboard.end());
+    }
+    purgeDead();
+    for (auto& p : g_plugins) FreeLibrary(p.module);
+    g_plugins.clear();
+    vhLog("plugins unloaded (%zu), loading them again", before);
+    size_t after = loadPlugins();
+    char msg[96];
+    snprintf(msg, sizeof(msg), "Plugins reloaded: %zu unloaded, %zu loaded", before, after);
+    showNotification(msg);
 }
 
 DWORD WINAPI start(void*) {
@@ -355,6 +581,7 @@ DWORD WINAPI start(void*) {
     vhLog("game image at %p, build %u%s", g_base, g_build,
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
     vhLog("natives bound: %zu", scanNatives());
+    indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
          thread = g_natives.find(kThisThread);
@@ -366,15 +593,25 @@ DWORD WINAPI start(void*) {
     g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
-    if (st == MH_OK) st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
+    if (st != MH_OK) { vhLog("MinHook did not start (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
+    st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (st == MH_OK) st = MH_EnableHook(target);
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
+    inputStart();
     overlayStart();
+    consoleStart();
+    wchar_t temp[MAX_PATH];
+    if (GetTempPathW(MAX_PATH, temp)) {
+        g_shadowRoot = std::wstring(temp) + L"ViceHook";
+        hookModuleNames();
+        if (!g_shadowRoot.empty()) sweepShadows();
+    }
+    AddDllDirectory(g_dir.c_str());
     loadPlugins();
-    vhLog("ready");
+    vhLog("ready: ` opens the console, Insert reloads the plugins");
     return 0;
 }
 
@@ -383,6 +620,9 @@ DWORD WINAPI start(void*) {
 // ---------------------------------------------------------------------------
 // Exports
 // ---------------------------------------------------------------------------
+void requestReload() { g_reload = true; }
+bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
+
 VH_API void scriptRegister(HMODULE module, void (*main)()) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     g_pending.push_back(new Script{module, main});
@@ -411,6 +651,7 @@ uint64_t g_args[32];
 uint64_t g_ret[16];
 int g_argc;
 uint64_t g_id;
+int g_lastFault;
 std::unordered_map<uint64_t, bool> g_warned;
 
 void warnOnce(uint64_t id, const char* what) {
@@ -440,6 +681,7 @@ VH_API void nativePush64(uint64_t cell) {
 
 VH_API uint64_t* nativeCall() {
     memset(g_ret, 0, sizeof(g_ret));
+    g_lastFault = 0;
     if (GetCurrentThreadId() != g_tickThread || !g_current) {
         warnOnce(g_id, "called outside a script fiber: refused");
         return g_ret;
@@ -455,9 +697,12 @@ VH_API uint64_t* nativeCall() {
         snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
         warnOnce(g_id, msg);
         memset(g_ret, 0, sizeof(g_ret));
+        g_lastFault = code;
     }
     return g_ret;
 }
+
+int nativeLastFault() { return g_lastFault; }
 
 VH_API BOOL nativeExists(uint64_t id) { return g_natives.count(id) ? TRUE : FALSE; }
 

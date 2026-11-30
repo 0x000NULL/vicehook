@@ -32,13 +32,23 @@ VH_API uint64_t* nativeCall();
 // TRUE when the id was found in the running game.
 VH_API BOOL nativeExists(uint64_t id);
 
-// ---- Keyboard -------------------------------------------------------------
+// ---- Keyboard and pad -----------------------------------------------------
 // Called on the script thread for each key transition while the game window
-// has focus. Same signature as Script Hook V's KeyboardHandler.
+// has focus. Same signature as Script Hook V's KeyboardHandler. Xbox pad
+// buttons (XInput, any slot) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
+// (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
+// No keys reach plugins while ViceHook's console is open.
 typedef void (*KeyboardHandler)(DWORD key, WORD repeats, BYTE scanCode, BOOL isExtended,
                                 BOOL isWithAlt, BOOL wasDownBefore, BOOL isUpNow);
 VH_API void keyboardHandlerRegister(KeyboardHandler handler);
 VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
+// Keeps input from the game for this frame: call it every frame you need it
+// (it lapses on its own). The game reads the keyboard through VIctory, which
+// is blocked for every key; for pads only the d-pad, A and B are blocked, and
+// only for Xbox pads read through XInput.
+#define VH_BLOCK_KEYBOARD 1
+#define VH_BLOCK_PAD_NAV 2
+VH_API void blockGameInput(uint32_t what);
 
 // ---- Overlay drawing ------------------------------------------------------
 // GTA VI has no script drawing natives, so ViceHook draws a 2D overlay on top
@@ -48,6 +58,15 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba);
 // size: text height as a fraction of window height. align: 0 left, 1 centre, 2 right.
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align);
+// A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
+// folder. Returns a texture id for drawImage, or -1 when the file isn't there.
+// Load once, draw every frame.
+VH_API int createTexture(const char* utf8Path);
+// h <= 0 keeps the image's aspect ratio. opacity 0..1.
+VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
+// A message in the corner of the screen for a few seconds; up to five stack.
+// Any thread.
+VH_API void showNotification(const char* utf8);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
