@@ -6,13 +6,14 @@
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-30363d)](LICENSE)
 
-**[Download v0.1.0](https://github.com/0x000NULL/vicehook/releases/latest)** · drop two files into
-`%LOCALAPPDATA%\victory\mods` · press **F4** in game.
+**[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** · drop two files into
+`%LOCALAPPDATA%\victory\mods` · press **F4** (or RB + d-pad right) in game.
 
 A script hook and `.asi` plugin loader for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
-natives. **ViceMenu**, a full cheat menu, ships with it.
+natives. **ViceMenu**, a full cheat menu, ships with it. For plugin authors and researchers, it also has
+an in-game native console, a tracer for the game's own native calls, and hot reload.
 
 Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 `1794606036`) under VIctory-NVIDIA. Offline story mode only; nothing here touches online play.
@@ -31,15 +32,17 @@ look there first if something doesn't work.
 
 ## ViceMenu
 
-| Key | |
-|---|---|
-| F4 | open / close |
-| Num 8 / Num 2 | move |
-| Num 4 / Num 6 | change a value |
-| Num 5 | select |
-| Num 0 | back |
+| Keyboard | Xbox pad | |
+|---|---|---|
+| F4 | RB + d-pad right | open / close |
+| Num 8 / Num 2 | d-pad up / down | move |
+| Num 4 / Num 6 | d-pad left / right | change a value |
+| Num 5 | A | select |
+| Num 0 | B | back |
 
-Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad.
+Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad. While
+the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works for
+Xbox pads, which VIctory reads through XInput, but not for PlayStation or other HID pads.
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
@@ -61,10 +64,52 @@ Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps
   shake, log position.
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
-All of it was tried in game on 2026-11-30.
+The features were tried in game on 2026-11-30. Pad control is new in 0.2.0 and has not been tried in game yet.
 
-Not possible yet: spawning vehicles, peds and objects (GTA VI creates entities through async
-natives that need a script-owned task object), single-weapon give, money, vehicle colours.
+Not possible yet: spawning vehicles, peds and objects, single-weapon give, money, vehicle colours.
+GTA VI creates entities through async natives that return a script-owned task object. What is known,
+and the experiments the console and tracer allow, are in [docs/SPAWNING.md](docs/SPAWNING.md).
+
+## Native console
+
+Press **`** (the key left of 1) in game. Type a native's name and its arguments; the result shows
+below, and every call and result also goes to `ViceConsole.log`. That leaves a record you can use to
+name the 4,700 natives that are still unnamed. While the console is open, keys don't reach the game
+or plugins.
+
+```
+SET_CLOCK_TIME 12 0 0
+GET_ENTITY_COORDS me false          -> $1 = (123.40, -456.70, 21.03)
+SET_ENTITY_COORDS me $1 false false false false -1.0
+GET_ENTITY_MODEL veh                -> $2 = 0x6B13B6B43F959856   (model keys are 64-bit)
+GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
+```
+
+Arguments can be numbers, `true`/`false`, `"text"` (its hash), `me`, `veh` (your vehicle), `here` (your
+position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7` for zeroed buffers, which
+are shown after the call (for natives that write through a pointer). Tab completes a name, and the
+native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
+`call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
+
+## Native call tracer
+
+From the console:
+
+- `trace NAME`, `trace PREFIX*` or `trace 0xID` logs the game scripts' own calls to those natives to
+  `ViceTrace.log`: each distinct call with its decoded arguments, its result and the calling script thread.
+  Calls from ViceHook and plugins are left out.
+- `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
+  count (opening a door, starting a car) shows which natives it uses.
+- `untrace` stops tracing.
+
+This is the quickest way to work out what an unnamed native does.
+
+## Hot reload
+
+**Insert** (or `reload` in the console) unloads every plugin and loads them again. Plugins load from
+copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods folder while the
+game runs, then press Insert. `GetModuleFileName` still gives a plugin its path in the mods folder.
+A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 
 ## Writing plugins
 
@@ -100,8 +145,11 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature) |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); Xbox pad buttons arrive as `VK_GAMEPAD_*` |
+| `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
+| `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
+| `showNotification(text)` | a message in the corner for a few seconds |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 
 ### How the GTA VI script VM differs from GTA V
@@ -132,10 +180,17 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix dist
 ```
 
-`build\Release\selftest.exe <path to game_scarlett_master.exe>` checks the native scan and the
-script-update signature against your dump offline (it only maps the file; no game code runs).
+Offline tests, no game needed:
 
-`python tools/gen_natives.py` regenerates `sdk/inc/natives.h` from `data/`.
+- `build\Release\selftest.exe [path to game_scarlett_master.exe]` tests the console's argument parser and the
+  tracer's hook on a stand-in handler. Given the exe, it also checks the native scan against your dump (it
+  only maps the file; no game code runs).
+- `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths
+  plugins see, and hot reload.
+- `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
+  through the overlay's paint code into a PNG.
+
+`python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
 in the world: it reads and writes the clock and position back, heals, opens the menu for a
@@ -154,7 +209,8 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
    script thread (the one calling on most frames, re-elected if it ends), because many ped and
    entity flags are owned by the script thread that set them: one set under another thread
    could not be cleared.
-4. It loads every `.asi` beside it. Each one registers its scripts from `DllMain`.
+4. It loads every `.asi` beside it (from copies in `%TEMP%\ViceHook`, for hot reload). Each one
+   registers its scripts from `DllMain`.
 
 Every native call is guarded: a fault is caught, logged once per native, and returns zeros.
 

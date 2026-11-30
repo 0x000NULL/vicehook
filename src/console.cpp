@@ -137,13 +137,27 @@ uint64_t floatCell(float f) {
     return b;
 }
 
-// A readable, NUL-terminated ASCII string at p: what an `any` cell often points to.
-bool probeString(uint64_t p, char* out, size_t max) {
+// Committed, readable and not a guard page (touching another thread's stack guard would break it).
+bool readable(uint64_t p) {
     if (p < 0x10000 || p > 0x7FFFFFFEFFFFull) return false;
     MEMORY_BASIC_INFORMATION mi;
-    if (!VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
-        (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))  // any readable protection
+    return VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi)) && mi.State == MEM_COMMIT &&
+           !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && (mi.Protect & 0xEE);  // any readable protection
+}
+
+bool readMem(uint64_t p, void* out, size_t n) {
+    if (!n || !readable(p) || !readable(p + n - 1)) return false;
+    __try {
+        memcpy(out, reinterpret_cast<const void*>(p), n);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
+    }
+}
+
+// A readable, NUL-terminated ASCII string at p: what an `any` cell often points to.
+bool probeString(uint64_t p, char* out, size_t max) {
+    if (!readable(p)) return false;
     __try {
         auto s = reinterpret_cast<const char*>(p);
         size_t i = 0;
@@ -335,6 +349,7 @@ void help() {
              "   vector, $1 $2 ... (earlier results), &0 .. &7 (a zeroed buffer for natives that write through",
              "   a pointer; shown after the call)",
              "call 0xID cells...    any native id with raw cells (ints, 1.5f floats, \"text\", &0)",
+             "peek ADDR|$n|&n [bytes]   memory as 64-bit words (a task object a native returned, a buffer)",
              "find TEXT             natives whose name contains TEXT",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
@@ -428,6 +443,28 @@ void run(const std::string& line) {
             snprintf(b, sizeof(b), "id 0x%016llX, %s", static_cast<unsigned long long>(id),
                      h ? "ViceHook's tick hook is on it" : "not in this game build");
         return print(b, kDim);
+    }
+    if (cmd == "PEEK") {  // memory behind a result: task objects, out-buffers
+        uint64_t addr = 0, n = 64, two[2];
+        uint64_t k = 0;
+        if (t.size() > 1 && t[1][0] == '&' && (t[1].size() == 1 || parseInt(t[1].substr(1), k)) && k < 8)
+            addr = reinterpret_cast<uint64_t>(g_scratch[k]);  // as it is: lookup would zero it
+        else if (t.size() < 2 || !(parseInt(t[1], addr) || (t[1][0] == '$' && lookup(t[1], 'a', two) && (addr = two[0], true))))
+            return print("peek 0x<address>|$n|&n [bytes]", kErr);
+        if (t.size() > 2) parseInt(t[2], n);
+        n = std::clamp<uint64_t>(n, 8, 512) & ~7ull;
+        uint8_t buf[512];
+        if (!readMem(addr, buf, n)) return print("not readable", kErr);
+        for (uint64_t o = 0; o < n; o += 16) {
+            char b[160];
+            uint64_t q[2] = {};
+            memcpy(q, buf + o, std::min<uint64_t>(16, n - o));
+            snprintf(b, sizeof(b), "+%03llX  %016llX %016llX", static_cast<unsigned long long>(o),
+                     static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]));
+            print(b);
+            record(b);
+        }
+        return;
     }
     if (cmd == "CALL") {
         uint64_t id;
@@ -539,7 +576,11 @@ std::string formatCells(const char* types, const uint64_t* cells, int count) {
         memcpy(&f, &lo, 4);
         switch (*p) {
             case 'i': snprintf(b, sizeof(b), "%d", static_cast<int32_t>(lo)); out += b; break;
-            case 'h': snprintf(b, sizeof(b), "0x%08X", lo); out += b; break;
+            case 'h':  // model keys are 64-bit: show the high half when there is one
+                if (c >> 32) snprintf(b, sizeof(b), "0x%016llX", static_cast<unsigned long long>(c));
+                else snprintf(b, sizeof(b), "0x%08X", lo);
+                out += b;
+                break;
             case 'f': snprintf(b, sizeof(b), "%g", f); out += b; break;
             case 'b': out += (c & 0xFF) ? "true" : "false"; break;
             case 'e':
@@ -601,7 +642,8 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
             case 'h':
                 if (quoted(w)) v = joaat(w.substr(1, w.size() - 2));
                 else if (!parseInt(w, v) && !parseBool(w, v)) ok = lookup(w, *p, two), v = two[0];
-                cells.push_back(static_cast<uint32_t>(v));  // a 32-bit value in its cell, as the SDK pushes it
+                // A 32-bit value in its cell, as the SDK pushes it; a hash wider than that is a 64-bit model key.
+                cells.push_back(*p == 'h' && (v >> 32) && w[0] != '-' ? v : static_cast<uint32_t>(v));
                 break;
             case 'f':
                 if (!parseFloat(w, f)) { ok = false; break; }

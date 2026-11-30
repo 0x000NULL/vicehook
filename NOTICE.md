@@ -7,14 +7,16 @@
 commit `505c54a`), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 (`data/LICENSE-nativedb`). It is included unchanged.
 
-`sdk/inc/natives.h` is adapted from it: `tools/gen_natives.py` turns each entry into a C++ wrapper.
+`sdk/inc/natives.h` and `src/native_table.inc` (the console's and tracer's name table) are adapted
+from it: `tools/gen_natives.py` turns each entry into a C++ wrapper and a table row.
 Names, ids, argument types and confidence come from that database; ViceHook binds each id to its
 handler in the running game itself.
 
 The licence covers only the rights its contributors hold in the database. It grants nothing over
 GTA VI or other Rockstar Games / Take-Two material or trademarks.
 
-No code from ScriptHook VI is used.
+No code from ScriptHook VI is used. `docs/SPAWNING.md` cites findings from its documentation, marked
+*(SHVI)* there.
 
 ## MinHook (BSD 2-Clause)
 

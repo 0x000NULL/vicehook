@@ -43,6 +43,8 @@ void parserTests() {
     cells("i", "X -1", {0xFFFFFFFFull});
     cells("h", "X \"adder\"", {0xB779A091ull});
     cells("h", "X 0xB779A091", {0xB779A091ull});
+    cells("h", "X 0x6B13B6B43F959856", {0x6B13B6B43F959856ull});  // a 64-bit model key stays whole
+    cells("i", "X 0x6B13B6B43F959856", {0x3F959856ull});
     cells("f", "X 1.5", {f32(1.5f)});
     cells("f", "X 2", {f32(2.f)});
     cells("eb", "X me false", {1, 2, 0});
@@ -59,6 +61,8 @@ void parserTests() {
     fails("e", "X somebody");
     uint64_t c[3] = {5, 1, 0xFFFFFFFF};
     expect(formatCells("ibi", c, 3) == "5, true, -1", "formatCells ibi");
+    uint64_t key = 0x6B13B6B43F959856ull;
+    expect(formatCells("h", &key, 1) == "0x6B13B6B43F959856", "formatCells shows a 64-bit model key whole");
     expect(formatCells("i", c, 3) == "5, 1, 0xFFFFFFFF", "formatCells: cells that don't fit the types show raw");
     auto n = nativeByName("SET_ENTITY_COORDS");
     expect(n && n->id == 0xF9F5FD94F97BC258ull && std::string(n->params) == "evbbbbf", "name table: SET_ENTITY_COORDS");
