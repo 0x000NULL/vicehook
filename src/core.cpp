@@ -220,7 +220,14 @@ void runScripts() {
 // programs). ViceHook detours that native's handler and runs the plugin
 // scripts there once per game frame (GET_FRAME_COUNT changes): on the game's
 // update path, with a game script thread current. Fibers may resume on
-// another thread than they last ran on. Never two ticks at once.
+// another OS thread than they last ran on. Never two ticks at once.
+//
+// Always inside the same game script thread: many ped and entity flags
+// (visible, invincible, frozen, ignored by police, ...) are keyed by the
+// current script thread's id, so a flag set under one script can only be
+// cleared under that script. The thread elected is the one that calls
+// PLAYER_PED_ID on the most frames; if it stops (its script ended) a new one
+// is elected. Plugin scripts wait while an election runs (~2 s).
 struct NativeContext {
     uint64_t* args;
     uint64_t* ret;
@@ -228,45 +235,71 @@ struct NativeContext {
     int32_t retc;
 };
 using Handler = void (*)(NativeContext*);
-constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull, kGetFrameCount = 0x030EFF3E882056A7ull;
-Handler g_origPlayerPedId, g_frameCount;
+constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull, kGetFrameCount = 0x030EFF3E882056A7ull,
+                   kThisThread = 0x9410969FAAADA3CBull;  // GET_ID_OF_THIS_THREAD
+constexpr int64_t kElectFrames = 60, kLostFrames = 90;
+Handler g_origPlayerPedId, g_frameCount, g_thisThread;
 std::atomic<bool> g_ticking{false};
 int64_t g_lastFrame = -1;
+int64_t g_electStart = -1;
+int64_t g_chosen = -1, g_chosenSeen;
+struct Seen { int64_t id, frames, last; };
+std::vector<Seen> g_seen;
 int g_ticks, g_reports;
 ULONGLONG g_reportStart;
-DWORD g_threadsSeen[8];
 
-void report(ULONGLONG now, DWORD me) {
+void report(ULONGLONG now) {
     if (g_reports >= 6) return;
     if (!g_reportStart) g_reportStart = now;
     g_ticks++;
-    for (DWORD& t : g_threadsSeen) {
-        if (t == me) break;
-        if (!t) { t = me; break; }
-    }
     if (now - g_reportStart < 10000) return;
-    int threads = 0;
-    for (DWORD t : g_threadsSeen) threads += t != 0;
-    vhLog("script ticks: %.1f per second over 10 s, on %d thread(s)", g_ticks / 10.0, threads);
+    vhLog("script ticks: %.1f per second over 10 s, in game script thread %lld", g_ticks / 10.0,
+          static_cast<long long>(g_chosen));
     g_ticks = 0;
     g_reportStart = now;
-    memset(g_threadsSeen, 0, sizeof(g_threadsSeen));
     g_reports++;
 }
 
-int64_t frameCount() {
+int64_t callInt(Handler h) {
     uint64_t ret[4] = {};
     NativeContext ctx{nullptr, ret, 0, 1};
-    g_frameCount(&ctx);
-    return static_cast<int64_t>(ret[0]);
+    h(&ctx);
+    return static_cast<int64_t>(static_cast<int32_t>(ret[0]));
+}
+
+// true when this call should tick
+bool elected(int64_t frame, int64_t thread) {
+    if (g_chosen >= 0) {
+        if (thread == g_chosen) { g_chosenSeen = frame; return true; }
+        if (frame - g_chosenSeen < kLostFrames) return false;
+        vhLog("game script thread %lld stopped: electing another", static_cast<long long>(g_chosen));
+        g_chosen = -1;
+        g_electStart = -1;
+    }
+    if (g_electStart < 0) { g_electStart = frame; g_seen.clear(); }
+    auto it = std::find_if(g_seen.begin(), g_seen.end(), [&](const Seen& s) { return s.id == thread; });
+    if (it == g_seen.end()) g_seen.push_back({thread, 1, frame});
+    else if (it->last != frame) { it->frames++; it->last = frame; }
+    if (frame - g_electStart < kElectFrames || g_seen.empty()) return false;
+    auto best = std::max_element(g_seen.begin(), g_seen.end(), [](const Seen& x, const Seen& y) {
+        return x.frames != y.frames ? x.frames < y.frames : x.id > y.id;
+    });
+    g_chosen = best->id;
+    g_chosenSeen = frame;
+    vhLog("plugin scripts run in game script thread %lld (calls on %lld of %lld frames, %zu threads seen)",
+          static_cast<long long>(g_chosen), static_cast<long long>(best->frames),
+          static_cast<long long>(frame - g_electStart), g_seen.size());
+    return g_chosen == thread;
 }
 
 void onTick() {
-    int64_t frame = frameCount();
+    int64_t frame = callInt(g_frameCount);
     if (frame == g_lastFrame) return;
+    int64_t thread = callInt(g_thisThread);
+    if (thread <= 0 || !elected(frame, thread)) return;
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
-    report(GetTickCount64(), g_tickThread);
+    report(GetTickCount64());
     overlayBeginFrame();
     pollKeyboard();
     runScripts();
@@ -323,12 +356,14 @@ DWORD WINAPI start(void*) {
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
     vhLog("natives bound: %zu", scanNatives());
 
-    auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount);
-    if (ped == g_natives.end() || frames == g_natives.end()) {
-        vhLog("PLAYER_PED_ID or GET_FRAME_COUNT missing: ViceHook stays off");
+    auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
+         thread = g_natives.find(kThisThread);
+    if (ped == g_natives.end() || frames == g_natives.end() || thread == g_natives.end()) {
+        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: ViceHook stays off");
         return 0;
     }
     g_frameCount = reinterpret_cast<Handler>(frames->second);
+    g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
     if (st == MH_OK) st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
