@@ -1,6 +1,7 @@
 # Spawning entities: research notes
 
-Status (2026-11-30): ViceHook can't spawn peds, vehicles or objects yet. This page records what
+Status (2026-12-01): objects, vehicles and peds spawn (ViceHook's `spawnObject`, `spawnVehicle`, `spawnPed`). See
+"Results" below for how this was worked out. This page records what
 the game does, what is known to work elsewhere, and the experiments that ViceHook's console and
 tracer make possible. Addresses are RVAs in the Xbox Series build 1.0.2.1 (`game_scarlett_master.exe`,
 PE timestamp `1794606036`); add them to the game image base (`getGameBase()`, or `info` in the console).
@@ -98,8 +99,55 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 4. **If the token is not in the elected program,** read that program's type table with `peek` (sorted 24-byte
    entries at the program's `+0x148`, count at `+0x144`; the token is the dword at entry `+0x14`) to find a closed task type. The other option is to
    move the tick's election to the thread whose program made the captured calls.
-5. **Pin.** Call `0x381A110` on the task from a plugin (it isn't a native, so it needs a few lines of C++
-   in a test plugin with `getGameBase()`), then read `+0x28` once the status reaches 5.
+5. **Pin.** `pin $1` in the console, in the same line batch as the create call, so the task is held before
+   the next frame. It calls `0x381A110(holder, task)` on the game script thread and prints the strong handle
+   id. Then `peek $1 64` until the status reaches 5 and `+0x28` holds the entity; `unpin 0` releases it. Both helpers
+   take the holder in `rcx`. Pin reads the script heap context from TLS (`gs:[0x58]` → `+0x1470`/`+0x1478`) and
+   returns early if it is null. Release reads the handle id from the holder's first dword.
+
+### Results (2026-12-01, with `tests/spawnlab.cpp`)
+
+- **Captured tokens.** These were the last cell of the game's own calls, seen within 20 s of loading a save. Vehicle `2810` (= `0xAFA`) came from threads 32 and 33. Object `35599` came from thread 29 and `1443` from thread 32. World item `36620` came from thread 7, which is ViceHook's thread.
+- **Type ranges.** Thread 7's program has 4 ranges: `[0]` tokens 0..29307, `[1]` 29308..33335 (the module with hash `0x48391B87`), `[2]` 33336..44356 and `[3]` 44357..46574. Range `[0]` looks shared by every program. That is why `2810` is the same in two threads. Tokens in it (`2810`, `1443`) are safe to use from any thread. A token in a higher range (`35599`) means a different type in another program.
+- **TLS under VIctory.** VIctory rewrites the game's `mov reg, gs:[0x58]` as a call to a thunk that returns `gs:[0x58] + 0x80`. So code outside the game must read the game's TLS block at `[gs:[0x58] + 0x80]`, not `[gs:[0x58]]`.
+- **A create call works.**
+  - The call: `VI_CREATE_OBJECT_ASYNC(0x69A90EE1885248A2, pos, false, true, 0, false, false, 0, 0, 1443)` from a plugin script on thread 7. It returned a task whose `+0x00` is the type record and whose status byte at `+0x12` is 3.
+  - The pin: `0x381A110` gave a strong handle `0x80000000 | heap<<28 | slot<<4 | 2`.
+  - Moving the task: the **GC moves the task** within a frame. Its current address is in the strong slot: heap context `[TLS block + 0x1470]` → `[+0x1610] + slot × [+0x161C]`, with the value `object | 1 << 56`.
+  - Completion: one frame later the moved task had status 5. `+0x28` held an entity reference, `DOES_ENTITY_EXIST` was true, and its coordinates were the requested position.
+- **But the game crashed 2 s later.** It was an access violation at game `+0x53822C6`, inside a heap walk. The walk skips `0xCCCC…` fill and checks each 0x40-byte slot's header. It found a bad word in the slot just after the moved task (`task + 0x40`), so something wrote into freed memory. The two most likely causes:
+  1. The first test released its pin (`0x205D410`) before its task had finished. Its loop stopped on garbage it read at the task's old address.
+  2. Releasing a finished task is itself wrong in this context.
+- **Correction: token numbers are per program.** Each program lists its modules in its own order. The same module
+  appeared as range `[0]` (base 0) in one run and as range `[1]` (base 6957) in the next. So `1443` means a different
+  type in different programs. Test 2 above used a different type record (`0x59F31DE48`) from tests 1, 3 and 4. That
+  wrong type is the likeliest cause of its crash, as ScriptHook VI's run 8 warned.
+- **A type's identity is the hash at its record's `+0x10`.** The tracer now logs it for every `*_ASYNC` call:
+  the returned task's `+0x00` is the record. The game's object creates use task type **`0x5A67CA801EB43EC7`** in
+  every program, under tokens `35599` (thread 28) and `1443` (thread 31). The type `0x0C8398300DD37222`
+  (index 1443 of module `0x548000000`) finishes with an error result: `+0x20` is non-zero and `+0x28` holds the
+  constant `0x84CC9C88D7FD3A31`.
+- **Working recipe (test 5, 2026-12-01):**
+  1. Find the token for type `0x5A67CA801EB43EC7` in the calling program by scanning its type ranges
+     for the hash (`tokenForType` in `tests/spawnlab.cpp`).
+  2. Call `VI_CREATE_OBJECT_ASYNC(key, pos, false, true, 0, false, false, 0, 0, token)`.
+  3. Pin the task with `0x381A110` and follow the strong slot.
+
+  Two frames later: status 5, `+0x20` = 0, and `+0x28` holds an entity that exists at the requested position. The model needs no
+  `REQUEST_MODEL` first (it reported loaded).
+- **Vehicles (test 6):** the same recipe works with task type **`0xB160382E3F59FF92`** and the 96-byte block from §1. The block's
+  `+0x08`, which the game fills per model, can be 0 (test 8).
+- **Releasing the pin** (`0x205D410`) once the status is 5 is safe: the game ran on for 2 minutes after it (test 7).
+  Only a release while the task is still running corrupts the heap.
+- **In ViceHook:** `src/spawn.cpp` (`spawnObject`, `spawnVehicle`, `spawnPed`, and the console's `spawn`) does all of this.
+- **Peds (test 9):** a mission scene's `VI_CREATE_PED_ASYNC` calls showed ped task type **`0x50C400F33D4A0D55`** and the cells:
+  model, position, heading, `true, false, true`, (unread), a u64 that changes per call, `-15793149`, `true`, two cells
+  `{0, managed object}`, token. With 0 for the per-call u64 and both last cells, the ped spawned at the requested
+  position.
+  - **Why not guess:** the object and vehicle task records are closed generics of the built-in `Task`1`: dword
+    `+0x34` = `0x8000002F`, `+0x20` is the same for both, and the high dword of `+0x18` is the index in the defining
+    module (1443 and 2810). One program has 126 such types, and `T` isn't readable from the record. So the ped's
+    task type can't be picked out without seeing the game use it, and a wrong type can crash the game later (test 2).
 
 Offline alternative to step 1: the script programs ship in `script.rpf` (4 MB) and
 `pack/story000/story000_script.rpf` (78 MB), in the new `RPF9` archive format (magic `9FPR`). Reading a token

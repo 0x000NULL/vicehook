@@ -65,10 +65,13 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
 All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
+Spawning was tried in game on 2026-12-01: objects and vehicles through `spawnObject`/`spawnVehicle` and the
+console, and peds with the same calls `spawnPed` makes, from a test plugin.
 
-Not possible yet: spawning vehicles, peds and objects, single-weapon give, money, vehicle colours.
-GTA VI creates entities through async natives that return a script-owned task object. What is known,
-and the experiments the console and tracer allow, are in [docs/SPAWNING.md](docs/SPAWNING.md).
+Not possible yet: single-weapon give, money, vehicle colours.
+Objects, vehicles and peds can be spawned through the SDK (`spawnObject`, `spawnVehicle`, `spawnPed`) and
+the console's `spawn` command, but not from the menu yet. GTA VI creates entities through async natives that return a
+task object. How that was worked out is in [docs/SPAWNING.md](docs/SPAWNING.md).
 
 ## Native console
 
@@ -90,6 +93,8 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
+`spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
+`GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
 
 For scripted tests, put console lines in `ViceConsole.run` beside `ViceHook.dll`: they run each time the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
@@ -154,6 +159,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
+| `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 
 ### How the GTA VI script VM differs from GTA V

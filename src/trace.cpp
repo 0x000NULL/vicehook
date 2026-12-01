@@ -80,6 +80,8 @@ const char* nameOf(const Slot* s, char* buf) {
     return buf;
 }
 
+uint64_t taskTypeHash(uint64_t task);
+
 void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     int rc = s->info ? cellsOf(s->info->ret) : 1;
     uint64_t h = 1469598103934665603ull;  // FNV-1a over the argument and result cells
@@ -95,8 +97,26 @@ void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     std::string line = "thread " + std::to_string(thisThread()) + "  " + nameOf(s, name) + "(" +
                        formatCells(s->info ? s->info->params : "", args, n) + ")";
     if (rc) line += " -> " + formatCells(s->info ? s->info->ret : "a", ret, rc);
+    if (rc && strstr(nameOf(s, name), "_ASYNC")) {  // the task's type, to find the same type's token from another program
+        uint64_t hash = taskTypeHash(ret[0]);
+        char b[48];
+        snprintf(b, sizeof(b), "  task type 0x%016llX", static_cast<unsigned long long>(hash));
+        if (hash) line += b;
+    }
     if (s->logged.load() == kMaxLines) line += "  [no more distinct calls logged for this native]";
     writeLine(line);
+}
+
+// A task object's type hash: its +0x00 is the type record, whose +0x10 is the hash. 0 when not readable.
+uint64_t taskTypeHash(uint64_t task) {
+    if (task < 0x10000 || task > 0x7FFFFFFEFFFFull) return 0;
+    __try {
+        uint64_t rec = *reinterpret_cast<uint64_t*>(task);
+        if (rec < 0x10000 || rec > 0x7FFFFFFEFFFFull) return 0;
+        return *reinterpret_cast<uint64_t*>(rec + 0x10);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
 }
 
 void traceEntry(NativeContext* ctx, Slot* s) {

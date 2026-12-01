@@ -343,6 +343,151 @@ bool lookup(const std::string& word, char type, uint64_t out[2]) {
     return false;
 }
 
+// pin / unpin: keep a task object a native returned alive through the engine's own strong-handle
+// helpers (docs/SPAWNING.md §2). Not natives: raw addresses in build 1.0.2.1 only.
+constexpr uint32_t kPinBuild = 1794606036;
+constexpr size_t kPinRva = 0x381A110, kUnpinRva = 0x205D410;  // (holder, object) / (holder)
+uint64_t g_pins[8][4];   // the 32-byte holders; the first dword is the handle id, 0 when free
+uint64_t g_pinned[8];    // the object each holds
+
+DWORD engineCall(size_t rva, void* a, void* b) {
+    __try {
+        reinterpret_cast<void (*)(void*, void*)>(gameBase() + rva)(a, b);
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return GetExceptionCode();
+    }
+}
+
+void pin(const std::vector<std::string>& t) {
+    if (getGameVersion() != kPinBuild) return print("pin only knows build 1.0.2.1", kErr);
+    uint64_t obj = 0, two[2];
+    if (t.size() < 2 || !(parseInt(t[1], obj) || (t[1][0] == '$' && lookup(t[1], 'a', two) && (obj = two[0], true))) ||
+        !readable(obj))
+        return print("pin 0x<object>|$n  (a task object a native returned)", kErr);
+    int k = 0;
+    while (k < 8 && static_cast<uint32_t>(g_pins[k][0])) k++;
+    if (k == 8) return print("all 8 pins are in use: unpin one", kErr);
+    memset(g_pins[k], 0, sizeof(g_pins[k]));
+    char b[128];
+    if (DWORD f = engineCall(kPinRva, g_pins[k], reinterpret_cast<void*>(obj))) {
+        snprintf(b, sizeof(b), "pin faulted (0x%08X)", static_cast<unsigned>(f));
+        return print(b, kErr);
+    }
+    g_pinned[k] = obj;
+    snprintf(b, sizeof(b), "pin %d holds 0x%llX, handle 0x%08X", k, static_cast<unsigned long long>(obj),
+             static_cast<uint32_t>(g_pins[k][0]));
+    print(b, static_cast<uint32_t>(g_pins[k][0]) ? kOk : kErr);
+}
+
+void unpin(const std::vector<std::string>& t) {
+    uint64_t k = 0;
+    if (t.size() < 2) {  // list them
+        int n = 0;
+        for (int i = 0; i < 8; i++)
+            if (static_cast<uint32_t>(g_pins[i][0])) {
+                char b[96];
+                snprintf(b, sizeof(b), "pin %d: 0x%llX, handle 0x%08X", i, static_cast<unsigned long long>(g_pinned[i]),
+                         static_cast<uint32_t>(g_pins[i][0]));
+                print(b), n++;
+            }
+        return print(n ? "unpin N releases one" : "nothing pinned", kDim);
+    }
+    if (!parseInt(t[1], k) || k > 7 || !static_cast<uint32_t>(g_pins[k][0])) return print("no pin " + t[1], kErr);
+    if (DWORD f = engineCall(kUnpinRva, g_pins[k], nullptr)) {
+        char b[64];
+        snprintf(b, sizeof(b), "unpin faulted (0x%08X)", static_cast<unsigned>(f));
+        return print(b, kErr);
+    }
+    g_pins[k][0] = 0;
+    print("released pin " + std::to_string(k), kOk);
+}
+
+// The calling script program, as the task builder (0x192D3C0) finds it: [[gs:0x58][0] + 0x1478]->vtbl[4]().
+uint64_t currentProgram() {
+    __try {
+        // VIctory moves the game's TLS slots 16 entries up: its thunk for the game's gs:[0x58] adds 0x80.
+        auto block = *reinterpret_cast<uint8_t**>(__readgsqword(0x58) + 0x80);
+        auto ctx = *reinterpret_cast<uint8_t**>(block + 0x1478);
+        if (!ctx) return 0;
+        auto fn = (*reinterpret_cast<uint64_t* (***)(void*)>(ctx))[4];
+        return reinterpret_cast<uint64_t>(fn(ctx));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+// tasktypes [token]: the program's type ranges (24-byte entries: +0x00 module, +0x10 first token, +0x14 end),
+// or the 136-byte type record a token selects. Read-only.
+void taskTypes(const std::vector<std::string>& t) {
+    if (getGameVersion() != kPinBuild) return print("tasktypes only knows build 1.0.2.1", kErr);
+    uint64_t prog = currentProgram();
+    uint64_t tab = 0;
+    uint32_t count = 0;
+    char b[200];
+    if (!prog || !readMem(prog + 0x148, &tab, 8) || !readMem(prog + 0x144, &count, 4))
+        return print("no script program on this thread", kErr);
+    snprintf(b, sizeof(b), "program 0x%llX: %u type ranges at 0x%llX", static_cast<unsigned long long>(prog), count,
+             static_cast<unsigned long long>(tab));
+    print(b, kOk);
+    uint64_t want = 0;
+    bool one = t.size() > 1 && parseInt(t[1], want);
+    for (uint32_t i = 0; i < count && i < 4096; i++) {
+        struct { uint64_t mod, x; uint32_t base, end; } e;
+        if (!readMem(tab + i * 24ull, &e, 24)) return print("table not readable", kErr);
+        if (one && !(want >= e.base && want < e.end)) continue;
+        uint64_t recs = 0;
+        readMem(e.mod + 0x30, &recs, 8);
+        char name[64] = "";
+        uint64_t np = 0;  // a name pointer, if the module has one near its start
+        for (int o = 0; o < 0x30 && !name[0]; o += 8)
+            if (readMem(e.mod + o, &np, 8)) probeString(np, name, sizeof(name));
+        snprintf(b, sizeof(b), "[%u] tokens %u..%u  module 0x%llX  records 0x%llX  %s", i, e.base, e.end - 1,
+                 static_cast<unsigned long long>(e.mod), static_cast<unsigned long long>(recs), name);
+        print(b);
+        if (!one) continue;
+        uint64_t rec = recs + (want - e.base) * 136;
+        uint64_t q[17];
+        if (!readMem(rec, q, 136)) return print("record not readable", kErr);
+        int32_t six = static_cast<int32_t>(q[13] >> 32);  // dword +0x6C: negative = refused
+        snprintf(b, sizeof(b), "token %llu record 0x%llX: +0x6C = %d (%s), +0x70 = 0x%08X, +0x72 = %u",
+                 static_cast<unsigned long long>(want), static_cast<unsigned long long>(rec), six,
+                 six < 0 ? "refused" : "accepted", static_cast<uint32_t>(q[14]), static_cast<unsigned>((q[14] >> 16) & 0xFF));
+        print(b, six < 0 ? kErr : kOk);
+        for (int o = 0; o < 17; o += 2) {
+            char s[64] = "";
+            for (int k = o; k < o + 2 && k < 17 && !s[0]; k++) probeString(q[k], s, sizeof(s));
+            snprintf(b, sizeof(b), "+%03X  %016llX %016llX  %s", o * 8, static_cast<unsigned long long>(q[o]),
+                     static_cast<unsigned long long>(o + 1 < 17 ? q[o + 1] : 0), s);
+            print(b);
+        }
+        return;
+    }
+    if (one) print("no range holds token " + t[1] + " in this program: the builder would take its error path", kErr);
+}
+
+// spawn object|vehicle|ped KEY|$n: 3 m from you (vehicles and peds face your way). The result goes in $n like a native's.
+void spawn(const std::vector<std::string>& t) {
+    uint64_t key = 0, two[2];
+    std::string kind = t.size() > 1 ? upper(t[1]) : "";
+    if (t.size() < 3 || !(kind == "VEHICLE" || kind == "PED" || kind == "OBJECT") ||
+        !(parseInt(t[2], key) || (t[2][0] == '$' && lookup(t[2], 'a', two) && (key = two[0], true))))
+        return print("spawn object|vehicle|ped 0x<model key>|$n   (GET_ENTITY_MODEL veh gives a key)", kErr);
+    uint64_t me[2];
+    if (!lookup("me", 'e', me)) return print("no player", kErr);
+    Entity ped{me[0], me[1]};
+    Vector3 p = vh::invoke<Vector3>(idOf("GET_ENTITY_COORDS"), ped, FALSE);
+    float h = vh::invoke<float>(idOf("GET_ENTITY_HEADING"), ped) * 3.14159265f / 180.0f;
+    p.x -= 3.0f * sinf(h), p.y += 3.0f * cosf(h);  // GTA headings: 0 faces +y, counter-clockwise
+    Entity e;
+    float deg = h * 180.0f / 3.14159265f;
+    BOOL ok = kind == "VEHICLE" ? spawnVehicle(key, p, deg, &e) : kind == "PED" ? spawnPed(key, p, deg, &e) : spawnObject(key, p, &e);
+    if (!ok) return print("the game refused it (ViceHook.log says why)", kErr);
+    uint64_t cells[2] = {e.a, e.b};
+    addResult("e", cells, 2);
+    print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
+}
+
 void help() {
     for (const char* s : {
              "NAME args...      call a native, e.g. SET_CLOCK_TIME 12 0 0  or  GET_ENTITY_COORDS me false",
@@ -351,6 +496,9 @@ void help() {
              "   a pointer; shown after the call)",
              "call 0xID cells...    any native id with raw cells (ints, 1.5f floats, \"text\", &0)",
              "peek ADDR|$n|&n [bytes]   memory as 64-bit words (a task object a native returned, a buffer)",
+             "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
+             "tasktypes [token]     this script program's task type ranges, or the record a token selects",
+             "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
@@ -462,6 +610,10 @@ void run(const std::string& line) {
         }
         return;
     }
+    if (cmd == "TASKTYPES") return taskTypes(t);
+    if (cmd == "SPAWN") return spawn(t);
+    if (cmd == "PIN") return pin(t);
+    if (cmd == "UNPIN") return unpin(t);
     if (cmd == "CALL") {
         uint64_t id;
         if (t.size() < 2 || !parseInt(t[1], id)) return print("call 0x<id> cells...", kErr);
