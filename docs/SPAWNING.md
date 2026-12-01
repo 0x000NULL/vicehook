@@ -60,6 +60,9 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
    the time). `ViceTrace.log` gets each distinct call with its cells, its result (the task pointer) and
    the calling thread id. The last cell of each call is the token its program used. Compare the thread
    ids with the one `ViceHook.log` names ("plugin scripts run in game script thread N").
+   First run (2026-11-30, free roam, 45 s): **no calls at all** to the four `VI_CREATE_*` natives or to
+   `VI_GIVE_ITEM_TO_PED_ASYNC`. So ambient traffic and pedestrians are not created through them.
+   Trace again during a mission start or a scripted scene that brings in characters or cars.
 2. **Find a model key.** `GET_ENTITY_MODEL veh` (in a car) or `GET_ENTITY_MODEL me` gives a full key.
 3. **Call with a captured token.** For an object, which takes the fewest cells:
    `VI_CREATE_OBJECT_ASYNC <key> here false false 0 false false 0 0 <token>`. Then run `peek $1 64` straight

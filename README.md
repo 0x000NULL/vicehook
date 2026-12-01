@@ -64,7 +64,7 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
   shake, log position.
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
-The features were tried in game on 2026-11-30. Pad control is new in 0.2.0 and has not been tried in game yet.
+All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
 
 Not possible yet: spawning vehicles, peds and objects, single-weapon give, money, vehicle colours.
 GTA VI creates entities through async natives that return a script-owned task object. What is known,
@@ -90,6 +90,10 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
+
+For scripted tests, put console lines in `ViceConsole.run` beside `ViceHook.dll`: they run each time the
+file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
+`ViceConsole.log`.
 
 ## Native call tracer
 

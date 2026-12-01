@@ -78,6 +78,7 @@ void record(const std::string& s) {
 }
 
 void print(const std::string& s, uint32_t rgba = kText) {
+    record(s);  // the screen and ViceConsole.log say the same
     g_lines.push_back({s, rgba});
     if (g_lines.size() > 400) g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
     g_scroll = 0;
@@ -373,7 +374,6 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
     if (int fault = nativeLastFault()) {
         char b[96];
         snprintf(b, sizeof(b), "%s faulted (0x%08X): wrong arguments?", name, static_cast<unsigned>(fault));
-        record(b);
         return print(b, kErr);
     }
     std::string out;
@@ -385,7 +385,6 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
         out = "done";
     }
     print(out, kOk);
-    record("  " + out);
     for (size_t i = first; i < toks.size(); i++) {
         if (toks[i][0] != '&') continue;
         uint64_t k = 0;
@@ -393,13 +392,11 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
         if (k > 7) continue;
         std::string s = toks[i] + " = " + formatCells("aaaa", g_scratch[k], 4);
         print(s, kOk);
-        record("  " + s);
     }
 }
 
 void run(const std::string& line) {
     print("> " + line, kDim);
-    record("> " + line);
     if (line[0] == '#') return print("noted in ViceConsole.log", kDim);
     std::vector<std::string> t = consoleTokens(line);
     if (t.empty()) return;
@@ -462,7 +459,6 @@ void run(const std::string& line) {
             snprintf(b, sizeof(b), "+%03llX  %016llX %016llX", static_cast<unsigned long long>(o),
                      static_cast<unsigned long long>(q[0]), static_cast<unsigned long long>(q[1]));
             print(b);
-            record(b);
         }
         return;
     }
@@ -516,9 +512,53 @@ void draw() {
     }
 }
 
+// ViceConsole.run beside ViceHook.dll: its lines run whenever the file changes, as if typed, for
+// scripted tests and experiments. "wait MS" pauses between lines. Output goes to ViceConsole.log.
+FILETIME g_runStamp;
+ULONGLONG g_runCheck, g_runResume;
+std::vector<std::string> g_runLines;
+
+void runFile() {
+    ULONGLONG now = GetTickCount64();
+    if (now >= g_runCheck) {
+        g_runCheck = now + 500;
+        WIN32_FILE_ATTRIBUTE_DATA a;
+        std::wstring path = vhDir() + L"\\ViceConsole.run";
+        if (GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a) &&
+            CompareFileTime(&a.ftLastWriteTime, &g_runStamp) != 0) {
+            g_runStamp = a.ftLastWriteTime;
+            g_runLines.clear();
+            g_runResume = 0;
+            if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
+                char b[1024];
+                while (fgets(b, sizeof(b), f)) {
+                    std::string l = b;
+                    while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
+                    if (!l.empty()) g_runLines.push_back(l);
+                }
+                fclose(f);
+            }
+            record("ViceConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");
+        }
+    }
+    while (!g_runLines.empty() && now >= g_runResume) {
+        std::string l = g_runLines.front();
+        g_runLines.erase(g_runLines.begin());
+        std::vector<std::string> t = consoleTokens(l);
+        uint64_t ms = 0;
+        if (t.size() == 2 && upper(t[0]) == "WAIT" && parseInt(t[1], ms)) {
+            g_runResume = now + ms;
+            record("> " + l);
+            return;
+        }
+        run(l);
+    }
+}
+
 void consoleMain() {
     print("ViceHook console: type help. Calls and results also go to ViceConsole.log.", kDim);
     for (;;) {
+        runFile();
         if (g_open) {
             repeatKeys();
             while (!g_queue.empty()) {
@@ -543,7 +583,6 @@ void consoleToggle() {
 }
 void consolePrint(const std::string& line) {
     print(line, kOk);
-    record("  " + line);
 }
 
 void consoleKey(int vk) {
