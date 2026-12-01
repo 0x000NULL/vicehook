@@ -101,6 +101,11 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
 5. **Pin.** Call `0x381A110` on the task from a plugin (it isn't a native, so it needs a few lines of C++
    in a test plugin with `getGameBase()`), then read `+0x28` once the status reaches 5.
 
+Offline alternative to step 1: the script programs ship in `script.rpf` (4 MB) and
+`pack/story000/story000_script.rpf` (78 MB), in the new `RPF9` archive format (magic `9FPR`). Reading a token
+straight from a program's type table there would mean decoding that archive format and the program format first.
+Tracing in game is much cheaper.
+
 Caveats: every address here is for this one build. A wrong token can corrupt the script heap and crash
 the game later rather than at once, as ScriptHook VI's run 8 did. Run these experiments on a save you
 don't mind losing.
