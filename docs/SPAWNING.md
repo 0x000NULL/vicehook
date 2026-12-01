@@ -34,6 +34,24 @@ What each handler does with its cells (read from the handlers):
 3. **Model keys are 64-bit.** `0xBF810` looks a model up by comparing the whole 8-byte key in a hash table, so a 32-bit hash is not a model. The player's key is `0x6B13B6B43F959856` *(SHVI)*. `natives.h` still types model parameters as the 32-bit `Hash`. The console keeps 64-bit keys whole (`GET_ENTITY_MODEL veh` shows one).
 4. **Script heaps.** The task is a pooled script object. Heaps 1 and 2 have pool regions for it and heap 0 has none, so creating it under heap 0 faults in the allocator (`0x6728F0`) *(SHVI)*.
 
+### How the task is built (`0x192D3C0`, read for this page)
+
+1. **Type lookup.** The program's type table entries are 24 bytes and sorted. The token is the dword at `+0x14`. The entry's `+0x10` is the
+   token base, and `[[entry] + 0x30]` is an array of **136-byte type records**, indexed by `token - base`. A
+   record with a negative dword at `+0x6C` is refused (the error path).
+2. **Allocation.** `0x12D1D40(record, 0)` allocates the task object. `0x5171EC0` / `0x5171EF0` bracket the work:
+   the first returns a state, and the second restores it.
+3. **Handle.** The heap context is TLS `gs:[0x58]` → `[0]` → `+0x1470`. A free slot is popped from a lock-free list at `+0x1588`,
+   which carries an ABA counter in its top 16 bits. The slot array is at `+0x1590`, with its stride at `+0x159C`. The slot is set to
+   `object | 1 << 56`, its bit is set in the in-use bitmap at `+0x15A0` and cleared in `+0x15B0`, and the high-water mark at `+0x15C0`
+   is raised. The handle id is `0x80000000 | heap << 28 | slot << 4`, where the heap number is at context `+0x17D0` and the table is 0, the weak one.
+   This agrees with ScriptHook VI's description (`+5512`, `+5520`, `+5536`, `+5552`).
+4. **The block returned to the native** is `{+0x00 object, +0x08 u32 from 0x5171EC0, +0x10 object, +0x18 handle
+   (filled by 0x192D780), +0x20 byte 0, +0x28 16 zero bytes}`.
+
+So a plugin that wants to keep a task alive has two options: take a strong handle the way the engine does (`0x381A110` *(SHVI)*), or hold
+the object through the same slot machinery with a table other than 0.
+
 A finished task has status 5 and holds the entity reference at `+0x28`. Status 3 means it is still running. Creation takes about 200 ms *(SHVI)*.
 
 ## 3. What has worked (ScriptHook VI)
