@@ -49,6 +49,15 @@ What each handler does with its cells (read from the handlers):
 4. **The block returned to the native** is `{+0x00 object, +0x08 u32 from 0x5171EC0, +0x10 object, +0x18 handle
    (filled by 0x192D780), +0x20 byte 0, +0x28 16 zero bytes}`.
 
+### Where the result lands (`0xBCCB60`, read for this page)
+
+The completion copies the result into the task object. The copy starts after the object's 24-byte header, at
+`object + 0x18 + pad`. The type record's byte `+0x72` sets `pad`: it is 16 when that byte is 3, and otherwise `1 << byte`.
+The copy is clamped to the record's `(u16)(dword +0x70 - byte +0x73)`, adjusted for the pad. When the destination
+lies inside the managed heap, the copy goes through a GC write-barrier routine (`0x53C7FE0`); otherwise it is a plain copy
+(`0x5F40570`). For the creation tasks the pad is 16, so the 16-byte entity reference sits at
+**`+0x28`**. That matches what ScriptHook VI saw in game, and is what `peek $n` should show once the status reaches 5.
+
 So a plugin that wants to keep a task alive has two options: take a strong handle the way the engine does (`0x381A110` *(SHVI)*), or hold
 the object through the same slot machinery with a table other than 0.
 
