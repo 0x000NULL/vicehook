@@ -113,7 +113,8 @@ uint8_t* findGameImage() {
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
         wchar_t name[MAX_PATH];
         if (!GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH)) continue;
-        if (_wcsnicmp(name, L"victory-image-", 14) != 0) continue;
+        if (_wcsnicmp(name, L"victory-image-", 14) != 0 &&
+            _wcsnicmp(name, L"darner-image-", 13) != 0) continue;
         DWORD size = ntOf(reinterpret_cast<uint8_t*>(mods[i]))->OptionalHeader.SizeOfImage;
         if (size > bestSize) best = reinterpret_cast<uint8_t*>(mods[i]), bestSize = size;
     }
