@@ -8,6 +8,11 @@ endif()
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_compile_definitions(NOMINMAX WIN32_LEAN_AND_MEAN)
+# Sources are UTF-8 (the menu table carries Chinese); MSVC reads the system
+# code page by default and would split the UTF-8 bytes.
+if(MSVC)
+  add_compile_options(/utf-8)
+endif()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC++ redist needed
 
 include(FetchContent)

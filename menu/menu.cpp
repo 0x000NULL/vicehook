@@ -9,12 +9,185 @@
 #include <windows.h>
 
 #include <cmath>
+#include <cstring>
 #include <cstdio>
 #include <functional>
 #include <string>
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+
+// ---------------------------------------------------------------------------
+// Wording of the menu. English is the source text; zh-CN is looked up here.
+// Picked from the system UI language at start; switchable in Misc.
+// ---------------------------------------------------------------------------
+namespace {
+
+struct TrEntry {
+    const char* en;
+    const char* zh;
+};
+
+const TrEntry kTr[] = {
+    {" is empty", " 是空的"},
+    {" set", " 套装"},
+    {"Apply", "应用"},
+    {"Auto repair", "自动修复"},
+    {"Back to normal weather", "恢复正常天气"},
+    {"Basic", "基础"},
+    {"Bring the other character here", "将另一位主角传送到身边"},
+    {"Brought the other character", "已将另一位主角传送过来"},
+    {"Clear", "晴朗"},
+    {"Clear screen effects", "清除屏幕效果"},
+    {"Clear the area (50 m)", "清空周围（50 米）"},
+    {"Clear wanted level", "清除通缉等级"},
+    {"Close all doors", "关闭所有车门"},
+    {"Doors locked", "车门已锁"},
+    {"Doors unlocked", "车门已解锁"},
+    {"Down 5 m", "下降 5 米"},
+    {"Engine on", "启动引擎"},
+    {"Engine power", "引擎功率"},
+    {"Evening (19:00)", "傍晚（19:00）"},
+    {"Everyone ignores you", "所有人无视你"},
+    {"Explode", "引爆"},
+    {"Explosion ahead", "前方爆炸"},
+    {"Explosive bullets (aimed target)", "爆炸子弹（瞄准目标）"},
+    {"Fast run", "快速奔跑"},
+    {"Fix tyres", "修复轮胎"},
+    {"Flip upright", "翻正车身"},
+    {"Fog", "薄雾"},
+    {"Follow PC clock", "跟随系统时间"},
+    {"Forward 5 m", "前进 5 米"},
+    {"Freeze clock", "冻结时间"},
+    {"Freeze in place", "固定在原地"},
+    {"Game speed", "游戏速度"},
+    {"Gave the ", "已获得 "},
+    {"Give weapon set", "获取武器套装"},
+    {"Go to position ", "前往坐标 "},
+    {"God mode", "无敌模式"},
+    {"Gravity", "重力"},
+    {"Ground did not load: placed at the waypoint height", "地面尚未加载：已将你放置在标记点对应的高度"},
+    {"Gunslinger", "枪手"},
+    {"Heal and restore vitals", "恢复生命值与状态"},
+    {"Healed", "已恢复生命值"},
+    {"Heavy", "重型"},
+    {"Heavy fog", "浓雾"},
+    {"Heavy rain", "暴雨"},
+    {"High pressure", "高气压"},
+    {"Hour +1", "时间 +1 小时"},
+    {"Hour -1", "时间 -1 小时"},
+    {"Hurricane", "飓风"},
+    {"Indestructible", "无法摧毁"},
+    {"Infinite ammo (no reload)", "无限弹药（无需换弹）"},
+    {"Into the nearest vehicle", "进入最近的车辆"},
+    {"Invisible", "隐身"},
+    {"Invisible vehicle", "车辆隐身"},
+    {"Jump", "跳跃"},
+    {"Keep this weather", "锁定天气"},
+    {"Language", "语言"},
+    {"Launch up", "向上弹射"},
+    {"Lightning", "闪电"},
+    {"Lights normal", "恢复正常灯光"},
+    {"Lights on", "打开车灯"},
+    {"Lock doors", "锁车门"},
+    {"Log position", "记录坐标"},
+    {"Low", "低"},
+    {"Midnight (00:00)", "午夜（00:00）"},
+    {"Misc", "杂项"},
+    {"Mixed", "多云"},
+    {"Morning (07:00)", "早晨（07:00）"},
+    {"Never wanted", "永不被通缉"},
+    {"Next radio track", "下一首电台歌曲"},
+    {"No ragdoll", "禁用布娃娃效果"},
+    {"No random boats", "不随机生成船只"},
+    {"No random police", "不随机生成警察"},
+    {"No random trains", "不随机生成列车"},
+    {"No vehicle within 50 m", "50 米内没有车辆"},
+    {"No waypoint set", "未设置地图标记点"},
+    {"No-clip (W/S, Space/Ctrl, Shift)", "穿墙（W/S、空格/Ctrl、Shift）"},
+    {"None", "无"},
+    {"Noon (12:00)", "正午（12:00）"},
+    {"Normal", "正常"},
+    {"Not in a vehicle", "不在车内"},
+    {"not set", "未设置"},
+    {"One-shot kills (aimed target)", "一击必杀（瞄准目标）"},
+    {"Open all doors", "打开所有车门"},
+    {"Pedestrians", "行人"},
+    {"Pedestrians flee", "行人逃离"},
+    {"Player", "玩家"},
+    {"Police ignore you", "警察无视你"},
+    {"Position ", "坐标 "},
+    {"Rain", "雨天"},
+    {"Repair and clean", "修复并清洗"},
+    {"Run speed", "奔跑速度"},
+    {"Save position ", "保存坐标 "},
+    {"Saved position ", "已保存坐标 "},
+    {"Seatbelt (never fall off)", "安全带（防止被甩出车外）"},
+    {"Set wanted level", "设置通缉等级"},
+    {"Show position", "显示坐标"},
+    {"Speed boost", "速度提升"},
+    {"Speedometer", "速度表"},
+    {"Stealth", "潜行"},
+    {"Stop", "停止车辆"},
+    {"Stop camera shake", "停止镜头抖动"},
+    {"Sunny", "晴天"},
+    {"Super jump", "超级跳跃"},
+    {"Teleport", "传送"},
+    {"Teleported to the waypoint", "已传送至地图标记点"},
+    {"The other character is not available", "另一位主角不可用"},
+    {"The other character is parked off the map", "另一位主角在地图范围外"},
+    {"Thunderstorm", "雷暴"},
+    {"Time", "时间"},
+    {"To map waypoint", "前往地图标记点"},
+    {"To the other character", "前往另一位主角"},
+    {"Traffic", "交通"},
+    {"Tropical storm", "热带风暴"},
+    {"Unlimited stamina", "无限耐力"},
+    {"Unlock doors", "解锁车门"},
+    {"Up 5 m", "上升 5 米"},
+    {"Vehicle", "车辆"},
+    {"Vehicle repaired", "车辆已修复"},
+    {"Very low", "很低"},
+    {"ViceMenu", "ViceMenu"},
+    {"VICEMENU", "VICEMENU"},
+    {"ViceMenu: ", "ViceMenu："},
+    {"Wanted level cleared", "通缉等级已清除"},
+    {"Wanted level to set", "目标通缉等级"},
+    {"Weapon set", "武器套装"},
+    {"Weapons", "武器"},
+    {"Weather", "天气"},
+    {"Weather: ", "天气："},
+    {"Wind speed", "风速"},
+    {"World", "世界"},
+};
+
+}  // namespace
+
+int g_lang = 0;  // 0 = English, 1 = 简体中文
+
+namespace {
+
+bool systemIsChinese() {
+    return PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE;
+}
+
+}  // namespace
+
+const char* tr(const char* en) {
+    if (g_lang == 1 && en) {
+        for (const TrEntry& t : kTr)
+            if (std::strcmp(t.en, en) == 0) return t.zh;
+    }
+    return en;
+}
+
+// The same for a list of English names (option lists).
+std::vector<std::string> trNames(const char* const* a, size_t n) {
+    std::vector<std::string> o;
+    o.reserve(n);
+    for (size_t i = 0; i < n; i++) o.push_back(tr(a[i]));
+    return o;
+}
 
 namespace {
 
@@ -38,7 +211,7 @@ Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 
 void notify(const std::string& s) {
     showNotification(s.c_str());
-    logLine(("ViceMenu: " + s).c_str());
+    logLine((tr("ViceMenu: ") + s).c_str());
 }
 
 Ped me() { return PLAYER::PLAYER_PED_ID(); }
@@ -88,7 +261,7 @@ struct {
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
     int savedWanted = -1;
-    int wanted;  // choice for "Set wanted level"
+    int wanted;  // choice for tr("Set wanted level")
     bool superJump, explosiveAmmo, oneShot;
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
@@ -106,7 +279,7 @@ int g_rain, g_wind;
 const char* kWeathers[] = {"sunny", "am_clear", "highpressure", "am_mixed", "fog", "am_fog", "am_heavyrain",
                            "am_thunder_storm", "am_thunder_lightning_au", "am_tropical_storm", "hurricane"};
 const char* kWeatherNames[] = {"Sunny", "Clear", "High pressure", "Mixed", "Fog", "Heavy fog", "Heavy rain",
-                               "Thunderstorm", "Lightning", "Tropical storm", "Hurricane"};
+                               tr("Thunderstorm"), tr("Lightning"), tr("Tropical storm"), tr("Hurricane")};
 const char* kLoadouts[] = {"LOADOUT_CHEAT_BASIC_WEAPONS", "LOADOUT_CHEAT_GUNSLINGER_WEAPONS",
                            "LOADOUT_CHEAT_HEAVY_WEAPONS", "LOADOUT_CHEAT_STEALTH_WEAPONS"};
 const char* kLoadoutNames[] = {"Basic", "Gunslinger", "Heavy", "Stealth"};
@@ -145,7 +318,7 @@ void launch(Entity e, float forward, float up) {
 void enterNearestVehicle() {
     Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(p, 50.f, 0, 70);
-    if (!v.valid()) return notify("No vehicle within 50 m");
+    if (!v.valid()) return notify(tr("No vehicle within 50 m"));
     PED::SET_PED_INTO_VEHICLE(me(), v, -1);
 }
 
@@ -153,35 +326,35 @@ Ped otherCharacter() { return PLAYER::VI_GET_SECONDARY_PLAYER_PED(); }
 
 void bringOtherCharacter() {
     Ped o = otherCharacter();
-    if (!o.valid()) return notify("The other character is not available");
+    if (!o.valid()) return notify(tr("The other character is not available"));
     teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
-    notify("Brought the other character");
+    notify(tr("Brought the other character"));
 }
 
 void goToOtherCharacter() {
     Ped o = otherCharacter();
-    if (!o.valid()) return notify("The other character is not available");
+    if (!o.valid()) return notify(tr("The other character is not available"));
     Vector3 p = ENTITY::GET_ENTITY_COORDS(o, FALSE);
-    if (p.z < -100.f || p.z > 3000.f) return notify("The other character is parked off the map");
+    if (p.z < -100.f || p.z > 3000.f) return notify(tr("The other character is parked off the map"));
     teleport(mover(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(o, vec(0, -2.5f, 0)));
 }
 
 void vehicleDoors(bool open) {
     Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Not in a vehicle");
+    if (!v.valid()) return notify(tr("Not in a vehicle"));
     if (!open) return VEHICLE::SET_VEHICLE_DOORS_SHUT(v, FALSE);
     for (int d = 0; d < 6; d++) VEHICLE::SET_VEHICLE_DOOR_OPEN(v, d, FALSE, FALSE);
 }
 
 void fixTyres() {
     Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Not in a vehicle");
+    if (!v.valid()) return notify(tr("Not in a vehicle"));
     for (int t = 0; t < 8; t++) VEHICLE::SET_VEHICLE_TYRE_FIXED(v, t);
 }
 
 void repairVehicle() {
     Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Not in a vehicle");
+    if (!v.valid()) return notify(tr("Not in a vehicle"));
     VEHICLE::SET_VEHICLE_FIXED(v);
     VEHICLE::SET_VEHICLE_ENGINE_HEALTH(v, 1000.f);
     VEHICLE::SET_VEHICLE_BODY_HEALTH(v, 1000.f);
@@ -191,14 +364,14 @@ void repairVehicle() {
 
 void flipVehicle() {
     Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Not in a vehicle");
+    if (!v.valid()) return notify(tr("Not in a vehicle"));
     Vector3 r = ENTITY::GET_ENTITY_ROTATION(v, 2);
     ENTITY::SET_ENTITY_ROTATION(v, vec(0, 0, r.z), 2, TRUE);
 }
 
 void boost(float add) {
     Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Not in a vehicle");
+    if (!v.valid()) return notify(tr("Not in a vehicle"));
     float speed = add == 0 ? 0 : ENTITY::GET_ENTITY_SPEED(v) + add;
     VEHICLE::SET_VEHICLE_FORWARD_SPEED(v, speed, FALSE);
 }
@@ -218,7 +391,7 @@ struct {
 } g_tp;
 
 void startWaypointTeleport() {
-    if (!HUD::IS_WAYPOINT_ACTIVE()) return notify("No waypoint set");
+    if (!HUD::IS_WAYPOINT_ACTIVE()) return notify(tr("No waypoint set"));
     g_tp.dest = MAP::_GET_WAYPOINT_COORDS();
     g_tp.phase = 1;
     g_tp.until = GetTickCount64() + 4000;
@@ -234,12 +407,12 @@ void tickWaypointTeleport() {
     if (groundZ(d, &z)) {
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
-        notify("Teleported to the waypoint");
+        notify(tr("Teleported to the waypoint"));
     } else if (GetTickCount64() > g_tp.until) {
         // No ground found: the waypoint's own height, if it has one, else stay up high.
         if (d.z > 1.f) teleport(e, vec(d.x, d.y, d.z + 1.0f));
         g_tp.phase = 0;
-        notify("Ground did not load: placed at the waypoint height");
+        notify(tr("Ground did not load: placed at the waypoint height"));
     } else {
         teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
     }
@@ -416,52 +589,52 @@ enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORL
 
 void build() {
     g_pages.resize(9);
-    g_pages[MAIN] = {"ViceMenu", {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
-                                  link("Teleport", TELEPORT_P), link("Time", TIME_P), link("Weather", WEATHER_P),
-                                  link("World", WORLD_P), link("Misc", MISC_P)}};
-    g_pages[PLAYER_P] = {"Player", {
-        toggle("God mode", &S.god, [](bool on) {
+    g_pages[MAIN] = {tr("ViceMenu"), {link(tr("Player"), PLAYER_P), link(tr("Weapons"), WEAPONS_P), link(tr("Vehicle"), VEHICLE_P),
+                                  link(tr("Teleport"), TELEPORT_P), link(tr("Time"), TIME_P), link(tr("Weather"), WEATHER_P),
+                                  link(tr("World"), WORLD_P), link(tr("Misc"), MISC_P)}};
+    g_pages[PLAYER_P] = {tr("Player"), {
+        toggle(tr("God mode"), &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
         }),
-        action("Heal and restore vitals", [] { heal(); notify("Healed"); }),
-        toggle("Never wanted", &S.neverWanted, [](bool on) {
+        action(tr("Heal and restore vitals"), [] { heal(); notify(tr("Healed")); }),
+        toggle(tr("Never wanted"), &S.neverWanted, [](bool on) {
             if (on) { S.savedWanted = PLAYER::GET_MAX_WANTED_LEVEL(); PLAYER::SET_MAX_WANTED_LEVEL(0); clearWanted(); }
             else {
                 PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(me(), FALSE);
                 PLAYER::SET_MAX_WANTED_LEVEL(S.savedWanted > 0 ? S.savedWanted : 5);
             }
         }),
-        action("Clear wanted level", [] { clearWanted(); notify("Wanted level cleared"); }),
-        choice("Wanted level to set", &S.wanted, {"0", "1", "2", "3", "4", "5"}),
-        action("Set wanted level", [] {
+        action(tr("Clear wanted level"), [] { clearWanted(); notify(tr("Wanted level cleared")); }),
+        choice(tr("Wanted level to set"), &S.wanted, {"0", "1", "2", "3", "4", "5"}),
+        action(tr("Set wanted level"), [] {
             setWanted(S.wanted);
             notify("Wanted level " + std::to_string(PLAYER::GET_PLAYER_WANTED_LEVEL(me())));
         }),
-        toggle("Police ignore you", &S.policeIgnore, [](bool on) { if (!on) PLAYER::SET_POLICE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("Everyone ignores you", &S.everyoneIgnore, [](bool on) { if (!on) PLAYER::SET_EVERYONE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("No ragdoll", &S.noRagdoll, [](bool on) { if (!on) PED::SET_PED_CAN_RAGDOLL(me(), TRUE); }),
-        toggle("Invisible", &S.invisible, [](bool on) { if (!on) ENTITY::SET_ENTITY_VISIBLE(me(), TRUE); }),
-        toggle("Unlimited stamina", &S.stamina),
-        toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); }),
-        choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
-        toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
-        toggle("Super jump", &S.superJump),
-        action("Launch up", [] { launch(me(), 0.f, 25.f); }),
-        action("Bring the other character here", [] { bringOtherCharacter(); }),
+        toggle(tr("Police ignore you"), &S.policeIgnore, [](bool on) { if (!on) PLAYER::SET_POLICE_IGNORE_PLAYER(me(), FALSE); }),
+        toggle(tr("Everyone ignores you"), &S.everyoneIgnore, [](bool on) { if (!on) PLAYER::SET_EVERYONE_IGNORE_PLAYER(me(), FALSE); }),
+        toggle(tr("No ragdoll"), &S.noRagdoll, [](bool on) { if (!on) PED::SET_PED_CAN_RAGDOLL(me(), TRUE); }),
+        toggle(tr("Invisible"), &S.invisible, [](bool on) { if (!on) ENTITY::SET_ENTITY_VISIBLE(me(), TRUE); }),
+        toggle(tr("Unlimited stamina"), &S.stamina),
+        toggle(tr("Fast run"), &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); }),
+        choice(tr("Run speed"), &S.runRate, floats(kRates, "x%.2f")),
+        toggle(tr("Freeze in place"), &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
+        toggle(tr("Super jump"), &S.superJump),
+        action(tr("Launch up"), [] { launch(me(), 0.f, 25.f); }),
+        action(tr("Bring the other character here"), [] { bringOtherCharacter(); }),
     }};
-    g_pages[WEAPONS_P] = {"Weapons", {
-        toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
-        toggle("One-shot kills (aimed target)", &S.oneShot),
-        toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        choice("Weapon set", &g_loadout, names(kLoadoutNames, 4)),
-        action("Give weapon set", [] {
+    g_pages[WEAPONS_P] = {tr("Weapons"), {
+        toggle(tr("Explosive bullets (aimed target)"), &S.explosiveAmmo),
+        toggle(tr("One-shot kills (aimed target)"), &S.oneShot),
+        toggle(tr("Infinite ammo (no reload)"), &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
+        choice(tr("Weapon set"), &g_loadout, trNames(kLoadoutNames, 4)),
+        action(tr("Give weapon set"), [] {
             WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED(me(), joaat(kLoadouts[g_loadout]), joaat("loadout"));
-            notify(std::string("Gave the ") + kLoadoutNames[g_loadout] + " set");
+            notify(std::string(tr("Gave the ")) + tr(kLoadoutNames[g_loadout]) + tr(" set"));
         }),
     }};
-    g_pages[VEHICLE_P] = {"Vehicle", {
-        action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
-        toggle("Indestructible", &S.vehGod, [](bool on) {
+    g_pages[VEHICLE_P] = {tr("Vehicle"), {
+        action(tr("Repair and clean"), [] { repairVehicle(); if (myVehicle().valid()) notify(tr("Vehicle repaired")); }),
+        toggle(tr("Indestructible"), &S.vehGod, [](bool on) {
             Vehicle v = myVehicle();
             if (!on && v.valid()) {
                 ENTITY::SET_ENTITY_INVINCIBLE(v, FALSE);
@@ -469,111 +642,113 @@ void build() {
                 VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(v, TRUE);
             }
         }),
-        toggle("Auto repair", &S.vehAutoRepair),
-        choice("Engine power", &S.power, floats(kPower, "x%.0f"), [](int i) {
+        toggle(tr("Auto repair"), &S.vehAutoRepair),
+        choice(tr("Engine power"), &S.power, floats(kPower, "x%.0f"), [](int i) {
             Vehicle v = myVehicle();
             if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
         }),
-        action("Speed boost", [] { boost(15.f); }),
-        action("Jump", [] {
+        action(tr("Speed boost"), [] { boost(15.f); }),
+        action(tr("Jump"), [] {
             Vehicle v = myVehicle();
             if (v.valid()) launch(v, ENTITY::GET_ENTITY_SPEED(v), 9.f);
         }),
-        action("Fix tyres", [] { fixTyres(); }),
-        action("Open all doors", [] { vehicleDoors(true); }),
-        action("Close all doors", [] { vehicleDoors(false); }),
-        action("Lock doors", [] {
+        action(tr("Fix tyres"), [] { fixTyres(); }),
+        action(tr("Open all doors"), [] { vehicleDoors(true); }),
+        action(tr("Close all doors"), [] { vehicleDoors(false); }),
+        action(tr("Lock doors"), [] {
             Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 2); notify("Doors locked"); }
+            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 2); notify(tr("Doors locked")); }
         }),
-        action("Unlock doors", [] {
+        action(tr("Unlock doors"), [] {
             Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 1); notify("Doors unlocked"); }
+            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 1); notify(tr("Doors unlocked")); }
         }),
-        action("Lights on", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 3); }),
-        action("Lights normal", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 0); }),
-        action("Stop", [] { boost(0.f); }),
-        action("Flip upright", [] { flipVehicle(); }),
-        action("Engine on", [] {
+        action(tr("Lights on"), [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 3); }),
+        action(tr("Lights normal"), [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 0); }),
+        action(tr("Stop"), [] { boost(0.f); }),
+        action(tr("Flip upright"), [] { flipVehicle(); }),
+        action(tr("Engine on"), [] {
             Vehicle v = myVehicle();
             if (v.valid()) VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
         }),
-        toggle("Seatbelt (never fall off)", &S.seatbelt, [](bool on) { if (!on) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(me(), 0); }),
-        toggle("Invisible vehicle", &S.vehInvisible, [](bool on) {
+        toggle(tr("Seatbelt (never fall off)"), &S.seatbelt, [](bool on) { if (!on) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(me(), 0); }),
+        toggle(tr("Invisible vehicle"), &S.vehInvisible, [](bool on) {
             Vehicle v = myVehicle();
             if (!on && v.valid()) ENTITY::SET_ENTITY_VISIBLE(v, TRUE);
         }),
-        action("Explode", [] {
+        action(tr("Explode"), [] {
             Vehicle v = myVehicle();
             if (v.valid()) VEHICLE::EXPLODE_VEHICLE(v, TRUE, FALSE, Entity{});
         }),
     }};
-    g_pages[TELEPORT_P] = {"Teleport", {
-        action("To map waypoint", [] { startWaypointTeleport(); }),
-        action("Into the nearest vehicle", [] { enterNearestVehicle(); }),
-        action("To the other character", [] { goToOtherCharacter(); }),
-        action("Forward 5 m", [] { step(5, 0); }),
-        action("Up 5 m", [] { step(0, 5); }),
-        action("Down 5 m", [] { step(0, -5); }),
-        toggle("No-clip (W/S, Space/Ctrl, Shift)", &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
+    g_pages[TELEPORT_P] = {tr("Teleport"), {
+        action(tr("To map waypoint"), [] { startWaypointTeleport(); }),
+        action(tr("Into the nearest vehicle"), [] { enterNearestVehicle(); }),
+        action(tr("To the other character"), [] { goToOtherCharacter(); }),
+        action(tr("Forward 5 m"), [] { step(5, 0); }),
+        action(tr("Up 5 m"), [] { step(0, 5); }),
+        action(tr("Down 5 m"), [] { step(0, -5); }),
+        toggle(tr("No-clip (W/S, Space/Ctrl, Shift)"), &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
     }};
     for (int i = 0; i < 3; i++) {
-        g_pages[TELEPORT_P].items.push_back(action("Save position " + std::to_string(i + 1), [i] {
+        g_pages[TELEPORT_P].items.push_back(action(tr("Save position ") + std::to_string(i + 1), [i] {
             g_slots[i] = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
             g_slotSet[i] = true;
-            notify("Saved position " + std::to_string(i + 1));
+            notify(tr("Saved position ") + std::to_string(i + 1));
         }));
-        g_pages[TELEPORT_P].items.push_back(action("Go to position " + std::to_string(i + 1), [i] {
-            if (!g_slotSet[i]) return notify("Position " + std::to_string(i + 1) + " is empty");
+        g_pages[TELEPORT_P].items.push_back(action(tr("Go to position ") + std::to_string(i + 1), [i] {
+            if (!g_slotSet[i]) return notify(tr("Position ") + std::to_string(i + 1) + tr(" is empty"));
             teleport(mover(), g_slots[i]);
         }));
     }
-    g_pages[TIME_P] = {"Time", {
-        action("Hour +1", [] { addHours(1); }),
-        action("Hour -1", [] { addHours(-1); }),
-        action("Morning (07:00)", [] { CLOCK::SET_CLOCK_TIME(7, 0, 0, FALSE); }),
-        action("Noon (12:00)", [] { CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE); }),
-        action("Evening (19:00)", [] { CLOCK::SET_CLOCK_TIME(19, 0, 0, FALSE); }),
-        action("Midnight (00:00)", [] { CLOCK::SET_CLOCK_TIME(0, 0, 0, FALSE); }),
-        toggle("Freeze clock", &S.clockFrozen, [](bool on) { CLOCK::PAUSE_CLOCK(on ? TRUE : FALSE, FALSE); }),
-        toggle("Follow PC clock", &S.clockSync),
-        choice("Game speed", &S.timeScale, floats(kScales, "x%.2f"), [](int i) { if (i == 0) MISC::SET_TIME_SCALE(1.0f); }),
+    g_pages[TIME_P] = {tr("Time"), {
+        action(tr("Hour +1"), [] { addHours(1); }),
+        action(tr("Hour -1"), [] { addHours(-1); }),
+        action(tr("Morning (07:00)"), [] { CLOCK::SET_CLOCK_TIME(7, 0, 0, FALSE); }),
+        action(tr("Noon (12:00)"), [] { CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE); }),
+        action(tr("Evening (19:00)"), [] { CLOCK::SET_CLOCK_TIME(19, 0, 0, FALSE); }),
+        action(tr("Midnight (00:00)"), [] { CLOCK::SET_CLOCK_TIME(0, 0, 0, FALSE); }),
+        toggle(tr("Freeze clock"), &S.clockFrozen, [](bool on) { CLOCK::PAUSE_CLOCK(on ? TRUE : FALSE, FALSE); }),
+        toggle(tr("Follow PC clock"), &S.clockSync),
+        choice(tr("Game speed"), &S.timeScale, floats(kScales, "x%.2f"), [](int i) { if (i == 0) MISC::SET_TIME_SCALE(1.0f); }),
     }};
-    g_pages[WEATHER_P] = {"Weather", {
-        choice("Weather", &S.weather, names(kWeatherNames, 11)),
-        action("Apply", [] { setWeather(S.weather); notify(std::string("Weather: ") + kWeatherNames[S.weather]); }),
-        toggle("Keep this weather", &S.holdWeather),
-        action("Back to normal weather", [] { S.holdWeather = false; MISC::CLEAR_WEATHER_TYPE_PERSIST(); }),
-        choice("Rain", &g_rain, floats(kRain, "%.2f"), [](int i) { MISC::SET_RAIN(kRain[i]); }),
-        choice("Wind speed", &g_wind, floats(kWind, "%.0f m/s"), [](int i) { MISC::SET_WIND_SPEED(kWind[i]); }),
+    g_pages[WEATHER_P] = {tr("Weather"), {
+        choice(tr("Weather"), &S.weather, trNames(kWeatherNames, 11)),
+        action(tr("Apply"), [] { setWeather(S.weather); notify(std::string(tr("Weather: ")) + tr(kWeatherNames[S.weather])); }),
+        toggle(tr("Keep this weather"), &S.holdWeather),
+        action(tr("Back to normal weather"), [] { S.holdWeather = false; MISC::CLEAR_WEATHER_TYPE_PERSIST(); }),
+        choice(tr("Rain"), &g_rain, floats(kRain, "%.2f"), [](int i) { MISC::SET_RAIN(kRain[i]); }),
+        choice(tr("Wind speed"), &g_wind, floats(kWind, "%.0f m/s"), [](int i) { MISC::SET_WIND_SPEED(kWind[i]); }),
     }};
-    g_pages[WORLD_P] = {"World", {
-        choice("Traffic", &S.traffic, floats(kDensity, "x%.2f")),
-        choice("Pedestrians", &S.peds, floats(kDensity, "x%.2f")),
-        toggle("No random police", &S.noCops, [](bool on) { if (!on) PED::SET_CREATE_RANDOM_COPS(TRUE); }),
-        toggle("No random trains", &S.noTrains, [](bool on) { if (!on) VEHICLE::SET_RANDOM_TRAINS(TRUE); }),
-        toggle("No random boats", &S.noBoats, [](bool on) { if (!on) VEHICLE::SET_RANDOM_BOATS(TRUE); }),
-        toggle("Pedestrians flee", &S.fleePeds),
-        choice("Gravity", &S.gravity, names(kGravity, 4), [](int i) { MISC::SET_GRAVITY_LEVEL(i); }),
-        action("Clear the area (50 m)", [] { MISC::CLEAR_AREA(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 50.f, 0); }),
-        action("Explosion ahead", [] {
+    g_pages[WORLD_P] = {tr("World"), {
+        choice(tr("Traffic"), &S.traffic, floats(kDensity, "x%.2f")),
+        choice(tr("Pedestrians"), &S.peds, floats(kDensity, "x%.2f")),
+        toggle(tr("No random police"), &S.noCops, [](bool on) { if (!on) PED::SET_CREATE_RANDOM_COPS(TRUE); }),
+        toggle(tr("No random trains"), &S.noTrains, [](bool on) { if (!on) VEHICLE::SET_RANDOM_TRAINS(TRUE); }),
+        toggle(tr("No random boats"), &S.noBoats, [](bool on) { if (!on) VEHICLE::SET_RANDOM_BOATS(TRUE); }),
+        toggle(tr("Pedestrians flee"), &S.fleePeds),
+        choice(tr("Gravity"), &S.gravity, names(kGravity, 4), [](int i) { MISC::SET_GRAVITY_LEVEL(i); }),
+        action(tr("Clear the area (50 m)"), [] { MISC::CLEAR_AREA(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 50.f, 0); }),
+        action(tr("Explosion ahead"), [] {
             Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 12, 0));
             FIRE::ADD_EXPLOSION(p, 2, 1.0f, TRUE, FALSE, 1.0f);
         }),
     }};
-    g_pages[MISC_P] = {"Misc", {
-        toggle("Show position", &S.showCoords),
-        toggle("Speedometer", &S.showSpeed),
-        action("Clear screen effects", [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
-        action("Next radio track", [] { AUDIO::SKIP_RADIO_FORWARD(); }),
-        action("Stop camera shake", [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),
-        action("Log position", [] {
+    g_pages[MISC_P] = {tr("Misc"), {
+        toggle(tr("Show position"), &S.showCoords),
+        toggle(tr("Speedometer"), &S.showSpeed),
+        action(tr("Clear screen effects"), [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
+        action(tr("Next radio track"), [] { AUDIO::SKIP_RADIO_FORWARD(); }),
+        action(tr("Stop camera shake"), [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),
+        action(tr("Log position"), [] {
             Vector3 p = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
             char b[96];
             snprintf(b, sizeof(b), "Position %.2f %.2f %.2f", p.x, p.y, p.z);
             notify(b);
         }),
     }};
+    g_pages[MISC_P].items.push_back(
+        choice("Language", &g_lang, {"English", "简体中文"}, [](int) { build(); }));
     g_cursor.assign(g_pages.size(), 0);
 }
 
@@ -677,7 +852,7 @@ void draw() {
 
     drawRect(X, Y, W, HEAD, kHeader);
     drawRect(X, Y + HEAD - 0.004f, W, 0.004f, kSel);
-    drawText("VICEMENU", X + W / 2, Y + 0.006f, 0.030f, kSel, 1);
+    drawText(tr("VICEMENU"), X + W / 2, Y + 0.006f, 0.030f, kSel, 1);
     std::string sub = page.title;
     char count[32];
     snprintf(count, sizeof(count), "%d / %d", cur + 1, n);
@@ -775,7 +950,7 @@ void selftest() {
     check("heal", ENTITY::GET_ENTITY_HEALTH(p) >= hp, d);
     snprintf(d, sizeof(d), "%d", PLAYER::GET_MAX_WANTED_LEVEL());
     check("max wanted level read", true, d);
-    snprintf(d, sizeof(d), "%s", HUD::IS_WAYPOINT_ACTIVE() ? "set" : "not set");
+    snprintf(d, sizeof(d), "%s", HUD::IS_WAYPOINT_ACTIVE() ? "set" : tr("not set"));
     check("waypoint query", true, d);
     g_open = true;
     g_stack = {0, PLAYER_P};
@@ -792,6 +967,7 @@ void selftest() {
 }
 
 void scriptMain() {
+    g_lang = systemIsChinese() ? 1 : 0;
     build();
     if (selftestAsked()) selftest();
     char hello[96];
