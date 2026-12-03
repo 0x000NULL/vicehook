@@ -81,6 +81,7 @@ const TrEntry kTr[] = {
     {"Infinite ammo (no reload)", "无限弹药（无需换弹）"},
     {"Into the nearest vehicle", "进入最近的车辆"},
     {"Invisible", "隐身"},
+    {"Infinite nitro", "无限氮气"},
     {"Invisible vehicle", "车辆隐身"},
     {"Jump", "跳跃"},
     {"Keep this weather", "锁定天气"},
@@ -252,6 +253,7 @@ struct {
     int runRate = 2;  // index into kRates
     bool infAmmo;
     bool vehGod, vehAutoRepair, seatbelt, vehInvisible;
+    bool nitro;  // nitro part fitted and kept full
     bool noclip;
     bool clockFrozen, clockSync;
     int timeScale;  // index into kScales
@@ -267,6 +269,35 @@ struct {
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
 } S;
+
+// Nitro: the game keeps it as a part in a category of its own, so the part is
+// fitted while the toggle is on and taken away when it goes off, and the tank is
+// filled again every frame. Hashes are from the game's own native table; they are
+// not part of the generated sdk/inc/natives.h, so they are invoked by id.
+constexpr std::uint64_t kVehicleModAdd = 0xF8D9720AB9633C40ull;
+constexpr std::uint64_t kVehicleModRemove = 0xBAF45734DD937C4Eull;
+constexpr std::uint64_t kNitroFill = 0xF8608BD96BB7A1E7ull;
+constexpr std::uint32_t kNitroPart = 0x587B20F4u;
+
+Entity g_nitroCar{};
+bool g_nitroFitted{};
+
+void tickNitro(Vehicle v) {
+    if (!S.nitro) {
+        if (g_nitroFitted && g_nitroCar.valid()) vh::invoke<void>(kVehicleModRemove, g_nitroCar, kNitroPart);
+        g_nitroFitted = false;
+        g_nitroCar = Entity{};
+        return;
+    }
+    if (!v.valid()) return;
+    if (!(g_nitroCar == v)) {  // got into another car
+        if (g_nitroFitted && g_nitroCar.valid()) vh::invoke<void>(kVehicleModRemove, g_nitroCar, kNitroPart);
+        vh::invoke<void>(kVehicleModAdd, v, kNitroPart);
+        g_nitroCar = v;
+        g_nitroFitted = true;
+    }
+    vh::invoke<void>(kNitroFill, v, 1.0f);
+}
 
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
 const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
@@ -382,10 +413,15 @@ void step(float fwd, float up) {
     teleport(e, p);
 }
 
-// Teleport to the map waypoint: go high first, then lower onto the ground once
-// its collision has streamed in (a few frames to a few seconds).
+// Teleport to the map waypoint: focus the destination so it streams in first,
+// hold the player above it until its collision is really there, lower them onto
+// the ground, then read the position back and say whether it took. Waiting for
+// the collision itself, rather than for a ground height, is what keeps the
+// player from landing on terrain that is not loaded yet.
+constexpr std::uint64_t kHasCollisionLoaded = 0xEC63BA54940423B9ull;
+
 struct {
-    int phase;  // 0 idle, 1 waiting for ground
+    int phase;  // 0 idle, 1 waiting for the ground, 2 checking where we landed
     Vector3 dest;
     ULONGLONG until;
 } g_tp;
@@ -394,28 +430,50 @@ void startWaypointTeleport() {
     if (!HUD::IS_WAYPOINT_ACTIVE()) return notify(tr("No waypoint set"));
     g_tp.dest = MAP::_GET_WAYPOINT_COORDS();
     g_tp.phase = 1;
-    g_tp.until = GetTickCount64() + 4000;
+    g_tp.until = GetTickCount64() + 12000;
+    STREAMING::SET_FOCUS_POS_AND_VEL(vec(g_tp.dest.x, g_tp.dest.y, 0.f), vec(0.f, 0.f, 0.f));
+    STREAMING::REQUEST_COLLISION_AT_COORD(vec(g_tp.dest.x, g_tp.dest.y, 800.f));
     teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, 800.f));
 }
 
 void tickWaypointTeleport() {
-    if (g_tp.phase != 1) return;
+    if (g_tp.phase == 0) return;
     Entity e = mover();
+    if (!e.valid()) {
+        g_tp.phase = 0;
+        return;
+    }
     Vector3 d = g_tp.dest;
+
+    if (g_tp.phase == 2) {  // 150 ms later: did we actually end up there?
+        if (GetTickCount64() < g_tp.until) return;
+        Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+        bool ok = std::fabs(at.x - d.x) < 5.f && std::fabs(at.y - d.y) < 5.f;
+        notify(ok ? tr("Teleported to the waypoint")
+                  : tr("Ground did not load: placed at the waypoint height"));
+        g_tp.phase = 0;
+        return;
+    }
+
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, 800.f));
     float z = 0;
-    if (groundZ(d, &z)) {
-        teleport(e, vec(d.x, d.y, z + 1.0f));
-        g_tp.phase = 0;
-        notify(tr("Teleported to the waypoint"));
-    } else if (GetTickCount64() > g_tp.until) {
-        // No ground found: the waypoint's own height, if it has one, else stay up high.
+    if (!groundZ(d, &z)) {
+        if (GetTickCount64() <= g_tp.until) {
+            teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
+            return;
+        }
+        // No ground found: the waypoint's own height, if it has one.
         if (d.z > 1.f) teleport(e, vec(d.x, d.y, d.z + 1.0f));
-        g_tp.phase = 0;
         notify(tr("Ground did not load: placed at the waypoint height"));
-    } else {
-        teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
+        g_tp.phase = 0;
+        return;
     }
+    // The height is known but the collision may not be there yet.
+    if (!vh::invoke<BOOL>(kHasCollisionLoaded, vec(d.x, d.y, z)) && GetTickCount64() < g_tp.until)
+        return;
+    teleport(e, vec(d.x, d.y, z + 1.0f));
+    g_tp.phase = 2;
+    g_tp.until = GetTickCount64() + 150;
 }
 
 void setWeather(int i) {
@@ -533,6 +591,7 @@ void tickHeld() {
         }
         if (S.vehAutoRepair) repairVehicle();
         if (S.vehInvisible) ENTITY::SET_ENTITY_VISIBLE(v, FALSE);
+        tickNitro(v);
     }
     if (S.clockSync) {
         SYSTEMTIME t;
@@ -643,6 +702,7 @@ void build() {
             }
         }),
         toggle(tr("Auto repair"), &S.vehAutoRepair),
+        toggle(tr("Infinite nitro"), &S.nitro),
         choice(tr("Engine power"), &S.power, floats(kPower, "x%.0f"), [](int i) {
             Vehicle v = myVehicle();
             if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
