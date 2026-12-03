@@ -119,8 +119,57 @@ uint64_t taskTypeHash(uint64_t task) {
     }
 }
 
+// "trace find": every native is hooked and a call is logged when an argument, a result, or the u32 an argument
+// points to after the call equals a watched value (low 32 bits), to learn what game scripts do with an id.
+std::vector<uint32_t> g_find;
+std::atomic<int> g_findLines{0};
+constexpr int kMaxFindLines = 6000;
+
+bool readU32(uint64_t p, uint32_t& out) {
+    if (p < 0x10000 || p > 0x7FFFFFFEFFFFull) return false;
+    __try {
+        out = *reinterpret_cast<const uint32_t*>(p);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+void findCheck(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
+    auto hit = [](uint64_t v) { return std::binary_search(g_find.begin(), g_find.end(), static_cast<uint32_t>(v)); };
+    std::string why;
+    char b[40];
+    for (int i = 0; i < n; i++) {
+        uint32_t d;
+        if (hit(args[i])) snprintf(b, sizeof(b), " arg%d", i), why += b;
+        else if (readU32(args[i], d) && hit(d)) snprintf(b, sizeof(b), " *arg%d=%08X", i, d), why += b;
+    }
+    if (ret && hit(ret[0])) why += " ret";  // void natives have no result buffer
+    if (why.empty() || g_findLines.load() >= kMaxFindLines) return;
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++, v >>= 8) h = (h ^ (v & 0xFF)) * 1099511628211ull; };
+    for (int i = 0; i < n; i++) mix(args[i]);
+    {
+        std::lock_guard<std::mutex> lock(s->seenLock);
+        if (!s->seen.insert(h).second) return;
+    }
+    g_findLines++;
+    char name[24];
+    writeLine("find" + why + "  thread " + std::to_string(thisThread()) + "  " + nameOf(s, name) + "(" +
+              formatCells(s->info ? s->info->params : "", args, n) + ")" +
+              (ret ? " -> " + formatCells(s->info ? s->info->ret : "a", ret, 1) : std::string()));
+}
+
 void traceEntry(NativeContext* ctx, Slot* s) {
     if (ctx->argc < 0 || t_ours) return s->orig(ctx);
+    if (!g_find.empty()) {
+        uint64_t args[32];
+        int n = std::min<int>(ctx->argc, 32);
+        if (n > 0) memcpy(args, ctx->args, n * sizeof(uint64_t));
+        s->orig(ctx);
+        findCheck(s, args, n, ctx->ret);
+        return;
+    }
     if (g_countOnly.load(std::memory_order_relaxed)) {
         s->orig(ctx);
         s->calls.fetch_add(1, std::memory_order_relaxed);
@@ -265,7 +314,56 @@ std::string traceCountStart(int seconds) {
     return "counting calls to " + std::to_string(hooked) + " natives for " + std::to_string(seconds) + " s";
 }
 
+std::string traceFindStart(const std::vector<std::string>& values) {
+    if (traced()) traceStop();
+    std::vector<uint32_t> v;
+    for (auto& s : values) {
+        if (!s.empty() && s[0] == '@') {  // @file: whitespace-separated values beside ViceHook.dll
+            std::wstring path = vhDir() + L"\\" + std::wstring(s.begin() + 1, s.end());
+            if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
+                char b[64];
+                while (fscanf_s(f, "%63s", b, static_cast<unsigned>(sizeof(b))) == 1) v.push_back(static_cast<uint32_t>(strtoull(b, nullptr, 0)));
+                fclose(f);
+            }
+        } else {
+            v.push_back(static_cast<uint32_t>(strtoull(s.c_str(), nullptr, 0)));
+        }
+    }
+    if (v.empty()) return "trace find VALUE...   (u32 ids to watch for)";
+    size_t count, hooked = 0;
+    const NativeInfo* t = nativeTable(&count);
+    for (size_t i = 0; i < count; i++) {
+        Slot* s = slotOf(t[i].id);
+        if (!s) continue;
+        std::lock_guard<std::mutex> lock(s->seenLock);
+        s->seen.clear();
+    }
+    std::sort(v.begin(), v.end());
+    g_find = v;  // set before hooks go live; the script thread only reads it (sorted for binary_search)
+    g_findLines = 0;
+    for (size_t i = 0; i < count; i++) {
+        Slot* s = slotOf(t[i].id);
+        if (!s) continue;
+        MH_QueueEnableHook(s->target);
+        s->on = true;
+        hooked++;
+    }
+    if (MH_ApplyQueued() != MH_OK) {
+        g_find.clear();
+        return "hooking failed";
+    }
+    writeLine("trace find on: " + std::to_string(v.size()) + " values over " + std::to_string(hooked) + " natives");
+    return "watching " + std::to_string(hooked) + " natives for " + std::to_string(v.size()) + " values into ViceTrace.log";
+}
+
 std::string traceStop() {
+    if (!g_find.empty()) {
+        for (auto& [id, s] : g_slots)
+            if (s->on) MH_QueueDisableHook(s->target), s->on = false;
+        MH_ApplyQueued();
+        g_find.clear();
+        return "find off: " + std::to_string(g_findLines.load()) + " calls logged";
+    }
     std::vector<Slot*> on;
     for (auto& [id, s] : g_slots)
         if (s->on) { MH_QueueDisableHook(s->target); on.push_back(s); }

@@ -174,6 +174,26 @@ int wmain(int argc, wchar_t** argv) {
         expect(namesGamePdb(g_base), "the game is known by its PDB name");
         expect(!namesGamePdb(reinterpret_cast<uint8_t*>(GetModuleHandleW(L"kernel32.dll"))),
                "another module is not taken for the game");
+        // The natives "flow pass" calls by id (Discovery bit, stats bus pass and result), at their handlers in
+        // natcalls.json of build 1.0.2.1.
+        expect(rva(0xF7049FB4CE6EA969ull) == 0x3CD8A00 && rva(0xB3482A05B38622A2ull) == 0x44643D0 &&
+                   rva(0xD247C0815238CA93ull) == 0x4464380,
+               "flow pass natives F704 / B348 / D247 bound as in build 1.0.2.1");
+        // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
+        struct { uint32_t rva; uint8_t head[16]; const char* what; } fns[] = {
+            {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
+             "script_call 0x3DE1F10 starts as in build 1.0.2.1"},
+            {0x7CD470, {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x5C, 0x24, 0x28, 0x48, 0x89, 0xCE, 0x48},
+             "newobj helper 0x7CD470 starts as in build 1.0.2.1"},
+        };
+        for (auto& fn : fns)
+            expect(g_base[fn.rva - 1] == 0xCC && memcmp(g_base + fn.rva, fn.head, 16) == 0, fn.what);
+        // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
+        // two inc qword [rsi+0x3978].
+        const uint8_t heap[] = {0x49, 0x8B, 0x8E, 0x70, 0x14, 0, 0}, count[] = {0x48, 0xFF, 0x86, 0x78, 0x39, 0, 0};
+        expect(memcmp(g_base + 0x5369279, heap, 7) == 0 && memcmp(g_base + 0x3E1B20D, count, 7) == 0 &&
+                   memcmp(g_base + 0x3E1B347, count, 7) == 0,
+               "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
     }
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

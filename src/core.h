@@ -72,6 +72,12 @@ uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>
 std::string traceCountStart(int seconds);
+std::string traceFindStart(const std::vector<std::string>& values);  // log calls passing or returning a value
 std::string traceStop();
 std::string traceStatus();
 void traceTick();          // script thread: ends a count when its time is up
+
+// flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
+// stop/start, the game's flow jump)
+std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
+void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

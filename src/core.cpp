@@ -415,6 +415,7 @@ void onTick() {
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();
     traceTick();
+    flowTick();
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();

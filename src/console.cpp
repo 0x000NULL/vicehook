@@ -492,7 +492,14 @@ void help() {
              "find TEXT             natives whose name contains TEXT",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
+             "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
+             "   status, node ids, an active node's entry or content GUID, complete a node",
+             "flow pass NODE [CODE]  give an active content node the result CODE (default 0) as a mission end does",
+             "   (only while that mission has not been started: nothing checks this)",
+             "flow ctl | stop | start | jump NODE... [flags=30] [restart=1] [timeout=18000]   flow controller:",
+             "   status, StopFlow / StartFlow, the game's flow jump (its outcome shows when it ends, frames later)",
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
+             "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              "reload                reload the plugins (also the Insert key)",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
@@ -550,6 +557,7 @@ void run(const std::string& line) {
             if (t.size() > 2) parseInt(t[2], s);
             return print(traceCountStart(static_cast<int>(s)), kOk);
         }
+        if (upper(t[1]) == "FIND") return print(traceFindStart({t.begin() + 2, t.end()}), kOk);
         for (size_t i = 1; i < t.size(); i++) print(traceNatives(t[i]), kOk);
         return;
     }
@@ -601,6 +609,10 @@ void run(const std::string& line) {
         return;
     }
     if (cmd == "TASKTYPES") return taskTypes(t);
+    if (cmd == "FLOW") {
+        for (auto& l : flowCommand(t)) print(l.first, l.second ? kOk : kErr);
+        return;
+    }
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);
     if (cmd == "UNPIN") return unpin(t);
@@ -673,11 +685,17 @@ void runFile() {
             g_runResume = 0;
             if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
                 char b[1024];
-                while (fgets(b, sizeof(b), f)) {
-                    std::string l = b;
+                std::string l;
+                auto add = [&] {
                     while (!l.empty() && (l.back() == '\n' || l.back() == '\r')) l.pop_back();
                     if (!l.empty()) g_runLines.push_back(l);
+                    l.clear();
+                };
+                while (fgets(b, sizeof(b), f)) {
+                    l += b;
+                    if (!l.empty() && l.back() == '\n') add();  // else the line is longer than b (or the last one): read on
                 }
+                add();
                 fclose(f);
             }
             record("ViceConsole.run changed: " + std::to_string(g_runLines.size()) + " lines");

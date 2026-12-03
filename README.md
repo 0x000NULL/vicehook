@@ -120,6 +120,56 @@ native's parameter types and confidence show as you type. Also: `find TEXT`, `in
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
 
+`flow` reads and drives the story flow. It is in the source tree only, not in the 0.3.0 release (a build of the
+tree still reports 0.3.0). Build 1.0.2.1 only: on any other build it answers `flow only knows build 1.0.2.1` and
+does nothing. Node ids and ports are written `0x%08X`; a NODE is read as hex with or without `0x`, as the listings
+print it; the other numbers (N, PORT, KIND, CODE, the `jump` options) are decimal, or hex with `0x`.
+
+- `flow` status, `flow active [N]` and `flow finished [N]` list node ids (300 by default; a cut list ends in
+  `(listed N of M: give a larger N)`), `flow node NODE` shows an active node's entry (its object, the object's
+  type, its first 8 qwords). Every `flow` command first prints the program and runner it found; when it finds more
+  than one runner, it uses the one with the most active nodes.
+- `flow post NODE PORT [KIND]` posts a node event to the runner, as a node does when it completes (KIND 0, the
+  default, completes the node; PORT is the joaat of an output name, such as `completed` 0x362E5B2F). It applies on
+  the runner's next tick. Refused when the node is not active, while a `flow jump` is watched, while the runner is
+  paused (below), and when the current script thread doesn't run the story program (try again).
+- `flow guid NODE` shows an active content node's content GUID (32 hex digits, file order), its content name hash
+  (known for the story chain to chapter 2 only), node type and the codes it takes, its stored result and whether
+  it waits for one.
+- `flow pass NODE [CODE]` gives an active content node the content result `CODE` (default 0: `completed`, or
+  `option1`; 1..4: `option2`..`option5` where the node type has them), as a mission end does: the content's own
+  result handler switches the content off, stores the result, adds its tokens and queues the port, and the
+  completion listeners run. For the chain nodes it then sends the pass's Discovery bit and stats-bus messages
+  (one of them a frame later). It refuses, changing nothing, unless the node is a content node waiting for its
+  result, the code is valid for its type, exactly one flow runner is found, no `flow jump` is watched, the flow
+  controller is not busy, the runner is not paused and the console runs on the story script thread. Use it only
+  while that mission has not been started (an idle offer): a mission in progress pauses the runner, but beyond
+  that nothing checks this, and on a running mission it switches the content off under the mission's script. The
+  port applies on the runner's next tick (check with `flow active`).
+- The runner is paused (runner object +0x20 = 0) while the game holds it. In the live tests of 2026-12-02 that was
+  for as long as a mission was in progress, also one that started by itself the moment its node came on; `pass`
+  and `post` then answer `the runner is paused (a mission is probably in progress)`. Such a mission has to be
+  passed before it starts. `flow start` would force the runner on under the running mission (the game then
+  stopped autosaving): don't.
+- Tested in game on 2026-12-02: `flow pass NODE 0` on the story chain's content nodes from Lab Fees up to and
+  including `mtl_wake` (the first chapter 2 mission), with `flow post NODE 0xAA19692E` (the joaat of `received`)
+  for texts the game did not deliver, took a Lab Fees save to the start of chapter 2; the game autosaved that
+  state and loaded it again. The flow's timers only run once the player has control after a load (a key press
+  ends the load-in camera). `flow jump` has not been run in game.
+- If a script call made by `flow` faults or does not return, or the VM allocator faults, every later `flow` script
+  call is refused until the game is restarted: the game's script thread is left mid-call and can't be repaired
+  from outside.
+- `flow ctl` shows the flow controller (busy byte, IsRunning, current context); `flow stop` and `flow start`
+  stop and start the flow. Neither is refused while the runner is paused or a jump is watched.
+- `flow jump NODE [NODE...] [flags=30] [restart=1] [timeout=18000]` stops the flow and runs the game's own flow
+  jump to those nodes. It runs over many frames; the outcome is printed when the controller is no longer busy
+  (or after `timeout` frames); every 600 frames while it runs, a line shows what the job waits on (the
+  applier's RequiresUpdate and the content service's lookup queue). A jump that ends with the flow stopped gets
+  `StartFlow` when it ended at once or ran with restart=1. It refuses (and calls `StartFlow`) if a garbage
+  collection runs while it builds the target set. It runs only on the story script thread, and is refused when
+  the content store is not loaded (the job would stall), while an earlier jump is still watched, and while the
+  controller is busy. Keep the game unpaused while it runs (its ticker most likely skips a paused game).
+
 For scripted tests, put console lines in `ViceConsole.run` beside `ViceHook.dll`: they run each time the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to
 `ViceConsole.log`.
@@ -133,6 +183,11 @@ From the console:
   Calls from ViceHook and plugins are left out.
 - `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
   count (opening a door, starting a car) shows which natives it uses.
+- `trace find V1 V2 ...` (source tree only, not in 0.3.0; values are decimal or hex with `0x`) hooks every native
+  and logs to `ViceTrace.log` each game script call that has one of these values in the low 32 bits of an
+  argument or of the result, or in the u32 an argument points to after the call: each distinct argument list
+  once per native, at most 6,000 lines. `@FILE` reads whitespace-separated values from a file beside
+  `ViceHook.dll`. It replaces a running trace.
 - `untrace` stops tracing.
 
 This is the quickest way to work out what an unnamed native does.
@@ -217,8 +272,8 @@ cmake --install build --config Release --prefix dist
 Offline tests, no game needed:
 
 - `build\Release\selftest.exe [path to game_scarlett_master.exe]` tests the console's argument parser and the
-  tracer's hook on a stand-in handler. Given the exe, it also checks the native scan against your dump (it
-  only maps the file; no game code runs).
+  tracer's hook on a stand-in handler. Given the exe, it also checks the native scan against your dump and the
+  natives, code and VM offsets `flow` relies on (it only maps the file; no game code runs).
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths
   plugins see, and hot reload.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
