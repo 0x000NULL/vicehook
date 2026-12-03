@@ -64,6 +64,10 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
                  const std::function<bool(const std::string& word, char type, uint64_t out[2])>& lookup,
                  std::vector<uint64_t>& cells, std::string& error);
 
+// spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
+uint64_t vhScriptProgram();  // the calling script program, or 0
+uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
+
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>
 std::string traceCountStart(int seconds);
