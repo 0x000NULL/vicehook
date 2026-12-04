@@ -34,8 +34,7 @@ look there first if something doesn't work.
 
 **darner** (a VIctory fork) works the same way: it loads every DLL in `%LOCALAPPDATA%\darner\mods`
 (or `DARNER_HOME\mods`), so copy the same files there. ViceHook finds the game under either
-(`victory-image-*` or `darner-image-*`) and says which in `ViceHook.log`. darner uses F1-F3, F7 and
-F8 for its own menus.
+(`victory-image-*` or `darner-image-*`) and says which in `ViceHook.log`. darner uses F1 for its own settings menu.
 
 ## ViceMenu
 

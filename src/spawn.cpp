@@ -79,7 +79,7 @@ uint64_t programVia(int slot) {
     }
     uint32_t count = 0;
     uint64_t tab = 0;
-    if (!prog || !rd(prog + 0x144, &count, 4) || count == 0 || count > 64 || !rd(prog + 0x148, &tab, 8) || !readable(tab, 24))
+    if (!prog || !rd(prog + 0x144, &count, 4) || count == 0 || !rd(prog + 0x148, &tab, 8) || !readable(tab, 24))
         return 0;
     return prog;
 }
