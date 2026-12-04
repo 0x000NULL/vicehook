@@ -11,6 +11,8 @@
 
 Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 
+GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook))
+
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
