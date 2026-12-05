@@ -189,10 +189,16 @@ DWORD WINAPI overlayThread(void*) {
     if (FAILED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)) ||
         FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))))
         vhLog("overlay: no Windows Imaging Component, images are off");
-    auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+    // Software: the picture ends up in a DIB in memory anyway, and a hardware target would render on the GPU and
+    // read every repaint back (a 4K frame is 33 MB), competing with the layer's own GPU work for nothing.
+    auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                                               D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     ID2D1DCRenderTarget* rt = nullptr;
     if (FAILED(d2d->CreateDCRenderTarget(&props, &rt))) {
+        props.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
+        rt = nullptr;
+    }
+    if (!rt && FAILED(d2d->CreateDCRenderTarget(&props, &rt))) {
         vhLog("overlay: no Direct2D DC target, drawing is off");
         return 0;
     }

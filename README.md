@@ -45,10 +45,27 @@ names the module, and `ViceHook.log` says which module it found.
 | VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+| larp (listed as CNF) | `mods` in larp's folder, plus the loader in `bin` (below) | yes |
+| GIMZZY's larp build (a fork of larp) | the same as larp | yes |
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
 there. The keyboard works. darner uses F1 for its own settings menu.
+
+**larp** maps the game the same way (`larp-image-*`) but loads no mods folder, so ViceHook ships a
+small loader for it: `xinput1_4.dll` (from `bin\larp` in the release, or the `ViceHookLoader` target).
+larp's program imports that DLL, and Windows takes the copy beside the program first:
+
+1. Copy `xinput1_4.dll` into larp's `bin` folder, beside `larp.exe`.
+2. Make a `mods` folder in larp's own folder (beside `bin`, `series-x.cmd` and `options.ini`) and copy
+   `ViceHook.dll` and your `.asi` plugins into it.
+3. Start the game with `series-x.cmd` as usual.
+
+The loader hands every XInput call on to the system's `xinput1_4.dll` unchanged, loads
+`mods\ViceHook.dll`, and writes one line to `mods\ViceHookLoader.log`. Without a `ViceHook.dll` in `mods`
+it does nothing else; delete it from `bin` to undo. larp reads controllers through SDL 3, not XInput, and
+ViceHook reads the same SDL gamepads (PlayStation pads included), so pad buttons reach plugins and
+`blockGameInput` keeps them from the game as with XInput pads. larp uses F9 and F10 itself.
 
 ## ViceMenu
 
@@ -174,8 +191,9 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); Xbox pad buttons arrive as `VK_GAMEPAD_*` |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
@@ -228,9 +246,10 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 
 ## How it works
 
-1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
+1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts (larp: the loader in its
+   `bin` folder does, see *Other layers*).
 2. ViceHook waits for the layer to map the game (the largest module whose debug record names
-   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*`), then scans its
+   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*` / `larp-image-*`), then scans its
    exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
    `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame
