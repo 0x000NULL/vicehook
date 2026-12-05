@@ -96,6 +96,7 @@ struct Sdl {
     const char* (__cdecl* name)(void*);
     int16_t (__cdecl* axis)(void*, int);
     void (__cdecl* release)(void*);  // SDL_free
+    uint32_t (__cdecl* wasInit)(uint32_t);
     SdlButtonFn button;  // the original SDL_GetGamepadButton (its trampoline once hooked)
 } g_sdl;
 bool g_sdlReady;
@@ -124,6 +125,7 @@ void sdlFind(ULONGLONG now) {
     g_sdl.name = reinterpret_cast<decltype(g_sdl.name)>(get("SDL_GetGamepadName"));
     g_sdl.axis = reinterpret_cast<decltype(g_sdl.axis)>(get("SDL_GetGamepadAxis"));
     g_sdl.release = reinterpret_cast<decltype(g_sdl.release)>(get("SDL_free"));
+    g_sdl.wasInit = reinterpret_cast<decltype(g_sdl.wasInit)>(get("SDL_WasInit"));
     void* button = get("SDL_GetGamepadButton");
     if (!g_sdl.gamepads || !g_sdl.open || !g_sdl.close || !g_sdl.connected || !g_sdl.axis || !g_sdl.release || !button) {
         vhLog("input: SDL3.dll is loaded but lacks the gamepad functions: not read");
@@ -137,8 +139,20 @@ void sdlFind(ULONGLONG now) {
           hooked ? "" : " (SDL_GetGamepadButton not hooked: those pads cannot be blocked)");
 }
 
+// SDL's gamepad part is up. When the layer shuts it down (SDL_Quit, on the way out) SDL frees every gamepad,
+// ours included: they are forgotten, never touched again.
+constexpr uint32_t kSdlInitGamepad = 0x2000;
+bool sdlUp() {
+    if (!g_sdlReady) return false;
+    if (g_sdl.wasInit && !(g_sdl.wasInit(kSdlInitGamepad) & kSdlInitGamepad)) {
+        g_sdlCount = 0;
+        return false;
+    }
+    return true;
+}
+
 void sdlScan(ULONGLONG now) {
-    if (!g_sdlReady || now < g_sdlScan) return;
+    if (now < g_sdlScan) return;
     g_sdlScan = now + 2000;
     for (int i = 0; i < g_sdlCount;) {  // drop the ones unplugged
         if (g_sdl.connected(g_sdlPads[i])) { i++; continue; }
@@ -206,6 +220,7 @@ void pollPads() {
             else merge(g_padState[i].Gamepad);
         }
     sdlFind(now);
+    if (!sdlUp()) return;
     sdlScan(now);
     for (int i = 0; i < g_sdlCount; i++) {
         void* p = g_sdlPads[i];
