@@ -1,4 +1,4 @@
-// ViceHook core: finds the GTA VI image VIctory mapped, binds natives by their
+// ViceHook core: finds the GTA VI image VIctory or darner mapped, binds natives by their
 // own ids, runs plugin scripts on the game's script update thread, and loads
 // the .asi plugins beside this DLL.
 #define VICEHOOK_BUILDING
@@ -102,8 +102,12 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
     return reinterpret_cast<IMAGE_NT_HEADERS64*>(base + dos->e_lfanew);
 }
 
-// VIctory maps the title and the DLLs it ships (Bink, XCurl, ...) each as
-// victory-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest.
+// The layer maps the title and the DLLs it ships (Bink, XCurl, ...) through the Windows loader, each as
+// <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory names them
+// victory-image-*, darner (a VIctory fork) darner-image-*.
+const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-"};
+const wchar_t* g_layer = L"";  // the prefix the game image was found under, for the log
+
 uint8_t* findGameImage() {
     HMODULE mods[1024];
     DWORD need = 0;
@@ -113,9 +117,12 @@ uint8_t* findGameImage() {
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
         wchar_t name[MAX_PATH];
         if (!GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH)) continue;
-        if (_wcsnicmp(name, L"victory-image-", 14) != 0) continue;
+        const wchar_t* layer = nullptr;
+        for (const wchar_t* p : kImagePrefixes)
+            if (_wcsnicmp(name, p, wcslen(p)) == 0) layer = p;
+        if (!layer) continue;
         DWORD size = ntOf(reinterpret_cast<uint8_t*>(mods[i]))->OptionalHeader.SizeOfImage;
-        if (size > bestSize) best = reinterpret_cast<uint8_t*>(mods[i]), bestSize = size;
+        if (size > bestSize) best = reinterpret_cast<uint8_t*>(mods[i]), bestSize = size, g_layer = layer;
     }
     return bestSize >= (64u << 20) ? best : nullptr;  // under 64 MB: only the title's DLLs so far
 }
@@ -574,11 +581,11 @@ void reloadPlugins() {
 
 DWORD WINAPI start(void*) {
     for (int i = 0; !(g_base = findGameImage()); i++) {
-        if (i == 6000) { vhLog("no VIctory game image after 10 minutes: ViceHook stays off"); return 0; }
+        if (i == 6000) { vhLog("no game image (victory-image-* or darner-image-*) after 10 minutes: ViceHook stays off"); return 0; }
         Sleep(100);
     }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
-    vhLog("game image at %p, build %u%s", g_base, g_build,
+    vhLog("game image at %p (%ls*), build %u%s", g_base, g_layer, g_build,
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
     vhLog("natives bound: %zu", scanNatives());
     indexTable();

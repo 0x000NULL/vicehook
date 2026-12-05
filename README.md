@@ -34,6 +34,10 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
 look there first if something doesn't work.
 
+**darner** (a VIctory fork) works the same way: it loads every DLL in `%LOCALAPPDATA%\darner\mods`
+(or `DARNER_HOME\mods`), so copy the same files there. ViceHook finds the game under either
+(`victory-image-*` or `darner-image-*`) and says which in `ViceHook.log`. darner uses F1 for its own settings menu.
+
 ## ViceMenu
 
 | Keyboard | Xbox pad | |
@@ -213,8 +217,10 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 ## How it works
 
 1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
-2. ViceHook waits for VIctory to map the game (`victory-image-*.dll`, the largest one), then
-   scans its exception table for native handlers and reads each one's id.
+2. ViceHook waits for the layer to map the game (`victory-image-*.dll` under VIctory,
+   `darner-image-*.dll` under darner; the largest one), then scans its exception table for native
+   handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
+   `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame
    (about 100,000 call sites in 722 programs), and once per game frame (`GET_FRAME_COUNT`
    changes) ticks the plugin scripts there: on the game's update path, with a game script thread
