@@ -46,6 +46,7 @@ names the module, and `ViceHook.log` says which module it found.
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
 | larp (listed as CNF) | `mods` in larp's folder, plus the loader in `bin` (below) | yes |
+| GIMZZY's larp build (a fork of larp) | the same as larp | yes |
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
