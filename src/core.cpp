@@ -103,10 +103,34 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
 }
 
 // The layer maps the title and the DLLs it ships (Bink, XCurl, ...) through the Windows loader, each as
-// <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory names them
-// victory-image-*, darner (a VIctory fork) darner-image-*.
+// <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory and its forks
+// (foxhound, ...) name them victory-image-*, darner darner-image-*. Layers rename them, so the game is
+// also known by content: its CodeView record names game_scarlett_master.pdb.
 const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-"};
-const wchar_t* g_layer = L"";  // the prefix the game image was found under, for the log
+wchar_t g_imageName[MAX_PATH] = L"";  // the module the game image was found as, for the log
+
+bool namesGamePdb(uint8_t* base) {
+    constexpr char kPdb[] = "game_scarlett_master.pdb";
+    __try {
+        auto nt = ntOf(base);
+        DWORD imageSize = nt->OptionalHeader.SizeOfImage;
+        auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+        if (!dir.VirtualAddress || uint64_t(dir.VirtualAddress) + dir.Size > imageSize) return false;
+        auto entry = reinterpret_cast<IMAGE_DEBUG_DIRECTORY*>(base + dir.VirtualAddress);
+        for (DWORD i = 0; i < dir.Size / sizeof(IMAGE_DEBUG_DIRECTORY); i++, entry++) {
+            // RSDS record: "RSDS", GUID, age, then the PDB path (NUL-terminated)
+            DWORD rva = entry->AddressOfRawData, n = entry->SizeOfData;
+            if (entry->Type != IMAGE_DEBUG_TYPE_CODEVIEW || !rva || n <= 24 || uint64_t(rva) + n > imageSize ||
+                memcmp(base + rva, "RSDS", 4) != 0)
+                continue;
+            auto path = reinterpret_cast<const char*>(base + rva + 24);
+            size_t len = strnlen(path, n - 24);
+            if (len >= sizeof(kPdb) - 1 && _stricmp(path + len - (sizeof(kPdb) - 1), kPdb) == 0) return true;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
 
 uint8_t* findGameImage() {
     HMODULE mods[1024];
@@ -115,14 +139,14 @@ uint8_t* findGameImage() {
     uint8_t* best = nullptr;
     DWORD bestSize = 0;
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
+        auto base = reinterpret_cast<uint8_t*>(mods[i]);
         wchar_t name[MAX_PATH];
         if (!GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH)) continue;
-        const wchar_t* layer = nullptr;
-        for (const wchar_t* p : kImagePrefixes)
-            if (_wcsnicmp(name, p, wcslen(p)) == 0) layer = p;
-        if (!layer) continue;
-        DWORD size = ntOf(reinterpret_cast<uint8_t*>(mods[i]))->OptionalHeader.SizeOfImage;
-        if (size > bestSize) best = reinterpret_cast<uint8_t*>(mods[i]), bestSize = size, g_layer = layer;
+        bool known = namesGamePdb(base);
+        for (const wchar_t* p : kImagePrefixes) known = known || _wcsnicmp(name, p, wcslen(p)) == 0;
+        if (!known) continue;
+        DWORD size = ntOf(base)->OptionalHeader.SizeOfImage;
+        if (size > bestSize) best = base, bestSize = size, wcscpy_s(g_imageName, name);
     }
     return bestSize >= (64u << 20) ? best : nullptr;  // under 64 MB: only the title's DLLs so far
 }
@@ -581,11 +605,15 @@ void reloadPlugins() {
 
 DWORD WINAPI start(void*) {
     for (int i = 0; !(g_base = findGameImage()); i++) {
-        if (i == 6000) { vhLog("no game image (victory-image-* or darner-image-*) after 10 minutes: ViceHook stays off"); return 0; }
+        if (i == 6000) {
+            vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-*) "
+                  "after 10 minutes: ViceHook stays off");
+            return 0;
+        }
         Sleep(100);
     }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
-    vhLog("game image at %p (%ls*), build %u%s", g_base, g_layer, g_build,
+    vhLog("game image at %p (%ls), build %u%s", g_base, g_imageName, g_build,
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
     vhLog("natives bound: %zu", scanNatives());
     indexTable();

@@ -34,9 +34,21 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
 look there first if something doesn't work.
 
-**darner** (a VIctory fork) works the same way: it loads every DLL in `%LOCALAPPDATA%\darner\mods`
-(or `DARNER_HOME\mods`), so copy the same files there. ViceHook finds the game under either
-(`victory-image-*` or `darner-image-*`) and says which in `ViceHook.log`. darner uses F1 for its own settings menu.
+### Other layers
+
+Layers built on VIctory work the same way: copy the same files into that layer's `mods` folder.
+ViceHook finds the game by its own debug record (`game_scarlett_master.pdb`), whatever the layer
+names the module, and `ViceHook.log` says which module it found.
+
+| Layer | Mods folder | Tested |
+|---|---|---|
+| VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
+| foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
+| darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+
+Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
+directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
+there. The keyboard works. darner uses F1 for its own settings menu.
 
 ## ViceMenu
 
@@ -217,9 +229,9 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 ## How it works
 
 1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
-2. ViceHook waits for the layer to map the game (`victory-image-*.dll` under VIctory,
-   `darner-image-*.dll` under darner; the largest one), then scans its exception table for native
-   handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
+2. ViceHook waits for the layer to map the game (the largest module whose debug record names
+   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*`), then scans its
+   exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
    `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame
    (about 100,000 call sites in 722 programs), and once per game frame (`GET_FRAME_COUNT`
