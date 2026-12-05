@@ -62,8 +62,9 @@ larp's program imports that DLL, and Windows takes the copy beside the program f
 
 The loader hands every XInput call on to the system's `xinput1_4.dll` unchanged, loads
 `mods\ViceHook.dll`, and writes one line to `mods\ViceHookLoader.log`. Without a `ViceHook.dll` in `mods`
-it does nothing else; delete it from `bin` to undo. larp reads controllers through SDL, not XInput, so
-`blockGameInput` can't keep a pad from also reaching the game there. larp uses F9 and F10 itself.
+it does nothing else; delete it from `bin` to undo. larp reads controllers through SDL 3, not XInput, and
+ViceHook reads the same SDL gamepads (PlayStation pads included), so pad buttons reach plugins and
+`blockGameInput` keeps them from the game as with XInput pads. larp uses F9 and F10 itself.
 
 ## ViceMenu
 
@@ -189,8 +190,9 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); Xbox pad buttons arrive as `VK_GAMEPAD_*` |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
