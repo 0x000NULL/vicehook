@@ -45,10 +45,25 @@ names the module, and `ViceHook.log` says which module it found.
 | VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+| larp (listed as CNF) | `mods` in larp's folder, plus the loader in `bin` (below) | no |
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
 there. The keyboard works. darner uses F1 for its own settings menu.
+
+**larp** maps the game the same way (`larp-image-*`) but loads no mods folder, so ViceHook ships a
+small loader for it: `xinput1_4.dll` (from `bin\larp` in the release, or the `ViceHookLoader` target).
+larp's program imports that DLL, and Windows takes the copy beside the program first:
+
+1. Copy `xinput1_4.dll` into larp's `bin` folder, beside `larp.exe`.
+2. Make a `mods` folder in larp's own folder (beside `bin`, `series-x.cmd` and `options.ini`) and copy
+   `ViceHook.dll` and your `.asi` plugins into it.
+3. Start the game with `series-x.cmd` as usual.
+
+The loader hands every XInput call on to the system's `xinput1_4.dll` unchanged, loads
+`mods\ViceHook.dll`, and writes one line to `mods\ViceHookLoader.log`. Without a `ViceHook.dll` in `mods`
+it does nothing else; delete it from `bin` to undo. larp reads controllers through SDL, not XInput, so
+`blockGameInput` can't keep a pad from also reaching the game there. larp uses F9 and F10 itself.
 
 ## ViceMenu
 
@@ -228,9 +243,10 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 
 ## How it works
 
-1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
+1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts (larp: the loader in its
+   `bin` folder does, see *Other layers*).
 2. ViceHook waits for the layer to map the game (the largest module whose debug record names
-   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*`), then scans its
+   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*` / `larp-image-*`), then scans its
    exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
    `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame

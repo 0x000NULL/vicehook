@@ -1,4 +1,4 @@
-// ViceHook core: finds the GTA VI image VIctory or darner mapped, binds natives by their
+// ViceHook core: finds the GTA VI image VIctory, darner or larp mapped, binds natives by their
 // own ids, runs plugin scripts on the game's script update thread, and loads
 // the .asi plugins beside this DLL.
 #define VICEHOOK_BUILDING
@@ -104,9 +104,9 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
 
 // The layer maps the title and the DLLs it ships (Bink, XCurl, ...) through the Windows loader, each as
 // <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory and its forks
-// (foxhound, ...) name them victory-image-*, darner darner-image-*. Layers rename them, so the game is
-// also known by content: its CodeView record names game_scarlett_master.pdb.
-const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-"};
+// (foxhound, ...) name them victory-image-*, darner darner-image-*, larp (CNF) larp-image-*. Layers rename
+// them, so the game is also known by content: its CodeView record names game_scarlett_master.pdb.
+const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-", L"larp-image-"};
 wchar_t g_imageName[MAX_PATH] = L"";  // the module the game image was found as, for the log
 
 bool namesGamePdb(uint8_t* base) {
@@ -606,7 +606,7 @@ void reloadPlugins() {
 DWORD WINAPI start(void*) {
     for (int i = 0; !(g_base = findGameImage()); i++) {
         if (i == 6000) {
-            vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-*) "
+            vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-* / larp-image-*) "
                   "after 10 minutes: ViceHook stays off");
             return 0;
         }
