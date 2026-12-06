@@ -386,6 +386,15 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
     }
 }
 
+// Wine's d2d1 makes a DC render target on a Direct3D 10.1 device, which Wine's d3d10core gets from dxgi.dll's
+// DXGID3D10CreateDevice. A dxgi.dll without that export (DXVK's, which Wine setups load in place of Wine's own)
+// does not fail the call: Wine aborts the whole process at it. So look before asking Direct2D.
+bool dxgiCanMakeD3D10Device() {
+    HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
+    if (!dxgi) dxgi = LoadLibraryW(L"dxgi.dll");  // kept loaded: the game loads it anyway
+    return dxgi && GetProcAddress(dxgi, "DXGID3D10CreateDevice");
+}
+
 DWORD WINAPI overlayThread(void*) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
@@ -407,16 +416,19 @@ DWORD WINAPI overlayThread(void*) {
     auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
                                               D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
     ID2D1DCRenderTarget* rt = nullptr;
-    if (!soft && FAILED(d2d->CreateDCRenderTarget(&props, &rt))) {
+    const bool noD3D10 = !soft && !dxgiCanMakeD3D10Device();
+    if (!soft && !noD3D10 && FAILED(d2d->CreateDCRenderTarget(&props, &rt))) {
         props.type = D2D1_RENDER_TARGET_TYPE_DEFAULT;
         rt = nullptr;
     }
-    if (!soft && !rt && FAILED(d2d->CreateDCRenderTarget(&props, &rt))) rt = nullptr;
+    if (!soft && !noD3D10 && !rt && FAILED(d2d->CreateDCRenderTarget(&props, &rt))) rt = nullptr;
     if (rt) {
         rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     } else {
         soft = true;
-        vhLog("overlay: no Direct2D DC target here (Wine?): drawing in software, text with GDI");
+        vhLog(noD3D10 ? "overlay: dxgi.dll has no DXGID3D10CreateDevice (DXVK's?), which Direct2D's DC target needs: "
+                        "drawing in software, text with GDI"
+                      : "overlay: no Direct2D DC target here (Wine?): drawing in software, text with GDI");
     }
     Soft sw;
 
