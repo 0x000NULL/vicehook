@@ -211,8 +211,12 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 - Headings are radians. Model keys are 64-bit.
 - There is no global array; shared script state lives in module statics.
 - There are no script drawing natives (the UI is data-bound), hence ViceHook's own overlay: a
-  click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
-  it shows; it is hidden while nothing is drawn.
+  click-through layered window over the game, drawn with Direct2D. VIctory and larp run
+  borderless (larp's full screen is a borderless window too), so it shows; it is hidden while
+  nothing is drawn. It covers the window in front (chosen every time, not once at start), in
+  physical pixels on any monitor, and `ViceHook.log` says what it covered, where it went and,
+  when a menu is drawn but can't be seen, why (`overlay: ...` lines). A file named
+  `overlay-legacy-dpi.txt` beside `ViceHook.dll` turns the per-monitor DPI handling off.
 
 Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones
