@@ -29,17 +29,23 @@ Both are plain natives (no task), and a plugin can call them directly. Our model
 
 ### Giving cash: not solved
 
-- **`VI_GIVE_ITEM_TO_PED_ASYNC` (`0xF6B90B9A3B4F8493`) doesn't work for cash.** We sent `0x7C407083` with
-  quantity 250000. The scripts' 48-byte give request has the item key at `+0x10`, the quantity at `+0x18`,
-  the ammo at `+0x1C` (-1) and the reason at `+0x24` (`0xE4DF46D5`, "default"); see `shared.ysc.cs`
-  func_078366. It was called from a script context (larp's give wrapper, the same path VI Menu uses for
-  weapons). The task completed, but the balance read back unchanged ($9 → $9). It failed the same way
-  for 5000 and 50000. Either cash doesn't go through this give, or the request needs fields we haven't
-  found.
+- **`VI_GIVE_ITEM_TO_PED_ASYNC` (`0xF6B90B9A3B4F8493`) gives weapons only, so it can't give cash.**
+  The request check (`0x192DA80`) looks the item up with `0x81790` and gives up if the item isn't found
+  there. `IS_WEAPON_VALID` goes through the same lookup (`0x4A8BA90` → `0x1D3ED50` → `0x81790`), and every
+  item the scripts give this way is a weapon. In game, our call with `currency_cash` ended at once
+  (task status 5, against 3 for a weapon give) and the balance stayed the same ($9 → $9). This comes from
+  reading the disassembly. We haven't yet logged `IS_WEAPON_VALID(0x7C407083)` returning false.
+- **Give request layout (correction of our own earlier mistake):** the scripts' 48-byte request has the
+  item key at `+0x10`, a **mode** at `+0x18` (0-4, where 1 = "exactly this amount") and the **amount** at
+  `+0x1C`; `shared.ysc.cs:2051250` gives 100 of an item this way. The reason is at `+0x24`
+  (`0xE4DF46D5`, "default").
+- **The only other candidate native** (`0x7145869C...`) moves an existing item between inventories. It
+  doesn't create cash.
 - **The story cheat (`playercash`, +$250,000)** adds the money with a script transaction on the live cheat
   object: `0xCB466D0841607AEC.ysc.cs` func_040FF1, around line 138553. We found no native for that step.
-  Triggering the cheat from the plugin didn't change the balance in our test, and we didn't establish
-  why.
+  Nothing global holds the cheat object. The approach we're trying next is to take the object from the
+  game's own call into the cheat's LB/RB handler, then run func_040FF1(cheat, 1) on that script thread.
+  This is untested.
 
 If ViceHook finds the call that the shops, ATMs or mission payouts use to add cash, that would answer it.
 
