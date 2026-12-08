@@ -1,6 +1,6 @@
 # Money, vehicle looks, run speed and jumping: research notes
 
-Status (2026-12-07): **notes only, no code.** README lists these as "Not possible yet": money and
+Status (2026-12-08): **notes only, no code.** Money now works for us (section 1). README lists these as "Not possible yet": money and
 vehicle colours. Fast run and super jump do work in ViceHook. These are findings from
 [VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://github.com/larpcity/larp)
 emulator. They're offered here in case they save you some digging.
@@ -27,7 +27,7 @@ cash = _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, 1)      
 Both are plain natives (no task), and a plugin can call them directly. Our model was
 `0x104917EF7263458D.ysc.cs` around line 12460, which reads a literal item key the same way.
 
-### Giving cash: not solved
+### Giving cash: works by running the cheat's own code (in game, larp)
 
 - **`VI_GIVE_ITEM_TO_PED_ASYNC` (`0xF6B90B9A3B4F8493`) gives weapons only, so it can't give cash.**
   The request check (`0x192DA80`) looks the item up with `0x81790` and gives up if the item isn't found
@@ -43,11 +43,19 @@ Both are plain natives (no task), and a plugin can call them directly. Our model
   doesn't create cash.
 - **The story cheat (`playercash`, +$250,000)** adds the money with a script transaction on the live cheat
   object: `0xCB466D0841607AEC.ysc.cs` func_040FF1, around line 138553. We found no native for that step.
-  Nothing global holds the cheat object. The approach we're trying next is to take the object from the
-  game's own call into the cheat's LB/RB handler, then run func_040FF1(cheat, 1) on that script thread.
-  This is untested.
+  **Running that body works.** Nothing global holds the cheat object, so larp waits for the engine's own
+  call into one of the cheat program's (`0xC3607FD5`) LB/RB menu-tab handlers: func_0974F2 while the
+  cheat entry is off, func_040ADF once it's on. Both are delegates bound to the cheat object, which is
+  their first argument. When that outermost call returns, larp runs `func_040FF1(cheat, 1)` on the same
+  script thread, with the program's heap 2. The plugin presses LB+RB just before asking.
 
-If ViceHook finds the call that the shops, ATMs or mission payouts use to add cash, that would answer it.
+  In game on 2026-12-08 the body returned true and the balance went **$9 → $20,000**. It added only
+  $19,991 of the $250,000. The transaction seems capped by the free room in the carried-cash container:
+  the HUD's second counter (house icon) stayed at $0. We didn't establish whether that second container
+  can take cash this way.
+
+  On our side this is a larp change: a new script call, `0xFFFFFF09`, not published yet. A ViceHook version would need the same two things: a script thread to run on, and the
+  cheat object.
 
 ## 2. Vehicle colours and looks
 
