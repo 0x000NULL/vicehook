@@ -68,15 +68,20 @@ bool hook(void* target, void* detour, F* original) {
 }
 
 // ---------------------------------------------------------------------------
-// SDL 3, when the layer has it loaded (larp: bin\SDL3.dll). ViceHook opens the
-// gamepads the layer sees: SDL_OpenGamepad on one the layer already opened
-// returns the same gamepad (reference counted), and the layer's own
-// SDL_UpdateGamepads keeps its state current. SDL locks its joysticks around
-// each call, so reading from the script thread is safe.
+// SDL 3, when the layer has it loaded (larp and its forks, Nerr: bin\SDL3.dll).
+// ViceHook makes no SDL calls of its own. Every SDL gamepad call takes SDL's
+// joystick lock, and the layer's input thread can hold that lock for a long
+// time: under Nerr, while a Bluetooth DualSense dropped ("read failed"), a read
+// from the script thread waited on it, the game's frame waited on the script
+// thread, and the title's watchdog ended the game 20 s later. So ViceHook hooks
+// the two functions the layer reads its pads with, SDL_GetGamepadButton and
+// SDL_GetGamepadAxis, keeps what the layer read, and plugins get each pad as the
+// layer last saw it. A pad the layer stops reading (unplugged, SDL shut down) is
+// left out after kSdlStaleMs. Without SDL3.dll (VIctory, darner) none of this runs.
 // ---------------------------------------------------------------------------
 enum : int { kSdlSouth, kSdlEast, kSdlWest, kSdlNorth, kSdlBack, kSdlGuide, kSdlStart, kSdlLeftStick,
              kSdlRightStick, kSdlLeftShoulder, kSdlRightShoulder, kSdlUp, kSdlDown, kSdlLeft, kSdlRight };
-enum : int { kSdlLeftX, kSdlLeftY, kSdlRightX, kSdlRightY, kSdlLeftTrigger, kSdlRightTrigger };
+enum : int { kSdlLeftX, kSdlLeftY, kSdlRightX, kSdlRightY, kSdlLeftTrigger, kSdlRightTrigger, kSdlAxes };
 const struct { int sdl; WORD bit; } kSdlButtons[] = {
     {kSdlSouth, XINPUT_GAMEPAD_A},       {kSdlEast, XINPUT_GAMEPAD_B},
     {kSdlWest, XINPUT_GAMEPAD_X},        {kSdlNorth, XINPUT_GAMEPAD_Y},
@@ -88,94 +93,89 @@ const struct { int sdl; WORD bit; } kSdlButtons[] = {
 };
 
 using SdlButtonFn = bool(__cdecl*)(void*, int);
-struct Sdl {
-    uint32_t* (__cdecl* gamepads)(int*);  // SDL_GetGamepads: ids, freed with SDL_free
-    void* (__cdecl* open)(uint32_t);
-    void (__cdecl* close)(void*);
-    bool (__cdecl* connected)(void*);
-    const char* (__cdecl* name)(void*);
-    int16_t (__cdecl* axis)(void*, int);
-    void (__cdecl* release)(void*);  // SDL_free
-    uint32_t (__cdecl* wasInit)(uint32_t);
-    SdlButtonFn button;  // the original SDL_GetGamepadButton (its trampoline once hooked)
-} g_sdl;
+using SdlAxisFn = int16_t(__cdecl*)(void*, int);
+SdlButtonFn g_sdlButton;  // the originals' trampolines, called only from the detours (the layer's threads)
+SdlAxisFn g_sdlAxis;
 bool g_sdlReady;
-ULONGLONG g_sdlLook, g_sdlScan;  // next look for SDL3.dll / at its gamepad list
+ULONGLONG g_sdlLook;  // next look for SDL3.dll
+
+// What the layer last read from each of its pads. Written by the layer's threads (in the detours), read by the
+// script thread: atomics only, no lock, so neither side can ever wait on the other.
 constexpr int kSdlMax = 8;
-void* g_sdlPads[kSdlMax];
-uint32_t g_sdlIds[kSdlMax];
-int g_sdlCount;
+constexpr ULONGLONG kSdlStaleMs = 1000;    // not read for this long: left out
+constexpr ULONGLONG kSdlReuseMs = 5000;    // not read for this long: the slot can take another pad
+struct SdlSeen {
+    std::atomic<void*> pad;
+    std::atomic<uint32_t> buttons;  // bit b: SDL button b down
+    std::atomic<int16_t> axes[kSdlAxes];
+    std::atomic<ULONGLONG> at;  // GetTickCount64 of the layer's last read
+};
+SdlSeen g_sdlSeen[kSdlMax];  // static storage: all zero at start
+bool g_sdlLive[kSdlMax];     // script thread only: for the log
+
+SdlSeen* sdlSlot(void* pad, ULONGLONG now) {
+    if (!pad) return nullptr;
+    for (auto& s : g_sdlSeen)
+        if (s.pad.load(std::memory_order_relaxed) == pad) return &s;
+    for (auto& s : g_sdlSeen) {  // a new pad: an empty slot, or one no pad was read through for a while
+        void* old = s.pad.load(std::memory_order_relaxed);
+        ULONGLONG at = s.at.load(std::memory_order_relaxed);
+        if (old && (at >= now || now - at < kSdlReuseMs)) continue;
+        if (!s.pad.compare_exchange_strong(old, pad)) continue;
+        s.buttons.store(0, std::memory_order_relaxed);
+        for (auto& a : s.axes) a.store(0, std::memory_order_relaxed);
+        return &s;
+    }
+    return nullptr;  // more than kSdlMax pads: the rest still reach the game, just not plugins
+}
 
 bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b <= kSdlRight); }
+
 bool __cdecl hkSdlButton(void* pad, int b) {
-    bool down = g_sdl.button(pad, b);
+    bool down = g_sdlButton(pad, b);
+    if (b >= 0 && b < 32) {
+        ULONGLONG now = GetTickCount64();
+        if (SdlSeen* s = sdlSlot(pad, now)) {
+            if (down) s->buttons.fetch_or(1u << b, std::memory_order_relaxed);
+            else s->buttons.fetch_and(~(1u << b), std::memory_order_relaxed);
+            s->at.store(now, std::memory_order_relaxed);
+        }
+    }
     return down && sdlNav(b) && blocked(VH_BLOCK_PAD_NAV) ? false : down;
 }
 
+int16_t __cdecl hkSdlAxis(void* pad, int a) {
+    int16_t v = g_sdlAxis(pad, a);
+    if (a >= 0 && a < kSdlAxes) {
+        ULONGLONG now = GetTickCount64();
+        if (SdlSeen* s = sdlSlot(pad, now)) {
+            s->axes[a].store(v, std::memory_order_relaxed);
+            s->at.store(now, std::memory_order_relaxed);
+        }
+    }
+    return v;
+}
+
+// Looks for SDL3.dll and hooks it; no SDL function is called.
 void sdlFind(ULONGLONG now) {
     if (g_sdlReady || now < g_sdlLook) return;
     g_sdlLook = now + 2000;
     HMODULE m = GetModuleHandleW(L"SDL3.dll");
     if (!m) return;
-    auto get = [m](const char* n) { return reinterpret_cast<void*>(GetProcAddress(m, n)); };
-    g_sdl.gamepads = reinterpret_cast<decltype(g_sdl.gamepads)>(get("SDL_GetGamepads"));
-    g_sdl.open = reinterpret_cast<decltype(g_sdl.open)>(get("SDL_OpenGamepad"));
-    g_sdl.close = reinterpret_cast<decltype(g_sdl.close)>(get("SDL_CloseGamepad"));
-    g_sdl.connected = reinterpret_cast<decltype(g_sdl.connected)>(get("SDL_GamepadConnected"));
-    g_sdl.name = reinterpret_cast<decltype(g_sdl.name)>(get("SDL_GetGamepadName"));
-    g_sdl.axis = reinterpret_cast<decltype(g_sdl.axis)>(get("SDL_GetGamepadAxis"));
-    g_sdl.release = reinterpret_cast<decltype(g_sdl.release)>(get("SDL_free"));
-    g_sdl.wasInit = reinterpret_cast<decltype(g_sdl.wasInit)>(get("SDL_WasInit"));
-    void* button = get("SDL_GetGamepadButton");
-    if (!g_sdl.gamepads || !g_sdl.open || !g_sdl.close || !g_sdl.connected || !g_sdl.axis || !g_sdl.release || !button) {
-        vhLog("input: SDL3.dll is loaded but lacks the gamepad functions: not read");
-        g_sdlLook = ~0ull;
+    g_sdlReady = true;
+    void* button = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadButton"));
+    void* axis = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    if (!button) {
+        vhLog("input: SDL3.dll is loaded but lacks SDL_GetGamepadButton: its pads are not read");
         return;
     }
-    bool hooked = hook(button, reinterpret_cast<void*>(&hkSdlButton), &g_sdl.button);
-    if (!hooked) g_sdl.button = reinterpret_cast<SdlButtonFn>(button);
-    g_sdlReady = true;
-    vhLog("input: SDL 3 loaded by the layer: its gamepads are read too%s",
-          hooked ? "" : " (SDL_GetGamepadButton not hooked: those pads cannot be blocked)");
-}
-
-// SDL's gamepad part is up. When the layer shuts it down (SDL_Quit, on the way out) SDL frees every gamepad,
-// ours included: they are forgotten, never touched again.
-constexpr uint32_t kSdlInitGamepad = 0x2000;
-bool sdlUp() {
-    if (!g_sdlReady) return false;
-    if (g_sdl.wasInit && !(g_sdl.wasInit(kSdlInitGamepad) & kSdlInitGamepad)) {
-        g_sdlCount = 0;
-        return false;
+    if (!hook(button, reinterpret_cast<void*>(&hkSdlButton), &g_sdlButton)) {
+        vhLog("input: SDL_GetGamepadButton not hooked: the layer's SDL pads are not read and cannot be blocked");
+        return;
     }
-    return true;
-}
-
-void sdlScan(ULONGLONG now) {
-    if (now < g_sdlScan) return;
-    g_sdlScan = now + 2000;
-    for (int i = 0; i < g_sdlCount;) {  // drop the ones unplugged
-        if (g_sdl.connected(g_sdlPads[i])) { i++; continue; }
-        vhLog("input: SDL gamepad %u gone", g_sdlIds[i]);
-        g_sdl.close(g_sdlPads[i]);
-        g_sdlPads[i] = g_sdlPads[--g_sdlCount];
-        g_sdlIds[i] = g_sdlIds[g_sdlCount];
-    }
-    int n = 0;
-    uint32_t* ids = g_sdl.gamepads(&n);
-    if (!ids) return;  // SDL's gamepad part not started yet
-    for (int k = 0; k < n && g_sdlCount < kSdlMax; k++) {
-        bool have = false;
-        for (int i = 0; i < g_sdlCount; i++) have = have || g_sdlIds[i] == ids[k];
-        if (have) continue;
-        if (void* p = g_sdl.open(ids[k])) {
-            g_sdlIds[g_sdlCount] = ids[k];
-            g_sdlPads[g_sdlCount++] = p;
-            const char* name = g_sdl.name ? g_sdl.name(p) : nullptr;
-            vhLog("input: SDL gamepad %u: %s", ids[k], name ? name : "(no name)");
-        }
-    }
-    g_sdl.release(ids);
+    bool sticks = axis && hook(axis, reinterpret_cast<void*>(&hkSdlAxis), &g_sdlAxis);
+    vhLog("input: SDL 3 loaded by the layer: the pads it reads are read too, from its own reads%s",
+          sticks ? "" : " (SDL_GetGamepadAxis not hooked: no sticks or triggers from them)");
 }
 
 SHORT flipY(int16_t v) { return static_cast<SHORT>(v == -32768 ? 32767 : -v); }  // SDL: down positive; XInput: up
@@ -220,19 +220,25 @@ void pollPads() {
             else merge(g_padState[i].Gamepad);
         }
     sdlFind(now);
-    if (!sdlUp()) return;
-    sdlScan(now);
-    for (int i = 0; i < g_sdlCount; i++) {
-        void* p = g_sdlPads[i];
+    for (int i = 0; i < kSdlMax; i++) {
+        SdlSeen& s = g_sdlSeen[i];
+        ULONGLONG at = s.at.load(std::memory_order_relaxed);
+        bool live = s.pad.load(std::memory_order_relaxed) && (at >= now || now - at < kSdlStaleMs);
+        if (live != g_sdlLive[i]) {
+            g_sdlLive[i] = live;
+            vhLog(live ? "input: SDL pad %d: the layer reads it" : "input: SDL pad %d: the layer stopped reading it", i + 1);
+        }
+        if (!live) continue;
+        uint32_t bits = s.buttons.load(std::memory_order_relaxed);
         XINPUT_GAMEPAD g{};
         for (auto& b : kSdlButtons)
-            if (g_sdl.button(p, b.sdl)) g.wButtons |= b.bit;
-        g.sThumbLX = g_sdl.axis(p, kSdlLeftX);
-        g.sThumbLY = flipY(g_sdl.axis(p, kSdlLeftY));
-        g.sThumbRX = g_sdl.axis(p, kSdlRightX);
-        g.sThumbRY = flipY(g_sdl.axis(p, kSdlRightY));
-        g.bLeftTrigger = trigger(g_sdl.axis(p, kSdlLeftTrigger));
-        g.bRightTrigger = trigger(g_sdl.axis(p, kSdlRightTrigger));
+            if (bits & (1u << b.sdl)) g.wButtons |= b.bit;
+        g.sThumbLX = s.axes[kSdlLeftX].load(std::memory_order_relaxed);
+        g.sThumbLY = flipY(s.axes[kSdlLeftY].load(std::memory_order_relaxed));
+        g.sThumbRX = s.axes[kSdlRightX].load(std::memory_order_relaxed);
+        g.sThumbRY = flipY(s.axes[kSdlRightY].load(std::memory_order_relaxed));
+        g.bLeftTrigger = trigger(s.axes[kSdlLeftTrigger].load(std::memory_order_relaxed));
+        g.bRightTrigger = trigger(s.axes[kSdlRightTrigger].load(std::memory_order_relaxed));
         merge(g);
     }
 }
