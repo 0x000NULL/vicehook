@@ -54,8 +54,9 @@ VH_API void blockGameInput(uint32_t what);
 // through SDL 3 (larp), the pads it sees, PlayStation pads included. Same layout
 // as XINPUT_GAMEPAD: XINPUT_GAMEPAD_* button bits (A is cross, B circle), sticks
 // -32768..32767 with up and right positive, triggers 0..255. Never blocked.
-// FALSE, all zero, without a pad. From a script fiber. Newer than ViceHook
-// 0.3.2: a plugin that should also run under older builds looks it up with
+// FALSE, all zero, without a pad. Script thread only (from a script fiber or a
+// keyboard handler): the merged state is kept without a lock. Since ViceHook
+// 0.6.0: a plugin that should also run under older builds looks it up with
 // GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "getPadState").
 typedef struct VhPad {
     WORD buttons;

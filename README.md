@@ -46,9 +46,13 @@ names the module, and `ViceHook.log` says which module it found.
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
 | [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` | yes |
+| GIMZZY's larp build (a fork of larp) | the same as larp | by ACDevkit |
 
 larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
 `ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.
+larp reads controllers through SDL 3, not XInput. Since 0.6.0 ViceHook reads the pads larp reads, from larp's own
+reads (PlayStation pads included), so pad buttons reach ViceMenu and plugins, and the menu keeps the d-pad, A and B
+from the game as with Xbox pads (from ACDevkit's PR #6, tested by them with a DualSense under larp).
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
@@ -66,7 +70,8 @@ there. The keyboard works. darner uses F1 for its own settings menu.
 
 Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad. While
 the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works for
-Xbox pads, which VIctory reads through XInput, but not for PlayStation or other HID pads.
+Xbox pads, which VIctory reads through XInput, and under larp for every pad larp reads through SDL 3, but not for
+PlayStation or other HID pads under VIctory.
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
@@ -270,7 +275,8 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
-| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); Xbox pad buttons arrive as `VK_GAMEPAD_*` |
+| `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
+| `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
@@ -327,7 +333,7 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 
 1. VIctory loads `ViceHook.dll` from its `mods` folder before the game starts.
 2. ViceHook waits for the layer to map the game (the largest module whose debug record names
-   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*`), then scans its
+   `game_scarlett_master.pdb`, or that is named `victory-image-*` / `darner-image-*` / `larp-image-*`), then scans its
    exception table for native handlers and reads each one's id. The game's TLS slot (the layer redirects the game's
    `gs:[0x58]` loads to it) is found the same way it is used, not assumed: it differs between runs.
 3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame

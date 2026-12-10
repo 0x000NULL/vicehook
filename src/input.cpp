@@ -96,8 +96,9 @@ using SdlButtonFn = bool(__cdecl*)(void*, int);
 using SdlAxisFn = int16_t(__cdecl*)(void*, int);
 SdlButtonFn g_sdlButton;  // the originals' trampolines, called only from the detours (the layer's threads)
 SdlAxisFn g_sdlAxis;
-bool g_sdlReady;
-ULONGLONG g_sdlLook;  // next look for SDL3.dll
+HMODULE g_sdlMod;      // the SDL3.dll hooked; another handle (the layer reloaded SDL) is hooked again
+void* g_sdlTarget[2];  // the hooked SDL_GetGamepadButton, SDL_GetGamepadAxis
+ULONGLONG g_sdlLook;   // next look for SDL3.dll
 
 // What the layer last read from each of its pads. Written by the layer's threads (in the detours), read by the
 // script thread: atomics only, no lock, so neither side can ever wait on the other.
@@ -156,15 +157,21 @@ int16_t __cdecl hkSdlAxis(void* pad, int a) {
     return v;
 }
 
-// Looks for SDL3.dll and hooks it; no SDL function is called.
+// Looks for SDL3.dll and hooks it; no SDL function is called. Looked for again every 2 s, so an SDL3.dll the layer
+// loads again later (another handle) is hooked again.
 void sdlFind(ULONGLONG now) {
-    if (g_sdlReady || now < g_sdlLook) return;
+    if (now < g_sdlLook) return;
     g_sdlLook = now + 2000;
     HMODULE m = GetModuleHandleW(L"SDL3.dll");
-    if (!m) return;
-    g_sdlReady = true;
+    if (!m || m == g_sdlMod) return;
+    g_sdlMod = m;
     void* button = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadButton"));
     void* axis = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    // MinHook still holds the old hooks. One at the same address is dropped first (it writes back the original
+    // bytes, which a fresh copy already has); one elsewhere is left alone, as its memory is no longer SDL's.
+    for (int i = 0; i < 2; i++)
+        if (g_sdlTarget[i] && g_sdlTarget[i] == (i ? axis : button)) MH_RemoveHook(g_sdlTarget[i]);
+    g_sdlTarget[0] = g_sdlTarget[1] = nullptr;
     if (!button) {
         vhLog("input: SDL3.dll is loaded but lacks SDL_GetGamepadButton: its pads are not read");
         return;
@@ -173,7 +180,9 @@ void sdlFind(ULONGLONG now) {
         vhLog("input: SDL_GetGamepadButton not hooked: the layer's SDL pads are not read and cannot be blocked");
         return;
     }
+    g_sdlTarget[0] = button;
     bool sticks = axis && hook(axis, reinterpret_cast<void*>(&hkSdlAxis), &g_sdlAxis);
+    if (sticks) g_sdlTarget[1] = axis;
     vhLog("input: SDL 3 loaded by the layer: the pads it reads are read too, from its own reads%s",
           sticks ? "" : " (SDL_GetGamepadAxis not hooked: no sticks or triggers from them)");
 }
