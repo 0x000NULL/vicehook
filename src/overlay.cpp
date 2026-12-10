@@ -71,6 +71,13 @@ std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
 constexpr ULONGLONG kToastMs = 4500, kFadeMs = 400;
 
+// The user's locale for DirectWrite, so text in another script (ViceMenu's zh-CN) takes the user's glyph forms.
+const wchar_t* userLocale() {
+    static wchar_t name[LOCALE_NAME_MAX_LENGTH] = L"";
+    if (!*name && !GetUserDefaultLocaleName(name, LOCALE_NAME_MAX_LENGTH)) wcscpy_s(name, L"en-us");
+    return name;
+}
+
 std::wstring wide(const char* utf8) {
     int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
     std::wstring s(n > 0 ? n - 1 : 0, L'\0');
@@ -162,7 +169,7 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
         IDWriteTextFormat* fmt = nullptr;
         float px = std::max(6.f, it.h * h);
         if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                        DWRITE_FONT_STRETCH_NORMAL, px, L"en-us", &fmt)))
+                                        DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
             continue;
         fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
         fmt->SetTextAlignment(it.align == 1   ? DWRITE_TEXT_ALIGNMENT_CENTER

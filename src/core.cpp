@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000501;  // 0.5.1
+constexpr uint32_t kHookVersion = 0x000600;  // 0.6.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
@@ -539,7 +539,7 @@ size_t loadPlugins() {
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        vhLog("no .asi plugins in the ViceHook folder");
+        vhLog("no .asi plugins in %ls (ViceMenu.asi and other plugins go beside ViceHook.dll)", g_dir.c_str());
         return 0;
     }
     std::wstring copies;
@@ -779,7 +779,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     g_dir = path;
     g_dir.resize(g_dir.find_last_of(L"\\/"));
     g_log = _wfsopen((g_dir + L"\\ViceHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
-    vhLog("ViceHook %d.%d.%d", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF);
+    vhLog("ViceHook %d.%d.%d in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF, g_dir.c_str());
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

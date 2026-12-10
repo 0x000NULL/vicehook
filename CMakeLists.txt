@@ -32,7 +32,8 @@ target_compile_options(ViceHook PRIVATE /W4 /EHa)
 add_library(ViceMenu SHARED menu/menu.cpp)
 target_link_libraries(ViceMenu PRIVATE ViceHook)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
-target_compile_options(ViceMenu PRIVATE /W4 /bigobj)
+target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
+target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
@@ -57,6 +58,10 @@ target_compile_options(reloadtest PRIVATE /EHa)
 add_library(SpawnLab SHARED tests/spawnlab.cpp)
 target_link_libraries(SpawnLab PRIVATE ViceHook)
 set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
+
+# ViceMenu's ini, key names and search (menu/settings.h): build/Release/settingstest.exe
+add_executable(settingstest tests/settingstest.cpp)
+target_compile_options(settingstest PRIVATE /W4)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)

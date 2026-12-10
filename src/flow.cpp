@@ -815,6 +815,26 @@ VH_API BOOL addStoryCash() {
     return e.empty() ? TRUE : FALSE;
 }
 
+// The console's `flow` command for plugins: LINE is what follows "flow" ("" for the status, "active 300", "pass
+// 0x1234ABCD"). The output lines go into OUT ('\n' between them, cut to CAP); returns 1 when no line is an error.
+VH_API int flowRun(const char* line, char* out, int cap) {
+    std::vector<std::string> t{"flow"};
+    std::string cur;
+    for (const char* p = line ? line : ""; ; p++) {
+        if (*p && *p != ' ' && *p != '\t') { cur += *p; continue; }
+        if (!cur.empty()) t.push_back(cur), cur.clear();
+        if (!*p) break;
+    }
+    std::string all;
+    int ok = 1;
+    for (auto& l : flowCommand(t)) {
+        if (!l.second) ok = 0;
+        all += (all.empty() ? "" : "\n") + l.first;
+    }
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", all.c_str());
+    return ok;
+}
+
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";

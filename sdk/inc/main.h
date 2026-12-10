@@ -96,6 +96,11 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // it did not run (unknown game build, no cheat object yet); ViceHook.log says why. Newer than ViceHook 0.4.0: a
 // plugin that should also run under older builds looks it up with GetProcAddress.
 VH_API BOOL addStoryCash();
+// The console's `flow` command (README: "Native console"): LINE is what follows "flow" ("" for the status,
+// "active 300", "pass 0x1234ABCD", "arm 0x1234ABCD"). Its output lines go into OUT, separated by '\n' and cut to
+// CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script
+// fiber). Since ViceHook 0.6.0: look it up with GetProcAddress to also run under older builds.
+VH_API int flowRun(const char* line, char* out, int cap);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
