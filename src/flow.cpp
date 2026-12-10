@@ -3,8 +3,8 @@
 // what a mission does when it ends. Above the runner sits the flow controller, which stops and starts the flow and
 // runs the game's own flow jump (plan a path to target nodes and play it, over many frames). Layouts and offsets are
 // for build 1.0.2.1 only; they come from decoding the script programs (story000_script.rpf) and the VM (notes in
-// gta6-save-editor research/pso: findings/jumpcall.md and jumpruntime.md for the controller), and are partly
-// unverified: "flow" reports before it acts.
+// gta6-save-editor research/pso: findings/jumpcall.md and jumpruntime.md for the controller). Run in game on
+// 2026-12-02 except "flow jump" and "flow arm": "flow" reports before it acts.
 //   flow                    status: program, runner, active node count
 //   flow active [N]         the first N active node ids
 //   flow finished [N]       the first N ids in the flow state's finished dictionary
@@ -13,6 +13,9 @@
 //   flow guid NODE          an active content node's content GUID and, for the chain to chapter 2, its name hash
 //   flow pass NODE [CODE]   deliver content result CODE (default 0) to an active content node, as a mission end does
 //                           (findings/resultcall.md), plus the Discovery bit and stats-bus messages of a pass
+//   flow arm NODE... [code=N]   pass each node (as "flow pass") on the first frame it is active and waiting for its
+//                           result while the runner ticks: before a mission that starts by itself can start
+//   flow arm | flow arm clear   list / drop the armed nodes
 //   flow ctl                the controller: busy byte, IsRunning, the flow API's current context
 //   flow stop | flow start  StopFlow / StartFlow
 //   flow jump NODE [NODE...] [flags=N] [restart=0|1] [timeout=FRAMES]   StopFlow, then the game's jump to those
@@ -163,25 +166,12 @@ uint64_t q64(uint64_t p) { uint64_t v = 0; rd(p, &v, 8); return v; }
 uint32_t q32(uint64_t p) { uint32_t v = 0; rd(p, &v, 4); return v; }
 uint8_t q8(uint64_t p) { uint8_t v = 0; rd(p, &v, 1); return v; }
 
-// The current script thread, as the VM keeps it: game TLS block + 0x1478. The game's TLS slot is not fixed (it was
-// slot 16 once, VIctory moves it); every slot is tried and the one whose thread imports the shared program wins.
-uint64_t libProgram(uint64_t thread, bool strict);
+// The current script thread, as the VM keeps it: game TLS block + 0x1478 (the block from spawn.cpp's slot search).
 uint64_t scriptThread(uint64_t* tls = nullptr) {
-    uint64_t any = 0;
-    __try {
-        auto slots = reinterpret_cast<uint64_t*>(__readgsqword(0x58));
-        for (int i = 0; slots && i < 64; i++) {
-            uint64_t block = slots[i], th = 0;
-            if (!readable(block + 0x1478, 8) || !(th = q64(block + 0x1478)) || !readable(th + 0x20, 8)) continue;
-            if (libProgram(th, true)) {
-                if (tls) *tls = block;
-                return th;
-            }
-            if (!any && i == 16) any = th;
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
-    return any;
+    uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), th = block ? q64(block + 0x1478) : 0;
+    if (!th || !readable(th + 0x20, 8)) return 0;
+    if (tls) *tls = block;
+    return th;
 }
 
 // The shared program, from the thread's root program's imports (24-byte entries: +0 program, +8 name hash).
@@ -623,8 +613,8 @@ std::vector<std::pair<uint32_t, bool>> g_stats;
 
 // "flow pass": the content's own result handler on the node's behaviour, then the Discovery / stats extras. Every
 // check comes first; nothing is changed when one fails.
-// shortcut: nothing tells an idle offer from a started mission (no run-time signal decoded, resultcall.md 7), so a
-// pass on a running mission switches its content off under its script; refuse here once such a signal is decoded.
+// A pass on a running mission would switch its content off under its script; a mission in progress holds the
+// runner (+0x20 = 0), and every caller refuses then.
 void passResult(const Flow& f, uint32_t node, uint64_t code, Lines& out) {
     auto say = [&](const std::string& s, bool ok) {
         out.push_back({s, ok});
@@ -672,9 +662,71 @@ void passResult(const Flow& f, uint32_t node, uint64_t code, Lines& out) {
         d.empty() && s.empty());
 }
 
+// "flow arm": nodes to pass the moment they can be, checked on every frame by flowTick. The flow found when arming
+// is kept (runner, state, the scanned binders and controllers) and re-checked by its headers each frame, so no heap
+// scan runs per frame; the thread is the current one. Not kept across a load: arm again after loading a save.
+struct Armed { uint32_t node; uint64_t code; };
+std::vector<Armed> g_armed;
+Flow g_armFlow;
+
+// The kept flow, still valid for this frame (thread = the current one), or why not.
+std::string armFlowNow() {
+    Flow& f = g_armFlow;
+    if (q32(f.prog + 0x10) != kLib || !is(f.runner, f.rec[0])) return "the runner moved or is gone";
+    f.state = q64(f.runner + 8);
+    if (!is(f.state, f.rec[1])) return "the runner's state no longer checks out";
+    f.thread = scriptThread(&f.tls);
+    return "";
+}
+
+// One frame of "flow arm": passes each armed node that is active, listening, with a subscribed Deferred, while the
+// runner ticks, no jump is watched and the controller is idle; waits otherwise. Runs on the story thread only.
+void armTick() {
+    if (g_armed.empty()) return;
+    auto say = [](const std::string& s) {
+        consolePrint("flow arm: " + s);
+        vhLog("flow arm: %s", s.c_str());
+    };
+    if (g_vmSuspect) return g_armed.clear(), say("an earlier script call faulted: every armed node dropped");
+    if (std::string e = armFlowNow(); !e.empty()) return g_armed.clear(), say(e + ": every armed node dropped");
+    Flow& f = g_armFlow;
+    if (g_jump.on || !f.thread || !libProgram(f.thread, true) || !storyThread(f).empty() ||
+        !q8(f.runner + kRunnerTicking))
+        return;  // not now: try again next frame
+    for (uint64_t c : f.objs[kCtls])
+        if (ctlOk(f.prog, c, f.runner) && q8(c + kCtlBusy)) return;
+    std::vector<Active> act = activeNodes(f);
+    for (auto it = g_armed.begin(); it != g_armed.end();) {
+        uint32_t node = it->node;
+        if (std::none_of(act.begin(), act.end(), [&](const Active& x) { return x.node == node; })) {
+            ++it;
+            continue;
+        }
+        Content c = contentOf(f, node);
+        if (!c.beh || !c.type || it->code > c.type->maxCode) {  // active, but this pass can never be given
+            say("node " + hex(node) + ": " + (c.type ? "code " + std::to_string(it->code) + " is not valid for it" : c.why) +
+                    ": disarmed");
+            it = g_armed.erase(it);
+            continue;
+        }
+        uint64_t def = q64(c.beh + kBehDeferred);
+        if (q32(c.beh + kBehResult) || q8(c.beh + kBehListening) != 1 ||
+            !is(def, typeRecord(f.prog, kDeferredType)) || !q64(def + kDeferredSink)) {
+            ++it;  // active, but not waiting for its result yet
+            continue;
+        }
+        Lines out;
+        passResult(f, node, it->code, out);
+        for (auto& l : out) consolePrint("flow arm: " + l.first);
+        it = g_armed.erase(it);
+        if (g_vmSuspect) return;
+    }
+}
+
 }  // namespace
 
 void flowTick() {
+    armTick();
     // The stats-bus result one frame after B348, as the game's jump does (17ca1d94 f_124BBA 0x124D03..0x124DDF);
     // "flow pass" runs in the console fiber earlier in the same tick, so the first tick only arms it.
     for (auto it = g_stats.begin(); it != g_stats.end();) {
@@ -727,6 +779,14 @@ void flowTick() {
 
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
+    std::string sub = t.size() > 1 ? t[1] : "";
+    for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "arm" && t.size() <= 3 && (t.size() == 2 || _stricmp(t[2].c_str(), "clear") == 0)) {
+        if (t.size() == 3) g_armed.clear();
+        std::string line = g_armed.empty() ? "no node armed" : "armed:";
+        for (auto& a : g_armed) line += " " + hex(a.node) + (a.code ? " (code " + std::to_string(a.code) + ")" : "");
+        return out.push_back({line, true}), out;
+    }
     Flow f = findFlow();
     size_t best = 0;
     std::string all;
@@ -741,10 +801,9 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
     std::vector<Active> act = activeNodes(f);
     out.push_back({"runner " + hex(f.runner) + "  state " + hex(f.state) + "  active nodes " + std::to_string(act.size()) +
                        "  (runners:" + all + "; the biggest is used)", true});
-    std::string sub = t.size() > 1 ? t[1] : "";
-    for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
     // Up front, so no step of these is printed as if it ran ("flow ctl" still shows IsRunning as refused).
-    if (g_vmSuspect && (sub == "stop" || sub == "start" || sub == "jump" || sub == "pass" || sub == "post"))
+    if (g_vmSuspect && (sub == "stop" || sub == "start" || sub == "jump" || sub == "pass" || sub == "post" ||
+                        sub == "arm"))
         return out.push_back({"refused: an earlier script call faulted, the script thread is suspect", false}), out;
     if (sub == "active" || sub == "finished") {
         uint64_t n = 300;
@@ -852,6 +911,30 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
         if (!q8(f.runner + kRunnerTicking))
             return out.push_back({"the runner is paused (a mission is probably in progress): refused, nothing done", false}), out;
         passResult(f, static_cast<uint32_t>(node), code, out);
+    } else if (sub == "arm") {
+        uint64_t code = 0, v = 0;
+        bool bad = false;
+        std::vector<uint32_t> ids;
+        for (size_t i = 2; i < t.size(); i++) {
+            if (t[i].size() > 5 && _strnicmp(t[i].c_str(), "code=", 5) == 0 && num(t[i].substr(5), code)) continue;
+            bad |= !num(t[i], v, 16) || v > 0xFFFFFFFF;
+            ids.push_back(static_cast<uint32_t>(v));
+        }
+        if (bad || ids.empty() || code > 4)
+            return out.push_back({"flow arm NODE [NODE...] [code=0..4]  |  flow arm  |  flow arm clear", false}), out;
+        // The same runner rule as "flow pass": a stale runner would get the results.
+        if (f.found.size() != 1)
+            return out.push_back({"more than one runner found (" + all.substr(1) + "): refused, nothing armed", false}), out;
+        g_armFlow = f;
+        for (uint32_t id : ids) {
+            auto a = std::find_if(g_armed.begin(), g_armed.end(), [&](const Armed& x) { return x.node == id; });
+            if (a != g_armed.end()) a->code = code;
+            else g_armed.push_back({id, code});
+        }
+        std::string line = "armed:";
+        for (auto& a : g_armed) line += " " + hex(a.node);
+        out.push_back({line + "  (each is passed on the first frame it is active and waiting for its result while the "
+                              "runner ticks; arm again after loading a save)", true});
     } else if (sub == "post") {
         uint64_t node = 0, port = 0, kind = 0;
         if (t.size() < 4 || !num(t[2], node, 16) || !num(t[3], port) || (t.size() > 4 && !num(t[4], kind)))

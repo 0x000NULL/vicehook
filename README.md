@@ -77,7 +77,8 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
 - **Vehicle**: repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
-- **Teleport**: to the map waypoint (waits for the ground to load), into the nearest vehicle,
+- **Teleport**: to the map waypoint (waits up to 4 s for the ground to load, else uses the waypoint's
+  height), into the nearest vehicle,
   to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
   camera, Space/Ctrl up and down, Shift faster).
 - **Time**: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
@@ -120,10 +121,10 @@ native's parameter types and confidence show as you type. Also: `find TEXT`, `in
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
 
-`flow` reads and drives the story flow. It is in the source tree only, not in the 0.3.0 release (a build of the
-tree still reports 0.3.0). Build 1.0.2.1 only: on any other build it answers `flow only knows build 1.0.2.1` and
-does nothing. Node ids and ports are written `0x%08X`; a NODE is read as hex with or without `0x`, as the listings
-print it; the other numbers (N, PORT, KIND, CODE, the `jump` options) are decimal, or hex with `0x`.
+`flow` reads and drives the story flow (since 0.4.0). Build 1.0.2.1 only: on any other build it answers
+`flow only knows build 1.0.2.1` and does nothing. Node ids and ports are written `0x%08X`; a NODE is read as hex
+with or without `0x`, as the listings print it; the other numbers (N, PORT, KIND, CODE, the `jump` and `arm`
+options) are decimal, or hex with `0x`.
 
 - `flow` status, `flow active [N]` and `flow finished [N]` list node ids (300 by default; a cut list ends in
   `(listed N of M: give a larger N)`), `flow node NODE` shows an active node's entry (its object, the object's
@@ -143,9 +144,16 @@ print it; the other numbers (N, PORT, KIND, CODE, the `jump` options) are decima
   (one of them a frame later). It refuses, changing nothing, unless the node is a content node waiting for its
   result, the code is valid for its type, exactly one flow runner is found, no `flow jump` is watched, the flow
   controller is not busy, the runner is not paused and the console runs on the story script thread. Use it only
-  while that mission has not been started (an idle offer): a mission in progress pauses the runner, but beyond
-  that nothing checks this, and on a running mission it switches the content off under the mission's script. The
-  port applies on the runner's next tick (check with `flow active`).
+  while that mission has not been started (an idle offer): a mission in progress pauses the runner, which is
+  refused, but beyond that nothing checks this, and on a running mission it switches the content off under the
+  mission's script. The port applies on the runner's next tick (check with `flow active`).
+- `flow arm NODE [NODE...] [code=N]` gives each node the pass `flow pass NODE N` gives (code 0 by default), on the
+  first frame it is active and waiting for its result while the runner ticks, no `flow jump` is watched and the
+  controller is idle; until then it waits, and is checked again on every frame. That is the way to pass a mission
+  that starts by itself the moment its node comes on: arm it before the pass that leads to it. A node that turns
+  out not to take such a pass (not a content node, or a code its type doesn't take) is dropped with the reason.
+  `flow arm` lists the armed nodes and `flow arm clear` drops them. The runner found when arming is re-checked
+  every frame (no heap scan): arm again after loading a save.
 - The runner is paused (runner object +0x20 = 0) while the game holds it. In the live tests of 2026-12-02 that was
   for as long as a mission was in progress, also one that started by itself the moment its node came on; `pass`
   and `post` then answer `the runner is paused (a mission is probably in progress)`. Such a mission has to be
@@ -155,7 +163,7 @@ print it; the other numbers (N, PORT, KIND, CODE, the `jump` options) are decima
   including `mtl_wake` (the first chapter 2 mission), with `flow post NODE 0xAA19692E` (the joaat of `received`)
   for texts the game did not deliver, took a Lab Fees save to the start of chapter 2; the game autosaved that
   state and loaded it again. The flow's timers only run once the player has control after a load (a key press
-  ends the load-in camera). `flow jump` has not been run in game.
+  ends the load-in camera). `flow jump` and `flow arm` have not been run in game.
 - If a script call made by `flow` faults or does not return, or the VM allocator faults, every later `flow` script
   call is refused until the game is restarted: the game's script thread is left mid-call and can't be repaired
   from outside.
@@ -183,7 +191,7 @@ From the console:
   Calls from ViceHook and plugins are left out.
 - `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
   count (opening a door, starting a car) shows which natives it uses.
-- `trace find V1 V2 ...` (source tree only, not in 0.3.0; values are decimal or hex with `0x`) hooks every native
+- `trace find V1 V2 ...` (since 0.4.0; values are decimal or hex with `0x`) hooks every native
   and logs to `ViceTrace.log` each game script call that has one of these values in the low 32 bits of an
   argument or of the result, or in the u32 an argument points to after the call: each distinct argument list
   once per native, at most 6,000 lines. `@FILE` reads whitespace-separated values from a file beside
@@ -303,7 +311,9 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 4. It loads every `.asi` beside it (from copies in `%TEMP%\ViceHook`, for hot reload). Each one
    registers its scripts from `DllMain`.
 
-Every native call is guarded: a fault is caught, logged once per native, and returns zeros.
+Every native call is guarded: a fault is caught, logged once per native, and returns zeros. A native that faults
+3 plugin calls in a row is not called again until the game restarts (it returns zeros at once, and the log says
+so): each fault leaves the game mid-call, and hundreds of them end the game (issue #9). Console calls are exempt.
 
 ## Licence
 
