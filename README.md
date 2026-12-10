@@ -45,6 +45,10 @@ names the module, and `ViceHook.log` says which module it found.
 | VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
+| [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` | yes |
+
+larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
+`ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
