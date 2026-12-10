@@ -5,7 +5,7 @@
 struct SpawnModel { const char* name; uint64_t key; };
 struct SpawnGroup { const char* title; const SpawnModel* models; int count; };
 struct SpawnShelf { const char* title; const SpawnGroup* groups; int count; };
-struct LookSlot { const char* title; uint32_t slot; const uint32_t* ids; int count; };
+struct LookSlot { const char* title; uint32_t slot; const uint32_t* ids; int count; const char* const* names; };
 
 inline const SpawnModel kM0[] = {
     {"ambulance", 0x3B0670BEA7102573ull},
@@ -422,7 +422,7 @@ inline const SpawnModel kM44[] = {
     {"youga2", 0x9694FFEC76339500ull},
     {"yougaxl", 0x96E180FBD7265F71ull},
 };
-inline const SpawnGroup kG45[] = {{"Ambulance", kM0, 2}, {"Bicycles / scooters / mobility", kM1, 12}, {"Boats fishing", kM2, 3}, {"Boats misc", kM3, 3}, {"Boats sail", kM4, 1}, {"Boats small", kM5, 5}, {"Boats speed", kM6, 6}, {"Boats sports", kM7, 3}, {"Boats swamp", kM8, 1}, {"Boats tour", kM9, 1}, {"Boats util / transport", kM10, 2}, {"Boats yachts", kM11, 6}, {"Bus", kM12, 5}, {"Cars classic", kM13, 8}, {"Cars compact", kM14, 2}, {"Cars convertible", kM15, 2}, {"Cars coupe", kM16, 9}, {"Cars custom", kM17, 3}, {"Cars electric", kM18, 2}, {"Cars hyper", kM19, 3}, {"Cars luxury", kM20, 3}, {"Cars muscle", kM21, 15}, {"Cars off / road", kM22, 9}, {"Cars pickup", kM23, 23}, {"Cars sedan", kM24, 25}, {"Cars sport", kM25, 11}, {"Cars sport / classic", kM26, 6}, {"Cars super", kM27, 3}, {"Cars suv", kM28, 18}, {"Coastguard", kM29, 1}, {"Construction", kM30, 5}, {"Farm", kM31, 6}, {"Fire", kM32, 1}, {"Flyers", kM33, 19}, {"Industrial", kM34, 3}, {"Military", kM35, 7}, {"Motorbikes", kM36, 17}, {"Police", kM37, 4}, {"Quads", kM38, 3}, {"Security", kM39, 1}, {"Trailers", kM40, 26}, {"Trains", kM41, 9}, {"Trucks", kM42, 11}, {"Utility", kM43, 5}, {"Vans", kM44, 15}};
+inline const SpawnGroup kG45[] = {{"Ambulance", kM0, 2}, {"Bicycles-scooters-mobility", kM1, 12}, {"Boats fishing", kM2, 3}, {"Boats misc", kM3, 3}, {"Boats sail", kM4, 1}, {"Boats small", kM5, 5}, {"Boats speed", kM6, 6}, {"Boats sports", kM7, 3}, {"Boats swamp", kM8, 1}, {"Boats tour", kM9, 1}, {"Boats util-transport", kM10, 2}, {"Boats yachts", kM11, 6}, {"Bus", kM12, 5}, {"Cars classic", kM13, 8}, {"Cars compact", kM14, 2}, {"Cars convertible", kM15, 2}, {"Cars coupe", kM16, 9}, {"Cars custom", kM17, 3}, {"Cars electric", kM18, 2}, {"Cars hyper", kM19, 3}, {"Cars luxury", kM20, 3}, {"Cars muscle", kM21, 15}, {"Cars off-road", kM22, 9}, {"Cars pickup", kM23, 23}, {"Cars sedan", kM24, 25}, {"Cars sport", kM25, 11}, {"Cars sport-classic", kM26, 6}, {"Cars super", kM27, 3}, {"Cars suv", kM28, 18}, {"Coastguard", kM29, 1}, {"Construction", kM30, 5}, {"Farm", kM31, 6}, {"Fire", kM32, 1}, {"Flyers", kM33, 19}, {"Industrial", kM34, 3}, {"Military", kM35, 7}, {"Motorbikes", kM36, 17}, {"Police", kM37, 4}, {"Quads", kM38, 3}, {"Security", kM39, 1}, {"Trailers", kM40, 26}, {"Trains", kM41, 9}, {"Trucks", kM42, 11}, {"Utility", kM43, 5}, {"Vans", kM44, 15}};
 inline const SpawnShelf kVehicles = {"Vehicles", kG45, 45};
 inline const SpawnModel kM46[] = {
     {"prop_am_aircon_cage_01a", 0xBC8ECA9CA396054Cull},
@@ -15307,11 +15307,15 @@ inline const SpawnGroup kG227[] = {{"Ambient women", kM220, 195}, {"Ambient men"
 inline const SpawnShelf kPeds = {"Peds", kG227, 7};
 
 inline const uint32_t kLook6111a819[] = {0x1E999670, 0xBD7415B9, 0x05F909B9, 0x635D3720, 0xAD4290F0, 0x61474F9A, 0xB0682DDC, 0xBFA83E59, 0xF2E0D1BB, 0x157F8FF3, 0xC2526BAE};
+inline const char* const kLookName6111a819[] = {"Harbor Grey", "Mahogany", "Yellow Bird", "Brown (#543713)", "Dark Beige", "Pistachio Green", "Dark Blue", "Met Blue", "Harbor Blue", "Pure Violet", "Pink (#b31b37)"};
 inline const uint32_t kLook0ee0d415[] = {0xB0A8AB70, 0xFA3E35A5, 0xA999392E, 0x6EB5B144, 0xEC6A476B, 0x72F3A38B, 0xCFB2612E, 0x1B03E709, 0x011C9F39, 0x41439184, 0xE775A937};
+inline const char* const kLookName0ee0d415[] = {"Harbor Grey", "Mahogany", "Yellow Bird", "Brown (#543713)", "Dark Beige", "Pistachio Green", "Dark Blue", "Met Blue", "Harbor Blue", "Pure Violet", "Pink (#b31b37)"};
 inline const uint32_t kLookaf7c31ec[] = {0xA9188516, 0x4DD5EE06, 0x66016D1F, 0x59D6C304, 0xE6830D51, 0xDAA709C4, 0x313D5DB7, 0xB63945C4, 0x07126057, 0x55ADF132, 0x0062CA27};
+inline const char* const kLookNameaf7c31ec[] = {"Harbor Grey", "Mahogany", "Yellow Bird", "Brown (#543713)", "Dark Beige", "Pistachio Green", "Dark Blue", "Met Blue", "Harbor Blue", "Pure Violet", "Pink (#b31b37)"};
 inline const uint32_t kLook6b7cd98d[] = {0xFD5A426B, 0xBC8E2B32, 0xDAB8BAD5, 0xC5C69856, 0xE0CE81B3, 0x218FEFFD, 0xBE9DF279, 0x9EFC21CF, 0x9E172411, 0xB48A278B, 0xA4179310};
+inline const char* const kLookName6b7cd98d[] = {"Harbor Grey", "Mahogany", nullptr, nullptr, nullptr, nullptr, nullptr, "Met Blue", nullptr, nullptr, nullptr};
 inline const uint32_t kLookfcc27e2b[] = {0xD8E938A4, 0xD94595DB, 0x9B40358B, 0x3C82EF4B, 0x359E4D06, 0xA401EC54, 0x581076E9, 0x93EBAD1D, 0xB4580CB4, 0x0BDB6117, 0xBF15F016};
 inline const uint32_t kLook8fa5bfc6[] = {0x9C56C109, 0xB17667D3, 0x20B53B47, 0x7DB06B78, 0x3AE2AFEC, 0x65F5E3D7, 0x616A4F6A, 0x2CF4CAFC, 0x1B1B682D, 0xEECB8EEC, 0xCA30C7B9, 0xD8194106, 0x77551085, 0x9BD02262, 0x72FB3F1D, 0x47183F59, 0x6180A605, 0x9DF037C6, 0x0B3D1D5A, 0x05778032};
 inline const uint32_t kLooke709e2d2[] = {0x6B5C3311, 0x9A2FFC41, 0xCCB1EBDE, 0xDF912DC6};
 inline const uint32_t kLook975ac445[] = {0x1A4F9A66, 0x342B04DA, 0x82B967D4, 0x628D0D5F, 0x1B76F49F, 0x160C18A8, 0xCF70D000, 0xAF30ACC9, 0xF01C02BB, 0x1CE9C9CA, 0x3B2EEA52, 0xAC091E72, 0xF10AF009, 0x6AC1534C};
-inline const LookSlot kLooks[] = {{"Paint 1", 0x6111a819, kLook6111a819, 11}, {"Paint 2", 0x0ee0d415, kLook0ee0d415, 11}, {"Paint 3", 0xaf7c31ec, kLookaf7c31ec, 11}, {"Paint 4", 0x6b7cd98d, kLook6b7cd98d, 11}, {"Paint 5", 0xfcc27e2b, kLookfcc27e2b, 11}, {"Window tint", 0x8fa5bfc6, kLook8fa5bfc6, 20}, {"Neon", 0xe709e2d2, kLooke709e2d2, 4}, {"Wheels", 0x975ac445, kLook975ac445, 14}};
+inline const LookSlot kLooks[] = {{"Paint 1", 0x6111a819, kLook6111a819, 11, kLookName6111a819}, {"Paint 2", 0x0ee0d415, kLook0ee0d415, 11, kLookName0ee0d415}, {"Paint 3", 0xaf7c31ec, kLookaf7c31ec, 11, kLookNameaf7c31ec}, {"Paint 4", 0x6b7cd98d, kLook6b7cd98d, 11, kLookName6b7cd98d}, {"Paint 5", 0xfcc27e2b, kLookfcc27e2b, 11, nullptr}, {"Window tint", 0x8fa5bfc6, kLook8fa5bfc6, 20, nullptr}, {"Neon", 0xe709e2d2, kLooke709e2d2, 4, nullptr}, {"Wheels", 0x975ac445, kLook975ac445, 14, nullptr}};

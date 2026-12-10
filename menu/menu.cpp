@@ -671,7 +671,8 @@ void build() {
     }
     for (int i = 0; i < static_cast<int>(std::size(kLooks)); i++) {
         std::vector<std::string> o;
-        for (int k = 1; k <= kLooks[i].count; k++) o.push_back(std::to_string(k));
+        for (int k = 1; k <= kLooks[i].count; k++)   // the colour's name where the game's data gives one, else its number
+            o.push_back(kLooks[i].names && kLooks[i].names[k - 1] ? kLooks[i].names[k - 1] : std::to_string(k));
         g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
     }
     g_pages[LOOKS_P].title = "Looks";

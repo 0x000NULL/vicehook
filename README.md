@@ -75,7 +75,8 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
   stops at $20,000).
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), the game's own cheat weapon sets (basic, gunslinger, heavy, stealth).
-- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels: numbered options, no colour names yet),
+- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels; paint options named where the game's data names
+  the colour: 9 of 11 in paints 1-3, such as Harbor Grey and Mahogany; the rest numbered),
   repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
@@ -103,7 +104,12 @@ in game under VIctory on 2026-12-10: the self-test spawned a prop, a ped and a b
 paint changed with each Looks option (orange, green, blue), and the cash cheat took the carried cash from $146 to
 $20,000. Under larp the same self-test passed in full (cash $5,919 to $20,000, the paint changing too).
 
-Not possible yet: single-weapon give, colour names for the Looks options.
+0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
+game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
+name), found by the save editor's research; two are whole strings of the game's English text, seven were matched by
+hash with a colour family and shade that agree.
+
+Not possible yet: single-weapon give, names for the window tint, neon and wheel options (no names along their data).
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
 lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game's file index with it.
