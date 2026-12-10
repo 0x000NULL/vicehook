@@ -497,6 +497,7 @@ void help() {
              "flow pass NODE [CODE]  give an active content node the result CODE (default 0) as a mission end does",
              "   (only while that mission has not been started; refused while a mission holds the runner)",
              "flow arm NODE... [code=N] | flow arm [clear]   pass each node on the first frame it can be passed",
+             "cash              run the story cheat playercash (+$250,000, as far as the carried cash has room)",
              "flow ctl | stop | start | jump NODE... [flags=30] [restart=1] [timeout=18000]   flow controller:",
              "   status, StopFlow / StartFlow, the game's flow jump (its outcome shows when it ends, frames later)",
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
@@ -613,6 +614,10 @@ void run(const std::string& line) {
     if (cmd == "FLOW") {
         for (auto& l : flowCommand(t)) print(l.first, l.second ? kOk : kErr);
         return;
+    }
+    if (cmd == "CASH") {
+        std::string e = storyCash();
+        return print(e.empty() ? "the playercash cheat ran: +$250,000, as far as the carried cash has room" : e, e.empty() ? kOk : kErr);
     }
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);

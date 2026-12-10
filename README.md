@@ -71,12 +71,17 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
   stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
-  protagonist to you.
+  protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
+  stops at $20,000).
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), the game's own cheat weapon sets (basic, gunslinger, heavy, stealth).
-- **Vehicle**: repair and clean, indestructible, auto repair, engine power (up to x50), speed
+- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels: numbered options, no colour names yet),
+  repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
+- **Spawn**: every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (about
+  1,000: ambient, service, gangs, story characters, the two leads), 5 m in front of you; spawned vehicles seat you
+  in them unless you turn that off.
 - **Teleport**: to the map waypoint (waits up to 4 s for the ground to load, else uses the waypoint's
   height), into the nearest vehicle,
   to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
@@ -93,12 +98,15 @@ All of it was tried in game on 2026-11-30, as were the console, tracer, hot relo
 ViceMenu's self-test (an empty `ViceMenu.selftest` file beside it) passed under larp on 2026-12-10, waypoint teleport
 included: there the ground check faults while the area loads, and the cutoff below stops it after 3 calls.
 Spawning was tried in game on 2026-12-01: objects and vehicles through `spawnObject`/`spawnVehicle` and the
-console, and peds with the same calls `spawnPed` makes, from a test plugin.
+console, and peds with the same calls `spawnPed` makes, from a test plugin. Spawn, Looks and cash (0.5.0) were tried
+in game under VIctory on 2026-12-10: the self-test spawned a prop, a ped and a banshee from the lists, the banshee's
+paint changed with each Looks option (orange, green, blue), and the cash cheat took the carried cash from $146 to
+$20,000.
 
-Not possible yet: single-weapon give, money, vehicle colours.
-Objects, vehicles and peds can be spawned through the SDK (`spawnObject`, `spawnVehicle`, `spawnPed`) and
-the console's `spawn` command, but not from the menu yet. GTA VI creates entities through async natives that return a
-task object. How that was worked out is in [docs/SPAWNING.md](docs/SPAWNING.md).
+Not possible yet: single-weapon give, colour names for the Looks options.
+GTA VI creates entities through async natives that return a task object. How that was worked out is in
+[docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
+lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game's file index with it.
 
 ## Native console
 
@@ -122,6 +130,7 @@ native's parameter types and confidence show as you type. Also: `find TEXT`, `in
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
+`cash` runs the story cheat `playercash` (since 0.5.0; build 1.0.2.1 only), as ViceMenu's "Add cash" does.
 
 `flow` reads and drives the story flow (since 0.4.0). Build 1.0.2.1 only: on any other build it answers
 `flow only knows build 1.0.2.1` and does nothing. Node ids and ports are written `0x%08X`; a NODE is read as hex
@@ -172,6 +181,12 @@ options) are decimal, or hex with `0x`.
   autosaved the chapter 2 entry 4.7 minutes after the first pass. `flow jump 33EE17F7` then reached Girls' Trip in
   192 frames (the flow running again, its content on offer). Under larp: `flow`, `flow ctl` and `flow arm` on an
   offered mission.
+- `flow jump` and the save after it (2026-12-10, 0.5.0 build, from the chapter 2 autosave to Girls' Trip): the game's
+  autosave queued with `_QUEUE_SAVEGAME_OPERATION 0` afterwards loaded again cleanly. Compared with the save editor's
+  offline skip to the same node, it has the same story %, completions and Discovery bits, but it also dropped 22
+  older finished flow ids, reset 22 per-mission stat rows (`6c7628d0`) to 0, and the carried cash was $0 (it may be the story step the
+  jump lands on that takes it). The editor's
+  offline skip keeps all of those, so it stays the way to skip the story.
 - If a script call made by `flow` faults or does not return, or the VM allocator faults, every later `flow` script
   call is refused until the game is restarted: the game's script thread is left mid-call and can't be repaired
   from outside.
@@ -255,6 +270,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
+| `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 
 ### How the GTA VI script VM differs from GTA V

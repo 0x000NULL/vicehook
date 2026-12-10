@@ -80,4 +80,5 @@ void traceTick();          // script thread: ends a count when its time is up
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
+std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

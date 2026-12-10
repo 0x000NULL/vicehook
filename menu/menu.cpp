@@ -10,11 +10,14 @@
 
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include <functional>
+#include <iterator>
 #include <string>
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "spawnlist.h"
 
 namespace {
 
@@ -93,6 +96,8 @@ struct {
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
+    bool enterSpawned = true;
+    int look[std::size(kLooks)];  // option per looks slot
 } S;
 
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
@@ -247,6 +252,55 @@ void tickWaypointTeleport() {
     } else {
         teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
     }
+}
+
+// Spawning: 5 m in front of the player; vehicles face the player's way, peds face the player.
+enum SpawnKind { SPAWN_VEHICLE, SPAWN_OBJECT, SPAWN_PED };
+Entity spawnModel(int kind, const SpawnModel& m) {
+    Ped p = me();
+    Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(p, vec(0, 5, 0));
+    float h = ENTITY::GET_ENTITY_HEADING(p);
+    Entity e{};
+    BOOL ok = kind == SPAWN_VEHICLE ? spawnVehicle(m.key, at, h, &e)
+              : kind == SPAWN_PED   ? spawnPed(m.key, at, h + 180.f, &e)
+                                    : spawnObject(m.key, at, &e);
+    if (!ok) {
+        notify(std::string("The game refused ") + m.name + " (ViceHook.log says why)");
+        return Entity{};
+    }
+    if (kind == SPAWN_VEHICLE && S.enterSpawned) PED::SET_PED_INTO_VEHICLE(p, e, -1);
+    notify(std::string("Spawned ") + m.name);
+    return e;
+}
+
+const SpawnModel* findModel(const char* name) {
+    auto in = [name](const SpawnShelf& s) -> const SpawnModel* {
+        for (int g = 0; g < s.count; g++)
+            for (int i = 0; i < s.groups[g].count; i++)
+                if (!strcmp(s.groups[g].models[i].name, name)) return &s.groups[g].models[i];
+        return nullptr;
+    };
+    if (auto m = in(kVehicles)) return m;
+    if (auto m = in(kPeds)) return m;
+    for (auto& s : kProps)
+        if (auto m = in(s)) return m;
+    return nullptr;
+}
+
+// Vehicle looks are recipes, one per part slot (ids: the save editor's vehparts.json). Adding one replaces the
+// slot's current one: seen in game 2026-12-10 (VIctory), the paint changed with each add and nothing was removed.
+// There is no read-back: 0x5F92584040AFFA8B(vehicle, slot) answered -1 for every slot tried.
+bool applyLook(int slot, int option) {
+    Vehicle v = myVehicle();
+    if (!v.valid()) { notify("Get in a vehicle first"); return false; }
+    _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kLooks[slot].ids[option]));
+    return true;
+}
+
+// Story cash is an inventory item, currency_cash, not a ped value.
+int64_t cashBalance() {
+    int inv = INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(me());
+    return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
 }
 
 void setWeather(int i) {
@@ -416,13 +470,32 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
     return o;
 }
 
-enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P };
+enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P, kFixedPages };
+
+int addPage(Page p) {
+    g_pages.push_back(std::move(p));
+    return static_cast<int>(g_pages.size()) - 1;
+}
+
+// One page per spawn group, one per shelf linking to them.
+int shelfPage(const SpawnShelf& s, int kind) {
+    Page shelf{s.title, {}};
+    for (int g = 0; g < s.count; g++) {
+        Page group{s.groups[g].title, {}};
+        for (int i = 0; i < s.groups[g].count; i++) {
+            const SpawnModel* m = &s.groups[g].models[i];
+            group.items.push_back(action(m->name, [m, kind] { spawnModel(kind, *m); }));
+        }
+        shelf.items.push_back(link(s.groups[g].title, addPage(std::move(group))));
+    }
+    return addPage(std::move(shelf));
+}
 
 void build() {
-    g_pages.resize(9);
+    g_pages.resize(kFixedPages);
     g_pages[MAIN] = {"ViceMenu", {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
-                                  link("Teleport", TELEPORT_P), link("Time", TIME_P), link("Weather", WEATHER_P),
-                                  link("World", WORLD_P), link("Misc", MISC_P)}};
+                                  link("Spawn", SPAWN_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
+                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P)}};
     g_pages[PLAYER_P] = {"Player", {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -452,6 +525,13 @@ void build() {
         toggle("Super jump", &S.superJump),
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
+        action("Show cash", [] { notify("Cash: $" + std::to_string(cashBalance())); }),
+        action("Add cash (story cheat, +$250,000)", [] {
+            int64_t before = cashBalance();
+            if (!addStoryCash()) return notify("The cash cheat did not run (ViceHook.log says why)");
+            for (int i = 0; i < 40 && cashBalance() == before; i++) WAIT(50);  // it lands a few frames later
+            notify("Cash: $" + std::to_string(before) + " -> $" + std::to_string(cashBalance()));
+        }),
     }};
     g_pages[WEAPONS_P] = {"Weapons", {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
@@ -464,6 +544,7 @@ void build() {
         }),
     }};
     g_pages[VEHICLE_P] = {"Vehicle", {
+        link("Looks", LOOKS_P),
         action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
         toggle("Indestructible", &S.vehGod, [](bool on) {
             Vehicle v = myVehicle();
@@ -578,6 +659,22 @@ void build() {
             notify(b);
         }),
     }};
+    g_pages[SPAWN_P] = {"Spawn", {
+        toggle("Put me in spawned vehicles", &S.enterSpawned),
+        link("Vehicles", shelfPage(kVehicles, SPAWN_VEHICLE)),
+        link("Peds", shelfPage(kPeds, SPAWN_PED)),
+    }};
+    {
+        Page props{"Props", {}};
+        for (auto& s : kProps) props.items.push_back(link(s.title, shelfPage(s, SPAWN_OBJECT)));
+        g_pages[SPAWN_P].items.push_back(link("Props", addPage(std::move(props))));
+    }
+    for (int i = 0; i < static_cast<int>(std::size(kLooks)); i++) {
+        std::vector<std::string> o;
+        for (int k = 1; k <= kLooks[i].count; k++) o.push_back(std::to_string(k));
+        g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
+    }
+    g_pages[LOOKS_P].title = "Looks";
     g_cursor.assign(g_pages.size(), 0);
 }
 
@@ -790,11 +887,33 @@ void selftest() {
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
+    snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
+    check("cash balance read", true, d);
+    int64_t cash0 = cashBalance();
+    BOOL ran = addStoryCash();
+    for (int i = 0; ran && i < 40 && cashBalance() == cash0; i++) WAIT(50);  // the transaction lands a few frames later
+    snprintf(d, sizeof(d), "ran %d, $%lld -> $%lld", ran, static_cast<long long>(cash0), static_cast<long long>(cashBalance()));
+    check("cash cheat", ran && cashBalance() > cash0, d);
+    for (const char* n : {"prop_am_gurney_01a", "a_f_m_aa_corporate_formal_mixed_high_00", "banshee"}) {
+        const SpawnModel* sm = findModel(n);
+        int kind = !sm ? -1 : n[0] == 'p' ? SPAWN_OBJECT : n[0] == 'a' ? SPAWN_PED : SPAWN_VEHICLE;
+        Entity e = sm ? spawnModel(kind, *sm) : Entity{};
+        snprintf(d, sizeof(d), "%s %016llx:%016llx", n, (unsigned long long)e.a, (unsigned long long)e.b);
+        check(kind == SPAWN_OBJECT ? "spawn prop" : kind == SPAWN_PED ? "spawn ped" : "spawn vehicle", e.valid(), d);
+    }
+    WAIT(500);  // the spawned car (we are in it) settles
+    check("looks: in the spawned vehicle to paint it", myVehicle().valid() && applyLook(0, 1), "paint 1 option 2");
     g_open = true;
     g_stack = {0, PLAYER_P};
-    logLine("selftest: menu open on the Player page for 60 s");
-    ULONGLONG until = GetTickCount64() + 60000;
-    while (GetTickCount64() < until) {
+    logLine("selftest: menu open on the Player page for 60 s; paint 1 changes every 8 s");
+    ULONGLONG until = GetTickCount64() + 60000, nextPaint = GetTickCount64() + 8000;
+    for (int k = 2; GetTickCount64() < until;) {
+        if (GetTickCount64() >= nextPaint && myVehicle().valid()) {
+            snprintf(d, sizeof(d), "selftest: paint 1 option %d", k % kLooks[0].count + 1);
+            applyLook(0, k % kLooks[0].count);
+            logLine(d);
+            k++, nextPaint += 8000;
+        }
         tickHeld();
         draw();
         drawHud();

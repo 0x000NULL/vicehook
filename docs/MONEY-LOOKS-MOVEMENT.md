@@ -1,6 +1,11 @@
 # Money, vehicle looks, run speed and jumping: research notes
 
-Status (2026-12-08): **notes only, no code.** Money now works in VI Menu, under larp (section 1). README lists these as "Not possible yet": money and
+Status (2026-12-10): ViceHook 0.5.0 uses sections 1 and 2. Under VIctory, `addStoryCash()` / the console's `cash`
+runs the same cheat body (from any heap object of the cheat menu type, 0xC3607FD5:T829): carried cash $146 -> $20,000.
+The Looks page adds recipes directly: the paint changed on each add, with no remove needed, and
+`0x5F92584040AFFA8B(vehicle, slot)` answered -1 for every slot tried, so there is no read-back.
+
+Original status (2026-12-08): **notes only, no code.** Money now works in VI Menu, under larp (section 1). README lists these as "Not possible yet": money and
 vehicle colours. Fast run and super jump do work in ViceHook. These are findings from
 [VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://git.larpcity.xyz/larpcity/larp)
 layer. They're offered here in case they save you some digging.

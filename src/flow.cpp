@@ -229,7 +229,32 @@ struct Flow {
     std::string why;
 };
 
-// Scans the committed region holding each heap for an object of the runner type whose state and provider check out.
+// fn(address, header) for every 8-byte word of each GC heap's committed read-write regions (the spaces grow in
+// chunks), at most 1 GB in all.
+template <typename F>
+void scanHeaps(F&& fn) {
+    uint64_t base = reinterpret_cast<uint64_t>(gameBase());
+    static std::vector<uint64_t> buf;
+    uint64_t budget = 1ull << 30;
+    for (size_t g : {kOldSpace, kYoungSpace}) {
+        uint64_t p = q64(base + g);
+        MEMORY_BASIC_INFORMATION mi;
+        if (!p || !VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi))) continue;
+        void* alloc = mi.AllocationBase;
+        for (uint64_t q = reinterpret_cast<uint64_t>(alloc);
+             VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) && mi.AllocationBase == alloc && budget;
+             q += mi.RegionSize) {
+            if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) continue;
+            uint64_t lo = q, n = std::min<uint64_t>(mi.RegionSize, budget);
+            budget -= n;
+            buf.resize(n / 8);
+            if (!rd(lo, buf.data(), n)) continue;
+            for (size_t i = 0; i < buf.size(); i++) fn(lo + i * 8, buf[i] & kHeaderMask);
+        }
+    }
+}
+
+// Scans the heaps for an object of the runner type whose state and provider check out.
 Flow findFlow() {
     Flow f;
     if (getGameVersion() != kBuild) return f.why = "flow only knows build 1.0.2.1", f;
@@ -247,36 +272,16 @@ Flow findFlow() {
     f.rec[2] = typeRecord(f.prog, kProviderType);
     uint64_t scan[kScanCount];
     for (int k = 0; k < kScanCount; k++) scan[k] = typeRecord(f.prog, kScanned[k]);
-    uint64_t base = reinterpret_cast<uint64_t>(gameBase());
-    // Every committed read-write region of each heap's reservation (the spaces grow in chunks), at most 1 GB in all.
-    static std::vector<uint64_t> buf;
-    uint64_t budget = 1ull << 30;
-    for (size_t g : {kOldSpace, kYoungSpace}) {
-        uint64_t p = q64(base + g);
-        MEMORY_BASIC_INFORMATION mi;
-        if (!p || !VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi))) continue;
-        void* alloc = mi.AllocationBase;
-        for (uint64_t q = reinterpret_cast<uint64_t>(alloc);
-             VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) && mi.AllocationBase == alloc && budget;
-             q += mi.RegionSize) {
-            if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE))) continue;
-            uint64_t lo = q, n = std::min<uint64_t>(mi.RegionSize, budget);
-            budget -= n;
-            buf.resize(n / 8);
-            if (!rd(lo, buf.data(), n)) continue;
-            for (size_t i = 0; i < buf.size(); i++) {
-                uint64_t h = buf[i] & kHeaderMask, obj = lo + i * 8;
-                for (int k = 0; k < kScanCount; k++)
-                    if (scan[k] && h == scan[k] && std::find(f.objs[k].begin(), f.objs[k].end(), obj) == f.objs[k].end())
-                        f.objs[k].push_back(obj);
-                if (h != f.rec[0]) continue;
-                uint64_t st = q64(obj + 8);
-                if (is(st, f.rec[1]) && is(q64(st + 0x10), f.rec[2]) &&
-                    std::find_if(f.found.begin(), f.found.end(), [&](auto& x) { return x.first == obj; }) == f.found.end())
-                    f.found.push_back({obj, st});
-            }
-        }
-    }
+    scanHeaps([&](uint64_t obj, uint64_t h) {
+        for (int k = 0; k < kScanCount; k++)
+            if (scan[k] && h == scan[k] && std::find(f.objs[k].begin(), f.objs[k].end(), obj) == f.objs[k].end())
+                f.objs[k].push_back(obj);
+        if (h != f.rec[0]) return;
+        uint64_t st = q64(obj + 8);
+        if (is(st, f.rec[1]) && is(q64(st + 0x10), f.rec[2]) &&
+            std::find_if(f.found.begin(), f.found.end(), [&](auto& x) { return x.first == obj; }) == f.found.end())
+            f.found.push_back({obj, st});
+    });
     if (f.found.empty()) return f.why = "no runner object in the script heaps", f;
     return f;
 }
@@ -775,6 +780,39 @@ void flowTick() {
         say(e.empty() ? "the flow was left stopped: StartFlow called, IsRunning " + running(th, j.prog, j.ctl)
                       : "the flow was left stopped and StartFlow failed: " + e);
     }
+}
+
+// The story cheat "playercash" (+$250,000), by running its body: program 0xC3607FD5 (file cb466d0841607aec; 729 of
+// the 745 programs import it) f_40ff1(cheat, true). Its only use of the cheat object is the transaction context
+// at VM field +576 (an 08d17348:T28219, implemented by T422 / T14017), so any live cheat menu object (T829, 0x260
+// bytes) will do. larp ran the same body in game on 2026-12-08: $9 -> $20,000, the carried cash's cap.
+// "" when it ran, else why not.
+std::string storyCash() {
+    constexpr uint32_t kCheatProgram = 0xC3607FD5, kCheatType = 829, kCashBody = 0x40FF1;
+    constexpr uint32_t kCheatCtx = 8 + 576, kCtxTypes[] = {422, 14017};
+    if (getGameVersion() != kBuild) return "cash only knows build 1.0.2.1";
+    uint64_t thread = scriptThread();
+    if (!thread) return "no script thread here";
+    uint64_t cheat = importOf(q64(thread + 0x20), kCheatProgram), lib = libProgram(thread, true);
+    if (!cheat || !lib)  // calling into the VM on a thread that doesn't import the program faults
+        return "the current script thread doesn't import the cheat program; try again";
+    uint64_t rec = typeRecord(cheat, kCheatType), obj = 0;
+    scanHeaps([&](uint64_t o, uint64_t h) {
+        if (obj || h != rec) return;
+        uint64_t ctx = q64(o + kCheatCtx);
+        for (uint32_t t : kCtxTypes)
+            if (is(ctx, typeRecord(lib, t))) obj = o;
+    });
+    if (!obj) return "no cheat menu object in the script heaps";
+    vhLog("cash: cheat object 0x%llX", static_cast<unsigned long long>(obj));
+    uint64_t ret = 0;
+    return call(thread, cheat, kCashBody, {obj, 1}, &ret, 1);
+}
+
+VH_API BOOL addStoryCash() {
+    std::string e = storyCash();
+    if (!e.empty()) vhLog("addStoryCash: %s", e.c_str());
+    return e.empty() ? TRUE : FALSE;
 }
 
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
