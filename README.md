@@ -84,8 +84,9 @@ PlayStation or other HID pads under VIctory.
   stops at $20,000).
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), the game's own cheat weapon sets (basic, gunslinger, heavy, stealth).
-- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels; paint options named where the game's data names
-  the colour: 9 of 11 in paints 1-3, such as Harbor Grey and Mahogany; the rest numbered),
+- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels; options named where the game's data names them:
+  9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint and
+  Murdered Out, and the 4 neon colours; the wheel options stay numbered, as they are sets of wheel positions),
   repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
@@ -168,7 +169,8 @@ game. The names come from the game's vehicle_metadata (premix, paint, albedo pal
 name), found by the save editor's research; two are whole strings of the game's English text, seven were matched by
 hash with a colour family and shade that agree.
 
-Not possible yet: single-weapon give, names for the window tint, neon and wheel options (no names along their data).
+Not possible yet: single-weapon give. Rims: the wheel options in Looks are sets of wheel positions, not rim styles
+(docs/MONEY-LOOKS-MOVEMENT.md has where the rims likely are).
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
 lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game's file index with it.

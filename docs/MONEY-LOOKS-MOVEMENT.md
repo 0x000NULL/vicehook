@@ -84,6 +84,29 @@ Every look is a **recipe**:
   (`0x6823303D69F9EE39.ysc.cs:241131`, `0x03A7BC8409368B54.ysc.cs:137917`), so it may not be about neons at
   all. Low confidence. The neon colour itself looks like a recipe in a "Neon" group.
 
+### Option names (ViceHook research, 2026-12-10, offline)
+
+ViceMenu's Looks options are the part ids of the save editor's `vehparts.json`. Their names were found offline in the
+story item catalogue (`catalog_sp`), not in the vehicle part data:
+
+- Item records (`#0622eda3.#c53812ff`, 27,114 of them) carry the vehicle part id in field `#6c42f444`; the catalogue
+  section `#50b297c8` maps each item key to its labels (context `73186832` = the name), and that text key resolves in
+  `american_final.rpf/idb_vehiclemod.json`.
+- **Window tint: 20 of 20 named**, each part id belonging to exactly one item (category `9f74f7ac`): Front 10%  Back
+  40% ... Blackout, Limo Tint, Murdered Out, then eight colours (the double spaces are in the game's strings).
+- **Neon: 4 of 4** (Blue, White, Hot Pink, Green). The preset in `lightmod_neonlight_presets.zmt` points (struct
+  `51aab7c1`, field +0x14) at three light parts, each a shop item "Underglow Front/Back/Side" with the same colour name.
+- **Paints 4 and 5** resolve through the catalogue record's premix key (+0x30) the same way as paints 1-3 (premix ->
+  layers -> albedo palettes); all five paint slots hold the same 11 colours. Options 4 (brown, #543713) and 11 (pink,
+  #b31b37) have no name in any slot. Seven of the nine names are hash matches with a colour family and shade that
+  agree, not whole strings: treat them as likely, not certain.
+- **Wheels: no names.** Options 4-14 are not rim styles but lists of wheel bones (`wheels.zmt` struct `165ed3cd`;
+  wheel_lf `c5632281`, wheel_rf `07f7a965`, wheel_lr `6512e1d6`, wheel_rr `638be088`): all four, the front pair, the
+  rear pair, single wheels and the four three-wheel sets. Whether a set means wheels kept or taken off was not
+  checked, so ViceMenu keeps them numbered. Options 1-3 hold values with no name. Real rims are likely the slot hashed
+  from "rims" (`5fbd8e4d`): 587 parts, 471 of them named by the game's text; the save editor's scan lists only 2 of
+  them, for a reason not yet found.
+
 ## 3. Run speed (`SET_PED_MOVE_RATE_OVERRIDE`)
 
 This is from reading the handler, not from a measurement. The path behind `SET_PED_MOVE_RATE_OVERRIDE`
