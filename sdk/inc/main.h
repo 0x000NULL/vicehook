@@ -90,6 +90,11 @@ VH_API void showNotification(const char* utf8);
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+// Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
+// fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
+// 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
+// game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when

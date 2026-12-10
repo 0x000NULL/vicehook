@@ -28,6 +28,7 @@
 #include "settings.h"
 #include "spawnlist.h"
 #include "storylist.h"
+#include "weaponlist.h"
 
 #pragma comment(lib, "winhttp.lib")
 
@@ -849,6 +850,21 @@ void build() {
             notifyf("Gave the %s set", tr(kLoadoutNames[g_loadout]));
         }),
     }};
+    {
+        Page give{tr("Give one weapon"), {}};
+        for (auto& g : kWeapons) {
+            Page group{tr(g.title), {}};
+            for (int i = 0; i < g.count; i++) {
+                const GiveWeapon* w = &g.weapons[i];
+                group.items.push_back(action(w->name, [w] {
+                    if (giveWeapon(me(), w->key)) notifyf("Gave %s", w->name);
+                    else notifyf("The game refused %s (ViceHook.log says why)", w->name);
+                }));
+            }
+            give.items.push_back(link(g.title, addPage(std::move(group))));
+        }
+        g_pages[WEAPONS_P].items.push_back(link("Give one weapon", addPage(std::move(give))));
+    }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
         link("Garage (saved vehicles)", GARAGE_P),
@@ -1515,6 +1531,10 @@ void selftest() {
     snprintf(d, sizeof(d), "saved %d, spawned %016llx:%016llx", saved, (unsigned long long)again.a, (unsigned long long)again.b);
     check("garage: save the painted vehicle and spawn it again with its looks", saved && again.valid(), d);
     if (saved) g_garage.pop_back();
+    BOOL gave = giveWeapon(me(), 0x63701876);  // WEAPONSPEC_PISTOL_SERVICE_DEFAULT, the Duke 1922
+    WAIT(100);
+    snprintf(d, sizeof(d), "gave %d, HAS_PED_GOT_WEAPON %d", gave, WEAPON::HAS_PED_GOT_WEAPON(me(), 0x63701876, 0, FALSE));
+    check("give one weapon (Duke 1922)", gave, d);
     if (getGameVersion() == kStoryBuild) {
         bool ok = false;
         std::string status = flowText("", &ok);

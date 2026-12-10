@@ -17,9 +17,9 @@ constexpr uint32_t kBuild = 1794606036;
 constexpr size_t kPinRva = 0x381A110, kUnpinRva = 0x205D410;  // strong handle helpers: (holder, object) / (holder)
 // Task types, as the record hash at +0x10 (the same in every program; the token differs per program).
 constexpr uint64_t kObjectTask = 0x5A67CA801EB43EC7ull, kVehicleTask = 0xB160382E3F59FF92ull,
-                   kPedTask = 0x50C400F33D4A0D55ull;
+                   kPedTask = 0x50C400F33D4A0D55ull, kGiveTask = 0x8DD851918FCDCCA4ull;
 constexpr uint64_t kCreateObject = 0xB5D931480F975EE7ull, kCreateVehicle = 0xE964952958DEF7B3ull,
-                   kCreatePed = 0x84FAC91ED5FE7B56ull;
+                   kCreatePed = 0x84FAC91ED5FE7B56ull, kGiveItem = 0xF6B90B9A3B4F8493ull;  // VI_GIVE_ITEM_TO_PED_ASYNC
 constexpr int kMaxFrames = 300;
 
 bool readable(uint64_t p, size_t n) {
@@ -158,11 +158,11 @@ uint64_t resolveStrong(uint32_t handle) {
     }
 }
 
-// Pins the task a create native returned, waits for it, and takes the entity out of it.
-// Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when none),
-// +0x28 the 16-byte entity reference.
+// Pins the task a create (or give) native returned, waits for it, and takes the entity out of it (out may be null:
+// a give has none). Task layout: +0x00 type record, status byte +0x12 (3 running, 5 done), +0x20 error (0 when
+// none), +0x28 the 16-byte entity reference.
 BOOL finish(uint64_t task, Entity* out, const char* what) {
-    *out = Entity{};
+    if (out) *out = Entity{};
     uint64_t holder[4] = {};
     if (!readable(task, 0x40) || engineCall(kPinRva, holder, reinterpret_cast<void*>(task)) ||
         !static_cast<uint32_t>(holder[0])) {
@@ -178,6 +178,7 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
                 vhLog("%s: the game refused it (error object at +0x20)", what);
                 return FALSE;
             }
+            if (!out) return TRUE;
             memcpy(out, &q[5], sizeof(Entity));
             return out->valid();
         }
@@ -241,4 +242,26 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
     nativeInit(kCreateVehicle);
     for (uint64_t c : cells) nativePush64(c);
     return finish(nativeCall()[0], out, what);
+}
+
+// Gives one weapon as the game's own cheats do (the RPG cheat, program 0xC3607FD5 f_17caf): VI_GIVE_ITEM_TO_PED_ASYNC
+// with the ped (2 cells), a 48-byte request (6 cells), a cancel token (0) and the give task type's token. Request:
+// +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
+// +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
+    const char* what = "giveWeapon";
+    if (!weaponKey || !ready(what)) return FALSE;
+    uint32_t token = tokenFor(kGiveTask);
+    if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
+    uint32_t req[12] = {};
+    req[4] = weaponKey, req[6] = 2, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
+    uint64_t cells[10] = {};
+    memcpy(&cells[0], &ped, sizeof(Entity));
+    memcpy(&cells[2], req, sizeof(req));
+    cells[9] = token;
+    nativeInit(kGiveItem);
+    for (uint64_t c : cells) nativePush64(c);
+    if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
+    vhLog("%s: gave 0x%08X", what, weaponKey);
+    return TRUE;
 }

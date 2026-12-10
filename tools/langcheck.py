@@ -23,6 +23,8 @@ for arr in re.findall(r'names\((\w+),', src):
     want |= set(re.findall(lit, body))
 looks = re.search(r'kLooks\[\] = \{(.*?)\};', open('menu/spawnlist.h', encoding='utf-8').read()).group(1)
 want |= set(re.findall(r'\{%s, 0x' % lit, looks))
+wl = open('menu/weaponlist.h', encoding='utf-8').read()
+want |= set(re.findall(r'\{%s, kW\d+' % lit, re.search(r'kWeapons\[\] = \{(.*?)\};', wl).group(1)))
 want = {w.replace('\\"', '"') for w in want if re.search('[A-Za-z]', w)}
 
 table = open('menu/lang_zh.h', encoding='utf-8').read()

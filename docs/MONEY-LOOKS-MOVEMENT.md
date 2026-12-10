@@ -62,6 +62,24 @@ Both are plain natives (no task), and a plugin can call them directly. Our model
   On our side this is a larp change: a new script call, `0xFFFFFF09`, not published yet. A ViceHook version would need the same two things: a script thread to run on, and the
   cheat object.
 
+### Giving one weapon (ViceHook research, 2026-12-10, offline; ViceHook 0.6.0 `giveWeapon`)
+
+- There is no plain give-weapon native. `_GIVE_WEAPON_COLLECTION_TO_PED(ped, collection, joaat("loadout"))` is
+  synchronous, but its collection is a loadout name from `common.rpf/data/ai/loadouts.meta` (760 loadouts; 54 weapons
+  have a loadout of their own, such as `LO_MISSION_DEFAULT_PISTOL`). The `LOADOUT_CHEAT_*` names ViceMenu has used
+  for its weapon sets were found in no game file, script or the exe, so those sets may give nothing.
+- The game's own weapon cheats (program 0xC3607FD5, e.g. f_17caf for the RPG) call `VI_GIVE_ITEM_TO_PED_ASYNC`
+  (0xF6B90B9A3B4F8493, handler 0x4A87F20) with 10 cells: the ped (2), the 48-byte request (6), a cancel token, and
+  the calling program's token for the give task type 0x8DD851918FCDCCA4 (module 0x48391B87 type #2244, imported by
+  743 of 745 programs). Request: +0x10 the weapon key, +0x14 0 or a WEAPONPRESET key used instead, +0x18 mode (2 =
+  the usual quantity, as every cheat; 1 = exactly the amount), +0x1C amount (-1), +0x24 reason 0xE4DF46D5
+  ("Default"), +0x28 0 (1 in many script gives; probably how it is equipped), +0x2C 0 or 2. The task is the same kind
+  as the create tasks: pin, wait for status 5, release; +0x20 = 0 means given.
+- A weapon key is the 32-bit joaat of the uppercase `WEAPONSPEC_*` name (`WEAPONSPEC_PISTOL_SERVICE_DEFAULT` =
+  0x63701876, "Duke 1922"), checked against the cheat program's literals, 236 `HAS_PED_GOT_WEAPON` sites, the story
+  catalogue's 131 weapon items and the English text table `idb_weapon`, which is keyed by the same hash.
+  `tools/weaponlist.py` builds ViceMenu's list from that catalogue.
+
 ## 2. Vehicle colours and looks
 
 This build has no colour, livery, mod, extra, tint, plate or tyre-smoke setter in the vehicle natives.

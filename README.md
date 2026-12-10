@@ -83,7 +83,9 @@ PlayStation or other HID pads under VIctory.
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
   stops at $20,000).
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
-  (no reload), the game's own cheat weapon sets (basic, gunslinger, heavy, stealth).
+  (no reload), the cheat weapon sets (basic, gunslinger, heavy, stealth), and **give one weapon**: 117 weapons by
+  category (pistols to golf clubs), named as the game names them, given the way the game's own weapon cheats give
+  them (`giveWeapon` below).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels; options named where the game's data names them:
   9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint and
   Murdered Out, and the 4 neon colours; the wheel options stay numbered, as they are sets of wheel positions),
@@ -169,7 +171,7 @@ game. The names come from the game's vehicle_metadata (premix, paint, albedo pal
 name), found by the save editor's research; two are whole strings of the game's English text, seven were matched by
 hash with a colour family and shade that agree.
 
-Not possible yet: single-weapon give. Rims: the wheel options in Looks are sets of wheel positions, not rim styles
+Rims: the wheel options in Looks are sets of wheel positions, not rim styles
 (docs/MONEY-LOOKS-MOVEMENT.md has where the rims likely are).
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
@@ -339,6 +341,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
+| `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 
