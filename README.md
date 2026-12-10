@@ -67,6 +67,10 @@ there. The keyboard works. darner uses F1 for its own settings menu.
 | Num 4 / Num 6 | d-pad left / right | change a value |
 | Num 5 | A | select |
 | Num 0 | B | back |
+| Num * | Y | add or remove a spawn favourite |
+
+The keyboard keys can be changed in `ViceMenu.ini` (below). On the Search page, letters and digits type into the
+search field (and don't reach the game).
 
 Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad. While
 the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works for
@@ -87,7 +91,16 @@ PlayStation or other HID pads under VIctory.
   engine on, seatbelt, invisible vehicle, explode.
 - **Spawn**: every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (about
   1,000: ambient, service, gangs, story characters, the two leads), 5 m in front of you; spawned vehicles seat you
-  in them unless you turn that off.
+  in them unless you turn that off. **Search** across all of them: type part of a name (letters, digits, `-` for
+  `_`; words separated by a space must all match), up to 200 results. **Favourites** (Num * or Y on any spawn
+  entry adds or removes it, marked `*`) and **Recently spawned** (the last 20).
+- **Garage**: save the vehicle you sit in with the Looks you set on it here (the game can't read looks back, so
+  only those are kept), up to 10; spawn one again with its looks, or forget it.
+- **Story** (build 1.0.2.1): the flow status; the named missions on offer now, each with "Pass" (as the console's
+  `flow pass`: for a mission on offer, never one in progress; save first); arm a mission that starts by itself (as
+  `flow arm`: it is passed the moment it comes on, before it can start), show or clear the armed ones. 182 missions
+  are named, from the save editor's story data; `flow jump` stays in the console (a live jump loses story data the
+  save editor's offline skip keeps).
 - **Teleport**: to the map waypoint (waits up to 4 s for the ground to load, else uses the waypoint's
   height), into the nearest vehicle,
   to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
@@ -97,7 +110,48 @@ PlayStation or other HID pads under VIctory.
 - **World**: traffic and pedestrian density, no random police / trains / boats, pedestrians
   flee, gravity, clear the area, explosion ahead.
 - **Misc**: show position, speedometer, clear screen effects, next radio track, stop camera
-  shake, log position.
+  shake, log position, language (automatic, English, Simplified Chinese), check for a new version at start.
+
+### Settings (ViceMenu.ini)
+
+ViceMenu keeps its settings in `ViceMenu.ini` beside `ViceMenu.asi`: every toggle and choice (but freeze and no-clip,
+which always start off), the three saved positions, the keys, favourites, recently spawned, the garage, the language
+and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
+renamed over the old one), and read at start; restored toggles act once you are in the world. A value ViceMenu can't
+read keeps its default, and ViceMenu says how many it skipped. Delete the file to start over.
+
+```ini
+[menu]
+language=auto            ; auto (the Windows display language), en or zh-CN
+checkUpdates=0           ; 1: ask GitHub for the latest release at start (below)
+god=1
+runRate=2                ; choices are the option's index, 0 = the first
+[keys]                   ; F1..F24, NUMPAD0..NUMPAD9, A..Z, 0..9, RETURN, ESCAPE, SPACE, TAB, BACK, INSERT,
+open=F4                  ; DELETE, HOME, END, PRIOR, NEXT, UP, DOWN, LEFT, RIGHT, MULTIPLY, ADD, SUBTRACT,
+up=NUMPAD8               ; DIVIDE, DECIMAL, or 0xNN (a Windows virtual-key code)
+down=NUMPAD2
+left=NUMPAD4
+right=NUMPAD6
+select=NUMPAD5
+back=NUMPAD0
+favourite=MULTIPLY
+```
+
+Laptops without a numpad: bind the keys to others, such as `up=UP`, `down=DOWN`, `left=LEFT`, `right=RIGHT`,
+`select=RETURN`, `back=BACK` (the game may also use some of them). The pad's buttons are fixed.
+
+### Language
+
+ViceMenu follows the Windows display language: Simplified Chinese where it is Chinese, else English (Misc → Language
+or `language=` changes it). The Chinese texts in [menu/lang_zh.h](menu/lang_zh.h) are machine-made: corrections from
+native speakers are welcome. YorangSama's [vicehook-zh](https://github.com/YorangSama/vicehook-zh) fork has its own
+translation. Model and colour names stay as the game names them; log lines stay English.
+
+### Update check
+
+Off unless you turn it on (Misc, or `checkUpdates=1`). Then, once per start, ViceMenu asks GitHub's API for the
+latest release (`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`, User-Agent `ViceHook`; nothing
+else is sent) and shows a notice when a newer ViceHook is out. A failed check stays quiet (one line in the log).
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
 All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
@@ -276,6 +330,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
 | `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
+| `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
@@ -324,12 +379,21 @@ Offline tests, no game needed:
   plugins see, and hot reload.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
   through the overlay's paint code into a PNG.
+- `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
+- `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
+
+CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request.
+`pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release (`-Publish` also tags it and makes the GitHub
+release). [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 
 `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
+`python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
-in the world: it reads and writes the clock and position back, heals, opens the menu for a
-minute and logs PASS/FAIL lines to `ViceHook.log`.
+in the world: it reads and writes the clock and position back, heals, teleports toward a point 300 m away,
+spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
+to the garage and spawns it again, asks the story flow for its status, opens the menu for a minute and logs
+PASS/FAIL lines to `ViceHook.log`.
 
 ## How it works
 
@@ -352,6 +416,14 @@ minute and logs PASS/FAIL lines to `ViceHook.log`.
 Every native call is guarded: a fault is caught, logged once per native, and returns zeros. A native that faults
 3 plugin calls in a row is not called again until the game restarts (it returns zeros at once, and the log says
 so): each fault leaves the game mid-call, and hundreds of them end the game (issue #9). Console calls are exempt.
+
+## Credits
+
+- ACDevkit: darner support (#3); reading larp's SDL 3 pads and `getPadState` (#6, brought in for 0.6.0).
+- Woovie: drawing in software where Direct2D has no DC target, for Wine (#8, brought in for 0.6.0).
+- Geckomacabre: the money, vehicle looks and movement research notes (#10).
+- YorangSama: the first zh-CN translation (#2), continued in vicehook-zh.
+- sdelectron: the waypoint crash report under larp (#9).
 
 ## Licence
 
