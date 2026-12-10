@@ -1,9 +1,9 @@
 # Money, vehicle looks, run speed and jumping: research notes
 
-Status (2026-12-08): **notes only, no code.** Money now works for us (section 1). README lists these as "Not possible yet": money and
+Status (2026-12-08): **notes only, no code.** Money now works in VI Menu, under larp (section 1). README lists these as "Not possible yet": money and
 vehicle colours. Fast run and super jump do work in ViceHook. These are findings from
-[VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://github.com/larpcity/larp)
-emulator. They're offered here in case they save you some digging.
+[VI Menu](https://github.com/Geckomacabre/VIMenu), which runs on the [larp](https://git.larpcity.xyz/larpcity/larp)
+layer. They're offered here in case they save you some digging.
 
 **Nothing here was tried under VIctory or ViceHook.** "In game" below always means larp. The rest
 comes from the decompiled scripts and from reading the handlers. The game build looks the same as yours:
@@ -87,11 +87,11 @@ other value. The game's one script call passes `0x3F933333` = 1.15.
 
 Our earlier rate of 1.49 never applied under larp, so VI Menu now uses a sprint velocity push instead. README says
 x1.25-x3 was tried in game under ViceHook. If those rates really change the speed there, either our
-reading is wrong or the emulators differ. Either answer would be good to know.
+reading is wrong or the layers differ. Either answer would be good to know.
 
 ## 4. Jumping (`IS_PED_JUMPING`)
 
 Under larp, `IS_PED_JUMPING` **never read true** in our 2026-12-07 test, even while the player jumped. ViceHook's super jump uses it and works under VIctory. This may
-be an emulator difference (worth knowing if ViceHook ever runs elsewhere). VI Menu falls back to
+be a layer difference (worth knowing now that ViceHook also runs under larp). VI Menu falls back to
 watching the jump button plus `IS_ENTITY_IN_AIR`. It then pushes `SET_ENTITY_VELOCITY` every tick for
 about 300 ms, because one or two kicks were overwritten by the jump's own movement.
