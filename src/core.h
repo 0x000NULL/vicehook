@@ -43,7 +43,7 @@ void overlayEndFrame();    // script thread, after: publishes the frame's draw l
 // input.cpp
 void inputStart();         // after MH_Initialize
 bool keyDownRaw(int vk);   // never blocked
-WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every connected pad, never blocked
+WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 
