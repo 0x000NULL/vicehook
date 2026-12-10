@@ -688,6 +688,10 @@ int g_argc;
 uint64_t g_id;
 int g_lastFault;
 std::unordered_map<uint64_t, bool> g_warned;
+// Issue #9: a native that faults this many plugin calls in a row is not called again this session.
+// Each fault is caught, but the game is left mid-call; hundreds of them made the game assert.
+constexpr int kFaultCutoff = 3;
+std::unordered_map<uint64_t, int> g_faultRun;
 
 void warnOnce(uint64_t id, const char* what) {
     if (g_warned[id]) return;
@@ -714,7 +718,7 @@ VH_API void nativePush64(uint64_t cell) {
     if (g_argc < 32) g_args[g_argc++] = cell;
 }
 
-VH_API uint64_t* nativeCall() {
+uint64_t* callNative(bool counted) {
     memset(g_ret, 0, sizeof(g_ret));
     g_lastFault = 0;
     if (GetCurrentThreadId() != g_tickThread || !g_current) {
@@ -726,16 +730,25 @@ VH_API uint64_t* nativeCall() {
         warnOnce(g_id, "not in this game build");
         return g_ret;
     }
+    int& run = g_faultRun[g_id];
+    if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
-    if (int code = callHandler(it->second, &ctx)) {
+    int code = callHandler(it->second, &ctx);
+    if (code) {
         char msg[64];
         snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
         warnOnce(g_id, msg);
         memset(g_ret, 0, sizeof(g_ret));
         g_lastFault = code;
     }
+    if (counted && (run = code ? run + 1 : 0) == kFaultCutoff)
+        vhLog("native 0x%016llX: faulted %d calls in a row: not called again this session",
+              static_cast<unsigned long long>(g_id), kFaultCutoff);
     return g_ret;
 }
+
+VH_API uint64_t* nativeCall() { return callNative(true); }
+uint64_t* nativeCallUncounted() { return callNative(false); }
 
 int nativeLastFault() { return g_lastFault; }
 

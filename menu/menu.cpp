@@ -217,12 +217,16 @@ struct {
     ULONGLONG until;
 } g_tp;
 
-void startWaypointTeleport() {
-    if (!HUD::IS_WAYPOINT_ACTIVE()) return notify("No waypoint set");
-    g_tp.dest = MAP::_GET_WAYPOINT_COORDS();
+void teleportToward(Vector3 dest) {
+    g_tp.dest = dest;
     g_tp.phase = 1;
     g_tp.until = GetTickCount64() + 4000;
     teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, 800.f));
+}
+
+void startWaypointTeleport() {
+    if (!HUD::IS_WAYPOINT_ACTIVE()) return notify("No waypoint set");
+    teleportToward(MAP::_GET_WAYPOINT_COORDS());
 }
 
 void tickWaypointTeleport() {
@@ -777,6 +781,15 @@ void selftest() {
     check("max wanted level read", true, d);
     snprintf(d, sizeof(d), "%s", HUD::IS_WAYPOINT_ACTIVE() ? "set" : "not set");
     check("waypoint query", true, d);
+    // The waypoint teleport's ground wait (issue #9), toward a point 300 m away: no native sets a waypoint.
+    Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
+    teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
+    for (ULONGLONG end = GetTickCount64() + 6000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0))
+        tickWaypointTeleport();
+    Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
+    float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
+    snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
+    check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
     g_open = true;
     g_stack = {0, PLAYER_P};
     logLine("selftest: menu open on the Player page for 60 s");

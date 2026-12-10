@@ -508,7 +508,7 @@ void callNative(uint64_t id, const char* name, const char* params, const char* r
     nativeInit(id);
     for (uint64_t c : cells) nativePush64(c);
     uint64_t r[16];
-    memcpy(r, nativeCall(), sizeof(r));
+    memcpy(r, nativeCallUncounted(), sizeof(r));
     if (int fault = nativeLastFault()) {
         char b[96];
         snprintf(b, sizeof(b), "%s faulted (0x%08X): wrong arguments?", name, static_cast<unsigned>(fault));

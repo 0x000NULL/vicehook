@@ -113,11 +113,51 @@ void tracerTests() {
     g_natives.erase(0x1111);
 }
 
+bool g_faultNow;
+int g_flakyCalls;
+__declspec(noinline) void flakyNative(NativeContext* c) {
+    g_flakyCalls++;
+    if (g_faultNow) *static_cast<volatile int*>(nullptr) = 1;
+    c->ret[0] = 7;
+}
+
+// Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls
+// neither count nor are cut off.
+void cutoffTests() {
+    g_tickThread = GetCurrentThreadId();
+    g_current = reinterpret_cast<Script*>(1);  // nativeCall only checks that a script is running
+    g_natives[0x2222] = reinterpret_cast<void*>(&flakyNative);
+    auto call = [](bool counted) {
+        nativeInit(0x2222);
+        return (counted ? nativeCall() : nativeCallUncounted())[0];
+    };
+    g_faultNow = true;
+    call(true), call(true);
+    expect(nativeLastFault() == static_cast<int>(EXCEPTION_ACCESS_VIOLATION), "a fault is caught and reported");
+    g_faultNow = false;
+    expect(call(true) == 7, "a success after two faults: still called");
+    g_faultNow = true;
+    call(true), call(true);
+    for (int i = 0; i < 5; i++) call(false);
+    g_faultNow = false;
+    expect(call(true) == 7, "the console's faults don't count");
+    g_faultNow = true;
+    call(true), call(true), call(true);
+    g_faultNow = false;
+    int before = g_flakyCalls;
+    expect(call(true) == 0 && g_flakyCalls == before, "after 3 faults in a row it is not called again");
+    expect(call(false) == 7, "the console still reaches it");
+    g_natives.erase(0x2222);
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
+    cutoffTests();
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }

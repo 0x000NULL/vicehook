@@ -48,6 +48,7 @@ uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
+uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
 
 // console.cpp
 void consoleStart();
