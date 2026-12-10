@@ -90,6 +90,8 @@ Xbox pads, which VIctory reads through XInput, but not for PlayStation or other 
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
 All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
+ViceMenu's self-test (an empty `ViceMenu.selftest` file beside it) passed under larp on 2026-12-10, waypoint teleport
+included: there the ground check faults while the area loads, and the cutoff below stops it after 3 calls.
 Spawning was tried in game on 2026-12-01: objects and vehicles through `spawnObject`/`spawnVehicle` and the
 console, and peds with the same calls `spawnPed` makes, from a test plugin.
 
@@ -163,7 +165,13 @@ options) are decimal, or hex with `0x`.
   including `mtl_wake` (the first chapter 2 mission), with `flow post NODE 0xAA19692E` (the joaat of `received`)
   for texts the game did not deliver, took a Lab Fees save to the start of chapter 2; the game autosaved that
   state and loaded it again. The flow's timers only run once the player has control after a load (a key press
-  ends the load-in camera). `flow jump` and `flow arm` have not been run in game.
+  ends the load-in camera).
+- Tested in game on 2026-12-10 (0.4.0): under VIctory, from the 'Recalibration' autosave, `flow arm 9FD70CAD
+  553AED00 A03CE927` then `flow pass 0xC86B8CD3` (Tourist Trap): the three missions that start by themselves (Home
+  Sweet Home, Discharge Time, `mtl_wake`) were each passed on the frame they came on, none started, and the game
+  autosaved the chapter 2 entry 4.7 minutes after the first pass. `flow jump 33EE17F7` then reached Girls' Trip in
+  192 frames (the flow running again, its content on offer). Under larp: `flow`, `flow ctl` and `flow arm` on an
+  offered mission.
 - If a script call made by `flow` faults or does not return, or the VM allocator faults, every later `flow` script
   call is refused until the game is restarted: the game's script thread is left mid-call and can't be repaired
   from outside.
