@@ -1537,6 +1537,33 @@ void selftest() {
         drawHud();
         WAIT(0);
     }
+    // Each 0.6.0 page for 10 s, for pictures: the search for "banshee", the garage, the story page, then the main
+    // page in Chinese (the language is put back after).
+    struct Show { const char* what; std::vector<int> stack; std::function<void()> before; };
+    std::vector<Show> shows = {
+        {"search \"banshee\"", {0, SPAWN_P, SEARCH_P}, [] { g_query = "banshee"; g_dirtyPages = g_queryChanged = true; }},
+        {"garage", {0, VEHICLE_P, GARAGE_P}, nullptr},
+        {"story", {0, STORY_P}, nullptr},
+        {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
+    };
+    int lang = g_langChoice;
+    for (auto& sh : shows) {
+        if (sh.before) sh.before();
+        refreshPages();
+        g_stack = sh.stack;
+        snprintf(d, sizeof(d), "selftest: showing %s for 10 s", sh.what);
+        logLine(d);
+        for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end; WAIT(0)) {
+            tickHeld();
+            draw();
+            drawHud();
+        }
+    }
+    g_langChoice = lang;
+    g_query.clear();
+    g_rebuildAll = g_dirtyPages = true;
+    refreshPages();
+    g_stack = {0};
     g_open = false;
     logLine("selftest: done");
 }
