@@ -20,6 +20,7 @@
 #include <wincodec.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <map>
 #include <mutex>
@@ -405,6 +406,34 @@ bool dxgiCanMakeD3D10Device() {
     return dxgi && GetProcAddress(dxgi, "DXGID3D10CreateDevice");
 }
 
+std::atomic<bool> g_snapAsked;
+
+// The overlay's own picture, as it goes to the window: ViceOverlay.png beside ViceHook.dll (premultiplied BGRA, the
+// part with something drawn on it, at its place in the game window logged). For pictures of the menu: a capture of
+// the game window doesn't see the overlay, and a capture of the screen would take whatever else is on it.
+void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
+    std::wstring path = vhDir() + L"\\ViceOverlay.png";
+    IWICBitmap* bmp = nullptr;
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* enc = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppPBGRA;
+    bool ok = wic && bits &&
+              SUCCEEDED(wic->CreateBitmapFromMemory(w, h, GUID_WICPixelFormat32bppPBGRA, w * 4, w * h * 4,
+                                                    static_cast<BYTE*>(bits), &bmp)) &&
+              SUCCEEDED(wic->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+              SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+              SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+              SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->SetSize(w, h)) &&
+              SUCCEEDED(frame->SetPixelFormat(&fmt)) && SUCCEEDED(frame->WriteSource(bmp, nullptr)) &&
+              SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    for (IUnknown* u : {static_cast<IUnknown*>(frame), static_cast<IUnknown*>(enc), static_cast<IUnknown*>(stream),
+                        static_cast<IUnknown*>(bmp)})
+        if (u) u->Release();
+    if (ok) vhLog("overlay: saved ViceOverlay.png, %dx%d at %ld,%ld in the game window", w, h, at.x, at.y);
+    else vhLog("overlay: ViceOverlay.png not saved");
+}
+
 DWORD WINAPI overlayThread(void*) {
     WNDCLASSW wc{};
     wc.lpfnWndProc = DefWindowProcW;
@@ -469,7 +498,9 @@ DWORD WINAPI overlayThread(void*) {
             shown = false;
             vhLog("overlay: on window %p", owner);
         }
-        if (items.empty() || IsIconic(owner) || GetForegroundWindow() != owner) {
+        const bool snap = g_snapAsked.load();  // a snapshot is painted even while the game is not in front (not shown)
+        const bool inView = !IsIconic(owner) && GetForegroundWindow() == owner;
+        if (items.empty() || (!inView && !snap)) {
             if (shown) ShowWindow(overlay, SW_HIDE);
             shown = false;
             continue;
@@ -487,7 +518,7 @@ DWORD WINAPI overlayThread(void*) {
         lastOrg = org;
         lastW = w;
         lastH = h;
-        if (!dirty && shown && !moved && !again) continue;
+        if (!dirty && shown && !moved && !again && !snap) continue;
         again = false;
         // Direct2D paints the whole window; software only the box around what is drawn.
         RECT box{0, 0, w, h};
@@ -530,6 +561,12 @@ DWORD WINAPI overlayThread(void*) {
             rt->EndDraw();
         }
 
+        if (g_snapAsked.exchange(false)) saveSnapshot(wic, dibBits, bw, bh, POINT{box.left, box.top});
+        if (!inView) {
+            if (shown) ShowWindow(overlay, SW_HIDE);
+            shown = false;
+            continue;
+        }
         POINT src{0, 0};
         POINT dst{org.x + box.left, org.y + box.top};
         SIZE size{bw, bh};
@@ -547,6 +584,8 @@ DWORD WINAPI overlayThread(void*) {
 }
 
 }  // namespace
+
+void overlaySnapshot() { g_snapAsked = true; }
 
 void overlayStart() {
     g_wake = CreateEventW(nullptr, FALSE, FALSE, nullptr);

@@ -36,6 +36,7 @@ int cellsOf(const char* type);     // cells a parameter or return type takes
 
 // overlay.cpp
 void overlayStart();
+void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list

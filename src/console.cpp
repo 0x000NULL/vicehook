@@ -503,6 +503,7 @@ void help() {
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              "reload                reload the plugins (also the Insert key)",
+             "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);
@@ -551,6 +552,7 @@ void run(const std::string& line) {
     if (cmd == "HELP" || cmd == "?") return help();
     if (cmd == "CLEAR") return g_lines.clear();
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
+    if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
     if (cmd == "TRACE") {
         if (t.size() == 1) return print(traceStatus(), kOk);

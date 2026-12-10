@@ -238,8 +238,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
     // Menu frame and messages
     {"ON", "开"},
     {"OFF", "关"},
-    {"%s/%s or d-pad move  %s/%s change  %s or A select  %s or B back",
-     "%s/%s 或十字键移动  %s/%s 更改  %s 或 A 选择  %s 或 B 返回"},
+    {"%s or d-pad: move   %s: change", "%s 或十字键：移动   %s：更改"},
+    {"%s or A: select   %s or B: back", "%s 或 A：选择   %s 或 B：返回"},
     {"ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu",
      "ViceHook %d.%d.%d 已加载：按 %s（或 RB + 十字键右）打开 ViceMenu"},
     {"ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases",

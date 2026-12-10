@@ -50,9 +50,11 @@ names the module, and `ViceHook.log` says which module it found.
 
 larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
 `ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.
-larp reads controllers through SDL 3, not XInput. Since 0.6.0 ViceHook reads the pads larp reads, from larp's own
-reads (PlayStation pads included), so pad buttons reach ViceMenu and plugins, and the menu keeps the d-pad, A and B
-from the game as with Xbox pads (from ACDevkit's PR #6, tested by them with a DualSense under larp).
+Where the layer loads `SDL3.dll` and reads its controllers through it (larp builds that ship `bin\SDL3.dll`, such
+as 57b0877, and Nerr), ViceHook reads the pads the layer reads since 0.6.0, from the layer's own reads (PlayStation
+pads included), so pad buttons reach ViceMenu and plugins and the menu keeps the d-pad, A and B from the game as with
+Xbox pads (from ACDevkit's PR #6, tested by them with a DualSense under larp 57b0877). larp dd35cab, tested here,
+loads no `SDL3.dll` but the system's XInput, which ViceHook reads anyway.
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
@@ -104,8 +106,8 @@ PlayStation or other HID pads under VIctory.
   `flow arm`: it is passed the moment it comes on, before it can start), show or clear the armed ones. 182 missions
   are named, from the save editor's story data; `flow jump` stays in the console (a live jump loses story data the
   save editor's offline skip keeps).
-- **Teleport**: to the map waypoint (waits up to 4 s for the ground to load, else uses the waypoint's
-  height), into the nearest vehicle,
+- **Teleport**: to the map waypoint (waits up to 8 s 150 m above it, where the game streams the ground in, else
+  uses the waypoint's height), into the nearest vehicle,
   to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
   camera, Space/Ctrl up and down, Shift faster).
 - **Time**: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
@@ -166,6 +168,14 @@ in game under VIctory on 2026-12-10: the self-test spawned a prop, a ped and a b
 paint changed with each Looks option (orange, green, blue), and the cash cheat took the carried cash from $146 to
 $20,000. Under larp the same self-test passed in full (cash $5,919 to $20,000, the paint changing too).
 
+0.6.0 was run in game on 2026-12-10 under VIctory and under larp dd35cab, with ViceMenu's self-test: settings
+written and read back (and restored after a restart), search, favourites' and the garage's pages, the garage spawning a
+saved, painted banshee, giving one weapon (the Duke 1922, `HAS_PED_GOT_WEAPON` true and in the HUD), the story flow's
+status, the zh-CN pages, and the waypoint teleport landing on the ground (under larp in 0.15 s with no native fault,
+where 0.3.2 crashed: issue #9; under VIctory a point the old 800 m wait never loaded now lands). The cheat weapon sets
+gave no RPG or grenade in that test, and their names are in no game file: they may give nothing; "Give one weapon"
+is the way to get a weapon. SDL pads and Wine drawing were not run here (see above).
+
 0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
 game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
 name), found by the save editor's research; two are whole strings of the game's English text, seven were matched by
@@ -197,6 +207,8 @@ position), `x y z` for a vector, `$1 $2 ...` for earlier results, and `&0`…`&7
 are shown after the call (for natives that write through a pointer). Tab completes a name, and the
 native's parameter types and confidence show as you type. Also: `find TEXT`, `info NAME`,
 `call 0xID cells...` (any id, raw cells), `peek ADDR|$n [bytes]`, `# note`, `help`.
+`overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` beside `ViceHook.dll`, also
+while the game is not in front (since 0.6.0): a capture of the game window doesn't show the overlay.
 `spawn object|vehicle|ped KEY` creates one 3 m in front of you (`KEY` is a 64-bit model key, such as one from
 `GET_ENTITY_MODEL veh`). `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
 `cash` runs the story cheat `playercash` (since 0.5.0; build 1.0.2.1 only), as ViceMenu's "Add cash" does.

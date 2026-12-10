@@ -289,19 +289,25 @@ void step(float fwd, float up) {
     teleport(e, p);
 }
 
-// Teleport to the map waypoint: go high first, then lower onto the ground once
-// its collision has streamed in (a few frames to a few seconds).
+// Teleport to the map waypoint: wait above it, then lower onto the ground once its collision has streamed in.
+// The game streams collision around the player: held at 800 m it never loaded (VIctory, 2026-12-10), held at 150 m
+// it loaded in about 3 s. Under larp the ground native faults while it isn't loaded (issue #9), so it is only asked
+// once HAS_COLLISION_LOADED_AROUND_ENTITY says so (in game it answered false, then true, exactly as the ground native).
 struct {
     int phase;  // 0 idle, 1 waiting for ground
+    bool landed;  // the last one found the ground
     Vector3 dest;
     ULONGLONG until;
 } g_tp;
 
+float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
+
 void teleportToward(Vector3 dest) {
     g_tp.dest = dest;
     g_tp.phase = 1;
-    g_tp.until = GetTickCount64() + 4000;
-    teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, 800.f));
+    g_tp.landed = false;
+    g_tp.until = GetTickCount64() + 8000;
+    teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, holdZ(dest)));
 }
 
 void startWaypointTeleport() {
@@ -313,13 +319,12 @@ void tickWaypointTeleport() {
     if (g_tp.phase != 1) return;
     Entity e = mover();
     Vector3 d = g_tp.dest;
-    STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, 800.f));
+    STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
     float z = 0;
-    // Ask for the ground only once its collision is in: under larp it never loads, and the ground native then
-    // faults on every call (issue #9), which the game later answers with an assert.
-    if (ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(vec(d.x, d.y, 800.f)) && groundZ(d, &z)) {
+    if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) && groundZ(d, &z)) {
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
+        g_tp.landed = true;
         notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
         // No ground found: the waypoint's own height, if it has one, else stay up high.
@@ -331,7 +336,7 @@ void tickWaypointTeleport() {
             notify("Ground did not load: left above the waypoint");
         }
     } else {
-        teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
+        teleport(e, vec(d.x, d.y, holdZ(d)));  // hold position while the area loads
     }
 }
 
@@ -1367,6 +1372,12 @@ constexpr int kRows = 14;
 
 std::string keyLabel(Key k) { return vm::vkLabel(g_keys[k]); }
 
+// Two keys for the footer: "Num 8/2" when both are numpad keys, else "UP/DOWN".
+std::string keyPair(Key a, Key b) {
+    std::string x = keyLabel(a), y = keyLabel(b);
+    return x.rfind("Num ", 0) == 0 && y.rfind("Num ", 0) == 0 ? x + "/" + y.substr(4) : x + "/" + y;
+}
+
 void draw() {
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
@@ -1399,16 +1410,12 @@ void draw() {
         else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
         if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
     }
-    std::string foot = trf("%s/%s or d-pad move  %s/%s change  %s or A select  %s or B back", keyLabel(K_UP).c_str(),
-                           keyLabel(K_DOWN).c_str(), keyLabel(K_LEFT).c_str(), keyLabel(K_RIGHT).c_str(),
-                           keyLabel(K_SELECT).c_str(), keyLabel(K_BACK).c_str());
-    drawRect(X, y, W, 0.026f, 0x07080CF0);
-    drawText(foot.c_str(), X + W / 2, y + 0.005f, 0.014f, kDim, 1);
-    if (n && page.items[cur].model) {
-        std::string fav = trf("%s or Y: favourite", keyLabel(K_FAV).c_str());
-        drawRect(X, y + 0.026f, W, 0.024f, 0x07080CF0);
-        drawText(fav.c_str(), X + W / 2, y + 0.029f, 0.014f, kDim, 1);
-    }
+    std::vector<std::string> foot = {
+        trf("%s or d-pad: move   %s: change", keyPair(K_UP, K_DOWN).c_str(), keyPair(K_LEFT, K_RIGHT).c_str()),
+        trf("%s or A: select   %s or B: back", keyLabel(K_SELECT).c_str(), keyLabel(K_BACK).c_str())};
+    if (n && page.items[cur].model) foot.push_back(trf("%s or Y: favourite", keyLabel(K_FAV).c_str()));
+    drawRect(X, y, W, 0.006f + 0.02f * foot.size(), 0x07080CF0);
+    for (size_t i = 0; i < foot.size(); i++) drawText(foot[i].c_str(), X + W / 2, y + 0.004f + 0.02f * i, 0.014f, kDim, 1);
 }
 
 void drawHud() {
@@ -1479,12 +1486,13 @@ void selftest() {
     // The waypoint teleport's ground wait (issue #9), toward a point 300 m away: no native sets a waypoint.
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
-    for (ULONGLONG end = GetTickCount64() + 6000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0))
+    for (ULONGLONG end = GetTickCount64() + 10000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0))
         tickWaypointTeleport();
     Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
+    check("waypoint teleport found the ground", g_tp.landed, d);
     snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
     check("cash balance read", true, d);
     int64_t cash0 = cashBalance();
@@ -1573,6 +1581,10 @@ void selftest() {
         g_stack = sh.stack;
         snprintf(d, sizeof(d), "selftest: showing %s for 10 s", sh.what);
         logLine(d);
+        const Page& pg = g_pages[g_stack.back()];  // what the page holds, for the log (pictures can't see the overlay)
+        std::string rows = pg.title + " (" + std::to_string(pg.items.size()) + "):";
+        for (size_t i = 0; i < pg.items.size() && i < 4; i++) rows += " | " + pg.items[i].label;
+        logLine(("selftest: page " + rows).c_str());
         for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end; WAIT(0)) {
             tickHeld();
             draw();
