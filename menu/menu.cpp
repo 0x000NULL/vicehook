@@ -240,15 +240,21 @@ void tickWaypointTeleport() {
     Vector3 d = g_tp.dest;
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, 800.f));
     float z = 0;
-    if (groundZ(d, &z)) {
+    // Ask for the ground only once its collision is in: under larp it never loads, and the ground native then
+    // faults on every call (issue #9), which the game later answers with an assert.
+    if (ENTITY::HAS_COLLISION_LOADED_AROUND_POSITION(vec(d.x, d.y, 800.f)) && groundZ(d, &z)) {
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
         notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
         // No ground found: the waypoint's own height, if it has one, else stay up high.
-        if (d.z > 1.f) teleport(e, vec(d.x, d.y, d.z + 1.0f));
         g_tp.phase = 0;
-        notify("Ground did not load: placed at the waypoint height");
+        if (d.z > 1.f) {
+            teleport(e, vec(d.x, d.y, d.z + 1.0f));
+            notify("Ground did not load: placed at the waypoint height");
+        } else {
+            notify("Ground did not load: left above the waypoint");
+        }
     } else {
         teleport(e, vec(d.x, d.y, 800.f));  // hold position while the area loads
     }
