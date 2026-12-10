@@ -101,7 +101,7 @@ Spawning was tried in game on 2026-12-01: objects and vehicles through `spawnObj
 console, and peds with the same calls `spawnPed` makes, from a test plugin. Spawn, Looks and cash (0.5.0) were tried
 in game under VIctory on 2026-12-10: the self-test spawned a prop, a ped and a banshee from the lists, the banshee's
 paint changed with each Looks option (orange, green, blue), and the cash cheat took the carried cash from $146 to
-$20,000.
+$20,000. Under larp the same self-test passed in full (cash $5,919 to $20,000, the paint changing too).
 
 Not possible yet: single-weapon give, colour names for the Looks options.
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
