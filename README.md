@@ -13,6 +13,14 @@ Project page, changelog and a checksummed mirror of every release: **[projects.e
 
 GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook))
 
+[中文说明](README.zh-CN.md)
+
+**Also for GTA VI**, by the same author:
+
+- [vicerpf](https://github.com/0x000NULL/vicerpf): an OpenIV-style tool for GTA VI's RPF9 archives: list, extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
+- [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/): edit GTA VI story saves in your browser, nothing to install.
+- Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
@@ -106,7 +114,7 @@ $20,000. Under larp the same self-test passed in full (cash $5,919 to $20,000, t
 
 0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
 game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
-name), found by the save editor's research; two are whole strings of the game's English text, seven were matched by
+name), found by the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s research; two are whole strings of the game's English text, seven were matched by
 hash with a colour family and shade that agree.
 
 Not possible yet: single-weapon give, names for the window tint, neon and wheel options (no names along their data).
@@ -188,7 +196,7 @@ options) are decimal, or hex with `0x`.
   192 frames (the flow running again, its content on offer). Under larp: `flow`, `flow ctl` and `flow arm` on an
   offered mission.
 - `flow jump` and the save after it (2026-12-10, 0.5.0 build, from the chapter 2 autosave to Girls' Trip): the game's
-  autosave queued with `_QUEUE_SAVEGAME_OPERATION 0` afterwards loaded again cleanly. Compared with the save editor's
+  autosave queued with `_QUEUE_SAVEGAME_OPERATION 0` afterwards loaded again cleanly. Compared with the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s
   offline skip to the same node, it has the same story %, completions and Discovery bits, but it also dropped 22
   older finished flow ids, reset 22 per-mission stat rows (`6c7628d0`) to 0, and the carried cash was $0 (it may be the story step the
   jump lands on that takes it). The editor's
