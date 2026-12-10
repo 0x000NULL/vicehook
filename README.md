@@ -297,7 +297,9 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 - There is no global array; shared script state lives in module statics.
 - There are no script drawing natives (the UI is data-bound), hence ViceHook's own overlay: a
   click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
-  it shows; it is hidden while nothing is drawn.
+  it shows; it is hidden while nothing is drawn. Where Direct2D has no DC target (Wine; a DXVK `dxgi.dll` without
+  `DXGID3D10CreateDevice`), the same picture is painted in software, text with GDI (since 0.6.0, from Woovie's
+  PR #8, tested by them under Wine).
 
 Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones

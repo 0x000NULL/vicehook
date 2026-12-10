@@ -388,8 +388,11 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
 
 // Wine's d2d1 makes a DC render target on a Direct3D 10.1 device, which Wine's d3d10core gets from dxgi.dll's
 // DXGID3D10CreateDevice. A dxgi.dll without that export (DXVK's, which Wine setups load in place of Wine's own)
-// does not fail the call: Wine aborts the whole process at it. So look before asking Direct2D.
+// does not fail the call: Wine aborts the whole process at it. So look before asking Direct2D. Under Wine only
+// (ntdll exports wine_get_version): on Windows, loading dxgi.dll by bare name could load a game-folder proxy
+// (ReShade, DXVK, Streamline) early, and one without the export would turn drawing to GDI for nothing.
 bool dxgiCanMakeD3D10Device() {
+    if (!GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_version")) return true;
     HMODULE dxgi = GetModuleHandleW(L"dxgi.dll");
     if (!dxgi) dxgi = LoadLibraryW(L"dxgi.dll");  // kept loaded: the game loads it anyway
     return dxgi && GetProcAddress(dxgi, "DXGID3D10CreateDevice");
