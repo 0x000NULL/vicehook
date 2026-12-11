@@ -42,13 +42,19 @@ ships it. Stage the release (`cmake --install build --config Release --prefix st
   a byte pattern (`?` for call targets and rip displacements) with a comment naming what it finds, the build it
   was taken from and its address there. Add a check to `tests/selftest.cpp` that it matches exactly once in that
   exe, at that address, and have the features that use it ask `patternNeed()` first, so they turn off when it isn't found.
-- **Logic that needs no game goes in `menu/settings.h`** with a check in `tests/settingstest.cpp` (keys, routing,
-  hotkeys, the ini); what needs the game gets a step in ViceMenu's self-test.
+  Make TLS loads (`mov reg, gs:[0x58]`, 9 bytes) wildcards: VIctory rewrites them in memory as a call to its thunk, so a
+  pattern that spans one matches the exe on disk but not the running game (0.7's `script_call`, fixed in 0.8.0).
+- **Angles are radians** in the rotation and heading natives (`SET_ENTITY_ROTATION` 45 read back 1.02). Show degrees and
+  convert at the call.
+- **Logic that needs no game goes in `menu/settings.h`** (or `menu/places.h`: saved positions, prop sets, typed names)
+  with a check in `tests/settingstest.cpp` (keys, routing, hotkeys, the ini, the file formats); what needs the game gets
+  a step in ViceMenu's self-test.
 - **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input
   pass (`refreshPages()` in `menu/menu.cpp`).
 - Don't load a system DLL by bare name to probe it on Windows: a game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
-- Generated files (`menu/spawnlist.h`, `menu/storylist.h`, `src/native_table.inc`, `sdk/inc/natives.h`) are
+- Generated files (`menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`, `menu/perflist.h`,
+  `src/native_table.inc`, `sdk/inc/natives.h`) are
   committed; change their generator in `tools/` and say what it was run on.
 
 ## Issues

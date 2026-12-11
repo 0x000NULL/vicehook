@@ -41,8 +41,10 @@ const Pattern kPatterns[P_COUNT] = {
     // cmp dword [rcx], 0; mov rsi, rcx.
     {"unpin", "41 57 41 56 41 54 56 57 53 48 83 EC 28 83 39 00 48 89 CE", -1, "spawning, console unpin"},
     // script_call: runs a script VM function, (thread, &{u32 offset, u64 program}, argc, args, ret, retc); build
-    // 1.0.2.1 game+0x3DE1F10. Pushes; sub rsp, 0x30; mov rax, [rcx+8]; mov rsi, rcx; mov rcx, gs:[0x58].
-    {"script_call", "41 57 41 56 41 54 56 57 55 53 48 83 EC 30 48 8B 41 08 48 89 CE 65 48 8B 0C 25 58 00 00 00", -1,
+    // 1.0.2.1 game+0x3DE1F10. Pushes; sub rsp, 0x30; mov rax, [rcx+8]; mov rsi, rcx; mov rcx, gs:[0x58] (9 bytes,
+    // wildcards: VIctory rewrites it in memory as a call to its TLS thunk and a nop, seen in game 2026-12-11);
+    // mov rbx, r9; mov ebp, r8d; mov r14, rdx; mov r15d, [rax+0x348].
+    {"script_call", "41 57 41 56 41 54 56 57 55 53 48 83 EC 30 48 8B 41 08 48 89 CE ? ? ? ? ? ? ? ? ? 4C 89 CB 44 89 C5 49 89 D6 44 8B B8 48 03 00 00", -1,
      "flow commands, story cash"},
     // newobj: the VM's object allocator, void(uint64_t* out, type record), which VM case 151 calls; build 1.0.2.1
     // game+0x7CD470. push rsi/rdi/rbx; sub rsp, 0x30; lea rbx, [rsp+0x28]; mov rsi, rcx; mov rdi, rdx; mov rcx, rdx;

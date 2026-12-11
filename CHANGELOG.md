@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.8.0 (unreleased)
+
+Teleport lists, a prop editor, performance parts.
+
+- **Saved positions.** Teleport → Saved positions: as many as you like, each with a name you type (or saved at once as
+  "Position N"); go to one or forget it. They are kept in `ViceMenu.ini` under `[teleports]` (`N=x y z heading name`)
+  and read at start. A 0.7 ini's three `[positions]` slots become "Position 1".."Position 3", and hotkeys on the old
+  slot items follow them.
+- **Landmarks.** Teleport → Landmarks: 149 places by name, the start points of the story's missions, read from the
+  game's script data (build 1.0.2.1; `tools/landmarks.py` writes `menu/landmarks.h`). They are reached the way the
+  waypoint is: held above, then lowered onto the ground once it loads.
+- **Prop editor.** Spawn → Prop editor lists the props spawned through ViceMenu. Pick one and move it along the map's
+  axes or turn, tilt and roll it in steps you choose; it is frozen where you put it. Level it, delete it, or delete
+  them all. Save every prop as a named set (`ViceMenu props\<name>.txt`, `0xMODEL x y z pitch roll yaw` per line) and
+  load a set back; only props in the spawn list are loaded.
+- **Performance parts.** Vehicle → Performance parts: engine, transmission, brakes and suspension, the slots of the
+  game's part catalogue that hold them (`tools/perflist.py` writes `menu/perflist.h`), numbered. What each part does
+  has not been tried in game yet: `docs/research/performance-parts.md`.
+- **Player model: research only.** `SET_PLAYER_MODEL` is the native for it, and its handler takes a full 64-bit
+  model key, but it has not been called in game, so there is no Change model page yet:
+  `docs/research/player-model.md` lists what is still unknown and how to confirm it.
+- Menu steppers: an item that Left / Right acts on (shown `< >`).
+- **Fixed: the story flow, Story page and cash were off under VIctory** with 0.7.0's byte patterns: VIctory rewrites
+  the `mov rcx, gs:[0x58]` in `script_call`'s first bytes, so that pattern found nothing. Those 9 bytes are wildcards
+  now; all 6 patterns resolve under VIctory and larp (seen in game 2026-12-11).
+- The rotation natives take radians: the prop editor turns in degrees on screen and in set files, and converts.
+- Run in game 2026-12-11 under VIctory and larp: the self-test's 0.8 steps all pass.
+- Tests: `settingstest` checks the `[teleports]` and prop set formats (written and read back, damaged lines, a 0.7
+  ini's positions, 500 positions, names). The in-game self-test saves and goes to a position, teleports to a landmark,
+  and moves, saves, deletes and reloads a prop.
+- `settingstest` reports its clipboard check as skipped, not failed, when Windows refuses the clipboard (a locked
+  desktop does this); it still runs everywhere else.
+
 ## 0.7.0 (unreleased)
 
 Easier to use: no numpad needed, an installer, hotkeys, and a page for bug reports.

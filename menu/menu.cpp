@@ -26,7 +26,10 @@
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "landmarks.h"
 #include "lang_zh.h"
+#include "perflist.h"
+#include "places.h"
 #include "settings.h"
 #include "spawnlist.h"
 #include "storylist.h"
@@ -169,8 +172,18 @@ const char* kWeathers[] = {"sunny", "am_clear", "highpressure", "am_mixed", "fog
 const char* kWeatherNames[] = {"Sunny", "Clear", "High pressure", "Mixed", "Fog", "Heavy fog", "Heavy rain",
                                "Thunderstorm", "Lightning", "Tropical storm", "Hurricane"};
 
-Vector3 g_slots[3];
-bool g_slotSet[3];
+std::vector<vm::Place> g_places;  // saved positions: [teleports] in ViceMenu.ini, in the order saved
+
+// Props spawned through ViceMenu (Spawn or a loaded set), for the prop editor; g_sel is the one being edited.
+struct LiveProp { Entity e; uint64_t key; const char* name; };
+std::vector<LiveProp> g_props;
+int g_sel = -1;
+int g_moveStep = 2, g_turnStep = 2;  // index into kMoveSteps, kTurnSteps
+const float kMoveSteps[] = {0.05f, 0.25f, 1.0f, 5.0f};
+const float kTurnSteps[] = {1.0f, 5.0f, 15.0f, 45.0f};  // degrees on screen and in set files
+// The rotation natives take and give radians (in game 2026-12-11: 45 set read back 1.02, 45 rad wrapped).
+constexpr float kRad = 3.14159265f / 180.f;
+int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kept: the game can't read parts back)
 
 // Spawn favourites and the last spawned (model keys), and the garage: vehicles with the looks set on them here.
 std::vector<uint64_t> g_favs, g_recent;
@@ -294,13 +307,15 @@ void step(float fwd, float up) {
 struct {
     int phase;  // 0 idle, 1 waiting for ground
     bool landed;  // the last one found the ground
+    const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
     ULONGLONG until;
 } g_tp;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
 
-void teleportToward(Vector3 dest) {
+void teleportToward(Vector3 dest, const char* label = nullptr) {
+    g_tp.label = label;
     g_tp.dest = dest;
     g_tp.phase = 1;
     g_tp.landed = false;
@@ -323,13 +338,15 @@ void tickWaypointTeleport() {
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
         g_tp.landed = true;
-        notify("Teleported to the waypoint");
+        if (g_tp.label) notifyf("At %s", g_tp.label);
+        else notify("Teleported to the waypoint");
     } else if (GetTickCount64() > g_tp.until) {
         // No ground found: the waypoint's own height, if it has one, else stay up high.
         g_tp.phase = 0;
         if (d.z > 1.f) {
             teleport(e, vec(d.x, d.y, d.z + 1.0f));
-            notify("Ground did not load: placed at the waypoint height");
+            if (g_tp.label) notifyf("At %s (its ground did not load: placed at its height)", g_tp.label);
+            else notify("Ground did not load: placed at the waypoint height");
         } else {
             notify("Ground did not load: left above the waypoint");
         }
@@ -354,6 +371,7 @@ Entity spawnModel(int kind, const SpawnModel& m) {
     }
     if (kind == SPAWN_VEHICLE && S.enterSpawned) PED::SET_PED_INTO_VEHICLE(p, e, -1);
     notifyf("Spawned %s", m.name);
+    if (kind == SPAWN_OBJECT) g_props.push_back({e, m.key, m.name});
     g_recent.erase(std::remove(g_recent.begin(), g_recent.end(), m.key), g_recent.end());
     g_recent.insert(g_recent.begin(), m.key);
     if (g_recent.size() > kMaxRecent) g_recent.resize(kMaxRecent);
@@ -602,6 +620,7 @@ struct Item {
     std::vector<std::string> options;
     std::function<void(int)> onChoice;      // called when the choice changes
     std::function<void()> action;           // select
+    std::function<void(int)> onStep;        // a stepper: Left / Right call it with -1 / +1
     int page = -1;                          // select opens this page
     uint64_t model = 0;                     // a spawn list entry: its model key (for favourites)
     std::string id;                         // the English label: hotkeys name the item by it ("" = no hotkey)
@@ -644,6 +663,9 @@ bool hotkeyable(const Item& it) { return !it.id.empty() && it.page < 0 && (it.fl
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
     Item i; i.label = tr(l.c_str()); i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
+Item stepper(const std::string& l, std::function<void(int)> f) {
+    Item i; i.label = tr(l.c_str()); i.onStep = std::move(f); return i;
+}
 Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
@@ -663,7 +685,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -679,6 +701,177 @@ int shelfPage(const SpawnShelf& s, int kind) {
         shelf.items.push_back(link(s.groups[g].title, addPage(std::move(group))));
     }
     return addPage(std::move(shelf));
+}
+
+// ---------------------------------------------------------------------------
+// Saved positions, the prop editor and its sets, performance parts (0.8.0)
+// ---------------------------------------------------------------------------
+std::wstring besideMe(const wchar_t* file);
+
+void savePlace(const std::string& name, Vector3 at, float heading) {
+    g_places.push_back({name, at.x, at.y, at.z, heading});
+    notifyf("Saved position: %s", name.c_str());
+    g_dirtyPages = true;
+}
+
+void savePlaceHere(const std::string& name) {
+    Entity e = mover();
+    savePlace(name, ENTITY::GET_ENTITY_COORDS(e, FALSE), ENTITY::GET_ENTITY_HEADING(e));
+}
+
+void goToPlace(size_t i) {
+    if (i >= g_places.size()) return;
+    const vm::Place& p = g_places[i];
+    Entity e = mover();
+    teleport(e, vec(p.x, p.y, p.z));
+    ENTITY::SET_ENTITY_HEADING(e, p.heading);
+}
+
+// A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
+enum { NAME_PLACE, NAME_SET };
+int g_nameFor;
+std::string g_name;
+Vector3 g_namePos;
+float g_nameHeading;
+int g_propShelf;  // Spawn > Props
+
+void startNaming(int what, const std::string& start) {
+    g_nameFor = what;
+    g_name = start;
+    if (what == NAME_PLACE) {
+        Entity e = mover();
+        g_namePos = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+        g_nameHeading = ENTITY::GET_ENTITY_HEADING(e);
+    }
+    g_dirtyPages = true;
+    g_stack.push_back(NAME_P);
+    if (g_cursor.size() > NAME_P) g_cursor[NAME_P] = 1;  // on "Save"
+}
+
+void pruneProps() {
+    for (size_t i = g_props.size(); i-- > 0;)
+        if (!ENTITY::DOES_ENTITY_EXIST(g_props[i].e)) {
+            g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
+            if (g_sel == static_cast<int>(i)) g_sel = -1;
+            else if (g_sel > static_cast<int>(i)) g_sel--;
+        }
+}
+
+LiveProp* selectedProp() {
+    if (g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) && ENTITY::DOES_ENTITY_EXIST(g_props[g_sel].e)) return &g_props[g_sel];
+    notify("That prop is gone");
+    g_dirtyPages = true;
+    return nullptr;
+}
+
+// World axes: 0 x (east), 1 y (north), 2 z (up). The prop is frozen, so it stays where it is put.
+void moveProp(int axis, int dir) {
+    LiveProp* p = selectedProp();
+    if (!p) return;
+    Vector3 c = ENTITY::GET_ENTITY_COORDS(p->e, FALSE);
+    float d = kMoveSteps[g_moveStep] * static_cast<float>(dir);
+    (axis == 0 ? c.x : axis == 1 ? c.y : c.z) += d;
+    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
+    teleport(p->e, c);
+}
+
+// Rotation order 2, as flipVehicle uses it: 0 pitch, 1 roll, 2 yaw (heading); radians.
+void turnProp(int axis, int dir) {
+    LiveProp* p = selectedProp();
+    if (!p) return;
+    Vector3 r = ENTITY::GET_ENTITY_ROTATION(p->e, 2);
+    float d = kTurnSteps[g_turnStep] * kRad * static_cast<float>(dir);
+    (axis == 0 ? r.x : axis == 1 ? r.y : r.z) += d;
+    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
+    ENTITY::SET_ENTITY_ROTATION(p->e, r, 2, TRUE);
+}
+
+// DELETE_ENTITY's one cell is a pointer to the 16-byte entity (its handler passes [cell 0] on), as in GTA V.
+void deleteProp(size_t i) {
+    if (i >= g_props.size()) return;
+    Entity e = g_props[i].e;
+    if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+    g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
+    if (g_sel == static_cast<int>(i)) g_sel = -1;
+    else if (g_sel > static_cast<int>(i)) g_sel--;
+    g_dirtyPages = true;
+}
+
+std::wstring setsDir() { return besideMe(L"ViceMenu props"); }
+
+std::string readFileText(const std::wstring& path, bool* ok) {
+    std::string text;
+    *ok = false;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char b[4096];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
+        fclose(f);
+        *ok = true;
+    }
+    return text;
+}
+
+// Every prop in the editor, where it is now, to "ViceMenu props\<name>.txt" (replaced if it exists).
+bool saveSet(const std::string& name) {
+    std::string file = vm::setFileName(name);
+    if (file.empty()) { notify("Name the set with letters or digits"); return false; }
+    pruneProps();
+    if (g_props.empty()) { notify("No props to save: spawn some first"); return false; }
+    std::vector<vm::PropRec> recs;
+    for (auto& p : g_props) {
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(p.e, FALSE), r = ENTITY::GET_ENTITY_ROTATION(p.e, 2);
+        recs.push_back({p.key, c.x, c.y, c.z, r.x / kRad, r.y / kRad, r.z / kRad});
+    }
+    CreateDirectoryW(setsDir().c_str(), nullptr);
+    std::wstring path = setsDir() + L"\\" + std::wstring(file.begin(), file.end());  // ASCII only (setFileName)
+    std::string t = vm::propSetText(recs);
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size();
+    if (f) ok = fclose(f) == 0 && ok;
+    if (ok) notifyf("Saved %d props as %s", static_cast<int>(recs.size()), file.c_str());
+    else notifyf("%s could not be written", file.c_str());
+    g_dirtyPages = true;
+    return ok;
+}
+
+// Spawns a set's props where they were saved, frozen there; only props in the spawn list's props are made.
+int loadSet(const std::wstring& path, const std::string& label) {
+    bool read = false;
+    std::string text = readFileText(path, &read);
+    if (!read) { notifyf("%s could not be read", label.c_str()); return 0; }
+    int bad = 0, made = 0, unknown = 0;
+    std::vector<vm::PropRec> recs = vm::parsePropSet(text, &bad);
+    for (auto& r : recs) {
+        int kind = -1;
+        const SpawnModel* m = findByKey(r.model, &kind);
+        if (!m || kind != SPAWN_OBJECT) { unknown++; continue; }
+        Entity e{};
+        if (!spawnObject(m->key, vec(r.x, r.y, r.z), &e)) continue;
+        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
+        teleport(e, vec(r.x, r.y, r.z));
+        ENTITY::SET_ENTITY_ROTATION(e, vec(r.pitch * kRad, r.roll * kRad, r.yaw * kRad), 2, TRUE);
+        g_props.push_back({e, m->key, m->name});
+        made++;
+    }
+    notifyf("Loaded %s: %d of %d props", label.c_str(), made, static_cast<int>(recs.size()));
+    if (bad || unknown)
+        notifyf("%d lines not read, %d props not in the prop list", bad, unknown);
+    g_dirtyPages = true;
+    return made;
+}
+
+void commitName() {
+    std::string n = vm::cleanName(g_name);
+    if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
+    else if (!saveSet(n)) return;  // stays on the page to fix the name
+    if (g_stack.back() == NAME_P) g_stack.pop_back();
+}
+
+// Performance parts go on like looks: adding one replaces the slot's current part.
+void applyPerf(int slot, int option) {
+    Vehicle v = myVehicle();
+    if (!v.valid()) return notify("Get in a vehicle first");
+    _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kPerf[slot].ids[option]));
 }
 
 // ---------------------------------------------------------------------------
@@ -950,7 +1143,116 @@ void buildAsk() {
     }};
 }
 
+void buildPlaces() {
+    Page& p = g_pages[PLACES_P];
+    p.title = tr("Saved positions");
+    p.items.clear();
+    p.items.push_back(named(action("Save this position (type a name)", [] { startNaming(NAME_PLACE, ""); }), ""));
+    p.items.push_back(action("Save this position now", [] { savePlaceHere(vm::nextPlaceName(g_places)); }));
+    for (size_t i = 0; i < g_places.size(); i++)  // a hotkey names a position by its name: "Go to Home"
+        p.items.push_back(named(action(g_places[i].name, [i] { goToPlace(i); }), "Go to " + g_places[i].name));
+    if (!g_places.empty()) p.items.push_back(link("Forget a saved position", PLACES_FORGET_P));
+    Page& f = g_pages[PLACES_FORGET_P];
+    f.title = tr("Forget a saved position");
+    f.items.clear();
+    for (size_t i = 0; i < g_places.size(); i++)
+        f.items.push_back(named(action(g_places[i].name, [i] {
+            if (i >= g_places.size()) return;
+            notifyf("Forgot %s", g_places[i].name.c_str());
+            g_places.erase(g_places.begin() + static_cast<ptrdiff_t>(i));
+            g_dirtyPages = true;
+        }), ""));
+    if (f.items.empty()) f.items.push_back(info("No saved positions"));
+}
+
+void buildName() {
+    Page& p = g_pages[NAME_P];
+    p.title = g_nameFor == NAME_SET ? tr("Name the prop set") : tr("Name this position");
+    p.items.clear();
+    p.items.push_back(info(trf("Name: %s_", g_name.c_str())));
+    p.items.push_back(named(action("Save", [] { commitName(); }), ""));
+    p.items.push_back(info("Letters, digits, space, - and _ (Shift: capitals)"));
+    p.items.push_back(info("Backspace deletes a letter"));
+}
+
+void buildProps() {
+    pruneProps();
+    Page& p = g_pages[PROPS_P];
+    p.title = tr("Prop editor");
+    p.items.clear();
+    p.items.push_back(link("Spawn a prop", g_propShelf));
+    for (size_t i = 0; i < g_props.size(); i++)
+        p.items.push_back(named(action(trf("Edit: %s", g_props[i].name), [i] {
+            g_sel = static_cast<int>(i);
+            g_dirtyPages = true;
+            g_stack.push_back(PROPEDIT_P);
+        }), ""));
+    p.items.push_back(named(action("Save these props as a set", [] { startNaming(NAME_SET, ""); }), ""));
+    p.items.push_back(link("Load a set", SETS_P));
+    if (!g_props.empty())
+        p.items.push_back(action("Delete all these props", [] {
+            int n = static_cast<int>(g_props.size());
+            while (!g_props.empty()) deleteProp(g_props.size() - 1);
+            notifyf("Deleted %d props", n);
+        }));
+    else p.items.push_back(info("No props yet: spawn one first"));
+
+    Page& e = g_pages[PROPEDIT_P];
+    e.title = g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) ? trf("Edit: %s", g_props[g_sel].name) : tr("Edit a prop");
+    e.items.clear();
+    e.items.push_back(choice("Move step", &g_moveStep, floats(kMoveSteps, "%.2f m")));
+    e.items.push_back(stepper("Move east / west", [](int d) { moveProp(0, d); }));
+    e.items.push_back(stepper("Move north / south", [](int d) { moveProp(1, d); }));
+    e.items.push_back(stepper("Move up / down", [](int d) { moveProp(2, d); }));
+    e.items.push_back(choice("Turn step", &g_turnStep, floats(kTurnSteps, "%.0f deg")));
+    e.items.push_back(stepper("Turn (heading)", [](int d) { turnProp(2, d); }));
+    e.items.push_back(stepper("Tilt forward / back", [](int d) { turnProp(0, d); }));
+    e.items.push_back(stepper("Roll left / right", [](int d) { turnProp(1, d); }));
+    e.items.push_back(action("Level it (no tilt or roll)", [] {
+        if (LiveProp* lp = selectedProp()) {
+            Vector3 r = ENTITY::GET_ENTITY_ROTATION(lp->e, 2);
+            ENTITY::SET_ENTITY_ROTATION(lp->e, vec(0, 0, r.z), 2, TRUE);
+        }
+    }));
+    e.items.push_back(action("Delete this prop", [] {
+        if (selectedProp()) {
+            deleteProp(static_cast<size_t>(g_sel));
+            notify("Prop deleted");
+            if (g_stack.back() == PROPEDIT_P) g_stack.pop_back();
+        }
+    }));
+}
+
+std::string narrow(const std::wstring& w) {
+    std::string s(w.size() * 3 + 1, '\0');
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), &s[0], static_cast<int>(s.size()), nullptr, nullptr);
+    s.resize(static_cast<size_t>(std::max(0, n)));
+    return s;
+}
+
+void buildSets() {
+    Page& p = g_pages[SETS_P];
+    p.title = tr("Load a prop set");
+    p.items.clear();
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((setsDir() + L"\\*.txt").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            std::wstring file = fd.cFileName;
+            std::string label = narrow(file.substr(0, file.size() - 4));
+            p.items.push_back(named(action(label, [file, label] { loadSet(setsDir() + L"\\" + file, label); }), ""));
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    if (p.items.empty()) p.items.push_back(info("No sets yet: save one from the prop editor"));
+}
+
 void buildDynamic() {
+    buildPlaces();
+    buildName();
+    buildProps();
+    buildSets();
     buildKeys();
     buildHotkeys();
     buildSearch();
@@ -1035,6 +1337,7 @@ void build() {
     }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
+        link("Performance parts", PERF_P),
         link("Garage (saved vehicles)", GARAGE_P),
         action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
         toggle("Indestructible", &S.vehGod, [](bool on) {
@@ -1086,6 +1389,8 @@ void build() {
     }};
     g_pages[TELEPORT_P] = {tr("Teleport"), {
         action("To map waypoint", [] { startWaypointTeleport(); }),
+        link("Saved positions", PLACES_P),
+        link("Landmarks (mission starts)", LANDMARKS_P),
         action("Into the nearest vehicle", [] { enterNearestVehicle(); }),
         action("To the other character", [] { goToOtherCharacter(); }),
         action("Forward 5 m", [] { step(5, 0); }),
@@ -1093,17 +1398,17 @@ void build() {
         action("Down 5 m", [] { step(0, -5); }),
         toggle("No-clip (W/S, Space/Ctrl, Shift)", &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
     }};
-    for (int i = 0; i < 3; i++) {
-        g_pages[TELEPORT_P].items.push_back(named(action(trf("Save position %d", i + 1), [i] {
-            g_slots[i] = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-            g_slotSet[i] = true;
-            notifyf("Saved position %d", i + 1);
-        }), en("Save position %d", i + 1)));
-        g_pages[TELEPORT_P].items.push_back(named(action(trf("Go to position %d", i + 1), [i] {
-            if (!g_slotSet[i]) return notifyf("Position %d is empty", i + 1);
-            teleport(mover(), g_slots[i]);
-        }), en("Go to position %d", i + 1)));
+    g_pages[LANDMARKS_P].title = tr("Landmarks (mission starts)");
+    for (const Landmark& l : kLandmarks)  // held above, then lowered onto the ground once it loads, as the waypoint
+        g_pages[LANDMARKS_P].items.push_back(action(l.name, [&l] { teleportToward(vec(l.x, l.y, l.z), l.name); }));
+    g_pages[PERF_P].title = tr("Performance parts");
+    for (int i = 0; i < static_cast<int>(std::size(kPerf)); i++) {
+        std::vector<std::string> o;
+        for (int k = 1; k <= kPerf[i].count; k++) o.push_back(std::to_string(k));
+        g_pages[PERF_P].items.push_back(choice(kPerf[i].title, &g_perf[i], o, [i](int k) { applyPerf(i, k); }));
     }
+    g_pages[PERF_P].items.push_back(info("Not tried in game yet: what each part"));
+    g_pages[PERF_P].items.push_back(info("does is not known (README)"));
     g_pages[TIME_P] = {tr("Time"), {
         action("Hour +1", [] { addHours(1); }),
         action("Hour -1", [] { addHours(-1); }),
@@ -1157,6 +1462,7 @@ void build() {
         named(action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }), ""),
         link("Favourites", FAV_P),
         link("Recently spawned", RECENT_P),
+        link("Prop editor", PROPS_P),
         toggle("Put me in spawned vehicles", &S.enterSpawned),
         link("Vehicles", shelfPage(kVehicles, SPAWN_VEHICLE)),
         link("Peds", shelfPage(kPeds, SPAWN_PED)),
@@ -1164,7 +1470,8 @@ void build() {
     {
         Page props{tr("Props"), {}};
         for (auto& s : kProps) props.items.push_back(link(s.title, shelfPage(s, SPAWN_OBJECT)));
-        g_pages[SPAWN_P].items.push_back(link("Props", addPage(std::move(props))));
+        g_propShelf = addPage(std::move(props));
+        g_pages[SPAWN_P].items.push_back(link("Props", g_propShelf));
     }
     for (int i = 0; i < static_cast<int>(std::size(kLooks)); i++) {
         std::vector<std::string> o;
@@ -1259,12 +1566,7 @@ std::string settingsText() {
     ini.set("menu", "language", kLangIni[g_langChoice]);
     if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
-    for (int i = 0; i < 3; i++)
-        if (g_slotSet[i]) {
-            char b[96];
-            snprintf(b, sizeof(b), "%.3f %.3f %.3f", g_slots[i].x, g_slots[i].y, g_slots[i].z);
-            ini.set("positions", "p" + std::to_string(i + 1), b);
-        }
+    vm::writePlaces(ini, g_places);
     g_bind.write(ini);
     ini.set("spawn", "favourites", joinKeys(g_favs));
     ini.set("spawn", "recent", joinKeys(g_recent));
@@ -1314,15 +1616,9 @@ void loadSettings() {
             *f.i = vm::choiceOr(v, f.n, *f.i);
         }
     }
-    for (int i = 0; i < 3; i++) {
-        const std::string* v = ini.get("positions", "p" + std::to_string(i + 1));
-        Vector3 p{};
-        bool ok = v && sscanf(v->c_str(), "%f %f %f", &p.x, &p.y, &p.z) == 3 && std::isfinite(p.x) &&
-                  std::isfinite(p.y) && std::isfinite(p.z);
-        badIf(v, ok);
-        if (ok) g_slots[i] = p, g_slotSet[i] = true;
-    }
+    g_places = vm::readPlaces(ini, &bad);  // [teleports], or a 0.7 ini's [positions] p1..p3
     g_bind.read(ini, &bad);
+    for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     for (size_t i = 1; i <= kMaxGarage; i++) {
@@ -1454,6 +1750,8 @@ Key padKey(DWORD vk) {
 bool g_rbHeld;
 
 bool searching() { return g_open && g_stack.back() == SEARCH_P; }
+bool naming() { return g_open && g_stack.back() == NAME_P; }
+bool g_shift;
 
 void noteNumLock(DWORD vk) {
     if (vk == VK_NUMLOCK) g_numLock = !g_numLock;
@@ -1482,6 +1780,7 @@ void captureKey(DWORD vk) {
 
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
+    if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = !isUpNow;
     int v = static_cast<int>(vk);
     if (isUpNow) {
         g_menuDown.erase(v);
@@ -1499,6 +1798,18 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
         if (char c = vm::searchChar(static_cast<int>(vk))) {
             if (g_query.size() < 40) g_query += c;
             g_dirtyPages = g_queryChanged = true;
+            return;
+        }
+    }
+    if (naming()) {  // typing a name
+        if (vk == VK_BACK && !g_name.empty()) {
+            g_name.pop_back();
+            g_dirtyPages = true;
+            return;
+        }
+        if (char c = vm::nameChar(static_cast<int>(vk), g_shift)) {
+            if (g_name.size() < vm::kMaxName) g_name += c;
+            g_dirtyPages = true;
             return;
         }
     }
@@ -1583,6 +1894,7 @@ void handleInput() {
     if (take(K_DOWN)) cur = (cur + 1) % n;
     Item& it = page.items[cur];
     int dir = take(K_RIGHT) ? 1 : take(K_LEFT) ? -1 : 0;
+    if (dir && it.onStep) it.onStep(dir);
     if (dir && it.value) {
         int m = static_cast<int>(it.options.size());
         *it.value = (*it.value + dir + m) % m;
@@ -1647,6 +1959,7 @@ void draw() {
         if (it.page >= 0) right = ">";
         else if (it.flag) { right = *it.flag ? tr("ON") : tr("OFF"); if (*it.flag && !sel) rc = kOn; }
         else if (it.value) right = "< " + it.options[*it.value] + " >";
+        else if (it.onStep) right = "< >";
         else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
             right = "[" + vkLabel(hk->vk) + "]" + (right.empty() ? "" : "  " + right);
@@ -1812,6 +2125,82 @@ void selftest() {
         snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
         check("story: flow status", ok && !status.empty(), d);
     }
+    // 0.8.0: saved positions, a landmark, the prop editor and its sets, performance parts. Each is put back after.
+    {
+        Entity mv = mover();
+        Vector3 here = ENTITY::GET_ENTITY_COORDS(mv, FALSE);
+        size_t places = g_places.size();
+        savePlaceHere("Selftest spot");
+        step(0, 5);
+        WAIT(50);
+        goToPlace(g_places.size() - 1);
+        WAIT(50);
+        Vector3 there = ENTITY::GET_ENTITY_COORDS(mv, FALSE);
+        int bad = 0;
+        std::vector<vm::Place> reread = vm::readPlaces(vm::Ini::parse(settingsText()), &bad);
+        snprintf(d, sizeof(d), "%zu -> %zu positions, back at %.1f %.1f %.1f (saved %.1f %.1f %.1f), ini reads %zu, %d bad", places,
+                 g_places.size(), there.x, there.y, there.z, here.x, here.y, here.z, reread.size(), bad);
+        check("saved position: named, gone to, in the ini", g_places.size() == places + 1 && std::fabs(there.z - here.z) < 1.f &&
+                  reread.size() == g_places.size() && reread.back().name == "Selftest spot", d);
+        g_places.resize(places);
+        const Landmark& lm = kLandmarks[0];
+        teleportToward(vec(lm.x, lm.y, lm.z), lm.name);
+        for (ULONGLONG end = GetTickCount64() + 10000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        snprintf(d, sizeof(d), "%s: at %.1f %.1f %.1f, landmark %.1f %.1f %.1f, ground %d", lm.name, at.x, at.y, at.z, lm.x, lm.y, lm.z,
+                 g_tp.landed);
+        check("landmark teleport", g_tp.phase == 0 && std::fabs(at.x - lm.x) < 3.f && std::fabs(at.y - lm.y) < 3.f, d);
+        teleport(mover(), here);
+        WAIT(500);
+        // The prop editor: a gurney spawned, moved up 1 m and turned 15 degrees, saved as a set, deleted, loaded again.
+        const SpawnModel* gurney = findModel("prop_am_gurney_01a");
+        size_t propsBefore = g_props.size();
+        Entity pe = gurney ? spawnModel(SPAWN_OBJECT, *gurney) : Entity{};
+        bool listed = g_props.size() == propsBefore + 1;
+        g_sel = static_cast<int>(g_props.size()) - 1;
+        int ms = g_moveStep, ts = g_turnStep;
+        g_moveStep = 2, g_turnStep = 2;  // 1 m, 15 degrees
+        Vector3 c0 = ENTITY::GET_ENTITY_COORDS(pe, FALSE), r0 = ENTITY::GET_ENTITY_ROTATION(pe, 2);
+        moveProp(2, 1);
+        turnProp(2, 1);
+        WAIT(100);
+        Vector3 c1 = ENTITY::GET_ENTITY_COORDS(pe, FALSE), r1 = ENTITY::GET_ENTITY_ROTATION(pe, 2);
+        float turned = std::fmod((r1.z - r0.z) / kRad + 540.f, 360.f) - 180.f;
+        snprintf(d, sizeof(d), "listed %d, z %.2f -> %.2f, yaw %.3f -> %.3f rad (turned %.1f deg)", listed, c0.z, c1.z, r0.z, r1.z, turned);
+        check("prop editor: the spawned prop moves up 1 m and turns 15 degrees", listed && std::fabs(c1.z - c0.z - 1.f) < 0.1f &&
+                  std::fabs(turned - 15.f) < 1.f, d);
+        // Only the test prop goes in the set.
+        std::vector<LiveProp> others(g_props.begin(), g_props.end() - (listed ? 1 : 0));
+        if (listed) g_props.erase(g_props.begin(), g_props.end() - 1);
+        bool setSaved = listed && saveSet("ViceMenu selftest");
+        std::wstring file = setsDir() + L"\\ViceMenu selftest.txt";
+        bool ok = false;
+        std::string text = readFileText(file, &ok);
+        if (listed) deleteProp(0);
+        WAIT(100);
+        bool gone = !ENTITY::DOES_ENTITY_EXIST(pe);
+        int made = setSaved ? loadSet(file, "ViceMenu selftest") : 0;
+        WAIT(100);
+        Vector3 c2{}, r2{};
+        if (!g_props.empty()) c2 = ENTITY::GET_ENTITY_COORDS(g_props.back().e, FALSE), r2 = ENTITY::GET_ENTITY_ROTATION(g_props.back().e, 2);
+        snprintf(d, sizeof(d), "saved %d (%zu bytes), deleted %d, loaded %d at z %.2f yaw %.3f rad", setSaved, text.size(), gone, made, c2.z, r2.z);
+        check("prop set: saved to a file, the prop deleted, loaded back where it was",
+              setSaved && ok && gone && made == 1 && std::fabs(c2.z - c1.z) < 0.1f && std::fabs(r2.z - r1.z) < 0.02f, d);
+        if (listed)
+            while (!g_props.empty()) deleteProp(g_props.size() - 1);
+        g_props = others;
+        g_sel = -1;
+        g_moveStep = ms, g_turnStep = ts;
+        DeleteFileW(file.c_str());
+        RemoveDirectoryW(setsDir().c_str());  // only if empty
+        // Performance parts: added to the car as looks are (no read-back exists): logged for the pictures.
+        Vehicle car = myVehicle();
+        if (car.valid()) applyPerf(0, 1);
+        snprintf(d, sizeof(d), "in a vehicle %d, engine part 0x%08X added (no read-back)", car.valid(), kPerf[0].ids[1]);
+        check("performance part added without a fault", car.valid(), d);
+        g_dirtyPages = true;
+        refreshPages();
+    }
     // 0.7.0: Keys page, hotkeys, the update question, About. Each change is put back after.
     {
         auto iniOnDisk = [] {
@@ -1906,7 +2295,7 @@ void selftest() {
         logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
         snprintf(d, sizeof(d), "selected %d, %zu chars, starts \"%.20s\"", onCopy, copied.size(), copied.c_str());
         check("about: Copy for bug report puts the lines on the clipboard",
-              onCopy && copied.rfind("ViceHook 0.7.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
+              onCopy && copied.rfind("ViceHook 0.8.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
                   copied.find("Log: ") != std::string::npos,
               d);
         // About.
@@ -1958,6 +2347,10 @@ void selftest() {
         {"search \"banshee\"", {0, SPAWN_P, SEARCH_P}, [] { g_query = "banshee"; g_dirtyPages = g_queryChanged = true; }},
         {"garage", {0, VEHICLE_P, GARAGE_P}, nullptr},
         {"story", {0, STORY_P}, nullptr},
+        {"saved positions", {0, TELEPORT_P, PLACES_P}, nullptr},
+        {"landmarks", {0, TELEPORT_P, LANDMARKS_P}, nullptr},
+        {"prop editor", {0, SPAWN_P, PROPS_P}, nullptr},
+        {"performance parts", {0, VEHICLE_P, PERF_P}, nullptr},
         {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
     };
     int lang = g_langChoice;
@@ -2013,7 +2406,7 @@ void scriptMain() {
         tickUpdate();
         if (g_open) {
             draw();
-            blockGameInput(VH_BLOCK_PAD_NAV | (searching() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
+            blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
             for (int vk = 1; vk < 256; vk++)  // the menu's own keys (numpad, arrows, Enter, Backspace ...); not the rest
                 if (route(g_bind, vk, true).keepFromGame) blockGameKey(vk);
         }

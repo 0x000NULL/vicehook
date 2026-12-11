@@ -2,6 +2,7 @@
 #include <cstdio>
 
 #include "../menu/settings.h"
+#include "../menu/places.h"
 
 static int g_fail;
 static void check(bool ok, const char* what) {
@@ -170,8 +171,13 @@ int main() {
         check(wrapRows("Natives bound: 6820", 40).size() == 1 && wrapRows("", 40).empty(), "short lines stay whole");
     }
     // Copy for bug report: the text reaches the clipboard as plain Unicode text, read back the way a paste reads it.
-    // The clipboard's text before the test is put back after.
-    {
+    // The clipboard's text before the test is put back after. With the desktop locked Windows refuses every program the
+    // clipboard (OpenClipboard: access denied), so there is nothing to test: that is reported as a skip, not a pass.
+    if (!OpenClipboard(nullptr)) {
+        printf("skip Copy for bug report: Windows refuses the clipboard here (error %lu; a locked desktop does this)\n",
+               GetLastError());
+    } else {
+        CloseClipboard();
         auto readClip = [](std::wstring* out) {
             if (!OpenClipboard(nullptr)) return false;
             HANDLE h = GetClipboardData(CF_UNICODETEXT);
@@ -204,6 +210,61 @@ int main() {
     check(!matchesQuery("banshee", "") && !matchesQuery("banshee", "   "), "an empty query matches nothing");
     check(searchChar('A') == 'a' && searchChar('5') == '5' && searchChar(VK_OEM_MINUS) == '_' && searchChar(VK_F1) == 0,
           "typed characters");
+
+    // 0.8: saved positions ([teleports]) and prop sets.
+    {
+        std::vector<Place> places = {{"Beach house", 1.5f, -2.25f, 3.125f, 90.f}, {"  two words ", -2950.f, -6374.39f, 3.63f, -45.5f}};
+        Ini w;
+        writePlaces(w, places);
+        int bad = 0;
+        std::vector<Place> got = readPlaces(Ini::parse(w.text()), &bad);
+        check(bad == 0 && got.size() == 2 && got[0].name == "Beach house" && got[0].x == 1.5f && got[0].y == -2.25f &&
+                  got[0].z == 3.125f && got[0].heading == 90.f && got[1].name == "two words" && got[1].heading == -45.5f,
+              "positions: written and read back");
+        bad = 0;
+        got = readPlaces(Ini::parse("[teleports]\n1=1 2 3 0 Home\n2=1 2 nan 0 Bad\n3=1 2 3 0\n4=junk\n5=4 5 6 7 Shop = big\n"), &bad);
+        check(bad == 3 && got.size() == 2 && got[1].name == "Shop = big" && got[1].heading == 7.f,
+              "positions: bad rows skipped and counted, = in a name kept");
+        bad = 0;
+        got = readPlaces(Ini::parse("[positions]\np1=10.5 20 30\np3=1 2 3\np2=x\n"), &bad);
+        check(bad == 1 && got.size() == 2 && got[0].name == "Position 1" && got[0].x == 10.5f && got[1].name == "Position 3",
+              "positions: a 0.7 ini's p1..p3 read as Position 1..3");
+        bad = 0;
+        got = readPlaces(Ini::parse("[positions]\np1=1 2 3\n[teleports]\n1=4 5 6 0 Kept\n"), &bad);
+        check(got.size() == 1 && got[0].name == "Kept", "positions: [teleports] wins over the old slots");
+        std::vector<Place> many;
+        for (int i = 0; i < 500; i++) many.push_back({"P" + std::to_string(i), float(i), 0, 0, 0});
+        Ini m;
+        writePlaces(m, many);
+        bad = 0;
+        check(readPlaces(Ini::parse(m.text()), &bad).size() == 500 && bad == 0, "positions: no fixed slot limit (500)");
+        check(nextPlaceName({{"Position 1", 0, 0, 0, 0}, {"Position 3", 0, 0, 0, 0}}) == "Position 2", "positions: next free name");
+        check(upgradeHotkeyId("Go to position 2") == "Go to Position 2" && upgradeHotkeyId("Save position 3") == "Save this position now" &&
+                  upgradeHotkeyId("Go to position 4") == "Go to position 4" && upgradeHotkeyId("God mode") == "God mode",
+              "positions: 0.7 hotkeys follow the slots");
+        check(cleanName("  a\tb\r\n ") == "ab" && cleanName(std::string(60, 'x')).size() == kMaxName, "names cleaned and capped");
+        std::string zh = std::string(14, 'x') + "\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD\xE4\xB8\xAD";
+        check(cleanName(zh).size() == 14 + 24, "names are not cut inside a UTF-8 character");
+        check(nameChar('A', false) == 'a' && nameChar('A', true) == 'A' && nameChar('7', false) == '7' && nameChar('7', true) == 0 &&
+                  nameChar(VK_OEM_MINUS, false) == '-' && nameChar(VK_OEM_MINUS, true) == '_' && nameChar(VK_F1, false) == 0,
+              "name keys");
+
+        std::vector<PropRec> set = {{0x69A90EE1885248A2ull, -2950.f, -6374.394f, 3.631f, 0.f, 0.f, 90.f},
+                                    {0x0000000000000001ull, 1.f, 2.f, 3.f, -10.5f, 45.25f, -180.f}};
+        int pbad = 0;
+        std::vector<PropRec> back2 = parsePropSet(propSetText(set), &pbad);
+        check(pbad == 0 && back2.size() == 2 && back2[0].model == set[0].model && back2[0].x == -2950.f && back2[0].y == -6374.394f &&
+                  back2[0].yaw == 90.f && back2[1].pitch == -10.5f && back2[1].roll == 45.25f && back2[1].yaw == -180.f,
+              "props: written and read back");
+        pbad = 0;
+        back2 = parsePropSet("# c\r\n0x10 1 2 3 0 0 0\r\n\r\n0x0 1 2 3 0 0 0\n12 1 2 3 0 0 0\n0x11 1 2 3 0 0\n"
+                             "0x12 1 2 3 0 0 0 extra\n0x13 1 2 inf 0 0 0\n0x14 -1 -2 -3 1 2 3",
+                             &pbad);
+        check(pbad == 5 && back2.size() == 2 && back2[0].model == 0x10 && back2[1].model == 0x14 && back2[1].z == -3.f,
+              "props: bad lines skipped and counted, CRLF and no last newline read");
+        check(setFileName(" My set_1 ") == "My set_1.txt" && setFileName("a/b\\c:d*?") == "abcd.txt" && setFileName("  ") == "",
+              "props: set file names");
+    }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;

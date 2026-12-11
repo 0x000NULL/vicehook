@@ -155,12 +155,21 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   as the game's shop names them (since 0.6.1); the wheel options stay numbered, as they are sets of wheel positions),
   repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
-  engine on, seatbelt, invisible vehicle, explode.
+  engine on, seatbelt, invisible vehicle, explode. **Performance parts** (since 0.8.0): engine (44 parts),
+  transmission (3), brakes (8) and suspension (60), the slots of the game's part catalogue that hold them, put on
+  the way Looks are. They are numbered: no part has a known name, and what each one does has not been tried in game
+  yet ([docs/research/performance-parts.md](docs/research/performance-parts.md)).
 - **Spawn**: every base vehicle (325, by class), props (about 13,500, by category and pack) and peds (about
   1,000: ambient, service, gangs, story characters, the two leads), 5 m in front of you; spawned vehicles seat you
   in them unless you turn that off. **Search** across all of them: type part of a name (letters, digits, `-` for
   `_`; words separated by a space must all match), up to 200 results. **Favourites** (Num * or Y on any spawn
   entry adds or removes it, marked `*`) and **Recently spawned** (the last 20).
+- **Prop editor** (Spawn → Prop editor, since 0.8.0): every prop spawned through ViceMenu (from the Props list or a
+  loaded set). Pick one, then Left / Right moves it east / west, north / south or up / down (steps of 0.05, 0.25, 1 or
+  5 m) and turns it, tilts it or rolls it (steps of 1, 5, 15 or 45 degrees); a moved prop is frozen where you put
+  it. Level it, delete it, or delete them all. **Save these props as a set** writes every one, where it is now, to
+  `ViceMenu props\<name>.txt` beside the .asi; **Load a set** spawns a set's props back where they were. A set only
+  holds props from the spawn list, by model key: one line each, `0xMODEL x y z pitch roll yaw`.
 - **Garage**: save the vehicle you sit in with the Looks you set on it here (the game can't read looks back, so
   only those are kept), up to 10; spawn one again with its looks, or forget it.
 - **Story** (build 1.0.2.1): the flow status; the named missions on offer now, each with "Pass" (as the console's
@@ -170,8 +179,11 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   save editor's offline skip keeps).
 - **Teleport**: to the map waypoint (waits up to 8 s 150 m above it, where the game streams the ground in, else
   uses the waypoint's height), into the nearest vehicle,
-  to the other protagonist, forward / up / down, three saved positions, no-clip (W/S along the
-  camera, Space/Ctrl up and down, Shift faster).
+  to the other protagonist, forward / up / down, no-clip (W/S along the camera, Space/Ctrl up and down, Shift
+  faster). **Saved positions** (since 0.8.0): as many as you like, each with a name you type (letters, digits,
+  space, `-` and `_`; Shift for capitals), or saved at once as "Position N"; go to one, or forget it. A hotkey can
+  go to one ("Go to <name>"). **Landmarks**: 149 places by name, the start points of the story's missions as the
+  game's script data gives them (build 1.0.2.1, `tools/landmarks.py`), reached like the waypoint.
 - **Time**: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
 - **Weather**: eleven weather types, keep the weather, back to normal, rain, wind speed.
 - **World**: traffic and pedestrian density, no random police / trains / boats, pedestrians
@@ -182,7 +194,7 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 ### Settings (ViceMenu.ini)
 
 ViceMenu keeps its settings in `ViceMenu.ini` beside `ViceMenu.asi`: every toggle and choice (but freeze and no-clip,
-which always start off), the three saved positions, the keys and hotkeys, favourites, recently spawned, the garage,
+which always start off), the saved positions, the keys and hotkeys, favourites, recently spawned, the garage,
 the language and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
 renamed over the old one), and read at start; restored toggles act once you are in the world. A value ViceMenu can't
 read keeps its default, and ViceMenu says how many it skipped. Delete the file to start over.
@@ -214,10 +226,16 @@ hotkey2=HOME
 [hotkeys]                ; since 0.7.0: key=the item's English label
 F5=God mode
 F6=Repair and clean
+F7=Go to Home            ; a saved position named Home
+[teleports]              ; since 0.8.0: N=x y z heading name, in order; no limit
+1=-2349.900 -5538.300 6.950 1.571 Home   ; heading in radians, as the game gives it
+2=-2950.000 -6374.394 3.631 0.000 Lab Fees parking
 ```
 
 The Keys page writes `[keys]` and the hotkeys for you. A `ViceMenu.ini` from 0.6 works unchanged: its keys stay as
-they were and the second keys take the defaults above. The pad's buttons are fixed.
+they were and the second keys take the defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works
+too: its three `[positions]` slots `p1`..`p3` become the saved positions "Position 1".."Position 3", and its hotkeys on
+"Go to position N" and "Save position N" move to those positions and to "Save this position now".
 
 ### Language
 
@@ -271,6 +289,14 @@ Enter, Backspace, the numpad keys, End, Home, F4). `selftest.exe` checks that bl
 `GetAsyncKeyState` hook with a stand-in key reader holding Up. A picture of the Keys page with the menu's NumLock state
 set to off shows the reminder. Not run with real key presses: a key held while the menu is open, and a real NumLock
 change.
+
+0.8.0 was run in game on 2026-12-11 under VIctory and under larp dd35cab, starting from a 0.7 `ViceMenu.ini` with a
+`[positions]` slot. ViceMenu's self-test passed in full under VIctory (under larp all but the cash cheat, whose
+carried cash was already at its $20,000 cap): the 0.7 slot read as "Position 1"; a position saved by name, gone back
+to, and in the ini; a teleport to a landmark landing on its ground; a spawned prop moved up 1 m and turned 15 degrees,
+saved as a set, deleted (through `DELETE_ENTITY`: `DOES_ENTITY_EXIST` false after) and loaded back at the
+same place and turn; an engine part added to a car without a fault. All 6 engine patterns resolved under both. What
+the performance parts change in the car, and typing a name with real key presses, were not tried.
 
 0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
 game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
@@ -502,11 +528,15 @@ release). [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 
 `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
+`python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h` and `python tools/perflist.py
+VEHPARTS.json` regenerates `menu/perflist.h` (each script says where its inputs come from).
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
 in the world: it reads and writes the clock and position back, heals, teleports toward a point 300 m away,
 spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
-to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, opens
+to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, saves a
+position and goes back to it, teleports to a landmark, moves and turns a prop, saves it as a set, deletes it and loads
+the set back, adds a performance part, opens
 the menu for a minute while it changes the paint and rims every 8 s, and logs
 PASS/FAIL lines to `ViceHook.log`.
 
