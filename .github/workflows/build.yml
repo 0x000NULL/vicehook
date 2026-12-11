@@ -22,5 +22,14 @@ jobs:
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       - name: settingstest
         run: build\Release\settingstest.exe
+      # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
+      - name: luatest
+        run: build\Release\luatest.exe
+      - name: template-lua tests
+        working-directory: template-lua
+        run: ..\build\Release\lua.exe tools/test.lua
+      - name: Garage tests
+        working-directory: examples/garage
+        run: ..\..\build\Release\lua.exe tools/test.lua
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py

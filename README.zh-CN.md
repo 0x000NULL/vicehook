@@ -20,7 +20,8 @@
 一个用于在 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA) 下运行的 GTA VI 故事模式的脚本钩子（script hook）、`.asi`
 插件加载器和修改器（内置菜单，mod menu），思路与 GTA V 的 Script Hook V 相同。插件注册一个脚本，用 `WAIT`
 循环，并调用游戏的原生函数（native）。随附完整的作弊菜单 **ViceMenu**（自 0.6.0 起菜单本身也有简体中文）。面向
-插件作者和研究者，它还提供游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
+插件作者和研究者，它还提供游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。自 0.9.0 起，ViceMenu
+还能运行 **Lua 模组**（见下文“Lua 模组”）。
 
 目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于 VIctory-NVIDIA 之下。
 仅限离线故事模式；这里没有任何东西会触及在线游戏。
@@ -230,6 +231,9 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 
 ### 测试情况
 
+0.9.0 的 Lua 模组（插件、模板和 Garage）目前只做过离线测试：`luatest.exe` 用模拟游戏测试插件，模板和 Garage 的测试
+针对 `fake-game.lua` 运行。尚未在游戏中运行。
+
 开关在打开期间会被反复应用，因为游戏自己的脚本会把同样的状态改回去。
 以上大部分在 2026-11-30 于游戏中试过，下文的控制台、追踪器、热重载和通知也一样。生成、外观和现金（0.5.0）于
 2026-12-10 在 VIctory 和 larp 下的游戏中试过。
@@ -265,6 +269,34 @@ ViceMenu 的自检在 VIctory 下全部通过（在 larp 下除现金作弊外�
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
 `tools/spawnlist.py` 用它从游戏的文件索引生成菜单中的列表。
+
+## Lua 模组
+
+从 0.9.0 起，ViceMenu 可以运行 Lua 5.4 模组：每个模组是 `ViceMenu.asi` 旁边的一个 `scripts\<模组>\` 文件夹，里面有
+`main.lua`。
+
+- **菜单：**“ViceMenu > Lua 模组”列出所有模组并打开它们的页面。“重新加载 Lua 模组”会在不重启游戏的情况下重新加载全部模组，
+  它和其他菜单项一样可以设置快捷键。
+- **模组能做什么：**
+  - 按 natives.h 中的名称调用原生函数；
+  - 添加页面和菜单项；
+  - 绑定快捷键；
+  - 每帧运行代码；
+  - 在自己的文件夹中保存文件；
+  - 生成和查找模型；
+  - 读取和安装载具部件。
+- **沙盒：**模组不能访问自己文件夹以外的文件，没有 `os.execute`，也没有 `require`。
+- **出错时：**出错的模组只关闭它自己，`ViceHook.log` 会记下文件名和行号。
+- **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文）。
+
+安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
+
+编写模组请从 [template-lua/](template-lua/) 开始，它自带针对模拟游戏的离线测试。
+
+[examples/garage/](examples/garage/) 是一个完整的模组：
+- 保存载具及其部件；
+- 用 F9 生成收藏的载具；
+- “保留我的上一辆车”。
 
 ## 原生函数控制台
 

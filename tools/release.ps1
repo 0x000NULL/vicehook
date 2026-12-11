@@ -29,6 +29,7 @@ Run cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 Run cmake --build build --config Release
 Run build\Release\selftest.exe
 Run build\Release\settingstest.exe
+Run build\Release\luatest.exe
 Run build\Release\reloadtest.exe build\Release\testplugin.asi
 Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
 Run python tools/langcheck.py

@@ -24,8 +24,9 @@ GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceH
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
-natives. **ViceMenu**, a full cheat menu, ships with it. For plugin authors and researchers, it also has
-an in-game native console, a tracer for the game's own native calls, and hot reload.
+natives. **ViceMenu**, a full cheat menu, ships with it and runs **Lua mods** (since 0.9.0; [docs/lua-api.md](docs/lua-api.md)).
+For plugin authors and researchers, it also has an in-game native console, a tracer for the game's own native calls,
+and hot reload.
 
 Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 `1794606036`) under VIctory-NVIDIA. Offline story mode only; nothing here touches online play.
@@ -190,6 +191,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   flee, gravity, clear the area, explosion ahead.
 - **Misc**: show position, speedometer, clear screen effects, next radio track, stop camera
   shake, log position, language (automatic, English, Simplified Chinese), check for a new version at start.
+- **Lua mods** (since 0.9.0): the mods in `scripts\` beside ViceMenu.asi, each with its pages, and **Reload Lua mods**
+  (below, "Lua mods").
 
 ### Settings (ViceMenu.ini)
 
@@ -289,6 +292,10 @@ Enter, Backspace, the numpad keys, End, Home, F4). `selftest.exe` checks that bl
 `GetAsyncKeyState` hook with a stand-in key reader holding Up. A picture of the Keys page with the menu's NumLock state
 set to off shows the reminder. Not run with real key presses: a key held while the menu is open, and a real NumLock
 change.
+
+0.9.0's Lua mods (the plugin, the template and Garage) are tested offline only so far: `luatest.exe` drives the
+plugin with a stand-in game, and the template's and Garage's tests run against `fake-game.lua`. They have not been
+run in game yet.
 
 0.8.0 was run in game on 2026-12-11 under VIctory and under larp dd35cab, starting from a 0.7 `ViceMenu.ini` with a
 `[positions]` slot. ViceMenu's self-test passed in full under VIctory (under larp all but the cash cheat, whose
@@ -424,6 +431,30 @@ From the console:
 
 This is the quickest way to work out what an unnamed native does.
 
+## Lua mods
+
+Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` beside `ViceMenu.asi`, with a
+`main.lua`.
+
+- **Menu:** **ViceMenu > Lua mods** lists them and opens their pages. **Reload Lua mods** loads them all again
+  without restarting the game. Give it a hotkey, like any item.
+- **What a mod can do:**
+  - call natives by their name in natives.h;
+  - add pages and items;
+  - bind hotkeys;
+  - run code each frame;
+  - keep files in its own folder;
+  - spawn and look up models;
+  - read and put vehicle parts.
+- **The sandbox:** a mod has no file access outside its folder, no `os.execute` and no `require`.
+- **Errors:** a mod that fails is turned off alone, with its file and line in `ViceHook.log`.
+- **The full API:** [docs/lua-api.md](docs/lua-api.md).
+
+Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into the mods folder: the zip has the
+`scripts\<mod>\` folders. To write one, start from [template-lua/](template-lua/), which comes with its own offline
+tests against a stand-in game. [examples/garage/](examples/garage/) is a complete mod: saved vehicles with their parts,
+a favourite on F9, and "Keep my last car".
+
 ## Hot reload
 
 **Insert** (or `reload` in the console) unloads every plugin and loads them again. Plugins load from
@@ -432,6 +463,9 @@ game runs, then press Insert. `GetModuleFileName` still gives a plugin its path 
 A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 
 ## Writing plugins
+
+For most mods a Lua mod is enough, and needs no compiler: see "Lua mods" above. A C++ plugin is for what Lua can't
+reach (the overlay, raw engine access, your own threads).
 
 The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
 
@@ -501,7 +535,8 @@ match the code layout, `guide` names are unchecked. Argument meanings marked `An
 
 ## Building
 
-Visual Studio 2022 (MSVC, x64) and CMake 3.21+. MinHook is fetched at configure time.
+Visual Studio 2022 (MSVC, x64) and CMake 3.21+. MinHook and Lua 5.4.7 (source, from lua.org, checked by its
+SHA-256) are fetched at configure time.
 
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -520,6 +555,9 @@ Offline tests, no game needed:
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
   through the overlay's paint code into a PNG.
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
+- `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod turned off alone,
+  and the sandbox. `build\Release\lua.exe tools/test.lua` (run in `template-lua/` and `examples/garage/`) runs those
+  mods' own tests.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
 CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request.
@@ -529,7 +567,8 @@ release). [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
 `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h` and `python tools/perflist.py
-VEHPARTS.json` regenerates `menu/perflist.h` (each script says where its inputs come from).
+VEHPARTS.json` regenerates `menu/perflist.h` (each script says where its inputs come from). `python tools/luanatives.py`
+regenerates `menu/luanatives.h` and the `natives.lua` lists the Lua template and Garage carry, from `sdk/inc/natives.h`.
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
 in the world: it reads and writes the clock and position back, heals, teleports toward a point 300 m away,

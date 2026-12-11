@@ -23,14 +23,33 @@ add_library(minhook STATIC
   ${minhook_SOURCE_DIR}/src/hde/hde64.c)
 target_include_directories(minhook PUBLIC ${minhook_SOURCE_DIR}/include)
 
+# Lua 5.4 for ViceMenu's Lua mods (docs/lua-api.md). Source only, built here; nothing extra to ship.
+FetchContent_Declare(lua
+  URL https://www.lua.org/ftp/lua-5.4.7.tar.gz
+  URL_HASH SHA256=9fbf5e28ef86c69858f6d3d34eccc32e911c1a28b4120ff3e84aaa70cfbf1e30)
+FetchContent_GetProperties(lua)
+if(NOT lua_POPULATED)
+  FetchContent_Populate(lua)
+endif()
+set(LUA_SOURCES lapi lcode lctype ldebug ldo ldump lfunc lgc llex lmem lobject lopcodes lparser lstate lstring ltable
+  ltm lundump lvm lzio lauxlib lbaselib lcorolib ldblib liolib lmathlib loadlib loslib lstrlib ltablib lutf8lib linit)
+list(TRANSFORM LUA_SOURCES PREPEND ${lua_SOURCE_DIR}/src/)
+list(TRANSFORM LUA_SOURCES APPEND .c)
+# Compiled as C++, so a Lua error unwinds through ViceMenu's C++ frames with their destructors.
+set_source_files_properties(${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c PROPERTIES LANGUAGE CXX)
+add_library(lua54 STATIC ${LUA_SOURCES})
+target_include_directories(lua54 PUBLIC ${lua_SOURCE_DIR}/src)
+# The stock interpreter, source unchanged, to run a mod's offline tests (template-lua/README.md): build/Release/lua.exe
+add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
+
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
 add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 
 # The bundled cheat menu: ViceMenu.asi
-add_library(ViceMenu SHARED menu/menu.cpp)
-target_link_libraries(ViceMenu PRIVATE ViceHook)
+add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)
+target_link_libraries(ViceMenu PRIVATE ViceHook lua54)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -39,7 +58,7 @@ target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
-install(FILES README.md CHANGELOG.md LICENSE NOTICE.md DESTINATION .)
+install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATION .)
 install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
@@ -67,3 +86,10 @@ target_compile_options(settingstest PRIVATE /W4)
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
+
+# Lua mods without the game (menu/luahost.cpp with a stand-in game): load, reload, a failing mod, the sandbox.
+# build/Release/luatest.exe
+add_executable(luatest tests/luatest.cpp menu/luahost.cpp)
+target_link_libraries(luatest PRIVATE lua54)
+target_compile_options(luatest PRIVATE /W4 /utf-8)
+target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)

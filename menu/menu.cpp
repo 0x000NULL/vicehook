@@ -27,6 +27,7 @@
 
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
+#include "luahost.h"
 #include "lang_zh.h"
 #include "perflist.h"
 #include "places.h"
@@ -197,6 +198,7 @@ struct GarageCar {
 std::vector<GarageCar> g_garage;
 Vehicle g_lookVeh;            // the vehicle the looks below were set on
 int g_lookSet[kLookSlots];    // option set through Looks on g_lookVeh, -1 = none
+int g_perfSet[std::size(kPerf)];  // the same for performance parts (Lua mods read both: vh.vehicle_parts)
 
 bool g_checkUpdates;     // off unless the user says yes: then one request to GitHub per launch (README: "Update check")
 int g_updateAnswer = -1;  // -1 not asked yet (the menu asks once), 0 no, 1 yes
@@ -423,14 +425,19 @@ void addLook(Vehicle v, int slot, int option) {
 
 bool sameEntity(Entity a, Entity b) { return a.a == b.a && a.b == b.b; }
 
+// The parts kept are for one vehicle: another one starts with none.
+void noteVehicle(Vehicle v) {
+    if (sameEntity(v, g_lookVeh)) return;
+    g_lookVeh = v;
+    std::fill(std::begin(g_lookSet), std::end(g_lookSet), -1);
+    std::fill(std::begin(g_perfSet), std::end(g_perfSet), -1);
+}
+
 // The game can't read looks back, so the garage keeps the ones set here, on the vehicle they were set on.
 bool applyLook(int slot, int option) {
     Vehicle v = myVehicle();
     if (!v.valid()) { notify("Get in a vehicle first"); return false; }
-    if (!sameEntity(v, g_lookVeh)) {
-        g_lookVeh = v;
-        std::fill(std::begin(g_lookSet), std::end(g_lookSet), -1);
-    }
+    noteVehicle(v);
     addLook(v, slot, option);
     g_lookSet[slot] = option;
     return true;
@@ -473,7 +480,7 @@ Entity spawnSaved(const GarageCar& c) {
     if (!e.valid()) return e;
     for (int i = 0; i < kLookSlots; i++)
         if (c.look[i] >= 0 && c.look[i] < kLooks[i].count) addLook(e, i, c.look[i]);
-    g_lookVeh = e;
+    noteVehicle(e);
     std::copy(std::begin(c.look), std::end(c.look), std::begin(g_lookSet));
     return e;
 }
@@ -610,6 +617,78 @@ void tickHeld() {
 }
 
 // ---------------------------------------------------------------------------
+// Lua mods (menu/luahost.h, docs/lua-api.md): what they reach of the game
+// ---------------------------------------------------------------------------
+lh::ModelKind kindOf(int spawnKind) {
+    return spawnKind == SPAWN_VEHICLE ? lh::VEHICLE : spawnKind == SPAWN_PED ? lh::PED : lh::OBJECT;
+}
+
+struct MenuGame : lh::Game {
+    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+        if (!nativeExists(id)) return *why = "not in this game", false;
+        nativeInit(id);
+        for (int i = 0; i < n; i++) nativePush64(cells[i]);
+        memcpy(ret, nativeCall(), 4 * sizeof(uint64_t));
+        return true;
+    }
+    void notify(const std::string& t) override { notifyText(t, t); }
+    void log(const std::string& t) override { logLine(("ViceMenu: " + t).c_str()); }
+    bool spawn(lh::ModelKind k, uint64_t model, Vector3 at, float h, Entity* out) override {
+        BOOL ok = k == lh::VEHICLE ? spawnVehicle(model, at, h, out) : k == lh::PED ? spawnPed(model, at, h, out)
+                                                                                     : spawnObject(model, at, out);
+        return ok != FALSE;
+    }
+    bool modelInfo(uint64_t key, std::string* name, lh::ModelKind* kind) override {
+        int k = -1;
+        const SpawnModel* m = findByKey(key, &k);
+        if (!m) return false;
+        *name = m->name, *kind = kindOf(k);
+        return true;
+    }
+    bool findModel(const std::string& name, uint64_t* key, lh::ModelKind* kind) override {
+        bool found = false;
+        forEachModel([&](const SpawnModel& m, int k) {
+            if (!found && name == m.name) found = true, *key = m.key, *kind = kindOf(k);
+        });
+        return found;
+    }
+    std::vector<uint32_t> parts(Entity v) override {
+        std::vector<uint32_t> ids;
+        if (!v.valid() || !sameEntity(v, g_lookVeh)) return ids;
+        for (int i = 0; i < kLookSlots; i++)
+            if (g_lookSet[i] >= 0) ids.push_back(kLooks[i].ids[g_lookSet[i]]);
+        for (size_t i = 0; i < std::size(kPerf); i++)
+            if (g_perfSet[i] >= 0) ids.push_back(kPerf[i].ids[g_perfSet[i]]);
+        return ids;
+    }
+    // A part of the Looks or Performance lists: put on, and kept for vh.vehicle_parts.
+    bool addPart(Entity v, uint32_t id) override {
+        if (!v.valid()) return false;
+        for (int i = 0; i < kLookSlots; i++)
+            for (int k = 0; k < kLooks[i].count; k++)
+                if (kLooks[i].ids[k] == id) {
+                    noteVehicle(v);
+                    addLook(v, i, k);
+                    g_lookSet[i] = k;
+                    return true;
+                }
+        for (size_t i = 0; i < std::size(kPerf); i++)
+            for (int k = 0; k < kPerf[i].count; k++)
+                if (kPerf[i].ids[k] == id) {
+                    noteVehicle(v);
+                    _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(id));
+                    g_perfSet[i] = k;
+                    return true;
+                }
+        return false;
+    }
+    uint64_t ticks() override { return GetTickCount64(); }
+    uint32_t version() override { return getHookVersion(); }
+} g_luaGame;
+lh::Host g_lua(g_luaGame);
+bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback
+
+// ---------------------------------------------------------------------------
 // Menu model
 // ---------------------------------------------------------------------------
 struct Item {
@@ -685,7 +764,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -728,9 +807,10 @@ void goToPlace(size_t i) {
 }
 
 // A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET };
+enum { NAME_PLACE, NAME_SET, NAME_LUA };
 int g_nameFor;
 std::string g_name;
+std::string g_nameTitle;  // NAME_LUA: the title a mod gave (vh.ask_text)
 Vector3 g_namePos;
 float g_nameHeading;
 int g_propShelf;  // Spawn > Props
@@ -862,6 +942,10 @@ int loadSet(const std::wstring& path, const std::string& label) {
 
 void commitName() {
     std::string n = vm::cleanName(g_name);
+    if (g_nameFor == NAME_LUA) {
+        if (g_stack.back() == NAME_P) g_stack.pop_back();
+        return g_lua.answer(n);
+    }
     if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
     else if (!saveSet(n)) return;  // stays on the page to fix the name
     if (g_stack.back() == NAME_P) g_stack.pop_back();
@@ -872,6 +956,8 @@ void applyPerf(int slot, int option) {
     Vehicle v = myVehicle();
     if (!v.valid()) return notify("Get in a vehicle first");
     _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kPerf[slot].ids[option]));
+    noteVehicle(v);
+    g_perfSet[slot] = option;
 }
 
 // ---------------------------------------------------------------------------
@@ -1167,7 +1253,7 @@ void buildPlaces() {
 
 void buildName() {
     Page& p = g_pages[NAME_P];
-    p.title = g_nameFor == NAME_SET ? tr("Name the prop set") : tr("Name this position");
+    p.title = g_nameFor == NAME_LUA ? g_nameTitle : g_nameFor == NAME_SET ? tr("Name the prop set") : tr("Name this position");
     p.items.clear();
     p.items.push_back(info(trf("Name: %s_", g_name.c_str())));
     p.items.push_back(named(action("Save", [] { commitName(); }), ""));
@@ -1261,6 +1347,84 @@ void buildDynamic() {
     buildGarage();
 }
 
+// Lua mods' pages: the Lua mods page lists the mods, each links to its first page. Menu indexes for mod pages come from
+// g_modSlots (pages added since build()); a page given up (a reload, a mod turned off) frees its slot.
+std::vector<int> g_modSlots;
+
+Item modItem(uint32_t gen, size_t mi, size_t pi, size_t ii, const lh::Mod& m) {
+    const lh::Item& h = m.pages[pi].items[ii];
+    Item it;
+    it.label = h.label;
+    auto use = [gen, mi, pi, ii] { g_lua.select(gen, mi, pi, ii); };
+    switch (h.kind) {
+    case lh::Item::ACTION: it.id = m.name + ": " + h.label; it.action = use; break;
+    case lh::Item::TOGGLE:
+        it.id = m.name + ": " + h.label;
+        it.flag = h.on.get();
+        it.onToggle = [use, keep = h.on](bool) { use(); };
+        break;
+    case lh::Item::CHOICE:
+        it.value = h.value.get();
+        it.options = h.options;
+        it.onChoice = [use, keep = h.value](int) { use(); };
+        break;
+    case lh::Item::LINK: it.page = m.pages[h.page].menu; break;
+    default: break;
+    }
+    return it;
+}
+
+void buildMods() {
+    auto& mods = g_lua.mods();
+    std::set<int> used;
+    for (auto& m : mods)
+        for (auto& p : m->pages)
+            if (p.menu >= 0) used.insert(p.menu);
+    std::vector<int> spare;
+    for (int s : g_modSlots)
+        if (!used.count(s)) spare.push_back(s), g_pages[s] = {tr("Lua mods"), {info("This page is gone (the mod was reloaded or turned off)")}};
+    for (auto& m : mods)
+        for (auto& p : m->pages)
+            if (p.menu < 0) {
+                if (spare.empty()) g_modSlots.push_back(p.menu = addPage(Page{}));
+                else p.menu = spare.back(), spare.pop_back();
+            }
+    Page& list = g_pages[MODS_P];
+    list = {tr("Lua mods"), {}};
+    uint32_t gen = g_lua.generation();
+    for (size_t mi = 0; mi < mods.size(); mi++) {
+        lh::Mod& m = *mods[mi];
+        for (size_t pi = 0; pi < m.pages.size(); pi++) {
+            Page p{m.pages[pi].title, {}};
+            for (size_t ii = 0; ii < m.pages[pi].items.size(); ii++) p.items.push_back(modItem(gen, mi, pi, ii, m));
+            if (p.items.empty()) p.items.push_back(info("(empty)"));
+            g_pages[m.pages[pi].menu] = std::move(p);
+        }
+        std::string label = m.version.empty() ? m.name : m.name + " " + m.version;
+        if (!m.on) {
+            std::string why = m.error.substr(0, m.error.find('\n'));
+            if (why.size() > 70) why = why.substr(0, 67) + "...";
+            list.items.push_back(info(trf("%s: off (%s)", label.c_str(), why.c_str())));
+        } else if (m.pages.empty()) {
+            list.items.push_back(info(trf("%s: running, no page", label.c_str())));
+        } else {
+            Item l;
+            l.label = label;
+            l.page = m.pages[0].menu;
+            list.items.push_back(std::move(l));
+        }
+    }
+    if (mods.empty()) list.items.push_back(info("No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi"));
+    list.items.push_back(action("Reload Lua mods", [] { g_luaReload = true; }));
+    g_cursor.resize(g_pages.size(), 0);
+}
+
+void reloadLua() {
+    int running = g_lua.loadAll(besideMe(L"scripts"));
+    notifyf("Lua mods: %d of %d running", running, static_cast<int>(g_lua.mods().size()));
+    g_stack = g_open ? std::vector<int>{MAIN, MODS_P} : std::vector<int>{MAIN};
+}
+
 void clampCursors() {
     g_cursor.resize(g_pages.size(), 0);
     for (size_t p = 0; p < g_pages.size(); p++)
@@ -1274,7 +1438,7 @@ void build() {
     g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
                                   link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
-                                  link("Keys", KEYS_P), link("About", ABOUT_P)}};
+                                  link("Lua mods", MODS_P), link("Keys", KEYS_P), link("About", ABOUT_P)}};
     g_pages[PLAYER_P] = {tr("Player"), {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -1511,6 +1675,10 @@ void build() {
     buildAbout();
     buildAsk();
     buildDynamic();
+    g_modSlots.clear();
+    for (auto& m : g_lua.mods())
+        for (auto& p : m->pages) p.menu = -1;
+    buildMods();
     g_cursor.assign(g_pages.size(), 0);
 }
 
@@ -1816,6 +1984,7 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     Route r = route(g_bind, v, g_open);
     if (r.keepFromGame) g_menuDown.insert(v);
     if (r.hot) return g_hotPressed.push_back(v);
+    if (!g_open && r.menuKey == K_NONE && g_lua.bound(v)) return g_hotPressed.push_back(v);  // a Lua mod's key
     Key k = r.menuKey ? r.menuKey : padKey(vk);
     if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
@@ -1825,7 +1994,10 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
 
 void runHotkey(int vk) {
     const Hotkey* h = g_bind.hotkey(vk);
-    if (!h) return;
+    if (!h) {
+        g_lua.hotkey(vk);
+        return;
+    }
     Item* it = findItem(h->id);
     if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vkLabel(vk).c_str(), h->id.c_str());
     if (!it->flag) return it->action();
@@ -1865,6 +2037,23 @@ void refreshPages() {
         g_offersDirty = false;
         buildOffers();
         clampCursors();
+    }
+    if (g_lua.takeDirty()) {
+        buildMods();
+        clampCursors();
+    }
+    size_t mi, pi;
+    if (g_lua.takeOpen(&mi, &pi) && mi < g_lua.mods().size() && pi < g_lua.mods()[mi]->pages.size()) {
+        int at = g_lua.mods()[mi]->pages[pi].menu;
+        if (at >= 0 && g_stack.back() != at) g_stack.push_back(at);
+        g_open = true;
+    }
+    if (g_lua.takeBack() && g_stack.size() > 1) g_stack.pop_back();
+    std::string title, start;
+    if (g_lua.takeAsk(&title, &start)) {
+        g_nameTitle = title;
+        g_open = true;
+        startNaming(NAME_LUA, start);
     }
 }
 
@@ -2295,7 +2484,7 @@ void selftest() {
         logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
         snprintf(d, sizeof(d), "selected %d, %zu chars, starts \"%.20s\"", onCopy, copied.size(), copied.c_str());
         check("about: Copy for bug report puts the lines on the clipboard",
-              onCopy && copied.rfind("ViceHook 0.8.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
+              onCopy && copied.rfind("ViceHook 0.9.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
                   copied.find("Log: ") != std::string::npos,
               d);
         // About.
@@ -2395,13 +2584,19 @@ void scriptMain() {
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     if (g_checkUpdates) startUpdateCheck();
+    g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {
         if (!restored && me().valid()) {
             applyRestored();
             restored = true;
         }
+        if (g_luaReload) {
+            g_luaReload = false;
+            reloadLua();
+        }
         handleInput();
+        g_lua.frame();
         tickHeld();
         tickUpdate();
         if (g_open) {

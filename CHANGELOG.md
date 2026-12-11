@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.9.0 (unreleased)
+
+Lua mods, a mod template, and Garage, the first mod made from it.
+
+- **Lua mods.** ViceMenu runs Lua 5.4 mods: each `scripts\<mod>\main.lua` beside ViceMenu.asi, loaded at start.
+  - **Menu:** ViceMenu > Lua mods lists them and opens their pages. **Reload Lua mods** (an item, and so a hotkey)
+    loads them all again without a restart.
+  - **What a mod can do:** call natives by their natives.h name (only those), add pages and items, bind hotkeys, run
+    code each frame, read and write files in its own folder, spawn vehicles, peds and objects, look up models, and
+    read or put vehicle parts.
+  - **The full API** is in `docs/lua-api.md`.
+- **Sandbox.**
+  - A mod has no `io`, no `os.execute`, `package`, `require` or `debug`, and no bytecode `load`.
+  - Its files must be plain names in its own folder.
+  - A mod that errors, loops endlessly (50 million instructions per call) or passes 64 MB is turned off alone. The
+    log gets the file, the line and a traceback.
+  - A manifest's `min_vicehook` keeps a mod from an older ViceHook.
+- **Lua 5.4.7 rather than LuaJIT:** model keys are 64-bit, and LuaJIT's numbers can't hold them.
+  - It is built from source into ViceMenu.asi, and there is nothing to install.
+  - The build also makes a stock `lua.exe`, for testing mods offline.
+- **`template-lua/`:** a mod to start from, ready to be its own repo. It has:
+  - a manifest;
+  - one page, one hotkey and one saved value;
+  - `tools/fake-game.lua`, the whole API without the game, for tests with stock Lua;
+  - a test runner;
+  - `tools/package.ps1`, which makes a zip the installer takes.
+- **`examples/garage/`: Garage 1.0.0**, made from the template with only the public API.
+  - Save the vehicle you are in by name (its model and parts), with no limit.
+  - The Garage page spawns, renames, deletes and marks a favourite. F9 spawns the favourite.
+  - **Keep my last car:** the vehicle you last got out of comes back where you left it after a restart.
+  - A missing model is skipped with a message and kept.
+  - The save file has a version, and older formats load.
+  - What it can't save (colours it didn't set, extras, liveries) is in `docs/research/garage.md`, with the reason.
+- **Installer:** `install.bat -Mod <zip>` installs a Lua mod zip into every mods folder. Files the mod saved are kept.
+- **ViceMenu:** parts put on through the Performance page are now remembered for the vehicle, as Looks are. This is
+  what `vh.vehicle_parts` returns.
+- **ViceMenu.ini:** unchanged. 0.6 to 0.8 files work as they are.
+- **Tests:**
+  - `luatest` covers the plugin without the game: load, reload, a failing mod turned off alone, the sandbox and the
+    limits.
+  - The template's and Garage's own tests run in CI with the built `lua.exe`.
+
 ## 0.8.0 (unreleased)
 
 Teleport lists, a prop editor, performance parts.

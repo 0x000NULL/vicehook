@@ -13,6 +13,8 @@ build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser
 build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
+build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
+cd template-lua && ..\build\Release\lua.exe tools/test.lua         # the template's tests (and examples\garage's)
 python tools/langcheck.py                                         # the zh-CN table covers every menu text
 ```
 
@@ -51,10 +53,17 @@ ships it. Stage the release (`cmake --install build --config Release --prefix st
   a step in ViceMenu's self-test.
 - **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input
   pass (`refreshPages()` in `menu/menu.cpp`).
+- **The Lua API** (`menu/luahost.cpp`) has no game in it: what it needs from the game goes through `lh::Game`
+  (ViceMenu's `MenuGame`, the stand-in in `tests/luatest.cpp`). A new `vh.` function gets:
+  - a line in `docs/lua-api.md`;
+  - a stub with the same checks in `template-lua/tools/fake-game.lua`, copied to `examples/garage/tools/`;
+  - a check in `tests/luatest.cpp`.
+
+  Mods get nothing written for one mod alone: what Garage needed went in as a general function.
 - Don't load a system DLL by bare name to probe it on Windows: a game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
 - Generated files (`menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`, `menu/perflist.h`,
-  `src/native_table.inc`, `sdk/inc/natives.h`) are
+  `menu/luanatives.h` and the two `tools/natives.lua`, `src/native_table.inc`, `sdk/inc/natives.h`) are
   committed; change their generator in `tools/` and say what it was run on.
 
 ## Issues

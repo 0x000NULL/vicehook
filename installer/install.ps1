@@ -13,7 +13,12 @@
 # larp.exe and vodka.exe are looked for on every fixed drive and in your user folder, up to -Depth folders deep (it
 # can take a minute); a copy with no mods folder beside it (or beside its bin folder) is skipped, and named.
 #
+# Lua mods: install.bat -Mod <mod.zip> [-Mod <other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
+# every file under scripts/<id>/) into scripts\<id>\ of every mods folder, and nothing else. Files the mod saved
+# there (its settings, a garage) stay; the mod's own files are replaced.
+#
 # Options:
+#   -Mod <zips>              install these Lua mods instead of ViceHook
 #   -DryRun                  only say what it would do
 #   -ModsFolder <folders>    also install into these folders
 #   -SearchRoot <folders>    look for larp.exe and vodka.exe here instead
@@ -21,6 +26,7 @@
 #   -LocalAppData, -DarnerHome, -LarpModsDir   in place of those variables
 [CmdletBinding()]
 param(
+    [string[]]$Mod = @(),
     [switch]$DryRun,
     [string[]]$ModsFolder = @(),
     [string[]]$SearchRoot,
@@ -33,10 +39,27 @@ param(
 $ErrorActionPreference = 'Stop'
 if (-not $From) { $From = Join-Path $PSScriptRoot 'bin' }  # Windows PowerShell 5.1 has no $PSScriptRoot in param defaults
 
-$files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' })
-if (-not ($files | Where-Object { $_.Name -eq 'ViceHook.dll' })) {
-    Write-Host "No ViceHook.dll in $From`: run this from the unzipped ViceHook release."
-    exit 1
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$mods = @()
+foreach ($z in $Mod) {
+    if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
+    $full = (Resolve-Path -LiteralPath $z).Path
+    $zip = [IO.Compression.ZipFile]::OpenRead($full)
+    try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+    $ids = @($names | ForEach-Object { if ($_ -match '^scripts/([A-Za-z0-9_-]+)/[^:\\]+$') { $Matches[1] } else { '' } } | Sort-Object -Unique)
+    $bad = $ids.Count -ne 1 -or -not $ids[0] -or ($names -notcontains "scripts/$($ids[0])/main.lua") -or
+           @($names | Where-Object { $_ -match '(^|/)\.\.(/|$)' }).Count
+    if ($bad) { Write-Host "$z is not a Lua mod zip (every file under scripts/<id>/, with scripts/<id>/main.lua)"; exit 1 }
+    $mods += [pscustomobject]@{ Path = $full; Id = $ids[0]; Count = $names.Count }
+}
+
+$files = @()
+if (-not $mods) {
+    $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' })
+    if (-not ($files | Where-Object { $_.Name -eq 'ViceHook.dll' })) {
+        Write-Host "No ViceHook.dll in $From`: run this from the unzipped ViceHook release."
+        exit 1
+    }
 }
 
 $targets = [ordered]@{}  # mods folder -> the layers that use it
@@ -107,6 +130,25 @@ foreach ($dir in @($targets.Keys)) {
     Write-Host "$($targets[$dir] -join ', '): $dir"
     $did = $false
     if (-not (Test-Dir $dir) -and -not $DryRun) { New-Item -ItemType Directory -Path $dir | Out-Null }
+    foreach ($m in $mods) {
+        $to = Join-Path $dir "scripts\$($m.Id)"
+        $state = if (Test-Dir $to) { 'updated (its saved files kept)' } else { 'added' }
+        if ($DryRun) { $state = "would be $state" }
+        else {
+            $zip = [IO.Compression.ZipFile]::OpenRead($m.Path)
+            try {
+                foreach ($e in $zip.Entries) {
+                    if (-not $e.Name) { continue }
+                    $out = Join-Path $dir ($e.FullName.Replace('/', '\'))
+                    New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
+                    [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $out, $true)
+                }
+                $did = $true
+            } catch { $state = 'NOT installed (a file in use?)'; $failed++ } finally { $zip.Dispose() }
+        }
+        Write-Host ("  scripts\{0,-18} {1} ({2} files)" -f $m.Id, $state, $m.Count)
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi'))) { Write-Host "  No ViceMenu.asi here: install ViceHook too, or the mod won't run" }
+    }
     foreach ($f in $files) {
         $to = Join-Path $dir $f.Name
         $state = if (-not (Test-Path -LiteralPath $to)) { 'added' }
@@ -121,7 +163,7 @@ foreach ($dir in @($targets.Keys)) {
         }
         Write-Host ("  {0,-16} {1}" -f $f.Name, $state)
     }
-    if (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.ini')) { Write-Host ("  {0,-16} {1}" -f 'ViceMenu.ini', 'kept (your settings)') }
+    if (-not $mods -and (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.ini'))) { Write-Host ("  {0,-16} {1}" -f 'ViceMenu.ini', 'kept (your settings)') }
     if ($did) { $changed += $dir }
 }
 
