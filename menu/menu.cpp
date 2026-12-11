@@ -1823,6 +1823,16 @@ void selftest() {
         Bindings keep = g_bind;
         int answer = g_updateAnswer;
         bool god = S.god;
+        // The keys the open menu keeps from the game, and NumLock as the menu sees it.
+        std::string kept;
+        for (int vk = 1; vk < 256; vk++)
+            if (route(g_bind, vk, true).keepFromGame) kept += vkLabel(vk) + " ";
+        snprintf(d, sizeof(d), "%.200s", kept.c_str());
+        check("keys kept from the game while open", kept.find("Up ") != std::string::npos && kept.find("Enter ") != std::string::npos &&
+                  kept.find("Backspace ") != std::string::npos, d);
+        snprintf(d, sizeof(d), "NumLock %s (GetKeyState %d), hint %s", g_numLock ? "on" : "off", GetKeyState(VK_NUMLOCK) & 1,
+                 numLockHint(g_bind, g_numLock) ? "shown" : "not shown");
+        check("NumLock as the menu sees it", true, d);
         // Keys page: Up's second key set to I as the page does it, then written to the ini.
         g_capture = {true, K_UP, 1, "", "Up"};
         captureKey('I');
@@ -1866,16 +1876,6 @@ void selftest() {
                  disk.find("checkUpdates=0\n") != std::string::npos ? "has" : "lacks", askedTwice);
         check("update question: asked once, the answer kept, checks off",
               asked && g_updateAnswer == 0 && !g_checkUpdates && !askedTwice && disk.find("checkUpdates=0\n") != std::string::npos, d);
-        // The keys the open menu keeps from the game, and NumLock as the menu sees it.
-        std::string kept;
-        for (int vk = 1; vk < 256; vk++)
-            if (route(g_bind, vk, true).keepFromGame) kept += vkLabel(vk) + " ";
-        snprintf(d, sizeof(d), "%.200s", kept.c_str());
-        check("keys kept from the game while open", kept.find("Up ") != std::string::npos && kept.find("Enter ") != std::string::npos &&
-                  kept.find("Backspace ") != std::string::npos, d);
-        snprintf(d, sizeof(d), "NumLock %s (GetKeyState %d), hint %s", g_numLock ? "on" : "off", GetKeyState(VK_NUMLOCK) & 1,
-                 numLockHint(g_bind, g_numLock) ? "shown" : "not shown");
-        check("NumLock as the menu sees it", true, d);
         // About.
         auto about = aboutLines();
         std::string joined;
