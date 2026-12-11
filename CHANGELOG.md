@@ -26,6 +26,9 @@ Teleport lists, a prop editor, performance parts.
   the `mov rcx, gs:[0x58]` in `script_call`'s first bytes, so that pattern found nothing. Those 9 bytes are wildcards
   now; all 6 patterns resolve under VIctory and larp (seen in game 2026-12-11).
 - The rotation natives take radians: the prop editor turns in degrees on screen and in set files, and converts.
+- For plugins: `pluginsReload()` reloads every plugin as Insert does, from any thread; `getPluginCount()` and
+  `getPluginInfo()` list the `.asi` files of the last load, each with 0 or the Windows error that kept it from
+  loading.
 - Run in game 2026-12-11 under VIctory and larp: the self-test's 0.8 steps all pass.
 - Tests: `settingstest` checks the `[teleports]` and prop set formats (written and read back, damaged lines, a 0.7
   ini's positions, 500 positions, names). The in-game self-test saves and goes to a position, teleports to a landmark,

@@ -430,6 +430,8 @@ This is the quickest way to work out what an unnamed native does.
 copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods folder while the
 game runs, then press Insert. `GetModuleFileName` still gives a plugin its path in the mods folder.
 A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
+A plugin can ask for the same reload with `pluginsReload()` (a mod manager that switched a plugin on or off), and
+list the plugins of the last load, with the ones that failed and why, through `getPluginCount()` and `getPluginInfo()`.
 
 ## Writing plugins
 
@@ -471,6 +473,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
+| `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.8.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |

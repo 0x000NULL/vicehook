@@ -27,7 +27,33 @@ int wmain(int argc, wchar_t** argv) {
     expect(!g_shadowRoot.empty(), "GetModuleFileName hooked");
     sweepShadows();
 
+    // A file that is no DLL: listed, with the error, and the real plugin still loads.
+    {
+        HANDLE bad = CreateFileW((g_dir + L"\\broken.asi").c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr);
+        DWORD n0 = 0;
+        WriteFile(bad, "not a dll", 9, &n0, nullptr);
+        CloseHandle(bad);
+    }
     expect(loadPlugins() == 1, "one plugin loaded");
+    {
+        char name[64];
+        uint32_t err = 0, err2 = 0;
+        int count = getPluginCount();
+        int a = getPluginInfo(0, name, sizeof(name), &err);
+        std::string first(name);
+        int b = getPluginInfo(1, name, sizeof(name), &err2);
+        std::string second(name);
+        expect(count == 2, "getPluginCount: both .asi files");
+        bool brokenFirst = first == "broken.asi";
+        expect(a > 0 && b > 0 && (brokenFirst ? second == "testplugin.asi" : first == "testplugin.asi" && second == "broken.asi"),
+               "getPluginInfo: their names");
+        expect(brokenFirst ? err != 0 && err2 == 0 : err == 0 && err2 != 0, "getPluginInfo: 0 for the loaded one, the error for the other");
+        expect(getPluginInfo(2, name, sizeof(name), &err) == -1 && name[0] == 0, "getPluginInfo: -1 past the end");
+        char tiny[5];
+        expect(getPluginInfo(brokenFirst ? 1 : 0, tiny, sizeof(tiny), nullptr) == 14 && strlen(tiny) == 4,
+               "getPluginInfo: a short buffer is cut, the whole length returned");
+    }
+    DeleteFileW((g_dir + L"\\broken.asi").c_str());
     HMODULE first = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!first) return 1;
     wchar_t raw[MAX_PATH];

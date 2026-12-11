@@ -129,3 +129,13 @@ VH_API int getLogPath(char* out, int cap);
 // globals) resolved in this game: "6 of 6 engine patterns resolved", or "...; not found: NAME, ...". UTF-8 into
 // OUT, cut to CAP bytes; returns the whole length.
 VH_API int getPatterns(char* out, int cap);
+
+// Plugins, since ViceHook 0.8.0 (look them up with GetProcAddress to also run under older ones).
+// Reloads every plugin, as Insert does: at the end of this tick, after the scripts ran. Any thread. The plugin that
+// asks is reloaded too: its script ends (its fiber is deleted) and its DllMain gets DLL_PROCESS_DETACH.
+VH_API void pluginsReload();
+// The .asi files of the last load, in the order they were tried, loaded or not.
+VH_API int getPluginCount();
+// Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
+// the Windows error LoadLibrary gave. Returns the name's whole length, or -1 for an INDEX past the end. Any thread.
+VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
