@@ -1876,6 +1876,36 @@ void selftest() {
                  disk.find("checkUpdates=0\n") != std::string::npos ? "has" : "lacks", askedTwice);
         check("update question: asked once, the answer kept, checks off",
               asked && g_updateAnswer == 0 && !g_checkUpdates && !askedTwice && disk.find("checkUpdates=0\n") != std::string::npos, d);
+        // Copy for bug report, selected on the About page as a key press would, then the clipboard read back. The text
+        // the clipboard held before is put back.
+        auto clip = [] {
+            std::wstring w;
+            if (OpenClipboard(nullptr)) {
+                if (HANDLE h = GetClipboardData(CF_UNICODETEXT))
+                    if (auto p = static_cast<const wchar_t*>(GlobalLock(h))) w = p, GlobalUnlock(h);
+                CloseClipboard();
+            }
+            std::string s(w.size() * 3 + 1, '\0');
+            s.resize(static_cast<size_t>(std::max(0, WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, &s[0], static_cast<int>(s.size()), nullptr, nullptr) - 1)));
+            return s;
+        };
+        std::string before = clip();
+        g_open = true;
+        g_stack = {0, ABOUT_P};
+        g_cursor[ABOUT_P] = static_cast<int>(g_pages[ABOUT_P].items.size()) - 1;
+        bool onCopy = g_pages[ABOUT_P].items[g_cursor[ABOUT_P]].label == tr("Copy for bug report");
+        InterlockedIncrement(&g_pressed[K_SELECT]);
+        handleInput();
+        std::string copied = clip();
+        if (!before.empty()) copyText(before);
+        g_open = false;
+        for (size_t at; (at = copied.find("\r\n")) != std::string::npos;) copied.replace(at, 2, " / ");
+        logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
+        snprintf(d, sizeof(d), "selected %d, %zu chars, starts \"%.20s\"", onCopy, copied.size(), copied.c_str());
+        check("about: Copy for bug report puts the lines on the clipboard",
+              onCopy && copied.rfind("ViceHook 0.7.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
+                  copied.find("Log: ") != std::string::npos,
+              d);
         // About.
         auto about = aboutLines();
         std::string joined;
@@ -1915,7 +1945,11 @@ void selftest() {
     // Each 0.6.0 page for 10 s, for pictures: the search for "banshee", the garage, the story page, then the main
     // page in Chinese (the language is put back after).
     struct Show { const char* what; std::vector<int> stack; std::function<void()> before; };
+    bool numLock = g_numLock;
     std::vector<Show> shows = {
+        // 0.7.0: the Keys page as it looks with NumLock off (the state is set here: no key may be pressed), and About.
+        {"keys page, NumLock off", {0, KEYS_P}, [] { g_numLock = false; }},
+        {"about page", {0, ABOUT_P}, [] { g_numLock = true; }},
         {"search \"banshee\"", {0, SPAWN_P, SEARCH_P}, [] { g_query = "banshee"; g_dirtyPages = g_queryChanged = true; }},
         {"garage", {0, VEHICLE_P, GARAGE_P}, nullptr},
         {"story", {0, STORY_P}, nullptr},
@@ -1939,6 +1973,7 @@ void selftest() {
         }
     }
     g_langChoice = lang;
+    g_numLock = numLock;
     g_query.clear();
     g_rebuildAll = g_dirtyPages = true;
     refreshPages();
