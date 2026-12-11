@@ -155,9 +155,10 @@ Laptops without a numpad: bind the keys to others, such as `up=UP`, `down=DOWN`,
 
 ### Language
 
-ViceMenu follows the Windows display language: Simplified Chinese where it is Chinese, else English (Misc → Language
-or `language=` changes it). The Chinese texts in [menu/lang_zh.h](menu/lang_zh.h) are machine-made: corrections from
-native speakers are welcome. YorangSama's [vicehook-zh](https://github.com/YorangSama/vicehook-zh) fork has its own
+ViceMenu follows the Windows display language: Simplified Chinese where it is Chinese, German where it is German, else
+English (Misc → Language or `language=` changes it: `auto`, `en`, `zh-CN`, `de`). The Chinese texts in
+[menu/lang_zh.h](menu/lang_zh.h) are machine-made: corrections from native speakers are welcome. The German texts are in
+[menu/lang_de.h](menu/lang_de.h). YorangSama's [vicehook-zh](https://github.com/YorangSama/vicehook-zh) fork has its own
 translation. Model and colour names stay as the game names them; log lines stay English.
 
 ### Update check
