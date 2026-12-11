@@ -55,6 +55,7 @@ names the module, and `ViceHook.log` says which module it found.
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
 | [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` | yes |
 | GIMZZY's larp build (a fork of larp) | the same as larp | by ACDevkit |
+| [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` | yes |
 
 larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
 `ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.
@@ -63,6 +64,10 @@ as 57b0877, and Nerr), ViceHook reads the pads the layer reads since 0.6.0, from
 pads included), so pad buttons reach ViceMenu and plugins and the menu keeps the d-pad, A and B from the game as with
 Xbox pads (from ACDevkit's PR #6, tested by them with a DualSense under larp 57b0877). larp dd35cab, tested here,
 loads no `SDL3.dll` but the system's XInput, which ViceHook reads anyway.
+
+VODKA loads mods as larp does, the `.asi` files beside `ViceHook.dll` left to ViceHook, and ships `SDL3.dll`, whose
+pads ViceHook reads. ViceMenu's self-test passed in full under VODKA v0.5.5 (8c65543) on 2026-12-11, waypoint teleport
+included (ViceHook 0.6.0, build 1.0.2.1, NVIDIA RTX 3090 Ti).
 
 Under darner, the **Gamepad** input mode's Sony fallback and **DualSense (Native)** read the controller
 directly, not through XInput: ViceMenu's pad buttons and its input blocking don't see that controller
