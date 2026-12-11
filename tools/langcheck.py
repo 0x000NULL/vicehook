@@ -25,6 +25,8 @@ looks = re.search(r'kLooks\[\] = \{(.*?)\};', open('menu/spawnlist.h', encoding=
 want |= set(re.findall(r'\{%s, 0x' % lit, looks))
 wl = open('menu/weaponlist.h', encoding='utf-8').read()
 want |= set(re.findall(r'\{%s, kW\d+' % lit, re.search(r'kWeapons\[\] = \{(.*?)\};', wl).group(1)))
+st = open('menu/settings.h', encoding='utf-8').read()  # the Keys page's names of the menu keys
+want |= set(re.findall(lit, re.search(r'kKeyTitle\[K_COUNT\] = \{(.*?)\};', st, re.S).group(1)))
 want = {w.replace('\\"', '"') for w in want if re.search('[A-Za-z]', w)}
 
 table = open('menu/lang_zh.h', encoding='utf-8').read()

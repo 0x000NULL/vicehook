@@ -45,6 +45,109 @@ int main() {
     check(round, "every key name reads back as its key");
     check(vkLabel(VK_NUMPAD5) == "Num 5" && vkLabel(VK_MULTIPLY) == "Num *" && vkLabel(VK_F4) == "F4", "screen labels");
 
+    // 0.7: menu keys with a second key each, routing, hotkeys and their conflicts, the update answer.
+    {
+        Bindings b;
+        check(b.key[K_OPEN][0] == VK_F4 && b.key[K_UP][0] == VK_NUMPAD8 && b.key[K_DOWN][0] == VK_NUMPAD2 &&
+                  b.key[K_LEFT][0] == VK_NUMPAD4 && b.key[K_RIGHT][0] == VK_NUMPAD6 && b.key[K_SELECT][0] == VK_NUMPAD5 &&
+                  b.key[K_BACK][0] == VK_NUMPAD0 && b.key[K_FAV][0] == VK_MULTIPLY,
+              "default keys: the 0.6 numpad keys, unchanged");
+        check(b.menuKey(VK_UP) == K_UP && b.menuKey(VK_DOWN) == K_DOWN && b.menuKey(VK_LEFT) == K_LEFT &&
+                  b.menuKey(VK_RIGHT) == K_RIGHT && b.menuKey(VK_RETURN) == K_SELECT && b.menuKey(VK_BACK) == K_BACK,
+              "arrows, Enter and Backspace are menu keys too");
+
+        // A 0.6 ini: its [keys] read as written, the second keys keep their defaults, nothing is counted bad.
+        Ini old = Ini::parse("[menu]\ngod=1\ncheckUpdates=0\n[keys]\nopen=F4\nup=NUMPAD8\ndown=NUMPAD2\nleft=NUMPAD4\n"
+                             "right=NUMPAD6\nselect=NUMPAD5\nback=NUMPAD0\nfavourite=MULTIPLY\n");
+        Bindings o;
+        int bad = 0;
+        o.read(old, &bad);
+        check(bad == 0 && memcmp(o.key, kKeyDefault, sizeof(o.key)) == 0 && o.hot.empty(), "a 0.6 ini reads with no change");
+        Ini laptop = Ini::parse("[keys]\nup=UP\ndown=DOWN\nselect=RETURN\nback=BACK\n");  // the 0.6 README's laptop advice
+        Bindings l;
+        l.read(laptop, &bad);
+        check(bad == 0 && l.menuKey(VK_UP) == K_UP && l.menuKey(VK_RETURN) == K_SELECT && l.menuKey(VK_NUMPAD8) == K_NONE,
+              "a 0.6 laptop ini still works");
+
+        // Routing: menu open vs closed.
+        Route r = route(b, VK_UP, true);
+        check(r.menuKey == K_UP && r.keepFromGame && !r.hot, "open: Up moves the menu and is kept from the game");
+        r = route(b, VK_RETURN, true);
+        check(r.menuKey == K_SELECT && r.keepFromGame, "open: Enter selects and is kept from the game");
+        r = route(b, VK_BACK, true);
+        check(r.menuKey == K_BACK && r.keepFromGame, "open: Backspace goes back and is kept from the game");
+        r = route(b, VK_NUMPAD8, true);
+        check(r.menuKey == K_UP && r.keepFromGame, "open: Num 8 moves the menu and is kept from the game");
+        r = route(b, 'W', true);
+        check(r.menuKey == K_NONE && !r.keepFromGame, "open: other keys still reach the game");
+        bool closedToGame = true;
+        for (int vk : {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_BACK, VK_NUMPAD5}) {
+            r = route(b, vk, false);
+            closedToGame &= r.menuKey == K_NONE && !r.keepFromGame && !r.hot;
+        }
+        check(closedToGame, "closed: arrows, Enter, Backspace and the numpad go to the game");
+        r = route(b, VK_F4, false);
+        check(r.menuKey == K_OPEN && !r.keepFromGame, "closed: F4 opens the menu");
+
+        // Hotkeys and their conflicts.
+        std::string why;
+        check(b.setHotkey("God mode", VK_F5, &why), "F5 for God mode");
+        r = route(b, VK_F5, false);
+        check(r.hot && r.hot->id == "God mode" && !r.keepFromGame, "closed: F5 runs God mode");
+        r = route(b, VK_F5, true);
+        check(!r.hot && r.menuKey == K_NONE, "open: hotkeys wait");
+        check(!b.setHotkey("Repair and clean", VK_F5, &why) && why == "already the hotkey of God mode", "refused: another hotkey");
+        check(!b.setHotkey("Repair and clean", VK_F4, &why) && why == "already the menu key Open / close", "refused: the open key");
+        check(!b.setHotkey("Repair and clean", VK_RETURN, &why) && why == "already the menu key Select", "refused: Enter");
+        check(!b.setHotkey("Repair and clean", VK_NUMPAD8, &why), "refused: Num 8");
+        bool reserved = true;
+        for (int vk : {VK_ESCAPE, VK_LBUTTON, VK_SHIFT, VK_INSERT, VK_OEM_3, VK_NUMLOCK, VK_GAMEPAD_A, 0})
+            reserved &= !b.setHotkey("Repair and clean", vk ? vk : 0xFF, &why);
+        check(reserved, "refused: Esc, mouse, Shift, Insert, `, NumLock, pad buttons");
+        check(b.setHotkey("God mode", VK_F6, &why) && b.hot.size() == 1 && b.hot[0].vk == VK_F6, "a new key moves the hotkey");
+        check(b.setHotkey("God mode", 0, &why) && b.hot.empty(), "key 0 removes it");
+        check(b.setHotkey("Repair and clean", VK_F6, &why) && b.setHotkey("God mode", VK_F5, &why), "two hotkeys");
+        check(!b.setMenuKey(K_UP, 1, VK_F6, &why) && why == "already the hotkey of Repair and clean", "refused: a menu key on a hotkey");
+        check(!b.setMenuKey(K_UP, 1, VK_RETURN, &why) && why == "already the menu key Select", "refused: a menu key on another");
+        check(b.setMenuKey(K_UP, 1, VK_NUMPAD8, &why), "a menu key's two keys may be the same");
+        check(b.setMenuKey(K_UP, 1, 'I', &why) && b.menuKey('I') == K_UP && b.menuKey(VK_UP) == K_NONE, "second key changed");
+        check(b.setMenuKey(K_LEFT, 1, 0, &why) && b.key[K_LEFT][1] == 0, "a second key can be cleared");
+        check(!b.setMenuKey(K_LEFT, 0, 0, &why), "a first key can't");
+
+        // Keys and hotkeys written, then read back the same.
+        Ini w;
+        b.write(w);
+        Ini back2 = Ini::parse(w.text());
+        Bindings c;
+        bad = 0;
+        c.read(back2, &bad);
+        check(bad == 0 && memcmp(c.key, b.key, sizeof(c.key)) == 0 && c.hot.size() == 2 && c.hotkey(VK_F6) &&
+                  c.hotkey(VK_F6)->id == "Repair and clean" && c.hotkey(VK_F5)->id == "God mode",
+              "keys and hotkeys round trip");
+        check(*back2.get("keys", "up2") == "I" && *back2.get("keys", "left2") == "none" && *back2.get("hotkeys", "F5") == "God mode",
+              "written as up2=I, left2=none, F5=God mode");
+
+        // Bad hotkey lines are skipped and counted: a taken key, a menu key, an unknown key, no item.
+        Ini h = Ini::parse("[hotkeys]\nF5=God mode\nF5=Heal\nNUMPAD5=Heal\nBANANA=Heal\nF7=\nF8=Speed boost\n");
+        Bindings d;
+        bad = 0;
+        d.read(h, &bad);
+        check(bad == 4 && d.hot.size() == 2 && d.hotkey(VK_F5)->id == "God mode" && d.hotkey(VK_F8), "bad hotkey lines skipped");
+
+        // NumLock hint: only when NumLock is off and a numpad key is a menu key.
+        Bindings noNum;
+        for (int k = K_OPEN; k < K_COUNT; k++) noNum.key[k][0] = VK_F13 + k;
+        check(numLockHint(Bindings(), false) && !numLockHint(Bindings(), true) && !numLockHint(noNum, false), "NumLock hint");
+
+        // The update answer: missing or unreadable is "not answered" (ask once), and only yes checks.
+        std::string one = "1", zero = "0", on = "on", junk = "maybe";
+        check(updateAnswer(nullptr) == -1 && updateAnswer(&junk) == -1 && updateAnswer(&one) == 1 &&
+                  updateAnswer(&on) == 1 && updateAnswer(&zero) == 0,
+              "update answer: missing -1, yes 1, no 0");
+        check(updateAnswer(old.get("menu", "checkUpdates")) == 0 && updateAnswer(laptop.get("menu", "checkUpdates")) == -1,
+              "a 0.6 ini's checkUpdates=0 is an answer; none asks");
+    }
+
     // Search.
     check(matchesQuery("banshee", "BAN"), "substring, any case");
     check(matchesQuery("prop_am_gurney_01a", "gurney 01") && !matchesQuery("prop_am_gurney_01a", "gurney 02"),

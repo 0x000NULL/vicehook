@@ -1,12 +1,14 @@
 // ViceMenu: the cheat menu bundled with ViceHook.
 //
-// F4 opens it. Numpad 8/2 move, 4/6 change a value, 5 selects, 0 goes back
-// (NumLock on: with it off the numpad sends the arrow keys, which the game's
-// d-pad uses); ViceMenu.ini's [keys] changes them. On a pad, RB + d-pad right
-// opens it; the d-pad moves and changes values, A selects, B goes back, and
-// those buttons don't reach the game while it is open. Toggles are re-applied
-// while on, because the game's own scripts set the same state back. Settings,
-// positions, favourites and the garage are kept in ViceMenu.ini beside the .asi.
+// F4 opens it. Numpad 8/2 or the arrows move, 4/6 or Left/Right change a value,
+// 5 or Enter selects, 0 or Backspace goes back; while it is open those keys
+// don't reach the game. The Keys page (or ViceMenu.ini's [keys]) changes them,
+// and gives any toggle or action a hotkey that works while the menu is closed.
+// On a pad, RB + d-pad right opens it; the d-pad moves and changes values, A
+// selects, B goes back, and those buttons don't reach the game while it is open.
+// Toggles are re-applied while on, because the game's own scripts set the same
+// state back. Settings, positions, keys, hotkeys, favourites and the garage are
+// kept in ViceMenu.ini beside the .asi.
 #include <windows.h>
 #include <winhttp.h>
 
@@ -183,13 +185,13 @@ std::vector<GarageCar> g_garage;
 Vehicle g_lookVeh;            // the vehicle the looks below were set on
 int g_lookSet[kLookSlots];    // option set through Looks on g_lookVeh, -1 = none
 
-bool g_checkUpdates;  // off unless turned on: then one request to GitHub per launch (README: "Update check")
+bool g_checkUpdates;     // off unless the user says yes: then one request to GitHub per launch (README: "Update check")
+int g_updateAnswer = -1;  // -1 not asked yet (the menu asks once), 0 no, 1 yes
 
-// Keys: keyboard bindings from [keys]; the pad's are fixed.
-enum Key { K_NONE, K_OPEN, K_UP, K_DOWN, K_LEFT, K_RIGHT, K_SELECT, K_BACK, K_FAV, K_COUNT };
-const char* const kKeyIni[K_COUNT] = {"", "open", "up", "down", "left", "right", "select", "back", "favourite"};
-const int kKeyDefault[K_COUNT] = {0, VK_F4, VK_NUMPAD8, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD6, VK_NUMPAD5, VK_NUMPAD0, VK_MULTIPLY};
-int g_keys[K_COUNT] = {0, VK_F4, VK_NUMPAD8, VK_NUMPAD2, VK_NUMPAD4, VK_NUMPAD6, VK_NUMPAD5, VK_NUMPAD0, VK_MULTIPLY};
+// Keys: two keyboard keys per menu key, and hotkeys, from [keys] and [hotkeys] (settings.h); the pad's are fixed.
+using namespace vm;
+using Key = int;
+Bindings g_bind;
 
 // ---------------------------------------------------------------------------
 // Actions
@@ -602,6 +604,7 @@ struct Item {
     std::function<void()> action;           // select
     int page = -1;                          // select opens this page
     uint64_t model = 0;                     // a spawn list entry: its model key (for favourites)
+    std::string id;                         // the English label: hotkeys name the item by it ("" = no hotkey)
 };
 
 struct Page {
@@ -620,17 +623,31 @@ std::string g_query;   // the spawn search text
 HMODULE g_module;
 
 // Builders translate their label; a label that is not in the table (a model name, a number) stays as it is.
-Item action(const std::string& l, std::function<void()> f) { Item i; i.label = tr(l.c_str()); i.action = std::move(f); return i; }
-Item toggle(const std::string& l, bool* b, std::function<void(bool)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.flag = b; i.onToggle = std::move(f); return i;
+Item action(const std::string& l, std::function<void()> f) {
+    Item i; i.label = tr(l.c_str()); i.id = l; i.action = std::move(f); return i;
 }
+Item toggle(const std::string& l, bool* b, std::function<void(bool)> f = nullptr) {
+    Item i; i.label = tr(l.c_str()); i.id = l; i.flag = b; i.onToggle = std::move(f); return i;
+}
+// A hotkey id other than the label: "" for items that can't have a hotkey (they open a page, or their page is built
+// again with other items), or the English text of a translated label.
+Item named(Item i, std::string id) { i.id = std::move(id); return i; }
+std::string en(const char* fmt, ...) {
+    char b[256];
+    va_list a;
+    va_start(a, fmt);
+    vsnprintf(b, sizeof(b), fmt, a);
+    va_end(a);
+    return b;
+}
+bool hotkeyable(const Item& it) { return !it.id.empty() && it.page < 0 && (it.flag || it.action); }
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
     Item i; i.label = tr(l.c_str()); i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
 Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
-    Item i; i.label = m->name; i.model = m->key; i.action = [m, kind] { spawnModel(kind, *m); }; return i;
+    Item i; i.label = i.id = m->name; i.model = m->key; i.action = [m, kind] { spawnModel(kind, *m); }; return i;
 }
 
 std::vector<std::string> names(const char* const* a, size_t n) {
@@ -645,7 +662,8 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 }
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
-       SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, kFixedPages };
+       SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
+       kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -722,6 +740,8 @@ void buildGarage() {
             g_dirtyPages = true;
         }));
     if (f.items.empty()) f.items.push_back(info("The garage is empty"));
+    for (Page* pg : {&p, &f})
+        for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
 }
 
 constexpr uint32_t kStoryBuild = 1794606036;  // the build the flow commands know (1.0.2.1)
@@ -764,7 +784,7 @@ void buildStory() {
         return;
     }
     p.items.push_back(action("Flow status", [] { notifyLines(flowText(""), 3); }));
-    p.items.push_back(action("Missions on offer: pass one", [] { g_offersDirty = true; g_stack.push_back(OFFER_P); }));
+    p.items.push_back(named(action("Missions on offer: pass one", [] { g_offersDirty = true; g_stack.push_back(OFFER_P); }), ""));
     p.items.push_back(link("Arm a mission that starts by itself", ARM_P));
     p.items.push_back(action("Show armed missions", [] { notifyLines(flowText("arm"), 3); }));
     p.items.push_back(action("Clear armed missions", [] { notifyLines(flowText("arm clear"), 1); }));
@@ -772,7 +792,8 @@ void buildStory() {
     p.items.push_back(info("Pass only missions on offer, never one in progress"));
     for (const StoryMission& m : kStory)
         if (m.selfStart)
-            a.items.push_back(action(trf("Chapter %d: %s", m.chapter, m.title), [&m] { flowNode("arm", m.node, 2); }));
+            a.items.push_back(named(action(trf("Chapter %d: %s", m.chapter, m.title), [&m] { flowNode("arm", m.node, 2); }),
+                                    en("Chapter %d: %s", m.chapter, m.title)));
 }
 
 // Missions whose node is active now, from `flow active`, to pass with `flow pass` (an idle offer only).
@@ -792,9 +813,154 @@ void buildOffers() {
                 g_offersDirty = true;
             }));
     if (p.items.empty()) p.items.push_back(info(ok ? "No named mission is on offer" : "The flow did not answer (ViceHook.log says why)"));
+    for (auto& it : p.items) it.id.clear();  // what is on offer changes: no hotkeys here
+}
+
+// ---------------------------------------------------------------------------
+// Keys, hotkeys, About, and the update question asked once
+// ---------------------------------------------------------------------------
+// Waiting for a key: for menu key K (its first or second key: SLOT), or for the hotkey of the item ID.
+struct Capture { bool active; int k, slot; std::string id, label; };
+Capture g_capture;
+
+std::string keyName(int vk) { return vk ? vkLabel(vk) : tr("none"); }
+std::string keyLabel(Key k) { return vkLabel(g_bind.key[k][0]); }
+
+// A menu key's keys for the screen: "Num 5, Enter".
+std::string keysText(Key k) {
+    std::string s = keyName(g_bind.key[k][0]);
+    if (g_bind.key[k][1] && g_bind.key[k][1] != g_bind.key[k][0]) s += ", " + vkLabel(g_bind.key[k][1]);
+    return s;
+}
+
+// Two menu keys for the footer: "Num 8/2, Up/Down".
+std::string pairText(Key a, Key b) {
+    auto pair = [](int x, int y) {
+        std::string p = vkLabel(x), q = vkLabel(y);
+        return p.rfind("Num ", 0) == 0 && q.rfind("Num ", 0) == 0 ? p + "/" + q.substr(4) : p + "/" + q;
+    };
+    std::string s = pair(g_bind.key[a][0], g_bind.key[b][0]);
+    if (g_bind.key[a][1] && g_bind.key[b][1]) s += ", " + pair(g_bind.key[a][1], g_bind.key[b][1]);
+    return s;
+}
+
+// The item a hotkey runs: a toggle or action with that id.
+Item* findItem(const std::string& id) {
+    for (auto& pg : g_pages)
+        for (auto& it : pg.items)
+            if (hotkeyable(it) && it.id == id) return &it;
+    return nullptr;
+}
+
+void buildKeys() {
+    Page& p = g_pages[KEYS_P];
+    p.title = tr("Keys");
+    p.items.clear();
+    p.items.push_back(info("Select one, then press the new key"));
+    for (int k = K_OPEN; k < K_COUNT; k++)
+        for (int s = 0; s < 2; s++) {
+            std::string name = keyName(g_bind.key[k][s]);
+            std::string label = s ? trf("%s, second key: %s", tr(kKeyTitle[k]), name.c_str())
+                                  : trf("%s: %s", tr(kKeyTitle[k]), name.c_str());
+            p.items.push_back(action(label, [k, s] { g_capture = {true, k, s, "", tr(kKeyTitle[k])}; }));
+        }
+    p.items.push_back(action("Put the menu keys back to the defaults", [] {
+        g_bind.resetKeys();
+        notify("Menu keys back to the defaults");
+        g_dirtyPages = true;
+    }));
+    p.items.push_back(link("Hotkeys", HOTKEYS_P));
+    p.items.push_back(info(trf("On a toggle or action, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
+    p.items.push_back(info("The pad's buttons are fixed"));
+    for (auto& it : p.items) it.id.clear();
+}
+
+void buildHotkeys() {
+    Page& p = g_pages[HOTKEYS_P];
+    p.title = tr("Hotkeys");
+    p.items.clear();
+    for (auto& h : g_bind.hot) {
+        int vk = h.vk;
+        std::string id = h.id;
+        Item* target = findItem(id);
+        p.items.push_back(action(vkLabel(vk) + ": " + (target ? target->label : id), [vk, id] {
+            g_bind.setHotkey(id, 0, nullptr);
+            notifyf("Hotkey %s removed", vkLabel(vk).c_str());
+            g_dirtyPages = true;
+        }));
+    }
+    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on a toggle or action, %s sets one", keysText(K_HOTKEY).c_str())));
+    else p.items.push_back(info("Select one to remove it"));
+    for (auto& it : p.items) it.id.clear();
+}
+
+// For the About page and a bug report: English, so a report reads the same whatever the menu's language.
+std::vector<std::string> aboutLines() {
+    uint32_t v = getHookVersion(), game = getGameVersion();
+    char layer[512] = "", log[1024] = "";
+    getLayerName(layer, sizeof(layer));
+    getLogPath(log, sizeof(log));
+    return {en("ViceHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
+            en("Game build: %u%s", game,
+               game == kStoryBuild ? " (Xbox Series 1.0.2.1)" : game ? " (a build ViceHook does not know)" : " (no game found)"),
+            std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Log: ") + log};
+}
+
+bool copyText(const std::string& utf8) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+    HGLOBAL g = n > 0 ? GlobalAlloc(GMEM_MOVEABLE, static_cast<size_t>(n) * sizeof(wchar_t)) : nullptr;
+    if (!g) return false;
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, static_cast<wchar_t*>(GlobalLock(g)), n);
+    GlobalUnlock(g);
+    bool ok = OpenClipboard(nullptr) && EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, g);
+    CloseClipboard();
+    if (!ok) GlobalFree(g);  // the clipboard owns it once set
+    return ok;
+}
+
+void buildAbout() {
+    Page& p = g_pages[ABOUT_P];
+    p.title = tr("About");
+    p.items.clear();
+    for (auto& l : aboutLines()) {
+        Item i;
+        i.label = l;
+        p.items.push_back(i);
+    }
+    p.items.push_back(action("Copy for bug report", [] {
+        std::string text;
+        for (auto& l : aboutLines()) text += l + "\r\n";
+        if (copyText(text)) notify("Copied: paste it into the bug report, with ViceHook.log");
+        else notify("The clipboard could not be opened");
+    }));
+}
+
+void startUpdateCheck();
+
+void answerUpdates(bool yes) {
+    g_updateAnswer = yes;
+    g_checkUpdates = yes;
+    if (yes) {
+        startUpdateCheck();
+        notify("Update check on: once per start (Misc turns it off)");
+    } else {
+        notify("No update check (Misc turns it on)");
+    }
+    if (g_stack.back() == ASK_P) g_stack.pop_back();
+}
+
+void buildAsk() {
+    g_pages[ASK_P] = {tr("Check for new versions at start?"), {
+        named(action("Yes", [] { answerUpdates(true); }), ""),
+        named(action("No", [] { answerUpdates(false); }), ""),
+        info("Yes: at each start, ViceMenu asks GitHub"),
+        info("for the latest release; nothing else is sent"),
+    }};
 }
 
 void buildDynamic() {
+    buildKeys();
+    buildHotkeys();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on a spawn list entry adds one");
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
@@ -813,7 +979,8 @@ void build() {
     g_pages.assign(kFixedPages, Page{});
     g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
-                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P)}};
+                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
+                                  link("Keys", KEYS_P), link("About", ABOUT_P)}};
     g_pages[PLAYER_P] = {tr("Player"), {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -861,7 +1028,8 @@ void build() {
         Page give{tr("Give weapons"), {}};
         for (size_t gi = 0; gi < std::size(kWeapons); gi++) {
             auto& g = kWeapons[gi];
-            Page group{tr(g.title), {action("Give all of these", [gi] { giveGroups(gi, gi + 1); })}};
+            Page group{tr(g.title), {named(action("Give all of these", [gi] { giveGroups(gi, gi + 1); }),
+                                           std::string("Give all ") + g.title)}};
             for (int i = 0; i < g.count; i++) {
                 const GiveWeapon* w = &g.weapons[i];
                 group.items.push_back(action(w->name, [w] {
@@ -934,15 +1102,15 @@ void build() {
         toggle("No-clip (W/S, Space/Ctrl, Shift)", &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
     }};
     for (int i = 0; i < 3; i++) {
-        g_pages[TELEPORT_P].items.push_back(action(trf("Save position %d", i + 1), [i] {
+        g_pages[TELEPORT_P].items.push_back(named(action(trf("Save position %d", i + 1), [i] {
             g_slots[i] = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
             g_slotSet[i] = true;
             notifyf("Saved position %d", i + 1);
-        }));
-        g_pages[TELEPORT_P].items.push_back(action(trf("Go to position %d", i + 1), [i] {
+        }), en("Save position %d", i + 1)));
+        g_pages[TELEPORT_P].items.push_back(named(action(trf("Go to position %d", i + 1), [i] {
             if (!g_slotSet[i]) return notifyf("Position %d is empty", i + 1);
             teleport(mover(), g_slots[i]);
-        }));
+        }), en("Go to position %d", i + 1)));
     }
     g_pages[TIME_P] = {tr("Time"), {
         action("Hour +1", [] { addHours(1); }),
@@ -988,10 +1156,13 @@ void build() {
             notifyf("Position %.2f %.2f %.2f", p.x, p.y, p.z);
         }),
         choice("Language", &g_langChoice, {tr("Automatic"), "English", "中文 (简体)"}, [](int) { g_rebuildAll = true; }),
-        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) { if (on) startUpdateCheck(); }),
+        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
+            g_updateAnswer = on;
+            if (on) startUpdateCheck();
+        }),
     }};
     g_pages[SPAWN_P] = {tr("Spawn"), {
-        action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }),
+        named(action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }), ""),
         link("Favourites", FAV_P),
         link("Recently spawned", RECENT_P),
         toggle("Put me in spawned vehicles", &S.enterSpawned),
@@ -1020,6 +1191,7 @@ void build() {
             if (p.title.empty()) p.title = std::string(tr(kLooks[i].title)) + ": " + letter;
             Item it;
             it.label = o[k];
+            it.id = std::string(kLooks[i].title) + ": " + o[k];
             it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
             p.items.push_back(std::move(it));
         }
@@ -1037,6 +1209,8 @@ void build() {
     g_pages[LOOKS_P].title = tr("Looks");
     if (!g_pages[OFFER_P].items.size()) g_pages[OFFER_P] = {tr("Missions on offer"), {info("Open it from the Story page")}};
     buildStory();
+    buildAbout();
+    buildAsk();
     buildDynamic();
     g_cursor.assign(g_pages.size(), 0);
 }
@@ -1091,7 +1265,7 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
 std::string settingsText() {
     vm::Ini ini;
     ini.set("menu", "language", kLangIni[g_langChoice]);
-    ini.set("menu", "checkUpdates", g_checkUpdates ? "1" : "0");
+    if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     for (int i = 0; i < 3; i++)
         if (g_slotSet[i]) {
@@ -1099,7 +1273,7 @@ std::string settingsText() {
             snprintf(b, sizeof(b), "%.3f %.3f %.3f", g_slots[i].x, g_slots[i].y, g_slots[i].z);
             ini.set("positions", "p" + std::to_string(i + 1), b);
         }
-    for (int k = K_OPEN; k < K_COUNT; k++) ini.set("keys", kKeyIni[k], vm::vkName(g_keys[k]));
+    g_bind.write(ini);
     ini.set("spawn", "favourites", joinKeys(g_favs));
     ini.set("spawn", "recent", joinKeys(g_recent));
     for (size_t i = 0; i < g_garage.size(); i++) {
@@ -1135,8 +1309,9 @@ void loadSettings() {
         if (found >= 0) g_langChoice = found;
     }
     const std::string* up = ini.get("menu", "checkUpdates");
-    g_checkUpdates = vm::boolOr(up, false);
-    badIf(up, vm::boolOr(up, true) == vm::boolOr(up, false));
+    g_updateAnswer = vm::updateAnswer(up);
+    g_checkUpdates = g_updateAnswer == 1;
+    badIf(up, g_updateAnswer >= 0);
     for (auto& f : savedFields()) {
         const std::string* v = ini.get("menu", f.key);
         if (f.b) {
@@ -1155,12 +1330,7 @@ void loadSettings() {
         badIf(v, ok);
         if (ok) g_slots[i] = p, g_slotSet[i] = true;
     }
-    for (int k = K_OPEN; k < K_COUNT; k++) {
-        const std::string* v = ini.get("keys", kKeyIni[k]);
-        int vk = v ? vm::vkFromName(*v) : 0;
-        badIf(v, vk != 0);
-        if (vk) g_keys[k] = vk;
-    }
+    g_bind.read(ini, &bad);
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     for (size_t i = 1; i <= kMaxGarage; i++) {
@@ -1271,10 +1441,12 @@ void tickUpdate() {
 // ---------------------------------------------------------------------------
 volatile LONG g_pressed[K_COUNT];
 volatile LONG g_held[K_COUNT];
+std::vector<int> g_hotPressed;  // hotkeys pressed while the menu was closed: run at the next input pass
+std::set<int> g_menuDown;       // keys the menu kept from the game, still down: kept until let go, menu closed or not
+bool g_numLock = true;          // read at start, then followed from the keys seen (Num 5 with NumLock off is VK_CLEAR)
+bool g_asked;                   // the update question was put this run
 
-Key keyOf(DWORD vk) {
-    for (int k = K_OPEN; k < K_COUNT; k++)
-        if (g_keys[k] == static_cast<int>(vk)) return static_cast<Key>(k);
+Key padKey(DWORD vk) {
     switch (vk) {
         case VK_GAMEPAD_DPAD_UP: return K_UP;
         case VK_GAMEPAD_DPAD_DOWN: return K_DOWN;
@@ -1291,9 +1463,42 @@ bool g_rbHeld;
 
 bool searching() { return g_open && g_stack.back() == SEARCH_P; }
 
+void noteNumLock(DWORD vk) {
+    if (vk == VK_NUMLOCK) g_numLock = !g_numLock;
+    else if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) g_numLock = true;
+    else if (vk == VK_CLEAR) g_numLock = false;
+}
+
+// A key down while a menu key or hotkey is being set.
+void captureKey(DWORD vk) {
+    if (vk == VK_ESCAPE || vk == VK_GAMEPAD_B) {
+        g_capture.active = false;
+        return notify("Not changed");
+    }
+    if (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)) return;  // mouse, pad
+    int set = vk == VK_DELETE ? 0 : static_cast<int>(vk);  // Delete clears a second key or removes a hotkey
+    std::string why;
+    bool ok = g_capture.id.empty() ? g_bind.setMenuKey(g_capture.k, g_capture.slot, set, &why)
+                                   : g_bind.setHotkey(g_capture.id, set, &why);
+    if (!ok) return notifyf("%s: %s; press another key (Esc cancels)", vkLabel(static_cast<int>(vk)).c_str(), why.c_str());
+    g_capture.active = false;
+    g_dirtyPages = true;
+    if (g_capture.id.empty()) notifyf("%s: %s", g_capture.label.c_str(), keyName(set).c_str());
+    else if (set) notifyf("Hotkey %s: %s", vkLabel(set).c_str(), g_capture.label.c_str());
+    else notifyf("%s: hotkey removed", g_capture.label.c_str());
+}
+
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
-    if (searching() && !isUpNow) {  // typing into the search field
+    int v = static_cast<int>(vk);
+    if (isUpNow) {
+        g_menuDown.erase(v);
+        if (Key k = g_bind.menuKey(v) ? g_bind.menuKey(v) : padKey(vk)) g_held[k] = 0;
+        return;
+    }
+    noteNumLock(vk);
+    if (g_capture.active) return captureKey(vk);
+    if (searching()) {  // typing into the search field
         if (vk == VK_BACK && !g_query.empty()) {
             g_query.pop_back();
             g_dirtyPages = g_queryChanged = true;
@@ -1305,11 +1510,25 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
             return;
         }
     }
-    Key k = keyOf(vk);
+    Route r = route(g_bind, v, g_open);
+    if (r.keepFromGame) g_menuDown.insert(v);
+    if (r.hot) return g_hotPressed.push_back(v);
+    Key k = r.menuKey ? r.menuKey : padKey(vk);
     if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
-    g_held[k] = !isUpNow;
-    if (!isUpNow) InterlockedIncrement(&g_pressed[k]);
+    g_held[k] = 1;
+    InterlockedIncrement(&g_pressed[k]);
+}
+
+void runHotkey(int vk) {
+    const Hotkey* h = g_bind.hotkey(vk);
+    if (!h) return;
+    Item* it = findItem(h->id);
+    if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vkLabel(vk).c_str(), h->id.c_str());
+    if (!it->flag) return it->action();
+    *it->flag = !*it->flag;
+    if (it->onToggle) it->onToggle(*it->flag);
+    notifyText(it->label + ": " + tr(*it->flag ? "ON" : "OFF"), h->id + (*it->flag ? ": ON" : ": OFF"));
 }
 
 ULONGLONG g_repeatAt[K_COUNT];
@@ -1348,9 +1567,18 @@ void refreshPages() {
 
 void handleInput() {
     refreshPages();
+    std::vector<int> hot;
+    hot.swap(g_hotPressed);
+    if (!g_open)
+        for (int vk : hot) runHotkey(vk);
     if (take(K_OPEN)) {
         g_open = !g_open;
         if (!g_open) saveSettings(true);
+        else if (g_updateAnswer < 0 && !g_asked) {  // asked once a run, until answered (then it is in the ini)
+            g_asked = true;
+            g_stack.push_back(ASK_P);
+            g_cursor[ASK_P] = 0;
+        }
     }
     if (!g_open) {  // presses made while closed (the d-pad is in use by the game) don't count later
         for (auto& p : g_pressed) InterlockedExchange(&p, 0);
@@ -1375,6 +1603,7 @@ void handleInput() {
         notifyf(had ? "Removed %s from favourites" : "Added %s to favourites", it.label.c_str());
         g_dirtyPages = true;
     }
+    if (take(K_HOTKEY) && hotkeyable(it)) g_capture = {true, K_NONE, 0, it.id, it.label};
     if (take(K_SELECT)) {
         if (it.page >= 0) g_stack.push_back(it.page);
         else if (it.flag) {
@@ -1396,14 +1625,6 @@ constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kT
                    kDim = 0x9AA0B4FF, kOn = 0x2EE6D6FF, kHeader = 0x1A1030F5;
 constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
 constexpr int kRows = 14;
-
-std::string keyLabel(Key k) { return vm::vkLabel(g_keys[k]); }
-
-// Two keys for the footer: "Num 8/2" when both are numpad keys, else "UP/DOWN".
-std::string keyPair(Key a, Key b) {
-    std::string x = keyLabel(a), y = keyLabel(b);
-    return x.rfind("Num ", 0) == 0 && y.rfind("Num ", 0) == 0 ? x + "/" + y.substr(4) : x + "/" + y;
-}
 
 void draw() {
     Page& page = g_pages[g_stack.back()];
@@ -1435,14 +1656,34 @@ void draw() {
         else if (it.flag) { right = *it.flag ? tr("ON") : tr("OFF"); if (*it.flag && !sel) rc = kOn; }
         else if (it.value) right = "< " + it.options[*it.value] + " >";
         else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
+        if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
+            right = "[" + vkLabel(hk->vk) + "]" + (right.empty() ? "" : "  " + right);
         if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
     }
-    std::vector<std::string> foot = {
-        trf("%s or d-pad: move   %s: change", keyPair(K_UP, K_DOWN).c_str(), keyPair(K_LEFT, K_RIGHT).c_str()),
-        trf("%s or A: select   %s or B: back", keyLabel(K_SELECT).c_str(), keyLabel(K_BACK).c_str())};
-    if (n && page.items[cur].model) foot.push_back(trf("%s or Y: favourite", keyLabel(K_FAV).c_str()));
-    drawRect(X, y, W, 0.006f + 0.02f * foot.size(), 0x07080CF0);
-    for (size_t i = 0; i < foot.size(); i++) drawText(foot[i].c_str(), X + W / 2, y + 0.004f + 0.02f * i, 0.014f, kDim, 1);
+    // Lines in kOn first (a key to press now, NumLock), then the keys.
+    std::vector<std::string> note, foot;
+    if (g_capture.active) {
+        note.push_back(trf("Press a key for: %s", g_capture.label.c_str()));
+        note.push_back(g_capture.id.empty() && g_capture.slot == 0 ? tr("Esc cancels")
+                                                                   : tr("Delete removes it, Esc cancels"));
+    }
+    if (numLockHint(g_bind, g_numLock)) {
+        note.push_back(tr("NumLock is off: the Num keys act as arrows"));
+        note.push_back(tr("Turn it on, or use arrows, Enter, Backspace"));
+    }
+    foot.push_back(trf("%s or d-pad: move", pairText(K_UP, K_DOWN).c_str()));
+    foot.push_back(trf("%s or d-pad: change", pairText(K_LEFT, K_RIGHT).c_str()));
+    foot.push_back(trf("%s or A: select", keysText(K_SELECT).c_str()));
+    foot.push_back(trf("%s or B: back", keysText(K_BACK).c_str()));
+    if (n && page.items[cur].model) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
+    if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
+    size_t lines = note.size() + foot.size();
+    drawRect(X, y, W, 0.006f + 0.02f * lines, 0x07080CF0);
+    for (size_t i = 0; i < lines; i++) {
+        bool isNote = i < note.size();
+        drawText((isNote ? note[i] : foot[i - note.size()]).c_str(), X + W / 2, y + 0.004f + 0.02f * i, 0.014f,
+                 isNote ? kOn : kDim, 1);
+    }
 }
 
 void drawHud() {
@@ -1635,6 +1876,7 @@ void selftest() {
 }
 
 void scriptMain() {
+    g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     loadSettings();
     pickLanguage();
     build();
@@ -1659,8 +1901,11 @@ void scriptMain() {
         tickUpdate();
         if (g_open) {
             draw();
-            blockGameInput(VH_BLOCK_PAD_NAV | (searching() ? VH_BLOCK_KEYBOARD : 0));
+            blockGameInput(VH_BLOCK_PAD_NAV | (searching() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
+            for (int vk = 1; vk < 256; vk++)  // the menu's own keys (numpad, arrows, Enter, Backspace ...); not the rest
+                if (route(g_bind, vk, true).keepFromGame) blockGameKey(vk);
         }
+        for (int vk : g_menuDown) blockGameKey(vk);  // until let go, also after the menu closed
         drawHud();
         saveSettings(false);
         WAIT(0);

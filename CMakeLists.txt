@@ -39,7 +39,8 @@ target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
-install(FILES README.md LICENSE NOTICE.md DESTINATION .)
+install(FILES README.md CHANGELOG.md LICENSE NOTICE.md DESTINATION .)
+install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)

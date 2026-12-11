@@ -6,8 +6,8 @@
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
 [![License: MIT](https://img.shields.io/badge/license-MIT-30363d)](LICENSE)
 
-**[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** · drop two files into
-`%LOCALAPPDATA%\victory\mods` · press **F4** (or RB + d-pad right) in game.
+**[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** · unzip it and run
+`install.bat` (or drop two files into `%LOCALAPPDATA%\victory\mods`) · press **F4** (or RB + d-pad right) in game.
 
 Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 
@@ -32,11 +32,27 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 
 ## Install
 
-1. Run the game under VIctory-NVIDIA once, so `%LOCALAPPDATA%\victory` exists.
-2. Copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into
-   `%LOCALAPPDATA%\victory\mods` (make the `mods` folder if it isn't there).
-   VIctory loads every DLL in that folder at start; ViceHook then loads the `.asi`
-   files beside it.
+1. Run the game under your layer (VIctory, darner, larp or VODKA) once.
+2. Unzip the release and double-click **`install.bat`** (since 0.7.0). It finds the mods folder of each layer on
+   the PC, copies `ViceHook.dll` and `ViceMenu.asi` there over any older ViceHook, keeps `ViceMenu.ini` (your
+   settings) and every other mod, skips the layers that aren't installed, and lists the folders it changed. Close the
+   game first: a ViceHook in use can't be replaced (it says so). Where it looks:
+
+   | Layer | Mods folder |
+   |---|---|
+   | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` (made if missing) |
+   | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
+   | larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folder beside each `larp.exe` (or beside its `bin` folder) |
+   | VODKA | `%LARP_MODS_DIR%`, and the `mods` folder beside each `vodka.exe` |
+
+   `larp.exe` and `vodka.exe` are looked for on every fixed drive and in your user folder, up to 5 folders deep (it
+   can take a minute). A copy with no `mods` folder beside it, such as a backup, is skipped and named. Options, from a
+   command prompt: `install.bat -DryRun` says what it would do and changes nothing; `install.bat -ModsFolder D:\x\mods`
+   adds a folder; `-SearchRoot D:\Games` looks there instead; `-Depth 7` looks deeper.
+
+   Or by hand: copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder
+   (for VIctory `%LOCALAPPDATA%\victory\mods`; make the `mods` folder if it isn't there). VIctory loads every DLL
+   in that folder at start; ViceHook then loads the `.asi` files beside it.
 3. Start the game as usual. Press **F4** in game.
 
 To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
@@ -75,22 +91,50 @@ there. The keyboard works. darner uses F1 for its own settings menu.
 
 ## ViceMenu
 
-| Keyboard | Xbox pad | |
-|---|---|---|
-| F4 | RB + d-pad right | open / close |
-| Num 8 / Num 2 | d-pad up / down | move |
-| Num 4 / Num 6 | d-pad left / right | change a value |
-| Num 5 | A | select |
-| Num 0 | B | back |
-| Num * | Y | add or remove a spawn favourite |
+| Keyboard | Without a numpad (since 0.7.0) | Xbox pad | |
+|---|---|---|---|
+| F4 | F4 | RB + d-pad right | open / close |
+| Num 8 / Num 2 | Up / Down | d-pad up / down | move |
+| Num 4 / Num 6 | Left / Right | d-pad left / right | change a value |
+| Num 5 | Enter | A | select |
+| Num 0 | Backspace | B | back |
+| Num * | End | Y | add or remove a spawn favourite |
+| Num / | Home | | give the item a hotkey (below) |
 
-The keyboard keys can be changed in `ViceMenu.ini` (below). On the Search page, letters and digits type into the
-search field (and don't reach the game).
+Both sets of keys work at once, and while the menu is open its keys don't reach the game: the numpad keys, the
+arrows, Enter, Backspace, End and Home are kept from the game, every other key still reaches it. Once the menu is
+closed the game gets them all again (a key held while the menu closes is kept from the game until you let go). On the
+Search page, letters and digits type into the search field (and don't reach the game).
 
-Keep NumLock on: with it off the numpad sends the arrow keys, which VIctory maps to the d-pad. While
-the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works for
-Xbox pads, which VIctory reads through XInput, and under larp for every pad larp reads through SDL 3, but not for
+With NumLock off the numpad sends the arrow keys (and Num 0 sends Insert, ViceHook's plugin reload), so the menu
+shows a reminder while NumLock is off and a numpad key is a menu key: turn NumLock on, or use the arrows, Enter and
+Backspace. While the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works
+for Xbox pads, which VIctory reads through XInput, and under larp for every pad larp reads through SDL 3, but not for
 PlayStation or other HID pads under VIctory.
+
+### Keys page
+
+**Keys** (on the main page, since 0.7.0) lists every menu key with its two keys. Select one, then press the new key:
+it is used at once and written to `ViceMenu.ini`. Esc cancels; Delete clears a second key. A key that is already
+another menu key or a hotkey is refused, with the reason, and the page waits for another. Esc, `` ` `` (the
+console), Insert (plugin reload), the mouse, Shift, Ctrl, Alt and the lock keys can't be bound. **Put the menu keys
+back to the defaults** does what it says. The pad's buttons are fixed.
+
+### Hotkeys
+
+Any toggle or action can have a hotkey that works while the menu is closed: god mode on F5, **Repair and clean** on
+F6, a spawn on F7. Select the item, press **Num /** (or **Home**), then press the key: Delete removes the item's
+hotkey, Esc cancels. The item then shows its key, as `[F5]`. A hotkey turns a toggle on or off (with a notice) or
+runs the action, exactly as selecting it would. Keys that are already menu keys or another item's hotkey are
+refused. While the menu is open, hotkeys wait (their keys go to the game); while it is closed the game also gets the
+key, so pick keys the game doesn't use, such as F5 to F12. **Keys → Hotkeys** lists them; select one to remove it.
+The garage's entries and the missions on offer can't have one, as those pages change as you use them.
+
+### About
+
+**About** shows the ViceHook version, the game build, the layer ViceHook found the game under, how many natives it
+bound and where `ViceHook.log` is. **Copy for bug report** copies those lines to the clipboard as plain text, for an
+issue (attach `ViceHook.log` too).
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
@@ -134,15 +178,15 @@ PlayStation or other HID pads under VIctory.
 ### Settings (ViceMenu.ini)
 
 ViceMenu keeps its settings in `ViceMenu.ini` beside `ViceMenu.asi`: every toggle and choice (but freeze and no-clip,
-which always start off), the three saved positions, the keys, favourites, recently spawned, the garage, the language
-and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
+which always start off), the three saved positions, the keys and hotkeys, favourites, recently spawned, the garage,
+the language and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
 renamed over the old one), and read at start; restored toggles act once you are in the world. A value ViceMenu can't
 read keeps its default, and ViceMenu says how many it skipped. Delete the file to start over.
 
 ```ini
 [menu]
 language=auto            ; auto (the Windows display language), en or zh-CN
-checkUpdates=0           ; 1: ask GitHub for the latest release at start (below)
+checkUpdates=0           ; 1: ask GitHub for the latest release at start (below); no line: the menu asks once
 god=1
 runRate=2                ; choices are the option's index, 0 = the first
 [keys]                   ; F1..F24, NUMPAD0..NUMPAD9, A..Z, 0..9, RETURN, ESCAPE, SPACE, TAB, BACK, INSERT,
@@ -154,10 +198,22 @@ right=NUMPAD6
 select=NUMPAD5
 back=NUMPAD0
 favourite=MULTIPLY
+hotkey=DIVIDE            ; give the selected item a hotkey
+up2=UP                   ; since 0.7.0 each menu key has a second key (none: no second key)
+down2=DOWN
+left2=LEFT
+right2=RIGHT
+select2=RETURN
+back2=BACK
+favourite2=END
+hotkey2=HOME
+[hotkeys]                ; since 0.7.0: key=the item's English label
+F5=God mode
+F6=Repair and clean
 ```
 
-Laptops without a numpad: bind the keys to others, such as `up=UP`, `down=DOWN`, `left=LEFT`, `right=RIGHT`,
-`select=RETURN`, `back=BACK` (the game may also use some of them). The pad's buttons are fixed.
+The Keys page writes `[keys]` and the hotkeys for you. A `ViceMenu.ini` from 0.6 works unchanged: its keys stay as
+they were and the second keys take the defaults above. The pad's buttons are fixed.
 
 ### Language
 
@@ -168,7 +224,10 @@ translation. Model and colour names stay as the game names them; log lines stay 
 
 ### Update check
 
-Off unless you turn it on (Misc, or `checkUpdates=1`). Then, once per start, ViceMenu asks GitHub's API for the
+Off unless you say yes. The first time you open the menu (when `ViceMenu.ini` has no `checkUpdates` line), it asks
+**Check for new versions at start?** with Yes and No; the answer goes into the ini and it doesn't ask again (Back
+leaves it unanswered, and it asks at the next start). Misc changes the answer later. With yes, once per start,
+ViceMenu asks GitHub's API for the
 latest release (`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`, User-Agent `ViceHook`; nothing
 else is sent) and shows a notice when a newer ViceHook is out. A failed check stays quiet (one line in the log).
 
@@ -369,6 +428,8 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `flowRun(line, out, cap)` | the console's `flow` command (`line` is what follows `flow`); output lines in `out`; 1 when none is an error; build 1.0.2.1, script thread only; since 0.6.0 |
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
+| `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
+| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path; since 0.7.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |

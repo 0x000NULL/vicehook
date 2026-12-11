@@ -33,6 +33,8 @@ PadFn g_pad;                     // the original XInputGetState, or null without
 std::atomic<uint32_t> g_block;
 std::atomic<ULONGLONG> g_blockAt;
 uint32_t g_blockNext;  // asked during the current tick
+std::atomic<uint64_t> g_keyBlock[4];  // blockGameKey: one bit per virtual key, for this tick
+uint64_t g_keyBlockNext[4];
 
 constexpr WORD kPadNav = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
                          XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B;
@@ -42,7 +44,12 @@ bool blocked(uint32_t what) {
     return (g_block.load(std::memory_order_relaxed) & what) && GetTickCount64() - g_blockAt.load() < 500;
 }
 
-SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) ? 0 : g_key(vk); }
+bool keyBlocked(int vk) {
+    return vk > 0 && vk < 256 && (g_keyBlock[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&
+           GetTickCount64() - g_blockAt.load() < 500;
+}
+
+SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
@@ -285,11 +292,16 @@ uint8_t padTriggersRaw() {
 
 void inputEndFrame() {
     g_block = g_blockNext;
+    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i], g_keyBlockNext[i] = 0;
     g_blockAt = GetTickCount64();
     g_blockNext = 0;
 }
 
 VH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
+
+VH_API void blockGameKey(int vk) {
+    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6] |= 1ull << (vk & 63);
+}
 
 VH_API BOOL getPadState(VhPad* out) {
     if (!out) return FALSE;

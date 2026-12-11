@@ -49,6 +49,9 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 #define VH_BLOCK_KEYBOARD 1
 #define VH_BLOCK_PAD_NAV 2
 VH_API void blockGameInput(uint32_t what);
+// Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
+// still reach the game. Since ViceHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
+VH_API void blockGameKey(int vk);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
 // through SDL 3 (larp), the pads it sees, PlayStation pads included. Same layout
@@ -116,3 +119,9 @@ VH_API uint32_t getHookVersion();
 VH_API void logLine(const char* utf8);
 // Address of the mapped game image (for advanced plugins).
 VH_API void* getGameBase();
+// For a bug report, since ViceHook 0.7.0: the natives bound in this game; the layer ("larp (larp.exe; game image
+// larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
+// whole length.
+VH_API int getNativeCount();
+VH_API int getLayerName(char* out, int cap);
+VH_API int getLogPath(char* out, int cap);

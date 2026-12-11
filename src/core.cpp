@@ -24,7 +24,7 @@
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000601;  // 0.6.1
+constexpr uint32_t kHookVersion = 0x000700;  // 0.7.0
 constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
 
 HMODULE g_self;
@@ -771,6 +771,33 @@ VH_API uint32_t getGameVersion() { return g_build; }
 VH_API uint32_t getHookVersion() { return kHookVersion; }
 VH_API void logLine(const char* utf8) { vhLog("%s", utf8); }
 VH_API void* getGameBase() { return g_base; }
+
+VH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }
+
+static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
+    char b[1024];
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, sizeof(b), nullptr, nullptr);
+    if (n <= 0) b[0] = 0;
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", b);
+    return static_cast<int>(strlen(b));
+}
+
+// The layer, from the host exe and the module the game image was found as.
+VH_API int getLayerName(char* out, int cap) {
+    wchar_t exe[MAX_PATH] = L"";
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    const wchar_t* base = wcsrchr(exe, L'\\');
+    base = base ? base + 1 : exe;
+    const wchar_t* layer = L"unknown layer";
+    if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
+    else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
+    else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
+    else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";
+    return copyOutUtf8(std::wstring(layer) + L" (" + base + L"; game image " + (g_imageName[0] ? g_imageName : L"not found") + L")",
+                       out, cap);
+}
+
+VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\ViceHook.log", out, cap); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
