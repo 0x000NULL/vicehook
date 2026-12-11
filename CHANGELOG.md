@@ -22,6 +22,8 @@ Teleport lists, a prop editor, performance parts.
   model key, but it has not been called in game, so there is no Change model page yet:
   `docs/research/player-model.md` lists what is still unknown and how to confirm it.
 - Menu steppers: an item that Left / Right acts on (shown `< >`).
+- **ViceMenu.ini read live.** Changed by something else while the game runs (a mod manager, or by hand), it is read
+  again within half a second and what changed acts as if set in the menu; ViceMenu's own writes are skipped.
 - **Fixed: the story flow, Story page and cash were off under VIctory** with 0.7.0's byte patterns: VIctory rewrites
   the `mov rcx, gs:[0x58]` in `script_call`'s first bytes, so that pattern found nothing. Those 9 bytes are wildcards
   now; all 6 patterns resolve under VIctory and larp (seen in game 2026-12-11).
