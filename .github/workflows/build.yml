@@ -22,5 +22,5 @@ jobs:
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       - name: settingstest
         run: build\Release\settingstest.exe
-      - name: zh-CN table covers every menu text
+      - name: every language table covers every menu text
         run: python tools/langcheck.py

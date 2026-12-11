@@ -30,7 +30,8 @@ Say in the pull request what you ran in game, on which layer and build.
 - **No calls from the script thread that can wait** on a lock the layer holds (SDL's joystick lock, for one): the
   game's watchdog ends the game when its frame waits on the script thread.
 - **Menu texts** go through `tr()` / `notifyf()` as whole sentences (not pieces glued together), with an entry in
-  `menu/lang_zh.h`; `tools/langcheck.py` checks it. Log lines stay English.
+  every `menu/lang_*.h`; `tools/langcheck.py` checks them. Log lines stay English. A new language is a
+  `menu/lang_xx.h`, its `#include` and a row in `kLangs` in `menu/menu.cpp`.
 - **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input
   pass (`refreshPages()` in `menu/menu.cpp`).
 - Don't load a system DLL by bare name to probe it on Windows: a game-folder proxy (ReShade, DXVK, Streamline) would

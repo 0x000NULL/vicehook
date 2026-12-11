@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "lang_de.h"
 #include "lang_zh.h"
 #include "settings.h"
 #include "spawnlist.h"
@@ -35,15 +36,35 @@
 namespace {
 
 // ---------------------------------------------------------------------------
-// Language: English, or zh-CN from lang_zh.h (keyed by the English text; a missing entry stays English). Log lines
-// and the self-test stay English, so logs stay searchable.
+// Language: English, or one of the tables in lang_*.h (keyed by the English text; a missing entry stays English).
+// Log lines and the self-test stay English, so logs stay searchable. A new language is a lang_xx.h, a row in kLangs
+// and an #include; tools/langcheck.py checks every lang_*.h.
 // ---------------------------------------------------------------------------
-int g_langChoice;  // 0 auto (the Windows display language), 1 English, 2 Chinese
-bool g_zh;
+using LangTable = std::pair<const char*, const char*>;
+struct Lang {
+    const char* ini;          // its value in ViceMenu.ini ([menu] language)
+    const char* name;         // in the Language choice, in its own language
+    WORD primary;             // the Windows display language that picks it under Automatic
+    const LangTable* table;   // nullptr: English, the texts as written
+    size_t count;
+};
+const Lang kLangs[] = {
+    {"en", "English", LANG_ENGLISH, nullptr, 0},
+    {"zh-CN", "中文 (简体)", LANG_CHINESE, kZh, std::size(kZh)},
+    {"de", "Deutsch", LANG_GERMAN, kDe, std::size(kDe)},
+};
+constexpr int kLangCount = int(std::size(kLangs));
+int g_langChoice;  // 0 auto (the Windows display language), else 1 + the index in kLangs
+int g_lang;        // the index in kLangs in use
 
 const char* tr(const char* en) {
-    static const std::map<std::string, const char*> table(std::begin(kZh), std::end(kZh));
-    if (!g_zh) return en;
+    static const auto tables = [] {
+        std::vector<std::map<std::string, const char*>> t;
+        for (const Lang& l : kLangs) t.emplace_back(l.table, l.table + l.count);
+        return t;
+    }();
+    if (g_lang == 0) return en;
+    auto& table = tables[g_lang];
     auto it = table.find(en);
     return it == table.end() ? en : it->second;
 }
@@ -59,7 +80,27 @@ std::string trf(const char* fmt, ...) {
 }
 
 void pickLanguage() {
-    g_zh = g_langChoice == 2 || (g_langChoice == 0 && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE);
+    g_lang = 0;
+    if (g_langChoice > 0 && g_langChoice <= kLangCount) {
+        g_lang = g_langChoice - 1;
+        return;
+    }
+    WORD display = PRIMARYLANGID(GetUserDefaultUILanguage());
+    for (int i = 0; i < kLangCount; i++)
+        if (kLangs[i].primary == display) g_lang = i;
+}
+
+// The Language choice that picks the language with this ViceMenu.ini value (0, Automatic, when none has it).
+int langChoiceFor(const char* ini) {
+    for (int i = 0; i < kLangCount; i++)
+        if (_stricmp(kLangs[i].ini, ini) == 0) return i + 1;
+    return 0;
+}
+
+std::vector<std::string> languageOptions() {
+    std::vector<std::string> o = {tr("Automatic")};
+    for (const Lang& l : kLangs) o.push_back(l.name);
+    return o;
 }
 
 // ---------------------------------------------------------------------------
@@ -987,7 +1028,7 @@ void build() {
             Vector3 p = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
             notifyf("Position %.2f %.2f %.2f", p.x, p.y, p.z);
         }),
-        choice("Language", &g_langChoice, {tr("Automatic"), "English", "中文 (简体)"}, [](int) { g_rebuildAll = true; }),
+        choice("Language", &g_langChoice, languageOptions(), [](int) { g_rebuildAll = true; }),
         toggle("Check for a new version at start", &g_checkUpdates, [](bool on) { if (on) startUpdateCheck(); }),
     }};
     g_pages[SPAWN_P] = {tr("Spawn"), {
@@ -1080,7 +1121,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed},
     };
 }
-const char* const kLangIni[] = {"auto", "en", "zh-CN"};
+const char* langIni(int choice) { return choice > 0 && choice <= kLangCount ? kLangs[choice - 1].ini : "auto"; }
 
 std::string joinKeys(const std::vector<uint64_t>& keys) {
     std::string s;
@@ -1090,7 +1131,7 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
 
 std::string settingsText() {
     vm::Ini ini;
-    ini.set("menu", "language", kLangIni[g_langChoice]);
+    ini.set("menu", "language", langIni(g_langChoice));
     ini.set("menu", "checkUpdates", g_checkUpdates ? "1" : "0");
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     for (int i = 0; i < 3; i++)
@@ -1129,8 +1170,8 @@ void loadSettings() {
     auto badIf = [&](const std::string* v, bool ok) { if (v && !ok) bad++; };
     if (const std::string* v = ini.get("menu", "language")) {
         int found = -1;
-        for (int i = 0; i < 3; i++)
-            if (_stricmp(v->c_str(), kLangIni[i]) == 0) found = i;
+        for (int i = 0; i <= kLangCount; i++)
+            if (_stricmp(v->c_str(), langIni(i)) == 0) found = i;
         badIf(v, found >= 0);
         if (found >= 0) g_langChoice = found;
     }
@@ -1606,7 +1647,7 @@ void selftest() {
         {"search \"banshee\"", {0, SPAWN_P, SEARCH_P}, [] { g_query = "banshee"; g_dirtyPages = g_queryChanged = true; }},
         {"garage", {0, VEHICLE_P, GARAGE_P}, nullptr},
         {"story", {0, STORY_P}, nullptr},
-        {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
+        {"zh-CN main page", {0}, [] { g_langChoice = langChoiceFor("zh-CN"); g_rebuildAll = true; }},
     };
     int lang = g_langChoice;
     for (auto& sh : shows) {
@@ -1640,7 +1681,7 @@ void scriptMain() {
     build();
     char hello[160];
     snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u, %s; ViceMenu.ini: %d values not read", getGameVersion(),
-             g_zh ? "zh-CN" : "English", g_iniBad);
+             g_lang ? kLangs[g_lang].ini : "English", g_iniBad);
     logLine(hello);
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
