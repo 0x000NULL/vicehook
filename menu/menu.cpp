@@ -911,11 +911,12 @@ void buildAbout() {
     Page& p = g_pages[ABOUT_P];
     p.title = tr("About");
     p.items.clear();
-    for (auto& l : aboutLines()) {
-        Item i;
-        i.label = l;
-        p.items.push_back(i);
-    }
+    for (auto& l : aboutLines())
+        for (auto& row : wrapRows(l, 40)) {  // the layer and the log's path are wider than the panel
+            Item i;
+            i.label = row;
+            p.items.push_back(i);
+        }
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
         for (auto& l : aboutLines()) text += l + "\r\n";

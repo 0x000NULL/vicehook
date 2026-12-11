@@ -330,6 +330,22 @@ inline int updateAnswer(const std::string* v) {
     return a == b ? (a ? 1 : 0) : -1;
 }
 
+// A line cut into rows of at most WIDTH characters, after a space, \ or ; where there is one; rows after the first are
+// indented. For About's layer and log path, wider than the menu's panel.
+inline std::vector<std::string> wrapRows(std::string line, size_t width) {
+    std::vector<std::string> rows;
+    for (bool first = true; !line.empty(); first = false) {
+        size_t room = first ? width : width - 4, cut = line.size();
+        if (cut > room) {
+            cut = line.find_last_of(" \\;", room - 1);
+            cut = cut == std::string::npos || cut < room / 4 ? room : cut + 1;
+        }
+        rows.push_back((first ? "" : "    ") + line.substr(0, cut));
+        line.erase(0, cut);
+        line.erase(0, std::min(line.size(), line.find_first_not_of(' ')));  // a row never starts with a space
+    }
+    return rows;
+}
 // Puts UTF-8 text on the clipboard as plain (Unicode) text: the About page's "Copy for bug report".
 inline bool copyText(const std::string& utf8) {
     int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);

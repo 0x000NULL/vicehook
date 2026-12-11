@@ -148,6 +148,27 @@ int main() {
               "a 0.6 ini's checkUpdates=0 is an answer; none asks");
     }
 
+    // About's long lines wrap to the panel: every row fits, nothing is lost, rows break after a space, \ or ;.
+    {
+        std::string layer = "Layer: VIctory (or a fork) (victory.exe; game image victory-image-b99f876b74d4a77f-p2f9ea84c.dll)";
+        std::string log = "Log: C:\\Users\\e.aldrich\\AppData\\Local\\victory\\mods\\ViceHook.log";
+        bool fits = true, whole = true;
+        for (auto* l : {&layer, &log}) {
+            auto rows = wrapRows(*l, 40);
+            std::string joined;
+            for (size_t i = 0; i < rows.size(); i++) {
+                fits &= rows[i].size() <= 40;
+                joined += i ? rows[i].substr(4) : rows[i];
+                printf("  [%s]\n", rows[i].c_str());
+            }
+            std::string want = *l;  // the space a row starts without is the only thing dropped
+            want.erase(std::remove(want.begin(), want.end(), ' '), want.end());
+            joined.erase(std::remove(joined.begin(), joined.end(), ' '), joined.end());
+            whole &= joined == want;
+        }
+        check(fits && whole, "About lines wrap to 40 characters, nothing lost");
+        check(wrapRows("Natives bound: 6820", 40).size() == 1 && wrapRows("", 40).empty(), "short lines stay whole");
+    }
     // Copy for bug report: the text reaches the clipboard as plain Unicode text, read back the way a paste reads it.
     // The clipboard's text before the test is put back after.
     {
