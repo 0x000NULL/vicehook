@@ -46,7 +46,9 @@ std::unordered_map<std::string, const NativeInfo*> g_infoByName;
 void indexTable() {
     for (auto& n : kTable) {
         g_infoById[n.id] = &n;
-        g_infoByName[n.name] = &n;
+        std::string key = n.name;  // callers look up upper case: unnamed natives are "_0x...", typed "_0X..."
+        for (auto& c : key) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+        g_infoByName[key] = &n;
     }
 }
 

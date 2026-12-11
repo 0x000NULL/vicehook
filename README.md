@@ -185,7 +185,10 @@ where 0.3.2 crashed: issue #9; under VIctory a point the old 800 m wait never lo
 gave no RPG or grenade in that test, and their names are in no game file, so 0.6.1 gives whole categories through
 `giveWeapon` instead. SDL pads and Wine drawing were not run here (see above).
 
-0.6.1 (rims, weapon categories) was built and passed the offline tests; it has not been run in game yet. The rims are
+0.6.1 (rims, weapon categories) was run in game on 2026-12-11 under VIctory and under larp dd35cab: the self-test gave
+all 8 pistols, and with the console's `call`, three rims put on a spawned banshee each showed as their name says
+(Flower Donk Rims a flower-shaped dish, Mil-Spec Off-Road Rims a bolted steel wheel, Davis Straight Wire Rims a wire
+wheel). The rims are
 the 586 recipes of the wheel data's `rims` slot (`wheels.zmt`, slot joaat `5fbd8e4d`); 475 of them are the part of a
 shop item, and the item's name is the option's name (the same link that names the window tints). Which vehicles take
 which rims was not checked.
