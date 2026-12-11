@@ -1809,6 +1809,89 @@ void selftest() {
         snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
         check("story: flow status", ok && !status.empty(), d);
     }
+    // 0.7.0: Keys page, hotkeys, the update question, About. Each change is put back after.
+    {
+        auto iniOnDisk = [] {
+            std::string s;
+            if (FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb")) {
+                char buf[4096];
+                for (size_t got; (got = fread(buf, 1, sizeof(buf), f)) > 0;) s.append(buf, got);
+                fclose(f);
+            }
+            return s;
+        };
+        Bindings keep = g_bind;
+        int answer = g_updateAnswer;
+        bool god = S.god;
+        // Keys page: Up's second key set to I as the page does it, then written to the ini.
+        g_capture = {true, K_UP, 1, "", "Up"};
+        captureKey('I');
+        saveSettings(true);
+        std::string disk = iniOnDisk();
+        snprintf(d, sizeof(d), "second Up key %s, ini %s up2=I", vkName(g_bind.key[K_UP][1]).c_str(),
+                 disk.find("up2=I\n") != std::string::npos ? "has" : "lacks");
+        check("keys page: a key set in game is written to the ini", g_bind.key[K_UP][1] == 'I' && disk.find("up2=I\n") != std::string::npos, d);
+        // Hotkey: F5 for God mode, pressed with the menu closed.
+        g_capture = {true, K_NONE, 0, "God mode", "God mode"};
+        captureKey(VK_F5);
+        g_capture = {true, K_NONE, 0, "Repair and clean", "Repair and clean"};
+        captureKey(VK_F5);  // refused: already God mode's
+        bool refused = g_capture.active && !g_bind.hotkeyFor("Repair and clean");
+        g_capture.active = false;
+        g_open = false;
+        S.god = false;
+        g_hotPressed.push_back(VK_F5);
+        handleInput();
+        saveSettings(true);
+        disk = iniOnDisk();
+        snprintf(d, sizeof(d), "god %d after F5, F5 refused for a second item %d, ini %s F5=God mode", S.god, refused,
+                 disk.find("F5=God mode\n") != std::string::npos ? "has" : "lacks");
+        check("hotkey: F5 turns God mode on with the menu closed, saved, a taken key refused",
+              S.god && refused && disk.find("F5=God mode\n") != std::string::npos, d);
+        // The update question: shown at the first open when unanswered, answered No, then not shown again.
+        g_updateAnswer = -1;
+        g_asked = false;
+        g_stack = {0};
+        InterlockedIncrement(&g_pressed[K_OPEN]);
+        handleInput();
+        bool asked = g_open && g_stack.back() == ASK_P;
+        answerUpdates(false);
+        saveSettings(true);
+        disk = iniOnDisk();
+        g_open = false;
+        InterlockedIncrement(&g_pressed[K_OPEN]);
+        handleInput();
+        bool askedTwice = g_stack.back() == ASK_P;
+        snprintf(d, sizeof(d), "asked %d, answer %d, ini %s checkUpdates=0, asked again %d", asked, g_updateAnswer,
+                 disk.find("checkUpdates=0\n") != std::string::npos ? "has" : "lacks", askedTwice);
+        check("update question: asked once, the answer kept, checks off",
+              asked && g_updateAnswer == 0 && !g_checkUpdates && !askedTwice && disk.find("checkUpdates=0\n") != std::string::npos, d);
+        // The keys the open menu keeps from the game, and NumLock as the menu sees it.
+        std::string kept;
+        for (int vk = 1; vk < 256; vk++)
+            if (route(g_bind, vk, true).keepFromGame) kept += vkLabel(vk) + " ";
+        snprintf(d, sizeof(d), "%.200s", kept.c_str());
+        check("keys kept from the game while open", kept.find("Up ") != std::string::npos && kept.find("Enter ") != std::string::npos &&
+                  kept.find("Backspace ") != std::string::npos, d);
+        snprintf(d, sizeof(d), "NumLock %s (GetKeyState %d), hint %s", g_numLock ? "on" : "off", GetKeyState(VK_NUMLOCK) & 1,
+                 numLockHint(g_bind, g_numLock) ? "shown" : "not shown");
+        check("NumLock as the menu sees it", true, d);
+        // About.
+        auto about = aboutLines();
+        std::string joined;
+        for (auto& l : about) joined += l + " | ";
+        snprintf(d, sizeof(d), "%.240s", joined.c_str());
+        check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos, d);
+        g_bind = keep;
+        g_updateAnswer = answer;
+        g_checkUpdates = answer == 1;
+        S.god = god;
+        g_open = false;
+        g_stack = {0};
+        g_dirtyPages = true;
+        refreshPages();
+        saveSettings(true);
+    }
     g_open = true;
     g_stack = {0, PLAYER_P};
     logLine("selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s");
