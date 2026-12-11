@@ -344,15 +344,14 @@ bool lookup(const std::string& word, char type, uint64_t out[2]) {
 }
 
 // pin / unpin: keep a task object a native returned alive through the engine's own strong-handle
-// helpers (docs/SPAWNING.md §2). Not natives: raw addresses in build 1.0.2.1 only.
-constexpr uint32_t kPinBuild = 1794606036;
-constexpr size_t kPinRva = 0x381A110, kUnpinRva = 0x205D410;  // (holder, object) / (holder)
+// helpers (docs/SPAWNING.md §2). Not natives: found by pattern (patterns.cpp), off without them.
+constexpr uint32_t kTypesBuild = 1794606036;  // the build whose program layout tasktypes reads
 uint64_t g_pins[8][4];   // the 32-byte holders; the first dword is the handle id, 0 when free
 uint64_t g_pinned[8];    // the object each holds
 
-DWORD engineCall(size_t rva, void* a, void* b) {
+DWORD engineCall(EnginePattern p, void* a, void* b) {  // pin: (holder, object), unpin: (holder)
     __try {
-        reinterpret_cast<void (*)(void*, void*)>(gameBase() + rva)(a, b);
+        reinterpret_cast<void (*)(void*, void*)>(pattern(p).at)(a, b);
         return 0;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return GetExceptionCode();
@@ -360,7 +359,7 @@ DWORD engineCall(size_t rva, void* a, void* b) {
 }
 
 void pin(const std::vector<std::string>& t) {
-    if (getGameVersion() != kPinBuild) return print("pin only knows build 1.0.2.1", kErr);
+    if (std::string off = patternNeed({P_PIN, P_UNPIN}); !off.empty()) return print("pin is " + off, kErr);
     uint64_t obj = 0, two[2];
     if (t.size() < 2 || !(parseInt(t[1], obj) || (t[1][0] == '$' && lookup(t[1], 'a', two) && (obj = two[0], true))) ||
         !readable(obj))
@@ -370,7 +369,7 @@ void pin(const std::vector<std::string>& t) {
     if (k == 8) return print("all 8 pins are in use: unpin one", kErr);
     memset(g_pins[k], 0, sizeof(g_pins[k]));
     char b[128];
-    if (DWORD f = engineCall(kPinRva, g_pins[k], reinterpret_cast<void*>(obj))) {
+    if (DWORD f = engineCall(P_PIN, g_pins[k], reinterpret_cast<void*>(obj))) {
         snprintf(b, sizeof(b), "pin faulted (0x%08X)", static_cast<unsigned>(f));
         return print(b, kErr);
     }
@@ -394,7 +393,7 @@ void unpin(const std::vector<std::string>& t) {
         return print(n ? "unpin N releases one" : "nothing pinned", kDim);
     }
     if (!parseInt(t[1], k) || k > 7 || !static_cast<uint32_t>(g_pins[k][0])) return print("no pin " + t[1], kErr);
-    if (DWORD f = engineCall(kUnpinRva, g_pins[k], nullptr)) {
+    if (DWORD f = engineCall(P_UNPIN, g_pins[k], nullptr)) {
         char b[64];
         snprintf(b, sizeof(b), "unpin faulted (0x%08X)", static_cast<unsigned>(f));
         return print(b, kErr);
@@ -410,7 +409,7 @@ uint64_t currentProgram() { return vhScriptProgram(); }
 // tasktypes [token]: the program's type ranges (24-byte entries: +0x00 module, +0x10 first token, +0x14 end),
 // or the 136-byte type record a token selects. Read-only.
 void taskTypes(const std::vector<std::string>& t) {
-    if (getGameVersion() != kPinBuild) return print("tasktypes only knows build 1.0.2.1", kErr);
+    if (getGameVersion() != kTypesBuild) return print("tasktypes only knows build 1.0.2.1", kErr);
     uint64_t prog = currentProgram();
     uint64_t tab = 0;
     uint32_t count = 0;

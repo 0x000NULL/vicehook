@@ -133,8 +133,12 @@ The garage's entries and the missions on offer can't have one, as those pages ch
 ### About
 
 **About** shows the ViceHook version, the game build, the layer ViceHook found the game under, how many natives it
-bound and where `ViceHook.log` is. **Copy for bug report** copies those lines to the clipboard as plain text, for an
+bound, which engine patterns resolved (see below) and where `ViceHook.log` is. **Copy for bug report** copies those lines to the clipboard as plain text, for an
 issue (attach `ViceHook.log` too).
+
+Engine patterns: spawning, the console's `pin`, the flow commands and story cash call engine functions that aren't
+natives. ViceHook finds them by byte pattern when the game starts (`src/patterns.cpp`), not at fixed addresses. If one
+isn't found exactly once, its features are off and `ViceHook.log` says which; nothing else changes.
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
@@ -440,7 +444,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
-| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path; since 0.7.0 |
+| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |

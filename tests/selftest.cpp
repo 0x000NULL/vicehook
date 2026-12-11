@@ -181,6 +181,15 @@ int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
     inputTests();    cutoffTests();
+    // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
+    // which pattern.
+    expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
+           "no patterns resolved: spawning and pin are off, with the reason");
+    {
+        char pats[256];
+        getPatterns(pats, sizeof(pats));
+        expect(std::string(pats).rfind("0 of 6 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+    }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
@@ -211,6 +220,24 @@ int wmain(int argc, wchar_t** argv) {
         };
         for (auto& fn : fns)
             expect(g_base[fn.rva - 1] == 0xCC && memcmp(g_base + fn.rva, fn.head, 16) == 0, fn.what);
+        // The engine patterns (patterns.cpp): each matches exactly once in this exe, at the address the code called
+        // or read before they replaced it.
+        ULONGLONG t0 = GetTickCount64();
+        patternsResolve(g_base);
+        printf("patterns searched in %llu ms\n", GetTickCount64() - t0);
+        const uint32_t was[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8};
+        for (int i = 0; i < P_COUNT; i++) {
+            const PatternResult& r = pattern(static_cast<EnginePattern>(i));
+            unsigned long long at = r.at ? static_cast<unsigned long long>(r.at - g_base) : 0;
+            char what[128];
+            snprintf(what, sizeof(what), "pattern %s: %d match, game+0x%llX (1.0.2.1 address 0x%X)", r.name, r.matches, at,
+                     was[i]);
+            expect(r.matches == 1 && at == was[i], what);
+            printf("  %s\n", what);
+        }
+        char pats[256];
+        getPatterns(pats, sizeof(pats));
+        expect(strcmp(pats, "6 of 6 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].
         const uint8_t heap[] = {0x49, 0x8B, 0x8E, 0x70, 0x14, 0, 0}, count[] = {0x48, 0xFF, 0x86, 0x78, 0x39, 0, 0};

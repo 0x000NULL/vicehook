@@ -897,13 +897,15 @@ void buildHotkeys() {
 // For the About page and a bug report: English, so a report reads the same whatever the menu's language.
 std::vector<std::string> aboutLines() {
     uint32_t v = getHookVersion(), game = getGameVersion();
-    char layer[512] = "", log[1024] = "";
+    char layer[512] = "", log[1024] = "", pats[256] = "";
     getLayerName(layer, sizeof(layer));
     getLogPath(log, sizeof(log));
+    getPatterns(pats, sizeof(pats));
     return {en("ViceHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
             en("Game build: %u%s", game,
                game == kStoryBuild ? " (Xbox Series 1.0.2.1)" : game ? " (a build ViceHook does not know)" : " (no game found)"),
-            std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Log: ") + log};
+            std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
+            std::string("Log: ") + log};
 }
 
 
@@ -1912,7 +1914,9 @@ void selftest() {
         std::string joined;
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
-        check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos, d);
+        check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
+                                  joined.find("Patterns: 6 of 6 engine patterns resolved") != std::string::npos,
+              d);
         g_bind = keep;
         g_updateAnswer = answer;
         g_checkUpdates = answer == 1;

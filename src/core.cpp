@@ -619,6 +619,7 @@ DWORD WINAPI start(void*) {
     vhLog("game image at %p (%ls), build %u%s", g_base, g_imageName, g_build,
           g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
     vhLog("natives bound: %zu", scanNatives());
+    patternsResolve(g_base);
     indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),

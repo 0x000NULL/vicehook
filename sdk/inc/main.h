@@ -125,3 +125,7 @@ VH_API void* getGameBase();
 VH_API int getNativeCount();
 VH_API int getLayerName(char* out, int cap);
 VH_API int getLogPath(char* out, int cap);
+// Since ViceHook 0.7.0: which engine functions found by byte pattern (pin, unpin, script_call, newobj, the GC heap
+// globals) resolved in this game: "6 of 6 engine patterns resolved", or "...; not found: NAME, ...". UTF-8 into
+// OUT, cut to CAP bytes; returns the whole length.
+VH_API int getPatterns(char* out, int cap);

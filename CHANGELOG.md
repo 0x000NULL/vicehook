@@ -27,6 +27,12 @@ Easier to use: no numpad needed, an installer, hotkeys, and a page for bug repor
 - For plugins: `blockGameKey(vk)`, `getNativeCount()`, `getLayerName()`, `getLogPath()`.
 - Old `ViceMenu.ini` files work unchanged: the 0.6 keys stay as they were and the new second keys take their defaults.
 - About's long lines (the layer, the log's path) wrap to the menu's panel.
+- **No fixed addresses.** The engine functions and globals that aren't natives (pin, unpin, script_call, newobj and
+  the GC heap pointers, used by spawning, console pin, the flow commands and story cash) are found by byte pattern
+  when the game is found, instead of at addresses of build 1.0.2.1. A pattern that doesn't match exactly once turns
+  its features off with the reason in `ViceHook.log`; About shows how many resolved. Each was checked against the
+  1.0.2.1 exe: one match, at the old address. The flow commands still need build 1.0.2.1 for the script programs'
+  layout. For plugins: `getPatterns()`.
 
 Tested: run in game on 2026-12-11 under VIctory and larp dd35cab, installed by `install.ps1`; ViceMenu's self-test
 passed in full under both (Keys page to the ini, F5 hotkey with the menu closed, update question once, About, Copy

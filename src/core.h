@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -66,6 +67,18 @@ std::vector<std::string> consoleTokens(const std::string& line);
 bool consoleArgs(const char* params, const std::vector<std::string>& args, size_t first,
                  const std::function<bool(const std::string& word, char type, uint64_t out[2])>& lookup,
                  std::vector<uint64_t>& cells, std::string& error);
+
+// patterns.cpp: engine functions and globals that are not natives, found by byte pattern (none by fixed address)
+enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_COUNT };
+struct PatternResult {
+    const char* name;
+    uint8_t* at;  // the function or global; null unless the pattern matched exactly once
+    int matches;  // in the image's executable sections (at most 16 counted)
+};
+void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
+const PatternResult& pattern(EnginePattern p);
+// "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
+std::string patternNeed(std::initializer_list<EnginePattern> need);
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0
