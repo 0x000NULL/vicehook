@@ -66,6 +66,8 @@ void parserTests() {
     expect(formatCells("i", c, 3) == "5, 1, 0xFFFFFFFF", "formatCells: cells that don't fit the types show raw");
     auto n = nativeByName("SET_ENTITY_COORDS");
     expect(n && n->id == 0xF9F5FD94F97BC258ull && std::string(n->params) == "evbbbbf", "name table: SET_ENTITY_COORDS");
+    auto un = nativeByName("_0XF8D9720AB9633C40");  // the console upper-cases what is typed
+    expect(un && un->id == 0xF8D9720AB9633C40ull, "name table: an unnamed native by its typed name");
     expect(cellsOf("v") == 2 && cellsOf("") == 0 && cellsOf("c4") == 4 && cellsOf("i") == 1, "cellsOf");
 }
 

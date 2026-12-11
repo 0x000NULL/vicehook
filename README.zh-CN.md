@@ -1,6 +1,6 @@
 # ViceHook：GTA VI 脚本钩子、.asi 加载器和修改器（中文说明）
 
-> 本文是 [英文 README](README.md) 的中文翻译，内容以英文版为准。如两者不一致，请以英文版为准。
+> 本文是 [英文 README](README.md) 的中文翻译（机器翻译，欢迎母语者指正），内容以英文版为准。如两者不一致，请以英文版为准。
 
 ![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
@@ -19,8 +19,8 @@
 
 一个用于在 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA) 下运行的 GTA VI 故事模式的脚本钩子（script hook）、`.asi`
 插件加载器和修改器（内置菜单，mod menu），思路与 GTA V 的 Script Hook V 相同。插件注册一个脚本，用 `WAIT`
-循环，并调用游戏的原生函数（native）。随附完整的作弊菜单 **ViceMenu**。面向插件作者和研究者，它还提供游戏内的
-原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
+循环，并调用游戏的原生函数（native）。随附完整的作弊菜单 **ViceMenu**（自 0.6.0 起菜单本身也有简体中文）。面向
+插件作者和研究者，它还提供游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
 
 目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于 VIctory-NVIDIA 之下。
 仅限离线故事模式；这里没有任何东西会触及在线游戏。
@@ -48,9 +48,14 @@ ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到
 | foxhound 及其他 VIctory 分支 | `%LOCALAPPDATA%\victory\mods` | 否 |
 | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` | 否 |
 | [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` | 是 |
+| GIMZZY 的 larp 版本（larp 的分支） | 与 larp 相同 | 由 ACDevkit 测试 |
 
 larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `ViceHook.dll` 旁边的 `.asi` 文件留给
 ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。
+如果层加载了 `SDL3.dll` 并通过它读取手柄（附带 `bin\SDL3.dll` 的 larp 版本，例如 57b0877，以及 Nerr），自 0.6.0
+起 ViceHook 会从层自己的读取中得到这些手柄（包括 PlayStation 手柄），因此手柄按键能到达 ViceMenu 和插件，菜单也
+会像对 Xbox 手柄那样不把十字键、A 和 B 传给游戏（来自 ACDevkit 的 PR #6，由其在 larp 57b0877 下用 DualSense
+测试）。这里测试的 larp dd35cab 不加载 `SDL3.dll`，而是使用系统的 XInput，ViceHook 本来就能读取。
 
 在 darner 下，**Gamepad** 输入模式的 Sony 回退和 **DualSense (Native)** 直接读取手柄，而不是通过 XInput：
 ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键盘可用。darner 用 F1 打开它自己的设置菜单。
@@ -64,45 +69,105 @@ ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键�
 | 小键盘 4 / 小键盘 6 | 十字键左 / 右 | 修改数值 |
 | 小键盘 5 | A | 选择 |
 | 小键盘 0 | B | 返回 |
+| 小键盘 * | Y | 添加或移除生成收藏 |
+
+键盘按键可以在 `ViceMenu.ini`（见下文）中修改。在搜索页面上，字母和数字会输入到搜索框中（不会传给游戏）。
 
 请保持 NumLock 打开：关闭时小键盘发送的是方向键，而 VIctory 会把方向键映射到十字键。菜单打开时，手柄的
-十字键、A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，但对 PlayStation
-或其他 HID 手柄无效。
+十字键、A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，在 larp 下对 larp
+通过 SDL 3 读取的每个手柄也有效，但在 VIctory 下对 PlayStation 或其他 HID 手柄无效。
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、向上弹射、把另一位主角带到你身边、
   显示现金、增加现金（游戏自带的 `playercash` 作弊：+$250,000，但随身现金上限为 $20,000）。
-- **武器**：爆炸子弹和一击必杀（对你瞄准的目标）、无限弹药（无需换弹）、游戏自带的作弊武器组合（basic、
-  gunslinger、heavy、stealth）。
-- **载具**：**外观**（涂装 1-5、车窗贴膜、霓虹灯、轮毂；游戏数据中有名称的涂装颜色会显示名称：涂装 1-3 中
-  11 种有 9 种，例如 Harbor Grey 和 Mahogany；其余显示编号）、修理和清洗、无敌、自动修理、引擎功率（最高
+- **武器**：爆炸子弹和一击必杀（对你瞄准的目标）、无限弹药（无需换弹），以及**给予武器**：按类别（从手枪到
+  高尔夫球杆）列出的 117 种武器，名称与游戏中一致，给予方式与游戏自带的武器作弊相同（见下文 `giveWeapon`）：
+  可以一次一件、一整个类别，或一次给予全部武器（自 0.6.1 起，取代了作弊武器套装，那些套装的名称不在任何游戏
+  文件中）。
+- **载具**：**外观**（涂装 1-5、车窗贴膜、霓虹灯、车轮、轮毂；游戏数据中有名称的选项会显示名称：每个涂装槽
+  11 种颜色中有 9 种，例如 Harbor Grey 和 Mahogany；全部 20 种车窗贴膜，例如 Limo Tint 和 Murdered Out；4 种
+  霓虹灯颜色；以及 475 种轮毂样式，按首字母分页，名称与游戏改装店中一致，例如 Davis Straight Wire Rims（自
+  0.6.1 起）；车轮选项仍显示编号，因为它们是车轮位置的组合）、修理和清洗、无敌、自动修理、引擎功率（最高
   x50）、加速、急停、跳跃、翻正、修复轮胎、打开 / 关闭所有车门、上锁 / 解锁、车灯、启动引擎、安全带、隐形
   载具、爆炸。
 - **生成**：每种基础载具（325 种，按类别）、道具（约 13,500 种，按分类和资源包）和行人（约 1,000 种：路人、
   服务人员、帮派、剧情角色、两位主角），出现在你前方 5 米处；生成的载具会让你坐进去，除非你关掉这个选项。
-- **传送**：到地图标记点（最多等待 4 秒让地面载入，否则使用标记点的高度）、进入最近的载具、到另一位主角
-  身边、向前 / 向上 / 向下、三个保存的位置、穿墙飞行（no-clip：W/S 沿镜头方向，Space/Ctrl 上下，Shift
-  加速）。
+  **搜索**全部内容：输入名称的一部分（字母、数字，`-` 代表 `_`；用空格分开的多个词必须全部匹配），最多 200 个
+  结果。**收藏**（在任意生成条目上按小键盘 * 或 Y 添加或移除，以 `*` 标记）和**最近生成**（最近 20 个）。
+- **车库**：保存你所坐载具及你在这里为它设置的外观（游戏无法读回外观，所以只保留这些），最多 10 辆；可以带着
+  外观再次生成，或删除。
+- **故事**（1.0.2.1 版）：流程状态；当前提供的有名称的任务，每个都有“通过”（与控制台的 `flow pass` 相同：只对
+  提供中的任务，不对进行中的任务；请先存档）；武装会自动开始的任务（与 `flow arm` 相同：它在出现的那一刻就被通过，
+  不会开始），显示或清除已武装的任务。182 个任务有名称，来自存档编辑器的故事数据；`flow jump` 只在控制台中（实时
+  跳转会丢失存档编辑器的离线跳过所保留的故事数据）。
+- **传送**：到地图标记点（在标记点上方 150 米处最多等待 8 秒，游戏会在那里载入地面，否则使用标记点的高度）、
+  进入最近的载具、到另一位主角身边、向前 / 向上 / 向下、三个保存的位置、穿墙飞行（no-clip：W/S 沿镜头方向，
+  Space/Ctrl 上下，Shift 加速）。
 - **时间**：小时 ±1、预设、冻结时钟、跟随电脑时钟、游戏速度（慢动作）。
 - **天气**：十一种天气、保持天气、恢复正常、雨、风速。
 - **世界**：交通和行人密度、关闭随机警察 / 火车 / 船只、行人逃跑、重力、清理区域、前方爆炸。
-- **杂项**：显示坐标、速度表、清除屏幕特效、下一首电台曲目、停止镜头晃动、记录坐标。
+- **杂项**：显示坐标、速度表、清除屏幕特效、下一首电台曲目、停止镜头晃动、记录坐标、语言（自动、英文、简体
+  中文）、启动时检查新版本。
+
+### 设置（ViceMenu.ini）
+
+ViceMenu 把设置保存在 `ViceMenu.asi` 旁边的 `ViceMenu.ini` 中：每个开关和选项（冻结和穿墙飞行除外，它们总是以
+关闭状态开始）、三个保存的位置、按键、收藏、最近生成、车库、语言和更新检查。它在改动后 2 秒内以及关闭菜单时写入
+（先写临时文件，再改名覆盖旧文件），并在启动时读取；恢复的开关会在你进入游戏世界后生效。ViceMenu 读不懂的值保持
+默认值，并会说明跳过了多少个。删除该文件即可重新开始。
+
+```ini
+[menu]
+language=auto            ; auto（Windows 显示语言）、en 或 zh-CN
+checkUpdates=0           ; 1：启动时向 GitHub 查询最新版本（见下文）
+god=1
+runRate=2                ; 选项是其序号，0 = 第一个
+[keys]                   ; F1..F24、NUMPAD0..NUMPAD9、A..Z、0..9、RETURN、ESCAPE、SPACE、TAB、BACK、INSERT、
+open=F4                  ; DELETE、HOME、END、PRIOR、NEXT、UP、DOWN、LEFT、RIGHT、MULTIPLY、ADD、SUBTRACT、
+up=NUMPAD8               ; DIVIDE、DECIMAL，或 0xNN（Windows 虚拟键码）
+down=NUMPAD2
+left=NUMPAD4
+right=NUMPAD6
+select=NUMPAD5
+back=NUMPAD0
+favourite=MULTIPLY
+```
+
+没有小键盘的笔记本电脑：把按键绑定到其他键，例如 `up=UP`、`down=DOWN`、`left=LEFT`、`right=RIGHT`、
+`select=RETURN`、`back=BACK`（游戏可能也会用到其中一些键）。手柄按键是固定的。
+
+### 语言
+
+ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则显示英文（可在 杂项 → 语言 或用 `language=` 修改）。
+[menu/lang_zh.h](menu/lang_zh.h) 中的中文文本是机器翻译的：欢迎母语者指正。YorangSama 的
+[vicehook-zh](https://github.com/YorangSama/vicehook-zh) 分支有自己的翻译。模型、颜色、武器和轮毂名称保持游戏中的
+英文名称；日志保持英文。
+
+### 更新检查
+
+默认关闭，除非你打开它（杂项，或 `checkUpdates=1`）。打开后，每次启动时 ViceMenu 会向 GitHub 的 API 查询最新版本
+（`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`，User-Agent 为 `ViceHook`；不发送其他任何
+内容），有更新的 ViceHook 时显示通知。检查失败时不会提示（日志中记录一行）。
+
+### 测试情况
 
 开关在打开期间会被反复应用，因为游戏自己的脚本会把同样的状态改回去。
-以上全部在 2026-11-30 于游戏中试过，下文的控制台、追踪器、热重载和通知也一样。
-ViceMenu 的自检（在它旁边放一个空的 `ViceMenu.selftest` 文件）于 2026-12-10 在 larp 下通过，包括标记点传送：
-在那里区域载入时地面检查会出错，下文所述的截断机制在 3 次调用后会停止它。
-生成功能于 2026-12-01 在游戏中试过：通过 `spawnObject`/`spawnVehicle` 和控制台生成物件和载具，并通过测试插件用
-`spawnPed` 所做的相同调用生成行人。生成、外观和现金（0.5.0）于 2026-12-10 在 VIctory 下的游戏中试过：自检从列表
-中生成了一个道具、一个行人和一辆 banshee，banshee 的涂装随每个外观选项改变（橙、绿、蓝），现金作弊把随身现金从
-$146 变为 $20,000。在 larp 下同样的自检完全通过（现金从 $5,919 变为 $20,000，涂装也会改变）。
+以上大部分在 2026-11-30 于游戏中试过，下文的控制台、追踪器、热重载和通知也一样。生成、外观和现金（0.5.0）于
+2026-12-10 在 VIctory 和 larp 下的游戏中试过。
 
-0.5.1（2026-12-10）只添加了这些涂装名称：已构建并用 `selftest.exe` 对照可执行文件检查过，但未在游戏中运行。
-这些名称来自游戏的 vehicle_metadata（premix、paint、albedo 调色板；颜色键是名称的 joaat），是
-[存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/) 的研究发现的；其中两个是游戏英文文本中的完整
-字符串，七个是通过哈希匹配、并且颜色系列和深浅都吻合的。
+0.6.0 于 2026-12-10 在 VIctory 和 larp dd35cab 下用 ViceMenu 的自检在游戏中运行过：设置的写入和读回（以及重启后
+的恢复）、搜索、收藏和车库页面、车库再次生成保存过的已涂装 banshee、给予单件武器（Duke 1922，
+`HAS_PED_GOT_WEAPON` 为真，HUD 中也可见）、故事流程状态、中文页面，以及标记点传送落到地面（在 larp 下 0.15 秒，
+没有原生函数出错，而 0.3.2 在那里会崩溃：issue #9；在 VIctory 下，旧版 800 米等待永远载入不了的地点现在也能
+落地）。作弊武器套装在那次测试中没有给出 RPG 或手雷，且其名称不在任何游戏文件中，因此 0.6.1 改为通过
+`giveWeapon` 给予整个类别。SDL 手柄和 Wine 绘图未在这里运行（见上文）。
 
-目前还做不到：赠送单件武器，以及车窗贴膜、霓虹灯和轮毂选项的名称（它们的数据旁边没有名称）。
+0.6.1（轮毂、武器类别）于 2026-12-11 在 VIctory 和 larp dd35cab 下的游戏中运行过：自检给予了全部 8 把手枪；
+通过控制台的 `call` 给一辆生成的 banshee 装上三种轮毂，每种的外观都与名称相符（Flower Donk Rims 是花形轮盘，
+Mil-Spec Off-Road Rims 是带螺栓的钢圈，Davis Straight Wire Rims 是辐条轮）。轮毂是车轮数据中 `rims` 槽（`wheels.zmt`，
+槽 joaat `5fbd8e4d`）的 586 个配方；其中 475 个是某个改装店物品的部件，该物品的名称就是选项的名称（与车窗贴膜
+名称的来源相同）。哪些载具能装哪些轮毂尚未检查。
+
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
 `tools/spawnlist.py` 用它从游戏的文件索引生成菜单中的列表。
@@ -125,6 +190,8 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 `x y z`、表示之前结果的 `$1 $2 ...`，以及表示清零缓冲区的 `&0`…`&7`（调用后会显示其内容，用于通过指针写出结果
 的原生函数）。Tab 补全名称，输入时会显示原生函数的参数类型和可信度。另有：`find TEXT`、`info NAME`、
 `call 0xID cells...`（任意 id，原始单元）、`peek ADDR|$n [bytes]`、`# note`、`help`。
+`overlayshot` 把覆盖层的下一帧（菜单、通知）保存为 `ViceHook.dll` 旁边的 `ViceOverlay.png`，游戏不在前台时也可以
+（自 0.6.0 起）：截取游戏窗口不会包含覆盖层。
 `spawn object|vehicle|ped KEY` 在你前方 3 米处生成一个（`KEY` 是 64 位模型键，例如来自 `GET_ENTITY_MODEL veh`
 的键）。`tasktypes [token]`、`pin` 和 `unpin` 用于生成功能的研究。
 `cash` 运行故事模式作弊 `playercash`（自 0.5.0 起；仅限 1.0.2.1 版），与 ViceMenu 的 "Add cash" 相同。
@@ -150,14 +217,25 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。
 - [Writing plugins](README.md#writing-plugins)：SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布 zip 的 `SDK/` 下）。
   把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
-  函数、键盘和 Xbox 手柄输入、2D 覆盖层绘制、图片、通知和生成物件 / 载具 / 行人。该节还说明了
+  函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
+  `giveWeapon`（给予一件武器，自 0.6.0 起）和 `flowRun`（控制台的 `flow` 命令，自 0.6.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
-  参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数。
+  参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
+  绘制，来自 Woovie 的 PR #8）。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）和 CMake 3.21+，以及无需游戏的离线测试
-  （`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`）。
+  （`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`tools/langcheck.py`），CI 在每次
+  推送时运行它们。[CONTRIBUTING.md](CONTRIBUTING.md)（英文）说明了拉取请求需要什么。
 - [How it works](README.md#how-it-works)：VIctory 在游戏启动前加载 `ViceHook.dll`；ViceHook 从游戏代码中读取每个
   原生函数处理程序的 id 并按 id 绑定，不硬编码地址；每个游戏帧在同一个游戏脚本线程内运行插件脚本；每次原生函数
   调用都有保护，连续 3 次插件调用出错的原生函数在游戏重启前不再被调用。
+
+## 致谢
+
+- ACDevkit：darner 支持（#3）；读取 larp 的 SDL 3 手柄和 `getPadState`（#6，并入 0.6.0）。
+- Woovie：在 Direct2D 没有 DC 目标时以软件绘制，用于 Wine（#8，并入 0.6.0）。
+- Geckomacabre：金钱、载具外观和移动的研究笔记（#10）。
+- YorangSama：第一个中文翻译（#2），在 vicehook-zh 中继续。
+- sdelectron：larp 下标记点传送崩溃的报告（#9）。
 
 ## 许可证
 

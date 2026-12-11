@@ -44,7 +44,7 @@ Write-Host "$zip  sha256 $hash"
 if ($Publish) {
     Run git tag -a "v$Version" -m "ViceHook $Version"
     Run git push origin HEAD
-    Run git push origin "v$Version"
+    Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
     Run gh release create "v$Version" $zip "$zip.sha256" --title "ViceHook $Version" --notes-file $notes
 }
 

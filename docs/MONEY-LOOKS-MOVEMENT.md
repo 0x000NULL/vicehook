@@ -121,9 +121,14 @@ story item catalogue (`catalog_sp`), not in the vehicle part data:
 - **Wheels: no names.** Options 4-14 are not rim styles but lists of wheel bones (`wheels.zmt` struct `165ed3cd`;
   wheel_lf `c5632281`, wheel_rf `07f7a965`, wheel_lr `6512e1d6`, wheel_rr `638be088`): all four, the front pair, the
   rear pair, single wheels and the four three-wheel sets. Whether a set means wheels kept or taken off was not
-  checked, so ViceMenu keeps them numbered. Options 1-3 hold values with no name. Real rims are likely the slot hashed
-  from "rims" (`5fbd8e4d`): 587 parts, 471 of them named by the game's text; the save editor's scan lists only 2 of
-  them, for a reason not yet found.
+  checked, so ViceMenu keeps them numbered. Options 1-3 hold values with no name. Real rims are the slot hashed
+  from "rims" (`5fbd8e4d`).
+- **Rims (0.6.1).** `wheels.zmt` holds 586 recipes (struct `0caef606`) whose slot field (+0x0c, member `37a6f9ef`) is
+  `5fbd8e4d`; the field at +0x18 (member `7a5c560d`) splits them into about 20 unnamed groups. 475 of them are the
+  part (`#6c42f444`) of a `catalog_sp` item, and that item's name text in `idb_vehiclemod` names the rim (such as
+  "Davis Straight Wire Rims"; `~case_lower~s~case_end~` is a lower-case "s", as in "10s Sport Rims"). ViceMenu offers
+  those 475 through the same add-a-part native as the other looks. The save editor's vehparts.json lists only 2 of
+  them, so `tools/spawnlist.py` takes the rims from the names table instead.
 
 ## 3. Run speed (`SET_PED_MOVE_RATE_OVERRIDE`)
 
