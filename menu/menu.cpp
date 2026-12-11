@@ -166,10 +166,6 @@ const char* kWeathers[] = {"sunny", "am_clear", "highpressure", "am_mixed", "fog
                            "am_thunder_storm", "am_thunder_lightning_au", "am_tropical_storm", "hurricane"};
 const char* kWeatherNames[] = {"Sunny", "Clear", "High pressure", "Mixed", "Fog", "Heavy fog", "Heavy rain",
                                "Thunderstorm", "Lightning", "Tropical storm", "Hurricane"};
-const char* kLoadouts[] = {"LOADOUT_CHEAT_BASIC_WEAPONS", "LOADOUT_CHEAT_GUNSLINGER_WEAPONS",
-                           "LOADOUT_CHEAT_HEAVY_WEAPONS", "LOADOUT_CHEAT_STEALTH_WEAPONS"};
-const char* kLoadoutNames[] = {"Basic", "Gunslinger", "Heavy", "Stealth"};
-int g_loadout;
 
 Vector3 g_slots[3];
 bool g_slotSet[3];
@@ -418,6 +414,16 @@ bool applyLook(int slot, int option) {
     addLook(v, slot, option);
     g_lookSet[slot] = option;
     return true;
+}
+
+// Gives each weapon of kWeapons groups [from, to) in turn (each waits a frame or more for the game's task). The game's
+// LOADOUT_CHEAT_* sets that 0.6.0 offered are in no game file, so the sets are these groups now.
+int giveGroups(size_t from, size_t to) {
+    int gave = 0, all = 0;
+    for (size_t g = from; g < to; g++)
+        for (int i = 0; i < kWeapons[g].count; i++, all++) gave += giveWeapon(me(), kWeapons[g].weapons[i].key) != FALSE;
+    notifyf("Gave %d of %d weapons", gave, all);
+    return gave;
 }
 
 // The 64-bit model key (the natives header's GET_ENTITY_MODEL is typed 32-bit).
@@ -849,16 +855,13 @@ void build() {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
         toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        choice("Weapon set", &g_loadout, names(kLoadoutNames, 4)),
-        action("Give weapon set", [] {
-            WEAPON::_GIVE_WEAPON_COLLECTION_TO_PED(me(), joaat(kLoadouts[g_loadout]), joaat("loadout"));
-            notifyf("Gave the %s set", tr(kLoadoutNames[g_loadout]));
-        }),
+        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
     }};
     {
-        Page give{tr("Give one weapon"), {}};
-        for (auto& g : kWeapons) {
-            Page group{tr(g.title), {}};
+        Page give{tr("Give weapons"), {}};
+        for (size_t gi = 0; gi < std::size(kWeapons); gi++) {
+            auto& g = kWeapons[gi];
+            Page group{tr(g.title), {action("Give all of these", [gi] { giveGroups(gi, gi + 1); })}};
             for (int i = 0; i < g.count; i++) {
                 const GiveWeapon* w = &g.weapons[i];
                 group.items.push_back(action(w->name, [w] {
@@ -868,7 +871,7 @@ void build() {
             }
             give.items.push_back(link(g.title, addPage(std::move(group))));
         }
-        g_pages[WEAPONS_P].items.push_back(link("Give one weapon", addPage(std::move(give))));
+        g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
     }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
@@ -1004,7 +1007,32 @@ void build() {
         std::vector<std::string> o;
         for (int k = 1; k <= kLooks[i].count; k++)   // the colour's name where the game's data gives one, else its number
             o.push_back(kLooks[i].names && kLooks[i].names[k - 1] ? kLooks[i].names[k - 1] : std::to_string(k));
-        g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
+        if (o.size() <= 30) {
+            g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
+            continue;
+        }
+        // Rims (475): a page per first letter, as stepping through them one by one would take too long.
+        std::map<std::string, Page> byLetter;
+        for (int k = 0; k < static_cast<int>(o.size()); k++) {
+            unsigned char c = o[k][0];
+            std::string letter = isdigit(c) ? "0-9" : std::string(1, static_cast<char>(toupper(c)));
+            Page& p = byLetter[letter];
+            if (p.title.empty()) p.title = std::string(tr(kLooks[i].title)) + ": " + letter;
+            Item it;
+            it.label = o[k];
+            it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
+            p.items.push_back(std::move(it));
+        }
+        Page slot{tr(kLooks[i].title), {}};
+        for (auto& [letter, p] : byLetter) {
+            std::string label = letter + " (" + std::to_string(p.items.size()) + ")";
+            int at = addPage(std::move(p));
+            Item l;
+            l.label = label;
+            l.page = at;
+            slot.items.push_back(std::move(l));
+        }
+        g_pages[LOOKS_P].items.push_back(link(kLooks[i].title, addPage(std::move(slot))));
     }
     g_pages[LOOKS_P].title = tr("Looks");
     if (!g_pages[OFFER_P].items.size()) g_pages[OFFER_P] = {tr("Missions on offer"), {info("Open it from the Story page")}};
@@ -1041,7 +1069,6 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
-        {"weaponSet", nullptr, &g_loadout, int(std::size(kLoadouts))},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
@@ -1543,6 +1570,9 @@ void selftest() {
     WAIT(100);
     snprintf(d, sizeof(d), "gave %d, HAS_PED_GOT_WEAPON %d", gave, WEAPON::HAS_PED_GOT_WEAPON(me(), 0x63701876, 0, FALSE));
     check("give one weapon (Duke 1922)", gave, d);
+    int pistols = giveGroups(0, 1);
+    snprintf(d, sizeof(d), "%d of %d %s", pistols, kWeapons[0].count, kWeapons[0].title);
+    check("give a whole weapon group", pistols == kWeapons[0].count, d);
     if (getGameVersion() == kStoryBuild) {
         bool ok = false;
         std::string status = flowText("", &ok);
@@ -1551,12 +1581,16 @@ void selftest() {
     }
     g_open = true;
     g_stack = {0, PLAYER_P};
-    logLine("selftest: menu open on the Player page for 60 s; paint 1 changes every 8 s");
+    logLine("selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s");
+    constexpr int kRims = kLookSlots - 1;  // the last slot (spawnlist.py)
     ULONGLONG until = GetTickCount64() + 60000, nextPaint = GetTickCount64() + 8000;
     for (int k = 2; GetTickCount64() < until;) {
         if (GetTickCount64() >= nextPaint && myVehicle().valid()) {
-            snprintf(d, sizeof(d), "selftest: paint 1 option %d", k % kLooks[0].count + 1);
+            int rim = k * 61 % kLooks[kRims].count;  // spread over the list
+            snprintf(d, sizeof(d), "selftest: paint 1 option %d, rims %s", k % kLooks[0].count + 1,
+                     kLooks[kRims].names[rim]);
             applyLook(0, k % kLooks[0].count);
+            applyLook(kRims, rim);
             logLine(d);
             k++, nextPaint += 8000;
         }

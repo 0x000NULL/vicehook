@@ -93,12 +93,13 @@ PlayStation or other HID pads under VIctory.
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
   stops at $20,000).
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
-  (no reload), the cheat weapon sets (basic, gunslinger, heavy, stealth), and **give one weapon**: 117 weapons by
-  category (pistols to golf clubs), named as the game names them, given the way the game's own weapon cheats give
-  them (`giveWeapon` below).
-- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels; options named where the game's data names them:
-  9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint and
-  Murdered Out, and the 4 neon colours; the wheel options stay numbered, as they are sets of wheel positions),
+  (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
+  every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
+- **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names
+  them: 9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint
+  and Murdered Out, the 4 neon colours, and 475 rim styles by first letter, such as Davis Straight Wire Rims, named
+  as the game's shop names them (since 0.6.1); the wheel options stay numbered, as they are sets of wheel positions),
   repair and clean, indestructible, auto repair, engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode.
@@ -181,16 +182,19 @@ written and read back (and restored after a restart), search, favourites' and th
 saved, painted banshee, giving one weapon (the Duke 1922, `HAS_PED_GOT_WEAPON` true and in the HUD), the story flow's
 status, the zh-CN pages, and the waypoint teleport landing on the ground (under larp in 0.15 s with no native fault,
 where 0.3.2 crashed: issue #9; under VIctory a point the old 800 m wait never loaded now lands). The cheat weapon sets
-gave no RPG or grenade in that test, and their names are in no game file: they may give nothing; "Give one weapon"
-is the way to get a weapon. SDL pads and Wine drawing were not run here (see above).
+gave no RPG or grenade in that test, and their names are in no game file, so 0.6.1 gives whole categories through
+`giveWeapon` instead. SDL pads and Wine drawing were not run here (see above).
+
+0.6.1 (rims, weapon categories) was built and passed the offline tests; it has not been run in game yet. The rims are
+the 586 recipes of the wheel data's `rims` slot (`wheels.zmt`, slot joaat `5fbd8e4d`); 475 of them are the part of a
+shop item, and the item's name is the option's name (the same link that names the window tints). Which vehicles take
+which rims was not checked.
 
 0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
 game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
 name), found by the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s research; two are whole strings of the game's English text, seven were matched by
 hash with a colour family and shade that agree.
 
-Rims: the wheel options in Looks are sets of wheel positions, not rim styles
-(docs/MONEY-LOOKS-MOVEMENT.md has where the rims likely are).
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
 lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game's file index with it.
@@ -417,7 +421,8 @@ release). [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
 in the world: it reads and writes the clock and position back, heals, teleports toward a point 300 m away,
 spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
-to the garage and spawns it again, asks the story flow for its status, opens the menu for a minute and logs
+to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, opens
+the menu for a minute while it changes the paint and rims every 8 s, and logs
 PASS/FAIL lines to `ViceHook.log`.
 
 ## How it works

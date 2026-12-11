@@ -63,9 +63,10 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Explosive bullets (aimed target)", "爆炸子弹（瞄准目标）"},
     {"One-shot kills (aimed target)", "一击必杀（瞄准目标）"},
     {"Infinite ammo (no reload)", "无限弹药（无需换弹）"},
-    {"Weapon set", "武器套装"},
-    {"Give weapon set", "给予武器套装"},
-    {"Give one weapon", "给予单件武器"},
+    {"Give every weapon", "给予全部武器"},
+    {"Give all of these", "给予本组全部"},
+    {"Gave %d of %d weapons", "已给予 %d / %d 件武器"},
+    {"Give weapons", "给予武器"},
     {"Gave %s", "已给予 %s"},
     {"Pistols", "手枪"},
     {"Revolvers", "左轮手枪"},
@@ -82,11 +83,6 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Tools", "工具"},
     {"Sports", "运动用品"},
     {"Other", "其他物品"},
-    {"Gave the %s set", "已给予%s套装"},
-    {"Basic", "基础"},
-    {"Gunslinger", "枪手"},
-    {"Heavy", "重型"},
-    {"Stealth", "潜行"},
 
     // Vehicle
     {"Repair and clean", "修理并清洁"},
@@ -120,7 +116,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Paint 5", "涂装 5"},
     {"Window tint", "车窗贴膜"},
     {"Neon", "霓虹灯"},
-    {"Wheels", "轮毂"},
+    {"Wheels", "车轮"},
+    {"Rims", "轮毂"},
 
     // Garage
     {"Save this vehicle (with the looks set here)", "保存这辆载具（含在此设置的外观）"},
