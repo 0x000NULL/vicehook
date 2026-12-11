@@ -9,7 +9,7 @@ Visual Studio 2022 (Desktop C++), CMake 3.21 or newer, Python 3:
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
-build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser, tracer, fault cutoff, key blocking; with the exe: the native scan
+build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser, tracer, fault cutoff, key blocking; with the exe: the native scan and engine patterns
 build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
@@ -38,6 +38,10 @@ ships it. Stage the release (`cmake --install build --config Release --prefix st
   `menu/lang_zh.h`; `tools/langcheck.py` checks it. Log lines stay English.
 - **Hotkeys name an item by its English label** (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
   it; items whose page is built again with other items (the garage, missions on offer) get no id.
+- **No fixed addresses.** An engine function or global that isn't a native goes in the table in `src/patterns.cpp`:
+  a byte pattern (`?` for call targets and rip displacements) with a comment naming what it finds, the build it
+  was taken from and its address there. Add a check to `tests/selftest.cpp` that it matches exactly once in that
+  exe, at that address, and have the features that use it ask `patternNeed()` first, so they turn off when it isn't found.
 - **Logic that needs no game goes in `menu/settings.h`** with a check in `tests/settingstest.cpp` (keys, routing,
   hotkeys, the ini); what needs the game gets a step in ViceMenu's self-test.
 - **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input

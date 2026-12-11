@@ -487,7 +487,8 @@ Offline tests, no game needed:
 
 - `build\Release\selftest.exe [path to game_scarlett_master.exe]` tests the console's argument parser and the
   tracer's hook on a stand-in handler. Given the exe, it also checks the native scan against your dump and the
-  natives, code and VM offsets `flow` relies on (it only maps the file; no game code runs).
+  natives, code and VM offsets `flow` relies on, and that each engine pattern (`src/patterns.cpp`) matches exactly
+  once, at the address build 1.0.2.1 used (it only maps the file; no game code runs).
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths
   plugins see, and hot reload.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications

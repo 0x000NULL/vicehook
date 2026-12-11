@@ -120,8 +120,12 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 ### 关于
 
-**关于** 页面显示 ViceHook 版本、游戏版本号、ViceHook 找到游戏时所在的层、绑定的原生函数数量，以及 `ViceHook.log`
+**关于** 页面显示 ViceHook 版本、游戏版本号、ViceHook 找到游戏时所在的层、绑定的原生函数数量、引擎特征码解析了几个（见下），以及 `ViceHook.log`
 的位置。**复制用于错误报告** 会把这些内容以纯文本复制到剪贴板，方便提交 issue（请同时附上 `ViceHook.log`）。
+
+引擎特征码：生成、控制台的 `pin`、flow 命令和剧情现金会调用一些不是原生函数的引擎函数。ViceHook 在游戏启动时按字节
+特征码查找它们（`src/patterns.cpp`），不再使用固定地址。某个特征码没有恰好匹配一次时，用到它的功能会关闭，
+`ViceHook.log` 会写明是哪一个；其他功能不受影响。
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、向上弹射、把另一位主角带到你身边、
@@ -288,7 +292,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
-  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`（自 0.7.0 起）。该节还说明了
+  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
