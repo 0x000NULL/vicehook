@@ -277,6 +277,9 @@ void inputStart() {
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 
+// selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
+void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
+
 WORD padButtonsRaw() {
     pollPads();
     return g_merged.wButtons;

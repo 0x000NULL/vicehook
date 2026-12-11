@@ -154,12 +154,33 @@ void cutoffTests() {
     g_tickThread = 0;
 }
 
+// blockGameKey through the real GetAsyncKeyState hook, with a stand-in key reader that holds Up (no key is pressed):
+// what the game reads (any caller of GetAsyncKeyState) against what ViceHook reads (keyDownRaw).
+SHORT WINAPI upHeld(int vk) { return vk == VK_UP ? static_cast<SHORT>(0x8000) : 0; }
+
+void inputTests() {
+    inputStart();  // hooks GetAsyncKeyState in this process, as in the game's
+    inputKeySourceForTest(&upHeld);
+    auto game = [](int vk) { return GetAsyncKeyState(vk) < 0; };
+    inputEndFrame();
+    expect(game(VK_UP) && keyDownRaw(VK_UP), "no block: the game sees Up held");
+    blockGameKey(VK_UP);
+    blockGameKey(VK_RETURN);
+    inputEndFrame();  // the frame the menu asked it in
+    expect(!game(VK_UP) && keyDownRaw(VK_UP), "Up blocked: the game sees nothing, ViceHook still sees Up held");
+    inputEndFrame();  // a frame with no block asked (the menu closed)
+    expect(game(VK_UP), "the block lapses the next frame: the game sees Up again");
+    blockGameKey(VK_RETURN);
+    inputEndFrame();
+    expect(game(VK_UP), "a block on another key leaves Up to the game");
+}
+
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
-    cutoffTests();
+    inputTests();    cutoffTests();
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }

@@ -47,6 +47,7 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
 uint64_t* nativeCallUncounted(); // nativeCall for the console: no fault cutoff, its faults don't count
