@@ -63,9 +63,10 @@ inline const std::pair<const char*, const char*> kDe[] = {
     {"Explosive bullets (aimed target)", "Explosivmunition (anvisiertes Ziel)"},
     {"One-shot kills (aimed target)", "Ein Schuss tötet (anvisiertes Ziel)"},
     {"Infinite ammo (no reload)", "Unendlich Munition (ohne Nachladen)"},
-    {"Weapon set", "Waffenset"},
-    {"Give weapon set", "Waffenset geben"},
-    {"Give one weapon", "Einzelne Waffe geben"},
+    {"Give weapons", "Waffen geben"},
+    {"Give every weapon", "Alle Waffen geben"},
+    {"Give all of these", "Alle aus dieser Gruppe geben"},
+    {"Gave %d of %d weapons", "%d von %d Waffen erhalten"},
     {"Gave %s", "%s erhalten"},
     {"Pistols", "Pistolen"},
     {"Revolvers", "Revolver"},
@@ -82,11 +83,6 @@ inline const std::pair<const char*, const char*> kDe[] = {
     {"Tools", "Werkzeuge"},
     {"Sports", "Sport"},
     {"Other", "Andere"},
-    {"Gave the %s set", "Set „%s“ erhalten"},
-    {"Basic", "Basis"},
-    {"Gunslinger", "Revolverheld"},
-    {"Heavy", "Schwer"},
-    {"Stealth", "Lautlos"},
 
     // Vehicle
     {"Repair and clean", "Reparieren und waschen"},
@@ -121,6 +117,7 @@ inline const std::pair<const char*, const char*> kDe[] = {
     {"Window tint", "Scheibentönung"},
     {"Neon", "Neon"},
     {"Wheels", "Räder"},
+    {"Rims", "Felgen"},
 
     // Garage
     {"Save this vehicle (with the looks set here)", "Fahrzeug speichern (mit Aussehen von hier)"},
