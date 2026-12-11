@@ -330,6 +330,19 @@ inline int updateAnswer(const std::string* v) {
     return a == b ? (a ? 1 : 0) : -1;
 }
 
+// Puts UTF-8 text on the clipboard as plain (Unicode) text: the About page's "Copy for bug report".
+inline bool copyText(const std::string& utf8) {
+    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
+    HGLOBAL g = n > 0 ? GlobalAlloc(GMEM_MOVEABLE, static_cast<size_t>(n) * sizeof(wchar_t)) : nullptr;
+    if (!g) return false;
+    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, static_cast<wchar_t*>(GlobalLock(g)), n);
+    GlobalUnlock(g);
+    bool opened = OpenClipboard(nullptr) != FALSE;
+    bool ok = opened && EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, g);
+    if (opened) CloseClipboard();
+    if (!ok) GlobalFree(g);  // the clipboard owns it once set
+    return ok;
+}
 // ---------------------------------------------------------------------------
 // Spawn search: every word of the query (split on spaces) is in the name, any case.
 // ---------------------------------------------------------------------------

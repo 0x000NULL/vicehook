@@ -148,6 +148,34 @@ int main() {
               "a 0.6 ini's checkUpdates=0 is an answer; none asks");
     }
 
+    // Copy for bug report: the text reaches the clipboard as plain Unicode text, read back the way a paste reads it.
+    // The clipboard's text before the test is put back after.
+    {
+        auto readClip = [](std::wstring* out) {
+            if (!OpenClipboard(nullptr)) return false;
+            HANDLE h = GetClipboardData(CF_UNICODETEXT);
+            const wchar_t* p = h ? static_cast<const wchar_t*>(GlobalLock(h)) : nullptr;
+            if (p) *out = p, GlobalUnlock(h);
+            CloseClipboard();
+            return p != nullptr;
+        };
+        std::wstring before, got;
+        bool hadText = readClip(&before);
+        std::string report = "ViceHook 0.7.0\r\nGame build: 1794606036 (Xbox Series 1.0.2.1)\r\n"
+                             "Layer: larp (larp.exe; game image larp-image-1.dll)\r\nNatives bound: 6820\r\n"
+                             "Log: H:\\GTA6\\Larp\\mods\\ViceHook.log\r\n";
+        bool copied = copyText(report);
+        bool read = readClip(&got);
+        std::wstring want(report.begin(), report.end());  // ASCII: widened byte for byte
+        check(copied && read && got == want, "Copy for bug report: the clipboard holds the text");
+        if (hadText) {
+            std::string b8(WideCharToMultiByte(CP_UTF8, 0, before.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, before.c_str(), -1, &b8[0], static_cast<int>(b8.size()), nullptr, nullptr);
+            b8.resize(strlen(b8.c_str()));
+            copyText(b8);
+        }
+    }
+
     // Search.
     check(matchesQuery("banshee", "BAN"), "substring, any case");
     check(matchesQuery("prop_am_gurney_01a", "gurney 01") && !matchesQuery("prop_am_gurney_01a", "gurney 02"),

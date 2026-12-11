@@ -906,17 +906,6 @@ std::vector<std::string> aboutLines() {
             std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Log: ") + log};
 }
 
-bool copyText(const std::string& utf8) {
-    int n = MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, nullptr, 0);
-    HGLOBAL g = n > 0 ? GlobalAlloc(GMEM_MOVEABLE, static_cast<size_t>(n) * sizeof(wchar_t)) : nullptr;
-    if (!g) return false;
-    MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, static_cast<wchar_t*>(GlobalLock(g)), n);
-    GlobalUnlock(g);
-    bool ok = OpenClipboard(nullptr) && EmptyClipboard() && SetClipboardData(CF_UNICODETEXT, g);
-    CloseClipboard();
-    if (!ok) GlobalFree(g);  // the clipboard owns it once set
-    return ok;
-}
 
 void buildAbout() {
     Page& p = g_pages[ABOUT_P];
