@@ -257,6 +257,17 @@ the 586 recipes of the wheel data's `rims` slot (`wheels.zmt`, slot joaat `5fbd8
 shop item, and the item's name is the option's name (the same link that names the window tints). Which vehicles take
 which rims was not checked.
 
+0.7.0 was run in game on 2026-12-11 under VIctory and under larp dd35cab, installed by its own `install.ps1` (which
+found exactly the two mods folders on the test PC and skipped three stray copies of larp.exe). ViceMenu's self-test
+passed in full under both: a key set on the Keys page written to `ViceMenu.ini`; F5 given to God mode turning it on
+with the menu closed, and refused for a second item; the update question asked once, its answer kept; About showing
+the layer ("larp (larp.exe; ...)" / "VIctory (or a fork)") and 6,820 natives bound; **Copy for bug report** selected
+from the About page leaving those lines on the clipboard; and the keys the open menu keeps from the game (the arrows,
+Enter, Backspace, the numpad keys, End, Home, F4). `selftest.exe` checks that blocking through the real
+`GetAsyncKeyState` hook with a stand-in key reader holding Up. A picture of the Keys page with the menu's NumLock state
+set to off shows the reminder. Not run with real key presses: a key held while the menu is open, and a real NumLock
+change.
+
 0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
 game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
 name), found by the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s research; two are whole strings of the game's English text, seven were matched by

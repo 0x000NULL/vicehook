@@ -4,8 +4,8 @@
 
 ![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
 
-**[下载最新版本](https://github.com/0x000NULL/vicehook/releases/latest)** · 把两个文件放进
-`%LOCALAPPDATA%\victory\mods` · 在游戏中按 **F4**（或 RB + 十字键右）。
+**[下载最新版本](https://github.com/0x000NULL/vicehook/releases/latest)** · 解压后运行 `install.bat`（或把两个文件
+放进 `%LOCALAPPDATA%\victory\mods`）· 在游戏中按 **F4**（或 RB + 十字键右）。
 
 项目页面、更新日志和每个版本带校验和的镜像：**[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · GTA VI 脚本虚拟机的工作原理：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文）
 
@@ -27,10 +27,26 @@
 
 ## 安装
 
-1. 先在 VIctory-NVIDIA 下运行一次游戏，使 `%LOCALAPPDATA%\victory` 存在。
-2. 把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到
-   `%LOCALAPPDATA%\victory\mods`（如果没有 `mods` 文件夹，就新建一个）。
-   VIctory 在启动时加载该文件夹中的每个 DLL；ViceHook 再加载它旁边的 `.asi` 文件。
+1. 先在你的层（VIctory、darner、larp 或 VODKA）下运行一次游戏。
+2. 解压发布包，双击 **`install.bat`**（自 0.7.0 起）。它会找到电脑上每个层的 mods 文件夹，把 `ViceHook.dll` 和
+   `ViceMenu.asi` 复制过去并替换旧版 ViceHook，保留 `ViceMenu.ini`（你的设置）和其他模组，跳过未安装的层，最后列出
+   它改动过的文件夹。请先关闭游戏：正在使用的 ViceHook 无法替换（脚本会提示）。它查找的位置：
+
+   | 层 | mods 文件夹 |
+   |---|---|
+   | VIctory 及其分支 | `%LOCALAPPDATA%\victory\mods`（不存在时会新建） |
+   | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` |
+   | larp | `%LOCALAPPDATA%\larp\mods`、`%LARP_MODS_DIR%`，以及每个 `larp.exe` 旁边（或其 `bin` 文件夹旁边）的 `mods` 文件夹 |
+   | VODKA | `%LARP_MODS_DIR%`，以及每个 `vodka.exe` 旁边的 `mods` 文件夹 |
+
+   `larp.exe` 和 `vodka.exe` 会在每个固定磁盘和你的用户文件夹中查找，最多 5 层文件夹深（可能需要一分钟）。旁边
+   没有 `mods` 文件夹的副本（例如备份）会被跳过并列出。在命令提示符中可加选项：`install.bat -DryRun` 只说明会做
+   什么，不做任何改动；`install.bat -ModsFolder D:\x\mods` 增加一个文件夹；`-SearchRoot D:\Games` 改为在那里查找；
+   `-Depth 7` 查找得更深。
+
+   也可以手动安装：把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
+   `%LOCALAPPDATA%\victory\mods`；如果没有 `mods` 文件夹，就新建一个）。VIctory 在启动时加载该文件夹中的每个
+   DLL；ViceHook 再加载它旁边的 `.asi` 文件。
 3. 像平常一样启动游戏。在游戏中按 **F4**。
 
 卸载时删除这两个文件即可。ViceHook 会在同一文件夹中写出 `ViceHook.log`：
@@ -49,6 +65,7 @@ ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到
 | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` | 否 |
 | [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` | 是 |
 | GIMZZY 的 larp 版本（larp 的分支） | 与 larp 相同 | 由 ACDevkit 测试 |
+| [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 | 是 |
 
 larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `ViceHook.dll` 旁边的 `.asi` 文件留给
 ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。
@@ -57,25 +74,54 @@ ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp �
 会像对 Xbox 手柄那样不把十字键、A 和 B 传给游戏（来自 ACDevkit 的 PR #6，由其在 larp 57b0877 下用 DualSense
 测试）。这里测试的 larp dd35cab 不加载 `SDL3.dll`，而是使用系统的 XInput，ViceHook 本来就能读取。
 
+VODKA 与 larp 一样加载模组（`ViceHook.dll` 旁边的 `.asi` 文件留给 ViceHook），并附带 `SDL3.dll`，ViceHook 会读取其
+手柄。ViceMenu 的自检于 2026-12-11 在 VODKA v0.5.5（8c65543）下全部通过，包括标记点传送（ViceHook 0.6.0，1.0.2.1
+版，NVIDIA RTX 3090 Ti）。
+
 在 darner 下，**Gamepad** 输入模式的 Sony 回退和 **DualSense (Native)** 直接读取手柄，而不是通过 XInput：
 ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键盘可用。darner 用 F1 打开它自己的设置菜单。
 
 ## ViceMenu
 
-| 键盘 | Xbox 手柄 | |
-|---|---|---|
-| F4 | RB + 十字键右 | 打开 / 关闭 |
-| 小键盘 8 / 小键盘 2 | 十字键上 / 下 | 移动 |
-| 小键盘 4 / 小键盘 6 | 十字键左 / 右 | 修改数值 |
-| 小键盘 5 | A | 选择 |
-| 小键盘 0 | B | 返回 |
-| 小键盘 * | Y | 添加或移除生成收藏 |
+| 键盘 | 没有小键盘时（自 0.7.0 起） | Xbox 手柄 | |
+|---|---|---|---|
+| F4 | F4 | RB + 十字键右 | 打开 / 关闭 |
+| 小键盘 8 / 小键盘 2 | 上 / 下方向键 | 十字键上 / 下 | 移动 |
+| 小键盘 4 / 小键盘 6 | 左 / 右方向键 | 十字键左 / 右 | 修改数值 |
+| 小键盘 5 | Enter | A | 选择 |
+| 小键盘 0 | Backspace | B | 返回 |
+| 小键盘 * | End | Y | 添加或移除生成收藏 |
+| 小键盘 / | Home | | 为该项设置快捷键（见下文） |
 
-键盘按键可以在 `ViceMenu.ini`（见下文）中修改。在搜索页面上，字母和数字会输入到搜索框中（不会传给游戏）。
+两组按键同时有效。菜单打开时，它的按键不会传给游戏：小键盘按键、方向键、Enter、Backspace、End 和 Home 被拦下，
+其他按键仍会传给游戏。菜单关闭后，游戏会重新收到所有按键（菜单关闭时仍按住的键，在你松开之前不会传给游戏）。在
+搜索页面上，字母和数字会输入到搜索框中（不会传给游戏）。
 
-请保持 NumLock 打开：关闭时小键盘发送的是方向键，而 VIctory 会把方向键映射到十字键。菜单打开时，手柄的
-十字键、A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，在 larp 下对 larp
-通过 SDL 3 读取的每个手柄也有效，但在 VIctory 下对 PlayStation 或其他 HID 手柄无效。
+NumLock 关闭时，小键盘发送的是方向键（小键盘 0 发送 Insert，即 ViceHook 的插件重载），因此当 NumLock 关闭且某个
+小键盘键是菜单键时，菜单会显示提醒：请打开 NumLock，或使用方向键、Enter 和 Backspace。菜单打开时，手柄的十字键、
+A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，在 larp 下对 larp 通过 SDL 3
+读取的每个手柄也有效，但在 VIctory 下对 PlayStation 或其他 HID 手柄无效。
+
+### 按键页面
+
+主页面上的 **按键**（自 0.7.0 起）列出每个菜单键及其两个按键。选择一项，然后按新键：立即生效，并写入
+`ViceMenu.ini`。Esc 取消；Delete 清除第二个按键。已经是其他菜单键或快捷键的按键会被拒绝并说明原因，页面会等待
+另一个键。Esc、`` ` ``（控制台）、Insert（插件重载）、鼠标、Shift、Ctrl、Alt 和锁定键不能绑定。**将菜单按键恢复
+为默认** 会恢复默认按键。手柄按键不可更改。
+
+### 快捷键
+
+任何开关或操作都可以有一个在菜单关闭时生效的快捷键：例如无敌用 F5，**修理和清洗** 用 F6，某个生成用 F7。选中该项，
+按 **小键盘 /**（或 **Home**），再按要用的键：Delete 移除该项的快捷键，Esc 取消。之后该项会显示它的按键，如
+`[F5]`。快捷键会像选择该项一样切换开关（并显示通知）或执行操作。已经是菜单键或其他项快捷键的按键会被拒绝。菜单
+打开时快捷键不生效（这些键会传给游戏）；菜单关闭时游戏也会收到该键，所以请选择游戏不用的键，例如 F5 到 F12。
+**按键 → 快捷键** 列出所有快捷键；选择一项即可移除。车库中的条目和当前提供的任务不能设置快捷键，因为这些页面会
+随使用而变化。
+
+### 关于
+
+**关于** 页面显示 ViceHook 版本、游戏版本号、ViceHook 找到游戏时所在的层、绑定的原生函数数量，以及 `ViceHook.log`
+的位置。**复制用于错误报告** 会把这些内容以纯文本复制到剪贴板，方便提交 issue（请同时附上 `ViceHook.log`）。
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、向上弹射、把另一位主角带到你身边、
@@ -112,14 +158,14 @@ ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键�
 ### 设置（ViceMenu.ini）
 
 ViceMenu 把设置保存在 `ViceMenu.asi` 旁边的 `ViceMenu.ini` 中：每个开关和选项（冻结和穿墙飞行除外，它们总是以
-关闭状态开始）、三个保存的位置、按键、收藏、最近生成、车库、语言和更新检查。它在改动后 2 秒内以及关闭菜单时写入
+关闭状态开始）、三个保存的位置、按键和快捷键、收藏、最近生成、车库、语言和更新检查。它在改动后 2 秒内以及关闭菜单时写入
 （先写临时文件，再改名覆盖旧文件），并在启动时读取；恢复的开关会在你进入游戏世界后生效。ViceMenu 读不懂的值保持
 默认值，并会说明跳过了多少个。删除该文件即可重新开始。
 
 ```ini
 [menu]
 language=auto            ; auto（Windows 显示语言）、en 或 zh-CN
-checkUpdates=0           ; 1：启动时向 GitHub 查询最新版本（见下文）
+checkUpdates=0           ; 1：启动时向 GitHub 查询最新版本（见下文）；没有这一行时菜单会询问一次
 god=1
 runRate=2                ; 选项是其序号，0 = 第一个
 [keys]                   ; F1..F24、NUMPAD0..NUMPAD9、A..Z、0..9、RETURN、ESCAPE、SPACE、TAB、BACK、INSERT、
@@ -131,10 +177,22 @@ right=NUMPAD6
 select=NUMPAD5
 back=NUMPAD0
 favourite=MULTIPLY
+hotkey=DIVIDE            ; 为选中的项设置快捷键
+up2=UP                   ; 自 0.7.0 起每个菜单键有第二个按键（none：没有第二个按键）
+down2=DOWN
+left2=LEFT
+right2=RIGHT
+select2=RETURN
+back2=BACK
+favourite2=END
+hotkey2=HOME
+[hotkeys]                ; 自 0.7.0 起：按键=该项的英文名称
+F5=God mode
+F6=Repair and clean
 ```
 
-没有小键盘的笔记本电脑：把按键绑定到其他键，例如 `up=UP`、`down=DOWN`、`left=LEFT`、`right=RIGHT`、
-`select=RETURN`、`back=BACK`（游戏可能也会用到其中一些键）。手柄按键是固定的。
+按键页面会替你写入 `[keys]` 和快捷键。0.6 的 `ViceMenu.ini` 无需改动即可使用：原有按键保持不变，新的第二个按键使用
+上面的默认值。手柄按键是固定的。
 
 ### 语言
 
@@ -145,7 +203,9 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 
 ### 更新检查
 
-默认关闭，除非你打开它（杂项，或 `checkUpdates=1`）。打开后，每次启动时 ViceMenu 会向 GitHub 的 API 查询最新版本
+默认关闭，除非你同意。第一次打开菜单时（`ViceMenu.ini` 中没有 `checkUpdates` 行），它会询问 **启动时检查新版本？**
+（是 / 否）；答案写入 ini，之后不再询问（按返回则不作答，下次启动时再问）。之后可在杂项中更改。选择“是”后，每次
+启动时 ViceMenu 会向 GitHub 的 API 查询最新版本
 （`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`，User-Agent 为 `ViceHook`；不发送其他任何
 内容），有更新的 ViceHook 时显示通知。检查失败时不会提示（日志中记录一行）。
 
@@ -167,6 +227,15 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 Mil-Spec Off-Road Rims 是带螺栓的钢圈，Davis Straight Wire Rims 是辐条轮）。轮毂是车轮数据中 `rims` 槽（`wheels.zmt`，
 槽 joaat `5fbd8e4d`）的 586 个配方；其中 475 个是某个改装店物品的部件，该物品的名称就是选项的名称（与车窗贴膜
 名称的来源相同）。哪些载具能装哪些轮毂尚未检查。
+
+0.7.0 于 2026-12-11 在 VIctory 和 larp dd35cab 下的游戏中运行过，用它自己的 `install.ps1` 安装（在测试电脑上正好找到
+两个 mods 文件夹，并跳过了三个多余的 larp.exe 副本）。ViceMenu 的自检在两者下全部通过：在按键页面设置的按键写入
+`ViceMenu.ini`；把 F5 设为无敌后，菜单关闭时按 F5 打开无敌，且 F5 不能再给第二个项；更新询问只出现一次并保存答案；
+关于页面显示层（“larp (larp.exe; ...)” / “VIctory (or a fork)”）和 6,820 个已绑定的原生函数；从关于页面选择
+**复制用于错误报告** 后剪贴板中是这些内容；以及菜单打开时不传给游戏的按键（方向键、Enter、Backspace、小键盘按键、
+End、Home、F4）。`selftest.exe` 用一个按住上方向键的替身按键读取器，通过真正的 `GetAsyncKeyState` 钩子检查这一
+屏蔽。把菜单的 NumLock 状态设为关闭时，按键页面的截图显示了提醒。未用真实按键测试：菜单打开时按住某个键，以及真正
+切换 NumLock。
 
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
@@ -218,7 +287,8 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 - [Writing plugins](README.md#writing-plugins)：SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布 zip 的 `SDK/` 下）。
   把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
-  `giveWeapon`（给予一件武器，自 0.6.0 起）和 `flowRun`（控制台的 `flow` 命令，自 0.6.0 起）。该节还说明了
+  `giveWeapon`（给予一件武器，自 0.6.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
+  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`（自 0.7.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。

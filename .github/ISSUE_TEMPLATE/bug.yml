@@ -1,6 +1,12 @@
 name: Bug report
 description: Something in ViceHook or ViceMenu doesn't work
 body:
+  - type: textarea
+    id: about
+    attributes:
+      label: ViceMenu's About page (0.7.0 and newer)
+      description: ViceMenu → About → Copy for bug report, then paste here. It fills in the three fields below; leave it empty on older versions.
+      render: text
   - type: input
     id: vicehook
     attributes:

@@ -26,6 +26,12 @@ Easier to use: no numpad needed, an installer, hotkeys, and a page for bug repor
   bug report**, which puts them on the clipboard as plain text.
 - For plugins: `blockGameKey(vk)`, `getNativeCount()`, `getLayerName()`, `getLogPath()`.
 - Old `ViceMenu.ini` files work unchanged: the 0.6 keys stay as they were and the new second keys take their defaults.
+- About's long lines (the layer, the log's path) wrap to the menu's panel.
+
+Tested: run in game on 2026-12-11 under VIctory and larp dd35cab, installed by `install.ps1`; ViceMenu's self-test
+passed in full under both (Keys page to the ini, F5 hotkey with the menu closed, update question once, About, Copy
+for bug report to the clipboard, the keys kept from the game). Not run with real key presses: a key held while the
+menu is open, and a real NumLock change.
 
 ## Earlier versions
 
