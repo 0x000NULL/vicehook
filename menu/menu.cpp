@@ -2383,10 +2383,11 @@ void drawHud() {
 // With ViceMenu.selftest beside the .asi: once in the world, check reads and
 // writes by reading them back, open the menu for a while, log PASS/FAIL.
 bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").c_str()) != INVALID_FILE_ATTRIBUTES; }
-// "garage" in ViceMenu.selftest: only the Lua mods and Garage checks (0.9.0), not the whole self-test.
-bool selftestGarageOnly() {
+// A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
+// (0.9.0), "model" Change model and what dying as another model does.
+bool selftestOnly(const char* word) {
     bool ok = false;
-    return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find("garage") != std::string::npos;
+    return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
 }
 
 void check(const char* what, bool ok, const char* detail) {
@@ -2779,6 +2780,43 @@ void run() {
 
 }  // namespace gt
 
+// Change model, then dying as that model: what the game does is logged for docs/research/player-model.md, then back.
+void selftestModelDeath() {
+    char d[200];
+    if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(1000);
+    Ped own = me();
+    uint64_t ownKey = modelKey(own);
+    const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    bool changed = pm && changeModel(*pm);
+    Ped as = me();
+    snprintf(d, sizeof(d), "ped %016llx:%016llx model %016llx, own %016llx:%016llx", (unsigned long long)as.a,
+             (unsigned long long)as.b, (unsigned long long)modelKey(as), (unsigned long long)own.a, (unsigned long long)own.b);
+    check("model: changed to an ambient ped", changed && pm && modelKey(as) == pm->key, d);
+    logLine("selftest: picture model-changed");
+    WAIT(3000);
+    S.god = false;  // so the death happens
+    ENTITY::SET_ENTITY_INVINCIBLE(as, FALSE);
+    ENTITY::SET_ENTITY_CAN_BE_DAMAGED(as, TRUE);
+    ENTITY::SET_ENTITY_HEALTH(as, 0, Entity{}, FALSE, FALSE);
+    for (int t = 2; t <= 40; t += 2) {
+        WAIT(2000);
+        Ped now = me();
+        snprintf(d, sizeof(d), "selftest: model death +%ds: player ped %016llx:%016llx model %016llx dead %d; the model's ped "
+                 "exists %d; own exists %d", t, (unsigned long long)now.a, (unsigned long long)now.b,
+                 (unsigned long long)modelKey(now), ENTITY::IS_ENTITY_DEAD(now), ENTITY::DOES_ENTITY_EXIST(as),
+                 ENTITY::DOES_ENTITY_EXIST(own));
+        logLine(d);
+        if (t == 10) logLine("selftest: picture model-after-death");
+    }
+    bool back = backToOwn();
+    WAIT(500);
+    snprintf(d, sizeof(d), "back %d, player is own %d, model %016llx (own %016llx), dead %d", back, sameEntity(me(), own),
+             (unsigned long long)modelKey(me()), (unsigned long long)ownKey, ENTITY::IS_ENTITY_DEAD(me()));
+    check("model: own character again after dying as another model", sameEntity(me(), own) && modelKey(me()) == ownKey &&
+              !ENTITY::IS_ENTITY_DEAD(me()), d);
+    logLine("selftest: picture model-back");
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
@@ -2789,8 +2827,13 @@ void selftest() {
     gt::start();
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("model")) {
+        selftestModelDeath();
+        logLine("selftest: done");
+        return;
+    }
     gt::run();
-    if (selftestGarageOnly()) {
+    if (selftestOnly("garage")) {
         logLine("selftest: done");
         return;
     }
