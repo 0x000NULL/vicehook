@@ -21,7 +21,7 @@ page, and Garage, the first mod made from the template.
 - **ViceMenu.ini read live** (#17, acuteflower). Changed by something else while the game runs (a mod manager, or by
   hand), it is read again within a second and what changed acts as if set in the menu; ViceMenu's own writes are
   skipped. The file is read once its write time has held for half a second, so a file still being written is left
-  alone, and the garage is replaced only by a file that was read whole.
+  alone, and a file that can't be read, or reads empty, is tried again rather than applied.
 - **For plugins** (#16, acuteflower): `pluginsReload()` reloads every plugin as Insert does, from any thread;
   `getPluginCount()` and `getPluginInfo()` list the `.asi` files of the last load, each with 0 or the Windows error that
   kept it from loading. Each reload now also clears the old plugin copies in `%TEMP%\ViceHook`.
@@ -80,7 +80,7 @@ page, and Garage, the first mod made from the template.
 - **`examples/garage/`: Garage 1.1.0**, made from the template with only the public API.
   - Save the vehicle you are in by name: the whole car, every part it has. No limit.
   - The Garage page spawns (the copy is exactly the saved car), renames, deletes and marks a favourite. F11 spawns
-    the favourite (F5-F10 are the layers' keys).
+    the favourite (F1-F3 and F5-F10 are the layers' keys).
   - **Keep my last car:** the vehicle you last got out of comes back where you left it after a restart, once you are
     near it and the world around you has loaded; if it falls through a floor that hadn't loaded, it is put back.
     Once per game run: "Reload Lua mods" doesn't bring a second copy.

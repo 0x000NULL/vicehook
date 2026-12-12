@@ -459,7 +459,35 @@ uint64_t modelKey(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull,
 // Change model. SET_PLAYER_MODEL does nothing in 1.0.2.1 (it queues a request no code reads; docs/research/
 // player-model.md), so the player moves into a new ped of the model, as the game's own lead switch does:
 // _0x0AB768C90340657C is CHANGE_PLAYER_PED, and the game passes (GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE).
-Ped g_ownPed;  // the player's own character, parked while they are another model; none while they are themselves
+void park(Ped p, bool on);
+Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
+Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
+
+// Kept in the process environment too, which outlives a plugin reload (Insert): the new ViceMenu reads it back, so
+// Back to my own character still works after one.
+void rememberPeds() {
+    wchar_t v[80] = L"";
+    if (g_ownPed.valid())
+        swprintf(v, 80, L"%llx %llx %llx %llx", (unsigned long long)g_ownPed.a, (unsigned long long)g_ownPed.b,
+                 (unsigned long long)g_modelPed.a, (unsigned long long)g_modelPed.b);
+    SetEnvironmentVariableW(L"VICEMENU_CHANGED_MODEL", g_ownPed.valid() ? v : nullptr);
+}
+
+void recallPeds() {
+    wchar_t v[80];
+    unsigned long long n[4];
+    if (GetEnvironmentVariableW(L"VICEMENU_CHANGED_MODEL", v, 80) && swscanf(v, L"%llx %llx %llx %llx", &n[0], &n[1], &n[2], &n[3]) == 4)
+        g_ownPed = {n[0], n[1]}, g_modelPed = {n[2], n[3]};
+}
+
+// The game gave the player another ped since the change (a load, a respawn): nothing to undo, the own one is put back.
+bool forgetIfReplaced() {
+    if (!g_ownPed.valid() || sameEntity(me(), g_modelPed)) return false;
+    if (ENTITY::DOES_ENTITY_EXIST(g_ownPed)) park(g_ownPed, false);
+    g_ownPed = g_modelPed = Ped{};
+    rememberPeds();
+    return true;
+}
 
 bool switchTo(Ped p) {
     BOOL said = _UNNAMED::_0x0AB768C90340657C(PLAYER::GET_PLAYER_INDEX(), p, FALSE, TRUE, FALSE);
@@ -487,6 +515,7 @@ void park(Ped p, bool on) {
 
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    forgetIfReplaced();
     Ped cur = me();
     Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
     float h = ENTITY::GET_ENTITY_HEADING(cur);
@@ -502,13 +531,15 @@ bool changeModel(const SpawnModel& m) {
         return notifyf("The game would not let you be %s", m.name), false;
     }
     if (!g_ownPed.valid()) g_ownPed = cur;
-    else deletePed(cur);  // the last model's ped
+    else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
+    g_modelPed = e;
+    rememberPeds();
     notifyf("You are now %s", m.name);
     return true;
 }
 
 bool backToOwn() {
-    if (!g_ownPed.valid()) return notify("You are already your own character"), false;
+    if (!g_ownPed.valid() || forgetIfReplaced()) return notify("You are already your own character"), false;
     Ped own = g_ownPed, cur = me();
     if (!ENTITY::DOES_ENTITY_EXIST(own)) {
         g_ownPed = Ped{};
@@ -525,7 +556,8 @@ bool backToOwn() {
         return notify("The game would not switch you back"), false;
     }
     deletePed(cur);
-    g_ownPed = Ped{};
+    g_ownPed = g_modelPed = Ped{};
+    rememberPeds();
     notify("You are your own character again");
     return true;
 }
@@ -2792,8 +2824,10 @@ void selftestModelDeath() {
     snprintf(d, sizeof(d), "ped %016llx:%016llx model %016llx, own %016llx:%016llx", (unsigned long long)as.a,
              (unsigned long long)as.b, (unsigned long long)modelKey(as), (unsigned long long)own.a, (unsigned long long)own.b);
     check("model: changed to an ambient ped", changed && pm && modelKey(as) == pm->key, d);
+    if (!changed) return;  // never the own character: only the model's ped dies here
     logLine("selftest: picture model-changed");
     WAIT(3000);
+    bool god = S.god;
     S.god = false;  // so the death happens
     ENTITY::SET_ENTITY_INVINCIBLE(as, FALSE);
     ENTITY::SET_ENTITY_CAN_BE_DAMAGED(as, TRUE);
@@ -2814,6 +2848,7 @@ void selftestModelDeath() {
              (unsigned long long)modelKey(me()), (unsigned long long)ownKey, ENTITY::IS_ENTITY_DEAD(me()));
     check("model: own character again after dying as another model", sameEntity(me(), own) && modelKey(me()) == ownKey &&
               !ENTITY::IS_ENTITY_DEAD(me()), d);
+    S.god = god;
     logLine("selftest: picture model-back");
 }
 
@@ -3145,7 +3180,8 @@ void selftest() {
         check("a press made while an action runs doesn't run it again (#18)", runs == 1, d);
         g_stack = {0};
         g_open = false;
-        g_pages.resize(page);
+        g_rebuildAll = true;  // drops the test page, whatever was added after it
+        refreshPages();
         // ViceMenu.ini written by something else (#17): the toggle it flips is read again, and the garage is kept.
         bool was = S.enterSpawned;
         size_t carsBefore = g_garage.size();
@@ -3166,6 +3202,7 @@ void selftest() {
         check("ViceMenu.ini changed on disk is read again, the garage kept (#17)", wrote && S.enterSpawned != was &&
                   g_garage.size() == carsBefore, d);
         S.enterSpawned = was;
+        g_lastSaved.clear();  // written again from memory, whatever the step left in the file
         saveSettings(true);
         Vehicle car = myVehicle();
         if (car.valid()) {  // Change model wants the player on foot
@@ -3261,6 +3298,7 @@ void selftest() {
 
 void scriptMain() {
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
+    recallPeds();
     loadSettings();
     pickLanguage();
     build();

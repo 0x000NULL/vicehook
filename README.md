@@ -610,13 +610,15 @@ from `data/natives-1794606036.json`; the build runs it (the `nativedb_page` targ
 whenever the data or the script changes).
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
-in the world: it first drives the Garage Lua mod's own menu items (with `garage` in the file, only those), then reads
+in the world: it first drives the Garage Lua mod's own menu items (with `garage` in the file, only those; with `model`, only Change model and what dying as the
+other model does), then reads
 and writes the clock and position back, heals, teleports toward a point 300 m away,
 spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
 to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, saves a
 position and goes back to it, teleports to a landmark, moves and turns a prop, saves it as a set, deletes it and loads
 the set back, adds a performance part, sets a menu key and a hotkey, asks the update question, reads About, checks
-that a press made while an action runs doesn't run it again, changes the player's model and back, opens
+that a press made while an action runs doesn't run it again, reads ViceMenu.ini again after something else changed
+it (the garage kept), changes the player's model and back, opens
 the menu for a minute while it changes the paint and rims every 8 s, and logs
 PASS/FAIL lines to `ViceHook.log`.
 

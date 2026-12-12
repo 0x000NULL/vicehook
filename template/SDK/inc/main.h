@@ -148,6 +148,7 @@ VH_API int getPatterns(char* out, int cap);
 // Reloads every plugin, as Insert does: at the end of this tick, after the scripts ran. Any thread. The plugin that
 // asks is reloaded too: its script ends (its fiber is deleted) and its DllMain gets DLL_PROCESS_DETACH. Call it on a
 // user's request, never from DllMain or every time a script starts: that would reload every plugin over and over.
+// A request made while a reload is loading the plugins is dropped.
 VH_API void pluginsReload();
 // The .asi files of the last load, in the order they were tried, loaded or not.
 VH_API int getPluginCount();

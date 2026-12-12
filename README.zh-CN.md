@@ -16,6 +16,7 @@
 
 - [vicerpf](https://github.com/0x000NULL/vicerpf)：类似 OpenIV 的 GTA VI RPF9 归档工具：列出、提取、搜索、挂载、转换和重新打包。[项目页面](https://projects.ethanaldrich.net/vicerpf/)
 - [GTA VI 存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/)：在浏览器中编辑 GTA VI 故事模式存档，无需安装。
+- [GTA VI 原生函数](https://projects.ethanaldrich.net/vicehook/natives.html)：全部 6,829 个，可按名称或哈希搜索（英文）。
 - 格式解析（英文）：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（GTA VI 的原生函数和脚本虚拟机）、[RPF9 归档](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html)、[存档文件](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
 
 一个用于在 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA) 下运行的 GTA VI 故事模式的脚本钩子（script hook）、`.asi`
@@ -108,7 +109,7 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 主页面上的 **按键**（自 0.7.0 起）列出每个菜单键及其两个按键。选择一项，然后按新键：立即生效，并写入
 `ViceMenu.ini`。Esc 取消；Delete 清除第二个按键。已经是其他菜单键或快捷键的按键会被拒绝并说明原因，页面会等待
-另一个键。Esc、`` ` ``（控制台）、Insert（插件重载）、鼠标、Shift、Ctrl、Alt、Windows 键和菜单键、锁定键、Pause 和 Print Screen 不能绑定。**将菜单按键恢复
+另一个键。Esc、`` ` ``（控制台）、Insert（插件重载）、鼠标、Shift、Ctrl、Alt、Windows 键、上下文菜单键（Apps 键）、锁定键、Pause 和 Print Screen 不能绑定。**将菜单按键恢复
 为默认** 会恢复默认按键。手柄按键不可更改。
 
 ### 快捷键
@@ -353,7 +354,9 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   把游戏脚本自身的原生函数调用（含参数和结果）记录到 `ViceTrace.log`，`untrace` 停止。这是弄清一个未命名原生函数
   作用的最快方法。
 - [Hot reload](README.md#hot-reload)：**Insert**（或控制台中的 `reload`）卸载并重新加载所有插件。插件从
-  `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。
+  `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。插件也可以用
+  `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
+  `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
 - [Writing plugins](README.md#writing-plugins)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库

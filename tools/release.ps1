@@ -56,6 +56,9 @@ foreach ($mod in 'template-lua', 'examples/garage') {
     Push-Location $mod
     try { Run $lua tools/test.lua } finally { Pop-Location }
 }
+# Garage goes on the release page too, as the zip install.bat -Mod takes (its tests ran just above).
+& examples/garage/tools/package.ps1 -Lua $lua -SkipTests
+$garageZip = (Get-ChildItem examples/garage/dist/*.zip | Sort-Object LastWriteTime | Select-Object -Last 1).FullName
 
 if (Test-Path stage) { Remove-Item stage -Recurse -Force }
 Run cmake --install build --config Release --prefix stage
@@ -69,7 +72,7 @@ if ($Publish) {
     Run git tag -a "v$Version" -m "ViceHook $Version"
     Run git push origin HEAD
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
-    Run gh release create "v$Version" $zip "$zip.sha256" --title "ViceHook $Version" --notes-file $notes
+    Run gh release create "v$Version" $zip "$zip.sha256" $garageZip --title "ViceHook $Version" --notes-file $notes
 
     # Each template goes to its own GitHub template repo as one commit per release. ViceHook keeps the originals:
     # change them here, never in those repos.
