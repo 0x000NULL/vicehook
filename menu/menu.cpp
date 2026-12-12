@@ -456,6 +456,80 @@ int giveGroups(size_t from, size_t to) {
 // The 64-bit model key (the natives header's GET_ENTITY_MODEL is typed 32-bit).
 uint64_t modelKey(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }
 
+// Change model. SET_PLAYER_MODEL does nothing in 1.0.2.1 (it queues a request no code reads; docs/research/
+// player-model.md), so the player moves into a new ped of the model, as the game's own lead switch does:
+// _0x0AB768C90340657C is CHANGE_PLAYER_PED, and the game passes (GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE).
+Ped g_ownPed;  // the player's own character, parked while they are another model; none while they are themselves
+
+bool switchTo(Ped p) {
+    BOOL said = _UNNAMED::_0x0AB768C90340657C(PLAYER::GET_PLAYER_INDEX(), p, FALSE, TRUE, FALSE);
+    for (int i = 0; i < 10 && !sameEntity(me(), p); i++) WAIT(0);
+    if (!sameEntity(me(), p)) {
+        char l[96];
+        snprintf(l, sizeof(l), "ViceMenu: CHANGE_PLAYER_PED returned %d and the player ped did not change", said);
+        logLine(l);
+        return false;
+    }
+    return true;
+}
+
+void deletePed(Ped p) {
+    if (ENTITY::DOES_ENTITY_EXIST(p)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+}
+
+// Parked: hidden, not solid, held where it is, unhurt.
+void park(Ped p, bool on) {
+    ENTITY::SET_ENTITY_VISIBLE(p, !on);
+    ENTITY::SET_ENTITY_COLLISION(p, !on, !on, FALSE);
+    ENTITY::FREEZE_ENTITY_POSITION(p, on);
+    ENTITY::SET_ENTITY_INVINCIBLE(p, on);
+}
+
+bool changeModel(const SpawnModel& m) {
+    if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    Ped cur = me();
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
+    float h = ENTITY::GET_ENTITY_HEADING(cur);
+    park(cur, true);  // out of the new ped's way
+    Ped e{};
+    if (!spawnPed(m.key, at, h, &e)) {
+        park(cur, false);
+        return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
+    }
+    if (!switchTo(e)) {
+        deletePed(e);
+        park(cur, false);
+        return notifyf("The game would not let you be %s", m.name), false;
+    }
+    if (!g_ownPed.valid()) g_ownPed = cur;
+    else deletePed(cur);  // the last model's ped
+    notifyf("You are now %s", m.name);
+    return true;
+}
+
+bool backToOwn() {
+    if (!g_ownPed.valid()) return notify("You are already your own character"), false;
+    Ped own = g_ownPed, cur = me();
+    if (!ENTITY::DOES_ENTITY_EXIST(own)) {
+        g_ownPed = Ped{};
+        return notify("Your own character is gone: load a save"), false;
+    }
+    if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
+    ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
+    park(cur, true);
+    park(own, false);
+    if (!switchTo(own)) {
+        park(own, true);
+        park(cur, false);
+        return notify("The game would not switch you back"), false;
+    }
+    deletePed(cur);
+    g_ownPed = Ped{};
+    notify("You are your own character again");
+    return true;
+}
+
 void saveVehicle() {
     Vehicle v = myVehicle();
     if (!v.valid()) return notify("Get in a vehicle first");
@@ -818,6 +892,27 @@ int shelfPage(const SpawnShelf& s, int kind) {
     return addPage(std::move(shelf));
 }
 
+// Change model: the Peds shelf again, each model one to become. No hotkey ids and no favourites: the Spawn items have those.
+int modelPage() {
+    Page shelf{tr("Change model"), {
+        info("Save first: missions expect your own character"),
+        action("Back to my own character", [] { backToOwn(); }),
+    }};
+    for (int g = 0; g < kPeds.count; g++) {
+        Page group{kPeds.groups[g].title, {}};
+        for (int i = 0; i < kPeds.groups[g].count; i++) {
+            const SpawnModel* m = &kPeds.groups[g].models[i];
+            Item it;
+            it.label = m->name;
+            it.id = "";
+            it.action = [m] { changeModel(*m); };
+            group.items.push_back(std::move(it));
+        }
+        shelf.items.push_back(link(kPeds.groups[g].title, addPage(std::move(group))));
+    }
+    return addPage(std::move(shelf));
+}
+
 // ---------------------------------------------------------------------------
 // Saved positions, the prop editor and its sets, performance parts (0.8.0)
 // ---------------------------------------------------------------------------
@@ -850,6 +945,7 @@ std::string g_nameTitle;  // NAME_LUA: the title a mod gave (vh.ask_text)
 Vector3 g_namePos;
 float g_nameHeading;
 int g_propShelf;  // Spawn > Props
+int g_modelShelf;  // Player > Change model
 
 void startNaming(int what, const std::string& start) {
     g_nameFor = what;
@@ -1504,6 +1600,7 @@ void build() {
         toggle("Super jump", &S.superJump),
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
+        link("Change model", g_modelShelf = modelPage()),
         action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
         action("Add cash (story cheat, +$250,000)", [] {
             int64_t before = cashBalance();
@@ -2138,8 +2235,11 @@ void handleInput() {
         else if (it.flag) {
             *it.flag = !*it.flag;
             if (it.onToggle) it.onToggle(*it.flag);
-        } else if (it.action) it.action();
-        else if (it.value && it.onChoice) it.onChoice(*it.value);
+        } else if (it.action) {
+            it.action();
+            // Presses made while it ran (a long one hides the menu and frees the pad) don't count: they re-ran it (#18).
+            for (auto& p : g_pressed) InterlockedExchange(&p, 0);
+        } else if (it.value && it.onChoice) it.onChoice(*it.value);
     }
     if (take(K_BACK)) {
         if (g_stack.size() > 1) g_stack.pop_back();
@@ -2854,23 +2954,23 @@ void selftest() {
         snprintf(d, sizeof(d), "second Up key %s, ini %s up2=I", vkName(g_bind.key[K_UP][1]).c_str(),
                  disk.find("up2=I\n") != std::string::npos ? "has" : "lacks");
         check("keys page: a key set in game is written to the ini", g_bind.key[K_UP][1] == 'I' && disk.find("up2=I\n") != std::string::npos, d);
-        // Hotkey: F5 for God mode, pressed with the menu closed.
+        // Hotkey: F13 for God mode (no layer uses it), pressed with the menu closed.
         g_capture = {true, K_NONE, 0, "God mode", "God mode"};
-        captureKey(VK_F5);
+        captureKey(VK_F13);
         g_capture = {true, K_NONE, 0, "Repair and clean", "Repair and clean"};
-        captureKey(VK_F5);  // refused: already God mode's
+        captureKey(VK_F13);  // refused: already God mode's
         bool refused = g_capture.active && !g_bind.hotkeyFor("Repair and clean");
         g_capture.active = false;
         g_open = false;
         S.god = false;
-        g_hotPressed.push_back(VK_F5);
+        g_hotPressed.push_back(VK_F13);
         handleInput();
         saveSettings(true);
         disk = iniOnDisk();
-        snprintf(d, sizeof(d), "god %d after F5, F5 refused for a second item %d, ini %s F5=God mode", S.god, refused,
-                 disk.find("F5=God mode\n") != std::string::npos ? "has" : "lacks");
-        check("hotkey: F5 turns God mode on with the menu closed, saved, a taken key refused",
-              S.god && refused && disk.find("F5=God mode\n") != std::string::npos, d);
+        snprintf(d, sizeof(d), "god %d after F13, F13 refused for a second item %d, ini %s F13=God mode", S.god, refused,
+                 disk.find("F13=God mode\n") != std::string::npos ? "has" : "lacks");
+        check("hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused",
+              S.god && refused && disk.find("F13=God mode\n") != std::string::npos, d);
         // The update question: shown at the first open when unanswered, answered No, then not shown again.
         g_updateAnswer = -1;
         g_asked = false;
@@ -2937,6 +3037,51 @@ void selftest() {
         refreshPages();
         saveSettings(true);
     }
+    // 0.9.0: a press made while an action runs doesn't run it again (#18); Change model there and back.
+    {
+        int runs = 0;
+        int page = addPage({"selftest", {}});
+        g_cursor.resize(g_pages.size(), 0);
+        Item once;
+        once.label = once.id = "selftest action";
+        once.action = [&runs] { runs++, InterlockedIncrement(&g_pressed[K_SELECT]); };  // pressed again while it runs
+        g_pages[page].items.push_back(once);
+        g_open = true;
+        g_stack = {0, page};
+        InterlockedIncrement(&g_pressed[K_SELECT]);
+        handleInput();
+        handleInput();
+        snprintf(d, sizeof(d), "ran %d time(s)", runs);
+        check("a press made while an action runs doesn't run it again (#18)", runs == 1, d);
+        g_stack = {0};
+        g_open = false;
+        g_pages.resize(page);
+        Vehicle car = myVehicle();
+        if (car.valid()) {  // Change model wants the player on foot
+            TASK::TASK_LEAVE_VEHICLE(me(), car, 16, Entity{}, 0, 0);
+            for (int i = 0; i < 40 && myVehicle().valid(); i++) WAIT(100);
+            if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(500);
+            if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(-3.f, 0, 0))), WAIT(500);
+        }
+        Ped own = me();
+        uint64_t ownKey = modelKey(own);
+        const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        bool changed = pm && changeModel(*pm);
+        Ped as = me();
+        snprintf(d, sizeof(d), "on foot %d, ped %016llx:%016llx model %016llx (want %016llx), own %016llx parked %d", !car.valid() ||
+                 !myVehicle().valid(), (unsigned long long)as.a, (unsigned long long)as.b, (unsigned long long)modelKey(as),
+                 (unsigned long long)(pm ? pm->key : 0), (unsigned long long)ownKey, sameEntity(g_ownPed, own));
+        check("change model: the player is a new ped of the chosen model", changed && !sameEntity(as, own) && pm &&
+                  modelKey(as) == pm->key && sameEntity(g_ownPed, own), d);
+        for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) tickHeld();  // for a picture
+        bool returned = backToOwn();
+        WAIT(100);
+        snprintf(d, sizeof(d), "own again %d, model %016llx (own %016llx), the model's ped gone %d", sameEntity(me(), own),
+                 (unsigned long long)modelKey(me()), (unsigned long long)ownKey, !ENTITY::DOES_ENTITY_EXIST(as));
+        check("change model: back to the player's own character", returned && sameEntity(me(), own) && modelKey(me()) == ownKey &&
+                  !ENTITY::DOES_ENTITY_EXIST(as), d);
+        if (car.valid() && ENTITY::DOES_ENTITY_EXIST(car)) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(500);  // painted below
+    }
     g_open = true;
     g_stack = {0, PLAYER_P};
     logLine("selftest: menu open on the Player page for 60 s; paint 1 and the rims change every 8 s");
@@ -2972,6 +3117,7 @@ void selftest() {
         {"landmarks", {0, TELEPORT_P, LANDMARKS_P}, nullptr},
         {"prop editor", {0, SPAWN_P, PROPS_P}, nullptr},
         {"performance parts", {0, VEHICLE_P, PERF_P}, nullptr},
+        {"change model", {0, PLAYER_P, g_modelShelf}, nullptr},
         {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
     };
     int lang = g_langChoice;
