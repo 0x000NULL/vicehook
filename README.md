@@ -153,7 +153,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   stops at $20,000). **Change model** (since 0.9.0): the Peds groups of Spawn → Peds; pick a model and you are that
   model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
   you changed, hidden, not solid, frozen and unhurt; changing again deletes the last model's ped. Save first: missions
-  expect your own character. Not tried in game yet.
+  expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
+  as the model shows "Wasted" and respawns you as the same model, and Back still works after.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
@@ -326,6 +327,15 @@ Garage's exact copy, F11, "Keep my last car" across a real game restart and from
 no second copy of the last car), all PASS under both. Offline, `luatest.exe` drives the plugin with a stand-in game,
 and the template's and Garage's tests run against `fake-game.lua`. The Lua template's own mod (its F12 hello) was not
 run in game.
+
+The rest of 0.9.0 was run in game on 2026-12-12 under VIctory and larp, with the screen locked: ViceMenu's full
+self-test again, now with Change model there and back (each layer's save plays a different lead), the #18 check (a
+press made while an action runs doesn't run it again) and ViceMenu.ini written by something else being read again with
+the garage kept, all PASS under both. Under VIctory a second run changed the model, let the model die (Wasted, then a
+respawn still as the model, alive again within 10 s) and went back to the own character: PASS. The checks that did not
+pass were known ones: the cash cheat (the carried cash was already at its $20,000 cap), Copy for bug report (an empty
+clipboard, likely the locked session; it passed on 2026-12-11), and under VIctory the saved position, which came back
+1.1 m above where it was saved in a car that had just been spawned (the check allows 1 m).
 
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the

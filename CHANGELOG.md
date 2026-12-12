@@ -13,7 +13,8 @@ page, and Garage, the first mod made from the template.
     script calls it (its one script call is in a library wrapper nothing calls). So ViceMenu does what the game's own
     lead switch does: it spawns a ped of the model and switches the player into it with `CHANGE_PLAYER_PED`
     (`_0x0AB768C90340657C`, called by the game as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`).
-  - Not yet tried in game.
+  - Run in game 2026-12-12 under VIctory and larp, with either lead. Dying as the model shows "Wasted" and respawns
+    the player as the same model; Back to my own character still works after.
 - **Fixed: #18, unarmed kept switching weapons** after "Give every weapon" (reported against 0.6.1 under VODKA by
   afkarxyz). Actions run on the script fiber, so a long one (117 gives) hides the menu and frees the pad, yet presses
   made meanwhile were still counted and ran the action again. Presses made while an action runs no longer count. The
@@ -103,6 +104,10 @@ page, and Garage, the first mod made from the template.
   - In game (2026-12-11, VIctory and larp): ViceMenu's self-test has a Garage section that drives Garage's own menu
     items. Part read-back, every look, a trim changed by remove + add, Garage's exact copy, F11, keep my last car
     across a real game restart and from far away, and the reload case: all PASS on both layers.
+  - In game (2026-12-12, VIctory and larp, screen locked): the full self-test again, with Change model there and back,
+    #18 and the live ViceMenu.ini read, all PASS; a "model" run (in `ViceMenu.selftest`) under VIctory: change, die as
+    the model, go back, PASS. Known non-passes: the cash cheat at the $20,000 cap, Copy for bug report (an empty
+    clipboard, likely the locked session), and under VIctory the saved position 1.1 m off in a just-spawned car.
 
 ## 0.8.0 (released in 0.9.0, 2026-12-12)
 

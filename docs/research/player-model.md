@@ -1,8 +1,8 @@
 # Changing the player model
 
 Status (2026-12-12): **ViceMenu 0.9.0 has Player → Change model, built on `CHANGE_PLAYER_PED`**
-(`_0x0AB768C90340657C`). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. The in-game
-result is under "In game" below (added after the in-game test). Addresses are RVAs in the Xbox Series build 1.0.2.1
+(`_0x0AB768C90340657C`). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
+in game on 2026-12-12 under VIctory and larp (see "In game"). Addresses are RVAs in the Xbox Series build 1.0.2.1
 (`game_scarlett_master.exe`, PE timestamp `1794606036`), image-relative.
 
 ## What the player sees
@@ -91,7 +91,17 @@ ViceMenu's self-test has two checks for it: it gets the player out of a vehicle,
 
 ## In game
 
-Not run yet.
+Run on 2026-12-12 (ViceHook 0.9.0) under VIctory and larp, screen locked, on test saves. Logs and pictures:
+`H:\GTA6\save-backups\tests-20261212\vh090-final`.
+
+- The switch is immediate: `PLAYER_PED_ID()` is the new ped as soon as `CHANGE_PLAYER_PED` returns. Under VIctory the
+  own character was `player_story000_00` (`0x6B13B6B43F959856`), under larp the other lead (`0xFBF1DAE41545B75D`):
+  both went to `a_f_m_aa_corporate_formal_mixed_high_00` (`0x05FE32FB3876D61D`) and back, the own character parked
+  meanwhile and the model's ped deleted after.
+- Dying as the model: "Wasted", a fade, then a respawn by the water still as the model. The player ped is the same
+  handle, dead for about 8 s and alive again by 10 s. The parked own character stays where it was. Back to my own
+  character then works as usual.
+- Not tried: a mission start, a cutscene, or a save while changed. The page still says to save first.
 
 ## The ped list
 
@@ -109,6 +119,6 @@ the scans above answered that.
 ## Open questions
 
 1. What `CHANGE_PLAYER_PED`'s first two bools mean.
-2. What happens on death, a mission start, a cutscene, or a save while changed, and whether such a save still loads. The
-   page warns to save first.
+2. What happens on a mission start, a cutscene, or a save while changed, and whether such a save still loads. The page
+   warns to save first. (Death is answered under "In game".)
 3. Whether the parked character survives the player going far away from it.
