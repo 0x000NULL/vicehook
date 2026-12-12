@@ -9,7 +9,7 @@ Lua mods, a mod template, and Garage, the first mod made from it.
     loads them all again without a restart.
   - **What a mod can do:** call natives by their natives.h name (only those), add pages and items, bind hotkeys, run
     code each frame, read and write files in its own folder, spawn vehicles, peds and objects, look up models, and
-    read or put vehicle parts.
+    read, put on and take off vehicle parts.
   - **The full API** is in `docs/lua-api.md`.
 - **Sandbox.**
   - A mod has no `io`, no `os.execute`, `package`, `require` or `debug`, and no bytecode `load`.
@@ -26,21 +26,38 @@ Lua mods, a mod template, and Garage, the first mod made from it.
   - `tools/fake-game.lua`, the whole API without the game, for tests with stock Lua;
   - a test runner;
   - `tools/package.ps1`, which makes a zip the installer takes.
-- **`examples/garage/`: Garage 1.0.0**, made from the template with only the public API.
-  - Save the vehicle you are in by name (its model and parts), with no limit.
-  - The Garage page spawns, renames, deletes and marks a favourite. F9 spawns the favourite.
-  - **Keep my last car:** the vehicle you last got out of comes back where you left it after a restart.
+- **Vehicle parts, read back.** Every look in this game is a part: paint and tint, rims, neon, body parts and trim,
+  stripes, performance parts. ViceHook now reads the whole list a vehicle has, factory and shop parts included, and
+  can put any part on or take it off (docs/research/vehicle-parts.md).
+  - SDK: `getVehicleParts`, `addVehiclePart`, `removeVehiclePart` (sdk/inc/main.h). They are found through the
+    add/remove-a-part natives' own code, so no address of this build is written in; the self-test checks that
+    against the exe.
+  - The parts a preset stands for (a paint's layers, a neon kit's lights, a trim's panels), which the game's add and
+    remove natives refuse, are taken too.
+  - Lua: `vh.vehicle_parts` returns the whole list (and whether it is), `vh.remove_part`, and `vh.session()`, a number
+    for this run of the game.
+- **`examples/garage/`: Garage 1.1.0**, made from the template with only the public API.
+  - Save the vehicle you are in by name: the whole car, every part it has. No limit.
+  - The Garage page spawns (the copy is exactly the saved car), renames, deletes and marks a favourite. F11 spawns
+    the favourite (F5-F10 are the layers' keys).
+  - **Keep my last car:** the vehicle you last got out of comes back where you left it after a restart, once you are
+    near it and the world around you has loaded; if it falls through a floor that hadn't loaded, it is put back.
+    Once per game run: "Reload Lua mods" doesn't bring a second copy.
   - A missing model is skipped with a message and kept.
-  - The save file has a version, and older formats load.
-  - What it can't save (colours it didn't set, extras, liveries) is in `docs/research/garage.md`, with the reason.
+  - The save file has a version (3), and older formats load.
 - **Installer:** `install.bat -Mod <zip>` installs a Lua mod zip into every mods folder. Files the mod saved are kept.
 - **ViceMenu:** parts put on through the Performance page are now remembered for the vehicle, as Looks are. This is
   what `vh.vehicle_parts` returns.
 - **ViceMenu.ini:** unchanged. 0.6 to 0.8 files work as they are.
+- **Template:** its hotkey is F12 (F8 is a VIctory and a larp key).
 - **Tests:**
   - `luatest` covers the plugin without the game: load, reload, a failing mod turned off alone, the sandbox and the
     limits.
   - The template's and Garage's own tests run in CI with the built `lua.exe`.
+  - `selftest <exe>` checks the vehicle-part code is found in the 1.0.2.1 exe.
+  - In game (2026-12-11, VIctory and larp): ViceMenu's self-test has a Garage section that drives Garage's own menu
+    items. Part read-back, every look, a trim changed by remove + add, Garage's exact copy, F11, keep my last car
+    across a real game restart and from far away, and the reload case: all PASS on both layers.
 
 ## 0.8.0 (unreleased)
 

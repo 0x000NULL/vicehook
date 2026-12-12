@@ -1,13 +1,14 @@
-# Garage (examples/garage): which natives it uses, and what is left out
+# Garage (examples/garage): which natives it uses, and what it saves
 
-Garage 1.0.0 is the example Lua mod. It uses only the public Lua API (docs/lua-api.md) and natives that are in
-`sdk/inc/natives.h` (NATIVES). This note lists:
+Garage is the example Lua mod. It uses only the public Lua API (docs/lua-api.md) and natives that are in
+`sdk/inc/natives.h` (NATIVES). This note lists each native it calls, with its line in natives.h and how well it was
+checked, and what it saves.
 
-- each native it calls, with its line in natives.h and how well that native was checked;
-- the parts of "save the vehicle" that need a native NATIVES does not have. Those parts are left out.
-
-Written 2026-12-11. Garage was tested offline against `tools/fake-game.lua` (16 tests). It has not been run in the
-game yet.
+Garage 1.0.0 (2026-12-11, first version of this note) could save only the parts set through ViceMenu: no native reads
+a part back. Garage 1.1.0 saves the whole car, through ViceHook 0.9.0's part list (docs/research/vehicle-parts.md:
+read from the vehicle's part component, found through the add-a-part native's code). Tested in game under VIctory and
+larp the same day: ViceMenu's self-test drives Garage's menu items (logs and pictures in
+`H:\GTA6\save-backups\tests-20261211\vh090-garage`).
 
 ## Natives and API functions Garage uses
 
@@ -22,34 +23,32 @@ game yet.
 | Put the player in the spawned car | `PED::SET_PED_INTO_VEHICLE` | 3775 | corroborated; ViceMenu's "Put me in spawned vehicles" uses it (menu.cpp:374) |
 | The model | `vh.model_key`: `GET_ENTITY_MODEL`, read as a 64-bit key | 1006 | corroborated; ViceMenu's garage uses it since 0.6 |
 | Spawn | `vh.spawn_vehicle`: the SDK's `spawnVehicle` | (SDK, not a native) | in game since 0.3 |
-| Parts | `vh.vehicle_parts` / `vh.add_part`: `_0xF8D9720AB9633C40` | 13674 | unnamed; in game since 0.6 (Looks), 0.8 (Performance) |
+| Parts | `vh.vehicle_parts` / `vh.add_part` / `vh.remove_part`: the part list and the add/remove natives' code (`_0xF8D9720AB9633C40`, `_0xBAF45734DD937C4E`) | 13674, 12220 | unnamed; read and checked in game 2026-12-11 (docs/research/vehicle-parts.md) |
+| Bring the last car back once per game run | `vh.session()` | (API) | the game process's start time |
+| The world around the player has loaded | `ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY` | 1042 | in game since 0.6 (ViceMenu's waypoint teleport) |
+| Put a fallen last car back and hold it | `ENTITY::SET_ENTITY_COORDS`, `SET_ENTITY_HEADING`, `FREEZE_ENTITY_POSITION` | 1150, 1158, 974 | ViceMenu uses each since 0.2; in game for this 2026-12-11 |
 
-## Left out, with the reason
+## What it saves, and what not
 
-1. **Reading colours the vehicle already had.**
-   - `VEHICLE::GET_VEHICLE_COLOURS` (natives.h:7066, inferred-medium) takes two out-pointers (`Any`), and the Lua API
-     passes no pointers.
-   - The larger gap: NATIVES has no `SET_VEHICLE_COLOURS`, so a colour that was read could not be put back.
-   - In this game, paint is a look part: adding a paint part replaced the paint in game (menu.cpp:419-420). So Garage
-     saves colours as the paint parts set through ViceMenu's Looks page or `vh.add_part`.
-   - Still unknown: whether a vehicle's factory colours can be read as part ids.
-2. **Parts the vehicle came with, or that were set outside ViceMenu** (the game's own shops).
-   - There is no native that reads a part back: `_0x5F92584040AFFA8B(vehicle, slot)` (natives.h:10272) answered -1
-     for every slot tried in game (menu.cpp:421).
-   - So `vh.vehicle_parts` only knows the parts set while ViceMenu ran, on the last vehicle they were set on.
-   - Garage saves those. A vehicle saved without them comes back with its model's own parts.
-3. **Extras, liveries and neon.**
-   - `VEHICLE::IS_VEHICLE_EXTRA_TURNED_ON` (natives.h:7126) reads an extra, but NATIVES has no `SET_VEHICLE_EXTRA`.
-   - It has no livery native, and no neon setter: `SUPPRESS_NEONS_ON_VEHICLE` (natives.h:7402) only hides them.
-   - `SET_VEHICLE_MOD_KIT` (natives.h:7360) exists with no `SET_VEHICLE_MOD`.
-   - None of these can be saved and put back.
-4. **Damage, dirt and fuel:** not asked for, and not saved.
+- **Saved:** every part the car has: paint and window tint (as their layers), rims, neon (as its lights), body parts
+  and trim, stripes, performance parts; the factory ones, the ones from the game's shops and the ones set through
+  ViceMenu. The copy is made exactly the saved car: the model's own parts it didn't have come off first
+  (`vh.remove_part`), then each saved part goes on (`vh.add_part`). In game a copy matched its car part for part
+  (157-165 parts), also across trims (a convertible made a hardtop).
+- **Not saved:** damage, dirt and fuel (not asked for).
+- **Garage 1.0.0 files:** their part lists are only the ViceMenu ones (no `=` mark); those are added to the model's own
+  parts, nothing is taken off.
 
-## Unknown until it runs in game
+## Found in game (2026-12-11)
 
-- **Whether "Keep my last car" puts the vehicle on the ground.** It spawns the car at the saved position with
-  `spawnVehicle`, 5 s after the player is there. If the ground has not loaded there yet, the car could drop through.
-- **Reload Lua mods:** "Keep my last car" also brings the car back on a reload, because the mod starts again. If the
-  first copy is still there, there are two.
-- **The F9 default.** Nothing in ViceMenu uses F9. The game's own use of F9 is not checked: ViceMenu does not keep the
-  key from the game.
+- **"Keep my last car" put down too early fell through.** Under larp a last car left on a parking deck, brought back
+  when the ground around the player had loaded, fell 7.5 m to the deck below. Now it is watched for 10 s and put back
+  and held 2 s if it drops more than 2 m (up to 5 times): in game it fell 3 m once, was put back, and stayed.
+  Waiting for the ground under the car instead did not work: with `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` asked from
+  just above the car, the car came back elsewhere, so the native seems to give the top surface (the roof), not the
+  one under the height asked from. Not checked further.
+- **A second copy on "Reload Lua mods".** Fixed with `vh.session()`: the last car comes back once per game run.
+- **F9 is the layers' key** (VIctory: frame capture; larp: its performance panel). F5-F10 are all taken by one layer
+  or the other. Garage uses F11 now.
+- Where the larp test save puts the player (on top of a tall building), any vehicle spawned falls through the floors,
+  Garage's or not. Garage can't help that.

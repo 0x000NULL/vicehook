@@ -390,14 +390,25 @@ int vhFindModel(lua_State* L) {
     return 2;
 }
 int vhVehicleParts(lua_State* L) {
-    auto ids = gameOf(L).parts(checkEntity(L, 1));
+    bool full = false;
+    auto ids = gameOf(L).parts(checkEntity(L, 1), &full);
     lua_createtable(L, static_cast<int>(ids.size()), 0);
     for (size_t i = 0; i < ids.size(); i++) lua_pushinteger(L, ids[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
-    return 1;
+    lua_pushboolean(L, full);
+    return 2;
 }
 int vhAddPart(lua_State* L) {
     Entity v = checkEntity(L, 1);
     lua_pushboolean(L, gameOf(L).addPart(v, static_cast<uint32_t>(luaL_checkinteger(L, 2))));
+    return 1;
+}
+int vhRemovePart(lua_State* L) {
+    Entity v = checkEntity(L, 1);
+    lua_pushboolean(L, gameOf(L).removePart(v, static_cast<uint32_t>(luaL_checkinteger(L, 2))));
+    return 1;
+}
+int vhSession(lua_State* L) {
+    lua_pushinteger(L, static_cast<lua_Integer>(gameOf(L).session()));
     return 1;
 }
 
@@ -480,7 +491,8 @@ void openApi(lua_State* L, Mod& m) {
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
-        {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {nullptr, nullptr}};
+        {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
+        {"session", vhSession},       {nullptr, nullptr}};
     luaL_newlib(L, vh);
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");

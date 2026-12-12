@@ -238,6 +238,30 @@ int wmain(int argc, wchar_t** argv) {
         char pats[256];
         getPatterns(pats, sizeof(pats));
         expect(strcmp(pats, "6 of 6 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
+        {
+            VehPartsCode d{};
+            const char* why = "";
+            bool ok = vehPartsDecode(static_cast<uint8_t*>(nativeHandler(0xF8D9720AB9633C40ull)),
+                                     static_cast<uint8_t*>(nativeHandler(0xBAF45734DD937C4Eull)), &d, &why);
+            auto at = [](uint8_t* p) { return static_cast<unsigned long long>(p - g_base); };
+            char what[256];
+            snprintf(what, sizeof(what),
+                     "vehicle parts decoded (%s): lock +0x%llX lookup +0x%llX id +0x%X comp +0x%llX catalogue +0x%llX "
+                     "base +0x%llX apply +0x%llX list +0x%X/+0x%X waiting +0x%X/+0x%X",
+                     why, at(d.lock), at(d.lookup), d.objId, at(d.comp), at(d.catalogue), at(d.recordBase), at(d.apply),
+                     d.count, d.list, d.pendingAdd, d.pendingRemove);
+            printf("  %s\n", what);
+            expect(ok && at(d.lock) == 0xAAD44E0 && at(d.lockFn) == 0x4B40 && at(d.unlockFn) == 0x4D9DAB0 &&
+                       at(d.lookup) == 0xD35050 && d.objId == 0x9C && at(d.comp) == 0x4E68150 &&
+                       at(d.catalogue) == 0xAB83EB8 && at(d.apply) == 0x3D1E560 && d.count == 0x304 &&
+                       d.list == 0x308 && d.pendingAdd == 0x288 && d.pendingRemove == 0x290 && at(d.remove) == 0x3D1E200,
+                   what);
+            const char* none = "";
+            expect(!vehPartsDecode(static_cast<uint8_t*>(nativeHandler(0xF9F5FD94F97BC258ull)),
+                                   static_cast<uint8_t*>(nativeHandler(0xBAF45734DD937C4Eull)), &d, &none) && *none,
+                   "vehicle parts: another native's handler is refused, with the reason");
+        }
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].
         const uint8_t heap[] = {0x49, 0x8B, 0x8E, 0x70, 0x14, 0, 0}, count[] = {0x48, 0xFF, 0x86, 0x78, 0x39, 0, 0};

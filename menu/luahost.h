@@ -27,8 +27,11 @@ struct Game {
     virtual bool spawn(ModelKind kind, uint64_t model, Vector3 at, float heading, Entity* out) = 0;
     virtual bool modelInfo(uint64_t key, std::string* name, ModelKind* kind) = 0;
     virtual bool findModel(const std::string& name, uint64_t* key, ModelKind* kind) = 0;
-    virtual std::vector<uint32_t> parts(Entity vehicle) = 0;  // part ids set through ViceMenu on it
+    // The vehicle's part ids. FULL: every part it has, read from the game; else only those set through ViceMenu.
+    virtual std::vector<uint32_t> parts(Entity vehicle, bool* full) = 0;
     virtual bool addPart(Entity vehicle, uint32_t id) = 0;
+    virtual bool removePart(Entity vehicle, uint32_t id) = 0;
+    virtual uint64_t session() = 0;  // the same for one run of the game, across mod reloads
     virtual uint64_t ticks() = 0;    // milliseconds
     virtual uint32_t version() = 0;  // ViceHook's, 0xMMmmpp
 };

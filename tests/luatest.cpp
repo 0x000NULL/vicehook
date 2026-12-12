@@ -49,8 +49,10 @@ struct FakeGame : lh::Game {
         *key = 0xABCDEF0123ull, *kind = lh::VEHICLE;
         return true;
     }
-    std::vector<uint32_t> parts(Entity) override { return {11, 22}; }
+    std::vector<uint32_t> parts(Entity, bool* full) override { return *full = true, std::vector<uint32_t>{11, 22}; }
     bool addPart(Entity, uint32_t id) override { return id == 33; }
+    bool removePart(Entity, uint32_t id) override { return id == 11; }
+    uint64_t session() override { return 0x1234567890ull; }
     uint64_t ticks() override { return now; }
     uint32_t version() override { return 0x000900; }
 
@@ -112,9 +114,11 @@ page:action("Spawn", function()
   local key = vh.find_model("Test car")
   local car = vh.spawn_vehicle(key, {x = 1, y = 2, z = 3}, 0.5)
   local name, kind = vh.model_name(key)
-  local parts = vh.vehicle_parts(car)
+  local parts, full = vh.vehicle_parts(car)
   vh.notify(string.format("spawned %s %s %d parts %s %s", name, kind, #parts, tostring(vh.add_part(car, 33)),
     tostring(vh.spawn_vehicle(5, {x = 0, y = 0, z = 0}))))
+  vh.notify(string.format("full %s removed %s %s session %X", tostring(full), tostring(vh.remove_part(car, 11)),
+    tostring(vh.remove_part(car, 12)), vh.session()))
 end)
 page:action("Ask", function() vh.ask_text("Name it", "start", function(t) vh.notify("named " .. t) end) end)
 page:action("Open", function() sub:open() vh.back() end)
@@ -240,6 +244,8 @@ vh.notify("sandbox " .. table.concat(r, " "))
               g.calls[2].second.size() == 3 && g.calls[2].second[2] == 0x3FC00000ull);
     h.select(gen, 0, 0, 8);  // Spawn
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);
+    check("parts: the full list flag, remove_part, the game session",
+          g.noted("full true removed true false session 1234567890"));
     h.select(gen, 0, 0, 5);   // Save
     h.select(gen, 0, 0, 6);   // Load
     check("file: written and read back in the mod's folder", g.noted("file count=2") && exists(scripts + L"\\alpha\\data.txt"));

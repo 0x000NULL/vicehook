@@ -35,8 +35,9 @@ writes them to `menu/perflist.h` (`kPerf`, line 9) in catalogue order.
   suggests. The page shows the parts by number for that reason.
 - **Whether a part fits every vehicle.** Rims and paint from the same catalogue went on other models in game. Engine and
   suspension parts have not been tried.
-- **Read-back.** As for looks, the game can't read a part back (`0x5F92584040AFFA8B` answered -1 for every slot tried),
-  so the page shows the last part set through it, not the vehicle's own.
+- **Read-back.** The page shows the last part set through it, not the vehicle's own. `0x5F92584040AFFA8B` (answered -1)
+  is not a parts native. The vehicle's own parts can be read since ViceHook 0.9.0 (docs/research/vehicle-parts.md);
+  the page doesn't use that yet.
 
 ## Trying it in game
 

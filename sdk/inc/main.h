@@ -99,6 +99,20 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 
+// ---- Vehicle parts --------------------------------------------------------
+// Every look in this game is a part (paint, rims, tints, neon, liveries, body parts, performance parts), each a
+// 32-bit id of the game's part catalogue. getVehicleParts writes the parts VEHICLE has now into OUT (at most CAP;
+// the parts it came with, the ones from the game's shops, and the ones added since) and returns how many it has,
+// or -1 when it can't tell (not a vehicle, unknown game build: ViceHook.log says why). addVehiclePart puts a part
+// on as the add-a-part native (_0xF8D9720AB9633C40) does, replacing the part in its slot, and also takes the parts
+// that native refuses (the ones a preset such as a paint, a neon kit or a trim stands for, which getVehicleParts
+// lists). removeVehiclePart takes a part off, those too (the remove native _0xBAF45734DD937C4E refuses them). Both are
+// FALSE when the id is not a part. A change shows a frame later. Script thread only. Since ViceHook 0.9.0: look them
+// up with GetProcAddress to also run under older builds.
+VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap);
+VH_API BOOL addVehiclePart(Vehicle vehicle, uint32_t part);
+VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part);
+
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber. FALSE when
 // it did not run (unknown game build, no cheat object yet); ViceHook.log says why. Newer than ViceHook 0.4.0: a

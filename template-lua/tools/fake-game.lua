@@ -7,10 +7,15 @@
 --
 --   fake.load("mod")                    run mod/main.lua (and mod/manifest.ini) like ViceHook does
 --   fake.select("My mod", "Say hello")  use a menu item (action, toggle, choice: next option, link: opens it)
---   fake.press("F8")                    a hotkey;  fake.frame(n): n frames;  fake.answer("text"): reply to vh.ask_text
+--   fake.press("F12")                    a hotkey;  fake.frame(n): n frames;  fake.answer("text"): reply to vh.ask_text
 --   fake.notes, fake.logs, fake.calls   what the mod showed, logged, and which natives it called
---   fake.files[name]                    the mod's files;  fake.restart(): a new game session, files kept
---   fake.models[key] = {name=, kind=}   models the game knows;  fake.player, fake.vehicle(...), fake.enter(v)
+--   fake.files[name]                    the mod's files;  fake.restart(): a new game session, files kept;
+--                                       fake.reload(): "Reload Lua mods" (the mod starts again, the world stays)
+--   fake.part_slot[id] = slot           parts of one slot replace each other;  fake.parts_full = false: the game
+--                                       can't read parts (vh.vehicle_parts gives only those added, and false)
+--   fake.collision = false              the ground around the player has not loaded
+--   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
+--                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
 local fake = {}
 
@@ -54,10 +59,12 @@ local builtin = {
   ["PED::IS_PED_IN_ANY_VEHICLE"] = function(p) return p == fake.player and fake.player_vehicle ~= nil end,
   ["PED::SET_PED_INTO_VEHICLE"] = function(p, v) if p == fake.player then fake.player_vehicle = v end end,
   ["ENTITY::DOES_ENTITY_EXIST"] = function(e) return e ~= nil and not e.deleted end,
+  ["ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY"] = function(e) return e ~= nil and fake.collision end,
   ["ENTITY::GET_ENTITY_COORDS"] = function(e) return e and copy(e.pos) or {x = 0, y = 0, z = 0} end,
   ["ENTITY::GET_ENTITY_HEADING"] = function(e) return e and e.heading or 0 end,
   ["ENTITY::SET_ENTITY_HEADING"] = function(e, h) if e then e.heading = h end end,
   ["ENTITY::SET_ENTITY_COORDS"] = function(e, v) if e then e.pos = copy(v) end end,
+  ["ENTITY::FREEZE_ENTITY_POSITION"] = function(e, on) if e then e.frozen = on end end,
   ["ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS"] = function(e, o)
     local p, h = e and e.pos or {x = 0, y = 0, z = 0}, e and e.heading or 0  -- heading in radians, as in the game
     return {x = p.x + o.x * math.cos(h) - o.y * math.sin(h), y = p.y + o.x * math.sin(h) + o.y * math.cos(h), z = p.z + o.z}
@@ -192,7 +199,9 @@ local function api()
       checkVector(pos, "spawn position")
       local m = fake.models[model]
       if not m or fake.refuse[model] then return nil end
-      local e = entity({model = model, kind = kind, pos = copy(pos), heading = heading or 0})
+      local own = {}
+      for i, id in ipairs(m.parts or {}) do own[i] = id end
+      local e = entity({model = model, kind = kind, pos = copy(pos), heading = heading or 0, parts = own})
       fake.entities[#fake.entities + 1] = e
       fake.spawned[#fake.spawned + 1] = e
       return e
@@ -215,17 +224,36 @@ local function api()
   function vh.vehicle_parts(v)
     if v ~= nil and not isEntity(v) then fail("vehicle_parts takes an entity") end
     local t = {}
-    for i, id in ipairs(v and v.parts or {}) do t[i] = id end
-    return t
+    for _, id in ipairs(v and v.parts or {}) do
+      if fake.parts_full or (v.added and v.added[id]) then t[#t + 1] = id end
+    end
+    return t, fake.parts_full and v ~= nil
+  end
+  local function partArgs(what, v, id)
+    if v ~= nil and not isEntity(v) then fail(what .. " takes an entity") end
+    if math.type(id) ~= "integer" then fail("a part id is an integer") end
   end
   function vh.add_part(v, id)
-    if v ~= nil and not isEntity(v) then fail("add_part takes an entity") end
-    if math.type(id) ~= "integer" then fail("a part id is an integer") end
+    partArgs("add_part", v, id)
     if not v or not fake.part_ids[id] then return false end
-    for _, have in ipairs(v.parts) do if have == id then return true end end
+    local slot = fake.part_slot[id]
+    for i = #v.parts, 1, -1 do
+      local have = v.parts[i]
+      if have == id or (slot ~= nil and fake.part_slot[have] == slot) then table.remove(v.parts, i) end
+    end
     v.parts[#v.parts + 1] = id
+    v.added = v.added or {}
+    v.added[id] = true
     return true
   end
+  function vh.remove_part(v, id)
+    partArgs("remove_part", v, id)
+    if not v or id == 0 then return false end
+    for i = #v.parts, 1, -1 do if v.parts[i] == id then table.remove(v.parts, i) end end
+    return true
+  end
+  function vh.session() return fake.session end
+
   vh.mod = {folder = mod.folder, name = mod.name, version = mod.version, author = mod.author}
   return vh
 end
@@ -266,6 +294,7 @@ function fake.reset()
   fake.files, fake.models, fake.refuse, fake.part_ids = {}, {}, {}, setmetatable({}, {__index = function(_, id)
     return id > 0 end})
   fake.natives, fake.version, fake.now, fake.frame_ms, fake.dir = {}, "0.9.0", 0, 16, nil
+  fake.part_slot, fake.parts_full, fake.collision, fake.session = {}, true, true, 0
   fake.restart(true)
 end
 
@@ -275,7 +304,14 @@ function fake.restart(noLoad)
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle = nil
+  fake.session = fake.session + 1
   if noLoad ~= true and fake.dir then fake.load(fake.dir) end
+end
+
+-- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
+function fake.reload()
+  fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked = {}, {}, {}, nil, nil
+  fake.load(assert(fake.dir, "no mod loaded"))
 end
 
 -- Runs DIR/main.lua as ViceHook does; DIR/manifest.ini gives vh.mod. Errors are raised (with file and line).

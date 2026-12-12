@@ -4,7 +4,7 @@ A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). I
 
 - `mod/`: the mod as it installs, which is:
   - `manifest.ini`;
-  - `main.lua`, with one menu page, one hotkey (F8) and one saved value.
+  - `main.lua`, with one menu page, one hotkey (F12) and one saved value.
 - `tests/`: its tests, run offline with stock Lua 5.4.
 - `tools/`:
   - `fake-game.lua`, a stand-in for the whole Lua API;

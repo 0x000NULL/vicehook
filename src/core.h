@@ -84,6 +84,19 @@ std::string patternNeed(std::initializer_list<EnginePattern> need);
 uint64_t vhScriptProgram();  // the calling script program, or 0
 uint8_t* vhGameBlock();      // the game's TLS block for this thread, or null
 
+// vehparts.cpp: what the add-a-part native's code says (addresses in the game; offsets in its part component)
+struct VehPartsCode {
+    uint8_t *lock, *lockFn, *unlockFn;  // the natives' lock and its two functions
+    uint8_t* lookup;                    // entity -> object
+    uint32_t objId;                     // offset of the object's component id
+    uint8_t* comp;                      // component id -> part component
+    uint8_t *catalogue, *recordBase;    // globals: the part catalogue, the base its record offsets add to
+    uint8_t* apply;                     // puts one catalogue record on
+    uint8_t* remove;                    // takes a part off by id (the remove-a-part native's)
+    uint32_t count, list, pendingAdd, pendingRemove;
+};
+bool vehPartsDecode(uint8_t* addPartHandler, uint8_t* removePartHandler, VehPartsCode* out, const char** why);
+
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>
 std::string traceCountStart(int seconds);

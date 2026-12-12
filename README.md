@@ -171,8 +171,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   it. Level it, delete it, or delete them all. **Save these props as a set** writes every one, where it is now, to
   `ViceMenu props\<name>.txt` beside the .asi; **Load a set** spawns a set's props back where they were. A set only
   holds props from the spawn list, by model key: one line each, `0xMODEL x y z pitch roll yaw`.
-- **Garage**: save the vehicle you sit in with the Looks you set on it here (the game can't read looks back, so
-  only those are kept), up to 10; spawn one again with its looks, or forget it.
+- **Garage**: save the vehicle you sit in with the Looks you set on it here (only those), up to 10; spawn one again
+  with its looks, or forget it. For the whole car, every part it has, use the Garage Lua mod
+  ([examples/garage/](examples/garage/)).
 - **Story** (build 1.0.2.1): the flow status; the named missions on offer now, each with "Pass" (as the console's
   `flow pass`: for a mission on offer, never one in progress; save first); arm a mission that starts by itself (as
   `flow arm`: it is passed the moment it comes on, before it can start), show or clear the armed ones. 182 missions
@@ -452,8 +453,8 @@ Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` b
 
 Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into the mods folder: the zip has the
 `scripts\<mod>\` folders. To write one, start from [template-lua/](template-lua/), which comes with its own offline
-tests against a stand-in game. [examples/garage/](examples/garage/) is a complete mod: saved vehicles with their parts,
-a favourite on F9, and "Keep my last car".
+tests against a stand-in game. [examples/garage/](examples/garage/) is a complete mod: saved vehicles with every part
+they have (paint, rims, neon, body and trim, read from the game), a favourite on F11, and "Keep my last car".
 
 ## Hot reload
 

@@ -134,7 +134,8 @@ what they typed.
 
 Runs `fn()` when `key` is pressed while the menu is closed.
 
-- `key` is a name as in ViceMenu.ini: `F9`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on.
+- `key` is a name as in ViceMenu.ini: `F11`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on. F5 to
+  F10 are taken by the layers (larp, VIctory); F4 opens ViceMenu.
 - An unknown name is an error.
 - ViceMenu's own keys and hotkeys come first.
 - `fn = nil` removes the key.
@@ -183,12 +184,22 @@ The spawn functions return nil when the game refused the model. ViceHook.log say
 
 ## Vehicle parts
 
+Every look in this game is a part: the paint, window tint, neon, rims, liveries and body parts, and the performance
+parts too. Each part is a 32-bit id from the game's part catalogue, and each sits in a slot.
+
 | Function | What it does |
 |---|---|
-| `vh.vehicle_parts(vehicle) -> {id, ...}` | The part ids set on that vehicle through ViceMenu's Looks and Performance pages, or through `vh.add_part`. |
-| `vh.add_part(vehicle, id) -> ok` | Puts a part on. `ok` is false when `id` is in neither list. |
+| `vh.vehicle_parts(vehicle) -> {id, ...}, full` | The parts the vehicle has now, read from the game. That covers the parts it came with, the ones bought in the game's shops and the ones added since. `full` is true for a list read from the game. It is false, with only the parts set through ViceMenu, when ViceHook can't read this game build's list. |
+| `vh.add_part(vehicle, id) -> ok` | Puts a part on, replacing the part in its slot. `ok` is false when `id` is not a part of the game. |
+| `vh.remove_part(vehicle, id) -> ok` | Takes a part off. `ok` is false only for an id of 0 or no vehicle. |
+| `vh.session() -> n` | A number for this run of the game. It stays the same through "Reload Lua mods" and changes when the game starts again. Use it to do something once per run. |
 
-- **Where part ids come from:** they are the ids of ViceMenu's Looks list (paint, rims and the other look slots) and
-  its Performance list. Adding a part replaces the part in its slot.
-- **What the game can't do:** read a vehicle's parts back. So `vh.vehicle_parts` only knows parts set while ViceMenu
-  ran, on the last vehicle they were set on. docs/research/garage.md has the details.
+- **Presets:** some looks are presets that stand for several parts. The paints, window tints and neon kits from
+  ViceMenu's Looks page are presets. Adding one puts on the parts it stands for, and the list shows those parts, not
+  the preset's id.
+- **Copying a vehicle exactly:** `vh.add_part` takes every id in the list, the parts of presets included. To make a
+  new vehicle of the same model match a list, take off the parts the list doesn't have with `vh.remove_part`, then add
+  the list. A freshly spawned vehicle starts with its model's own parts, and its paint may be random. Garage
+  (examples/garage) does exactly this.
+- **Timing:** a part added shows a frame later. `vh.vehicle_parts` already lists it.
+- **How it works:** docs/research/vehicle-parts.md.

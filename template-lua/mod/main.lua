@@ -19,6 +19,6 @@ end
 local page = vh.page(vh.mod.name)   -- ViceMenu > Lua mods > My mod
 page:action("Say hello", sayHello)
 page:action("Where am I?", whereAmI)
-page:info("F8 says hello too")
+page:info("F12 says hello too")
 
-vh.hotkey("F8", sayHello)
+vh.hotkey("F12", sayHello)  -- F5-F10 are the layers' own keys (larp, VIctory)

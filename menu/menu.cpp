@@ -184,7 +184,7 @@ const float kMoveSteps[] = {0.05f, 0.25f, 1.0f, 5.0f};
 const float kTurnSteps[] = {1.0f, 5.0f, 15.0f, 45.0f};  // degrees on screen and in set files
 // The rotation natives take and give radians (in game 2026-12-11: 45 set read back 1.02, 45 rad wrapped).
 constexpr float kRad = 3.14159265f / 180.f;
-int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kept: the game can't read parts back)
+int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kept; the page doesn't read the vehicle's own)
 
 // Spawn favourites and the last spawned (model keys), and the garage: vehicles with the looks set on them here.
 std::vector<uint64_t> g_favs, g_recent;
@@ -418,7 +418,7 @@ const SpawnModel* findModel(const char* name) {
 
 // Vehicle looks are recipes, one per part slot (ids: the save editor's vehparts.json). Adding one replaces the
 // slot's current one: seen in game 2026-12-10 (VIctory), the paint changed with each add and nothing was removed.
-// There is no read-back: 0x5F92584040AFFA8B(vehicle, slot) answered -1 for every slot tried.
+// The Looks page shows what was set here; the vehicle's own parts can be read (getVehicleParts), but it doesn't yet.
 void addLook(Vehicle v, int slot, int option) {
     _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kLooks[slot].ids[option]));
 }
@@ -433,7 +433,7 @@ void noteVehicle(Vehicle v) {
     std::fill(std::begin(g_perfSet), std::end(g_perfSet), -1);
 }
 
-// The game can't read looks back, so the garage keeps the ones set here, on the vehicle they were set on.
+// ViceMenu's garage keeps the looks set here, on the vehicle they were set on (Garage, the Lua mod, keeps every part).
 bool applyLook(int slot, int option) {
     Vehicle v = myVehicle();
     if (!v.valid()) { notify("Get in a vehicle first"); return false; }
@@ -623,6 +623,8 @@ lh::ModelKind kindOf(int spawnKind) {
     return spawnKind == SPAWN_VEHICLE ? lh::VEHICLE : spawnKind == SPAWN_PED ? lh::PED : lh::OBJECT;
 }
 
+std::vector<Entity> g_luaSpawned;  // what Lua mods spawned, in order (the self-test's Garage checks)
+
 struct MenuGame : lh::Game {
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
         if (!nativeExists(id)) return *why = "not in this game", false;
@@ -636,6 +638,7 @@ struct MenuGame : lh::Game {
     bool spawn(lh::ModelKind k, uint64_t model, Vector3 at, float h, Entity* out) override {
         BOOL ok = k == lh::VEHICLE ? spawnVehicle(model, at, h, out) : k == lh::PED ? spawnPed(model, at, h, out)
                                                                                      : spawnObject(model, at, out);
+        if (ok) g_luaSpawned.push_back(*out);
         return ok != FALSE;
     }
     bool modelInfo(uint64_t key, std::string* name, lh::ModelKind* kind) override {
@@ -652,8 +655,14 @@ struct MenuGame : lh::Game {
         });
         return found;
     }
-    std::vector<uint32_t> parts(Entity v) override {
-        std::vector<uint32_t> ids;
+    // Every part the vehicle has, read from the game (getVehicleParts); else the ones set through ViceMenu.
+    std::vector<uint32_t> parts(Entity v, bool* full) override {
+        std::vector<uint32_t> ids(512);
+        int n = v.valid() ? getVehicleParts(v, ids.data(), static_cast<int>(ids.size())) : -1;
+        if (n > static_cast<int>(ids.size())) ids.resize(n), n = getVehicleParts(v, ids.data(), n);
+        if (n >= 0 && n <= static_cast<int>(ids.size())) return *full = true, ids.resize(n), ids;
+        *full = false;
+        ids.clear();
         if (!v.valid() || !sameEntity(v, g_lookVeh)) return ids;
         for (int i = 0; i < kLookSlots; i++)
             if (g_lookSet[i] >= 0) ids.push_back(kLooks[i].ids[g_lookSet[i]]);
@@ -661,9 +670,19 @@ struct MenuGame : lh::Game {
             if (g_perfSet[i] >= 0) ids.push_back(kPerf[i].ids[g_perfSet[i]]);
         return ids;
     }
-    // A part of the Looks or Performance lists: put on, and kept for vh.vehicle_parts.
+    // Any part of the game's catalogue: put on as the add-a-part native does (addVehiclePart also takes the parts a
+    // preset stands for). One of the Looks or Performance lists is also kept for those pages.
     bool addPart(Entity v, uint32_t id) override {
         if (!v.valid()) return false;
+        if (addVehiclePart(v, id)) {
+            for (int i = 0; i < kLookSlots; i++)
+                for (int k = 0; k < kLooks[i].count; k++)
+                    if (kLooks[i].ids[k] == id) noteVehicle(v), g_lookSet[i] = k;
+            for (size_t i = 0; i < std::size(kPerf); i++)
+                for (int k = 0; k < kPerf[i].count; k++)
+                    if (kPerf[i].ids[k] == id) noteVehicle(v), g_perfSet[i] = k;
+            return true;
+        }
         for (int i = 0; i < kLookSlots; i++)
             for (int k = 0; k < kLooks[i].count; k++)
                 if (kLooks[i].ids[k] == id) {
@@ -681,6 +700,23 @@ struct MenuGame : lh::Game {
                     return true;
                 }
         return false;
+    }
+    bool removePart(Entity v, uint32_t id) override {
+        if (!v.valid() || !id) return false;
+        if (!removeVehiclePart(v, id)) _UNNAMED::_0xBAF45734DD937C4E(v, static_cast<int>(id));
+        if (sameEntity(v, g_lookVeh)) {
+            for (int i = 0; i < kLookSlots; i++)
+                if (g_lookSet[i] >= 0 && kLooks[i].ids[g_lookSet[i]] == id) g_lookSet[i] = -1;
+            for (size_t i = 0; i < std::size(kPerf); i++)
+                if (g_perfSet[i] >= 0 && kPerf[i].ids[g_perfSet[i]] == id) g_perfSet[i] = -1;
+        }
+        return true;
+    }
+    // When the game process started: one value per run of the game.
+    uint64_t session() override {
+        FILETIME made, ended, kernel, user;
+        if (!GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) return GetCurrentProcessId();
+        return (static_cast<uint64_t>(made.dwHighDateTime) << 32 | made.dwLowDateTime) ^ GetCurrentProcessId();
     }
     uint64_t ticks() override { return GetTickCount64(); }
     uint32_t version() override { return getHookVersion(); }
@@ -2200,12 +2236,401 @@ void drawHud() {
 // With ViceMenu.selftest beside the .asi: once in the world, check reads and
 // writes by reading them back, open the menu for a while, log PASS/FAIL.
 bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").c_str()) != INVALID_FILE_ATTRIBUTES; }
+// "garage" in ViceMenu.selftest: only the Lua mods and Garage checks (0.9.0), not the whole self-test.
+bool selftestGarageOnly() {
+    bool ok = false;
+    return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find("garage") != std::string::npos;
+}
 
 void check(const char* what, bool ok, const char* detail) {
-    char b[256];
+    char b[1200];
     snprintf(b, sizeof(b), "selftest %s: %s (%s)", ok ? "PASS" : "FAIL", what, detail);
     logLine(b);
 }
+
+// ---- 0.9.0 self-test: a vehicle's parts read from the game, and the Garage Lua mod (examples/garage, installed in
+// scripts\garage) driven through its own menu items, as the menu does when a player selects them.
+namespace gt {
+
+std::vector<uint32_t> partsOf(Vehicle v) {
+    std::vector<uint32_t> ids(1024);
+    int n = v.valid() ? getVehicleParts(v, ids.data(), static_cast<int>(ids.size())) : -1;
+    ids.resize(n < 0 ? 0 : std::min<size_t>(n, ids.size()));
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+std::string hexList(const std::vector<uint32_t>& ids, size_t max = 60) {
+    std::string s;
+    char b[16];
+    for (size_t i = 0; i < ids.size() && i < max; i++) snprintf(b, sizeof(b), "%s%08x", i ? "," : "", ids[i]), s += b;
+    if (ids.size() > max) s += ",...";
+    return s;
+}
+// A - B, as sorted lists.
+std::vector<uint32_t> minus(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b) {
+    std::vector<uint32_t> d;
+    std::set_difference(a.begin(), a.end(), b.begin(), b.end(), std::back_inserter(d));
+    return d;
+}
+// MS of game frames, with the Lua mods' frame functions running; what a mod asks of the menu is dropped.
+void pump(int ms) {
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        g_lua.frame();
+        std::string t, st;
+        size_t a, b;
+        g_lua.takeAsk(&t, &st), g_lua.takeOpen(&a, &b), g_lua.takeBack(), g_lua.takeDirty();
+        WAIT(0);
+    }
+}
+std::wstring garageFile() { return besideMe(L"scripts\\garage\\garage.txt"); }
+std::string garageText() {
+    bool ok = false;
+    return readFileText(garageFile(), &ok);
+}
+void writeGarage(const std::string& text) {
+    if (FILE* f = _wfopen(garageFile().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
+}
+long modIndex(const char* folder) {
+    auto& mods = g_lua.mods();
+    for (size_t i = 0; i < mods.size(); i++)
+        if (mods[i]->folder == folder && mods[i]->on) return static_cast<long>(i);
+    return -1;
+}
+// The item of Garage's page PAGE whose label starts with LABEL, or -1.
+long itemIndex(long mod, size_t page, const std::string& label) {
+    if (mod < 0 || page >= g_lua.mods()[mod]->pages.size()) return -1;
+    auto& items = g_lua.mods()[mod]->pages[page].items;
+    for (size_t i = 0; i < items.size(); i++)
+        if (items[i].label.rfind(label, 0) == 0) return static_cast<long>(i);
+    return -1;
+}
+// Selects it as the menu does (a toggle flips first). False when it isn't there.
+bool use(long mod, size_t page, const std::string& label) {
+    long i = itemIndex(mod, page, label);
+    if (i < 0) {
+        logLine(("selftest: Garage has no item \"" + label + "\"").c_str());
+        return false;
+    }
+    lh::Item& it = g_lua.mods()[mod]->pages[page].items[i];
+    if (it.kind == lh::Item::TOGGLE) *it.on = !*it.on;
+    g_lua.select(g_lua.generation(), mod, page, i);
+    pump(100);
+    return true;
+}
+// A part list as Garage writes it: "=" first for a full one, "-" for none, else ids in decimal with commas.
+std::vector<uint32_t> listOf(const char* p, bool* full) {
+    std::vector<uint32_t> ids;
+    *full = *p == '=';
+    if (*full) p++;
+    for (char* end; *p && *p != '-' && *p != ' '; p = *end == ',' ? end + 1 : end) {
+        unsigned long v = strtoul(p, &end, 10);
+        if (end == p) break;
+        ids.push_back(static_cast<uint32_t>(v));
+    }
+    std::sort(ids.begin(), ids.end());
+    return ids;
+}
+std::string lineOf(const std::string& text, const char* key, bool newest = false) {
+    std::string k = std::string("\n") + key + "=";
+    size_t at = newest ? ("\n" + text).rfind(k) : ("\n" + text).find(k);
+    if (at == std::string::npos) return "";
+    std::string t = "\n" + text;
+    return t.substr(at + k.size(), t.find('\n', at + 1) - at - k.size());
+}
+// The "last=" line's car: model, place, heading and parts.
+struct Last { bool ok = false, full = false; uint64_t model = 0; Vector3 at{}; float heading = 0; std::vector<uint32_t> parts; };
+Last lastOf(const std::string& text) {
+    Last l;
+    std::string line = lineOf(text, "last");
+    unsigned long long model = 0;
+    int n = 0;
+    if (line.empty() || sscanf(line.c_str(), "%llx %f %f %f %f %n", &model, &l.at.x, &l.at.y, &l.at.z, &l.heading, &n) != 5 || !n) return l;
+    l.model = model, l.ok = true;
+    l.parts = listOf(line.c_str() + n, &l.full);
+    return l;
+}
+float dist(Vector3 a, Vector3 b) {
+    float x = a.x - b.x, y = a.y - b.y, z = a.z - b.z;
+    return std::sqrt(x * x + y * y + z * z);
+}
+// A fixed camera looking at E from OFF (world offset) for MS, for a PrintWindow picture taken when the log says so.
+void picture(const char* name, Entity e, Vector3 off, int ms) {
+    if (!ENTITY::DOES_ENTITY_EXIST(e)) return;
+    Vector3 c = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(c.x + off.x, c.y + off.y, c.z + off.z), vec(0, 0, 0),
+                                             50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_ENTITY(cam, e, vec(0, 0, 0), TRUE);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(1500);
+    logLine((std::string("selftest: picture ") + name).c_str());
+    pump(ms);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// At the start, before the world has settled: what the last run of the game left Garage to bring back.
+Last g_waiting;
+std::vector<Entity> g_spawnedBefore;
+void start() {
+    std::string text = garageText();
+    char sess[32];
+    snprintf(sess, sizeof(sess), "\nrestored=%lld\n", static_cast<long long>(g_luaGame.session()));
+    Last l = lastOf(text);
+    if (l.ok && text.find("\nkeep_last=1") != std::string::npos && text.find(sess) == std::string::npos) g_waiting = l;
+    g_lua.loadAll(besideMe(L"scripts"));
+    char d[200];
+    snprintf(d, sizeof(d), "selftest: Lua mods loaded: %ld Garage; a last car %s", modIndex("garage"),
+             g_waiting.ok ? "is to come back" : "is not waiting");
+    logLine(d);
+}
+
+void run() {
+    char d[1024];
+    long g = modIndex("garage");
+    snprintf(d, sizeof(d), "%zu mods, garage at %ld", g_lua.mods().size(), g);
+    check("lua: Garage loaded and running", g >= 0, d);
+    if (g < 0) return;
+    Ped p = me();
+    // 1. The last car of the previous run (written by this self-test there): back, on the ground, with its parts.
+    if (g_waiting.ok) {
+        auto backNow = [] {
+            Entity back{};
+            for (Entity e : g_luaSpawned)
+                if (ENTITY::DOES_ENTITY_EXIST(e) && dist(ENTITY::GET_ENTITY_COORDS(e, FALSE), g_waiting.at) < 5.f) back = e;
+            return back;
+        };
+        Entity back = backNow();
+        // The game may load the player anywhere: far from where the car was left, it must wait, and come back once
+        // the player is there.
+        float away = dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), g_waiting.at);
+        if (away > 100.f) {
+            snprintf(d, sizeof(d), "the game loaded the player %.0f m from it; %zu Lua spawns", away, g_luaSpawned.size());
+            check("garage after a game restart: far from the last car, it waits", !back.valid(), d);
+            teleportToward(g_waiting.at);
+            for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !(back = backNow()).valid();) {
+                if (g_tp.phase == 1) tickWaypointTeleport();
+                pump(50);
+            }
+            pump(1000);  // the car settles from its spawn height
+        }
+        Vector3 c0 = back.valid() ? ENTITY::GET_ENTITY_COORDS(back, FALSE) : Vector3{};
+        pump(13000);  // Garage watches it 10 s (2 more while it holds it) and puts it back if it falls through a floor
+        Vector3 c1 = back.valid() ? ENTITY::GET_ENTITY_COORDS(back, FALSE) : Vector3{};
+        auto now = partsOf(back);
+        snprintf(d, sizeof(d), "%zu Lua spawns; car at %.2f %.2f %.2f, 13 s later %.2f %.2f %.2f, left at %.2f %.2f %.2f; parts %zu, saved %zu (%s)",
+                 g_luaSpawned.size(), c0.x, c0.y, c0.z, c1.x, c1.y, c1.z, g_waiting.at.x, g_waiting.at.y, g_waiting.at.z,
+                 now.size(), g_waiting.parts.size(), g_waiting.full ? "full" : "not full");
+        check("garage after a game restart: the last car is back where it was left", back.valid(), d);
+        check("garage after a game restart: it stands on the ground (not fallen through)",
+              back.valid() && std::fabs(c1.z - g_waiting.at.z) < 1.5f, d);
+        check("garage after a game restart: it has exactly its saved parts", back.valid() && now == g_waiting.parts, d);
+        if (now != g_waiting.parts)
+            logLine(("selftest: missing " + hexList(minus(g_waiting.parts, now)) + " extra " + hexList(minus(now, g_waiting.parts))).c_str());
+        if (back.valid()) picture("restored-last-car", back, vec(5, 5, 2), 5000);
+    } else {
+        logLine("selftest: no last car was waiting (the first run of this series)");
+    }
+    // The cars go on open ground: the first landmark, on the street in both layers. Where the larp test save puts the
+    // player (on top of a tall building), cars fall through the floors even when spawned the usual way (seen 2026-12-11).
+    Vector3 home = vec(kLandmarks[0].x, kLandmarks[0].y, kLandmarks[0].z);
+    if (dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), home) > 20.f) {
+        teleportToward(home);
+        for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase == 1 && GetTickCount64() < end; pump(16)) tickWaypointTeleport();
+        pump(1000);
+    }
+    home = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    // 2. Read-back: a fresh banshee's parts, then the parts ViceMenu adds: paint, tint, neon, rims, engine.
+    const SpawnModel* banshee = findModel("banshee");
+    if (!banshee) return check("garage: banshee in the spawn list", false, "not found");
+    bool keepIn = S.enterSpawned;
+    S.enterSpawned = true;
+    Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
+    pump(1000);
+    auto own = partsOf(car);
+    snprintf(d, sizeof(d), "%zu parts: %s", own.size(), hexList(own).c_str());
+    check("vehicle parts: a fresh banshee's parts are read from the game", car.valid() && own.size() > 3, d);
+    // Trims: a spawned banshee gets one of several sets of body parts. One of another trim than CAR's is made exactly
+    // CAR as it came (OWN), as Garage does it: off what OWN hasn't, then on every part of OWN.
+    {
+        bool keep = S.enterSpawned;
+        S.enterSpawned = false;
+        Vehicle other{};
+        std::vector<Vehicle> tried;
+        for (int i = 0; i < 5 && !other.valid(); i++) {
+            Vehicle t = spawnModel(SPAWN_VEHICLE, *banshee);
+            pump(800);
+            tried.push_back(t);
+            if (minus(own, partsOf(t)).size() > 10) other = t;
+        }
+        S.enterSpawned = keep;
+        if (other.valid()) {
+            auto before = partsOf(other);
+            for (uint32_t id : minus(before, own)) removeVehiclePart(other, id);
+            for (uint32_t id : own) addVehiclePart(other, id);
+            pump(1000);
+            auto after = partsOf(other);
+            snprintf(d, sizeof(d), "of %zu spawned, one differed in %zu parts; after: missing %s; extra %s", tried.size(),
+                     minus(own, before).size(), hexList(minus(own, after)).c_str(), hexList(minus(after, own)).c_str());
+            check("vehicle parts: a banshee of another trim is made exactly another (remove + add)", after == own, d);
+            picture("trim-made-same", other, vec(5, 5, 2), 4000);
+        } else {
+            logLine("selftest: 5 banshees spawned, all of car's trim: the trim check was not run");
+        }
+        for (Vehicle t : tried)
+            if (ENTITY::DOES_ENTITY_EXIST(t) && !sameEntity(t, other)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&t));
+        if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
+        pump(300);
+    }
+    // Each look on its own: a plain part (rims, engine) is listed by its id; a preset (paints, tint: seen in game
+    // 2026-12-11) by the parts it stands for, which replace the slot's old ones.
+    struct { const char* what; int slot, option; bool perf; } looks[] = {
+        {"paint 1", 0, 3, false}, {"paint 2", 1, 5, false}, {"window tint", 5, 10, false}, {"rims", 8, 123, false}, {"engine", 0, 2, true}};
+    std::vector<uint32_t> looked = own;
+    for (auto& l : looks) {
+        l.perf ? (void)applyPerf(l.slot, l.option) : (void)applyLook(l.slot, l.option);
+        uint32_t id = l.perf ? kPerf[l.slot].ids[l.option] : kLooks[l.slot].ids[l.option];
+        pump(500);
+        auto after = partsOf(car);
+        auto added = minus(after, looked);
+        bool listed = std::binary_search(after.begin(), after.end(), id);
+        snprintf(d, sizeof(d), "%s %08x: %s; new %s; gone %s", l.what, id, listed ? "listed" : "not listed (a preset)", hexList(added).c_str(),
+                 hexList(minus(looked, after)).c_str());
+        char what[96];
+        snprintf(what, sizeof(what), "vehicle parts: %s set through ViceMenu shows in the list", l.what);
+        check(what, listed || !added.empty(), d);
+        looked = after;
+    }
+    // The neon kit is a preset: the lights it stands for go on, and are what the list shows.
+    applyLook(6, 2);
+    pump(1000);
+    auto mine = partsOf(car);
+    auto neon = minus(mine, looked);
+    snprintf(d, sizeof(d), "neon option 3 (part %08x, %s): new %s, gone %s", kLooks[6].ids[2],
+             std::binary_search(mine.begin(), mine.end(), kLooks[6].ids[2]) ? "listed" : "not listed",
+             hexList(neon).c_str(), hexList(minus(looked, mine)).c_str());
+    check("vehicle parts: the neon kit's lights show in the list", !neon.empty(), d);
+    // 3. Garage: save it by name; the file has every part, marked full.
+    // A name of this run's own: Garage keeps the cars earlier runs saved.
+    char name[48];
+    snprintf(name, sizeof(name), "Selftest car %llu", static_cast<unsigned long long>(GetTickCount64() % 1000000));
+    use(g, 0, "Save this vehicle");
+    g_lua.answer(name);
+    pump(300);
+    std::string carLine = lineOf(garageText(), "car", true);  // "<model> <fav> <parts> <name>"; the newest is last
+    unsigned long long model = 0;
+    int fav = 0, n = 0;
+    bool full = false;
+    std::vector<uint32_t> saved;
+    if (sscanf(carLine.c_str(), "%llx %d %n", &model, &fav, &n) == 2 && n) saved = listOf(carLine.c_str() + n, &full);
+    snprintf(d, sizeof(d), "%.300s", carLine.c_str());
+    check("garage: Save this vehicle writes every part, marked full",
+          full && saved == mine && carLine.find(std::string(" ") + name) != std::string::npos, d);
+    // 4. Spawn the saved car: a new banshee (with the model's own parts) made exactly the saved one.
+    size_t spawns = g_luaSpawned.size();
+    use(g, 0, std::string(name) + " (");
+    use(g, 1, "Spawn");
+    Vehicle copy = g_luaSpawned.size() > spawns ? g_luaSpawned.back() : Vehicle{};
+    std::string timeline;  // how far the copy is from the saved car as the game puts its own parts on
+    int at = 0;
+    for (int ms : {0, 500, 1000, 2000, 3000, 5000}) {
+        if (ms) pump(ms - at);
+        at = ms;
+        auto now = partsOf(copy);
+        timeline += std::to_string(ms) + " ms: " + std::to_string(minus(mine, now).size()) + " missing, " +
+                    std::to_string(minus(now, mine).size()) + " extra; ";
+    }
+    logLine(("selftest: the Garage copy " + timeline).c_str());
+    auto copied = partsOf(copy);
+    snprintf(d, sizeof(d), "copy %d, %zu parts, saved %zu; missing %s; extra %s", copy.valid(), copied.size(), mine.size(),
+             hexList(minus(mine, copied)).c_str(), hexList(minus(copied, mine)).c_str());
+    check("garage: the spawned copy has exactly the saved car's parts", copy.valid() && copied == mine, d);
+    check("garage: the player is put in the copy", copy.valid() && sameEntity(myVehicle(), copy), "");
+    if (copy.valid() && car.valid()) {
+        Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        teleport(copy, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(4.f, 0, 0)));
+        ENTITY::SET_ENTITY_HEADING(copy, ENTITY::GET_ENTITY_HEADING(car));
+        pump(500);
+        (void)c;
+        picture("saved-and-copy", car, vec(6.f, 7.f, 2.5f), 5000);
+    }
+    // 5. The favourite on F11 (F9 is the layers' key).
+    use(g, 1, "Favourite");
+    spawns = g_luaSpawned.size();
+    bool f11 = g_lua.bound(VK_F11), f9 = g_lua.bound(VK_F9);
+    g_lua.hotkey(VK_F11);
+    pump(5000);
+    auto favParts = g_luaSpawned.size() > spawns ? partsOf(g_luaSpawned.back()) : std::vector<uint32_t>{};
+    snprintf(d, sizeof(d), "F11 bound %d, F9 bound %d, spawned %zu, parts match %d", f11, f9, g_luaSpawned.size() - spawns, favParts == mine);
+    check("garage: F11 spawns the favourite with its parts", f11 && !f9 && g_luaSpawned.size() == spawns + 1 && favParts == mine, d);
+    // 6. Keep my last car: get out of the favourite and it is the last car, with every part.
+    if (itemIndex(g, 0, "Keep my last car") >= 0 && !*g_lua.mods()[g]->pages[0].items[itemIndex(g, 0, "Keep my last car")].on)
+        use(g, 0, "Keep my last car");
+    Vehicle last = myVehicle();
+    pump(600);
+    TASK::TASK_LEAVE_VEHICLE(me(), last, 16, Entity{}, 0, 0);
+    for (int i = 0; i < 40 && myVehicle().valid(); i++) pump(100);  // Garage looks every 250 ms
+    bool walked = !myVehicle().valid();
+    if (!walked) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), pump(500);
+    if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(last, vec(-3.f, 0, 0))), pump(500);
+    logLine(walked ? "selftest: out of the car by TASK_LEAVE_VEHICLE" : "selftest: TASK_LEAVE_VEHICLE did not take the player out");
+    pump(1000);
+    Last l = lastOf(garageText());
+    Vector3 lc = ENTITY::GET_ENTITY_COORDS(last, FALSE);
+    snprintf(d, sizeof(d), "out %d; last= %d full %d, %zu parts, at %.1f %.1f %.1f, car at %.1f %.1f %.1f", !myVehicle().valid(), l.ok,
+             l.full, l.parts.size(), l.at.x, l.at.y, l.at.z, lc.x, lc.y, lc.z);
+    // Where it stood when the player got out (a car spawned onto another may roll a few metres after).
+    check("garage: keep my last car records it when the player gets out", l.ok && l.full && l.parts == mine && dist(l.at, lc) < 10.f, d);
+    // 7. A reload of the Lua mods in the same run brings no second copy.
+    spawns = g_luaSpawned.size();
+    g_lua.loadAll(besideMe(L"scripts"));
+    g = modIndex("garage");
+    pump(3000);
+    snprintf(d, sizeof(d), "spawns after the reload: %zu", g_luaSpawned.size() - spawns);
+    check("garage: Reload Lua mods brings no second copy of the last car", g >= 0 && g_luaSpawned.size() == spawns, d);
+    // 8. Arriving from far away (as after a restart far from the car): nothing while far, then the car once the
+    // player is near and the ground has loaded, standing on it.
+    if (ENTITY::DOES_ENTITY_EXIST(last)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&last));
+    pump(200);
+    std::string t2 = garageText();
+    size_t r = t2.find("\nrestored=");
+    if (r != std::string::npos) t2.erase(r, t2.find('\n', r + 1) - r);
+    writeGarage(t2);
+    teleportToward(vec(home.x + 1500.f, home.y + 1500.f, 0.f));
+    for (ULONGLONG end = GetTickCount64() + 10000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    spawns = g_luaSpawned.size();
+    g_lua.loadAll(besideMe(L"scripts"));
+    g = modIndex("garage");
+    pump(5000);
+    size_t whileFar = g_luaSpawned.size() - spawns;
+    teleportToward(home);
+    Entity arrived{};
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && g_luaSpawned.size() == spawns;) {
+        if (g_tp.phase == 1) tickWaypointTeleport();
+        pump(50);
+    }
+    if (g_luaSpawned.size() > spawns) arrived = g_luaSpawned.back();
+    pump(1000);
+    Vector3 a0 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
+    pump(12000);  // Garage's watch: a car that fell through a floor is put back
+    Vector3 a1 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
+    snprintf(d, sizeof(d), "%zu spawns while 2 km away; then at %.2f %.2f %.2f, 12 s later %.2f %.2f %.2f; left at %.2f %.2f %.2f",
+             whileFar, a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, l.at.x, l.at.y, l.at.z);
+    check("garage: far away, the last car waits; near, it comes back on the ground",
+          whileFar == 0 && arrived.valid() && std::fabs(a1.z - l.at.z) < 1.5f, d);
+    auto arrivedParts = partsOf(arrived);
+    check("garage: it has exactly its saved parts", arrivedParts == mine, hexList(minus(mine, arrivedParts)).c_str());
+    if (arrived.valid()) {
+        int h0 = CLOCK::GET_CLOCK_HOURS();
+        CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
+        picture("last-car-at-night", arrived, vec(5, 5, 2), 5000);
+        CLOCK::SET_CLOCK_TIME(h0, 0, 0, FALSE);
+    }
+    // Left for the next run of the game: this last car (restored= this run), so the next run checks 1.
+    S.enterSpawned = keepIn;
+    logLine(("selftest: garage.txt now: " + garageText().substr(0, 600)).c_str());
+}
+
+}  // namespace gt
 
 void selftest() {
     logLine("selftest: waiting for the player ped");
@@ -2214,7 +2639,14 @@ void selftest() {
         WAIT(500);
     }
     logLine("selftest: player ped found, checking in 15 s");
-    WAIT(15000);  // let the world settle after loading
+    gt::start();
+    gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
+    // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    gt::run();
+    if (selftestGarageOnly()) {
+        logLine("selftest: done");
+        return;
+    }
     char d[160];
     Ped p = me();
     Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);
@@ -2382,10 +2814,10 @@ void selftest() {
         g_moveStep = ms, g_turnStep = ts;
         DeleteFileW(file.c_str());
         RemoveDirectoryW(setsDir().c_str());  // only if empty
-        // Performance parts: added to the car as looks are (no read-back exists): logged for the pictures.
+        // Performance parts: added to the car as looks are; read back in the Garage section (gt::run).
         Vehicle car = myVehicle();
         if (car.valid()) applyPerf(0, 1);
-        snprintf(d, sizeof(d), "in a vehicle %d, engine part 0x%08X added (no read-back)", car.valid(), kPerf[0].ids[1]);
+        snprintf(d, sizeof(d), "in a vehicle %d, engine part 0x%08X added", car.valid(), kPerf[0].ids[1]);
         check("performance part added without a fault", car.valid(), d);
         g_dirtyPages = true;
         refreshPages();
