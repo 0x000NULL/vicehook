@@ -456,6 +456,14 @@ struct Plugin {
     uintptr_t lo, hi;
 };
 std::vector<Plugin> g_plugins;
+// What getPluginCount / getPluginInfo report, kept apart from g_plugins so a plugin's own thread can read it while
+// the tick thread reloads: every .asi of the last load, loaded (error 0) or not (the Windows error).
+struct PluginEntry {
+    std::wstring file;
+    DWORD error;
+};
+std::vector<PluginEntry> g_pluginList;
+std::mutex g_pluginListLock;
 std::wstring g_shadowRoot;
 int g_generation;
 
@@ -538,6 +546,14 @@ void sweepShadows() {
 }
 
 size_t loadPlugins() {
+    std::vector<PluginEntry> list;
+    struct Publish {  // whichever way this returns, the list is what was tried
+        std::vector<PluginEntry>& list;
+        ~Publish() {
+            std::lock_guard<std::mutex> lock(g_pluginListLock);
+            g_pluginList.swap(list);
+        }
+    } publish{list};
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
@@ -562,13 +578,16 @@ size_t loadPlugins() {
         char name[MAX_PATH];
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         if (!m) {
-            vhLog("plugin %s did not load (Windows error %lu)", name, GetLastError());
+            DWORD err = GetLastError();
+            vhLog("plugin %s did not load (Windows error %lu)", name, err);
+            list.push_back({fd.cFileName, err ? err : ERROR_DLL_INIT_FAILED});
             continue;
         }
         MODULEINFO mi{};
         GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
+        list.push_back({fd.cFileName, 0});
         vhLog("plugin %s loaded", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
@@ -796,6 +815,30 @@ VH_API int getLayerName(char* out, int cap) {
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";
     return copyOutUtf8(std::wstring(layer) + L" (" + base + L"; game image " + (g_imageName[0] ? g_imageName : L"not found") + L")",
                        out, cap);
+}
+
+VH_API void pluginsReload() { requestReload(); }
+
+VH_API int getPluginCount() {
+    std::lock_guard<std::mutex> lock(g_pluginListLock);
+    return static_cast<int>(g_pluginList.size());
+}
+
+VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
+    std::wstring file;
+    DWORD err = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_pluginListLock);
+        if (index < 0 || index >= static_cast<int>(g_pluginList.size())) {
+            if (name && cap > 0) name[0] = 0;
+            if (error) *error = ERROR_NOT_FOUND;
+            return -1;
+        }
+        file = g_pluginList[index].file;
+        err = g_pluginList[index].error;
+    }
+    if (error) *error = err;
+    return copyOutUtf8(file, name, cap);
 }
 
 VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\ViceHook.log", out, cap); }
