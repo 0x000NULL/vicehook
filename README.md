@@ -471,7 +471,7 @@ Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` b
   - bind hotkeys;
   - run code each frame;
   - keep files in its own folder;
-  - spawn and look up models;
+  - spawn and look up models, and change the player's model (since 0.9.1);
   - read and put vehicle parts.
 - **The sandbox:** a mod has no file access outside its folder, no `os.execute` and no `require`.
 - **Errors:** a mod that fails is turned off alone, with its file and line in `ViceHook.log`.
