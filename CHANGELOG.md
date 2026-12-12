@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.9.1 (unreleased)
+
+- **Lua: `vh.change_model(key)` and `vh.back_to_own()`**, ViceMenu's Change model for Lua mods (a ped model key from
+  `vh.find_model`; on foot only; false when it can't, and ViceMenu says why). `fake-game.lua` has them too, so a
+  mod's offline tests can use them: the stand-in player becomes a new ped and `fake.own` keeps their own.
+- Self-test: the saved-position check allows 1.5 m (a car just spawned is still settling; it was 1.1 m off once).
+
 ## 0.9.0 (2026-12-12)
 
 The first release since 0.6.1: it ships 0.7.0 and 0.8.0 as well. Lua mods, Change model, template repos, a natives

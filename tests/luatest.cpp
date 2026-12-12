@@ -52,6 +52,9 @@ struct FakeGame : lh::Game {
     std::vector<uint32_t> parts(Entity, bool* full) override { return *full = true, std::vector<uint32_t>{11, 22}; }
     bool addPart(Entity, uint32_t id) override { return id == 33; }
     bool removePart(Entity, uint32_t id) override { return id == 11; }
+    int changes = 0, backs = 0;
+    bool changeModel(uint64_t key) override { return key == 0xBEEF && ++changes; }
+    bool backToOwn() override { return ++backs; }
     uint64_t session() override { return 0x1234567890ull; }
     uint64_t ticks() override { return now; }
     uint32_t version() override { return 0x000900; }
@@ -119,6 +122,8 @@ page:action("Spawn", function()
     tostring(vh.spawn_vehicle(5, {x = 0, y = 0, z = 0}))))
   vh.notify(string.format("full %s removed %s %s session %X", tostring(full), tostring(vh.remove_part(car, 11)),
     tostring(vh.remove_part(car, 12)), vh.session()))
+  vh.notify(string.format("model %s %s back %s", tostring(vh.change_model(0xBEEF)), tostring(vh.change_model(5)),
+    tostring(vh.back_to_own())))
 end)
 page:action("Ask", function() vh.ask_text("Name it", "start", function(t) vh.notify("named " .. t) end) end)
 page:action("Open", function() sub:open() vh.back() end)
@@ -246,6 +251,8 @@ vh.notify("sandbox " .. table.concat(r, " "))
     check("spawn, model and parts reach the game", g.noted("spawned Test car vehicle 2 parts true nil") && g.spawned.size() == 1);
     check("parts: the full list flag, remove_part, the game session",
           g.noted("full true removed true false session 1234567890"));
+    check("change model: a ped key goes to the game, another key is refused, and back",
+          g.noted("model true false back true") && g.changes == 1 && g.backs == 1);
     h.select(gen, 0, 0, 5);   // Save
     h.select(gen, 0, 0, 6);   // Load
     check("file: written and read back in the mod's folder", g.noted("file count=2") && exists(scripts + L"\\alpha\\data.txt"));

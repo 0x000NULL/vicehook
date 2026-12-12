@@ -16,6 +16,7 @@
 --   fake.collision = false              the ground around the player has not loaded
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
+--   fake.own                            the player's own ped while vh.change_model made them another (else nil)
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
 local fake = {}
 
@@ -221,6 +222,20 @@ local function api()
     for key, m in pairs(fake.models) do if m.name == name then return key, m.kind end end
     return nil
   end
+  -- Change model: the player becomes a new ped of the model; fake.own keeps their own character (nil: they are it).
+  function vh.change_model(key)
+    if math.type(key) ~= "integer" then fail("a model key is an integer") end
+    local m = fake.models[key]
+    if not m or m.kind ~= "ped" or fake.player_vehicle then return false end
+    fake.own = fake.own or fake.player
+    fake.player = entity({kind = "ped", model = key})
+    return true
+  end
+  function vh.back_to_own()
+    if not fake.own then return false end
+    fake.player, fake.own = fake.own, nil
+    return true
+  end
   function vh.vehicle_parts(v)
     if v ~= nil and not isEntity(v) then fail("vehicle_parts takes an entity") end
     local t = {}
@@ -303,7 +318,7 @@ function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities = {}, {}, {}, {}, {}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
-  fake.player_vehicle = nil
+  fake.player_vehicle, fake.own = nil, nil
   fake.session = fake.session + 1
   if noLoad ~= true and fake.dir then fake.load(fake.dir) end
 end

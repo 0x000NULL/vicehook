@@ -389,6 +389,14 @@ int vhFindModel(lua_State* L) {
     lua_pushstring(L, kindName(k));
     return 2;
 }
+int vhChangeModel(lua_State* L) {
+    lua_pushboolean(L, gameOf(L).changeModel(static_cast<uint64_t>(luaL_checkinteger(L, 1))));
+    return 1;
+}
+int vhBackToOwn(lua_State* L) {
+    lua_pushboolean(L, gameOf(L).backToOwn());
+    return 1;
+}
 int vhVehicleParts(lua_State* L) {
     bool full = false;
     auto ids = gameOf(L).parts(checkEntity(L, 1), &full);
@@ -491,6 +499,7 @@ void openApi(lua_State* L, Mod& m) {
         {"version", vhVersion},       {"read_file", vhReadFile},  {"write_file", vhWriteFile},
         {"spawn_vehicle", vhSpawnVehicle}, {"spawn_ped", vhSpawnPed}, {"spawn_object", vhSpawnObject},
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
+        {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {nullptr, nullptr}};
     luaL_newlib(L, vh);

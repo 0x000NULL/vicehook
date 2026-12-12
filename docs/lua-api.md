@@ -182,8 +182,12 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |
 | `vh.model_name(key) -> name, kind` | The name in ViceMenu's spawn lists and `"vehicle"`, `"ped"` or `"object"`. nil when the key is in no list. |
 | `vh.find_model(name) -> key, kind` | The reverse: a spawn-list name such as `"banshee"` to its key. |
+| `vh.change_model(key) -> ok` | ViceMenu's Change model: the player becomes a new ped of ped model `key` (one of the spawn lists' peds). On foot only. Their own character waits, hidden, where they changed. Since 0.9.1. |
+| `vh.back_to_own() -> ok` | The player is their own character again. false when they already are. Since 0.9.1. |
 
-The spawn functions return nil when the game refused the model. ViceHook.log says why.
+The spawn functions return nil when the game refused the model. ViceHook.log says why. `vh.change_model` and
+`vh.back_to_own` return false when they can't, and ViceMenu says why in a notification. Save first: missions expect
+the player's own character.
 
 ## Vehicle parts
 

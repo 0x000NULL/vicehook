@@ -31,6 +31,10 @@ struct Game {
     virtual std::vector<uint32_t> parts(Entity vehicle, bool* full) = 0;
     virtual bool addPart(Entity vehicle, uint32_t id) = 0;
     virtual bool removePart(Entity vehicle, uint32_t id) = 0;
+    // ViceMenu's Change model: the player becomes a new ped of ped model KEY, or their own character again. False when
+    // it can't (on foot only, KEY not a ped of the spawn lists, the game refused); ViceMenu says why in a notification.
+    virtual bool changeModel(uint64_t key) = 0;
+    virtual bool backToOwn() = 0;
     virtual uint64_t session() = 0;  // the same for one run of the game, across mod reloads
     virtual uint64_t ticks() = 0;    // milliseconds
     virtual uint32_t version() = 0;  // ViceHook's, 0xMMmmpp
