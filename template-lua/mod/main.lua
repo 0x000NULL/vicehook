@@ -21,4 +21,4 @@ page:action("Say hello", sayHello)
 page:action("Where am I?", whereAmI)
 page:info("F12 says hello too")
 
-vh.hotkey("F12", sayHello)  -- F5-F10 are the layers' own keys (larp, VIctory)
+vh.hotkey("F12", sayHello)  -- F1-F3 and F5-F10 are the layers' keys (VIctory, larp, VODKA)

@@ -8,6 +8,7 @@
 放进 `%LOCALAPPDATA%\victory\mods`）· 在游戏中按 **F4**（或 RB + 十字键右）。
 
 项目页面、更新日志和每个版本带校验和的镜像：**[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · GTA VI 脚本虚拟机的工作原理：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文）
+· 全部 6,829 个 GTA VI 原生函数，可按名称或哈希搜索：[natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文）
 
 可在 ViceHook 上运行的 GTA VI 模组：**[gta6mods.sh](https://gta6mods.sh)**（[ViceHook 在该站的页面](https://gta6mods.sh/m/vicehook)）
 
@@ -107,15 +108,18 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 主页面上的 **按键**（自 0.7.0 起）列出每个菜单键及其两个按键。选择一项，然后按新键：立即生效，并写入
 `ViceMenu.ini`。Esc 取消；Delete 清除第二个按键。已经是其他菜单键或快捷键的按键会被拒绝并说明原因，页面会等待
-另一个键。Esc、`` ` ``（控制台）、Insert（插件重载）、鼠标、Shift、Ctrl、Alt 和锁定键不能绑定。**将菜单按键恢复
+另一个键。Esc、`` ` ``（控制台）、Insert（插件重载）、鼠标、Shift、Ctrl、Alt、Windows 键和菜单键、锁定键、Pause 和 Print Screen 不能绑定。**将菜单按键恢复
 为默认** 会恢复默认按键。手柄按键不可更改。
 
 ### 快捷键
 
-任何开关或操作都可以有一个在菜单关闭时生效的快捷键：例如无敌用 F5，**修理和清洗** 用 F6，某个生成用 F7。选中该项，
-按 **小键盘 /**（或 **Home**），再按要用的键：Delete 移除该项的快捷键，Esc 取消。之后该项会显示它的按键，如
-`[F5]`。快捷键会像选择该项一样切换开关（并显示通知）或执行操作。已经是菜单键或其他项快捷键的按键会被拒绝。菜单
-打开时快捷键不生效（这些键会传给游戏）；菜单关闭时游戏也会收到该键，所以请选择游戏不用的键，例如 F5 到 F12。
+任何开关或操作都可以有一个在菜单关闭时生效的快捷键：例如无敌用 Page Up，**修理和清洗** 用 Page Down，某个生成用
+F13。选中该项，按 **小键盘 /**（或 **Home**），再按要用的键：Delete 移除该项的快捷键，Esc 取消。之后该项会显示它的
+按键，如 `[Page Up]`。快捷键会像选择该项一样切换开关（并显示通知）或执行操作。已经是菜单键或其他项快捷键的按键会被
+拒绝。菜单打开时快捷键不生效（这些键会传给游戏）；菜单关闭时游戏和层也会收到该键，所以请选择没有被占用的键：Page Up、
+Page Down，或键盘上有的 F13 到 F24。已被占用的键：VIctory 的 F1–F3 和 F7–F9；larp 和 VODKA 的 F5–F10（larp 的 F10
+是它的 Controls 菜单）；darner 的 F1；ViceMenu 的 F4（打开菜单；菜单打开时还有小键盘键、方向键、Enter、Backspace、Home 和 End）；
+Garage 的 F11；两个模板的 F12；Insert 重载插件。
 **按键 → 快捷键** 列出所有快捷键；选择一项即可移除。车库中的条目和当前提供的任务不能设置快捷键，因为这些页面会
 随使用而变化。
 
@@ -130,7 +134,13 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 - **玩家**：无敌、回血（生命值和全部六项状态）、永不通缉、清除或设置通缉等级、警察无视你、所有人无视你、
   不倒地（no ragdoll）、隐身、无限体力、可选速度的快跑、冻结、超级跳、向上弹射、把另一位主角带到你身边、
-  显示现金、增加现金（游戏自带的 `playercash` 作弊：+$250,000，但随身现金上限为 $20,000）。
+  显示现金、增加现金（游戏自带的 `playercash` 作弊：+$250,000，但随身现金上限为 $20,000）。**更换模型**（自 0.9.0
+  起）列出与 生成 → 人物 相同的分组；选择一个模型后你就成为这个模型，**变回我自己的角色**（可以设置快捷键）变回来。
+  只能在步行时使用（“请先下车”）。你自己的角色会停放在你更换模型的地方（隐藏、无碰撞、冻结、不受伤害）；再次更换时，
+  上一个模型的行人会被删除。页面第一行提醒：“请先存档：任务需要你自己的角色”。原理：`SET_PLAYER_MODEL` 在 1.0.2.1
+  版中什么都不做（它只把请求放进一个没有代码读取的环形队列，也没有游戏脚本调用它），所以 ViceMenu 像游戏自己切换
+  主角那样做：生成该模型的行人，再用 `CHANGE_PLAYER_PED`（`_0x0AB768C90340657C`，游戏以
+  `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)` 调用它）把玩家切换进去。尚未在游戏中试过。
 - **武器**：爆炸子弹和一击必杀（对你瞄准的目标）、无限弹药（无需换弹），以及**给予武器**：按类别（从手枪到
   高尔夫球杆）列出的 117 种武器，名称与游戏中一致，给予方式与游戏自带的武器作弊相同（见下文 `giveWeapon`）：
   可以一次一件、一整个类别，或一次给予全部武器（自 0.6.1 起，取代了作弊武器套装，那些套装的名称不在任何游戏
@@ -152,8 +162,8 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
   左右侧倾（步长 1、5、15 或 45 度）；移动过的道具会固定在原处。可以放平、删除它，或删除全部。**将这些道具保存为一组**
   会把每个道具的当前位置写入 .asi 旁边的 `ViceMenu props\<名称>.txt`；**载入道具组**会把其中的道具生成回原处。道具组
   只包含生成列表中的道具，按模型键记录：每行一个，`0xMODEL x y z pitch roll yaw`。
-- **车库**：保存你所坐载具及你在这里为它设置的外观（仅这些；要保存整辆车的全部部件，请用 Garage Lua 模组），最多 10 辆；可以带着
-  外观再次生成，或删除。
+- **车库**：保存你所坐载具及你在这里为它设置的外观（仅这些；要保存整辆车的全部部件，请用 Garage Lua 模组
+  [examples/garage/](examples/garage/)），最多 10 辆；可以带着外观再次生成，或删除。
 - **故事**（1.0.2.1 版）：流程状态；当前提供的有名称的任务，每个都有“通过”（与控制台的 `flow pass` 相同：只对
   提供中的任务，不对进行中的任务；请先存档）；武装会自动开始的任务（与 `flow arm` 相同：它在出现的那一刻就被通过，
   不会开始），显示或清除已武装的任务。182 个任务有名称，来自存档编辑器的故事数据；`flow jump` 只在控制台中（实时
@@ -169,6 +179,8 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 - **世界**：交通和行人密度、关闭随机警察 / 火车 / 船只、行人逃跑、重力、清理区域、前方爆炸。
 - **杂项**：显示坐标、速度表、清除屏幕特效、下一首电台曲目、停止镜头晃动、记录坐标、语言（自动、英文、简体
   中文）、启动时检查新版本。
+- **Lua 模组**（自 0.9.0 起）：ViceMenu.asi 旁边 `scripts\` 中的模组，各有自己的页面，以及 **重新加载 Lua 模组**
+  （见下文“Lua 模组”）。
 
 ### 设置（ViceMenu.ini）
 
@@ -202,14 +214,14 @@ back2=BACK
 favourite2=END
 hotkey2=HOME
 [hotkeys]                ; 自 0.7.0 起：按键=该项的英文名称
-F5=God mode
-F6=Repair and clean
-F7=Go to Home            ; 名为 Home 的保存位置
+PRIOR=God mode           ; Page Up（也可写 PAGEUP）
+NEXT=Repair and clean    ; Page Down（也可写 PAGEDOWN）
+F13=Go to Home           ; 名为 Home 的保存位置
 [teleports]              ; 自 0.8.0 起：N=x y z 朝向 名称，按顺序；数量不限
 1=-2349.900 -5538.300 6.950 1.571 Home   ; 朝向为弧度，与游戏给出的一致
 ```
 
-按键页面会替你写入 `[keys]` 和快捷键。0.6 的 `ViceMenu.ini` 无需改动即可使用：原有按键保持不变，新的第二个按键使用
+上面的 `;` 注释只供阅读：文件中只有以 `;` 或 `#` 开头的整行才是注释，请不要照抄。按键页面会替你写入 `[keys]` 和快捷键。0.6 的 `ViceMenu.ini` 无需改动即可使用：原有按键保持不变，新的第二个按键使用
 上面的默认值。手柄按键是固定的。0.7 的 `ViceMenu.ini` 也可以使用：它的三个 `[positions]` 槽 `p1`..`p3` 会变成保存的
 位置“Position 1”..“Position 3”，设在“Go to position N”和“Save position N”上的快捷键会改为对应的位置和
 “Save this position now”。
@@ -231,11 +243,8 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 
 ### 测试情况
 
-0.9.0 的 Lua 模组（插件、模板和 Garage）目前只做过离线测试：`luatest.exe` 用模拟游戏测试插件，模板和 Garage 的测试
-针对 `fake-game.lua` 运行。尚未在游戏中运行。
-
 开关在打开期间会被反复应用，因为游戏自己的脚本会把同样的状态改回去。
-以上大部分在 2026-11-30 于游戏中试过，下文的控制台、追踪器、热重载和通知也一样。生成、外观和现金（0.5.0）于
+0.2.0 时的菜单（玩家、武器、载具、传送、时间、天气、世界和杂项的开关和操作）于 2026-11-30 在游戏中试过，下文的控制台、追踪器、热重载和通知也一样；之后版本新增的内容按下面各段所述测试过。生成、外观和现金（0.5.0）于
 2026-12-10 在 VIctory 和 larp 下的游戏中试过。
 
 0.6.0 于 2026-12-10 在 VIctory 和 larp dd35cab 下用 ViceMenu 的自检在游戏中运行过：设置的写入和读回（以及重启后
@@ -266,6 +275,10 @@ ViceMenu 的自检在 VIctory 下全部通过（在 larp 下除现金作弊外�
 15 度，保存为一组，删除（通过 `DELETE_ENTITY`：之后 `DOES_ENTITY_EXIST` 为假），再在同一位置和朝向载入；给一辆车装上
 引擎部件且没有故障。6 个引擎特征码在两者下都已找到。未试过：性能部件对车辆的实际改变，以及用真实按键输入名称。
 
+0.9.0 的 Lua 模组于 2026-12-11 在 VIctory 和 larp 下的游戏中运行过：Lua 宿主（ViceMenu 的 Lua 插件）和 Garage。
+ViceMenu 的自检驱动 Garage 自己的菜单项，并跨越一次真正的游戏重启，在两者下全部通过。Lua 模板自己的模组（F12 上的
+hello）没有在游戏中运行过。离线测试：`luatest.exe` 用模拟游戏测试插件，模板和 Garage 的测试针对 `fake-game.lua` 运行。
+
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
 `tools/spawnlist.py` 用它从游戏的文件索引生成菜单中的列表。
@@ -287,7 +300,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
   - 读取和安装载具部件。
 - **沙盒：**模组不能访问自己文件夹以外的文件，没有 `os.execute`，也没有 `require`。
 - **出错时：**出错的模组只关闭它自己，`ViceHook.log` 会记下文件名和行号。
-- **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文）。
+- **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
 
@@ -341,17 +354,29 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   作用的最快方法。
 - [Hot reload](README.md#hot-reload)：**Insert**（或控制台中的 `reload`）卸载并重新加载所有插件。插件从
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。
-- [Writing plugins](README.md#writing-plugins)：SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布 zip 的 `SDK/` 下）。
+- [Writing plugins](README.md#writing-plugins)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
+  C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
+  zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库
+  [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)）：一个 CMake 项目，用它自带的 SDK
+  副本构建 `MyPlugin.asi`，并在 F12 上打开一个单项菜单（“Heal me”）；ViceMenu 没有给 C++ 插件用的菜单 API，所以模板自己
+  绘制菜单。
   把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
-  `giveWeapon`（给予一件武器，自 0.6.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
+  `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
+  拆下载具部件，自 0.9.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
   只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
-- [Building](README.md#building)：Visual Studio 2022（MSVC，x64）和 CMake 3.21+，以及无需游戏的离线测试
-  （`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`tools/langcheck.py`），CI 在每次
-  推送时运行它们。[CONTRIBUTING.md](CONTRIBUTING.md)（英文）说明了拉取请求需要什么。
+- [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
+  CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
+  游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、
+  `tools/langcheck.py`，以及用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
+  自己的测试），CI 在每次推送时运行它们，并构建 `template/`。`pwsh tools/release.ps1 X.Y.Z` 构建、测试并打包发布版本，
+  每次都会检查两个模板与 SDK 和 Garage 的副本一致；`-Publish` 还会把 `template/` 和 `template-lua/` 推送到它们的模板
+  仓库 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) 和
+  [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)（每个版本一次提交）。模板的原件在
+  ViceHook 中：请在这里修改，不要在它们的仓库中修改。[CONTRIBUTING.md](CONTRIBUTING.md)（英文）说明了拉取请求需要什么。
 - [How it works](README.md#how-it-works)：VIctory 在游戏启动前加载 `ViceHook.dll`；ViceHook 从游戏代码中读取每个
   原生函数处理程序的 id 并按 id 绑定，不硬编码地址；每个游戏帧在同一个游戏脚本线程内运行插件脚本；每次原生函数
   调用都有保护，连续 3 次插件调用出错的原生函数在游戏重启前不再被调用。

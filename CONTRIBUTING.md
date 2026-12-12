@@ -14,11 +14,14 @@ build\Release\settingstest.exe                                    # ViceMenu.ini
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
-cd template-lua && ..\build\Release\lua.exe tools/test.lua         # the template's tests (and examples\garage's)
+cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64   # the C++ template builds as it is
+cmake --build template/build --config Release
+cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests
+cd examples\garage && ..\..\build\Release\lua.exe tools/test.lua && cd ..\..   # Garage's tests
 python tools/langcheck.py                                         # the zh-CN table covers every menu text
 ```
 
-CI runs the same on every push and pull request. Anything that needs the game is checked in game with ViceMenu's
+CI runs the same on every push and pull request (it builds `template/` too). Anything that needs the game is checked in game with ViceMenu's
 self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `ViceHook.log`.
 Say in the pull request what you ran in game, on which layer and build.
 
@@ -26,6 +29,27 @@ The installer (`installer/install.ps1`, in the zip with `install.bat`) must run 
 ships it. Stage the release (`cmake --install build --config Release --prefix stage`), then try it against a made-up folder tree, never your own mods folders first:
 `powershell -ExecutionPolicy Bypass -File stage\install.ps1 -SearchRoot <tree>\Games -LocalAppData <tree>\LocalAppData -DarnerHome '' -LarpModsDir ''`
 (`-DryRun` changes nothing).
+
+## Templates and copies that must stay identical
+
+`template/` (C++) and `template-lua/` (Lua) are published as the template repos
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) and
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) by `tools/release.ps1 -Publish`, one commit
+per release. Change them here, never in their repos. These files are copies, and `tools/release.ps1` stops if they differ:
+
+- `sdk/inc/*.h` and `template/SDK/inc/*.h`;
+- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`;
+- `template-lua/tools/fake-game.lua` and `examples/garage/tools/fake-game.lua`;
+- `data/LICENSE-nativedb` and `template/SDK/LICENSE-nativedb`.
+
+A new export means copying `sdk/inc/main.h` into `template/SDK/inc` and `build\Release\ViceHook.lib` into `template/SDK/lib`; release.ps1 also
+checks that every `VH_API` export in `main.h` is in that `.lib`.
+
+## The natives page
+
+`tools/nativedb_page.py` builds `build/natives.html` (all natives, searchable by name or hash) from
+`data/natives-*.json`; the CMake target `nativedb_page` runs it, so building needs Python 3. It goes on the site as
+`natives.html` with each release.
 
 ## Pull requests
 
@@ -63,7 +87,7 @@ ships it. Stage the release (`cmake --install build --config Release --prefix st
 - Don't load a system DLL by bare name to probe it on Windows: a game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
 - Generated files (`menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`, `menu/perflist.h`,
-  `menu/luanatives.h` and the two `tools/natives.lua`, `src/native_table.inc`, `sdk/inc/natives.h`) are
+  `menu/luanatives.h` and the three `tools/natives.lua`, `src/native_table.inc`, `sdk/inc/natives.h`) are
   committed; change their generator in `tools/` and say what it was run on.
 
 ## Issues

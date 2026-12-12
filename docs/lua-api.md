@@ -1,8 +1,9 @@
 # ViceMenu Lua API
 
 ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` beside `ViceMenu.asi`, with a
-`main.lua` and an optional `manifest.ini`. To start one, copy `template-lua/` (its README has the steps). For a
-complete mod, see `examples/garage/`.
+`main.lua` and an optional `manifest.ini`. To start one, use the template repo
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) (its README has the steps), or copy `template-lua/` from ViceHook's repo. For a complete mod, see `examples/garage/` in
+[ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 - **Lua:** Lua 5.4.7, built into ViceMenu.asi. There is nothing else to install.
   - Lua 5.4 rather than LuaJIT: model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT
@@ -134,8 +135,10 @@ what they typed.
 
 Runs `fn()` when `key` is pressed while the menu is closed.
 
-- `key` is a name as in ViceMenu.ini: `F11`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on. F5 to
-  F10 are taken by the layers (larp, VIctory); F4 opens ViceMenu.
+- `key` is a name as in ViceMenu.ini: `F11`, `K`, `5`, `NUMPAD7`, `HOME`, `PAGEUP`, `MULTIPLY`, and so on. F1 to
+  F3 and F7 to F9 are taken by VIctory, F5 to F10 by larp and VODKA (larp's F10 is its Controls menu), F11 by the Garage
+  mod, F12 by both templates, F4 opens ViceMenu and Insert reloads plugins. Free: `PAGEUP`, `PAGEDOWN`, or `F13` to
+  `F24` on a keyboard that has them.
 - An unknown name is an error.
 - ViceMenu's own keys and hotkeys come first.
 - `fn = nil` removes the key.
@@ -200,6 +203,6 @@ parts too. Each part is a 32-bit id from the game's part catalogue, and each sit
 - **Copying a vehicle exactly:** `vh.add_part` takes every id in the list, the parts of presets included. To make a
   new vehicle of the same model match a list, take off the parts the list doesn't have with `vh.remove_part`, then add
   the list. A freshly spawned vehicle starts with its model's own parts, and its paint may be random. Garage
-  (examples/garage) does exactly this.
+  ([examples/garage](https://github.com/0x000NULL/vicehook/tree/main/examples/garage) in ViceHook's repo) does exactly this.
 - **Timing:** a part added shows a frame later. `vh.vehicle_parts` already lists it.
-- **How it works:** docs/research/vehicle-parts.md.
+- **How it works:** [docs/research/vehicle-parts.md](https://github.com/0x000NULL/vicehook/blob/main/docs/research/vehicle-parts.md).

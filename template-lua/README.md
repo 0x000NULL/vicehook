@@ -15,7 +15,7 @@ send changes to ViceHook. It has:
   - `test.lua`, the test runner;
   - `package.ps1`, which makes the zip.
 
-The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), also in the release zip. A complete mod made from this template
+The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), which is also in the ViceHook zip (at its root). A complete mod made from this template
 is ViceHook's [examples/garage/](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 ## Start a new mod in 5 steps

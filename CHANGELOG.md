@@ -1,16 +1,50 @@
 # Changelog
 
-## 0.9.0 (unreleased)
+## 0.9.0 (2026-12-12)
 
-Lua mods, a mod template, and Garage, the first mod made from it.
+The first release since 0.6.1: it ships 0.7.0 and 0.8.0 as well. Lua mods, Change model, template repos, a natives
+page, and Garage, the first mod made from the template.
 
+- **Change model.** Player > Change model lists the Peds shelf groups (the same as Spawn > Peds). Pick a model and
+  you play as it. **Back to my own character** (it can take a hotkey) goes back. On foot only ("Get out of the
+  vehicle first"). Your own character is parked where you changed (hidden, not solid, frozen, unhurt); changing again
+  deletes the previous model's ped. The page's first line warns: "Save first: missions expect your own character".
+  - `SET_PLAYER_MODEL` does nothing in build 1.0.2.1: it only queues a request in a ring no code reads, and no game
+    script calls it (its one script call is in a library wrapper nothing calls). So ViceMenu does what the game's own
+    lead switch does: it spawns a ped of the model and switches the player into it with `CHANGE_PLAYER_PED`
+    (`_0x0AB768C90340657C`, called by the game as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`).
+  - Not yet tried in game.
+- **Fixed: #18, unarmed kept switching weapons** after "Give every weapon" (reported against 0.6.1 under VODKA by
+  afkarxyz). Actions run on the script fiber, so a long one (117 gives) hides the menu and frees the pad, yet presses
+  made meanwhile were still counted and ran the action again. Presses made while an action runs no longer count. The
+  self-test covers it.
+- **Natives page:** https://projects.ethanaldrich.net/vicehook/natives.html lists all 6,829 GTA VI natives, with search
+  by name or hash. `tools/nativedb_page.py` builds it from `data/natives-1794606036.json` (the ScriptHook VI NativeDB,
+  CC BY 4.0). The CMake target `nativedb_page` (built by default) writes `build/natives.html` and runs again when the
+  data or the script changes. **Python 3 is now needed to build ViceHook** (`find_package(Python3 REQUIRED)`).
+- **Template repos.** Both templates are published as GitHub template repos:
+  - `template/` (C++): https://github.com/0x000NULL/vicehook-plugin-template. A minimal .asi that builds as it is
+    (CMake, `/W4 /WX`, its own copy of the SDK in `template/SDK`: the `sdk/inc` headers and `ViceHook.lib`). It draws a
+    one-item menu on F12 ("Heal me"), because ViceMenu has no menu API for C++ plugins. It has its own CI build
+    workflow.
+  - `template-lua/` (Lua): https://github.com/0x000NULL/vicehook-lua-template, with an offline test workflow on Linux
+    (`lua5.4 tools/test.lua`).
+  - The originals live in ViceHook: change them here, never in their repos.
+- **`tools/release.ps1 -Publish`** makes both template repos: created on first use (public, marked as templates), then
+  one commit per release ("From ViceHook X.Y.Z"). Every `release.ps1` run (with or without `-Publish`) checks that
+  `sdk/inc/*.h` equal `template/SDK/inc/*.h`; that `tools/natives.lua` is the same in `template-lua/tools` and
+  `examples/garage/tools`; that `template-lua/tools/fake-game.lua` equals Garage's; and that every `VH_API` export in
+  `sdk/inc/main.h` is in `template/SDK/lib/ViceHook.lib`; and that `template/SDK/LICENSE-nativedb` equals
+  `data/LICENSE-nativedb`. It then builds `template/` and runs the template-lua and
+  `examples/garage` Lua tests with `build\Release\lua.exe`. CI (`.github/workflows/build.yml`) also builds
+  `template/`.
 - **Lua mods.** ViceMenu runs Lua 5.4 mods: each `scripts\<mod>\main.lua` beside ViceMenu.asi, loaded at start.
   - **Menu:** ViceMenu > Lua mods lists them and opens their pages. **Reload Lua mods** (an item, and so a hotkey)
     loads them all again without a restart.
   - **What a mod can do:** call natives by their natives.h name (only those), add pages and items, bind hotkeys, run
     code each frame, read and write files in its own folder, spawn vehicles, peds and objects, look up models, and
     read, put on and take off vehicle parts.
-  - **The full API** is in `docs/lua-api.md`.
+  - **The full API** is in `docs/lua-api.md` (`lua-api.md` at the root of the release zip).
 - **Sandbox.**
   - A mod has no `io`, no `os.execute`, `package`, `require` or `debug`, and no bytecode `load`.
   - Its files must be plain names in its own folder.
@@ -49,8 +83,12 @@ Lua mods, a mod template, and Garage, the first mod made from it.
 - **ViceMenu:** parts put on through the Performance page are now remembered for the vehicle, as Looks are. This is
   what `vh.vehicle_parts` returns.
 - **ViceMenu.ini:** unchanged. 0.6 to 0.8 files work as they are.
-- **Template:** its hotkey is F12 (F8 is a VIctory and a larp key).
+- **Templates:** both have their hotkey on F12. Keys already taken: VIctory F1-F3 and F7-F9; larp and VODKA F5-F10
+  (larp's F10 is its Controls menu); ViceMenu F4 to open, and Num keys, arrows, Enter, Backspace, Home and End while
+  it is open; Garage F11; Insert reloads plugins. Free: Page Up, Page Down,
+  or F13-F24 (on keyboards that have them).
 - **Tests:**
+  - The in-game self-test's hotkey check uses F13 instead of F5 (F5 is a layer key).
   - `luatest` covers the plugin without the game: load, reload, a failing mod turned off alone, the sandbox and the
     limits.
   - The template's and Garage's own tests run in CI with the built `lua.exe`.
@@ -59,7 +97,7 @@ Lua mods, a mod template, and Garage, the first mod made from it.
     items. Part read-back, every look, a trim changed by remove + add, Garage's exact copy, F11, keep my last car
     across a real game restart and from far away, and the reload case: all PASS on both layers.
 
-## 0.8.0 (unreleased)
+## 0.8.0 (released in 0.9.0, 2026-12-12)
 
 Teleport lists, a prop editor, performance parts.
 
@@ -78,7 +116,7 @@ Teleport lists, a prop editor, performance parts.
   game's part catalogue that hold them (`tools/perflist.py` writes `menu/perflist.h`), numbered. What each part does
   has not been tried in game yet: `docs/research/performance-parts.md`.
 - **Player model: research only.** `SET_PLAYER_MODEL` is the native for it, and its handler takes a full 64-bit
-  model key, but it has not been called in game, so there is no Change model page yet:
+  model key, but it has not been called in game, so there is no Change model page yet (0.9.0 adds it):
   `docs/research/player-model.md` lists what is still unknown and how to confirm it.
 - Menu steppers: an item that Left / Right acts on (shown `< >`).
 - **Fixed: the story flow, Story page and cash were off under VIctory** with 0.7.0's byte patterns: VIctory rewrites
@@ -92,7 +130,7 @@ Teleport lists, a prop editor, performance parts.
 - `settingstest` reports its clipboard check as skipped, not failed, when Windows refuses the clipboard (a locked
   desktop does this); it still runs everywhere else.
 
-## 0.7.0 (unreleased)
+## 0.7.0 (released in 0.9.0, 2026-12-12)
 
 Easier to use: no numpad needed, an installer, hotkeys, and a page for bug reports.
 
@@ -106,8 +144,8 @@ Easier to use: no numpad needed, an installer, hotkeys, and a page for bug repor
 - **NumLock reminder.** While NumLock is off and a numpad key is a menu key, the menu says so (with NumLock off the
   numpad sends the arrows, and Num 0 sends Insert, ViceHook's plugin reload).
 - **Hotkeys.** Give any toggle or action a key that works while the menu is closed (Num / or Home on the item, then
-  the key): god mode on F5, Repair and clean on F6, a spawn on F7. Kept in `ViceMenu.ini` under `[hotkeys]`; a key
-  that is a menu key or another hotkey is refused. Keys → Hotkeys lists and removes them.
+  the key): god mode on Page Up, Repair and clean on Page Down, a spawn on F13. Kept in `ViceMenu.ini` under
+  `[hotkeys]`; a key that is a menu key or another hotkey is refused. Keys → Hotkeys lists and removes them.
 - **install.bat** in the release zip. It finds the mods folder of each installed layer (VIctory, darner, larp,
   VODKA), copies `ViceHook.dll` and `ViceMenu.asi` there over an older ViceHook, keeps `ViceMenu.ini` and other mods,
   skips layers that aren't installed, and lists the folders it changed. `-DryRun` only says what it would do.

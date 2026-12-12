@@ -45,7 +45,8 @@ Insert reloads plugins from copies, so you can rebuild straight into the mods fo
 - **Name:** rename the project and target in `CMakeLists.txt` (`MyPlugin`).
 - **Menu:** change the items in `scriptMain` and the keys in `onKey`.
   - Keys already taken:
-    - F5 to F10, by the layers (VIctory and larp);
+    - F1 to F3 and F7 to F9, by VIctory;
+    - F5 to F10, by larp and VODKA (larp's F10 is its Controls menu);
     - F4, which opens ViceMenu. While ViceMenu is open it also uses Enter, Backspace, Home, End, the arrows and
       the numpad;
     - F11, by the Garage mod;

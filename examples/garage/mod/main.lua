@@ -6,7 +6,7 @@ local FORMAT = 3          -- the save file's version (README.md: "Save file"); o
 local MAX_NAME = 40
 local CHECK_EVERY = 250   -- ms between looks at the player's vehicle
 local NEAR = 80           -- m: the last car comes back once the player is this close and the ground has loaded
-local DEFAULT_KEY = "F11" -- F5-F10 are the layers' own keys (larp, VIctory), F4 is ViceMenu's
+local DEFAULT_KEY = "F11" -- F1-F3, F5-F10: the layers' keys (VIctory, larp, VODKA); F4: ViceMenu's
 
 -- A car: {name, model, parts = {ids}, full, fav}. FULL: parts is every part it had (read from the game), so a
 -- spawned copy gets exactly those; else only the ones set through ViceMenu, added to the model's own.

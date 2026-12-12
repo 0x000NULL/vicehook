@@ -38,12 +38,13 @@ Run python tools/langcheck.py
 # The two templates, which -Publish also pushes to their own repos: they build and pass their tests, and the ViceHook
 # files they carry copies of are current.
 function Same([string]$original, [string]$copy) {
-    if ((Get-FileHash $original).Hash -ne (Get-FileHash $copy).Hash) { throw "${copy} is not the same as ${original}: copy it in" }
+    if ((git hash-object $original) -ne (git hash-object $copy)) { throw "${copy} is not the same as ${original}: copy it in" }
 }
 foreach ($h in Get-ChildItem sdk/inc/*.h) { Same $h.FullName "template/SDK/inc/$($h.Name)" }
 Same tools/natives.lua template-lua/tools/natives.lua
 Same tools/natives.lua examples/garage/tools/natives.lua
 Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
+Same data/LICENSE-nativedb template/SDK/LICENSE-nativedb
 $lib = [IO.File]::ReadAllText("$PWD\template\SDK\lib\ViceHook.lib", [Text.Encoding]::Latin1)
 $exports = Select-String -Path sdk/inc/main.h -Pattern '^VH_API\s.*?(\w+)\(' | ForEach-Object { $_.Matches[0].Groups[1].Value }
 $missing = $exports | Where-Object { -not $lib.Contains("__imp_$_`0") }
@@ -106,6 +107,7 @@ Write-Host @"
 Site mirror (projects.ethanaldrich.net, from that repo; see its README):
   PYTHON=python ./fetch-release.sh vicehook 0x000NULL/vicehook v$Version
   edit site/vicehook/CHANGELOG.txt (the new line's summary) and site/vicehook/README (status, download)
+  copy build\natives.html to site/vicehook/natives.html, and update the "Latest" line in site/DESCRIPTIONS
   python feedgen.py site https://projects.ethanaldrich.net ; python indexgen.py site https://projects.ethanaldrich.net
   minisign both feeds, python -m pytest -q tests, deploy (tar over ssh), ./indexnow.sh, compare the live sha256
 "@

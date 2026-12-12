@@ -14,7 +14,7 @@ A Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI) that keeps your vehicle
   - **Rename** it;
   - make it the **Favourite**;
   - **Delete** it.
-- **F11** spawns the favourite (marked `*`). F5 to F10 are the layers' own keys (larp, VIctory).
+- **F11** spawns the favourite (marked `*`). F1 to F3 and F5 to F10 are the layers' own keys (VIctory, larp, VODKA).
 - **Keep my last car:** with this on, the vehicle you last got out of comes back where you left it, facing the same
   way, when the game starts again.
   - It comes once you are within 80 m of it and the world around you has loaded. If you start far away, it waits

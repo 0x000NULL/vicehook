@@ -9,7 +9,7 @@
 **[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** · unzip it and run
 `install.bat` (or drop two files into `%LOCALAPPDATA%\victory\mods`) · press **F4** (or RB + d-pad right) in game.
 
-Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
+Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) · all 6,829 natives, search by name or hash: [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
 
 GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook))
 
@@ -19,6 +19,7 @@ GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceH
 
 - [vicerpf](https://github.com/0x000NULL/vicerpf): an OpenIV-style tool for GTA VI's RPF9 archives: list, extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
 - [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/): edit GTA VI story saves in your browser, nothing to install.
+- [GTA VI natives](https://projects.ethanaldrich.net/vicehook/natives.html): all 6,829, search by name or hash.
 - Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
 
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
@@ -118,17 +119,21 @@ PlayStation or other HID pads under VIctory.
 **Keys** (on the main page, since 0.7.0) lists every menu key with its two keys. Select one, then press the new key:
 it is used at once and written to `ViceMenu.ini`. Esc cancels; Delete clears a second key. A key that is already
 another menu key or a hotkey is refused, with the reason, and the page waits for another. Esc, `` ` `` (the
-console), Insert (plugin reload), the mouse, Shift, Ctrl, Alt and the lock keys can't be bound. **Put the menu keys
-back to the defaults** does what it says. The pad's buttons are fixed.
+console), Insert (plugin reload), the mouse, Shift, Ctrl, Alt, the Windows keys, the context-menu key, the lock keys,
+Pause and Print Screen can't be bound. **Put the menu keys back to the defaults** does what it says. The pad's buttons
+are fixed.
 
 ### Hotkeys
 
-Any toggle or action can have a hotkey that works while the menu is closed: god mode on F5, **Repair and clean** on
-F6, a spawn on F7. Select the item, press **Num /** (or **Home**), then press the key: Delete removes the item's
-hotkey, Esc cancels. The item then shows its key, as `[F5]`. A hotkey turns a toggle on or off (with a notice) or
-runs the action, exactly as selecting it would. Keys that are already menu keys or another item's hotkey are
-refused. While the menu is open, hotkeys wait (their keys go to the game); while it is closed the game also gets the
-key, so pick keys the game doesn't use, such as F5 to F12. **Keys → Hotkeys** lists them; select one to remove it.
+Any toggle or action can have a hotkey that works while the menu is closed: god mode on Page Up, **Repair and clean**
+on Page Down, a spawn on F13. Select the item, press **Num /** (or **Home**), then press the key: Delete removes the
+item's hotkey, Esc cancels. The item then shows its key, as `[Page Up]`. A hotkey turns a toggle on or off (with a
+notice) or runs the action, exactly as selecting it would. Keys that are already menu keys or another item's hotkey
+are refused. While the menu is open, hotkeys wait (their keys go to the game); while it is closed the game and your
+layer also get the key, so pick a key nothing else uses. Taken already: VIctory's F1 to F3 and F7 to F9, larp's and
+VODKA's F5 to F10 (larp's F10 opens its Controls menu), darner's F1, ViceMenu's F4, the Garage mod's F11 and the
+templates' F12; Insert reloads plugins. Free: Page Up, Page Down, and F13 to F24 on keyboards that have them.
+**Keys → Hotkeys** lists them; select one to remove it.
 The garage's entries and the missions on offer can't have one, as those pages change as you use them.
 
 ### About
@@ -145,7 +150,10 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
   stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
-  stops at $20,000).
+  stops at $20,000). **Change model** (since 0.9.0): the Peds groups of Spawn → Peds; pick a model and you are that
+  model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
+  you changed, hidden, not solid, frozen and unhurt; changing again deletes the last model's ped. Save first: missions
+  expect your own character. Not tried in game yet.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
@@ -228,15 +236,16 @@ back2=BACK
 favourite2=END
 hotkey2=HOME
 [hotkeys]                ; since 0.7.0: key=the item's English label
-F5=God mode
-F6=Repair and clean
-F7=Go to Home            ; a saved position named Home
+PRIOR=God mode           ; Page Up (PAGEUP also reads)
+NEXT=Repair and clean    ; Page Down (PAGEDOWN also reads)
+F13=Go to Home           ; a saved position named Home
 [teleports]              ; since 0.8.0: N=x y z heading name, in order; no limit
 1=-2349.900 -5538.300 6.950 1.571 Home   ; heading in radians, as the game gives it
 2=-2950.000 -6374.394 3.631 0.000 Lab Fees parking
 ```
 
-The Keys page writes `[keys]` and the hotkeys for you. A `ViceMenu.ini` from 0.6 works unchanged: its keys stay as
+The `;` notes above are for reading only: in the file a comment is a whole line starting with `;` or `#`, so
+leave them out. The Keys page writes `[keys]` and the hotkeys for you. A `ViceMenu.ini` from 0.6 works unchanged: its keys stay as
 they were and the second keys take the defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works
 too: its three `[positions]` slots `p1`..`p3` become the saved positions "Position 1".."Position 3", and its hotkeys on
 "Go to position N" and "Save position N" move to those positions and to "Save this position now".
@@ -258,7 +267,9 @@ latest release (`GET https://api.github.com/repos/0x000NULL/vicehook/releases/la
 else is sent) and shows a notice when a newer ViceHook is out. A failed check stays quiet (one line in the log).
 
 Toggles are re-applied while on, because the game's own scripts set the same state back.
-All of it was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below.
+The menu as 0.2.0 had it (the toggles and actions of Player, Weapons, Vehicle, Teleport, Time, Weather, World and
+Misc) was tried in game on 2026-11-30, as were the console, tracer, hot reload and notifications below; what later
+versions added was tried as the paragraphs below say.
 ViceMenu's self-test (an empty `ViceMenu.selftest` file beside it) passed under larp on 2026-12-10, waypoint teleport
 included: there the ground check faults while the area loads, and the cutoff below stops it after 3 calls.
 Spawning was tried in game on 2026-12-01: objects and vehicles through `spawnObject`/`spawnVehicle` and the
@@ -266,6 +277,11 @@ console, and peds with the same calls `spawnPed` makes, from a test plugin. Spaw
 in game under VIctory on 2026-12-10: the self-test spawned a prop, a ped and a banshee from the lists, the banshee's
 paint changed with each Looks option (orange, green, blue), and the cash cheat took the carried cash from $146 to
 $20,000. Under larp the same self-test passed in full (cash $5,919 to $20,000, the paint changing too).
+
+0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
+game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
+name), found by the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s research; two are whole strings of the game's English text, seven were matched by
+hash with a colour family and shade that agree.
 
 0.6.0 was run in game on 2026-12-10 under VIctory and under larp dd35cab, with ViceMenu's self-test: settings
 written and read back (and restored after a restart), search, favourites' and the garage's pages, the garage spawning a
@@ -294,10 +310,6 @@ Enter, Backspace, the numpad keys, End, Home, F4). `selftest.exe` checks that bl
 set to off shows the reminder. Not run with real key presses: a key held while the menu is open, and a real NumLock
 change.
 
-0.9.0's Lua mods (the plugin, the template and Garage) are tested offline only so far: `luatest.exe` drives the
-plugin with a stand-in game, and the template's and Garage's tests run against `fake-game.lua`. They have not been
-run in game yet.
-
 0.8.0 was run in game on 2026-12-11 under VIctory and under larp dd35cab, starting from a 0.7 `ViceMenu.ini` with a
 `[positions]` slot. ViceMenu's self-test passed in full under VIctory (under larp all but the cash cheat, whose
 carried cash was already at its $20,000 cap): the 0.7 slot read as "Position 1"; a position saved by name, gone back
@@ -306,10 +318,12 @@ saved as a set, deleted (through `DELETE_ENTITY`: `DOES_ENTITY_EXIST` false afte
 same place and turn; an engine part added to a car without a fault. All 6 engine patterns resolved under both. What
 the performance parts change in the car, and typing a name with real key presses, were not tried.
 
-0.5.1 (2026-12-10) only adds those paint names: built and checked with `selftest.exe` against the exe, not run in
-game. The names come from the game's vehicle_metadata (premix, paint, albedo palette; colour keys are joaat of the
-name), found by the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s research; two are whole strings of the game's English text, seven were matched by
-hash with a colour family and shade that agree.
+0.9.0's Lua mods were run in game on 2026-12-11 under VIctory and under larp: the Lua plugin loaded Garage, and
+ViceMenu's self-test drove Garage's own menu items (part read-back, every look, a trim changed by remove and add,
+Garage's exact copy, F11, "Keep my last car" across a real game restart and from far away, and Reload Lua mods bringing
+no second copy of the last car), all PASS under both. Offline, `luatest.exe` drives the plugin with a stand-in game,
+and the template's and Garage's tests run against `fake-game.lua`. The Lua template's own mod (its F12 hello) was not
+run in game.
 
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
@@ -449,7 +463,7 @@ Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` b
   - read and put vehicle parts.
 - **The sandbox:** a mod has no file access outside its folder, no `os.execute` and no `require`.
 - **Errors:** a mod that fails is turned off alone, with its file and line in `ViceHook.log`.
-- **The full API:** [docs/lua-api.md](docs/lua-api.md).
+- **The full API:** [docs/lua-api.md](docs/lua-api.md) (`lua-api.md` at the root of the release zip).
 
 Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into the mods folder: the zip has the
 `scripts\<mod>\` folders. To write one, start from [template-lua/](template-lua/) (on GitHub as the template repo
@@ -473,7 +487,8 @@ The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
 
 To start a plugin, copy [template/](template/) (on GitHub as the template repo
 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)): a CMake project that builds `MyPlugin.asi` with its own copy of
-the SDK, and opens a one-item menu on F12.
+the SDK, and opens a one-item menu on F12 ("Heal me"). ViceMenu has no menu API for C++ plugins, so the template draws
+its own.
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
@@ -516,6 +531,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
+| `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 
@@ -528,6 +544,10 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 - Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity`
   in `types.h`), not an int handle. A `Vector3` is two cells (x and y in one, z in the next).
 - Headings are radians. Model keys are 64-bit.
+- `SET_PLAYER_MODEL` does nothing in build 1.0.2.1: it only queues a request in a ring no code reads, and no game
+  script calls it. The game's own switch between the leads uses `CHANGE_PLAYER_PED` (`_0x0AB768C90340657C`, called
+  as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`), so ViceMenu's Change model spawns a ped of the model and
+  switches the player into it the same way ([docs/research/player-model.md](docs/research/player-model.md)).
 - There is no global array; shared script state lives in module statics.
 - There are no script drawing natives (the UI is data-bound), hence ViceHook's own overlay: a
   click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
@@ -541,8 +561,8 @@ match the code layout, `guide` names are unchecked. Argument meanings marked `An
 
 ## Building
 
-Visual Studio 2022 (MSVC, x64) and CMake 3.21+. MinHook and Lua 5.4.7 (source, from lua.org, checked by its
-SHA-256) are fetched at configure time.
+Visual Studio 2022 (MSVC, x64), CMake 3.21+ and Python 3 (since 0.9.0: the build makes the natives page). MinHook
+and Lua 5.4.7 (source, from lua.org, checked by its SHA-256) are fetched at configure time.
 
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -566,22 +586,32 @@ Offline tests, no game needed:
   mods' own tests.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
-CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request.
-`pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release (`-Publish` also tags it and makes the GitHub
-release). [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
+CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request, and
+builds `template/`. `pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release. Each run also checks that the
+templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`; `template/SDK/LICENSE-nativedb` and
+`data/LICENSE-nativedb`; `natives.lua` and `fake-game.lua` in `template-lua/` and `examples/garage/`), that
+`template/SDK/lib/ViceHook.lib` has every export of `main.h`, builds `template/`, and runs the Lua template's and
+Garage's tests. `-Publish` also tags it, makes the GitHub release and pushes each template to its template repo as one
+commit, "From ViceHook X.Y.Z" (the repos are made on first use). The originals live here: change the templates in
+ViceHook, never in their repos. [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 
 `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
 `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h` and `python tools/perflist.py
 VEHPARTS.json` regenerates `menu/perflist.h` (each script says where its inputs come from). `python tools/luanatives.py`
 regenerates `menu/luanatives.h` and the `natives.lua` lists the Lua template and Garage carry, from `sdk/inc/natives.h`.
+`python tools/nativedb_page.py [OUT]` builds the site's [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+from `data/natives-1794606036.json`; the build runs it (the `nativedb_page` target writes `build/natives.html`, again
+whenever the data or the script changes).
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
-in the world: it reads and writes the clock and position back, heals, teleports toward a point 300 m away,
+in the world: it first drives the Garage Lua mod's own menu items (with `garage` in the file, only those), then reads
+and writes the clock and position back, heals, teleports toward a point 300 m away,
 spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
 to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, saves a
 position and goes back to it, teleports to a landmark, moves and turns a prop, saves it as a set, deletes it and loads
-the set back, adds a performance part, opens
+the set back, adds a performance part, sets a menu key and a hotkey, asks the update question, reads About, checks
+that a press made while an action runs doesn't run it again, changes the player's model and back, opens
 the menu for a minute while it changes the paint and rims every 8 s, and logs
 PASS/FAIL lines to `ViceHook.log`.
 
