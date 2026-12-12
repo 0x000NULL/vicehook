@@ -18,6 +18,13 @@ page, and Garage, the first mod made from the template.
   afkarxyz). Actions run on the script fiber, so a long one (117 gives) hides the menu and frees the pad, yet presses
   made meanwhile were still counted and ran the action again. Presses made while an action runs no longer count. The
   self-test covers it.
+- **ViceMenu.ini read live** (#17, acuteflower). Changed by something else while the game runs (a mod manager, or by
+  hand), it is read again within a second and what changed acts as if set in the menu; ViceMenu's own writes are
+  skipped. The file is read once its write time has held for half a second, so a file still being written is left
+  alone, and the garage is replaced only by a file that was read whole.
+- **For plugins** (#16, acuteflower): `pluginsReload()` reloads every plugin as Insert does, from any thread;
+  `getPluginCount()` and `getPluginInfo()` list the `.asi` files of the last load, each with 0 or the Windows error that
+  kept it from loading. Each reload now also clears the old plugin copies in `%TEMP%\ViceHook`.
 - **Natives page:** https://projects.ethanaldrich.net/vicehook/natives.html lists all 6,829 GTA VI natives, with search
   by name or hash. `tools/nativedb_page.py` builds it from `data/natives-1794606036.json` (the ScriptHook VI NativeDB,
   CC BY 4.0). The CMake target `nativedb_page` (built by default) writes `build/natives.html` and runs again when the
@@ -119,15 +126,10 @@ Teleport lists, a prop editor, performance parts.
   model key, but it has not been called in game, so there is no Change model page yet (0.9.0 adds it):
   `docs/research/player-model.md` lists what is still unknown and how to confirm it.
 - Menu steppers: an item that Left / Right acts on (shown `< >`).
-- **ViceMenu.ini read live.** Changed by something else while the game runs (a mod manager, or by hand), it is read
-  again within half a second and what changed acts as if set in the menu; ViceMenu's own writes are skipped.
 - **Fixed: the story flow, Story page and cash were off under VIctory** with 0.7.0's byte patterns: VIctory rewrites
   the `mov rcx, gs:[0x58]` in `script_call`'s first bytes, so that pattern found nothing. Those 9 bytes are wildcards
   now; all 6 patterns resolve under VIctory and larp (seen in game 2026-12-11).
 - The rotation natives take radians: the prop editor turns in degrees on screen and in set files, and converts.
-- For plugins: `pluginsReload()` reloads every plugin as Insert does, from any thread; `getPluginCount()` and
-  `getPluginInfo()` list the `.asi` files of the last load, each with 0 or the Windows error that kept it from
-  loading.
 - Run in game 2026-12-11 under VIctory and larp: the self-test's 0.8 steps all pass.
 - Tests: `settingstest` checks the `[teleports]` and prop set formats (written and read back, damaged lines, a 0.7
   ini's positions, 500 positions, names). The in-game self-test saves and goes to a position, teleports to a landmark,

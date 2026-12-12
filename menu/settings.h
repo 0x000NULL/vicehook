@@ -389,18 +389,21 @@ inline char searchChar(int vk) {
 }
 
 // ViceMenu.ini changed by something else (a mod manager, or by hand) while the game runs. Fed the file's last-write
-// time and, when it moved, its text: true when the text differs from what ViceMenu itself wrote or read last. The
-// first time it only takes note (the file as ViceMenu loaded it).
+// time at each look: true once a time not read yet has held for two looks in a row (a file still being written is
+// left alone), and the caller reads it; changed() then says whether the text differs from what ViceMenu itself wrote
+// or read last. The file as loaded at start is read once more that way, so an edit made while the game loaded counts.
 struct FileWatch {
-    uint64_t time = 0;
-    bool primed = false;
+    uint64_t time = 0, seen = 0;  // the time read last; the time seen at the last look
     bool moved(uint64_t now) {
-        if (primed && now == time) return false;
-        bool first = !primed;
-        primed = true;
+        if (now == time) return false;
+        if (now != seen) {
+            seen = now;
+            return false;
+        }
         time = now;
-        return !first;
+        return true;
     }
+    void retry() { time = 0; }  // the read failed: the same time is read again at the next look
     static bool changed(const std::string& text, const std::string& lastSaved) {
         return !text.empty() && text != lastSaved;
     }

@@ -144,9 +144,10 @@ VH_API int getLogPath(char* out, int cap);
 // OUT, cut to CAP bytes; returns the whole length.
 VH_API int getPatterns(char* out, int cap);
 
-// Plugins, since ViceHook 0.8.0 (look them up with GetProcAddress to also run under older ones).
+// Plugins, since ViceHook 0.9.0 (look them up with GetProcAddress to also run under older ones).
 // Reloads every plugin, as Insert does: at the end of this tick, after the scripts ran. Any thread. The plugin that
-// asks is reloaded too: its script ends (its fiber is deleted) and its DllMain gets DLL_PROCESS_DETACH.
+// asks is reloaded too: its script ends (its fiber is deleted) and its DllMain gets DLL_PROCESS_DETACH. Call it on a
+// user's request, never from DllMain or every time a script starts: that would reload every plugin over and over.
 VH_API void pluginsReload();
 // The .asi files of the last load, in the order they were tried, loaded or not.
 VH_API int getPluginCount();

@@ -1883,15 +1883,17 @@ std::string settingsText() {
 std::string g_lastSaved;  // what the file holds now
 int g_iniBad;             // values in it ViceMenu could not read
 
-void loadSettings() {
-    std::string text;
-    if (FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb")) {
-        char b[4096];
-        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
-        fclose(f);
-    } else {
-        return;  // first start: every default
-    }
+bool readSettingsFile(std::string* text) {
+    FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb");
+    if (!f) return false;
+    char b[4096];
+    for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text->size() < (1u << 20);) text->append(b, n);
+    fclose(f);
+    return true;
+}
+
+// The settings from TEXT, the whole of ViceMenu.ini as read (at start, and again when it changed on disk).
+void applySettings(const std::string& text) {
     g_lastSaved = text;
     vm::Ini ini = vm::Ini::parse(text);
     int bad = ini.bad;
@@ -1922,6 +1924,7 @@ void loadSettings() {
     for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
+    std::vector<GarageCar> garage;  // the file's whole list replaces the one in memory
     for (size_t i = 1; i <= kMaxGarage; i++) {
         const std::string* v = ini.get("garage", "car" + std::to_string(i));
         if (!v) continue;
@@ -1938,9 +1941,15 @@ void loadSettings() {
             }
         }
         badIf(v, ok);
-        if (ok) g_garage.push_back(c);
+        if (ok) garage.push_back(c);
     }
+    g_garage = garage;
     g_iniBad = bad;
+}
+
+void loadSettings() {
+    std::string text;
+    if (readSettingsFile(&text)) applySettings(text);  // else first start: every default
 }
 
 ULONGLONG g_nextSave;
@@ -1978,10 +1987,9 @@ void watchSettings() {
     const uint64_t now = (static_cast<uint64_t>(a.ftLastWriteTime.dwHighDateTime) << 32) | a.ftLastWriteTime.dwLowDateTime;
     if (!g_watch.moved(now)) return;
     std::string text;
-    if (FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb")) {
-        char b[4096];
-        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
-        fclose(f);
+    if (!readSettingsFile(&text) || text.empty()) {
+        g_watch.retry();  // in use, or caught as it was rewritten: look again next time
+        return;
     }
     if (!vm::FileWatch::changed(text, g_lastSaved)) return;
     // What every toggle and choice holds now, to act on the ones the file changes.
@@ -1992,8 +2000,9 @@ void watchSettings() {
             else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
         }
     const int lang = g_langChoice;
-    g_garage.clear();  // read again in full
-    loadSettings();
+    // shortcut: an outside write wins over a menu change made in the 2 s before it that isn't saved yet; a key-by-key
+    // merge with g_lastSaved would keep both.
+    applySettings(text);
     for (auto& [it, was] : before) {
         if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
         else if (it->value && *it->value != was) it->onChoice(*it->value);
@@ -3094,6 +3103,27 @@ void selftest() {
         g_stack = {0};
         g_open = false;
         g_pages.resize(page);
+        // ViceMenu.ini written by something else (#17): the toggle it flips is read again, and the garage is kept.
+        bool was = S.enterSpawned;
+        size_t carsBefore = g_garage.size();
+        saveSettings(true);
+        std::string ini = settingsText();
+        std::string flag = std::string("enterSpawned=") + (was ? "1" : "0") + "\n";
+        size_t at = ini.find(flag);
+        bool wrote = false;
+        if (at != std::string::npos) {
+            ini.replace(at, flag.size(), std::string("enterSpawned=") + (was ? "0" : "1") + "\n");
+            if (FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"wb")) {
+                wrote = fwrite(ini.data(), 1, ini.size(), f) == ini.size();
+                fclose(f);
+            }
+        }
+        for (int i = 0; i < 8 && S.enterSpawned == was; i++, WAIT(100)) g_nextWatch = 0, watchSettings();
+        snprintf(d, sizeof(d), "wrote %d, enterSpawned %d -> %d, garage %zu -> %zu", wrote, was, S.enterSpawned, carsBefore, g_garage.size());
+        check("ViceMenu.ini changed on disk is read again, the garage kept (#17)", wrote && S.enterSpawned != was &&
+                  g_garage.size() == carsBefore, d);
+        S.enterSpawned = was;
+        saveSettings(true);
         Vehicle car = myVehicle();
         if (car.valid()) {  // Change model wants the player on foot
             TASK::TASK_LEAVE_VEHICLE(me(), car, 16, Entity{}, 0, 0);

@@ -618,8 +618,10 @@ void reloadPlugins() {
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
+    if (!g_shadowRoot.empty()) sweepShadows();  // the old copies are free now: reloads don't pile them up in %TEMP%
     vhLog("plugins unloaded (%zu), loading them again", before);
     size_t after = loadPlugins();
+    g_reload = false;  // asked for during the load (a DllMain calling pluginsReload): not again, or it would never end
     char msg[96];
     snprintf(msg, sizeof(msg), "Plugins reloaded: %zu unloaded, %zu loaded", before, after);
     showNotification(msg);

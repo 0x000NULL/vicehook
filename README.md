@@ -209,9 +209,9 @@ ViceMenu keeps its settings in `ViceMenu.ini` beside `ViceMenu.asi`: every toggl
 which always start off), the saved positions, the keys and hotkeys, favourites, recently spawned, the garage,
 the language and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
 renamed over the old one), and read at start; restored toggles act once you are in the world. Changed by something
-else while the game runs (a mod manager, or by hand), it is read again within half a second, and what changed acts as
-if set in the menu. A value ViceMenu can't
-read keeps its default, and ViceMenu says how many it skipped. Delete the file to start over.
+else while the game runs (a mod manager, or by hand), it is read again within a second, and what changed acts as if
+set in the menu. A value ViceMenu can't read keeps its default, and ViceMenu says how many it skipped. Delete the file
+to start over.
 
 ```ini
 [menu]
@@ -530,7 +530,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
 | `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
 | `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
-| `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.8.0 |
+| `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
 | `showNotification(text)` | a message in the corner for a few seconds |

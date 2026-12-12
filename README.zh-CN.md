@@ -186,7 +186,7 @@ Garage 的 F11；两个模板的 F12；Insert 重载插件。
 
 ViceMenu 把设置保存在 `ViceMenu.asi` 旁边的 `ViceMenu.ini` 中：每个开关和选项（冻结和穿墙飞行除外，它们总是以
 关闭状态开始）、保存的位置、按键和快捷键、收藏、最近生成、车库、语言和更新检查。它在改动后 2 秒内以及关闭菜单时写入
-（先写临时文件，再改名覆盖旧文件），并在启动时读取；恢复的开关会在你进入游戏世界后生效。ViceMenu 读不懂的值保持
+（先写临时文件，再改名覆盖旧文件），并在启动时读取；恢复的开关会在你进入游戏世界后生效。游戏运行时如果被别的程序（模组管理器或手动）改动，ViceMenu 会在一秒内重新读取，改动的设置如同在菜单里设置的一样生效。ViceMenu 读不懂的值保持
 默认值，并会说明跳过了多少个。删除该文件即可重新开始。
 
 ```ini
@@ -364,7 +364,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
   拆下载具部件，自 0.9.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
-  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起）。该节还说明了
+  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
