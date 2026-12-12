@@ -83,6 +83,8 @@ if ($Publish) {
         $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicehook-$repo"
         if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
         Run git clone "https://github.com/$full.git" $tmp
+        git -C $tmp rev-parse -q --verify refs/remotes/origin/main *> $null
+        if (-not $LASTEXITCODE) { Run git -C $tmp checkout -q -B main origin/main }  # whatever the default branch is
         Get-ChildItem $tmp -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
         Run git archive -o "$tmp.tar" "HEAD:$dir"  # tracked files only: no build/ or dist/
         Run tar -xf "$tmp.tar" -C $tmp
