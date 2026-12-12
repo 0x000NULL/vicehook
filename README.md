@@ -470,6 +470,9 @@ reach (the overlay, raw engine access, your own threads).
 
 The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
 
+To start a plugin, copy [template/](template/): a CMake project that builds `MyPlugin.asi` with its own copy of
+the SDK, and opens a one-item menu on F12.
+
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
 

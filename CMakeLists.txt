@@ -93,3 +93,11 @@ add_executable(luatest tests/luatest.cpp menu/luahost.cpp)
 target_link_libraries(luatest PRIVATE lua54)
 target_compile_options(luatest PRIVATE /W4 /utf-8)
 target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/natives.html
+  COMMAND Python3::Interpreter ${CMAKE_SOURCE_DIR}/tools/nativedb_page.py ${CMAKE_BINARY_DIR}/natives.html
+  DEPENDS ${CMAKE_SOURCE_DIR}/data/natives-1794606036.json ${CMAKE_SOURCE_DIR}/tools/nativedb_page.py
+  COMMENT "Native database page")
+add_custom_target(nativedb_page ALL DEPENDS ${CMAKE_BINARY_DIR}/natives.html)

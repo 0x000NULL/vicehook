@@ -31,5 +31,11 @@ jobs:
       - name: Garage tests
         working-directory: examples/garage
         run: ..\..\build\Release\lua.exe tools/test.lua
+      # The C++ plugin template builds on its own, against its own copy of the SDK.
+      - name: template builds
+        working-directory: template
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
