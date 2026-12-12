@@ -460,6 +460,7 @@ uint64_t modelKey(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull,
 // player-model.md), so the player moves into a new ped of the model, as the game's own lead switch does:
 // _0x0AB768C90340657C is CHANGE_PLAYER_PED, and the game passes (GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE).
 void park(Ped p, bool on);
+void deletePed(Ped p);
 Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
 Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
 
@@ -484,6 +485,7 @@ void recallPeds() {
 bool forgetIfReplaced() {
     if (!g_ownPed.valid() || sameEntity(me(), g_modelPed)) return false;
     if (ENTITY::DOES_ENTITY_EXIST(g_ownPed)) park(g_ownPed, false);
+    deletePed(g_modelPed);  // ours, and the player has left it
     g_ownPed = g_modelPed = Ped{};
     rememberPeds();
     return true;
@@ -2422,7 +2424,8 @@ void drawHud() {
 // writes by reading them back, open the menu for a while, log PASS/FAIL.
 bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").c_str()) != INVALID_FILE_ATTRIBUTES; }
 // A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
-// (0.9.0), "model" Change model and what dying as another model does.
+// (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
+// changed, then 20 minutes of watching while the tester drives the story from the console.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2858,6 +2861,52 @@ void selftestModelDeath() {
     logLine("selftest: picture model-back");
 }
 
+// What the game makes of a changed player: a story autosave while changed (queued as the game's own scripts queue it,
+// _QUEUE_SAVEGAME_OPERATION 0), then the player's ped, model and character hash every 10 s for 20 minutes, while the
+// tester starts a mission from the console (flow pass). A file ViceMenu.back beside the .asi asks for Back.
+void selftestEdge() {
+    char d[240];
+    auto state = [&](const std::string& when) {
+        Ped p = me();
+        snprintf(d, sizeof(d), "selftest: edge %s: ped %016llx:%016llx model %016llx character %08x dead %d; own exists %d, "
+                 "model ped exists %d", when.c_str(), (unsigned long long)p.a, (unsigned long long)p.b,
+                 (unsigned long long)modelKey(p), PLAYER::VI_GET_PLAYER_CHARACTER_HASH(PLAYER::GET_PLAYER_INDEX()),
+                 ENTITY::IS_ENTITY_DEAD(p), g_ownPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_ownPed),
+                 g_modelPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_modelPed));
+        logLine(d);
+    };
+    if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(1000);
+    state("before");
+    const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    bool changed = pm && changeModel(*pm);
+    check("edge: changed to an ambient ped", changed, changed ? "" : "refused");
+    state("changed");
+    if (!changed) return;
+    BOOL queued = MISC::_QUEUE_SAVEGAME_OPERATION(0);
+    int status = -1;
+    bool ran = false;
+    for (int i = 0; queued && i < 360; i++) {  // up to 3 minutes; it took 57 s on 2026-12-10
+        WAIT(500);
+        status = MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0);
+        if (status == 1) ran = true;
+        else if (ran) break;
+    }
+    snprintf(d, sizeof(d), "queued %d, seen running %d, status %d (0 saved, 2 failed)", queued, ran, status);
+    check("edge: a story autosave while changed", queued && ran && status == 0, d);
+    state("after the save");
+    logLine("selftest: picture edge-saved");
+    logLine("selftest: done (edge: watching for 20 minutes)");
+    for (int t = 1; t <= 1200; t++) {
+        WAIT(1000);
+        if (t % 10 == 0) state("+" + std::to_string(t) + "s");
+        if (DeleteFileW(besideMe(L"ViceMenu.back").c_str())) {
+            bool back = backToOwn();
+            state(std::string("back ") + (back ? "done" : "refused"));
+        }
+    }
+    logLine("selftest: edge watch over");
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
@@ -2868,6 +2917,10 @@ void selftest() {
     gt::start();
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("edge")) {
+        selftestEdge();
+        return;
+    }
     if (selftestOnly("model")) {
         selftestModelDeath();
         logLine("selftest: done");
