@@ -388,4 +388,22 @@ inline char searchChar(int vk) {
     return 0;
 }
 
+// ViceMenu.ini changed by something else (a mod manager, or by hand) while the game runs. Fed the file's last-write
+// time and, when it moved, its text: true when the text differs from what ViceMenu itself wrote or read last. The
+// first time it only takes note (the file as ViceMenu loaded it).
+struct FileWatch {
+    uint64_t time = 0;
+    bool primed = false;
+    bool moved(uint64_t now) {
+        if (primed && now == time) return false;
+        bool first = !primed;
+        primed = true;
+        time = now;
+        return !first;
+    }
+    static bool changed(const std::string& text, const std::string& lastSaved) {
+        return !text.empty() && text != lastSaved;
+    }
+};
+
 }  // namespace vm
