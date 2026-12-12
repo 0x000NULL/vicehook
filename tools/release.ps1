@@ -2,7 +2,7 @@
 #
 #   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256)
 #   pwsh tools/release.ps1 0.6.0 -Publish    then tag v0.6.0, push, and gh release create with
-#                                            docs/release-notes/0.6.0.md as the notes, and push template/ and
+#                                            docs/release-notes/0.6.0.md + footer.md as the notes, and push template/ and
 #                                            template-lua/ to their template repos (made on first use)
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in for -Publish. The site mirror is not done
@@ -72,7 +72,11 @@ if ($Publish) {
     Run git tag -a "v$Version" -m "ViceHook $Version"
     Run git push origin HEAD
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
-    Run gh release create "v$Version" $zip "$zip.sha256" $garageZip --title "ViceHook $Version" --notes-file $notes
+    # Every release page ends with the same links, kept once in footer.md: change them there, not in each release's notes.
+    $pageNotes = Join-Path ([IO.Path]::GetTempPath()) "vicehook-notes-$Version.md"
+    [IO.File]::WriteAllText($pageNotes, (Get-Content $notes -Raw).TrimEnd() + "`n`n---`n`n" + (Get-Content docs/release-notes/footer.md -Raw))
+    Run gh release create "v$Version" $zip "$zip.sha256" $garageZip --title "ViceHook $Version" --notes-file $pageNotes
+    Remove-Item $pageNotes
 
     # Each template goes to its own GitHub template repo as one commit per release. ViceHook keeps the originals:
     # change them here, never in those repos.
