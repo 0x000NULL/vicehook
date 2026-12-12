@@ -564,6 +564,20 @@ bool backToOwn() {
     return true;
 }
 
+// A save made as a model loads as another lead (docs/research/player-model.md), so the game's own saves wait while
+// the player is changed: back to the own character first; the save goes the frame after (ViceHook queues it then).
+// shortcut: in a vehicle Back refuses, so the save waits until the player gets out; Back in a seat would end that.
+// Returns the saves waiting (holdGameSaves).
+uint32_t guardSaves() {
+    uint32_t waiting = holdGameSaves(g_ownPed.valid() ? 10000 : 0);
+    if (!g_ownPed.valid() || !waiting || waiting == 0xFFFFFFFFu || forgetIfReplaced() || myVehicle().valid()) return waiting;
+    // not while a save is being written, as the game's own lead switch checks
+    if (MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1) == 1) return waiting;
+    logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
+    if (backToOwn()) notify("The game is saving: you are your own character again");
+    return waiting;
+}
+
 void saveVehicle() {
     Vehicle v = myVehicle();
     if (!v.valid()) return notify("Get in a vehicle first");
@@ -2426,7 +2440,8 @@ void drawHud() {
 bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").c_str()) != INVALID_FILE_ATTRIBUTES; }
 // A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
-// changed, then 20 minutes of watching while the tester drives the story from the console.
+// changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
+// then the game's own autosave, which must wait for Back to my own character and then go through.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2918,6 +2933,37 @@ void selftestEdge() {
     logLine("selftest: edge watch over");
 }
 
+// The save guard in game: changed, the game's own autosave (it comes about a minute after a load in free roam) is held
+// until ViceMenu has switched back, then goes through.
+void selftestGuard() {
+    char d[240];
+    leaveVehicleForTest();
+    Ped own = me();
+    const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    bool changed = pm && changeModel(*pm);
+    check("guard: changed to an ambient ped", changed, changed ? "" : "refused");
+    if (!changed) return;
+    uint32_t seen = 0;
+    ULONGLONG start = GetTickCount64(), backAt = 0;
+    for (; GetTickCount64() < start + 300000 && (!backAt || GetTickCount64() < backAt + 8000); WAIT(100)) {
+        uint32_t w = guardSaves();
+        if (w != 0xFFFFFFFFu) seen |= w;
+        if (!backAt && !g_ownPed.valid()) {
+            backAt = GetTickCount64();
+            snprintf(d, sizeof(d), "selftest: guard: back after %llu s, saves waiting %u", (backAt - start) / 1000, seen);
+            logLine(d);
+        }
+    }
+    uint32_t left = holdGameSaves(0);
+    int character = PLAYER::VI_GET_PLAYER_CHARACTER_HASH(PLAYER::GET_PLAYER_INDEX());
+    snprintf(d, sizeof(d), "saves waited %u, back %d, own again %d, character %08x, still held %u, status %d/%d", seen,
+             backAt != 0, sameEntity(me(), own), character, left, MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0),
+             MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1));
+    check("guard: the game's save waited for Back to my own character, then went through",
+          seen && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
+    logLine("selftest: picture guard-back");
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
@@ -2930,6 +2976,11 @@ void selftest() {
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();
+        return;
+    }
+    if (selftestOnly("guard")) {
+        selftestGuard();
+        logLine("selftest: done");
         return;
     }
     if (selftestOnly("model")) {
@@ -3403,6 +3454,7 @@ void scriptMain() {
         drawHud();
         saveSettings(false);
         if (restored) watchSettings();
+        guardSaves();
         WAIT(0);
     }
 }

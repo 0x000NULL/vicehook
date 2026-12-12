@@ -30,7 +30,7 @@ struct Slot {
     const NativeInfo* info;  // null when the id is not in the NativeDB
     Handler orig = nullptr;
     void* target = nullptr;
-    bool on = false;
+    std::atomic<bool> on{false};  // traced (game threads read it: the save hold below)
     std::atomic<int64_t> calls{0};
     std::atomic<int> logged{0};
     std::mutex seenLock;
@@ -49,6 +49,15 @@ std::atomic<bool> g_countOnly{false};
 ULONGLONG g_countStart, g_countEnd;
 std::mutex g_fileLock;
 FILE* g_file;
+
+// holdGameSaves: the game scripts' _QUEUE_SAVEGAME_OPERATION calls, held while a plugin asks. Its hook, made on the
+// first hold, stays on (tracing it or untracing leaves it on); a call held sets a bit and is queued again by
+// releaseHeldSaves at the end of the first tick the hold is off.
+constexpr uint64_t kQueueSave = 0x25B9A814D864F969ull;
+std::atomic<Slot*> g_saveSlot{nullptr};
+bool g_saveHookFailed;                  // script thread only: not tried again
+std::atomic<ULONGLONG> g_holdUntil{0};  // GetTickCount64 time the hold lapses
+std::atomic<uint32_t> g_heldOps{0};     // bit N: a game script asked for save op N while held
 
 void writeLine(const std::string& s) {
     std::lock_guard<std::mutex> lock(g_fileLock);
@@ -162,6 +171,15 @@ void findCheck(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
 
 void traceEntry(NativeContext* ctx, Slot* s) {
     if (ctx->argc < 0 || t_ours) return s->orig(ctx);
+    if (s == g_saveSlot.load() && ctx->argc >= 1) {
+        uint32_t op = static_cast<uint32_t>(ctx->args[0]);
+        if (op <= 1 && GetTickCount64() < g_holdUntil.load()) {
+            g_heldOps.fetch_or(1u << op);
+            ctx->ret[0] = 1;  // "queued": every script call drops the result anyway
+            return;
+        }
+        if (!s->on) return s->orig(ctx);  // held only, not traced
+    }
     if (!g_find.empty()) {
         uint64_t args[32];
         int n = std::min<int>(ctx->argc, 32);
@@ -357,16 +375,23 @@ std::string traceFindStart(const std::vector<std::string>& values) {
 }
 
 std::string traceStop() {
+    Slot* keep = g_saveSlot.load();  // the save hold's hook stays on
     if (!g_find.empty()) {
         for (auto& [id, s] : g_slots)
-            if (s->on) MH_QueueDisableHook(s->target), s->on = false;
+            if (s->on) {
+                if (s != keep) MH_QueueDisableHook(s->target);
+                s->on = false;
+            }
         MH_ApplyQueued();
         g_find.clear();
         return "find off: " + std::to_string(g_findLines.load()) + " calls logged";
     }
     std::vector<Slot*> on;
     for (auto& [id, s] : g_slots)
-        if (s->on) { MH_QueueDisableHook(s->target); on.push_back(s); }
+        if (s->on) {
+            if (s != keep) MH_QueueDisableHook(s->target);
+            on.push_back(s);
+        }
     if (on.empty()) return "nothing is traced";
     MH_ApplyQueued();
     for (auto s : on) s->on = false;
@@ -390,9 +415,42 @@ std::string traceStatus() {
     return n ? "tracing " + std::to_string(n) + " natives into ViceTrace.log" : "nothing is traced";
 }
 
+// The saves a game script asked for while they were held, queued now that the hold is off; one the game refuses (that
+// save still being written) is tried again next tick.
+void releaseHeldSaves() {
+    Slot* s = g_saveSlot.load();
+    if (!s || !g_heldOps.load() || GetTickCount64() < g_holdUntil.load()) return;
+    for (uint32_t op = 0; op <= 1; op++) {
+        if (!(g_heldOps.load() & (1u << op))) continue;
+        uint64_t args[1] = {op}, ret[4] = {};
+        NativeContext ctx{args, ret, 1, 1};
+        s->orig(&ctx);
+        if (ret[0] & 0xFF) g_heldOps.fetch_and(~(1u << op)), vhLog("saves: the save the game asked for (op %u) is queued", op);
+    }
+}
+
 void traceTick() {
+    releaseHeldSaves();
     if (!g_countOnly || GetTickCount64() < g_countEnd) return;
     std::string r = traceStop();
     consolePrint(r);
     showNotification("Native count done: see ViceTrace.log");
+}
+
+VH_API uint32_t holdGameSaves(DWORD ms) {
+    if (!g_saveSlot.load()) {
+        if (!ms) return 0;  // nothing to release: the hook is made on the first hold
+        if (g_saveHookFailed) return 0xFFFFFFFFu;
+        Slot* s = slotOf(kQueueSave);
+        MH_STATUS st = s ? MH_EnableHook(s->target) : MH_UNKNOWN;
+        if (st != MH_OK && st != MH_ERROR_ENABLED) {
+            g_saveHookFailed = true;
+            vhLog("saves: _QUEUE_SAVEGAME_OPERATION could not be hooked (%d): the game's saves can't be held", st);
+            return 0xFFFFFFFFu;
+        }
+        g_saveSlot = s;
+        vhLog("saves: the game's save requests can be held now");
+    }
+    g_holdUntil = ms ? GetTickCount64() + ms : 0;
+    return g_heldOps.load();
 }

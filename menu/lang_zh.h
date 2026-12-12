@@ -64,6 +64,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Your own character is gone: load a save", "你自己的角色已不在：请读取存档"},
     {"The game would not switch you back", "游戏无法把你换回原角色"},
     {"You are your own character again", "你已变回自己的角色"},
+    {"The game is saving: you are your own character again", "游戏正在存档：你已变回自己的角色"},
     {"Show cash", "显示现金"},
     {"Cash: $%lld", "现金：$%lld"},
     {"Add cash (story cheat, +$250,000)", "增加现金（剧情秘籍，+$250,000）"},

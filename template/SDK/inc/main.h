@@ -124,6 +124,14 @@ VH_API BOOL addStoryCash();
 // fiber). Since ViceHook 0.6.0: look it up with GetProcAddress to also run under older builds.
 VH_API int flowRun(const char* line, char* out, int cap);
 
+// ---- Saves ----------------------------------------------------------------
+// Holds the game's own story saves (its scripts' _QUEUE_SAVEGAME_OPERATION calls) for MS more milliseconds; 0 lets
+// them go. Call it every frame while saves must wait: the hold lapses by itself. A save asked for while held is not
+// lost: ViceHook queues it at the end of the first tick the hold is off. Returns the saves waiting (bit 0: op 0,
+// bit 1: op 1), or 0xFFFFFFFF when the native could not be hooked. Plugin calls to the native are never held.
+// Script thread only. One holder: the last call wins. Since ViceHook 0.9.1 (GetProcAddress for older ones).
+VH_API uint32_t holdGameSaves(DWORD ms);
+
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
 VH_API uint32_t getGameVersion();

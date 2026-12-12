@@ -115,6 +115,45 @@ void tracerTests() {
     g_natives.erase(0x1111);
 }
 
+int g_saveCalls;
+uint64_t g_saveAnswer = 1;
+__declspec(noinline) void fakeQueueSave(NativeContext* c) { g_saveCalls++, c->ret[0] = g_saveAnswer; }
+
+// holdGameSaves on a stand-in for _QUEUE_SAVEGAME_OPERATION: a game call is held, ours is not, and a held save is
+// queued at the first tick the hold is off (again the tick after if the game refuses it).
+void saveHoldTests() {
+    g_natives[0x25B9A814D864F969ull] = reinterpret_cast<void*>(&fakeQueueSave);
+    expect(holdGameSaves(0) == 0 && g_saveCalls == 0, "no hold: nothing hooked, nothing waiting");
+    expect(holdGameSaves(10000) == 0, "hold: the native is hooked");
+    void (*volatile call)(NativeContext*) = &fakeQueueSave;
+    auto game = [&](uint64_t op) {
+        uint64_t args[1] = {op}, ret[4] = {};
+        NativeContext c{args, ret, 1, 1};
+        call(&c);
+        return ret[0];
+    };
+    expect(game(1) == 1 && g_saveCalls == 0, "held: the game's call says queued and doesn't run");
+    t_ours = true;
+    game(0);
+    t_ours = false;
+    expect(g_saveCalls == 1, "a plugin's own call is never held");
+    expect(game(7) == 1 && g_saveCalls == 2, "an op the game refuses anyway goes through");
+    expect(holdGameSaves(10000) == 2, "the held save is reported (bit 1)");
+    traceTick();
+    expect(g_saveCalls == 2, "still held: nothing queued at the tick");
+    traceNatives("0x25B9A814D864F969");
+    traceStop();
+    expect(game(1) == 1 && g_saveCalls == 2, "untracing keeps the hold's hook");
+    g_saveAnswer = 0;
+    holdGameSaves(0);
+    traceTick();
+    expect(g_saveCalls == 3 && holdGameSaves(0) == 2, "released: queued at the tick; the game refused, so it waits");
+    g_saveAnswer = 1;
+    traceTick();
+    expect(g_saveCalls == 4 && holdGameSaves(0) == 0, "queued again the next tick, and nothing waits");
+    expect(game(1) == 1 && g_saveCalls == 5, "no hold: the game's call runs");
+}
+
 bool g_faultNow;
 int g_flakyCalls;
 __declspec(noinline) void flakyNative(NativeContext* c) {
@@ -180,6 +219,7 @@ void inputTests() {
 int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
+    saveHoldTests();
     inputTests();    cutoffTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
