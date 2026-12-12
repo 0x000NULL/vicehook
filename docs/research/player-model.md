@@ -101,7 +101,25 @@ Run on 2026-12-12 (ViceHook 0.9.0) under VIctory and larp, screen locked, on tes
 - Dying as the model: "Wasted", a fade, then a respawn by the water still as the model. The player ped is the same
   handle, dead for about 8 s and alive again by 10 s. The parked own character stays where it was. Back to my own
   character then works as usual.
-- Not tried: a mission start, a cutscene, or a save while changed. The page still says to save first.
+- While changed, `VI_GET_PLAYER_CHARACTER_HASH(GET_PLAYER_INDEX())` reads 0: the game no longer sees a story lead.
+
+Edge cases, run on 2026-12-12 under VIctory on copies of the "Recalibration" autosave (Jason, Tourist Trap on offer),
+with ViceMenu.selftest's `edge` mode. Logs and pictures: `H:\GTA6\save-backups\tests-20261212\vh091-edge`.
+
+- A mission start while changed: `flow pass 0xC86B8CD3` (Tourist Trap) made Home Sweet Home start by itself, as in
+  normal play. Within 20 s the game switched the player from the model to Lucia with its own `CHANGE_PLAYER_PED`
+  (character `0xD058819F`), and put Jason where it puts an off-duty lead: hidden, at (4000, 4000, 2500). The mission
+  went on normally. The model's ped stayed in the world until Back to my own character, which then said "You are already
+  your own character", deleted that ped and left Jason to the game.
+- A save while changed: this save's game autosaves in free roam about a minute after a load. One came while the player
+  was the model (character hash 0). Loaded again, that save put the player in **Lucia** (her model, at another spot),
+  with Jason as the other lead, although the save before it had Jason. The story itself loaded fine. So a save made as a
+  model may load another lead; the page says so.
+- `_QUEUE_SAVEGAME_OPERATION 0` (the story autosave) reported done within a second each time, but no new save version
+  came of it while a mission started 17 s later (missions hold autosaves); the version that did come was the game's own.
+- No cutscene was seen. Story cutscenes are anim scenes in this build, with no native to start one, so none was forced.
+- Change model refuses while the player sits in a vehicle. `CLEAR_PED_TASKS_IMMEDIATELY` did not take a seated player
+  out; `SET_ENTITY_COORDS` did.
 
 ## The ped list
 
@@ -119,6 +137,6 @@ the scans above answered that.
 ## Open questions
 
 1. What `CHANGE_PLAYER_PED`'s first two bools mean.
-2. What happens on a mission start, a cutscene, or a save while changed, and whether such a save still loads. The page
-   warns to save first. (Death is answered under "In game".)
+2. Which lead a save made as a model loads as when the own character is Lucia (Jason's case loaded as Lucia), and what a
+   cutscene does with a changed player. (Death, a mission start and a save are answered under "In game".)
 3. Whether the parked character survives the player going far away from it.

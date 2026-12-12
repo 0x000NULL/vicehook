@@ -6,6 +6,14 @@
   `vh.find_model`; on foot only; false when it can't, and ViceMenu says why). `fake-game.lua` has them too, so a
   mod's offline tests can use them: the stand-in player becomes a new ped and `fake.own` keeps their own.
 - Self-test: the saved-position check allows 1.5 m (a car just spawned is still settling; it was 1.1 m off once).
+- **Change model, tried further in game (2026-12-12, VIctory):** a mission that starts while changed runs normally and
+  its lead switch takes the player out of the model. A save made as a model (the game autosaves in free roam) loaded as
+  the other lead: Lucia instead of Jason. The page now says so in a second line, and Back to my own character, or a new
+  change, deletes the model's ped when the game has switched the player away from it.
+- Self-test: `edge` in `ViceMenu.selftest` runs Change model, a story autosave while changed, then 20 minutes of
+  logging while the story is driven from the console (a `ViceMenu.back` file asks for Back). The Change model checks
+  take a seated player out of the vehicle first (moving the ped when getting out doesn't work).
+- Retest: Copy for bug report passes with the screen unlocked (it failed only with the session locked).
 
 ## 0.9.0 (2026-12-12)
 

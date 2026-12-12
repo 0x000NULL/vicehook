@@ -154,7 +154,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
   you changed, hidden, not solid, frozen and unhurt; changing again deletes the last model's ped. Save first: missions
   expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
-  as the model shows "Wasted" and respawns you as the same model, and Back still works after.
+  as the model shows "Wasted" and respawns you as the same model, and Back still works after. A mission that switches
+  leads takes you out of the model as usual. A save made as a model (the game autosaves in free roam) may load as the
+  other lead: go back before you save.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or

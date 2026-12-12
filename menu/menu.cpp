@@ -936,6 +936,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 int modelPage() {
     Page shelf{tr("Change model"), {
         info("Save first: missions expect your own character"),
+        info("A save made as a model may load another lead"),
         action("Back to my own character", [] { backToOwn(); }),
     }};
     for (int g = 0; g < kPeds.count; g++) {
@@ -2821,10 +2822,20 @@ void run() {
 
 }  // namespace gt
 
+// Out of the vehicle for a Change model check: as a player gets out, else by moving the ped (on 2026-12-12
+// CLEAR_PED_TASKS_IMMEDIATELY left a seated player in the car; SET_ENTITY_COORDS took him out).
+void leaveVehicleForTest() {
+    Vehicle car = myVehicle();
+    if (!car.valid()) return;
+    TASK::TASK_LEAVE_VEHICLE(me(), car, 16, Entity{}, 0, 0);
+    for (int i = 0; i < 40 && myVehicle().valid(); i++) WAIT(100);
+    if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(-3.f, 0, 0))), WAIT(500);
+}
+
 // Change model, then dying as that model: what the game does is logged for docs/research/player-model.md, then back.
 void selftestModelDeath() {
     char d[200];
-    if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(1000);
+    leaveVehicleForTest();
     Ped own = me();
     uint64_t ownKey = modelKey(own);
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
@@ -2875,7 +2886,7 @@ void selftestEdge() {
                  g_modelPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_modelPed));
         logLine(d);
     };
-    if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(1000);
+    leaveVehicleForTest();
     state("before");
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     bool changed = pm && changeModel(*pm);
@@ -3265,12 +3276,7 @@ void selftest() {
         g_lastSaved.clear();  // written again from memory, whatever the step left in the file
         saveSettings(true);
         Vehicle car = myVehicle();
-        if (car.valid()) {  // Change model wants the player on foot
-            TASK::TASK_LEAVE_VEHICLE(me(), car, 16, Entity{}, 0, 0);
-            for (int i = 0; i < 40 && myVehicle().valid(); i++) WAIT(100);
-            if (myVehicle().valid()) TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE), WAIT(500);
-            if (myVehicle().valid()) teleport(me(), ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(car, vec(-3.f, 0, 0))), WAIT(500);
-        }
+        leaveVehicleForTest();  // Change model wants the player on foot
         Ped own = me();
         uint64_t ownKey = modelKey(own);
         const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");

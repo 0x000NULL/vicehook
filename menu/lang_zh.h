@@ -55,6 +55,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"The other character is parked off the map", "另一位主角当前在地图之外"},
     {"Change model", "更换模型"},
     {"Save first: missions expect your own character", "请先存档：任务需要你自己的角色"},
+    {"A save made as a model may load another lead", "以模型身份存档后，读档时可能变成另一位主角"},
     {"Back to my own character", "变回我自己的角色"},
     {"Get out of the vehicle first", "请先下车"},
     {"The game would not let you be %s", "游戏不允许你变成 %s"},
