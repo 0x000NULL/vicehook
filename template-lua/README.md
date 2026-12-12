@@ -1,6 +1,9 @@
 # ViceMenu Lua mod template
 
-A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). It has:
+A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). On GitHub it is the template repo
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template): **Use this template** makes your own
+copy. It is copied from `template-lua/` in [ViceHook](https://github.com/0x000NULL/vicehook) at each release, so
+send changes to ViceHook. It has:
 
 - `mod/`: the mod as it installs, which is:
   - `manifest.ini`;
@@ -12,15 +15,15 @@ A starting point for a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI). I
   - `test.lua`, the test runner;
   - `package.ps1`, which makes the zip.
 
-The API is in ViceHook's `docs/lua-api.md`. A complete mod made from this template is ViceHook's
-`examples/garage/`.
+The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), also in the release zip. A complete mod made from this template
+is ViceHook's [examples/garage/](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 ## Start a new mod in 5 steps
 
-1. Copy this folder (or use it as a template repo). In `mod/manifest.ini`, set `id` (the folder it installs to),
+1. Press **Use this template** on GitHub, or copy this folder. In `mod/manifest.ini`, set `id` (the folder it installs to),
    `name`, `version` and `author`.
 2. Write the mod in `mod/main.lua`. Pages, hotkeys, saved files and natives are all `vh.` functions
-   (`docs/lua-api.md`).
+   ([docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md)).
 3. Write tests in `tests/` and run them, without the game: `lua tools/test.lua`.
    - Any Lua 5.4 works. ViceHook's build makes one, `build/Release/lua.exe`.
    - `fake-game.lua` checks native names against `tools/natives.lua` and rejects bad file names, as ViceHook does.

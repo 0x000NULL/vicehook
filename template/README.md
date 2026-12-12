@@ -1,10 +1,16 @@
 # ViceHook plugin template
 
-A starting point for a C++ plugin (`.asi`) for ViceHook, the GTA VI script hook. The plugin opens its own small menu
-on **F12**, with one item, **Heal me**: **Enter** picks it, **Backspace** or F12 closes it. It shows the three
-things most plugins need: a script loop, a key handler, and drawing on ViceHook's overlay.
+A starting point for a C++ plugin (`.asi`) for [ViceHook](https://github.com/0x000NULL/vicehook), the GTA VI script
+hook. On GitHub it is the template repo
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template): **Use this template** makes your
+own copy. It is copied from `template/` in ViceHook at each release, so send changes to ViceHook.
 
-For most mods a Lua mod is enough and needs no compiler. Use ViceHook's `template-lua/` for that, which can also add
+The plugin opens its own small menu on **F12**, with one item, **Heal me**: **Enter** picks it, **Backspace** or F12
+closes it. It shows the three things most plugins need: a script loop, a key handler, and drawing on ViceHook's
+overlay.
+
+For most mods a Lua mod is enough and needs no compiler. Use the Lua mod template for that,
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template), which can also add
 pages and items to ViceMenu. A C++ plugin is for what Lua can't reach: the overlay, raw engine access, and your own
 threads. ViceMenu has no API for C++ plugins, so this plugin draws its own menu.
 

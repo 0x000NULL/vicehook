@@ -291,7 +291,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
 
-编写模组请从 [template-lua/](template-lua/) 开始，它自带针对模拟游戏的离线测试。
+编写模组请从 [template-lua/](template-lua/)（GitHub 模板仓库 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)）开始，它自带针对模拟游戏的离线测试。
 
 [examples/garage/](examples/garage/) 是一个完整的模组：
 - 保存载具及其全部部件（喷漆、轮毂、霓虹灯、车身和配置，均从游戏中读取）；

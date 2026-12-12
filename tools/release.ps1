@@ -2,7 +2,8 @@
 #
 #   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256)
 #   pwsh tools/release.ps1 0.6.0 -Publish    then tag v0.6.0, push, and gh release create with
-#                                            docs/release-notes/0.6.0.md as the notes
+#                                            docs/release-notes/0.6.0.md as the notes, and push template/ and
+#                                            template-lua/ to their template repos (made on first use)
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in for -Publish. The site mirror is not done
 # here: the steps for projects.ethanaldrich.net are printed at the end.
@@ -34,6 +35,27 @@ Run build\Release\reloadtest.exe build\Release\testplugin.asi
 Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
 Run python tools/langcheck.py
 
+# The two templates, which -Publish also pushes to their own repos: they build and pass their tests, and the ViceHook
+# files they carry copies of are current.
+function Same([string]$original, [string]$copy) {
+    if ((Get-FileHash $original).Hash -ne (Get-FileHash $copy).Hash) { throw "${copy} is not the same as ${original}: copy it in" }
+}
+foreach ($h in Get-ChildItem sdk/inc/*.h) { Same $h.FullName "template/SDK/inc/$($h.Name)" }
+Same tools/natives.lua template-lua/tools/natives.lua
+Same tools/natives.lua examples/garage/tools/natives.lua
+Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
+$lib = [IO.File]::ReadAllText("$PWD\template\SDK\lib\ViceHook.lib", [Text.Encoding]::Latin1)
+$exports = Select-String -Path sdk/inc/main.h -Pattern '^VH_API\s.*?(\w+)\(' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+$missing = $exports | Where-Object { -not $lib.Contains("__imp_$_`0") }
+if ($missing) { throw "template/SDK/lib/ViceHook.lib lacks $($missing -join ', '): copy in build\Release\ViceHook.lib" }
+Run cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64
+Run cmake --build template/build --config Release
+$lua = "$PWD\build\Release\lua.exe"
+foreach ($mod in 'template-lua', 'examples/garage') {
+    Push-Location $mod
+    try { Run $lua tools/test.lua } finally { Pop-Location }
+}
+
 if (Test-Path stage) { Remove-Item stage -Recurse -Force }
 Run cmake --install build --config Release --prefix stage
 $zip = "ViceHook-$Version-windows-x64.zip"
@@ -47,6 +69,34 @@ if ($Publish) {
     Run git push origin HEAD
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
     Run gh release create "v$Version" $zip "$zip.sha256" --title "ViceHook $Version" --notes-file $notes
+
+    # Each template goes to its own GitHub template repo as one commit per release. ViceHook keeps the originals:
+    # change them here, never in those repos.
+    $email = git config user.email
+    function Publish-Template([string]$dir, [string]$repo, [string]$about) {
+        $full = "0x000NULL/$repo"
+        gh repo view $full --json name *> $null
+        if ($LASTEXITCODE) {
+            Run gh repo create $full --public --description $about
+            Run gh api -X PATCH "repos/$full" -F is_template=true
+        }
+        $tmp = Join-Path ([IO.Path]::GetTempPath()) "vicehook-$repo"
+        if (Test-Path $tmp) { Remove-Item $tmp -Recurse -Force }
+        Run git clone "https://github.com/$full.git" $tmp
+        Get-ChildItem $tmp -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
+        Run git archive -o "$tmp.tar" "HEAD:$dir"  # tracked files only: no build/ or dist/
+        Run tar -xf "$tmp.tar" -C $tmp
+        Remove-Item "$tmp.tar"
+        Run git -C $tmp add -A
+        git -C $tmp diff --cached --quiet
+        if ($LASTEXITCODE) {
+            Run git -C $tmp -c "user.email=$email" commit -q -m "From ViceHook $Version"
+            Run git -C $tmp push origin HEAD:main
+        }
+        Remove-Item $tmp -Recurse -Force
+    }
+    Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
+    Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
 }
 
 Write-Host @"

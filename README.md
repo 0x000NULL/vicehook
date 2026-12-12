@@ -452,7 +452,8 @@ Since 0.9.0, ViceMenu runs Lua 5.4 mods: each mod is a folder `scripts\<mod>\` b
 - **The full API:** [docs/lua-api.md](docs/lua-api.md).
 
 Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into the mods folder: the zip has the
-`scripts\<mod>\` folders. To write one, start from [template-lua/](template-lua/), which comes with its own offline
+`scripts\<mod>\` folders. To write one, start from [template-lua/](template-lua/) (on GitHub as the template repo
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)), which comes with its own offline
 tests against a stand-in game. [examples/garage/](examples/garage/) is a complete mod: saved vehicles with every part
 they have (paint, rims, neon, body and trim, read from the game), a favourite on F11, and "Keep my last car".
 
@@ -470,7 +471,8 @@ reach (the overlay, raw engine access, your own threads).
 
 The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
 
-To start a plugin, copy [template/](template/): a CMake project that builds `MyPlugin.asi` with its own copy of
+To start a plugin, copy [template/](template/) (on GitHub as the template repo
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)): a CMake project that builds `MyPlugin.asi` with its own copy of
 the SDK, and opens a one-item menu on F12.
 
 ```cpp
