@@ -266,6 +266,17 @@ int main() {
               "props: set file names");
     }
 
+    // ViceMenu.ini changed on disk.
+    {
+        FileWatch w;
+        check(!w.moved(100), "watch: the file as loaded is only noted");
+        check(!w.moved(100), "watch: the same time is no change");
+        check(w.moved(200) && !w.moved(200), "watch: a new time is, once");
+        check(FileWatch::changed("[menu]\ngod=1\n", "[menu]\ngod=0\n"), "watch: other text is read again");
+        check(!FileWatch::changed("[menu]\ngod=0\n", "[menu]\ngod=0\n"), "watch: ViceMenu's own write is skipped");
+        check(!FileWatch::changed("", "[menu]\ngod=0\n"), "watch: an empty read (mid-write) is skipped");
+    }
+
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }

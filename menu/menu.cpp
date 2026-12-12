@@ -1832,6 +1832,44 @@ void saveSettings(bool now) {
     g_saveFailed = true;
 }
 
+// ViceMenu.ini changed by something else while the game runs (a mod manager, or by hand): read it again and act on
+// what changed, as if it had been set in the menu. Looked at twice a second; a file ViceMenu wrote itself is skipped.
+ULONGLONG g_nextWatch;
+vm::FileWatch g_watch;
+
+void watchSettings() {
+    if (GetTickCount64() < g_nextWatch) return;
+    g_nextWatch = GetTickCount64() + 500;
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    if (!GetFileAttributesExW(besideMe(L"ViceMenu.ini").c_str(), GetFileExInfoStandard, &a)) return;
+    const uint64_t now = (static_cast<uint64_t>(a.ftLastWriteTime.dwHighDateTime) << 32) | a.ftLastWriteTime.dwLowDateTime;
+    if (!g_watch.moved(now)) return;
+    std::string text;
+    if (FILE* f = _wfopen(besideMe(L"ViceMenu.ini").c_str(), L"rb")) {
+        char b[4096];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
+        fclose(f);
+    }
+    if (!vm::FileWatch::changed(text, g_lastSaved)) return;
+    // What every toggle and choice holds now, to act on the ones the file changes.
+    std::vector<std::pair<const Item*, int>> before;
+    for (const Page& p : g_pages)
+        for (const Item& it : p.items) {
+            if (it.flag && it.onToggle) before.emplace_back(&it, *it.flag ? 1 : 0);
+            else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
+        }
+    const int lang = g_langChoice;
+    g_garage.clear();  // read again in full
+    loadSettings();
+    for (auto& [it, was] : before) {
+        if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
+        else if (it->value && *it->value != was) it->onChoice(*it->value);
+    }
+    if (g_langChoice != lang) g_rebuildAll = true;
+    g_dirtyPages = true;
+    logLine("ViceMenu: ViceMenu.ini changed on disk, read again");
+}
+
 // Restored toggles and choices that act when set (clock freeze, gravity, rain, wind, ...): once the player exists.
 void applyRestored() {
     for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P})
@@ -2608,6 +2646,7 @@ void scriptMain() {
         for (int vk : g_menuDown) blockGameKey(vk);  // until let go, also after the menu closed
         drawHud();
         saveSettings(false);
+        if (restored) watchSettings();
         WAIT(0);
     }
 }

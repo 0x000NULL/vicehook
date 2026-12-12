@@ -199,7 +199,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 ViceMenu keeps its settings in `ViceMenu.ini` beside `ViceMenu.asi`: every toggle and choice (but freeze and no-clip,
 which always start off), the saved positions, the keys and hotkeys, favourites, recently spawned, the garage,
 the language and the update check. It is written within 2 s of a change and when the menu closes (to a temporary file, then
-renamed over the old one), and read at start; restored toggles act once you are in the world. A value ViceMenu can't
+renamed over the old one), and read at start; restored toggles act once you are in the world. Changed by something
+else while the game runs (a mod manager, or by hand), it is read again within half a second, and what changed acts as
+if set in the menu. A value ViceMenu can't
 read keeps its default, and ViceMenu says how many it skipped. Delete the file to start over.
 
 ```ini
