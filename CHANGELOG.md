@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **For plugins: `keyToText(vk, buf, n)`**, the text a key press types with the modifiers held now, as the console
+  works it out (the console now calls it), for a plugin's own text input.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

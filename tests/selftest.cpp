@@ -242,6 +242,15 @@ void cutoffTests() {
 // blockGameKey through the real GetAsyncKeyState hook, with a stand-in key reader that holds Up (no key is pressed):
 // what the game reads (any caller of GetAsyncKeyState) against what ViceHook reads (keyDownRaw).
 SHORT WINAPI upHeld(int vk) { return vk == VK_UP ? static_cast<SHORT>(0x8000) : 0; }
+SHORT WINAPI shiftHeld(int vk) { return vk == VK_SHIFT ? static_cast<SHORT>(0x8000) : 0; }
+SHORT WINAPI ctrlHeld(int vk) { return vk == VK_CONTROL ? static_cast<SHORT>(0x8000) : 0; }
+
+// keyToText with SOURCE as the held keys: "<length>:<text>".
+std::string typed(SHORT(WINAPI* source)(int), DWORD vk, int cap = 8) {
+    char b[8] = "?";
+    inputKeySourceForTest(source);
+    return std::to_string(keyToText(vk, b, cap)) + ":" + b;
+}
 
 void inputTests() {
     inputStart();  // hooks GetAsyncKeyState in this process, as in the game's
@@ -258,6 +267,14 @@ void inputTests() {
     blockGameKey(VK_RETURN);
     inputEndFrame();
     expect(game(VK_UP), "a block on another key leaves Up to the game");
+    // keyToText (the console's typing): letters and digits type the same in every Latin layout.
+    expect(typed(&upHeld, 'A') == "1:a" && typed(&shiftHeld, 'A') == "1:A" && typed(&upHeld, '7') == "1:7",
+           "keyToText: a key types its character, with Shift its capital");
+    expect(typed(&upHeld, VK_F1) == "0:" && typed(&upHeld, VK_RETURN) == "0:" && typed(&ctrlHeld, 'C') == "0:" &&
+               typed(&upHeld, VK_GAMEPAD_A) == "0:",
+           "keyToText: F1, Enter, Ctrl+C and a pad button type nothing");
+    expect(typed(&upHeld, 'A', 1) == "1:" && keyToText('A', nullptr, 0) == 1,
+           "keyToText: the text is cut to the buffer, the length is whole");
 }
 
 // ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),
