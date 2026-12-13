@@ -286,6 +286,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Esc cancels", "Esc 取消"},
     {"Delete removes it, Esc cancels", "Delete 移除，Esc 取消"},
     {"Not changed", "未更改"},
+    {"%s is ViceHook's key now: open ViceMenu with RB + d-pad right, then set another on the Keys page",
+     "%s 现在是 ViceHook 的按键：请用 RB + 十字键右打开 ViceMenu，然后在按键页面设置另一个键"},
     {"NumLock is off: the Num keys act as arrows", "NumLock 已关闭：小键盘按键相当于方向键"},
     {"Turn it on, or use arrows, Enter, Backspace", "请打开它，或使用方向键、Enter、Backspace"},
     {"Copy for bug report", "复制用于错误报告"},

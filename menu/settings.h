@@ -200,10 +200,10 @@ inline const int kKeyDefault[K_COUNT][2] = {
     {0, 0}, {VK_F4, 0}, {VK_NUMPAD8, VK_UP}, {VK_NUMPAD2, VK_DOWN}, {VK_NUMPAD4, VK_LEFT}, {VK_NUMPAD6, VK_RIGHT},
     {VK_NUMPAD5, VK_RETURN}, {VK_NUMPAD0, VK_BACK}, {VK_MULTIPLY, VK_END}, {VK_DIVIDE, VK_HOME}};
 
-// A key a binding can take: not a mouse button, pad button, modifier or lock key, nor Esc (cancels), ` (the console)
-// or Insert (ViceHook's plugin reload), which never reach the menu.
-inline bool bindable(int vk) {
-    if (vk <= VK_XBUTTON2 || vk >= 0xFF || vk == VK_ESCAPE || vk == VK_OEM_3 || vk == VK_INSERT) return false;
+// A key a binding can take: not a mouse button, pad button, modifier or lock key, nor Esc (cancels), nor ViceHook's
+// console and plugin reload keys (CONSOLE and RELOAD, as getHookKey gives them; 0 for none), which never reach the menu.
+inline bool bindable(int vk, int console, int reload) {
+    if (vk <= VK_XBUTTON2 || vk >= 0xFF || vk == VK_ESCAPE || vk == console || vk == reload) return false;
     if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) return false;
     switch (vk) {
         case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT: case VK_LCONTROL:
@@ -220,6 +220,7 @@ struct Hotkey { int vk; std::string id; };  // id: the menu item's English label
 struct Bindings {
     int key[K_COUNT][2];
     std::vector<Hotkey> hot;
+    int hookKey[2] = {VK_OEM_3, VK_INSERT};  // ViceHook's console and reload keys, as ViceMenu last read them
 
     Bindings() { reset(); }
     void reset() { memcpy(key, kKeyDefault, sizeof(key)); }
@@ -247,7 +248,7 @@ struct Bindings {
 
     // Why VK can't be menu key K (its first or second key), or the hotkey of item ID (k == K_NONE): "" when it can.
     std::string conflict(int vk, int k, const std::string& id) const {
-        if (!bindable(vk)) return "that key can't be bound";
+        if (!bindable(vk, hookKey[0], hookKey[1])) return "that key can't be bound";
         for (int o = K_OPEN; o < K_COUNT; o++)
             if (o != k && (key[o][0] == vk || key[o][1] == vk)) return std::string("already the menu key ") + kKeyTitle[o];
         for (auto& h : hot)
