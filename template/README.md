@@ -56,6 +56,9 @@ Insert reloads plugins from copies, so you can rebuild straight into the mods fo
 - **Natives:** call them only from the script loop, never from `onKey`. Each one in `SDK/inc/natives.h` says how far its name has been checked: `verified-*` names were checked in game, the others were not.
 - **Other ViceHook functions:** spawning, cash, weapons and car parts are in `SDK/inc/main.h`. ViceHook's README lists them all.
 - **New ViceHook version:** copy the `SDK/` folder from that release's zip over this one.
+- **Publishing:** leave `ViceHook.dll` out of your zip: say which ViceHook your plugin needs and link its releases.
+  If you must ship it, see [Shipping ViceHook with your mod](https://github.com/0x000NULL/vicehook#shipping-vicehook-with-your-mod).
+  Tag your repository `vicehook` to be listed on [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
 ## Licence
 

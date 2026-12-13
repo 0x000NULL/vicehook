@@ -42,5 +42,9 @@ is ViceHook's [examples/garage/](https://github.com/0x000NULL/vicehook/tree/main
 - **The sandbox:** the mod has no `io`, no `os.execute`, no `require` and no `debug`, so mods are safe to share. For
   several files, keep them in one `main.lua`, or `load` text you read with `vh.read_file`.
 - **`tools/natives.lua`** comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
+- **Publishing:** the zip `package.ps1` makes holds only `scripts\<id>\`, not ViceHook: say which ViceHook your mod
+  needs (`min_vicehook` in `manifest.ini`) and link its releases. Tag your repository `vicehook` to be listed on
+  [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
-MIT licence (LICENSE). Replace it with your own if you like.
+MIT licence (LICENSE). Replace it with your own if you like. `tools/natives.lua` carries the NativeDB's terms: see
+`NOTICE.md`.
