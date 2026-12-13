@@ -125,12 +125,22 @@ VH_API BOOL addStoryCash();
 VH_API int flowRun(const char* line, char* out, int cap);
 
 // ---- Saves ----------------------------------------------------------------
-// Holds the game's own story saves (its scripts' _QUEUE_SAVEGAME_OPERATION calls) for MS more milliseconds; 0 lets
-// them go. Call it every frame while saves must wait: the hold lapses by itself. A save asked for while held is not
-// lost: ViceHook queues it at the end of the first tick the hold is off. Returns the saves waiting (bit 0: op 0,
-// bit 1: op 1), or 0xFFFFFFFF when the native could not be hooked. Plugin calls to the native are never held.
-// Script thread only. One holder: the last call wins. Since ViceHook 0.9.1 (GetProcAddress for older ones).
+// Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
+// calls (ops 0 and 1, in-memory story saves) and the free-roam autosave _0xC558FB942845F764, which writes the story
+// save SARC0015 "(Autosave) ...". Not held: a save made from the pause menu. Call it every frame while saves must
+// wait: the hold lapses by itself. A save asked for while held is not lost: ViceHook makes it at the end of the first
+// tick the hold is off (one the game refuses is tried again each tick and dropped after 10 s). Returns the saves
+// waiting (bit 0: op 0, bit 1: op 1, bit 2: the autosave), or 0xFFFFFFFF when neither native could be hooked.
+// Plugin calls to the natives are never held. Script thread only. One holder: the last call wins. ViceMenu holds
+// while its Change model is in use (until the player is their own character again): don't call it then.
 VH_API uint32_t holdGameSaves(DWORD ms);
+// Forgets the held saves in BITS (as holdGameSaves returns them): they are not made when the hold ends. For a holder
+// whose reason went away without it, e.g. the game itself switched the player while the save waited.
+VH_API void dropHeldSaves(uint32_t bits);
+// 1 while the free-roam autosave is queued or being written (it reads the player some frames after it is queued),
+// 0 when it is not, -1 when ViceHook can't tell (its engine pattern autosave_job was not found).
+// The three: since ViceHook 0.9.1 (GetProcAddress for older ones).
+VH_API int autosaveRunning();
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
@@ -147,9 +157,9 @@ VH_API void* getGameBase();
 VH_API int getNativeCount();
 VH_API int getLayerName(char* out, int cap);
 VH_API int getLogPath(char* out, int cap);
-// Since ViceHook 0.7.0: which engine functions found by byte pattern (pin, unpin, script_call, newobj, the GC heap
-// globals) resolved in this game: "6 of 6 engine patterns resolved", or "...; not found: NAME, ...". UTF-8 into
-// OUT, cut to CAP bytes; returns the whole length.
+// Since ViceHook 0.7.0: which engine functions and globals found by byte pattern (pin, unpin, script_call, newobj,
+// the GC heap globals, since 0.9.1 the autosave job) resolved in this game: "7 of 7 engine patterns resolved", or
+// "...; not found: NAME, ...". UTF-8 into OUT, cut to CAP bytes; returns the whole length.
 VH_API int getPatterns(char* out, int cap);
 
 // Plugins, since ViceHook 0.9.0 (look them up with GetProcAddress to also run under older ones).

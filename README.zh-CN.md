@@ -143,7 +143,8 @@ Garage 的 F11；两个模板的 F12；Insert 重载插件。
   主角那样做：生成该模型的行人，再用 `CHANGE_PLAYER_PED`（`_0x0AB768C90340657C`，游戏以
   `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)` 调用它）把玩家切换进去。2026-12-12 在 VIctory 和 larp 下于游戏中运行过（两位主角都试过）：换过去再换回来都正常。
   以该模型死亡时会显示“Wasted”，并以同一模型复活，之后仍可变回自己的角色。会切换主角的任务照常把你从模型中换出。
-  以模型身份存档（游戏会在自由活动时自动存档）后，读档时可能变成另一位主角：存档前请先变回自己的角色。
+  以模型身份做的存档读档时可能变成另一位主角，所以自 0.9.1 起，你是模型时游戏的自动存档会等待：ViceMenu 先把你变回
+  自己的角色，游戏再存档（在载具中时，等你下车后）。暂停菜单里的存档不会被拦下：在那里存档前请先变回自己的角色。
 - **武器**：爆炸子弹和一击必杀（对你瞄准的目标）、无限弹药（无需换弹），以及**给予武器**：按类别（从手枪到
   高尔夫球杆）列出的 117 种武器，名称与游戏中一致，给予方式与游戏自带的武器作弊相同（见下文 `giveWeapon`）：
   可以一次一件、一整个类别，或一次给予全部武器（自 0.6.1 起，取代了作弊武器套装，那些套装的名称不在任何游戏
@@ -375,7 +376,8 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
-  拆下载具部件，自 0.9.0 起）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
+  拆下载具部件，自 0.9.0 起）、`holdGameSaves`、`dropHeldSaves`、`autosaveRunning`（让游戏自己的存档等待、放弃等待中的存档、
+  查看自动存档是否已排队或正在写入，自 0.9.1 起；ViceMenu 在使用更换模型期间会占用存档等待，此时不要调用）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
   只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件

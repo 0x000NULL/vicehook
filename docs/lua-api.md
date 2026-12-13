@@ -187,7 +187,10 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 
 The spawn functions return nil when the game refused the model. ViceHook.log says why. `vh.change_model` and
 `vh.back_to_own` return false when they can't, and ViceMenu says why in a notification. Save first: missions expect
-the player's own character.
+the player's own character. While the player is a model, the game's autosave waits: ViceMenu takes them back to their
+own character first, then the game saves. That guard covers `vh.change_model` only: a mod that calls
+`CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard, and a save made then may load as the other
+lead.
 
 ## Vehicle parts
 

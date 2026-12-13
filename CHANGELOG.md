@@ -10,6 +10,22 @@
   its lead switch takes the player out of the model. A save made as a model (the game autosaves in free roam) loaded as
   the other lead: Lucia instead of Jason. The page now says so in a second line, and Back to my own character, or a new
   change, deletes the model's ped when the game has switched the player away from it.
+- **Save guard: the game's saves wait while you are a model.** A save made as a model can load as the other lead, so
+  while you are one, ViceMenu holds the game's free-roam autosave and its `_QUEUE_SAVEGAME_OPERATION` saves (ops 0 and
+  1). When one waits, ViceMenu takes you back to your own character ("The game is saving: you are your own character
+  again") and the save goes through. Tried in game on 2026-12-13 under VIctory, on a copy of the "What's in the Bag?"
+  autosave (Lucia): the autosave came 50 s after the change, waited, and was written once Lucia was back, with her as
+  the lead. A first build that held only `_QUEUE_SAVEGAME_OPERATION` let it through, and that save had no lead.
+  Change model says "The game is saving: try again in a moment" while the game is saving. Not held: a save from the
+  pause menu (go back before you save there). In a vehicle, the save waits until you get out. A held save the game
+  still refuses after 10 s is dropped, and the game asks again later; so is an autosave held when the game itself
+  switches the player (a mission start, a load). `CHANGE_PLAYER_PED` called by a Lua mod or plugin itself is not
+  guarded; `vh.change_model` is.
+- **SDK: `holdGameSaves(ms)`, `dropHeldSaves(bits)` and `autosaveRunning()`**, the save guard's parts, for a plugin that
+  changes the player itself (ViceMenu holds only while its Change model is in use). A new engine pattern,
+  `autosave_job`, finds the autosave (7 patterns now).
+- Self-test: `guard` in `ViceMenu.selftest` changes to a model, waits for the game's own autosave, and checks that it
+  waited for Back to my own character and then went through.
 - Self-test: `edge` in `ViceMenu.selftest` runs Change model, a story autosave while changed, then 20 minutes of
   logging while the story is driven from the console (a `ViceMenu.back` file asks for Back). The Change model checks
   take a seated player out of the vehicle first (moving the ped when getting out doesn't work).

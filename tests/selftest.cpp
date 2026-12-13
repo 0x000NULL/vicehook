@@ -115,14 +115,16 @@ void tracerTests() {
     g_natives.erase(0x1111);
 }
 
-int g_saveCalls;
-uint64_t g_saveAnswer = 1;
+int g_saveCalls, g_autoCalls, g_autoArgc = -1;
+uint64_t g_saveAnswer = 1, g_autoAnswer = 1;
 __declspec(noinline) void fakeQueueSave(NativeContext* c) { g_saveCalls++, c->ret[0] = g_saveAnswer; }
+__declspec(noinline) void fakeAutosave(NativeContext* c) { g_autoCalls++, g_autoArgc = c->argc, c->ret[0] = g_autoAnswer; }
 
 // holdGameSaves on a stand-in for _QUEUE_SAVEGAME_OPERATION: a game call is held, ours is not, and a held save is
 // queued at the first tick the hold is off (again the tick after if the game refuses it).
 void saveHoldTests() {
     g_natives[0x25B9A814D864F969ull] = reinterpret_cast<void*>(&fakeQueueSave);
+    g_natives[0xC558FB942845F764ull] = reinterpret_cast<void*>(&fakeAutosave);
     expect(holdGameSaves(0) == 0 && g_saveCalls == 0, "no hold: nothing hooked, nothing waiting");
     expect(holdGameSaves(10000) == 0, "hold: the native is hooked");
     void (*volatile call)(NativeContext*) = &fakeQueueSave;
@@ -152,6 +154,50 @@ void saveHoldTests() {
     traceTick();
     expect(g_saveCalls == 4 && holdGameSaves(0) == 0, "queued again the next tick, and nothing waits");
     expect(game(1) == 1 && g_saveCalls == 5, "no hold: the game's call runs");
+
+    // The free-roam autosave, _0xC558FB942845F764 (no arguments): held as bit 2, made again at release, dropped on ask.
+    void (*volatile autoCall)(NativeContext*) = &fakeAutosave;
+    auto autosave = [&] {
+        uint64_t ret[4] = {};
+        NativeContext c{nullptr, ret, 0, 1};
+        autoCall(&c);
+        return ret[0];
+    };
+    expect(autosave() == 1 && g_autoCalls == 1, "no hold: the game's autosave runs");
+    holdGameSaves(10000);
+    expect(autosave() == 1 && g_autoCalls == 1 && holdGameSaves(10000) == 4, "held: bit 2, it doesn't run");
+    expect(game(2) == 1 && g_saveCalls == 6 && holdGameSaves(10000) == 4, "the queue's op 2 isn't taken for the autosave");
+    holdGameSaves(0);
+    traceTick();
+    expect(g_autoCalls == 2 && g_autoArgc == 0 && holdGameSaves(0) == 0, "released: made once, with no arguments");
+    holdGameSaves(10000);
+    autosave();
+    game(0);
+    dropHeldSaves(4);
+    expect(holdGameSaves(0) == 1, "dropped: only op 0 still waits");
+    traceTick();
+    expect(g_autoCalls == 2 && g_saveCalls == 7 && holdGameSaves(0) == 0, "the dropped autosave isn't made; op 0 is");
+    // Refused again and again: retried each tick, then dropped (the give-up time shortened for the test).
+    saveGiveUpForTest(300);
+    holdGameSaves(10000);
+    autosave();
+    g_autoAnswer = 0;
+    holdGameSaves(0);
+    traceTick();
+    traceTick();
+    expect(g_autoCalls == 4 && holdGameSaves(0) == 4, "refused: tried each tick, still waiting");
+    Sleep(350);
+    traceTick();
+    expect(g_autoCalls == 5 && holdGameSaves(0) == 0, "refused past the give-up time: dropped");
+    g_autoAnswer = 1;
+    saveGiveUpForTest(10000);
+    traceNatives("0xC558FB942845F764");
+    traceStop();
+    holdGameSaves(10000);
+    expect(autosave() == 1 && g_autoCalls == 5 && holdGameSaves(0) == 4, "untracing keeps the autosave's hook");
+    traceTick();
+    expect(g_autoCalls == 6, "and it is made at release");
+    expect(autosaveRunning() == -1, "autosaveRunning: -1 before the engine pattern is found");
 }
 
 bool g_faultNow;
@@ -228,7 +274,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 6 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 7 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
@@ -265,7 +311,7 @@ int wmain(int argc, wchar_t** argv) {
         ULONGLONG t0 = GetTickCount64();
         patternsResolve(g_base);
         printf("patterns searched in %llu ms\n", GetTickCount64() - t0);
-        const uint32_t was[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8};
+        const uint32_t was[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680};
         for (int i = 0; i < P_COUNT; i++) {
             const PatternResult& r = pattern(static_cast<EnginePattern>(i));
             unsigned long long at = r.at ? static_cast<unsigned long long>(r.at - g_base) : 0;
@@ -277,7 +323,8 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "6 of 6 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "7 of 7 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
             VehPartsCode d{};

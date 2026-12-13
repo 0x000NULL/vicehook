@@ -155,8 +155,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   you changed, hidden, not solid, frozen and unhurt; changing again deletes the last model's ped. Save first: missions
   expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
   as the model shows "Wasted" and respawns you as the same model, and Back still works after. A mission that switches
-  leads takes you out of the model as usual. A save made as a model (the game autosaves in free roam) may load as the
-  other lead: go back before you save.
+  leads takes you out of the model as usual. A save made as a model may load as the other lead, so since 0.9.1 the
+  game's autosave waits while you are one: ViceMenu takes you back to your own character first, then the game saves
+  (in a vehicle, once you get out). A save from the pause menu is not held: go back before you save there.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
@@ -549,6 +550,7 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
 | `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
+| `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 

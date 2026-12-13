@@ -54,6 +54,11 @@ const Pattern kPatterns[P_COUNT] = {
     {"young_space", kGcCheck, 3, "flow commands, story cash"},
     // old_space: the global pointing at its 16 MB old space; build 1.0.2.1 game+0xABCE1E8 (kGcCheck +39).
     {"old_space", kGcCheck, 39, "flow commands, story cash"},
+    // autosave_job: the global pointing at the free-roam autosave's job, read by the check the game makes before it
+    // queues one (build 1.0.2.1 game+0x28BB4E0): cmp byte [blocked], 0; je; xor eax, eax; ret; mov rcx, [job]; mov al, 1;
+    // cmp dword [rcx+8], 1 (1: queued or running); je; ret. The global is build 1.0.2.1 game+0x78B2680.
+    {"autosave_job", "80 3D ? ? ? ? 00 74 03 31 C0 C3 48 8B 0D ? ? ? ? B0 01 83 79 08 01 74 EE C3", 15,
+     "the save guard's check for an autosave being taken (Change model waits for it)"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -157,7 +162,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "6 of 6 engine patterns resolved", or "4 of 6 engine patterns resolved; not found: young_space, old_space".
+// "7 of 7 engine patterns resolved", or "5 of 7 engine patterns resolved; not found: young_space, old_space".
 VH_API int getPatterns(char* out, int cap) {
     int n = 0;
     std::string missing;

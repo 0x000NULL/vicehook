@@ -2,7 +2,8 @@
 
 Status (2026-12-12): **ViceMenu 0.9.0 has Player → Change model, built on `CHANGE_PLAYER_PED`**
 (`_0x0AB768C90340657C`). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
-in game on 2026-12-12 under VIctory and larp (see "In game"). Addresses are RVAs in the Xbox Series build 1.0.2.1
+in game on 2026-12-12 under VIctory and larp (see "In game"). Since 0.9.1 the game's saves wait while the player is a
+model (see "Saves while changed"). Addresses are RVAs in the Xbox Series build 1.0.2.1
 (`game_scarlett_master.exe`, PE timestamp `1794606036`), image-relative.
 
 ## What the player sees
@@ -14,6 +15,8 @@ in game on 2026-12-12 under VIctory and larp (see "In game"). Addresses are RVAs
 - On foot only. In a vehicle both items say "Get out of the vehicle first".
 - The player's own character is **parked** where they changed: hidden, not solid, frozen, unhurt. Changing again deletes
   the previous model's ped, so only the own character and the current model exist.
+- Since 0.9.1, when the game wants to autosave while the player is a model, ViceMenu takes them back to their own
+  character first ("The game is saving: you are your own character again"), then the save goes through.
 
 ## Why not SET_PLAYER_MODEL
 
@@ -114,12 +117,64 @@ with ViceMenu.selftest's `edge` mode. Logs and pictures: `H:\GTA6\save-backups\t
 - A save while changed: this save's game autosaves in free roam about a minute after a load. One came while the player
   was the model (character hash 0). Loaded again, that save put the player in **Lucia** (her model, at another spot),
   with Jason as the other lead, although the save before it had Jason. The story itself loaded fine. So a save made as a
-  model may load another lead; the page says so.
+  model may load another lead; the page says so. 0.9.1 holds that autosave: see "Saves while changed".
 - `_QUEUE_SAVEGAME_OPERATION 0` (the story autosave) reported done within a second each time, but no new save version
   came of it while a mission started 17 s later (missions hold autosaves); the version that did come was the game's own.
 - No cutscene was seen. Story cutscenes are anim scenes in this build, with no native to start one, so none was forced.
 - Change model refuses while the player sits in a vehicle. `CLEAR_PED_TASKS_IMMEDIATELY` did not take a seated player
   out; `SET_ENTITY_COORDS` did.
+
+## Saves while changed
+
+A save made while the player is a model has no lead in it. Two fields name the lead in a story save: key `$0x4e97df33`
+of the PlayerPed block (`e528fe31`) and key `$0x72f469e2` of the ScriptInitialSpawn block (`ec2a7ce9`). They hold the
+lead's character hash (Jason `0x072B3FF4`, Lucia `0xD058819F`), and 0 in a save captured while the player was a model.
+Loaded, such a save picks a lead itself: Lucia, in the one tried (above). So since 0.9.1 ViceMenu keeps the game's saves
+waiting while the player is a model.
+
+How the game saves, found offline from the exe and the script programs:
+
+| Save | Started by | What it does | Held |
+|---|---|---|---|
+| Free-roam autosave | the autosave manager in program `shared` calls `_0xC558FB942845F764` (handler `0x4461180`, its only call site); free roam asks for one every 5 minutes or 500 m, with a 60 s cooldown and a retry every 2 s while blocked | queues the job at `*0x78B2680` (worker `0x28B80B0`), which captures the game some frames later and writes slot 15, "SARC0015", labelled "(Autosave) <mission>" | yes |
+| `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1 | story scripts | fills a save buffer in memory (worker `0x289F070`); no path from it reaches the file writer, so no SARC file comes of it | yes |
+| Pause-menu save | the `saveload_menu` screen (handler `0x23519E0`, events "save" and "pause_save") through `0x28BBCF0`, its only caller | the job at `0x78CB768` (worker `0x2899EB0`) captures when the screen opens and writes the slot picked | no |
+
+- The autosave script ignores the native's result and stamps its timer either way, so an autosave refused or answered
+  without being made is lost until the next one. That is why a held autosave is made by ViceHook once the hold ends.
+- The 0.9.1 guard's first build held only `_QUEUE_SAVEGAME_OPERATION`. On 2026-12-12 the autosave went through it while
+  the player was a model, and that save (SARC0015 v108) had 0 in both lead fields. That run led to the table above.
+
+How the guard works (`src/trace.cpp`; `menu/menu.cpp`, `guardSaves` and `changeModel`):
+
+1. `holdGameSaves(ms)` hooks both natives' handlers the first time, with the detour the native tracer uses. While a hold
+   is on, a game script's call is answered "done" and remembered (bit 2 for the autosave, bits 0 and 1 for the ops).
+   Plugin calls are not held.
+2. ViceMenu renews the hold each frame while the own character is parked. When a save waits and the player is on foot
+   and no save is being written, it goes Back and says "The game is saving: you are your own character again".
+3. When the hold ends, ViceHook makes each waiting save at the end of the tick, the autosave with no arguments as the
+   script calls it. One the game refuses is tried each tick and dropped after 10 s. If the game switches the player
+   itself while an autosave waits (a mission start, a load), ViceMenu drops that autosave (`dropHeldSaves(4)`) rather
+   than make it then; ops 0 and 1 still go, and free roam asks again within 5 minutes.
+4. Change model refuses while the game is saving: `autosaveRunning()` reads the autosave job's busy flag (engine pattern
+   `autosave_job`, the check at `0x28BB4E0`), and an op 0 or 1 in progress counts too. It checks again just before the
+   switch: a save that a game script on another thread queued just as the hold went on only shows in the job's state
+   some frames later, and `spawnPed` waits frames.
+5. ViceMenu holds only from a change until the player is back. Idle, it leaves the hold alone, so a plugin can use
+   `holdGameSaves` itself (it has one holder).
+
+Not covered: the pause-menu save (what its screen does when a save is refused is not known, so it is not held; go back
+before saving there), and `CHANGE_PLAYER_PED` called by a mod itself. A held autosave is also let go while the player
+is still a model when Back finds the own character gone ("Your own character is gone: load a save"), and nothing is
+held when neither native could be hooked (ViceHook.log says so).
+
+In game, 2026-12-13, under VIctory, on a copy of "(Autosave) What's in the Bag?" (Lucia), with `guard` in
+ViceMenu.selftest. Logs, the save and a picture: `H:\GTA6\save-backups\tests-20261212\vh091-guard`.
+
+- The autosave came 50 s after the change and waited (bits `0x4`). ViceMenu went back to Lucia, and the autosave was
+  made 0.1 s later.
+- SARC0015 v107 was written about a second after that, with Lucia in both lead fields (`3495461279` and
+  `-799506017`, `0xD058819F` either way).
 
 ## The ped list
 
@@ -137,6 +192,7 @@ the scans above answered that.
 ## Open questions
 
 1. What `CHANGE_PLAYER_PED`'s first two bools mean.
-2. Which lead a save made as a model loads as when the own character is Lucia (Jason's case loaded as Lucia), and what a
-   cutscene does with a changed player. (Death, a mission start and a save are answered under "In game".)
+2. Which lead a save made as a model loads as when the own character is Lucia (Jason's case loaded as Lucia; since 0.9.1
+   a save is made as a model only from the pause menu, or in the cases under "Not covered" above), and what a cutscene
+   does with a changed player. (Death, a mission start and a save are answered under "In game".)
 3. Whether the parked character survives the player going far away from it.

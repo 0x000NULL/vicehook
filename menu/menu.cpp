@@ -515,8 +515,23 @@ void park(Ped p, bool on) {
     ENTITY::SET_ENTITY_INVINCIBLE(p, on);
 }
 
+// The game's saves read the player some frames after they are queued: one queued or running now would take the model.
+bool gameSaving() {
+    return autosaveRunning() == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 ||
+           MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1) == 1;
+}
+
+// Long: the hold must outlast the pause menu, where scripts may not run. guardSaves ends it as soon as it can.
+constexpr DWORD kSaveHoldMs = 600000;
+// ViceMenu holds the game's saves: from changeModel until guardSaves lets them go. Idle, it leaves the hold alone, so a
+// plugin can hold saves itself (holdGameSaves has one holder).
+bool g_holdingSaves;
+
 bool changeModel(const SpawnModel& m) {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    holdGameSaves(kSaveHoldMs);  // from now on the game's saves wait (guardSaves)
+    g_holdingSaves = true;
+    if (gameSaving()) return notify("The game is saving: try again in a moment"), false;
     forgetIfReplaced();
     Ped cur = me();
     Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
@@ -526,6 +541,12 @@ bool changeModel(const SpawnModel& m) {
     if (!spawnPed(m.key, at, h, &e)) {
         park(cur, false);
         return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
+    }
+    // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
+    if (gameSaving()) {
+        deletePed(e);
+        park(cur, false);
+        return notify("The game is saving: try again in a moment"), false;
     }
     if (!switchTo(e)) {
         deletePed(e);
@@ -569,10 +590,20 @@ bool backToOwn() {
 // shortcut: in a vehicle Back refuses, so the save waits until the player gets out; Back in a seat would end that.
 // Returns the saves waiting (holdGameSaves).
 uint32_t guardSaves() {
-    uint32_t waiting = holdGameSaves(g_ownPed.valid() ? 10000 : 0);
-    if (!g_ownPed.valid() || !waiting || waiting == 0xFFFFFFFFu || forgetIfReplaced() || myVehicle().valid()) return waiting;
-    // not while a save is being written, as the game's own lead switch checks
-    if (MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1) == 1) return waiting;
+    Ped p = me();
+    bool changed = g_ownPed.valid() && sameEntity(p, g_modelPed);
+    // The game switched the player itself (a mission start, a load): an autosave held meanwhile is dropped, not made
+    // then (the game holds its autosaves in missions; free roam asks again within 5 minutes). Ops 0 and 1 still go.
+    // Only once the game has given the player another ped: on a frame with none (a load screen) the hold goes on.
+    if (g_ownPed.valid() && !changed && p.valid()) {
+        dropHeldSaves(4);
+        forgetIfReplaced();
+    }
+    if (!g_ownPed.valid() && !g_holdingSaves) return 0;
+    g_holdingSaves = g_ownPed.valid();
+    uint32_t waiting = holdGameSaves(g_holdingSaves ? kSaveHoldMs : 0);
+    if (!changed || !waiting || waiting == 0xFFFFFFFFu || myVehicle().valid()) return waiting;
+    if (gameSaving()) return waiting;  // not while a save is being written, as the game's own lead switch checks
     logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
     if (backToOwn()) notify("The game is saving: you are your own character again");
     return waiting;
@@ -2908,6 +2939,7 @@ void selftestEdge() {
     check("edge: changed to an ambient ped", changed, changed ? "" : "refused");
     state("changed");
     if (!changed) return;
+    holdGameSaves(0);  // edge watches the game unguarded (guardSaves doesn't run during a self-test)
     BOOL queued = MISC::_QUEUE_SAVEGAME_OPERATION(0);
     int status = -1;
     bool ran = false;
@@ -2950,17 +2982,17 @@ void selftestGuard() {
         if (w != 0xFFFFFFFFu) seen |= w;
         if (!backAt && !g_ownPed.valid()) {
             backAt = GetTickCount64();
-            snprintf(d, sizeof(d), "selftest: guard: back after %llu s, saves waiting %u", (backAt - start) / 1000, seen);
+            snprintf(d, sizeof(d), "selftest: guard: back after %llu s, saves waiting 0x%X", (backAt - start) / 1000, seen);
             logLine(d);
         }
     }
     uint32_t left = holdGameSaves(0);
     int character = PLAYER::VI_GET_PLAYER_CHARACTER_HASH(PLAYER::GET_PLAYER_INDEX());
-    snprintf(d, sizeof(d), "saves waited %u, back %d, own again %d, character %08x, still held %u, status %d/%d", seen,
-             backAt != 0, sameEntity(me(), own), character, left, MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0),
-             MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1));
-    check("guard: the game's save waited for Back to my own character, then went through",
-          seen && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
+    snprintf(d, sizeof(d), "saves waited 0x%X, back %d, own again %d, character %08x, still held %u, status %d/%d, autosave %d",
+             seen, backAt != 0, sameEntity(me(), own), character, left, MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0),
+             MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1), autosaveRunning());
+    check("guard: the game's autosave waited for Back to my own character, then went through",
+          (seen & 4) && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
     logLine("selftest: picture guard-back");
 }
 
@@ -3272,7 +3304,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 6 of 6 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 7 of 7 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;
