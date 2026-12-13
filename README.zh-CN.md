@@ -394,7 +394,8 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
   校验，并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
   仓库的 `NOTICE.md`，或同时附上 MinHook 的 `LICENSE.txt`）。只放一份，在层的 mods 文件夹里，名为 `ViceHook.dll`：
-  改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载，插件就会运行两次。安装程序应读取已有的
+  改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载。自 0.9.1 起只有最先加载的 `ViceHook.dll` 会运行，
+  并对其他副本发出警告；旧版本和其他项目的构建则都会运行，插件就可能运行两次。安装程序应读取已有的
   `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
   `bin\ViceHook.dll` 的 SHA-256 比较：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的
   构建或根本不是 ViceHook：保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。修改过的

@@ -45,6 +45,7 @@ const wchar_t* const kAntiCheat[] = {L"BEClient_x64.dll", L"BEClient.dll", L"Eas
                                      L"EasyAntiCheat_x64.dll", L"EasyAntiCheat.dll"};
 
 HMODULE g_self;
+bool g_off;          // another module is the ViceHook plugins use: this copy starts nothing (DllMain)
 std::wstring g_dir;  // folder of ViceHook.dll: plugins, log
 FILE* g_log;
 std::mutex g_logLock;
@@ -448,6 +449,36 @@ const wchar_t* antiCheatLoaded() {
 bool g_stoodDown;
 ULONGLONG g_acCheckedAt;
 
+// Other ViceHooks in the process, under any name: modules exporting scriptRegister and getHookVersion (Kerosene looks
+// for them the same way). A copy of this build that loads second stays off (DllMain), but an older build or another
+// project's runs in full, and plugins may then run twice. Each one is warned about once, in the log and on screen;
+// returns how many were new. Called from the start thread and the tick, hence the lock.
+std::mutex g_otherHooksLock;
+std::vector<HMODULE> g_otherHooks;
+int warnOtherHooks() {
+    std::lock_guard<std::mutex> lock(g_otherHooksLock);
+    std::vector<HMODULE> mods(1024);  // not on the stack: this runs on the game's thread
+    DWORD need = 0;
+    if (!EnumProcessModules(GetCurrentProcess(), mods.data(), 1024 * sizeof(HMODULE), &need)) return 0;
+    int found = 0;
+    for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
+        HMODULE m = mods[i];
+        if (m == g_self || !GetProcAddress(m, "scriptRegister") || !GetProcAddress(m, "getHookVersion") ||
+            std::find(g_otherHooks.begin(), g_otherHooks.end(), m) != g_otherHooks.end())
+            continue;
+        g_otherHooks.push_back(m);
+        wchar_t path[MAX_PATH] = L"";
+        GetModuleFileNameW(m, path, MAX_PATH);
+        char u8[MAX_PATH * 3], msg[MAX_PATH * 3 + 64];
+        WideCharToMultiByte(CP_UTF8, 0, path, -1, u8, sizeof(u8), nullptr, nullptr);
+        snprintf(msg, sizeof(msg), "A second ViceHook (%s) is loaded: remove it", u8);
+        vhLog("%s", msg);
+        showNotification(msg);
+        found++;
+    }
+    return found;
+}
+
 void onTick() {
     if (g_stoodDown) return;
     if (ULONGLONG now = GetTickCount64(); now - g_acCheckedAt > 5000) {
@@ -459,6 +490,7 @@ void onTick() {
             vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
             return;
         }
+        warnOtherHooks();
     }
     int64_t frame = callInt(g_frameCount);
     if (frame == g_lastFrame) return;
@@ -693,7 +725,39 @@ void reloadPlugins() {
     showNotification(msg);
 }
 
+// The other copy may be any build: a fault in its logLine is caught.
+void callLogLine(FARPROC logLine, const char* line) {
+    __try {
+        reinterpret_cast<void (*)(const char*)>(logLine)(line);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+// An off copy (DllMain) says so in the log of the ViceHook.dll plugins use, if that one is a ViceHook: a module of that
+// name without getHookVersion is another program.
+void tellRunningCopy() {
+    HMODULE first = GetModuleHandleW(L"ViceHook.dll");
+    if (!first) return;
+    wchar_t path[MAX_PATH] = L"";
+    GetModuleFileNameW(first, path, MAX_PATH);
+    FARPROC logLine = GetProcAddress(first, "logLine");
+    if (!logLine || !GetProcAddress(first, "getHookVersion")) {
+        vhLog("%ls is another program named ViceHook.dll, not ViceHook: plugins can't load under it", path);
+        return;
+    }
+    GetModuleFileNameW(g_self, path, MAX_PATH);
+    char self[MAX_PATH * 3], build[64], line[MAX_PATH * 3 + 128];
+    WideCharToMultiByte(CP_UTF8, 0, path, -1, self, sizeof(self), nullptr, nullptr);
+    getHookBuild(build, sizeof(build));
+    snprintf(line, sizeof(line), "A second ViceHook (%s, %s) is loaded and stays off: remove it", self, build);
+    callLogLine(logLine, line);
+}
+
 DWORD WINAPI start(void*) {
+    if (g_off) {  // no hooks, input, overlay, console or plugins
+        tellRunningCopy();
+        return 0;
+    }
     size_t natives = 0;
     for (int i = 0;; i++) {
         if ((g_base = findGameImage())) {
@@ -753,6 +817,7 @@ DWORD WINAPI start(void*) {
     }
     AddDllDirectory(g_dir.c_str());
     loadPlugins();
+    warnOtherHooks();
     vhLog("ready: ` opens the console, Insert reloads the plugins");
     return 0;
 }
@@ -954,9 +1019,31 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     GetModuleFileNameW(inst, path, MAX_PATH);
     g_dir = path;
     g_dir.resize(g_dir.find_last_of(L"\\/"));
-    g_log = _wfsopen((g_dir + L"\\ViceHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
+    // Two ViceHooks in one process: plugins bind by file name, to the first module loaded as ViceHook.dll (the one
+    // GetModuleHandleW finds). Any other copy, renamed or a second ViceHook.dll, is never the one they use: it stays
+    // off and starts nothing. Decided before a log is opened, as "w" would empty the running copy's ViceHook.log.
+    // Every documented layout loads ViceHook as ViceHook.dll (a layer's mods folder; on a PC build the exe's folder,
+    // through ViceMenu.asi's import: docs/NEW-BUILD.md), so the name rule can't turn off the only copy there. A copy
+    // loaded as an .asi would serve no plugin either: they import ViceHook.dll.
+    std::wstring name = path + g_dir.size() + 1, log = g_dir + L"\\ViceHook.log";
+    HMODULE first = GetModuleHandleW(L"ViceHook.dll");
+    bool renamed = _wcsicmp(name.c_str(), L"ViceHook.dll") != 0;
+    g_off = renamed || (first && first != inst);
+    if (g_off) {  // its own log, <name>.log, but never a ViceHook.log: that may be the running copy's
+        std::wstring stem = name.substr(0, name.rfind(L'.'));
+        log = g_dir + L"\\" + (_wcsicmp(stem.c_str(), L"ViceHook") ? stem : name) + L".log";
+    }
+    g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);  // readable while the game runs
     vhLog("ViceHook %d.%d.%d (%s %s) in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
           VH_RELEASE ? "release" : "dev", VH_COMMIT, g_dir.c_str());
+    if (g_off) {
+        wchar_t used[MAX_PATH] = L"none loaded yet";
+        if (first) GetModuleFileNameW(first, used, MAX_PATH);
+        vhLog("this copy (%ls) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (%ls)",
+              name.c_str(), used);
+        vhLog("%s", renamed ? "remove this file, or rename it ViceHook.dll if it is your only ViceHook"
+                            : "remove this file");
+    }
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

@@ -285,6 +285,67 @@ void buildTests() {
     expect(getHookBuild(name, sizeof(name)) == static_cast<int>(strlen(want)) && strcmp(name, want) == 0, name);
 }
 
+// Two ViceHooks in one process: copies of the ViceHook.dll built beside this exe, loaded for real. The first runs (its
+// start thread waits for a game that never comes); a renamed copy and a ViceHook.dll from another folder stay off, each
+// with a log of its own, and say so in the first one's log. This exe, standing in for a running copy, warns about each
+// once. It runs last: the copies stay loaded until the process ends.
+void twoCopiesTests() {
+    const auto npos = std::wstring::npos;
+    g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
+    expect(warnOtherHooks() == 0, "no other ViceHook in this process");
+    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring built = std::wstring(exe).substr(0, std::wstring(exe).rfind(L'\\')) + L"\\ViceHook.dll";
+    GetTempPathW(MAX_PATH, tmp);
+    std::wstring dir = std::wstring(tmp) + L"vh-twocopies";
+    const std::wstring dlls[] = {dir + L"\\ViceHook.dll", dir + L"\\ViceHook - Copy.dll", dir + L"\\bin\\ViceHook.dll"};
+    const std::wstring logs[] = {dir + L"\\ViceHook.log", dir + L"\\ViceHook - Copy.log",
+                                 dir + L"\\bin\\ViceHook.dll.log"};  // an off copy's log is never a ViceHook.log
+    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW((dir + L"\\bin").c_str(), nullptr);
+    for (int i = 0; i < 3; i++) {
+        DeleteFileW(logs[i].c_str());  // so an earlier run's log can't pass for this one's
+        if (!CopyFileW(built.c_str(), dlls[i].c_str(), FALSE)) {
+            printf("skip two ViceHooks in one process: %ls not copied (error %lu)\n", built.c_str(), GetLastError());
+            return;
+        }
+    }
+    HMODULE h[3];
+    for (int i = 0; i < 3; i++) h[i] = LoadLibraryW(dlls[i].c_str());
+    auto text = [](const std::wstring& path) {  // widened byte for byte: ASCII here
+        std::string s;
+        if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
+            char b[1024];
+            while (fgets(b, sizeof(b), f)) s += b;
+            fclose(f);
+        }
+        return std::wstring(s.begin(), s.end());
+    };
+    std::wstring running;
+    for (int tries = 0; tries < 60; tries++) {  // the off copies' threads each add a line to the first one's log
+        running = text(logs[0]);
+        if (running.find(L"Copy.dll, ") != npos && running.find(L"bin\\ViceHook.dll, ") != npos) break;
+        Sleep(50);
+    }
+    char build[64] = "";
+    if (auto get = h[0] ? reinterpret_cast<int (*)(char*, int)>(GetProcAddress(h[0], "getHookBuild")) : nullptr)
+        get(build, sizeof(build));
+    std::string head = build;  // "0.9.1 dev 1a2b3c4", and the log's "ViceHook 0.9.1 (dev 1a2b3c4) in <folder>"
+    head.insert(head.find(' ') + 1, "(");
+    std::wstring firstLine = L"ViceHook " + std::wstring(head.begin(), head.end()) + L") in " + dir + L"\n";
+    expect(h[0] && h[1] && h[2] && running.find(firstLine) == 15 && running.find(L"this copy (") == npos,
+           "two ViceHooks: the first ViceHook.dll runs, and its log's first line names its build");
+    const char* what[] = {"", "two ViceHooks: a renamed copy stays off, with its own log",
+                          "two ViceHooks: a ViceHook.dll from another folder stays off, with its own log"};
+    for (int i = 1; i < 3; i++)
+        expect(text(logs[i]).find(L"stays off: plugins use only the first ViceHook loaded as ViceHook.dll (" + dlls[0] +
+                                  L")") != npos,
+               what[i]);
+    expect(running.find(L"Copy.dll, ") != npos && running.find(L"bin\\ViceHook.dll, ") != npos,
+           "two ViceHooks: each off copy says so in the first one's log");
+    expect(warnOtherHooks() == 3 && warnOtherHooks() == 0, "two ViceHooks: the scan finds the other three, once each");
+}
+
 int wmain(int argc, wchar_t** argv) {
     buildTests();
     parserTests();
@@ -380,6 +441,7 @@ int wmain(int argc, wchar_t** argv) {
                    memcmp(g_base + 0x3E1B347, count, 7) == 0,
                "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
     }
+    twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }

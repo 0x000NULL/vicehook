@@ -599,7 +599,8 @@ mod ships it decides whether the other mods there keep working. Lua mods need no
   4.0 ask for. Until 0.9.1 the `NOTICE.md` in the release zips lacks MinHook's licence text: take `NOTICE.md` from
   this repository, or ship MinHook's `LICENSE.txt` too.
 - **One copy,** in the layer's mods folder, named `ViceHook.dll`. A renamed copy, or one in `bin\` or beside the
-  game's `.exe`, can load as well, and then every plugin runs twice.
+  game's `.exe`, can load as well. Since 0.9.1 only the first `ViceHook.dll` loaded runs, and it warns about any
+  other; older builds and other projects' builds all run, and then plugins can run twice.
 - **Your installer:** read the `ViceHook.dll` already there; don't load it (its `DllMain` starts ViceHook and empties
   the `ViceHook.log` beside it). Hash it and compare with the SHA-256 of `bin\ViceHook.dll` in the official zips. An
   official release at least as new as yours: keep it. An older official one: replace it. An unknown hash is another
