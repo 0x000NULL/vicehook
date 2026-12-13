@@ -164,8 +164,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   explosion on impact), no recoil and no spread (game build 1.0.2.1 only: they hold the game's own recoil and
   running accuracy in memory, for every weapon; a weapon not used yet may kick on its first shots while ViceMenu finds
   its recoil), rapid fire (while you fire a gun on foot, extra bullets of the gun in hand at 5-30 per second, aimed
-  where the camera looks; each extra bullet does 30 damage, as no native reads a weapon's damage), a force gun (each shot launches what you aim at, 20-120 m/s; people are first knocked over by
-  a harmless, invisible blast), an aimbot (while you aim on foot, the camera turns to the person closest to the
+  where the camera looks; each extra bullet does 30 damage, as no native reads a weapon's damage), a force gun (a shockwave where the shot lands: people, cars and objects within 3-10 m fly outward from
+  that point at up to 20-120 m/s, cars and objects tumble; people are first knocked over by a harmless, invisible
+  blast), an aimbot (while you aim on foot, the camera turns to the person closest to the
   crosshair inside a 3-25° FOV, head or body, four turn speeds, optional FOV circle; walls and cars hide a target.
   GTA VI has no native to turn the camera, so it sends mouse movement and learns your sensitivity by itself; the
   game window must be in front), silent aim (extra bullets of the gun in hand hit the aimbot target while you fire,

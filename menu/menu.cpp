@@ -158,6 +158,7 @@ struct {
     bool noRecoil, noSpread;
     bool rapidFire;
     bool forceGun;
+    int forceGunRadius = 1;  // index into forcegun::kRadii
     bool aimbot, silentAim, aimbotFovShown = true;
     int aimbotFov = 2, aimbotAt, aimbotSpeed = 1, silentAimDamage = 1;  // indexes into aimbot::kFovs, kAimbotAt, kAimbotSpeeds, aimbot::kDamages
     int forceGunSpeed = 2;  // index into forcegun::kSpeeds
@@ -870,31 +871,104 @@ void tick(Ped p, bool on, int car, int speed, bool explode) {
 }
 }  // namespace cargun
 
-// Force gun: each shot (at most every 250 ms) launches what the player aims at away along the aim and a little up.
-// A ped is first knocked over by an invisible, harmless blast (no ragdoll native is known in GTA VI), so it flies
-// limp instead of sliding on its feet.
-namespace forcegun {
-const float kSpeeds[] = {20.f, 40.f, 60.f, 80.f, 120.f};  // launch speed, m/s
-const float kLift = 0.35f;                                // upward share of the launch
-ULONGLONG g_last;
-
-void launch(Entity target, float speed) {
-    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
-    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x) + kLift);
-    if (ENTITY::IS_ENTITY_A_PED(target)) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 0.f, FALSE, TRUE, 0.f);
-    ENTITY::SET_ENTITY_VELOCITY(target, vec(dir.x * speed, dir.y * speed, dir.z * speed));
+// Where a ray from the camera along the aim first hits the map, a vehicle, ped or object, and what it hit (none for
+// the map); false if nothing within the range.
+bool aimHit(Ped p, float range, Vector3* at, Entity* struck) {
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    uint64_t hit[2] = {}, normal[2] = {};
+    float end[4] = {};
+    Entity e;
+    int handle = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(cam, vec(cam.x + dir.x * range, cam.y + dir.y * range, cam.z + dir.z * range), 1 | 2 | 8 | 16, p, 7);
+    SHAPETEST::GET_SHAPE_TEST_RESULT(handle, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&e), FALSE);
+    if (!hit[0]) return false;
+    *at = vec(end[0], end[1], end[2]);
+    *struck = e;
+    return true;
 }
 
-// Every frame while on: on a shot, launches the entity the player is aiming at.
-void tick(Ped p, bool on, int speed) {
+// Force gun: each shot (on foot, at most every 150 ms) sends a shockwave out from where the bullet lands: people,
+// cars and objects within the radius fly outward from that point, faster the closer they were, then fall under
+// normal gravity. The landing point comes from a ray along the aim (if it finds nothing, the target the game says
+// the player aims at); what is near it comes from capsule ray tests
+// spreading out from it in 8 directions plus one through it (each finds the first thing in its way), read a frame
+// later; the thing the bullet itself hit is launched at once (the capsules start inside it and miss it). Cars and
+// objects also start to tumble. A harmless, invisible blast at the point knocks people over so they fly as ragdolls.
+namespace forcegun {
+const float kSpeeds[] = {20.f, 40.f, 60.f, 80.f, 120.f};  // launch speed at the centre, m/s
+const float kRadii[] = {3.f, 6.f, 10.f};                  // shockwave radius, metres
+const float kLift = 0.3f;                                 // upward share of a launch
+const int kThingFlags = 2 | 8 | 16;  // shape test flags: vehicles, peds, objects
+const int kDirections = 8;
+const float kPi = 3.14159265f;
+int g_tests[kDirections + 1];
+bool g_testing;
+Vector3 g_centre;
+Entity g_struck;  // what the bullet hit, launched already
+ULONGLONG g_last;
+
+// Starts the capsule tests that look for things around the centre.
+void startTests(Ped p, float radius) {
+    Vector3 c = vec(g_centre.x, g_centre.y, g_centre.z + 0.5f);
+    for (int i = 0; i < kDirections; i++) {
+        float a = i * 2.f * kPi / kDirections;
+        Vector3 to = vec(c.x + std::cos(a) * radius, c.y + std::sin(a) * radius, c.z);
+        g_tests[i] = SHAPETEST::START_SHAPE_TEST_CAPSULE(c, to, radius * 0.4f, kThingFlags, p, 7);
+    }
+    g_tests[kDirections] = SHAPETEST::START_SHAPE_TEST_CAPSULE(vec(c.x, c.y, c.z - 1.5f), vec(c.x, c.y, c.z + 2.f), radius * 0.5f, kThingFlags, p, 7);
+    g_testing = true;
+}
+
+// Sends one thing outward from the centre, faster the closer it is; a car or object also tumbles about the axis
+// across its flight.
+void launch(Entity e, float speed, float radius) {
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    float dx = at.x - g_centre.x, dy = at.y - g_centre.y, dz = at.z - g_centre.z;
+    float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len > radius * 1.5f) return;
+    if (len < 0.1f) {  // at the centre: straight up
+        dx = dy = 0.f;
+        dz = len = 1.f;
+    }
+    float v = speed * (1.f - 0.5f * std::min(len / radius, 1.f));
+    ENTITY::SET_ENTITY_VELOCITY(e, vec(dx / len * v, dy / len * v, (dz / len + kLift) * v));
+    if (ENTITY::IS_ENTITY_A_PED(e)) return;
+    float flat = std::max(std::sqrt(dx * dx + dy * dy), 0.1f), spin = v * 0.12f;  // rad/s
+    ENTITY::SET_ENTITY_ANGULAR_VELOCITY(e, vec(-dy / flat * spin, dx / flat * spin, 0.f));
+}
+
+// Once all tests are done, launches each thing they found once. False while a test is still running.
+bool collectTests(float speed, float radius) {
+    Entity found[kDirections + 1];
+    for (int i = 0; i <= kDirections; i++) {
+        uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+        int status = SHAPETEST::GET_SHAPE_TEST_RESULT(g_tests[i], reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end),
+                                                      reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&found[i]), FALSE);
+        if (status == 1) return false;
+        if (!hit[0]) found[i] = Entity{};
+    }
+    for (int i = 0; i <= kDirections; i++) {
+        if (!found[i].valid() || found[i] == g_struck || std::find(found, found + i, found[i]) != found + i) continue;
+        launch(found[i], speed, radius);
+    }
+    g_testing = false;
+    return true;
+}
+
+// Every frame while on: finishes the last shockwave, and on a shot starts a new one where the bullet lands.
+void tick(Ped p, bool on, int speed, int radius) {
+    if (g_testing && !collectTests(kSpeeds[speed], kRadii[radius])) return;
     if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !cargun::fireHeld(p)) return;
     ULONGLONG now = GetTickCount64();
-    if (now - g_last < 250) return;
-    Entity target;
-    if (!PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&target)) || !target.valid())
-        return;
+    if (now - g_last < 150) return;
+    if (!aimHit(p, 300.f, &g_centre, &g_struck)) {
+        if (!PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&g_struck)) || !g_struck.valid()) return;
+        g_centre = ENTITY::GET_ENTITY_COORDS(g_struck, FALSE);
+    }
     g_last = now;
-    launch(target, kSpeeds[speed]);
+    FIRE::ADD_EXPLOSION(g_centre, 2, 0.f, FALSE, TRUE, 0.f);
+    if (g_struck.valid() && g_struck != p) launch(g_struck, kSpeeds[speed], kRadii[radius]);
+    startTests(p, kRadii[radius]);
 }
 }  // namespace forcegun
 
@@ -1350,7 +1424,7 @@ void tickHeld() {
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
     steadyaim::tick(p, S.noRecoil, S.noSpread);
     rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
-    forcegun::tick(p, S.forceGun, S.forceGunSpeed);
+    forcegun::tick(p, S.forceGun, S.forceGunSpeed, S.forceGunRadius);
     aimbot::tick(p, {S.aimbot, S.silentAim, S.aimbotFovShown, S.aimbotFov, S.aimbotAt, S.aimbotSpeed, S.silentAimDamage});
     if (S.power) {
         Vehicle v = myVehicle();
@@ -2345,6 +2419,7 @@ void build() {
         int forcePage = addPage({tr("Force gun"), {
             toggle("Force gun", &S.forceGun),
             choice("Speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
+            choice("Radius", &S.forceGunRadius, floats(forcegun::kRadii, "%.0f m")),
         }});
         int carGunPage = addPage({tr("Car gun"), {
             toggle("Car gun", &S.carGun),
@@ -2583,6 +2658,8 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"aimbotSpeed", nullptr, &S.aimbotSpeed, int(std::size(kAimbotSpeeds))},
         {"silentAimDamage", nullptr, &S.silentAimDamage, int(std::size(aimbot::kDamages))},
         {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
+        {"forceGunRadius", nullptr, &S.forceGunRadius, int(std::size(forcegun::kRadii))},
+        
         {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
