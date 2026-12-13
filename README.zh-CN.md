@@ -399,7 +399,9 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)）：一个 CMake 项目，用它自带的 SDK
   副本构建 `MyPlugin.asi`，并在 F12 上打开一个单项菜单（“Heal me”）；ViceMenu 没有给 C++ 插件用的菜单 API，所以模板自己
   绘制菜单。
-  把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
+  把插件构建为 x64 DLL，命名为 `*.asi`，链接 `ViceHook.lib`。自 0.9.1 起，插件若导出 `void ViceHookOnLoad()`
+  （`extern "C"`），ViceHook 会在加载它之后立即调用，用于 `DllMain` 中不能做的事，例如启动进程；其中不能调用原生函数，
+  在哪个线程上运行见 `main.h`。导出函数包括脚本注册、`WAIT`、按 64 位 id 调用原生
   函数、键盘和手柄输入（`getPadState`，自 0.6.0 起）、2D 覆盖层绘制、图片、通知、生成物件 / 载具 / 行人、
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
   拆下载具部件，自 0.9.0 起）、`holdGameSaves`、`dropHeldSaves`、`autosaveRunning`（让游戏自己的存档等待、放弃等待中的存档、

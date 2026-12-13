@@ -56,6 +56,11 @@ int wmain(int argc, wchar_t** argv) {
     DeleteFileW((g_dir + L"\\broken.asi").c_str());
     HMODULE first = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!first) return 1;
+    auto onLoads = [](HMODULE m) {  // the plugin's count of ViceHookOnLoad calls
+        auto calls = reinterpret_cast<int (*)()>(GetProcAddress(m, "onLoadCalls"));
+        return calls ? calls() : -1;
+    };
+    expect(onLoads(first) == 1, "ViceHookOnLoad ran once after the plugin loaded");
     wchar_t raw[MAX_PATH];
     g_modNameW(first, raw, MAX_PATH);
     expect(_wcsnicmp(raw, g_shadowRoot.c_str(), g_shadowRoot.size()) == 0, "loaded from a copy");
@@ -84,6 +89,7 @@ int wmain(int argc, wchar_t** argv) {
     wchar_t raw2[MAX_PATH] = {};
     if (second) g_modNameW(second, raw2, MAX_PATH);
     expect(wcscmp(raw, raw2) != 0, "the reload loaded a fresh copy");
+    expect(second && onLoads(second) == 1, "ViceHookOnLoad ran once after the reload loaded it again");
     expect(GetModuleHandleW(raw) == nullptr, "the old copy is unloaded");
     expect(g_keyboard.size() == 1 && g_keyboard[0] == dummyKeys, "the old plugin's keyboard handler is dropped");
 
@@ -98,7 +104,14 @@ int wmain(int argc, wchar_t** argv) {
     // An ASI loader (a PC build) loaded the .asi from the mods folder itself: ViceHook does not load it again.
     HMODULE byLoader = LoadLibraryW(original.c_str());
     expect(byLoader && loadPlugins() == 0 && g_plugins.empty(), "an .asi already loaded by an ASI loader is not loaded twice");
+    expect(byLoader && onLoads(byLoader) == 0, "ViceHookOnLoad is not called for an .asi ViceHook didn't load");
     if (byLoader) FreeLibrary(byLoader);
+    // A ViceHookOnLoad that faults (the first load's start thread has no other guard): caught, the plugin stays loaded.
+    SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", "1");
+    expect(loadPlugins() == 1 && onLoads(g_plugins[0].module) == 1, "a ViceHookOnLoad that faults is caught");
+    SetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", nullptr);
+    for (auto& p : g_plugins) FreeLibrary(p.module);
+    g_plugins.clear();
     DeleteFileW(original.c_str());
 
     // A plugin built for another ViceHook build: SpawnLab.asi (built beside testplugin.asi) under a ViceHook.dll that

@@ -803,6 +803,18 @@ int hookImports(const wchar_t* path, uint8_t* host, char* missing, size_t cap) {
     return n;
 }
 
+// A plugin's optional ViceHookOnLoad (main.h), called once LoadLibraryExW returned: outside the loader lock. The first
+// load runs on the start thread, which has no fault guard, and on a reload a fault would stop the loading midway, so a
+// fault is caught here. Returns 0, or the exception code.
+DWORD callOnLoad(FARPROC onLoad) {
+    __try {
+        reinterpret_cast<void (*)()>(onLoad)();
+        return 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return GetExceptionCode();
+    }
+}
+
 size_t loadPlugins() {
     std::vector<PluginEntry> list;
     struct Publish {  // whichever way this returns, the list is what was tried
@@ -865,7 +877,11 @@ size_t loadPlugins() {
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
         list.push_back({fd.cFileName, 0});
-        vhLog("plugin %s loaded", name);
+        // Same name and point as Leonida Undead's ViceHook build: a plugin written for that build gets the same call.
+        FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
+        vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
+        DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
+        if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();

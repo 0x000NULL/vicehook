@@ -560,6 +560,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 ```
 
 Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
+Since 0.9.1 ViceHook also calls a plugin's exported `void ViceHookOnLoad()` (`extern "C"`), if it has one, right
+after loading it: for work `DllMain` must not do, such as starting a process. No natives in it; `main.h` says on which
+thread it runs.
 
 | Export | |
 |---|---|
