@@ -187,7 +187,11 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   running accuracy in memory, for every weapon; a weapon not used yet may kick on its first shots while ViceMenu finds
   its recoil), rapid fire (while you fire a gun on foot, extra bullets of the gun in hand at 5-30 per second, aimed
   where the camera looks; each extra bullet does 30 damage, as no native reads a weapon's damage), a force gun (each shot launches what you aim at, 20-120 m/s; people are first knocked over by
-  a harmless, invisible blast), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  a harmless, invisible blast), an aimbot (while you aim on foot, the camera turns to the person closest to the
+  crosshair inside a 3-25° FOV, head or body, four turn speeds, optional FOV circle; walls and cars hide a target.
+  GTA VI has no native to turn the camera, so it sends mouse movement and learns your sensitivity by itself; the
+  game window must be in front), silent aim (extra bullets of the gun in hand hit the aimbot target while you fire,
+  25-200 damage), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
   every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names

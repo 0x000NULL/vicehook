@@ -183,6 +183,8 @@ struct {
     bool noRecoil, noSpread;
     bool rapidFire;
     bool forceGun;
+    bool aimbot, silentAim, aimbotFovShown = true;
+    int aimbotFov = 2, aimbotAt, aimbotSpeed = 1, silentAimDamage = 1;  // indexes into aimbot::kFovs, kAimbotAt, kAimbotSpeeds, aimbot::kDamages
     int forceGunSpeed = 2;  // index into forcegun::kSpeeds
     int rapidFireRate = 1;  // index into rapidfire::kRates
     int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
@@ -198,6 +200,8 @@ const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
 const float kDensity[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
 const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
 const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
+const char* kAimbotAt[] = {"Head", "Body"};  // aimbot: where it aims
+const char* kAimbotSpeeds[] = {"Slow", "Medium", "Fast", "Snap"};  // aimbot::kTurnShares
 const float kRain[] = {0.0f, 0.25f, 0.5f, 1.0f};
 const float kWind[] = {0.0f, 3.0f, 8.0f, 12.0f};
 int g_rain, g_wind;
@@ -966,6 +970,190 @@ void tick(Ped p, bool on, int speed) {
 }
 }  // namespace forcegun
 
+// Aimbot: while the player aims, the person inside the FOV cone closest to the crosshair is the target. Turning:
+// GTA VI has no native to turn the camera and its camera angles are outputs rebuilt from mouse input each frame, so
+// the aimbot sends mouse movement (SendInput) toward the target; how far the camera turns per mouse count is learned
+// from how it turned after the last movement, so any sensitivity works. Silent aim: while the fire button is held, a
+// bullet of the gun in hand also hits the target (at most every 150 ms). Candidates come from capsule ray tests along
+// the aim that see only peds, each as wide as the FOV at its range (seeing the map too, the wide far ones hit the
+// ground first); a thin ray from the camera then checks that no wall or car covers the target. The head is the ped's
+// position + kHeadHeight (no bone ids are known for GTA VI). Tested in game 2026-12-13 (VODKA).
+namespace aimbot {
+const float kFovs[] = {3.f, 6.f, 10.f, 15.f, 25.f};  // full cone angle, degrees
+const float kTurnShares[] = {0.12f, 0.25f, 0.45f, 0.8f};  // share of the remaining angle turned per frame (Slow .. Snap)
+const int kDamages[] = {25, 50, 100, 200};
+const float kHeadHeight = 0.62f, kBodyHeight = 0.15f;  // above a ped's position
+const int kPedFlags = 8, kCoverFlags = 1 | 2;  // shape test flags: peds; map and vehicles
+const float kPi = 3.14159265f, kDegPerRad = 180.f / kPi;
+const float kNoAngle = 999.f;  // angleTo() for a ped that cannot be a target
+struct Segment { float from, to; };
+const Segment kSegments[] = {{1.5f, 8.f}, {8.f, 20.f}, {20.f, 45.f}, {45.f, 90.f}, {90.f, 150.f}};
+int g_tests[std::size(kSegments)];
+bool g_testing;
+Ped g_target;
+ULONGLONG g_lastShot;
+
+// Turning state: degrees per mouse count (yaw, pitch), learned; the movement sent last frame and the angles before it.
+float g_degPerCount[2] = {0.05f, 0.05f};
+int g_sent[2];
+float g_lastYaw, g_lastPitch;
+bool g_haveLast;
+
+Vector3 aimDirection() {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    return vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+}
+Vector3 along(Vector3 at, Vector3 dir, float metres) { return vec(at.x + dir.x * metres, at.y + dir.y * metres, at.z + dir.z * metres); }
+Vector3 aimPoint(Ped t, int aimAt) {
+    Vector3 c = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    return vec(c.x, c.y, c.z + (aimAt == 0 ? kHeadHeight : kBodyHeight));
+}
+
+// Angle in degrees between the aim and the target's aim point; kNoAngle if the ped cannot be a target.
+float angleTo(Ped p, Ped t, int aimAt) {
+    if (!t.valid() || t == p || !ENTITY::IS_ENTITY_A_PED(t) || PED::IS_PED_A_PLAYER(t) || PED::IS_PED_DEAD_OR_DYING(t, TRUE)) return kNoAngle;
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), dir = aimDirection(), at = aimPoint(t, aimAt);
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float len = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+    if (len < 0.5f) return kNoAngle;
+    return std::acos(std::clamp((to.x * dir.x + to.y * dir.y + to.z * dir.z) / len, -1.f, 1.f)) * kDegPerRad;
+}
+
+// True if no wall or car lies between the camera and the target's aim point.
+bool uncovered(Ped p, Ped t, int aimAt) {
+    uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+    Entity e;
+    int handle = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(CAM::GET_GAMEPLAY_CAM_COORD(), aimPoint(t, aimAt), kCoverFlags, p, 7);
+    SHAPETEST::GET_SHAPE_TEST_RESULT(handle, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&e), FALSE);
+    return !hit[0];
+}
+
+// Starts the capsule tests along the aim.
+void startTests(Ped p, float fov) {
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), dir = aimDirection();
+    float halfTan = std::tan(fov * 0.5f / kDegPerRad);
+    for (size_t i = 0; i < std::size(kSegments); i++) {
+        const Segment& s = kSegments[i];
+        g_tests[i] = SHAPETEST::START_SHAPE_TEST_CAPSULE(along(cam, dir, s.from), along(cam, dir, s.to), halfTan * (s.from + s.to) * 0.5f, kPedFlags, p, 7);
+    }
+    g_testing = true;
+}
+
+// Once all tests are done: of the peds they hit inside the cone and not covered, the one closest to the crosshair is
+// the target. False while a test is still running.
+bool collectTests(Ped p, float fov, int aimAt) {
+    Ped hits[std::size(kSegments)];
+    for (size_t i = 0; i < std::size(kSegments); i++) {
+        uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+        int status = SHAPETEST::GET_SHAPE_TEST_RESULT(g_tests[i], reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end),
+                                                      reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&hits[i]), FALSE);
+        if (status == 1) return false;
+        if (!hit[0]) hits[i] = Ped{};
+    }
+    Ped best;
+    float bestAngle = fov * 0.5f;
+    for (const Ped& e : hits) {
+        float angle = angleTo(p, e, aimAt);
+        if (angle <= bestAngle && uncovered(p, e, aimAt)) {
+            best = e;
+            bestAngle = angle;
+        }
+    }
+    g_target = best;
+    g_testing = false;
+    return true;
+}
+
+// True while the game window has the keyboard and mouse, so sent movement reaches the game and nothing else.
+bool gameFocused() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    return pid == GetCurrentProcessId();
+}
+
+// Sends mouse movement that turns the camera a share of the way to the target; first learns from the last movement.
+// Mouse right turns the yaw down, mouse down turns the pitch down.
+void turn(Ped t, int aimAt, float share) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);
+    float yaw = rot.z * kDegPerRad, pitch = rot.x * kDegPerRad;
+    if (g_haveLast) {
+        float turned[2] = {-std::remainder(yaw - g_lastYaw, 360.f), -(pitch - g_lastPitch)};
+        for (int axis = 0; axis < 2; axis++) {
+            if (std::abs(g_sent[axis]) < 3) continue;
+            float perCount = turned[axis] / g_sent[axis];
+            if (perCount > 0.002f && perCount < 1.f) g_degPerCount[axis] += 0.2f * (perCount - g_degPerCount[axis]);
+        }
+    }
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), at = aimPoint(t, aimAt);
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float yawError = std::remainder(std::atan2(-to.x, to.y) * kDegPerRad - yaw, 360.f);
+    float pitchError = std::atan2(to.z, std::sqrt(to.x * to.x + to.y * to.y)) * kDegPerRad - pitch;
+    g_sent[0] = std::clamp(static_cast<int>(std::lround(-yawError * share / g_degPerCount[0])), -400, 400);
+    g_sent[1] = std::clamp(static_cast<int>(std::lround(-pitchError * share / g_degPerCount[1])), -400, 400);
+    g_lastYaw = yaw;
+    g_lastPitch = pitch;
+    g_haveLast = true;
+    if (!g_sent[0] && !g_sent[1]) return;
+    INPUT move{};
+    move.type = INPUT_MOUSE;
+    move.mi.dx = g_sent[0];
+    move.mi.dy = g_sent[1];
+    move.mi.dwFlags = MOUSEEVENTF_MOVE;
+    SendInput(1, &move, sizeof(move));
+}
+
+void shoot(Ped p, Ped t, int aimAt, int damage) {
+    Vector3 at = aimPoint(t, aimAt), cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float len = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+    Vector3 dir = vec(to.x / len, to.y / len, to.z / len);
+    uint64_t weapon[4] = {};
+    if (!WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<Any>(weapon), 0, TRUE)) return;
+    MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(along(cam, dir, 2.f), along(at, dir, 1.f), damage, TRUE, static_cast<uint32_t>(weapon[0]), p, TRUE, -1.f, TRUE);
+}
+
+// The FOV cone drawn as a ring of dots around the screen centre (16:9 window assumed).
+void drawFov(float fov) {
+    float camFov = CAM::GET_GAMEPLAY_CAM_FOV();  // vertical, degrees
+    if (camFov <= 1.f) return;
+    float ry = 0.5f * std::tan(fov * 0.5f / kDegPerRad) / std::tan(camFov * 0.5f / kDegPerRad);
+    float rx = ry * 9.f / 16.f;
+    for (int i = 0; i < 48; i++) {
+        float a = i * 2.f * kPi / 48.f;
+        drawRect(0.5f + rx * std::cos(a) - 0.0015f, 0.5f + ry * std::sin(a) - 0.0015f, 0.003f, 0.003f, 0xFFFFFFB0);
+    }
+}
+
+struct Settings { bool turnOn, silentOn, showFov; int fov, aimAt, speed, damage; };
+
+// Every frame: while aiming with either part on, keeps the target current, turns toward it and fires silent shots.
+void tick(Ped p, const Settings& set) {
+    bool aiming = (set.turnOn || set.silentOn) && PLAYER::IS_PLAYER_FREE_AIMING(PLAYER::GET_PLAYER_INDEX()) &&
+                  !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE);
+    float fov = kFovs[set.fov];
+    if (!aiming) {
+        g_target = Ped{};
+        g_haveLast = false;
+        if (g_testing) collectTests(p, fov, set.aimAt);  // let running tests finish so their handles are freed
+        return;
+    }
+    if (set.showFov) drawFov(fov);
+    if (!g_testing) startTests(p, fov);
+    else if (collectTests(p, fov, set.aimAt)) startTests(p, fov);
+    if (!g_target.valid()) {
+        g_haveLast = false;
+        return;
+    }
+    if (set.turnOn && gameFocused()) turn(g_target, set.aimAt, kTurnShares[set.speed]);
+    else g_haveLast = false;
+    if (!set.silentOn || !cargun::fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_lastShot < 150) return;
+    g_lastShot = now;
+    shoot(p, g_target, set.aimAt, kDamages[set.damage]);
+}
+}  // namespace aimbot
+
 // Rapid fire: while the player fires a gun on foot, the game also shoots extra bullets of the gun in hand (the
 // weapon key GET_CURRENT_PED_WEAPON reports, so any gun's own bullet type) from 2 m in front of the camera along the
 // aim, at the chosen rate; the gun keeps its own fire rate, animation and ammo. Tested in game 2026-12-13 (VODKA).
@@ -1235,6 +1423,7 @@ void tickHeld() {
     steadyaim::tick(p, S.noRecoil, S.noSpread);
     rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
     forcegun::tick(p, S.forceGun, S.forceGunSpeed);
+    aimbot::tick(p, {S.aimbot, S.silentAim, S.aimbotFovShown, S.aimbotFov, S.aimbotAt, S.aimbotSpeed, S.silentAimDamage});
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -2234,6 +2423,13 @@ void build() {
         toggle("No spread (game build 1.0.2.1)", &S.noSpread),
         toggle("Rapid fire (extra bullets while firing)", &S.rapidFire),
         choice("Rapid fire: extra bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
+        toggle("Aimbot (turns the camera to the target in the FOV)", &S.aimbot),
+        choice("Aimbot: FOV", &S.aimbotFov, floats(aimbot::kFovs, "%.0f\xC2\xB0")),
+        choice("Aimbot: aim at", &S.aimbotAt, names(kAimbotAt, 2)),
+        choice("Aimbot: turn speed", &S.aimbotSpeed, names(kAimbotSpeeds, 4)),
+        toggle("Aimbot: show the FOV circle", &S.aimbotFovShown),
+        toggle("Silent aim (extra bullets hit the aimbot target)", &S.silentAim),
+        choice("Silent aim: damage", &S.silentAimDamage, {"25", "50", "100", "200"}),
         toggle("Force gun (shots launch what you aim at)", &S.forceGun),
         choice("Force gun: launch speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
         toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
@@ -2471,7 +2667,11 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
-        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire}, {"forceGun", &S.forceGun},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire}, {"forceGun", &S.forceGun}, {"aimbot", &S.aimbot}, {"silentAim", &S.silentAim}, {"aimbotFovShown", &S.aimbotFovShown},
+        {"aimbotFov", nullptr, &S.aimbotFov, int(std::size(aimbot::kFovs))},
+        {"aimbotAt", nullptr, &S.aimbotAt, int(std::size(kAimbotAt))},
+        {"aimbotSpeed", nullptr, &S.aimbotSpeed, int(std::size(kAimbotSpeeds))},
+        {"silentAimDamage", nullptr, &S.silentAimDamage, int(std::size(aimbot::kDamages))},
         {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
         {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
