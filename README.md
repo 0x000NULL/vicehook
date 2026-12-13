@@ -25,7 +25,7 @@ GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceH
 - Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
 
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
-[VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
+VIctory, in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
 natives. **ViceMenu**, a full cheat menu, ships with it and runs **Lua mods** (since 0.9.0; [docs/lua-api.md](docs/lua-api.md)).
 For plugin authors and researchers, it also has an in-game native console, a tracer for the game's own native calls,

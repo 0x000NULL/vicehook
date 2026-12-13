@@ -54,6 +54,6 @@ SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ## Game
 
 ViceHook contains no game code, data or assets. It needs your own dump of the game and
-[VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA) to run it. GTA VI is a trademark of
+VIctory to run it. GTA VI is a trademark of
 Take-Two Interactive. This project is not affiliated with Rockstar Games, Take-Two, the VIctory
 authors, or the authors of Script Hook V.
