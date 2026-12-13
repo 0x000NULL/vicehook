@@ -66,7 +66,7 @@ std::vector<Texture> g_textures;
 
 struct Toast {
     std::wstring text;
-    ULONGLONG until;
+    ULONGLONG until;  // 0 until first drawn: plugins load, and may toast, about 45 s before the game's first frame
 };
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
@@ -598,6 +598,8 @@ void overlayBeginFrame() { g_building.clear(); }
 void overlayToasts() {
     std::lock_guard<std::mutex> lock(g_toastLock);
     ULONGLONG now = GetTickCount64();
+    for (auto& t : g_toasts)
+        if (!t.until) t.until = now + kToastMs;
     g_toasts.erase(std::remove_if(g_toasts.begin(), g_toasts.end(), [&](const Toast& t) { return now >= t.until; }),
                    g_toasts.end());
     float y = 0.86f;
@@ -653,5 +655,5 @@ VH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
     std::lock_guard<std::mutex> lock(g_toastLock);
     if (g_toasts.size() >= 5) g_toasts.erase(g_toasts.begin());
-    g_toasts.push_back({wide(utf8), GetTickCount64() + kToastMs});
+    g_toasts.push_back({wide(utf8), 0});
 }
