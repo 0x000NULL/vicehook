@@ -77,6 +77,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Explosive bullets (aimed target)", "爆炸子弹（瞄准目标）"},
     {"No recoil (game build 1.0.2.1)", "无后坐力（游戏版本 1.0.2.1）"},
     {"No spread (game build 1.0.2.1)", "无散布（游戏版本 1.0.2.1）"},
+    {"Rapid fire (extra bullets while firing)", "速射（射击时额外发射子弹）"},
+    {"Rapid fire: extra bullets per second", "速射：每秒额外子弹数"},
     {"Car gun (on foot, each shot fires a car)", "汽车枪（步行时，每次射击发射一辆车）"},
     {"Car gun: car", "汽车枪：车辆"},
     {"Car gun: speed", "汽车枪：速度"},

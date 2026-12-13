@@ -181,6 +181,8 @@ struct {
     bool walkOnWater;
     bool carGun, carGunExplode = true;
     bool noRecoil, noSpread;
+    bool rapidFire;
+    int rapidFireRate = 1;  // index into rapidfire::kRates
     int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
@@ -934,6 +936,39 @@ void tick(Ped p, bool on, int car, int speed, bool explode) {
 }
 }  // namespace cargun
 
+// Rapid fire: while the player fires a gun on foot, the game also shoots extra bullets of the gun in hand (the
+// weapon key GET_CURRENT_PED_WEAPON reports, so any gun's own bullet type) from 2 m in front of the camera along the
+// aim, at the chosen rate; the gun keeps its own fire rate, animation and ammo. Tested in game 2026-12-13 (VODKA).
+// No native reads a weapon's damage, so each extra bullet does kDamage.
+namespace rapidfire {
+const float kRates[] = {5.f, 10.f, 15.f, 20.f, 30.f};  // extra bullets per second
+const int kDamage = 30;
+const float kStart = 2.f, kRange = 300.f;  // metres from the camera
+ULONGLONG g_next;
+
+void shoot(Ped p, uint32_t weapon) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 from = vec(cam.x + dir.x * kStart, cam.y + dir.y * kStart, cam.z + dir.z * kStart);
+    Vector3 to = vec(cam.x + dir.x * kRange, cam.y + dir.y * kRange, cam.z + dir.z * kRange);
+    MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(from, to, kDamage, TRUE, weapon, p, TRUE, -1.f, TRUE);
+}
+
+// Every frame: one extra bullet each 1/rate s while on, on foot, armed with a gun and the fire button held.
+void tick(Ped p, bool on, int rate) {
+    ULONGLONG now = GetTickCount64();
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !WEAPON::IS_PED_ARMED(p, 4) || !cargun::fireHeld(p)) {
+        g_next = now;
+        return;
+    }
+    if (now < g_next) return;
+    g_next = now + static_cast<ULONGLONG>(1000.f / kRates[rate]);
+    uint64_t weapon[4] = {};
+    if (WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<Any>(weapon), 0, TRUE)) shoot(p, static_cast<uint32_t>(weapon[0]));
+}
+}  // namespace rapidfire
+
 // The game build whose memory layout the steady-aim cheats below know (Xbox Series 1.0.2.1).
 constexpr uint32_t kStoryBuild = 1794606036;
 
@@ -1168,6 +1203,7 @@ void tickHeld() {
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
     steadyaim::tick(p, S.noRecoil, S.noSpread);
+    rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -2165,6 +2201,8 @@ void build() {
         toggle("One-shot kills (aimed target)", &S.oneShot),
         toggle("No recoil (game build 1.0.2.1)", &S.noRecoil),
         toggle("No spread (game build 1.0.2.1)", &S.noSpread),
+        toggle("Rapid fire (extra bullets while firing)", &S.rapidFire),
+        choice("Rapid fire: extra bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
         toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
         choice("Car gun: car", &S.carGunCar, cargun::carNames()),
         choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
@@ -2400,7 +2438,8 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
-        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire},
+        {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
