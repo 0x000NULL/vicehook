@@ -183,7 +183,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   (in a vehicle, once you get out). A save from the pause menu is not held: go back before you save there.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), a car gun (on foot each shot fires one of 12 cars from the camera; speed 30-200 m/s, optional
-  explosion on impact), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  explosion on impact), no recoil and no spread (game build 1.0.2.1 only: they hold the game's own recoil and
+  running accuracy in memory, for every weapon; a weapon not used yet may kick on its first shots while ViceMenu finds
+  its recoil), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
   every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names

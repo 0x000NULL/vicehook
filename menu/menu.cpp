@@ -180,6 +180,7 @@ struct {
     bool superJump, explosiveAmmo, oneShot;
     bool walkOnWater;
     bool carGun, carGunExplode = true;
+    bool noRecoil, noSpread;
     int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
@@ -933,6 +934,213 @@ void tick(Ped p, bool on, int car, int speed, bool explode) {
 }
 }  // namespace cargun
 
+// The game build whose memory layout the steady-aim cheats below know (Xbox Series 1.0.2.1).
+constexpr uint32_t kStoryBuild = 1794606036;
+
+// No recoil and no spread, read from the game's own memory (only on kStoryBuild; elsewhere they write nothing).
+// No recoil: every armed ped has a recoil owner whose structs (current, intermediate and target recoil, each a 2D
+// vector) the game eases every frame (game+0x504F7B0); a shot adds its kick to the target. A background thread
+// finds the owners by their shape in the heap areas the player's ped points into; the one that kicks while you
+// shoot is yours and is held at zero, for every weapon. No spread: accuracy 100 and the ped's running accuracy
+// ([ped+0x1738]+0xA0) held at 1.0. Found and tested in game 2026-12-13 (VODKA) as a separate plugin.
+namespace steadyaim {
+const uintptr_t kPedObjectFromHandle = 0x526E340;  // game function: Entity* -> ped object
+const uintptr_t kAimObject = 0x1738, kRunningAccuracy = 0xA0;
+const uintptr_t kHeadBackPointer = 0xBB0, kList = 0x10, kCount = 0x28, kStructOwner = 0x8, kVectors = 0x10;
+const int kMaxStructs = 8, kVectorFloats = 12, kDefaultAccuracy = 50;
+
+struct Owner { uintptr_t address = 0; int count = 0; uintptr_t structs[kMaxStructs] = {}; };
+
+std::vector<Owner> g_mine, g_candidates, g_found;  // g_found: written by the search thread while g_searching
+std::atomic<bool> g_searching{false}, g_searchDone{false};
+uintptr_t g_searchPed;
+ULONGLONG g_lastShot, g_shootingSince, g_lastKick, g_nextSearch;
+bool g_accuracySet;
+
+void* pedObject(Ped p) {
+    __try {
+        return reinterpret_cast<void* (*)(const Entity*)>(reinterpret_cast<uintptr_t>(getGameBase()) + kPedObjectFromHandle)(&p);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+// The owner at `a` if its shape fits: its head points back at +0xBB0, 1..8 structs that point back to it.
+Owner readOwner(uintptr_t a) {
+    Owner o;
+    if (!a || (a & 0xF)) return o;
+    __try {
+        uintptr_t head = *reinterpret_cast<const uintptr_t*>(a);
+        if (!head || (head & 7) || *reinterpret_cast<const uintptr_t*>(head + kHeadBackPointer) != a) return o;
+        int n = *reinterpret_cast<const int*>(a + kCount);
+        if (n < 1 || n > kMaxStructs) return o;
+        for (int i = 0; i < n; i++) {
+            uintptr_t s = *reinterpret_cast<const uintptr_t*>(a + kList + i * 8);
+            if (!s || (s & 0xF) || *reinterpret_cast<const uintptr_t*>(s + kStructOwner) != a || !*reinterpret_cast<const uintptr_t*>(s)) return Owner{};
+            o.structs[i] = s;
+        }
+        o.count = n;
+        o.address = a;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        o = Owner{};
+    }
+    return o;
+}
+
+// True if any recoil value of the owner is non-zero: its ped's weapon just kicked.
+bool hasRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) {
+            const float* v = reinterpret_cast<const float*>(o.structs[i] + kVectors);
+            for (int f = 0; f < kVectorFloats; f++) {
+                if (v[f] != 0.f) return true;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
+
+void clearRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) memset(reinterpret_cast<void*>(o.structs[i] + kVectors), 0, kVectorFloats * sizeof(float));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+bool isHeap(const MEMORY_BASIC_INFORMATION& m) { return m.State == MEM_COMMIT && m.Type == MEM_PRIVATE && m.Protect == PAGE_READWRITE; }
+bool plausible(uintptr_t v, uintptr_t mask) { return v >= 0x10000 && v < 0x7FFFFFFF0000 && !(v & mask); }
+
+// Adds the owners in a copied piece of memory to g_found.
+void findOwners(uintptr_t at, const uint8_t* bytes, size_t size) {
+    for (size_t off = (16 - (at & 0xF)) & 0xF; off + kCount + 4 <= size; off += 16) {
+        int n;
+        uintptr_t head, first;
+        memcpy(&n, bytes + off + kCount, 4);
+        if (n < 1 || n > kMaxStructs) continue;
+        memcpy(&head, bytes + off, 8);
+        memcpy(&first, bytes + off + kList, 8);
+        if (!plausible(head, 7) || !plausible(first, 0xF)) continue;
+        Owner o = readOwner(at + off);
+        if (o.address && std::none_of(g_found.begin(), g_found.end(), [&](const Owner& f) { return f.address == o.address; }))
+            g_found.push_back(o);
+    }
+}
+
+// Search thread: copies every heap allocation the ped's first 16 KB point into, 4 MB at a time, and finds the
+// owners in it (1-3 s). Holds a reference on ViceMenu so a plugin reload cannot unload the code under it.
+DWORD WINAPI search(LPVOID module) {
+    std::set<uintptr_t> bases;
+    std::vector<uintptr_t> words(0x4000 / 8);
+    SIZE_T got = 0;
+    if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(g_searchPed), words.data(), words.size() * 8, &got)) {
+        for (uintptr_t w : words) {
+            MEMORY_BASIC_INFORMATION m{};
+            if (plausible(w, 7) && VirtualQuery(reinterpret_cast<void*>(w), &m, sizeof(m)) && isHeap(m))
+                bases.insert(reinterpret_cast<uintptr_t>(m.AllocationBase));
+        }
+    }
+    std::vector<uint8_t> piece(4 << 20);
+    for (uintptr_t base : bases) {
+        MEMORY_BASIC_INFORMATION m{};
+        for (uintptr_t at = base; VirtualQuery(reinterpret_cast<void*>(at), &m, sizeof(m)) && reinterpret_cast<uintptr_t>(m.AllocationBase) == base;
+             at = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize) {
+            uintptr_t end = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
+            for (uintptr_t from = reinterpret_cast<uintptr_t>(m.BaseAddress); isHeap(m) && from < end; from += piece.size()) {
+                size_t n = static_cast<size_t>(std::min<uintptr_t>(end - from, piece.size()));
+                if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(from), piece.data(), n, &got)) findOwners(from, piece.data(), n);
+            }
+        }
+    }
+    g_searchDone = true;
+    g_searching = false;
+    FreeLibraryAndExitThread(static_cast<HMODULE>(module), 0);
+}
+
+void startSearch(uintptr_t ped, ULONGLONG now) {
+    g_nextSearch = now + 3000;
+    g_searchPed = ped;
+    g_found.clear();
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&search), &self);
+    g_searching = true;
+    HANDLE thread = CreateThread(nullptr, 0, search, self, 0, nullptr);
+    if (thread) {
+        CloseHandle(thread);
+        return;
+    }
+    g_searching = false;
+    FreeLibrary(self);
+}
+
+// While the player shoots: a candidate whose recoil moves is the player's; true if one was found.
+bool adoptKicking() {
+    for (const Owner& c : g_candidates) {
+        if (std::any_of(g_mine.begin(), g_mine.end(), [&](const Owner& m) { return m.address == c.address; })) continue;
+        Owner o = readOwner(c.address);
+        if (!o.address || !hasRecoil(o)) continue;
+        clearRecoil(o);
+        if (g_mine.size() >= 4) g_mine.erase(g_mine.begin());
+        g_mine.push_back(o);
+        logLine("ViceMenu: no recoil: found your weapon's recoil, holding it at zero");
+        return true;
+    }
+    return false;
+}
+
+// Every frame while no recoil is on: holds the player's owners at zero, adopts a candidate that kicks while the
+// player shoots, and searches again when shooting brings no kick for 400 ms.
+void tickNoRecoil(Ped p) {
+    if (!g_searching && g_searchDone) {
+        g_candidates = g_found;
+        g_searchDone = false;
+        logLine(("ViceMenu: no recoil: " + std::to_string(g_candidates.size()) + " recoil owners found (one per armed ped)").c_str());
+    }
+    ULONGLONG now = GetTickCount64();
+    if (cargun::fireHeld(p)) {
+        if (now - g_lastShot > 500) g_shootingSince = now;
+        g_lastShot = now;
+    }
+    bool shooting = now - g_lastShot <= 500;
+    for (size_t i = 0; i < g_mine.size();) {
+        Owner o = readOwner(g_mine[i].address);
+        if (!o.address) { g_mine.erase(g_mine.begin() + i); continue; }
+        if (hasRecoil(o)) g_lastKick = now;
+        clearRecoil(o);
+        g_mine[i++] = o;
+    }
+    if (shooting && adoptKicking()) g_lastKick = now;
+    bool first = g_candidates.empty() && !g_nextSearch;
+    bool noKick = shooting && now - g_shootingSince > 400 && now - g_lastKick > 400;
+    if (g_searching || !(first || noKick) || now < g_nextSearch) return;
+    if (void* o = pedObject(p)) startSearch(reinterpret_cast<uintptr_t>(o), now);
+}
+
+// Every frame while no spread is on; switched off, the game's default accuracy comes back.
+void tickNoSpread(Ped p, bool on) {
+    if (!on) {
+        if (g_accuracySet) PED::SET_PED_ACCURACY(p, kDefaultAccuracy);
+        g_accuracySet = false;
+        return;
+    }
+    PED::SET_PED_ACCURACY(p, 100);
+    g_accuracySet = true;
+    void* o = pedObject(p);
+    if (!o) return;
+    __try {
+        uintptr_t aim = *reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(o) + kAimObject);
+        if (aim) *reinterpret_cast<float*>(aim + kRunningAccuracy) = 1.f;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void tick(Ped p, bool noRecoil, bool noSpread) {
+    if (getGameVersion() != kStoryBuild) return;
+    if (noRecoil) tickNoRecoil(p);
+    tickNoSpread(p, noSpread);
+}
+}  // namespace steadyaim
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -959,6 +1167,7 @@ void tickHeld() {
     water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
+    steadyaim::tick(p, S.noRecoil, S.noSpread);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1954,6 +2163,8 @@ void build() {
     g_pages[WEAPONS_P] = {tr("Weapons"), {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
+        toggle("No recoil (game build 1.0.2.1)", &S.noRecoil),
+        toggle("No spread (game build 1.0.2.1)", &S.noSpread),
         toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
         choice("Car gun: car", &S.carGunCar, cargun::carNames()),
         choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
@@ -2189,7 +2400,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
-        {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
