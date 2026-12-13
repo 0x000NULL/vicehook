@@ -159,6 +159,11 @@ try {
     Assert-Run 'in use: not copied, no backup' 1 '^  ViceHook\.dll +NOT copied \(in use\? close the game and run this again\)$' (-not (Test-Path "$r\$bak"))
 } finally { $lock.Dispose() }
 
+$r = New-Tree @{ $vh = $fork }
+Set-ItemProperty -LiteralPath "$r\$vh" -Name IsReadOnly -Value $true  # as some archive tools leave it: not in use
+Invoke-Install $r
+Assert-Run 'read-only: replaced' 0 "^  ViceHook\.dll +replaced: it was a build of ACDevkit's fork \(ViceHook 0\.3\.4\)" ((Get-Hash "$r\$vh") -eq $mine)
+
 $r = New-Tree @{
     'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\xinput1_4.dll' = $loader; 'Games\larp\bin\ViceHook.dll' = $fork
     'Games\larp\mods\readme.txt' = $dummy; 'Games\larp\bin\mods\readme.txt' = $dummy

@@ -376,7 +376,13 @@ foreach ($dir in @($targets.Keys)) {
         elseif ($null -ne $bytes -and ($h = Get-Sha256 $bytes) -eq $new[$f.Name]) { Write-Host ($row -f $f.Name, 'already this version'); continue }
         else {
             # The game maps the DLLs it runs: they can be read, not written. Probed in a dry run too, for its exit code.
-            try { if ($null -eq $bytes) { throw 'unreadable' }; [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose() }
+            # Not a read-only file, which refuses it either way: Copy-Item -Force clears that and replaces it.
+            # shortcut: a read-only file in use is found only by the copy, after its backup (a dry run misses it);
+            # fine while read-only copies stay rare.
+            try {
+                if ($null -eq $bytes) { throw 'unreadable' }
+                if (-not ([IO.File]::GetAttributes($to) -band [IO.FileAttributes]::ReadOnly)) { [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose() }
+            }
             catch { Write-Host ($row -f $f.Name, 'NOT copied (in use? close the game and run this again)'); $failed++; continue }
             if ($official[$h]) { $state = "replaced (was $(($official[$h] -split ' ')[1]))" }
             else {
