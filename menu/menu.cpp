@@ -10,6 +10,7 @@
 // state back. Settings, positions, keys, hotkeys, favourites and the garage are
 // kept in ViceMenu.ini beside the .asi.
 #include <windows.h>
+#include <delayimp.h>
 #include <winhttp.h>
 
 #include <algorithm>
@@ -69,6 +70,30 @@ void pickLanguage() {
 }
 
 // ---------------------------------------------------------------------------
+// ViceHook.dll is delay-loaded (CMakeLists.txt) and bound all at once in DllMain, so an export this ViceHook.dll lacks
+// (an older ViceHook, or another project's build) is noted here instead of failing ViceMenu's load. ViceMenu then
+// runs oldHostMain, which calls none of them.
+// ---------------------------------------------------------------------------
+const char* g_lacks[100];  // the names, in ViceMenu's own import table; more slots than ViceMenu has imports
+size_t g_lackCount;
+bool g_bound;  // DllMain bound ViceHook.dll's exports
+
+bool lacks(const char* name) {
+    for (size_t i = 0; i < g_lackCount; i++)
+        if (strcmp(g_lacks[i], name) == 0) return true;
+    return false;
+}
+
+// Bound in place of each export the DLL lacks. Never called: no stand-in can return every type an export does.
+void missingExport() {}
+
+FARPROC WINAPI onDelayFail(unsigned what, PDelayLoadInfo d) {
+    if (what != dliFailGetProc || !d->dlp.fImportByName) return nullptr;  // the helper then raises: see bindViceHook
+    if (g_lackCount < std::size(g_lacks)) g_lacks[g_lackCount++] = d->dlp.szProcName;
+    return reinterpret_cast<FARPROC>(missingExport);
+}
+
+// ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 uint32_t joaat(const char* s) {
@@ -88,7 +113,7 @@ Vector3 vec(float x, float y, float z) { return Vector3{x, y, z, 0}; }
 
 // Shown in the menu's language, logged in English.
 void notifyText(const std::string& shown, const std::string& logged) {
-    showNotification(shown.c_str());
+    if (!lacks("showNotification")) showNotification(shown.c_str());  // ViceHook 0.1.0 has no toasts (oldHostMain)
     logLine(("ViceMenu: " + logged).c_str());
 }
 void notify(const char* en) { notifyText(tr(en), en); }
@@ -3526,14 +3551,72 @@ void scriptMain() {
     }
 }
 
+// The script under a ViceHook.dll that lacks some of ViceMenu's imports (DllMain logged which): no menu, Lua mods,
+// update check or ini writes, only a toast at start and on each press of the open key. It calls only the exports
+// DllMain checked, and showNotification where there is one (notifyText); loadSettings and pickLanguage only parse.
+void oldHostMain() {
+    loadSettings();  // the open key and the language
+    pickLanguage();
+    g_bind.hot.clear();  // hotkeys do nothing here (onKey would only queue them)
+    uint32_t v = getHookVersion();
+    for (;;) {
+        notifyf("ViceHook %d.%d.%d is too old for this ViceMenu, or is another project's build: get ViceHook from github.com/0x000NULL/vicehook/releases",
+                v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+        while (!take(K_OPEN)) WAIT(0);
+    }
+}
+
+// One ViceHook.log line: the ViceHook.dll ViceMenu bound to, found by an address in it (another copy may be loaded,
+// or sit beside ViceMenu), and the exports it lacks.
+void logLacks() {
+    wchar_t path[MAX_PATH] = L"?";
+    HMODULE host;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&scriptRegister), &host))
+        GetModuleFileNameW(host, path, MAX_PATH);
+    uint32_t v = getHookVersion();
+    char version[64];
+    snprintf(version, sizeof(version), " (it reports ViceHook %u.%u.%u) lacks ", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+    std::string line = "ViceMenu: " + narrow(path) + version;
+    for (size_t i = 0; i < g_lackCount; i++) line += (i ? ", " : "") + std::string(g_lacks[i]);
+    line += ": it is older than this ViceMenu, or another project's build, and a mod's installer may have replaced it. "
+            "ViceMenu stays off: get ViceHook from github.com/0x000NULL/vicehook/releases";
+    logLine(line.c_str());
+}
+
+// Binds every ViceHook.dll import now, so onDelayFail notes each one it lacks; false when no ViceHook.dll loads (the
+// helper raises). The helper's reference to ViceHook.dll is never released, as ViceHook itself is never unloaded.
+// No C++ objects here: __try can't share a function with them (C2712; ViceMenu builds with /EHsc).
+// shortcut: when an ASI loader loads ViceMenu before ViceHook (the untested PC path), this loads ViceHook.dll inside
+// DllMain, from the exe's folder (the helper's LoadLibraryEx gets no path), not ViceMenu's; give the helper a notify
+// hook that loads it from beside ViceMenu.asi if a PC layout puts them apart.
+bool bindViceHook() {
+    __try {
+        return SUCCEEDED(__HrLoadAllImportsForDll("ViceHook.dll"));  // spelled as in the import table: case-sensitive
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 }  // namespace
+
+// The delay-load helper asks onDelayFail when an export is missing.
+extern "C" const PfnDliHook __pfnDliFailureHook2 = onDelayFail;
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
+        if (!bindViceHook()) return FALSE;
+        // What DllMain and oldHostMain call, which every ViceHook since 0.1.0 exports. A DLL without one of them isn't
+        // ViceHook at all: call nothing, and the load fails.
+        for (const char* f : {"scriptRegister", "scriptUnregister", "scriptWait", "keyboardHandlerRegister",
+                              "keyboardHandlerUnregister", "logLine", "getHookVersion"})
+            if (lacks(f)) return FALSE;
+        g_bound = true;
         g_module = module;
-        scriptRegister(module, scriptMain);
+        if (g_lackCount) logLacks();
+        scriptRegister(module, g_lackCount ? oldHostMain : scriptMain);
         keyboardHandlerRegister(onKey);
-    } else if (reason == DLL_PROCESS_DETACH) {
+    } else if (reason == DLL_PROCESS_DETACH && g_bound) {  // also sent after a failed attach, maybe with nothing bound
         scriptUnregister(module);
         keyboardHandlerUnregister(onKey);
     }

@@ -33,6 +33,7 @@ Run build\Release\settingstest.exe
 Run build\Release\luatest.exe
 Run build\Release\reloadtest.exe build\Release\testplugin.asi
 Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
+Run build\Release\oldhost.exe
 Run python tools/langcheck.py
 
 # The two templates, which -Publish also pushes to their own repos: they build and pass their tests, and the ViceHook

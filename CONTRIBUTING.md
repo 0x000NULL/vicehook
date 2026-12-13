@@ -14,6 +14,7 @@ build\Release\settingstest.exe                                    # ViceMenu.ini
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
+build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
 cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64   # the C++ template builds as it is
 cmake --build template/build --config Release
 cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests

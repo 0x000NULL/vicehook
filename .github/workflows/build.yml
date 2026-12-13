@@ -31,6 +31,9 @@ jobs:
       - name: Garage tests
         working-directory: examples/garage
         run: ..\..\build\Release\lua.exe tools/test.lua
+      # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
+      - name: oldhost
+        run: build\Release\oldhost.exe
       # The C++ plugin template builds on its own, against its own copy of the SDK.
       - name: template builds
         working-directory: template

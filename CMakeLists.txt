@@ -69,7 +69,10 @@ endif()
 
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)
-target_link_libraries(ViceMenu PRIVATE ViceHook lua54)
+# ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
+# what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.
+target_link_libraries(ViceMenu PRIVATE ViceHook lua54 delayimp)
+target_link_options(ViceMenu PRIVATE /DELAYLOAD:ViceHook.dll)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
@@ -113,6 +116,15 @@ add_executable(luatest tests/luatest.cpp menu/luahost.cpp)
 target_link_libraries(luatest PRIVATE lua54)
 target_compile_options(luatest PRIVATE /W4 /utf-8)
 target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
+
+# ViceMenu under ViceHook 0.2.0's 19 exports, and under a DLL that isn't ViceHook: build/Release/oldhost.exe
+# The stand-ins are not named ViceHook here (a second ViceHook.lib in build/Release would replace the real one):
+# oldhost.exe copies each in as ViceHook.dll. oldhostvh_nolog lacks logLine as well.
+add_library(oldhostvh SHARED tests/oldhostvh.cpp)
+add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
+target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
+add_executable(oldhost tests/oldhost.cpp)
+target_compile_options(oldhost PRIVATE /W4)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
