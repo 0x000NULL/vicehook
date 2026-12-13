@@ -10,7 +10,7 @@
 项目页面、更新日志和每个版本带校验和的镜像：**[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · GTA VI 脚本虚拟机的工作原理：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文）
 · 全部 6,829 个 GTA VI 原生函数，可按名称或哈希搜索：[natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文）
 
-**官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。
+**官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases)、镜像 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)（每个 zip 都附有 `.sha256` 校验文件）和 ViceHook 在 [vi-mods.app](https://vi-mods.app/mod?id=8d0ef70d311b47d2811a6f20f853778a) 上的页面。其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。
 
 可在 ViceHook 上运行的 GTA VI 模组：**[gta6mods.sh](https://gta6mods.sh)**（[ViceHook 在该站的页面](https://gta6mods.sh/m/vicehook)）
 
