@@ -12,7 +12,7 @@
 
 **官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。
 
-可在 ViceHook 上运行的 GTA VI 模组：**[gta6mods.sh](https://gta6mods.sh)**（[ViceHook 在该站的页面](https://gta6mods.sh/m/vicehook)）
+GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehook](https://github.com/topics/vicehook)**（主题由作者自己添加，本项目不做检查；其中有些自带 `ViceHook.dll` 副本）· 基于 ViceHook SDK 制作：**[Kerosene](https://github.com/ACDevkit/Kerosene)**（[kerosene.gg](https://kerosene.gg)），一个 GTA VI 故事模式的模组菜单和修改器
 
 **同一作者的其他 GTA VI 工具：**
 

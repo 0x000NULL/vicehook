@@ -13,7 +13,7 @@ Project page, changelog and a checksummed mirror of every release: **[projects.e
 
 **Official downloads** come only from this repository's [Releases](https://github.com/0x000NULL/vicehook/releases) and the mirror at [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/), each zip with its `.sha256`. Copies posted anywhere else, and menus built on ViceHook, are not made or checked here: report their problems to whoever published them.
 
-GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceHook's page there](https://gta6mods.sh/m/vicehook)) · built on the ViceHook SDK: **[Kerosene](https://github.com/ACDevkit/Kerosene)** ([kerosene.gg](https://kerosene.gg)), a GTA VI story-mode mod menu and trainer
+Mods and tools on GitHub tagged `vicehook`: **[github.com/topics/vicehook](https://github.com/topics/vicehook)** (their authors add the tag; nothing there is checked here, and some ship their own copy of `ViceHook.dll`) · built on the ViceHook SDK: **[Kerosene](https://github.com/ACDevkit/Kerosene)** ([kerosene.gg](https://kerosene.gg)), a GTA VI story-mode mod menu and trainer
 
 [中文说明](README.zh-CN.md)
 
