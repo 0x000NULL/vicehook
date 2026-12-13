@@ -151,7 +151,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
-  stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
+  stamina, fast run with a speed choice, freeze, super jump, walk on water (on foot: nine invisible
+  blocks follow you at the calm water level), launch up, bring the other
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
   stops at $20,000). **Change model** (since 0.9.0): the Peds groups of Spawn → Peds; pick a model and you are that
   model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
@@ -159,14 +160,25 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
   as the model shows "Wasted" and respawns you as the same model, and Back still works after.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
-  (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  (no reload), a car gun (on foot each shot fires one of 12 cars from the camera; speed 30-200 m/s, optional
+  explosion on impact), no recoil and no spread (game build 1.0.2.1 only: they hold the game's own recoil and
+  running accuracy in memory, for every weapon; a weapon not used yet may kick on its first shots while ViceMenu finds
+  its recoil), rapid fire (while you fire a gun on foot, extra bullets of the gun in hand at 5-30 per second, aimed
+  where the camera looks; each extra bullet does 30 damage, as no native reads a weapon's damage), a force gun (a shockwave where the shot lands: people, cars and objects within 3-10 m fly outward from
+  that point at up to 20-120 m/s, cars and objects tumble; people are first knocked over by a harmless, invisible
+  blast), a teleport gun (on foot, each shot moves you to where you aim, up to 500 m), an aimbot (while you aim on foot, the camera turns to the person closest to the
+  crosshair inside a 3-25° FOV, head or body, four turn speeds, optional FOV circle; walls and cars hide a target.
+  GTA VI has no native to turn the camera, so it sends mouse movement and learns your sensitivity by itself; the
+  game window must be in front), silent aim (extra bullets of the gun in hand hit the aimbot target while you fire,
+  25-200 damage), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
   every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names
   them: 9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint
   and Murdered Out, the 4 neon colours, and 475 rim styles by first letter, such as Davis Straight Wire Rims, named
   as the game's shop names them (since 0.6.1); the wheel options stay numbered, as they are sets of wheel positions),
-  repair and clean, indestructible, auto repair, engine power (up to x50), speed
+  repair and clean, indestructible, auto repair, a force field (while you drive, other cars near the front or sides
+  of your car are pushed away along the ground and your car keeps its speed; 3-8 m, 20-70 m/s), engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode. **Performance parts** (since 0.8.0): engine (44 parts),
   transmission (3), brakes (8) and suspension (60), the slots of the game's part catalogue that hold them, put on
