@@ -25,7 +25,15 @@
 namespace {
 
 constexpr uint32_t kHookVersion = 0x000900;  // 0.9.0
-constexpr uint32_t kKnownBuild = 1794606036; // Xbox Series 1.0.2.1
+// The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
+// read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
+const BuildInfo kBuilds[] = {
+    {1794606036, "Xbox Series 1.0.2.1", true},
+};
+// Anti-cheat modules: with one in the process ViceHook stays off (or stands down if one loads later). ViceHook is
+// for offline story mode only and never works around an anti-cheat.
+const wchar_t* const kAntiCheat[] = {L"BEClient_x64.dll", L"BEClient.dll", L"EasyAntiCheat_EOS.dll",
+                                     L"EasyAntiCheat_x64.dll", L"EasyAntiCheat.dll"};
 
 HMODULE g_self;
 std::wstring g_dir;  // folder of ViceHook.dll: plugins, log
@@ -107,12 +115,25 @@ IMAGE_NT_HEADERS64* ntOf(uint8_t* base) {
 // The layer maps the title and the DLLs it ships (Bink, XCurl, ...) through the Windows loader, each as
 // <layer>-image-<hash>[-p<hash>].dll, relocated; the game is by far the largest. VIctory and its forks
 // (foxhound, ...) name them victory-image-*, darner darner-image-*, larp (CNF) larp-image-*. Layers rename
-// them, so the game is also known by content: its CodeView record names game_scarlett_master.pdb.
+// them, so the game is also known by content: its CodeView record names game_<platform>_master.pdb
+// (game_scarlett_master.pdb on Xbox Series; a PC build is expected to follow the same naming).
 const wchar_t* const kImagePrefixes[] = {L"victory-image-", L"darner-image-", L"larp-image-"};
 wchar_t g_imageName[MAX_PATH] = L"";  // the module the game image was found as, for the log
+const char* g_imageRule = "";         // how it was recognised, for the log
+constexpr char kMainRule[] = "the main module";
+bool g_mainNotGame;                   // the main module was taken and had no native handlers: a layer's own exe
+
+// "game_" + platform + "_master.pdb", the file name of a PDB path, any case.
+bool isGamePdbName(const char* path, size_t len) {
+    constexpr char kHead[] = "game_", kTail[] = "_master.pdb";
+    size_t at = len;
+    while (at && path[at - 1] != '\\' && path[at - 1] != '/') at--;
+    const char* name = path + at;
+    size_t n = len - at, h = sizeof(kHead) - 1, t = sizeof(kTail) - 1;
+    return n > h + t && _strnicmp(name, kHead, h) == 0 && _stricmp(name + n - t, kTail) == 0;
+}
 
 bool namesGamePdb(uint8_t* base) {
-    constexpr char kPdb[] = "game_scarlett_master.pdb";
     __try {
         auto nt = ntOf(base);
         DWORD imageSize = nt->OptionalHeader.SizeOfImage;
@@ -127,7 +148,7 @@ bool namesGamePdb(uint8_t* base) {
                 continue;
             auto path = reinterpret_cast<const char*>(base + rva + 24);
             size_t len = strnlen(path, n - 24);
-            if (len >= sizeof(kPdb) - 1 && _stricmp(path + len - (sizeof(kPdb) - 1), kPdb) == 0) return true;
+            if (isGamePdbName(path, len)) return true;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
@@ -140,15 +161,20 @@ uint8_t* findGameImage() {
     if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return nullptr;
     uint8_t* best = nullptr;
     DWORD bestSize = 0;
+    auto exe = reinterpret_cast<uint8_t*>(GetModuleHandleW(nullptr));
     for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024); i++) {
         auto base = reinterpret_cast<uint8_t*>(mods[i]);
         wchar_t name[MAX_PATH];
         if (!GetModuleBaseNameW(GetCurrentProcess(), mods[i], name, MAX_PATH)) continue;
-        bool known = namesGamePdb(base);
-        for (const wchar_t* p : kImagePrefixes) known = known || _wcsnicmp(name, p, wcslen(p)) == 0;
-        if (!known) continue;
+        const char* rule = namesGamePdb(base) ? "its PDB name" : nullptr;
+        for (const wchar_t* p : kImagePrefixes)
+            if (!rule && _wcsnicmp(name, p, wcslen(p)) == 0) rule = "a layer's image name";
+        // A PC build is the process's own exe. A layer's own exe can map to 64 MB or more too (VODKA's does): start()
+        // then finds no native handlers in it, sets g_mainNotGame and waits for the layer to map the title.
+        if (!rule && base == exe && !g_mainNotGame) rule = kMainRule;
+        if (!rule) continue;
         DWORD size = ntOf(base)->OptionalHeader.SizeOfImage;
-        if (size > bestSize) best = base, bestSize = size, wcscpy_s(g_imageName, name);
+        if (size > bestSize) best = base, bestSize = size, wcscpy_s(g_imageName, name), g_imageRule = rule;
     }
     return bestSize >= (64u << 20) ? best : nullptr;  // under 64 MB: only the title's DLLs so far
 }
@@ -404,7 +430,27 @@ bool elected(int64_t frame, int64_t thread) {
 std::atomic<bool> g_reload{false};
 void reloadPlugins();
 
+// The anti-cheat module in this process, or nullptr.
+const wchar_t* antiCheatLoaded() {
+    for (const wchar_t* m : kAntiCheat)
+        if (GetModuleHandleW(m)) return m;
+    return nullptr;
+}
+bool g_stoodDown;
+ULONGLONG g_acCheckedAt;
+
 void onTick() {
+    if (g_stoodDown) return;
+    if (ULONGLONG now = GetTickCount64(); now - g_acCheckedAt > 5000) {
+        g_acCheckedAt = now;
+        if (const wchar_t* ac = antiCheatLoaded()) {
+            // shortcut: hooks off and no more ticks; a plugin's own threads, if any, keep running.
+            g_stoodDown = true;
+            MH_DisableHook(MH_ALL_HOOKS);
+            vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
+            return;
+        }
+    }
     int64_t frame = callInt(g_frameCount);
     if (frame == g_lastFrame) return;
     int64_t thread = callInt(g_thisThread);
@@ -566,8 +612,19 @@ size_t loadPlugins() {
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
+    wchar_t self[MAX_PATH] = L"";
+    GetModuleFileNameW(g_self, self, MAX_PATH);
     do {
         std::wstring path = g_dir + L"\\" + fd.cFileName;
+        char name0[MAX_PATH];
+        WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name0, MAX_PATH, nullptr, nullptr);
+        // Loaded by an ASI loader (a PC build): ViceHook may be an .asi itself, and the loader may have loaded the
+        // other .asi files already. Neither is loaded twice.
+        if (_wcsicmp(path.c_str(), self) == 0) continue;
+        if (GetModuleHandleW(path.c_str())) {
+            vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name0);
+            continue;
+        }
         if (!copies.empty()) {
             std::wstring copy = copies + L"\\" + fd.cFileName;
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
@@ -628,18 +685,34 @@ void reloadPlugins() {
 }
 
 DWORD WINAPI start(void*) {
-    for (int i = 0; !(g_base = findGameImage()); i++) {
+    size_t natives = 0;
+    for (int i = 0;; i++) {
+        if ((g_base = findGameImage())) {
+            natives = scanNatives();
+            // the game has about 6,800; a layer's exe at most a few chance matches of the handler shape
+            if (natives >= 1000 || g_imageRule != kMainRule) break;
+            vhLog("the main module (%ls) has %zu native handlers, so it is not the game: waiting for the layer to map it",
+                  g_imageName, natives);
+            g_mainNotGame = true;
+            g_natives.clear();
+            g_base = nullptr;
+        }
         if (i == 6000) {
-            vhLog("no game image (a module naming game_scarlett_master.pdb, or victory-image-* / darner-image-* / larp-image-*) "
-                  "after 10 minutes: ViceHook stays off");
+            vhLog("no game image (a module naming game_*_master.pdb, a victory-image-* / darner-image-* / larp-image-* "
+                  "module, or a main module of 64 MB or more) after 10 minutes: ViceHook stays off");
             return 0;
         }
         Sleep(100);
     }
+    if (const wchar_t* ac = antiCheatLoaded()) {
+        vhLog("anti-cheat %ls in the process: ViceHook stays off (offline story mode only)", ac);
+        return 0;
+    }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
-    vhLog("game image at %p (%ls), build %u%s", g_base, g_imageName, g_build,
-          g_build == kKnownBuild ? " (Xbox Series 1.0.2.1)" : " (UNKNOWN build: natives bind by id, may still work)");
-    vhLog("natives bound: %zu", scanNatives());
+    const BuildInfo* known = knownBuild();
+    vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
+          known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    vhLog("natives bound: %zu", natives);
     patternsResolve(g_base);
     indexTable();
 
@@ -790,6 +863,14 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
 }
 
 VH_API uint32_t getGameVersion() { return g_build; }
+
+const BuildInfo* knownBuild() {
+    for (const BuildInfo& b : kBuilds)
+        if (b.timestamp == g_build) return &b;
+    return nullptr;
+}
+bool storyLayoutKnown() { return knownBuild() && knownBuild()->story; }
+
 VH_API uint32_t getHookVersion() { return kHookVersion; }
 VH_API void logLine(const char* utf8) { vhLog("%s", utf8); }
 VH_API void* getGameBase() { return g_base; }
@@ -844,6 +925,11 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
 }
 
 VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\ViceHook.log", out, cap); }
+VH_API int getGameBuildName(char* out, int cap) {
+    const BuildInfo* b = knownBuild();
+    return copyOutUtf8(b ? std::wstring(b->name, b->name + strlen(b->name)) : std::wstring(), out, cap);
+}
+VH_API bool gameStoryKnown() { return storyLayoutKnown(); }
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;

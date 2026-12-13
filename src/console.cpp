@@ -345,7 +345,6 @@ bool lookup(const std::string& word, char type, uint64_t out[2]) {
 
 // pin / unpin: keep a task object a native returned alive through the engine's own strong-handle
 // helpers (docs/SPAWNING.md §2). Not natives: found by pattern (patterns.cpp), off without them.
-constexpr uint32_t kTypesBuild = 1794606036;  // the build whose program layout tasktypes reads
 uint64_t g_pins[8][4];   // the 32-byte holders; the first dword is the handle id, 0 when free
 uint64_t g_pinned[8];    // the object each holds
 
@@ -409,7 +408,7 @@ uint64_t currentProgram() { return vhScriptProgram(); }
 // tasktypes [token]: the program's type ranges (24-byte entries: +0x00 module, +0x10 first token, +0x14 end),
 // or the 136-byte type record a token selects. Read-only.
 void taskTypes(const std::vector<std::string>& t) {
-    if (getGameVersion() != kTypesBuild) return print("tasktypes only knows build 1.0.2.1", kErr);
+    if (!storyLayoutKnown()) return print("tasktypes does not know this game build's programs", kErr);
     uint64_t prog = currentProgram();
     uint64_t tab = 0;
     uint32_t count = 0;

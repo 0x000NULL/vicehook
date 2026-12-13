@@ -23,14 +23,15 @@ GTA VI mods that run on ViceHook: **[gta6mods.sh](https://gta6mods.sh)** ([ViceH
 - Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
 
 A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
-[VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA), in the spirit of
+any Xbox compatibility layer (VIctory, darner, larp and their forks: [docs/COMPAT.md](docs/COMPAT.md)), in the spirit of
 Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
 natives. **ViceMenu**, a full cheat menu, ships with it and runs **Lua mods** (since 0.9.0; [docs/lua-api.md](docs/lua-api.md)).
 For plugin authors and researchers, it also has an in-game native console, a tracer for the game's own native calls,
 and hot reload.
 
 Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
-`1794606036`) under VIctory-NVIDIA. Offline story mode only; nothing here touches online play.
+`1794606036`) under every Xbox compatibility layer ([docs/COMPAT.md](docs/COMPAT.md)); for a later build, an Xbox update or a PC release,
+see [docs/NEW-BUILD.md](docs/NEW-BUILD.md). Offline story mode only; nothing here touches online play.
 
 ## Install
 
@@ -62,18 +63,19 @@ look there first if something doesn't work.
 
 ### Other layers
 
-Layers built on VIctory work the same way: copy the same files into that layer's `mods` folder.
-ViceHook finds the game by its own debug record (`game_scarlett_master.pdb`), whatever the layer
-names the module, and `ViceHook.log` says which module it found.
+ViceHook works with every Xbox compatibility layer: VIctory and its forks, darner, and larp and its forks. Copy the
+same files into the layer's `mods` folder. ViceHook finds the game by its own debug record
+(`game_scarlett_master.pdb`), whatever the layer names the module, and `ViceHook.log` says which module it found.
+What was run under each layer, and when: [docs/COMPAT.md](docs/COMPAT.md).
 
-| Layer | Mods folder | Tested |
-|---|---|---|
-| VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | yes |
-| foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` | no |
-| darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` | no |
-| [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` | yes |
-| GIMZZY's larp build (a fork of larp) | the same as larp | by ACDevkit |
-| [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` | yes |
+| Layer | Mods folder |
+|---|---|
+| VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` |
+| foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` |
+| darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
+| [larp](https://github.com/larpcity/larp) (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
+| GIMZZY's larp build and Nerr (builds of larp) | the same as larp |
+| [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
 
 larp loads every `.dll` and `.asi` in its mods folders itself, but leaves the `.asi` files beside
 `ViceHook.dll` to ViceHook, so they load once. Builds of larp from before that change load them twice.

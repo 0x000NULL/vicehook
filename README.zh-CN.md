@@ -19,13 +19,14 @@
 - [GTA VI 原生函数](https://projects.ethanaldrich.net/vicehook/natives.html)：全部 6,829 个，可按名称或哈希搜索（英文）。
 - 格式解析（英文）：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（GTA VI 的原生函数和脚本虚拟机）、[RPF9 归档](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html)、[存档文件](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
 
-一个用于在 [VIctory](https://github.com/trustno1-coder/VIctory-NVIDIA) 下运行的 GTA VI 故事模式的脚本钩子（script hook）、`.asi`
+一个用于在任意 Xbox 兼容层（VIctory、darner、larp 及其分支：[docs/COMPAT.md](docs/COMPAT.md)）下运行的 GTA VI 故事模式的脚本钩子（script hook）、`.asi`
 插件加载器和修改器（内置菜单，mod menu），思路与 GTA V 的 Script Hook V 相同。插件注册一个脚本，用 `WAIT`
 循环，并调用游戏的原生函数（native）。随附完整的作弊菜单 **ViceMenu**（自 0.6.0 起菜单本身也有简体中文）。面向
 插件作者和研究者，它还提供游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。自 0.9.0 起，ViceMenu
 还能运行 **Lua 模组**（见下文“Lua 模组”）。
 
-目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于 VIctory-NVIDIA 之下。
+目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于所有 Xbox 兼容层之下（[docs/COMPAT.md](docs/COMPAT.md)）；之后的版本（Xbox 更新或 PC 版）见
+[docs/NEW-BUILD.md](docs/NEW-BUILD.md)。
 仅限离线故事模式；这里没有任何东西会触及在线游戏。
 
 ## 安装
@@ -57,18 +58,18 @@
 
 ### 其他层
 
-基于 VIctory 的层用法相同：把同样的文件复制到该层的 `mods` 文件夹。
-ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到游戏，无论层把模块命名为什么，
-`ViceHook.log` 都会写明它找到的是哪个模块。
+ViceHook 适用于所有 Xbox 兼容层：VIctory 及其分支、darner，以及 larp 及其分支。把同样的文件复制到该层的
+`mods` 文件夹。ViceHook 通过游戏自己的调试记录（`game_scarlett_master.pdb`）找到游戏，无论层把模块命名为什么，
+`ViceHook.log` 都会写明它找到的是哪个模块。各层下运行过什么、何时运行：[docs/COMPAT.md](docs/COMPAT.md)。
 
-| 层 | mods 文件夹 | 已测试 |
-|---|---|---|
-| VIctory、VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` | 是 |
-| foxhound 及其他 VIctory 分支 | `%LOCALAPPDATA%\victory\mods` | 否 |
-| darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` | 否 |
-| [larp](https://git.larpcity.xyz/larpcity/larp) | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` | 是 |
-| GIMZZY 的 larp 版本（larp 的分支） | 与 larp 相同 | 由 ACDevkit 测试 |
-| [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 | 是 |
+| 层 | mods 文件夹 |
+|---|---|
+| VIctory、VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` |
+| foxhound 及其他 VIctory 分支 | `%LOCALAPPDATA%\victory\mods` |
+| darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` |
+| [larp](https://github.com/larpcity/larp)（LarpCity） | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` |
+| GIMZZY 的 larp 版本和 Nerr（larp 的版本） | 与 larp 相同 |
+| [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 |
 
 larp 会自己加载其 mods 文件夹中的每个 `.dll` 和 `.asi`，但会把 `ViceHook.dll` 旁边的 `.asi` 文件留给
 ViceHook 加载，因此它们只加载一次。在这项改动之前的 larp 版本会把它们加载两次。

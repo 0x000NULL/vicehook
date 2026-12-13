@@ -95,6 +95,10 @@ int wmain(int argc, wchar_t** argv) {
     HANDLE h = FindFirstFileW((g_shadowRoot + L"\\*-*").c_str(), &fd);
     expect(h == INVALID_HANDLE_VALUE, "copies swept once unloaded");
     if (h != INVALID_HANDLE_VALUE) FindClose(h);
+    // An ASI loader (a PC build) loaded the .asi from the mods folder itself: ViceHook does not load it again.
+    HMODULE byLoader = LoadLibraryW(original.c_str());
+    expect(byLoader && loadPlugins() == 0 && g_plugins.empty(), "an .asi already loaded by an ASI loader is not loaded twice");
+    if (byLoader) FreeLibrary(byLoader);
     DeleteFileW(original.c_str());
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());

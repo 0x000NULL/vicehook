@@ -34,6 +34,10 @@ const std::wstring& vhDir();       // folder of ViceHook.dll
 void requestReload();              // plugins reload at the end of this tick
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
+// The game builds ViceHook knows (core.cpp kBuilds).
+struct BuildInfo { uint32_t timestamp; const char* name; bool story; };
+const BuildInfo* knownBuild();     // this game's row, or nullptr for a build ViceHook does not know
+bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // overlay.cpp
 void overlayStart();

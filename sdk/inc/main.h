@@ -145,6 +145,11 @@ VH_API int autosaveRunning();
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
 VH_API uint32_t getGameVersion();
+// Since ViceHook 0.9.1 (GetProcAddress for older ones): the build's name ("Xbox Series 1.0.2.1"), "" for a build
+// ViceHook does not know (UTF-8 into OUT, cut to CAP bytes; returns the whole length); and whether ViceHook knows
+// this build's story programs (the flow commands, story cash).
+VH_API int getGameBuildName(char* out, int cap);
+VH_API bool gameStoryKnown();
 // ViceHook's own version, 0xMMmmpp.
 VH_API uint32_t getHookVersion();
 // Writes a line to ViceHook.log.

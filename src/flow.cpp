@@ -36,7 +36,6 @@
 
 namespace {
 
-constexpr uint32_t kBuild = 1794606036;
 constexpr uint32_t kLib = 0x08D17348;                     // shared runtime program (file 973ba46b8bfc304b)
 constexpr uint32_t kRunnerType = 15749, kStateType = 19552, kProviderType = 14843;  // its type indexes
 constexpr uint32_t kPostNodeEvent = 0x6E49F6;             // runner method PostNodeEvent(NodeEvent), code offset
@@ -255,7 +254,7 @@ void scanHeaps(F&& fn) {
 // Scans the heaps for an object of the runner type whose state and provider check out.
 Flow findFlow() {
     Flow f;
-    if (getGameVersion() != kBuild) return f.why = "flow only knows build 1.0.2.1", f;  // the script programs' layout
+    if (!storyLayoutKnown()) return f.why = "flow does not know this game build's programs", f;  // their layout
     if (std::string off = patternNeed({P_SCRIPT_CALL, P_OLD_SPACE, P_YOUNG_SPACE}); !off.empty())
         return f.why = "flow is " + off, f;
     f.thread = scriptThread(&f.tls);
@@ -791,7 +790,7 @@ void flowTick() {
 std::string storyCash() {
     constexpr uint32_t kCheatProgram = 0xC3607FD5, kCheatType = 829, kCashBody = 0x40FF1;
     constexpr uint32_t kCheatCtx = 8 + 576, kCtxTypes[] = {422, 14017};
-    if (getGameVersion() != kBuild) return "cash only knows build 1.0.2.1";
+    if (!storyLayoutKnown()) return "cash does not know this game build's programs";
     if (std::string off = patternNeed({P_SCRIPT_CALL, P_OLD_SPACE, P_YOUNG_SPACE}); !off.empty())
         return "cash is " + off;
     uint64_t thread = scriptThread();

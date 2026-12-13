@@ -262,7 +262,27 @@ void inputTests() {
 
 }  // namespace
 
+void buildTests() {
+    auto pdb = [](const char* p) { return isGamePdbName(p, strlen(p)); };
+    expect(pdb("D:\\b\\game_scarlett_master.pdb") && pdb("game_win64_master.pdb") && pdb("/x/GAME_PROSPERO_MASTER.PDB"),
+           "the game's PDB name is known for any platform (Xbox, a PC build, any case or separator)");
+    expect(!pdb("game__master.pdb") && !pdb("victory.pdb") && !pdb("x\\mygame_win64_master.pdb") &&
+               !pdb("game_win64_master.pdb.bak"),
+           "other PDB names are not taken for the game");
+    g_build = 1794606036;
+    expect(knownBuild() && std::string(knownBuild()->name) == "Xbox Series 1.0.2.1" && storyLayoutKnown(),
+           "Xbox Series 1.0.2.1 is a known build with the story tools");
+    char name[64] = "x";
+    expect(getGameBuildName(name, sizeof(name)) == 19 && std::string(name) == "Xbox Series 1.0.2.1", name);
+    g_build = 1;
+    expect(!knownBuild() && !storyLayoutKnown() && getGameBuildName(name, sizeof(name)) == 0 && !name[0],
+           "an unknown build: no name, no story tools");
+    g_build = 0;
+    expect(!antiCheatLoaded(), "no anti-cheat module in this process");
+}
+
 int wmain(int argc, wchar_t** argv) {
+    buildTests();
     parserTests();
     tracerTests();
     saveHoldTests();

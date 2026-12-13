@@ -2,6 +2,20 @@
 
 ## 0.9.1 (unreleased)
 
+- **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists
+  the runs, with evidence; a **Compatibility report** issue form adds one. ViceHook no longer takes a layer's own exe
+  for the game when that exe is 64 MB or more (VODKA's is): it waits for the layer to map the title. The README's
+  layer table names GIMZZY's larp and Nerr and links larp's own home; the VIctory-NVIDIA link is gone (taken down
+  2026-12-01).
+- **Ready for a PC build** ([docs/NEW-BUILD.md](docs/NEW-BUILD.md), the steps for any new build). The game is found by
+  a `game_<platform>_master.pdb` PDB name (any platform, not only Xbox's `game_scarlett_master.pdb`), or as the
+  process's own exe when it holds the game's native handlers, and the log says which rule matched. The builds ViceHook knows are one table
+  in src/core.cpp; About and the log name the build ("Xbox Series 1.0.2.1"), and SDK `getGameBuildName` and
+  `gameStoryKnown` give it to plugins. Loaded by an ASI loader, ViceHook does not load an `.asi` the loader already
+  loaded, nor itself. With BattlEye or EasyAntiCheat in the process ViceHook stays off (or stands down if one loads
+  later): it is for offline story mode only. None of this has met a PC build yet.
+- **Self-test: a last line to quote.** `selftest: done: N PASS, M FAIL; ViceHook x.y.z; game build ...; layer ...`,
+  for docs/COMPAT.md and the new compatibility report form (GitHub issues).
 - **Story: 38 more missions named** (220 of 266). Their titles come from the game's offer definitions, where the
   save editor now reads them. `menu/storylist.h` now lists all 266 missions, with each one's story `order`; a
   mission without a known title has an empty title, and ViceMenu's Story pages leave those out.

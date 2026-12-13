@@ -1241,7 +1241,6 @@ void buildGarage() {
         for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
 }
 
-constexpr uint32_t kStoryBuild = 1794606036;  // the build the flow commands know (1.0.2.1)
 
 std::string flowText(const char* line, bool* ok = nullptr) {
     static char out[65536];
@@ -1275,7 +1274,7 @@ void buildStory() {
     Page& a = g_pages[ARM_P];
     a.title = tr("Arm a mission that starts by itself");
     a.items.clear();
-    if (getGameVersion() != kStoryBuild) {
+    if (!gameStoryKnown()) {
         p.items.push_back(info("The story tools know game build 1.0.2.1 only"));
         a.items.push_back(info("The story tools know game build 1.0.2.1 only"));
         return;
@@ -1394,13 +1393,13 @@ void buildHotkeys() {
 // For the About page and a bug report: English, so a report reads the same whatever the menu's language.
 std::vector<std::string> aboutLines() {
     uint32_t v = getHookVersion(), game = getGameVersion();
-    char layer[512] = "", log[1024] = "", pats[256] = "";
+    char layer[512] = "", log[1024] = "", pats[256] = "", build[128] = "";
     getLayerName(layer, sizeof(layer));
+    getGameBuildName(build, sizeof(build));
     getLogPath(log, sizeof(log));
     getPatterns(pats, sizeof(pats));
     return {en("ViceHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
-            en("Game build: %u%s", game,
-               game == kStoryBuild ? " (Xbox Series 1.0.2.1)" : game ? " (a build ViceHook does not know)" : " (no game found)"),
+            en("Game build: %u (%s)", game, build[0] ? build : game ? "a build ViceHook does not know" : "no game found"),
             std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
             std::string("Log: ") + log};
 }
@@ -2478,9 +2477,22 @@ bool selftestOnly(const char* word) {
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
 }
 
+int g_stPass, g_stFail;
 void check(const char* what, bool ok, const char* detail) {
     char b[1200];
     snprintf(b, sizeof(b), "selftest %s: %s (%s)", ok ? "PASS" : "FAIL", what, detail);
+    logLine(b);
+    (ok ? g_stPass : g_stFail)++;
+}
+// The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
+void selftestDone(const char* part = "") {
+    uint32_t v = getHookVersion();
+    char layer[512] = "", build[128] = "", b[1024];
+    getLayerName(layer, sizeof(layer));
+    getGameBuildName(build, sizeof(build));
+    snprintf(b, sizeof(b), "selftest: done%s%s: %d PASS, %d FAIL; ViceHook %d.%d.%d; game build %u (%s); layer %s",
+             *part ? " " : "", part, g_stPass, g_stFail, v >> 16, (v >> 8) & 0xFF, v & 0xFF, getGameVersion(),
+             build[0] ? build : "unknown", layer);
     logLine(b);
 }
 
@@ -2953,7 +2965,7 @@ void selftestEdge() {
     check("edge: a story autosave while changed", queued && ran && status == 0, d);
     state("after the save");
     logLine("selftest: picture edge-saved");
-    logLine("selftest: done (edge: watching for 20 minutes)");
+    selftestDone("(edge: watching for 20 minutes)");
     for (int t = 1; t <= 1200; t++) {
         WAIT(1000);
         if (t % 10 == 0) state("+" + std::to_string(t) + "s");
@@ -3012,17 +3024,17 @@ void selftest() {
     }
     if (selftestOnly("guard")) {
         selftestGuard();
-        logLine("selftest: done");
+        selftestDone("(part)");
         return;
     }
     if (selftestOnly("model")) {
         selftestModelDeath();
-        logLine("selftest: done");
+        selftestDone("(part)");
         return;
     }
     gt::run();
     if (selftestOnly("garage")) {
-        logLine("selftest: done");
+        selftestDone("(part)");
         return;
     }
     char d[160];
@@ -3118,7 +3130,7 @@ void selftest() {
     int pistols = giveGroups(0, 1);
     snprintf(d, sizeof(d), "%d of %d %s", pistols, kWeapons[0].count, kWeapons[0].title);
     check("give a whole weapon group", pistols == kWeapons[0].count, d);
-    if (getGameVersion() == kStoryBuild) {
+    if (gameStoryKnown()) {
         bool ok = false;
         std::string status = flowText("", &ok);
         snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
@@ -3442,7 +3454,7 @@ void selftest() {
     refreshPages();
     g_stack = {0};
     g_open = false;
-    logLine("selftest: done");
+    selftestDone();
 }
 
 void scriptMain() {
