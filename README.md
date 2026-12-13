@@ -482,7 +482,9 @@ From the console:
 
 - `trace NAME`, `trace PREFIX*` or `trace 0xID` logs the game scripts' own calls to those natives to
   `ViceTrace.log`: each distinct call with its decoded arguments, its result and the calling script thread.
-  Calls from ViceHook and plugins are left out.
+  For a pointer argument (`Any`) the line ends with the 4 cells it points to after the call (`*arg1 = ...`: a
+  message a native filled in; newer than 0.9.1), and those cells, not the buffer's address, are what makes the call
+  distinct. Calls from ViceHook and plugins are left out.
 - `trace count 10` counts calls to every native for 10 seconds. Doing something in game during the
   count (opening a door, starting a car) shows which natives it uses.
 - `trace find V1 V2 ...` (since 0.4.0; values are decimal or hex with `0x`) hooks every native

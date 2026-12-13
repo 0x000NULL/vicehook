@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Tracer: what a pointer argument points to.** A `trace` line now ends with the 4 cells behind each `Any` argument
+  after the call (`*arg1 = ...`), so a buffer a native fills (a message, a vector) shows in `ViceTrace.log`; a call
+  is distinct by those cells rather than by the buffer's address.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists
