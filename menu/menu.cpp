@@ -182,7 +182,7 @@ struct {
     bool carGun, carGunExplode = true;
     bool noRecoil, noSpread;
     bool rapidFire;
-    bool forceGun;
+    bool forceGun, teleportGun;
     int forceGunRadius = 1;  // index into forcegun::kRadii
     bool aimbot, silentAim, aimbotFovShown = true;
     int aimbotFov = 2, aimbotAt, aimbotSpeed = 1, silentAimDamage = 1;  // indexes into aimbot::kFovs, kAimbotAt, kAimbotSpeeds, aimbot::kDamages
@@ -943,6 +943,7 @@ void tick(Ped p, bool on, int car, int speed, bool explode) {
 }
 }  // namespace cargun
 
+// Shared by the force gun and the teleport gun.
 // Where a ray from the camera along the aim first hits the map, a vehicle, ped or object, and what it hit (none for
 // the map); false if nothing within the range.
 bool aimHit(Ped p, float range, Vector3* at, Entity* struck) {
@@ -1043,6 +1044,28 @@ void tick(Ped p, bool on, int speed, int radius) {
     startTests(p, kRadii[radius]);
 }
 }  // namespace forcegun
+
+// Teleport gun: each shot on foot (at most every 400 ms) moves the player to where the aim ray lands, within 500 m,
+// 1 m back toward the camera so a wall hit leaves the player in front of it. The ray hit collision there, so the
+// ground under the spot is loaded.
+namespace teleportgun {
+ULONGLONG g_last;
+
+// Every frame while on: on a shot, teleports the player to the aimed spot.
+void tick(Ped p, bool on) {
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !cargun::fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 400) return;
+    Vector3 at;
+    Entity struck;
+    if (!aimHit(p, 500.f, &at, &struck)) return;
+    g_last = now;
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    float dx = at.x - cam.x, dy = at.y - cam.y, dz = at.z - cam.z, len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len < 1.f) return;
+    teleport(p, vec(at.x - dx / len, at.y - dy / len, at.z - dz / len + 0.3f));
+}
+}  // namespace teleportgun
 
 // Aimbot: while the player aims, the person inside the FOV cone closest to the crosshair is the target. Turning:
 // GTA VI has no native to turn the camera and its camera angles are outputs rebuilt from mouse input each frame, so
@@ -1494,6 +1517,7 @@ void tickHeld() {
     water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
+    teleportgun::tick(p, S.teleportGun);
     steadyaim::tick(p, S.noRecoil, S.noSpread);
     rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
     forcegun::tick(p, S.forceGun, S.forceGunSpeed, S.forceGunRadius);
@@ -2542,6 +2566,7 @@ void build() {
             link("Rapid fire", rapidPage),
             link("Force gun", forcePage),
             link("Car gun", carGunPage),
+            toggle("Teleport gun", &S.teleportGun),
         }};
     }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
@@ -2762,7 +2787,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"silentAimDamage", nullptr, &S.silentAimDamage, int(std::size(aimbot::kDamages))},
         {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
         {"forceGunRadius", nullptr, &S.forceGunRadius, int(std::size(forcegun::kRadii))},
-        
+        {"teleportGun", &S.teleportGun}, 
         {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},

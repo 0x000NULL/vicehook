@@ -188,7 +188,7 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   its recoil), rapid fire (while you fire a gun on foot, extra bullets of the gun in hand at 5-30 per second, aimed
   where the camera looks; each extra bullet does 30 damage, as no native reads a weapon's damage), a force gun (a shockwave where the shot lands: people, cars and objects within 3-10 m fly outward from
   that point at up to 20-120 m/s, cars and objects tumble; people are first knocked over by a harmless, invisible
-  blast), an aimbot (while you aim on foot, the camera turns to the person closest to the
+  blast), a teleport gun (on foot, each shot moves you to where you aim, up to 500 m), an aimbot (while you aim on foot, the camera turns to the person closest to the
   crosshair inside a 3-25° FOV, head or body, four turn speeds, optional FOV circle; walls and cars hide a target.
   GTA VI has no native to turn the camera, so it sends mouse movement and learns your sensitivity by itself; the
   game window must be in front), silent aim (extra bullets of the gun in hand hit the aimbot target while you fire,

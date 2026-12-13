@@ -83,6 +83,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Explosive bullets", "爆炸子弹"},
     {"FOV", "视野范围"},
     {"Radius", "半径"},
+    {"Teleport gun", "传送枪"},
     {"Force gun", "力场枪"},
     {"Infinite ammo", "无限弹药"},
     {"No recoil", "无后坐力"},
