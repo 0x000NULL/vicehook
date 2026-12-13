@@ -222,10 +222,20 @@ void merge(const XINPUT_GAMEPAD& g) {
     stickInto(g_merged.sThumbRX, g_merged.sThumbRY, g.sThumbRX, g.sThumbRY);
 }
 
+PerfStat g_padPerf;  // script thread (perf_log)
+void pollPadsNow(ULONGLONG now);
+
 void pollPads() {
     ULONGLONG now = GetTickCount64();
     if (now == g_padPolled) return;
     g_padPolled = now;
+    if (!g_perfLog.load(std::memory_order_relaxed)) return pollPadsNow(now);
+    const double t = perfMs();
+    pollPadsNow(now);
+    g_padPerf.add(perfMs() - t);
+}
+
+void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
     if (g_pad)
@@ -291,6 +301,12 @@ uint8_t padTriggersRaw() {
     if (g_merged.bLeftTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) t |= 1;
     if (g_merged.bRightTrigger > XINPUT_GAMEPAD_TRIGGER_THRESHOLD) t |= 2;
     return t;
+}
+
+PerfStat inputPerfTake() {
+    PerfStat p = g_padPerf;
+    g_padPerf = PerfStat();
+    return p;
 }
 
 void inputEndFrame() {

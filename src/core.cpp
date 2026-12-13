@@ -74,6 +74,19 @@ void indexTable() {
 
 thread_local bool t_ours;
 
+std::atomic<bool> g_perfLog{false};
+
+double perfMs() {
+    static const double perMs = [] {
+        LARGE_INTEGER f;
+        QueryPerformanceFrequency(&f);
+        return static_cast<double>(f.QuadPart) / 1000.0;
+    }();
+    LARGE_INTEGER c;
+    QueryPerformanceCounter(&c);
+    return static_cast<double>(c.QuadPart) / perMs;
+}
+
 const NativeInfo* nativeInfo(uint64_t id) {
     auto it = g_infoById.find(id);
     return it == g_infoById.end() ? nullptr : it->second;
@@ -270,6 +283,84 @@ std::mutex g_kbLock;
 std::vector<KeyboardHandler> g_keyboard;
 BYTE g_keyWas[256];
 
+// ViceHook's own keys: ` opens the console and Insert reloads the plugins, unless ViceHook.ini (beside ViceHook.dll)
+// says otherwise, or a plugin changes them with setHookKey (Kerosene's Settings > Hotkeys > Reload Plugins):
+// OptiScaler's overlay is on Insert too, so one press opened it and reloaded every plugin. 0: no key.
+std::atomic<int> g_hookKeys[VH_KEY_COUNT] = {{VK_OEM_3}, {VK_INSERT}};
+const char* const kHookKeyIni[VH_KEY_COUNT] = {"console_key", "reload_key"};
+const int kHookKeyDefault[VH_KEY_COUNT] = {VK_OEM_3, VK_INSERT};
+
+struct KeyName { int vk; const char* name; };
+const KeyName kKeyNames[] = {
+    {VK_INSERT, "Insert"}, {VK_OEM_3, "`"}, {VK_HOME, "Home"}, {VK_END, "End"}, {VK_PRIOR, "Page Up"},
+    {VK_NEXT, "Page Down"}, {VK_DELETE, "Delete"}, {VK_PAUSE, "Pause"}, {VK_SCROLL, "Scroll Lock"},
+    {VK_MULTIPLY, "Num *"}, {VK_DIVIDE, "Num /"}, {VK_SUBTRACT, "Num -"}, {VK_ADD, "Num +"}, {VK_DECIMAL, "Num ."},
+    {VK_OEM_1, ";"}, {VK_OEM_7, "'"}, {VK_OEM_COMMA, ","}, {VK_OEM_PERIOD, "."}, {VK_OEM_2, "/"}, {VK_OEM_4, "["},
+    {VK_OEM_6, "]"}, {VK_OEM_PLUS, "="}, {VK_OEM_MINUS, "-"}, {VK_OEM_5, "\\"}, {VK_SPACE, "Space"}, {VK_TAB, "Tab"},
+};
+std::string keyText(int vk) {
+    if (vk <= 0) return "none";
+    if (vk >= VK_F1 && vk <= VK_F24) return "F" + std::to_string(vk - VK_F1 + 1);
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, char(vk));
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) return "Num " + std::to_string(vk - VK_NUMPAD0);
+    for (const KeyName& k : kKeyNames) if (k.vk == vk) return k.name;
+    char b[8];
+    snprintf(b, sizeof(b), "0x%02X", vk);
+    return b;
+}
+// "Insert", "F12", "none" (or off, or 0), "0x2D"; -1 if it isn't a key.
+int keyFromText(std::string t) {
+    while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\r')) t.pop_back();
+    while (!t.empty() && (t.front() == ' ' || t.front() == '\t')) t.erase(0, 1);
+    std::string low = t;
+    for (char& c : low) c = char(tolower(static_cast<unsigned char>(c)));
+    if (low.empty() || low == "none" || low == "off" || low == "0") return 0;
+    if (low.size() > 2 && low[0] == '0' && low[1] == 'x') {
+        const long v = strtol(low.c_str(), nullptr, 16);
+        return v > 0 && v < 255 ? int(v) : -1;
+    }
+    for (int vk = 1; vk < 255; ++vk) {
+        std::string n = keyText(vk);
+        for (char& c : n) c = char(tolower(static_cast<unsigned char>(c)));
+        if (n == low && n.rfind("0x", 0) != 0) return vk;
+    }
+    return -1;
+}
+bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button or a pad button
+    return vk == 0 || (vk >= 0x08 && vk < 255 && !(vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) &&
+                       vk != VK_LBUTTON && vk != VK_RBUTTON && vk != VK_MBUTTON);
+}
+std::wstring hookIniPath() { return g_dir + L"\\ViceHook.ini"; }
+void loadHookKeys() {
+    for (int i = 0; i < VH_KEY_COUNT; ++i) {
+        wchar_t w[64] = {};
+        std::wstring key(kHookKeyIni[i], kHookKeyIni[i] + strlen(kHookKeyIni[i]));
+        GetPrivateProfileStringW(L"keys", key.c_str(), L"\x01", w, 64, hookIniPath().c_str());
+        if (w[0] == 1) continue;  // not in the file: the default
+        char a[64] = {};
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, a, sizeof(a), nullptr, nullptr);
+        const int vk = keyFromText(a);
+        if (vk < 0 || !hookKeyUsable(vk)) {
+            vhLog("ViceHook.ini: %s = %s is not a key ViceHook knows; keeping %s", kHookKeyIni[i], a,
+                  keyText(kHookKeyDefault[i]).c_str());
+            continue;
+        }
+        g_hookKeys[i] = vk;
+    }
+    if (g_hookKeys[0] && g_hookKeys[0] == g_hookKeys[1]) {
+        vhLog("ViceHook.ini: console_key and reload_key are both %s: the console keeps it, reload_key is none",
+              keyText(g_hookKeys[0]).c_str());
+        g_hookKeys[1] = 0;
+    }
+}
+
+// ViceHook.ini [debug] perf_log=1: timings in ViceHook.log every 10 s, from the first frame.
+void loadDebug() {
+    if (GetPrivateProfileIntW(L"debug", L"perf_log", 0, hookIniPath().c_str()) == 0) return;
+    g_perfLog = true;
+    vhLog("perf: on (ViceHook.ini [debug] perf_log=1): the game thread's share, every 10 s");
+}
+
 // Xbox pad buttons reach keyboard handlers as the VK_GAMEPAD_* keys.
 const struct { WORD bit; BYTE vk; } kPadKeys[] = {
     {XINPUT_GAMEPAD_A, VK_GAMEPAD_A},
@@ -317,9 +408,10 @@ void pollKeyboard() {
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
-        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins.
-        if (down && vk == VK_OEM_3) { consoleToggle(); continue; }
-        if (down && vk == VK_INSERT) { requestReload(); continue; }
+        // ViceHook's own keys: ` (left of 1) opens the console, Insert reloads the plugins (ViceHook.ini or
+        // setHookKey can move either, or take it away). Their presses and releases don't reach plugins.
+        if (vk == g_hookKeys[VH_KEY_CONSOLE]) { if (down) consoleToggle(); continue; }
+        if (vk == g_hookKeys[VH_KEY_RELOAD]) { if (down) requestReload(); continue; }
         if (consoleOpen()) {
             if (down) consoleKey(vk);
             continue;
@@ -440,6 +532,30 @@ bool elected(int64_t frame, int64_t thread) {
 std::atomic<bool> g_reload{false};
 void reloadPlugins();
 
+// The game thread's share, timed with perf_log: keys and pads, the plugins' scripts, and ViceHook's end of the frame
+// (notifications, publishing the draw list). Logged every 10 s.
+struct TickPerf {
+    PerfStat keys, scripts, end;  // the pads' share comes from input.cpp (inputPerfTake)
+    double since = 0;
+};
+TickPerf g_tickPerf;
+
+void tickPerf(double t0, double t1, double t2, double t3) {
+    TickPerf& p = g_tickPerf;
+    if (p.since == 0) p.since = t0;
+    p.keys.add(t1 - t0);
+    p.scripts.add(t2 - t1);
+    p.end.add(t3 - t2);
+    if (t3 - p.since < 10000) return;
+    const PerfStat pads = inputPerfTake();
+    vhLog("perf: game thread, %.0f s, %ld frames: keys and pads avg %.3f ms, max %.3f (of it the pads avg %.3f, "
+          "max %.3f); plugins avg %.2f ms, max %.2f; end of frame avg %.3f ms, max %.3f",
+          (t3 - p.since) / 1000.0, p.keys.n, p.keys.avg(), p.keys.max, pads.avg(), pads.max, p.scripts.avg(),
+          p.scripts.max, p.end.avg(), p.end.max);
+    p = TickPerf();
+    p.since = t3;
+}
+
 // The anti-cheat module in this process, or nullptr.
 const wchar_t* antiCheatLoaded() {
     for (const wchar_t* m : kAntiCheat)
@@ -499,15 +615,25 @@ void onTick() {
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
     report(GetTickCount64());
+    const bool perf = g_perfLog.load(std::memory_order_relaxed);
+    const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
     pollKeyboard();
+    const double t1 = perf ? perfMs() : 0;
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();
+    const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
+    if (perf) {
+        tickPerf(t0, t1, t2, perfMs());
+    } else if (g_tickPerf.since != 0) {  // switched off: start afresh next time
+        g_tickPerf = TickPerf();
+        inputPerfTake();
+    }
     g_tickThread = 0;
 }
 
@@ -811,6 +937,8 @@ DWORD WINAPI start(void*) {
         tellRunningCopy();
         return 0;
     }
+    loadHookKeys();
+    loadDebug();
     size_t natives = 0;
     for (int i = 0;; i++) {
         if ((g_base = findGameImage())) {
@@ -989,6 +1117,27 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
     g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), handler), g_keyboard.end());
 }
 
+VH_API int getHookKey(int which) { return which >= 0 && which < VH_KEY_COUNT ? g_hookKeys[which].load() : -1; }
+
+VH_API BOOL setHookKey(int which, int vk) {
+    if (which < 0 || which >= VH_KEY_COUNT || !hookKeyUsable(vk)) return FALSE;
+    if (vk && g_hookKeys[1 - which] == vk) return FALSE;  // the console and the reload can't share a key
+    const int was = g_hookKeys[which].exchange(vk);
+    if (vk) g_keyWas[vk] = 1;  // the press that picked it (if it's still down) isn't one for the new job
+    const std::wstring key(kHookKeyIni[which], kHookKeyIni[which] + strlen(kHookKeyIni[which]));
+    const std::string text = keyText(vk);
+    const std::wstring wtext(text.begin(), text.end());
+    const BOOL saved = WritePrivateProfileStringW(L"keys", key.c_str(), wtext.c_str(), hookIniPath().c_str());
+    vhLog("%s: %s -> %s%s", kHookKeyIni[which], keyText(was).c_str(), text.c_str(),
+          saved ? " (ViceHook.ini)" : " (ViceHook.ini couldn't be written: for this game run only)");
+    return TRUE;
+}
+
+VH_API void requestPluginReload() {
+    vhLog("plugin reload asked for by a plugin");
+    requestReload();
+}
+
 VH_API uint32_t getGameVersion() { return g_build; }
 
 const BuildInfo* knownBuild() {
@@ -1000,6 +1149,10 @@ bool storyLayoutKnown() { return knownBuild() && knownBuild()->story; }
 
 VH_API uint32_t getHookVersion() { return kHookVersion; }
 VH_API void logLine(const char* utf8) { vhLog("%s", utf8); }
+VH_API void setPerfLog(BOOL on) {
+    if (g_perfLog.exchange(on != FALSE) == (on != FALSE)) return;
+    vhLog(on ? "perf: on (a plugin asked): the game thread's share, every 10 s" : "perf: off (a plugin asked)");
+}
 VH_API void* getGameBase() { return g_base; }
 
 VH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }

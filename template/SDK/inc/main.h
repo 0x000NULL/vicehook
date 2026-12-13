@@ -184,3 +184,21 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 // "-dirty" when it had changes not committed). UTF-8 into OUT, cut to CAP bytes; returns the whole length. Any thread.
 // "release" only says how it was built: the release page's SHA-256, not this text, proves a file official.
 VH_API int getHookBuild(char* out, int cap);
+
+// ViceHook's own keys: VH_KEY_CONSOLE (` unless changed) opens the console, VH_KEY_RELOAD (Insert unless changed)
+// reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
+// -1 for an unknown `which`. setHookKey: vk 0 takes the key away; saved in ViceHook.ini beside ViceHook.dll ([keys]
+// console_key, reload_key), so it holds from the next start's first frame too. FALSE for a mouse or pad button, or the
+// other one's key. requestPluginReload: the plugins reload after this frame's scripts (the calling plugin too), as
+// pluginsReload does. getHookKey and requestPluginReload: any thread; setHookKey: script thread (a script fiber or a
+// keyboard handler). Since ViceHook 0.9.1 (GetProcAddress for older ones), as in Kerosene's ViceHook build.
+#define VH_KEY_CONSOLE 0
+#define VH_KEY_RELOAD 1
+#define VH_KEY_COUNT 2
+VH_API int getHookKey(int which);
+VH_API BOOL setHookKey(int which, int vk);
+VH_API void requestPluginReload();
+// Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame), as
+// ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch. Any thread. Since
+// ViceHook 0.9.1 (GetProcAddress for older ones).
+VH_API void setPerfLog(BOOL on);

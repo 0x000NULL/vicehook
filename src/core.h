@@ -1,6 +1,7 @@
 #pragma once
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <initializer_list>
@@ -39,6 +40,21 @@ struct BuildInfo { uint32_t timestamp; const char* name; bool story; };
 const BuildInfo* knownBuild();     // this game's row, or nullptr for a build ViceHook does not know
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
+// Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and
+// pads, plugins, the end of the frame) is timed and logged every 10 s.
+extern std::atomic<bool> g_perfLog;
+double perfMs();  // a steady clock in milliseconds (QueryPerformanceCounter)
+struct PerfStat {
+    double sum = 0, max = 0;
+    long n = 0;
+    void add(double ms) {
+        sum += ms;
+        if (ms > max) max = ms;
+        n++;
+    }
+    double avg() const { return n ? sum / n : 0; }
+};
+
 // overlay.cpp
 void overlayStart();
 void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
@@ -52,6 +68,7 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
