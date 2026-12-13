@@ -2313,29 +2313,6 @@ void build() {
             notifyf("Cash: $%lld -> $%lld", static_cast<long long>(before), static_cast<long long>(cashBalance()));
         }),
     }};
-    g_pages[WEAPONS_P] = {tr("Weapons"), {
-        toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
-        toggle("One-shot kills (aimed target)", &S.oneShot),
-        toggle("No recoil (game build 1.0.2.1)", &S.noRecoil),
-        toggle("No spread (game build 1.0.2.1)", &S.noSpread),
-        toggle("Rapid fire (extra bullets while firing)", &S.rapidFire),
-        choice("Rapid fire: extra bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
-        toggle("Aimbot (turns the camera to the target in the FOV)", &S.aimbot),
-        choice("Aimbot: FOV", &S.aimbotFov, floats(aimbot::kFovs, "%.0f\xC2\xB0")),
-        choice("Aimbot: aim at", &S.aimbotAt, names(kAimbotAt, 2)),
-        choice("Aimbot: turn speed", &S.aimbotSpeed, names(kAimbotSpeeds, 4)),
-        toggle("Aimbot: show the FOV circle", &S.aimbotFovShown),
-        toggle("Silent aim (extra bullets hit the aimbot target)", &S.silentAim),
-        choice("Silent aim: damage", &S.silentAimDamage, {"25", "50", "100", "200"}),
-        toggle("Force gun (shots launch what you aim at)", &S.forceGun),
-        choice("Force gun: launch speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
-        toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
-        choice("Car gun: car", &S.carGunCar, cargun::carNames()),
-        choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
-        toggle("Car gun: cars explode on impact", &S.carGunExplode),
-        toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
-    }};
     {
         Page give{tr("Give weapons"), {}};
         for (size_t gi = 0; gi < std::size(kWeapons); gi++) {
@@ -2351,7 +2328,43 @@ void build() {
             }
             give.items.push_back(link(g.title, addPage(std::move(group))));
         }
-        g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
+        int givePage = addPage(std::move(give));
+        int aimbotPage = addPage({tr("Aimbot"), {
+            toggle("Aimbot", &S.aimbot),
+            choice("FOV", &S.aimbotFov, floats(aimbot::kFovs, "%.0f\xC2\xB0")),
+            choice("Aim at", &S.aimbotAt, names(kAimbotAt, 2)),
+            choice("Speed", &S.aimbotSpeed, names(kAimbotSpeeds, 4)),
+            toggle("Show FOV circle", &S.aimbotFovShown),
+            toggle("Silent aim", &S.silentAim),
+            choice("Silent aim damage", &S.silentAimDamage, {"25", "50", "100", "200"}),
+        }});
+        int rapidPage = addPage({tr("Rapid fire"), {
+            toggle("Rapid fire", &S.rapidFire),
+            choice("Bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
+        }});
+        int forcePage = addPage({tr("Force gun"), {
+            toggle("Force gun", &S.forceGun),
+            choice("Speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
+        }});
+        int carGunPage = addPage({tr("Car gun"), {
+            toggle("Car gun", &S.carGun),
+            choice("Car", &S.carGunCar, cargun::carNames()),
+            choice("Speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
+            toggle("Explode on impact", &S.carGunExplode),
+        }});
+        g_pages[WEAPONS_P] = {tr("Weapons"), {
+            link("Give weapons", givePage),
+            action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
+            toggle("Infinite ammo", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
+            toggle("No recoil", &S.noRecoil),
+            toggle("No spread", &S.noSpread),
+            toggle("Explosive bullets", &S.explosiveAmmo),
+            toggle("One-shot kills", &S.oneShot),
+            link("Aimbot", aimbotPage),
+            link("Rapid fire", rapidPage),
+            link("Force gun", forcePage),
+            link("Car gun", carGunPage),
+        }};
     }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
