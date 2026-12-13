@@ -154,6 +154,8 @@ struct {
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
     bool walkOnWater;
+    bool carGun, carGunExplode = true;
+    int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
@@ -774,6 +776,91 @@ void tick(Ped p, bool on) {
 }
 }  // namespace water
 
+// Car gun: on foot, each shot (left mouse or right trigger: IS_PED_SHOOTING never reported a shot in GTA VI) fires a
+// car from 10 m in front of the camera. It flies straight at its launch speed for up to 2 s, like a bullet, and can
+// explode where it hits. Tested in game 2026-12-12 (VODKA) as a separate plugin.
+namespace cargun {
+const uint64_t kCars[] = {0x9132B1FA6B156C7Cull, 0x98616824B640027Aull, 0xE2DB600C92AC9F01ull, 0x53A3F4AE497E0C3Bull,
+                          0xC5DFEB180225A12Aull, 0xB6D4DCD1E5ACCBE0ull, 0x4892BE1F9E76DE37ull, 0xF061C09618DF81F2ull,
+                          0x01A1AE9AB2380F78ull, 0x3B0670BEA7102573ull, 0x14A504B2366C4081ull, 0xDB4399E43A1C19DEull};
+const float kSpeeds[] = {30.f, 50.f, 70.f, 100.f, 150.f, 200.f};  // m/s
+struct Shot { Vehicle v; Vector3 velocity; ULONGLONG at; };
+std::vector<Shot> g_flying;
+ULONGLONG g_last, g_pausedUntil;
+
+// The cars' names as the spawn lists have them.
+std::vector<std::string> carNames() {
+    std::vector<std::string> o;
+    for (uint64_t k : kCars) {
+        int kind;
+        const SpawnModel* m = findByKey(k, &kind);
+        o.push_back(m ? m->name : vm::hex64(k));
+    }
+    return o;
+}
+
+// Hands a car back to the game, which then clears it like any other: kept by the script, spawning stopped after
+// 40-65 cars. The native takes a pointer to the entity (its handler reads both cells and zeroes them).
+void release(Vehicle v) { ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&v)); }
+
+void fire(int car, float speed) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // x pitch, z yaw, in radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 at = vec(cam.x + dir.x * 10.f, cam.y + dir.y * 10.f, cam.z + dir.z * 10.f);
+    Vehicle v;
+    if (!spawnVehicle(kCars[car], at, rot.z, &v)) {
+        notify("Car gun: the game refused a car, trying again in 30 s (ViceHook.log says why)");
+        g_pausedUntil = GetTickCount64() + 30000;  // a refused spawn jams the game's spawning: stop hammering it
+        return;
+    }
+    // The game puts new vehicles on the ground: back onto the aim line, physics on.
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(v, at, FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(v, rot.z);
+    ENTITY::FREEZE_ENTITY_POSITION(v, FALSE);
+    ENTITY::SET_ENTITY_DYNAMIC(v, TRUE);
+    PHYSICS::ACTIVATE_PHYSICS(v);
+    Vector3 velocity = vec(dir.x * speed, dir.y * speed, dir.z * speed);
+    ENTITY::SET_ENTITY_VELOCITY(v, velocity);
+    if (g_flying.size() >= 16) { release(g_flying.front().v); g_flying.erase(g_flying.begin()); }
+    g_flying.push_back({v, velocity, GetTickCount64()});
+}
+
+// Keeps each car on its line until it hits something (ignored the first 150 ms), leaves the physics range (it would
+// hang in the air there) or has flown 2 s.
+void fly(bool explode) {
+    ULONGLONG now = GetTickCount64();
+    for (size_t i = 0; i < g_flying.size();) {
+        Shot& s = g_flying[i];
+        bool gone = !ENTITY::DOES_ENTITY_EXIST(s.v);
+        bool hit = !gone && now - s.at > 150 && ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(s.v);
+        if (hit && explode) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(s.v, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
+        if (gone || hit || now - s.at > 2000 || ENTITY::IS_ENTITY_WAITING_FOR_WORLD_COLLISION(s.v)) {
+            if (!gone) release(s.v);
+            g_flying.erase(g_flying.begin() + i);
+            continue;
+        }
+        ENTITY::SET_ENTITY_VELOCITY(s.v, s.velocity);
+        i++;
+    }
+}
+
+bool fireHeld(Ped p) {
+    VhPad pad;
+    return PED::IS_PED_SHOOTING(p) || keyDown(VK_LBUTTON) || (getPadState(&pad) && pad.rightTrigger > 40);
+}
+
+// Every frame: flies the cars in the air, and fires one at most every 500 ms while on and the fire button is held.
+void tick(Ped p, bool on, int car, int speed, bool explode) {
+    fly(explode);
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 500 || now < g_pausedUntil) return;
+    g_last = now;
+    fire(car, kSpeeds[speed]);
+}
+}  // namespace cargun
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -799,6 +886,7 @@ void tickHeld() {
     if (S.superJump) tickSuperJump(p);
     water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
+    cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1765,6 +1853,10 @@ void build() {
     g_pages[WEAPONS_P] = {tr("Weapons"), {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
+        toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
+        choice("Car gun: car", &S.carGunCar, cargun::carNames()),
+        choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
+        toggle("Car gun: cars explode on impact", &S.carGunExplode),
         toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
         action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
     }};
@@ -1995,7 +2087,9 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
-        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
+        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
+        {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
+        {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},

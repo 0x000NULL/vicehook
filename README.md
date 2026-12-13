@@ -160,7 +160,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
   as the model shows "Wasted" and respawns you as the same model, and Back still works after.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
-  (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  (no reload), a car gun (on foot each shot fires one of 12 cars from the camera; speed 30-200 m/s, optional
+  explosion on impact), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
   every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names

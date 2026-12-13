@@ -72,6 +72,11 @@ inline const std::pair<const char*, const char*> kZh[] = {
 
     // Weapons
     {"Explosive bullets (aimed target)", "爆炸子弹（瞄准目标）"},
+    {"Car gun (on foot, each shot fires a car)", "汽车枪（步行时，每次射击发射一辆车）"},
+    {"Car gun: car", "汽车枪：车辆"},
+    {"Car gun: speed", "汽车枪：速度"},
+    {"Car gun: cars explode on impact", "汽车枪：撞击时爆炸"},
+    {"Car gun: the game refused a car, trying again in 30 s (ViceHook.log says why)", "汽车枪：游戏拒绝生成车辆，30 秒后重试（原因见 ViceHook.log）"},
     {"One-shot kills (aimed target)", "一击必杀（瞄准目标）"},
     {"Infinite ammo (no reload)", "无限弹药（无需换弹）"},
     {"Give every weapon", "给予全部武器"},
