@@ -1,9 +1,10 @@
 /* Stand-ins for other projects' ViceHook.dll, for tests/installtest.ps1. installer/install.ps1 reads their export
-   tables, and the number getHookVersion returns, from the file; they are never loaded. CMakeLists.txt builds four:
+   tables, and the number getHookVersion returns, from the file; they are never loaded. CMakeLists.txt builds five:
      fakehook_fork   ACDevkit's fork as Kerosene ships it: 0.3.4, with its 5 extra functions and getPadState
      fakehook_lean   the fork's 0.3.2 builds: getPadState, which official 0.3.2 lacks
-     fakehook_newer  a ViceHook newer than this one: 0.9.2 (raise it before ViceHook reaches it)
+     fakehook_newer  a ViceHook newer than this one: 127.0.0, which ViceHook won't reach
      fakehook_other  another mod with the same file name (mimilopa's VIceHook.dll exports only this)
+     fakehook_vise   VISE's compatibility shim: 0.6.0, with vise_compat_* exports
    Built in Release, each getHookVersion is mov eax, imm32; ret, as in every ViceHook build. */
 #define EXPORT __declspec(dllexport)
 
@@ -23,4 +24,7 @@ EXPORT void setPerfLog(void) {}
 #endif
 #ifdef FAKE_OTHER
 EXPORT void victory_on_title_mapped(void) {}
+#endif
+#ifdef FAKE_VISE
+EXPORT void vise_compat_vicehook_init(void) {}
 #endif

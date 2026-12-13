@@ -2,18 +2,17 @@
 # Windows PowerShell 5.1, as install.bat starts it, and each check reads its exit code and a line it printed. The
 # stand-ins for other projects' ViceHook.dll come from tests/fakehook.c, built in Release:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
-# With ViceHook-0.6.1-windows-x64.zip in the repository's root (release zips stay out of git), it also checks that an
-# official build is known by its hash.
+# Release zips stay out of git, so an older official build is a stand-in too, in a copy of install.ps1's table.
 param([Parameter(Mandatory)][string]$Build)
 $ErrorActionPreference = 'Stop'
 $Build = (Resolve-Path -LiteralPath $Build).Path
 $repo = Split-Path $PSScriptRoot
-$t = Join-Path ([IO.Path]::GetTempPath()) 'vh-installtest'
+$t = Join-Path ([IO.Path]::GetTempPath()) "vh-installtest-$PID"  # a folder per run: two runs at once don't meet
 if (Test-Path -LiteralPath $t) { Remove-Item -LiteralPath $t -Recurse -Force }
 $bin = "$t\bin"
 New-Item -ItemType Directory -Path $bin | Out-Null
 Copy-Item -LiteralPath "$Build\ViceHook.dll", "$Build\ViceMenu.asi" -Destination $bin
-$fork, $lean, $newer, $other = 'fork', 'lean', 'newer', 'other' | ForEach-Object { "$Build\fakehook_$_.dll" }
+$fork, $lean, $newer, $other, $vise = 'fork', 'lean', 'newer', 'other', 'vise' | ForEach-Object { "$Build\fakehook_$_.dll" }
 $dummy = "$t\dummy.txt"
 [IO.File]::WriteAllText($dummy, 'not a DLL')
 $empty = "$t\empty.dll"
@@ -41,8 +40,8 @@ function New-Tree([hashtable]$put = @{}) {
 }
 # Everything install.ps1 looks at is inside the tree. A folder that doesn't exist stands for none, not '': Windows
 # PowerShell drops an empty argument to a program it starts, so the next option would take its place.
-function Invoke-Install([string]$r, [string[]]$more = @()) {
-    $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\installer\install.ps1" -From $bin `
+function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1") {
+    $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -From $bin `
         -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" `
         -LarpModsDir "$r\none" @more)
     $script:code = $LASTEXITCODE
@@ -69,17 +68,15 @@ Assert-Run 'this version: already this version' 0 '^  ViceHook\.dll +already thi
 Assert-Run 'this version: nothing changed' 0 '^Nothing changed: every folder already has this version\.$'
 Assert-Run 'a second ViceHook in the folder is named' 0 '^  ViceHook - Copy\.dll +a second ViceHook'
 
-$zip = "$repo\ViceHook-0.6.1-windows-x64.zip"
-if (Test-Path -LiteralPath $zip) {
-    Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $z = [IO.Compression.ZipFile]::OpenRead($zip)
-    try { foreach ($e in 'ViceHook.dll', 'ViceMenu.asi') { [IO.Compression.ZipFileExtensions]::ExtractToFile($z.GetEntry("bin/$e"), "$t\0.6.1-$e") } }
-    finally { $z.Dispose() }
-    $r = New-Tree @{ $vh = "$t\0.6.1-ViceHook.dll"; $vm = "$t\0.6.1-ViceMenu.asi" }
-    Invoke-Install $r
-    Assert-Run 'official 0.6.1: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.6\.1\)$' (-not (Test-Path "$r\$bak"))
-    Assert-Run 'official 0.6.1: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.6\.1\)$'
-} else { Write-Host "skip official 0.6.1 (no $zip)" }
+# An older official build, known by its hash: a copy of install.ps1 whose table also calls the lean fork and the dummy
+# the files of 0.3.2
+$ps1 = "$t\install.ps1"
+$table = "`$official = @{ '$((Get-Hash $lean).Replace('-', ''))' = 'ViceHook.dll 0.3.2'; '$((Get-Hash $dummy).Replace('-', ''))' = 'ViceMenu.asi 0.3.2'"
+[IO.File]::WriteAllText($ps1, [IO.File]::ReadAllText("$repo\installer\install.ps1").Replace('$official = @{', $table))
+$r = New-Tree @{ $vh = $lean; $vm = $dummy }
+Invoke-Install $r @() $ps1
+Assert-Run 'official: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$bak"))
+Assert-Run 'official: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vm") -eq (Get-Hash "$bin\ViceMenu.asi"))
 
 $r = New-Tree @{ $vh = $empty }
 Invoke-Install $r
@@ -92,14 +89,15 @@ Assert-Run 'not ViceHook, dry run: kept as it is, exit 1' 1 '^  Kept as it is: t
 Invoke-Install $r
 Assert-Run 'not ViceHook: kept as it is, ViceMenu.asi not added' 1 '^  Kept as it is: the ViceHook\.dll here is not ViceHook' `
     ((Get-Hash "$r\$vh") -eq (Get-Hash $other) -and -not (Test-Path "$r\$vm"))
-Assert-Run 'not ViceHook: two files not installed' 1 '^2 file\(s\) not installed: see above\.$'
+Assert-Run 'not ViceHook: two files not installed, and not "Nothing changed"' 1 '^2 file\(s\) not installed: see above\.$' `
+    (-not ($out -match '^Nothing changed'))
 Invoke-Install $r '-Replace'
 Assert-Run 'not ViceHook, -Replace: replaced, with a backup' 0 "^  ViceHook\.dll +replaced: it was not ViceHook but another mod's file of the same name; backup: " `
     ((Get-Hash "$r\$vh") -eq $mine -and (Get-Hash "$r\$bak\ViceHook.dll") -eq (Get-Hash $other))
 
 $r = New-Tree @{ $vh = $newer; $vm = $dummy }
 Invoke-Install $r
-Assert-Run 'newer: kept, with its ViceMenu.asi' 0 '^  ViceHook 0\.9\.2 is already there, newer than this \d+\.\d+\.\d+: kept \(install\.bat -Replace replaces it\)$' `
+Assert-Run 'newer: kept, with its ViceMenu.asi' 0 '^  ViceHook 127\.0\.0 is already there, newer than this \d+\.\d+\.\d+: kept \(install\.bat -Replace replaces it\)$' `
     ((Get-Hash "$r\$vh") -eq (Get-Hash $newer) -and (Get-Hash "$r\$vm") -eq (Get-Hash $dummy))
 Assert-Run 'newer: nothing changed' 0 '^Nothing changed: every folder already has this version or a newer one\.$'
 
@@ -144,13 +142,17 @@ Invoke-Install $r
 Assert-Run 'a rebuild: replaced' 0 '^  ViceHook\.dll +replaced: it was a rebuild of ViceHook \d+\.\d+\.\d+, left by a mod you removed\?; backup: '
 
 $b = [IO.File]::ReadAllBytes($newer)
-$i = [BitConverter]::ToString($b).IndexOf('B8-02-09-00-00-C3', [StringComparison]::Ordinal)  # mov eax, 0x902; ret
-if ($i -lt 0) { throw "$newer has no mov eax, 0x902; ret: build it in Release" }
-$b[$i / 3 + 1] = 5; $b[$i / 3 + 2] = 3
+$i = [BitConverter]::ToString($b).IndexOf('B8-00-00-7F-00-C3', [StringComparison]::Ordinal)  # mov eax, 0x7F0000; ret
+if ($i -lt 0) { throw "$newer has no mov eax, 0x7F0000; ret: build it in Release" }
+$b[$i / 3 + 1] = 5; $b[$i / 3 + 2] = 3; $b[$i / 3 + 3] = 0
 [IO.File]::WriteAllBytes("$t\unofficial.dll", $b)
 $r = New-Tree @{ $vh = "$t\unofficial.dll"; "$mods\Other.asi" = $dummy }
 Invoke-Install $r
 Assert-Run 'an unofficial 0.3.5: replaced, the plugin beside it named' 0 '^  ViceHook\.dll +replaced: it was an unofficial ViceHook 0\.3\.5, probably from the mod with Other\.asi; backup: '
+
+$r = New-Tree @{ $vh = $vise }  # 0.6.0, a version ViceHook was released as: VISE's exports come first
+Invoke-Install $r
+Assert-Run "VISE's shim: replaced" 0 "^  ViceHook\.dll +replaced: it was VISE's compatibility shim, left by a mod you removed\?; backup: "
 
 $r = New-Tree @{ $vh = $lean; "$mods\ZombieMode.asi" = $dummy }
 Invoke-Install $r
@@ -163,6 +165,10 @@ Invoke-Install $r
 Assert-Run "turned off in VODKA's launcher: not added" 1 "^  ViceHook\.dll +is turned off here \(in VODKA's launcher\), not installed$" `
     (-not (Test-Path "$r\$vh") -and (Test-Path "$r\$vm"))
 Assert-Run 'larp but no larp.exe: where else to look' 1 '^No larp\.exe found\. larp loads the mods folders beside its program first'
+$r = New-Tree @{ "$vm.off" = $dummy }
+Invoke-Install $r
+Assert-Run "turned off as .off: not added" 1 "^  ViceMenu\.asi +is turned off here \(in VODKA's launcher\), not installed$" `
+    ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$vm"))
 
 $r = New-Tree @{ $vh = $fork }
 $lock = [IO.File]::Open("$r\$vh", 'Open', 'Read', 'Read')  # as the game holds a DLL it runs: readable, not writable

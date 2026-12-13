@@ -129,13 +129,14 @@ target_compile_options(oldhost PRIVATE /W4)
 
 # The installer against made-up mods folders, with these stand-ins for other projects' ViceHook.dll:
 # powershell -NoProfile -ExecutionPolicy Bypass -File tests/installtest.ps1 build/Release
-foreach(fake fork lean newer other)
+foreach(fake fork lean newer other vise)
   add_library(fakehook_${fake} SHARED tests/fakehook.c)
 endforeach()
 target_compile_definitions(fakehook_fork PRIVATE FAKE_VERSION=0x304 FAKE_KEROSENE FAKE_PADSTATE)
 target_compile_definitions(fakehook_lean PRIVATE FAKE_VERSION=0x302 FAKE_PADSTATE)
-target_compile_definitions(fakehook_newer PRIVATE FAKE_VERSION=0x902)
+target_compile_definitions(fakehook_newer PRIVATE FAKE_VERSION=0x7F0000)
 target_compile_definitions(fakehook_other PRIVATE FAKE_OTHER)
+target_compile_definitions(fakehook_vise PRIVATE FAKE_VERSION=0x600 FAKE_VISE)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
