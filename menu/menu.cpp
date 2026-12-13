@@ -153,6 +153,10 @@ struct {
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
+    bool walkOnWater;
+    bool carGun, carGunExplode = true;
+    bool noRecoil, noSpread;
+    int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
@@ -655,6 +659,416 @@ void tickAimedShots(Ped p) {
     if (S.explosiveAmmo) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
 }
 
+// Walk on water: nine invisible 5 x 5 m level-design blocks (prop_am_code_block_5x5) lie in a 3 x 3 grid around the
+// player at the calm water level. Only blocks the player is not on are moved: moving the one underfoot made the game
+// take it for ground moving at ~90 m/s and threw the player forward (tested 2026-12-12, VODKA).
+namespace water {
+const uint64_t kBlock = 0x14FA14D4021F0FF4ull;
+const float kCell = 4.5f;           // a bit under 5 m, so neighbouring blocks overlap
+const float kPedAboveFeet = 1.0f;   // a ped's position is about 1 m above its feet
+const float kParkedBelow = 50.f;    // where the blocks wait while the player is not on water
+struct Block { Entity e; int cx = 0, cy = 0; bool placed = false; };
+Block g_blocks[9];
+float g_top = 0.5f;                 // a block's top above its origin: GET_MODEL_DIMENSIONS reads 0, so it is
+bool g_topMeasured;                 // measured once while standing still on one (0.48-0.56 seen)
+float g_level;                      // the calm water level the grid lies at
+bool g_on;
+ULONGLONG g_retryAt;
+
+// The water height without waves; the native writes a float through its pointer (checked live 2026-12-12).
+bool calmWater(Vector3 at, float* h) {
+    uint64_t buf[2] = {};
+    BOOL found = WATER::GET_WATER_HEIGHT_NO_WAVES(at, reinterpret_cast<Any>(buf));
+    *h = *reinterpret_cast<float*>(buf);
+    return found != FALSE;
+}
+int cellOf(float c) { return static_cast<int>(std::floor(c / kCell + 0.5f)); }
+bool exists(const Block& b) { return b.e.valid() && ENTITY::DOES_ENTITY_EXIST(b.e); }
+void moveTo(Block& b, float x, float y, float z) { ENTITY::SET_ENTITY_COORDS_NO_OFFSET(b.e, vec(x, y, z), FALSE, FALSE, FALSE, 0.f); }
+void putInCell(Block& b, int cx, int cy) {
+    b.cx = cx, b.cy = cy, b.placed = true;
+    moveTo(b, cx * kCell, cy * kCell, g_level - g_top);
+}
+
+// One missing block per frame (each spawn is a game task); after a refusal, again in 30 s.
+void spawnMissing(Vector3 at) {
+    for (Block& b : g_blocks) {
+        if (exists(b)) continue;
+        if (GetTickCount64() < g_retryAt) return;
+        b = Block{};
+        if (!spawnObject(kBlock, vec(at.x, at.y, at.z - kParkedBelow), &b.e)) {
+            logLine("walk on water: the game refused a block; trying again in 30 s");
+            b = Block{};
+            g_retryAt = GetTickCount64() + 30000;
+            return;
+        }
+        ENTITY::FREEZE_ENTITY_POSITION(b.e, TRUE);
+        ENTITY::SET_ENTITY_VISIBLE(b.e, FALSE);
+        return;
+    }
+}
+
+// Fills each empty cell around the player with a block from out of range (never the one underfoot).
+void coverAround(int px, int py) {
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+            int cx = px + dx, cy = py + dy;
+            bool covered = false;
+            for (Block& b : g_blocks) covered |= b.placed && b.cx == cx && b.cy == cy;
+            if (covered) continue;
+            for (Block& b : g_blocks)
+                if (exists(b) && !(b.placed && std::abs(b.cx - px) <= 1 && std::abs(b.cy - py) <= 1)) {
+                    putInCell(b, cx, cy);
+                    break;
+                }
+        }
+}
+
+void placeAgain() {
+    for (Block& b : g_blocks)
+        if (b.placed && exists(b)) putInCell(b, b.cx, b.cy);
+}
+
+void park(Vector3 at) {
+    for (Block& b : g_blocks)
+        if (exists(b)) { b.placed = false; moveTo(b, at.x, at.y, at.z - kParkedBelow); }
+}
+
+// The block's real top, from the feet the first time the player stands still on one: measured mid-step or
+// mid-jump it read 0.12 to 1.56 m.
+void measureTop(Ped p, Vector3 at) {
+    if (g_topMeasured || PED::IS_PED_SWIMMING(p) || PED::IS_PED_FALLING(p) || PED::IS_PED_JUMPING(p) ||
+        ENTITY::IS_ENTITY_IN_WATER(p) || ENTITY::GET_ENTITY_SPEED(p) > 0.5f)
+        return;
+    bool onBlock = false;
+    for (Block& b : g_blocks) onBlock |= b.placed && exists(b) && ENTITY::IS_ENTITY_TOUCHING_ENTITY(p, b.e);
+    float top = at.z - kPedAboveFeet - (g_level - g_top);
+    if (!onBlock || top < 0.2f || top > 1.0f) return;
+    g_top = top;
+    g_topMeasured = true;
+    placeAgain();
+}
+
+// Back onto the surface after going through it. Standing on the blocks already reads 0.3 m under the water, so only
+// feet 0.8 m under count (0.3 lifted the player every frame).
+void liftOut(Ped p, Vector3 at) {
+    bool sunk = ENTITY::IS_ENTITY_IN_WATER(p) && at.z - kPedAboveFeet < g_level - 0.8f;
+    if (PED::IS_PED_SWIMMING(p) || sunk)
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(at.x, at.y, g_level + kPedAboveFeet + 0.05f), FALSE, FALSE, FALSE, 0.f);
+}
+
+// Every frame; with on false it only parks the blocks.
+void tick(Ped p, bool on) {
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    float h = 0.f;
+    bool over = on && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) && calmWater(at, &h) &&
+                at.z > h - 2.f && at.z < h + 3.f;  // from 2 m under the surface to 3 m over it (room for jumps)
+    if (!over) {
+        if (g_on) park(at);  // out of the way of boats and swimmers
+        g_on = false;
+        return;
+    }
+    if (!g_on || std::fabs(h - g_level) > 0.5f) { g_level = h; placeAgain(); }
+    g_on = true;
+    spawnMissing(at);
+    coverAround(cellOf(at.x), cellOf(at.y));
+    measureTop(p, at);
+    liftOut(p, at);
+}
+}  // namespace water
+
+// Car gun: on foot, each shot (left mouse or right trigger: IS_PED_SHOOTING never reported a shot in GTA VI) fires a
+// car from 10 m in front of the camera. It flies straight at its launch speed for up to 2 s, like a bullet, and can
+// explode where it hits. Tested in game 2026-12-12 (VODKA) as a separate plugin.
+namespace cargun {
+const uint64_t kCars[] = {0x9132B1FA6B156C7Cull, 0x98616824B640027Aull, 0xE2DB600C92AC9F01ull, 0x53A3F4AE497E0C3Bull,
+                          0xC5DFEB180225A12Aull, 0xB6D4DCD1E5ACCBE0ull, 0x4892BE1F9E76DE37ull, 0xF061C09618DF81F2ull,
+                          0x01A1AE9AB2380F78ull, 0x3B0670BEA7102573ull, 0x14A504B2366C4081ull, 0xDB4399E43A1C19DEull};
+const float kSpeeds[] = {30.f, 50.f, 70.f, 100.f, 150.f, 200.f};  // m/s
+struct Shot { Vehicle v; Vector3 velocity; ULONGLONG at; };
+std::vector<Shot> g_flying;
+ULONGLONG g_last, g_pausedUntil;
+
+// The cars' names as the spawn lists have them.
+std::vector<std::string> carNames() {
+    std::vector<std::string> o;
+    for (uint64_t k : kCars) {
+        int kind;
+        const SpawnModel* m = findByKey(k, &kind);
+        o.push_back(m ? m->name : vm::hex64(k));
+    }
+    return o;
+}
+
+// Hands a car back to the game, which then clears it like any other: kept by the script, spawning stopped after
+// 40-65 cars. The native takes a pointer to the entity (its handler reads both cells and zeroes them).
+void release(Vehicle v) { ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&v)); }
+
+void fire(int car, float speed) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // x pitch, z yaw, in radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 at = vec(cam.x + dir.x * 10.f, cam.y + dir.y * 10.f, cam.z + dir.z * 10.f);
+    Vehicle v;
+    if (!spawnVehicle(kCars[car], at, rot.z, &v)) {
+        notify("Car gun: the game refused a car, trying again in 30 s (ViceHook.log says why)");
+        g_pausedUntil = GetTickCount64() + 30000;  // a refused spawn jams the game's spawning: stop hammering it
+        return;
+    }
+    // The game puts new vehicles on the ground: back onto the aim line, physics on.
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(v, at, FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(v, rot.z);
+    ENTITY::FREEZE_ENTITY_POSITION(v, FALSE);
+    ENTITY::SET_ENTITY_DYNAMIC(v, TRUE);
+    PHYSICS::ACTIVATE_PHYSICS(v);
+    Vector3 velocity = vec(dir.x * speed, dir.y * speed, dir.z * speed);
+    ENTITY::SET_ENTITY_VELOCITY(v, velocity);
+    if (g_flying.size() >= 16) { release(g_flying.front().v); g_flying.erase(g_flying.begin()); }
+    g_flying.push_back({v, velocity, GetTickCount64()});
+}
+
+// Keeps each car on its line until it hits something (ignored the first 150 ms), leaves the physics range (it would
+// hang in the air there) or has flown 2 s.
+void fly(bool explode) {
+    ULONGLONG now = GetTickCount64();
+    for (size_t i = 0; i < g_flying.size();) {
+        Shot& s = g_flying[i];
+        bool gone = !ENTITY::DOES_ENTITY_EXIST(s.v);
+        bool hit = !gone && now - s.at > 150 && ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(s.v);
+        if (hit && explode) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(s.v, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
+        if (gone || hit || now - s.at > 2000 || ENTITY::IS_ENTITY_WAITING_FOR_WORLD_COLLISION(s.v)) {
+            if (!gone) release(s.v);
+            g_flying.erase(g_flying.begin() + i);
+            continue;
+        }
+        ENTITY::SET_ENTITY_VELOCITY(s.v, s.velocity);
+        i++;
+    }
+}
+
+bool fireHeld(Ped p) {
+    VhPad pad;
+    return PED::IS_PED_SHOOTING(p) || keyDown(VK_LBUTTON) || (getPadState(&pad) && pad.rightTrigger > 40);
+}
+
+// Every frame: flies the cars in the air, and fires one at most every 500 ms while on and the fire button is held.
+void tick(Ped p, bool on, int car, int speed, bool explode) {
+    fly(explode);
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 500 || now < g_pausedUntil) return;
+    g_last = now;
+    fire(car, kSpeeds[speed]);
+}
+}  // namespace cargun
+
+// The game build whose memory layout the flow commands and the steady-aim cheats below know (1.0.2.1).
+constexpr uint32_t kStoryBuild = 1794606036;
+
+// No recoil and no spread, read from the game's own memory (only on kStoryBuild; elsewhere they write nothing).
+// No recoil: every armed ped has a recoil owner whose structs (current, intermediate and target recoil, each a 2D
+// vector) the game eases every frame (game+0x504F7B0); a shot adds its kick to the target. A background thread
+// finds the owners by their shape in the heap areas the player's ped points into; the one that kicks while you
+// shoot is yours and is held at zero, for every weapon. No spread: accuracy 100 and the ped's running accuracy
+// ([ped+0x1738]+0xA0) held at 1.0. Found and tested in game 2026-12-13 (VODKA) as a separate plugin.
+namespace steadyaim {
+const uintptr_t kPedObjectFromHandle = 0x526E340;  // game function: Entity* -> ped object
+const uintptr_t kAimObject = 0x1738, kRunningAccuracy = 0xA0;
+const uintptr_t kHeadBackPointer = 0xBB0, kList = 0x10, kCount = 0x28, kStructOwner = 0x8, kVectors = 0x10;
+const int kMaxStructs = 8, kVectorFloats = 12, kDefaultAccuracy = 50;
+
+struct Owner { uintptr_t address = 0; int count = 0; uintptr_t structs[kMaxStructs] = {}; };
+
+std::vector<Owner> g_mine, g_candidates, g_found;  // g_found: written by the search thread while g_searching
+std::atomic<bool> g_searching{false}, g_searchDone{false};
+uintptr_t g_searchPed;
+ULONGLONG g_lastShot, g_shootingSince, g_lastKick, g_nextSearch;
+bool g_accuracySet;
+
+void* pedObject(Ped p) {
+    __try {
+        return reinterpret_cast<void* (*)(const Entity*)>(reinterpret_cast<uintptr_t>(getGameBase()) + kPedObjectFromHandle)(&p);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+// The owner at `a` if its shape fits: its head points back at +0xBB0, 1..8 structs that point back to it.
+Owner readOwner(uintptr_t a) {
+    Owner o;
+    if (!a || (a & 0xF)) return o;
+    __try {
+        uintptr_t head = *reinterpret_cast<const uintptr_t*>(a);
+        if (!head || (head & 7) || *reinterpret_cast<const uintptr_t*>(head + kHeadBackPointer) != a) return o;
+        int n = *reinterpret_cast<const int*>(a + kCount);
+        if (n < 1 || n > kMaxStructs) return o;
+        for (int i = 0; i < n; i++) {
+            uintptr_t s = *reinterpret_cast<const uintptr_t*>(a + kList + i * 8);
+            if (!s || (s & 0xF) || *reinterpret_cast<const uintptr_t*>(s + kStructOwner) != a || !*reinterpret_cast<const uintptr_t*>(s)) return Owner{};
+            o.structs[i] = s;
+        }
+        o.count = n;
+        o.address = a;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        o = Owner{};
+    }
+    return o;
+}
+
+// True if any recoil value of the owner is non-zero: its ped's weapon just kicked.
+bool hasRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) {
+            const float* v = reinterpret_cast<const float*>(o.structs[i] + kVectors);
+            for (int f = 0; f < kVectorFloats; f++) {
+                if (v[f] != 0.f) return true;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
+
+void clearRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) memset(reinterpret_cast<void*>(o.structs[i] + kVectors), 0, kVectorFloats * sizeof(float));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+bool isHeap(const MEMORY_BASIC_INFORMATION& m) { return m.State == MEM_COMMIT && m.Type == MEM_PRIVATE && m.Protect == PAGE_READWRITE; }
+bool plausible(uintptr_t v, uintptr_t mask) { return v >= 0x10000 && v < 0x7FFFFFFF0000 && !(v & mask); }
+
+// Adds the owners in a copied piece of memory to g_found.
+void findOwners(uintptr_t at, const uint8_t* bytes, size_t size) {
+    for (size_t off = (16 - (at & 0xF)) & 0xF; off + kCount + 4 <= size; off += 16) {
+        int n;
+        uintptr_t head, first;
+        memcpy(&n, bytes + off + kCount, 4);
+        if (n < 1 || n > kMaxStructs) continue;
+        memcpy(&head, bytes + off, 8);
+        memcpy(&first, bytes + off + kList, 8);
+        if (!plausible(head, 7) || !plausible(first, 0xF)) continue;
+        Owner o = readOwner(at + off);
+        if (o.address && std::none_of(g_found.begin(), g_found.end(), [&](const Owner& f) { return f.address == o.address; }))
+            g_found.push_back(o);
+    }
+}
+
+// Search thread: copies every heap allocation the ped's first 16 KB point into, 4 MB at a time, and finds the
+// owners in it (1-3 s). Holds a reference on ViceMenu so a plugin reload cannot unload the code under it.
+DWORD WINAPI search(LPVOID module) {
+    std::set<uintptr_t> bases;
+    std::vector<uintptr_t> words(0x4000 / 8);
+    SIZE_T got = 0;
+    if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(g_searchPed), words.data(), words.size() * 8, &got)) {
+        for (uintptr_t w : words) {
+            MEMORY_BASIC_INFORMATION m{};
+            if (plausible(w, 7) && VirtualQuery(reinterpret_cast<void*>(w), &m, sizeof(m)) && isHeap(m))
+                bases.insert(reinterpret_cast<uintptr_t>(m.AllocationBase));
+        }
+    }
+    std::vector<uint8_t> piece(4 << 20);
+    for (uintptr_t base : bases) {
+        MEMORY_BASIC_INFORMATION m{};
+        for (uintptr_t at = base; VirtualQuery(reinterpret_cast<void*>(at), &m, sizeof(m)) && reinterpret_cast<uintptr_t>(m.AllocationBase) == base;
+             at = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize) {
+            uintptr_t end = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
+            for (uintptr_t from = reinterpret_cast<uintptr_t>(m.BaseAddress); isHeap(m) && from < end; from += piece.size()) {
+                size_t n = static_cast<size_t>(std::min<uintptr_t>(end - from, piece.size()));
+                if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(from), piece.data(), n, &got)) findOwners(from, piece.data(), n);
+            }
+        }
+    }
+    g_searchDone = true;
+    g_searching = false;
+    FreeLibraryAndExitThread(static_cast<HMODULE>(module), 0);
+}
+
+void startSearch(uintptr_t ped, ULONGLONG now) {
+    g_nextSearch = now + 3000;
+    g_searchPed = ped;
+    g_found.clear();
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&search), &self);
+    g_searching = true;
+    HANDLE thread = CreateThread(nullptr, 0, search, self, 0, nullptr);
+    if (thread) {
+        CloseHandle(thread);
+        return;
+    }
+    g_searching = false;
+    FreeLibrary(self);
+}
+
+// While the player shoots: a candidate whose recoil moves is the player's; true if one was found.
+bool adoptKicking() {
+    for (const Owner& c : g_candidates) {
+        if (std::any_of(g_mine.begin(), g_mine.end(), [&](const Owner& m) { return m.address == c.address; })) continue;
+        Owner o = readOwner(c.address);
+        if (!o.address || !hasRecoil(o)) continue;
+        clearRecoil(o);
+        if (g_mine.size() >= 4) g_mine.erase(g_mine.begin());
+        g_mine.push_back(o);
+        logLine("ViceMenu: no recoil: found your weapon's recoil, holding it at zero");
+        return true;
+    }
+    return false;
+}
+
+// Every frame while no recoil is on: holds the player's owners at zero, adopts a candidate that kicks while the
+// player shoots, and searches again when shooting brings no kick for 400 ms.
+void tickNoRecoil(Ped p) {
+    if (!g_searching && g_searchDone) {
+        g_candidates = g_found;
+        g_searchDone = false;
+        logLine(("ViceMenu: no recoil: " + std::to_string(g_candidates.size()) + " recoil owners found (one per armed ped)").c_str());
+    }
+    ULONGLONG now = GetTickCount64();
+    if (cargun::fireHeld(p)) {
+        if (now - g_lastShot > 500) g_shootingSince = now;
+        g_lastShot = now;
+    }
+    bool shooting = now - g_lastShot <= 500;
+    for (size_t i = 0; i < g_mine.size();) {
+        Owner o = readOwner(g_mine[i].address);
+        if (!o.address) { g_mine.erase(g_mine.begin() + i); continue; }
+        if (hasRecoil(o)) g_lastKick = now;
+        clearRecoil(o);
+        g_mine[i++] = o;
+    }
+    if (shooting && adoptKicking()) g_lastKick = now;
+    bool first = g_candidates.empty() && !g_nextSearch;
+    bool noKick = shooting && now - g_shootingSince > 400 && now - g_lastKick > 400;
+    if (g_searching || !(first || noKick) || now < g_nextSearch) return;
+    if (void* o = pedObject(p)) startSearch(reinterpret_cast<uintptr_t>(o), now);
+}
+
+// Every frame while no spread is on; switched off, the game's default accuracy comes back.
+void tickNoSpread(Ped p, bool on) {
+    if (!on) {
+        if (g_accuracySet) PED::SET_PED_ACCURACY(p, kDefaultAccuracy);
+        g_accuracySet = false;
+        return;
+    }
+    PED::SET_PED_ACCURACY(p, 100);
+    g_accuracySet = true;
+    void* o = pedObject(p);
+    if (!o) return;
+    __try {
+        uintptr_t aim = *reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(o) + kAimObject);
+        if (aim) *reinterpret_cast<float*>(aim + kRunningAccuracy) = 1.f;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void tick(Ped p, bool noRecoil, bool noSpread) {
+    if (getGameVersion() != kStoryBuild) return;
+    if (noRecoil) tickNoRecoil(p);
+    tickNoSpread(p, noSpread);
+}
+}  // namespace steadyaim
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -678,7 +1092,10 @@ void tickHeld() {
     }
     if (S.fleePeds) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(p);
     if (S.superJump) tickSuperJump(p);
+    water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
+    cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
+    steadyaim::tick(p, S.noRecoil, S.noSpread);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1187,8 +1604,6 @@ void buildGarage() {
         for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
 }
 
-constexpr uint32_t kStoryBuild = 1794606036;  // the build the flow commands know (1.0.2.1)
-
 std::string flowText(const char* line, bool* ok = nullptr) {
     static char out[65536];
     int r = flowRun(line, out, sizeof(out));
@@ -1630,6 +2045,7 @@ void build() {
         choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
         toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
         toggle("Super jump", &S.superJump),
+        toggle("Walk on water (on foot)", &S.walkOnWater),
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
         link("Change model", g_modelShelf = modelPage()),
@@ -1644,6 +2060,12 @@ void build() {
     g_pages[WEAPONS_P] = {tr("Weapons"), {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
+        toggle("No recoil (game build 1.0.2.1)", &S.noRecoil),
+        toggle("No spread (game build 1.0.2.1)", &S.noSpread),
+        toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
+        choice("Car gun: car", &S.carGunCar, cargun::carNames()),
+        choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
+        toggle("Car gun: cars explode on impact", &S.carGunExplode),
         toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
         action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
     }};
@@ -1873,8 +2295,10 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"god", &S.god}, {"neverWanted", &S.neverWanted}, {"policeIgnore", &S.policeIgnore},
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
-        {"superJump", &S.superJump}, {"wanted", nullptr, &S.wanted, 6},
-        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
+        {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
+        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
+        {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
