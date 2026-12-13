@@ -151,7 +151,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
-  stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
+  stamina, fast run with a speed choice, freeze, super jump, walk on water (on foot: nine invisible
+  blocks follow you at the calm water level), launch up, bring the other
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
   stops at $20,000). **Change model** (since 0.9.0): the Peds groups of Spawn → Peds; pick a model and you are that
   model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
@@ -159,7 +160,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   expect your own character. Run in game on 2026-12-12 under VIctory and larp, with either lead: there and back. Dying
   as the model shows "Wasted" and respawns you as the same model, and Back still works after.
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
-  (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
+  (no reload), a car gun (on foot each shot fires one of 12 cars from the camera; speed 30-200 m/s, optional
+  explosion on impact), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
   every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names
