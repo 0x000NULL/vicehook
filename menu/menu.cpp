@@ -153,6 +153,16 @@ struct {
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
+    bool walkOnWater;
+    bool carGun, carGunExplode = true;
+    bool noRecoil, noSpread;
+    bool rapidFire;
+    bool forceGun;
+    bool aimbot, silentAim, aimbotFovShown = true;
+    int aimbotFov = 2, aimbotAt, aimbotSpeed = 1, silentAimDamage = 1;  // indexes into aimbot::kFovs, kAimbotAt, kAimbotSpeeds, aimbot::kDamages
+    int forceGunSpeed = 2;  // index into forcegun::kSpeeds
+    int rapidFireRate = 1;  // index into rapidfire::kRates
+    int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
@@ -165,6 +175,8 @@ const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
 const float kDensity[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
 const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
 const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
+const char* kAimbotAt[] = {"Head", "Body"};  // aimbot: where it aims
+const char* kAimbotSpeeds[] = {"Slow", "Medium", "Fast", "Snap"};  // aimbot::kTurnShares
 const float kRain[] = {0.0f, 0.25f, 0.5f, 1.0f};
 const float kWind[] = {0.0f, 3.0f, 8.0f, 12.0f};
 int g_rain, g_wind;
@@ -655,6 +667,661 @@ void tickAimedShots(Ped p) {
     if (S.explosiveAmmo) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
 }
 
+// Walk on water: nine invisible 5 x 5 m level-design blocks (prop_am_code_block_5x5) lie in a 3 x 3 grid around the
+// player at the calm water level. Only blocks the player is not on are moved: moving the one underfoot made the game
+// take it for ground moving at ~90 m/s and threw the player forward (tested 2026-12-12, VODKA).
+namespace water {
+const uint64_t kBlock = 0x14FA14D4021F0FF4ull;
+const float kCell = 4.5f;           // a bit under 5 m, so neighbouring blocks overlap
+const float kPedAboveFeet = 1.0f;   // a ped's position is about 1 m above its feet
+const float kParkedBelow = 50.f;    // where the blocks wait while the player is not on water
+struct Block { Entity e; int cx = 0, cy = 0; bool placed = false; };
+Block g_blocks[9];
+float g_top = 0.5f;                 // a block's top above its origin: GET_MODEL_DIMENSIONS reads 0, so it is
+bool g_topMeasured;                 // measured once while standing still on one (0.48-0.56 seen)
+float g_level;                      // the calm water level the grid lies at
+bool g_on;
+ULONGLONG g_retryAt;
+
+// The water height without waves; the native writes a float through its pointer (checked live 2026-12-12).
+bool calmWater(Vector3 at, float* h) {
+    uint64_t buf[2] = {};
+    BOOL found = WATER::GET_WATER_HEIGHT_NO_WAVES(at, reinterpret_cast<Any>(buf));
+    *h = *reinterpret_cast<float*>(buf);
+    return found != FALSE;
+}
+int cellOf(float c) { return static_cast<int>(std::floor(c / kCell + 0.5f)); }
+bool exists(const Block& b) { return b.e.valid() && ENTITY::DOES_ENTITY_EXIST(b.e); }
+void moveTo(Block& b, float x, float y, float z) { ENTITY::SET_ENTITY_COORDS_NO_OFFSET(b.e, vec(x, y, z), FALSE, FALSE, FALSE, 0.f); }
+void putInCell(Block& b, int cx, int cy) {
+    b.cx = cx, b.cy = cy, b.placed = true;
+    moveTo(b, cx * kCell, cy * kCell, g_level - g_top);
+}
+
+// One missing block per frame (each spawn is a game task); after a refusal, again in 30 s.
+void spawnMissing(Vector3 at) {
+    for (Block& b : g_blocks) {
+        if (exists(b)) continue;
+        if (GetTickCount64() < g_retryAt) return;
+        b = Block{};
+        if (!spawnObject(kBlock, vec(at.x, at.y, at.z - kParkedBelow), &b.e)) {
+            logLine("walk on water: the game refused a block; trying again in 30 s");
+            b = Block{};
+            g_retryAt = GetTickCount64() + 30000;
+            return;
+        }
+        ENTITY::FREEZE_ENTITY_POSITION(b.e, TRUE);
+        ENTITY::SET_ENTITY_VISIBLE(b.e, FALSE);
+        return;
+    }
+}
+
+// Fills each empty cell around the player with a block from out of range (never the one underfoot).
+void coverAround(int px, int py) {
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+            int cx = px + dx, cy = py + dy;
+            bool covered = false;
+            for (Block& b : g_blocks) covered |= b.placed && b.cx == cx && b.cy == cy;
+            if (covered) continue;
+            for (Block& b : g_blocks)
+                if (exists(b) && !(b.placed && std::abs(b.cx - px) <= 1 && std::abs(b.cy - py) <= 1)) {
+                    putInCell(b, cx, cy);
+                    break;
+                }
+        }
+}
+
+void placeAgain() {
+    for (Block& b : g_blocks)
+        if (b.placed && exists(b)) putInCell(b, b.cx, b.cy);
+}
+
+void park(Vector3 at) {
+    for (Block& b : g_blocks)
+        if (exists(b)) { b.placed = false; moveTo(b, at.x, at.y, at.z - kParkedBelow); }
+}
+
+// The block's real top, from the feet the first time the player stands still on one: measured mid-step or
+// mid-jump it read 0.12 to 1.56 m.
+void measureTop(Ped p, Vector3 at) {
+    if (g_topMeasured || PED::IS_PED_SWIMMING(p) || PED::IS_PED_FALLING(p) || PED::IS_PED_JUMPING(p) ||
+        ENTITY::IS_ENTITY_IN_WATER(p) || ENTITY::GET_ENTITY_SPEED(p) > 0.5f)
+        return;
+    bool onBlock = false;
+    for (Block& b : g_blocks) onBlock |= b.placed && exists(b) && ENTITY::IS_ENTITY_TOUCHING_ENTITY(p, b.e);
+    float top = at.z - kPedAboveFeet - (g_level - g_top);
+    if (!onBlock || top < 0.2f || top > 1.0f) return;
+    g_top = top;
+    g_topMeasured = true;
+    placeAgain();
+}
+
+// Back onto the surface after going through it. Standing on the blocks already reads 0.3 m under the water, so only
+// feet 0.8 m under count (0.3 lifted the player every frame).
+void liftOut(Ped p, Vector3 at) {
+    bool sunk = ENTITY::IS_ENTITY_IN_WATER(p) && at.z - kPedAboveFeet < g_level - 0.8f;
+    if (PED::IS_PED_SWIMMING(p) || sunk)
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(at.x, at.y, g_level + kPedAboveFeet + 0.05f), FALSE, FALSE, FALSE, 0.f);
+}
+
+// Every frame; with on false it only parks the blocks.
+void tick(Ped p, bool on) {
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    float h = 0.f;
+    bool over = on && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) && calmWater(at, &h) &&
+                at.z > h - 2.f && at.z < h + 3.f;  // from 2 m under the surface to 3 m over it (room for jumps)
+    if (!over) {
+        if (g_on) park(at);  // out of the way of boats and swimmers
+        g_on = false;
+        return;
+    }
+    if (!g_on || std::fabs(h - g_level) > 0.5f) { g_level = h; placeAgain(); }
+    g_on = true;
+    spawnMissing(at);
+    coverAround(cellOf(at.x), cellOf(at.y));
+    measureTop(p, at);
+    liftOut(p, at);
+}
+}  // namespace water
+
+// Car gun: on foot, each shot (left mouse or right trigger: IS_PED_SHOOTING never reported a shot in GTA VI) fires a
+// car from 10 m in front of the camera. It flies straight at its launch speed for up to 2 s, like a bullet, and can
+// explode where it hits. Tested in game 2026-12-12 (VODKA) as a separate plugin.
+namespace cargun {
+const uint64_t kCars[] = {0x9132B1FA6B156C7Cull, 0x98616824B640027Aull, 0xE2DB600C92AC9F01ull, 0x53A3F4AE497E0C3Bull,
+                          0xC5DFEB180225A12Aull, 0xB6D4DCD1E5ACCBE0ull, 0x4892BE1F9E76DE37ull, 0xF061C09618DF81F2ull,
+                          0x01A1AE9AB2380F78ull, 0x3B0670BEA7102573ull, 0x14A504B2366C4081ull, 0xDB4399E43A1C19DEull};
+const float kSpeeds[] = {30.f, 50.f, 70.f, 100.f, 150.f, 200.f};  // m/s
+struct Shot { Vehicle v; Vector3 velocity; ULONGLONG at; };
+std::vector<Shot> g_flying;
+ULONGLONG g_last, g_pausedUntil;
+
+// The cars' names as the spawn lists have them.
+std::vector<std::string> carNames() {
+    std::vector<std::string> o;
+    for (uint64_t k : kCars) {
+        int kind;
+        const SpawnModel* m = findByKey(k, &kind);
+        o.push_back(m ? m->name : vm::hex64(k));
+    }
+    return o;
+}
+
+// Hands a car back to the game, which then clears it like any other: kept by the script, spawning stopped after
+// 40-65 cars. The native takes a pointer to the entity (its handler reads both cells and zeroes them).
+void release(Vehicle v) { ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&v)); }
+
+void fire(int car, float speed) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // x pitch, z yaw, in radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 at = vec(cam.x + dir.x * 10.f, cam.y + dir.y * 10.f, cam.z + dir.z * 10.f);
+    Vehicle v;
+    if (!spawnVehicle(kCars[car], at, rot.z, &v)) {
+        notify("Car gun: the game refused a car, trying again in 30 s (ViceHook.log says why)");
+        g_pausedUntil = GetTickCount64() + 30000;  // a refused spawn jams the game's spawning: stop hammering it
+        return;
+    }
+    // The game puts new vehicles on the ground: back onto the aim line, physics on.
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(v, at, FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(v, rot.z);
+    ENTITY::FREEZE_ENTITY_POSITION(v, FALSE);
+    ENTITY::SET_ENTITY_DYNAMIC(v, TRUE);
+    PHYSICS::ACTIVATE_PHYSICS(v);
+    Vector3 velocity = vec(dir.x * speed, dir.y * speed, dir.z * speed);
+    ENTITY::SET_ENTITY_VELOCITY(v, velocity);
+    if (g_flying.size() >= 16) { release(g_flying.front().v); g_flying.erase(g_flying.begin()); }
+    g_flying.push_back({v, velocity, GetTickCount64()});
+}
+
+// Keeps each car on its line until it hits something (ignored the first 150 ms), leaves the physics range (it would
+// hang in the air there) or has flown 2 s.
+void fly(bool explode) {
+    ULONGLONG now = GetTickCount64();
+    for (size_t i = 0; i < g_flying.size();) {
+        Shot& s = g_flying[i];
+        bool gone = !ENTITY::DOES_ENTITY_EXIST(s.v);
+        bool hit = !gone && now - s.at > 150 && ENTITY::HAS_ENTITY_COLLIDED_WITH_ANYTHING(s.v);
+        if (hit && explode) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(s.v, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
+        if (gone || hit || now - s.at > 2000 || ENTITY::IS_ENTITY_WAITING_FOR_WORLD_COLLISION(s.v)) {
+            if (!gone) release(s.v);
+            g_flying.erase(g_flying.begin() + i);
+            continue;
+        }
+        ENTITY::SET_ENTITY_VELOCITY(s.v, s.velocity);
+        i++;
+    }
+}
+
+bool fireHeld(Ped p) {
+    VhPad pad;
+    return PED::IS_PED_SHOOTING(p) || keyDown(VK_LBUTTON) || (getPadState(&pad) && pad.rightTrigger > 40);
+}
+
+// Every frame: flies the cars in the air, and fires one at most every 500 ms while on and the fire button is held.
+void tick(Ped p, bool on, int car, int speed, bool explode) {
+    fly(explode);
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 500 || now < g_pausedUntil) return;
+    g_last = now;
+    fire(car, kSpeeds[speed]);
+}
+}  // namespace cargun
+
+// Force gun: each shot (at most every 250 ms) launches what the player aims at away along the aim and a little up.
+// A ped is first knocked over by an invisible, harmless blast (no ragdoll native is known in GTA VI), so it flies
+// limp instead of sliding on its feet.
+namespace forcegun {
+const float kSpeeds[] = {20.f, 40.f, 60.f, 80.f, 120.f};  // launch speed, m/s
+const float kLift = 0.35f;                                // upward share of the launch
+ULONGLONG g_last;
+
+void launch(Entity target, float speed) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x) + kLift);
+    if (ENTITY::IS_ENTITY_A_PED(target)) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 0.f, FALSE, TRUE, 0.f);
+    ENTITY::SET_ENTITY_VELOCITY(target, vec(dir.x * speed, dir.y * speed, dir.z * speed));
+}
+
+// Every frame while on: on a shot, launches the entity the player is aiming at.
+void tick(Ped p, bool on, int speed) {
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !cargun::fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 250) return;
+    Entity target;
+    if (!PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&target)) || !target.valid())
+        return;
+    g_last = now;
+    launch(target, kSpeeds[speed]);
+}
+}  // namespace forcegun
+
+// Aimbot: while the player aims, the person inside the FOV cone closest to the crosshair is the target. Turning:
+// GTA VI has no native to turn the camera and its camera angles are outputs rebuilt from mouse input each frame, so
+// the aimbot sends mouse movement (SendInput) toward the target; how far the camera turns per mouse count is learned
+// from how it turned after the last movement, so any sensitivity works. Silent aim: while the fire button is held, a
+// bullet of the gun in hand also hits the target (at most every 150 ms). Candidates come from capsule ray tests along
+// the aim that see only peds, each as wide as the FOV at its range (seeing the map too, the wide far ones hit the
+// ground first); a thin ray from the camera then checks that no wall or car covers the target. The head is the ped's
+// position + kHeadHeight (no bone ids are known for GTA VI). Tested in game 2026-12-13 (VODKA).
+namespace aimbot {
+const float kFovs[] = {3.f, 6.f, 10.f, 15.f, 25.f};  // full cone angle, degrees
+const float kTurnShares[] = {0.12f, 0.25f, 0.45f, 0.8f};  // share of the remaining angle turned per frame (Slow .. Snap)
+const int kDamages[] = {25, 50, 100, 200};
+const float kHeadHeight = 0.62f, kBodyHeight = 0.15f;  // above a ped's position
+const int kPedFlags = 8, kCoverFlags = 1 | 2;  // shape test flags: peds; map and vehicles
+const float kPi = 3.14159265f, kDegPerRad = 180.f / kPi;
+const float kNoAngle = 999.f;  // angleTo() for a ped that cannot be a target
+struct Segment { float from, to; };
+const Segment kSegments[] = {{1.5f, 8.f}, {8.f, 20.f}, {20.f, 45.f}, {45.f, 90.f}, {90.f, 150.f}};
+int g_tests[std::size(kSegments)];
+bool g_testing;
+Ped g_target;
+ULONGLONG g_lastShot;
+
+// Turning state: degrees per mouse count (yaw, pitch), learned; the movement sent last frame and the angles before it.
+float g_degPerCount[2] = {0.05f, 0.05f};
+int g_sent[2];
+float g_lastYaw, g_lastPitch;
+bool g_haveLast;
+
+Vector3 aimDirection() {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    return vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+}
+Vector3 along(Vector3 at, Vector3 dir, float metres) { return vec(at.x + dir.x * metres, at.y + dir.y * metres, at.z + dir.z * metres); }
+Vector3 aimPoint(Ped t, int aimAt) {
+    Vector3 c = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    return vec(c.x, c.y, c.z + (aimAt == 0 ? kHeadHeight : kBodyHeight));
+}
+
+// Angle in degrees between the aim and the target's aim point; kNoAngle if the ped cannot be a target.
+float angleTo(Ped p, Ped t, int aimAt) {
+    if (!t.valid() || t == p || !ENTITY::IS_ENTITY_A_PED(t) || PED::IS_PED_A_PLAYER(t) || PED::IS_PED_DEAD_OR_DYING(t, TRUE)) return kNoAngle;
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), dir = aimDirection(), at = aimPoint(t, aimAt);
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float len = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+    if (len < 0.5f) return kNoAngle;
+    return std::acos(std::clamp((to.x * dir.x + to.y * dir.y + to.z * dir.z) / len, -1.f, 1.f)) * kDegPerRad;
+}
+
+// True if no wall or car lies between the camera and the target's aim point.
+bool uncovered(Ped p, Ped t, int aimAt) {
+    uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+    Entity e;
+    int handle = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(CAM::GET_GAMEPLAY_CAM_COORD(), aimPoint(t, aimAt), kCoverFlags, p, 7);
+    SHAPETEST::GET_SHAPE_TEST_RESULT(handle, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&e), FALSE);
+    return !hit[0];
+}
+
+// Starts the capsule tests along the aim.
+void startTests(Ped p, float fov) {
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), dir = aimDirection();
+    float halfTan = std::tan(fov * 0.5f / kDegPerRad);
+    for (size_t i = 0; i < std::size(kSegments); i++) {
+        const Segment& s = kSegments[i];
+        g_tests[i] = SHAPETEST::START_SHAPE_TEST_CAPSULE(along(cam, dir, s.from), along(cam, dir, s.to), halfTan * (s.from + s.to) * 0.5f, kPedFlags, p, 7);
+    }
+    g_testing = true;
+}
+
+// Once all tests are done: of the peds they hit inside the cone and not covered, the one closest to the crosshair is
+// the target. False while a test is still running.
+bool collectTests(Ped p, float fov, int aimAt) {
+    Ped hits[std::size(kSegments)];
+    for (size_t i = 0; i < std::size(kSegments); i++) {
+        uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+        int status = SHAPETEST::GET_SHAPE_TEST_RESULT(g_tests[i], reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end),
+                                                      reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&hits[i]), FALSE);
+        if (status == 1) return false;
+        if (!hit[0]) hits[i] = Ped{};
+    }
+    Ped best;
+    float bestAngle = fov * 0.5f;
+    for (const Ped& e : hits) {
+        float angle = angleTo(p, e, aimAt);
+        if (angle <= bestAngle && uncovered(p, e, aimAt)) {
+            best = e;
+            bestAngle = angle;
+        }
+    }
+    g_target = best;
+    g_testing = false;
+    return true;
+}
+
+// True while the game window has the keyboard and mouse, so sent movement reaches the game and nothing else.
+bool gameFocused() {
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    return pid == GetCurrentProcessId();
+}
+
+// Sends mouse movement that turns the camera a share of the way to the target; first learns from the last movement.
+// Mouse right turns the yaw down, mouse down turns the pitch down.
+void turn(Ped t, int aimAt, float share) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);
+    float yaw = rot.z * kDegPerRad, pitch = rot.x * kDegPerRad;
+    if (g_haveLast) {
+        float turned[2] = {-std::remainder(yaw - g_lastYaw, 360.f), -(pitch - g_lastPitch)};
+        for (int axis = 0; axis < 2; axis++) {
+            if (std::abs(g_sent[axis]) < 3) continue;
+            float perCount = turned[axis] / g_sent[axis];
+            if (perCount > 0.002f && perCount < 1.f) g_degPerCount[axis] += 0.2f * (perCount - g_degPerCount[axis]);
+        }
+    }
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD(), at = aimPoint(t, aimAt);
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float yawError = std::remainder(std::atan2(-to.x, to.y) * kDegPerRad - yaw, 360.f);
+    float pitchError = std::atan2(to.z, std::sqrt(to.x * to.x + to.y * to.y)) * kDegPerRad - pitch;
+    g_sent[0] = std::clamp(static_cast<int>(std::lround(-yawError * share / g_degPerCount[0])), -400, 400);
+    g_sent[1] = std::clamp(static_cast<int>(std::lround(-pitchError * share / g_degPerCount[1])), -400, 400);
+    g_lastYaw = yaw;
+    g_lastPitch = pitch;
+    g_haveLast = true;
+    if (!g_sent[0] && !g_sent[1]) return;
+    INPUT move{};
+    move.type = INPUT_MOUSE;
+    move.mi.dx = g_sent[0];
+    move.mi.dy = g_sent[1];
+    move.mi.dwFlags = MOUSEEVENTF_MOVE;
+    SendInput(1, &move, sizeof(move));
+}
+
+void shoot(Ped p, Ped t, int aimAt, int damage) {
+    Vector3 at = aimPoint(t, aimAt), cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 to = vec(at.x - cam.x, at.y - cam.y, at.z - cam.z);
+    float len = std::sqrt(to.x * to.x + to.y * to.y + to.z * to.z);
+    Vector3 dir = vec(to.x / len, to.y / len, to.z / len);
+    uint64_t weapon[4] = {};
+    if (!WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<Any>(weapon), 0, TRUE)) return;
+    MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(along(cam, dir, 2.f), along(at, dir, 1.f), damage, TRUE, static_cast<uint32_t>(weapon[0]), p, TRUE, -1.f, TRUE);
+}
+
+// The FOV cone drawn as a ring of dots around the screen centre (16:9 window assumed).
+void drawFov(float fov) {
+    float camFov = CAM::GET_GAMEPLAY_CAM_FOV();  // vertical, degrees
+    if (camFov <= 1.f) return;
+    float ry = 0.5f * std::tan(fov * 0.5f / kDegPerRad) / std::tan(camFov * 0.5f / kDegPerRad);
+    float rx = ry * 9.f / 16.f;
+    for (int i = 0; i < 48; i++) {
+        float a = i * 2.f * kPi / 48.f;
+        drawRect(0.5f + rx * std::cos(a) - 0.0015f, 0.5f + ry * std::sin(a) - 0.0015f, 0.003f, 0.003f, 0xFFFFFFB0);
+    }
+}
+
+struct Settings { bool turnOn, silentOn, showFov; int fov, aimAt, speed, damage; };
+
+// Every frame: while aiming with either part on, keeps the target current, turns toward it and fires silent shots.
+void tick(Ped p, const Settings& set) {
+    bool aiming = (set.turnOn || set.silentOn) && PLAYER::IS_PLAYER_FREE_AIMING(PLAYER::GET_PLAYER_INDEX()) &&
+                  !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE);
+    float fov = kFovs[set.fov];
+    if (!aiming) {
+        g_target = Ped{};
+        g_haveLast = false;
+        if (g_testing) collectTests(p, fov, set.aimAt);  // let running tests finish so their handles are freed
+        return;
+    }
+    if (set.showFov) drawFov(fov);
+    if (!g_testing) startTests(p, fov);
+    else if (collectTests(p, fov, set.aimAt)) startTests(p, fov);
+    if (!g_target.valid()) {
+        g_haveLast = false;
+        return;
+    }
+    if (set.turnOn && gameFocused()) turn(g_target, set.aimAt, kTurnShares[set.speed]);
+    else g_haveLast = false;
+    if (!set.silentOn || !cargun::fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_lastShot < 150) return;
+    g_lastShot = now;
+    shoot(p, g_target, set.aimAt, kDamages[set.damage]);
+}
+}  // namespace aimbot
+
+// Rapid fire: while the player fires a gun on foot, the game also shoots extra bullets of the gun in hand (the
+// weapon key GET_CURRENT_PED_WEAPON reports, so any gun's own bullet type) from 2 m in front of the camera along the
+// aim, at the chosen rate; the gun keeps its own fire rate, animation and ammo. Tested in game 2026-12-13 (VODKA).
+// No native reads a weapon's damage, so each extra bullet does kDamage.
+namespace rapidfire {
+const float kRates[] = {5.f, 10.f, 15.f, 20.f, 30.f};  // extra bullets per second
+const int kDamage = 30;
+const float kStart = 2.f, kRange = 300.f;  // metres from the camera
+ULONGLONG g_next;
+
+void shoot(Ped p, uint32_t weapon) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x));
+    Vector3 cam = CAM::GET_GAMEPLAY_CAM_COORD();
+    Vector3 from = vec(cam.x + dir.x * kStart, cam.y + dir.y * kStart, cam.z + dir.z * kStart);
+    Vector3 to = vec(cam.x + dir.x * kRange, cam.y + dir.y * kRange, cam.z + dir.z * kRange);
+    MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS(from, to, kDamage, TRUE, weapon, p, TRUE, -1.f, TRUE);
+}
+
+// Every frame: one extra bullet each 1/rate s while on, on foot, armed with a gun and the fire button held.
+void tick(Ped p, bool on, int rate) {
+    ULONGLONG now = GetTickCount64();
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !WEAPON::IS_PED_ARMED(p, 4) || !cargun::fireHeld(p)) {
+        g_next = now;
+        return;
+    }
+    if (now < g_next) return;
+    g_next = now + static_cast<ULONGLONG>(1000.f / kRates[rate]);
+    uint64_t weapon[4] = {};
+    if (WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<Any>(weapon), 0, TRUE)) shoot(p, static_cast<uint32_t>(weapon[0]));
+}
+}  // namespace rapidfire
+
+// The game build whose memory layout the flow commands and the steady-aim cheats below know (1.0.2.1).
+constexpr uint32_t kStoryBuild = 1794606036;
+
+// No recoil and no spread, read from the game's own memory (only on kStoryBuild; elsewhere they write nothing).
+// No recoil: every armed ped has a recoil owner whose structs (current, intermediate and target recoil, each a 2D
+// vector) the game eases every frame (game+0x504F7B0); a shot adds its kick to the target. A background thread
+// finds the owners by their shape in the heap areas the player's ped points into; the one that kicks while you
+// shoot is yours and is held at zero, for every weapon. No spread: accuracy 100 and the ped's running accuracy
+// ([ped+0x1738]+0xA0) held at 1.0. Found and tested in game 2026-12-13 (VODKA) as a separate plugin.
+namespace steadyaim {
+const uintptr_t kPedObjectFromHandle = 0x526E340;  // game function: Entity* -> ped object
+const uintptr_t kAimObject = 0x1738, kRunningAccuracy = 0xA0;
+const uintptr_t kHeadBackPointer = 0xBB0, kList = 0x10, kCount = 0x28, kStructOwner = 0x8, kVectors = 0x10;
+const int kMaxStructs = 8, kVectorFloats = 12, kDefaultAccuracy = 50;
+
+struct Owner { uintptr_t address = 0; int count = 0; uintptr_t structs[kMaxStructs] = {}; };
+
+std::vector<Owner> g_mine, g_candidates, g_found;  // g_found: written by the search thread while g_searching
+std::atomic<bool> g_searching{false}, g_searchDone{false};
+uintptr_t g_searchPed;
+ULONGLONG g_lastShot, g_shootingSince, g_lastKick, g_nextSearch;
+bool g_accuracySet;
+
+void* pedObject(Ped p) {
+    __try {
+        return reinterpret_cast<void* (*)(const Entity*)>(reinterpret_cast<uintptr_t>(getGameBase()) + kPedObjectFromHandle)(&p);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
+// The owner at `a` if its shape fits: its head points back at +0xBB0, 1..8 structs that point back to it.
+Owner readOwner(uintptr_t a) {
+    Owner o;
+    if (!a || (a & 0xF)) return o;
+    __try {
+        uintptr_t head = *reinterpret_cast<const uintptr_t*>(a);
+        if (!head || (head & 7) || *reinterpret_cast<const uintptr_t*>(head + kHeadBackPointer) != a) return o;
+        int n = *reinterpret_cast<const int*>(a + kCount);
+        if (n < 1 || n > kMaxStructs) return o;
+        for (int i = 0; i < n; i++) {
+            uintptr_t s = *reinterpret_cast<const uintptr_t*>(a + kList + i * 8);
+            if (!s || (s & 0xF) || *reinterpret_cast<const uintptr_t*>(s + kStructOwner) != a || !*reinterpret_cast<const uintptr_t*>(s)) return Owner{};
+            o.structs[i] = s;
+        }
+        o.count = n;
+        o.address = a;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        o = Owner{};
+    }
+    return o;
+}
+
+// True if any recoil value of the owner is non-zero: its ped's weapon just kicked.
+bool hasRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) {
+            const float* v = reinterpret_cast<const float*>(o.structs[i] + kVectors);
+            for (int f = 0; f < kVectorFloats; f++) {
+                if (v[f] != 0.f) return true;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
+
+void clearRecoil(const Owner& o) {
+    __try {
+        for (int i = 0; i < o.count; i++) memset(reinterpret_cast<void*>(o.structs[i] + kVectors), 0, kVectorFloats * sizeof(float));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+bool isHeap(const MEMORY_BASIC_INFORMATION& m) { return m.State == MEM_COMMIT && m.Type == MEM_PRIVATE && m.Protect == PAGE_READWRITE; }
+bool plausible(uintptr_t v, uintptr_t mask) { return v >= 0x10000 && v < 0x7FFFFFFF0000 && !(v & mask); }
+
+// Adds the owners in a copied piece of memory to g_found.
+void findOwners(uintptr_t at, const uint8_t* bytes, size_t size) {
+    for (size_t off = (16 - (at & 0xF)) & 0xF; off + kCount + 4 <= size; off += 16) {
+        int n;
+        uintptr_t head, first;
+        memcpy(&n, bytes + off + kCount, 4);
+        if (n < 1 || n > kMaxStructs) continue;
+        memcpy(&head, bytes + off, 8);
+        memcpy(&first, bytes + off + kList, 8);
+        if (!plausible(head, 7) || !plausible(first, 0xF)) continue;
+        Owner o = readOwner(at + off);
+        if (o.address && std::none_of(g_found.begin(), g_found.end(), [&](const Owner& f) { return f.address == o.address; }))
+            g_found.push_back(o);
+    }
+}
+
+// Search thread: copies every heap allocation the ped's first 16 KB point into, 4 MB at a time, and finds the
+// owners in it (1-3 s). Holds a reference on ViceMenu so a plugin reload cannot unload the code under it.
+DWORD WINAPI search(LPVOID module) {
+    std::set<uintptr_t> bases;
+    std::vector<uintptr_t> words(0x4000 / 8);
+    SIZE_T got = 0;
+    if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(g_searchPed), words.data(), words.size() * 8, &got)) {
+        for (uintptr_t w : words) {
+            MEMORY_BASIC_INFORMATION m{};
+            if (plausible(w, 7) && VirtualQuery(reinterpret_cast<void*>(w), &m, sizeof(m)) && isHeap(m))
+                bases.insert(reinterpret_cast<uintptr_t>(m.AllocationBase));
+        }
+    }
+    std::vector<uint8_t> piece(4 << 20);
+    for (uintptr_t base : bases) {
+        MEMORY_BASIC_INFORMATION m{};
+        for (uintptr_t at = base; VirtualQuery(reinterpret_cast<void*>(at), &m, sizeof(m)) && reinterpret_cast<uintptr_t>(m.AllocationBase) == base;
+             at = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize) {
+            uintptr_t end = reinterpret_cast<uintptr_t>(m.BaseAddress) + m.RegionSize;
+            for (uintptr_t from = reinterpret_cast<uintptr_t>(m.BaseAddress); isHeap(m) && from < end; from += piece.size()) {
+                size_t n = static_cast<size_t>(std::min<uintptr_t>(end - from, piece.size()));
+                if (ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<void*>(from), piece.data(), n, &got)) findOwners(from, piece.data(), n);
+            }
+        }
+    }
+    g_searchDone = true;
+    g_searching = false;
+    FreeLibraryAndExitThread(static_cast<HMODULE>(module), 0);
+}
+
+void startSearch(uintptr_t ped, ULONGLONG now) {
+    g_nextSearch = now + 3000;
+    g_searchPed = ped;
+    g_found.clear();
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&search), &self);
+    g_searching = true;
+    HANDLE thread = CreateThread(nullptr, 0, search, self, 0, nullptr);
+    if (thread) {
+        CloseHandle(thread);
+        return;
+    }
+    g_searching = false;
+    FreeLibrary(self);
+}
+
+// While the player shoots: a candidate whose recoil moves is the player's; true if one was found.
+bool adoptKicking() {
+    for (const Owner& c : g_candidates) {
+        if (std::any_of(g_mine.begin(), g_mine.end(), [&](const Owner& m) { return m.address == c.address; })) continue;
+        Owner o = readOwner(c.address);
+        if (!o.address || !hasRecoil(o)) continue;
+        clearRecoil(o);
+        if (g_mine.size() >= 4) g_mine.erase(g_mine.begin());
+        g_mine.push_back(o);
+        logLine("ViceMenu: no recoil: found your weapon's recoil, holding it at zero");
+        return true;
+    }
+    return false;
+}
+
+// Every frame while no recoil is on: holds the player's owners at zero, adopts a candidate that kicks while the
+// player shoots, and searches again when shooting brings no kick for 400 ms.
+void tickNoRecoil(Ped p) {
+    if (!g_searching && g_searchDone) {
+        g_candidates = g_found;
+        g_searchDone = false;
+        logLine(("ViceMenu: no recoil: " + std::to_string(g_candidates.size()) + " recoil owners found (one per armed ped)").c_str());
+    }
+    ULONGLONG now = GetTickCount64();
+    if (cargun::fireHeld(p)) {
+        if (now - g_lastShot > 500) g_shootingSince = now;
+        g_lastShot = now;
+    }
+    bool shooting = now - g_lastShot <= 500;
+    for (size_t i = 0; i < g_mine.size();) {
+        Owner o = readOwner(g_mine[i].address);
+        if (!o.address) { g_mine.erase(g_mine.begin() + i); continue; }
+        if (hasRecoil(o)) g_lastKick = now;
+        clearRecoil(o);
+        g_mine[i++] = o;
+    }
+    if (shooting && adoptKicking()) g_lastKick = now;
+    bool first = g_candidates.empty() && !g_nextSearch;
+    bool noKick = shooting && now - g_shootingSince > 400 && now - g_lastKick > 400;
+    if (g_searching || !(first || noKick) || now < g_nextSearch) return;
+    if (void* o = pedObject(p)) startSearch(reinterpret_cast<uintptr_t>(o), now);
+}
+
+// Every frame while no spread is on; switched off, the game's default accuracy comes back.
+void tickNoSpread(Ped p, bool on) {
+    if (!on) {
+        if (g_accuracySet) PED::SET_PED_ACCURACY(p, kDefaultAccuracy);
+        g_accuracySet = false;
+        return;
+    }
+    PED::SET_PED_ACCURACY(p, 100);
+    g_accuracySet = true;
+    void* o = pedObject(p);
+    if (!o) return;
+    __try {
+        uintptr_t aim = *reinterpret_cast<const uintptr_t*>(reinterpret_cast<uintptr_t>(o) + kAimObject);
+        if (aim) *reinterpret_cast<float*>(aim + kRunningAccuracy) = 1.f;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+void tick(Ped p, bool noRecoil, bool noSpread) {
+    if (getGameVersion() != kStoryBuild) return;
+    if (noRecoil) tickNoRecoil(p);
+    tickNoSpread(p, noSpread);
+}
+}  // namespace steadyaim
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -678,7 +1345,13 @@ void tickHeld() {
     }
     if (S.fleePeds) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(p);
     if (S.superJump) tickSuperJump(p);
+    water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
+    cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
+    steadyaim::tick(p, S.noRecoil, S.noSpread);
+    rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
+    forcegun::tick(p, S.forceGun, S.forceGunSpeed);
+    aimbot::tick(p, {S.aimbot, S.silentAim, S.aimbotFovShown, S.aimbotFov, S.aimbotAt, S.aimbotSpeed, S.silentAimDamage});
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1187,8 +1860,6 @@ void buildGarage() {
         for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
 }
 
-constexpr uint32_t kStoryBuild = 1794606036;  // the build the flow commands know (1.0.2.1)
-
 std::string flowText(const char* line, bool* ok = nullptr) {
     static char out[65536];
     int r = flowRun(line, out, sizeof(out));
@@ -1630,6 +2301,7 @@ void build() {
         choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
         toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
         toggle("Super jump", &S.superJump),
+        toggle("Walk on water (on foot)", &S.walkOnWater),
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
         link("Change model", g_modelShelf = modelPage()),
@@ -1640,12 +2312,6 @@ void build() {
             for (int i = 0; i < 40 && cashBalance() == before; i++) WAIT(50);  // it lands a few frames later
             notifyf("Cash: $%lld -> $%lld", static_cast<long long>(before), static_cast<long long>(cashBalance()));
         }),
-    }};
-    g_pages[WEAPONS_P] = {tr("Weapons"), {
-        toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
-        toggle("One-shot kills (aimed target)", &S.oneShot),
-        toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
     }};
     {
         Page give{tr("Give weapons"), {}};
@@ -1662,7 +2328,43 @@ void build() {
             }
             give.items.push_back(link(g.title, addPage(std::move(group))));
         }
-        g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
+        int givePage = addPage(std::move(give));
+        int aimbotPage = addPage({tr("Aimbot"), {
+            toggle("Aimbot", &S.aimbot),
+            choice("FOV", &S.aimbotFov, floats(aimbot::kFovs, "%.0f\xC2\xB0")),
+            choice("Aim at", &S.aimbotAt, names(kAimbotAt, 2)),
+            choice("Speed", &S.aimbotSpeed, names(kAimbotSpeeds, 4)),
+            toggle("Show FOV circle", &S.aimbotFovShown),
+            toggle("Silent aim", &S.silentAim),
+            choice("Silent aim damage", &S.silentAimDamage, {"25", "50", "100", "200"}),
+        }});
+        int rapidPage = addPage({tr("Rapid fire"), {
+            toggle("Rapid fire", &S.rapidFire),
+            choice("Bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
+        }});
+        int forcePage = addPage({tr("Force gun"), {
+            toggle("Force gun", &S.forceGun),
+            choice("Speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
+        }});
+        int carGunPage = addPage({tr("Car gun"), {
+            toggle("Car gun", &S.carGun),
+            choice("Car", &S.carGunCar, cargun::carNames()),
+            choice("Speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
+            toggle("Explode on impact", &S.carGunExplode),
+        }});
+        g_pages[WEAPONS_P] = {tr("Weapons"), {
+            link("Give weapons", givePage),
+            action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
+            toggle("Infinite ammo", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
+            toggle("No recoil", &S.noRecoil),
+            toggle("No spread", &S.noSpread),
+            toggle("Explosive bullets", &S.explosiveAmmo),
+            toggle("One-shot kills", &S.oneShot),
+            link("Aimbot", aimbotPage),
+            link("Rapid fire", rapidPage),
+            link("Force gun", forcePage),
+            link("Car gun", carGunPage),
+        }};
     }
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
@@ -1873,8 +2575,16 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"god", &S.god}, {"neverWanted", &S.neverWanted}, {"policeIgnore", &S.policeIgnore},
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
-        {"superJump", &S.superJump}, {"wanted", nullptr, &S.wanted, 6},
-        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
+        {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
+        {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire}, {"forceGun", &S.forceGun}, {"aimbot", &S.aimbot}, {"silentAim", &S.silentAim}, {"aimbotFovShown", &S.aimbotFovShown},
+        {"aimbotFov", nullptr, &S.aimbotFov, int(std::size(aimbot::kFovs))},
+        {"aimbotAt", nullptr, &S.aimbotAt, int(std::size(kAimbotAt))},
+        {"aimbotSpeed", nullptr, &S.aimbotSpeed, int(std::size(kAimbotSpeeds))},
+        {"silentAimDamage", nullptr, &S.silentAimDamage, int(std::size(aimbot::kDamages))},
+        {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
+        {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
+        {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
