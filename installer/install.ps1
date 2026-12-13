@@ -272,22 +272,8 @@ while ($queue.Count) {
 }
 foreach ($m in $ModsFolder) { Add-Target 'given' $m }
 foreach ($s in $skipped) { Write-Host "Skipped ${s}: make that folder, or name it with -ModsFolder" }
-if ($files) {
-    # larp loads <exe folder>\..\mods, then <exe folder>\mods, then %LOCALAPPDATA%\larp\mods, and runs the first
-    # ViceHook.dll it meets: one in a folder before the first that gets this one runs instead.
-    foreach ($l in $larps) {
-        foreach ($m in "$l\..\mods", "$l\mods", "$LocalAppData\larp\mods") {
-            $m = [IO.Path]::GetFullPath($m).TrimEnd('\')
-            if ($targets.Contains($m)) { break }
-            $other = Read-Bytes (Join-Path $m 'ViceHook.dll')
-            if ($null -ne $other -and (Get-Sha256 $other) -ne $new['ViceHook.dll']) {
-                Write-Host "Warning: larp loads $m first, and the ViceHook.dll there, another one, runs instead of this one. install.bat -ModsFolder $m installs there too."
-            }
-        }
-    }
-    if (-not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {
-        Write-Host "No larp.exe found. larp loads the mods folders beside its program first: if a mod put a ViceHook.dll there, run install.bat -ModsFolder <that folder>."
-    }
+if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {
+    Write-Host "No larp.exe found. larp loads the mods folders beside its program first: if a mod put a ViceHook.dll there, run install.bat -ModsFolder <that folder>."
 }
 
 if (-not $targets.Count) {
@@ -300,6 +286,7 @@ $row = '  {0,-16} {1}'
 $changed = @()
 $failed = 0
 $newer = $false  # a folder keeps a newer ViceHook
+$kept = @()      # folders kept as they are, with a ViceHook.dll the new ViceMenu.asi can't run on
 foreach ($dir in @($targets.Keys)) {
     Write-Host ""
     Write-Host "$($targets[$dir] -join ', '): $dir"
@@ -365,7 +352,7 @@ foreach ($dir in @($targets.Keys)) {
             }
         }
     }
-    if ($hold -and -not $Replace) { Write-Host "  $hold"; $failed += $held; continue }
+    if ($hold -and -not $Replace) { Write-Host "  $hold"; $failed += $held; if ($held) { $kept += $dir }; continue }
 
     # Backups go to ViceHook-backup beside the mods folder (in $LocalAppData for one at a drive root), never inside it:
     # the layers load every .dll there
@@ -428,6 +415,29 @@ foreach ($dir in @($targets.Keys)) {
     }
     if (-not $mods -and (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.ini'))) { Write-Host ($row -f 'ViceMenu.ini', 'kept (your settings)') }
     if ($did) { $changed += $dir }
+}
+
+# larp loads <exe folder>\..\mods, then <exe folder>\mods, then %LOCALAPPDATA%\larp\mods, runs the first ViceHook.dll
+# it meets and skips later files of that name: one in a folder before the first that got this one runs instead. That
+# includes a folder kept as it is above, and then larp loads the ViceMenu.asi of a later folder on its ViceHook.dll.
+if ($files) {
+    foreach ($l in $larps) {
+        $first = $null  # the first folder kept as it is in this larp's order
+        foreach ($m in "$l\..\mods", "$l\mods", "$LocalAppData\larp\mods") {
+            $m = [IO.Path]::GetFullPath($m).TrimEnd('\')
+            if ($kept -contains $m) { if (-not $first) { $first = $m } }
+            elseif ($targets.Contains($m)) {
+                if ($first) { Write-Host "`nWarning: larp loads $first first, where ViceHook.dll was kept as it is: ViceMenu.asi in $m can't run on it." }
+                break
+            }
+            else {
+                $other = Read-Bytes (Join-Path $m 'ViceHook.dll')
+                if ($null -ne $other -and (Get-Sha256 $other) -ne $new['ViceHook.dll']) {
+                    Write-Host "`nWarning: larp loads $m first, and the ViceHook.dll there, another one, runs instead of this one. install.bat -ModsFolder $m installs there too."
+                }
+            }
+        }
+    }
 }
 
 Write-Host ""

@@ -194,6 +194,13 @@ Assert-Run 'larp in bin: the mods folders beside bin and in it' 0 '^larp: .*\\Ga
 Assert-Run 'larp: a folder it loads first holds another ViceHook, left as it is' 0 "^Warning: larp loads $([regex]::Escape("$r\Games\other\mods")) first" `
     ((Get-Hash "$r\Games\other\mods\ViceHook.dll") -eq (Get-Hash $fork))
 
+$r = New-Tree @{
+    'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\mods\readme.txt' = $dummy
+    'Games\larp\mods\ViceHook.dll' = $lean; 'Games\larp\mods\ZombieMode.asi' = $dummy
+}
+Invoke-Install $r
+Assert-Run 'larp: the folder it loads first was kept as it is' 1 "^Warning: larp loads $([regex]::Escape("$r\Games\larp\mods")) first, where ViceHook\.dll was kept as it is: ViceMenu\.asi in $([regex]::Escape("$r\Games\larp\bin\mods")) can't run on it\.$"
+
 $r = New-Tree @{ 'LocalAppData\VODKA\vodka.exe' = $dummy; 'Extra\readme.txt' = $dummy }
 $config = "$r\AppData\app.skuza.vodka\launcher-config.json"
 New-Item -ItemType Directory -Path (Split-Path $config) | Out-Null
