@@ -2,6 +2,9 @@
 
 ## 0.9.1 (unreleased)
 
+- **Story: 38 more missions named** (220 of 266). Their titles come from the game's offer definitions, where the
+  save editor now reads them. `menu/storylist.h` now lists all 266 missions, with each one's story `order`; a
+  mission without a known title has an empty title, and ViceMenu's Story pages leave those out.
 - **Lua: `vh.change_model(key)` and `vh.back_to_own()`**, ViceMenu's Change model for Lua mods (a ped model key from
   `vh.find_model`; on foot only; false when it can't, and ViceMenu says why). `fake-game.lua` has them too, so a
   mod's offline tests can use them: the stand-in player becomes a new ped and `fake.own` keeps their own.

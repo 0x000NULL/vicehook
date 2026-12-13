@@ -1288,7 +1288,7 @@ void buildStory() {
     p.items.push_back(info("Save first: a pass can't be undone"));
     p.items.push_back(info("Pass only missions on offer, never one in progress"));
     for (const StoryMission& m : kStory)
-        if (m.selfStart)
+        if (m.selfStart && *m.title)
             a.items.push_back(named(action(trf("Chapter %d: %s", m.chapter, m.title), [&m] { flowNode("arm", m.node, 2); }),
                                     en("Chapter %d: %s", m.chapter, m.title)));
 }
@@ -1304,7 +1304,7 @@ void buildOffers() {
     for (size_t at = out.find("0x"); at != std::string::npos; at = out.find("0x", at + 2))
         active.insert(static_cast<uint32_t>(strtoul(out.substr(at + 2, 8).c_str(), nullptr, 16)));
     for (const StoryMission& m : kStory)
-        if (active.count(m.node))
+        if (*m.title && active.count(m.node))
             p.items.push_back(action(trf("Pass: %s (chapter %d)", m.title, m.chapter), [&m] {
                 flowNode("pass", m.node, 3);
                 g_offersDirty = true;

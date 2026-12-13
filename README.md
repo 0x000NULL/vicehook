@@ -188,9 +188,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   ([examples/garage/](examples/garage/)).
 - **Story** (build 1.0.2.1): the flow status; the named missions on offer now, each with "Pass" (as the console's
   `flow pass`: for a mission on offer, never one in progress; save first); arm a mission that starts by itself (as
-  `flow arm`: it is passed the moment it comes on, before it can start), show or clear the armed ones. 182 missions
-  are named, from the save editor's story data; `flow jump` stays in the console (a live jump loses story data the
-  save editor's offline skip keeps).
+  `flow arm`: it is passed the moment it comes on, before it can start), show or clear the armed ones. 220 of the
+  story's 266 missions are named, from the save editor's story data; `flow jump` stays in the console (a live jump
+  loses story data the save editor's offline skip keeps).
 - **Teleport**: to the map waypoint (waits up to 8 s 150 m above it, where the game streams the ground in, else
   uses the waypoint's height), into the nearest vehicle,
   to the other protagonist, forward / up / down, no-clip (W/S along the camera, Space/Ctrl up and down, Shift
