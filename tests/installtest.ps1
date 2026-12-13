@@ -123,6 +123,20 @@ Invoke-Install $r
 Assert-Run "the fork's 0.3.2: a backup with the time in its name" 0 "fork \(ViceHook 0\.3\.2\), probably Kerosene's; backup: .*\\ViceHook-\d{8}-\d{6}\.dll$" `
     (@(Get-ChildItem "$r\$bak").Count -eq 3)
 
+# Mods folders with the same parent share a backup folder: no backup writes over another
+$r = New-Tree @{ $vh = $fork; 'LocalAppData\victory\more\ViceHook.dll' = $lean; "$bak\ViceHook.dll" = $dummy }
+Invoke-Install $r @('-ModsFolder', "$r\LocalAppData\victory\more")
+$copies = @(Get-ChildItem "$r\$bak" | ForEach-Object { Get-Hash $_.FullName } | Sort-Object) -join ','
+Assert-Run 'two mods folders, one backup folder: every backup kept' 0 "fork \(ViceHook 0\.3\.2\), left by a mod you removed\?; backup: " `
+    ($copies -eq ((@($dummy, $fork, $lean | ForEach-Object { Get-Hash $_ }) | Sort-Object) -join ','))
+
+$r = New-Tree @{ $vh = $fork; $bak = $dummy }  # a file where the backup folder goes
+$why = "^  ViceHook\.dll +NOT replaced: it could not be backed up to $([regex]::Escape("$r\$bak"))$"
+Invoke-Install $r '-DryRun'
+Assert-Run "no backup possible, dry run: not replaced, exit 1" 1 $why
+Invoke-Install $r
+Assert-Run 'no backup possible: not replaced, nor ViceMenu.asi added' 1 $why ((Get-Hash "$r\$vh") -eq (Get-Hash $fork) -and -not (Test-Path "$r\$vm"))
+
 Copy-Item -LiteralPath "$bin\ViceHook.dll" -Destination "$t\rebuild.dll"
 [IO.File]::AppendAllText("$t\rebuild.dll", ' ')  # the same version, another hash
 $r = New-Tree @{ $vh = "$t\rebuild.dll" }

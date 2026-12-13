@@ -13,8 +13,8 @@
 #   not ViceHook at all          the folder is left as it is (another mod with the same file name)
 #   beside ZombieMode.asi        the folder is left as it is: Leonida Undead needs its own ViceHook.dll
 # -Replace replaces those last three too. A replaced file that isn't an official build (an unknown ViceMenu.asi too)
-# is first copied to the ViceHook-backup folder beside the mods folder. A file turned off in VODKA's launcher
-# (<file>.disabled or <file>.off beside it) is not added again.
+# is first copied to the ViceHook-backup folder beside the mods folder, and left as it is when that copy can't be
+# made. A file turned off in VODKA's launcher (<file>.disabled or <file>.off beside it) is not added again.
 #
 # Where it looks:
 #   VIctory  %LOCALAPPDATA%\victory\mods (once the game has run under VIctory)
@@ -32,7 +32,8 @@
 #
 # Options:
 #   -Mod <zips>              install these Lua mods instead of ViceHook
-#   -DryRun                  only say what it would do (the same lines and exit code as a real run)
+#   -DryRun                  only say what it would do: the same lines and exit code as a real run, unless a copy
+#                            fails there for a reason it can't see without writing (no access, a full disk)
 #   -Replace                 also replace a newer ViceHook, a ViceHook.dll that isn't ViceHook, and Leonida Undead's
 #   -ModsFolder <folders>    also install into these folders
 #   -SearchRoot <folders>    look for larp.exe and vodka.exe here instead
@@ -133,12 +134,11 @@ function Get-PeInfo([byte[]]$b) {
     } catch { $null }
 }
 
-# Keeps a copy of a file about to be replaced in ViceHook-backup beside its mods folder (in $LocalAppData for a mods
-# folder at a drive root), never inside it: the layers load every .dll there. A file kept there before is not copied
-# again; another file of the same name gets the time in its name. Returns where the copy is.
-function Backup-File([string]$dir, [string]$name, [byte[]]$bytes) {
-    $parent = [IO.Path]::GetDirectoryName($dir)
-    $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
+# Keeps a copy of a file about to be replaced in the backup folder $bak. A file kept there before is not copied again;
+# another file of the same name gets the time in its name, then -2, -3... It never writes over a file there (mods
+# folders can share a backup folder), and throws when it can't make the copy, which a dry run checks as far as it can
+# without writing. Returns where the copy is.
+function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
     $hash = Get-Sha256 $bytes
     if (Test-Dir $bak) {
         foreach ($k in @(Get-ChildItem -LiteralPath $bak -File)) {
@@ -146,13 +146,16 @@ function Backup-File([string]$dir, [string]$name, [byte[]]$bytes) {
             if ($null -ne $kb -and (Get-Sha256 $kb) -eq $hash) { return $k.FullName }
         }
     }
+    elseif (Test-Path -LiteralPath $bak) { throw "$bak is a file" }
     $to = Join-Path $bak $name
-    if ([IO.File]::Exists($to)) {
-        $to = Join-Path $bak ('{0}-{1:yyyyMMdd-HHmmss}{2}' -f [IO.Path]::GetFileNameWithoutExtension($name), [DateTime]::Now, [IO.Path]::GetExtension($name))
+    $stem = '{0}-{1:yyyyMMdd-HHmmss}' -f [IO.Path]::GetFileNameWithoutExtension($name), [DateTime]::Now
+    for ($n = 1; Test-Path -LiteralPath $to; $n++) {
+        $to = Join-Path $bak ('{0}{1}{2}' -f $stem, $(if ($n -gt 1) { "-$n" }), [IO.Path]::GetExtension($name))
     }
     if (-not $DryRun) {
         if (-not (Test-Dir $bak)) { New-Item -ItemType Directory -Path $bak | Out-Null }
-        [IO.File]::WriteAllBytes($to, $bytes)
+        $s = [IO.File]::Open($to, 'CreateNew', 'Write')  # throws, rather than write over a file made since
+        try { $s.Write($bytes, 0, $bytes.Length) } finally { $s.Dispose() }
     }
     $to
 }
@@ -364,6 +367,10 @@ foreach ($dir in @($targets.Keys)) {
     }
     if ($hold -and -not $Replace) { Write-Host "  $hold"; $failed += $held; continue }
 
+    # Backups go to ViceHook-backup beside the mods folder (in $LocalAppData for one at a drive root), never inside it:
+    # the layers load every .dll there
+    $parent = [IO.Path]::GetDirectoryName($dir)
+    $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
     # Set when this folder's ViceHook.dll can't be replaced (the game may be running it): the new ViceMenu.asi can't
     # run on the one left here, so the files after it wait too
     $noHook = $false
@@ -398,8 +405,8 @@ foreach ($dir in @($targets.Keys)) {
                     $state = "replaced: it was $kind$(if ($guess) { ", $guess" })"
                     if ($guess) { $note = "If $who installer or updater puts its own copy back, ViceMenu says so in game: run install.bat again." }
                 }
-                try { $state += "; backup: $(Backup-File $dir $f.Name $bytes)" }
-                catch { Write-Host ($row -f $f.Name, 'NOT replaced: it could not be backed up first'); $failed++; $noHook = $isHook; continue }
+                try { $state += "; backup: $(Backup-File $bak $f.Name $bytes)" }
+                catch { Write-Host ($row -f $f.Name, "NOT replaced: it could not be backed up to $bak"); $failed++; $noHook = $isHook; continue }
             }
         }
         if ($DryRun) { $state = "would be $state" }
