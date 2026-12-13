@@ -175,7 +175,9 @@ $files = @()
 $new = @{}         # file name -> SHA-256 of the file in bin\
 $mine = 'unknown'  # the version of bin\ViceHook.dll
 if (-not $mods) {
-    $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' })
+    # ViceHook.dll first: the files built for it wait when it can't be replaced
+    $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' } |
+               Sort-Object { $_.Name -ne 'ViceHook.dll' })
     if (-not ($files | Where-Object { $_.Name -eq 'ViceHook.dll' })) {
         Write-Host "No ViceHook.dll in $From`: run this from the unzipped ViceHook release."
         exit 1
@@ -362,10 +364,16 @@ foreach ($dir in @($targets.Keys)) {
     }
     if ($hold -and -not $Replace) { Write-Host "  $hold"; $failed += $held; continue }
 
+    # Set when this folder's ViceHook.dll can't be replaced (the game may be running it): the new ViceMenu.asi can't
+    # run on the one left here, so the files after it wait too
+    $noHook = $false
     foreach ($f in $files) {
         $to = Join-Path $dir $f.Name
         $bytes = $have[$f.Name]
         $note = $null
+        $isHook = $f.Name -eq 'ViceHook.dll'
+        if ($null -ne $bytes -and ($h = Get-Sha256 $bytes) -eq $new[$f.Name]) { Write-Host ($row -f $f.Name, 'already this version'); continue }
+        if ($noHook) { Write-Host ($row -f $f.Name, 'NOT copied: it needs the new ViceHook.dll, which was not copied'); $failed++; continue }
         if (-not [IO.File]::Exists($to)) {
             # VODKA's launcher turns a mod off by renaming it: adding the file again would turn it back on
             if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) {
@@ -373,7 +381,6 @@ foreach ($dir in @($targets.Keys)) {
             }
             $state = 'added'
         }
-        elseif ($null -ne $bytes -and ($h = Get-Sha256 $bytes) -eq $new[$f.Name]) { Write-Host ($row -f $f.Name, 'already this version'); continue }
         else {
             # The game maps the DLLs it runs: they can be read, not written. Probed in a dry run too, for its exit code.
             # Not a read-only file, which refuses it either way: Copy-Item -Force clears that and replaces it.
@@ -383,7 +390,7 @@ foreach ($dir in @($targets.Keys)) {
                 if ($null -eq $bytes) { throw 'unreadable' }
                 if (-not ([IO.File]::GetAttributes($to) -band [IO.FileAttributes]::ReadOnly)) { [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose() }
             }
-            catch { Write-Host ($row -f $f.Name, 'NOT copied (in use? close the game and run this again)'); $failed++; continue }
+            catch { Write-Host ($row -f $f.Name, 'NOT copied (in use? close the game and run this again)'); $failed++; $noHook = $isHook; continue }
             if ($official[$h]) { $state = "replaced (was $(($official[$h] -split ' ')[1]))" }
             else {
                 $state = 'replaced: it was not an official build'
@@ -392,13 +399,13 @@ foreach ($dir in @($targets.Keys)) {
                     if ($guess) { $note = "If $who installer or updater puts its own copy back, ViceMenu says so in game: run install.bat again." }
                 }
                 try { $state += "; backup: $(Backup-File $dir $f.Name $bytes)" }
-                catch { Write-Host ($row -f $f.Name, 'NOT replaced: it could not be backed up first'); $failed++; continue }
+                catch { Write-Host ($row -f $f.Name, 'NOT replaced: it could not be backed up first'); $failed++; $noHook = $isHook; continue }
             }
         }
         if ($DryRun) { $state = "would be $state" }
         else {
             try { Copy-Item -LiteralPath $f.FullName -Destination $to -Force; $did = $true }
-            catch { $state = 'NOT copied (in use? close the game and run this again)'; $note = $null; $failed++ }
+            catch { $state = 'NOT copied (in use? close the game and run this again)'; $note = $null; $failed++; $noHook = $isHook }
         }
         Write-Host ($row -f $f.Name, $state)
         if ($note) { Write-Host ($row -f '', $note) }

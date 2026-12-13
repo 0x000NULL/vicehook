@@ -155,8 +155,11 @@ $lock = [IO.File]::Open("$r\$vh", 'Open', 'Read', 'Read')  # as the game holds a
 try {
     Invoke-Install $r '-DryRun'
     Assert-Run 'in use, dry run: not copied, exit 1' 1 '^  ViceHook\.dll +NOT copied \(in use\? close the game and run this again\)$'
+    Assert-Run 'in use, dry run: ViceMenu.asi waits for it' 1 '^  ViceMenu\.asi +NOT copied: it needs the new ViceHook\.dll, which was not copied$'
     Invoke-Install $r
     Assert-Run 'in use: not copied, no backup' 1 '^  ViceHook\.dll +NOT copied \(in use\? close the game and run this again\)$' (-not (Test-Path "$r\$bak"))
+    Assert-Run 'in use: ViceMenu.asi waits for it, not added' 1 '^  ViceMenu\.asi +NOT copied: it needs the new ViceHook\.dll' (-not (Test-Path "$r\$vm"))
+    Assert-Run 'in use: both files not installed' 1 '^2 file\(s\) not installed: see above\.$'
 } finally { $lock.Dispose() }
 
 $r = New-Tree @{ $vh = $fork }
