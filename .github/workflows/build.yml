@@ -22,6 +22,9 @@ jobs:
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       - name: settingstest
         run: build\Release\settingstest.exe
+      # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
+      - name: installtest
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
       # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
       - name: luatest
         run: build\Release\luatest.exe

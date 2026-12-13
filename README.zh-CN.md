@@ -42,13 +42,21 @@ GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehoo
    |---|---|
    | VIctory 及其分支 | `%LOCALAPPDATA%\victory\mods`（不存在时会新建） |
    | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` |
-   | larp | `%LOCALAPPDATA%\larp\mods`、`%LARP_MODS_DIR%`，以及每个 `larp.exe` 旁边（或其 `bin` 文件夹旁边）的 `mods` 文件夹 |
-   | VODKA | `%LARP_MODS_DIR%`，以及每个 `vodka.exe` 旁边的 `mods` 文件夹 |
+   | larp | `%LOCALAPPDATA%\larp\mods`、`%LARP_MODS_DIR%`，以及每个 `larp.exe` 旁边和其 `bin` 文件夹旁边的 `mods` 文件夹 |
+   | VODKA | `%LARP_MODS_DIR%`、`%LOCALAPPDATA%\VODKA\mods`、VODKA 启动器中设置的额外 mods 文件夹，以及每个 `vodka.exe` 旁边的 `mods` 文件夹 |
 
    `larp.exe` 和 `vodka.exe` 会在每个固定磁盘和你的用户文件夹中查找，最多 5 层文件夹深（可能需要一分钟）。旁边
    没有 `mods` 文件夹的副本（例如备份）会被跳过并列出。在命令提示符中可加选项：`install.bat -DryRun` 只说明会做
    什么，不做任何改动；`install.bat -ModsFolder D:\x\mods` 增加一个文件夹；`-SearchRoot D:\Games` 改为在那里查找；
    `-Depth 7` 查找得更深。
+
+   自 0.9.1 起，它会读取（而不加载）mods 文件夹里已有的 `ViceHook.dll`，并按 SHA-256 识别每个官方版本。较新的
+   ViceHook 会保留，连同它的 `ViceMenu.asi`。其他模组放进来的 `ViceHook.dll`（例如 Kerosene 附带的、ACDevkit 分支的
+   构建）会被替换，安装程序会说出是哪个模组：如果该模组的安装程序或更新程序又放回自己的副本，ViceMenu 会在游戏中
+   提示，再运行一次 `install.bat` 即可。被替换的文件如果不是官方构建，会先复制到 mods 文件夹旁边的 `ViceHook-backup`
+   文件夹。如果 `ViceHook.dll` 根本不是 ViceHook（另一个同名模组），或者文件夹里有 Leonida Undead 的 `ZombieMode.asi`
+   （它需要自己的 `ViceHook.dll`，而 ViceMenu 无法在其上运行），该文件夹保持原样。`install.bat -Replace` 会照样安装，
+   也会替换较新的 ViceHook。在 VODKA 启动器中关闭的文件保持关闭。
 
    也可以手动安装：把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
    `%LOCALAPPDATA%\victory\mods`；如果没有 `mods` 文件夹，就新建一个）。VIctory 在启动时加载该文件夹中的每个

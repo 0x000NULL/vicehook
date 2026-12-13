@@ -15,6 +15,7 @@ build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loadi
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
 build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release   # the installer, on made-up mods folders
 cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64   # the C++ template builds as it is
 cmake --build template/build --config Release
 cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests
@@ -30,9 +31,12 @@ A build names the commit it was made from (`getHookBuild`, the first line of `Vi
 configures: configure again before a build you hand out.
 
 The installer (`installer/install.ps1`, in the zip with `install.bat`) must run on Windows PowerShell 5.1 as Windows
-ships it. Stage the release (`cmake --install build --config Release --prefix stage`), then try it against a made-up folder tree, never your own mods folders first:
-`powershell -ExecutionPolicy Bypass -File stage\install.ps1 -SearchRoot <tree>\Games -LocalAppData <tree>\LocalAppData -DarnerHome '' -LarpModsDir ''`
-(`-DryRun` changes nothing).
+ships it, and stay ASCII: 5.1 reads a script without a BOM in the ANSI code page. `tests\installtest.ps1` runs it, as
+`install.bat` does, against made-up folder trees with stand-ins for other projects' `ViceHook.dll` (`tests/fakehook.c`,
+built in Release), and CI runs that too. To try it by hand, never against your own mods folders first, stage the release (`cmake --install build --config Release --prefix stage`), then:
+`powershell -ExecutionPolicy Bypass -File stage\install.ps1 -SearchRoot <tree>\Games -LocalAppData <tree>\LocalAppData -AppData <tree>\AppData -DarnerHome <tree>\none -LarpModsDir <tree>\none`
+(`-DryRun` changes nothing). Name a folder that doesn't exist, not `''`: Windows PowerShell drops an empty argument
+to a program it starts, so the next option takes its place.
 
 ## Templates and copies that must stay identical
 

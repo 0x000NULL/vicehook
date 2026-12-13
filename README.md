@@ -47,13 +47,22 @@ see [docs/NEW-BUILD.md](docs/NEW-BUILD.md). Offline story mode only; nothing her
    |---|---|
    | VIctory and its forks | `%LOCALAPPDATA%\victory\mods` (made if missing) |
    | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-   | larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folder beside each `larp.exe` (or beside its `bin` folder) |
-   | VODKA | `%LARP_MODS_DIR%`, and the `mods` folder beside each `vodka.exe` |
+   | larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder |
+   | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the extra mods folder set in VODKA's launcher, and the `mods` folder beside each `vodka.exe` |
 
    `larp.exe` and `vodka.exe` are looked for on every fixed drive and in your user folder, up to 5 folders deep (it
    can take a minute). A copy with no `mods` folder beside it, such as a backup, is skipped and named. Options, from a
    command prompt: `install.bat -DryRun` says what it would do and changes nothing; `install.bat -ModsFolder D:\x\mods`
    adds a folder; `-SearchRoot D:\Games` looks there instead; `-Depth 7` looks deeper.
+
+   Since 0.9.1 it reads the `ViceHook.dll` already in a mods folder, without loading it, and knows each official
+   release by its SHA-256. A newer ViceHook is kept, with its `ViceMenu.asi`. A `ViceHook.dll` another mod put there,
+   such as the one Kerosene ships (a build of ACDevkit's fork), is replaced, and the installer names that mod: if the
+   mod's installer or updater puts its copy back, ViceMenu says so in game; run `install.bat` again. A replaced file
+   that isn't an official build is first copied to a `ViceHook-backup` folder beside the mods folder. A folder is left
+   as it is when its `ViceHook.dll` isn't ViceHook at all (another mod with that file name), or when Leonida Undead's
+   `ZombieMode.asi` is there: it needs its own `ViceHook.dll`, which ViceMenu can't run on. `install.bat -Replace`
+   installs over these, and over a newer ViceHook. A file turned off in VODKA's launcher stays off.
 
    Or by hand: copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder
    (for VIctory `%LOCALAPPDATA%\victory\mods`; make the `mods` folder if it isn't there). VIctory loads every DLL
