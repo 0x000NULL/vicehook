@@ -11,7 +11,7 @@
 
 Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) · all 6,829 natives, search by name or hash: [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
 
-**Official downloads** come only from this repository's [Releases](https://github.com/0x000NULL/vicehook/releases) and the mirror at [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/), each zip with its `.sha256`. Copies posted anywhere else, and menus built on ViceHook, are not made or checked here: report their problems to whoever published them.
+**Official downloads** come only from this repository's [Releases](https://github.com/0x000NULL/vicehook/releases) and the mirror at [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/), each zip with its `.sha256`. Copies posted anywhere else, and menus built on ViceHook, are not made or checked here: report their problems to whoever published them. Mod authors: [Shipping ViceHook with your mod](#shipping-vicehook-with-your-mod).
 
 Mods and tools on GitHub tagged `vicehook`: **[github.com/topics/vicehook](https://github.com/topics/vicehook)** (their authors add the tag; nothing there is checked here, and some ship their own copy of `ViceHook.dll`) · built on the ViceHook SDK: **[Kerosene](https://github.com/ACDevkit/Kerosene)** ([kerosene.gg](https://kerosene.gg)), a GTA VI story-mode mod menu and trainer
 
@@ -59,7 +59,8 @@ Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
    in that folder at start; ViceHook then loads the `.asi` files beside it.
 3. Start the game as usual. Press **F4** in game.
 
-To uninstall, delete the two files. ViceHook writes `ViceHook.log` in the same folder:
+To uninstall, delete the two files (leave `ViceHook.dll` if another mod in the folder still uses it). ViceHook writes
+`ViceHook.log` in the same folder:
 look there first if something doesn't work.
 
 ### Other layers
@@ -575,6 +576,39 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones
 match the code layout, `guide` names are unchecked. Argument meanings marked `Any` are unknown.
+
+## Shipping ViceHook with your mod
+
+ViceHook is MIT, so a mod may ship it. A mods folder holds one `ViceHook.dll` that every plugin in it uses, so how a
+mod ships it decides whether the other mods there keep working. Lua mods need none of this: they ship only their
+`scripts\<mod>\` folder.
+
+- **Best: don't ship it.** Say which ViceHook your mod needs ("ViceHook 0.9.0 or newer") and link the
+  [releases page](https://github.com/0x000NULL/vicehook/releases): its `install.bat` finds the usual mods folders
+  (see Install).
+- **If you ship it:** the official `bin\ViceHook.dll` from a release you pin, unchanged and under that name. Check the
+  zip against its `.sha256` and take the DLL from it. Put `LICENSE` and `NOTICE.md` beside it: MIT's one condition is
+  that the licence goes with every copy, and `NOTICE.md` carries what MinHook's BSD licence and the NativeDB's CC BY
+  4.0 ask for. Until 0.9.1 the `NOTICE.md` in the release zips lacks MinHook's licence text: take `NOTICE.md` from
+  this repository, or ship MinHook's `LICENSE.txt` too.
+- **One copy,** in the layer's mods folder, named `ViceHook.dll`. A renamed copy, or one in `bin\` or beside the
+  game's `.exe`, can load as well, and then every plugin runs twice.
+- **Your installer:** read the `ViceHook.dll` already there; don't load it (its `DllMain` starts ViceHook and empties
+  the `ViceHook.log` beside it). Hash it and compare with the SHA-256 of `bin\ViceHook.dll` in the official zips. An
+  official release at least as new as yours: keep it. An older official one: replace it. An unknown hash is another
+  mod's build or not ViceHook at all: leave it and tell the player, or ask first and keep a backup. On uninstall,
+  leave `ViceHook.dll`: other mods use it.
+- **A modified build:** keep `getHookVersion` at the release you started from (a number ViceHook never released, such
+  as 0.3.4, sends bug reports to the wrong place), and put your project's name in the first line of `ViceHook.log`,
+  for example `ViceHook 0.9.0 (Kerosene build) in …`. Say in your README that it replaces ViceHook's DLL. Better
+  still, send the change here: [Credits](#credits) lists what came in that way.
+- **Your plugin:** say which ViceHook it needs, from the "Since" notes in `main.h` (0.7.0 and 0.8.0 were never
+  released on their own: they shipped in 0.9.0). Look up anything newer with
+  `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")`, so the plugin still loads under older builds and other
+  projects' builds. Don't use `getHookVersion()` to tell what exists: other projects' builds report their own
+  numbers. If you use `natives.h`, ship the template's `NOTICE.md` too: it credits the GTA VI NativeDB (CC BY 4.0).
+- **Tag your repository `vicehook`** on GitHub to be listed on
+  [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
 ## Building
 

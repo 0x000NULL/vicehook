@@ -10,7 +10,7 @@
 项目页面、更新日志和每个版本带校验和的镜像：**[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · GTA VI 脚本虚拟机的工作原理：[NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文）
 · 全部 6,829 个 GTA VI 原生函数，可按名称或哈希搜索：[natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文）
 
-**官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。
+**官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看 [Shipping ViceHook with your mod](README.md#shipping-vicehook-with-your-mod)（英文；摘要见下文“开发者部分”）。
 
 GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehook](https://github.com/topics/vicehook)**（主题由作者自己添加，本项目不做检查；其中有些自带 `ViceHook.dll` 副本）· 基于 ViceHook SDK 制作：**[Kerosene](https://github.com/ACDevkit/Kerosene)**（[kerosene.gg](https://kerosene.gg)），一个 GTA VI 故事模式的模组菜单和修改器
 
@@ -54,7 +54,8 @@ GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehoo
    DLL；ViceHook 再加载它旁边的 `.asi` 文件。
 3. 像平常一样启动游戏。在游戏中按 **F4**。
 
-卸载时删除这两个文件即可。ViceHook 会在同一文件夹中写出 `ViceHook.log`：
+卸载时删除这两个文件即可（如果文件夹里还有别的模组要用 `ViceHook.dll`，就保留它）。ViceHook 会在同一文件夹中写出
+`ViceHook.log`：
 如果有什么不正常，先看这个文件。
 
 ### 其他层
@@ -181,7 +182,7 @@ Garage 的 F11；两个模板的 F12；Insert 重载插件。
 - **时间**：小时 ±1、预设、冻结时钟、跟随电脑时钟、游戏速度（慢动作）。
 - **天气**：十一种天气、保持天气、恢复正常、雨、风速。
 - **世界**：交通和行人密度、关闭随机警察 / 火车 / 船只、行人逃跑、重力、清理区域、前方爆炸。
-- **杂项**：显示坐标、速度表、清除屏幕特效、下一首电台曲目、停止镜头晃动、记录坐标、语言（自动、英文、简体
+- **其他**：显示坐标、速度表、清除屏幕特效、下一首电台曲目、停止镜头晃动、记录坐标、语言（自动、英文、简体
   中文）、启动时检查新版本。
 - **Lua 模组**（自 0.9.0 起）：ViceMenu.asi 旁边 `scripts\` 中的模组，各有自己的页面，以及 **重新加载 Lua 模组**
   （见下文“Lua 模组”）。
@@ -232,7 +233,7 @@ F13=Go to Home           ; 名为 Home 的保存位置
 
 ### 语言
 
-ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则显示英文（可在 杂项 → 语言 或用 `language=` 修改）。
+ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则显示英文（可在“其他”→“语言”中或用 `language=` 修改）。
 [menu/lang_zh.h](menu/lang_zh.h) 中的中文文本是机器翻译的：欢迎母语者指正。YorangSama 的
 [vicehook-zh](https://github.com/YorangSama/vicehook-zh) 分支有自己的翻译。模型、颜色、武器和轮毂名称保持游戏中的
 英文名称；日志保持英文。
@@ -240,7 +241,7 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 ### 更新检查
 
 默认关闭，除非你同意。第一次打开菜单时（`ViceMenu.ini` 中没有 `checkUpdates` 行），它会询问 **启动时检查新版本？**
-（是 / 否）；答案写入 ini，之后不再询问（按返回则不作答，下次启动时再问）。之后可在杂项中更改。选择“是”后，每次
+（是 / 否）；答案写入 ini，之后不再询问（按返回则不作答，下次启动时再问）。之后可在“其他”中更改。选择“是”后，每次
 启动时 ViceMenu 会向 GitHub 的 API 查询最新版本
 （`GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest`，User-Agent 为 `ViceHook`；不发送其他任何
 内容），有更新的 ViceHook 时显示通知。检查失败时不会提示（日志中记录一行）。
@@ -248,7 +249,7 @@ ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则�
 ### 测试情况
 
 开关在打开期间会被反复应用，因为游戏自己的脚本会把同样的状态改回去。
-0.2.0 时的菜单（玩家、武器、载具、传送、时间、天气、世界和杂项的开关和操作）于 2026-11-30 在游戏中试过，下文的控制台、追踪器、热重载和通知也一样；之后版本新增的内容按下面各段所述测试过。生成、外观和现金（0.5.0）于
+0.2.0 时的菜单（玩家、武器、载具、传送、时间、天气、世界和“其他”页的开关和操作）于 2026-11-30 在游戏中试过，下文的控制台、追踪器、热重载和通知也一样；之后版本新增的内容按下面各段所述测试过。生成、外观和现金（0.5.0）于
 2026-12-10 在 VIctory 和 larp 下的游戏中试过。
 
 0.6.0 于 2026-12-10 在 VIctory 和 larp dd35cab 下用 ViceMenu 的自检在游戏中运行过：设置的写入和读回（以及重启后
@@ -381,6 +382,20 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
+- [Shipping ViceHook with your mod](README.md#shipping-vicehook-with-your-mod)：ViceHook 是 MIT 许可，模组可以附带它。
+  一个 mods 文件夹里只有一个 `ViceHook.dll`，供其中所有插件使用，所以附带的方式决定了别的模组能否继续运行。Lua 模组
+  不需要这些：只发布自己的 `scripts\<mod>\` 文件夹。最好不附带：写明需要哪个 ViceHook（例如“ViceHook 0.9.0 或更新”），
+  并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
+  校验，并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
+  仓库的 `NOTICE.md`，或同时附上 MinHook 的 `LICENSE.txt`）。只放一份，在层的 mods 文件夹里，名为 `ViceHook.dll`：
+  改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载，插件就会运行两次。安装程序应读取已有的
+  `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
+  `bin\ViceHook.dll` 的 SHA-256 比较：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的
+  构建或根本不是 ViceHook：保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。修改过的
+  构建请让 `getHookVersion` 保持起始的发布版本，并在 `ViceHook.log` 第一行写上你的项目名。插件请用
+  `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")` 查找较新的导出函数，不要用 `getHookVersion()` 判断有哪些
+  函数；用了 `natives.h` 就附上模板的 `NOTICE.md`（GTA VI NativeDB，CC BY 4.0）。在 GitHub 上给仓库加上 `vicehook`
+  主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
   游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、
