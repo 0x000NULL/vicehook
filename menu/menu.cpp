@@ -1317,16 +1317,15 @@ void buildStory() {
                                     en("Chapter %d: %s", m.chapter, m.title)));
 }
 
-// Missions whose node is active now, from `flow active`, to pass with `flow pass` (an idle offer only).
+// Missions whose node is active now, to pass with `flow pass` (an idle offer only).
 void buildOffers() {
     Page& p = g_pages[OFFER_P];
     p.title = tr("Missions on offer");
     p.items.clear();
-    bool ok = false;
-    std::string out = flowText("active 5000", &ok);
-    std::set<uint32_t> active;
-    for (size_t at = out.find("0x"); at != std::string::npos; at = out.find("0x", at + 2))
-        active.insert(static_cast<uint32_t>(strtoul(out.substr(at + 2, 8).c_str(), nullptr, 16)));
+    static uint32_t ids[5000];
+    int n = getFlowActiveNodes(ids, static_cast<int>(std::size(ids)));
+    bool ok = n >= 0;
+    std::set<uint32_t> active(ids, ids + std::clamp(n, 0, static_cast<int>(std::size(ids))));
     for (const StoryMission& m : kStory)
         if (*m.title && active.count(m.node))
             p.items.push_back(action(trf("Pass: %s (chapter %d)", m.title, m.chapter), [&m] {
@@ -3182,6 +3181,30 @@ void selftest() {
         std::string status = flowText("", &ok);
         snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
         check("story: flow status", ok && !status.empty(), d);
+        // The flow exports. The script thread of a frame may not run the story program: a few frames are tried.
+        VhFlow fl{}, stopped{}, started{};
+        BOOL read = FALSE;
+        for (int i = 0; i < 100 && !(read = getFlowState(&fl)); i++) WAIT(0);
+        static uint32_t nodes[5000];
+        int count = getFlowActiveNodes(nodes, static_cast<int>(std::size(nodes)));
+        snprintf(d, sizeof(d), "read %d: running %d ticking %d busy %d active %d; getFlowActiveNodes %d, first %08X",
+                 read, fl.running, fl.ticking, fl.busy, fl.activeNodes, count, count > 0 ? nodes[0] : 0);
+        check("story: getFlowState and getFlowActiveNodes agree", read && count == fl.activeNodes && count > 0, d);
+        // Stop and start only from free roam (running, ticking, no jump). If the start is refused, `flow start` puts
+        // the flow back and the check fails: then StopFlow itself clears ticking, and setFlowRunning's rule is wrong.
+        if (read && fl.running && fl.ticking && !fl.busy) {
+            BOOL stop = FALSE, start = FALSE;
+            for (int i = 0; i < 100 && !(stop = setFlowRunning(FALSE)); i++) WAIT(0);
+            for (int i = 0; i < 100 && !getFlowState(&stopped); i++) WAIT(0);
+            for (int i = 0; i < 100 && !(start = setFlowRunning(TRUE)); i++) WAIT(0);
+            if (!start) flowText("start");
+            for (int i = 0; i < 100 && !getFlowState(&started); i++) WAIT(0);
+            snprintf(d, sizeof(d), "stop %d: running %d ticking %d; start %d: running %d ticking %d", stop,
+                     stopped.running, stopped.ticking, start, started.running, started.ticking);
+            check("story: setFlowRunning stops and starts the flow", stop && !stopped.running && start && started.running, d);
+        } else {
+            logLine("selftest: setFlowRunning not tried: the flow is not running, ticking and idle");
+        }
     }
     // 0.8.0: saved positions, a landmark, the prop editor and its sets, performance parts. Each is put back after.
     {
