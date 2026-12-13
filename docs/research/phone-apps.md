@@ -1,0 +1,194 @@
+# An app on the in-game phone: what is known, two experiments, and a proposal
+
+Status (2026-12-13): **notes and a proposal, no code.** Nothing here was tried in game yet, and nothing was read
+from the game executable. Sections 2 and 3 are experiments to run with the console and the tracer; section 4 is what
+their results decide; section 5 is a proposed export that ViceHook can't implement today, because it needs a hook
+ViceHook does not have.
+
+## 1. How it is done on PS5
+
+[FruitBasket](https://github.com/hadobedo/FruitBasket) (PS5, GPL-3.0) adds apps to the game's phone. Its
+`docs/internals.md` describes the mechanism; in short:
+
+- **Screens are UI files.** It replaces four of the phone's UI files as the game loads them: the phone's launcher
+  (a new flow state for the app's screen), the home screen (a name label, hotkeys), the app tile (the icon) and an
+  unused developer app screen, which becomes the app's own screen.
+- **The home screen entry** is a list item it creates in the game's memory and appends to the home screen's app list
+  each time the phone opens.
+- **Buttons out:** a button on a screen posts an event on the UI channel `CELLPHONE` carrying the hash of the
+  button's name. It copies those events where the game's code handles them.
+- **Values in:** a screen binds to values of model objects. It writes a value into the object and sends the game's
+  own "field changed" notice, and the bound label or switch follows.
+- All of it rests on hooks at fixed places in the PS5 executable.
+
+**Licence:** FruitBasket is GPL-3.0 and ViceHook is MIT. This note retells the mechanism from its documentation;
+none of its code, edit programs, names lists or data may be copied into this repository, here or later.
+
+What ViceHook has today: natives by id, the tracer, the overlay. It has no hook where UI files load, no way to make
+the game's UI objects, and no knowledge of the UI file format.
+
+## 2. Experiment: the UI event natives
+
+`sdk/inc/natives.h` has `EVENTS_UI_IS_PENDING` `0x9C0D08DD9812A586` (hash -> bool), `EVENTS_UI_PEEK_MESSAGE`
+`0x0D8086C86FDC8EFC` (hash, pointer -> bool) and `EVENTS_UI_POP_MESSAGE` `0x0B7137C67175DC96` (hash), all three
+`guide-order-conflict`: the names may be on the wrong ids. The question: do the game's own scripts read the phone's
+buttons through them, on which channel, and what does a message hold?
+
+**Only trace. Call none of the three yourself:** the one named PEEK may be the one that pops, and a pop takes the
+event from the game.
+
+The tracer logs the game scripts' calls only, each distinct call once (at most 40 per native per `trace`), and
+`untrace` writes each native's call total. So one `trace` ... `untrace` pair per phase. In the console (**`**), with the
+console closed while you do the phase:
+
+```
+trace EVENTS_UI_*
+```
+phase 1: 10 s with the phone away. Then `untrace`, and the same two lines again around each of:
+
+- phase 2: take the phone out, wait 5 s on its home screen;
+- phase 3: move around the home screen: each direction a few times;
+- phase 4: open one app, press the same button twice, then another button, go back;
+- phase 5: put the phone away.
+
+Or as `ViceConsole.run` beside `ViceHook.dll` (it runs when the file changes; keep to the times):
+
+```
+# phone events: 1 phone away 10 s, 2 take it out 15 s, 3 move on the home screen 20 s, 4 one app 25 s, 5 put it away 10 s
+trace EVENTS_UI_*
+wait 10000
+untrace
+trace EVENTS_UI_*
+wait 15000
+untrace
+trace EVENTS_UI_*
+wait 20000
+untrace
+trace EVENTS_UI_*
+wait 25000
+untrace
+trace EVENTS_UI_*
+wait 10000
+untrace
+```
+
+What to look for in `ViceTrace.log` (the `trace on:` / `trace off:` lines separate the phases):
+
+1. **Are they called at all?** The `trace off: NAME called N times` lines. All zero in every phase: the game's
+   scripts don't read UI events through these natives, and section 4's "buttons out" needs another way.
+2. **Which id is which.** The one called every frame (thousands of calls) is the real IS_PENDING. The other two are
+   called equally often, once per event: the one with two arguments and a result is PEEK, the one with one argument
+   is POP. If the counts say otherwise than the names, the labels are swapped.
+3. **The channels.** The first argument of every line. `0xC44A10D7` is joaat("cellphone"). List every distinct
+   value, and which phase it first appears in.
+4. **When an event is pending.** An `EVENTS_UI_IS_PENDING(0x...) -> true` line: in which phase, for which channel.
+5. **The message.** With a ViceHook that has the tracer change of the `trace-pointers` branch, a PEEK line ends in
+   `*arg1 = A, B, C, D`: the first 4 cells of the message. The same button twice gives one line; another button
+   gives a second line: the cell that differs holds the button (most likely the hash of its name). Without that
+   change the line shows only the buffer's address and the result.
+6. **Who asks.** `thread N` at the start of each line: one script thread, or several.
+
+## 3. Experiment: the data binding natives
+
+`natives.h` has ten: `DATABINDING_READ_INT` (guide-order-conflict) and nine `_DATABINDING_*` (guide): add a
+container (by parent and hash, or from a path), add a bool or an int to a container, read a bool, write a bool, float
+or int, remove an entry. No text ones are named. The question: which containers and values do the game's scripts make
+and write while the phone is used?
+
+The same phases as section 2 (a status value changes while you wait: let the clock's minute change in phase 2), with
+
+```
+trace DATABINDING_* _DATABINDING_*
+```
+
+and `untrace` after each. Then two more passes:
+
+```
+trace count 20
+```
+with the phone out, moving around (it counts every native, the unnamed ones too: the ones with thousands of calls
+that are not there with the phone away are the phone's), and, once a container id is known from the lines below,
+
+```
+trace find 0x<that id>
+```
+which logs every native, named or not, that takes or returns that value: the unnamed ones are the candidates for
+the text natives the database does not name.
+
+What to look for:
+
+1. `_DATABINDING_ADD_DATA_CONTAINER_FROM_PATH_BY_HASH(0x... "some.path", 0x...) -> 0x...`: the console shows a text
+   argument in quotes. The paths, and the id each returns.
+2. `_DATABINDING_ADD_DATA_INT_BY_HASH(container, 0x<name hash>, value) -> id` and the bool one: which containers get
+   which entries, and when (taking the phone out, or already at load: then they are in phase 1 or not at all, and a
+   trace started before loading a save is needed).
+3. `_DATABINDING_WRITE_DATA_INT(id, value)`: which ids are written while the phone is out, and whether one follows
+   something visible (the clock, the battery, a signal bar, a toggle in Settings).
+4. The 40-line limit: `[no more distinct calls logged for this native]` means that phase was cut; split it.
+5. Totals of zero everywhere: the phone is not fed through these natives.
+
+## 4. What the results decide (to be filled in from the logs)
+
+- **Buttons out with natives alone:** possible only if section 2 shows the game's scripts polling a channel for the
+  phone and a message that names the button. Even then a plugin that calls PEEK itself races the game's script,
+  which pops the message in the same frame. Seeing every message the game sees needs no race: let a plugin watch
+  the game's own PEEK calls. ViceHook's tracer already detours native handlers for exactly that, so a
+  plugin-facing "watch this native" export needs nothing new from the game. It is not proposed in detail here.
+- **A value in with natives alone:** possible only if section 3 shows a container a screen binds to that a plugin
+  can add an entry to, or an existing entry whose write shows on screen.
+- **Labels:** the NativeDB is included unchanged (NOTICE.md), so findings go in this note, and to the database's
+  authors, not into `data/`.
+
+## 5. Proposal: replacing a UI file as it loads
+
+**Not implemented, and not implementable from what ViceHook knows today.** It needs the place where the game loads
+a UI file. Finding that takes work on the game executable that this note did not do.
+
+```c
+// ---- UI files (proposal, not implemented) ----------------------------------
+// HANDLER is asked for every UI file the game loads, with the file's bytes as the game would use them. It returns
+// NULL to leave the file alone, or a replacement: *NEWSIZE bytes that ViceHook copies before the handler returns
+// (the plugin may free or reuse them at once). CHANGED is how many handlers before it already replaced this file.
+// Called on the game's loading thread, not the script thread: no natives, no scriptWait, nothing that waits; it
+// must answer within 100 ms or the game's own file is used. A handler that faults is logged and skipped.
+typedef const void* (*UiFileHandler)(const void* data, size_t size, int changed, size_t* newSize);
+VH_API void uiFileHandlerRegister(HMODULE module, UiFileHandler handler);
+```
+
+- **Which file it is.** The handler is given bytes, not a name: whether the load site knows a name is unknown.
+  A handler recognises its file by something only that file holds (an element's name), as FruitBasket does.
+- **Thread.** The game's own loading thread, whichever it is. ViceHook holds no lock while a handler runs.
+- **Who owns the bytes.** The plugin owns what it returns only until it returns: ViceHook copies it into memory
+  the game may keep for the session.
+- **Reload.** A reload drops the plugin's handler with the plugin (as keyboard handlers are dropped). Files the game
+  already loaded stay as they were replaced: the game loads the phone's files once. FruitBasket's notes say a
+  different layout later under the same screen name made the game fault, so ViceHook keeps the first replacement
+  of each file for the session and gives that again whatever a later handler returns; a changed app file needs a
+  game restart.
+- **Two plugins, one file.** Handlers run in the order registered, which is the order the plugins load (file name
+  order). Each gets the bytes the one before returned, with `changed` counting them. A plugin that edits (finds an
+  element, adds one) composes with another; one that replaces the whole file should return NULL when `changed` is
+  not 0. ViceHook logs which plugin replaced which file.
+- **Open:** whether the phone's files load before ViceHook has loaded the plugins. If they load at game start, the
+  handlers must be registered earlier than plugins load today.
+
+What a minimal app needs beside it, and what each still lacks:
+
+| Part | How FruitBasket does it | For ViceHook |
+|---|---|---|
+| A screen of its own | replaces an unused app screen file | the hook above (missing), and a way to write a UI file: the format is not documented here, and FruitBasket's builder can't be used (GPL) |
+| An entry on the home screen | a list item made in game memory, appended when the phone opens; edits to the home screen and tile files | the hook above for the files; making the list item is missing, unless section 3 shows the list is fed by data binding |
+| Button events out | events on the `CELLPHONE` channel | section 2 decides; else a "watch this native" export (ViceHook's own code suffices) or a hook (missing) |
+| A status value in | writes a model object's value and sends the game's notice | section 3 decides; else missing |
+
+## 6. What would take this further
+
+From a run in game, with the layer and build named:
+
+1. `ViceTrace.log`, `ViceConsole.log` and `ViceHook.log` of sections 2 and 3, phase by phase.
+2. The same section 2 run with the `trace-pointers` tracer change, for the message cells.
+3. For section 3, one run with the trace started before a save is loaded.
+4. Whether the phone's UI files in the Xbox game data are the ones FruitBasket's notes name for PS5 (a look at
+   your own copy's files, not at the executable).
+
+Not asked for, and needed before section 5 can be more than a proposal: where the game loads a UI file.
