@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **For plugins: `getTextWidth(text, size)`**, how wide `drawText` draws a text, in the same 0..1 window units, measured
+  with the text path in use (DirectWrite, or GDI where the overlay draws in software), to lay out text beside text.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

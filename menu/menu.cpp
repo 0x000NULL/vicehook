@@ -3177,6 +3177,22 @@ void selftest() {
     int pistols = giveGroups(0, 1);
     snprintf(d, sizeof(d), "%d of %d %s", pistols, kWeapons[0].count, kWeapons[0].title);
     check("give a whole weapon group", pistols == kWeapons[0].count, d);
+    {
+        // getTextWidth: a bar as wide as it says under a text, and the same text right-aligned to the bar's end.
+        const char* sample = "getTextWidth: this bar is as wide as this text";
+        float one = getTextWidth("Vice", 0.03f), two = getTextWidth("ViceVice", 0.03f), wide = getTextWidth(sample, 0.03f);
+        snprintf(d, sizeof(d), "Vice %.4f, ViceVice %.4f, the sample %.4f of the window's width; empty %.4f", one, two, wide,
+                 getTextWidth("", 0.03f));
+        check("overlay: getTextWidth measures text", one > 0 && std::abs(two - 2 * one) < 0.1f * one && wide > two &&
+                                                         wide < 1 && getTextWidth("", 0.03f) == 0, d);
+        logLine("selftest: picture text-width");
+        for (ULONGLONG until = GetTickCount64() + 3000; GetTickCount64() < until;) {
+            drawRect(0.3f, 0.3f, wide, 0.09f, 0x0E1118E8);
+            drawText(sample, 0.3f, 0.3f, 0.03f, 0xFFFFFFFF, 0);
+            drawText(sample, 0.3f + wide, 0.345f, 0.03f, 0x2EE6D6FF, 2);
+            WAIT(0);
+        }
+    }
     if (gameStoryKnown()) {
         bool ok = false;
         std::string status = flowText("", &ok);

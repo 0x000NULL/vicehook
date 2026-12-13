@@ -49,6 +49,9 @@ struct Item {
     }
 };
 
+// For getTextWidth: the text path, as the overlay thread found it (the game window is g_owner, below).
+std::atomic<bool> g_softText{false};
+
 std::mutex g_lock;
 std::vector<Item> g_building;   // script thread
 std::vector<Item> g_published;  // read by the overlay thread
@@ -146,6 +149,18 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     return bmp;
 }
 
+// A text's height in pixels in a window H pixels high, and the format it is laid out with (null if DirectWrite
+// refuses): one place for painting and getTextWidth.
+float textPx(float size, int h) { return std::max(6.f, size * h); }
+IDWriteTextFormat* textFormat(IDWriteFactory* dw, float px) {
+    IDWriteTextFormat* fmt = nullptr;
+    if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
+                                    DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
+        return nullptr;
+    fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+    return fmt;
+}
+
 // Paints a draw list on a w x h target (between BeginDraw and EndDraw).
 void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& items, int w,
            int h) {
@@ -169,12 +184,9 @@ void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, c
             rt->FillRectangle(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h), brush);
             continue;
         }
-        IDWriteTextFormat* fmt = nullptr;
-        float px = std::max(6.f, it.h * h);
-        if (FAILED(dw->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD, DWRITE_FONT_STYLE_NORMAL,
-                                        DWRITE_FONT_STRETCH_NORMAL, px, userLocale(), &fmt)))
-            continue;
-        fmt->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        float px = textPx(it.h, h);
+        IDWriteTextFormat* fmt = textFormat(dw, px);
+        if (!fmt) continue;
         fmt->SetTextAlignment(it.align == 1   ? DWRITE_TEXT_ALIGNMENT_CENTER
                               : it.align == 2 ? DWRITE_TEXT_ALIGNMENT_TRAILING
                                               : DWRITE_TEXT_ALIGNMENT_LEADING);
@@ -248,7 +260,7 @@ HFONT softFont(Soft& s, int px) {
 // antialiasing). Leaves its font selected in s.dc. False for none.
 bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     if (it.str.empty()) return false;
-    const int px = static_cast<int>(std::max(6.f, it.h * s.fh) + 0.5f);
+    const int px = static_cast<int>(textPx(it.h, s.fh) + 0.5f);
     SelectObject(s.dc, softFont(s, px));
     if (!GetTextExtentPoint32W(s.dc, it.str.c_str(), static_cast<int>(it.str.size()), ext)) return false;
     int x0 = static_cast<int>(it.x * s.fw + 0.5f) - 2;
@@ -259,6 +271,34 @@ bool softTextBox(Soft& s, const Item& it, int* x, int* y, SIZE* ext) {
     ext->cx = std::min(static_cast<int>(ext->cx) + 4, s.fw);
     ext->cy = std::min(static_cast<int>(ext->cy) + 4, s.fh);
     return ext->cx > 0 && ext->cy > 0;
+}
+
+// A text's width in pixels at SIZE in a window H pixels high, as the software path (GDI) or Direct2D's
+// (DirectWrite) lays it out. Any thread: its own DC, fonts and factory, under a lock.
+float textWidthPx(const std::wstring& str, float size, int h, bool soft) {
+    static std::mutex lock;
+    static Soft gdi;
+    static IDWriteFactory* dw;
+    if (str.empty()) return 0;
+    std::lock_guard<std::mutex> hold(lock);
+    if (soft) {
+        if (!gdi.dc) gdi.dc = CreateCompatibleDC(nullptr);
+        SIZE ext{};
+        SelectObject(gdi.dc, softFont(gdi, static_cast<int>(textPx(size, h) + 0.5f)));
+        return GetTextExtentPoint32W(gdi.dc, str.c_str(), static_cast<int>(str.size()), &ext) ? static_cast<float>(ext.cx) : 0;
+    }
+    if (!dw && FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                          reinterpret_cast<IUnknown**>(&dw))))
+        return 0;
+    IDWriteTextFormat* fmt = textFormat(dw, textPx(size, h));
+    IDWriteTextLayout* layout = nullptr;
+    DWRITE_TEXT_METRICS tm{};
+    if (fmt && SUCCEEDED(dw->CreateTextLayout(str.c_str(), static_cast<UINT32>(str.size()), fmt, 1e6f, 1e6f, &layout))) {
+        layout->GetMetrics(&tm);
+        layout->Release();
+    }
+    if (fmt) fmt->Release();
+    return tm.widthIncludingTrailingWhitespace;
 }
 
 void softText(Soft& s, const Item& it) {
@@ -468,6 +508,7 @@ DWORD WINAPI overlayThread(void*) {
         rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
     } else {
         soft = true;
+        g_softText = true;
         vhLog(noD3D10 ? "overlay: dxgi.dll has no DXGID3D10CreateDevice (DXVK's?), which Direct2D's DC target needs: "
                         "drawing in software, text with GDI"
                       : "overlay: no Direct2D DC target here (Wine?): drawing in software, text with GDI");
@@ -643,6 +684,13 @@ VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
     if (!utf8 || (rgba & 0xFF) == 0) return;
     g_building.push_back({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
+}
+
+VH_API float getTextWidth(const char* utf8, float size) {
+    HWND owner = g_owner.load();
+    RECT cr;
+    if (!utf8 || !owner || !GetClientRect(owner, &cr) || cr.right <= 0 || cr.bottom <= 0) return 0;
+    return textWidthPx(wide(utf8), size, cr.bottom, g_softText.load()) / cr.right;
 }
 
 VH_API int createTexture(const char* utf8Path) {

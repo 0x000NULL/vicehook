@@ -58,6 +58,34 @@ int wmain(int argc, wchar_t** argv) {
     showNotification("Native count done: see ViceTrace.log");
     overlayToasts();
 
+    // getTextWidth's measure against what paint draws: a text alone, its rightmost painted pixel.
+    const float size = 0.04f, at = 0.03f;
+    const std::wstring sample = L"drawText left";
+    float wide1 = textWidthPx(sample, size, h, false), wide2 = textWidthPx(sample + sample, size, h, false);
+    int right = -1;
+    rt->BeginDraw();
+    paint(rt, dw, wic, {{TEXT_, at, 0.05f, 0, size, 0xFFFFFFFF, 0, sample}}, w, h);
+    WICRect all{0, 0, w, h};
+    IWICBitmapLock* bits = nullptr;
+    UINT len = 0;
+    BYTE* px = nullptr;
+    if (SUCCEEDED(rt->EndDraw()) && SUCCEEDED(target->Lock(&all, WICBitmapLockRead, &bits)) &&
+        SUCCEEDED(bits->GetDataPointer(&len, &px)))
+        for (int y = 0; y < h; y++)
+            for (int x = w - 1; x > right; x--)
+                if (px[(y * w + x) * 4 + 3]) right = x;
+    if (bits) bits->Release();
+    float slack = 0.2f * textPx(size, h);  // side bearings and antialiasing
+    bool drawn = right >= 0 && std::abs(at * w + wide1 - right) <= slack;
+    printf("%s text width (DirectWrite): measured %.1f px, drawn to x %d (from %.1f), twice the text %.1f px\n",
+           drawn && std::abs(wide2 - 2 * wide1) <= slack ? "pass" : "FAIL", wide1, right, at * w, wide2);
+    float gdi1 = textWidthPx(L"W", size, h, true), gdi2 = textWidthPx(L"WW", size, h, true);
+    bool soft = gdi1 > 0 && std::abs(gdi2 - 2 * gdi1) <= 2 && textWidthPx(L"", size, h, true) == 0 &&
+                textWidthPx(L"", size, h, false) == 0 && getTextWidth("W", size) == 0;
+    printf("%s text width (GDI): W %.0f px, WW %.0f px; nothing for an empty text or without a game window\n",
+           soft ? "pass" : "FAIL", gdi1, gdi2);
+    const bool widthOk = drawn && soft && std::abs(wide2 - 2 * wide1) <= slack;
+
     rt->BeginDraw();
     paint(rt, dw, wic, g_building, w, h);
     HRESULT hr = rt->EndDraw();
@@ -65,7 +93,7 @@ int wmain(int argc, wchar_t** argv) {
     IWICStream* stream = nullptr;
     IWICBitmapEncoder* enc = nullptr;
     IWICBitmapFrameEncode* frame = nullptr;
-    bool ok = SUCCEEDED(hr) && tex == 0 && SUCCEEDED(wic->CreateStream(&stream)) &&
+    bool ok = SUCCEEDED(hr) && widthOk && tex == 0 && SUCCEEDED(wic->CreateStream(&stream)) &&
               SUCCEEDED(stream->InitializeFromFilename(argv[2], GENERIC_WRITE)) &&
               SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
               SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) &&
