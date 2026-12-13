@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fix: a ped from `spawnPed` was hidden.** The game creates it with `IS_ENTITY_VISIBLE` false (seen under larp on
+  2026-12-13: the console's `spawn ped`, a plugin's `spawnPed`), so `spawnPed` now calls `SET_ENTITY_VISIBLE` on it;
+  that covers the console, ViceMenu's Peds and Change model, and Lua's `vh.spawn_ped`. The self-test's spawn checks only
+  looked at whether the entity exists: they now ask `IS_ENTITY_VISIBLE` too.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

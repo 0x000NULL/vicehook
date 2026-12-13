@@ -146,6 +146,10 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
   model, position, heading, `true, false, true`, (unread), a u64 that changes per call, `-15793149`, `true`, two cells
   `{0, managed object}`, token. With 0 for the per-call u64 and both last cells, the ped spawned at the requested
   position.
+  - **Hidden:** a ped made with these cells exists but is not drawn: `IS_ENTITY_VISIBLE` answers false, and
+    `SET_ENTITY_VISIBLE ped true` shows it at once (seen in game on 2026-12-13 under larp, with a pedestrian model and
+    with `player_story000_00`; a spawned vehicle shows by itself). Which of the flag cells, if any, says so is not
+    known, so `spawnPed` calls `SET_ENTITY_VISIBLE` on the new ped.
   - **Why not guess:** the object and vehicle task records are closed generics of the built-in `Task`1`: dword
     `+0x34` = `0x8000002F`, `+0x20` is the same for both, and the high dword of `+0x18` is the index in the defining
     module (1443 and 2810). One program has 126 such types, and `T` isn't readable from the record. So the ped's

@@ -17,7 +17,7 @@ namespace {
 constexpr uint64_t kObjectTask = 0x5A67CA801EB43EC7ull, kVehicleTask = 0xB160382E3F59FF92ull,
                    kPedTask = 0x50C400F33D4A0D55ull, kGiveTask = 0x8DD851918FCDCCA4ull;
 constexpr uint64_t kCreateObject = 0xB5D931480F975EE7ull, kCreateVehicle = 0xE964952958DEF7B3ull,
-                   kCreatePed = 0x84FAC91ED5FE7B56ull, kGiveItem = 0xF6B90B9A3B4F8493ull;  // VI_GIVE_ITEM_TO_PED_ASYNC
+                   kCreatePed = 0x84FAC91ED5FE7B56ull, kSetEntityVisible = 0x37B27ED0E86B4B03ull, kGiveItem = 0xF6B90B9A3B4F8493ull;  // VI_GIVE_ITEM_TO_PED_ASYNC
 constexpr int kMaxFrames = 300;
 
 bool readable(uint64_t p, size_t n) {
@@ -222,7 +222,13 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     memcpy(&cells[3], &heading, 4);
     nativeInit(kCreatePed);
     for (uint64_t c : cells) nativePush64(c);
-    return finish(nativeCall()[0], out, what);
+    if (!finish(nativeCall()[0], out, what)) return FALSE;
+    // A ped made with these cells (a mission scene's) is hidden: IS_ENTITY_VISIBLE false, nothing drawn (seen in game
+    // 2026-12-13 under larp; vehicles and objects show by themselves). Which cell, if any, says so is not known.
+    nativeInit(kSetEntityVisible);
+    for (uint64_t c : {out->a, out->b, uint64_t{1}}) nativePush64(c);
+    nativeCall();
+    return TRUE;
 }
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {

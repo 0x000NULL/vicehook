@@ -89,7 +89,8 @@ VH_API void showNotification(const char* utf8);
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
-// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why.
+// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. spawnPed shows the new
+// ped (SET_ENTITY_VISIBLE): the game creates it hidden.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);

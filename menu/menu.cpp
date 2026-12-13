@@ -3135,8 +3135,9 @@ void selftest() {
         const SpawnModel* sm = findModel(n);
         int kind = !sm ? -1 : n[0] == 'p' ? SPAWN_OBJECT : n[0] == 'a' ? SPAWN_PED : SPAWN_VEHICLE;
         Entity e = sm ? spawnModel(kind, *sm) : Entity{};
-        snprintf(d, sizeof(d), "%s %016llx:%016llx", n, (unsigned long long)e.a, (unsigned long long)e.b);
-        check(kind == SPAWN_OBJECT ? "spawn prop" : kind == SPAWN_PED ? "spawn ped" : "spawn vehicle", e.valid(), d);
+        BOOL seen = e.valid() && ENTITY::IS_ENTITY_VISIBLE(e);  // a ped the game made was there, but hidden
+        snprintf(d, sizeof(d), "%s %016llx:%016llx visible %d", n, (unsigned long long)e.a, (unsigned long long)e.b, seen);
+        check(kind == SPAWN_OBJECT ? "spawn prop" : kind == SPAWN_PED ? "spawn ped" : "spawn vehicle", seen, d);
     }
     WAIT(500);  // the spawned car (we are in it) settles
     check("looks: in the spawned vehicle to paint it", myVehicle().valid() && applyLook(0, 1), "paint 1 option 2");
