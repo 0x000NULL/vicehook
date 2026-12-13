@@ -184,6 +184,8 @@ struct {
     bool rapidFire;
     bool forceGun, teleportGun;
     int forceGunRadius = 1;  // index into forcegun::kRadii
+    bool carField;
+    int carFieldSize = 1, carFieldPush = 1;  // indexes into carfield::kSizes, kPushes
     bool aimbot, silentAim, aimbotFovShown = true;
     int aimbotFov = 2, aimbotAt, aimbotSpeed = 1, silentAimDamage = 1;  // indexes into aimbot::kFovs, kAimbotAt, kAimbotSpeeds, aimbot::kDamages
     int forceGunSpeed = 2;  // index into forcegun::kSpeeds
@@ -1067,6 +1069,70 @@ void tick(Ped p, bool on) {
 }
 }  // namespace teleportgun
 
+// Car force field: while the player drives, other cars that come near the front of the car (or its sides) are
+// launched flat along the ground, ahead and to the side they are on, and the player's car keeps its speed: if it lost speed within 0.6 s of a launch, its last
+// speed is put back. Nearby cars come from a capsule ray test that sees only vehicles, around the car and stretched
+// ahead with its speed (no native lists nearby vehicles safely: GET_CLOSEST_VEHICLE crashed the game once).
+namespace carfield {
+const float kSizes[] = {3.f, 5.f, 8.f};               // field radius around the car, metres
+const float kPushes[] = {20.f, 40.f, 70.f};           // launch speed of pushed cars, m/s
+const int kVehicleFlags = 2;                          // shape test flag: vehicles
+int g_test;
+bool g_testing;
+ULONGLONG g_lastLaunch;
+float g_keptSpeed;
+
+// Sends the car flat along the ground: the player's driving direction plus the side it is on, so it clears the road.
+void launch(Vehicle mine, Vehicle other, float push) {
+    Vector3 a = ENTITY::GET_ENTITY_COORDS(mine, FALSE), b = ENTITY::GET_ENTITY_COORDS(other, FALSE);
+    Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(mine);
+    float sideX = b.x - a.x, sideY = b.y - a.y, sideLen = std::sqrt(sideX * sideX + sideY * sideY);
+    float dx = f.x, dy = f.y;
+    if (sideLen > 0.1f) {
+        dx += sideX / sideLen;
+        dy += sideY / sideLen;
+    }
+    float len = std::sqrt(dx * dx + dy * dy);
+    if (len < 0.1f) return;  // the car is right behind a sideways one: no clear direction this frame
+    ENTITY::SET_ENTITY_VELOCITY(other, vec(dx / len * push, dy / len * push, 0.f));
+}
+
+// Gives the car back the speed it had before a launch slowed it.
+void keepSpeed(Vehicle v) {
+    float speed = ENTITY::GET_ENTITY_SPEED(v);
+    if (GetTickCount64() - g_lastLaunch < 600 && speed < g_keptSpeed * 0.9f) {
+        Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(v);
+        ENTITY::SET_ENTITY_VELOCITY(v, vec(f.x * g_keptSpeed, f.y * g_keptSpeed, f.z * g_keptSpeed));
+        return;
+    }
+    g_keptSpeed = speed;
+}
+
+// Every frame while on and driving: keeps the speed, reads last frame's test and launches what it hit, starts the next.
+void tick(bool on, int size, int push) {
+    Vehicle v = myVehicle();
+    if (g_testing) {
+        uint64_t hit[2] = {}, end[2] = {}, normal[2] = {};
+        Entity e;
+        int status = SHAPETEST::GET_SHAPE_TEST_RESULT(g_test, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end),
+                                                      reinterpret_cast<Any>(normal), reinterpret_cast<Any>(&e), FALSE);
+        if (status == 1) return;
+        g_testing = false;
+        if (on && v.valid() && hit[0] && e.valid() && e != v && ENTITY::IS_ENTITY_A_VEHICLE(e)) {
+            launch(v, e, kPushes[push]);
+            g_lastLaunch = GetTickCount64();
+        }
+    }
+    if (!on || !v.valid()) return;
+    keepSpeed(v);
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(v, FALSE), f = ENTITY::GET_ENTITY_FORWARD_VECTOR(v);
+    float ahead = 2.f + g_keptSpeed * 0.25f;  // a quarter second of driving
+    g_test = SHAPETEST::START_SHAPE_TEST_CAPSULE(vec(at.x - f.x * 2.f, at.y - f.y * 2.f, at.z), vec(at.x + f.x * ahead, at.y + f.y * ahead, at.z),
+                                                 kSizes[size], kVehicleFlags, v, 7);
+    g_testing = true;
+}
+}  // namespace carfield
+
 // Aimbot: while the player aims, the person inside the FOV cone closest to the crosshair is the target. Turning:
 // GTA VI has no native to turn the camera and its camera angles are outputs rebuilt from mouse input each frame, so
 // the aimbot sends mouse movement (SendInput) toward the target; how far the camera turns per mouse count is learned
@@ -1517,6 +1583,7 @@ void tickHeld() {
     water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
+    carfield::tick(S.carField, S.carFieldSize, S.carFieldPush);
     teleportgun::tick(p, S.teleportGun);
     steadyaim::tick(p, S.noRecoil, S.noSpread);
     rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
@@ -2583,6 +2650,11 @@ void build() {
             }
         }),
         toggle("Auto repair", &S.vehAutoRepair),
+        link("Force field", addPage({tr("Force field"), {
+            toggle("Force field", &S.carField),
+            choice("Size", &S.carFieldSize, floats(carfield::kSizes, "%.0f m")),
+            choice("Push speed", &S.carFieldPush, floats(carfield::kPushes, "%.0f m/s")),
+        }})),
         choice("Engine power", &S.power, floats(kPower, "x%.0f"), [](int i) {
             Vehicle v = myVehicle();
             if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
@@ -2787,7 +2859,8 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"silentAimDamage", nullptr, &S.silentAimDamage, int(std::size(aimbot::kDamages))},
         {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
         {"forceGunRadius", nullptr, &S.forceGunRadius, int(std::size(forcegun::kRadii))},
-        {"teleportGun", &S.teleportGun}, 
+        {"teleportGun", &S.teleportGun}, {"carField", &S.carField}, {"carFieldSize", nullptr, &S.carFieldSize, int(std::size(carfield::kSizes))},
+        {"carFieldPush", nullptr, &S.carFieldPush, int(std::size(carfield::kPushes))},
         {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},

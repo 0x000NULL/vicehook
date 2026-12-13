@@ -199,7 +199,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   them: 9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint
   and Murdered Out, the 4 neon colours, and 475 rim styles by first letter, such as Davis Straight Wire Rims, named
   as the game's shop names them (since 0.6.1); the wheel options stay numbered, as they are sets of wheel positions),
-  repair and clean, indestructible, auto repair, engine power (up to x50), speed
+  repair and clean, indestructible, auto repair, a force field (while you drive, other cars near the front or sides
+  of your car are pushed away along the ground and your car keeps its speed; 3-8 m, 20-70 m/s), engine power (up to x50), speed
   boost, stop, jump, flip upright, fix tyres, open / close all doors, lock / unlock, lights,
   engine on, seatbelt, invisible vehicle, explode. **Performance parts** (since 0.8.0): engine (44 parts),
   transmission (3), brakes (8) and suspension (60), the slots of the game's part catalogue that hold them, put on
