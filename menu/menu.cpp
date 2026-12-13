@@ -157,6 +157,8 @@ struct {
     bool carGun, carGunExplode = true;
     bool noRecoil, noSpread;
     bool rapidFire;
+    bool forceGun;
+    int forceGunSpeed = 2;  // index into forcegun::kSpeeds
     int rapidFireRate = 1;  // index into rapidfire::kRates
     int carGunCar, carGunSpeed = 2;  // index into cargun::kCars, cargun::kSpeeds
     int power;   // index into kPower; 0 = normal
@@ -864,6 +866,34 @@ void tick(Ped p, bool on, int car, int speed, bool explode) {
 }
 }  // namespace cargun
 
+// Force gun: each shot (at most every 250 ms) launches what the player aims at away along the aim and a little up.
+// A ped is first knocked over by an invisible, harmless blast (no ragdoll native is known in GTA VI), so it flies
+// limp instead of sliding on its feet.
+namespace forcegun {
+const float kSpeeds[] = {20.f, 40.f, 60.f, 80.f, 120.f};  // launch speed, m/s
+const float kLift = 0.35f;                                // upward share of the launch
+ULONGLONG g_last;
+
+void launch(Entity target, float speed) {
+    Vector3 rot = CAM::GET_GAMEPLAY_CAM_ROT(2);  // radians in GTA VI
+    Vector3 dir = vec(-std::sin(rot.z) * std::cos(rot.x), std::cos(rot.z) * std::cos(rot.x), std::sin(rot.x) + kLift);
+    if (ENTITY::IS_ENTITY_A_PED(target)) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 0.f, FALSE, TRUE, 0.f);
+    ENTITY::SET_ENTITY_VELOCITY(target, vec(dir.x * speed, dir.y * speed, dir.z * speed));
+}
+
+// Every frame while on: on a shot, launches the entity the player is aiming at.
+void tick(Ped p, bool on, int speed) {
+    if (!on || PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) || !cargun::fireHeld(p)) return;
+    ULONGLONG now = GetTickCount64();
+    if (now - g_last < 250) return;
+    Entity target;
+    if (!PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&target)) || !target.valid())
+        return;
+    g_last = now;
+    launch(target, kSpeeds[speed]);
+}
+}  // namespace forcegun
+
 // Rapid fire: while the player fires a gun on foot, the game also shoots extra bullets of the gun in hand (the
 // weapon key GET_CURRENT_PED_WEAPON reports, so any gun's own bullet type) from 2 m in front of the camera along the
 // aim, at the chosen rate; the gun keeps its own fire rate, animation and ammo. Tested in game 2026-12-13 (VODKA).
@@ -1132,6 +1162,7 @@ void tickHeld() {
     cargun::tick(p, S.carGun, S.carGunCar, S.carGunSpeed, S.carGunExplode);
     steadyaim::tick(p, S.noRecoil, S.noSpread);
     rapidfire::tick(p, S.rapidFire, S.rapidFireRate);
+    forcegun::tick(p, S.forceGun, S.forceGunSpeed);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -2100,6 +2131,8 @@ void build() {
         toggle("No spread (game build 1.0.2.1)", &S.noSpread),
         toggle("Rapid fire (extra bullets while firing)", &S.rapidFire),
         choice("Rapid fire: extra bullets per second", &S.rapidFireRate, floats(rapidfire::kRates, "%.0f")),
+        toggle("Force gun (shots launch what you aim at)", &S.forceGun),
+        choice("Force gun: launch speed", &S.forceGunSpeed, floats(forcegun::kSpeeds, "%.0f m/s")),
         toggle("Car gun (on foot, each shot fires a car)", &S.carGun),
         choice("Car gun: car", &S.carGunCar, cargun::carNames()),
         choice("Car gun: speed", &S.carGunSpeed, floats(cargun::kSpeeds, "%.0f m/s")),
@@ -2335,7 +2368,8 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot},
-        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire},
+        {"noRecoil", &S.noRecoil}, {"noSpread", &S.noSpread}, {"rapidFire", &S.rapidFire}, {"forceGun", &S.forceGun},
+        {"forceGunSpeed", nullptr, &S.forceGunSpeed, int(std::size(forcegun::kSpeeds))},
         {"rapidFireRate", nullptr, &S.rapidFireRate, int(std::size(rapidfire::kRates))}, {"carGun", &S.carGun}, {"carGunCar", nullptr, &S.carGunCar, int(std::size(cargun::kCars))},
         {"carGunSpeed", nullptr, &S.carGunSpeed, int(std::size(cargun::kSpeeds))}, {"carGunExplode", &S.carGunExplode}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
