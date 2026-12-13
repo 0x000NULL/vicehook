@@ -436,7 +436,10 @@ options) are decimal, or hex with `0x`.
   `StartFlow` when it ended at once or ran with restart=1. It refuses (and calls `StartFlow`) if a garbage
   collection runs while it builds the target set. It runs only on the story script thread, and is refused when
   the content store is not loaded (the job would stall), while an earlier jump is still watched, and while the
-  controller is busy. Keep the game unpaused while it runs (its ticker most likely skips a paused game).
+  controller is busy. Keep the game unpaused while it runs (its ticker most likely skips a paused game). Back up
+  your saves first and jump from free roam, not during an active mission: jumping triggers real `SARC0015` autosaves
+  of the jumped chapter state, and jumping mid-mission does not cleanly tear down the running mission script
+  (verified live under VODKA 0.6.1, issue #20).
 
 For scripted tests, put console lines in `ViceConsole.run` beside `ViceHook.dll`: they run each time the
 file changes, even with the console closed, and `wait MS` pauses between them. The output goes to

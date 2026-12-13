@@ -4,7 +4,9 @@
 // runs the game's own flow jump (plan a path to target nodes and play it, over many frames). Layouts and offsets are
 // for build 1.0.2.1 only; they come from decoding the script programs (story000_script.rpf) and the VM (notes in
 // gta6-save-editor research/pso: findings/jumpcall.md and jumpruntime.md for the controller). Run in game on
-// 2026-12-02 except "flow jump" and "flow arm": "flow" reports before it acts.
+// 2026-12-02 except "flow arm" ("flow jump" verified live on 2026-12-12 under VODKA 0.6.1, issue #20: jumping
+// triggers real SARC0015 autosaves of the jumped chapter state, and jumping out of an active mission does not
+// cleanly tear down the running mission script, so jump from free roam). "flow" reports before it acts.
 //   flow                    status: program, runner, active node count
 //   flow active [N]         the first N active node ids
 //   flow finished [N]       the first N ids in the flow state's finished dictionary
@@ -20,7 +22,8 @@
 //   flow stop | flow start  StopFlow / StartFlow
 //   flow jump NODE [NODE...] [flags=N] [restart=0|1] [timeout=FRAMES]   StopFlow, then the game's jump to those
 //                           nodes (flags 30, restart 1, timeout 18000 by default); flowTick reports how it ended,
-//                           with what the job waits on every 600 frames while it runs (findings/ticker.md, instance.md)
+//                           with what the job waits on every 600 frames while it runs (findings/ticker.md, instance.md).
+//                           Triggers real autosaves (back up saves first); jump from free roam, not mid-mission.
 #define VICEHOOK_BUILDING
 #include <windows.h>
 #include <intrin.h>
@@ -543,7 +546,7 @@ void startJump(const Flow& f, uint64_t ctl, const std::vector<uint64_t>& ids, ui
     if (!is(set, rec) || q64(set + 24) != cmp || (q64(cmp) & kHeaderMask) != cmpHeader)
         return fail("the set or its comparer changed while it was built (a GC?)");
     say("Jump: set " + hex(set) + " with " + std::to_string(ids.size()) + " ids, flags " + std::to_string(flags) +
-            ", restart " + std::to_string(restart),
+            ", restart " + std::to_string(restart) + " (triggers real autosaves; jump from free roam)",
         true);
     uint64_t task = 0;
     if (!(e = call(f.thread, f.prog, kJump, {ctl, set, flags, kNoToken, restart}, &task)).empty())
@@ -938,7 +941,10 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
                 ids.push_back(v);
             }
             if (bad || ids.empty() || restart > 1 || flags > 0xFFFFFFFF)
-                return out.push_back({"flow jump NODE [NODE...] [flags=30] [restart=0|1] [timeout=18000]", false}), out;
+                return out.push_back({"flow jump NODE [NODE...] [flags=30] [restart=0|1] [timeout=18000]   "
+                                      "(triggers real autosaves: back up saves first; jump from free roam)",
+                                      false}),
+                       out;
             if (g_jump.on) return out.push_back({"a jump is still being watched: wait for its result", false}), out;
             startJump(f, ctl, ids, flags, restart, timeout, out);
         }
