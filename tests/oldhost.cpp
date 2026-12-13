@@ -1,7 +1,8 @@
 // ViceMenu under an older ViceHook.dll or another project's build, without the game: build/Release/oldhost.exe
 // Copies oldhostvh.dll (ViceHook 0.2.0's 19 exports) to %TEMP%\vh-oldhost\ViceHook.dll with ViceMenu.asi beside it,
-// loads both, and checks that ViceMenu loads and logs what that DLL lacks. Then the same with oldhostvh_nolog.dll,
-// which lacks logLine as well, so it isn't ViceHook at all: ViceMenu's load fails, and it calls nothing in it.
+// loads both, and checks that ViceMenu loads, logs what that DLL lacks, and runs the notice instead of the menu: a toast
+// at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so it isn't
+// ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Last, with no ViceHook.dll at all.
 #include <windows.h>
 
 #include <cstdio>
@@ -16,7 +17,8 @@ void expect(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 
-// What the stand-in wrote to its ViceHook.log: logLine's lines, and the name of each (un)registration.
+// A file's lines. In the stand-in's ViceHook.log: logLine's lines, "toast: " and each toast, and the name of each
+// (un)registration.
 std::vector<std::string> logLines(const std::wstring& file) {
     std::vector<std::string> lines;
     std::ifstream in(file.c_str());
@@ -44,13 +46,19 @@ int main() {
     built.resize(built.find_last_of(L'\\') + 1);
     GetTempPathW(MAX_PATH, tmp);
     const std::wstring dir = std::wstring(tmp) + L"vh-oldhost", host = dir + L"\\ViceHook.dll",
-                       menu = dir + L"\\ViceMenu.asi", log = dir + L"\\ViceHook.log";
+                       menu = dir + L"\\ViceMenu.asi", log = dir + L"\\ViceHook.log", ini = dir + L"\\ViceMenu.ini";
     const DWORD asPlugin = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;  // as ViceHook loads one
     CreateDirectoryW(dir.c_str(), nullptr);
     DeleteFileW(log.c_str());
     expect(CopyFileW((built + L"oldhostvh.dll").c_str(), host.c_str(), FALSE) &&
                CopyFileW((built + L"ViceMenu.asi").c_str(), menu.c_str(), FALSE),
            "ViceHook 0.2.0's stand-in placed as ViceHook.dll, ViceMenu.asi beside it");
+    // English, whatever this PC's language, and F6 opens the menu instead of F4.
+    const std::vector<std::string> iniLines = {"[menu]", "language=en", "[keys]", "open=F6"};
+    {
+        std::ofstream out(ini.c_str());
+        for (auto& l : iniLines) out << l << "\n";
+    }
 
     // ViceHook.dll is loaded first, as in game: ViceMenu binds to the one already loaded. Without it, ViceMenu would
     // load the real one beside this exe, so it isn't tried then.
@@ -68,15 +76,39 @@ int main() {
            "it lists what that DLL lacks, and nothing it has");
     expect(lacks.find("a mod's installer may have replaced it") != std::string::npos, "it says what may have happened");
     expect(has(lines, "scriptRegister") && has(lines, "keyboardHandlerRegister"),
-           "ViceMenu registers its script (the notice) and its keyboard handler");
+           "ViceMenu registers a script and its keyboard handler");
+
+    // The script runs as ViceHook runs one, up to each scriptWait, with keys pressed in between. It must be the notice:
+    // the menu would call the exports this DLL lacks.
+    auto run = [&] { if (m) reinterpret_cast<void (*)()>(GetProcAddress(vh, "oldhostRun"))(); };
+    auto key = [&](DWORD vk) { if (m) reinterpret_cast<void (*)(DWORD)>(GetProcAddress(vh, "oldhostKey"))(vk); };
+    const std::string notice = "ViceHook 0.2.0 is too old for this ViceMenu, or is another project's build: get "
+                               "ViceHook from github.com/0x000NULL/vicehook/releases";
+    auto toasts = [&] {
+        std::vector<std::string> t;
+        for (auto& l : logLines(log))
+            if (l.rfind("toast: ", 0) == 0) t.push_back(l.substr(7));
+        return t;
+    };
+    run();
+    expect(toasts() == std::vector<std::string>{notice} && has(logLines(log), "ViceMenu: " + notice),
+           "its script is the notice: one toast at start, and the same line in the log");
+    run();
+    key(VK_F4);
+    run();
+    expect(toasts().size() == 1, "nothing more on a run without a key, nor on F4, no longer its open key");
+    key(VK_F6);
+    run();
+    expect(toasts() == std::vector<std::string>(2, notice), "its open key from ViceMenu.ini (F6) shows it again");
     if (m) FreeLibrary(m);
     lines = logLines(log);
     expect(has(lines, "scriptUnregister") && has(lines, "keyboardHandlerUnregister"), "unloaded, it unregisters both");
+    expect(logLines(ini) == iniLines, "ViceMenu.ini is left as it was");
     FreeLibrary(vh);
     FreeLibrary(vh);  // the delay-load helper's own reference, which stays after ViceMenu is gone
     expect(!GetModuleHandleW(L"ViceHook.dll"), "the stand-in is unloaded");
 
-    // Without logLine (or scriptRegister) it isn't ViceHook at all, such as another project's VIceHook.dll: the load
+    // Without logLine (or scriptRegister) it isn't ViceHook at all, such as another project's ViceHook.dll: the load
     // fails, and ViceMenu calls nothing in it, also when Windows sends DLL_PROCESS_DETACH after the failed attach.
     DeleteFileW(log.c_str());
     expect(CopyFileW((built + L"oldhostvh_nolog.dll").c_str(), host.c_str(), FALSE) != 0,
@@ -90,9 +122,21 @@ int main() {
     FreeLibrary(vh);
     FreeLibrary(vh);  // as above
 
+    // No ViceHook.dll at all, as when an ASI loader loads ViceMenu alone: the delay-load helper raises inside DllMain,
+    // and the load fails without a crash. (The case above checks that DLL_PROCESS_DETACH calls nothing: an exception
+    // raised there doesn't show here.) The helper searches the default directories, which would find the real
+    // ViceHook.dll beside this exe, so they become System32 alone. That is process-wide: this case comes last.
     DeleteFileW(host.c_str());
+    SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_SYSTEM32);
+    m = LoadLibraryExW(menu.c_str(), nullptr, asPlugin);
+    err = GetLastError();
+    expect(!m && err == ERROR_DLL_INIT_FAILED && !GetModuleHandleW(L"ViceHook.dll"),
+           "with no ViceHook.dll at all, ViceMenu does not load, and nothing crashes");
+    if (m) FreeLibrary(m);
+
     DeleteFileW(menu.c_str());
     DeleteFileW(log.c_str());
+    DeleteFileW(ini.c_str());
     RemoveDirectoryW(dir.c_str());
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

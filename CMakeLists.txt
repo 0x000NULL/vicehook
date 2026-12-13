@@ -117,7 +117,8 @@ target_link_libraries(luatest PRIVATE lua54)
 target_compile_options(luatest PRIVATE /W4 /utf-8)
 target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)
 
-# ViceMenu under ViceHook 0.2.0's 19 exports, and under a DLL that isn't ViceHook: build/Release/oldhost.exe
+# ViceMenu under ViceHook 0.2.0's 19 exports (plus two test hooks, to run its script and press keys), under a DLL
+# that isn't ViceHook, and with no ViceHook.dll: build/Release/oldhost.exe
 # The stand-ins are not named ViceHook here (a second ViceHook.lib in build/Release would replace the real one):
 # oldhost.exe copies each in as ViceHook.dll. oldhostvh_nolog lacks logLine as well.
 add_library(oldhostvh SHARED tests/oldhostvh.cpp)
