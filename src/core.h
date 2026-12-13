@@ -33,6 +33,7 @@ bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
 void requestReload();              // plugins reload at the end of this tick
+std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key as ViceHook.ini names it: "`", "Insert", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes
 // The game builds ViceHook knows (core.cpp kBuilds).

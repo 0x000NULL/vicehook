@@ -202,3 +202,7 @@ VH_API void requestPluginReload();
 // ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch. Any thread. Since
 // ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API void setPerfLog(BOOL on);
+// TRUE while the game is in front (a window of its process is the foreground window): keys and pad buttons reach
+// keyboardHandler only then. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones). Kerosene's ViceHook
+// build also says TRUE while the game is in plain view behind another program; that comes with its overlay changes.
+VH_API BOOL gameInView();

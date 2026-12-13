@@ -260,6 +260,53 @@ void inputTests() {
     expect(game(VK_UP), "a block on another key leaves Up to the game");
 }
 
+// ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),
+// read as start() reads it, from a folder of its own; then what setHookKey writes, read back.
+void hookIniTests() {
+    bool names = true;
+    for (int vk = 1; vk < 255; vk++)
+        if (keyFromText(keyText(vk)) != vk) names = false, printf("  vk 0x%02X -> %s\n", vk, keyText(vk).c_str());
+    expect(names, "ViceHook.ini: every key's name reads back as that key");
+    expect(keyFromText(" insert\r") == VK_INSERT && keyFromText("PAGE DOWN") == VK_NEXT && keyFromText("num 5") == VK_NUMPAD5 &&
+               keyFromText("0x2D") == VK_INSERT && keyFromText("0") == '0' && keyFromText("none") == 0 &&
+               keyFromText("Off") == 0 && keyFromText("") == 0 && keyFromText("banana") == -1 && keyFromText("0x1FF") == -1,
+           "ViceHook.ini: key names in any case, 0xNN, none or off; anything else is not a key");
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    g_dir = std::wstring(tmp) + L"vh-initest";
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    auto start = [](const std::string& text) {  // the file, then a start with the defaults reading it
+        if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
+        g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
+        loadHookKeys();
+        loadDebug();
+    };
+    start("[keys]\r\nconsole_key=F12\r\nreload_key=Page Down\r\n[debug]\r\nperf_log=1\r\n");
+    expect(getHookKey(VH_KEY_CONSOLE) == VK_F12 && getHookKey(VH_KEY_RELOAD) == VK_NEXT && g_perfLog && getHookKey(2) == -1,
+           "ViceHook.ini: both keys and perf_log read");
+    start("[keys]\r\nconsole_key=banana\r\nreload_key=`\r\n");
+    expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_3 && getHookKey(VH_KEY_RELOAD) == 0 && !g_perfLog,
+           "ViceHook.ini: a key it doesn't know keeps the default, and a key both name stays the console's");
+    start("");
+    expect(setHookKey(VH_KEY_RELOAD, '0') && !setHookKey(VH_KEY_CONSOLE, '0') && !setHookKey(VH_KEY_RELOAD, VK_LBUTTON) &&
+               !setHookKey(VH_KEY_RELOAD, VK_GAMEPAD_A) && !setHookKey(2, VK_F5) && setHookKey(VH_KEY_CONSOLE, 0),
+           "setHookKey: a keyboard key or none; not a mouse or pad button, nor the other one's key");
+    std::string text;
+    if (FILE* f = _wfopen(hookIniPath().c_str(), L"rb")) {
+        char b[256];
+        text.assign(b, fread(b, 1, sizeof(b), f));
+        fclose(f);
+    }
+    bool wrote = text.find("reload_key=0\r\n") != std::string::npos && text.find("console_key=none\r\n") != std::string::npos;
+    if (!wrote) printf("  ViceHook.ini holds: %s\n", text.c_str());
+    start(text);
+    expect(wrote && getHookKey(VH_KEY_RELOAD) == '0' && getHookKey(VH_KEY_CONSOLE) == 0,
+           "setHookKey: written to ViceHook.ini as reload_key=0, console_key=none, and read back at the next start");
+    DeleteFileW(hookIniPath().c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
+}
+
 }  // namespace
 
 void buildTests() {
@@ -378,6 +425,7 @@ void twoCopiesTests() {
 
 int wmain(int argc, wchar_t** argv) {
     buildTests();
+    hookIniTests();
     parserTests();
     tracerTests();
     saveHoldTests();

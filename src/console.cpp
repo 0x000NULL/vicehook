@@ -1,4 +1,4 @@
-// The in-game native console. ` (the key left of 1) opens it; type a native's
+// The in-game native console. ` (the key left of 1, or ViceHook.ini's console_key) opens it; type a native's
 // name and its arguments and the result shows. Every line and result also goes
 // to ViceConsole.log, so trying out unnamed natives leaves a record to name
 // them from. Keys don't reach the game or plugins while it is open.
@@ -477,6 +477,7 @@ void spawn(const std::vector<std::string>& t) {
 }
 
 void help() {
+    const std::string reload = "reload                reload the plugins (reload key: " + hookKeyText(VH_KEY_RELOAD) + ")";
     for (const char* s : {
              "NAME args...      call a native, e.g. SET_CLOCK_TIME 12 0 0  or  GET_ENTITY_COORDS me false",
              "   args: numbers, true/false, \"text\" (its hash), me, veh, here (your position), x y z for a",
@@ -500,7 +501,7 @@ void help() {
              "   status, StopFlow / StartFlow, the game's flow jump (its outcome shows when it ends, frames later)",
              "trace count [seconds] count calls to every native (default 10 s); trace: status; untrace: stop",
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
-             "reload                reload the plugins (also the Insert key)",
+             reload.c_str(),
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
@@ -644,8 +645,9 @@ void draw() {
     drawRect(0, 0, 1, kH, 0x0B0E14F0);
     drawRect(0, kH, 1, 0.003f, kAccent);
     drawText("VICEHOOK CONSOLE", 0.01f, 0.008f, 0.016f, kAccent, 0);
-    drawText("help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   ` or Esc closes",
-             0.99f, 0.008f, 0.014f, kDim, 2);
+    const std::string keys = "help lists the commands   Tab completes   Up/Down history   PgUp/PgDn scroll   " +
+                             hookKeyText(VH_KEY_CONSOLE) + " or Esc closes";
+    drawText(keys.c_str(), 0.99f, 0.008f, 0.014f, kDim, 2);
     int rows = static_cast<int>((kH - 0.085f) / kLine);
     int last = static_cast<int>(g_lines.size()) - g_scroll;
     int first = std::max(0, last - rows);

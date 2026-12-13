@@ -104,7 +104,8 @@ ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键�
 其他按键仍会传给游戏。菜单关闭后，游戏会重新收到所有按键（菜单关闭时仍按住的键，在你松开之前不会传给游戏）。在
 搜索页面上，字母和数字会输入到搜索框中（不会传给游戏）。
 
-NumLock 关闭时，小键盘发送的是方向键（小键盘 0 发送 Insert，即 ViceHook 的插件重载），因此当 NumLock 关闭且某个
+NumLock 关闭时，小键盘发送的是方向键（小键盘 0 发送 Insert，即 ViceHook 的插件重载，除非
+[`ViceHook.ini`](#vicehookini) 改了它），因此当 NumLock 关闭且某个
 小键盘键是菜单键时，菜单会显示提醒：请打开 NumLock，或使用方向键、Enter 和 Backspace。菜单打开时，手柄的十字键、
 A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput 读取的 Xbox 手柄有效，在 larp 下对 larp 通过 SDL 3
 读取的每个手柄也有效，但在 VIctory 下对 PlayStation 或其他 HID 手柄无效。
@@ -124,7 +125,8 @@ F13。选中该项，按 **小键盘 /**（或 **Home**），再按要用的键�
 拒绝。菜单打开时快捷键不生效（这些键会传给游戏）；菜单关闭时游戏和层也会收到该键，所以请选择没有被占用的键：Page Up、
 Page Down，或键盘上有的 F13 到 F24。已被占用的键：VIctory 的 F1–F3 和 F7–F9；larp 和 VODKA 的 F5–F10（larp 的 F10
 是它的 Controls 菜单）；darner 的 F1；ViceMenu 的 F4（打开菜单；菜单打开时还有小键盘键、方向键、Enter、Backspace、Home 和 End）；
-Garage 的 F11；两个模板的 F12；Insert 重载插件。
+Garage 的 F11；两个模板的 F12；ViceHook 的 Insert 重载插件，它的 `` ` `` 打开控制台（除非
+[`ViceHook.ini`](#vicehookini) 改了它们）。
 **按键 → 快捷键** 列出所有快捷键；选择一项即可移除。车库中的条目和当前提供的任务不能设置快捷键，因为这些页面会
 随使用而变化。
 
@@ -328,7 +330,7 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 
 ## 原生函数控制台
 
-在游戏中按 **`**（1 左边的键）。输入原生函数的名称和参数；结果显示在下方，每次调用及其结果也会写入
+在游戏中按 **`**（1 左边的键，除非 [`ViceHook.ini`](#vicehookini) 改了它）。输入原生函数的名称和参数；结果显示在下方，每次调用及其结果也会写入
 `ViceConsole.log`。这样就留下了一份记录，可以用来为仍未命名的 4,700 个原生函数命名。控制台打开时，按键不会
 传给游戏或插件。
 
@@ -360,6 +362,26 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 用于脚本化测试时，把控制台命令写进 `ViceHook.dll` 旁边的 `ViceConsole.run`：每次文件改变时它们都会运行，即使控制台
 是关闭的；`wait MS` 在命令之间暂停。输出写入 `ViceConsole.log`。
 
+## ViceHook.ini
+
+`ViceHook.dll` 旁边的 `ViceHook.ini`（可选，自 0.9.1 起）可以更改 ViceHook 自己的两个按键，并打开它的耗时日志：
+
+```ini
+[keys]
+console_key=`
+reload_key=Insert
+[debug]
+perf_log=1
+```
+
+`console_key` 打开原生函数控制台，`reload_key` 重新加载插件。上面的按键就是默认值，没有该文件或该行时使用默认值。
+按键写成名称，例如 `` ` ``、`Insert`、`Home`、`Page Up`、`F12`、`K`、`5`、`Num 5` 或 `Num *`，或写成虚拟键码（如
+`0x2D`），写 `none` 表示不用按键；不能是鼠标键或手柄按键。ViceHook 不认识的按键保持默认值（`ViceHook.log` 会说明），
+两行写了同一个键时它归控制台。只有以 `;` 开头的整行才是注释。`perf_log=1` 每 10 秒把游戏线程的耗时写入
+`ViceHook.log`：按键和手柄、插件、帧末。ViceHook 在启动时读取该文件。插件也可以在游戏运行时更改按键（`setHookKey`；
+Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 OptiScaler 的覆盖层也用 Insert），新按键会写入该
+文件。Kerosene 自己的 ViceHook 构建读取同一个文件，因此在那里设置的按键会保留。
+
 ## 开发者部分（摘要）
 
 以下几节面向插件作者和研究者，这里只做摘要，详细内容请看英文版：
@@ -367,7 +389,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 - [Native call tracer](README.md#native-call-tracer)：在控制台中用 `trace NAME`、`trace count 10`、`trace find V1 V2 ...`
   把游戏脚本自身的原生函数调用（含参数和结果）记录到 `ViceTrace.log`，`untrace` 停止。这是弄清一个未命名原生函数
   作用的最快方法。
-- [Hot reload](README.md#hot-reload)：**Insert**（或控制台中的 `reload`）卸载并重新加载所有插件。插件从
+- [Hot reload](README.md#hot-reload)：**Insert**（除非 [`ViceHook.ini`](#vicehookini) 改了它）或控制台中的 `reload` 卸载并重新加载所有插件。插件从
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。插件也可以用
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
@@ -384,7 +406,10 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   查看自动存档是否已排队或正在写入，自 0.9.1 起；ViceMenu 在使用更换模型期间会占用存档等待，此时不要调用）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
   只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
   `getHookBuild`（本构建的版本和提交，例如 `0.9.1 release 1a2b3c4`：`release` 表示由 `tools/release.ps1` 构建，其他构建为
-  `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起）。该节还说明了
+  `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
+  `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
+  `pluginsReload`）、`setPerfLog`（每 10 秒把游戏线程的耗时写入 `ViceHook.log`）和 `gameInView`（游戏在前台时为
+  TRUE），均自 0.9.1 起。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。

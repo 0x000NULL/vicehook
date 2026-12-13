@@ -308,13 +308,13 @@ std::string keyText(int vk) {
     snprintf(b, sizeof(b), "0x%02X", vk);
     return b;
 }
-// "Insert", "F12", "none" (or off, or 0), "0x2D"; -1 if it isn't a key.
+// "Insert", "F12", "none" (or off), "0x2D"; -1 if it isn't a key. "0" is the 0 key, as keyText writes it.
 int keyFromText(std::string t) {
     while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\r')) t.pop_back();
     while (!t.empty() && (t.front() == ' ' || t.front() == '\t')) t.erase(0, 1);
     std::string low = t;
     for (char& c : low) c = char(tolower(static_cast<unsigned char>(c)));
-    if (low.empty() || low == "none" || low == "off" || low == "0") return 0;
+    if (low.empty() || low == "none" || low == "off") return 0;
     if (low.size() > 2 && low[0] == '0' && low[1] == 'x') {
         const long v = strtol(low.c_str(), nullptr, 16);
         return v > 0 && v < 255 ? int(v) : -1;
@@ -999,7 +999,8 @@ DWORD WINAPI start(void*) {
     AddDllDirectory(g_dir.c_str());
     loadPlugins();
     warnOtherHooks();
-    vhLog("ready: ` opens the console, Insert reloads the plugins");
+    vhLog("ready: console key %s, plugin reload key %s (ViceHook.ini [keys] console_key, reload_key)",
+          keyText(g_hookKeys[VH_KEY_CONSOLE]).c_str(), keyText(g_hookKeys[VH_KEY_RELOAD]).c_str());
     return 0;
 }
 
@@ -1137,6 +1138,12 @@ VH_API void requestPluginReload() {
     vhLog("plugin reload asked for by a plugin");
     requestReload();
 }
+
+// The game in front, when keys and pad buttons reach keyboard handlers. Kerosene's ViceHook build also counts the game
+// in plain view behind another program; that comes with its overlay changes, which this tree doesn't have.
+VH_API BOOL gameInView() { return gameHasFocus() ? TRUE : FALSE; }
+
+std::string hookKeyText(int which) { return keyText(getHookKey(which)); }
 
 VH_API uint32_t getGameVersion() { return g_build; }
 

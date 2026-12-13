@@ -113,7 +113,8 @@ arrows, Enter, Backspace, End and Home are kept from the game, every other key s
 closed the game gets them all again (a key held while the menu closes is kept from the game until you let go). On the
 Search page, letters and digits type into the search field (and don't reach the game).
 
-With NumLock off the numpad sends the arrow keys (and Num 0 sends Insert, ViceHook's plugin reload), so the menu
+With NumLock off the numpad sends the arrow keys (and Num 0 sends Insert, ViceHook's plugin reload unless
+[`ViceHook.ini`](#vicehookini) moves it), so the menu
 shows a reminder while NumLock is off and a numpad key is a menu key: turn NumLock on, or use the arrows, Enter and
 Backspace. While the menu is open, the pad's d-pad, A and B don't reach the game (the sticks still do). That works
 for Xbox pads, which VIctory reads through XInput, and under larp for every pad larp reads through SDL 3, but not for
@@ -137,7 +138,8 @@ notice) or runs the action, exactly as selecting it would. Keys that are already
 are refused. While the menu is open, hotkeys wait (their keys go to the game); while it is closed the game and your
 layer also get the key, so pick a key nothing else uses. Taken already: VIctory's F1 to F3 and F7 to F9, larp's and
 VODKA's F5 to F10 (larp's F10 opens its Controls menu), darner's F1, ViceMenu's F4, the Garage mod's F11 and the
-templates' F12; Insert reloads plugins. Free: Page Up, Page Down, and F13 to F24 on keyboards that have them.
+templates' F12; ViceHook's Insert reloads plugins and its `` ` `` opens the console (unless
+[`ViceHook.ini`](#vicehookini) moves them). Free: Page Up, Page Down, and F13 to F24 on keyboards that have them.
 **Keys → Hotkeys** lists them; select one to remove it.
 The garage's entries and the missions on offer can't have one, as those pages change as you use them.
 
@@ -351,10 +353,10 @@ lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game
 
 ## Native console
 
-Press **`** (the key left of 1) in game. Type a native's name and its arguments; the result shows
-below, and every call and result also goes to `ViceConsole.log`. That leaves a record you can use to
-name the 4,700 natives that are still unnamed. While the console is open, keys don't reach the game
-or plugins.
+Press **`** (the key left of 1, unless [`ViceHook.ini`](#vicehookini) moves it) in game. Type a native's name and its
+arguments; the result shows below, and every call and result also goes to `ViceConsole.log`. That leaves a record you
+can use to name the 4,700 natives that are still unnamed. While the console is open, keys don't reach the game or
+plugins.
 
 ```
 SET_CLOCK_TIME 12 0 0
@@ -493,12 +495,34 @@ they have (paint, rims, neon, body and trim, read from the game), a favourite on
 
 ## Hot reload
 
-**Insert** (or `reload` in the console) unloads every plugin and loads them again. Plugins load from
-copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods folder while the
-game runs, then press Insert. `GetModuleFileName` still gives a plugin its path in the mods folder.
-A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
+**Insert** (unless [`ViceHook.ini`](#vicehookini) moves it), or `reload` in the console, unloads every plugin and
+loads them again. Plugins load from copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods
+folder while the game runs, then press the reload key. `GetModuleFileName` still gives a plugin its path in the mods
+folder. A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
 A plugin can ask for the same reload with `pluginsReload()` (a mod manager that switched a plugin on or off), and
 list the plugins of the last load, with the ones that failed and why, through `getPluginCount()` and `getPluginInfo()`.
+
+## ViceHook.ini
+
+`ViceHook.ini` beside `ViceHook.dll` (optional; since 0.9.1) moves ViceHook's own two keys and turns on its timings:
+
+```ini
+[keys]
+console_key=`
+reload_key=Insert
+[debug]
+perf_log=1
+```
+
+`console_key` opens the native console and `reload_key` reloads the plugins. The keys above are the defaults, which
+hold without the file or the line. A key is a name such as `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `K`, `5`,
+`Num 5` or `Num *`, a virtual-key code such as `0x2D`, or `none` for no key; not a mouse or pad button. A key ViceHook
+doesn't know keeps the default (`ViceHook.log` says so), and a key named on both lines stays the console's. A comment
+is a whole line starting with `;`. `perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s: keys
+and pads, plugins, and the end of the frame. ViceHook reads the file at start. A plugin can move a key while the game
+runs (`setHookKey`; Kerosene's Settings > Hotkeys > Reload Plugins does, as OptiScaler's overlay is on Insert too),
+and the new key is written into the file. Kerosene's own ViceHook build reads the same file, so keys set there carry
+over.
 
 ## Writing plugins
 
@@ -559,6 +583,10 @@ Build it as a DLL named `*.asi`, x64, linked against `ViceHook.lib`.
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 | `getHookBuild(buf, n)` | this build: `0.9.1 release 1a2b3c4` when `tools/release.ps1` built it (any other build says `dev`), with the commit it was built from; only the SHA-256 on the release page proves a file official; since 0.9.1 |
+| `getHookKey(which)`, `setHookKey(which, vk)` | ViceHook's own keys, `VH_KEY_CONSOLE` (`` ` ``) and `VH_KEY_RELOAD` (Insert): the virtual-key code (0: none; -1 for another `which`), and move one (0: no key; not a mouse or pad button, nor the other one's key), written into [`ViceHook.ini`](#vicehookini); `setHookKey` from the script thread; since 0.9.1 |
+| `requestPluginReload()` | the same as `pluginsReload()`, under the name Kerosene's ViceHook build gave it; since 0.9.1 |
+| `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
+| `gameInView()` | TRUE while the game is in front (keys and pad buttons reach keyboard handlers only then); since 0.9.1 |
 
 ### How the GTA VI script VM differs from GTA V
 
