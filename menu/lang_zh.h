@@ -48,6 +48,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Run speed", "奔跑速度"},
     {"Freeze in place", "原地冻结"},
     {"Super jump", "超级跳跃"},
+    {"Walk on water (on foot)", "水上行走（步行时）"},
     {"Launch up", "向上弹射"},
     {"Bring the other character here", "把另一位主角带到身边"},
     {"Brought the other character", "已带来另一位主角"},

@@ -178,6 +178,7 @@ struct {
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
+    bool walkOnWater;
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
@@ -727,6 +728,124 @@ void tickAimedShots(Ped p) {
     if (S.explosiveAmmo) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
 }
 
+// Walk on water: nine invisible 5 x 5 m level-design blocks (prop_am_code_block_5x5) lie in a 3 x 3 grid around the
+// player at the calm water level. Only blocks the player is not on are moved: moving the one underfoot made the game
+// take it for ground moving at ~90 m/s and threw the player forward (tested 2026-12-12, VODKA).
+namespace water {
+const uint64_t kBlock = 0x14FA14D4021F0FF4ull;
+const float kCell = 4.5f;           // a bit under 5 m, so neighbouring blocks overlap
+const float kPedAboveFeet = 1.0f;   // a ped's position is about 1 m above its feet
+const float kParkedBelow = 50.f;    // where the blocks wait while the player is not on water
+struct Block { Entity e; int cx = 0, cy = 0; bool placed = false; };
+Block g_blocks[9];
+float g_top = 0.5f;                 // a block's top above its origin: GET_MODEL_DIMENSIONS reads 0, so it is
+bool g_topMeasured;                 // measured once while standing still on one (0.48-0.56 seen)
+float g_level;                      // the calm water level the grid lies at
+bool g_on;
+ULONGLONG g_retryAt;
+
+// The water height without waves; the native writes a float through its pointer (checked live 2026-12-12).
+bool calmWater(Vector3 at, float* h) {
+    uint64_t buf[2] = {};
+    BOOL found = WATER::GET_WATER_HEIGHT_NO_WAVES(at, reinterpret_cast<Any>(buf));
+    *h = *reinterpret_cast<float*>(buf);
+    return found != FALSE;
+}
+int cellOf(float c) { return static_cast<int>(std::floor(c / kCell + 0.5f)); }
+bool exists(const Block& b) { return b.e.valid() && ENTITY::DOES_ENTITY_EXIST(b.e); }
+void moveTo(Block& b, float x, float y, float z) { ENTITY::SET_ENTITY_COORDS_NO_OFFSET(b.e, vec(x, y, z), FALSE, FALSE, FALSE, 0.f); }
+void putInCell(Block& b, int cx, int cy) {
+    b.cx = cx, b.cy = cy, b.placed = true;
+    moveTo(b, cx * kCell, cy * kCell, g_level - g_top);
+}
+
+// One missing block per frame (each spawn is a game task); after a refusal, again in 30 s.
+void spawnMissing(Vector3 at) {
+    for (Block& b : g_blocks) {
+        if (exists(b)) continue;
+        if (GetTickCount64() < g_retryAt) return;
+        b = Block{};
+        if (!spawnObject(kBlock, vec(at.x, at.y, at.z - kParkedBelow), &b.e)) {
+            logLine("walk on water: the game refused a block; trying again in 30 s");
+            b = Block{};
+            g_retryAt = GetTickCount64() + 30000;
+            return;
+        }
+        ENTITY::FREEZE_ENTITY_POSITION(b.e, TRUE);
+        ENTITY::SET_ENTITY_VISIBLE(b.e, FALSE);
+        return;
+    }
+}
+
+// Fills each empty cell around the player with a block from out of range (never the one underfoot).
+void coverAround(int px, int py) {
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++) {
+            int cx = px + dx, cy = py + dy;
+            bool covered = false;
+            for (Block& b : g_blocks) covered |= b.placed && b.cx == cx && b.cy == cy;
+            if (covered) continue;
+            for (Block& b : g_blocks)
+                if (exists(b) && !(b.placed && std::abs(b.cx - px) <= 1 && std::abs(b.cy - py) <= 1)) {
+                    putInCell(b, cx, cy);
+                    break;
+                }
+        }
+}
+
+void placeAgain() {
+    for (Block& b : g_blocks)
+        if (b.placed && exists(b)) putInCell(b, b.cx, b.cy);
+}
+
+void park(Vector3 at) {
+    for (Block& b : g_blocks)
+        if (exists(b)) { b.placed = false; moveTo(b, at.x, at.y, at.z - kParkedBelow); }
+}
+
+// The block's real top, from the feet the first time the player stands still on one: measured mid-step or
+// mid-jump it read 0.12 to 1.56 m.
+void measureTop(Ped p, Vector3 at) {
+    if (g_topMeasured || PED::IS_PED_SWIMMING(p) || PED::IS_PED_FALLING(p) || PED::IS_PED_JUMPING(p) ||
+        ENTITY::IS_ENTITY_IN_WATER(p) || ENTITY::GET_ENTITY_SPEED(p) > 0.5f)
+        return;
+    bool onBlock = false;
+    for (Block& b : g_blocks) onBlock |= b.placed && exists(b) && ENTITY::IS_ENTITY_TOUCHING_ENTITY(p, b.e);
+    float top = at.z - kPedAboveFeet - (g_level - g_top);
+    if (!onBlock || top < 0.2f || top > 1.0f) return;
+    g_top = top;
+    g_topMeasured = true;
+    placeAgain();
+}
+
+// Back onto the surface after going through it. Standing on the blocks already reads 0.3 m under the water, so only
+// feet 0.8 m under count (0.3 lifted the player every frame).
+void liftOut(Ped p, Vector3 at) {
+    bool sunk = ENTITY::IS_ENTITY_IN_WATER(p) && at.z - kPedAboveFeet < g_level - 0.8f;
+    if (PED::IS_PED_SWIMMING(p) || sunk)
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(at.x, at.y, g_level + kPedAboveFeet + 0.05f), FALSE, FALSE, FALSE, 0.f);
+}
+
+// Every frame; with on false it only parks the blocks.
+void tick(Ped p, bool on) {
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    float h = 0.f;
+    bool over = on && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) && calmWater(at, &h) &&
+                at.z > h - 2.f && at.z < h + 3.f;  // from 2 m under the surface to 3 m over it (room for jumps)
+    if (!over) {
+        if (g_on) park(at);  // out of the way of boats and swimmers
+        g_on = false;
+        return;
+    }
+    if (!g_on || std::fabs(h - g_level) > 0.5f) { g_level = h; placeAgain(); }
+    g_on = true;
+    spawnMissing(at);
+    coverAround(cellOf(at.x), cellOf(at.y));
+    measureTop(p, at);
+    liftOut(p, at);
+}
+}  // namespace water
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -750,6 +869,7 @@ void tickHeld() {
     }
     if (S.fleePeds) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(p);
     if (S.superJump) tickSuperJump(p);
+    water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
     if (S.power) {
         Vehicle v = myVehicle();
@@ -1731,6 +1851,7 @@ void build() {
         choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
         toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
         toggle("Super jump", &S.superJump),
+        toggle("Walk on water (on foot)", &S.walkOnWater),
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
         link("Change model", g_modelShelf = modelPage()),
@@ -1974,7 +2095,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"god", &S.god}, {"neverWanted", &S.neverWanted}, {"policeIgnore", &S.policeIgnore},
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
-        {"superJump", &S.superJump}, {"wanted", nullptr, &S.wanted, 6},
+        {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
