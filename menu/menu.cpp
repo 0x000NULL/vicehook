@@ -1390,15 +1390,22 @@ void buildHotkeys() {
     for (auto& it : p.items) it.id.clear();
 }
 
+// ViceHook's build, "0.9.1 release 1a2b3c4": About, Copy for bug report and the self-test's last line.
+std::string hookBuild() {
+    char b[128] = "";
+    getHookBuild(b, sizeof(b));
+    return b;
+}
+
 // For the About page and a bug report: English, so a report reads the same whatever the menu's language.
 std::vector<std::string> aboutLines() {
-    uint32_t v = getHookVersion(), game = getGameVersion();
+    uint32_t game = getGameVersion();
     char layer[512] = "", log[1024] = "", pats[256] = "", build[128] = "";
     getLayerName(layer, sizeof(layer));
     getGameBuildName(build, sizeof(build));
     getLogPath(log, sizeof(log));
     getPatterns(pats, sizeof(pats));
-    return {en("ViceHook %d.%d.%d", v >> 16, (v >> 8) & 0xFF, v & 0xFF),
+    return {"ViceHook " + hookBuild(),
             en("Game build: %u (%s)", game, build[0] ? build : game ? "a build ViceHook does not know" : "no game found"),
             std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
             std::string("Log: ") + log};
@@ -2486,12 +2493,11 @@ void check(const char* what, bool ok, const char* detail) {
 }
 // The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
 void selftestDone(const char* part = "") {
-    uint32_t v = getHookVersion();
     char layer[512] = "", build[128] = "", b[1024];
     getLayerName(layer, sizeof(layer));
     getGameBuildName(build, sizeof(build));
-    snprintf(b, sizeof(b), "selftest: done%s%s: %d PASS, %d FAIL; ViceHook %d.%d.%d; game build %u (%s); layer %s",
-             *part ? " " : "", part, g_stPass, g_stFail, v >> 16, (v >> 8) & 0xFF, v & 0xFF, getGameVersion(),
+    snprintf(b, sizeof(b), "selftest: done%s%s: %d PASS, %d FAIL; ViceHook %s; game build %u (%s); layer %s",
+             *part ? " " : "", part, g_stPass, g_stFail, hookBuild().c_str(), getGameVersion(),
              build[0] ? build : "unknown", layer);
     logLine(b);
 }
@@ -3307,7 +3313,8 @@ void selftest() {
         logLine(("selftest: clipboard after Copy for bug report: " + copied).c_str());
         snprintf(d, sizeof(d), "selected %d, %zu chars, starts \"%.20s\"", onCopy, copied.size(), copied.c_str());
         check("about: Copy for bug report puts the lines on the clipboard",
-              onCopy && copied.rfind("ViceHook 0.9.0 / Game build: ", 0) == 0 && copied.find("Natives bound: ") != std::string::npos &&
+              onCopy && copied.rfind("ViceHook " + hookBuild() + " / Game build: ", 0) == 0 &&
+                  copied.find("Natives bound: ") != std::string::npos &&
                   copied.find("Log: ") != std::string::npos,
               d);
         // About.

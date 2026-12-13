@@ -22,7 +22,7 @@ body:
     attributes:
       label: The self-test's last line
       description: The `selftest: done` line from ViceHook.log, whole.
-      placeholder: "selftest: done: <n> PASS, 0 FAIL; ViceHook 0.9.1; game build 1794606036 (Xbox Series 1.0.2.1); layer ..."
+      placeholder: "selftest: done: <n> PASS, 0 FAIL; ViceHook 0.9.1 release 1a2b3c4; game build 1794606036 (Xbox Series 1.0.2.1); layer ..."
     validations:
       required: true
   - type: input

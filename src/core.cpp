@@ -22,9 +22,18 @@
 #include "core.h"
 #include "../sdk/inc/main.h"
 
+// The build's identity, from CMakeLists.txt: the commit CMake configured at, and VH_RELEASE when tools/release.ps1
+// built it. The tests that #include this file get these.
+#ifndef VH_COMMIT
+#define VH_COMMIT "unknown"
+#endif
+#ifndef VH_RELEASE
+#define VH_RELEASE 0
+#endif
+
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000900;  // 0.9.0
+constexpr uint32_t kHookVersion = 0x000901;  // 0.9.1
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -930,6 +939,12 @@ VH_API int getGameBuildName(char* out, int cap) {
     return copyOutUtf8(b ? std::wstring(b->name, b->name + strlen(b->name)) : std::wstring(), out, cap);
 }
 VH_API bool gameStoryKnown() { return storyLayoutKnown(); }
+VH_API int getHookBuild(char* out, int cap) {
+    char b[128];
+    snprintf(b, sizeof(b), "%d.%d.%d %s %s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
+             VH_RELEASE ? "release" : "dev", VH_COMMIT);
+    return copyOutUtf8(std::wstring(b, b + strlen(b)), out, cap);
+}
 
 BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
@@ -940,7 +955,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     g_dir = path;
     g_dir.resize(g_dir.find_last_of(L"\\/"));
     g_log = _wfsopen((g_dir + L"\\ViceHook.log").c_str(), L"w", _SH_DENYNO);  // readable while the game runs
-    vhLog("ViceHook %d.%d.%d in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF, g_dir.c_str());
+    vhLog("ViceHook %d.%d.%d (%s %s) in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
+          VH_RELEASE ? "release" : "dev", VH_COMMIT, g_dir.c_str());
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;
 }

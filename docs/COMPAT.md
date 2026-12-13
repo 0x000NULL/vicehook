@@ -10,7 +10,7 @@ works under the same layers. A later build (an Xbox update or a PC release): [NE
 
 | Date | Layer | ViceHook | Result | Evidence |
 |---|---|---|---|---|
-| 2026-12-13 | larp (LarpCity) 3384f9f, built from [its source](https://github.com/larpcity/larp) | v0.9.1 branch (reports 0.9.0 until the release) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213.txt](compat/larp-20261213.txt) |
+| 2026-12-13 | larp (LarpCity) 3384f9f, built from [its source](https://github.com/larpcity/larp) | v0.9.1 branch (an early build, which still reported 0.9.0) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213.txt](compat/larp-20261213.txt) |
 | 2026-12-12 | VIctory-NVIDIA, larp | 0.9.0 | full self-test, every check PASS but the known ones | README, Building |
 | 2026-12-11 | VODKA v0.5.5 (8c65543) | 0.6.0 | self-test passed in full, waypoint teleport included | README, Other layers |
 | 2026-12-10 and 11 | VIctory-NVIDIA, larp dd35cab | 0.6.0 to 0.8.0 | self-test passed in full (0.8.0 under larp: all but the cash cheat) | README, Building |
@@ -25,7 +25,8 @@ with `vicerpf mod pack`).
 
 - **ViceHook**: ViceMenu's full self-test, which runs once the player is in the world (README, Building): reads and
   writes, spawning, teleports, the garage, the story flow, the menu and its keys. Its last line is the result:
-  `selftest: done: N PASS, M FAIL; ViceHook x.y.z; game build ...; layer ...`.
+  `selftest: done: N PASS, M FAIL; ViceHook x.y.z release <commit>; game build ...; layer ...` (`dev` in place of
+  `release` for a build of your own; before 0.9.1, `ViceHook x.y.z` alone).
 - **vicerpf**: `vicerpf_mods.log` shows the game's `G:\common.rpf` opened as the rebuilt copy, and the game then
   mounts its other archives and reaches the world: a rebuilt archive the game refused would stop it in System Init.
 

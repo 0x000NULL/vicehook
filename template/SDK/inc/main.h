@@ -178,3 +178,9 @@ VH_API int getPluginCount();
 // Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
 // the Windows error LoadLibrary gave. Returns the name's whole length, or -1 for an INDEX past the end. Any thread.
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
+
+// Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,
+// "release" when tools/release.ps1 built it ("dev" for any other build) and the commit it was built from (with
+// "-dirty" when it had changes not committed). UTF-8 into OUT, cut to CAP bytes; returns the whole length. Any thread.
+// "release" only says how it was built: the release page's SHA-256, not this text, proves a file official.
+VH_API int getHookBuild(char* out, int cap);

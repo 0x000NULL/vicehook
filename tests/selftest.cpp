@@ -279,6 +279,10 @@ void buildTests() {
            "an unknown build: no name, no story tools");
     g_build = 0;
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
+    char want[64];  // this file's defaults: not a release, no commit
+    snprintf(want, sizeof(want), "%d.%d.%d dev unknown", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF,
+             kHookVersion & 0xFF);
+    expect(getHookBuild(name, sizeof(name)) == static_cast<int>(strlen(want)) && strcmp(name, want) == 0, name);
 }
 
 int wmain(int argc, wchar_t** argv) {

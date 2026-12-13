@@ -25,6 +25,9 @@ CI runs the same on every push and pull request (it builds `template/` too). Any
 self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `ViceHook.log`.
 Say in the pull request what you ran in game, on which layer and build.
 
+A build names the commit it was made from (`getHookBuild`, the first line of `ViceHook.log`), taken when CMake
+configures: configure again before a build you hand out.
+
 The installer (`installer/install.ps1`, in the zip with `install.bat`) must run on Windows PowerShell 5.1 as Windows
 ships it. Stage the release (`cmake --install build --config Release --prefix stage`), then try it against a made-up folder tree, never your own mods folders first:
 `powershell -ExecutionPolicy Bypass -File stage\install.ps1 -SearchRoot <tree>\Games -LocalAppData <tree>\LocalAppData -DarnerHome '' -LarpModsDir ''`

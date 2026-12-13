@@ -46,6 +46,20 @@ add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
 add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
+# Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which release.ps1
+# makes after the build), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
+# shortcut: taken when CMake configures, so a build after a later commit or edit names the old one until CMake
+# configures again; release.ps1 always does. Move it to a build step if dev builds are handed out.
+option(VICEHOOK_RELEASE "Name ViceHook.dll a release build (tools/release.ps1 sets it)" OFF)
+execute_process(COMMAND git describe --always --dirty --exclude=* WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
+  OUTPUT_VARIABLE VH_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(NOT VH_COMMIT)
+  set(VH_COMMIT unknown)  # no git, or not a git checkout
+endif()
+target_compile_definitions(ViceHook PRIVATE VH_COMMIT="${VH_COMMIT}")
+if(VICEHOOK_RELEASE)
+  target_compile_definitions(ViceHook PRIVATE VH_RELEASE=1)
+endif()
 
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp)

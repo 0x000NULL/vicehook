@@ -382,7 +382,9 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
   拆下载具部件，自 0.9.0 起）、`holdGameSaves`、`dropHeldSaves`、`autosaveRunning`（让游戏自己的存档等待、放弃等待中的存档、
   查看自动存档是否已排队或正在写入，自 0.9.1 起；ViceMenu 在使用更换模型期间会占用存档等待，此时不要调用）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
-  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起）。该节还说明了
+  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
+  `getHookBuild`（本构建的版本和提交，例如 `0.9.1 release 1a2b3c4`：`release` 表示由 `tools/release.ps1` 构建，其他构建为
+  `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
