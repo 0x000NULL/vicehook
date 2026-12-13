@@ -844,6 +844,7 @@ struct Item {
     std::function<void(int)> onStep;        // a stepper: Left / Right call it with -1 / +1
     int page = -1;                          // select opens this page
     uint64_t model = 0;                     // a spawn list entry: its model key (for favourites)
+    vm::Preview preview;                    // independent of actions, hotkeys and favourites
     std::string id;                         // the English label: hotkeys name the item by it ("" = no hotkey)
 };
 
@@ -890,7 +891,11 @@ Item stepper(const std::string& l, std::function<void(int)> f) {
 Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
-    Item i; i.label = i.id = m->name; i.model = m->key; i.action = [m, kind] { spawnModel(kind, *m); }; return i;
+    Item i; i.label = i.id = m->name; i.model = m->key;
+    if (kind == SPAWN_VEHICLE) i.preview = {vm::Preview::Vehicle, m->key, m->name};
+    if (kind == SPAWN_OBJECT) i.preview = {vm::Preview::Prop, m->key, m->name};
+    i.action = [m, kind] { spawnModel(kind, *m); };
+    return i;
 }
 
 std::vector<std::string> names(const char* const* a, size_t n) {
@@ -1157,9 +1162,10 @@ void buildKeyPage(int page, const char* title, const std::vector<uint64_t>& keys
     if (p.items.empty()) p.items.push_back(info(empty));
 }
 
-std::string garageLabel(const GarageCar& c) {
+std::string garageLabel(const GarageCar& c, vm::Preview* preview = nullptr) {
     int kind = 0, looks = 0;
     const SpawnModel* m = findByKey(c.key, &kind);
+    if (preview && m && kind == SPAWN_VEHICLE) *preview = {vm::Preview::Vehicle, m->key, m->name};
     for (int l : c.look) looks += l >= 0;
     return trf("%s (%d looks)", m ? m->name : vm::hex64(c.key).c_str(), looks);
 }
@@ -1169,8 +1175,12 @@ void buildGarage() {
     p.title = tr("Garage (saved vehicles)");
     p.items.clear();
     p.items.push_back(action("Save this vehicle (with the looks set here)", [] { saveVehicle(); g_dirtyPages = true; }));
-    for (size_t i = 0; i < g_garage.size(); i++)
-        p.items.push_back(action(garageLabel(g_garage[i]), [i] { if (i < g_garage.size()) spawnSaved(g_garage[i]); }));
+    for (size_t i = 0; i < g_garage.size(); i++) {
+        vm::Preview preview;
+        const std::string label = garageLabel(g_garage[i], &preview);
+        p.items.push_back(action(label, [i] { if (i < g_garage.size()) spawnSaved(g_garage[i]); }));
+        p.items.back().preview = preview;
+    }
     if (!g_garage.empty()) p.items.push_back(link("Forget a saved vehicle", FORGET_P));
     Page& f = g_pages[FORGET_P];
     f.title = tr("Forget a saved vehicle");
@@ -1659,6 +1669,7 @@ void build() {
                     if (giveWeapon(me(), w->key)) notifyf("Gave %s", w->name);
                     else notifyf("The game refused %s (ViceHook.log says why)", w->name);
                 }));
+                group.items.back().preview = {vm::Preview::Weapon, w->key};
             }
             give.items.push_back(link(g.title, addPage(std::move(group))));
         }
@@ -2334,12 +2345,37 @@ constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kT
 constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
 constexpr int kRows = 14;
 
+void drawPreview(const Item& row) {
+    if (row.preview.kind == vm::Preview::None) return;
+    static const DWORD attr = GetFileAttributesW(besideMe(L"VicePreviews").c_str());
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+
+    static vm::PreviewCache cache;
+    const int id = cache.texture(row.preview, [](const std::string& path) {
+        const std::wstring local(path.begin(), path.end());
+        const DWORD file = GetFileAttributesW(besideMe(local.c_str()).c_str());
+        // A missing optional file is normal. Avoid createTexture's missing-file log.
+        if (file == INVALID_FILE_ATTRIBUTES || (file & FILE_ATTRIBUTE_DIRECTORY)) return -1;
+        return createTexture(path.c_str());
+    });
+    if (id < 0) return;
+
+    constexpr float left = X + W + 0.008f;
+    const std::string label = row.preview.model ? row.preview.model : row.label;
+    const float font = TS * (label.size() > 34 ? 0.65f : label.size() > 26 ? 0.80f : 1.f);
+    drawRect(left, Y, W, ROW, kHeader);
+    drawText(label.c_str(), left + 0.008f, Y + 0.005f, font, kOn, 0);
+    drawRect(left, Y + ROW, W, 0.003f, kSel);
+    drawImage(id, left, Y + ROW + 0.003f, W, 0.f, 1.f);
+}
+
 void draw() {
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
     int first = std::max(0, std::min(cur - kRows / 2, n - kRows));
     int shown = std::min(n, kRows);
+    if (cur >= 0 && cur < n) drawPreview(page.items[cur]);
 
     drawRect(X, Y, W, HEAD, kHeader);
     drawRect(X, Y + HEAD - 0.004f, W, 0.004f, kSel);

@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -387,6 +388,44 @@ inline char searchChar(int vk) {
     if (vk == VK_SPACE) return ' ';
     return 0;
 }
+
+// Only static catalogue names or keys become filenames. The same key can occur on several pages.
+struct Preview {
+    enum Kind { None, Vehicle, Prop, Weapon } kind = None;
+    uint64_t key = 0;
+    const char* model = nullptr;
+
+    std::string stem() const {
+        switch (kind) {
+        case Vehicle: return std::string("VicePreviews\\vehicles\\") + model;
+        case Prop: return std::string("VicePreviews\\props\\") + model;
+        case Weapon: {
+            char id[9];
+            snprintf(id, sizeof(id), "%08x", static_cast<unsigned>(key));
+            return std::string("VicePreviews\\weapons\\") + id;
+        }
+        default: return {};
+        }
+    }
+};
+
+// ViceHook owns registered textures for the session. Remember misses as well so a partial pack
+// never causes repeated disk lookups while the cursor stays on one row.
+class PreviewCache {
+    std::map<std::pair<Preview::Kind, uint64_t>, int> ids;
+
+public:
+    template <typename Load> int texture(const Preview& p, Load load) {
+        if (p.kind == Preview::None) return -1;
+        auto [it, first] = ids.try_emplace(std::make_pair(p.kind, p.key), -1);
+        if (first) {
+            const std::string stem = p.stem();
+            it->second = load(stem + ".webp");
+            if (it->second < 0) it->second = load(stem + ".png");
+        }
+        return it->second;
+    }
+};
 
 // ViceMenu.ini changed by something else (a mod manager, or by hand) while the game runs. Fed the file's last-write
 // time at each look: true once a time not read yet has held for two looks in a row (a file still being written is
