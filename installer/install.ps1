@@ -11,7 +11,8 @@
 #                                naming the mod that probably put it there
 #   a newer ViceHook             kept, and the ViceMenu.asi beside it too
 #   not ViceHook at all          the folder is left as it is (another mod with the same file name)
-#   beside ZombieMode.asi        the folder is left as it is: Leonida Undead needs its own ViceHook.dll
+#   another project's build,     the folder is left as it is: Leonida Undead needs that ViceHook.dll
+#   beside ZombieMode.asi
 # -Replace replaces those last three too. A replaced file that isn't an official build (an unknown ViceMenu.asi too)
 # is first copied to the ViceHook-backup folder beside the mods folder, and left as it is when that copy can't be
 # made. A file turned off in VODKA's launcher (<file>.disabled or <file>.off beside it) is not added again.

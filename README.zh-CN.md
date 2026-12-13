@@ -54,9 +54,9 @@ GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehoo
    ViceHook 会保留，连同它的 `ViceMenu.asi`。其他模组放进来的 `ViceHook.dll`（例如 Kerosene 附带的、ACDevkit 分支的
    构建）会被替换，安装程序会说出是哪个模组：如果该模组的安装程序或更新程序又放回自己的副本，ViceMenu 会在游戏中
    提示，再运行一次 `install.bat` 即可。被替换的文件如果不是官方构建，会先复制到 mods 文件夹旁边的 `ViceHook-backup`
-   文件夹。如果 `ViceHook.dll` 根本不是 ViceHook（另一个同名模组），或者文件夹里有 Leonida Undead 的 `ZombieMode.asi`
-   （它需要自己的 `ViceHook.dll`，而 ViceMenu 无法在其上运行），该文件夹保持原样。`install.bat -Replace` 会照样安装，
-   也会替换较新的 ViceHook。在 VODKA 启动器中关闭的文件保持关闭。
+   文件夹。如果 `ViceHook.dll` 根本不是 ViceHook（另一个同名模组），或者 Leonida Undead 的 `ZombieMode.asi` 旁边是
+   其他项目的 `ViceHook.dll`（它需要那一个，而 ViceMenu 无法在其上运行），该文件夹保持原样。`install.bat -Replace`
+   会照样安装，也会替换较新的 ViceHook。在 VODKA 启动器中关闭的文件保持关闭。
 
    也可以手动安装：把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
    `%LOCALAPPDATA%\victory\mods`；如果没有 `mods` 文件夹，就新建一个）。VIctory 在启动时加载该文件夹中的每个
@@ -444,10 +444,13 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
   游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、
-  `tools/langcheck.py`，以及用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
-  自己的测试），CI 在每次推送时运行它们，并构建 `template/`。`pwsh tools/release.ps1 X.Y.Z` 构建、测试并打包发布版本，
-  每次都会检查两个模板与 SDK 和 Garage 的副本一致；`-Publish` 还会把 `template/` 和 `template-lua/` 推送到它们的模板
-  仓库 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) 和
+  `tools/langcheck.py`，用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
+  自己的测试，以及 `tests\installtest.ps1`：像 `install.bat` 那样用 Windows PowerShell 5.1 在虚构的 mods 文件夹上运行
+  安装程序，并用替身代替其他项目的 `ViceHook.dll`），CI 在每次推送时运行它们，并构建 `template/`。
+  `pwsh tools/release.ps1 X.Y.Z` 构建、测试并打包发布版本，每次都会检查仓库根目录中每个较旧的发布 zip 的两个 `bin`
+  文件的 SHA-256 都在 `installer/install.ps1` 的表中，并检查两个模板与 SDK 和 Garage 的副本一致；`-Publish` 还会把
+  `template/` 和 `template-lua/` 推送到它们的模板仓库
+  [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) 和
   [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)（每个版本一次提交）。模板的原件在
   ViceHook 中：请在这里修改，不要在它们的仓库中修改。[CONTRIBUTING.md](CONTRIBUTING.md)（英文）说明了拉取请求需要什么。
 - [How it works](README.md#how-it-works)：VIctory 在游戏启动前加载 `ViceHook.dll`；ViceHook 从游戏代码中读取每个

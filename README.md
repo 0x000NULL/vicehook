@@ -61,8 +61,9 @@ see [docs/NEW-BUILD.md](docs/NEW-BUILD.md). Offline story mode only; nothing her
    mod's installer or updater puts its copy back, ViceMenu says so in game; run `install.bat` again. A replaced file
    that isn't an official build is first copied to a `ViceHook-backup` folder beside the mods folder. A folder is left
    as it is when its `ViceHook.dll` isn't ViceHook at all (another mod with that file name), or when Leonida Undead's
-   `ZombieMode.asi` is there: it needs its own `ViceHook.dll`, which ViceMenu can't run on. `install.bat -Replace`
-   installs over these, and over a newer ViceHook. A file turned off in VODKA's launcher stays off.
+   `ZombieMode.asi` is beside another project's `ViceHook.dll`: it needs that one, which ViceMenu can't run on.
+   `install.bat -Replace` installs over these, and over a newer ViceHook. A file turned off in VODKA's launcher
+   stays off.
 
    Or by hand: copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder
    (for VIctory `%LOCALAPPDATA%\victory\mods`; make the `mods` folder if it isn't there). VIctory loads every DLL
@@ -689,11 +690,15 @@ Offline tests, no game needed:
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod turned off alone,
   and the sandbox. `build\Release\lua.exe tools/test.lua` (run in `template-lua/` and `examples/garage/`) runs those
   mods' own tests.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release` runs the installer as
+  `install.bat` does (Windows PowerShell 5.1) against made-up mods folders, with stand-ins for other projects'
+  `ViceHook.dll`.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
 CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request, and
-builds `template/`. `pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release. Each run also checks that the
-templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`; `template/SDK/LICENSE-nativedb` and
+builds `template/`. `pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release. Each run also checks that every
+older release zip in the repository's root has its two `bin` files' SHA-256 in `installer/install.ps1`'s table, that
+the templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`; `template/SDK/LICENSE-nativedb` and
 `data/LICENSE-nativedb`; `natives.lua` and `fake-game.lua` in `template-lua/` and `examples/garage/`), that
 `template/SDK/lib/ViceHook.lib` has every export of `main.h`, builds `template/`, and runs the Lua template's and
 Garage's tests. `-Publish` also tags it, makes the GitHub release and pushes each template to its template repo as one
