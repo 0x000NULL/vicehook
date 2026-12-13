@@ -400,9 +400,10 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
   `bin\ViceHook.dll` 的 SHA-256 比较：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的
   构建或根本不是 ViceHook：保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。修改过的
   构建请让 `getHookVersion` 保持起始的发布版本，并在 `ViceHook.log` 第一行写上你的项目名。插件请用
-  `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")` 查找较新的导出函数，不要用 `getHookVersion()` 判断有哪些
-  函数；用了 `natives.h` 就附上模板的 `NOTICE.md`（GTA VI NativeDB，CC BY 4.0）。在 GitHub 上给仓库加上 `vicehook`
-  主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
+  `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")` 查找较新的导出函数：直接导入的函数若该 `ViceHook.dll`
+  没有，插件就无法加载（Windows 错误 127），自 0.9.1 起 ViceHook 会在 `ViceHook.log` 和屏幕上列出缺少的函数。不要用
+  `getHookVersion()` 判断有哪些函数；用了 `natives.h` 就附上模板的 `NOTICE.md`（GTA VI NativeDB，CC BY 4.0）。在
+  GitHub 上给仓库加上 `vicehook` 主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
   游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、

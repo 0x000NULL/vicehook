@@ -613,8 +613,10 @@ mod ships it decides whether the other mods there keep working. Lua mods need no
 - **Your plugin:** say which ViceHook it needs, from the "Since" notes in `main.h` (0.7.0 and 0.8.0 were never
   released on their own: they shipped in 0.9.0). Look up anything newer with
   `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")`, so the plugin still loads under older builds and other
-  projects' builds. Don't use `getHookVersion()` to tell what exists: other projects' builds report their own
-  numbers. If you use `natives.h`, ship the template's `NOTICE.md` too: it credits the GTA VI NativeDB (CC BY 4.0).
+  projects' builds. A function it imports directly that the `ViceHook.dll` lacks stops it loading (Windows error 127):
+  since 0.9.1 ViceHook then names the missing functions in `ViceHook.log` and on screen. Don't use `getHookVersion()`
+  to tell what exists: other projects' builds report their own numbers. If you use `natives.h`, ship the template's
+  `NOTICE.md` too: it credits the GTA VI NativeDB (CC BY 4.0).
 - **Tag your repository `vicehook`** on GitHub to be listed on
   [github.com/topics/vicehook](https://github.com/topics/vicehook).
 

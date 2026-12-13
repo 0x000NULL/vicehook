@@ -632,6 +632,51 @@ void sweepShadows() {
     FindClose(h);
 }
 
+// Does the image at BASE export NAME? Read from its export table: GetProcAddress can't read an image mapped as a
+// resource, as selftest maps the ViceHook.dll it checks plugins against.
+bool exportsName(uint8_t* base, const char* name) {
+    auto& dir = ntOf(base)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXPORT];
+    if (!dir.VirtualAddress) return false;
+    auto exp = reinterpret_cast<IMAGE_EXPORT_DIRECTORY*>(base + dir.VirtualAddress);
+    auto names = reinterpret_cast<DWORD*>(base + exp->AddressOfNames);
+    for (DWORD i = 0; i < exp->NumberOfNames; i++)
+        if (strcmp(reinterpret_cast<char*>(base + names[i]), name) == 0) return true;
+    return false;
+}
+
+// For a plugin that didn't load with Windows error 127 (an import not found): the functions the .asi at PATH imports
+// from ViceHook.dll (the DLL name in any case) that the image at HOST doesn't export, as "a, b, c" in MISSING. Returns
+// how many it imports from ViceHook.dll, or -1 when it can't be read. Mapped as an image resource, nothing in it runs.
+// Only its import table is read: a delay-loaded import can't fail the load.
+int hookImports(const wchar_t* path, uint8_t* host, char* missing, size_t cap) {
+    missing[0] = 0;
+    HMODULE h = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
+    if (!h) return -1;
+    // The handle's low bits say how it was mapped (LDR_IS_IMAGEMAPPING): the image starts at handle & ~3.
+    auto base = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(h) & ~uintptr_t(3));
+    int n = 0;
+    size_t len = 0;
+    __try {
+        auto& dir = ntOf(base)->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        auto d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress);
+        for (; dir.VirtualAddress && d->Name; d++) {
+            if (_stricmp(reinterpret_cast<char*>(base + d->Name), "ViceHook.dll") != 0) continue;
+            DWORD names = d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk;
+            for (auto t = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + names); t->u1.AddressOfData; t++, n++) {
+                if (IMAGE_SNAP_BY_ORDINAL64(t->u1.Ordinal)) continue;  // ViceHook exports by name only
+                const char* name = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + t->u1.AddressOfData)->Name;
+                if (exportsName(host, name)) continue;
+                int k = snprintf(missing + len, cap - len, "%s%s", len ? ", " : "", name);
+                if (k > 0) len = std::min(len + k, cap - 1);
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        n = -1;
+    }
+    FreeLibrary(h);
+    return n;
+}
+
 size_t loadPlugins() {
     std::vector<PluginEntry> list;
     struct Publish {  // whichever way this returns, the list is what was tried
@@ -657,13 +702,13 @@ size_t loadPlugins() {
     GetModuleFileNameW(g_self, self, MAX_PATH);
     do {
         std::wstring path = g_dir + L"\\" + fd.cFileName;
-        char name0[MAX_PATH];
-        WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name0, MAX_PATH, nullptr, nullptr);
+        char name[MAX_PATH];
+        WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
         // Loaded by an ASI loader (a PC build): ViceHook may be an .asi itself, and the loader may have loaded the
         // other .asi files already. Neither is loaded twice.
         if (_wcsicmp(path.c_str(), self) == 0) continue;
         if (GetModuleHandleW(path.c_str())) {
-            vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name0);
+            vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             continue;
         }
         if (!copies.empty()) {
@@ -673,11 +718,19 @@ size_t loadPlugins() {
         // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
         HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
                                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
-        char name[MAX_PATH];
-        WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
+        DWORD err = GetLastError();  // at once: a later call may change it
         if (!m) {
-            DWORD err = GetLastError();
-            vhLog("plugin %s did not load (Windows error %lu)", name, err);
+            char missing[1024] = "";
+            if (err == ERROR_PROC_NOT_FOUND)
+                hookImports(path.c_str(), reinterpret_cast<uint8_t*>(g_self), missing, sizeof(missing));
+            if (*missing) {
+                vhLog("plugin %s did not load (Windows error 127): it needs %s, which this ViceHook doesn't have (it was "
+                      "built for another ViceHook build)", name, missing);
+                showNotification((std::string(name) + " did not load: it needs " + missing +
+                                  " (built for another ViceHook build)").c_str());
+            } else {  // any other error, or a 127 for another DLL's import
+                vhLog("plugin %s did not load (Windows error %lu)", name, err);
+            }
             list.push_back({fd.cFileName, err ? err : ERROR_DLL_INIT_FAILED});
             continue;
         }

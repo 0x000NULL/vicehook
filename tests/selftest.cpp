@@ -285,6 +285,36 @@ void buildTests() {
     expect(getHookBuild(name, sizeof(name)) == static_cast<int>(strlen(want)) && strcmp(name, want) == 0, name);
 }
 
+// What loadPlugins says a plugin that fails with Windows error 127 needs: hookImports on the plugins built beside this
+// exe, against the ViceHook.dll built with them, mapped as an image resource (nothing in either runs). They import
+// some functions from it, and none is missing; against kernel32.dll every one is, each named.
+void importTests() {
+    wchar_t exe[MAX_PATH];
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    std::wstring dir(exe, wcsrchr(exe, L'\\') + 1);
+    HMODULE vh = LoadLibraryExW((dir + L"ViceHook.dll").c_str(), nullptr,
+                                LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
+    if (!vh) {
+        printf("skip plugin imports: no ViceHook.dll beside this exe\n");
+        return;
+    }
+    auto host = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(vh) & ~uintptr_t(3));
+    auto other = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"kernel32.dll"));
+    int total = 0;
+    for (const wchar_t* asi : {L"ViceMenu.asi", L"SpawnLab.asi"}) {
+        char missing[4096], all[4096], what[160];
+        int n = hookImports((dir + asi).c_str(), host, missing, sizeof(missing));
+        int again = hookImports((dir + asi).c_str(), other, all, sizeof(all));
+        int named = *all ? 1 + static_cast<int>(std::count(all, all + strlen(all), ',')) : 0;
+        snprintf(what, sizeof(what), "%ls imports %d functions from ViceHook.dll, missing: %s; against kernel32.dll: %d",
+                 asi, n, *missing ? missing : "none", named);
+        expect(n >= 0 && !*missing && again == n && named == n, what);
+        total += n;
+    }
+    expect(total > 0, "the plugins built here import from ViceHook.dll");
+    FreeLibrary(vh);
+}
+
 // Two ViceHooks in one process: copies of the ViceHook.dll built beside this exe, loaded for real. The first runs (its
 // start thread waits for a game that never comes); a renamed copy and a ViceHook.dll from another folder stay off, each
 // with a log of its own, and say so in the first one's log. This exe, standing in for a running copy, warns about each
@@ -441,6 +471,7 @@ int wmain(int argc, wchar_t** argv) {
                    memcmp(g_base + 0x3E1B347, count, 7) == 0,
                "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
     }
+    importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;

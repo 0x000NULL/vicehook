@@ -100,6 +100,42 @@ int wmain(int argc, wchar_t** argv) {
     expect(byLoader && loadPlugins() == 0 && g_plugins.empty(), "an .asi already loaded by an ASI loader is not loaded twice");
     if (byLoader) FreeLibrary(byLoader);
     DeleteFileW(original.c_str());
+
+    // A plugin built for another ViceHook build: SpawnLab.asi (built beside testplugin.asi) under a ViceHook.dll that
+    // lacks its imports (testplugin.asi under that name) fails with Windows error 127, and the log says what it needs.
+    std::wstring built(argv[1]), lab = g_dir + L"\\SpawnLab.asi", hostDir = std::wstring(tmp) + L"vh-reloadtest-host",
+                 fake = hostDir + L"\\ViceHook.dll", log = g_dir + L"\\ViceHook.log";
+    built.resize(built.find_last_of(L"\\/") + 1);
+    CreateDirectoryW(hostDir.c_str(), nullptr);
+    if (CopyFileW(argv[1], fake.c_str(), FALSE) && CopyFileW((built + L"SpawnLab.asi").c_str(), lab.c_str(), FALSE)) {
+        g_self = LoadLibraryW(fake.c_str());  // plugins bind to the ViceHook.dll already loaded, by its name
+        g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);
+        loadPlugins();
+        fclose(g_log);
+        g_log = nullptr;
+        std::string text;
+        if (FILE* f = _wfopen(log.c_str(), L"r")) {
+            char b[1024];
+            while (fgets(b, sizeof(b), f)) text += b;
+            fclose(f);
+        }
+        uint32_t err = 0;
+        getPluginInfo(0, nullptr, 0, &err);
+        expect(g_self && err == ERROR_PROC_NOT_FOUND, "a plugin missing ViceHook imports: getPluginInfo gives error 127");
+        size_t at = text.find("plugin SpawnLab.asi did not load"), npos = std::string::npos;
+        std::string line = at == npos ? "no log line for SpawnLab.asi" : text.substr(at, text.find('\n', at) - at);
+        expect(line.find("(Windows error 127): it needs ") != npos &&
+                   line.find(", which this ViceHook doesn't have (it was built for another ViceHook build)") != npos,
+               ("the log names what it needs: " + line).c_str());
+        FreeLibrary(g_self);
+        DeleteFileW(log.c_str());
+    } else {
+        printf("skip a plugin missing ViceHook imports: no SpawnLab.asi beside %ls\n", argv[1]);
+    }
+    DeleteFileW(fake.c_str());
+    RemoveDirectoryW(hostDir.c_str());
+    DeleteFileW(lab.c_str());
+    sweepShadows();
     RemoveDirectoryW(g_dir.c_str());
     RemoveDirectoryW(g_shadowRoot.c_str());
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
