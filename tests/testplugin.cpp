@@ -6,8 +6,13 @@ static HMODULE g_self;
 extern "C" __declspec(dllexport) DWORD pluginPathW(wchar_t* buf, DWORD n) { return GetModuleFileNameW(g_self, buf, n); }
 extern "C" __declspec(dllexport) DWORD pluginPathA(char* buf, DWORD n) { return GetModuleFileNameA(g_self, buf, n); }
 
+// For unloadHandlerRegister: VH_TEST_DETACH then says whether this ran before DLL_PROCESS_DETACH.
+static bool g_unloadRan;
+extern "C" __declspec(dllexport) void onUnload() { g_unloadRan = true; }
+
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) g_self = module;
+    if (reason == DLL_PROCESS_DETACH) SetEnvironmentVariableA("VH_TEST_DETACH", g_unloadRan ? "after onUnload" : "no onUnload");
     return TRUE;
 }
 

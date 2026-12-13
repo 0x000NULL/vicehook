@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **For plugins: `unloadHandlerRegister(module, handler)`**: the handler runs on the script thread, where natives
+  work, just before a reload (Insert, `reload`, `pluginsReload()`) unloads the plugin, so it can put the game back as
+  it found it. It can't wait, and it is not run when the game exits.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

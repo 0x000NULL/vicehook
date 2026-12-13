@@ -921,11 +921,46 @@ size_t loadPlugins() {
     return g_plugins.size();
 }
 
+// unloadHandlerRegister: what a plugin wants run before ViceHook unloads it.
+struct UnloadHandler {
+    HMODULE module;
+    void (*fn)();
+};
+std::vector<UnloadHandler> g_unload;
+std::mutex g_unloadLock;
+
+void callUnloadHandler(const UnloadHandler& h) {
+    __try {
+        h.fn();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("unload handler of module %p faulted (0x%08X)", h.module, GetExceptionCode());
+    }
+}
+
+// Runs and forgets MODULE's unload handlers, on the tick thread with no script running. nativeCall takes them for a
+// script (a stand-in without a fiber, so scriptWait returns at once). No lock is held while they run.
+void runUnloadHandlers(HMODULE module) {
+    auto take = [&] {
+        std::lock_guard<std::mutex> lock(g_unloadLock);
+        auto mine = std::stable_partition(g_unload.begin(), g_unload.end(),
+                                          [&](const UnloadHandler& h) { return h.module != module; });
+        std::vector<UnloadHandler> out(mine, g_unload.end());
+        g_unload.erase(mine, g_unload.end());
+        return out;
+    };
+    Script standIn{module, nullptr};
+    g_current = &standIn;
+    for (auto& h : take()) callUnloadHandler(h);
+    g_current = nullptr;
+    take();  // one registered by a handler: the module is about to go, it is never run
+}
+
 // On the tick thread after the scripts ran, so no plugin code is running.
 // A plugin's own threads, if it started any, are its business: they must end
 // in its DllMain (DLL_PROCESS_DETACH).
 void reloadPlugins() {
     size_t before = g_plugins.size();
+    for (auto& p : g_plugins) runUnloadHandlers(p.module);
     for (auto& p : g_plugins) {
         {
             std::lock_guard<std::mutex> lock(g_scriptsLock);
@@ -1107,9 +1142,15 @@ VH_API void scriptUnregister(HMODULE module) {
     }), g_pending.end());
 }
 
+VH_API void unloadHandlerRegister(HMODULE module, void (*handler)()) {
+    if (!handler) return;
+    std::lock_guard<std::mutex> lock(g_unloadLock);
+    g_unload.push_back({module, handler});
+}
+
 VH_API void scriptWait(DWORD ms) {
     Script* s = g_current;
-    if (!s || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber
+    if (!s || !s->fiber || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber (an unload handler: no fiber)
     s->wakeAt = GetTickCount64() + ms;
     SwitchToFiber(g_tickFiber);
 }

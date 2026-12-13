@@ -525,6 +525,8 @@ they have (paint, rims, neon, body and trim, read from the game), a favourite on
 loads them again. Plugins load from copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods
 folder while the game runs, then press the reload key. `GetModuleFileName` still gives a plugin its path in the mods
 folder. A plugin that starts its own threads must stop them in `DLL_PROCESS_DETACH`.
+What it changed in the game it can put back in a handler given to `unloadHandlerRegister()`: it runs on the script
+thread, where natives work, just before the reload unloads the plugin (not when the game exits).
 A plugin can ask for the same reload with `pluginsReload()` (a mod manager that switched a plugin on or off), and
 list the plugins of the last load, with the ones that failed and why, through `getPluginCount()` and `getPluginInfo()`.
 
@@ -611,6 +613,7 @@ thread it runs.
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
+| `unloadHandlerRegister(module, handler)` | `handler` runs on the script thread, where natives work, just before a reload unloads the plugin: it must return within the frame (`scriptWait` returns at once in it); not run when the game exits; newer than 0.9.1 |
 | `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
 | `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |

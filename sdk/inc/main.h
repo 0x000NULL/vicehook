@@ -173,6 +173,16 @@ VH_API int getPatterns(char* out, int cap);
 // user's request, never from DllMain or every time a script starts: that would reload every plugin over and over.
 // A request made while a reload is loading the plugins is dropped.
 VH_API void pluginsReload();
+// HANDLER runs once, just before a reload (Insert, the console's `reload`, pluginsReload) unloads the plugin MODULE:
+// on the script thread, before the plugin's script is ended and its DLL_PROCESS_DETACH, so it can put the game back
+// as it found it (delete what it spawned, switch off what it switched on). Natives and the script-thread exports work
+// in it. It runs inside the game's frame, between two scriptWait calls of the plugin's own script: it must return
+// within a few milliseconds and can't wait. scriptWait returns at once in it, so the exports that wait (the spawn
+// functions, giveWeapon) don't work there, and it must not wait on a lock or a thread either. A handler that faults
+// is logged and the reload goes on. Several handlers run in the order registered; a null one is ignored. Not run when
+// the game exits (ViceHook unloads nothing then), nor for a module ViceHook did not load itself. Register from
+// DllMain or any thread. Newer than ViceHook 0.9.1: look it up with GetProcAddress.
+VH_API void unloadHandlerRegister(HMODULE module, void (*handler)());
 // The .asi files of the last load, in the order they were tried, loaded or not.
 VH_API int getPluginCount();
 // Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
