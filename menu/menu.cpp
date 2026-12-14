@@ -1325,10 +1325,9 @@ std::string keyLabel(Key k) { return vkLabel(g_bind.key[k][0]); }
 // ViceHook's console and reload keys never reach the menu, and a plugin can move them at any time (Kerosene's Hotkeys
 // page does), so they are read again every frame: no binding takes one, and an open key that became one is said once.
 int g_openTaken;  // the open key ViceHook has, as last said; 0 for none
-void readHookKeys(bool warn) {
+void readHookKeys() {
     g_bind.hookKey[0] = getHookKey(VH_KEY_CONSOLE);
     g_bind.hookKey[1] = getHookKey(VH_KEY_RELOAD);
-    if (!warn) return;
     int taken = 0;
     for (int vk : g_bind.key[K_OPEN])
         if (vk && (vk == g_bind.hookKey[0] || vk == g_bind.hookKey[1])) taken = vk;
@@ -3483,7 +3482,6 @@ void selftest() {
 void scriptMain() {
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
-    readHookKeys(false);  // before the ini: its hotkeys are checked against them
     loadSettings();
     pickLanguage();
     build();
@@ -3508,7 +3506,7 @@ void scriptMain() {
             g_luaReload = false;
             reloadLua();
         }
-        readHookKeys(true);
+        readHookKeys();
         handleInput();
         g_lua.frame();
         tickHeld();

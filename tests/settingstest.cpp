@@ -148,7 +148,9 @@ int main() {
         mr.hookKey[1] = VK_F7;
         bad = 0;
         mr.read(Ini::parse("[hotkeys]\nINSERT=Heal\nF7=God mode\n"), &bad);
-        check(bad == 1 && mr.hotkey(VK_INSERT) && !mr.hotkey(VK_F7), "reload moved to F7: the ini's Insert hotkey reads, its F7 one doesn't");
+        check(bad == 0 && mr.hotkey(VK_INSERT) && mr.hotkey(VK_F7) && mr.hookKey[1] == VK_F7 &&
+                  !mr.setHotkey("Repair and clean", VK_F7, &why) && why == "that key can't be bound",
+              "reload moved to F7: the ini's F7 hotkey is kept (it waits for F7 to be free); the Keys page still refuses F7");
 
         // NumLock hint: only when NumLock is off and a numpad key is a menu key.
         Bindings noNum;

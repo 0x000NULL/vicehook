@@ -126,9 +126,10 @@ PlayStation or other HID pads under VIctory.
 it is used at once and written to `ViceMenu.ini`. Esc cancels; Delete clears a second key. A key that is already
 another menu key or a hotkey is refused, with the reason, and the page waits for another. Esc, ViceHook's console and
 plugin reload keys (`` ` `` and Insert, unless [`ViceHook.ini`](#vicehookini) or a plugin moves them), the mouse,
-Shift, Ctrl, Alt, the Windows keys, the context-menu key, the lock keys, Pause and Print Screen can't be bound. If one
-of ViceHook's keys moves onto the open key, ViceMenu says so; RB + d-pad right still opens it. **Put the menu keys back
-to the defaults** does what it says. The pad's buttons are fixed.
+Shift, Ctrl, Alt, the Windows keys, the context-menu key, the lock keys, Pause and Print Screen can't be bound. A menu
+key or hotkey that one of ViceHook's keys moves onto does nothing while ViceHook has that key, and works again once it
+moves away; for the open key ViceMenu says so, and RB + d-pad right still opens it. **Put the menu keys back to the
+defaults** does what it says. The pad's buttons are fixed.
 
 ### Hotkeys
 

@@ -276,7 +276,9 @@ struct Bindings {
         return true;
     }
 
-    // [keys] and [hotkeys] (F5=God mode: the key's name, then the item). BAD counts lines that were not used.
+    // [keys] and [hotkeys] (F5=God mode: the key's name, then the item). BAD counts lines that were not used. A hotkey on
+    // one of ViceHook's keys is kept: it does nothing while ViceHook has the key, and works again once a plugin moves
+    // that key (only the Keys page refuses it). Dropped here, it would be gone from the file at the next save.
     void read(const Ini& ini, int* bad) {
         for (int k = K_OPEN; k < K_COUNT; k++)
             for (int s = 0; s < 2; s++) {
@@ -288,11 +290,14 @@ struct Bindings {
                 key[k][s] = vk;
             }
         hot.clear();
+        const int hook[2] = {hookKey[0], hookKey[1]};
+        hookKey[0] = hookKey[1] = 0;
         for (auto& r : ini.rows) {
             if (r.section != "hotkeys") continue;
             int vk = vkFromName(r.key);
             if (!vk || r.value.empty() || !setHotkey(r.value, vk, nullptr)) (*bad)++;
         }
+        hookKey[0] = hook[0], hookKey[1] = hook[1];
     }
     void write(Ini& ini) const {
         for (int k = K_OPEN; k < K_COUNT; k++) {

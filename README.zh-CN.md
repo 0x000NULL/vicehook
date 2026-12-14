@@ -114,7 +114,7 @@ A 和 B 不会传给游戏（摇杆仍然会）。这对 VIctory 通过 XInput �
 
 主页面上的 **按键**（自 0.7.0 起）列出每个菜单键及其两个按键。选择一项，然后按新键：立即生效，并写入
 `ViceMenu.ini`。Esc 取消；Delete 清除第二个按键。已经是其他菜单键或快捷键的按键会被拒绝并说明原因，页面会等待
-另一个键。Esc、ViceHook 的控制台键和插件重载键（`` ` `` 和 Insert，除非 [`ViceHook.ini`](#vicehookini) 或插件改了它们）、鼠标、Shift、Ctrl、Alt、Windows 键、上下文菜单键（Apps 键）、锁定键、Pause 和 Print Screen 不能绑定。如果 ViceHook 的某个按键被改到了打开键上，ViceMenu 会提示；RB + 十字键右仍可打开菜单。**将菜单按键恢复
+另一个键。Esc、ViceHook 的控制台键和插件重载键（`` ` `` 和 Insert，除非 [`ViceHook.ini`](#vicehookini) 或插件改了它们）、鼠标、Shift、Ctrl、Alt、Windows 键、上下文菜单键（Apps 键）、锁定键、Pause 和 Print Screen 不能绑定。如果 ViceHook 的某个按键被改到了某个菜单键或快捷键上，该键在 ViceHook 占用期间不起作用，ViceHook 的按键改走后恢复；如果是打开键，ViceMenu 会提示，RB + 十字键右仍可打开菜单。**将菜单按键恢复
 为默认** 会恢复默认按键。手柄按键不可更改。
 
 ### 快捷键
