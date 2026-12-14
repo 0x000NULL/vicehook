@@ -439,7 +439,8 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载，而插件使用最先以 `ViceHook.dll` 加载的模块。自 0.9.1
   起，0.9.1 或更新版本的其他副本保持关闭，其旁边的插件不会加载（两份日志都会列出）；运行中的 0.9.1 会对其他副本发出
   警告。旧版本或其他项目的构建仍会完整运行，插件就可能运行两次；这样的构建先加载时，保持关闭的是 0.9.1 副本，两份
-  日志都会提示移除或移走先加载的那个。统计正在运行的 ViceHook 时，请排除关闭的副本：导出 `getHookBuild` 却不是
+  日志都会提示移除或移走先加载的那个（0.9.1 副本改过名时，还会提示把它改名为 `ViceHook.dll`；先加载的那个旁边有
+  `ZombieMode.asi` 时，会说明它需要那一个）。统计正在运行的 ViceHook 时，请排除关闭的副本：导出 `getHookBuild` 却不是
   `GetModuleHandleW(L"ViceHook.dll")` 返回的那个模块。安装程序应读取已有的
   `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
   `bin\ViceHook.dll` 的 SHA-256 比较（`installer/install.ps1` 列出了全部官方哈希，自 0.9.1 起每个发布页面也会给出

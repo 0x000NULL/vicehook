@@ -93,9 +93,12 @@
   in the running copy's log. The plugins beside a copy in another folder don't load (before 0.9.1 that copy loaded
   them): both logs name them and the folder to move them to. An older build or another project's build still runs in
   full. When one of those loaded first, the 0.9.1 copy is the one that stays off, and both logs say to remove or move
-  the first; the plugins beside the 0.9.1 copy load once it runs. A running 0.9.1 reports any other ViceHook in the
-  process, under any name and of any build (a module exporting `scriptRegister` and `getHookVersion`), once: "A second
-  ViceHook (<path>) is loaded: remove it" in the log, and "A second ViceHook is loaded: see ViceHook.log" on screen.
+  the first (and to rename the 0.9.1 copy `ViceHook.dll` if it has another name, or, with Leonida Undead's
+  `ZombieMode.asi` beside the first, that it needs that one); the plugins beside the 0.9.1 copy load once it runs. A
+  running 0.9.1 reports any other ViceHook in the process, under any name and of any build (a module exporting
+  `scriptRegister` and `getHookVersion`), once: "A second ViceHook (<path>) is loaded: remove it" in the log (about a
+  newer copy, which stays off, it says to put that one in its place), and "A second ViceHook is loaded: see
+  ViceHook.log" on screen.
 - **A plugin that needs a function this ViceHook lacks says which.** When an `.asi` fails to load with Windows error
   127, ViceHook reads its imports (nothing in it runs) and names the ViceHook functions it needs that this build
   doesn't have in `ViceHook.log`, and says on screen that it didn't load. Before, the log gave only the error number,

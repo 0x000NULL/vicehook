@@ -654,8 +654,9 @@ mod ships it decides whether the other mods there keep working. Lua mods need no
   copy of 0.9.1 or newer stays off, and the plugins beside it don't load (both logs name them); a 0.9.1 that runs warns
   about any other copy. An older build or another project's build still runs in full, and plugins can then run twice.
   When such a build loaded first, the 0.9.1 copy is the one that stays off, and both logs say to remove or move the
-  first. To count the ViceHooks that run, leave out the off ones: a module that exports `getHookBuild` and isn't the
-  one `GetModuleHandleW(L"ViceHook.dll")` returns.
+  first (and to rename the 0.9.1 copy if it has another name, or, with `ZombieMode.asi` beside the first, that it
+  needs that one). To count the ViceHooks that run, leave out the off ones: a module that exports `getHookBuild` and
+  isn't the one `GetModuleHandleW(L"ViceHook.dll")` returns.
 - **Your installer:** read the `ViceHook.dll` already there; don't load it (its `DllMain` starts ViceHook and empties
   the `ViceHook.log` beside it). Hash it and compare with the SHA-256 of `bin\ViceHook.dll` in the official zips
   (`installer/install.ps1` lists every one, and each release page since 0.9.1 gives its own). An official release at
@@ -713,7 +714,7 @@ Offline tests, no game needed:
 - `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0: it loads, logs what that DLL lacks,
   shows its notice instead of the menu, and leaves `ViceMenu.ini` alone. Under a DLL that isn't ViceHook, and with no
   `ViceHook.dll` at all, ViceMenu refuses to load, and nothing crashes. Last, the `ViceHook.dll` built here, loaded
-  after the stand-in, stays off and says to remove or move the older one.
+  after the stand-in, stays off and says to remove or move the older one; a renamed copy says to rename it as well.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
 CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request, and
