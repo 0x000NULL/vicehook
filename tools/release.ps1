@@ -136,7 +136,8 @@ if ($Publish) {
         if (-not $LASTEXITCODE) { Run git -C $tmp checkout -q -B main origin/main }  # whatever the default branch is
         Get-ChildItem $tmp -Force | Where-Object Name -ne '.git' | Remove-Item -Recurse -Force
         Run git archive -o "$tmp.tar" "HEAD:$dir"  # tracked files only: no build/ or dist/
-        Run tar -xf "$tmp.tar" -C $tmp
+        # Windows' own tar: from a Git Bash prompt, PATH finds GNU tar first, which takes C: for a host name.
+        Run "$env:SystemRoot\System32\tar.exe" -xf "$tmp.tar" -C $tmp
         Remove-Item "$tmp.tar"
         Run git -C $tmp add -A
         git -C $tmp diff --cached --quiet
