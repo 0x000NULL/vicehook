@@ -376,11 +376,11 @@ perf_log=1
 
 `console_key` 打开原生函数控制台，`reload_key` 重新加载插件。上面的按键就是默认值，没有该文件或该行时使用默认值。
 按键写成名称，例如 `` ` ``、`Insert`、`Home`、`Page Up`、`F12`、`K`、`5`、`Num 5` 或 `Num *`，或写成虚拟键码（如
-`0x2D`），写 `none` 表示不用按键；不能是鼠标键或手柄按键。ViceHook 不认识的按键保持默认值（`ViceHook.log` 会说明），
+`0x2D`），写 `none`（或 `0`）表示不用按键；不能是鼠标键或手柄按键。ViceHook 不认识的按键保持默认值（`ViceHook.log` 会说明），
 两行写了同一个键时它归控制台。只有以 `;` 开头的整行才是注释。`perf_log=1` 每 10 秒把游戏线程的耗时写入
 `ViceHook.log`：按键和手柄、插件、帧末。ViceHook 在启动时读取该文件。插件也可以在游戏运行时更改按键（`setHookKey`；
 Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 OptiScaler 的覆盖层也用 Insert），新按键会写入该
-文件。Kerosene 自己的 ViceHook 构建读取同一个文件，因此在那里设置的按键会保留。
+文件（0 键写成 `0x30`）。Kerosene 自己的 ViceHook 构建读取同一个文件，因此在那里设置的按键会保留。
 
 ## 开发者部分（摘要）
 

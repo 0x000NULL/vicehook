@@ -316,13 +316,14 @@ std::string keyText(int vk) {
     snprintf(b, sizeof(b), "0x%02X", vk);
     return b;
 }
-// "Insert", "F12", "none" (or off), "0x2D"; -1 if it isn't a key. "0" is the 0 key, as keyText writes it.
+// "Insert", "F12", "none" (or off, or 0, as in Kerosene's ViceHook build, which reads the same file), "0x2D"; -1 if it
+// isn't a key. The 0 key is written as 0x30 (keyIniText), which both builds read as that key.
 int keyFromText(std::string t) {
     while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\r')) t.pop_back();
     while (!t.empty() && (t.front() == ' ' || t.front() == '\t')) t.erase(0, 1);
     std::string low = t;
     for (char& c : low) c = char(tolower(static_cast<unsigned char>(c)));
-    if (low.empty() || low == "none" || low == "off") return 0;
+    if (low.empty() || low == "none" || low == "off" || low == "0") return 0;
     if (low.size() > 2 && low[0] == '0' && low[1] == 'x') {
         const long v = strtol(low.c_str(), nullptr, 16);
         return v > 0 && v < 255 ? int(v) : -1;
@@ -334,6 +335,8 @@ int keyFromText(std::string t) {
     }
     return -1;
 }
+// A key as setHookKey writes it into ViceHook.ini: keyText, but the 0 key as 0x30, as a plain 0 there is no key.
+std::string keyIniText(int vk) { return vk == '0' ? "0x30" : keyText(vk); }
 bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button or a pad button
     return vk == 0 || (vk >= 0x08 && vk < 255 && !(vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) &&
                        vk != VK_LBUTTON && vk != VK_RBUTTON && vk != VK_MBUTTON);
@@ -1165,7 +1168,7 @@ VH_API BOOL setHookKey(int which, int vk) {
     const int was = g_hookKeys[which].exchange(vk);
     if (vk) g_keyWas[vk] = 1;  // the press that picked it (if it's still down) isn't one for the new job
     const std::wstring key(kHookKeyIni[which], kHookKeyIni[which] + strlen(kHookKeyIni[which]));
-    const std::string text = keyText(vk);
+    const std::string text = keyIniText(vk);
     const std::wstring wtext(text.begin(), text.end());
     const BOOL saved = WritePrivateProfileStringW(L"keys", key.c_str(), wtext.c_str(), hookIniPath().c_str());
     vhLog("%s: %s -> %s%s", kHookKeyIni[which], keyText(was).c_str(), text.c_str(),

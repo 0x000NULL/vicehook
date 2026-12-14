@@ -265,12 +265,14 @@ void inputTests() {
 void hookIniTests() {
     bool names = true;
     for (int vk = 1; vk < 255; vk++)
-        if (keyFromText(keyText(vk)) != vk) names = false, printf("  vk 0x%02X -> %s\n", vk, keyText(vk).c_str());
-    expect(names, "ViceHook.ini: every key's name reads back as that key");
+        if (keyFromText(keyIniText(vk)) != vk) names = false, printf("  vk 0x%02X -> %s\n", vk, keyIniText(vk).c_str());
+    expect(names, "ViceHook.ini: every key, as setHookKey writes it, reads back as that key");
     expect(keyFromText(" insert\r") == VK_INSERT && keyFromText("PAGE DOWN") == VK_NEXT && keyFromText("num 5") == VK_NUMPAD5 &&
-               keyFromText("0x2D") == VK_INSERT && keyFromText("0") == '0' && keyFromText("none") == 0 &&
-               keyFromText("Off") == 0 && keyFromText("") == 0 && keyFromText("banana") == -1 && keyFromText("0x1FF") == -1,
-           "ViceHook.ini: key names in any case, 0xNN, none or off; anything else is not a key");
+               keyFromText("0x2D") == VK_INSERT && keyFromText("0") == 0 && keyFromText("0x30") == '0' &&
+               keyFromText("none") == 0 && keyFromText("Off") == 0 && keyFromText("") == 0 && keyFromText("banana") == -1 &&
+               keyFromText("0x1FF") == -1,
+           "ViceHook.ini: key names in any case, 0xNN, none, off or 0 (no key, as in Kerosene's build); anything else is "
+           "not a key");
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-initest";
@@ -297,11 +299,12 @@ void hookIniTests() {
         text.assign(b, fread(b, 1, sizeof(b), f));
         fclose(f);
     }
-    bool wrote = text.find("reload_key=0\r\n") != std::string::npos && text.find("console_key=none\r\n") != std::string::npos;
+    bool wrote = text.find("reload_key=0x30\r\n") != std::string::npos && text.find("console_key=none\r\n") != std::string::npos;
     if (!wrote) printf("  ViceHook.ini holds: %s\n", text.c_str());
     start(text);
     expect(wrote && getHookKey(VH_KEY_RELOAD) == '0' && getHookKey(VH_KEY_CONSOLE) == 0,
-           "setHookKey: written to ViceHook.ini as reload_key=0, console_key=none, and read back at the next start");
+           "setHookKey: written to ViceHook.ini as reload_key=0x30 (the 0 key), console_key=none, and read back at the next "
+           "start");
     DeleteFileW(hookIniPath().c_str());
     RemoveDirectoryW(g_dir.c_str());
     g_hookKeys[VH_KEY_CONSOLE] = VK_OEM_3, g_hookKeys[VH_KEY_RELOAD] = VK_INSERT, g_perfLog = false;
