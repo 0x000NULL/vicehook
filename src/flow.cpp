@@ -763,9 +763,105 @@ bool exportFailed(std::string& last, const char* fn, const std::string& why) {
     return !why.empty();
 }
 
+// ---- Phone apps (phoneAppAdd) -----------------------------------------------
+// The home screen's tiles are a list the cellphone script builds each time the phone opens, in a field of the
+// UiHomeScreenApp object, and announces to the UI with _0x635B9DBEC306DF1D(address of a field), once per field it
+// sets. Measured in game on Xbox Series 1.0.2.1 (the method is the one FruitBasket documents for the PS5 build):
+//   list  {type, data, u32 count, u32 version}
+//   data  {.., u32 length at +8, .., elements from +0x28}, room for 16
+//   box   {type, tile}                       one per element
+//   tile  {type, u32 app id, u32 label, u64 icon, flags}   icon = name64 of the tiled texture's name
+// A tile of our own is one more tile and box, made with the VM's newobj and put at the end once the script has added
+// its last one (SETTINGS): the UI then draws it and gives it focus like the others, and ITEM_FOCUSED on the CELLPHONE
+// channel carries its id. The game names and launches only the apps of its own table: an unknown id has no name
+// pill and LaunchFocusedApp opens nothing.
+constexpr uint64_t kFieldChanged = 0x635B9DBEC306DF1Dull;
+constexpr uint32_t kSettingsApp = 0xA4FEB6F7;  // joaat("settings")
+constexpr int kMaxPhoneApps = 6;
+struct PhoneApp { uint32_t id; uint64_t icon; };
+PhoneApp g_phoneApps[kMaxPhoneApps];
+int g_phoneAppN = 0;                 // the watcher runs on the game's script thread, as the script fibers do
+uint64_t g_phoneField = 0;           // where the list was last found: the field's object is new for each phone open
+uint64_t g_phoneAnnounce = 0;        // a field to announce again from flowTick (no natives inside a watcher)
+bool g_phoneBuilding = false;        // a list not yet ending in SETTINGS was seen: this open's list is a new one
+bool g_phoneSaid = false;
+
+struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; };
+bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
+
+// Whether LIST reads as the app list: every element a box of one type holding a tile of one type.
+bool phoneList(uint64_t list, PhoneList& s) {
+    uint64_t l[3], d[2], box[2], tile[2], tileType = 0;
+    if (!heapPtr(list) || !rd(list, l, sizeof(l)) || !heapPtr(l[1]) || !rd(l[1], d, sizeof(d))) return false;
+    uint32_t count = static_cast<uint32_t>(l[2]), cap = static_cast<uint32_t>(d[1]);
+    if (count < 1 || cap > 64 || count > cap) return false;
+    s = {list, l[1], 0, 0, l[2], count, cap, 0, false};
+    for (uint32_t i = 0; i < count; i++) {
+        if (!rd(l[1] + 0x28 + 8ull * i, box, 8) || !heapPtr(box[0]) || !rd(box[0], box, sizeof(box)) || !heapPtr(box[1]) ||
+            !rd(box[1], tile, sizeof(tile)))
+            return false;
+        if (i && ((box[0] & kHeaderMask) != s.boxType || (tile[0] & kHeaderMask) != tileType)) return false;
+        s.boxType = box[0] & kHeaderMask, tileType = tile[0] & kHeaderMask, s.lastTile = box[1];
+        s.lastId = static_cast<uint32_t>(tile[1]);
+        for (int a = 0; a < g_phoneAppN; a++) s.ours |= g_phoneApps[a].id == s.lastId;
+    }
+    return true;
+}
+
+void phoneSay(const char* why) {
+    if (!g_phoneSaid) vhLog("phone apps: %s (logged once)", why);
+    g_phoneSaid = true;
+}
+
+// After each "field changed" notice of a game script: find the list next to the announced cell, and when it is
+// complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was.
+void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
+    if (!g_phoneAppN || argc < 1 || !heapPtr(args[0])) return;
+    uint64_t around[65], field = 0;
+    PhoneList s{};
+    if (rd(args[0] - 0x100, around, sizeof(around)))
+        for (int i = 0; i < 65 && !field; i++)
+            if (phoneList(around[i], s)) field = args[0] - 0x100 + 8ull * i;
+    if (field && g_phoneField && field != g_phoneField && q64(g_phoneField) == s.list) field = g_phoneField;
+    if (!field && (!(field = g_phoneField) || !phoneList(q64(field), s))) return;
+    g_phoneField = field;
+    if (s.lastId != kSettingsApp) g_phoneBuilding = true;
+    if (!g_phoneBuilding || s.ours || s.lastId != kSettingsApp) return;
+    g_phoneBuilding = false;
+    uint64_t last[4];
+    if (g_vmSuspect || !rd(s.lastTile, last, sizeof(last))) return;
+    const uint64_t tileType = last[0] & kHeaderMask, youngAt = reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at);
+    int added = 0;
+    for (int a = 0; a < g_phoneAppN; a++) {
+        uint64_t tile = newObj(tileType), box = tile ? newObj(s.boxType) : 0, young = q64(youngAt);
+        auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };
+        // The allocations may have collected and moved things: read the list again through the field. Plain stores
+        // are right only while everything written to is young (an old object would need the VM's card mark).
+        PhoneList t{};
+        if (!tile || !box || !phoneList(q64(field), t) || t.count != s.count + added || t.count >= t.cap ||
+            (box > tile ? box - tile < 0x20 : tile - box < 0x10) || !isYoung(tile) || !isYoung(box) || !isYoung(t.list) ||
+            !isYoung(t.data) || (q64(tile) & kHeaderMask) != tileType || (q64(box) & kHeaderMask) != s.boxType) {
+            phoneSay("the app list was not as expected after allocating, nothing added");
+            break;
+        }
+        const uint64_t id = g_phoneApps[a].id, counted = (((t.countCell >> 32) + 1) << 32) | (t.count + 1);
+        if (!wr(tile + 8, &id, 8) || !wr(tile + 16, &g_phoneApps[a].icon, 8) || !wr(tile + 24, &last[3], 8) ||
+            !wr(box + 8, &tile, 8) || !wr(t.data + 0x28 + 8ull * t.count, &box, 8) || !wr(t.list + 16, &counted, 8)) {
+            phoneSay("writing a tile failed");
+            break;
+        }
+        added++;
+    }
+    if (added) g_phoneAnnounce = field;
+}
+
 }  // namespace
 
 void flowTick() {
+    if (uint64_t field = g_phoneAnnounce) {  // tiles were added: tell the UI the list changed, as the script does
+        g_phoneAnnounce = 0;
+        native(kFieldChanged, {field});
+    }
     armTick();
     // The stats-bus result one frame after B348, as the game's jump does (17ca1d94 f_124BBA 0x124D03..0x124DDF);
     // "flow pass" runs in the console fiber earlier in the same tick, so the first tick only arms it.
@@ -1104,4 +1200,30 @@ std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::str
         vhLog("flow post node %08llX kind %llu port %08llX -> %s", node, kind, port, x ? "fault" : "ok");
     }
     return out;
+}
+
+VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
+    if (!id || !patternNeed({P_NEWOBJ, P_YOUNG_SPACE}).empty()) return FALSE;
+    for (int a = 0; a < g_phoneAppN; a++)
+        if (g_phoneApps[a].id == id) return g_phoneApps[a].icon = icon, TRUE;
+    if (g_phoneAppN == kMaxPhoneApps || !nativeWatch(kFieldChanged, &phoneWatch)) return FALSE;
+    g_phoneApps[g_phoneAppN++] = {id, icon};
+    return TRUE;
+}
+
+VH_API BOOL phoneAppRemove(uint32_t id) {
+    for (int a = 0; a < g_phoneAppN; a++)
+        if (g_phoneApps[a].id == id) return g_phoneApps[a] = g_phoneApps[--g_phoneAppN], TRUE;
+    return FALSE;
+}
+
+// reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
+void phoneAppsDrop() { g_phoneAppN = 0, g_phoneAnnounce = 0; }
+
+// selftest: how many tiles LIST holds as the app list (0 when it does not read as one), and the last one's id.
+int phoneListCount(uint64_t list, uint32_t* lastId) {
+    PhoneList s{};
+    if (!phoneList(list, s)) return 0;
+    if (lastId) *lastId = s.lastId;
+    return static_cast<int>(s.count);
 }

@@ -47,6 +47,11 @@
 - **Overlay: images** keep their id when a plugin registers the same file again (a reload), and at most 64 stay
   decoded: the one drawn longest ago is let go and decoded again when next drawn, so a menu that shows thousands no
   longer holds them all in memory.
+- **For plugins: `phoneAppAdd(id, icon)` and `phoneAppRemove(id)`**: a tile of the plugin's own on the in-game phone's
+  home screen, after the game's, each time the phone opens. The game gives it focus and reports its id in
+  `ITEM_FOCUSED` like any other tile; it shows no name for it and opens nothing when it is selected, so the plugin (or
+  a UI mod) reacts to the events itself. `icon` is the name64 of a tiled texture's name. Up to six; a reload removes
+  them. Nothing is added when the game's app list is not as ViceHook expects (ViceHook.log says so once).
 
 ## 0.9.1 (2026-12-13)
 

@@ -137,6 +137,20 @@ void tracerTests() {
     traceStop();
     expect(run(31) == 32 && g_watchCalls == 3, "nativeWatch: tracing and untracing the native leaves it watched");
     expect(!nativeWatch(0x2222, &fakeWatcher) && !nativeWatch(0x1111, nullptr), "nativeWatch: FALSE for an unknown native or no watcher");
+    // phoneAppAdd: the app list's shape check on a stand-in list of two boxed tiles, and the refusals without a game
+    {
+        uint64_t tiles[2][4] = {{0x1000, 0xDE4C1007, 0, 0x100}, {0x1000, 0xA4FEB6F7, 0, 0x100}};
+        uint64_t boxes[2][2] = {{0x2000, reinterpret_cast<uint64_t>(tiles[0])}, {0x2000, reinterpret_cast<uint64_t>(tiles[1])}};
+        uint64_t data[5 + 16] = {0, 16}, list[3] = {0x3000, reinterpret_cast<uint64_t>(data), (7ull << 32) | 2};
+        data[5] = reinterpret_cast<uint64_t>(boxes[0]), data[6] = reinterpret_cast<uint64_t>(boxes[1]);
+        uint32_t last = 0;
+        expect(phoneListCount(reinterpret_cast<uint64_t>(list), &last) == 2 && last == 0xA4FEB6F7, "phone apps: a list of boxed tiles is read, with its last id");
+        boxes[1][0] = 0x2008;
+        expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr), "phone apps: boxes of two types are not the app list");
+        boxes[1][0] = 0x2000, list[2] = 17;
+        expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr) && !phoneListCount(8, nullptr), "phone apps: a count above the room, or no pointer, is not the app list");
+        expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5), "phone apps: FALSE for id 0 and for removing an id that was not added");
+    }
     watchersDrop();
     expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");
     g_natives.erase(0x1111);
