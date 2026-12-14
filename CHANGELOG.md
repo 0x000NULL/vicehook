@@ -9,6 +9,10 @@
 
 - **For plugins: `getTextWidth(text, size)`**, how wide `drawText` draws a text, in the same 0..1 window units, measured
   with the text path in use (DirectWrite, or GDI where the overlay draws in software), to lay out text beside text.
+- **Fix: a ped from `spawnPed` was hidden.** The game creates it with `IS_ENTITY_VISIBLE` false (seen under larp on
+  2026-12-13: the console's `spawn ped`, a plugin's `spawnPed`), so `spawnPed` now calls `SET_ENTITY_VISIBLE` on it;
+  that covers the console, ViceMenu's Peds and Change model, and Lua's `vh.spawn_ped`. The self-test's spawn checks only
+  looked at whether the entity exists: they now ask `IS_ENTITY_VISIBLE` too.
 
 ## 0.9.1 (2026-12-13)
 
