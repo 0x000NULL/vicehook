@@ -207,7 +207,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   or `weapons/<key>.webp` inside it. Model names come from the spawn list. Item keys are the eight lowercase
   hexadecimal digits in `menu/weaponlist.h`, without `0x`. A 400 × 225 image works well. WebP needs a compatible
   Windows image decoder. PNG also works when the WebP file is absent. Missing images leave the menu unchanged.
-  Garage shows the base model. Restart the game after changing files. Images are supplied separately.
+  Garage shows the base model. Restart the game after changing files. Images are supplied separately: afkarxyz's
+  [VicePreviews.zip](https://github.com/afkarxyz/vicehook/releases/tag/VicePreviews) (121 MB, made by them, not part
+  of ViceHook) has 13,948 of them (every vehicle, prop and weapon); unzip it into the mods folder.
 - **Prop editor** (Spawn → Prop editor, since 0.8.0): every prop spawned through ViceMenu (from the Props list or a
   loaded set). Pick one, then Left / Right moves it east / west, north / south or up / down (steps of 0.05, 0.25, 1 or
   5 m) and turns it, tilts it or rolls it (steps of 1, 5, 15 or 45 degrees); a moved prop is frozen where you put

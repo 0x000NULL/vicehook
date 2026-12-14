@@ -90,7 +90,8 @@ VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rg
 VH_API float getTextWidth(const char* utf8, float size);
 // A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
 // folder. Returns a texture id for drawImage, or -1 when the file isn't there.
-// Load once, draw every frame.
+// Load once, draw every frame. The same path again gives the same id. At most 64 images stay decoded: one not
+// drawn for a while is decoded again when next drawn.
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1.
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);

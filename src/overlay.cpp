@@ -63,9 +63,15 @@ struct Texture {
     std::wstring path;
     ID2D1Bitmap* bitmap = nullptr;
     bool failed = false;
+    uint64_t used = 0;  // the frame it was last drawn in
 };
 std::mutex g_texLock;
 std::vector<Texture> g_textures;
+std::map<std::wstring, int> g_texIds;  // a path registered again (a plugin reloaded) keeps its id
+// Decoded images kept (a 400 x 225 one is 360 KB; a plugin may show thousands): past this, the one drawn longest ago
+// is let go and decoded again when next drawn. Never one drawn in the frame being painted.
+constexpr size_t kDecodedMax = 64;
+uint64_t g_texFrame = 1;  // overlay thread: counts painted frames
 
 struct Toast {
     std::wstring text;
@@ -138,6 +144,7 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
         auto& t = g_textures[id];
+        t.used = g_texFrame;
         if (t.bitmap || t.failed) return t.bitmap;
         path = t.path;
     }
@@ -146,6 +153,15 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     std::lock_guard<std::mutex> lock(g_texLock);
     g_textures[id].bitmap = bmp;
     g_textures[id].failed = !bmp;
+    for (size_t kept = std::count_if(g_textures.begin(), g_textures.end(), [](auto& t) { return t.bitmap; });
+         kept > kDecodedMax; kept--) {
+        Texture* oldest = nullptr;
+        for (auto& t : g_textures)
+            if (t.bitmap && t.used < g_texFrame && (!oldest || t.used < oldest->used)) oldest = &t;
+        if (!oldest) break;  // all drawn this frame
+        oldest->bitmap->Release();
+        oldest->bitmap = nullptr;
+    }
     return bmp;
 }
 
@@ -164,6 +180,7 @@ IDWriteTextFormat* textFormat(IDWriteFactory* dw, float px) {
 // Paints a draw list on a w x h target (between BeginDraw and EndDraw).
 void paint(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& items, int w,
            int h) {
+    g_texFrame++;
     rt->Clear(D2D1::ColorF(0, 0, 0, 0));
     ID2D1SolidColorBrush* brush = nullptr;
     rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &brush);
@@ -218,6 +235,7 @@ struct Soft {
         int w = 0, h = 0;
         std::vector<uint32_t> px;
         bool failed = false;
+        uint64_t used = 0;  // as Texture::used, and as few kept (kDecodedMax)
     };
     std::map<int, Image> images;
 };
@@ -343,8 +361,20 @@ void softText(Soft& s, const Item& it) {
 
 Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     auto found = s.images.find(id);
-    if (found != s.images.end()) return found->second.failed ? nullptr : &found->second;
+    if (found != s.images.end()) {
+        found->second.used = g_texFrame;
+        return found->second.failed ? nullptr : &found->second;
+    }
+    while (s.images.size() >= kDecodedMax) {
+        auto oldest = s.images.end();
+        for (auto it = s.images.begin(); it != s.images.end(); ++it)
+            if (it->second.used < g_texFrame && (oldest == s.images.end() || it->second.used < oldest->second.used))
+                oldest = it;
+        if (oldest == s.images.end()) break;  // all drawn this frame
+        s.images.erase(oldest);
+    }
     Soft::Image& img = s.images[id];
+    img.used = g_texFrame;
     img.failed = true;
     std::wstring path;
     {
@@ -398,6 +428,7 @@ void softImageItem(Soft& s, IWICImagingFactory* wic, const Item& it) {
 
 // The box (window pixels) around everything the list draws, inside the window. False: nothing shows.
 bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items, RECT* box) {
+    g_texFrame++;  // each software frame starts here, then softPaint
     LONG l = LONG_MAX, t = LONG_MAX, r = LONG_MIN, b = LONG_MIN;
     auto add = [&](float x0, float y0, float x1, float y1) {
         l = std::min(l, static_cast<LONG>(std::floor(x0)));
@@ -703,8 +734,9 @@ VH_API int createTexture(const char* utf8Path) {
         return -1;
     }
     std::lock_guard<std::mutex> lock(g_texLock);
+    if (auto it = g_texIds.find(p); it != g_texIds.end()) return it->second;
     g_textures.push_back({p});
-    return static_cast<int>(g_textures.size() - 1);
+    return g_texIds[p] = static_cast<int>(g_textures.size() - 1);
 }
 
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {

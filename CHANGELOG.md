@@ -41,6 +41,12 @@
   you walk on the surface; switched off, they are deleted. By M-Rocchinotti.
 - **Example Lua mod: [examples/position-recorder/](examples/position-recorder/)** records your position on foot to a
   tab-separated file, with its own offline test (run in CI). By Kabosune.
+- **ViceMenu: optional pictures** beside the highlighted vehicle, prop or weapon (spawn lists, Search, Favourites,
+  Garage, Give weapons), from a `VicePreviews` folder beside `ViceMenu.asi`; none ship with ViceHook (the README links
+  afkarxyz's pack). By afkarxyz.
+- **Overlay: images** keep their id when a plugin registers the same file again (a reload), and at most 64 stay
+  decoded: the one drawn longest ago is let go and decoded again when next drawn, so a menu that shows thousands no
+  longer holds them all in memory.
 
 ## 0.9.1 (2026-12-13)
 

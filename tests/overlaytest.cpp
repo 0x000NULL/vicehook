@@ -101,6 +101,32 @@ int wmain(int argc, wchar_t** argv) {
               SUCCEEDED(frame->WriteSource(target, nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
     const size_t items = g_building.size();
 
+    // Textures: a path registered again (a plugin reloaded) keeps its id, and past kDecodedMax decoded images the one
+    // drawn longest ago is let go (decoded again when next drawn). 70 copies of the image, each drawn in a frame.
+    const bool sameId = createTexture(path) == tex;
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    std::vector<std::wstring> copies;
+    std::vector<int> ids;
+    for (int i = 0; i < 70; i++) {
+        copies.push_back(std::wstring(tmp) + L"vh-overlaytest-" + std::to_wstring(i) + L".png");
+        CopyFileW(argv[1], copies.back().c_str(), FALSE);
+        char u[MAX_PATH * 3];
+        WideCharToMultiByte(CP_UTF8, 0, copies.back().c_str(), -1, u, sizeof(u), nullptr, nullptr);
+        ids.push_back(createTexture(u));
+        rt->BeginDraw();
+        paint(rt, dw, wic, {{IMAGE_, 0, 0, 0.1f, 0.1f, 255, ids.back(), {}}}, w, h);
+        rt->EndDraw();
+    }
+    size_t decoded = 0;
+    for (auto& t : g_textures) decoded += t.bitmap != nullptr;
+    const bool capped = ids.front() >= 0 && decoded == kDecodedMax && !g_textures[ids.front()].bitmap &&
+                        g_textures[ids.back()].bitmap;
+    for (auto& c : copies) DeleteFileW(c.c_str());
+    printf("%s a texture path registered again keeps its id; %zu of 71 drawn images stay decoded (at most %zu)\n",
+           sameId && capped ? "pass" : "FAIL", decoded, kDecodedMax);
+    ok = ok && sameId && capped;
+
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.
     showNotification("Sent before the first frame");
