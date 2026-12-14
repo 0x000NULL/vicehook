@@ -517,10 +517,11 @@ perf_log=1
 ```
 
 `console_key` opens the native console and `reload_key` reloads the plugins. The keys above are the defaults, which
-hold without the file or the line. A key is a name such as `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `K`, `5`,
-`Num 5` or `Num *`, a virtual-key code such as `0x2D`, or `none` (or `0`) for no key; not a mouse or pad button. A
-key ViceHook doesn't know keeps the default (`ViceHook.log` says so), and a key named on both lines stays the
-console's. A comment is a whole line starting with `;`. `perf_log=1` writes the game thread's timings to
+hold without the file or the line. A key is a name such as `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or
+`Num *`, a virtual-key code such as `0x2D`, or `none` (or `0`) for no key; not a mouse or pad button. Pick keys you
+never type: both are taken from the console and from every plugin, and each press of the reload key reloads every
+plugin. A key ViceHook doesn't know keeps the default (`ViceHook.log` says so), and a key named on both lines stays
+the console's. A comment is a whole line starting with `;`. `perf_log=1` writes the game thread's timings to
 `ViceHook.log` every 10 s: keys and pads, plugins, and the end of the frame. ViceHook reads the file at start. A
 plugin can move a key while the game runs (`setHookKey`; Kerosene's Settings > Hotkeys > Reload Plugins does, as
 OptiScaler's overlay is on Insert too), and the new key is written into the file (the 0 key as `0x30`). Kerosene's
