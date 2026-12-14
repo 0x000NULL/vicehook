@@ -29,6 +29,11 @@
 - **For plugins: `nativeWatch(id, watcher)`**: the plugin's `watcher` is called after each call a game script makes to
   that native, with the arguments as passed and the result, through the tracer's hook (calls by ViceHook and plugins
   are not shown). Until now a plugin could only read that from `ViceTrace.log`. A reload forgets every watcher.
+- **#18, still open after 0.9.0 and 0.9.1: "Give every weapon" gives the weapon wheel's 96 weapons**, no longer the tools
+  (binoculars, camera, gas can...), sports items (balls, golf clubs, fishing rod...) and the uncategorised Other
+  items. afkarxyz's 0.9.0 log shows the 117 gives ran once, so repeated presses weren't the cause; with those items
+  given too, picking unarmed kept switching weapons. Each is still given alone or with "Give all of these". Run in
+  game on 1.0.2.1 under VODKA: "Gave 96 of 96 weapons", and the player stayed unarmed.
 
 ## 0.9.1 (2026-12-13)
 

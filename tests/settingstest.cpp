@@ -1,8 +1,10 @@
 // ViceMenu's ini, key names and spawn search (menu/settings.h), without the game: build/Release/settingstest.exe
 #include <cstdio>
+#include <cstring>
 
 #include "../menu/settings.h"
 #include "../menu/places.h"
+#include "../menu/weaponlist.h"
 
 static int g_fail;
 static void check(bool ok, const char* what) {
@@ -294,6 +296,20 @@ int main() {
         check(FileWatch::changed("[menu]\ngod=1\n", "[menu]\ngod=0\n"), "watch: other text is read again");
         check(!FileWatch::changed("[menu]\ngod=0\n", "[menu]\ngod=0\n"), "watch: ViceMenu's own write is skipped");
         check(!FileWatch::changed("", "[menu]\ngod=0\n"), "watch: an empty read (mid-write) is skipped");
+    }
+
+    // #18: "Give every weapon" gives the wheel's weapons only; tools, sports items and Other are left to their groups.
+    {
+        int every = 0, all = 0, melee = 0;
+        bool leftOut = true;
+        for (auto& g : kWeapons) {
+            all += g.count;
+            if (g.every) every += g.count;
+            if (!strcmp(g.title, "Melee")) melee = g.every;
+            if (!strcmp(g.title, "Tools") || !strcmp(g.title, "Sports") || !strcmp(g.title, "Other")) leftOut &= !g.every;
+        }
+        check(all == 117 && every == 96, "weapons: every weapon is 96 of the 117");
+        check(leftOut && melee, "weapons: tools, sports and other are left out of every weapon, melee is not");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

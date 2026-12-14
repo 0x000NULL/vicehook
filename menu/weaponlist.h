@@ -3,7 +3,7 @@
 #include <cstdint>
 
 struct GiveWeapon { const char* name; uint32_t key; };
-struct WeaponGroup { const char* title; const GiveWeapon* weapons; int count; };
+struct WeaponGroup { const char* title; const GiveWeapon* weapons; int count; bool every; };
 
 inline const GiveWeapon kW0[] = {
     {"Duke 1922 Pistol", 0x63701876},
@@ -152,4 +152,4 @@ inline const GiveWeapon kW14[] = {
     {"Mini Football", 0x9BFBEA47},
     {"Wrench", 0x535741A4},
 };
-inline const WeaponGroup kWeapons[] = {{"Pistols", kW0, 8}, {"Revolvers", kW1, 5}, {"SMGs", kW2, 8}, {"Shotguns", kW3, 12}, {"Assault rifles", kW4, 7}, {"Tactical rifles", kW5, 5}, {"Sniper rifles", kW6, 5}, {"Machine guns", kW7, 2}, {"Launchers", kW8, 5}, {"Thrown", kW9, 4}, {"Special", kW10, 2}, {"Melee", kW11, 33}, {"Tools", kW12, 6}, {"Sports", kW13, 10}, {"Other", kW14, 5}};
+inline const WeaponGroup kWeapons[] = {{"Pistols", kW0, 8, true}, {"Revolvers", kW1, 5, true}, {"SMGs", kW2, 8, true}, {"Shotguns", kW3, 12, true}, {"Assault rifles", kW4, 7, true}, {"Tactical rifles", kW5, 5, true}, {"Sniper rifles", kW6, 5, true}, {"Machine guns", kW7, 2, true}, {"Launchers", kW8, 5, true}, {"Thrown", kW9, 4, true}, {"Special", kW10, 2, true}, {"Melee", kW11, 33, true}, {"Tools", kW12, 6, false}, {"Sports", kW13, 10, false}, {"Other", kW14, 5, false}};

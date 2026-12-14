@@ -469,11 +469,13 @@ bool applyLook(int slot, int option) {
 }
 
 // Gives each weapon of kWeapons groups [from, to) in turn (each waits a frame or more for the game's task). The game's
-// LOADOUT_CHEAT_* sets that 0.6.0 offered are in no game file, so the sets are these groups now.
-int giveGroups(size_t from, size_t to) {
+// LOADOUT_CHEAT_* sets that 0.6.0 offered are in no game file, so the sets are these groups now. everyOnly skips the
+// groups "Give every weapon" leaves out (tools, sports items, Other: #18); they are still given alone or as a group.
+int giveGroups(size_t from, size_t to, bool everyOnly = false) {
     int gave = 0, all = 0;
     for (size_t g = from; g < to; g++)
-        for (int i = 0; i < kWeapons[g].count; i++, all++) gave += giveWeapon(me(), kWeapons[g].weapons[i].key) != FALSE;
+        if (!everyOnly || kWeapons[g].every)
+            for (int i = 0; i < kWeapons[g].count; i++, all++) gave += giveWeapon(me(), kWeapons[g].weapons[i].key) != FALSE;
     notifyf("Gave %d of %d weapons", gave, all);
     return gave;
 }
@@ -1745,7 +1747,7 @@ void build() {
         toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
         toggle("One-shot kills (aimed target)", &S.oneShot),
         toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons)); }),
+        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons), true); }),
     }};
     {
         Page give{tr("Give weapons"), {}};
