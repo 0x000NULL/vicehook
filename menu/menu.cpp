@@ -805,6 +805,14 @@ void park(Vector3 at) {
         if (exists(b)) { b.placed = false; moveTo(b, at.x, at.y, at.z - kParkedBelow); }
 }
 
+// Switched off: the blocks are deleted (parked, they would stay in the world for the session).
+void removeAll() {
+    for (Block& b : g_blocks) {
+        if (exists(b)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b.e));  // one cell: a pointer to the entity
+        b = Block{};
+    }
+}
+
 // The block's real top, from the feet the first time the player stands still on one: measured mid-step or
 // mid-jump it read 0.12 to 1.56 m.
 void measureTop(Ped p, Vector3 at) {
@@ -828,8 +836,13 @@ void liftOut(Ped p, Vector3 at) {
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(at.x, at.y, g_level + kPedAboveFeet + 0.05f), FALSE, FALSE, FALSE, 0.f);
 }
 
-// Every frame; with on false it only parks the blocks.
+// Every frame; with on false it deletes the blocks.
 void tick(Ped p, bool on) {
+    if (!on) {
+        removeAll();
+        g_on = false;
+        return;
+    }
     Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     float h = 0.f;
     bool over = on && !PED::IS_PED_IN_ANY_VEHICLE(p, FALSE, FALSE, FALSE) && calmWater(at, &h) &&

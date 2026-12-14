@@ -37,6 +37,10 @@
   items. afkarxyz's 0.9.0 log shows the 117 gives ran once, so repeated presses weren't the cause; with those items
   given too, picking unarmed kept switching weapons. Each is still given alone or with "Give all of these". Run in
   game on 1.0.2.1 under VODKA: "Gave 96 of 96 weapons", and the player stayed unarmed.
+- **ViceMenu: Walk on water** (Player page, on foot): nine invisible blocks follow you at the calm water level, so
+  you walk on the surface; switched off, they are deleted. By M-Rocchinotti.
+- **Example Lua mod: [examples/position-recorder/](examples/position-recorder/)** records your position on foot to a
+  tab-separated file, with its own offline test (run in CI). By Kabosune.
 
 ## 0.9.1 (2026-12-13)
 
