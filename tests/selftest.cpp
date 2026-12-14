@@ -364,9 +364,9 @@ void importTests() {
 
 // Two ViceHooks in one process: copies of the ViceHook.dll built beside this exe, loaded for real. A renamed copy loads
 // first, before any ViceHook.dll, so only its name keeps it off. The first ViceHook.dll then runs (its start thread
-// waits for a game that never comes), and one from another folder stays off and says so in the first one's log. Each
-// off copy has a log of its own. This exe, standing in for a running copy, warns about each copy once. It runs last:
-// the copies stay loaded until the process ends.
+// waits for a game that never comes), and one from another folder stays off and says so in the first one's log, with
+// the plugin beside it that doesn't load. Each off copy has a log of its own. This exe, standing in for a running copy,
+// warns about each copy once. It runs last: the copies stay loaded until the process ends.
 void twoCopiesTests() {
     const auto npos = std::wstring::npos;
     g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
@@ -381,6 +381,7 @@ void twoCopiesTests() {
                                  dir + L"\\bin\\ViceHook.dll.log"};  // an off copy's log is never a ViceHook.log
     CreateDirectoryW(dir.c_str(), nullptr);
     CreateDirectoryW((dir + L"\\bin").c_str(), nullptr);
+    if (FILE* f = _wfopen((dir + L"\\bin\\Other.asi").c_str(), L"wb")) fclose(f);  // only its name is read
     for (int i = 0; i < 3; i++) {
         DeleteFileW(logs[i].c_str());  // so an earlier run's log can't pass for this one's
         if (!CopyFileW(built.c_str(), dlls[i].c_str(), FALSE)) {
@@ -403,11 +404,12 @@ void twoCopiesTests() {
         return w;
     };
     std::wstring running;
-    // The second ViceHook.dll's thread adds a line to the first one's log. The renamed copy's thread may have looked
-    // before the first one loaded, so its line is not expected.
+    // The second ViceHook.dll's thread adds two lines to the first one's log, the plugins beside it last. The renamed
+    // copy's thread may have looked before the first one loaded, so its line is not expected.
+    const std::wstring lost = L"ViceHook does not load the plugins beside it (Other.asi): move them to " + dir + L"\n";
     for (int tries = 0; tries < 60; tries++) {
         running = text(logs[0]);
-        if (running.find(L"bin\\ViceHook.dll, ") != npos) break;
+        if (running.find(lost) != npos) break;
         Sleep(50);
     }
     char build[64] = "";
@@ -425,6 +427,8 @@ void twoCopiesTests() {
            "two ViceHooks: a ViceHook.dll from another folder stays off, with its own log");
     expect(running.find(L"bin\\ViceHook.dll, ") != npos,
            "two ViceHooks: the second ViceHook.dll says so in the first one's log");
+    expect(running.find(lost) != npos && text(logs[2]).find(lost) != npos,
+           "two ViceHooks: both logs name the plugin beside the second one, which doesn't load, and where it goes");
     expect(warnOtherHooks() == 3 && warnOtherHooks() == 0, "two ViceHooks: the scan finds the other three, once each");
 }
 

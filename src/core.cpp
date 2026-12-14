@@ -844,15 +844,12 @@ size_t loadPlugins() {
         CreateDirectoryW(g_shadowRoot.c_str(), nullptr);
         CreateDirectoryW(copies.c_str(), nullptr);
     }
-    wchar_t self[MAX_PATH] = L"";
-    GetModuleFileNameW(g_self, self, MAX_PATH);
     do {
         std::wstring path = g_dir + L"\\" + fd.cFileName;
         char name[MAX_PATH];
         WideCharToMultiByte(CP_UTF8, 0, fd.cFileName, -1, name, MAX_PATH, nullptr, nullptr);
-        // Loaded by an ASI loader (a PC build): ViceHook may be an .asi itself, and the loader may have loaded the
-        // other .asi files already. Neither is loaded twice.
-        if (_wcsicmp(path.c_str(), self) == 0) continue;
+        // Under an ASI loader (a PC build) the loader may have loaded the .asi files already: none is loaded twice.
+        // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
         if (GetModuleHandleW(path.c_str())) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
             continue;
@@ -937,7 +934,8 @@ void callLogLine(FARPROC logLine, const char* line) {
 }
 
 // An off copy (DllMain) says so in the log of the ViceHook.dll plugins use, if that one is a ViceHook: a module of that
-// name without getHookVersion is another program.
+// name without getHookVersion is another program. That one loads only the plugins beside itself, so any beside this
+// copy, in another folder, are named in both logs (before 0.9.1 a second copy loaded them).
 void tellRunningCopy() {
     HMODULE first = GetModuleHandleW(L"ViceHook.dll");
     if (!first) return;
@@ -949,12 +947,28 @@ void tellRunningCopy() {
               utf8(path).c_str());
         return;
     }
+    const wchar_t* slash = wcsrchr(path, L'\\');
+    const std::wstring usedDir(path, slash ? slash - path : 0);
+    std::string asi;  // "a.asi, b.asi"
+    WIN32_FIND_DATAW fd;
+    HANDLE h = _wcsicmp(usedDir.c_str(), g_dir.c_str()) ? FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd)
+                                                         : INVALID_HANDLE_VALUE;
+    if (h != INVALID_HANDLE_VALUE) {
+        do asi += (asi.empty() ? "" : ", ") + utf8(fd.cFileName);
+        while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
     GetModuleFileNameW(g_self, path, MAX_PATH);
     char self[MAX_PATH * 3], build[64], line[MAX_PATH * 3 + 128];
     WideCharToMultiByte(CP_UTF8, 0, path, -1, self, sizeof(self), nullptr, nullptr);
     getHookBuild(build, sizeof(build));
     snprintf(line, sizeof(line), "A second ViceHook (%s, %s) is loaded and stays off: remove it", self, build);
     callLogLine(logLine, line);
+    if (asi.empty()) return;
+    const std::string lost =
+        "ViceHook does not load the plugins beside it (" + asi + "): move them to " + utf8(usedDir);
+    vhLog("%s", lost.c_str());
+    callLogLine(logLine, lost.c_str());
 }
 
 DWORD WINAPI start(void*) {

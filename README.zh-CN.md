@@ -422,7 +422,8 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   校验，并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
   仓库的 `NOTICE.md`，或同时附上 MinHook 的 `LICENSE.txt`）。只放一份，在层的 mods 文件夹里，名为 `ViceHook.dll`：
   改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载。自 0.9.1 起只有最先加载的 `ViceHook.dll` 会运行，
-  并对其他副本发出警告；旧版本和其他项目的构建则都会运行，插件就可能运行两次。安装程序应读取已有的
+  并对其他副本发出警告；放在另一个文件夹的副本旁边的插件则不会加载（两份日志都会列出）。旧版本和其他项目的构建则都会
+  运行，插件就可能运行两次。安装程序应读取已有的
   `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
   `bin\ViceHook.dll` 的 SHA-256 比较：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的
   构建或根本不是 ViceHook：保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。修改过的
