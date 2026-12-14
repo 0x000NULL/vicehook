@@ -115,15 +115,13 @@ void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++, v >>= 8) h = (h ^ (v & 0xFF)) * 1099511628211ull; };
     // What each 'a' (any) argument points to after the call, for natives that fill a buffer. It is shown, and it is
     // what makes the call distinct in place of the pointer: a script's buffer moves, what the native wrote is the news.
-    std::string behind;
+    uint64_t behind[32][kBehind];  // formatted only once the call is known to be new: this runs on the game's threads
     bool pointer[32] = {};
     int cell = 0;
     for (const char* p = s->info ? s->info->params : ""; *p && cell < n; cell += *p == 'e' || *p == 'v' ? 2 : 1, p++) {
-        uint64_t q[kBehind];
-        if (*p != 'a' || !readBehind(args[cell], q)) continue;
+        if (*p != 'a' || cell >= 32 || !readBehind(args[cell], behind[cell])) continue;
         pointer[cell] = true;
-        behind += "  *arg" + std::to_string(cell) + " = " + formatCells("c", q, kBehind);
-        for (uint64_t v : q) mix(v);
+        for (uint64_t v : behind[cell]) mix(v);
     }
     for (int i = 0; i < n; i++)
         if (!pointer[i]) mix(args[i]);
@@ -137,7 +135,8 @@ void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     std::string line = "thread " + std::to_string(thisThread()) + "  " + nameOf(s, name) + "(" +
                        formatCells(s->info ? s->info->params : "", args, n) + ")";
     if (rc) line += " -> " + formatCells(s->info ? s->info->ret : "a", ret, rc);
-    line += behind;
+    for (int i = 0; i < n && i < 32; i++)
+        if (pointer[i]) line += "  *arg" + std::to_string(i) + " = " + formatCells("c", behind[i], kBehind);
     if (rc && strstr(nameOf(s, name), "_ASYNC")) {  // the task's type, to find the same type's token from another program
         uint64_t hash = taskTypeHash(ret[0]);
         char b[48];
