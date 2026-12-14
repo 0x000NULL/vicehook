@@ -148,7 +148,8 @@ Experiments, in order. Each one is a console session, and nothing needs a rebuil
   position.
   - **Hidden:** a ped made with these cells exists but is not drawn: `IS_ENTITY_VISIBLE` answers false, and
     `SET_ENTITY_VISIBLE ped true` shows it at once (seen in game on 2026-12-13 under larp, with a pedestrian model and
-    with `player_story000_00`; a spawned vehicle shows by itself). Which of the flag cells, if any, says so is not
+    with `player_story000_00`; a spawned vehicle reads not visible for its first seconds, then shows by itself, seen
+    2026-12-14). Which of the flag cells, if any, says so is not
     known, so `spawnPed` calls `SET_ENTITY_VISIBLE` on the new ped.
   - **Why not guess:** the object and vehicle task records are closed generics of the built-in `Task`1`: dword
     `+0x34` = `0x8000002F`, `+0x20` is the same for both, and the high dword of `+0x18` is the index in the defining

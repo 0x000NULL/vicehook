@@ -6,13 +6,16 @@
   `TASK_GO_TO_COORD_ANY_MEANS`, `SET_BLOCKING_OF_NON_TEMPORARY_EVENTS`, `SET_ENTITY_COORDS` on a ped,
   `_BLIP_ADD_FOR_STYLE` and `SET_MISSION_FLAG` did in game under VODKA (larp) on 2026-12-13, from a plugin; the README
   notes `flow stop` / `flow start` tried the same day.
-
+- **Console: `flow jump` warns** in its help and output that it triggers real autosaves of the jumped chapter state
+  and that a jump from inside a mission does not end the mission's script cleanly: back up the saves and jump from
+  free roam (seen under VODKA, issue #20).
 - **For plugins: `getTextWidth(text, size)`**, how wide `drawText` draws a text, in the same 0..1 window units, measured
   with the text path in use (DirectWrite, or GDI where the overlay draws in software), to lay out text beside text.
 - **Fix: a ped from `spawnPed` was hidden.** The game creates it with `IS_ENTITY_VISIBLE` false (seen under larp on
   2026-12-13: the console's `spawn ped`, a plugin's `spawnPed`), so `spawnPed` now calls `SET_ENTITY_VISIBLE` on it;
-  that covers the console, ViceMenu's Peds and Change model, and Lua's `vh.spawn_ped`. The self-test's spawn checks only
-  looked at whether the entity exists: they now ask `IS_ENTITY_VISIBLE` too.
+  that covers the console, ViceMenu's Peds and Change model, and Lua's `vh.spawn_ped`. The self-test's ped and prop
+  checks only looked at whether the entity exists: they now ask `IS_ENTITY_VISIBLE` too (a vehicle reads not visible
+  for its first seconds, so its check still asks only that it exists).
 - **Tracer: what a pointer argument points to.** A `trace` line now ends with the 4 cells behind each `Any` argument
   after the call (`*arg1 = ...`), so a buffer a native fills (a message, a vector) shows in `ViceTrace.log`; a call
   is distinct by those cells rather than by the buffer's address.
