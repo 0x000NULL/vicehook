@@ -33,6 +33,8 @@ struct Slot {
     std::atomic<bool> on{false};  // traced (game threads read it: the save hold below)
     std::atomic<int64_t> calls{0};
     std::atomic<int> logged{0};
+    std::atomic<NativeWatcher> watch[4]{};  // nativeWatch: plugins' watchers, set on the script thread
+    std::atomic<int> watchers{0};
     std::mutex seenLock;
     std::unordered_set<uint64_t> seen;
 };
@@ -199,8 +201,7 @@ void findCheck(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
               (ret ? " -> " + formatCells(s->info ? s->info->ret : "a", ret, 1) : std::string()));
 }
 
-void traceEntry(NativeContext* ctx, Slot* s) {
-    if (ctx->argc < 0 || t_ours) return s->orig(ctx);
+void traced(NativeContext* ctx, Slot* s) {
     bool autosave = s == g_autoSlot.load();
     if (autosave || s == g_saveSlot.load()) {
         // the queue's ops above 1 are refused by the game: they go through
@@ -210,8 +211,8 @@ void traceEntry(NativeContext* ctx, Slot* s) {
             ctx->ret[0] = 1;  // "queued": every script call drops the result anyway
             return;
         }
-        if (!s->on) return s->orig(ctx);  // held only, not traced
     }
+    if (!s->on) return s->orig(ctx);  // held or watched only, not traced
     if (!g_find.empty()) {
         uint64_t args[32];
         int n = std::min<int>(ctx->argc, 32);
@@ -231,6 +232,30 @@ void traceEntry(NativeContext* ctx, Slot* s) {
     s->orig(ctx);
     s->calls.fetch_add(1, std::memory_order_relaxed);
     if (s->logged.load(std::memory_order_relaxed) < kMaxLines) logCall(s, args, n, ctx->ret);
+}
+
+std::atomic<int> g_inWatch{0};  // game threads inside a watcher: a reload waits for them
+std::atomic<bool> g_watchFaulted{false};
+
+void callWatcher(NativeWatcher w, uint64_t id, const uint64_t* args, int n, const uint64_t* ret) {
+    __try {
+        w(id, args, n, ret);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        if (!g_watchFaulted.exchange(true)) vhLog("nativeWatch: a watcher of %016llX faulted (logged once)", id);
+    }
+}
+
+void traceEntry(NativeContext* ctx, Slot* s) {
+    if (ctx->argc < 0 || t_ours) return s->orig(ctx);
+    if (!s->watchers.load(std::memory_order_relaxed)) return traced(ctx, s);
+    uint64_t args[32];  // as passed: the handler may write over ctx->args
+    int n = std::min<int>(ctx->argc, 32);
+    if (n > 0) memcpy(args, ctx->args, n * sizeof(uint64_t));
+    traced(ctx, s);
+    g_inWatch++;
+    for (auto& w : s->watch)
+        if (NativeWatcher f = w.load()) callWatcher(f, s->id, args, n, ctx->ret);
+    g_inWatch--;
 }
 
 void* makeThunk(Slot* s) {
@@ -411,7 +436,7 @@ std::string traceStop() {
     if (!g_find.empty()) {
         for (auto& [id, s] : g_slots)
             if (s->on) {
-                if (s != keep && s != keepAuto) MH_QueueDisableHook(s->target);
+                if (s != keep && s != keepAuto && !s->watchers) MH_QueueDisableHook(s->target);
                 s->on = false;
             }
         MH_ApplyQueued();
@@ -421,7 +446,7 @@ std::string traceStop() {
     std::vector<Slot*> on;
     for (auto& [id, s] : g_slots)
         if (s->on) {
-            if (s != keep && s != keepAuto) MH_QueueDisableHook(s->target);
+            if (s != keep && s != keepAuto && !s->watchers) MH_QueueDisableHook(s->target);
             on.push_back(s);
         }
     if (on.empty()) return "nothing is traced";
@@ -508,6 +533,34 @@ VH_API uint32_t holdGameSaves(DWORD ms) {
     if (ms) g_refusedSince = 0;
     g_holdUntil = ms ? GetTickCount64() + ms : 0;
     return g_heldOps.load();
+}
+
+VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher) {
+    Slot* s = watcher ? slotOf(id) : nullptr;
+    if (!s) return FALSE;
+    for (auto& w : s->watch)
+        if (w.load() == watcher) return TRUE;
+    for (auto& w : s->watch) {
+        if (w.load()) continue;
+        MH_STATUS st = MH_EnableHook(s->target);
+        if (st != MH_OK && st != MH_ERROR_ENABLED) return FALSE;
+        w = watcher;
+        s->watchers++;
+        return TRUE;
+    }
+    return FALSE;  // four watch it already
+}
+
+// reloadPlugins: every plugin is about to be unloaded, and its watchers with it.
+void watchersDrop() {
+    Slot *keep = g_saveSlot.load(), *keepAuto = g_autoSlot.load();
+    for (auto& [id, s] : g_slots) {
+        if (!s->watchers.exchange(0)) continue;
+        for (auto& w : s->watch) w = nullptr;
+        if (!s->on && s != keep && s != keepAuto) MH_QueueDisableHook(s->target);
+    }
+    MH_ApplyQueued();
+    while (g_inWatch.load()) Sleep(0);  // a watcher returns at once: this is not a wait on the game
 }
 
 VH_API void dropHeldSaves(uint32_t bits) {

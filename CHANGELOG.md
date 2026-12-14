@@ -26,6 +26,9 @@
   StartFlow with a start refused while a mission holds the runner (a flow it stopped itself it starts), so a plugin no longer searches `flowRun`'s English
   lines. ViceMenu's "Missions on offer" page reads the active nodes with it: it looked for `0x` before each id in
   `flow active`'s lines, which print ids without it.
+- **For plugins: `nativeWatch(id, watcher)`**: the plugin's `watcher` is called after each call a game script makes to
+  that native, with the arguments as passed and the result, through the tracer's hook (calls by ViceHook and plugins
+  are not shown). Until now a plugin could only read that from `ViceTrace.log`. A reload forgets every watcher.
 
 ## 0.9.1 (2026-12-13)
 
