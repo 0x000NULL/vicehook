@@ -16,6 +16,8 @@
 - **Tracer: what a pointer argument points to.** A `trace` line now ends with the 4 cells behind each `Any` argument
   after the call (`*arg1 = ...`), so a buffer a native fills (a message, a vector) shows in `ViceTrace.log`; a call
   is distinct by those cells rather than by the buffer's address.
+- **For plugins: `keyToText(vk, buf, n)`**, the text a key press types with the modifiers held now, as the console
+  works it out (the console now calls it), for a plugin's own text input.
 
 ## 0.9.1 (2026-12-13)
 

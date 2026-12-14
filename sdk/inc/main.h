@@ -52,6 +52,12 @@ VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
+// The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt
+// keys held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into
+// OUT, cut to CAP bytes; returns the whole length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace,
+// Ctrl+C, a dead key, a pad button). Caps Lock is not read, and dead keys don't combine. Any thread. Newer than
+// ViceHook 0.9.1: look it up with GetProcAddress.
+VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
 // through SDL 3 (larp), the pads it sees, PlayStation pads included. Same layout

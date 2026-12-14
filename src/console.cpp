@@ -238,6 +238,27 @@ void paste() {
     CloseClipboard();
 }
 
+}  // namespace
+
+VH_API int keyToText(DWORD vk, char* out, int cap) {
+    if (out && cap > 0) *out = 0;
+    BYTE state[256] = {};
+    for (int k : {VK_SHIFT, VK_CONTROL, VK_MENU, VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU})
+        if (keyDownRaw(k)) state[k] = 0x80;
+    wchar_t w[8];
+    // Flag 4: leave the keyboard's dead-key state alone (Windows 10 1607+).
+    int n = ToUnicode(vk, MapVirtualKeyW(vk, MAPVK_VK_TO_VSC), state, w, 8, 4);
+    if (n <= 0) return 0;
+    char b[32];
+    int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b) - 1, nullptr, nullptr);
+    if (m <= 0 || static_cast<unsigned char>(b[0]) < 0x20) return 0;
+    b[m] = 0;
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", b);
+    return m;
+}
+
+namespace {
+
 void edit(int vk) {
     bool ctrl = keyDownRaw(VK_CONTROL), alt = keyDownRaw(VK_MENU);
     switch (vk) {
@@ -281,16 +302,9 @@ void edit(int vk) {
         if (vk == 'V') paste();
         return;
     }
-    BYTE state[256] = {};
-    for (int k : {VK_SHIFT, VK_CONTROL, VK_MENU, VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU})
-        if (keyDownRaw(k)) state[k] = 0x80;
-    wchar_t w[8];
-    // Flag 4: leave the keyboard's dead-key state alone (Windows 10 1607+).
-    int n = ToUnicode(vk, MapVirtualKeyW(vk, MAPVK_VK_TO_VSC), state, w, 8, 4);
-    if (n <= 0) return;
     char b[32];
-    int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b), nullptr, nullptr);
-    if (m <= 0 || static_cast<unsigned char>(b[0]) < 0x20) return;
+    int m = keyToText(static_cast<DWORD>(vk), b, sizeof(b));
+    if (m <= 0) return;
     g_input.insert(g_cursor, b, m);
     g_cursor += m;
     updateSuggestions();
