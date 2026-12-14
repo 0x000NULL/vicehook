@@ -529,6 +529,8 @@ Install a mod with the installer, `install.bat -Mod <mod.zip>`, or unzip it into
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)), which comes with its own offline
 tests against a stand-in game. [examples/garage/](examples/garage/) is a complete mod: saved vehicles with every part
 they have (paint, rims, neon, body and trim, read from the game), a favourite on F11, and "Keep my last car".
+[examples/position-recorder/](examples/position-recorder/) is a small one: it records your position on foot to a
+tab-separated file, with `on_frame` and `write_file`.
 
 ## Hot reload
 

@@ -348,6 +348,9 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - 用 F11 生成收藏的载具；
 - “保留我的上一辆车”。
 
+[examples/position-recorder/](examples/position-recorder/) 是一个小例子：用 `on_frame` 和 `write_file` 把你步行时的位置
+记录到以制表符分隔的文件。
+
 ## 原生函数控制台
 
 在游戏中按 **`**（1 左边的键，除非 [`ViceHook.ini`](#vicehookini) 改了它）。输入原生函数的名称和参数；结果显示在下方，每次调用及其结果也会写入
