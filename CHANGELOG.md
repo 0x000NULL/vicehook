@@ -18,6 +18,9 @@
   is distinct by those cells rather than by the buffer's address.
 - **For plugins: `keyToText(vk, buf, n)`**, the text a key press types with the modifiers held now, as the console
   works it out (the console now calls it), for a plugin's own text input.
+- **For plugins: `unloadHandlerRegister(module, handler)`**: the handler runs on the script thread, where natives
+  work, just before a reload (Insert, `reload`, `pluginsReload()`) unloads the plugin, so it can put the game back as
+  it found it. It can't wait, and it is not run when the game exits.
 
 ## 0.9.1 (2026-12-13)
 

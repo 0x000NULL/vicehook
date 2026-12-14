@@ -11,6 +11,31 @@ void expect(bool ok, const char* what) {
     if (!ok) g_failed++;
 }
 void dummyKeys(DWORD, WORD, BYTE, BOOL, BOOL, BOOL, BOOL) {}
+// Unload handlers: what the first saw, in "order" each one's letter.
+HMODULE g_unloadModule;
+bool g_unloadWaited;
+std::string g_unloadOrder;
+void unloadA() {
+    g_unloadModule = g_current ? g_current->module : nullptr;
+    ULONGLONG t = GetTickCount64();
+    scriptWait(2000);
+    g_unloadWaited = GetTickCount64() - t >= 1000;
+    g_unloadOrder += "A";  // not reached if scriptWait tried to switch fibers
+}
+void unloadFaults() {
+    g_unloadOrder += "f";
+    int* volatile nowhere = nullptr;
+    *nowhere = 1;
+}
+void unloadB() {
+    g_unloadOrder += "B";
+    unloadHandlerRegister(g_unloadModule, unloadA);  // too late: never run
+}
+std::string env(const char* name) {
+    char b[64] = "";
+    GetEnvironmentVariableA(name, b, sizeof(b));
+    return b;
+}
 }  // namespace
 
 int wmain(int argc, wchar_t** argv) {
@@ -83,7 +108,17 @@ int wmain(int argc, wchar_t** argv) {
     expect(CopyFileW(argv[1], original.c_str(), FALSE) != 0, "the original can be overwritten while loaded");
     keyboardHandlerRegister(reinterpret_cast<KeyboardHandler>(GetProcAddress(first, "pluginPathW")));  // never called
     keyboardHandlerRegister(dummyKeys);
+    unloadHandlerRegister(first, unloadA);
+    unloadHandlerRegister(first, nullptr);
+    unloadHandlerRegister(first, unloadFaults);
+    unloadHandlerRegister(first, unloadB);
+    unloadHandlerRegister(first, reinterpret_cast<void (*)()>(GetProcAddress(first, "onUnload")));
+    unloadHandlerRegister(GetModuleHandleW(nullptr), unloadB);  // not a plugin: never run
     reloadPlugins();
+    expect(g_unloadOrder == "AfB", "unload handlers ran once, in order, past the one that faulted");
+    expect(g_unloadModule == first && !g_current, "an unload handler runs as a script of its module");
+    expect(!g_unloadWaited, "scriptWait returns at once in an unload handler");
+    expect(env("VH_TEST_DETACH") == "after onUnload", "the plugin's unload handler ran before its DLL_PROCESS_DETACH");
     expect(g_plugins.size() == 1, "one plugin after the reload");
     HMODULE second = g_plugins.empty() ? nullptr : g_plugins[0].module;
     wchar_t raw2[MAX_PATH] = {};
@@ -94,6 +129,8 @@ int wmain(int argc, wchar_t** argv) {
     expect(g_keyboard.size() == 1 && g_keyboard[0] == dummyKeys, "the old plugin's keyboard handler is dropped");
 
     reloadPlugins();  // the earlier copy folder is free now
+    expect(g_unloadOrder == "AfB" && env("VH_TEST_DETACH") == "no onUnload" && g_unload.size() == 1,
+           "unload handlers are forgotten with their plugin: the next reload runs none");
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
     sweepShadows();

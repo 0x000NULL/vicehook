@@ -3056,6 +3056,13 @@ void selftestGuard() {
 }
 
 void selftest() {
+    // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
+    unloadHandlerRegister(g_module, [] {
+        char d[96];
+        Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        snprintf(d, sizeof(d), "player ped valid %d at %.1f %.1f %.1f", me().valid(), at.x, at.y, at.z);
+        check("unload handler: natives work before the reload unloads ViceMenu", me().valid() && (at.x != 0 || at.y != 0), d);
+    });
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
