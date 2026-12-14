@@ -343,6 +343,12 @@ bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button
 }
 std::wstring hookIniPath() { return g_dir + L"\\ViceHook.ini"; }
 void loadHookKeys() {
+    if (FILE* f = _wfsopen(hookIniPath().c_str(), L"rb", _SH_DENYNO)) {  // Windows reads a UTF-8 BOM as text
+        unsigned char bom[3] = {};
+        if (fread(bom, 1, 3, f) == 3 && bom[0] == 0xEF && bom[1] == 0xBB && bom[2] == 0xBF)
+            vhLog("ViceHook.ini starts with a UTF-8 BOM, which hides its first section: save it without one");
+        fclose(f);
+    }
     for (int i = 0; i < VH_KEY_COUNT; ++i) {
         wchar_t w[64] = {};
         std::wstring key(kHookKeyIni[i], kHookKeyIni[i] + strlen(kHookKeyIni[i]));
@@ -596,11 +602,10 @@ int warnOtherHooks() {
         g_otherHooks.push_back(m);
         wchar_t path[MAX_PATH] = L"";
         GetModuleFileNameW(m, path, MAX_PATH);
-        char u8[MAX_PATH * 3], msg[MAX_PATH * 3 + 64];
+        char u8[MAX_PATH * 3];
         WideCharToMultiByte(CP_UTF8, 0, path, -1, u8, sizeof(u8), nullptr, nullptr);
-        snprintf(msg, sizeof(msg), "A second ViceHook (%s) is loaded: remove it", u8);
-        vhLog("%s", msg);
-        showNotification(msg);
+        vhLog("A second ViceHook (%s) is loaded: remove it", u8);
+        showNotification("A second ViceHook is loaded: see ViceHook.log");  // a toast is too narrow for the path
         found++;
     }
     return found;
@@ -872,8 +877,7 @@ size_t loadPlugins() {
             if (*missing) {
                 vhLog("plugin %s did not load (Windows error 127): it needs %s, which this ViceHook doesn't have (it was "
                       "built for another ViceHook build)", name, missing);
-                showNotification((std::string(name) + " did not load: it needs " + missing +
-                                  " (built for another ViceHook build)").c_str());
+                showNotification((std::string(name) + " did not load: see ViceHook.log").c_str());
             } else {  // any other error, or a 127 for another DLL's import
                 vhLog("plugin %s did not load (Windows error %lu)", name, err);
             }
@@ -928,28 +932,39 @@ void reloadPlugins() {
     showNotification(msg);
 }
 
-// The other copy may be any build: a fault in its logLine is caught.
+// The other copy may be any build: a fault in its logLine or getHookVersion is caught.
 void callLogLine(FARPROC logLine, const char* line) {
     __try {
         reinterpret_cast<void (*)(const char*)>(logLine)(line);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }
+uint32_t callGetHookVersion(FARPROC getHookVersion) {
+    __try {
+        return reinterpret_cast<uint32_t (*)()>(getHookVersion)();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
 
 // An off copy (DllMain) says so in the log of the ViceHook.dll plugins use, if that one is a ViceHook: a module of that
 // name without getHookVersion is another program. That one loads only the plugins beside itself, so any beside this
-// copy, in another folder, are named in both logs (before 0.9.1 a second copy loaded them).
+// copy, in another folder, are named in both logs (before 0.9.1 a second copy loaded them). When the first copy is
+// older than this one, or another project's build (no getHookBuild), the first is the one to remove.
 void tellRunningCopy() {
     HMODULE first = GetModuleHandleW(L"ViceHook.dll");
     if (!first) return;
     wchar_t path[MAX_PATH] = L"";
     GetModuleFileNameW(first, path, MAX_PATH);
-    FARPROC logLine = GetProcAddress(first, "logLine");
-    if (!logLine || !GetProcAddress(first, "getHookVersion")) {
-        vhLog("%s is another program named ViceHook.dll, not ViceHook: plugins can't load under it",
-              utf8(path).c_str());
+    FARPROC logLine = GetProcAddress(first, "logLine"), version = GetProcAddress(first, "getHookVersion");
+    if (!logLine || !version) {
+        vhLog("%s is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out "
+              "of the way, not this one", utf8(path).c_str());
         return;
     }
+    const uint32_t v = callGetHookVersion(version);
+    const bool removeFirst = v < kHookVersion || !GetProcAddress(first, "getHookBuild");
+    const std::string firstPath = utf8(path);
     const wchar_t* slash = wcsrchr(path, L'\\');
     const std::wstring usedDir(path, slash ? slash - path : 0);
     std::string asi;  // "a.asi, b.asi"
@@ -962,14 +977,23 @@ void tellRunningCopy() {
         FindClose(h);
     }
     GetModuleFileNameW(g_self, path, MAX_PATH);
-    char self[MAX_PATH * 3], build[64], line[MAX_PATH * 3 + 128];
+    char self[MAX_PATH * 3], build[64], line[MAX_PATH * 6 + 256];
     WideCharToMultiByte(CP_UTF8, 0, path, -1, self, sizeof(self), nullptr, nullptr);
     getHookBuild(build, sizeof(build));
-    snprintf(line, sizeof(line), "A second ViceHook (%s, %s) is loaded and stays off: remove it", self, build);
+    if (removeFirst) {
+        snprintf(line, sizeof(line),
+                 "%s (ViceHook %u.%u.%u) loaded first, so plugins use it, and %s (%s) stays off: remove or move the "
+                 "first, and the second runs", firstPath.c_str(), v >> 16, (v >> 8) & 0xFF, v & 0xFF, self, build);
+        vhLog("%s", line);
+    } else {
+        snprintf(line, sizeof(line), "A second ViceHook (%s, %s) is loaded and stays off: remove it", self, build);
+        vhLog("remove this file");
+    }
     callLogLine(logLine, line);
     if (asi.empty()) return;
-    const std::string lost =
-        "ViceHook does not load the plugins beside it (" + asi + "): move them to " + utf8(usedDir);
+    const std::string lost = removeFirst ? "The plugins beside the second (" + asi + ") load once it runs"
+                                         : "ViceHook does not load the plugins beside it (" + asi + "): move them to " +
+                                               utf8(usedDir);
     vhLog("%s", lost.c_str());
     callLogLine(logLine, lost.c_str());
 }
@@ -1296,8 +1320,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
         if (first) GetModuleFileNameW(first, used, MAX_PATH);
         vhLog("this copy (%s) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (%s)",
               utf8(name).c_str(), utf8(used).c_str());
-        vhLog("%s", renamed ? "remove this file, or rename it ViceHook.dll if it is your only ViceHook"
-                            : "remove this file");
+        if (!first) vhLog("remove this file, or rename it ViceHook.dll if it is your only ViceHook");  // else: start()
     }
     if (HANDLE t = CreateThread(nullptr, 0, start, nullptr, 0, nullptr)) CloseHandle(t);
     return TRUE;

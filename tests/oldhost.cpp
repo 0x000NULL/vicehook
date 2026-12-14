@@ -2,7 +2,8 @@
 // Copies oldhostvh.dll (ViceHook 0.2.0's 19 exports) to %TEMP%\vh-oldhost\ViceHook.dll with ViceMenu.asi beside it,
 // loads both, and checks that ViceMenu loads, logs what that DLL lacks, and runs the notice instead of the menu: a toast
 // at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so it isn't
-// ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Last, with no ViceHook.dll at all.
+// ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last, the
+// ViceHook.dll built here, loaded second beside a plugin: it stays off, and says to remove the older first one.
 #include <windows.h>
 
 #include <cstdio>
@@ -136,6 +137,36 @@ int main() {
     expect(!m && err == ERROR_DLL_INIT_FAILED && !GetModuleHandleW(L"ViceHook.dll"),
            "with no ViceHook.dll at all, ViceMenu does not load, and nothing crashes");
     if (m) FreeLibrary(m);
+
+    // Last, as both stay loaded: the 0.2.0 stand-in loaded first as ViceHook.dll, then the ViceHook.dll built here from
+    // another folder, with a plugin beside it. The built one stays off. Its start thread writes into both logs that
+    // the first, being older, is the one to remove, and that the plugin beside the second loads once that one runs.
+    DeleteFileW(log.c_str());
+    const std::wstring second = dir + L"\\bin\\ViceHook.dll";
+    CreateDirectoryW((dir + L"\\bin").c_str(), nullptr);
+    std::ofstream((dir + L"\\bin\\Other.asi").c_str());  // empty: only its name is read
+    vh = CopyFileW((built + L"oldhostvh.dll").c_str(), host.c_str(), FALSE) ? LoadLibraryW(host.c_str()) : nullptr;
+    const bool placed = vh && CopyFileW((built + L"ViceHook.dll").c_str(), second.c_str(), FALSE);
+    HMODULE off = placed ? LoadLibraryW(second.c_str()) : nullptr;
+    const std::string first = utf8(host) + " (ViceHook 0.2.0) loaded first, so plugins use it, and " + utf8(second) +
+                              " (", plugin = "The plugins beside the second (Other.asi) load once it runs";
+    const std::string tail = ") stays off: remove or move the first, and the second runs";
+    bool toldFirst = false;
+    std::string own;  // the built copy's own log, bin\ViceHook.dll.log
+    for (int tries = 0; off && tries < 60 && !(toldFirst && own.find(plugin) != std::string::npos); tries++) {
+        Sleep(50);
+        lines = logLines(log);
+        toldFirst = lines.size() == 2 && lines[0].rfind(first, 0) == 0 &&
+                    lines[0].size() > tail.size() && lines[0].substr(lines[0].size() - tail.size()) == tail &&
+                    lines[1] == plugin;
+        own.clear();
+        for (auto& l : logLines(second + L".log")) own += l + "\n";
+    }
+    expect(vh && off && toldFirst, "a ViceHook.dll loaded after an older one stays off, and says in the older one's log "
+                                   "to remove or move that one, and that the plugin beside it loads then");
+    expect(own.find(first) != std::string::npos && own.find(tail) != std::string::npos &&
+               own.find(plugin) != std::string::npos && own.find("remove this file") == std::string::npos,
+           "its own log says the same, and not to remove itself");
 
     DeleteFileW(menu.c_str());
     DeleteFileW(log.c_str());

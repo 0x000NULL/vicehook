@@ -289,6 +289,9 @@ void hookIniTests() {
     start("[keys]\r\nconsole_key=banana\r\nreload_key=`\r\n");
     expect(getHookKey(VH_KEY_CONSOLE) == VK_OEM_3 && getHookKey(VH_KEY_RELOAD) == 0 && !g_perfLog,
            "ViceHook.ini: a key it doesn't know keeps the default, and a key both name stays the console's");
+    start("\xEF\xBB\xBF; ViceHook.ini\r\n[keys]\r\nreload_key=F7\r\n");
+    expect(getHookKey(VH_KEY_RELOAD) == VK_F7,
+           "ViceHook.ini: saved with a UTF-8 BOM, its keys are read when a comment line comes first");
     start("");
     expect(setHookKey(VH_KEY_RELOAD, '0') && !setHookKey(VH_KEY_CONSOLE, '0') && !setHookKey(VH_KEY_RELOAD, VK_LBUTTON) &&
                !setHookKey(VH_KEY_RELOAD, VK_GAMEPAD_A) && !setHookKey(2, VK_F5) && setHookKey(VH_KEY_CONSOLE, 0),
@@ -335,9 +338,10 @@ void buildTests() {
     expect(getHookBuild(name, sizeof(name)) == static_cast<int>(strlen(want)) && strcmp(name, want) == 0, name);
 }
 
-// What loadPlugins says a plugin that fails with Windows error 127 needs: hookImports on the plugins built beside this
-// exe, against the ViceHook.dll built with them, mapped as an image resource (nothing in either runs). They import
-// some functions from it, and none is missing; against kernel32.dll every one is, each named.
+// What loadPlugins says a plugin that fails with Windows error 127 needs: hookImports on SpawnLab.asi, built beside
+// this exe, against the ViceHook.dll built with it, mapped as an image resource (nothing in either runs). It imports
+// some functions from it, and none is missing; against kernel32.dll every one is, each named. ViceMenu.asi delay-loads
+// ViceHook.dll, so nothing in its import table can fail its load.
 void importTests() {
     wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
@@ -350,8 +354,11 @@ void importTests() {
     }
     auto host = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(vh) & ~uintptr_t(3));
     auto other = reinterpret_cast<uint8_t*>(GetModuleHandleW(L"kernel32.dll"));
+    char none[64];
+    expect(hookImports((dir + L"ViceMenu.asi").c_str(), host, none, sizeof(none)) == 0,
+           "ViceMenu.asi delay-loads ViceHook.dll: its import table names nothing from it");
     int total = 0;
-    for (const wchar_t* asi : {L"ViceMenu.asi", L"SpawnLab.asi"}) {
+    for (const wchar_t* asi : {L"SpawnLab.asi"}) {
         char missing[4096], all[4096], what[160];
         int n = hookImports((dir + asi).c_str(), host, missing, sizeof(missing));
         int again = hookImports((dir + asi).c_str(), other, all, sizeof(all));
@@ -361,7 +368,7 @@ void importTests() {
         expect(n >= 0 && !*missing && again == n && named == n, what);
         total += n;
     }
-    expect(total > 0, "the plugins built here import from ViceHook.dll");
+    expect(total > 0, "SpawnLab.asi imports from ViceHook.dll");
     FreeLibrary(vh);
 }
 
