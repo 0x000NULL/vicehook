@@ -170,7 +170,8 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 
 - **Player**: god mode, heal (health and all six vitals), never wanted, clear or set the
   wanted level, police ignore you, everyone ignores you, no ragdoll, invisible, unlimited
-  stamina, fast run with a speed choice, freeze, super jump, launch up, bring the other
+  stamina, fast run with a speed choice, freeze, super jump, walk on water (on foot: nine invisible
+  blocks follow you at the calm water level), launch up, bring the other
   protagonist to you, show cash, add cash (the game's own `playercash` cheat: +$250,000, but the carried cash
   stops at $20,000). **Change model** (since 0.9.0): the Peds groups of Spawn → Peds; pick a model and you are that
   model. **Back to my own character** (it can take a hotkey) goes back. On foot only. Your own character waits where
