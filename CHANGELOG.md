@@ -4,7 +4,7 @@
 
 - **For plugins: `getFlowState(&flow)`, `setFlowRunning(run)` and `getFlowActiveNodes(out, cap)`**: the story flow's
   state as values (IsRunning, whether the runner ticks, the controller's busy byte, the active nodes), and StopFlow /
-  StartFlow with a start refused while a mission holds the runner, so a plugin no longer searches `flowRun`'s English
+  StartFlow with a start refused while a mission holds the runner (a flow it stopped itself it starts), so a plugin no longer searches `flowRun`'s English
   lines. ViceMenu's "Missions on offer" page reads the active nodes with it: it looked for `0x` before each id in
   `flow active`'s lines, which print ids without it.
 

@@ -885,6 +885,7 @@ VH_API BOOL getFlowState(VhFlow* out) {
 
 VH_API BOOL setFlowRunning(BOOL run) {
     static std::string last;
+    static bool stoppedHere;  // StopFlow clears the runner's ticking byte too (seen in game 2026-12-14)
     Flow f;
     uint64_t ctl = 0;
     std::string why = storyFlow(f, &ctl);
@@ -892,12 +893,13 @@ VH_API BOOL setFlowRunning(BOOL run) {
     if (why.empty() && now < 0) why = "IsRunning could not be called";
     else if (why.empty() && now == (run ? 1 : 0)) return exportFailed(last, "setFlowRunning", ""), TRUE;
     else if (why.empty() && (g_jump.on || q8(ctl + kCtlBusy))) why = "a flow jump is running: refused";
-    else if (why.empty() && run && !q8(f.runner + kRunnerTicking))
+    else if (why.empty() && run && !stoppedHere && !q8(f.runner + kRunnerTicking))
         why = "the runner is paused (a mission is probably in progress): StartFlow refused";
     if (exportFailed(last, "setFlowRunning", why)) return FALSE;
     std::string e = call(f.thread, f.prog, run ? kStartFlow : kStopFlow, {ctl});
     now = e.empty() ? isRunning(f, ctl) : -1;
     vhLog("setFlowRunning: %s %s, IsRunning %d", run ? "StartFlow" : "StopFlow", e.empty() ? "done" : e.c_str(), now);
+    if (e.empty()) stoppedHere = !run && now == 0;
     return now == (run ? 1 : 0);
 }
 

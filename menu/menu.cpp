@@ -3190,8 +3190,8 @@ void selftest() {
         snprintf(d, sizeof(d), "read %d: running %d ticking %d busy %d active %d; getFlowActiveNodes %d, first %08X",
                  read, fl.running, fl.ticking, fl.busy, fl.activeNodes, count, count > 0 ? nodes[0] : 0);
         check("story: getFlowState and getFlowActiveNodes agree", read && count == fl.activeNodes && count > 0, d);
-        // Stop and start only from free roam (running, ticking, no jump). If the start is refused, `flow start` puts
-        // the flow back and the check fails: then StopFlow itself clears ticking, and setFlowRunning's rule is wrong.
+        // Stop and start only from free roam (running, ticking, no jump). StopFlow clears ticking too (seen in game
+        // 2026-12-14), so setFlowRunning starts what it stopped itself; `flow start` puts the flow back if it doesn't.
         if (read && fl.running && fl.ticking && !fl.busy) {
             BOOL stop = FALSE, start = FALSE;
             for (int i = 0; i < 100 && !(stop = setFlowRunning(FALSE)); i++) WAIT(0);
