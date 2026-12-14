@@ -68,6 +68,9 @@ try {
     Same tools/natives.lua examples/garage/tools/natives.lua
     Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
     Same data/LICENSE-nativedb template/SDK/LICENSE-nativedb
+    if (-not (Select-String -Path template/NOTICE.md -SimpleMatch -Quiet "ViceHook $Version release")) {
+        throw "template/NOTICE.md does not name the ViceHook $Version release: change it with the SDK copy"
+    }
     $lib = [IO.File]::ReadAllText("$PWD\template\SDK\lib\ViceHook.lib", [Text.Encoding]::Latin1)
     $exports = Select-String -Path sdk/inc/main.h -Pattern '^VH_API\s.*?(\w+)\(' | ForEach-Object { $_.Matches[0].Groups[1].Value }
     $missing = $exports | Where-Object { -not $lib.Contains("__imp_$_`0") }
@@ -90,9 +93,14 @@ try {
     $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
     [IO.File]::WriteAllText("$PWD\$zip.sha256", "$hash *$zip`n")
     Write-Host "$zip  sha256 $hash"
-    # bin's two files too: -Publish puts them on the release page and prints them for installer/install.ps1
+    # bin's two files too, on the release page before the shared footer, so a ViceHook.dll shipped with another mod
+    # can be checked, not only the zip. Printed in every run: a dry run shows the lines -Publish would put there, as
+    # long as nothing is rebuilt in between. -Publish also prints them for installer/install.ps1.
     $binHash = [ordered]@{}
     foreach ($f in 'ViceHook.dll', 'ViceMenu.asi') { $binHash[$f] = (Get-FileHash "stage\bin\$f" -Algorithm SHA256).Hash.ToLower() }
+    $files = "**Files** (SHA-256), to check a ViceHook.dll that another mod ships:"
+    foreach ($f in $binHash.Keys) { $files += "`n- bin/${f}: ``$($binHash[$f])``" }
+    Write-Host "This build's lines on the release page:`n$files"
 } finally {
     # Directly, not through Run, and a failure only warns: an error above stays the one reported
     Write-Host '> cmake -S . -B build -DVICEHOOK_RELEASE=OFF'
@@ -105,9 +113,7 @@ if ($Publish) {
     Run git push origin HEAD
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
     # Every release page ends with the same links, kept once in footer.md: change them there, not in each release's notes.
-    # Before them, bin's two SHA-256, so a ViceHook.dll shipped with another mod can be checked, not only the zip.
-    $files = "**Files** (SHA-256), to check a ViceHook.dll that another mod ships:"
-    foreach ($f in $binHash.Keys) { $files += "`n- bin/${f}: ``$($binHash[$f])``" }
+    # Before them, bin's two SHA-256 ($files, above).
     $pageNotes = Join-Path ([IO.Path]::GetTempPath()) "vicehook-notes-$Version.md"
     [IO.File]::WriteAllText($pageNotes, (Get-Content $notes -Raw).TrimEnd() + "`n`n$files`n`n---`n`n" + (Get-Content docs/release-notes/footer.md -Raw))
     Run gh release create "v$Version" $zip "$zip.sha256" $garageZip --title "ViceHook $Version" --notes-file $pageNotes
