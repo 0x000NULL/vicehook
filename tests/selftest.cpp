@@ -362,10 +362,11 @@ void importTests() {
     FreeLibrary(vh);
 }
 
-// Two ViceHooks in one process: copies of the ViceHook.dll built beside this exe, loaded for real. The first runs (its
-// start thread waits for a game that never comes); a renamed copy and a ViceHook.dll from another folder stay off, each
-// with a log of its own, and say so in the first one's log. This exe, standing in for a running copy, warns about each
-// once. It runs last: the copies stay loaded until the process ends.
+// Two ViceHooks in one process: copies of the ViceHook.dll built beside this exe, loaded for real. A renamed copy loads
+// first, before any ViceHook.dll, so only its name keeps it off. The first ViceHook.dll then runs (its start thread
+// waits for a game that never comes), and one from another folder stays off and says so in the first one's log. Each
+// off copy has a log of its own. This exe, standing in for a running copy, warns about each copy once. It runs last:
+// the copies stay loaded until the process ends.
 void twoCopiesTests() {
     const auto npos = std::wstring::npos;
     g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
@@ -388,7 +389,7 @@ void twoCopiesTests() {
         }
     }
     HMODULE h[3];
-    for (int i = 0; i < 3; i++) h[i] = LoadLibraryW(dlls[i].c_str());
+    for (int i : {1, 0, 2}) h[i] = LoadLibraryW(dlls[i].c_str());  // the renamed copy first
     auto text = [](const std::wstring& path) {  // the log is UTF-8, as %TEMP% may hold any character
         std::string s;
         if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
@@ -402,9 +403,11 @@ void twoCopiesTests() {
         return w;
     };
     std::wstring running;
-    for (int tries = 0; tries < 60; tries++) {  // the off copies' threads each add a line to the first one's log
+    // The second ViceHook.dll's thread adds a line to the first one's log. The renamed copy's thread may have looked
+    // before the first one loaded, so its line is not expected.
+    for (int tries = 0; tries < 60; tries++) {
         running = text(logs[0]);
-        if (running.find(L"Copy.dll, ") != npos && running.find(L"bin\\ViceHook.dll, ") != npos) break;
+        if (running.find(L"bin\\ViceHook.dll, ") != npos) break;
         Sleep(50);
     }
     char build[64] = "";
@@ -415,14 +418,13 @@ void twoCopiesTests() {
     std::wstring firstLine = L"ViceHook " + std::wstring(head.begin(), head.end()) + L") in " + dir + L"\n";
     expect(h[0] && h[1] && h[2] && running.find(firstLine) == 15 && running.find(L"this copy (") == npos,
            "two ViceHooks: the first ViceHook.dll runs, and its log's first line names its build");
-    const char* what[] = {"", "two ViceHooks: a renamed copy stays off, with its own log",
-                          "two ViceHooks: a ViceHook.dll from another folder stays off, with its own log"};
-    for (int i = 1; i < 3; i++)
-        expect(text(logs[i]).find(L"stays off: plugins use only the first ViceHook loaded as ViceHook.dll (" + dlls[0] +
-                                  L")") != npos,
-               what[i]);
-    expect(running.find(L"Copy.dll, ") != npos && running.find(L"bin\\ViceHook.dll, ") != npos,
-           "two ViceHooks: each off copy says so in the first one's log");
+    const std::wstring off = L"stays off: plugins use only the first ViceHook loaded as ViceHook.dll (";
+    expect(text(logs[1]).find(off + L"none loaded yet)") != npos,
+           "two ViceHooks: a renamed copy that loads before any ViceHook.dll stays off, with its own log");
+    expect(text(logs[2]).find(off + dlls[0] + L")") != npos,
+           "two ViceHooks: a ViceHook.dll from another folder stays off, with its own log");
+    expect(running.find(L"bin\\ViceHook.dll, ") != npos,
+           "two ViceHooks: the second ViceHook.dll says so in the first one's log");
     expect(warnOtherHooks() == 3 && warnOtherHooks() == 0, "two ViceHooks: the scan finds the other three, once each");
 }
 
