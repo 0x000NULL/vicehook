@@ -51,10 +51,16 @@ target_compile_options(ViceHook PRIVATE /W4 /EHa)
 # shortcut: taken when CMake configures, so a build after a later commit or edit names the old one until CMake
 # configures again; release.ps1 always does. Move it to a build step if dev builds are handed out.
 option(VICEHOOK_RELEASE "Name ViceHook.dll a release build (tools/release.ps1 sets it)" OFF)
-execute_process(COMMAND git describe --always --dirty --exclude=* WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
-  OUTPUT_VARIABLE VH_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+# Only when this folder is the top of its own checkout: git walks up to any repository around a tree that has none (a
+# copy vendored into another project, a source zip unpacked inside a checkout), whose commit isn't ViceHook's.
+execute_process(COMMAND git rev-parse --show-prefix WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+  RESULT_VARIABLE VH_GIT OUTPUT_VARIABLE VH_PREFIX OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+if(VH_GIT EQUAL 0 AND VH_PREFIX STREQUAL "")
+  execute_process(COMMAND git describe --always --dirty --exclude=* WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+    OUTPUT_VARIABLE VH_COMMIT OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+endif()
 if(NOT VH_COMMIT)
-  set(VH_COMMIT unknown)  # no git, or not a git checkout
+  set(VH_COMMIT unknown)  # no git, or not ViceHook's own checkout
 endif()
 target_compile_definitions(ViceHook PRIVATE VH_COMMIT="${VH_COMMIT}")
 if(VICEHOOK_RELEASE)
