@@ -234,13 +234,14 @@ void traced(NativeContext* ctx, Slot* s) {
 }
 
 std::atomic<int> g_inWatch{0};  // game threads inside a watcher: a reload waits for them
-std::atomic<bool> g_watchFaulted{false};
 
-void callWatcher(NativeWatcher w, uint64_t id, const uint64_t* args, int n, const uint64_t* ret) {
+// False when the watcher faulted.
+bool callWatcher(NativeWatcher w, uint64_t id, const uint64_t* args, int n, const uint64_t* ret) {
     __try {
         w(id, args, n, ret);
+        return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
-        if (!g_watchFaulted.exchange(true)) vhLog("nativeWatch: a watcher of %016llX faulted (logged once)", id);
+        return false;
     }
 }
 
@@ -252,8 +253,15 @@ void traceEntry(NativeContext* ctx, Slot* s) {
     if (n > 0) memcpy(args, ctx->args, n * sizeof(uint64_t));
     traced(ctx, s);
     g_inWatch++;
-    for (auto& w : s->watch)
-        if (NativeWatcher f = w.load()) callWatcher(f, s->id, args, n, ctx->ret);
+    for (auto& w : s->watch) {
+        NativeWatcher f = w.load();
+        // A watcher that faults is dropped, as the cutoff stops a faulting native: it would fault on every call.
+        if (f && !callWatcher(f, s->id, args, n, ctx->ret) && w.compare_exchange_strong(f, nullptr)) {
+            s->watchers--;
+            vhLog("nativeWatch: the watcher at %p of %016llX faulted: dropped", reinterpret_cast<void*>(f),
+                  static_cast<unsigned long long>(s->id));
+        }
+    }
     g_inWatch--;
 }
 

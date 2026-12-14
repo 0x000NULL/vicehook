@@ -1186,19 +1186,29 @@ int callHandler(void* handler, NativeContext* ctx) {
 }
 }  // namespace
 
+// The call state is one set of globals for the script thread: another thread (a nativeWatch watcher runs on the game's
+// worker threads) must not touch it, or it would change a script's call in progress.
 VH_API void nativeInit(uint64_t id) {
+    if (GetCurrentThreadId() != g_tickThread) return;
     g_id = id;
     g_argc = 0;
 }
 
 VH_API void nativePush64(uint64_t cell) {
-    if (g_argc < 32) g_args[g_argc++] = cell;
+    if (GetCurrentThreadId() == g_tickThread && g_argc < 32) g_args[g_argc++] = cell;
 }
 
 uint64_t* callNative(bool counted) {
+    if (GetCurrentThreadId() != g_tickThread) {
+        thread_local uint64_t none[16];
+        memset(none, 0, sizeof(none));
+        static std::atomic<bool> said{false};
+        if (!said.exchange(true)) vhLog("a native was called off the script thread (a nativeWatch watcher?): refused");
+        return none;
+    }
     memset(g_ret, 0, sizeof(g_ret));
     g_lastFault = 0;
-    if (GetCurrentThreadId() != g_tickThread || !g_current) {
+    if (!g_current) {
         warnOnce(g_id, "called outside a script fiber: refused");
         return g_ret;
     }

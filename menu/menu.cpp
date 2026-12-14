@@ -3208,7 +3208,6 @@ void selftest() {
     logLine("selftest: player ped found, checking in 15 s");
     gt::start();
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
-    selftestWatch();
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();
@@ -3229,6 +3228,7 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
+    selftestWatch();
     char d[160];
     Ped p = me();
     Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);

@@ -181,9 +181,11 @@ VH_API int autosaveRunning();
 // WATCHER is called after each call a game script makes to native ID, on the game thread that made it, with the
 // arguments as passed (ARGS, ARGC cells) and the result cells (RET; null for a native that returns nothing). A pointer
 // argument still points at the game's buffer, filled by then: this is how a plugin reads what a native gave a game
-// script. Calls by ViceHook and plugins are not shown. The watcher must return at once: no natives (they are refused
-// there), no waiting, no locks a script fiber holds; copy what you need and use it in your script. It must not write
-// through ARGS, RET or the pointers in them. Up to four watchers per native; the same one twice is one. FALSE when
+// script. Calls by ViceHook and plugins are not shown. The game runs its scripts on several worker threads, so a
+// watcher can run on several threads at once, while the plugin's own script runs: guard what it shares with them
+// (an atomic, or a lock held only for a copy). It must return at once: no natives (refused there, nothing happens),
+// no waiting, no locks a script fiber holds for long. It must not write through ARGS, RET or the pointers in them. A
+// watcher that faults is dropped (logged). Up to four watchers per native; the same one twice is one. FALSE when
 // the native is unknown, is PLAYER_PED_ID (ViceHook's own hook), or can't be hooked. A reload forgets every watcher:
 // register again from ScriptMain. Script thread only (from a script fiber). Newer than ViceHook 0.9.1: look it up with
 // GetProcAddress.
