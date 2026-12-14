@@ -64,15 +64,20 @@
 - **Installer: backups.** Every replaced file that isn't an official build, `ViceMenu.asi` included, is first copied
   to `ViceHook-backup` beside the mods folder, never over an earlier backup (a name already taken gets the time, then
   -2, -3). A file that can't be backed up is not replaced. When `ViceHook.dll` can't be replaced (the game is running
-  it, or it can't be backed up), the new `ViceMenu.asi` isn't copied there either: it can't run on the old one.
+  it, it can't be backed up, or it is turned off in VODKA's launcher), the new `ViceMenu.asi` isn't copied there
+  either: it can't run on the old one.
 - **Installer: a dry run gives the same answer.** A file the game holds is found before anything is copied, in
-  `-DryRun` too, so a dry run prints the same lines and exit code as a real run; the last line counts the files not
-  installed. A second ViceHook in a folder (a renamed copy) is named, and a file turned off in VODKA's launcher
-  (`.disabled`, `.off`) stays off. Started from a PowerShell 7 prompt, the installer no longer stops at the first
-  folder that already has ViceHook (`Get-FileHash` is missing there).
-- **Installer: larp's and VODKA's other mods folders.** For a `larp.exe` in `bin`, both `mods` folders get ViceHook
-  (larp loads the one beside `bin` first). The installer says when the `xinput1_4.dll` loader that Kerosene and others
-  ship sits beside `larp.exe` (it starts this ViceHook too). It warns about a `ViceHook.dll` beside `larp.exe`
+  `-DryRun` too, so a dry run prints the same lines and exit code as a real run, unless a write then fails for a
+  reason it can't see without writing (no write access, a full disk, a read-only file the game holds); the last line
+  counts the files not installed. A second ViceHook in a folder (a renamed copy) is named, and a file turned off in
+  VODKA's launcher (`.disabled`, `.off`) stays off. Started from a PowerShell 7 prompt, the installer no longer stops
+  at the first folder that already has ViceHook (`Get-FileHash` is missing there).
+- **Installer: larp's and VODKA's other mods folders.** larp and VODKA run the first `ViceHook.dll` in their mods
+  folders, so of one larp's or VODKA's folders the installer updates only those that already hold ViceHook or a
+  `ViceMenu.ini`: a new copy in a folder loaded earlier would run instead, without the settings and mods beside yours.
+  With none, a new install goes to the first folder larp loads (beside `bin` for a `larp.exe` in `bin`), or beside
+  `vodka.exe`. The installer says when the `xinput1_4.dll` loader that Kerosene and others ship sits beside `larp.exe`
+  or `vodka.exe` (it starts this ViceHook too). It warns about a `ViceHook.dll` beside `larp.exe`
   (Riptide's layout), about a folder larp loads first that holds another one, and, when that folder is kept as it is,
   that the `ViceMenu.asi` after it can't run on its `ViceHook.dll`. When it finds no `larp.exe`, it says where else to
   look. VODKA: `%LOCALAPPDATA%\VODKA\mods` (where its setup installs) and the extra mods folder set in its launcher.
@@ -82,19 +87,23 @@
   first line reads `ViceHook 0.9.1 (release 1a2b3c4) in <folder>`, and ViceMenu's About page, Copy for bug report and
   the self-test's last line show the build. "release" only says how a file was built: the SHA-256 on the release page
   proves it official. The bug report form asks where `ViceHook.dll` came from.
-- **One ViceHook per process.** Plugins use the first module loaded as `ViceHook.dll`, so a renamed copy, or a second
-  `ViceHook.dll` from another folder, now stays off: it hooks nothing, loads no plugins and says why in a log of its own
-  beside it (never `ViceHook.log`), and in the running copy's log. The plugins beside a copy in another folder don't
-  load (before 0.9.1 that copy loaded them): both logs name them and the folder to move them to. The running copy
-  reports any other ViceHook in the process, under any name and of any build (a module exporting `scriptRegister` and
-  `getHookVersion`), once in the log and on screen: "A second ViceHook (<path>) is loaded: remove it".
+- **One ViceHook per process.** Plugins use the first module loaded as `ViceHook.dll`, so a renamed copy of 0.9.1 or
+  newer, or a second such `ViceHook.dll` from another folder, now stays off: it hooks nothing, loads no plugins and says
+  why in a log of its own beside it (`ViceHook.dll.log`, or `<name>.log` for a renamed copy; never `ViceHook.log`), and
+  in the running copy's log. The plugins beside a copy in another folder don't load (before 0.9.1 that copy loaded
+  them): both logs name them and the folder to move them to. An older build or another project's build still runs in
+  full. When one of those loaded first, the 0.9.1 copy is the one that stays off, and both logs say to remove or move
+  the first; the plugins beside the 0.9.1 copy load once it runs. A running 0.9.1 reports any other ViceHook in the
+  process, under any name and of any build (a module exporting `scriptRegister` and `getHookVersion`), once: "A second
+  ViceHook (<path>) is loaded: remove it" in the log, and "A second ViceHook is loaded: see ViceHook.log" on screen.
 - **A plugin that needs a function this ViceHook lacks says which.** When an `.asi` fails to load with Windows error
   127, ViceHook reads its imports (nothing in it runs) and names the ViceHook functions it needs that this build
-  doesn't have, in `ViceHook.log` and on screen. Before, the log gave only the error number, read after another call
-  that could change it. `getPluginInfo` gives the same errors as before.
+  doesn't have in `ViceHook.log`, and says on screen that it didn't load. Before, the log gave only the error number,
+  read after another call that could change it. `getPluginInfo` gives the same errors as before.
 - **Toasts sent before the game's first frame are shown.** A toast's few seconds now start when it is first drawn, not
   when it is sent. Plugins load about 45 s before the game draws, so a toast from a plugin's `DllMain` at the first
-  load, or from ViceHook at that point, used to run out unseen.
+  load, or from ViceHook at that point, used to run out unseen. Five show at a time, and the rest wait their turn:
+  before, a sixth toast pushed out the oldest, even one not shown yet.
 - **Kerosene's five functions, under the same names.** `getHookKey`, `setHookKey`, `requestPluginReload` and
   `setPerfLog` are ported from ACDevkit's `larp-support` branch, with ACDevkit as author. `getHookKey` and `setHookKey`
   read and move ViceHook's own two keys, the console's `` ` `` and the plugin reload's Insert, which stay the defaults
@@ -108,7 +117,8 @@
   so keys set there carry over, and a key a plugin moves is written into it (the 0 key as `0x30`, which both builds read
   as that key). Pick keys you never type: neither of ViceHook's keys can be typed in the console or reaches any plugin,
   and each press of the reload key reloads every plugin. The log's ready line and the console's help and title name the
-  keys as they are set.
+  keys as they are set. Windows reads a UTF-8 BOM (Windows PowerShell's `-Encoding UTF8` writes one) as part of the
+  file's first line, which hides the section there: `ViceHook.log` warns about one, and a comment line first avoids it.
 - **ViceMenu follows ViceHook's keys.** A key ViceHook no longer uses can be a menu key or a hotkey; the Keys page
   refuses the ones it uses now, wherever they are (they never reach the menu). ViceMenu reads them every frame, because
   a plugin can move them at any time. A `ViceMenu.ini` hotkey or menu key that one of them moves onto is kept and does
@@ -127,14 +137,17 @@
 - **`tools/release.ps1`** builds with `-DVICEHOOK_RELEASE=ON`, then configures `build/` again with it off, even when a
   step fails, so a later dev build doesn't call itself a release. Before it builds, it stops if a `ViceHook-*.zip` in
   the repository root (other than this version's) has a `bin` file whose SHA-256 isn't in `installer/install.ps1`'s
-  table; after `-Publish` it prints the two lines that add the new release there. It also runs `oldhost.exe` and
-  `tests/installtest.ps1`, as CI does, and its printed site steps deploy only the ViceHook folder and the root pages.
+  table, or if `template/NOTICE.md` doesn't name this release. Every run, a dry run too, prints the build's two
+  release-page hash lines; after `-Publish` it prints the two lines that add the new release to the table. It also
+  runs `oldhost.exe` and `tests/installtest.ps1`, as CI does, and its printed site steps deploy only the ViceHook
+  folder and the root pages.
 - **Licence files and a guide for mod authors.** `NOTICE.md` opens with what the binaries contain and now reproduces
   MinHook's licence in full (MinHook and the Hacker Disassembler Engine, BSD 2-Clause), as binary releases must: ship
   it with `LICENSE`. `LICENSE` is the plain MIT text in ViceHook and both templates, and the Lua template gets a
   `NOTICE.md` for its NativeDB names. The README's new "Shipping ViceHook with your mod" says how a mod should ship
   ViceHook, if at all, and its mods link points to the GitHub `vicehook` topic (gta6mods.sh is closed).
-- Tests: `oldhost.exe` runs ViceMenu against a stand-in for ViceHook 0.2.0 and a DLL that isn't ViceHook;
+- Tests: `oldhost.exe` runs ViceMenu against a stand-in for ViceHook 0.2.0 and a DLL that isn't ViceHook, then loads
+  the `ViceHook.dll` built with it after that stand-in;
   `tests/installtest.ps1` runs the installer as `install.bat` does (Windows PowerShell 5.1), on made-up mods folders
   with stand-ins for other projects' `ViceHook.dll` (`tests/fakehook.c`); `selftest.exe` loads copies of `ViceHook.dll`
   side by side, reads a `ViceHook.ini` as Kerosene's build writes it, and walks a plugin's imports. CI runs them all.

@@ -46,7 +46,9 @@ GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehoo
    | VODKA | `%LARP_MODS_DIR%`、`%LOCALAPPDATA%\VODKA\mods`、VODKA 启动器中设置的额外 mods 文件夹，以及每个 `vodka.exe` 旁边的 `mods` 文件夹 |
 
    `larp.exe` 和 `vodka.exe` 会在每个固定磁盘和你的用户文件夹中查找，最多 5 层文件夹深（可能需要一分钟）。旁边
-   没有 `mods` 文件夹的副本（例如备份）会被跳过并列出。在命令提示符中可加选项：`install.bat -DryRun` 只说明会做
+   没有 `mods` 文件夹的副本（例如备份）会被跳过并列出。larp 和 VODKA 运行其文件夹中第一个 `ViceHook.dll`，所以同一个
+   larp 或 VODKA 的文件夹中，只更新已有 ViceHook（或 `ViceMenu.ini`）的那些：在更早加载的文件夹里放一份新副本，它会
+   取而代之运行，却没有你的设置和模组。都没有时，新安装放进 larp 最先加载的文件夹，或 `vodka.exe` 旁边。在命令提示符中可加选项：`install.bat -DryRun` 只说明会做
    什么，不做任何改动；`install.bat -ModsFolder D:\x\mods` 增加一个文件夹；`-SearchRoot D:\Games` 改为在那里查找；
    `-Depth 7` 查找得更深。
 
@@ -56,7 +58,8 @@ GitHub 上带 `vicehook` 主题的模组和工具：**[github.com/topics/vicehoo
    提示，再运行一次 `install.bat` 即可。被替换的文件如果不是官方构建，会先复制到 mods 文件夹旁边的 `ViceHook-backup`
    文件夹。如果 `ViceHook.dll` 根本不是 ViceHook（另一个同名模组），或者 Leonida Undead 的 `ZombieMode.asi` 旁边是
    其他项目的 `ViceHook.dll`（它需要那一个，而 ViceMenu 无法在其上运行），该文件夹保持原样。`install.bat -Replace`
-   会照样安装，也会替换较新的 ViceHook。在 VODKA 启动器中关闭的文件保持关闭。
+   会照样安装，也会替换较新的 ViceHook。在 VODKA 启动器中关闭的文件保持关闭；`ViceHook.dll` 在那里关闭时，
+   `ViceMenu.asi` 也不会更新。
 
    也可以手动安装：把 `ViceHook.dll` 和 `ViceMenu.asi`（以及其他 `.asi` 插件）复制到该层的 mods 文件夹（VIctory 为
    `%LOCALAPPDATA%\victory\mods`；如果没有 `mods` 文件夹，就新建一个）。VIctory 在启动时加载该文件夹中的每个
@@ -375,6 +378,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 `ViceHook.dll` 旁边的 `ViceHook.ini`（可选，自 0.9.1 起）可以更改 ViceHook 自己的两个按键，并打开它的耗时日志：
 
 ```ini
+; ViceHook.ini, beside ViceHook.dll
 [keys]
 console_key=`
 reload_key=Insert
@@ -386,7 +390,9 @@ perf_log=1
 按键写成名称，例如 `` ` ``、`Insert`、`Home`、`Page Up`、`F12`、`Num 5` 或 `Num *`，或写成虚拟键码（如
 `0x2D`），写 `none`（或 `0`）表示不用按键；不能是鼠标键或手柄按键。请选打字时用不到的键：这两个键无法在控制台中输入，
 也不会传给任何插件，而且每按一次重载键都会重新加载所有插件。ViceHook 不认识的按键保持默认值（`ViceHook.log` 会说明），
-两行写了同一个键时它归控制台。只有以 `;` 开头的整行才是注释。`perf_log=1` 每 10 秒把游戏线程的耗时写入
+两行写了同一个键时它归控制台。只有以 `;` 开头的整行才是注释。请保存为纯文本：Windows 会把 UTF-8 BOM（Windows
+PowerShell 的 `-Encoding UTF8` 会写入）当作第一行的一部分，使那里的节失效，除非第一行是注释（如上）；`ViceHook.log`
+会对 BOM 发出警告。`perf_log=1` 每 10 秒把游戏线程的耗时写入
 `ViceHook.log`：按键和手柄、插件、帧末。ViceHook 在启动时读取该文件。插件也可以在游戏运行时更改按键（`setHookKey`；
 Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 OptiScaler 的覆盖层也用 Insert），新按键会写入该
 文件（0 键写成 `0x30`）。Kerosene 自己的 ViceHook 构建读取同一个文件，因此在那里设置的按键会保留。
@@ -430,22 +436,30 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
   校验（自 0.9.1 起，每个发布页面还会给出 `bin\ViceHook.dll` 本身的 SHA-256），并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
   仓库的 `NOTICE.md`，或同时附上 MinHook 的 `LICENSE.txt`）。只放一份，在层的 mods 文件夹里，名为 `ViceHook.dll`：
-  改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载。自 0.9.1 起只有最先加载的 `ViceHook.dll` 会运行，
-  并对其他副本发出警告；放在另一个文件夹的副本旁边的插件则不会加载（两份日志都会列出）。旧版本和其他项目的构建则都会
-  运行，插件就可能运行两次。安装程序应读取已有的
+  改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载，而插件使用最先以 `ViceHook.dll` 加载的模块。自 0.9.1
+  起，0.9.1 或更新版本的其他副本保持关闭，其旁边的插件不会加载（两份日志都会列出）；运行中的 0.9.1 会对其他副本发出
+  警告。旧版本或其他项目的构建仍会完整运行，插件就可能运行两次；这样的构建先加载时，保持关闭的是 0.9.1 副本，两份
+  日志都会提示移除或移走先加载的那个。统计正在运行的 ViceHook 时，请排除关闭的副本：导出 `getHookBuild` 却不是
+  `GetModuleHandleW(L"ViceHook.dll")` 返回的那个模块。安装程序应读取已有的
   `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
   `bin\ViceHook.dll` 的 SHA-256 比较（`installer/install.ps1` 列出了全部官方哈希，自 0.9.1 起每个发布页面也会给出
   自己的）：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的构建或根本不是 ViceHook：
   保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。自 0.9.1 起 ViceHook 自己的
-  `install.bat` 就是这样做的，而且旁边的 `ViceHook.dll` 无法运行 ViceMenu 时，ViceMenu 会在游戏中提示。修改过的
-  构建请让 `getHookVersion` 保持起始的发布版本，并在 `ViceHook.log` 第一行写上你的项目名。插件请用
+  `install.bat` 也这样读取并计算哈希；作为玩家自己安装的 ViceHook，它会保留报告更新版本的 ViceHook，不动不是
+  ViceHook 的文件，替换其他项目的构建前先复制到 `ViceHook-backup`，并说出可能是哪个模组放的（见安装）。旁边的
+  `ViceHook.dll` 无法运行 ViceMenu 时，ViceMenu 会在游戏中提示。修改过的构建请让 `getHookVersion` 保持起始的发布
+  版本，并在 `ViceHook.log` 第一行写上你的项目名（自 0.9.1 起写在构建旁边，例如
+  `ViceHook 0.9.1 (Kerosene build, dev 1a2b3c4) in …`），并保持为 dev 构建：不要用 `-DVICEHOOK_RELEASE=ON` 配置，
+  也不要直接运行 `tools/release.ps1`。插件请用
   `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")` 查找较新的导出函数：直接导入的函数若该 `ViceHook.dll`
-  没有，插件就无法加载（Windows 错误 127），自 0.9.1 起 ViceHook 会在 `ViceHook.log` 和屏幕上列出缺少的函数。不要用
+  没有，插件就无法加载（Windows 错误 127），自 0.9.1 起 ViceHook 会在 `ViceHook.log` 中列出缺少的函数，并在屏幕上提示
+  该插件未加载。不要用
   `getHookVersion()` 判断有哪些函数；用了 `natives.h` 就附上模板的 `NOTICE.md`（GTA VI NativeDB，CC BY 4.0）。在
   GitHub 上给仓库加上 `vicehook` 主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
 - [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
   游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`settingstest.exe`、`luatest.exe`、
+  `oldhost.exe`（在 ViceHook 0.2.0 的替身下，ViceMenu 只显示提示而不显示菜单；在不是 ViceHook 的 DLL 下拒绝加载）、
   `tools/langcheck.py`，用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
   自己的测试，以及 `tests\installtest.ps1`：像 `install.bat` 那样用 Windows PowerShell 5.1 在虚构的 mods 文件夹上运行
   安装程序，并用替身代替其他项目的 `ViceHook.dll`），CI 在每次推送时运行它们，并构建 `template/`。
@@ -461,7 +475,9 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 
 ## 致谢
 
-- ACDevkit：darner 支持（#3）；读取 larp 的 SDL 3 手柄和 `getPadState`（#6，并入 0.6.0）。
+- ACDevkit：darner 支持（#3）；读取 larp 的 SDL 3 手柄和 `getPadState`（#6，并入 0.6.0）；从 Kerosene 的 ViceHook
+  构建移植的 `getHookKey`、`setHookKey`、`requestPluginReload`、`setPerfLog` 和 `ViceHook.ini` 格式（0.9.1）。
+- Cosatal（Leonida Undead）：`ViceHookOnLoad` 的名称和调用时机（ssyst3mfr/leonida-undead#4，0.9.1）。
 - Woovie：在 Direct2D 没有 DC 目标时以软件绘制，用于 Wine（#8，并入 0.6.0）。
 - Geckomacabre：金钱、载具外观和移动的研究笔记（#10）。
 - YorangSama：第一个中文翻译（#2），在 vicehook-zh 中继续。

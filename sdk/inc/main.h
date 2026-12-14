@@ -211,8 +211,8 @@ VH_API BOOL gameInView();
 // extern "C" __declspec(dllexport) void ViceHookOnLoad();
 // Optional. ViceHook calls it once per load, right after it loads the plugin, outside the loader lock: for work the
 // plugin's DllMain must not do, such as starting a process. On the first load it runs on ViceHook's start thread, and
-// the plugin's script may already be running, on another thread. On a reload (Insert, the console's `reload`,
-// pluginsReload) it runs on the script thread at the end of a frame, which waits for it: return quickly. No natives
-// in it: they are refused on either thread. A fault in it is caught and logged. Not called for an .asi that ViceHook
-// didn't load itself (one the layer or an ASI loader loaded). Since ViceHook 0.9.1, which calls it by the name and at
-// the point Leonida Undead's ViceHook build does; older builds never call it.
+// the plugin's script may already be running, on another thread. On a reload (the reload key, the console's `reload`,
+// pluginsReload or requestPluginReload) it runs on the script thread at the end of a frame, which waits for it: return
+// quickly. No natives in it: they are refused on either thread. A fault in it is caught and logged. Not called for an
+// .asi that ViceHook didn't load itself (one the layer or an ASI loader loaded). Since ViceHook 0.9.1, which calls it
+// by the name and at the point Leonida Undead's ViceHook build does; older builds never call it.
