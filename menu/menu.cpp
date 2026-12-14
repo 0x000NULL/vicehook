@@ -3559,9 +3559,9 @@ void oldHostMain() {
     pickLanguage();
     g_bind.hot.clear();  // hotkeys do nothing here (onKey would only queue them)
     uint32_t v = getHookVersion();
-    for (;;) {
-        notifyf("ViceHook %d.%d.%d is too old for this ViceMenu, or is another project's build: get ViceHook from github.com/0x000NULL/vicehook/releases",
-                v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+    for (;;) {  // two short lines: a toast's box is 0.30 of the window wide, and the log line has the rest
+        notifyf("ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+        notify("Get ViceHook from github.com/0x000NULL/vicehook/releases");
         while (!take(K_OPEN)) WAIT(0);
     }
 }

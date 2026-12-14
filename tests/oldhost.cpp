@@ -82,24 +82,27 @@ int main() {
     // the menu would call the exports this DLL lacks.
     auto run = [&] { if (m) reinterpret_cast<void (*)()>(GetProcAddress(vh, "oldhostRun"))(); };
     auto key = [&](DWORD vk) { if (m) reinterpret_cast<void (*)(DWORD)>(GetProcAddress(vh, "oldhostKey"))(vk); };
-    const std::string notice = "ViceHook 0.2.0 is too old for this ViceMenu, or is another project's build: get "
-                               "ViceHook from github.com/0x000NULL/vicehook/releases";
+    const std::vector<std::string> notice = {"ViceHook 0.2.0 can't run this ViceMenu: see ViceHook.log",
+                                             "Get ViceHook from github.com/0x000NULL/vicehook/releases"};
     auto toasts = [&] {
         std::vector<std::string> t;
         for (auto& l : logLines(log))
             if (l.rfind("toast: ", 0) == 0) t.push_back(l.substr(7));
         return t;
     };
+    auto twice = notice;
+    twice.insert(twice.end(), notice.begin(), notice.end());
     run();
-    expect(toasts() == std::vector<std::string>{notice} && has(logLines(log), "ViceMenu: " + notice),
-           "its script is the notice: one toast at start, and the same line in the log");
+    lines = logLines(log);
+    expect(toasts() == notice && has(lines, "ViceMenu: " + notice[0]) && has(lines, "ViceMenu: " + notice[1]),
+           "its script is the notice: two toasts at start, and the same lines in the log");
     run();
     key(VK_F4);
     run();
-    expect(toasts().size() == 1, "nothing more on a run without a key, nor on F4, no longer its open key");
+    expect(toasts().size() == 2, "nothing more on a run without a key, nor on F4, no longer its open key");
     key(VK_F6);
     run();
-    expect(toasts() == std::vector<std::string>(2, notice), "its open key from ViceMenu.ini (F6) shows it again");
+    expect(toasts() == twice, "its open key from ViceMenu.ini (F6) shows it again");
     if (m) FreeLibrary(m);
     lines = logLines(log);
     expect(has(lines, "scriptUnregister") && has(lines, "keyboardHandlerUnregister"), "unloaded, it unregisters both");

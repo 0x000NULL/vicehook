@@ -248,8 +248,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
      "ViceHook %d.%d.%d 已加载：按 %s（或 RB + 十字键右）打开 ViceMenu"},
     {"ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases",
      "ViceHook %d.%d.%d 已发布（当前为 %d.%d.%d）：github.com/0x000NULL/vicehook/releases"},
-    {"ViceHook %d.%d.%d is too old for this ViceMenu, or is another project's build: get ViceHook from github.com/0x000NULL/vicehook/releases",
-     "ViceHook %d.%d.%d 对此 ViceMenu 来说太旧，或是其他项目的构建版本：请从 github.com/0x000NULL/vicehook/releases 获取 ViceHook"},
+    {"ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log", "ViceHook %d.%d.%d 无法运行此 ViceMenu：详见 ViceHook.log"},
+    {"Get ViceHook from github.com/0x000NULL/vicehook/releases", "请从 github.com/0x000NULL/vicehook/releases 获取 ViceHook"},
     {"ViceMenu.ini: %d values not understood, left at their defaults", "ViceMenu.ini：有 %d 个值无法识别，已使用默认值"},
     // 0.7.0: keys without a numpad, the Keys page, hotkeys, About, the update question
     {"%s or d-pad: move", "%s 或十字键：移动"},
