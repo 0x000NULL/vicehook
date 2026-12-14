@@ -463,6 +463,9 @@ options) are decimal, or hex with `0x`.
   from outside.
 - `flow ctl` shows the flow controller (busy byte, IsRunning, current context); `flow stop` and `flow start`
   stop and start the flow. Neither is refused while the runner is paused or a jump is watched.
+- Tried in game on 2026-12-13 under VODKA (larp), from a plugin through `flowRun`: `flow stop` then `flow start`,
+  several times in one run. IsRunning read false after each stop and true after each start; while the flow was
+  stopped the missions stayed on the map and could still be started.
 - `flow jump NODE [NODE...] [flags=30] [restart=1] [timeout=18000]` stops the flow and runs the game's own flow
   jump to those nodes. It runs over many frames; the outcome is printed when the controller is no longer busy
   (or after `timeout` frames); every 600 frames while it runs, a line shows what the job waits on (the
