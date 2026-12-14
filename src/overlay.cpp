@@ -408,6 +408,13 @@ bool dxgiCanMakeD3D10Device() {
 }
 
 std::atomic<bool> g_snapAsked;
+std::atomic<HWND> g_owner;  // the game window the overlay covers (overlay thread)
+
+// The overlay shows only while the game window is in front: the overlay thread hides it otherwise.
+bool inViewOf(HWND owner) { return owner && !IsIconic(owner) && GetForegroundWindow() == owner; }
+// Whether a toast drawn now can be seen; its time starts only then. overlaytest, with no game window, sets its own.
+bool toastsSeen() { return inViewOf(g_owner.load()); }
+bool (*g_toastsSeen)() = toastsSeen;
 
 // The overlay's own picture, as it goes to the window: ViceOverlay.png beside ViceHook.dll (premultiplied BGRA, the
 // part with something drawn on it, at its place in the game window logged). For pictures of the menu: a capture of
@@ -489,6 +496,7 @@ DWORD WINAPI overlayThread(void*) {
         }
         if (!owner || !IsWindow(owner)) {
             owner = findGameWindow();
+            g_owner = owner;
             if (overlay) DestroyWindow(overlay);
             overlay = nullptr;
             if (!owner) continue;
@@ -500,7 +508,7 @@ DWORD WINAPI overlayThread(void*) {
             vhLog("overlay: on window %p", owner);
         }
         const bool snap = g_snapAsked.load();  // a snapshot is painted even while the game is not in front (not shown)
-        const bool inView = !IsIconic(owner) && GetForegroundWindow() == owner;
+        const bool inView = inViewOf(owner);
         if (items.empty() || (!inView && !snap)) {
             if (shown) ShowWindow(overlay, SW_HIDE);
             shown = false;
@@ -596,14 +604,16 @@ void overlayStart() {
 void overlayBeginFrame() { g_building.clear(); }
 
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
+// A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
 void overlayToasts() {
+    const bool seen = g_toastsSeen();
     std::lock_guard<std::mutex> lock(g_toastLock);
     ULONGLONG now = GetTickCount64();
     g_toasts.erase(std::remove_if(g_toasts.begin(), g_toasts.end(),
                                   [&](const Toast& t) { return t.until && now >= t.until; }),
                    g_toasts.end());
     const size_t shown = std::min(g_toasts.size(), kToastsShown);
-    for (size_t i = 0; i < shown; i++)
+    for (size_t i = 0; seen && i < shown; i++)
         if (!g_toasts[i].until) g_toasts[i].until = now + kToastMs;
     float y = 0.86f;
     for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it, y -= 0.046f) {

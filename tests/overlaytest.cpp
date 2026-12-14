@@ -19,8 +19,11 @@ const std::wstring& vhDir() {
     return d;
 }
 
+bool g_front = true;  // stands in for the game window being in front (this test has no game window)
+
 int wmain(int argc, wchar_t** argv) {
     if (argc < 3) { fprintf(stderr, "usage: overlaytest <image> <out.png>\n"); return 2; }
+    g_toastsSeen = [] { return g_front; };
     const int w = 1280, h = 720;
     CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     ID2D1Factory* d2d = nullptr;
@@ -96,6 +99,24 @@ int wmain(int argc, wchar_t** argv) {
                         g_building[5].str == L"Early toast 6";
     printf("%s seven toasts sent before the first frame all show, 5 and then 2\n", queued ? "pass" : "FAIL");
     ok = ok && queued;
+
+    // While the player is in another window the overlay is hidden: a toast drawn then keeps its time until the game is
+    // in front again, and only then starts it.
+    for (auto& t : g_toasts) t.until = 1;  // the toasts above
+    g_front = false;
+    showNotification("Sent while the game is behind another window");
+    overlayBeginFrame();
+    overlayToasts();
+    overlayBeginFrame();
+    overlayToasts();  // a frame later, still behind: drawn (for an overlay snapshot), its time not started
+    const bool waits = g_toasts.size() == 1 && g_toasts[0].until == 0 && g_building.size() == 3;
+    g_front = true;
+    overlayBeginFrame();
+    overlayToasts();
+    const bool starts = g_toasts.size() == 1 && g_toasts[0].until > GetTickCount64() && g_building.size() == 3 &&
+                        g_building[2].str == L"Sent while the game is behind another window";
+    printf("%s a toast's time starts only once the game is in front\n", waits && starts ? "pass" : "FAIL");
+    ok = ok && waits && starts;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }
