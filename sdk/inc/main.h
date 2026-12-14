@@ -225,8 +225,8 @@ VH_API void pluginsReload();
 // as it found it (delete what it spawned, switch off what it switched on). Natives and the script-thread exports work
 // in it. It runs inside the game's frame, between two scriptWait calls of the plugin's own script: it must return
 // within a few milliseconds and can't wait. scriptWait returns at once in it, so the exports that wait (the spawn
-// functions, giveWeapon) don't work there, and it must not wait on a lock or a thread either. A handler that faults
-// is logged and the reload goes on. Several handlers run in the order registered; a null one is ignored. Not run when
+// functions, giveWeapon) are refused there (FALSE), and it must not wait on a lock or a thread either. A handler that
+// faults is logged and the reload goes on. Several handlers run in the order registered; a null one is ignored. Not run when
 // the game exits (ViceHook unloads nothing then), nor for a module ViceHook did not load itself. Register from
 // DllMain or any thread. Newer than ViceHook 0.9.1: look it up with GetProcAddress.
 VH_API void unloadHandlerRegister(HMODULE module, void (*handler)());

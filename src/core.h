@@ -29,6 +29,7 @@ const NativeInfo* nativeInfo(uint64_t id);
 const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
+bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll

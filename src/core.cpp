@@ -277,6 +277,8 @@ Script* g_current;
 void* g_tickFiber;
 DWORD g_tickThread;
 
+bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
+
 void WINAPI scriptEntry(void* p) {
     auto s = static_cast<Script*>(p);
     __try {
