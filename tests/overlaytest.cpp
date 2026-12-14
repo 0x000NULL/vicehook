@@ -1,5 +1,6 @@
 // Renders a sample draw list through the overlay's own paint code into a PNG,
 // without the game: rects, text, an image (both sizes), and notifications.
+// Then checks that a notification's time starts when it is first drawn.
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
 
@@ -67,6 +68,17 @@ int wmain(int argc, wchar_t** argv) {
               SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) &&
               SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) && SUCCEEDED(frame->Initialize(nullptr)) &&
               SUCCEEDED(frame->WriteSource(target, nullptr)) && SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
-    printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", g_building.size(), tex);
+    const size_t items = g_building.size();
+
+    // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
+    // drawn still shows, while the sample's, drawn above, have run out by then.
+    showNotification("Sent before the first frame");
+    Sleep(static_cast<DWORD>(kToastMs) + 100);
+    overlayBeginFrame();
+    overlayToasts();
+    const bool late = g_building.size() == 3;  // one toast: its box, its bar and its text
+    printf("%s a toast sent %llu ms before it is first drawn still shows\n", late ? "pass" : "FAIL", kToastMs + 100);
+    ok = ok && late;
+    printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }
