@@ -1356,9 +1356,10 @@ void readHookKeys() {
     int taken = 0;
     for (int vk : g_bind.key[K_OPEN])
         if (vk && (vk == g_bind.hookKey[0] || vk == g_bind.hookKey[1])) taken = vk;
-    if (taken && taken != g_openTaken)
-        notifyf("%s is ViceHook's key now: open ViceMenu with RB + d-pad right, then set another on the Keys page",
-                vkLabel(taken).c_str());
+    if (taken && taken != g_openTaken) {  // two short toasts: a toast's box is 0.30 of the window wide
+        notifyf("%s is ViceHook's key now: RB + d-pad right opens ViceMenu", vkLabel(taken).c_str());
+        notify("Pick another key for Open / close on the Keys page");
+    }
     g_openTaken = taken;
 }
 
