@@ -202,6 +202,12 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
   in them unless you turn that off. **Search** across all of them: type part of a name (letters, digits, `-` for
   `_`; words separated by a space must all match), up to 200 results. **Favourites** (Num * or Y on any spawn
   entry adds or removes it, marked `*`) and **Recently spawned** (the last 20).
+- **Optional previews** appear beside the highlighted vehicle, prop or item in Give weapons. Place a
+  `VicePreviews` folder beside `ViceMenu.asi` in the mods folder. Use `vehicles/<model>.webp`, `props/<model>.webp`
+  or `weapons/<key>.webp` inside it. Model names come from the spawn list. Item keys are the eight lowercase
+  hexadecimal digits in `menu/weaponlist.h`, without `0x`. A 400 × 225 image works well. WebP needs a compatible
+  Windows image decoder. PNG also works when the WebP file is absent. Missing images leave the menu unchanged.
+  Garage shows the base model. Restart the game after changing files. Images are supplied separately.
 - **Prop editor** (Spawn → Prop editor, since 0.8.0): every prop spawned through ViceMenu (from the Props list or a
   loaded set). Pick one, then Left / Right moves it east / west, north / south or up / down (steps of 0.05, 0.25, 1 or
   5 m) and turns it, tilts it or rolls it (steps of 1, 5, 15 or 45 degrees); a moved prop is frozen where you put

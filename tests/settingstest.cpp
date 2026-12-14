@@ -312,6 +312,28 @@ int main() {
         check(leftOut && melee, "weapons: tools, sports and other are left out of every weapon, melee is not");
     }
 
+    // Static previews are optional. A failed lookup and a successful registration are both cached.
+    {
+        PreviewCache cache;
+        std::vector<std::string> paths;
+        auto load = [&](const std::string& path) {
+            paths.push_back(path);
+            if (path == "VicePreviews\\vehicles\\demo.webp") return 0;
+            if (path == "VicePreviews\\props\\demo.png") return 7;
+            return -1;
+        };
+        const Preview car{Preview::Vehicle, 1, "demo"}, prop{Preview::Prop, 1, "demo"};
+        const Preview item{Preview::Weapon, 0xabcd};
+        check(cache.texture({}, load) == -1 && paths.empty(), "rows without previews skip lookup");
+        check(cache.texture(car, load) == 0 && cache.texture(car, load) == 0 && paths.size() == 1,
+              "WebP first, texture zero is valid and cached");
+        check(cache.texture(prop, load) == 7 && paths.size() == 3 && paths[1] == "VicePreviews\\props\\demo.webp",
+              "category separates keys, PNG fallback");
+        check(cache.texture(item, load) == -1 && cache.texture(item, load) == -1 && paths.size() == 5 &&
+                  paths[3] == "VicePreviews\\weapons\\0000abcd.webp" && paths[4] == "VicePreviews\\weapons\\0000abcd.png",
+              "inventory filenames use eight lowercase hex digits, missing files stay quiet");
+    }
+
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
     return g_fail ? 1 : 0;
 }
