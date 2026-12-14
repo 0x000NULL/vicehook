@@ -74,6 +74,13 @@ void parserTests() {
 __declspec(noinline) void fakeNative(NativeContext* c) { c->ret[0] = c->args[0] + 1; }
 
 // The tracer's thunk and hook on a stand-in handler: counts, dedups, skips our own calls.
+// Writes its first argument, and that plus 1, where its second points.
+__declspec(noinline) void fakeFill(NativeContext* c) {
+    auto out = reinterpret_cast<uint64_t*>(c->args[1]);
+    out[0] = c->args[0], out[1] = c->args[0] + 1;
+    c->ret[0] = 1;
+}
+
 void tracerTests() {
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -113,6 +120,29 @@ void tracerTests() {
     expect(count("(99)") == 0 && count("(5)") == 0, "our own calls and calls after untrace are not logged");
     expect(count("called 3 times") == 1, "the total counts the game's calls only");
     g_natives.erase(0x1111);
+    // A native with a pointer argument (EVENTS_UI_PEEK_MESSAGE: hash, any -> bool): what it wrote there is logged,
+    // and a call is distinct by that, not by where the buffer is.
+    constexpr uint64_t kPeek = 0x0D8086C86FDC8EFCull;
+    g_natives[kPeek] = reinterpret_cast<void*>(&fakeFill);
+    void (*volatile fill)(NativeContext*) = &fakeFill;
+    expect(traceNatives("EVENTS_UI_PEEK_MESSAGE").find("tracing 1 natives") == 0, "trace a native by name");
+    uint64_t bufA[4] = {}, bufB[4] = {};
+    for (auto [buf, value] : {std::pair<uint64_t*, uint64_t>{bufA, 0x111111}, {bufB, 0x111111}, {bufA, 0x222222}}) {
+        uint64_t args[2] = {value, reinterpret_cast<uint64_t>(buf)}, ret[4] = {};
+        NativeContext c{args, ret, 2, 1};
+        fill(&c);
+    }
+    traceStop();
+    text.clear();
+    if (FILE* f = _wfopen(log.c_str(), L"r")) {
+        char b[512];
+        while (fgets(b, sizeof(b), f)) text += b;
+        fclose(f);
+    }
+    expect(count("*arg1 = 0x111111, 0x111112, 0, 0") == 1,
+           "what a pointer argument points to after the call is logged, once for two buffers with the same answer");
+    expect(count("*arg1 = 0x222222, 0x222223, 0, 0") == 1, "another answer in the same buffer is a distinct call");
+    g_natives.erase(kPeek);
 }
 
 int g_saveCalls, g_autoCalls, g_autoArgc = -1;

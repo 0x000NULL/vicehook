@@ -95,11 +95,36 @@ const char* nameOf(const Slot* s, char* buf) {
 
 uint64_t taskTypeHash(uint64_t task);
 
+// The 4 cells a pointer argument points to (as many as the console shows of its & buffers); false when not readable.
+constexpr int kBehind = 4;
+bool readBehind(uint64_t p, uint64_t* out) {
+    if (p < 0x10000 || p > 0x7FFFFFFEFFFFull) return false;
+    __try {
+        memcpy(out, reinterpret_cast<const void*>(p), kBehind * sizeof(uint64_t));
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     int rc = s->info ? cellsOf(s->info->ret) : 1;
     uint64_t h = 1469598103934665603ull;  // FNV-1a over the argument and result cells
     auto mix = [&](uint64_t v) { for (int i = 0; i < 8; i++, v >>= 8) h = (h ^ (v & 0xFF)) * 1099511628211ull; };
-    for (int i = 0; i < n; i++) mix(args[i]);
+    // What each 'a' (any) argument points to after the call, for natives that fill a buffer. It is shown, and it is
+    // what makes the call distinct in place of the pointer: a script's buffer moves, what the native wrote is the news.
+    std::string behind;
+    bool pointer[32] = {};
+    int cell = 0;
+    for (const char* p = s->info ? s->info->params : ""; *p && cell < n; cell += *p == 'e' || *p == 'v' ? 2 : 1, p++) {
+        uint64_t q[kBehind];
+        if (*p != 'a' || !readBehind(args[cell], q)) continue;
+        pointer[cell] = true;
+        behind += "  *arg" + std::to_string(cell) + " = " + formatCells("c", q, kBehind);
+        for (uint64_t v : q) mix(v);
+    }
+    for (int i = 0; i < n; i++)
+        if (!pointer[i]) mix(args[i]);
     for (int i = 0; i < rc; i++) mix(ret[i]);
     {
         std::lock_guard<std::mutex> lock(s->seenLock);
@@ -110,6 +135,7 @@ void logCall(Slot* s, const uint64_t* args, int n, const uint64_t* ret) {
     std::string line = "thread " + std::to_string(thisThread()) + "  " + nameOf(s, name) + "(" +
                        formatCells(s->info ? s->info->params : "", args, n) + ")";
     if (rc) line += " -> " + formatCells(s->info ? s->info->ret : "a", ret, rc);
+    line += behind;
     if (rc && strstr(nameOf(s, name), "_ASYNC")) {  // the task's type, to find the same type's token from another program
         uint64_t hash = taskTypeHash(ret[0]);
         char b[48];
