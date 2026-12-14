@@ -86,12 +86,13 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 1; i <= 7; i++) showNotification(("Early toast " + std::to_string(i)).c_str());
     overlayBeginFrame();
     overlayToasts();
-    const size_t round1 = g_building.size();
+    const bool round1 = g_building.size() == 15 && g_building[2].str == L"Early toast 5" &&
+                        g_building[14].str == L"Early toast 1";  // the 5 oldest, newest at the bottom
     for (auto& t : g_toasts)
         if (t.until) t.until = 1;
     overlayBeginFrame();
     overlayToasts();
-    const bool queued = round1 == 15 && g_building.size() == 6 && g_building[2].str == L"Early toast 7" &&
+    const bool queued = round1 && g_building.size() == 6 && g_building[2].str == L"Early toast 7" &&
                         g_building[5].str == L"Early toast 6";
     printf("%s seven toasts sent before the first frame all show, 5 and then 2\n", queued ? "pass" : "FAIL");
     ok = ok && queued;
