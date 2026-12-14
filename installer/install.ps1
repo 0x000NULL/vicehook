@@ -216,7 +216,8 @@ function Add-Order([string]$layer, [string[]]$order) {
     if (-not $order) { return }
     $has = @($order | Where-Object { [IO.File]::Exists("$_\ViceHook.dll") -or [IO.File]::Exists("$_\ViceMenu.ini") })
     foreach ($m in @(if ($has) { $has } else { $order[0] })) {
-        Add-Target $(if ($m -eq $extra) { "VODKA (launcher's extra mods folder)" } else { $layer }) $m
+        $label = if ($m -eq $extra) { "VODKA (launcher's extra mods folder)" } elseif ($m -eq $lmd) { 'larp / VODKA (LARP_MODS_DIR)' } else { $layer }
+        Add-Target $label $m
     }
 }
 # ACDevkit's xinput1_4.dll, which logs to ViceHookLoader.log
@@ -236,6 +237,7 @@ if ($config -and [IO.File]::Exists($config)) {
         if (-not ($extra -and [IO.Path]::IsPathRooted($extra) -and (Test-Dir $extra))) { $extra = $null }
     } catch { $extra = $null; Write-Host "Could not read $config, so VODKA's extra mods folder (if it has one) is left out." }
 }
+$lmd = if (Test-Dir $LarpModsDir) { $LarpModsDir }  # larp and VODKA load it too
 $larpHome = $null  # larp's own mods folder, the last in every larp.exe's order
 $vodkas = 0
 if (Test-Dir $LocalAppData) {
@@ -247,13 +249,12 @@ if (Test-Dir $LocalAppData) {
     # VODKA's setup installs it here, where the search below doesn't look (it skips AppData). VODKA loads the extra
     # folder first; a new install goes beside vodka.exe, where Kerosene's loader looks too.
     if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) {
-        Add-Order 'VODKA' (Join-Path $LocalAppData 'VODKA\mods'), $extra
+        Add-Order 'VODKA' (Join-Path $LocalAppData 'VODKA\mods'), $extra, $lmd
         Write-LoaderNote (Join-Path $LocalAppData 'VODKA')
         $vodkas++
     }
 }
 if (Test-Dir $DarnerHome) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
-if (Test-Dir $LarpModsDir) { Add-Target 'larp / VODKA (LARP_MODS_DIR)' $LarpModsDir }
 
 # larp.exe and vodka.exe: a breadth-first walk, skipping system folders and links.
 if (-not $SearchRoot) {
@@ -279,7 +280,7 @@ while ($queue.Count) {
         $beside = @(Join-Path $dir 'mods')
         if ((Split-Path $dir -Leaf) -eq 'bin') { $beside = @(Join-Path (Split-Path $dir) 'mods') + $beside }
         $beside = @($beside | Where-Object { Test-Dir $_ })
-        if ($layer -eq 'VODKA') { Add-Order $layer ($beside + $extra); $vodkas++ } else { Add-Order $layer ($beside + $larpHome) }
+        if ($layer -eq 'VODKA') { Add-Order $layer ($beside + $extra + $lmd); $vodkas++ } else { Add-Order $layer ($beside + $larpHome + $lmd) }
         if (-not $beside) { $skipped += "$layer at $exe (no mods folder beside it)" }
         Write-LoaderNote $dir
         if ($layer -eq 'larp') {
@@ -298,8 +299,9 @@ while ($queue.Count) {
         }
     } catch { }  # a folder this user can't read
 }
-if ($larpHome -and -not $larps) { Add-Target 'larp' $larpHome }
-if ($extra -and -not $vodkas) { Add-Order 'VODKA' $extra }
+if ($larpHome -and -not $larps) { Add-Order 'larp' $larpHome, $lmd }
+if ($extra -and -not $vodkas) { Add-Order 'VODKA' $extra, $lmd }
+if ($lmd -and -not ($larpHome -or $larps -or $extra -or $vodkas)) { Add-Target 'larp / VODKA (LARP_MODS_DIR)' $lmd }
 foreach ($m in $ModsFolder) { Add-Target 'given' $m }
 foreach ($s in $skipped) { Write-Host "Skipped ${s}: make that folder, or name it with -ModsFolder" }
 if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {

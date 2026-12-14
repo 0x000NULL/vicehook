@@ -40,10 +40,11 @@ function New-Tree([hashtable]$put = @{}) {
 }
 # Everything install.ps1 looks at is inside the tree. A folder that doesn't exist stands for none, not '': Windows
 # PowerShell drops an empty argument to a program it starts, so the next option would take its place.
-function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1") {
+function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir) {
+    if (-not $larpModsDir) { $larpModsDir = "$r\none" }
     $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -From $bin `
         -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" `
-        -LarpModsDir "$r\none" @more)
+        -LarpModsDir $larpModsDir @more)
     $script:code = $LASTEXITCODE
 }
 # The last run exited with $code and printed a line matching $pattern, and $also holds
@@ -190,6 +191,7 @@ Assert-Run 'read-only: replaced' 0 "^  ViceHook\.dll +replaced: it was a build o
 
 $r = New-Tree @{
     'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\xinput1_4.dll' = $loader; 'Games\larp\bin\ViceHook.dll' = $fork
+    'LocalAppData\larp\readme.txt' = $dummy  # larp's own folder, last in its order: no new copy there either
     'Games\larp\mods\readme.txt' = $dummy; 'Games\larp\bin\mods\readme.txt' = $dummy
     'Games\other\app\larp.exe' = $dummy; 'Games\other\app\mods\readme.txt' = $dummy; 'Games\other\mods\ViceHook.dll' = $fork
 }
@@ -197,7 +199,8 @@ Invoke-Install $r
 Assert-Run 'larp: the loader Kerosene ships is named' 0 '\\Games\\larp\\bin\\xinput1_4\.dll is the ViceHook loader that Kerosene and other mods ship'
 Assert-Run 'larp: a ViceHook.dll beside larp.exe is named' 0 '^Warning: .*\\Games\\larp\\bin\\ViceHook\.dll, beside larp\.exe'
 Assert-Run 'larp in bin: a new install goes to the mods folder beside bin only' 0 '^larp: .*\\Games\\larp\\mods$' `
-    ((Get-Hash "$r\Games\larp\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\bin\mods\ViceHook.dll"))
+    ((Get-Hash "$r\Games\larp\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\bin\mods\ViceHook.dll") -and
+     -not (Test-Path "$r\LocalAppData\larp\mods\ViceHook.dll"))
 Assert-Run 'larp: a folder it loads first holds another ViceHook, left as it is' 0 "^Warning: larp loads $([regex]::Escape("$r\Games\other\mods")) first" `
     ((Get-Hash "$r\Games\other\mods\ViceHook.dll") -eq (Get-Hash $fork))
 
@@ -238,6 +241,17 @@ Assert-Run "VODKA: the launcher's extra mods folder, where ViceMenu ran" 0 "^VOD
 [IO.File]::WriteAllText($config, '{ not json')
 Invoke-Install $r
 Assert-Run "VODKA: a launcher-config.json it can't read" 0 '^Could not read .*launcher-config\.json'
+
+# LARP_MODS_DIR, which VODKA loads first: no new copy there ahead of the install beside vodka.exe
+$r = New-Tree @{ 'LocalAppData\VODKA\vodka.exe' = $dummy; 'LocalAppData\VODKA\mods\ViceMenu.ini' = $dummy; 'LarpMods\readme.txt' = $dummy }
+Invoke-Install $r -larpModsDir "$r\LarpMods"
+Assert-Run 'LARP_MODS_DIR: no new copy ahead of the install beside vodka.exe' 0 '^VODKA: .*\\LocalAppData\\VODKA\\mods$' `
+    ((Get-Hash "$r\LocalAppData\VODKA\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\LarpMods\ViceHook.dll"))
+Remove-Item -LiteralPath "$r\LocalAppData\VODKA\mods" -Recurse
+Put $dummy "$r\LarpMods\ViceMenu.ini"
+Invoke-Install $r -larpModsDir "$r\LarpMods"
+Assert-Run 'LARP_MODS_DIR: an install there is updated there' 0 '^larp / VODKA \(LARP_MODS_DIR\): .*\\LarpMods$' `
+    ((Get-Hash "$r\LarpMods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\LocalAppData\VODKA\mods\ViceHook.dll"))
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
