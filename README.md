@@ -638,7 +638,8 @@ mod ships it decides whether the other mods there keep working. Lua mods need no
   [releases page](https://github.com/0x000NULL/vicehook/releases): its `install.bat` finds the usual mods folders
   (see Install).
 - **If you ship it:** the official `bin\ViceHook.dll` from a release you pin, unchanged and under that name. Check the
-  zip against its `.sha256` and take the DLL from it. Put `LICENSE` and `NOTICE.md` beside it: MIT's one condition is
+  zip against its `.sha256` and take the DLL from it (since 0.9.1 each release page also gives the SHA-256 of
+  `bin\ViceHook.dll` itself). Put `LICENSE` and `NOTICE.md` beside it: MIT's one condition is
   that the licence goes with every copy, and `NOTICE.md` carries what MinHook's BSD licence and the NativeDB's CC BY
   4.0 ask for. Until 0.9.1 the `NOTICE.md` in the release zips lacks MinHook's licence text: take `NOTICE.md` from
   this repository, or ship MinHook's `LICENSE.txt` too.
@@ -647,10 +648,12 @@ mod ships it decides whether the other mods there keep working. Lua mods need no
   other; the plugins beside a copy in another folder then don't load (both logs name them). Older builds and other
   projects' builds all run, and then plugins can run twice.
 - **Your installer:** read the `ViceHook.dll` already there; don't load it (its `DllMain` starts ViceHook and empties
-  the `ViceHook.log` beside it). Hash it and compare with the SHA-256 of `bin\ViceHook.dll` in the official zips. An
-  official release at least as new as yours: keep it. An older official one: replace it. An unknown hash is another
-  mod's build or not ViceHook at all: leave it and tell the player, or ask first and keep a backup. On uninstall,
-  leave `ViceHook.dll`: other mods use it.
+  the `ViceHook.log` beside it). Hash it and compare with the SHA-256 of `bin\ViceHook.dll` in the official zips
+  (`installer/install.ps1` lists every one, and each release page since 0.9.1 gives its own). An official release at
+  least as new as yours: keep it. An older official one: replace it. An unknown hash is another mod's build or not
+  ViceHook at all: leave it and tell the player, or ask first and keep a backup. On uninstall, leave `ViceHook.dll`:
+  other mods use it. Since 0.9.1, ViceHook's own `install.bat` works this way, and ViceMenu says in game when the
+  `ViceHook.dll` beside it can't run it, so a copy your installer put over a newer one shows at once.
 - **A modified build:** keep `getHookVersion` at the release you started from (a number ViceHook never released, such
   as 0.3.4, sends bug reports to the wrong place), and put your project's name in the first line of `ViceHook.log`,
   for example `ViceHook 0.9.0 (Kerosene build) in …`. Say in your README that it replaces ViceHook's DLL. Better

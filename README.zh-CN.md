@@ -428,14 +428,16 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   一个 mods 文件夹里只有一个 `ViceHook.dll`，供其中所有插件使用，所以附带的方式决定了别的模组能否继续运行。Lua 模组
   不需要这些：只发布自己的 `scripts\<mod>\` 文件夹。最好不附带：写明需要哪个 ViceHook（例如“ViceHook 0.9.0 或更新”），
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
-  校验，并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
+  校验（自 0.9.1 起，每个发布页面还会给出 `bin\ViceHook.dll` 本身的 SHA-256），并在旁边附上 `LICENSE` 和 `NOTICE.md`（0.9.1 之前 zip 里的 `NOTICE.md` 还没有 MinHook 的许可证全文：请用本
   仓库的 `NOTICE.md`，或同时附上 MinHook 的 `LICENSE.txt`）。只放一份，在层的 mods 文件夹里，名为 `ViceHook.dll`：
   改了名的副本，或放在 `bin\`、游戏 `.exe` 旁边的副本也会被加载。自 0.9.1 起只有最先加载的 `ViceHook.dll` 会运行，
   并对其他副本发出警告；放在另一个文件夹的副本旁边的插件则不会加载（两份日志都会列出）。旧版本和其他项目的构建则都会
   运行，插件就可能运行两次。安装程序应读取已有的
   `ViceHook.dll`，不要加载它（它的 `DllMain` 会启动 ViceHook 并清空旁边的 `ViceHook.log`），计算哈希并与官方 zip 中
-  `bin\ViceHook.dll` 的 SHA-256 比较：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的
-  构建或根本不是 ViceHook：保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。修改过的
+  `bin\ViceHook.dll` 的 SHA-256 比较（`installer/install.ps1` 列出了全部官方哈希，自 0.9.1 起每个发布页面也会给出
+  自己的）：同样新或更新的官方版本就保留，较旧的官方版本可以替换，未知的哈希是别的模组的构建或根本不是 ViceHook：
+  保留它并告诉玩家，或先询问并备份。卸载时保留 `ViceHook.dll`：别的模组还在用。自 0.9.1 起 ViceHook 自己的
+  `install.bat` 就是这样做的，而且旁边的 `ViceHook.dll` 无法运行 ViceMenu 时，ViceMenu 会在游戏中提示。修改过的
   构建请让 `getHookVersion` 保持起始的发布版本，并在 `ViceHook.log` 第一行写上你的项目名。插件请用
   `GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "name")` 查找较新的导出函数：直接导入的函数若该 `ViceHook.dll`
   没有，插件就无法加载（Windows 错误 127），自 0.9.1 起 ViceHook 会在 `ViceHook.log` 和屏幕上列出缺少的函数。不要用
