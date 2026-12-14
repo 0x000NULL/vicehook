@@ -206,6 +206,22 @@ watcher sees each message the game's script sees and takes nothing from it. A va
 a way; the phone's screens bind `Ui...App` roots (4a) and the game's scripts did not touch the data binding natives
 while the phone was in use.
 
+## 4c. A plugin that listens, run
+
+2026-12-14, same setup. A small plugin registered `nativeWatch` on `EVENTS_UI_PEEK_MESSAGE` and showed each message
+of the `CELLPHONE` channel a peek returned; it never peeked or popped itself. The phone behaved as usual.
+
+- **Cell 0**: the event's joaat in the low 32 bits, the item's index in its list in the high 32 bits. **Cell 1**: the
+  parameter, 32 bits (the upper half is whatever the script's buffer held before).
+- **Home-screen tiles**, by index (the grid shows them four to a row, in this order): 0 `0xDE4C1007` `TEXTMESSENGER`
+  (WhatUp on the phone), 1 `0xDAAF4950` `CONTACTS`, 2 `0x25584DB6` `CAMERA`, 3 `0x00945AD8` `FITNESS`,
+  4 `0x1A7E17BC` `GALLERY`, 5 `0x590C3B27` `SOCIALMEDIA` (Snapmatic), 6 `0x6EAF6B7D` `NEWS`, 7 `0x5E18DE2B` `WEATHER`,
+  8 `0xC55F9698` (WAiNK; not named), 9 `0xA4FEB6F7` `SETTINGS`.
+- **Opening an app** is `ITEM_SELECTED` with `0xE15DE0A1` (`LaunchFocusedApp`), after the tile's `ITEM_FOCUSED`.
+  Leaving the home screen is `ITEM_SELECTED` with `0xDE4D21CB` (`TEMP_EXIT_SCREEN`). Inside apps: `ACCEPT`, `EXIT`,
+  `0x6407F5FE` (`VIEW_COMMENTS`), and in Settings `0x9493EF99` (`RINGTONE`) and `0xE4985CC2` (`WALLPAPER`).
+- A message is peeked more than once before it is popped: a listener drops a repeat of the same two cells.
+
 ## 5. Proposal: replacing a UI file as it loads
 
 **Not implemented, and not implementable from what ViceHook knows today.** It needs the place where the game loads
