@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **For plugins: `nativeWatch(id, watcher)`**: the plugin's `watcher` is called after each call a game script makes to
+  that native, with the arguments as passed and the result, through the tracer's hook (calls by ViceHook and plugins
+  are not shown). Until now a plugin could only read that from `ViceTrace.log`. A reload forgets every watcher.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

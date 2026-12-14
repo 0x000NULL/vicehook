@@ -141,6 +141,17 @@ VH_API void dropHeldSaves(uint32_t bits);
 // 0 when it is not, -1 when ViceHook can't tell (its engine pattern autosave_job was not found).
 // The three: since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API int autosaveRunning();
+// WATCHER is called after each call a game script makes to native ID, on the game thread that made it, with the
+// arguments as passed (ARGS, ARGC cells) and the result cells (RET; null for a native that returns nothing). A pointer
+// argument still points at the game's buffer, filled by then: this is how a plugin reads what a native gave a game
+// script. Calls by ViceHook and plugins are not shown. The watcher must return at once: no natives (they are refused
+// there), no waiting, no locks a script fiber holds; copy what you need and use it in your script. It must not write
+// through ARGS, RET or the pointers in them. Up to four watchers per native; the same one twice is one. FALSE when
+// the native is unknown, is PLAYER_PED_ID (ViceHook's own hook), or can't be hooked. A reload forgets every watcher:
+// register again from ScriptMain. Script thread only (from a script fiber). Newer than ViceHook 0.9.1: look it up with
+// GetProcAddress.
+typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
+VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).

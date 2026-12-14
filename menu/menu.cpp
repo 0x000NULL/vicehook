@@ -3055,6 +3055,21 @@ void selftestGuard() {
     logLine("selftest: picture guard-back");
 }
 
+std::atomic<int> g_timerWatched;
+void timerWatcher(uint64_t, const uint64_t*, int, const uint64_t*) { g_timerWatched++; }
+
+// nativeWatch on GET_GAME_TIMER: my own calls must not show; how often the game's scripts call it is only reported.
+void selftestWatch() {
+    BOOL ok = nativeWatch(0x582C0998B0981713ull, &timerWatcher);
+    gt::pump(2000);
+    int game = g_timerWatched;
+    for (int i = 0; i < 50; i++) MISC::GET_GAME_TIMER();
+    int mine = g_timerWatched - game;
+    char d[120];
+    snprintf(d, sizeof(d), "registered %d, %d calls by game scripts in 2 s, %d more during 50 of mine", ok, game, mine);
+    check("watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls", ok && mine == 0, d);
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
@@ -3064,6 +3079,7 @@ void selftest() {
     logLine("selftest: player ped found, checking in 15 s");
     gt::start();
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
+    selftestWatch();
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();

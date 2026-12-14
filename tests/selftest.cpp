@@ -73,6 +73,12 @@ void parserTests() {
 
 __declspec(noinline) void fakeNative(NativeContext* c) { c->ret[0] = c->args[0] + 1; }
 
+int g_watchCalls;
+uint64_t g_watchArg, g_watchRet;
+void fakeWatcher(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
+    g_watchCalls++, g_watchArg = argc ? args[0] : 0, g_watchRet = ret[0];
+}
+
 // The tracer's thunk and hook on a stand-in handler: counts, dedups, skips our own calls.
 void tracerTests() {
     wchar_t tmp[MAX_PATH];
@@ -112,6 +118,20 @@ void tracerTests() {
     expect(count("_0x0000000000001111(7) -> 8") == 1, "a different call is logged");
     expect(count("(99)") == 0 && count("(5)") == 0, "our own calls and calls after untrace are not logged");
     expect(count("called 3 times") == 1, "the total counts the game's calls only");
+    // nativeWatch on the same stand-in
+    expect(nativeWatch(0x1111, &fakeWatcher) && nativeWatch(0x1111, &fakeWatcher) && run(20) == 21 && g_watchCalls == 1 &&
+           g_watchArg == 20 && g_watchRet == 21, "nativeWatch: the watcher gets a game call's argument and result, once");
+    t_ours = true;
+    run(1);
+    t_ours = false;
+    expect(g_watchCalls == 1, "nativeWatch: our own calls are not shown");
+    traceNatives("0x1111");
+    run(30);
+    traceStop();
+    expect(run(31) == 32 && g_watchCalls == 3, "nativeWatch: tracing and untracing the native leaves it watched");
+    expect(!nativeWatch(0x2222, &fakeWatcher) && !nativeWatch(0x1111, nullptr), "nativeWatch: FALSE for an unknown native or no watcher");
+    watchersDrop();
+    expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");
     g_natives.erase(0x1111);
 }
 

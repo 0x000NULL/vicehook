@@ -126,6 +126,7 @@ std::string traceCountStart(int seconds);
 std::string traceFindStart(const std::vector<std::string>& values);  // log calls passing or returning a value
 std::string traceStop();
 std::string traceStatus();
+void watchersDrop();       // script thread, a reload: forgets every plugin's nativeWatch watcher
 void traceTick();          // script thread: ends a count when its time is up
 
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
