@@ -317,14 +317,19 @@ void inputTests() {
     blockGameKey(VK_RETURN);
     inputEndFrame();
     expect(game(VK_UP), "a block on another key leaves Up to the game");
-    // keyToText (the console's typing): letters and digits type the same in every Latin layout.
-    expect(typed(&upHeld, 'A') == "1:a" && typed(&shiftHeld, 'A') == "1:A" && typed(&upHeld, '7') == "1:7",
-           "keyToText: a key types its character, with Shift its capital");
+    // keyToText (the console's typing), in this machine's layout: what a letter or digit types is checked only under
+    // US English (AZERTY's 7 types an e with a grave, a Cyrillic layout's A another letter).
+    if (LOWORD(GetKeyboardLayout(0)) == 0x0409) {
+        expect(typed(&upHeld, 'A') == "1:a" && typed(&shiftHeld, 'A') == "1:A" && typed(&upHeld, '7') == "1:7",
+               "keyToText: a key types its character, with Shift its capital");
+        expect(typed(&upHeld, 'A', 1) == "1:" && keyToText('A', nullptr, 0) == 1,
+               "keyToText: the text is cut to the buffer, the length is whole");
+    } else {
+        printf("skip  keyToText letters and digits: the keyboard layout is not US English\n");
+    }
     expect(typed(&upHeld, VK_F1) == "0:" && typed(&upHeld, VK_RETURN) == "0:" && typed(&ctrlHeld, 'C') == "0:" &&
                typed(&upHeld, VK_GAMEPAD_A) == "0:",
            "keyToText: F1, Enter, Ctrl+C and a pad button type nothing");
-    expect(typed(&upHeld, 'A', 1) == "1:" && keyToText('A', nullptr, 0) == 1,
-           "keyToText: the text is cut to the buffer, the length is whole");
 }
 
 // ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),
