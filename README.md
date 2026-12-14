@@ -184,7 +184,9 @@ isn't found exactly once, its features are off and `ViceHook.log` says which; no
 - **Weapons**: explosive bullets and one-shot kills (on the target you aim at), infinite ammo
   (no reload), and **give weapons**: 117 weapons by category (pistols to golf clubs), named as the game names them,
   given the way the game's own weapon cheats give them (`giveWeapon` below): one at a time, a whole category, or
-  every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file).
+  every weapon at once (since 0.6.1, in place of the cheat weapon sets, whose names are in no game file). Give every
+  weapon gives the weapon wheel's 96 (pistols to melee); the tools, sports items and Other come one at a time or by
+  category.
 - **Vehicle**: **Looks** (paint 1-5, window tint, neon, wheels, rims; options named where the game's data names
   them: 9 of 11 colours in each paint slot, such as Harbor Grey and Mahogany, all 20 window tints such as Limo Tint
   and Murdered Out, the 4 neon colours, and 475 rim styles by first letter, such as Davis Straight Wire Rims, named
