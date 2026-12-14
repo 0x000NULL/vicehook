@@ -362,6 +362,16 @@ pass were known ones: the cash cheat (the carried cash was already at its $20,00
 clipboard, likely the locked session; it passed on 2026-12-11), and under VIctory the saved position, which came back
 1.1 m above where it was saved in a car that had just been spawned (the check allows 1 m).
 
+0.9.1 was run in game on 2026-12-13, in a window, on copies of a save. ViceMenu's full self-test passed under VIctory
+and under larp (55 PASS, 0 FAIL each). Under VODKA every check that ran passed, but in both runs VODKA's own renderer
+lost the GPU before the end, at different steps, with no driver reset in Windows' log. Also under VIctory: Kerosene
+0.11.1 beside ViceMenu (its own self test passed 28 of 28; it read `ViceHook.ini`, with the reload key moved to F10,
+and came back after a plugin reload); `ZombieMode.asi` and a renamed second copy in the mods folder (ViceHook named the
+four functions ZombieMode needs, the copy stayed off with its own log, the running copy warned, and their toasts were
+on screen at the first frame); and ViceMenu under the `ViceHook.dll` Kerosene ships (ACDevkit's fork, 0.3.4), where it
+loaded and showed its notice instead of the menu. Kerosene's Hotkeys page moving ViceHook's keys, and ViceMenu's open
+key showing its notice again, need real key presses with the game in front: they were checked offline only.
+
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the
 lowercase model name; `tools/spawnlist.py` builds the menu's lists from the game's file index with it.

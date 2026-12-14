@@ -307,6 +307,15 @@ ViceMenu.ini 会被重新读取并保留车库，在两者下全部通过。在 
 “复制用于错误报告”（剪贴板为空，可能是因为会话已锁定；2026-12-11 时通过），以及 VIctory 下的保存位置（在刚生成的车里
 保存，回去时高了 1.1 米，检查只允许 1 米）。
 
+0.9.1 于 2026-12-13 以窗口模式、在存档副本上于游戏中运行过。ViceMenu 的完整自检在 VIctory 和 larp 下都通过（各 55 项
+通过，0 项失败）。在 VODKA 下运行到的检查全部通过，但两次运行中 VODKA 自己的渲染器都在结束前失去了 GPU（在不同的步骤，
+Windows 日志中没有驱动重置）。在 VIctory 下还测试了：Kerosene 0.11.1 与 ViceMenu 一起运行（它自己的自检 28 项全部通过；
+它读取了 `ViceHook.ini`，重载键改为 F10，插件重载后恢复运行）；mods 文件夹中放入 `ZombieMode.asi` 和一个改名的第二份
+副本（ViceHook 列出了 ZombieMode 需要的四个函数，该副本保持关闭并有自己的日志，运行中的副本发出警告，这些通知在第一帧
+就显示在屏幕上）；以及 ViceMenu 在 Kerosene 附带的 `ViceHook.dll`（ACDevkit 的分支，0.3.4）下：它加载了，并显示提示
+而不是菜单。Kerosene 的热键页面更改 ViceHook 的按键，以及 ViceMenu 的打开键再次显示提示，需要在游戏处于前台时真实按键：
+这两项只在离线测试中检查过。
+
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
 `tools/spawnlist.py` 用它从游戏的文件索引生成菜单中的列表。
