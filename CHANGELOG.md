@@ -3,8 +3,8 @@
 ## 0.9.1 (unreleased)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists
-  the runs, with evidence; a **Compatibility report** issue form adds one. ViceHook no longer takes a layer's own exe
-  for the game when that exe is 64 MB or more (VODKA's is): it waits for the layer to map the title. The README's
+  the runs, with evidence; a **Compatibility report** issue form adds one. The new rule for a PC build (below) skips a
+  layer's own exe of 64 MB or more (VODKA's is): ViceHook waits for the layer to map the title. The README's
   layer table names GIMZZY's larp and Nerr and links larp's own home; the VIctory-NVIDIA link is gone (taken down
   2026-12-01).
 - **Ready for a PC build** ([docs/NEW-BUILD.md](docs/NEW-BUILD.md), the steps for any new build). The game is found by
