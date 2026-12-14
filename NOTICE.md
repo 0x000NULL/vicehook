@@ -3,14 +3,16 @@
 ViceHook's own code is MIT ([LICENSE](LICENSE)). The binaries and the SDK also contain the material below, each
 under its own licence: MinHook (in `ViceHook.dll`), names from the GTA VI NativeDB (the console and tracer's table in
 `ViceHook.dll`, `sdk/inc/natives.h`, and the Lua tables `menu/luanatives.h` and `tools/natives.lua`) and Lua (in
-`ViceMenu.asi`). Ship this file with `LICENSE` wherever you ship the binaries.
+`ViceMenu.asi`). Ship this file with `LICENSE` wherever you ship the binaries. The paths below are those of the
+source repository, https://github.com/0x000NULL/vicehook: a release zip holds only `bin/`, `SDK/` (`natives.h` as
+`SDK/inc/natives.h`), the installer and the documents.
 
 ## GTA VI NativeDB (CC BY 4.0)
 
 `data/natives-1794606036.json` is the GTA VI NativeDB from
 [ScriptHook VI](https://github.com/modpapi/scripthook-vi) (`nativedb/db/1794606036/native_table_full.json`,
 commit `505c54a`), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-(`data/LICENSE-nativedb`). It is included unchanged.
+(`data/LICENSE-nativedb`). The repository includes it unchanged.
 
 `sdk/inc/natives.h` and `src/native_table.inc` (the console's and tracer's name table) are adapted
 from it: `tools/gen_natives.py` turns each entry into a C++ wrapper and a table row.

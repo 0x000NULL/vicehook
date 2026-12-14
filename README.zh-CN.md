@@ -421,7 +421,9 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `giveWeapon`（给予一件武器，自 0.6.0 起）、`getVehicleParts`、`addVehiclePart`、`removeVehiclePart`（读取、装上和
   拆下载具部件，自 0.9.0 起）、`holdGameSaves`、`dropHeldSaves`、`autosaveRunning`（让游戏自己的存档等待、放弃等待中的存档、
   查看自动存档是否已排队或正在写入，自 0.9.1 起；ViceMenu 在使用更换模型期间会占用存档等待，此时不要调用）、`flowRun`（控制台的 `flow` 命令，自 0.6.0 起）、`blockGameKey`（本帧
-  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
+  只拦下一个键，自 0.7.0 起），以及用于错误报告的 `getNativeCount`、`getLayerName`、`getLogPath`、`getPatterns`（自 0.7.0 起）和
+  `getGameBuildName`、`gameStoryKnown`（游戏版本的名称，例如 `Xbox Series 1.0.2.1`，ViceHook 不认识的版本为空；以及
+  ViceHook 是否认识该版本的剧情程序，即 flow 命令和剧情现金，自 0.9.1 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
   `getHookBuild`（本构建的版本和提交，例如 `0.9.1 release 1a2b3c4`：`release` 表示由 `tools/release.ps1` 构建，其他构建为
   `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
   `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
