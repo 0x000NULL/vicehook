@@ -60,6 +60,29 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
   so keep them lower-case on both sides.
 - The flow link is followed by the UI itself. The phone script is not involved, and does not know the app is open.
 
+## Changing it while the game runs
+
+`vicerpf mod live G mod` (started with the game closed) packs the mod, then writes later edits of the mod folder
+into the archive the running game has open. What the game picks up, as tested:
+
+| Edit | Seen by the running game |
+|---|---|
+| The app's screen: colours, sizes, text | Yes, the next time the app opens |
+| The app's screen: elements added or removed | Yes, the next time the app opens |
+| The home screen (the name pill's text) | No, not even after the phone is reopened |
+| An icon the phone has not shown yet this session | Yes |
+| An icon the phone has already shown | No |
+
+- The game reads an app's screen again each time the app opens; the home screen and the phone's flow are read once.
+  So a name that must change comes from the plugin as data, not from the layout's text.
+- An edit goes through only when the converted file keeps its exact size: the size is in the archive's table of
+  contents, which the game reads at start. `mod live` says by how many bytes an edit is off.
+- To leave room, pack the screen with filler and fit each later layout by changing the filler's length. Underscores
+  appended to an element's `<Name>` work: a screen packed with 400,000 of them (542 KB against 142 KB) loaded
+  normally, and was then swapped for a layout twice the original's size and for one a third of it.
+- A file cannot be added while the game runs (the mod loader lists the mods once), so screens for later use have to
+  be in the mod from the start, padded.
+
 ## Things that bit us
 
 - A screen opened this way must not send the script events `EXIT` or `ACCEPT`: `EXIT` closes the whole phone, and
@@ -69,6 +92,7 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
 - The tile's icon is the name64 of a tiled texture's name. The example uses `APP_ICON_DEFAULT`, a grey placeholder
   in `data\ttdb\ui\ttdb_ui.ttpf`. For your own icon, replace a 128 x 128 texture there with a vicerpf mod
   (`mod\data\ttdb\ui\ttdb_ui.ttpf\app_icon_default.png`); vicerpf cannot add a texture, only replace one.
-- Not tried: a plugin reload with the app added (the published value is created again), and more than one app.
+- Not tried: a plugin reload with the app added (the published value is created again), and more than one app,
+  several padded screens at once, and an edit of a screen while it is on screen.
 
 MIT, as the rest of the repository.
