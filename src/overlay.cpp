@@ -66,7 +66,8 @@ std::vector<Texture> g_textures;
 
 struct Toast {
     std::wstring text;
-    ULONGLONG until;  // 0 until first drawn: plugins load, and may toast, about 45 s before the game's first frame
+    ULONGLONG until;  // 0 until it can first be seen: plugins load, and may toast, about 45 s before the game's first
+                      // frame, and the player may be in another window
 };
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
@@ -667,8 +668,9 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 VH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
     std::lock_guard<std::mutex> lock(g_toastLock);
-    // Once every toast has been drawn, a new one pushes out the oldest. While some wait (sent before the game's first
-    // frame, or in a burst), it queues behind them, so none is dropped unseen.
+    // Once every toast has started, a new one pushes out the oldest. While some wait (sent before the game's first
+    // frame, while the player is in another window, or in a burst), it queues behind them, so none is dropped unseen
+    // (up to 16).
     if (g_toasts.size() >= kToastsQueued || (g_toasts.size() >= kToastsShown && g_toasts.back().until))
         g_toasts.erase(g_toasts.begin());
     g_toasts.push_back({wide(utf8), 0});

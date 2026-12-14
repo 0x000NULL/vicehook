@@ -1,6 +1,6 @@
 // Renders a sample draw list through the overlay's own paint code into a PNG,
 // without the game: rects, text, an image (both sizes), and notifications.
-// Then checks that a notification's time starts when it is first drawn.
+// Then checks that a notification's time starts when it can first be seen, and that early ones wait their turn.
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
 
@@ -117,6 +117,24 @@ int wmain(int argc, wchar_t** argv) {
                         g_building[2].str == L"Sent while the game is behind another window";
     printf("%s a toast's time starts only once the game is in front\n", waits && starts ? "pass" : "FAIL");
     ok = ok && waits && starts;
+
+    // The real test behind g_toastsSeen: seen only while the window the overlay thread found and published is in
+    // front. A window of ours, shown without being activated, is found but not in front. Last: the thread keeps running.
+    HWND fg = GetForegroundWindow();
+    g_owner = fg;
+    const bool front = !fg || IsIconic(fg) || toastsSeen() || GetForegroundWindow() != fg;  // none in front: CI
+    g_owner = nullptr;
+    const bool none = !toastsSeen();
+    HWND game = CreateWindowExW(WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW, L"STATIC", L"", WS_POPUP, 0, 0, 64, 64, nullptr,
+                                nullptr, nullptr, nullptr);
+    ShowWindow(game, SW_SHOWNOACTIVATE);
+    overlayStart();
+    for (ULONGLONG end = GetTickCount64() + 10000; g_owner.load() != game && GetTickCount64() < end;) Sleep(10);
+    const bool published = game && g_owner.load() == game;
+    const bool behind = GetForegroundWindow() == game || !toastsSeen();  // found, but not in front: not seen
+    printf("%s toasts are seen only while the window the overlay thread found is in front\n",
+           front && none && published && behind ? "pass" : "FAIL");
+    ok = ok && front && none && published && behind;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }

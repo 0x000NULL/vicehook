@@ -369,8 +369,9 @@ lost the GPU before the end, at different steps, with no driver reset in Windows
 and came back after a plugin reload); `ZombieMode.asi` and a renamed second copy in the mods folder (ViceHook named the
 four functions ZombieMode needs, the copy stayed off with its own log, the running copy warned, and their toasts were
 on screen at the first frame); and ViceMenu under the `ViceHook.dll` Kerosene ships (ACDevkit's fork, 0.3.4), where it
-loaded and showed its notice instead of the menu. Kerosene's Hotkeys page moving ViceHook's keys, and ViceMenu's open
-key showing its notice again, need real key presses with the game in front: they were checked offline only.
+loaded and showed its notice instead of the menu. Three things were checked offline only: Kerosene's Hotkeys page
+moving ViceHook's keys and ViceMenu's open key showing its notice again (they need real key presses with the game in
+front), and a toast waiting while the player is in another window.
 
 GTA VI creates entities through async natives that return a task object. How that was worked out is in
 [docs/SPAWNING.md](docs/SPAWNING.md). A model key is the low 64 bits of MurmurHash3 x64_128 (seed 0) of the

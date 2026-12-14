@@ -313,8 +313,8 @@ Windows 日志中没有驱动重置）。在 VIctory 下还测试了：Kerosene 
 它读取了 `ViceHook.ini`，重载键改为 F10，插件重载后恢复运行）；mods 文件夹中放入 `ZombieMode.asi` 和一个改名的第二份
 副本（ViceHook 列出了 ZombieMode 需要的四个函数，该副本保持关闭并有自己的日志，运行中的副本发出警告，这些通知在第一帧
 就显示在屏幕上）；以及 ViceMenu 在 Kerosene 附带的 `ViceHook.dll`（ACDevkit 的分支，0.3.4）下：它加载了，并显示提示
-而不是菜单。Kerosene 的热键页面更改 ViceHook 的按键，以及 ViceMenu 的打开键再次显示提示，需要在游戏处于前台时真实按键：
-这两项只在离线测试中检查过。
+而不是菜单。以下三项只在离线测试中检查过：Kerosene 的热键页面更改 ViceHook 的按键、ViceMenu 的打开键再次显示提示（这两项
+需要在游戏处于前台时真实按键），以及玩家在其他窗口时通知会等待。
 
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；

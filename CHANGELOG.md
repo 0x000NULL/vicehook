@@ -103,11 +103,11 @@
   127, ViceHook reads its imports (nothing in it runs) and names the ViceHook functions it needs that this build
   doesn't have in `ViceHook.log`, and says on screen that it didn't load. Before, the log gave only the error number,
   read after another call that could change it. `getPluginInfo` gives the same errors as before.
-- **Toasts sent before the game's first frame are shown.** A toast's few seconds now start when it can first be seen,
-  not when it is sent. Plugins load about 45 s before the game draws, so a toast from a plugin's `DllMain` at the first
-  load, or from ViceHook at that point, used to run out unseen; so did one sent while the player was in another window,
-  where ViceHook's overlay hides. Five show at a time, and the rest wait their turn: before, a sixth toast pushed out
-  the oldest, even one not shown yet.
+- **Toasts wait until they can be seen.** A toast's few seconds now start when it can first be seen, not when it is
+  sent. Plugins load about 45 s before the game draws, so a toast from a plugin's `DllMain` at the first load, or from
+  ViceHook at that point, used to run out unseen; so did one sent while the player was in another window, where
+  ViceHook's overlay hides. Five show at a time. A toast sent while others still wait queues behind them, up to 16;
+  before, a sixth pushed out the oldest even if it had not been shown.
 - **Kerosene's five functions, under the same names.** `getHookKey`, `setHookKey`, `requestPluginReload` and
   `setPerfLog` are ported from ACDevkit's `larp-support` branch, with ACDevkit as author. `getHookKey` and `setHookKey`
   read and move ViceHook's own two keys, the console's `` ` `` and the plugin reload's Insert, which stay the defaults
