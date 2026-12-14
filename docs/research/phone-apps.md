@@ -139,6 +139,49 @@ What to look for:
 - **Labels:** the NativeDB is included unchanged (NOTICE.md), so findings go in this note, and to the database's
   authors, not into `data/`.
 
+## 4a. What the game's UI files say
+
+Read on 2026-12-14 from an Xbox Series 1.0.2.1 dump with [vicerpf](https://github.com/0x000NULL/vicerpf) 0.3.3
+(`grep`, then `convert` to XML). Nothing here was run in game, and the executable was not disassembled. The entries
+have no names: the ids below are `data.rpf/7586dd004de05e68.rpf/<id>.zmt`, an archive of 1,168 RBF0 UI files, 307 of
+which mention the phone.
+
+- **Buttons go to scripts on one channel.** 426 behaviours in the phone's files name `EventChannel` `CELLPHONE`
+  (joaat `0xC44A10D7`, the value section 2 says to look for). A focusable control has a
+  `uiFocusedScriptEventBehavior` whose `HashParameter` is bound to the item's `_uniqueId` (30 files), `_uId` (11) or,
+  for a home-screen tile (`eee9f6b752ffb582`, prefab `phone/app_homescreen/controls/app_tile`), `_cellphoneAppId`. A
+  selectable one has a `ScriptEventOp` with a fixed `HashParameter`: `EXIT` (62 times), `PAYMENT_ACTION`, `ACCEPT`,
+  `CONFIRM`, `CANCEL`, `BUTTON_1` to `BUTTON_5`, `CALL` and some 40 more. So a message on that channel should carry
+  the joaat of one of these names, or an item's id: what to look for in section 2's log.
+- **The home screen's tiles are a list the files do not hold.** The home screen (`f1a2138fa194fa06`) makes one
+  `app_tile` per item of `UiHomeScreenApp._homeScreenDynamicAppList`; each item gives `_cellphoneAppId`,
+  `_appTiledTextureId`, `_isAppEnabled` and `_notificationVisible`. Which apps are listed is decided by whatever
+  fills that list, not by a UI file.
+- **Which screens exist is fixed in a file.** `9645f8a2a96c09f2` is the flow `phone_launcher`: an entry `app_<name>`
+  and a link `to_app_<name>` per app (calls, camera, contacts, crypto, dating, fitness, gallery, news, payment,
+  property_management, settings, social_media, taxi, text_messenger, vehicle_management, weather,
+  texture_display_only). An app is itself a flow of scenes shown under
+  `MV_Phone.PAN_PhoneContainer.VB_PhoneScaler.PAN_PhoneContent.PAN_PhoneHost` (`214c9fc2a86332b5` is that host).
+- **A leftover test app.** `0861b947236de705` is a flow `app_sandbox` with two scenes (`a7e0bb0b4392d007`,
+  `dccab778b124a064`) and a prefab `phone/app_sandbox/controls/list_item_labeled_button` (`7e0b4a186c92ade4`): a list
+  of buttons from `UiSandboxApp._mainScreenOptionsDataList`, each a label, a focus event with its `_uniqueId` and an
+  `ACCEPT` event, both on `CELLPHONE`. `phone_launcher` has no entry for it, so nothing in the files opens it. It is
+  the shape a plugin's app would have: a list of labelled buttons that report to scripts.
+- **Phone screens do not read the scripts' data store.** Every phone binding has a root named `Ui<Something>App`
+  (`UiPaymentApp`, `UiHomeScreenApp`, `UiSandboxApp`, ...). The only root with "script" in its name,
+  `ScriptDatastoreRoot`, is bound in 4 files, all for `ScriptDatastoreRoot.wantedInfo.*` (the wanted stars). Whether
+  the `DATABINDING` natives write under that root or under the `Ui...App` ones is not known: section 3 decides it.
+- **Not found.** The scripts (`script.rpf`: one `.zscript`, one `.zasd`) do not come out of `extract` as searchable
+  data, so who reads `CELLPHONE` and who fills the `Ui...App` roots was not seen. Of the names above, only the joaat
+  of `CELLPHONE` is in the executable as a 32-bit value (9 places, not looked at); the binding names are not there as
+  text or as joaat.
+
+What this changes: a "phone app" that only **listens** needs no new UI file. If section 2 shows the game's scripts
+reading `CELLPHONE` messages, a plugin watching those calls (`nativeWatch`, a separate pull request) learns which
+tile is focused and what is selected. Adding a tile needs a new item in `_homeScreenDynamicAppList`, and showing a
+plugin's own screen needs a new entry in `phone_launcher` plus its scenes: both are section 5's missing capability,
+or whatever fills the list.
+
 ## 5. Proposal: replacing a UI file as it loads
 
 **Not implemented, and not implementable from what ViceHook knows today.** It needs the place where the game loads
