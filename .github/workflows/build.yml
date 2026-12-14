@@ -46,5 +46,11 @@ jobs:
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
+      # The phone app example's plugin builds against the template's SDK.
+      - name: phone app example builds
+        working-directory: examples/phone-app
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py

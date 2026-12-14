@@ -587,7 +587,8 @@ The SDK is `sdk/inc` plus `ViceHook.lib` (both in the release zip under `SDK/`).
 To start a plugin, copy [template/](template/) (on GitHub as the template repo
 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)): a CMake project that builds `MyPlugin.asi` with its own copy of
 the SDK, and opens a one-item menu on F12 ("Heal me"). ViceMenu has no menu API for C++ plugins, so the template draws
-its own.
+its own. [examples/phone-app/](examples/phone-app/) is an app of a plugin's own on the in-game phone: a plugin that adds
+the tile with `phoneAppAdd`, and a script that makes the UI mod for its name and screen from your own game files.
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h

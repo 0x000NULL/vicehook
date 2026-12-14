@@ -55,6 +55,9 @@
   garbage collection ran while the tile was made; `phoneAppShown(id)` says how many times the tile was put there.
   The name and the screen behind a tile come from a UI mod. ViceMenu's self-test has a `phone` part for it, which opens the phone, moves to the tile and selects it by itself.
   With `perf_log` the cost of the tile code goes to `ViceHook.log` every 10 s.
+- **Example: [examples/phone-app/](examples/phone-app/)**, an app of a plugin's own on the phone, end to end: the
+  plugin adds the tile and tells the UI when it has focus, and `tools/make_mod.py` makes the UI mod (the tile's name,
+  select opens a screen, Back returns to the home screen) from stock layout files converted with vicerpf.
 
 ## 0.9.1 (2026-12-13)
 
