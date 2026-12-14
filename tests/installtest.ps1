@@ -163,7 +163,8 @@ $r = New-Tree @{ "$vh.disabled" = $fork }
 New-Item -ItemType Directory -Path "$r\LocalAppData\larp" | Out-Null
 Invoke-Install $r
 Assert-Run "turned off in VODKA's launcher: not added" 1 "^  ViceHook\.dll +is turned off here \(in VODKA's launcher\), not installed$" `
-    (-not (Test-Path "$r\$vh") -and (Test-Path "$r\$vm"))
+    (-not (Test-Path "$r\$vh") -and -not (Test-Path "$r\$vm"))
+Assert-Run 'turned off: ViceMenu.asi waits for it' 1 '^  ViceMenu\.asi +NOT copied: it needs the new ViceHook\.dll, which was not copied$'
 Assert-Run 'larp but no larp.exe: where else to look' 1 '^No larp\.exe found\. larp loads the mods folders beside its program first'
 $r = New-Tree @{ "$vm.off" = $dummy }
 Invoke-Install $r
@@ -195,25 +196,45 @@ $r = New-Tree @{
 Invoke-Install $r
 Assert-Run 'larp: the loader Kerosene ships is named' 0 '\\Games\\larp\\bin\\xinput1_4\.dll is the ViceHook loader that Kerosene and other mods ship'
 Assert-Run 'larp: a ViceHook.dll beside larp.exe is named' 0 '^Warning: .*\\Games\\larp\\bin\\ViceHook\.dll, beside larp\.exe'
-Assert-Run 'larp in bin: the mods folders beside bin and in it' 0 '^larp: .*\\Games\\larp\\mods$' `
-    ((Get-Hash "$r\Games\larp\mods\ViceHook.dll") -eq $mine -and (Get-Hash "$r\Games\larp\bin\mods\ViceHook.dll") -eq $mine)
+Assert-Run 'larp in bin: a new install goes to the mods folder beside bin only' 0 '^larp: .*\\Games\\larp\\mods$' `
+    ((Get-Hash "$r\Games\larp\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\bin\mods\ViceHook.dll"))
 Assert-Run 'larp: a folder it loads first holds another ViceHook, left as it is' 0 "^Warning: larp loads $([regex]::Escape("$r\Games\other\mods")) first" `
     ((Get-Hash "$r\Games\other\mods\ViceHook.dll") -eq (Get-Hash $fork))
 
 $r = New-Tree @{
-    'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\mods\readme.txt' = $dummy
+    'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\bin\mods\ViceMenu.ini' = $dummy
     'Games\larp\mods\ViceHook.dll' = $lean; 'Games\larp\mods\ZombieMode.asi' = $dummy
 }
 Invoke-Install $r
 Assert-Run 'larp: the folder it loads first was kept as it is' 1 "^Warning: larp loads $([regex]::Escape("$r\Games\larp\mods")) first, where ViceHook\.dll was kept as it is: ViceMenu\.asi in $([regex]::Escape("$r\Games\larp\bin\mods")) can't run on it\.$"
 
-$r = New-Tree @{ 'LocalAppData\VODKA\vodka.exe' = $dummy; 'Extra\readme.txt' = $dummy }
+# An install larp already runs is updated where it is: a new copy in a folder larp loads earlier would run instead
+$r = New-Tree @{ 'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\mods\readme.txt' = $dummy; 'Games\larp\bin\mods\ViceMenu.ini' = $dummy }
+Invoke-Install $r
+Assert-Run 'larp: an install in bin\mods is updated there, with no copy ahead of it' 0 '^larp: .*\\Games\\larp\\bin\\mods$' `
+    ((Get-Hash "$r\Games\larp\bin\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\mods\ViceHook.dll"))
+$r = New-Tree @{
+    'Games\larp\bin\larp.exe' = $dummy; 'Games\larp\mods\readme.txt' = $dummy; 'Games\larp\bin\mods\readme.txt' = $dummy
+    'LocalAppData\larp\mods\ViceMenu.ini' = $dummy
+}
+Invoke-Install $r
+Assert-Run "larp: an install in larp's own folder is updated there only" 0 '^larp: .*\\LocalAppData\\larp\\mods$' `
+    ((Get-Hash "$r\LocalAppData\larp\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\mods\ViceHook.dll") -and
+     -not (Test-Path "$r\Games\larp\bin\mods\ViceHook.dll"))
+
+$r = New-Tree @{ 'LocalAppData\VODKA\vodka.exe' = $dummy; 'LocalAppData\VODKA\xinput1_4.dll' = $loader; 'Extra\readme.txt' = $dummy }
 $config = "$r\AppData\app.skuza.vodka\launcher-config.json"
 New-Item -ItemType Directory -Path (Split-Path $config) | Out-Null
 [IO.File]::WriteAllText($config, (@{ paths = @{ larpExe = "$r\LocalAppData\VODKA\vodka.exe"; modsDir = "$r\Extra" } } | ConvertTo-Json))
 Invoke-Install $r
 Assert-Run 'VODKA in LocalAppData' 0 '^VODKA: .*\\LocalAppData\\VODKA\\mods$' ((Get-Hash "$r\LocalAppData\VODKA\mods\ViceHook.dll") -eq $mine)
-Assert-Run "VODKA: the launcher's extra mods folder" 0 "^VODKA \(launcher's extra mods folder\): .*\\Extra$" ((Get-Hash "$r\Extra\ViceHook.dll") -eq $mine)
+Assert-Run "VODKA: a new install leaves the launcher's extra mods folder out" 0 '^VODKA: ' (-not (Test-Path "$r\Extra\ViceHook.dll"))
+Assert-Run 'VODKA: the loader beside its vodka.exe is named' 0 '\\LocalAppData\\VODKA\\xinput1_4\.dll is the ViceHook loader'
+Remove-Item -LiteralPath "$r\LocalAppData\VODKA\mods\ViceHook.dll", "$r\LocalAppData\VODKA\mods\ViceMenu.asi"
+Put $dummy "$r\Extra\ViceMenu.ini"
+Invoke-Install $r
+Assert-Run "VODKA: the launcher's extra mods folder, where ViceMenu ran" 0 "^VODKA \(launcher's extra mods folder\): .*\\Extra$" `
+    ((Get-Hash "$r\Extra\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\LocalAppData\VODKA\mods\ViceHook.dll"))
 [IO.File]::WriteAllText($config, '{ not json')
 Invoke-Install $r
 Assert-Run "VODKA: a launcher-config.json it can't read" 0 '^Could not read .*launcher-config\.json'

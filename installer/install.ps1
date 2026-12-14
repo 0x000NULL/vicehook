@@ -24,6 +24,9 @@
 #            beside its bin folder
 #   VODKA    %LARP_MODS_DIR%, %LOCALAPPDATA%\VODKA\mods, the launcher's extra mods folder (in
 #            %APPDATA%\app.skuza.vodka\launcher-config.json), and the mods folder beside each vodka.exe it finds
+# larp and VODKA run the first ViceHook.dll in those folders, so of one larp's or VODKA's folders only those that
+# already hold ViceHook (or a ViceMenu.ini) are updated; with none, a new install goes to the first larp loads, or to
+# the one beside vodka.exe.
 # larp.exe and vodka.exe are looked for on every fixed drive and in your user folder, up to -Depth folders deep (it
 # can take a minute); a copy with no mods folder beside it (or beside its bin folder) is skipped, and named.
 #
@@ -34,7 +37,8 @@
 # Options:
 #   -Mod <zips>              install these Lua mods instead of ViceHook
 #   -DryRun                  only say what it would do: the same lines and exit code as a real run, unless a copy
-#                            fails there for a reason it can't see without writing (no access, a full disk)
+#                            fails there for a reason it can't see without writing (no access, a full disk, a
+#                            read-only file in use)
 #   -Replace                 also replace a newer ViceHook, a ViceHook.dll that isn't ViceHook, and Leonida Undead's
 #   -ModsFolder <folders>    also install into these folders
 #   -SearchRoot <folders>    look for larp.exe and vodka.exe here instead
@@ -204,25 +208,52 @@ function Add-Target([string]$layer, [string]$mods) {
 
 function Test-Dir([string]$path) { $path -and (Test-Path -LiteralPath $path -PathType Container) }
 
+# One larp's or VODKA's mods folders, the one a new install goes to first. It runs the first ViceHook.dll it meets, so
+# only the folders that already hold ViceHook are updated: a new copy in a folder it loads earlier would run instead,
+# without the ViceMenu.ini, scripts\ and ViceHook.ini beside the user's.
+function Add-Order([string]$layer, [string[]]$order) {
+    $order = @($order | Where-Object { $_ })
+    if (-not $order) { return }
+    $has = @($order | Where-Object { [IO.File]::Exists("$_\ViceHook.dll") -or [IO.File]::Exists("$_\ViceMenu.ini") })
+    foreach ($m in @(if ($has) { $has } else { $order[0] })) {
+        Add-Target $(if ($m -eq $extra) { "VODKA (launcher's extra mods folder)" } else { $layer }) $m
+    }
+}
+# ACDevkit's xinput1_4.dll, which logs to ViceHookLoader.log
+function Write-LoaderNote([string]$dir) {
+    $loader = Read-Bytes (Join-Path $dir 'xinput1_4.dll')
+    if ($null -ne $loader -and [Text.Encoding]::Unicode.GetString($loader).Contains('ViceHookLoader.log')) {
+        Write-Host "$dir\xinput1_4.dll is the ViceHook loader that Kerosene and other mods ship. It loads mods\ViceHook.dll, so it starts this ViceHook as well."
+    }
+}
+
+# VODKA's launcher gives the vodka.exe it starts an extra mods folder (as LARP_MODS_DIR), which VODKA loads first
+$extra = $null
+$config = if (Test-Dir $AppData) { Join-Path $AppData 'app.skuza.vodka\launcher-config.json' }
+if ($config -and [IO.File]::Exists($config)) {
+    try {
+        $extra = ([IO.File]::ReadAllText($config) | ConvertFrom-Json).paths.modsDir
+        if (-not ($extra -and [IO.Path]::IsPathRooted($extra) -and (Test-Dir $extra))) { $extra = $null }
+    } catch { $extra = $null; Write-Host "Could not read $config, so VODKA's extra mods folder (if it has one) is left out." }
+}
+$larpHome = $null  # larp's own mods folder, the last in every larp.exe's order
+$vodkas = 0
 if (Test-Dir $LocalAppData) {
     if (Test-Dir (Join-Path $LocalAppData 'victory')) { Add-Target 'VIctory' (Join-Path $LocalAppData 'victory\mods') }
     if (-not (Test-Dir $DarnerHome) -and (Test-Dir (Join-Path $LocalAppData 'darner'))) {
         Add-Target 'darner' (Join-Path $LocalAppData 'darner\mods')
     }
-    if (Test-Dir (Join-Path $LocalAppData 'larp')) { Add-Target 'larp' (Join-Path $LocalAppData 'larp\mods') }
-    # VODKA's setup installs it here, where the search below doesn't look (it skips AppData)
-    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) { Add-Target 'VODKA' (Join-Path $LocalAppData 'VODKA\mods') }
+    if (Test-Dir (Join-Path $LocalAppData 'larp')) { $larpHome = Join-Path $LocalAppData 'larp\mods' }
+    # VODKA's setup installs it here, where the search below doesn't look (it skips AppData). VODKA loads the extra
+    # folder first; a new install goes beside vodka.exe, where Kerosene's loader looks too.
+    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) {
+        Add-Order 'VODKA' (Join-Path $LocalAppData 'VODKA\mods'), $extra
+        Write-LoaderNote (Join-Path $LocalAppData 'VODKA')
+        $vodkas++
+    }
 }
 if (Test-Dir $DarnerHome) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
 if (Test-Dir $LarpModsDir) { Add-Target 'larp / VODKA (LARP_MODS_DIR)' $LarpModsDir }
-# VODKA's launcher gives the vodka.exe it starts an extra mods folder (as LARP_MODS_DIR), which VODKA loads first
-$config = if (Test-Dir $AppData) { Join-Path $AppData 'app.skuza.vodka\launcher-config.json' }
-if ($config -and [IO.File]::Exists($config)) {
-    try {
-        $extra = ([IO.File]::ReadAllText($config) | ConvertFrom-Json).paths.modsDir
-        if ($extra -and [IO.Path]::IsPathRooted($extra) -and (Test-Dir $extra)) { Add-Target "VODKA (launcher's extra mods folder)" $extra }
-    } catch { Write-Host "Could not read $config, so VODKA's extra mods folder (if it has one) is left out." }
-}
 
 # larp.exe and vodka.exe: a breadth-first walk, skipping system folders and links.
 if (-not $SearchRoot) {
@@ -248,13 +279,9 @@ while ($queue.Count) {
         $beside = @(Join-Path $dir 'mods')
         if ((Split-Path $dir -Leaf) -eq 'bin') { $beside = @(Join-Path (Split-Path $dir) 'mods') + $beside }
         $beside = @($beside | Where-Object { Test-Dir $_ })
-        foreach ($m in $beside) { Add-Target $layer $m }
+        if ($layer -eq 'VODKA') { Add-Order $layer ($beside + $extra); $vodkas++ } else { Add-Order $layer ($beside + $larpHome) }
         if (-not $beside) { $skipped += "$layer at $exe (no mods folder beside it)" }
-        # ACDevkit's xinput1_4.dll, which logs to ViceHookLoader.log
-        $loader = Read-Bytes (Join-Path $dir 'xinput1_4.dll')
-        if ($null -ne $loader -and [Text.Encoding]::Unicode.GetString($loader).Contains('ViceHookLoader.log')) {
-            Write-Host "$dir\xinput1_4.dll is the ViceHook loader that Kerosene and other mods ship. It loads mods\ViceHook.dll, so it starts this ViceHook as well."
-        }
+        Write-LoaderNote $dir
         if ($layer -eq 'larp') {
             $larps += $dir
             if ([IO.File]::Exists((Join-Path $dir 'ViceHook.dll'))) {
@@ -271,6 +298,8 @@ while ($queue.Count) {
         }
     } catch { }  # a folder this user can't read
 }
+if ($larpHome -and -not $larps) { Add-Target 'larp' $larpHome }
+if ($extra -and -not $vodkas) { Add-Order 'VODKA' $extra }
 foreach ($m in $ModsFolder) { Add-Target 'given' $m }
 foreach ($s in $skipped) { Write-Host "Skipped ${s}: make that folder, or name it with -ModsFolder" }
 if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-Path $LocalAppData 'larp'))) {
@@ -372,7 +401,7 @@ foreach ($dir in @($targets.Keys)) {
         if (-not [IO.File]::Exists($to)) {
             # VODKA's launcher turns a mod off by renaming it: adding the file again would turn it back on
             if ([IO.File]::Exists("$to.disabled") -or [IO.File]::Exists("$to.off")) {
-                Write-Host ($row -f $f.Name, "is turned off here (in VODKA's launcher), not installed"); $failed++; continue
+                Write-Host ($row -f $f.Name, "is turned off here (in VODKA's launcher), not installed"); $failed++; $noHook = $isHook; continue
             }
             $state = 'added'
         }
@@ -405,12 +434,12 @@ foreach ($dir in @($targets.Keys)) {
         Write-Host ($row -f $f.Name, $state)
         if ($note) { Write-Host ($row -f '', $note) }
     }
-    # The layers load every .dll in a mods folder, so a second ViceHook there runs as well
+    # The layers load every .dll in a mods folder, a second ViceHook too
     if ($files -and (Test-Dir $dir)) {
         foreach ($d in @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Extension -eq '.dll' -and -not $new.Contains($_.Name) })) {
             $names = (Get-PeInfo (Read-Bytes $d.FullName)).Names
             if ($names -contains 'scriptRegister' -and $names -contains 'getHookVersion') {
-                Write-Host ($row -f $d.Name, 'a second ViceHook: the layer loads every .dll here, so both run. Move it out of this folder.')
+                Write-Host ($row -f $d.Name, 'a second ViceHook: the layer loads every .dll here. Move it out of this folder.')
             }
         }
     }
