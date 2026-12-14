@@ -182,6 +182,30 @@ tile is focused and what is selected. Adding a tile needs a new item in `_homeSc
 plugin's own screen needs a new entry in `phone_launcher` plus its scenes: both are section 5's missing capability,
 or whatever fills the list.
 
+## 4b. The two experiments, run
+
+2026-12-14, VODKA (larp), Xbox Series 1.0.2.1, a ViceHook built from the open pull requests (tracer with pointer
+cells). The phone was taken out, tiles moved over, an app opened and left.
+
+- **Section 2, `trace EVENTS_UI_*`, 32 s.** One script thread called `EVENTS_UI_PEEK_MESSAGE` 876 times and
+  `EVENTS_UI_POP_MESSAGE` 48 times, every call on channel `0xC44A10D7` (`CELLPHONE`); `EVENTS_UI_IS_PENDING` was
+  never called. A peek that returns true fills the buffer with a message: the low 32 bits of cell 0 are the event,
+  cell 1 is its parameter.
+  - `0x984750E7` = joaat `ITEM_FOCUSED`; the parameter is the focused item's id. On the home screen the ids seen
+    were `0xDAAF4950` (`CONTACTS`), `0x25584DB6` (`CAMERA`), `0x1A7E17BC` (`GALLERY`) and `0xDE4C1007` (not named).
+  - `0xB841988C` = joaat `ITEM_SELECTED`; the parameters seen were `0x5DAFDC72` (`ACCEPT`), `0x728E4B44` (`EXIT`)
+    and `0xE15DE0A1` (not named): the `HashParameter` names of section 4a.
+  - `0xDA4D50F6` = joaat `ITEM_UNFOCUSED`, six in one frame as an app opened.
+  - The high 32 bits of cell 0 were 0, 1, 2 or 4: not worked out (an index, perhaps).
+  The names above are guesses that hash to the values seen. The log holds the first 40 distinct peeks only (20 s).
+- **Section 3, `trace DATABINDING_* _DATABINDING_*`, 36 s.** None of the ten natives was called by a game script
+  while the phone was used.
+
+**What it decides.** Buttons out with natives alone: yes, by watching the game's own peeks (`nativeWatch`); the
+watcher sees each message the game's script sees and takes nothing from it. A value in with natives alone: no sign of
+a way; the phone's screens bind `Ui...App` roots (4a) and the game's scripts did not touch the data binding natives
+while the phone was in use.
+
 ## 5. Proposal: replacing a UI file as it loads
 
 **Not implemented, and not implementable from what ViceHook knows today.** It needs the place where the game loads
