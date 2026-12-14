@@ -71,6 +71,7 @@ struct Toast {
 std::mutex g_toastLock;
 std::vector<Toast> g_toasts;
 constexpr ULONGLONG kToastMs = 4500, kFadeMs = 400;
+constexpr size_t kToastsShown = 5, kToastsQueued = 16;
 
 // The user's locale for DirectWrite, so text in another script (ViceMenu's zh-CN) takes the user's glyph forms.
 const wchar_t* userLocale() {
@@ -594,16 +595,18 @@ void overlayStart() {
 
 void overlayBeginFrame() { g_building.clear(); }
 
-// Bottom left, newest at the bottom; each fades out at the end.
+// Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
 void overlayToasts() {
     std::lock_guard<std::mutex> lock(g_toastLock);
     ULONGLONG now = GetTickCount64();
-    for (auto& t : g_toasts)
-        if (!t.until) t.until = now + kToastMs;
-    g_toasts.erase(std::remove_if(g_toasts.begin(), g_toasts.end(), [&](const Toast& t) { return now >= t.until; }),
+    g_toasts.erase(std::remove_if(g_toasts.begin(), g_toasts.end(),
+                                  [&](const Toast& t) { return t.until && now >= t.until; }),
                    g_toasts.end());
+    const size_t shown = std::min(g_toasts.size(), kToastsShown);
+    for (size_t i = 0; i < shown; i++)
+        if (!g_toasts[i].until) g_toasts[i].until = now + kToastMs;
     float y = 0.86f;
-    for (auto it = g_toasts.rbegin(); it != g_toasts.rend(); ++it, y -= 0.046f) {
+    for (auto it = g_toasts.rend() - shown; it != g_toasts.rend(); ++it, y -= 0.046f) {
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
@@ -654,6 +657,9 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 VH_API void showNotification(const char* utf8) {
     if (!utf8 || !*utf8) return;
     std::lock_guard<std::mutex> lock(g_toastLock);
-    if (g_toasts.size() >= 5) g_toasts.erase(g_toasts.begin());
+    // Once every toast has been drawn, a new one pushes out the oldest. While some wait (sent before the game's first
+    // frame, or in a burst), it queues behind them, so none is dropped unseen.
+    if (g_toasts.size() >= kToastsQueued || (g_toasts.size() >= kToastsShown && g_toasts.back().until))
+        g_toasts.erase(g_toasts.begin());
     g_toasts.push_back({wide(utf8), 0});
 }

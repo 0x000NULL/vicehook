@@ -79,6 +79,22 @@ int wmain(int argc, wchar_t** argv) {
     const bool late = g_building.size() == 3;  // one toast: its box, its bar and its text
     printf("%s a toast sent %llu ms before it is first drawn still shows\n", late ? "pass" : "FAIL", kToastMs + 100);
     ok = ok && late;
+
+    // Seven toasts sent before the first frame: none is dropped unseen. The 5 oldest show, then the other 2 once those
+    // have run out (their times are set to have run out, not waited for).
+    for (auto& t : g_toasts) t.until = 1;  // the toast above
+    for (int i = 1; i <= 7; i++) showNotification(("Early toast " + std::to_string(i)).c_str());
+    overlayBeginFrame();
+    overlayToasts();
+    const size_t round1 = g_building.size();
+    for (auto& t : g_toasts)
+        if (t.until) t.until = 1;
+    overlayBeginFrame();
+    overlayToasts();
+    const bool queued = round1 == 15 && g_building.size() == 6 && g_building[2].str == L"Early toast 7" &&
+                        g_building[5].str == L"Early toast 6";
+    printf("%s seven toasts sent before the first frame all show, 5 and then 2\n", queued ? "pass" : "FAIL");
+    ok = ok && queued;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }
