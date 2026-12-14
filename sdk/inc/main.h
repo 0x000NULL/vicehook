@@ -151,8 +151,9 @@ VH_API BOOL getFlowState(VhFlow* out);
 // StopFlow (RUN FALSE) or StartFlow (RUN TRUE), as `flow stop` and `flow start`; TRUE when IsRunning then reads as
 // asked (nothing is called when it already does). Unlike the console it refuses, FALSE, to start while ticking is
 // FALSE (StartFlow under a mission in progress forces the runner on: the game then stopped autosaving) unless its own
-// last call stopped the flow (a stop clears ticking too), and to do either while busy. So it starts a flow it stopped,
-// not one `flow stop` or the game stopped. FALSE too whenever getFlowState would be.
+// last call stopped the flow while it ticked (a stop clears ticking too) and nothing started it since, and to do
+// either while busy. So it starts a flow it stopped, not one `flow stop` or the game stopped, nor one it stopped during
+// a mission. FALSE too whenever getFlowState would be.
 VH_API BOOL setFlowRunning(BOOL run);
 // The active nodes' ids (what `flow active` lists) into OUT, at most CAP; returns how many are active, or -1 when the
 // flow can't be read (as getFlowState, but any frame of the script thread will do). OUT may be null to count.
