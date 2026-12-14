@@ -46,6 +46,7 @@ const wchar_t* const kAntiCheat[] = {L"BEClient_x64.dll", L"BEClient.dll", L"Eas
 
 HMODULE g_self;
 bool g_off;          // another module is the ViceHook plugins use: this copy starts nothing (DllMain)
+bool g_renamed;      // this copy's file name isn't ViceHook.dll, so it is off whatever else loads (DllMain)
 std::wstring g_dir;  // folder of ViceHook.dll: plugins, log
 FILE* g_log;
 std::mutex g_logLock;
@@ -582,6 +583,21 @@ const wchar_t* antiCheatLoaded() {
 bool g_stoodDown;
 ULONGLONG g_acCheckedAt;
 
+// The other copy may be any build: a fault in its logLine or getHookVersion is caught.
+void callLogLine(FARPROC logLine, const char* line) {
+    __try {
+        reinterpret_cast<void (*)(const char*)>(logLine)(line);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+uint32_t callGetHookVersion(FARPROC getHookVersion) {
+    __try {
+        return reinterpret_cast<uint32_t (*)()>(getHookVersion)();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
 // Other ViceHooks in the process, under any name: modules exporting scriptRegister and getHookVersion (Kerosene looks
 // for them the same way). A copy of this build that loads second stays off (DllMain), but an older build or another
 // project's runs in full, and plugins may then run twice. Each one is warned about once, in the log and on screen;
@@ -604,7 +620,13 @@ int warnOtherHooks() {
         GetModuleFileNameW(m, path, MAX_PATH);
         char u8[MAX_PATH * 3];
         WideCharToMultiByte(CP_UTF8, 0, path, -1, u8, sizeof(u8), nullptr, nullptr);
-        vhLog("A second ViceHook (%s) is loaded: remove it", u8);
+        // A newer copy stays off and says, in this log too, to remove this one: agree with it
+        const uint32_t v = callGetHookVersion(GetProcAddress(m, "getHookVersion"));
+        if (v > kHookVersion && GetProcAddress(m, "getHookBuild"))
+            vhLog("A newer ViceHook (%s, %u.%u.%u) is loaded and stays off while this one runs: put it in place of this "
+                  "one, named ViceHook.dll", u8, v >> 16, (v >> 8) & 0xFF, v & 0xFF);
+        else
+            vhLog("A second ViceHook (%s) is loaded: remove it", u8);
         showNotification("A second ViceHook is loaded: see ViceHook.log");  // a toast is too narrow for the path
         found++;
     }
@@ -932,21 +954,6 @@ void reloadPlugins() {
     showNotification(msg);
 }
 
-// The other copy may be any build: a fault in its logLine or getHookVersion is caught.
-void callLogLine(FARPROC logLine, const char* line) {
-    __try {
-        reinterpret_cast<void (*)(const char*)>(logLine)(line);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
-}
-uint32_t callGetHookVersion(FARPROC getHookVersion) {
-    __try {
-        return reinterpret_cast<uint32_t (*)()>(getHookVersion)();
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return 0;
-    }
-}
-
 // An off copy (DllMain) says so in the log of the ViceHook.dll plugins use, if that one is a ViceHook: a module of that
 // name without getHookVersion is another program. That one loads only the plugins beside itself, so any beside this
 // copy, in another folder, are named in both logs (before 0.9.1 a second copy loaded them). When the first copy is
@@ -959,7 +966,7 @@ void tellRunningCopy() {
     FARPROC logLine = GetProcAddress(first, "logLine"), version = GetProcAddress(first, "getHookVersion");
     if (!logLine || !version) {
         vhLog("%s is another program named ViceHook.dll, not ViceHook: plugins can't load under it. Move that file out "
-              "of the way, not this one", utf8(path).c_str());
+              "of the way%s", utf8(path).c_str(), g_renamed ? ", and rename this one ViceHook.dll" : ", not this one");
         return;
     }
     const uint32_t v = callGetHookVersion(version);
@@ -977,13 +984,19 @@ void tellRunningCopy() {
         FindClose(h);
     }
     GetModuleFileNameW(g_self, path, MAX_PATH);
-    char self[MAX_PATH * 3], build[64], line[MAX_PATH * 6 + 256];
+    char self[MAX_PATH * 3], build[64], line[MAX_PATH * 6 + 512];
     WideCharToMultiByte(CP_UTF8, 0, path, -1, self, sizeof(self), nullptr, nullptr);
     getHookBuild(build, sizeof(build));
     if (removeFirst) {
+        // Leonida Undead's ZombieMode.asi needs its own ViceHook.dll, which the installer keeps for it too
+        const bool zombie = GetFileAttributesW((usedDir + L"\\ZombieMode.asi").c_str()) != INVALID_FILE_ATTRIBUTES;
         snprintf(line, sizeof(line),
                  "%s (ViceHook %u.%u.%u) loaded first, so plugins use it, and %s (%s) stays off: remove or move the "
-                 "first, and the second runs", firstPath.c_str(), v >> 16, (v >> 8) & 0xFF, v & 0xFF, self, build);
+                 "first%s%s", firstPath.c_str(), v >> 16, (v >> 8) & 0xFF, v & 0xFF, self, build,
+                 g_renamed ? ", and rename the second ViceHook.dll" : ", and the second runs",
+                 zombie ? ". But ZombieMode.asi beside the first needs that one: to keep Leonida Undead, remove the "
+                          "second instead"
+                        : "");
         vhLog("%s", line);
     } else {
         snprintf(line, sizeof(line), "A second ViceHook (%s, %s) is loaded and stays off: remove it", self, build);
@@ -1306,8 +1319,8 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
     // loaded as an .asi would serve no plugin either: they import ViceHook.dll.
     std::wstring name = path + g_dir.size() + 1, log = g_dir + L"\\ViceHook.log";
     HMODULE first = GetModuleHandleW(L"ViceHook.dll");
-    bool renamed = _wcsicmp(name.c_str(), L"ViceHook.dll") != 0;
-    g_off = renamed || (first && first != inst);
+    g_renamed = _wcsicmp(name.c_str(), L"ViceHook.dll") != 0;
+    g_off = g_renamed || (first && first != inst);
     if (g_off) {  // its own log, <name>.log, but never a ViceHook.log: that may be the running copy's
         std::wstring stem = name.substr(0, name.rfind(L'.'));
         log = g_dir + L"\\" + (_wcsicmp(stem.c_str(), L"ViceHook") ? stem : name) + L".log";

@@ -167,6 +167,28 @@ int main() {
     expect(own.find(first) != std::string::npos && own.find(tail) != std::string::npos &&
                own.find(plugin) != std::string::npos && own.find("remove this file") == std::string::npos,
            "its own log says the same, and not to remove itself");
+    // A renamed copy beside the first, with Leonida Undead's ZombieMode.asi there too: removing the first isn't enough
+    // (a renamed copy stays off by its name), and ZombieMode.asi needs the first.
+    const std::wstring renamed = dir + L"\\ViceHook (2).dll", zombie = dir + L"\\ZombieMode.asi";
+    std::ofstream(zombie.c_str());
+    const bool placed2 = CopyFileW((built + L"ViceHook.dll").c_str(), renamed.c_str(), FALSE) != 0;
+    HMODULE off2 = placed2 ? LoadLibraryW(renamed.c_str()) : nullptr;
+    const std::string renamedLine = utf8(host) + " (ViceHook 0.2.0) loaded first, so plugins use it, and " +
+                                    utf8(renamed) + " (";
+    const std::string renamedTail = ") stays off: remove or move the first, and rename the second ViceHook.dll. But "
+                                    "ZombieMode.asi beside the first needs that one: to keep Leonida Undead, remove "
+                                    "the second instead";
+    bool toldRename = false;
+    for (int tries = 0; off2 && tries < 60 && !toldRename; tries++) {
+        Sleep(50);
+        for (auto& l : logLines(log))
+            if (l.rfind(renamedLine, 0) == 0 && l.size() > renamedTail.size() &&
+                l.substr(l.size() - renamedTail.size()) == renamedTail)
+                toldRename = true;
+    }
+    expect(toldRename,
+           "a renamed copy after an older one says to rename it too, and that ZombieMode.asi needs the first");
+    DeleteFileW(zombie.c_str());
 
     DeleteFileW(menu.c_str());
     DeleteFileW(log.c_str());
