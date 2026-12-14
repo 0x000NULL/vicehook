@@ -377,6 +377,10 @@ void buildTests() {
     g_build = 1;
     expect(!knownBuild() && !storyLayoutKnown() && getGameBuildName(name, sizeof(name)) == 0 && !name[0],
            "an unknown build: no name, no story tools");
+    VhFlow fl{1, 1, 1, 1};
+    expect(!getFlowState(&fl) && !fl.running && !fl.ticking && !fl.busy && !fl.activeNodes && !getFlowState(nullptr) &&
+               getFlowActiveNodes(nullptr, 0) == -1 && !setFlowRunning(TRUE) && !setFlowRunning(FALSE),
+           "an unknown build: the flow exports say they can't read it (FALSE, all zero, -1)");
     g_build = 0;
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit

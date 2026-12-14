@@ -731,6 +731,38 @@ void armTick() {
     }
 }
 
+// For the SDK's state exports: the runner the console uses (the one with the most active nodes) and, when CTL is
+// asked for, its controller on a thread that may call it. "" or why not.
+std::string storyFlow(Flow& f, uint64_t* ctl) {
+    f = findFlow();
+    size_t best = 0;
+    for (auto& [obj, st] : f.found) {
+        size_t n = entries(q64(st + kActive)).size();
+        if (!f.runner || n > best) f.runner = obj, f.state = st, best = n;
+    }
+    if (!f.runner) return f.why;
+    if (!ctl) return "";
+    for (uint64_t c : f.objs[kCtls])
+        if (!*ctl && ctlOk(f.prog, c, f.runner)) *ctl = c;
+    if (!*ctl) return "no flow controller (08d17348:T17881) of this runner checks out";
+    if (!libProgram(f.thread, true)) return "the current script thread doesn't run the story program; try again";
+    return g_vmSuspect ? "refused: an earlier script call faulted, the script thread is suspect" : "";
+}
+
+// IsRunning as 1 or 0, -1 when the call failed. No log lines, unlike running(): plugins ask this over and over.
+int isRunning(const Flow& f, uint64_t ctl) {
+    FnRef fn{kIsRunning, 0, f.prog};
+    uint64_t r = 0;
+    return scriptCall(f.thread, &fn, 1, &ctl, &r, 1) ? -1 : static_cast<uint8_t>(r) ? 1 : 0;
+}
+
+// Logs why an export failed when the reason is not the one it gave last ("" = it worked). True when it failed.
+bool exportFailed(std::string& last, const char* fn, const std::string& why) {
+    if (why != last && !why.empty()) vhLog("%s: %s", fn, why.c_str());
+    last = why;
+    return !why.empty();
+}
+
 }  // namespace
 
 void flowTick() {
@@ -838,6 +870,49 @@ VH_API int flowRun(const char* line, char* out, int cap) {
     }
     if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", all.c_str());
     return ok;
+}
+
+VH_API BOOL getFlowState(VhFlow* out) {
+    static std::string last;
+    if (!out) return FALSE;
+    *out = {};
+    Flow f;
+    uint64_t ctl = 0;
+    std::string why = storyFlow(f, &ctl);
+    int run = why.empty() ? isRunning(f, ctl) : -1;
+    if (why.empty() && run < 0) why = "IsRunning could not be called";
+    if (exportFailed(last, "getFlowState", why)) return FALSE;
+    *out = {run, q8(f.runner + kRunnerTicking) != 0, q8(ctl + kCtlBusy) != 0, static_cast<int>(activeNodes(f).size())};
+    return TRUE;
+}
+
+VH_API BOOL setFlowRunning(BOOL run) {
+    static std::string last;
+    static bool stoppedHere;  // StopFlow clears the runner's ticking byte too (seen in game 2026-12-14)
+    Flow f;
+    uint64_t ctl = 0;
+    std::string why = storyFlow(f, &ctl);
+    int now = why.empty() ? isRunning(f, ctl) : -1;
+    if (why.empty() && now < 0) why = "IsRunning could not be called";
+    else if (why.empty() && now == (run ? 1 : 0)) return exportFailed(last, "setFlowRunning", ""), TRUE;
+    else if (why.empty() && (g_jump.on || q8(ctl + kCtlBusy))) why = "a flow jump is running: refused";
+    else if (why.empty() && run && !stoppedHere && !q8(f.runner + kRunnerTicking))
+        why = "the runner is paused (a mission is probably in progress): StartFlow refused";
+    if (exportFailed(last, "setFlowRunning", why)) return FALSE;
+    std::string e = call(f.thread, f.prog, run ? kStartFlow : kStopFlow, {ctl});
+    now = e.empty() ? isRunning(f, ctl) : -1;
+    vhLog("setFlowRunning: %s %s, IsRunning %d", run ? "StartFlow" : "StopFlow", e.empty() ? "done" : e.c_str(), now);
+    if (e.empty()) stoppedHere = !run && now == 0;
+    return now == (run ? 1 : 0);
+}
+
+VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
+    static std::string last;
+    Flow f;
+    if (exportFailed(last, "getFlowActiveNodes", storyFlow(f, nullptr))) return -1;
+    std::vector<Active> act = activeNodes(f);
+    for (int i = 0; out && i < cap && i < static_cast<int>(act.size()); i++) out[i] = act[i].node;
+    return static_cast<int>(act.size());
 }
 
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {

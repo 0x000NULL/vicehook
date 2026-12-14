@@ -136,6 +136,29 @@ VH_API BOOL addStoryCash();
 // CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script
 // fiber). Since ViceHook 0.6.0: look it up with GetProcAddress to also run under older builds.
 VH_API int flowRun(const char* line, char* out, int cap);
+// The story flow's state without reading flowRun's English lines: running is the flow controller's IsRunning (what
+// `flow ctl` shows), ticking is FALSE while the game holds the runner (in the live tests: for as long as a mission was
+// in progress; `flow pass` and `flow post` then answer "the runner is paused") and while the flow is stopped, busy is TRUE while a flow jump runs,
+// activeNodes is how many nodes are active. FALSE, OUT all zero, when the flow can't be read: an unknown game build,
+// no flow yet (still loading), or a frame whose script thread doesn't run the story program (try again the next
+// frame). Each call searches the script heaps for the flow, as every `flow` command does: ask a few times a second,
+// not every frame. ViceHook.log says why a call failed, once per reason.
+typedef struct VhFlow {
+    BOOL running, ticking, busy;
+    int activeNodes;
+} VhFlow;
+VH_API BOOL getFlowState(VhFlow* out);
+// StopFlow (RUN FALSE) or StartFlow (RUN TRUE), as `flow stop` and `flow start`; TRUE when IsRunning then reads as
+// asked (nothing is called when it already does). Unlike the console it refuses, FALSE, to start while ticking is
+// FALSE (StartFlow under a mission in progress forces the runner on: the game then stopped autosaving) unless its own
+// last call stopped the flow (a stop clears ticking too), and to do either while busy. So it starts a flow it stopped,
+// not one `flow stop` or the game stopped. FALSE too whenever getFlowState would be.
+VH_API BOOL setFlowRunning(BOOL run);
+// The active nodes' ids (what `flow active` lists) into OUT, at most CAP; returns how many are active, or -1 when the
+// flow can't be read (as getFlowState, but any frame of the script thread will do). OUT may be null to count.
+// The three: build 1.0.2.1 only (gameStoryKnown), script thread only (from a script fiber). Newer than ViceHook
+// 0.9.1: look them up with GetProcAddress.
+VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
