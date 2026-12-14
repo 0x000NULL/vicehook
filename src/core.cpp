@@ -125,6 +125,14 @@ void vhLog(const char* fmt, ...) {
     fflush(g_log);
 }
 
+// A path for the log, in UTF-8: %ls converts by the C locale, which stops the line at the first non-ASCII character.
+static std::string utf8(const std::wstring& w) {
+    std::string s(w.size() * 3, '\0');  // a UTF-16 unit takes at most 3 bytes
+    s.resize(WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), static_cast<int>(s.size()),
+                                 nullptr, nullptr));
+    return s;
+}
+
 // ---------------------------------------------------------------------------
 // The game image
 // ---------------------------------------------------------------------------
@@ -827,7 +835,7 @@ size_t loadPlugins() {
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((g_dir + L"\\*.asi").c_str(), &fd);
     if (h == INVALID_HANDLE_VALUE) {
-        vhLog("no .asi plugins in %ls (ViceMenu.asi and other plugins go beside ViceHook.dll)", g_dir.c_str());
+        vhLog("no .asi plugins in %s (ViceMenu.asi and other plugins go beside ViceHook.dll)", utf8(g_dir).c_str());
         return 0;
     }
     std::wstring copies;
@@ -937,7 +945,8 @@ void tellRunningCopy() {
     GetModuleFileNameW(first, path, MAX_PATH);
     FARPROC logLine = GetProcAddress(first, "logLine");
     if (!logLine || !GetProcAddress(first, "getHookVersion")) {
-        vhLog("%ls is another program named ViceHook.dll, not ViceHook: plugins can't load under it", path);
+        vhLog("%s is another program named ViceHook.dll, not ViceHook: plugins can't load under it",
+              utf8(path).c_str());
         return;
     }
     GetModuleFileNameW(g_self, path, MAX_PATH);
@@ -1263,13 +1272,13 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
         log = g_dir + L"\\" + (_wcsicmp(stem.c_str(), L"ViceHook") ? stem : name) + L".log";
     }
     g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);  // readable while the game runs
-    vhLog("ViceHook %d.%d.%d (%s %s) in %ls", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
-          VH_RELEASE ? "release" : "dev", VH_COMMIT, g_dir.c_str());
+    vhLog("ViceHook %d.%d.%d (%s %s) in %s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
+          VH_RELEASE ? "release" : "dev", VH_COMMIT, utf8(g_dir).c_str());
     if (g_off) {
         wchar_t used[MAX_PATH] = L"none loaded yet";
         if (first) GetModuleFileNameW(first, used, MAX_PATH);
-        vhLog("this copy (%ls) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (%ls)",
-              name.c_str(), used);
+        vhLog("this copy (%s) stays off: plugins use only the first ViceHook loaded as ViceHook.dll (%s)",
+              utf8(name).c_str(), utf8(used).c_str());
         vhLog("%s", renamed ? "remove this file, or rename it ViceHook.dll if it is your only ViceHook"
                             : "remove this file");
     }

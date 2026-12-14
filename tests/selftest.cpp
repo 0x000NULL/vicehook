@@ -389,14 +389,17 @@ void twoCopiesTests() {
     }
     HMODULE h[3];
     for (int i = 0; i < 3; i++) h[i] = LoadLibraryW(dlls[i].c_str());
-    auto text = [](const std::wstring& path) {  // widened byte for byte: ASCII here
+    auto text = [](const std::wstring& path) {  // the log is UTF-8, as %TEMP% may hold any character
         std::string s;
         if (FILE* f = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
             char b[1024];
             while (fgets(b, sizeof(b), f)) s += b;
             fclose(f);
         }
-        return std::wstring(s.begin(), s.end());
+        std::wstring w(s.size(), L'\0');
+        w.resize(MultiByteToWideChar(CP_UTF8, 0, s.data(), static_cast<int>(s.size()), w.data(),
+                                     static_cast<int>(w.size())));
+        return w;
     };
     std::wstring running;
     for (int tries = 0; tries < 60; tries++) {  // the off copies' threads each add a line to the first one's log
