@@ -7,6 +7,9 @@
   `_BLIP_ADD_FOR_STYLE` and `SET_MISSION_FLAG` did in game under VODKA (larp) on 2026-12-13, from a plugin; the README
   notes `flow stop` / `flow start` tried the same day.
 
+- **For plugins: `getTextWidth(text, size)`**, how wide `drawText` draws a text, in the same 0..1 window units, measured
+  with the text path in use (DirectWrite, or GDI where the overlay draws in software), to lay out text beside text.
+
 ## 0.9.1 (2026-12-13)
 
 - **Every Xbox compatibility layer.** [docs/COMPAT.md](docs/COMPAT.md) says which layers ViceHook works with and lists

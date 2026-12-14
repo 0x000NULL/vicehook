@@ -76,6 +76,12 @@ VH_API BOOL getPadState(VhPad* out);
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba);
 // size: text height as a fraction of window height. align: 0 left, 1 centre, 2 right.
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align);
+// How wide drawText draws that text at that size, as a fraction of the window's width (x units), trailing spaces
+// included: measured with the font and the text path the overlay uses here (DirectWrite, or GDI where it draws in
+// software). 0 for an empty text, and until ViceHook has found the game window (a moment after it starts). The
+// answer changes with the window's size (pixels are rounded, and text is never under 6 pixels high): measure again
+// after a resize rather than keeping it. Any thread. Newer than ViceHook 0.9.1: look it up with GetProcAddress.
+VH_API float getTextWidth(const char* utf8, float size);
 // A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
 // folder. Returns a texture id for drawImage, or -1 when the file isn't there.
 // Load once, draw every frame.
