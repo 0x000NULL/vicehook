@@ -323,6 +323,11 @@ Windows 日志中没有驱动重置）。在 VIctory 下还测试了：Kerosene 
 而不是菜单。以下三项只在离线测试中检查过：Kerosene 的热键页面更改 ViceHook 的按键、ViceMenu 的打开键再次显示提示（这两项
 需要在游戏处于前台时真实按键），以及玩家在其他窗口时通知会等待。
 
+0.10.0 的代码于 2026-12-15 以 main 的开发构建、窗口模式、在存档副本上于游戏中运行过：ViceMenu 的完整自检在 VIctory 和
+larp 下都通过（各 59 项通过，0 项失败），使用的是 ACDevkit 的覆盖层（另一程序遮挡游戏时它保持隐藏）。新的 `phone` 部分
+（手机上的磁贴：打开、获得焦点、选择、移除）在 VIctory 下通过，新的 `marker` 部分（放置、移动、跟随移动了 30 米的行人、
+命名、移除地图标记）在两者下都通过，各 6 项。我们未测试：第二台显示器、100% 以外的缩放、Lossless Scaling 或 Magpie。
+
 GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何弄清楚的，见
 [docs/SPAWNING.md](docs/SPAWNING.md)（英文）。模型键是小写模型名称的 MurmurHash3 x64_128（种子 0）的低 64 位；
 `tools/spawnlist.py` 用它从游戏的文件索引生成菜单中的列表。
@@ -447,7 +452,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
   `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
   `pluginsReload`）、`setPerfLog`（每 10 秒把游戏线程的耗时写入 `ViceHook.log`）和 `gameInView`（游戏在前台时，或另一程序在前台但游戏画面未被遮挡时为
-  TRUE），均自 0.9.1 起。比 0.9.1 更新（请用 `GetProcAddress` 查找）的有：`mapMarkerAdd`、`mapMarkerAddForEntity`、`mapMarkerMove`、`mapMarkerRemove`、`mapMarkerName`（插件自己的地图标记，可用游戏已有的文本标签作名称，放在某个位置或跟随某个实体；`style` 决定外观，如 `VH_MARKER_FRIENDLY` 是蓝点；重新加载插件时会移除）、`getTextWidth`（`drawText` 画出的文字宽度）、
+  TRUE），均自 0.9.1 起。自 0.10.0 起（较旧的版本请用 `GetProcAddress` 查找）新增：`mapMarkerAdd`、`mapMarkerAddForEntity`、`mapMarkerMove`、`mapMarkerRemove`、`mapMarkerName`（插件自己的地图标记，可用游戏已有的文本标签作名称，放在某个位置或跟随某个实体；`style` 决定外观，如 `VH_MARKER_FRIENDLY` 是蓝点；重新加载插件时会移除）、`getTextWidth`（`drawText` 画出的文字宽度）、
   `keyToText`（按键在当前修饰键下输入的文字）、`unloadHandlerRegister`（重载卸下插件前在脚本线程上运行的处理函数，可在其中
   把游戏恢复原样；其中不能等待，生成和 `giveWeapon` 会被拒绝）、`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`
   （以数值读取和停止 / 启动剧情流程）以及 `nativeWatch`（游戏脚本每次调用某个原生函数后调用插件的回调；回调可能同时在

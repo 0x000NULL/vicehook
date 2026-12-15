@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 (2026-12-15)
 
 - **For plugins: map markers.** `mapMarkerAdd(pos, style)` puts a marker of the plugin's own on the map and the
   minimap, `mapMarkerAddForEntity(entity, style)` one that follows an entity (ViceHook moves it every frame),

@@ -369,8 +369,8 @@ foreach ($dir in @($targets.Keys)) {
             $newer = $true
         }
         else {
-            # Official 0.3.2 has no getPadState; the fork's 0.3.2 builds do
-            $kind = if ($v -in '0.3.3', '0.3.4' -or ($v -eq '0.3.2' -and $pe.Names -contains 'getPadState')) { "a build of ACDevkit's fork (ViceHook $v)" }
+            # Official 0.3.2 has no getPadState; the fork's 0.3.2 builds do. Official never had 0.3.3 to 0.3.5 (Kerosene 0.12's is 0.3.5)
+            $kind = if ($v -in '0.3.3', '0.3.4', '0.3.5' -or ($v -eq '0.3.2' -and $pe.Names -contains 'getPadState')) { "a build of ACDevkit's fork (ViceHook $v)" }
                     elseif ($pe.Names -like 'vise_compat*') { "VISE's compatibility shim" }
                     elseif ($v -ne 'unknown' -and $versions -contains $v) { "a rebuild of ViceHook $v" }
                     elseif ($v -ne 'unknown') { "an unofficial ViceHook $v" }
