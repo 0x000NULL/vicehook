@@ -2,11 +2,16 @@
 // notifications (showNotification).
 //
 // GTA VI's scripts have no drawing natives (its UI is data-bound), so ViceHook
-// draws on its own: a click-through, layered, topmost window owned by the
-// game window, painted with Direct2D/DirectWrite into a premultiplied DIB and
+// draws on its own: a click-through, layered, topmost window over the game
+// window, painted with Direct2D/DirectWrite into a premultiplied DIB and
 // shown with UpdateLayeredWindow. VIctory runs borderless (never exclusive
 // full screen), so the window shows above the game. It is hidden whenever the
 // draw list is empty, so it costs nothing while no menu is open.
+//
+// The window has no owner. Owned by the game's window, made on this thread,
+// it attached the two threads' input, and while it repainted Windows took the
+// game for "not responding" and greyed it out: a black or white screen with
+// only the menu, and freezes (Kerosene issue #47, found by DeVerino-DVR).
 //
 // Where Direct2D has no DC render target (Wine, whose d2d1 needs a Direct3D 10
 // device the prefix may not give it), the same list is painted in software:
@@ -573,9 +578,11 @@ DWORD WINAPI overlayThread(void*) {
             if (overlay) DestroyWindow(overlay);
             overlay = nullptr;
             if (!owner) continue;
+            // No owner (see the top of this file): topmost keeps it above the game, and it is hidden while the game
+            // is not in front.
             overlay = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW |
                                           WS_EX_TOPMOST,
-                                      L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, owner, nullptr,
+                                      L"ViceHookOverlay", L"ViceHook", WS_POPUP, 0, 0, 1, 1, nullptr, nullptr,
                                       wc.hInstance, nullptr);
             shown = false;
             vhLog("overlay: on window %p", owner);
