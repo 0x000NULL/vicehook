@@ -159,11 +159,14 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
             drawRect(0.9f, 0.9f, 0.05f, 0.05f, 0x00FF00FF);
         });
     };
+    // A rectangle drawn over the glow after it: the drawing that goes on after a drawImageAdd keeps its place in a
+    // partial repaint (its translation).
     auto added = [tex](float x, uint32_t under) {
         return listOf([&] {
             drawRect(0, 0, 1, 1, 0x202830FF);
             drawRect(0.45f, 0.45f, 0.05f, 0.05f, under);
             drawImageAdd(tex, x, 0.3f, 0.4f, 0.4f, 0x8080FF60);
+            drawRect(0.47f, 0.47f, 0.05f, 0.02f, 0xFFFFFF80);
         });
     };
     auto triangle = [](float dx) {
