@@ -169,6 +169,18 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
             drawRect(0.47f, 0.47f, 0.05f, 0.02f, 0xFFFFFF80);
         });
     };
+    // Three glows over the same pixels (drawn in one go), or with a rectangle between the first two.
+    auto glows = [tex](uint32_t under, bool between) {
+        return listOf([&] {
+            drawRect(0, 0, 1, 1, 0x202830FF);
+            drawRect(0.45f, 0.45f, 0.05f, 0.05f, under);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            if (between) drawRect(0.46f, 0.40f, 0.02f, 0.2f, 0x00FF0080);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            drawRect(0.47f, 0.47f, 0.05f, 0.02f, 0xFFFFFF80);
+        });
+    };
     auto triangle = [](float dx) {
         return listOf([&] {
             const float p[] = {0.10f + dx, 0.10f, 0.20f + dx, 0.12f, 0.14f + dx, 0.25f};
@@ -223,6 +235,10 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
         {"an additive image moves", added(0.30f, 0x3E9AFFFF), added(0.31f, 0x3E9AFFFF)},
         {"something under an unchanged additive image changes (redrawn, clipped)", added(0.30f, 0x3E9AFFFF),
          added(0.30f, 0xFF4000FF), 0.05f},
+        {"something under three glows changes", glows(0x3E9AFFFF, false), glows(0xFF4000FF, false), 0.05f},
+        {"something under two glows with a rectangle between changes", glows(0x3E9AFFFF, true),
+         glows(0xFF4000FF, true), 0.05f},
+        {"three glows come", listOf([] {}), glows(0x3E9AFFFF, false)},
     };
     int failed = 0;
     for (const Case& c : cases) {
@@ -489,6 +505,25 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
              drawImageAdd(tex, 0, 0, 1, 1, 0x404040FF);
          }),
          {{{32, 16}, 0xFF7F7F7F}}, "drawImageAdd: strength 0xFF about doubles");
+    // A run of them ends and begins Direct2D's drawing once; another item between two runs makes two.
+    const int rounds0 = g_addRounds;
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             for (int i = 0; i < 3; i++) drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+         }),
+         {{{32, 16}, 0xFFC0C0C0}}, "three drawImageAdd over the same pixels add up three times");
+    const int rounds1 = g_addRounds;
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+             drawRect(0, 0, 1, 1, 0xFF000080);
+             drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+         }),
+         {{{32, 16}, 0xFFE06060}}, "drawImageAdd, a rectangle over it, drawImageAdd: each in its order");
+    printf("  EndDraw/BeginDraw round trips: %d for three in a row, %d with a rectangle between\n", rounds1 - rounds0,
+           g_addRounds - rounds1);
+    expect(rounds1 - rounds0 == 1 && g_addRounds - rounds1 == 2,
+           "drawImageAdd: a run of them costs one EndDraw/BeginDraw round trip");
     both(listOf([&] {
              drawRect(0, 0, 1, 1, 0x000000FF);
              beginMask(&one, 1, 1);

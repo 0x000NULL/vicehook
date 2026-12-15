@@ -128,7 +128,8 @@ VH_API void endMask();
 // Adds an image's light to what is drawn under it (black adds nothing): each colour channel gets the image's times
 // tint's (0xRRGGBBSS) times SS/128 (128 adds the image as it is, 255 about twice), capped at 255; alpha becomes at
 // least the brightest channel, so light on nothing shows as opaque colour. The image is stretched over x, y, w, h;
-// w and h must be over 0. Drawn on the CPU (each call costs a little), and not inside a mask (it draws nothing there).
+// w and h must be over 0. Drawn on the CPU, and not inside a mask (it draws nothing there). With Direct2D, each run
+// of these calls in a row copies the repainted part of the window out and back once, so draw glows one after another.
 VH_API void drawImageAdd(int texture, float x, float y, float w, float h, uint32_t tint);
 // Decodes these textures (ids from createTexture) on a worker thread now, so the first frame that draws them doesn't
 // wait for it. Ids already decoded, being decoded, or not valid are skipped, and at most 64 wait at a time (the rest

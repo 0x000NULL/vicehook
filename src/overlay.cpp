@@ -677,6 +677,8 @@ bool pushMask(ID2D1RenderTarget* rt, const Item& m, int w, int h, MaskLayer* out
     return true;
 }
 
+int g_addRounds = 0;  // drawImageAdd's EndDraw/BeginDraw round trips (overlaytest counts them)
+
 // Paints the part `area` of a w x h picture (between BeginDraw and EndDraw). The target is that part alone (its
 // corner is the picture's area.l, area.t): it is cleared, and every item whose box meets it is drawn, in order.
 // `boxes`: each item's itemBox, or null to draw them all. `bits`: the w x h window picture the target is bound to (a
@@ -715,19 +717,32 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         } else if (it.kind == ADD_) {
             // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
             // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
-            // inside a mask, as in VISE and Leonida Undead (and a layer can't stay open over EndDraw).
+            // inside a mask, as in VISE and Leonida Undead (and a layer can't stay open over EndDraw). A run of them
+            // (items outside the area between them don't count) is added under one EndDraw and BeginDraw: each copies
+            // the whole area between the DIB and the target.
             if (!bits || open) continue;
-            int iw = 0, ih = 0;
-            const auto px = texturePixels(wic, it.align, &iw, &ih);
-            if (!px) continue;
-            const HRESULT hr = rt->EndDraw();
-            if (FAILED(hr) && SUCCEEDED(result)) result = hr;
-            GdiFlush();
             const RECT clip{std::max(0L, static_cast<LONG>(area.l)), std::max(0L, static_cast<LONG>(area.t)),
                             std::min<LONG>(w, static_cast<LONG>(area.r)), std::min<LONG>(h, static_cast<LONG>(area.b))};
-            addImage(bits, stride, 0, 0, clip, px->data(), iw, ih, it.x * w, it.y * h, (it.x + it.w) * w,
-                     (it.y + it.h) * h, it.rgba);
-            rt->BeginDraw();  // no Clear: the picture so far stays; the transform is kept
+            bool ended = false;
+            for (size_t j = i; j < items.size(); ++j) {
+                if (boxes && !dirty::meets((*boxes)[j], area)) continue;
+                const Item& a = items[j];
+                if (a.kind != ADD_) break;
+                i = j;
+                int iw = 0, ih = 0;
+                const auto px = texturePixels(wic, a.align, &iw, &ih);
+                if (!px) continue;
+                if (!ended) {
+                    ++g_addRounds;
+                    const HRESULT hr = rt->EndDraw();
+                    if (FAILED(hr) && SUCCEEDED(result)) result = hr;
+                    GdiFlush();
+                    ended = true;
+                }
+                addImage(bits, stride, 0, 0, clip, px->data(), iw, ih, a.x * w, a.y * h, (a.x + a.w) * w,
+                         (a.y + a.h) * h, a.rgba);
+            }
+            if (ended) rt->BeginDraw();  // no Clear: the picture so far stays; the transform is kept
         } else {
             drawItem(rt, dw, wic, brush, it, w, h);
         }
