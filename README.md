@@ -648,7 +648,7 @@ thread it runs.
 | `getHookKey(which)`, `setHookKey(which, vk)` | ViceHook's own keys, `VH_KEY_CONSOLE` (`` ` `` by default) and `VH_KEY_RELOAD` (Insert by default): the virtual-key code (0: none; -1 for another `which`), and move one (0: no key; not a mouse or pad button, nor the other one's key), written into [`ViceHook.ini`](#vicehookini); `setHookKey` from the script thread; since 0.9.1 |
 | `requestPluginReload()` | the same as `pluginsReload()`, under the name Kerosene's ViceHook build gave it; since 0.9.1 |
 | `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
-| `gameInView()` | TRUE while the game is in front (keys and pad buttons reach keyboard handlers only then); since 0.9.1 |
+| `gameInView()` | TRUE while the game is in front (keys reach keyboard handlers only then), or in plain view behind another program (pad buttons still reach them); since 0.9.1, plain view since the next version |
 
 ### How the GTA VI script VM differs from GTA V
 
@@ -668,7 +668,11 @@ thread it runs.
   click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so
   it shows; it is hidden while nothing is drawn. Where Direct2D has no DC target (Wine; a DXVK `dxgi.dll` without
   `DXGID3D10CreateDevice`), the same picture is painted in software, text with GDI (since 0.6.0, from Woovie's
-  PR #8, tested by them under Wine).
+  PR #8, tested by them under Wine). The window has no owner (an owned one made the game greyed out as "not
+  responding"), covers the game's window in front in physical pixels on any monitor, stays on the game while another
+  program is in front but nothing of it covers the game (Discord on a second monitor), is kept out of Lossless
+  Scaling's and Magpie's capture and drawn over their scaled picture, and repaints only the part that changed;
+  `ViceHook.log` says where it went, and why while a menu is drawn but not shown (from ACDevkit's Kerosene build).
 
 Names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](NOTICE.md)). Each wrapper
 carries the entry's confidence: `verified-*` names are checked in game, `corroborated` ones
@@ -743,7 +747,10 @@ Offline tests, no game needed:
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths
   plugins see, and hot reload.
 - `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications
-  through the overlay's paint code into a PNG.
+  through the overlay's paint code into a PNG, and checks that repainting only the part that changed gives the same
+  pixels as a whole repaint, for changes a menu makes.
+- `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`) on random draw
+  lists against whole repaints.
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod turned off alone,
   and the sandbox. `build\Release\lua.exe tools/test.lua` (run in `template-lua/` and `examples/garage/`) runs those

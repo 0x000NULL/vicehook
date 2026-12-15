@@ -259,13 +259,15 @@ VH_API int getHookBuild(char* out, int cap);
 VH_API int getHookKey(int which);
 VH_API BOOL setHookKey(int which, int vk);
 VH_API void requestPluginReload();
-// Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame), as
-// ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch. Any thread. Since
+// Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame) and the
+// overlay's repaints, as ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch. Any thread. Since
 // ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API void setPerfLog(BOOL on);
-// TRUE while the game is in front (a window of its process is the foreground window): keys and pad buttons reach
-// keyboardHandler only then. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones). Kerosene's ViceHook
-// build also says TRUE while the game is in plain view behind another program; that comes with its overlay changes.
+// TRUE while the game is in front (a window of its process is the foreground window), or while another program is in
+// front (Discord on a second monitor) but the game is in plain view: nothing of another program covers its picture.
+// Pad buttons reach keyboardHandler then too, and the overlay stays on the game; keyboard keys only with the game in
+// front. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones); the game in plain view counts since the
+// next version.
 VH_API BOOL gameInView();
 
 // ---- Exported by a plugin -------------------------------------------------
