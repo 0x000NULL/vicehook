@@ -377,7 +377,7 @@ void loadHookKeys() {
 void loadDebug() {
     if (GetPrivateProfileIntW(L"debug", L"perf_log", 0, hookIniPath().c_str()) == 0) return;
     g_perfLog = true;
-    vhLog("perf: on (ViceHook.ini [debug] perf_log=1): the game thread's share, every 10 s");
+    vhLog("perf: on (ViceHook.ini [debug] perf_log=1): the game thread's share and the overlay's repaints, every 10 s");
 }
 
 // Xbox pad buttons reach keyboard handlers as the VK_GAMEPAD_* keys.
@@ -413,8 +413,11 @@ void pollKeyboard() {
     }
     bool focus = gameHasFocus();
     bool alt = keyDownRaw(VK_MENU);
-    WORD pad = focus ? padButtonsRaw() : 0;
-    uint8_t triggers = focus ? padTriggersRaw() : 0;
+    // Pads also while another program is in front but the game is in plain view (Discord on another monitor): a pad
+    // isn't typed into that program. Keyboard keys only with the game in front.
+    const bool padOk = focus || overlayGameInView();
+    WORD pad = padOk ? padButtonsRaw() : 0;
+    uint8_t triggers = padOk ? padTriggersRaw() : 0;
     for (int vk = 1; vk < 255; vk++) {
         bool down;
         if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
@@ -1285,9 +1288,9 @@ VH_API void requestPluginReload() {
     requestReload();
 }
 
-// The game in front, when keys and pad buttons reach keyboard handlers. Kerosene's ViceHook build also counts the game
-// in plain view behind another program; that comes with its overlay changes, which this tree doesn't have.
-VH_API BOOL gameInView() { return gameHasFocus() ? TRUE : FALSE; }
+// The game in front, or in plain view behind another program (nothing of it over the game's picture): pad buttons reach
+// keyboard handlers then, keyboard keys only with the game in front (overlay.cpp works it out).
+VH_API BOOL gameInView() { return overlayGameInView() ? TRUE : FALSE; }
 
 std::string hookKeyText(int which) { return keyText(getHookKey(which)); }
 
@@ -1304,7 +1307,8 @@ VH_API uint32_t getHookVersion() { return kHookVersion; }
 VH_API void logLine(const char* utf8) { vhLog("%s", utf8); }
 VH_API void setPerfLog(BOOL on) {
     if (g_perfLog.exchange(on != FALSE) == (on != FALSE)) return;
-    vhLog(on ? "perf: on (a plugin asked): the game thread's share, every 10 s" : "perf: off (a plugin asked)");
+    vhLog(on ? "perf: on (a plugin asked): the game thread's share and the overlay's repaints, every 10 s"
+             : "perf: off (a plugin asked)");
 }
 VH_API void* getGameBase() { return g_base; }
 

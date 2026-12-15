@@ -63,6 +63,7 @@ void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverl
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
 // input.cpp
 void inputStart();         // after MH_Initialize
