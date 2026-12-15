@@ -48,6 +48,7 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 | Export | |
 |---|---|
 | `scriptRegister(module, main)` / `scriptUnregister(module)` | a script's main runs as a fiber on the game's script update thread |
+| `scriptRegisterAdditionalThread(module, main)` | another script for the same module, in its own fiber (Script Hook V's name); `scriptUnregister` ends them all; since 0.11.0 |
 | `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
@@ -63,6 +64,11 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | PNG/JPEG/BMP images on the overlay; `h <= 0` keeps the aspect ratio |
+| `drawTextFont(text, x, y, size, rgba, align, font)` | `drawText` in font 0 Segoe UI SemiBold (drawText's), 1 Impact, 2-4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia; script thread only; since 0.11.0 |
+| `drawPoly(xy, n, rgba)`, `drawLine(x1, y1, x2, y2, width, rgba)` | a filled polygon of 3 to 64 points (even-odd), and a line with flat ends, `width` a fraction of the window's height (0: a hairline); script thread only; since 0.11.0 |
+| `beginMask(grid, w, h)`, `endMask()` | what is drawn between them shows only where a `w` x `h` opacity grid (up to 512 x 512, 0 hidden, 255 shown) stretched over the window lets it through; masks nest; script thread only; since 0.11.0 |
+| `drawImageAdd(id, x, y, w, h, tint)` | adds an image's light to what is under it (a glow): times the tint `0xRRGGBBSS`, `SS` 128 as is; not inside a mask; script thread only; since 0.11.0 |
+| `preloadTextures(ids, n)`, `releaseTexture(id)` | decode textures on a worker thread before they are first drawn (up to 64 waiting), and free one (its id stays valid: drawn again, it is decoded again); any thread; since 0.11.0 |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
 | `mapMarkerAdd(pos, style)`, `mapMarkerAddForEntity(entity, style)`, `mapMarkerMove(id, pos)`, `mapMarkerRemove(id)`, `mapMarkerName(id, label)` | a marker of the plugin's own on the map and the minimap, at a position or following an entity (ViceHook moves it every frame); returns the game's marker id, 0 when the game made none. `style` picks the look: `VH_MARKER_WAYPOINT` (a pin, also 0), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a pink dot), `VH_MARKER_SAFEHOUSE`, or the joaat of another blip style name, which may draw nothing. `mapMarkerName` gives one the text of a text label as its name on the map (`label` is the joaat of the label's key). A plugin reload removes them. Script thread only; since 0.10.0 (look them up with `GetProcAddress`) |

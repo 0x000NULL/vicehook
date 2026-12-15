@@ -485,7 +485,14 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `phoneAppShown`（在游戏内手机主屏幕上、游戏自带应用之后添加插件自己的图标，最多六个；游戏会让它获得焦点并在
   `ITEM_FOCUSED` 中报告其 id，但不会显示名称，选中后也不会打开任何东西：名称和图标背后的界面需要一个 UI 模组，
   由 vicerpf 的模组加载器加载布局文件；[examples/phone-app/](examples/phone-app/) 是完整的例子：插件加图标，
-  脚本用你自己的游戏文件生成 UI 模组）。该节还说明了
+  脚本用你自己的游戏文件生成 UI 模组）。自 0.11.0 起新增与 VISE 的 ViceHook 接口和 Leonida Undead 的 ViceHook 构建同名的
+  绘制函数：`drawTextFont`（用另一种字体画 `drawText`：0 Segoe UI SemiBold、1 Impact、2-4 Bahnschrift、5 Georgia）、
+  `drawPoly`（3 到 64 个点的填充多边形，奇偶规则）、`drawLine`（平头直线，宽度为窗口高度的比例，0 为细线）、`beginMask`、
+  `endMask`（其间画的内容只在拉伸到整个窗口的不透明度网格允许处显示，最大 512 x 512，可嵌套）、`drawImageAdd`（把图片的光
+  叠加到下面已画的内容上，如发光效果；遮罩内不画），均只能在脚本线程调用；`preloadTextures`、`releaseTexture`（在工作线程上
+  预先解码纹理，最多 64 个排队；释放一个纹理，其 id 仍有效，再画时重新解码），任何线程均可；以及
+  `scriptRegisterAdditionalThread`（同一模块的另一个脚本，在自己的纤程中运行，Script Hook V 的名称；`scriptUnregister`
+  会结束全部）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](docs/PLUGINS.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。

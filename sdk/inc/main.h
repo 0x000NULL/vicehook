@@ -18,6 +18,10 @@
 // thread. It must loop forever and call scriptWait() every iteration.
 VH_API void scriptRegister(HMODULE module, void (*main)());
 VH_API void scriptUnregister(HMODULE module);
+// Another script for the same module, in a fiber of its own beside the first, as in Script Hook V: the same as calling
+// scriptRegister again. scriptUnregister ends them all. A null main is ignored (by scriptRegister too). Any thread,
+// DllMain included. Since ViceHook 0.11.0 (GetProcAddress for older ones).
+VH_API void scriptRegisterAdditionalThread(HMODULE module, void (*main)());
 // Gives the frame back to the game; resumes after at least `ms` milliseconds
 // (0 = next frame). Only valid inside a script's main fiber.
 VH_API void scriptWait(DWORD ms);
@@ -99,6 +103,41 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 // A message in the corner of the screen for a few seconds; up to five stack.
 // Any thread.
 VH_API void showNotification(const char* utf8);
+// The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones), with the names and arguments of VISE's
+// ViceHook interface and Leonida Undead's ViceHook build. The drawing calls are script thread only (a script fiber or a
+// keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN or infinity in any
+// argument draws nothing.
+// drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift
+// SemiBold SemiCondensed, 4 Bahnschrift Light, 5 Georgia; any other number is 0. A font Windows lacks falls back to
+// another. Where the overlay draws in software (Wine), the fonts are GDI's and may not be these. getTextWidth measures
+// font 0 only.
+VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font);
+// A filled polygon of n points (3 to 64), xy as x,y pairs in 0..1 of the window. A shape that crosses itself fills
+// even-odd. The points are copied.
+VH_API void drawPoly(const float* xy, int n, uint32_t rgba);
+// A straight line with flat ends. width is a fraction of the window's height, drawn at least half a pixel wide (0 is a
+// hairline).
+VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba);
+// What is drawn from beginMask to its endMask shows only where the grid lets it through: w x h bytes (1 to 512 each),
+// rows from the top, 0 hidden and 255 shown, stretched smoothly over the whole window. Masks nest; one left open ends
+// with the frame's list, and an endMask without a beginMask does nothing. A beginMask refused (a null grid, a size out
+// of range) masks nothing, but still pairs with its endMask. The grid is copied; a grid that changes repaints the
+// whole overlay, so change it seldom.
+VH_API void beginMask(const uint8_t* alpha, int w, int h);
+VH_API void endMask();
+// Adds an image's light to what is drawn under it (black adds nothing): each colour channel gets the image's times
+// tint's (0xRRGGBBSS) times SS/128 (128 adds the image as it is, 255 about twice), capped at 255; alpha becomes at
+// least the brightest channel, so light on nothing shows as opaque colour. The image is stretched over x, y, w, h;
+// w and h must be over 0. Drawn on the CPU (each call costs a little), and not inside a mask (it draws nothing there).
+VH_API void drawImageAdd(int texture, float x, float y, float w, float h, uint32_t tint);
+// Decodes these textures (ids from createTexture) on a worker thread now, so the first frame that draws them doesn't
+// wait for it. Ids already decoded, being decoded, or not valid are skipped, and at most 64 wait at a time (the rest
+// decode when drawn). Preloaded images count against the 64 kept decoded: preload what you draw soon. The ids are
+// copied.
+VH_API void preloadTextures(const int* ids, int n);
+// Frees a texture's decoded image. The id stays valid: drawn again, it is decoded again. createTexture gives one path
+// one id, so a texture created twice from the same path is released for both. An unknown id is ignored.
+VH_API void releaseTexture(int texture);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
