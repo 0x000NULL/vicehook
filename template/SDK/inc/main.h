@@ -115,8 +115,8 @@ VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_
 // A filled polygon of n points (3 to 64), xy as x,y pairs in 0..1 of the window. A shape that crosses itself fills
 // even-odd. The points are copied.
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba);
-// A straight line with flat ends. width is a fraction of the window's height, drawn at least half a pixel wide (0 is a
-// hairline).
+// A straight line with flat ends. width is a fraction of the window's height. A line is never thinner than half a
+// pixel, or one pixel where the overlay draws in software (Wine), so 0 draws the thinnest line.
 VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba);
 // What is drawn from beginMask to its endMask shows only where the grid lets it through: w x h bytes (1 to 512 each),
 // rows from the top, 0 hidden and 255 shown, stretched smoothly over the whole window. Masks nest; one left open ends

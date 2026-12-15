@@ -984,7 +984,8 @@ std::vector<float> softOutline(const Soft& s, const Item& it) {
     if (it.kind != LINE_) return p;
     const float dx = p[2] - p[0], dy = p[3] - p[1], len = std::sqrt(dx * dx + dy * dy);
     if (!(len > 0)) return {};
-    const float k = lineWidthPx(it, s.fh) / 2 / len, nx = -dy * k, ny = dx * k;
+    // At least a pixel wide: softFill has no antialiasing, and a thinner quad can miss every pixel centre.
+    const float k = std::max(1.f, lineWidthPx(it, s.fh)) / 2 / len, nx = -dy * k, ny = dx * k;
     return {p[0] + nx, p[1] + ny, p[2] + nx, p[3] + ny, p[2] - nx, p[3] - ny, p[0] - nx, p[1] - ny};
 }
 

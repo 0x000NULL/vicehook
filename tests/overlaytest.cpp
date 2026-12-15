@@ -315,16 +315,17 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     };
     Soft sw;
     sw.dc = CreateCompatibleDC(nullptr);
-    auto softPaintList = [&](const std::vector<Item>& items) {
-        std::vector<uint32_t> px(size_t(w) * h);
+    auto softPaintAt = [&](const std::vector<Item>& items, int pw, int ph) {
+        std::vector<uint32_t> px(size_t(pw) * ph);
         sw.px = px.data();
-        sw.w = sw.fw = w;
-        sw.h = sw.fh = h;
+        sw.w = sw.fw = pw;
+        sw.h = sw.fh = ph;
         sw.ox = sw.oy = 0;
         g_texFrame++;
         softPaint(sw, wic, items);
         return px;
     };
+    auto softPaintList = [&](const std::vector<Item>& items) { return softPaintAt(items, w, h); };
     int failed = 0;
     auto expect = [&](bool ok, const char* what) {
         printf("%s %s\n", ok ? "pass" : "FAIL", what);
@@ -404,6 +405,29 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          "drawPoly fills a crossed polygon even-odd");
     both(listOf([] { drawLine(0, 0.9f, 1, 0.9f, 0.1f, 0xFFFFFFFF); }), {{{60, 29}, 0xFFFFFFFF}, {{60, 20}, 0}},
          "drawLine draws a line 0.1 of the window high");
+    // Thin lines in software (Wine): at least a pixel wide there, or a line between two rows of pixel centres misses
+    // them all, and a thin diagonal comes out dotted.
+    {
+        const auto hair = softPaintList(listOf([] { drawLine(0, 0.5f, 1, 0.5f, 0, 0xFFFFFFFF); }));
+        expect(std::count(hair.begin(), hair.end(), 0xFFFFFFFFu) == w &&
+                   std::all_of(hair.begin() + 15 * w, hair.begin() + 16 * w, [](uint32_t c) { return c == 0xFFFFFFFF; }),
+               "software: a line 0 wide on a row boundary is one whole row of pixels");
+        const auto menu = softPaintAt(listOf([] { drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF); }), 1280, 720);
+        const auto lit = std::count(menu.begin(), menu.end(), 0xFFFFFFFFu);
+        printf("  ViceMenu's hairline at 1280x720: %td pixels\n", lit);
+        expect(lit == 512 && std::all_of(menu.begin() + 359 * 1280 + 384, menu.begin() + 359 * 1280 + 896,
+                                         [](uint32_t c) { return c == 0xFFFFFFFF; }),
+               "software: drawLine(0.3, 0.5, 0.7, 0.5, 0, white) at 1280x720 is row 359 from x 384 to 895");
+        const auto diag = softPaintAt(listOf([] { drawLine(0.1f, 0.1f, 0.9f, 0.6f, 0.001f, 0xFFFFFFFF); }), 1280, 720);
+        int gaps = 0;
+        for (int x = 130; x < 1150; x++) {
+            bool any = false;
+            for (int y = 0; y < 720 && !any; y++) any = diag[size_t(y) * 1280 + x] != 0;
+            gaps += !any;
+        }
+        printf("  a diagonal 0.001 wide at 1280x720: %d columns without a pixel\n", gaps);
+        expect(gaps == 0, "software: a diagonal line 0.001 wide has a pixel in every column it crosses");
+    }
 
     // Masks.
     const uint8_t zeros[4] = {0, 0, 0, 0}, ramp[2] = {0, 255};
