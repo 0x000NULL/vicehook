@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>Script Hook V for GTA VI:</b> plugins, Lua mods and ViceMenu, a full mod menu, for offline story mode<br>
-  on the Xbox Series build, under every PC compatibility layer (VIctory, darner, larp and their forks).
+  on the Xbox Series build, under every PC compatibility layer.
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 ## Quick start
 
 1. **[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** and unzip it.
-2. Run **`install.bat`** (or drop `ViceHook.dll` and `ViceMenu.asi` into `%LOCALAPPDATA%\victory\mods`).
+2. Run **`install.bat`**. It finds your layer's mods folders and copies the two files in.
 3. Start the game and press **F4** (or **RB + d-pad right**) to open ViceMenu.
 
 More in [Install](#install), including every layer's mods folder.
@@ -124,7 +124,7 @@ What was run under each layer, and when: [docs/COMPAT.md](docs/COMPAT.md).
 | VIctory, VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` |
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
-| [larp](https://github.com/larpcity/larp) (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
+| larp (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
 | GIMZZY's larp build and Nerr (builds of larp) | the same as larp |
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
 

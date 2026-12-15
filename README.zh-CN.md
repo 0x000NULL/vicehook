@@ -6,7 +6,7 @@
 
 <p align="center">
   <b>GTA VI 的 Script Hook V：</b>插件、Lua 模组和完整的模组菜单 ViceMenu，用于离线故事模式；<br>
-  运行于 Xbox Series 版，支持所有 PC 兼容层（VIctory、darner、larp 及其分支）。
+  运行于 Xbox Series 版，支持所有 PC 兼容层。
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@
 ## 快速开始
 
 1. **[下载最新版本](https://github.com/0x000NULL/vicehook/releases/latest)** 并解压。
-2. 运行 **`install.bat`**（或把 `ViceHook.dll` 和 `ViceMenu.asi` 放进 `%LOCALAPPDATA%\victory\mods`）。
+2. 运行 **`install.bat`**。它会找到你的层的 mods 文件夹，并把这两个文件复制进去。
 3. 启动游戏，按 **F4**（或 **RB + 十字键右**）打开 ViceMenu。
 
 更多内容见下文 [安装](#安装)，包括每个兼容层的 mods 文件夹。
@@ -121,7 +121,7 @@ ViceHook 适用于所有 Xbox 兼容层：VIctory 及其分支、darner，以及
 | VIctory、VIctory-NVIDIA | `%LOCALAPPDATA%\victory\mods` |
 | foxhound 及其他 VIctory 分支 | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`，否则为 `%LOCALAPPDATA%\darner\mods` |
-| [larp](https://github.com/larpcity/larp)（LarpCity） | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` |
+| larp（LarpCity） | `<larp folder>\mods`、`<larp.exe folder>\mods` 或 `%LOCALAPPDATA%\larp\mods` |
 | GIMZZY 的 larp 版本和 Nerr（larp 的版本） | 与 larp 相同 |
 | [VODKA](https://github.com/skuza-oss/vodka)（larp 的分支） | `<vodka.exe folder>\mods`，或 `LARP_MODS_DIR` 中的文件夹 |
 
