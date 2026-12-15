@@ -451,7 +451,10 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `keyToText`（按键在当前修饰键下输入的文字）、`unloadHandlerRegister`（重载卸下插件前在脚本线程上运行的处理函数，可在其中
   把游戏恢复原样；其中不能等待，生成和 `giveWeapon` 会被拒绝）、`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`
   （以数值读取和停止 / 启动剧情流程）以及 `nativeWatch`（游戏脚本每次调用某个原生函数后调用插件的回调；回调可能同时在
-  多个游戏线程上运行，与插件自己的脚本并行，必须立即返回，不能调用原生函数）。该节还说明了
+  多个游戏线程上运行，与插件自己的脚本并行，必须立即返回，不能调用原生函数），还有 `phoneAppAdd`、`phoneAppRemove`、
+  `phoneAppShown`（在游戏内手机主屏幕上、游戏自带应用之后添加插件自己的图标，最多六个；游戏会让它获得焦点并在
+  `ITEM_FOCUSED` 中报告其 id，但不会显示名称，选中后也不会打开任何东西：名称和图标背后的界面需要一个 UI 模组，
+  由 vicerpf 的模组加载器加载布局文件）。该节还说明了
   [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。

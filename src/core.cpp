@@ -978,6 +978,7 @@ void reloadPlugins() {
         }), g_keyboard.end());
     }
     watchersDrop();
+    phoneAppsDrop();
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
