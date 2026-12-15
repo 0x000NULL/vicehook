@@ -36,6 +36,22 @@ when placing one ped where another stands. (The exact offset was not measured.)
 - `SET_BLIP_COORDS` on that id alone drew no marker on the map. What else the game's scripts set before a marker
   shows was not traced.
 
+### What draws a marker (2026-12-15, VODKA, from ViceMenu's self-test)
+
+- `BLIP_ADD_FOR_COORDS(style, position)` draws one on the map and the minimap at once, as VISE 0.6.0
+  (github.com/letilav0/VISE, `scripts/lib/game_ui.luau`) calls it. `SET_BLIP_COORDS` then moves it.
+- A style is the joaat of its name in lowercase. The names are in the game's data (150 of them, `BLIP_STYLE_*`, in
+  the text tables of `data.rpf`). Seen drawn: `BLIP_STYLE_WAYPOINT` (a green pin), `BLIP_STYLE_FRIENDLY` (a small
+  blue dot), `BLIP_STYLE_OBJECTIVE` (a pink dot), `BLIP_STYLE_SAFEHOUSE` (the safehouse icon, which the map names
+  "Safehouse"). A marker id but nothing drawn: `BLIP_STYLE_ENEMY`, `BLIP_STYLE_PLAYER_VISIBLE`,
+  `BLIP_STYLE_PLAYER_STEALTH`, `BLIP_STYLE_PARTNER_TOGETHER`, and the two styles of the trace above
+  (`0x6CD4A9AF` is `BLIP_STYLE_CASH_TYPE_STASH`; `0xC8A4C90E` is none of the 150 names).
+- `REMOVE_BLIP` takes a pointer to the id and zeroes it: the marker left the map, `DOES_BLIP_EXIST` turned false and
+  `GET_BLIP_COORDS` gave 0, 0, 0. `_CLEAR_BLIP(id)` returned false and changed nothing.
+- `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`. Whether
+  other arguments or another kind of entity work is not known; `mapMarkerAddForEntity` moves a position marker to
+  the entity every frame instead.
+
 ## The mission flag
 
 `SET_MISSION_FLAG(TRUE)`, later `SET_MISSION_FLAG(FALSE)`: no visible effect on the missions on the map in either
@@ -44,4 +60,5 @@ state. Its name is inferred; this neither confirms nor refutes it.
 ## Not known
 
 - Which create cell, if any, makes a ped hidden when it is spawned (`spawnPed` shows it itself: docs/SPAWNING.md).
-- The blip styles, and the calls a marker needs before it is drawn.
+- What makes `BLIP_ADD_FOR_ENTITY` give a marker, when the styles that drew nothing are drawn, and a marker's own
+  colour and name.

@@ -64,6 +64,7 @@ void parserTests() {
     uint64_t key = 0x6B13B6B43F959856ull;
     expect(formatCells("h", &key, 1) == "0x6B13B6B43F959856", "formatCells shows a 64-bit model key whole");
     expect(formatCells("i", c, 3) == "5, 1, 0xFFFFFFFF", "formatCells: cells that don't fit the types show raw");
+    expect(!mapMarkerMove(5, Vector3{}) && !mapMarkerRemove(5), "map markers: FALSE for an id mapMarkerAdd did not give (no native is called)");
     auto n = nativeByName("SET_ENTITY_COORDS");
     expect(n && n->id == 0xF9F5FD94F97BC258ull && std::string(n->params) == "evbbbbf", "name table: SET_ENTITY_COORDS");
     auto un = nativeByName("_0XF8D9720AB9633C40");  // the console upper-cases what is typed

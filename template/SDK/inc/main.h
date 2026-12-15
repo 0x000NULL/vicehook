@@ -107,6 +107,21 @@ VH_API void showNotification(const char* utf8);
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+// Map markers (blips), script thread only. mapMarkerAdd puts one at a position, mapMarkerAddForEntity one that
+// ViceHook moves to the entity every frame (when the entity is gone it stays at its last place: remove it); both
+// return the game's marker id, 0 when the game made none. style is the joaat of a blip style name in lowercase, 0 for
+// the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
+// that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
+// mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
+// Newer than ViceHook 0.9.1: look them up with GetProcAddress.
+#define VH_MARKER_WAYPOINT 0x85C4987Bu   // BLIP_STYLE_WAYPOINT: a green pin
+#define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
+#define VH_MARKER_OBJECTIVE 0x1857A152u  // BLIP_STYLE_OBJECTIVE: a pink dot
+#define VH_MARKER_SAFEHOUSE 0xFA79D23Fu  // BLIP_STYLE_SAFEHOUSE: the safehouse icon, named "Safehouse" on the map
+VH_API int mapMarkerAdd(Vector3 pos, uint32_t style);
+VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style);
+VH_API BOOL mapMarkerMove(int id, Vector3 pos);
+VH_API BOOL mapMarkerRemove(int id);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
