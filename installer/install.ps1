@@ -479,5 +479,8 @@ if ($files) {
 Write-Host ""
 if ($DryRun) { Write-Host "Dry run: nothing was changed." }
 elseif ($changed) { Write-Host "Changed:"; $changed | ForEach-Object { Write-Host "  $_" } }
+if ($changed -and -not $DryRun -and -not $failed) {
+    Write-Host "`nLike ViceHook? A star on GitHub helps other players find it: https://github.com/0x000NULL/vicehook"
+}
 elseif (-not $failed) { Write-Host "Nothing changed: every folder already has this version$(if ($newer) { ' or a newer one' })." }
 if ($failed) { Write-Host "$failed file(s) not installed: see above."; exit 1 }
