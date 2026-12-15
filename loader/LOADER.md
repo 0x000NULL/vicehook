@@ -17,13 +17,12 @@ ACDevkit wrote it for Kerosene, which ships the same file.
 ## Who needs it
 
 Only a layer that imports `xinput1_4.dll` and has no mods loader of its own. Today that is GIMZZY's larp build.
-larp (LarpCity), VODKA, Nerr, VIctory and darner load their mods themselves: don't add it there. Under VODKA and Nerr
-it can load a different `ViceHook.dll` before the layer loads the one it would choose.
+larp (LarpCity), VODKA, Nerr (with its mods option on), VIctory and darner load their mods themselves: don't add it
+there. Under VODKA and Nerr it can load a different `ViceHook.dll` before the layer loads the one it would choose.
 
 ## Placing it
 
-With the installer: unzip this zip into the ViceHook folder, beside `install.bat`, so `xinput1_4.dll` is in its
-`loader` folder. Then:
+With the installer: unzip this zip into a new folder named `loader`, beside `install.bat` in the ViceHook folder. Then:
 
 ```
 install.bat -Loader "<the folder larp.exe is in>"
