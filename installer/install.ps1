@@ -188,6 +188,13 @@ function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.Ge
 # -Loader and -RemoveLoader: one file beside a layer's program, and nothing else
 if ($Loader -and $RemoveLoader) { Write-Host 'Give -Loader or -RemoveLoader, not both.'; exit 1 }
 if ($Loader -or $RemoveLoader) {
+    # Of the other options only -Replace, -DryRun, -LoaderFrom and -LocalAppData (where a backup goes with no folder above
+    # the program) mean something here; a refused one would otherwise be dropped with a success line
+    $refused = @('Mod', 'ModsFolder', 'SearchRoot', 'Depth', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') | Where-Object { $PSBoundParameters.ContainsKey($_) }
+    if ($refused) {
+        Write-Host "-$($refused -join ', -') can't be given with -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }): it only $(if ($Loader) { 'puts the loader beside' } else { 'removes the loader from' }) the program. Run install.bat again without -$(if ($Loader) { 'Loader' } else { 'RemoveLoader' }) for the rest."
+        exit 1
+    }
     $dir = if ($Loader) { $Loader } else { $RemoveLoader }
     if (-not (Test-Dir $dir) -or -not (Get-ChildItem -LiteralPath $dir -Filter *.exe -File)) {
         Write-Host "No program (.exe) in $dir`: name the folder the layer's program (larp.exe) is in."; exit 1
@@ -202,6 +209,7 @@ if ($Loader -or $RemoveLoader) {
     $inUse = [IO.File]::Exists($to) -and -not ([IO.File]::GetAttributes($to) -band [IO.FileAttributes]::ReadOnly) -and $(try { [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose(); $false } catch { $true })
     if ($RemoveLoader) {
         if (-not [IO.File]::Exists($to)) { Write-Host "No xinput1_4.dll in $dir`: nothing to remove."; exit 0 }
+        if ($null -eq $have) { Write-Host "Kept as it is: $to could not be read (in use? no access?), so it was not removed."; exit 1 }
         if (-not (Test-Loader $have)) { Write-Host "Kept as it is: $to is not the ViceHook loader but another mod's file."; exit 1 }
         if ($inUse) { Write-Host "$to was NOT removed (in use? close the game and run this again)"; exit 1 }
         if (-not $DryRun) {
@@ -218,13 +226,14 @@ if ($Loader -or $RemoveLoader) {
     }
     $state = 'added'
     if ([IO.File]::Exists($to)) {
-        if ($null -ne $have -and (Get-Sha256 $have) -eq (Get-Sha256 $ours)) { Write-Host "$to is already this ViceHook loader."; exit 0 }
+        if ($null -eq $have) { Write-Host "Kept as it is: $to could not be read (in use? no access?), so it was not replaced."; exit 1 }
+        if ((Get-Sha256 $have) -eq (Get-Sha256 $ours)) { Write-Host "$to is already this ViceHook loader."; exit 0 }
         $older = Test-Loader $have
         if (-not $older -and -not $Replace) {
             Write-Host "Kept as it is: $to is another mod's file, and only one xinput1_4.dll can sit beside the program. install.bat -Loader `"$dir`" -Replace puts the ViceHook loader there anyway, after a backup."
             exit 1
         }
-        if ($null -eq $have -or $inUse) { Write-Host "$to was NOT replaced (in use? close the game and run this again)"; exit 1 }
+        if ($inUse) { Write-Host "$to was NOT replaced (in use? close the game and run this again)"; exit 1 }
         # Beside the program's folder, as for a mods folder
         $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
         try { $state = "replaced: it was $(if ($older) { 'an older ViceHook loader' } else { "another mod's file" }); backup: $(Backup-File $bak 'xinput1_4.dll' $have)" }
