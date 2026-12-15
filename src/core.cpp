@@ -1147,10 +1147,15 @@ void requestReload() { g_reload = true; }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
 
 VH_API void scriptRegister(HMODULE module, void (*main)()) {
+    if (!main) return;  // its fiber would run address 0
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     g_pending.push_back(new Script{module, main});
     vhLog("script registered by module %p", module);
 }
+
+// Script Hook V's name for a module's second (third, ...) script: scriptRegister already gives each its own fiber, and
+// scriptUnregister ends them all.
+VH_API void scriptRegisterAdditionalThread(HMODULE module, void (*main)()) { scriptRegister(module, main); }
 
 VH_API void scriptUnregister(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);

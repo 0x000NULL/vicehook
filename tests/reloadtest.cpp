@@ -40,6 +40,23 @@ std::string env(const char* name) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc < 2) { fprintf(stderr, "usage: reloadtest <testplugin.asi>\n"); return 2; }
+
+    // Two scripts of one module, the second through scriptRegisterAdditionalThread (Script Hook V's name): both run,
+    // each in its own fiber, and scriptUnregister ends both. A null script is ignored.
+    {
+        static int runsA, runsB;
+        HMODULE mod = reinterpret_cast<HMODULE>(static_cast<uintptr_t>(0x51000));
+        scriptRegister(mod, [] { for (;;) { runsA++; scriptWait(0); } });
+        scriptRegisterAdditionalThread(mod, [] { for (;;) { runsB++; scriptWait(0); } });
+        scriptRegisterAdditionalThread(mod, nullptr);
+        runScripts();
+        runScripts();
+        const bool both = runsA == 2 && runsB == 2 && g_scripts.size() == 2;
+        scriptUnregister(mod);
+        runScripts();
+        expect(both && runsA == 2 && runsB == 2 && g_scripts.empty(),
+               "scriptRegisterAdditionalThread: two scripts of one module both run; scriptUnregister ends both");
+    }
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-reloadtest-mods";
