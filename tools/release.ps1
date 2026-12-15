@@ -89,6 +89,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
         Run build\Release\dirtytest.exe
         Run build\Release\oldhost.exe
+        Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
