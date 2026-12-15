@@ -12,13 +12,12 @@ ViceHook is a script hook for GTA VI, like Script Hook V is for GTA V. It loads 
 game, and it comes with ViceMenu, which is a mod menu.
 
 It's for offline story mode on the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp `1794606036`)
-running on a PC under an Xbox compatibility layer. That's VIctory, darner, larp and their forks. Nothing in it touches
-online play.
+running on a PC under an Xbox compatibility layer. Nothing in it touches online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
-it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check the copies that get posted anywhere else, or the menus built on ViceHook, so problems with
-those need to go to whoever published them.
+it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check the copies that get
+posted anywhere else, or the menus built on ViceHook, so problems with those need to go to whoever published them.
 
 ## Install
 
@@ -228,6 +227,8 @@ longer version of this on my blog:
 
 ## Also for GTA VI
 
+- [GTA 6 modding tools](https://projects.ethanaldrich.net/gta6-modding/) says which tool does what, and has an
+  install guide for each layer.
 - [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives: list, extract,
   search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
 - The [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/) edits GTA VI story saves in your
