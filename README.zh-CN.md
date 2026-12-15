@@ -36,7 +36,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 **仅限离线故事模式；这里没有任何东西会触及在线游戏。**
 
 **官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像
-[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。
+[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件（见[校验下载的文件](#校验下载的文件)）。
 其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看
 [Shipping ViceHook with your mod](docs/SHIPPING.md)（英文；摘要见下文“开发者部分”）。
 
@@ -123,6 +123,19 @@ VODKA 与 larp 一样加载模组（`ViceHook.dll` 旁边的 `.asi` 文件留给
 
 在 darner 下，**Gamepad** 输入模式的 Sony 回退和 **DualSense (Native)** 直接读取手柄，而不是通过 XInput：
 ViceMenu 的手柄按键及其输入屏蔽在那里看不到这个手柄。键盘可用。darner 用 F1 打开它自己的设置菜单。
+
+### 校验下载的文件
+
+每个发布 zip 旁边都有 `.sha256`：在 PowerShell 中运行 `Get-FileHash ViceHook-X.Y.Z-windows-x64.zip`（或
+`certutil -hashfile <zip> SHA256`），输出的哈希必须相同。发布页面还给出 `bin\ViceHook.dll` 和 `bin\ViceMenu.asi`
+的 SHA-256。0.10.0 之后的版本由 GitHub Actions 从该版本的标签构建，每个文件都有证明（attestation）：用
+[GitHub CLI](https://cli.github.com/) 运行
+
+```
+gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
+```
+
+即可确认该文件由本仓库的发布工作流构建。单独的 `ViceHook.dll` 和 `ViceMenu.asi`（例如其他模组附带的）也可以这样校验。
 
 ## ViceMenu
 
@@ -474,7 +487,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `getGameBuildName`、`gameStoryKnown`（游戏版本的名称，例如 `Xbox Series 1.0.2.1`，ViceHook 不认识的版本为空；以及
   ViceHook 是否认识该版本的剧情程序，即 flow 命令和剧情现金，自 0.9.1 起），以及 `pluginsReload`（像 Insert 一样重载所有插件）、`getPluginCount`、`getPluginInfo`（上次加载的 `.asi` 文件及加载失败的原因，自 0.9.0 起），以及
   `getHookBuild`（本构建的版本和提交，例如 `0.9.1 release 1a2b3c4`：`release` 表示由 `tools/release.ps1` 构建，其他构建为
-  `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
+  `dev`；能证明文件是官方的只有发布页上的 SHA-256 或文件的证明（见[校验下载的文件](#校验下载的文件)），自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
   `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
   `pluginsReload`）、`setPerfLog`（每 10 秒把游戏线程的耗时写入 `ViceHook.log`）和 `gameInView`（游戏在前台时，或另一程序在前台但游戏画面未被遮挡时为
   TRUE），均自 0.9.1 起。自 0.10.0 起（较旧的版本请用 `GetProcAddress` 查找）新增：`mapMarkerAdd`、`mapMarkerAddForEntity`、`mapMarkerMove`、`mapMarkerRemove`、`mapMarkerName`（插件自己的地图标记，可用游戏已有的文本标签作名称，放在某个位置或跟随某个实体；`style` 决定外观，如 `VH_MARKER_FRIENDLY` 是蓝点；重新加载插件时会移除）、`getTextWidth`（`drawText` 画出的文字宽度）、
@@ -530,8 +543,11 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `tools/langcheck.py`，用 `build\Release\lua.exe tools/test.lua` 运行的 `template-lua/` 和 `examples/garage/`
   自己的测试，以及 `tests\installtest.ps1`：像 `install.bat` 那样用 Windows PowerShell 5.1 在虚构的 mods 文件夹上运行
   安装程序，并用替身代替其他项目的 `ViceHook.dll`），CI 在每次推送时运行它们，并构建 `template/`。
-  `pwsh tools/release.ps1 X.Y.Z` 构建、测试并打包发布版本，每次都会检查仓库根目录中每个较旧的发布 zip 的两个 `bin`
-  文件的 SHA-256 都在 `installer/install.ps1` 的表中，并检查两个模板与 SDK 和 Garage 的副本一致；`-Publish` 还会把
+  发布版本由发布工作流（`.github/workflows/release.yml`）从标签 `vX.Y.Z` 构建：它运行 `tools/release.ps1 X.Y.Z`
+  构建、测试并打包，为每个文件生成证明，并创建草稿发布；在电脑上运行 `pwsh tools/release.ps1 X.Y.Z` 是同样的演练，其文件
+  从不发布。每次运行都会检查每个已发布版本的两个 `bin` 文件都在 `installer/install.ps1` 的表中（自 0.9.1 起按发布页上的
+  SHA-256），并检查两个模板与 SDK 和 Garage 的副本一致。`-Publish` 推送标签，等待工作流，下载草稿的文件并检查每个文件的
+  证明和 `.sha256`；这些文件在游戏中测试过后，`-Finish` 发布草稿，把两个 SHA-256 加入 main 上的 `installer/install.ps1`，并把
   `template/` 和 `template-lua/` 推送到它们的模板仓库
   [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) 和
   [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)（每个版本一次提交）。模板的原件在

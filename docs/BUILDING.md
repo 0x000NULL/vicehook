@@ -44,10 +44,14 @@ None of these need the game.
 CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request, and
 builds `template/`.
 
-`pwsh tools/release.ps1 X.Y.Z` builds, tests and packs a release. Every run also:
+Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow runs
+`tools/release.ps1 X.Y.Z`, which builds, tests and packs the release. Then it attests every file and makes a draft
+release. On a PC, `pwsh tools/release.ps1 X.Y.Z` does the same build as a dry run, and its files are never shipped.
 
-- checks that every older release zip in the repository's root has the SHA-256 of its two `bin` files in the table
-  in `installer/install.ps1`
+Every run also:
+
+- checks that the table in `installer/install.ps1` has the two `bin` files of every published release (the SHA-256
+  on its release page, since 0.9.1)
 - checks that the templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`;
   `template/SDK/LICENSE-nativedb` and `data/LICENSE-nativedb`; `natives.lua` and `fake-game.lua` in `template-lua/`
   and `examples/garage/`)
@@ -55,8 +59,10 @@ builds `template/`.
 - builds `template/`
 - runs the Lua template's and Garage's tests
 
-`-Publish` also tags it, makes the GitHub release and pushes each template to its template repo as one commit, "From
-ViceHook X.Y.Z" (the repos are made on first use). The originals live here, so change the templates in ViceHook and
+`-Publish` pushes the tag, waits for the workflow, downloads the draft's files and checks each one's attestation and
+`.sha256`. Those files then get tested in game. After that, `-Finish` publishes the draft, adds the two SHA-256 to
+`installer/install.ps1` on main and pushes each template to its template repo as one commit, "From ViceHook X.Y.Z"
+(the repos are made on first use). The originals live here, so change the templates in ViceHook and
 never in their repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators

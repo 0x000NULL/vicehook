@@ -30,6 +30,9 @@ gets checked in game with ViceMenu's self-test. An empty `ViceMenu.selftest` fil
 PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicemenus-self-test)). Say in the pull request
 what you ran in game, and on which layer and build.
 
+Releases are built by GitHub Actions from the tag (`.github/workflows/release.yml`), and every file is attested.
+On a PC, `tools/release.ps1 X.Y.Z` is a dry run of the same build, and its files are never shipped.
+
 A build names the commit it was made from (`getHookBuild`, and the first line of `ViceHook.log`). The commit is
 taken when CMake configures, so configure again before a build you hand out.
 

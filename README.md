@@ -17,7 +17,7 @@ online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
-it. I don't make or check the copies that get posted anywhere else, or the menus built on ViceHook, so problems with
+it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check the copies that get posted anywhere else, or the menus built on ViceHook, so problems with
 those need to go to whoever published them.
 
 ## Install

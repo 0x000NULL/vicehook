@@ -67,6 +67,22 @@ Delete the two files. Leave `ViceHook.dll` if another mod in the folder still us
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.
 
+## Verify your download
+
+Every release zip has a `.sha256` file next to it. In PowerShell, `Get-FileHash ViceHook-X.Y.Z-windows-x64.zip` has to
+print the same hash (`certutil -hashfile <zip> SHA256` works too). The release page also lists the SHA-256 of
+`bin\ViceHook.dll` and `bin\ViceMenu.asi`.
+
+Releases after 0.10.0 are built by GitHub Actions from the release's tag, and every file is attested. With the
+[GitHub CLI](https://cli.github.com/) you can check that:
+
+```
+gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
+```
+
+It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll` or a
+`ViceMenu.asi` alone, which helps when another mod ships them.
+
 ## Other layers
 
 ViceHook works with every Xbox compatibility layer: VIctory and its forks, darner, and larp and its forks. You copy
