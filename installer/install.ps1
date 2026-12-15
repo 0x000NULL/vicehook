@@ -213,7 +213,7 @@ if ($Loader -or $RemoveLoader) {
     $from = if ($LoaderFrom) { $LoaderFrom } else { Join-Path $PSScriptRoot 'loader' }
     $ours = Read-Bytes (Join-Path $from 'xinput1_4.dll')
     if (-not (Test-Loader $ours)) {
-        Write-Host "No ViceHook loader in $from`: it is xinput1_4.dll in the release's ViceHook-loader-<version>-windows-x64.zip. Unzip that beside install.bat, or name its folder with -LoaderFrom."
+        Write-Host "No ViceHook loader in $from`: it is xinput1_4.dll in the release's ViceHook-loader-<version>-x64.zip. Unzip that beside install.bat, or name its folder with -LoaderFrom."
         exit 1
     }
     $state = 'added'

@@ -273,7 +273,7 @@ $r = New-Tree @{ 'Games\gimzzy\bin\larp.exe' = $dummy; 'Games\a\bin\larp.exe' = 
                  'Games\b\bin\larp.exe' = $dummy; 'Games\b\bin\xinput1_4.dll' = $dummy; 'Games\none\readme.txt' = $dummy }
 $g = "$r\Games\gimzzy\bin"
 Invoke-Install $r @('-Loader', $g)
-Assert-Run 'loader: none beside install.ps1, which release file has it' 1 "^No ViceHook loader in .*\\loader: it is xinput1_4\.dll in the release's ViceHook-loader-<version>-windows-x64\.zip\." `
+Assert-Run 'loader: none beside install.ps1, which release file has it' 1 "^No ViceHook loader in .*\\loader: it is xinput1_4\.dll in the release's ViceHook-loader-<version>-x64\.zip\." `
     (-not (Test-Path "$g\xinput1_4.dll"))
 Invoke-Install $r @('-Loader', "$r\Games\none", '-LoaderFrom', (Split-Path $ours))
 Assert-Run 'loader: a folder with no program' 1 '^No program \(\.exe\) in .*\\Games\\none: name the folder'
