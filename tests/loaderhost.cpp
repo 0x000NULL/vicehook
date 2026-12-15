@@ -80,6 +80,19 @@ int wmain(int argc, wchar_t** argv) {
     }
     expect(same, "XInputGetState through the loader returns what the system's returns, for pads 0 to 3");
 
+    // With no pad plugged in pads 0 to 3 give 1167 from the system DLL and from the loader's fallback alike, so they
+    // can't show that anything is passed on. A user index out of range does: the system gives 160 (bad arguments),
+    // the fallback 1167.
+    auto sysCaps = reinterpret_cast<DWORD(WINAPI*)(DWORD, DWORD, void*)>(GetProcAddress(sys, "XInputGetCapabilities"));
+    auto loaderCaps = reinterpret_cast<DWORD(WINAPI*)(DWORD, DWORD, void*)>(GetProcAddress(bound, "XInputGetCapabilities"));
+    DWORD a[4] = {}, b[4] = {}, c[16] = {};
+    const DWORD sysState = sysGet ? sysGet(4, a) : 0;
+    expect(sysState != ERROR_DEVICE_NOT_CONNECTED, "the system's XInputGetState tells pad 4 from a missing pad");
+    expect(sysGet && XInputGetState(4, b) == sysState, "XInputGetState through the loader gives the system's answer for pad 4");
+    const DWORD sysCapsOut = sysCaps ? sysCaps(4, 0, c) : 0;
+    expect(sysCapsOut != ERROR_DEVICE_NOT_CONNECTED && loaderCaps && loaderCaps(4, 0, c) == sysCapsOut,
+           "XInputGetCapabilities through the loader gives the system's answer for pad 4");
+
     // The system DLL's ordinals, checked against the system DLL itself, so a wrong table here fails too
     const struct { const char* name; WORD ordinal; } named[] = {
         {"XInputGetState", 2}, {"XInputSetState", 3}, {"XInputGetCapabilities", 4}, {"XInputEnable", 5},
