@@ -13,7 +13,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC
 include(FetchContent)
 FetchContent_Declare(minhook
   GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git
-  GIT_TAG v1.3.3)
+  GIT_TAG 9fbd087432700d73fc571118d6a9697a36443d88)  # v1.3.3, by commit: a tag can be moved, and releases are attested
 FetchContent_GetProperties(minhook)
 if(NOT minhook_POPULATED)
   FetchContent_Populate(minhook)  # v1.3.3 has no CMake build of its own
