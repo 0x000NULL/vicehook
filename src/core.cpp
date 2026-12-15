@@ -274,6 +274,7 @@ std::mutex g_scriptsLock;
 std::vector<Script*> g_scripts;
 std::vector<Script*> g_pending;  // registered, picked up at the next tick
 Script* g_current;
+void asScript(void (*fn)());  // below: ViceHook's own native calls outside any script
 void* g_tickFiber;
 DWORD g_tickThread;
 
@@ -663,7 +664,7 @@ void onTick() {
     const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
-    mapMarkersTick();
+    asScript(mapMarkersTick);
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -940,6 +941,15 @@ void callUnloadHandler(const UnloadHandler& h) {
 
 // Runs and forgets MODULE's unload handlers, on the tick thread with no script running. nativeCall takes them for a
 // script (a stand-in without a fiber, so scriptWait returns at once). No lock is held while they run.
+// ViceHook's own native calls on the tick thread outside any script (the map markers' follow and drop): callNative
+// takes them for a script, as for an unload handler.
+void asScript(void (*fn)()) {
+    Script standIn{g_self, nullptr};
+    g_current = &standIn;
+    fn();
+    g_current = nullptr;
+}
+
 void runUnloadHandlers(HMODULE module) {
     auto take = [&] {
         std::lock_guard<std::mutex> lock(g_unloadLock);
@@ -980,7 +990,7 @@ void reloadPlugins() {
     }
     watchersDrop();
     phoneAppsDrop();
-    mapMarkersDrop();
+    asScript(mapMarkersDrop);
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();

@@ -368,8 +368,11 @@ VH_API BOOL mapMarkerRemove(int id) {
 
 void mapMarkersTick() {  // a marker whose entity is gone stays at its last place, for its owner to remove
     Vector3 pos;
-    for (const Marker& m : g_markers)
-        if (m.on.valid() && entityAt(m.on, &pos)) markerTo(m.id, pos);
+    for (Marker& m : g_markers) {
+        if (!m.on.valid()) continue;
+        if (entityAt(m.on, &pos)) markerTo(m.id, pos);
+        else m.on = Entity{};  // gone: not asked again, and a handle the game reuses is not followed
+    }
 }
 
 void mapMarkersDrop() {
