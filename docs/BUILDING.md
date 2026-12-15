@@ -101,3 +101,4 @@ A word in the file runs only part of it:
 - `model`: only Change model, and what dying as the other model does
 - `phone`: only a tile of `phoneAppAdd` on the phone, which it opens itself
 - `marker`: only the map markers of `mapMarkerAdd`, which stay for 20 s so you can look at them
+- `draw`: only the drawing calls added in 0.11.0, each drawn for 2 s
