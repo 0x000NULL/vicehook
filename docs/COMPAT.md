@@ -1,10 +1,11 @@
 # Compatibility
 
 ViceHook works with every Xbox compatibility layer that runs GTA VI's Xbox Series build 1.0.2.1
-(`game_scarlett_master.exe`, PE timestamp 1794606036) on a PC: VIctory and its forks (VIctory-NVIDIA, foxhound),
-darner, and larp and its forks (LarpCity, VODKA, GIMZZY's, Nerr). It finds the game by the game's own PDB name,
-whatever the layer calls the module, and `ViceHook.log` says what it found. vicerpf's mod loader (`vicerpf_mods.dll`)
-works under the same layers. A later build (an Xbox update or a PC release): [NEW-BUILD.md](NEW-BUILD.md).
+(`game_scarlett_master.exe`, PE timestamp 1794606036) on a PC. That's VIctory and its forks (VIctory-NVIDIA,
+foxhound), darner, and larp and its forks (LarpCity, VODKA, GIMZZY's, Nerr). It finds the game by the game's own PDB
+name, no matter what the layer calls the module, and `ViceHook.log` says what it found. vicerpf's mod loader
+(`vicerpf_mods.dll`) works under the same layers. For a later build (an Xbox update or a PC release), see
+[NEW-BUILD.md](NEW-BUILD.md).
 
 ## Runs
 
@@ -16,9 +17,9 @@ works under the same layers. A later build (an Xbox update or a PC release): [NE
 | 2026-12-13 | larp (LarpCity) 3384f9f, built from its source | 0.9.1 (release build a9b78a4, before toasts waited until they could be seen) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213-0.9.1.txt](compat/larp-20261213-0.9.1.txt) |
 | 2026-12-13 | VODKA 1891845, built from [its source](https://github.com/skuza-oss/vodka) | 0.9.1 (release build a9b78a4) | two runs: every check that ran passed (55, then 54) and the rebuilt `common.rpf` opened, but VODKA lost the GPU device (device removed) at a different step each time, before the self-test's last line | [compat/vodka-20261213.txt](compat/vodka-20261213.txt) |
 | 2026-12-13 | larp (LarpCity) 3384f9f, built from its source | v0.9.1 branch (an early build, which still reported 0.9.0) | self-test 55 PASS, 0 FAIL; vicerpf: the rebuilt `common.rpf` opened and the game went on to the world | [compat/larp-20261213.txt](compat/larp-20261213.txt) |
-| 2026-12-12 | VIctory-NVIDIA, larp | 0.9.0 | full self-test, every check PASS but the known ones | README, Building |
-| 2026-12-11 | VODKA v0.5.5 (8c65543) | 0.6.0 | self-test passed in full, waypoint teleport included | README, Other layers |
-| 2026-12-10 and 11 | VIctory-NVIDIA, larp dd35cab | 0.6.0 to 0.8.0 | self-test passed in full (0.8.0 under larp: all but the cash cheat) | README, Building |
+| 2026-12-12 | VIctory-NVIDIA, larp | 0.9.0 | full self-test, every check PASS but the known ones | [TEST-LOG.md](TEST-LOG.md) |
+| 2026-12-11 | VODKA v0.5.5 (8c65543) | 0.6.0 | self-test passed in full, waypoint teleport included | [INSTALL.md](INSTALL.md#other-layers) |
+| 2026-12-10 and 11 | VIctory-NVIDIA, larp dd35cab | 0.6.0 to 0.8.0 | self-test passed in full (0.8.0 under larp: all but the cash cheat) | [TEST-LOG.md](TEST-LOG.md) |
 
 ## How the 2026-12-13 runs were made
 

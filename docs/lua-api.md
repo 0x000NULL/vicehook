@@ -1,31 +1,33 @@
 # ViceMenu Lua API
 
-ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` beside `ViceMenu.asi`, with a
+ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
-[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) (its README has the steps), or copy `template-lua/` from ViceHook's repo. For a complete mod, see `examples/garage/` in
+[vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template) (its README has the steps), or copy
+`template-lua/` from ViceHook's repo. For a complete mod, look at `examples/garage/` in
 [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
-- **Lua:** Lua 5.4.7, built into ViceMenu.asi. There is nothing else to install.
-  - Lua 5.4 rather than LuaJIT: model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT
-    numbers are doubles, which cannot hold every 64-bit key.
-  - Lua 5.4 also builds from its C source with the project's own compiler, and speed is not what a menu mod needs.
-- **When mods load:**
-  - At start, ViceMenu loads every `scripts\<mod>\main.lua`, in folder-name order.
-  - **ViceMenu > Lua mods > Reload Lua mods** closes every mod and loads them all again, with no game restart. Its
-    hotkey is set like any other: the hotkey key on the item.
-- **What a mod is given:**
-  - Each mod runs in its own Lua state.
-  - `main.lua` runs once, at load. It sets up pages, hotkeys and frame functions, and those run later.
-- **Errors:** an error turns off that mod alone.
-  - Its pages leave the menu, and its hotkeys and frame functions stop.
-  - `ViceHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback. The player
-    sees the first line.
-  - **ViceMenu > Lua mods** shows the mod as off, with the reason.
-- **Limits:**
-  - Each call into a mod may run 50 million Lua instructions. Past that it is stopped as an endless loop, and the mod is
-    turned off.
-  - A mod may use 64 MB of memory.
-  - A mod may have 100 pages, and a page 2,000 items.
+The Lua is 5.4.7 and it's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over
+LuaJIT because model keys and entity references are 64-bit and Lua 5.4 has 64-bit integers. LuaJIT numbers are
+doubles, and a double can't hold every 64-bit key. Lua 5.4 also builds from its C source with the project's own
+compiler, and a menu mod doesn't need the speed.
+
+When the game starts, ViceMenu loads every `scripts\<mod>\main.lua` in folder-name order. ViceMenu > Lua mods >
+Reload Lua mods closes every mod and loads them all again without restarting the game. You give it a hotkey the same
+way as any other item, with the hotkey key.
+
+Each mod runs in its own Lua state. `main.lua` runs once, when the mod loads. It sets up pages, hotkeys and frame
+functions, and those run later.
+
+An error only turns off the mod that had it. Its pages leave the menu, and its hotkeys and frame functions stop.
+`ViceHook.log` gets the message with its file and line (`garage/main.lua:12: ...`) and a traceback, and the player
+sees the first line. ViceMenu > Lua mods shows the mod as off, with the reason.
+
+The limits:
+
+- Each call into a mod can run 50 million Lua instructions. Past that it's stopped as an endless loop, and the mod is
+  turned off.
+- A mod can use 64 MB of memory.
+- A mod can have 100 pages, and a page can have 2,000 items.
 
 ## The sandbox
 

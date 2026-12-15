@@ -1,31 +1,14 @@
 # ViceHook：GTA VI 脚本钩子、.asi 加载器和修改器（中文说明）
 
-<p align="center">
-  <img src="assets/social-preview.png" alt="ViceHook：GTA VI 故事模式的脚本钩子和 .asi 加载器，附带完整的作弊菜单" width="760">
-</p>
+![ViceHook：GTA VI 故事模式的脚本钩子和 .asi 加载器，附带完整的作弊菜单](assets/social-preview.png)
 
-<p align="center">
-  <b>GTA VI 的 Script Hook V：</b>插件、Lua 模组和完整的模组菜单 ViceMenu，用于离线故事模式；<br>
-  运行于 Xbox Series 版，支持所有 PC 兼容层。
-</p>
+[![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
+[![Build](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml/badge.svg)](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml)
 
-<p align="center">
-  <a href="https://github.com/0x000NULL/vicehook/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a"></a>
-  <a href="https://github.com/0x000NULL/vicehook/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6"></a>
-  <a href="https://github.com/0x000NULL/vicehook/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/0x000NULL/vicehook?color=f5c542"></a>
-  <a href="https://github.com/0x000NULL/vicehook/actions/workflows/build.yml"><img alt="Build" src="https://github.com/0x000NULL/vicehook/actions/workflows/build.yml/badge.svg"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-30363d"></a>
-</p>
+[English](README.md)
 
-<p align="center">
-  <a href="https://github.com/0x000NULL/vicehook/releases/latest"><b>下载</b></a> ·
-  <a href="#安装">安装</a> ·
-  <a href="#vicemenu">ViceMenu</a> ·
-  <a href="#lua-模组">Lua 模组</a> ·
-  <a href="#开发者部分摘要">编写插件</a> ·
-  <a href="docs/COMPAT.md">兼容性</a> ·
-  <a href="README.md">English</a>
-</p>
+GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu，用于离线故事模式；运行于 Xbox Series 版，支持所有 PC 兼容层。
 
 > 本文是 [英文 README](README.md) 的中文翻译（机器翻译，欢迎母语者指正），内容以英文版为准。如两者不一致，请以英文版为准。
 
@@ -48,16 +31,14 @@
   可从 [插件模板](https://github.com/0x000NULL/vicehook-plugin-template) 或 [Lua 模板](https://github.com/0x000NULL/vicehook-lua-template) 开始。
 - **面向研究者：**游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
 
-> [!NOTE]
-> 目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于所有 Xbox 兼容层之下
-> （[docs/COMPAT.md](docs/COMPAT.md)）；之后的版本见 [docs/NEW-BUILD.md](docs/NEW-BUILD.md)。
-> **仅限离线故事模式；这里没有任何东西会触及在线游戏。**
+目标：Xbox Series 版 v1.0.2.1（`game_scarlett_master.exe`，PE 时间戳 `1794606036`），运行于所有 Xbox 兼容层之下
+（[docs/COMPAT.md](docs/COMPAT.md)）；之后的版本见 [docs/NEW-BUILD.md](docs/NEW-BUILD.md)。
+**仅限离线故事模式；这里没有任何东西会触及在线游戏。**
 
-> [!IMPORTANT]
-> **官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像
-> [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。
-> 其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看
-> [Shipping ViceHook with your mod](README.md#shipping-vicehook-with-your-mod)（英文；摘要见下文“开发者部分”）。
+**官方下载**只有本仓库的 [Releases](https://github.com/0x000NULL/vicehook/releases) 和镜像
+[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)，每个 zip 都附有 `.sha256` 校验文件。
+其他地方转发的副本，以及基于 ViceHook 制作的菜单，都不是本项目制作或检查的：遇到问题请联系其发布者。模组作者请看
+[Shipping ViceHook with your mod](docs/SHIPPING.md)（英文；摘要见下文“开发者部分”）。
 
 ## 链接
 
@@ -431,7 +412,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 `flow only knows build 1.0.2.1` 并且什么都不做）。它可以列出流程节点（`flow active`、`flow finished`），像任务结束
 那样给任务内容一个结果（`flow pass`），提前“武装”会自动开始的任务、让它们在出现的那一帧就被通过（`flow arm`），
 以及运行游戏自己的流程跳转（`flow jump`）。每个命令会拒绝什么、在什么条件下安全使用，以及 2026-12-02 和
-2026-12-10 的游戏内测试结果，请看英文版的 [Native console](README.md#native-console) 一节。跳过故事请使用
+2026-12-10 的游戏内测试结果，请看英文版的 [Native console](docs/CONSOLE.md) 一节。跳过故事请使用
 [存档编辑器](https://projects.ethanaldrich.net/gta6-save-editor/) 的离线跳过，它会保留 `flow jump` 会丢失的记录。
 
 用于脚本化测试时，把控制台命令写进 `ViceHook.dll` 旁边的 `ViceConsole.run`：每次文件改变时它们都会运行，即使控制台
@@ -465,14 +446,14 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 
 以下几节面向插件作者和研究者，这里只做摘要，详细内容请看英文版：
 
-- [Native call tracer](README.md#native-call-tracer)：在控制台中用 `trace NAME`、`trace count 10`、`trace find V1 V2 ...`
+- [Native call tracer](docs/CONSOLE.md#native-call-tracer)：在控制台中用 `trace NAME`、`trace count 10`、`trace find V1 V2 ...`
   把游戏脚本自身的原生函数调用（含参数和结果）记录到 `ViceTrace.log`，`untrace` 停止。这是弄清一个未命名原生函数
   作用的最快方法。
-- [Hot reload](README.md#hot-reload)：**Insert**（除非 [`ViceHook.ini`](#vicehookini) 改了它）或控制台中的 `reload` 卸载并重新加载所有插件。插件从
+- [Hot reload](docs/PLUGINS.md#hot-reload)：**Insert**（除非 [`ViceHook.ini`](#vicehookini) 改了它）或控制台中的 `reload` 卸载并重新加载所有插件。插件从
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。插件也可以用
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
-- [Writing plugins](README.md#writing-plugins)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
+- [Writing plugins](docs/PLUGINS.md)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库
   [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template)）：一个 CMake 项目，用它自带的 SDK
@@ -501,10 +482,10 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `ITEM_FOCUSED` 中报告其 id，但不会显示名称，选中后也不会打开任何东西：名称和图标背后的界面需要一个 UI 模组，
   由 vicerpf 的模组加载器加载布局文件；[examples/phone-app/](examples/phone-app/) 是完整的例子：插件加图标，
   脚本用你自己的游戏文件生成 UI 模组）。该节还说明了
-  [GTA VI 脚本虚拟机与 GTA V 的不同](README.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
+  [GTA VI 脚本虚拟机与 GTA V 的不同](docs/PLUGINS.md#how-the-gta-vi-script-vm-differs-from-gta-v)：原生函数没有名称哈希，
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
-- [Shipping ViceHook with your mod](README.md#shipping-vicehook-with-your-mod)：ViceHook 是 MIT 许可，模组可以附带它。
+- [Shipping ViceHook with your mod](docs/SHIPPING.md)：ViceHook 是 MIT 许可，模组可以附带它。
   一个 mods 文件夹里只有一个 `ViceHook.dll`，供其中所有插件使用，所以附带的方式决定了别的模组能否继续运行。Lua 模组
   不需要这些：只发布自己的 `scripts\<mod>\` 文件夹。最好不附带：写明需要哪个 ViceHook（例如“ViceHook 0.9.0 或更新”），
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`
@@ -531,7 +512,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   该插件未加载。不要用
   `getHookVersion()` 判断有哪些函数；用了 `natives.h` 就附上模板的 `NOTICE.md`（GTA VI NativeDB，CC BY 4.0）。在
   GitHub 上给仓库加上 `vicehook` 主题，就会列在 [github.com/topics/vicehook](https://github.com/topics/vicehook)。
-- [Building](README.md#building)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
+- [Building](docs/BUILDING.md)：Visual Studio 2022（MSVC，x64）、CMake 3.21+ 和 Python 3（自 0.9.0 起：默认构建的
   CMake 目标 `nativedb_page` 用 `tools/nativedb_page.py` 写出 `build/natives.html`，即上面的原生函数页面），以及无需
   游戏的离线测试（`selftest.exe`、`reloadtest.exe`、`overlaytest.exe`、`dirtytest.exe`（覆盖层只重绘变化部分的逻辑）、`settingstest.exe`、`luatest.exe`、
   `oldhost.exe`（在 ViceHook 0.2.0 的替身下，ViceMenu 只显示提示而不显示菜单；在不是 ViceHook 的 DLL 下拒绝加载）、

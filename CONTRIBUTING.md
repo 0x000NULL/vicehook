@@ -1,6 +1,6 @@
 # Contributing to ViceHook
 
-Thanks for helping. Pull requests and issues are welcome; these notes save a round of review.
+Pull requests and issues are welcome. Going through these notes first usually saves a round of review.
 
 ## Building and testing
 
@@ -24,12 +24,13 @@ cd examples\garage && ..\..\build\Release\lua.exe tools/test.lua && cd ..\..   #
 python tools/langcheck.py                                         # the zh-CN table covers every menu text
 ```
 
-CI runs the same on every push and pull request (it builds `template/` too). Anything that needs the game is checked in game with ViceMenu's
-self-test: an empty `ViceMenu.selftest` file beside `ViceMenu.asi` makes it log PASS/FAIL lines to `ViceHook.log`.
-Say in the pull request what you ran in game, on which layer and build.
+CI runs the same things on every push and pull request, and it builds `template/` too. Anything that needs the game
+gets checked in game with ViceMenu's self-test. An empty `ViceMenu.selftest` file next to `ViceMenu.asi` makes it log
+PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicemenus-self-test)). Say in the pull request
+what you ran in game, and on which layer and build.
 
-A build names the commit it was made from (`getHookBuild`, the first line of `ViceHook.log`), taken when CMake
-configures: configure again before a build you hand out.
+A build names the commit it was made from (`getHookBuild`, and the first line of `ViceHook.log`). The commit is
+taken when CMake configures, so configure again before a build you hand out.
 
 The installer (`installer/install.ps1`, in the zip with `install.bat`) must run on Windows PowerShell 5.1 as Windows
 ships it, and stay ASCII: 5.1 reads a script without a BOM in the ANSI code page. `tests\installtest.ps1` runs it, as
@@ -62,31 +63,32 @@ checks that every `VH_API` export in `main.h` is in that `.lib`.
 
 ## Pull requests
 
-- **One topic per pull request.** A layer's support, an input change and an overlay change are three pull requests,
-  even when they came from one session: each is reviewed and reverted on its own.
-- **A new layer** gets a row in the README's "Other layers" table (mods folder, tested or not).
-- **New exports** in `sdk/inc/main.h` say which thread they may be called from (most are script thread only) and
+- One topic per pull request. A layer's support, an input change and an overlay change are three pull requests,
+  even if you wrote them together, so each one can be reviewed and reverted on its own.
+- A new layer gets a row in the "Other layers" table in [docs/INSTALL.md](docs/INSTALL.md#other-layers) (mods
+  folder, tested or not).
+- New exports in `sdk/inc/main.h` say which thread they may be called from (most are script thread only) and
   since which version, so plugins for older builds can look them up with `GetProcAddress`.
-- **No calls from the script thread that can wait** on a lock the layer holds (SDL's joystick lock, for one): the
+- No calls from the script thread that can wait on a lock the layer holds (SDL's joystick lock, for one): the
   game's watchdog ends the game when its frame waits on the script thread.
-- **Menu texts** go through `tr()` / `notifyf()` as whole sentences (not pieces glued together), with an entry in
+- Menu texts go through `tr()` / `notifyf()` as whole sentences (not pieces glued together), with an entry in
   `menu/lang_zh.h`; `tools/langcheck.py` checks it. Log lines stay English.
-- **Hotkeys name an item by its English label** (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
+- Hotkeys name an item by its English label (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
   it; items whose page is built again with other items (the garage, missions on offer) get no id.
-- **No fixed addresses.** An engine function or global that isn't a native goes in the table in `src/patterns.cpp`:
+- No fixed addresses. An engine function or global that isn't a native goes in the table in `src/patterns.cpp`:
   a byte pattern (`?` for call targets and rip displacements) with a comment naming what it finds, the build it
   was taken from and its address there. Add a check to `tests/selftest.cpp` that it matches exactly once in that
   exe, at that address, and have the features that use it ask `patternNeed()` first, so they turn off when it isn't found.
   Make TLS loads (`mov reg, gs:[0x58]`, 9 bytes) wildcards: VIctory rewrites them in memory as a call to its thunk, so a
   pattern that spans one matches the exe on disk but not the running game (0.7's `script_call`, fixed in 0.8.0).
-- **Angles are radians** in the rotation and heading natives (`SET_ENTITY_ROTATION` 45 read back 1.02). Show degrees and
+- Angles are radians in the rotation and heading natives (`SET_ENTITY_ROTATION` 45 read back 1.02). Show degrees and
   convert at the call.
-- **Logic that needs no game goes in `menu/settings.h`** (or `menu/places.h`: saved positions, prop sets, typed names)
+- Logic that needs no game goes in `menu/settings.h` (or `menu/places.h`: saved positions, prop sets, typed names)
   with a check in `tests/settingstest.cpp` (keys, routing, hotkeys, the ini, the file formats); what needs the game gets
   a step in ViceMenu's self-test.
-- **Pages are never rebuilt inside an item's own callback**: set a flag and rebuild at the start of the next input
+- Pages are never rebuilt inside an item's own callback: set a flag and rebuild at the start of the next input
   pass (`refreshPages()` in `menu/menu.cpp`).
-- **The Lua API** (`menu/luahost.cpp`) has no game in it: what it needs from the game goes through `lh::Game`
+- The Lua API (`menu/luahost.cpp`) has no game in it: what it needs from the game goes through `lh::Game`
   (ViceMenu's `MenuGame`, the stand-in in `tests/luatest.cpp`). A new `vh.` function gets:
   - a line in `docs/lua-api.md`;
   - a stub with the same checks in `template-lua/tools/fake-game.lua`, copied to `examples/garage/tools/`;

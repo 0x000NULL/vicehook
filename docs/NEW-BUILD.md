@@ -1,10 +1,11 @@
 # A new game build: an Xbox update or a PC release
 
 ViceHook knows one build, Xbox Series 1.0.2.1 (PE timestamp 1794606036), which runs under the layers in
-[COMPAT.md](COMPAT.md). A new build may run with no change at all: natives bind by the id each handler holds, engine
-functions are found by byte pattern, and whatever is not found turns itself off and says so in `ViceHook.log`. This
-is the order to check things in, and what to change. Nothing here has been tried on a PC build, since none exists
-yet: the PC parts below are what the code is ready for, not what has been seen.
+[COMPAT.md](COMPAT.md). A new build might run with no changes at all. Natives bind by the id each handler has,
+engine functions are found by byte pattern, and anything that isn't found turns itself off and says so in
+`ViceHook.log`. This is the order to check things in, and what to change. None of it has been tried on a PC build,
+because there isn't one yet. The PC parts below are what the code is ready for, and none of that has been seen
+running.
 
 ## 1. Does ViceHook find the game?
 
