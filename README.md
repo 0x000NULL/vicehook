@@ -1,39 +1,74 @@
 # ViceHook: GTA VI script hook, .asi loader and trainer
 
-![ViceHook: script hook and .asi loader for GTA VI story mode under VIctory, with a full cheat menu](assets/social-preview.png)
+<p align="center">
+  <img src="assets/social-preview.png" alt="ViceHook: script hook and .asi loader for GTA VI story mode, with a full cheat menu" width="760">
+</p>
 
-[![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-30363d)](LICENSE)
+<p align="center">
+  <b>Script Hook V for GTA VI:</b> plugins, Lua mods and ViceMenu, a full mod menu, for offline story mode<br>
+  on the Xbox Series build, under every PC compatibility layer (VIctory, darner, larp and their forks).
+</p>
 
-**[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** · unzip it and run
-`install.bat` (or drop two files into `%LOCALAPPDATA%\victory\mods`) · press **F4** (or RB + d-pad right) in game.
+<p align="center">
+  <a href="https://github.com/0x000NULL/vicehook/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a"></a>
+  <a href="https://github.com/0x000NULL/vicehook/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6"></a>
+  <a href="https://github.com/0x000NULL/vicehook/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/0x000NULL/vicehook?color=f5c542"></a>
+  <a href="https://github.com/0x000NULL/vicehook/actions/workflows/build.yml"><img alt="Build" src="https://github.com/0x000NULL/vicehook/actions/workflows/build.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-30363d"></a>
+</p>
 
-Project page, changelog and a checksummed mirror of every release: **[projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)** · how the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) · all 6,829 natives, search by name or hash: [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+<p align="center">
+  <a href="https://github.com/0x000NULL/vicehook/releases/latest"><b>Download</b></a> ·
+  <a href="#install">Install</a> ·
+  <a href="#vicemenu">ViceMenu</a> ·
+  <a href="#lua-mods">Lua mods</a> ·
+  <a href="#writing-plugins">Write a plugin</a> ·
+  <a href="docs/COMPAT.md">Compatibility</a> ·
+  <a href="README.zh-CN.md">中文说明</a>
+</p>
 
-**Official downloads** come only from this repository's [Releases](https://github.com/0x000NULL/vicehook/releases) and the mirror at [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/), each zip with its `.sha256`. Copies posted anywhere else, and menus built on ViceHook, are not made or checked here: report their problems to whoever published them. Mod authors: [Shipping ViceHook with your mod](#shipping-vicehook-with-your-mod).
+## Quick start
 
-Mods and tools on GitHub tagged `vicehook`: **[github.com/topics/vicehook](https://github.com/topics/vicehook)** (their authors add the tag; nothing there is checked here, and some ship their own copy of `ViceHook.dll`) · built on the ViceHook SDK: **[Kerosene](https://github.com/ACDevkit/Kerosene)** ([kerosene.gg](https://kerosene.gg)), a GTA VI story-mode mod menu and trainer
+1. **[Download the latest release](https://github.com/0x000NULL/vicehook/releases/latest)** and unzip it.
+2. Run **`install.bat`** (or drop `ViceHook.dll` and `ViceMenu.asi` into `%LOCALAPPDATA%\victory\mods`).
+3. Start the game and press **F4** (or **RB + d-pad right**) to open ViceMenu.
 
-[中文说明](README.zh-CN.md)
+More in [Install](#install), including every layer's mods folder.
 
-**Also for GTA VI**, by the same author:
+## What's inside
 
-- [vicerpf](https://github.com/0x000NULL/vicerpf): an OpenIV-style tool for GTA VI's RPF9 archives: list, extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
-- [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/): edit GTA VI story saves in your browser, nothing to install.
-- [GTA VI natives](https://projects.ethanaldrich.net/vicehook/natives.html): all 6,829, search by name or hash.
-- Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+- **ViceMenu:** a full mod menu. Spawn any of 325 vehicles, about 13,500 props and 1,000 peds, give weapons, change
+  your player model, teleport to named places and saved positions, tune and paint cars, keep a garage, and give any
+  item a hotkey. Works with keyboard (numpad or not) and Xbox pad, in English and Chinese.
+- **Lua mods:** drop a folder into `scripts\`; ViceMenu runs it, sandboxed, with its own pages in the menu
+  ([docs/lua-api.md](docs/lua-api.md)). Garage, on the release page, is one.
+- **Plugins:** `.asi` files in C++, in the spirit of Script Hook V: register a script, loop with `WAIT`, call the
+  game's natives. Start from the [plugin template](https://github.com/0x000NULL/vicehook-plugin-template) or the
+  [Lua template](https://github.com/0x000NULL/vicehook-lua-template).
+- **For researchers:** an in-game native console, a tracer for the game's own native calls, and hot reload.
 
-A script hook, `.asi` plugin loader and trainer (mod menu) for GTA VI story mode running under
-any Xbox compatibility layer (VIctory, darner, larp and their forks: [docs/COMPAT.md](docs/COMPAT.md)), in the spirit of
-Script Hook V for GTA V. Plugins register a script, loop with `WAIT`, and call the game's
-natives. **ViceMenu**, a full cheat menu, ships with it and runs **Lua mods** (since 0.9.0; [docs/lua-api.md](docs/lua-api.md)).
-For plugin authors and researchers, it also has an in-game native console, a tracer for the game's own native calls,
-and hot reload.
+> [!NOTE]
+> Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp `1794606036`) under every Xbox
+> compatibility layer ([docs/COMPAT.md](docs/COMPAT.md)); for a later build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
+> **Offline story mode only; nothing here touches online play.**
 
-Target: the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
-`1794606036`) under every Xbox compatibility layer ([docs/COMPAT.md](docs/COMPAT.md)); for a later build, an Xbox update or a PC release,
-see [docs/NEW-BUILD.md](docs/NEW-BUILD.md). Offline story mode only; nothing here touches online play.
+> [!IMPORTANT]
+> **Official downloads** come only from this repository's [Releases](https://github.com/0x000NULL/vicehook/releases)
+> and the mirror at [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/), each zip with
+> its `.sha256`. Copies posted anywhere else, and menus built on ViceHook, are not made or checked here: report their
+> problems to whoever published them. Mod authors: [Shipping ViceHook with your mod](#shipping-vicehook-with-your-mod).
+
+## Links
+
+| | |
+|---|---|
+| Project page, changelog, checksummed mirror | [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/) |
+| All 6,829 natives, search by name or hash | [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) |
+| How the GTA VI script VM works | [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) |
+| Mods and tools tagged `vicehook` | [github.com/topics/vicehook](https://github.com/topics/vicehook) (not checked here; some ship their own `ViceHook.dll`) |
+| Built on the ViceHook SDK | [Kerosene](https://github.com/ACDevkit/Kerosene) ([kerosene.gg](https://kerosene.gg)), a story-mode mod menu and trainer |
+| Questions, ideas, show your mod | [Discussions](https://github.com/0x000NULL/vicehook/discussions) |
+| Want to help? | [good first issues](https://github.com/0x000NULL/vicehook/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) · [CONTRIBUTING.md](CONTRIBUTING.md) |
 
 ## Install
 
@@ -830,6 +865,16 @@ PASS/FAIL lines to `ViceHook.log`.
 Every native call is guarded: a fault is caught, logged once per native, and returns zeros. A native that faults
 3 plugin calls in a row is not called again until the game restarts (it returns zeros at once, and the log says
 so): each fault leaves the game mid-call, and hundreds of them end the game (issue #9). Console calls are exempt.
+
+## Also for GTA VI
+
+By the same author:
+
+- [vicerpf](https://github.com/0x000NULL/vicerpf): an OpenIV-style tool for GTA VI's RPF9 archives: list, extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
+- [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/): edit GTA VI story saves in your browser, nothing to install.
+- Formats, decoded: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html), [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)
+
+If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/stargazers) helps other players find it.
 
 ## Credits
 
