@@ -3368,11 +3368,40 @@ bool drawsCleanly(void (*fn)()) {
     }
 }
 
+// The 0.11.0 drawing calls, bound by name in selftestDraw. Imported, any one a ViceHook.dll lacks would turn the whole
+// menu off (DllMain), for a test a player never runs.
+namespace st {
+decltype(&::drawTextFont) drawTextFont;
+decltype(&::drawPoly) drawPoly;
+decltype(&::drawLine) drawLine;
+decltype(&::beginMask) beginMask;
+decltype(&::endMask) endMask;
+decltype(&::drawImageAdd) drawImageAdd;
+decltype(&::preloadTextures) preloadTextures;
+decltype(&::releaseTexture) releaseTexture;
+}  // namespace st
+
+template <class F>
+void bindDrawCall(HMODULE host, F*& fn, const char* name, std::string& missing) {
+    fn = host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+    if (!fn) missing += (missing.empty() ? "" : ", ") + std::string(name);
+}
+
 int g_stDrawTexture = -1;
 void selftestDraw() {
-    for (const char* name : {"drawTextFont", "drawPoly", "drawLine", "beginMask", "endMask", "drawImageAdd",
-                             "preloadTextures", "releaseTexture"})
-        if (lacks(name)) return check("draw: this ViceHook has the 0.11.0 drawing calls", false, name);
+    HMODULE host = nullptr;  // the ViceHook.dll ViceMenu bound to, as logLacks finds it
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    std::string missing;
+    bindDrawCall(host, st::drawTextFont, "drawTextFont", missing);
+    bindDrawCall(host, st::drawPoly, "drawPoly", missing);
+    bindDrawCall(host, st::drawLine, "drawLine", missing);
+    bindDrawCall(host, st::beginMask, "beginMask", missing);
+    bindDrawCall(host, st::endMask, "endMask", missing);
+    bindDrawCall(host, st::drawImageAdd, "drawImageAdd", missing);
+    bindDrawCall(host, st::preloadTextures, "preloadTextures", missing);
+    bindDrawCall(host, st::releaseTexture, "releaseTexture", missing);
+    if (!missing.empty()) return check("draw: this ViceHook has the 0.11.0 drawing calls", false, missing.c_str());
     // drawImageAdd's picture: an 8 x 8 white BMP beside ViceMenu.
     const std::wstring white = besideMe(L"ViceMenu-selftest.bmp");
     if (FILE* f = _wfopen(white.c_str(), L"wb")) {
@@ -3392,31 +3421,31 @@ void selftestDraw() {
     static const Step kSteps[] = {
         {"drawTextFont, fonts 0 to 5", [] {
              for (int f = 0; f < 6; f++)
-                 drawTextFont("ViceHook drawTextFont 0123", 0.30f, 0.20f + f * 0.06f, 0.04f, 0xFFFFFFFF, 0, f);
+                 st::drawTextFont("ViceHook drawTextFont 0123", 0.30f, 0.20f + f * 0.06f, 0.04f, 0xFFFFFFFF, 0, f);
          }},
         {"drawPoly, a blue star", [] {
              static const float star[] = {0.5f, 0.25f, 0.62f, 0.68f, 0.31f, 0.40f, 0.69f, 0.40f, 0.38f, 0.68f};
-             drawPoly(star, 5, 0x3E9AFFFF);
+             st::drawPoly(star, 5, 0x3E9AFFFF);
          }},
         {"drawLine, an orange X and a white hairline", [] {
-             drawLine(0.35f, 0.3f, 0.65f, 0.7f, 0.01f, 0xFF8000FF);
-             drawLine(0.65f, 0.3f, 0.35f, 0.7f, 0.01f, 0xFF8000FF);
-             drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF);
+             st::drawLine(0.35f, 0.3f, 0.65f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.65f, 0.3f, 0.35f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF);
          }},
         {"beginMask and endMask, a white panel fading in from the left", [] {
              static const uint8_t ramp[2] = {0, 255};
-             beginMask(ramp, 2, 1);
+             st::beginMask(ramp, 2, 1);
              drawRect(0.25f, 0.3f, 0.5f, 0.4f, 0xFFFFFFFF);
-             endMask();
+             st::endMask();
          }},
         {"drawImageAdd, a red glow on a dark panel", [] {
              drawRect(0.3f, 0.3f, 0.4f, 0.4f, 0x101418FF);
-             drawImageAdd(g_stDrawTexture, 0.35f, 0.35f, 0.3f, 0.3f, 0xFF2000C0);
+             st::drawImageAdd(g_stDrawTexture, 0.35f, 0.35f, 0.3f, 0.3f, 0xFF2000C0);
          }},
         {"preloadTextures and releaseTexture, the white picture", [] {
-             preloadTextures(&g_stDrawTexture, 1);
-             releaseTexture(g_stDrawTexture);
-             preloadTextures(&g_stDrawTexture, 1);
+             st::preloadTextures(&g_stDrawTexture, 1);
+             st::releaseTexture(g_stDrawTexture);
+             st::preloadTextures(&g_stDrawTexture, 1);
              drawImage(g_stDrawTexture, 0.45f, 0.4f, 0.1f, 0, 1.f);
          }},
     };
