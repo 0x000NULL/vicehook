@@ -447,7 +447,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `dev`；能证明文件是官方的只有发布页上的 SHA-256，自 0.9.1 起），以及与 Kerosene 的 ViceHook 构建同名的
   `getHookKey`、`setHookKey`（ViceHook 自己的两个按键，写入 `ViceHook.ini`）、`requestPluginReload`（同
   `pluginsReload`）、`setPerfLog`（每 10 秒把游戏线程的耗时写入 `ViceHook.log`）和 `gameInView`（游戏在前台时为
-  TRUE），均自 0.9.1 起。比 0.9.1 更新（请用 `GetProcAddress` 查找）的有：`getTextWidth`（`drawText` 画出的文字宽度）、
+  TRUE），均自 0.9.1 起。比 0.9.1 更新（请用 `GetProcAddress` 查找）的有：`mapMarkerAdd`、`mapMarkerAddForEntity`、`mapMarkerMove`、`mapMarkerRemove`（插件自己的地图标记，放在某个位置或跟随某个实体；`style` 决定外观，如 `VH_MARKER_FRIENDLY` 是蓝点；重新加载插件时会移除）、`getTextWidth`（`drawText` 画出的文字宽度）、
   `keyToText`（按键在当前修饰键下输入的文字）、`unloadHandlerRegister`（重载卸下插件前在脚本线程上运行的处理函数，可在其中
   把游戏恢复原样；其中不能等待，生成和 `giveWeapon` 会被拒绝）、`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`
   （以数值读取和停止 / 启动剧情流程）以及 `nativeWatch`（游戏脚本每次调用某个原生函数后调用插件的回调；回调可能同时在

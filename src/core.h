@@ -128,6 +128,8 @@ std::string traceFindStart(const std::vector<std::string>& values);  // log call
 std::string traceStop();
 std::string traceStatus();
 void watchersDrop();       // script thread, a reload: forgets every plugin's nativeWatch watcher
+void mapMarkersDrop();     // script thread, a reload: removes every marker of mapMarkerAdd and mapMarkerAddForEntity
+void mapMarkersTick();     // script thread: moves each marker of mapMarkerAddForEntity to its entity
 void traceTick();          // script thread: ends a count when its time is up
 
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,

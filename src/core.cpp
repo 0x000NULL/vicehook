@@ -663,6 +663,7 @@ void onTick() {
     const double t2 = perf ? perfMs() : 0;
     traceTick();
     flowTick();
+    mapMarkersTick();
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -979,6 +980,7 @@ void reloadPlugins() {
     }
     watchersDrop();
     phoneAppsDrop();
+    mapMarkersDrop();
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();

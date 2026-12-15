@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **For plugins: map markers.** `mapMarkerAdd(pos, style)` puts a marker of the plugin's own on the map and the
+  minimap, `mapMarkerAddForEntity(entity, style)` one that follows an entity (ViceHook moves it every frame),
+  `mapMarkerMove(id, pos)` moves one and `mapMarkerRemove(id)` takes it off; a plugin reload removes them all.
+  `style` picks the look: `VH_MARKER_WAYPOINT` (a pin), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a
+  pink dot) and `VH_MARKER_SAFEHOUSE` were seen drawn in game under VODKA (larp) on 2026-12-15. They use
+  `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id), as
+  [VISE](https://github.com/letilav0/VISE) 0.6.0 does; what was tried is in
+  [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md). ViceMenu's self-test has a
+  `marker` part for them. No colour and no name of the plugin's own yet.
 - Docs: [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md), what
   `TASK_GO_TO_COORD_ANY_MEANS`, `SET_BLOCKING_OF_NON_TEMPORARY_EVENTS`, `SET_ENTITY_COORDS` on a ped,
   `_BLIP_ADD_FOR_STYLE` and `SET_MISSION_FLAG` did in game under VODKA (larp) on 2026-12-13, from a plugin; the README

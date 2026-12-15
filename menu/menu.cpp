@@ -2691,7 +2691,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
 // then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
-// phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile.
+// phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
+// markers of mapMarkerAdd, which stay 20 s for the tester to look at.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3294,6 +3295,50 @@ void selftestPhone() {
     press("INPUT_GAME_MENU_CANCEL");  // put the phone away
 }
 
+// mapMarkerAdd in the game: three markers 60 m from the player and one on a spawned ped, read back with
+// GET_BLIP_COORDS (which gives 0, 0, 0 for a marker the game does not have). They stay 20 s, for a tester's eyes.
+void selftestMarker() {
+    char d[300];
+    if (lacks("mapMarkerAdd")) return check("marker: this ViceHook has mapMarkerAdd", false, "an older ViceHook.dll");
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    auto at = [&](float dx, float dy) { Vector3 v = p; v.x += dx, v.y += dy; return v; };
+    auto dist = [](Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); };
+    int north = mapMarkerAdd(at(60, 0), 0);
+    Vector3 got = HUD::GET_BLIP_COORDS(north);
+    snprintf(d, sizeof(d), "id %d, %.1f m from where it was put", north, dist(got, at(60, 0)));
+    check("marker: mapMarkerAdd gives an id, and the game has the marker there", north && dist(got, at(60, 0)) < 2, d);
+    BOOL moved = mapMarkerMove(north, at(0, 60));
+    got = HUD::GET_BLIP_COORDS(north);
+    snprintf(d, sizeof(d), "moved %d, %.1f m from the new place", moved, dist(got, at(0, 60)));
+    check("marker: mapMarkerMove moves it", moved && dist(got, at(0, 60)) < 2, d);
+    const SpawnModel* sm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Entity ped = sm ? spawnModel(SPAWN_PED, *sm) : Entity{};
+    int onPed = ped.valid() ? mapMarkerAddForEntity(ped, VH_MARKER_FRIENDLY) : 0;
+    WAIT(500);
+    got = HUD::GET_BLIP_COORDS(onPed);
+    const Vector3 pedAt = ped.valid() ? ENTITY::GET_ENTITY_COORDS(ped, FALSE) : Vector3{};
+    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
+    check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
+    int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
+    snprintf(d, sizeof(d), "selftest: marker: on the map for 20 s: 60 m north a pin (id %d), on the ped a blue dot (id %d), "
+             "60 m east a pink dot (id %d), 60 m west a house (id %d)", north, onPed, east, west);
+    logLine(d);
+    showNotification("Self-test: four markers are on the map for 20 s");
+    WAIT(20000);
+    int removed = 0, left = 0, made = 0;
+    for (int id : {north, onPed, east, west}) {
+        if (!id) continue;
+        made++;
+        removed += mapMarkerRemove(id) ? 1 : 0;
+        const Vector3 c = HUD::GET_BLIP_COORDS(id);
+        left += c.x != 0 || c.y != 0 || c.z != 0;
+    }
+    snprintf(d, sizeof(d), "%d made, %d removed, %d still in the game; a second remove said %d", made, removed, left,
+             mapMarkerRemove(north));
+    check("marker: mapMarkerRemove takes each off, and refuses an id it no longer has", made == 4 && removed == made && !left &&
+          !mapMarkerRemove(north), d);
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3366,6 +3411,11 @@ void selftest() {
     }
     if (selftestOnly("phone")) {
         selftestPhone();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("marker")) {
+        selftestMarker();
         selftestDone("(part)");
         return;
     }

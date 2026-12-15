@@ -6,7 +6,9 @@
 #include <windows.h>
 #include <intrin.h>
 
+#include <algorithm>
 #include <cstring>
+#include <vector>
 
 #include "core.h"
 #include "../sdk/inc/main.h"
@@ -269,4 +271,98 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
     vhLog("%s: gave 0x%08X", what, weaponKey);
     return TRUE;
+}
+
+// Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
+// (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where
+// _BLIP_ADD_FOR_STYLE and SET_BLIP_COORDS alone draw nothing (docs/research/peds-blips-mission-flag.md), and
+// REMOVE_BLIP takes a pointer to the id, which it zeroes. BLIP_ADD_FOR_ENTITY gave no marker for a spawned ped (in
+// game 2026-12-15), so a marker on an entity is one at a position that mapMarkersTick moves every frame.
+namespace {
+constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kSetBlipCoords = 0x1DC2B631B0098B0Aull,
+                   kRemoveBlip = 0xB8555AB50D3C3625ull, kDoesEntityExist = 0xD1F0E9882BD42914ull,
+                   kGetEntityCoords = 0x6C660BB25792A0F9ull;
+constexpr uint32_t kStyleWaypoint = VH_MARKER_WAYPOINT;
+struct Marker {
+    int id;
+    Entity on;  // valid: the marker follows this entity
+};
+std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
+
+auto markerFind(int id) {
+    return std::find_if(g_markers.begin(), g_markers.end(), [id](const Marker& m) { return m.id == id; });
+}
+
+bool markerTo(int id, Vector3 pos) {
+    uint64_t cells[3] = {static_cast<uint32_t>(id), 0, 0};
+    memcpy(&cells[1], &pos, 16);
+    nativeInit(kSetBlipCoords);
+    for (uint64_t c : cells) nativePush64(c);
+    return (nativeCall()[0] & 0xFF) != 0;
+}
+
+bool entityAt(Entity e, Vector3* out) {
+    nativeInit(kDoesEntityExist);
+    nativePush64(e.a), nativePush64(e.b);
+    if (!(nativeCall()[0] & 0xFF)) return false;
+    nativeInit(kGetEntityCoords);
+    nativePush64(e.a), nativePush64(e.b), nativePush64(0);
+    memcpy(out, nativeCall(), 16);
+    return true;
+}
+
+bool markerGone(int id) {  // the game zeroes the id when it removed the marker
+    uint64_t cell = static_cast<uint32_t>(id);
+    nativeInit(kRemoveBlip);
+    nativePush64(reinterpret_cast<uint64_t>(&cell));
+    nativeCall();
+    return static_cast<uint32_t>(cell) == 0;
+}
+
+int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
+    if (!style) style = kStyleWaypoint;
+    uint64_t cells[3] = {style, 0, 0};
+    memcpy(&cells[1], &pos, 16);
+    nativeInit(kBlipAddForCoords);
+    for (uint64_t c : cells) nativePush64(c);
+    const int id = static_cast<int>(nativeCall()[0]);
+    if (id) g_markers.push_back({id, on});
+    else vhLog("%s: the game made no marker for style 0x%08X", what, style);
+    return id;
+}
+}  // namespace
+
+VH_API int mapMarkerAdd(Vector3 pos, uint32_t style) { return markerAdd("mapMarkerAdd", pos, style, Entity{}); }
+
+VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style) {
+    Vector3 pos;
+    if (!entity.valid() || !entityAt(entity, &pos)) return 0;
+    return markerAdd("mapMarkerAddForEntity", pos, style, entity);
+}
+
+VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    it->on = Entity{};  // it stays where the caller puts it
+    return markerTo(id, pos) ? TRUE : FALSE;
+}
+
+VH_API BOOL mapMarkerRemove(int id) {
+    auto it = markerFind(id);
+    if (it == g_markers.end() || !markerGone(id)) return FALSE;  // one the game kept stays ours, for the reload
+    g_markers.erase(it);
+    return TRUE;
+}
+
+void mapMarkersTick() {  // a marker whose entity is gone stays at its last place, for its owner to remove
+    Vector3 pos;
+    for (const Marker& m : g_markers)
+        if (m.on.valid() && entityAt(m.on, &pos)) markerTo(m.id, pos);
+}
+
+void mapMarkersDrop() {
+    int kept = 0;
+    for (const Marker& m : g_markers) kept += !markerGone(m.id);
+    if (kept) vhLog("map markers: the game kept %d of %zu on the reload", kept, g_markers.size());
+    g_markers.clear();
 }
