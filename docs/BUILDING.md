@@ -32,6 +32,10 @@ None of these need the game.
 - `powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release` runs the installer the
   way `install.bat` does (Windows PowerShell 5.1) against made-up mods folders, with stand-ins for other projects'
   `ViceHook.dll`.
+- `build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll` runs the optional
+  loader (`xinput1_4.dll`) under a host that imports it: XInput is passed on, the ordinals are the system's, and
+  `ViceHook.dll` is loaded from `mods` when there is one and nothing is loaded when there is none. It also checks that
+  no `xinput1_4.dll` is in `build\Release`.
 - `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0. ViceMenu loads, logs what that DLL
   is missing, shows its notice in place of the menu, and leaves `ViceMenu.ini` alone. Under a DLL that isn't
   ViceHook, and with no `ViceHook.dll` at all, ViceMenu refuses to load and nothing crashes. Last, the `ViceHook.dll`
