@@ -229,8 +229,19 @@ if ($Finish) {
     if ((($assets.name | Sort-Object) -join ', ') -ne (($tested.Name | Sort-Object) -join ', ')) {
         throw "the draft's files are not the ones in ${draft}: run -Publish again and test those"
     }
+    $got = @{}
+    foreach ($a in $assets) { $got[$a.name] = $a.digest }
+    if ($assets | Where-Object { -not $_.digest }) {
+        # The API gave no digest for a file: hash a new download of the draft instead
+        $check = Join-Path ([IO.Path]::GetTempPath()) "vicehook-draft-v$Version"
+        if (Test-Path $check) { Remove-Item $check -Recurse -Force }
+        try {
+            Run gh release download "v$Version" -D $check
+            foreach ($f in Get-ChildItem $check -File) { $got[$f.Name] = "sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" }
+        } finally { if (Test-Path $check) { Remove-Item $check -Recurse -Force } }
+    }
     foreach ($f in $tested) {
-        if ("sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" -ne ($assets | Where-Object name -eq $f.Name).digest) {
+        if ("sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" -ne $got[$f.Name]) {
             throw "the draft's $($f.Name) is not the one in ${draft}: run -Publish again and test that"
         }
     }
@@ -241,7 +252,7 @@ if ($Finish) {
     $older = '**Older release.** The latest ViceHook is at https://github.com/0x000NULL/vicehook/releases/latest.'
     $encoding = [Console]::OutputEncoding
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false  # gh writes UTF-8; read in the code page, the page's non-ASCII text would come back changed
-    try { $body = (Run gh api "repos/0x000NULL/vicehook/releases/tags/$prev" | ConvertFrom-Json).body } finally { [Console]::OutputEncoding = $encoding }
+    try { $body = [string](Run gh api "repos/0x000NULL/vicehook/releases/tags/$prev" | ConvertFrom-Json).body } finally { [Console]::OutputEncoding = $encoding }
     if (-not $body.StartsWith('**Older release.**')) {
         $pageNotes = Join-Path ([IO.Path]::GetTempPath()) "vicehook-notes-$prev.md"
         [IO.File]::WriteAllText($pageNotes, "$older`n`n$body")
