@@ -204,10 +204,13 @@ VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
 // are added, or this game build lacks what it needs. A reload removes every tile: add again from ScriptMain. This
 // creates objects in the game's script memory when the phone opens; if the game's list is not as ViceHook expects,
 // nothing is added and ViceHook.log says so once. Script thread only (from a script fiber). Newer than ViceHook
-// 0.9.1: look both up with GetProcAddress.
+// 0.9.1: look all three up with GetProcAddress.
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon);
 // Takes the tile off again (from the next time the phone opens). FALSE when ID was not added.
 VH_API BOOL phoneAppRemove(uint32_t id);
+// How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
+// ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
+VH_API int phoneAppShown(uint32_t id);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).

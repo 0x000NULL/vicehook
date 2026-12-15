@@ -2690,7 +2690,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // A word in ViceMenu.selftest runs one part instead of the whole self-test: "garage" the Lua mods and Garage checks
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
-// then the game's own autosave, which must wait for Back to my own character and then go through.
+// then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
+// phoneAppAdd, which the tester opens the phone for, and the frame rate without and with it.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3197,6 +3198,39 @@ void selftestEdge() {
 
 // The save guard in game: changed, the game's own autosave (it comes about a minute after a load in free roam) is held
 // until ViceMenu has switched back, then goes through.
+// Frames a second over MS, as this script's fiber sees them (one WAIT(0) a frame).
+double framesPerSecond(DWORD ms) {
+    ULONGLONG start = GetTickCount64();
+    int n = 0;
+    for (; GetTickCount64() < start + ms; WAIT(0)) n++;
+    return n * 1000.0 / ms;
+}
+
+// phoneAppAdd in the game: the tile is put in the phone's list when the tester opens the phone, and what watching
+// the UI's notices costs. The id is no app's; the icon is the game's placeholder (APP_ICON_DEFAULT).
+void selftestPhone() {
+    const uint32_t id = 0x56485401;  // "VHT" 1
+    char d[240];
+    if (lacks("phoneAppAdd") || lacks("phoneAppShown")) return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
+    double before = framesPerSecond(20000);
+    bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull);
+    check("phone: phoneAppAdd takes a tile", added && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
+    if (!added) return;
+    double closed = framesPerSecond(20000);
+    showNotification("Self-test: open the phone now (within 2 minutes) and keep it open");
+    logLine("selftest: phone: waiting for the tester to open the phone");
+    ULONGLONG start = GetTickCount64();
+    while (phoneAppShown(id) < 1 && GetTickCount64() < start + 120000) WAIT(100);
+    int shown = phoneAppShown(id);
+    snprintf(d, sizeof(d), "shown %d times after %.0f s", shown, (GetTickCount64() - start) / 1000.0);
+    check("phone: the tile is in the list once the phone is open", shown >= 1, d);
+    double open = shown >= 1 ? framesPerSecond(20000) : 0;
+    snprintf(d, sizeof(d), "selftest: phone: frames a second over 20 s: %.1f without a tile, %.1f with one (phone closed), %.1f with the phone open",
+             before, closed, open);
+    logLine(d);
+    check("phone: phoneAppRemove takes it off", phoneAppRemove(id) && phoneAppShown(id) == -1, "");
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3264,6 +3298,11 @@ void selftest() {
     }
     if (selftestOnly("guard")) {
         selftestGuard();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("phone")) {
+        selftestPhone();
         selftestDone("(part)");
         return;
     }

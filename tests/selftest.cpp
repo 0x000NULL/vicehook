@@ -149,7 +149,7 @@ void tracerTests() {
         expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr), "phone apps: boxes of two types are not the app list");
         boxes[1][0] = 0x2000, list[2] = 17;
         expect(!phoneListCount(reinterpret_cast<uint64_t>(list), nullptr) && !phoneListCount(8, nullptr), "phone apps: a count above the room, or no pointer, is not the app list");
-        expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5), "phone apps: FALSE for id 0 and for removing an id that was not added");
+        expect(!phoneAppAdd(0, 1) && !phoneAppRemove(5) && phoneAppShown(5) == -1, "phone apps: FALSE for id 0 and for removing an id that was not added; -1 shown");
     }
     watchersDrop();
     expect(run(2) == 3 && g_watchCalls == 3, "nativeWatch: a reload forgets the watcher, and the handler still works");
