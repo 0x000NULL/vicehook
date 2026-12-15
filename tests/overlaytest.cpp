@@ -62,15 +62,48 @@ std::vector<Item> menuList(int tex, int sel, const char* value, uint32_t toastAl
     });
 }
 
-// Paints `items` (part `area` of the w x h picture) through a DC render target bound to that part, as the overlay does.
-bool paintDc(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, HDC mem, const std::vector<Item>& items,
-             const std::vector<dirty::Box>& boxes, int w, int h, const dirty::Box& area) {
+// Paints `items` (part `area` of the w x h picture) through a DC render target bound to that part, as the overlay does;
+// `bits` is the DIB selected into mem (for drawImageAdd).
+bool paintDc(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, HDC mem, uint32_t* bits,
+             const std::vector<Item>& items, const std::vector<dirty::Box>& boxes, int w, int h, const dirty::Box& area) {
     RECT r{LONG(area.l), LONG(area.t), LONG(area.r), LONG(area.b)};
     if (FAILED(rt->BindDC(mem, &r))) return false;
     rt->BeginDraw();
-    paintArea(rt, dw, wic, items, &boxes, w, h, area);
-    return SUCCEEDED(rt->EndDraw());
+    const HRESULT midway = paintArea(rt, dw, wic, items, &boxes, w, h, area, bits, w);
+    return SUCCEEDED(rt->EndDraw()) && SUCCEEDED(midway);
 }
+
+// A w x h DIB with a DC render target, as the overlay window's picture.
+struct DcPicture {
+    int w = 0, h = 0;
+    ID2D1DCRenderTarget* rt = nullptr;
+    HDC mem = nullptr;
+    HBITMAP dib = nullptr;
+    uint32_t* px = nullptr;
+    bool make(ID2D1Factory* d2d, int width, int height) {
+        w = width;
+        h = height;
+        auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+                                                  D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+                                                  96.f, 96.f);
+        if (FAILED(d2d->CreateDCRenderTarget(&props, &rt))) return false;
+        rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        mem = CreateCompatibleDC(nullptr);
+        BITMAPINFO bi{};
+        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), w, -h, 1, 32, BI_RGB, 0, 0, 0, 0, 0};
+        void* bits = nullptr;
+        dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+        if (!dib) return false;
+        SelectObject(mem, dib);
+        px = static_cast<uint32_t*>(bits);
+        return true;
+    }
+    ~DcPicture() {
+        if (rt) rt->Release();
+        if (dib) DeleteObject(dib);
+        if (mem) DeleteDC(mem);
+    }
+};
 
 int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const wchar_t* image) {
     const int w = 1280, h = 720;
@@ -107,7 +140,40 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
     struct Case {
         const char* what;
         std::vector<Item> before, after;
+        float most = 1;  // the share of the window the repaint may take at most (a change that should stay small)
+        // How far a channel may be off. Direct2D samples a mask's grid with a rounding that depends on where the target
+        // starts: a part repainted under a mask can be 1 off (of 255) from a whole repaint. A grid placed wrong is
+        // tens off, and the error doesn't add up (a part repainted is painted from scratch).
+        int slack = 0;
     };
+    // The 0.11.0 calls: a mask whose grid is uneven across the window (a misplaced grid shows in a partial repaint), an
+    // additive image over a backdrop, a polygon, a line.
+    static const uint8_t gridA[12] = {0, 90, 255, 40, 200, 255, 120, 10, 255, 60, 180, 30};
+    static const uint8_t gridB[12] = {0, 90, 255, 40, 200, 255, 120, 10, 255, 60, 180, 31};
+    auto masked = [](const uint8_t* grid, float rowY) {
+        return listOf([&] {
+            beginMask(grid, 4, 3);
+            drawRect(0, 0, 1, 1, 0xE0E0E0FF);
+            drawRect(0.40f, rowY, 0.05f, 0.03f, 0xFF4000FF);
+            endMask();
+            drawRect(0.9f, 0.9f, 0.05f, 0.05f, 0x00FF00FF);
+        });
+    };
+    auto added = [tex](float x, uint32_t under) {
+        return listOf([&] {
+            drawRect(0, 0, 1, 1, 0x202830FF);
+            drawRect(0.45f, 0.45f, 0.05f, 0.05f, under);
+            drawImageAdd(tex, x, 0.3f, 0.4f, 0.4f, 0x8080FF60);
+        });
+    };
+    auto triangle = [](float dx) {
+        return listOf([&] {
+            const float p[] = {0.10f + dx, 0.10f, 0.20f + dx, 0.12f, 0.14f + dx, 0.25f};
+            drawPoly(p, 3, 0x40C060FF);
+        });
+    };
+    auto line = [](float dx) { return listOf([&] { drawLine(0.5f + dx, 0.5f, 0.7f + dx, 0.8f, 0.004f, 0xFFFFFFFF); }); };
+    auto fontRow = [](int font) { return listOf([&] { drawTextFont("Font row 12", 0.3f, 0.3f, 0.03f, 0xFFFFFFFF, 0, font); }); };
     const auto base = menuList(tex, 4, "x2", 0xFF, false, 0.05f, "Vehicle Options");
     const Case cases[] = {
         {"the highlight moves down a row", base, menuList(tex, 5, "x2", 0xFF, false, 0.05f, "Vehicle Options")},
@@ -146,37 +212,390 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
              drawText("align 3 changed", 0.3f, 0.2f, 0.04f, 0xFFFFFFFF, 3);
              drawRect(0.62f, 0.6f, -0.1f, -0.1f, 0xFF8000FF);
          })},
+        {"a polygon moves (only its box)", triangle(0), triangle(0.01f), 0.05f},
+        {"a diagonal line moves 1 px (only its box)", line(0), line(1.f / w), 0.12f},
+        {"a row's font changes", fontRow(1), fontRow(4), 0.1f},
+        {"the mask grid changes (the whole window)", masked(gridA, 0.3f), masked(gridB, 0.3f)},
+        {"an item inside an unchanged mask changes (the grid lines up)", masked(gridA, 0.3f), masked(gridA, 0.34f), 0.05f, 1},
+        {"an additive image moves", added(0.30f, 0x3E9AFFFF), added(0.31f, 0x3E9AFFFF)},
+        {"something under an unchanged additive image changes (redrawn, clipped)", added(0.30f, 0x3E9AFFFF),
+         added(0.30f, 0xFF4000FF), 0.05f},
     };
     int failed = 0;
     for (const Case& c : cases) {
         const auto boxesBefore = boxesOf(c.before);
         // The new list painted whole: what the picture must be.
         std::vector<uint32_t> want;
-        if (!paintDc(rt, dw, wic, mem, c.after, boxesOf(c.after), w, h, whole)) { printf("FAIL %s: paint\n", c.what); return 1; }
+        if (!paintDc(rt, dw, wic, mem, static_cast<uint32_t*>(bits), c.after, boxesOf(c.after), w, h, whole)) { printf("FAIL %s: paint\n", c.what); return 1; }
         GdiFlush();
         want.assign(px, px + n);
         // The old list painted whole, then the changed part of the new one over it.
-        if (!paintDc(rt, dw, wic, mem, c.before, boxesBefore, w, h, whole)) { printf("FAIL %s: paint\n", c.what); return 1; }
+        if (!paintDc(rt, dw, wic, mem, static_cast<uint32_t*>(bits), c.before, boxesBefore, w, h, whole)) { printf("FAIL %s: paint\n", c.what); return 1; }
         std::vector<dirty::Box> boxesAfter;
         const dirty::Box area = dirty::snap(dirty::changed(c.before, boxesBefore, c.after, boxesAfter,
                                                            [&](const Item& it) { return itemBox(rt, dw, wic, it, w, h); }),
                                             w, h);
-        if (!area.empty() && !paintDc(rt, dw, wic, mem, c.after, boxesAfter, w, h, area)) { printf("FAIL %s: paint\n", c.what); return 1; }
+        if (!area.empty() && !paintDc(rt, dw, wic, mem, static_cast<uint32_t*>(bits), c.after, boxesAfter, w, h, area)) { printf("FAIL %s: paint\n", c.what); return 1; }
         GdiFlush();
         size_t diff = 0, first = n;
-        for (size_t i = 0; i < n; ++i)
-            if (px[i] != want[i] && diff++ == 0) first = i;
-        printf("%s %s: repainted %.0fx%.0f at %.0f,%.0f (%.1f%% of the window)", diff ? "FAIL" : "PASS", c.what,
+        int worst = 0;
+        for (size_t i = 0; i < n; ++i) {
+            if (px[i] == want[i]) continue;
+            int off = 0;
+            for (int s = 0; s < 32; s += 8) off = std::max(off, std::abs(int((px[i] >> s) & 0xFF) - int((want[i] >> s) & 0xFF)));
+            worst = std::max(worst, off);
+            if (off > c.slack && diff++ == 0) first = i;
+        }
+        const bool kept = area.area() <= c.most * whole.area();
+        printf("%s %s: repainted %.0fx%.0f at %.0f,%.0f (%.1f%% of the window)", diff || !kept ? "FAIL" : "PASS", c.what,
                area.r - area.l, area.b - area.t, area.l, area.t, 100.0 * area.area() / whole.area());
-        if (diff) printf(", %zu pixels differ, first at %zu,%zu", diff, first % w, first / w);
+        if (diff) printf(", %zu pixels differ, first at %zu,%zu, by up to %d", diff, first % w, first / w, worst);
+        else if (worst) printf(", channels at most %d off", worst);
+        if (!kept) printf(", more than %.0f%%", 100.0 * c.most);
         printf("\n");
-        failed += diff != 0;
+        failed += diff != 0 || !kept;
     }
     rt->Release();
     DeleteObject(dib);
     DeleteDC(mem);
     DeleteFileW(copy);
     return failed ? 1 : 0;
+}
+
+
+// A w x h 24-bit BMP of one colour (0xRRGGBB), for images whose pixels are known.
+bool writeBmp(const wchar_t* path, int w, int h, uint32_t rgb) {
+    const int row = (w * 3 + 3) & ~3;
+    BITMAPFILEHEADER fh{0x4D42, DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + row * h), 0, 0,
+                        DWORD(sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER))};
+    BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), w, h, 1, 24, BI_RGB, DWORD(row * h), 0, 0, 0, 0};
+    std::vector<BYTE> px(size_t(row) * h);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            BYTE* p = &px[size_t(y) * row + x * 3];
+            p[0] = BYTE(rgb), p[1] = BYTE(rgb >> 8), p[2] = BYTE(rgb >> 16);
+        }
+    FILE* f = _wfopen(path, L"wb");
+    if (!f) return false;
+    fwrite(&fh, sizeof fh, 1, f);
+    fwrite(&ih, sizeof ih, 1, f);
+    fwrite(px.data(), 1, px.size(), f);
+    fclose(f);
+    return true;
+}
+
+std::string utf8Of(const std::wstring& w) {
+    char b[MAX_PATH * 3];
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, b, sizeof(b), nullptr, nullptr);
+    return b;
+}
+
+std::wstring tempFile(const wchar_t* name) {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    return std::wstring(tmp) + name;
+}
+
+// The 0.11.0 drawing calls on a 64 x 32 picture, as VISE's tests check them, through both paint paths: Direct2D on a
+// DC target and DIB (as the overlay window), and the software path (Wine). Text is compared on Direct2D only: the
+// software path's fonts are GDI's.
+int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic) {
+    const int w = 64, h = 32;
+    DcPicture pic;
+    if (!pic.make(d2d, w, h)) { printf("FAIL no DC picture\n"); return 1; }
+    const dirty::Box whole{0, 0, float(w), float(h)};
+    bool painted = true;
+    auto d2dPaint = [&](const std::vector<Item>& items) {
+        std::vector<dirty::Box> boxes;
+        for (auto& it : items) boxes.push_back(itemBox(pic.rt, dw, wic, it, w, h));
+        g_texFrame++;
+        painted = paintDc(pic.rt, dw, wic, pic.mem, pic.px, items, boxes, w, h, whole) && painted;
+        GdiFlush();
+        return std::vector<uint32_t>(pic.px, pic.px + size_t(w) * h);
+    };
+    Soft sw;
+    sw.dc = CreateCompatibleDC(nullptr);
+    auto softPaintList = [&](const std::vector<Item>& items) {
+        std::vector<uint32_t> px(size_t(w) * h);
+        sw.px = px.data();
+        sw.w = sw.fw = w;
+        sw.h = sw.fh = h;
+        sw.ox = sw.oy = 0;
+        g_texFrame++;
+        softPaint(sw, wic, items);
+        return px;
+    };
+    int failed = 0;
+    auto expect = [&](bool ok, const char* what) {
+        printf("%s %s\n", ok ? "pass" : "FAIL", what);
+        failed += !ok;
+    };
+    auto at = [&](const std::vector<uint32_t>& px, int x, int y) { return px[size_t(y) * w + x]; };
+    auto near8 = [](uint32_t a, uint32_t b) {
+        for (int s = 0; s < 32; s += 8)
+            if (std::abs(int((a >> s) & 0xFF) - int((b >> s) & 0xFF)) > 8) return false;
+        return true;
+    };
+    // Both paths: the same key pixels, each as expected.
+    auto both = [&](const std::vector<Item>& items, std::initializer_list<std::pair<POINT, uint32_t>> want, const char* what) {
+        const auto a = d2dPaint(items), b = softPaintList(items);
+        bool d2dOk = true, softOk = true;
+        for (auto& [p, c] : want) {
+            d2dOk = d2dOk && near8(at(a, p.x, p.y), c);
+            softOk = softOk && near8(at(b, p.x, p.y), c);
+            if (!near8(at(a, p.x, p.y), c) || !near8(at(b, p.x, p.y), c))
+                printf("  at %ld,%ld: want %08X, Direct2D %08X, software %08X\n", p.x, p.y, c, at(a, p.x, p.y), at(b, p.x, p.y));
+        }
+        char line[200];
+        snprintf(line, sizeof line, "%s (Direct2D %s, software %s)", what, d2dOk ? "ok" : "wrong", softOk ? "ok" : "wrong");
+        expect(d2dOk && softOk, line);
+    };
+
+    // The calls: what each adds, and what each refuses.
+    const float nan = std::nanf(""), tri[] = {0, 0, 1, 0, 0, 1};
+    std::vector<float> many(130, 0.5f);
+    const auto refused = listOf([&] {
+        drawPoly(tri, 2, 0xFFFFFFFF);
+        drawPoly(many.data(), 65, 0xFFFFFFFF);
+        drawPoly(nullptr, 3, 0xFFFFFFFF);
+        drawPoly(tri, 3, 0xFFFFFF00);
+        const float bad[] = {0, 0, 1, nan, 0, 1};
+        drawPoly(bad, 3, 0xFFFFFFFF);
+        drawLine(0, 0, 1, nan, 0.1f, 0xFFFFFFFF);
+        drawLine(0, 0, 1, 1, INFINITY, 0xFFFFFFFF);
+        drawLine(0, 0, 1, 1, 0.1f, 0xFFFFFF00);
+        drawTextFont("x", 0, 0, nan, 0xFFFFFFFF, 0, 1);
+        drawTextFont(nullptr, 0, 0, 0.1f, 0xFFFFFFFF, 0, 1);
+        drawImageAdd(0, 0, 0, 1, 1, 0x000000FF);  // no colour
+        drawImageAdd(0, 0, 0, 1, 1, 0xFFFFFF00);  // no strength
+        drawImageAdd(-1, 0, 0, 1, 1, 0xFFFFFFFF);
+        drawImageAdd(0, nan, 0, 1, 1, 0xFFFFFFFF);
+        drawImageAdd(0, 0, 0, 1, 0, 0xFFFFFFFF);
+        drawImageAdd(0, 0, 0, 0, 1, 0xFFFFFFFF);
+    });
+    expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing");
+    const uint8_t one = 255, zero = 0;
+    const auto marks = listOf([&] {
+        beginMask(&one, 513, 1);
+        beginMask(nullptr, 1, 1);
+        beginMask(&one, 0, 1);
+        beginMask(&one, 1, 1);
+        endMask();
+        drawTextFont("x", 0, 0, 0.1f, 0xFFFFFFFF, 0, 99);
+        drawLine(0, 0, 1, 1, 0, 0xFFFFFFFF);
+    });
+    expect(marks.size() == 7 && marks[0].kind == MASK_ON_ && marks[0].mask.empty() && marks[1].mask.empty() &&
+               marks[2].mask.empty() && marks[3].mask.size() == 1 && marks[4].kind == MASK_OFF_ && marks[5].font == 0 &&
+               marks[6].kind == LINE_,
+           "a refused beginMask leaves a marker; a font past 5 is font 0; a line 0 wide is drawn (a hairline)");
+    const float tri2[] = {0, 0, 1, 0, 0, 0.9f};
+    expect(!(listOf([&] { drawPoly(tri, 3, 0x00FF00FF); }) == listOf([&] { drawPoly(tri2, 3, 0x00FF00FF); })) &&
+               !(listOf([&] { beginMask(&one, 1, 1); }) == listOf([&] { beginMask(&zero, 1, 1); })) &&
+               !(listOf([&] { drawTextFont("x", 0, 0, 0.1f, 0xFFFFFFFF, 0, 1); }) ==
+                 listOf([&] { drawTextFont("x", 0, 0, 0.1f, 0xFFFFFFFF, 0, 2); })),
+           "lists differ by a polygon's points, a mask's grid or a text's font");
+
+    // Shapes.
+    both(listOf([&] { drawPoly(tri, 3, 0x00FF00FF); }), {{{4, 4}, 0xFF00FF00}, {{60, 28}, 0}},
+         "drawPoly fills the triangle (0,0) (1,0) (0,1)");
+    // A five-pointed star drawn in one stroke: even-odd leaves its middle, covered twice, empty.
+    const float star[] = {0.5f, 0.05f, 0.7645f, 0.864f, 0.072f, 0.361f, 0.928f, 0.361f, 0.2355f, 0.864f};
+    both(listOf([&] { drawPoly(star, 5, 0xFFFFFFFF); }), {{{32, 8}, 0xFFFFFFFF}, {{32, 16}, 0}, {{2, 2}, 0}},
+         "drawPoly fills a crossed polygon even-odd");
+    both(listOf([] { drawLine(0, 0.9f, 1, 0.9f, 0.1f, 0xFFFFFFFF); }), {{{60, 29}, 0xFFFFFFFF}, {{60, 20}, 0}},
+         "drawLine draws a line 0.1 of the window high");
+
+    // Masks.
+    const uint8_t zeros[4] = {0, 0, 0, 0}, ramp[2] = {0, 255};
+    both(listOf([&] {
+             beginMask(zeros, 2, 2);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             endMask();
+             drawRect(0, 0, 0.1f, 0.1f, 0xFF00FFFF);
+         }),
+         {{{32, 16}, 0}, {{2, 1}, 0xFFFF00FF}}, "a closed mask hides what is inside it; what comes after its endMask shows");
+    both(listOf([&] {
+             beginMask(ramp, 2, 1);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             endMask();
+         }),
+         {{{0, 16}, 0}, {{31, 16}, 0x7B7B7B7B}, {{63, 16}, 0xFFFFFFFF}}, "a mask's grid is stretched smoothly over the window");
+    both(listOf([&] {
+             beginMask(zeros, 2, 2);
+             beginMask(nullptr, 0, 0);  // refused: its endMask must not close the outer mask
+             endMask();
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             endMask();
+         }),
+         {{{32, 16}, 0}}, "a refused beginMask's endMask doesn't close the mask around it");
+    both(listOf([&] {
+             beginMask(zeros, 2, 2);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{32, 16}, 0}}, "a mask left open hides what follows it, and the paint still works");
+    both(listOf([&] {
+             endMask();
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{32, 16}, 0xFFFFFFFF}}, "an endMask without a beginMask does nothing");
+
+    // Additive images: a white picture.
+    const std::wstring white = tempFile(L"vh-overlaytest-white.bmp");
+    writeBmp(white.c_str(), 4, 4, 0xFFFFFF);
+    const int tex = createTexture(utf8Of(white).c_str());
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             drawImageAdd(tex, 0, 0, 1, 1, 0xFF000080);
+         }),
+         {{{32, 16}, 0xFFFF0000}}, "drawImageAdd: white tinted 0xFF000080 over black is pure red");
+    both(listOf([&] { drawImageAdd(tex, 0, 0, 1, 1, 0x00FF0080); }), {{{32, 16}, 0xFF00FF00}},
+         "drawImageAdd: light on a transparent picture is opaque");
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             drawImageAdd(tex, 0.25f, 0, 0.5f, 1, 0x40404080);
+             drawRect(0.9f, 0, 0.1f, 1, 0xFF000080);  // drawn after it, still with Direct2D
+         }),
+         {{{32, 16}, 0xFF404040}, {{4, 16}, 0xFF000000}, {{60, 16}, 0xFF800000}},
+         "drawImageAdd adds once, only over its rectangle, and drawing goes on after it");
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             drawImageAdd(tex, 0, 0, 1, 1, 0x404040FF);
+         }),
+         {{{32, 16}, 0xFF7F7F7F}}, "drawImageAdd: strength 0xFF about doubles");
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             beginMask(&one, 1, 1);
+             drawImageAdd(tex, 0, 0, 1, 1, 0xFFFFFFFF);
+             endMask();
+         }),
+         {{{32, 16}, 0xFF000000}}, "drawImageAdd inside a mask draws nothing");
+
+    // Text in other fonts (Direct2D): 0 and an unknown font are drawText's pixels; 1 and 4 differ, each drawn.
+    const auto plain = d2dPaint(listOf([] { drawText("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0); }));
+    const auto f0 = d2dPaint(listOf([] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, 0); }));
+    const auto f99 = d2dPaint(listOf([] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, 99); }));
+    const auto f1 = d2dPaint(listOf([] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, 1); }));
+    const auto f4 = d2dPaint(listOf([] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, 4); }));
+    auto lit = [](const std::vector<uint32_t>& px) { return std::count_if(px.begin(), px.end(), [](uint32_t c) { return c >> 24; }); };
+    expect(f0 == plain && f99 == plain && f1 != f4 && lit(f1) > 20 && lit(f4) > 20,
+           "drawTextFont: font 0 and font 99 draw as drawText, fonts 1 and 4 differ");
+    expect(softPaintList(listOf([] { drawTextFont("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0, 0); })) ==
+               softPaintList(listOf([] { drawText("Hamburg", 0, 0, 0.6f, 0xFFFFFFFF, 0); })),
+           "drawTextFont: font 0 draws as drawText in software too");
+    expect(painted, "every Direct2D paint above succeeded");
+    DeleteDC(sw.dc);
+    DeleteFileW(white.c_str());
+    return failed;
+}
+
+// preloadTextures and releaseTexture.
+int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const wchar_t* image) {
+    int failed = 0;
+    auto expect = [&](bool ok, const char* what) {
+        printf("%s %s\n", ok ? "pass" : "FAIL", what);
+        failed += !ok;
+    };
+    auto tex = [](int id) -> Texture& { return g_textures[id]; };  // read under g_texLock below
+    auto waitFor = [](auto done) {
+        for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end; Sleep(5)) {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            if (done()) return true;
+        }
+        return false;
+    };
+    const int bad = 1 << 20;
+    preloadTextures(nullptr, 1);
+    preloadTextures(&bad, 1);
+    const int neg = -1;
+    preloadTextures(&neg, 1);
+    preloadTextures(&bad, 0);
+    expect(!g_preloadThread, "preloadTextures with no valid id starts no worker");
+
+    DcPicture pic;
+    if (!pic.make(d2d, 64, 32)) { printf("FAIL no DC picture\n"); return 1; }
+    const dirty::Box whole{0, 0, 64, 32};
+    auto paintImage = [&](int id) {
+        const auto items = listOf([&] { drawImage(id, 0, 0, 1, 1, 1.f); });
+        std::vector<dirty::Box> boxes;
+        for (auto& it : items) boxes.push_back(itemBox(pic.rt, dw, wic, it, 64, 32));
+        g_texFrame++;
+        const bool ok = paintDc(pic.rt, dw, wic, pic.mem, pic.px, items, boxes, 64, 32, whole);
+        GdiFlush();
+        return ok ? std::vector<uint32_t>(pic.px, pic.px + 64 * 32) : std::vector<uint32_t>();
+    };
+
+    // Preloaded on the worker, then drawn without decoding again: the file is gone by then.
+    const std::wstring a = tempFile(L"vh-overlaytest-preload-a.png"), b = tempFile(L"vh-overlaytest-preload-b.png");
+    CopyFileW(image, a.c_str(), FALSE);
+    CopyFileW(image, b.c_str(), FALSE);
+    const int ida = createTexture(utf8Of(a).c_str()), idb = createTexture(utf8Of(b).c_str());
+    preloadTextures(&ida, 1);
+    const bool loaded = waitFor([&] { return tex(ida).cpu && !tex(ida).loading; });
+    HANDLE worker = g_preloadThread;
+    preloadTextures(&ida, 1);
+    bool again;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        again = g_preloadThread == worker && g_preloadQueue.empty() && !tex(ida).loading;
+    }
+    expect(loaded && worker && again, "preloadTextures decodes on one worker; asked again, it has nothing to do");
+    DeleteFileW(a.c_str());
+    const auto drawnA = paintImage(ida);
+    expect(!drawnA.empty() && drawnA[16 * 64 + 32] >> 24 && tex(ida).bitmap && !tex(ida).cpu,
+           "a preloaded texture is drawn from its preloaded pixels, which then go");
+
+    // Released: freed by the overlay thread's next pass, drawn the same when drawn again.
+    const auto drawnB = paintImage(idb);
+    releaseTexture(idb);
+    releaseTexture(-1);
+    releaseTexture(bad);
+    tendTextures(nullptr);
+    const bool freed = !tex(idb).bitmap && !tex(idb).cpu && !tex(idb).drop;
+    expect(freed && !drawnB.empty() && paintImage(idb) == drawnB && createTexture(utf8Of(b).c_str()) == idb,
+           "releaseTexture frees a texture; drawn again it is decoded again, the same; its path keeps its id");
+    preloadTextures(&idb, 1);
+    releaseTexture(idb);  // while it may still be decoding: the release wins
+    waitFor([&] { return !tex(idb).loading; });
+    tendTextures(nullptr);
+    expect(!tex(idb).cpu && !tex(idb).bitmap, "a texture released while it preloads ends up released");
+
+    // A cap on the work queued, and preloaded pixels count against kDecodedMax: past it, tendTextures lets them go.
+    std::vector<std::wstring> copies;
+    std::vector<int> ids;
+    for (int i = 0; i < 80; i++) {
+        copies.push_back(tempFile((L"vh-overlaytest-preload-" + std::to_wstring(i) + L".png").c_str()));
+        CopyFileW(image, copies.back().c_str(), FALSE);
+        ids.push_back(createTexture(utf8Of(copies.back()).c_str()));
+    }
+    preloadTextures(ids.data(), int(ids.size()));
+    size_t queued;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        queued = std::count_if(ids.begin(), ids.end(), [&](int id) { return tex(id).loading || tex(id).cpu; });
+    }
+    const bool done = waitFor([&] { return std::none_of(ids.begin(), ids.end(), [&](int id) { return tex(id).loading; }); });
+    tendTextures(nullptr);
+    size_t kept;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        kept = std::count_if(g_textures.begin(), g_textures.end(), [](const Texture& t) { return t.bitmap || t.cpu; });
+    }
+    printf("  %zu of %zu queued, %zu kept after the pass\n", queued, ids.size(), kept);
+    expect(queued > 0 && queued <= kDecodedMax && done && kept <= kDecodedMax,
+           "preloads in flight are capped, and preloaded pixels are let go past the decoded-image limit");
+
+    // Stopped (a reload), the worker is gone; a later preload starts it again; stopped at the end (shutdown).
+    overlayPreloadStop();
+    const bool stopped = !g_preloadThread;
+    releaseTexture(ids[0]);
+    tendTextures(nullptr);
+    preloadTextures(&ids[0], 1);
+    const bool restarted = g_preloadThread != nullptr && waitFor([&] { return !tex(ids[0]).loading; });
+    overlayPreloadStop();
+    expect(stopped && restarted && !g_preloadThread, "the worker stops and joins, and starts again when needed");
+    for (auto& c : copies) DeleteFileW(c.c_str());
+    DeleteFileW(b.c_str());
+    return failed;
 }
 
 }  // namespace
@@ -292,6 +711,10 @@ int wmain(int argc, wchar_t** argv) {
     // Part-window repaints give the same pixels as whole ones.
     const bool partsOk = dirtyCheck(d2d, dw, wic, argv[1]) == 0;
     ok = ok && partsOk;
+    // The drawing calls of 0.11.0, and preloading and releasing textures.
+    const bool kindsOk = newKindsCheck(d2d, dw, wic) == 0;
+    const bool texturesOk = texturesCheck(d2d, dw, wic, argv[1]) == 0;
+    ok = ok && kindsOk && texturesOk;
 
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.
