@@ -7,9 +7,11 @@
 <mod> : the mod folder to write, for `vicerpf mod pack`
 
 Nothing of the game's is shipped with this script: it reads the stock XML and writes it back with a few additions.
-Every place it edits must be found exactly once, so on another game build it stops instead of writing a wrong file.
+Every place it edits must be found (most exactly once, a few as the first at their depth), so on another game build
+it stops with a message instead of writing a wrong file.
 """
 import copy
+import os
 import sys
 import xml.etree.ElementTree as ET
 
@@ -130,9 +132,13 @@ def screen(src, dst):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    import os
     src, dst = os.path.join(sys.argv[1], ARCHIVE), os.path.join(sys.argv[2], ARCHIVE)
     os.makedirs(dst, exist_ok=True)
+    if os.path.abspath(sys.argv[1]) == os.path.abspath(sys.argv[2]):
+        sys.exit("<mod> must not be <ui>: the stock files would be overwritten")
     for name, make in ((LAUNCHER, launcher), (HOME, home_screen), (SCREEN, screen)):
-        make(os.path.join(src, name), os.path.join(dst, name))
+        try:
+            make(os.path.join(src, name), os.path.join(dst, name))
+        except (AssertionError, ValueError, StopIteration) as e:  # a place to edit is missing: another game build?
+            sys.exit(f"{name}: not as this script expects (another game build?): {e or 'a place to edit is missing'}")
         print("wrote", os.path.join(dst, name))
