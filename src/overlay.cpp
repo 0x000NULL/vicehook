@@ -529,14 +529,16 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
         return {b.l - pad, b.t - pad, b.r + pad, b.b + pad};
     }
     float x = it.x * w, y = it.y * h, bw = it.w * w, bh = it.h * h;
+    // Its rectangle as given: drawImageAdd takes only w and h over 0.
+    if (it.kind == ADD_) return {x - 1, y - 1, x + bw + 1, y + bh + 1};
     if (it.kind == IMAGE_) {
         ID2D1Bitmap* bmp = texture(rt, wic, it.align);
         if (!bmp) return {};
         const D2D1_SIZE_F sz = bmp->GetSize();
         if (!(it.h > 0)) bh = sz.width > 0 ? bw * sz.height / sz.width : 0;  // as drawItem decides it
     }
-    // RECT_, IMAGE_ and ADD_ (its rectangle as given: drawImageAdd takes no h <= 0). A negative width or height draws
-    // (Direct2D takes the corners as given): box it the right way round.
+    // RECT_ and IMAGE_. A negative width or height draws (Direct2D takes the corners as given): box it the right way
+    // round.
     const float l = std::min(x, x + bw), r = std::max(x, x + bw), t = std::min(y, y + bh), b = std::max(y, y + bh);
     if (!(r > l && b > t)) return {};
     return {l - 1, t - 1, r + 1, b + 1};
