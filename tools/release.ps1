@@ -19,9 +19,13 @@ param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
-function Run([string]$what) {
-    Write-Host "> $what $args"
-    & $what @args
+# No param block: a named parameter takes any flag that starts its name (-w was read as -what), and CmdletBinding's
+# common parameters would take others (-e). A list with commas goes in quotes: unquoted, it is split into arguments.
+function Run {
+    $what = $args[0]
+    $rest = @($args | Select-Object -Skip 1)  # an array even for one argument, which @ would not pass whole
+    Write-Host "> $args"
+    & $what @rest
     if ($LASTEXITCODE) { throw "$what failed ($LASTEXITCODE)" }
 }
 
@@ -83,6 +87,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
         Run build\Release\dirtytest.exe
         Run build\Release\oldhost.exe
+        Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
 
@@ -175,7 +180,7 @@ if ($Publish) {
     $sha = git rev-parse "refs/tags/v$Version^{commit}"
     Write-Host "Waiting for the release workflow on v$Version ($sha)"
     for ($i = 0; ; $i++) {
-        $run = Run gh run list -w release.yml -e push -c $sha --json databaseId,headBranch,createdAt | ConvertFrom-Json |
+        $run = Run gh run list --workflow release.yml -e push -c $sha --json 'databaseId,headBranch,createdAt' | ConvertFrom-Json |
             Where-Object { $_.headBranch -eq "v$Version" -and [datetimeoffset]$_.createdAt -ge $since } | Select-Object -First 1
         if ($run) { break }
         if ($i -ge 30) { throw "no release workflow run for v$Version after 5 minutes: see https://github.com/0x000NULL/vicehook/actions" }
