@@ -5,9 +5,11 @@
 #   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256), the
 #                                            Garage zip and the loader zip (+ .sha256), and build\release-page.md:
 #                                            docs/release-notes/0.6.0.md, the SHA-256 of bin\'s two files and footer.md
-#   pwsh tools/release.ps1 0.6.0 -Publish    tag v0.6.0 and push it, wait for the release workflow's draft, download
-#                                            its files to build\release-v0.6.0 and check each one's attestation and
-#                                            .sha256. Test those files in the game, then:
+#   pwsh tools/release.ps1 0.6.0 -Publish    on main, equal to origin/main, with build.yml passed on it: tag v0.6.0
+#                                            and push the tag, wait for the release workflow's draft, download its
+#                                            files to build\release-v0.6.0 and check each one's attestation and
+#                                            .sha256. A tag already made (here or on origin) must be on HEAD. Test
+#                                            those files in the game, then:
 #   pwsh tools/release.ps1 0.6.0 -Finish     publish the draft (only if it still holds exactly those files), mark the
 #                                            release before as older, add bin's two SHA-256 to installer/install.ps1's
 #                                            table on main and push, and push template/ and template-lua/ to their
@@ -170,14 +172,27 @@ v$Version), fix it on main, and run -Publish again.
 "@
 
 if ($Publish) {
-    $since = [datetimeoffset]::MinValue
-    if (-not (git tag -l "v$Version")) {  # already made: an earlier -Publish stopped while waiting
+    # Checked before any tag is made or pushed: the tag goes on main as origin has it, with build.yml green there.
+    if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw "check out main: a release is tagged on main" }
+    Run git fetch origin main
+    $sha = git rev-parse HEAD
+    if ($sha -ne (git rev-parse origin/main)) { throw "HEAD is not origin/main: push main, or pull it, and wait for build.yml" }
+    $ci = Run gh run list --workflow build.yml --commit $sha --limit 1 --json 'status,conclusion' | ConvertFrom-Json | Select-Object -First 1
+    if (-not $ci) { throw "build.yml has no run on ${sha}: wait for it to start and pass" }
+    if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
+    if ($ci.conclusion -ne 'success') { throw "build.yml ended in $($ci.conclusion) on ${sha}: fix main first" }
+    # On origin already only if an earlier -Publish of this same commit stopped while waiting
+    $remote = (Run git ls-remote --tags origin "refs/tags/v$Version" "refs/tags/v$Version^{}" | Select-Object -Last 1) -replace '\s.*'
+    if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on HEAD ($sha)" }
+    if (git tag -l "v$Version") {
+        $local = git rev-parse "refs/tags/v$Version^{commit}"
+        if ($local -ne $sha) { throw "the tag v$Version here is on $local, not on HEAD (${sha}): delete it (git tag -d v$Version)" }
+    } else {
         Run git tag -a "v$Version" -m "ViceHook $Version"
-        $since = [datetimeoffset]::UtcNow.AddMinutes(-2)  # not a run of an earlier tag of this name
     }
-    Run git push origin HEAD
+    # A new push starts a new run: not one of an earlier tag of this name
+    $since = if ($remote) { [datetimeoffset]::MinValue } else { [datetimeoffset]::UtcNow.AddMinutes(-2) }
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
-    $sha = git rev-parse "refs/tags/v$Version^{commit}"
     Write-Host "Waiting for the release workflow on v$Version ($sha)"
     for ($i = 0; ; $i++) {
         $run = Run gh run list --workflow release.yml -e push -c $sha --json 'databaseId,headBranch,createdAt' | ConvertFrom-Json |
