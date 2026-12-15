@@ -61,8 +61,8 @@ add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/tra
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
-# Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which release.ps1
-# makes after the build), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
+# Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which the release
+# workflow builds from), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
 # shortcut: taken when CMake configures, so a build after a later commit or edit names the old one until CMake
 # configures again; release.ps1 always does. Move it to a build step if dev builds are handed out.
 option(VICEHOOK_RELEASE "Name ViceHook.dll a release build (tools/release.ps1 sets it)" OFF)
