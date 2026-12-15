@@ -48,6 +48,10 @@ when placing one ped where another stands. (The exact offset was not measured.)
   (`0x6CD4A9AF` is `BLIP_STYLE_CASH_TYPE_STASH`; `0xC8A4C90E` is none of the 150 names).
 - `REMOVE_BLIP` takes a pointer to the id and zeroes it: the marker left the map, `DOES_BLIP_EXIST` turned false and
   `GET_BLIP_COORDS` gave 0, 0, 0. `_CLEAR_BLIP(id)` returned false and changed nothing.
+- `_0xDDBB343E2839E45E(id, label)` (VISE: `_BLIP_SET_TEXT_BY_HASH`) names a marker: with joaat `CT_CONTACTS` the
+  map showed "Contacts" on it. `_0xB8122E322D15FD34(id, true, colour)` (VISE: `_BLIP_OVERRIDE_COLOUR`) returned false
+  and changed nothing for `COLOR_YELLOW`, `COLOR_RED` and `COLOR_PURPLE` on the waypoint, friendly, objective and
+  safehouse styles.
 - `BLIP_ADD_FOR_ENTITY(style, entity, 0, 0, a zero vector, false)` returned 0 for a ped from `spawnPed`. Whether
   other arguments or another kind of entity work is not known; `mapMarkerAddForEntity` moves a position marker to
   the entity every frame instead.
@@ -60,5 +64,5 @@ state. Its name is inferred; this neither confirms nor refutes it.
 ## Not known
 
 - Which create cell, if any, makes a ped hidden when it is spawned (`spawnPed` shows it itself: docs/SPAWNING.md).
-- What makes `BLIP_ADD_FOR_ENTITY` give a marker, when the styles that drew nothing are drawn, and a marker's own
-  colour and name.
+- What makes `BLIP_ADD_FOR_ENTITY` give a marker, when the styles that drew nothing are drawn, and what gives a marker
+  its own colour.

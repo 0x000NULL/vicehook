@@ -281,7 +281,8 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
 namespace {
 constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kSetBlipCoords = 0x1DC2B631B0098B0Aull,
                    kRemoveBlip = 0xB8555AB50D3C3625ull, kDoesEntityExist = 0xD1F0E9882BD42914ull,
-                   kGetEntityCoords = 0x6C660BB25792A0F9ull;
+                   kGetEntityCoords = 0x6C660BB25792A0F9ull,
+                   kBlipLabel = 0xDDBB343E2839E45Eull;  // unnamed in NativeDB: see mapMarkerName
 constexpr uint32_t kStyleWaypoint = VH_MARKER_WAYPOINT;
 struct Marker {
     int id;
@@ -345,6 +346,17 @@ VH_API BOOL mapMarkerMove(int id, Vector3 pos) {
     if (it == g_markers.end()) return FALSE;
     it->on = Entity{};  // it stays where the caller puts it
     return markerTo(id, pos) ? TRUE : FALSE;
+}
+
+// The native is unnamed in NativeDB; what it does is VISE's finding (MAP::_BLIP_SET_TEXT_BY_HASH(id, label),
+// docs/game-ui-framework.md there), seen working here on 2026-12-15. Its neighbour for a marker's colour
+// (0xB8122E322D15FD34: id, on, colour) returned false for four styles and changed nothing, so there is no colour.
+VH_API BOOL mapMarkerName(int id, uint32_t label) {
+    if (!label || markerFind(id) == g_markers.end()) return FALSE;
+    nativeInit(kBlipLabel);
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(label);
+    nativeCall();
+    return TRUE;
 }
 
 VH_API BOOL mapMarkerRemove(int id) {
