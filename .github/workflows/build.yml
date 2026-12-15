@@ -20,6 +20,8 @@ jobs:
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
+      - name: dirtytest
+        run: build\Release\dirtytest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.

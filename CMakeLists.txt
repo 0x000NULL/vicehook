@@ -125,6 +125,9 @@ target_compile_options(settingstest PRIVATE /W4)
 add_executable(overlaytest tests/overlaytest.cpp)
 target_compile_options(overlaytest PRIVATE /EHa)
 
+# The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
+add_executable(dirtytest tests/dirtytest.cpp)
+
 # Lua mods without the game (menu/luahost.cpp with a stand-in game): load, reload, a failing mod, the sandbox.
 # build/Release/luatest.exe
 add_executable(luatest tests/luatest.cpp menu/luahost.cpp)

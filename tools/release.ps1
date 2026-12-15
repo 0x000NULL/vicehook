@@ -54,6 +54,7 @@ try {
     Run build\Release\luatest.exe
     Run build\Release\reloadtest.exe build\Release\testplugin.asi
     Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
+    Run build\Release\dirtytest.exe
     Run build\Release\oldhost.exe
     Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
     Run python tools/langcheck.py

@@ -13,6 +13,7 @@ build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser
 build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
+build\Release\dirtytest.exe                                       # the overlay's changed-part repaints
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
 build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release   # the installer, on made-up mods folders
