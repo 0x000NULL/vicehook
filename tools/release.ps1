@@ -15,6 +15,9 @@
 #                                            table on main and push, and push template/ and template-lua/ to their
 #                                            template repos (made on first use)
 #
+# A dry run of the release workflow itself, from main, with no tag: gh workflow run release.yml -f version=0.6.0. It
+# makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
+#
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
 param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish)
