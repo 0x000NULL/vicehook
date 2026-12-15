@@ -871,15 +871,14 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     // nothing is written when the heap's collection count changed while they were made (as flowJump does).
     uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
     if (!block || !readable(collections, 8)) return phoneSay("the VM heap's collection count is not readable, nothing added");
-    int added = 0, retried = 0;
+    int added = 0;
     for (int a = 0; a < g_phoneAppN; a++) {
         const uint64_t gc0 = q64(collections);
         uint64_t tile = newObj(tileType), box = tile ? newObj(s.boxType) : 0;
         young = q64(youngAt);
-        if (tile && box && q64(collections) != gc0) {  // a collection ran: these two are lost; once more, then give up
-            if (retried++) break;
-            a--;
-            continue;
+        if (tile && box && q64(collections) != gc0) {  // the field's young object may have moved too: the next open tries
+            phoneSay("a garbage collection ran while a tile was made, nothing added this time");
+            break;
         }
         // The allocations may have collected and moved things: read the list again through the field. Plain stores
         // are right only while everything written to is young (an old object would need the VM's card mark).
