@@ -44,6 +44,14 @@
 #   -SearchRoot <folders>    look for larp.exe and vodka.exe here instead
 #   -Depth <n>               how deep to look (default 5)
 #   -LocalAppData, -AppData, -DarnerHome, -LarpModsDir   in place of those variables
+#
+# The ViceHook loader (xinput1_4.dll, loader\LOADER.md), only for a layer with no mods loader of its own (GIMZZY's
+# larp build). It is never copied into a mods folder, and these do nothing else:
+#   -Loader <folder>         put it beside the layer's program in that folder (from the loader folder beside this
+#                            script). An older ViceHook loader there is replaced after a backup; another mod's
+#                            xinput1_4.dll is kept, unless -Replace is given too (then it is backed up first)
+#   -LoaderFrom <folder>     take the loader from this folder instead
+#   -RemoveLoader <folder>   remove it from that folder, only if it is the ViceHook loader
 [CmdletBinding()]
 param(
     [string[]]$Mod = @(),
@@ -56,6 +64,9 @@ param(
     [string]$AppData = $env:APPDATA,
     [string]$DarnerHome = $env:DARNER_HOME,
     [string]$LarpModsDir = $env:LARP_MODS_DIR,
+    [string]$Loader,
+    [string]$LoaderFrom,
+    [string]$RemoveLoader,
     [string]$From  # the release's bin folder; default: the one beside this script
 )
 $ErrorActionPreference = 'Stop'
@@ -108,6 +119,8 @@ function Get-Sha256([byte[]]$bytes) {
 
 # A file's bytes; $null when it isn't there or can't be read
 function Read-Bytes([string]$path) { try { , [IO.File]::ReadAllBytes($path) } catch { $null } }
+
+function Test-Dir([string]$path) { $path -and (Test-Path -LiteralPath $path -PathType Container) }
 
 # The export names of a 64-bit DLL, and the version its getHookVersion returns when that is mov eax, imm32; ret, as in
 # every ViceHook build (else 'unknown'). Read from the bytes, since loading a ViceHook.dll starts it. $null when the
@@ -169,6 +182,65 @@ function Backup-File([string]$bak, [string]$name, [byte[]]$bytes) {
     $to
 }
 
+# The ViceHook loader, by the name of the log it writes (UTF-16): ours, an older one, and the one Kerosene ships
+function Test-Loader([byte[]]$b) { $null -ne $b -and [Text.Encoding]::Unicode.GetString($b).Contains('ViceHookLoader.log') }
+
+# -Loader and -RemoveLoader: one file beside a layer's program, and nothing else
+if ($Loader -and $RemoveLoader) { Write-Host 'Give -Loader or -RemoveLoader, not both.'; exit 1 }
+if ($Loader -or $RemoveLoader) {
+    $dir = if ($Loader) { $Loader } else { $RemoveLoader }
+    if (-not (Test-Dir $dir) -or -not (Get-ChildItem -LiteralPath $dir -Filter *.exe -File)) {
+        Write-Host "No program (.exe) in $dir`: name the folder the layer's program (larp.exe) is in."; exit 1
+    }
+    $dir = (Resolve-Path -LiteralPath $dir).ProviderPath.TrimEnd('\')
+    $parent = [IO.Path]::GetDirectoryName($dir)  # larp's package folder, for a program in bin\
+    $to = Join-Path $dir 'xinput1_4.dll'
+    $have = Read-Bytes $to
+    $would = if ($DryRun) { 'would be ' } else { '' }
+    # The game maps the DLLs it runs: they can be read, not written. Probed in a dry run too; not a read-only file,
+    # which -Force replaces or removes.
+    $inUse = [IO.File]::Exists($to) -and -not ([IO.File]::GetAttributes($to) -band [IO.FileAttributes]::ReadOnly) -and $(try { [IO.File]::Open($to, 'Open', 'ReadWrite', 'None').Dispose(); $false } catch { $true })
+    if ($RemoveLoader) {
+        if (-not [IO.File]::Exists($to)) { Write-Host "No xinput1_4.dll in $dir`: nothing to remove."; exit 0 }
+        if (-not (Test-Loader $have)) { Write-Host "Kept as it is: $to is not the ViceHook loader but another mod's file."; exit 1 }
+        if ($inUse) { Write-Host "$to was NOT removed (in use? close the game and run this again)"; exit 1 }
+        if (-not $DryRun) {
+            try { Remove-Item -LiteralPath $to -Force } catch { Write-Host "$to was NOT removed: $_"; exit 1 }
+        }
+        Write-Host "$to, the ViceHook loader, ${would}removed."
+        exit 0
+    }
+    $from = if ($LoaderFrom) { $LoaderFrom } else { Join-Path $PSScriptRoot 'loader' }
+    $ours = Read-Bytes (Join-Path $from 'xinput1_4.dll')
+    if (-not (Test-Loader $ours)) {
+        Write-Host "No ViceHook loader in $from`: it is xinput1_4.dll in the release's ViceHook-loader-<version>-windows-x64.zip. Unzip that beside install.bat, or name its folder with -LoaderFrom."
+        exit 1
+    }
+    $state = 'added'
+    if ([IO.File]::Exists($to)) {
+        if ($null -ne $have -and (Get-Sha256 $have) -eq (Get-Sha256 $ours)) { Write-Host "$to is already this ViceHook loader."; exit 0 }
+        $older = Test-Loader $have
+        if (-not $older -and -not $Replace) {
+            Write-Host "Kept as it is: $to is another mod's file, and only one xinput1_4.dll can sit beside the program. install.bat -Loader `"$dir`" -Replace puts the ViceHook loader there anyway, after a backup."
+            exit 1
+        }
+        if ($null -eq $have -or $inUse) { Write-Host "$to was NOT replaced (in use? close the game and run this again)"; exit 1 }
+        # Beside the program's folder, as for a mods folder
+        $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
+        try { $state = "replaced: it was $(if ($older) { 'an older ViceHook loader' } else { "another mod's file" }); backup: $(Backup-File $bak 'xinput1_4.dll' $have)" }
+        catch { Write-Host "$to was NOT replaced: it could not be backed up to $bak"; exit 1 }
+    }
+    if (-not $DryRun) {
+        try { Copy-Item -LiteralPath (Join-Path $from 'xinput1_4.dll') -Destination $to -Force }
+        catch { Write-Host "$to was NOT copied: $_"; exit 1 }
+    }
+    Write-Host "$to, the ViceHook loader, $would$state"
+    if (-not ([IO.File]::Exists("$dir\mods\ViceHook.dll") -or ($parent -and [IO.File]::Exists("$parent\mods\ViceHook.dll")))) {
+        Write-Host "It loads mods\ViceHook.dll, and there is none beside $dir yet: install.bat -ModsFolder `"$dir\mods`" puts it there."
+    }
+    exit 0
+}
+
 Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
 $mods = @()
 foreach ($z in $Mod) {
@@ -188,7 +260,9 @@ $new = @{}         # file name -> SHA-256 of the file in bin\
 $mine = 'unknown'  # the version of bin\ViceHook.dll
 if (-not $mods) {
     # ViceHook.dll first: the files built for it wait when it can't be replaced
-    $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue | Where-Object { $_.Extension -in '.dll', '.asi' } |
+    # Never the loader (xinput1_4.dll): it goes beside a layer's program, and only with -Loader
+    $files = @(Get-ChildItem -LiteralPath $From -File -ErrorAction SilentlyContinue |
+               Where-Object { $_.Extension -in '.dll', '.asi' -and $_.Name -ne 'xinput1_4.dll' } |
                Sort-Object { $_.Name -ne 'ViceHook.dll' })
     if (-not ($files | Where-Object { $_.Name -eq 'ViceHook.dll' })) {
         Write-Host "No ViceHook.dll in $From`: run this from the unzipped ViceHook release."
@@ -210,8 +284,6 @@ function Add-Target([string]$layer, [string]$mods) {
     if ($targets[$full] -notcontains $layer) { $targets[$full] += $layer }
 }
 
-function Test-Dir([string]$path) { $path -and (Test-Path -LiteralPath $path -PathType Container) }
-
 # One larp's or VODKA's mods folders, the one a new install goes to first. It runs the first ViceHook.dll it meets, so
 # only the folders that already hold ViceHook are updated: a new copy in a folder it loads earlier would run instead,
 # without the ViceMenu.ini, scripts\ and ViceHook.ini beside the user's.
@@ -224,11 +296,9 @@ function Add-Order([string]$layer, [string[]]$order) {
         Add-Target $label $m
     }
 }
-# ACDevkit's xinput1_4.dll, which logs to ViceHookLoader.log
 function Write-LoaderNote([string]$dir) {
-    $loader = Read-Bytes (Join-Path $dir 'xinput1_4.dll')
-    if ($null -ne $loader -and [Text.Encoding]::Unicode.GetString($loader).Contains('ViceHookLoader.log')) {
-        Write-Host "$dir\xinput1_4.dll is the ViceHook loader that Kerosene and other mods ship. It loads mods\ViceHook.dll, so it starts this ViceHook as well."
+    if (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll'))) {
+        Write-Host "$dir has the ViceHook loader (xinput1_4.dll). It loads mods\ViceHook.dll, so it starts this ViceHook as well; a layer that loads its own mods doesn't need it (install.bat -RemoveLoader `"$dir`")."
     }
 }
 
