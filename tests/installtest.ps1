@@ -72,15 +72,22 @@ Assert-Run 'this version: already this version' 0 '^  ViceHook\.dll +already thi
 Assert-Run 'this version: nothing changed' 0 '^Nothing changed: every folder already has this version\.$'
 Assert-Run 'a second ViceHook in the folder is named' 0 '^  ViceHook - Copy\.dll +a second ViceHook'
 
-# An older official build, known by its hash: a copy of install.ps1 whose table also calls the lean fork and the dummy
-# the files of 0.3.2
+# An older official build, known by its hash: tools/add-official.ps1, as a release adds its own two files, calls the
+# lean fork and the dummy the files of 0.3.3 (a version never released) in a copy of install.ps1. Run twice: the
+# second changes nothing.
 $ps1 = "$t\install.ps1"
-$table = "`$official = @{ '$((Get-Hash $lean).Replace('-', ''))' = 'ViceHook.dll 0.3.2'; '$((Get-Hash $dummy).Replace('-', ''))' = 'ViceMenu.asi 0.3.2'"
-[IO.File]::WriteAllText($ps1, [IO.File]::ReadAllText("$repo\installer\install.ps1").Replace('$official = @{', $table))
+Copy-Item -LiteralPath "$repo\installer\install.ps1" -Destination $ps1
+$leanHash, $dummyHash = (Get-Hash $lean).Replace('-', ''), (Get-Hash $dummy).Replace('-', '')
+foreach ($i in 1, 2) {
+    $out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\add-official.ps1" $ps1 0.3.3 $leanHash $dummyHash)
+    $code = $LASTEXITCODE
+}
+Assert-Run 'add-official: a second run changes nothing' 0 'already knows 0\.3\.3$' `
+    (@(Select-String -LiteralPath $ps1 -SimpleMatch "= 'ViceHook.dll 0.3.3'").Count -eq 1)
 $r = New-Tree @{ $vh = $lean; $vm = $dummy }
 Invoke-Install $r @() $ps1
-Assert-Run 'official: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$bak"))
-Assert-Run 'official: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vm") -eq (Get-Hash "$bin\ViceMenu.asi"))
+Assert-Run 'official: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.3\.3\)$' ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$bak"))
+Assert-Run 'official: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.3\.3\)$' ((Get-Hash "$r\$vm") -eq (Get-Hash "$bin\ViceMenu.asi"))
 
 $r = New-Tree @{ $vh = $empty }
 Invoke-Install $r
