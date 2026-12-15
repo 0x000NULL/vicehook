@@ -779,7 +779,7 @@ whenever the data or the script changes).
 
 A file named `ViceMenu.selftest` beside `ViceMenu.asi` makes the menu check itself once you're
 in the world: it first drives the Garage Lua mod's own menu items (with `garage` in the file, only those; with `model`, only Change model and what dying as the
-other model does; with `phone`, only a tile of `phoneAppAdd`, for which it asks you to open the phone), then reads
+other model does; with `phone`, only a tile of `phoneAppAdd` on the phone, which it opens itself), then reads
 and writes the clock and position back, heals, teleports toward a point 300 m away,
 spawns a prop, a ped and a vehicle, paints the vehicle, writes and reads `ViceMenu.ini`, searches, saves the vehicle
 to the garage and spawns it again, gives a weapon and then every pistol, asks the story flow for its status, saves a

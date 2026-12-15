@@ -2691,7 +2691,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // (0.9.0), "model" Change model and what dying as another model does, "edge" Change model, a story autosave while
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
 // then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
-// phoneAppAdd, which the tester opens the phone for, and the frame rate without and with it.
+// phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3206,29 +3206,90 @@ double framesPerSecond(DWORD ms) {
     return n * 1000.0 / ms;
 }
 
-// phoneAppAdd in the game: the tile is put in the phone's list when the tester opens the phone, and what watching
-// the UI's notices costs. The id is no app's; the icon is the game's placeholder (APP_ICON_DEFAULT).
+// The phone script's own EVENTS_UI_PEEK_MESSAGE calls, for selftestPhone: what has focus and what was selected.
+// A watcher runs on the game's thread: it only copies two cells out (the script's buffer may be gone) and returns.
+std::atomic<uint32_t> g_stPhoneFocus{0}, g_stPhoneSelect{0}, g_stPhoneSelectOn{0};
+bool copyCells(uint64_t at, uint64_t* out) {
+    __try {
+        out[0] = reinterpret_cast<const uint64_t*>(at)[0], out[1] = reinterpret_cast<const uint64_t*>(at)[1];
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+void phonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
+    uint64_t cell[2];
+    if (argc < 2 || !ret || !(ret[0] & 0xFF) || static_cast<uint32_t>(args[0]) != 0xC44A10D7 /* CELLPHONE */ ||
+        !copyCells(args[1], cell))
+        return;
+    uint32_t event = static_cast<uint32_t>(cell[0]), param = static_cast<uint32_t>(cell[1]);
+    if (event == 0x984750E7) g_stPhoneFocus = param;                                            // ITEM_FOCUSED
+    if (event == 0xB841988C) g_stPhoneSelectOn = g_stPhoneFocus.load(), g_stPhoneSelect = param;  // ITEM_SELECTED
+}
+
+// phoneAppAdd in the game, with no tester at the keys: the phone is opened, the tile reached and selected by setting
+// the game's own controls (INPUT_* names from its UI files), and the phone script's events say what happened. The
+// id is no app's and the icon is the game's placeholder (APP_ICON_DEFAULT). Selecting the tile opens nothing without
+// a UI mod (examples/phone-app); what is checked is that the game reports the select on our id and carries on.
 void selftestPhone() {
     const uint32_t id = 0x56485401;  // "VHT" 1
-    char d[240];
-    if (lacks("phoneAppAdd") || lacks("phoneAppShown")) return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
+    const uint32_t launch = 0xE15DE0A1;  // the home screen's select parameter, LaunchFocusedApp
+    const Hash phone = joaat("INPUT_PHONE");
+    char d[400];
+    if (lacks("phoneAppAdd") || lacks("phoneAppShown") || lacks("nativeWatch"))
+        return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
     double before = framesPerSecond(20000);
-    bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull);
-    check("phone: phoneAppAdd takes a tile", added && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
-    if (!added) return;
+    bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
+    check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
+    if (!added || !watching) return;
     double closed = framesPerSecond(20000);
-    showNotification("Self-test: open the phone now (within 2 minutes) and keep it open");
-    logLine("selftest: phone: waiting for the tester to open the phone");
-    ULONGLONG start = GetTickCount64();
-    while (phoneAppShown(id) < 1 && GetTickCount64() < start + 120000) WAIT(100);
+    int pad = 0;
+    auto press = [&](const char* control) {
+        BOOL took = FALSE;
+        for (int f = 0; f < 3; f++, WAIT(0)) took |= PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+        return took;
+    };
+    int tries = 0;
+    BOOL took = FALSE;
+    for (; phoneAppShown(id) < 1 && tries < 6; tries++) {  // pads 0, 1, 2, twice
+        pad = tries % 3;
+        took = press("INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); phoneAppShown(id) < 1 && GetTickCount64() < t + 5000;) WAIT(100);
+    }
     int shown = phoneAppShown(id);
-    snprintf(d, sizeof(d), "shown %d times after %.0f s", shown, (GetTickCount64() - start) / 1000.0);
+    snprintf(d, sizeof(d), "shown %d times; INPUT_PHONE %08X set on pad %d (try %d), the native said %d", shown, phone, pad, tries, took);
     check("phone: the tile is in the list once the phone is open", shown >= 1, d);
     double open = shown >= 1 ? framesPerSecond(20000) : 0;
     snprintf(d, sizeof(d), "selftest: phone: frames a second over 20 s: %.1f without a tile, %.1f with one (phone closed), %.1f with the phone open",
              before, closed, open);
     logLine(d);
+    if (shown >= 1) {
+        // Ours is the last tile, four to a row: down to the last row, then right; then right again in case the rows differ.
+        std::string path;
+        static const char* const kMoves[] = {"INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_DOWN", "INPUT_GAME_MENU_DOWN",
+                                             "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT",
+                                             "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT"};
+        for (size_t m = 0; g_stPhoneFocus != id && m < std::size(kMoves); m++) {
+            press(kMoves[m]);
+            char b[40];
+            snprintf(b, sizeof(b), " %s>%08X", kMoves[m] + 16, g_stPhoneFocus.load());
+            path += b;
+        }
+        snprintf(d, sizeof(d), "focus %08X after:%s", g_stPhoneFocus.load(), path.c_str());
+        check("phone: the tile takes focus, and ITEM_FOCUSED carries its id", g_stPhoneFocus == id, d);
+        if (g_stPhoneFocus == id) {
+            g_stPhoneSelect = 0;
+            press("INPUT_GAME_MENU_ACCEPT");
+            snprintf(d, sizeof(d), "ITEM_SELECTED %08X while %08X had focus", g_stPhoneSelect.load(), g_stPhoneSelectOn.load());
+            check("phone: selecting the tile is reported on its id", g_stPhoneSelect == launch && g_stPhoneSelectOn == id, d);
+            press("INPUT_GAME_MENU_LEFT");
+            snprintf(d, sizeof(d), "focus %08X after a move left", g_stPhoneFocus.load());
+            check("phone: the home screen still works after the select", g_stPhoneFocus != id && g_stPhoneFocus != 0, d);
+        }
+    }
     check("phone: phoneAppRemove takes it off", phoneAppRemove(id) && phoneAppShown(id) == -1, "");
+    press("INPUT_GAME_MENU_CANCEL");  // put the phone away
 }
 
 void selftestGuard() {
