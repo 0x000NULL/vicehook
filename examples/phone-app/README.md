@@ -40,6 +40,9 @@ vicerpf mod pack  G mod -o packed
 Copy `packed\data.rpf` to `rpf\data.rpf` in the mods folder, with the game closed, and have vicerpf's mod loader
 (`vicerpf_mods.dll`) there too. `vicerpf mod install` does both; see vicerpf's documentation.
 
+**Back up the game folder first**, or at least `data.rpf` and `data\ttdb\ui\ttdb_ui.ttpf`, before `vicerpf mod install` or
+`mod live`: both write beside the game, and `mod live` writes into archives the running game has open.
+
 The script ships nothing of the game's: it reads the three stock layouts and writes them back with these additions.
 
 - **The phone's flow** (`9645f8a2…`): a new state `app_example` and a link `to_app_example` from the home screen
