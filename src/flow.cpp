@@ -820,12 +820,31 @@ void phoneSay(const char* why) {
     g_phoneSaid = true;
 }
 
+// The watcher's own cost with perf_log, logged every 10 s; both under g_phoneMx.
+PerfStat g_phonePerf;
+double g_phonePerfSince = 0;
+struct PhonePerf {
+    double t0;
+    ~PhonePerf() {
+        if (t0 == 0) return;
+        const double t = perfMs();
+        g_phonePerf.add(t - t0);
+        if (g_phonePerfSince == 0) g_phonePerfSince = t0;
+        if (t - g_phonePerfSince < 10000) return;
+        vhLog("perf: phone apps watcher, %.0f s: %ld notices looked at, %.2f ms in all, avg %.4f ms, max %.3f",
+              (t - g_phonePerfSince) / 1000.0, g_phonePerf.n, g_phonePerf.sum, g_phonePerf.avg(), g_phonePerf.max);
+        g_phonePerf = PerfStat();
+        g_phonePerfSince = t;
+    }
+};
+
 // After each "field changed" notice of a game script: find the list next to the announced cell, and when it is
 // complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was.
 void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     if (!g_phoneAppN.load(std::memory_order_relaxed) || argc < 1 || !heapPtr(args[0])) return;
     std::unique_lock<std::mutex> lock(g_phoneMx, std::try_to_lock);
     if (!lock.owns_lock() || !g_phoneAppN) return;
+    PhonePerf perf{g_perfLog.load(std::memory_order_relaxed) ? perfMs() : 0};
     const uint64_t youngAt = reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at);
     uint64_t around[65], field = 0, young = q64(youngAt);
     auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };

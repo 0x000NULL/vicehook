@@ -3240,6 +3240,7 @@ void selftestPhone() {
         return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
     double before = framesPerSecond(20000);
     bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
+    setPerfLog(TRUE);  // the watcher's own cost goes to the log every 10 s while a tile is there
     check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
     if (!added || !watching) return;
     double closed = framesPerSecond(20000);
@@ -3289,6 +3290,7 @@ void selftestPhone() {
         }
     }
     check("phone: phoneAppRemove takes it off", phoneAppRemove(id) && phoneAppShown(id) == -1, "");
+    setPerfLog(FALSE);
     press("INPUT_GAME_MENU_CANCEL");  // put the phone away
 }
 
