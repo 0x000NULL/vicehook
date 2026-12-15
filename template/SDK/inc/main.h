@@ -122,6 +122,9 @@ VH_API int mapMarkerAdd(Vector3 pos, uint32_t style);
 VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style);
 VH_API BOOL mapMarkerMove(int id, Vector3 pos);
 VH_API BOOL mapMarkerRemove(int id);
+// A marker's name on the map: label is the joaat of a text label's key (CT_CONTACTS shows "Contacts"), so the
+// text is one the game has. FALSE for an id mapMarkerAdd did not give. The game has no return value for it.
+VH_API BOOL mapMarkerName(int id, uint32_t label);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the

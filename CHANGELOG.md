@@ -10,7 +10,8 @@
   `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id), as
   [VISE](https://github.com/letilav0/VISE) 0.6.0 does; what was tried is in
   [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md). ViceMenu's self-test has a
-  `marker` part for them. No colour and no name of the plugin's own yet.
+  `marker` part for them. `mapMarkerName(id, label)` names one on the map with the text of one of the game's text
+  labels. No colour of the plugin's own: the native for it changed nothing.
 - Docs: [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md), what
   `TASK_GO_TO_COORD_ANY_MEANS`, `SET_BLOCKING_OF_NON_TEMPORARY_EVENTS`, `SET_ENTITY_COORDS` on a ped,
   `_BLIP_ADD_FOR_STYLE` and `SET_MISSION_FLAG` did in game under VODKA (larp) on 2026-12-13, from a plugin; the README

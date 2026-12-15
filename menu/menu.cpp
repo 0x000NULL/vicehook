@@ -3223,13 +3223,19 @@ void selftestMarker() {
     snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
     check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
     int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
+    int south = mapMarkerAdd(at(0, -60), VH_MARKER_FRIENDLY);
+    BOOL named = !lacks("mapMarkerName") && mapMarkerName(south, joaat("CT_CONTACTS"));
+    snprintf(d, sizeof(d), "id %d, said %d; a name for an id not given said %d", south, named,
+             !lacks("mapMarkerName") && mapMarkerName(123456789, joaat("CT_CONTACTS")));
+    check("marker: mapMarkerName takes a name (60 m south: a blue dot the map names Contacts)",
+          south && named && !mapMarkerName(123456789, joaat("CT_CONTACTS")), d);
     snprintf(d, sizeof(d), "selftest: marker: on the map for 20 s: 60 m north a pin (id %d), on the ped a blue dot (id %d), "
              "60 m east a pink dot (id %d), 60 m west a house (id %d)", north, onPed, east, west);
     logLine(d);
-    showNotification("Self-test: four markers are on the map for 20 s");
+    showNotification("Self-test: five markers are on the map for 20 s");
     WAIT(20000);
     int removed = 0, left = 0, made = 0;
-    for (int id : {north, onPed, east, west}) {
+    for (int id : {north, onPed, east, west, south}) {
         if (!id) continue;
         made++;
         removed += mapMarkerRemove(id) ? 1 : 0;
@@ -3238,7 +3244,7 @@ void selftestMarker() {
     }
     snprintf(d, sizeof(d), "%d made, %d removed, %d still in the game; a second remove said %d", made, removed, left,
              mapMarkerRemove(north));
-    check("marker: mapMarkerRemove takes each off, and refuses an id it no longer has", made == 4 && removed == made && !left &&
+    check("marker: mapMarkerRemove takes each off, and refuses an id it no longer has", made == 5 && removed == made && !left &&
           !mapMarkerRemove(north), d);
 }
 
