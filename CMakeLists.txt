@@ -178,6 +178,15 @@ target_compile_definitions(fakehook_newer PRIVATE FAKE_VERSION=0x7F0000)
 target_compile_definitions(fakehook_other PRIVATE FAKE_OTHER)
 target_compile_definitions(fakehook_vise PRIVATE FAKE_VERSION=0x600 FAKE_VISE)
 
+# The loader with a host that imports xinput1_4.dll, as larp.exe does, and fakehook_lean as the stand-in ViceHook.dll:
+# build/Release/loadertest.exe build/loader/Release/xinput1_4.dll build/Release/fakehook_lean.dll
+add_executable(loaderhost tests/loaderhost.cpp)
+target_link_libraries(loaderhost PRIVATE xinput)
+target_compile_options(loaderhost PRIVATE /W4)
+add_executable(loadertest tests/loadertest.cpp)
+target_compile_options(loadertest PRIVATE /W4)
+add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean)
+
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/natives.html

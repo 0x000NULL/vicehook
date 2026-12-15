@@ -27,6 +27,10 @@ jobs:
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
+      # The optional loader (xinput1_4.dll) under a host that imports it: XInput passed on, the system's ordinals,
+      # ViceHook.dll loaded from mods, nothing with none; and it is not in build\Release.
+      - name: loadertest
+        run: build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
       # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
       - name: luatest
         run: build\Release\luatest.exe

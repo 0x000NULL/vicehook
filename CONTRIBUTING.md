@@ -17,6 +17,7 @@ build\Release\dirtytest.exe                                       # the overlay'
 build\Release\luatest.exe                                         # Lua mods: load, reload, a failing mod, the sandbox
 build\Release\oldhost.exe                                         # ViceMenu under an older ViceHook.dll or another project's build
 powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release   # the installer, on made-up mods folders
+build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll   # the optional loader
 cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64   # the C++ template builds as it is
 cmake --build template/build --config Release
 cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests
