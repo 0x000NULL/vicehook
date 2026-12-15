@@ -3241,9 +3241,12 @@ void selftestPhone() {
         return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
     double before = framesPerSecond(20000);
     bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
-    setPerfLog(TRUE);  // the watcher's own cost goes to the log every 10 s while a tile is there
     check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
-    if (!added || !watching) return;
+    if (!added || !watching) {
+        if (added) phoneAppRemove(id);
+        return;
+    }
+    setPerfLog(TRUE);  // the watcher's own cost goes to the log every 10 s while a tile is there (off again at the end)
     double closed = framesPerSecond(20000);
     int pad = 0;
     auto press = [&](const char* control) {
@@ -3292,7 +3295,7 @@ void selftestPhone() {
     }
     check("phone: phoneAppRemove takes it off", phoneAppRemove(id) && phoneAppShown(id) == -1, "");
     setPerfLog(FALSE);
-    press("INPUT_GAME_MENU_CANCEL");  // put the phone away
+    if (shown >= 1) press("INPUT_GAME_MENU_CANCEL");  // put the phone away (unopened, it would go to the game)
 }
 
 // mapMarkerAdd in the game: three markers 60 m from the player and one on a spawned ped, read back with
@@ -3319,6 +3322,14 @@ void selftestMarker() {
     const Vector3 pedAt = ped.valid() ? ENTITY::GET_ENTITY_COORDS(ped, FALSE) : Vector3{};
     snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
     check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
+    if (ped.valid()) {  // ViceHook moves it each frame: move the ped 30 m and look again
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, vec(pedAt.x + 30, pedAt.y, pedAt.z), FALSE, FALSE, FALSE, 0.f);
+        WAIT(500);
+        const Vector3 movedTo = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+        got = HUD::GET_BLIP_COORDS(onPed);
+        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it", dist(movedTo, pedAt), dist(got, movedTo));
+        check("marker: the ped's marker follows it", onPed && dist(movedTo, pedAt) > 20 && dist(got, movedTo) < 5, d);
+    }
     int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
     int south = mapMarkerAdd(at(0, -60), VH_MARKER_FRIENDLY);
     BOOL named = !lacks("mapMarkerName") && mapMarkerName(south, joaat("CT_CONTACTS"));
