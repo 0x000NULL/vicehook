@@ -392,8 +392,18 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
         drawImageAdd(0, nan, 0, 1, 1, 0xFFFFFFFF);
         drawImageAdd(0, 0, 0, 1, 0, 0xFFFFFFFF);
         drawImageAdd(0, 0, 0, 0, 1, 0xFFFFFFFF);
+        // Finite, but infinity once times the window's size.
+        const float huge[] = {0, 0, 1e38f, 0, 0, 1};
+        drawPoly(huge, 3, 0xFFFFFFFF);
+        drawLine(0, 0, -2e6f, 1, 0.1f, 0xFFFFFFFF);
+        drawLine(0, 0, 1, 1, 1e7f, 0xFFFFFFFF);
+        drawTextFont("x", 1e38f, 0, 0.1f, 0xFFFFFFFF, 0, 1);
+        drawTextFont("x", 0, 0, 2e6f, 0xFFFFFFFF, 0, 1);
+        drawImageAdd(0, 0, -1e38f, 1, 1, 0xFFFFFFFF);
+        drawImageAdd(0, 0, 0, 1e38f, 1, 0xFFFFFFFF);
     });
-    expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing");
+    expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing (NaN, "
+                            "infinity, past 1e6, and the rest)");
     const uint8_t one = 255, zero = 0;
     const auto marks = listOf([&] {
         beginMask(&one, 513, 1);

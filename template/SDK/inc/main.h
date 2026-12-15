@@ -105,8 +105,8 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 VH_API void showNotification(const char* utf8);
 // The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones), with the names and arguments of VISE's
 // ViceHook interface and Leonida Undead's ViceHook build. The drawing calls are script thread only (a script fiber or a
-// keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN or infinity in any
-// argument draws nothing.
+// keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN, an infinity or a
+// number past 1e6 either way in any coordinate or size draws nothing.
 // drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift
 // SemiBold SemiCondensed, 4 Bahnschrift Light, 5 Georgia; any other number is 0. A font Windows lacks falls back to
 // another. Where the overlay draws in software (Wine), the fonts are GDI's and may not be these. getTextWidth measures

@@ -1936,10 +1936,10 @@ VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rg
 }
 
 // The calls below take no NaN or infinity anywhere: a NaN never equals itself, so the list would look changed every
-// frame and the overlay would repaint forever.
-static bool allFinite(std::initializer_list<float> v) {
-    return std::all_of(v.begin(), v.end(), [](float f) { return std::isfinite(f); });
-}
+// frame and the overlay would repaint forever. Nor a number past 1e6 either way: times the window's size, it can
+// become infinity.
+static bool usable(float f) { return std::abs(f) <= 1e6f; }  // false for a NaN too
+static bool allFinite(std::initializer_list<float> v) { return std::all_of(v.begin(), v.end(), usable); }
 
 VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font) {
     if (!utf8 || (rgba & 0xFF) == 0 || !allFinite({x, y, size})) return;
@@ -1950,7 +1950,7 @@ VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_
 
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
     if (!xy || n < 3 || n > 64 || (rgba & 0xFF) == 0) return;
-    if (!std::all_of(xy, xy + 2 * n, [](float f) { return std::isfinite(f); })) return;
+    if (!std::all_of(xy, xy + 2 * n, usable)) return;
     Item it{POLY_, 0, 0, 0, 0, rgba, 0, {}};
     it.pts.assign(xy, xy + 2 * n);
     g_building.push_back(std::move(it));
