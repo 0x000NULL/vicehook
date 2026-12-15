@@ -835,7 +835,20 @@ so): each fault leaves the game mid-call, and hundreds of them end the game (iss
 
 - ACDevkit: darner support (#3); reading larp's SDL 3 pads and `getPadState` (#6, brought in for 0.6.0);
   `getHookKey`, `setHookKey`, `requestPluginReload`, `setPerfLog` and the `ViceHook.ini` format, ported from
-  Kerosene's ViceHook build for 0.9.1.
+  Kerosene's ViceHook build for 0.9.1; the overlay work from the same build (no owner window, the game in plain view,
+  per-monitor DPI, out of scalers' capture, partial repaints), the XInput retry spread and the version info (#51 to
+  #54, 0.10.0).
+- DeVerino-DVR: found why the game greyed out as "not responding" under the menu (Kerosene issue #47).
+- NicolaiVdS: `getFlowState`, `setFlowRunning`, `getFlowActiveNodes`, `keyToText`, `unloadHandlerRegister`,
+  `getTextWidth`, `nativeWatch`, the phone tiles and examples/phone-app, the map markers, visible spawned peds, the
+  tracer's pointer cells and research notes (#24 to #30, #45 to #47, #49, #50; 0.10.0).
+- Kabosune: the `flow jump` warnings (#21), Give every weapon's cause and fix (#43), examples/position-recorder (#44);
+  0.10.0.
+- afkarxyz: the optional preview pictures and their pack (#19, 0.10.0), and the #18 report.
+- M-Rocchinotti: walk on water (#32, 0.10.0).
+- ItsMK1: the surrender and arrest research notes (#22, 0.10.0).
+- acuteflower: VODKA as a tested layer (#14), `pluginsReload`, `getPluginCount`, `getPluginInfo` (#16) and
+  ViceMenu.ini read live (#17); 0.9.0.
 - Cosatal (Leonida Undead): the name and timing of `ViceHookOnLoad` (ssyst3mfr/leonida-undead#4, 0.9.1).
 - Woovie: drawing in software where Direct2D has no DC target, for Wine (#8, brought in for 0.6.0).
 - Geckomacabre: the money, vehicle looks and movement research notes (#10).

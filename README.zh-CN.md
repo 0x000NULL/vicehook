@@ -517,7 +517,17 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 - ACDevkit（Kerosene 的 ViceHook 构建）：覆盖层窗口不再以游戏窗口为所有者（游戏不再因此显示为“未响应”变灰）；覆盖前台的
   游戏窗口，按各显示器的 DPI 以物理像素绘制（`ViceHook.dll` 旁放一个空的 `overlay-legacy-dpi.txt` 可关闭）；另一程序在前台
   但未遮挡游戏时覆盖层仍显示；不被 Lossless Scaling 和 Magpie 捕获并画在其缩放画面上；只重绘变化的部分；还有空 XInput
-  槽位错开询问和 DLL 版本信息（尚未发布）。
+  槽位错开询问和 DLL 版本信息（#51 至 #54，0.10.0）。
+- DeVerino-DVR：找到了菜单打开时游戏显示为“未响应”变灰的原因（Kerosene issue #47）。
+- NicolaiVdS：`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`、`keyToText`、`unloadHandlerRegister`、
+  `getTextWidth`、`nativeWatch`、手机磁贴和 examples/phone-app、地图标记、生成的行人可见、追踪器的指针单元和研究笔记
+  （#24 至 #30、#45 至 #47、#49、#50；0.10.0）。
+- Kabosune：`flow jump` 的警告（#21）、“给予全部武器”问题的原因和修复（#43）、examples/position-recorder（#44）；0.10.0。
+- afkarxyz：可选的预览图片及其图片包（#19，0.10.0），以及 #18 的报告。
+- M-Rocchinotti：水上行走（#32，0.10.0）。
+- ItsMK1：投降和逮捕的研究笔记（#22，0.10.0）。
+- acuteflower：VODKA 作为已测试的层（#14）、`pluginsReload`、`getPluginCount`、`getPluginInfo`（#16）以及实时读取
+  ViceMenu.ini（#17）；0.9.0。
 - Geckomacabre：金钱、载具外观和移动的研究笔记（#10）。
 - YorangSama：第一个中文翻译（#2），在 vicehook-zh 中继续。
 - sdelectron：larp 下标记点传送崩溃的报告（#9）。
