@@ -93,9 +93,9 @@ struct FakeGame : lh::Game {
         return false;
     }
 
-    bool noted(const std::string& s) const {
+    bool noted(const std::string& s, bool prefix = false) const {
         for (auto& n : notes)
-            if (n.find(s) != std::string::npos) return true;
+            if (prefix ? n.rfind(s, 0) == 0 : n.find(s) != std::string::npos) return true;
         return false;
     }
     bool logged(const std::string& s) const {
@@ -300,7 +300,7 @@ vh.notify("sandbox " .. table.concat(r, " "))
     check("page:open and vh.back reach the menu", h.takeOpen(&om, &op) && om == 0 && op == 1 && h.takeBack());
     lh::Mod* loop = find(h, "zloop");
     h.select(gen, index(h, "zloop"), 0, 0);
-    check("limit: an endless loop is stopped and the mod turned off", loop && !loop->on && g.logged("ran too long"));
+    check("limit: an endless loop is stopped and the mod turned off, at its line", loop && !loop->on && g.logged("zloop/main.lua:1: ran too long"));
     lh::Mod* mem = find(h, "zmem");
     h.select(gen, index(h, "zmem"), 0, 0);
     check("limit: a mod that eats memory is turned off", mem && !mem->on && g.logged("not enough memory"));
@@ -441,6 +441,64 @@ end)
               ig.blocks.size() == 3 && ig.blocks[0] == std::make_pair(1u, 0) && ig.blocks[1] == std::make_pair(2u, 0) &&
                   ig.blocks[2] == std::make_pair(0u, static_cast<int>('W')));
         check("input: an unknown key name is an error", last("unknown key") == "unknown key false false", last("unknown key"));
+    }
+
+    // ---- time: vh.after, vh.every, vh.cancel, vh.wait, vh.game_time
+    std::wstring timeDir = g_root + L"\\time";
+    CreateDirectoryW(timeDir.c_str(), nullptr);
+    put(L"time\\clock\\main.lua", R"(
+vh.after(100, function() vh.notify("after 100") end)
+local n = 0
+local id = vh.every(50, function() n = n + 1 vh.notify("every " .. n) end)
+vh.after(0, function()
+  vh.notify("step 1")
+  vh.wait(200)
+  vh.notify("step 2 at " .. vh.ticks())
+  vh.wait()
+  vh.notify("step 3 at " .. vh.ticks())
+end)
+vh.page("Clock"):action("Stop", function() vh.notify("cancel " .. tostring(vh.cancel(id)) .. " " .. tostring(vh.cancel(id))) end)
+vh.notify("wait outside " .. tostring(pcall(vh.wait, 10)))
+vh.notify("game time " .. vh.game_time())
+vh.notify("bad times " .. tostring(pcall(vh.every, 0, print)) .. " " .. tostring(pcall(vh.after, -1, print)))
+)");
+    put(L"time\\later\\main.lua", "vh.after(10, function()\n  vh.wait(10)\n  error('late boom')\nend)\n");
+    put(L"time\\spin\\main.lua", "vh.after(0, function() vh.wait(5) while true do end end)\n");
+    {
+        FakeGame tg;
+        tg.results[0x582C0998B0981713ull] = {123456};
+        lh::Host th(tg);
+        th.loadAll(timeDir);
+        auto count = [&](const std::string& s) {
+            int c = 0;
+            for (auto& n : tg.notes) c += n == s;
+            return c;
+        };
+        check("time: vh.wait outside a timer is an error", tg.noted("wait outside false"));
+        check("time: vh.game_time is the game's timer", tg.noted("game time 123456"));
+        check("time: every 0 ms and a negative time are errors", tg.noted("bad times false false"));
+        th.frame();  // now 1000: after(0) runs to its wait
+        check("time: after(0) runs in the next frame and stops at vh.wait", tg.noted("step 1") && !tg.noted("step 2", true));
+        tg.now = 1060, th.frame();
+        check("time: every(50) ran once at 1060, after(100) not yet", count("every 1") == 1 && !tg.noted("after 100"));
+        tg.now = 1100, th.frame();
+        check("time: after(100) ran once", count("after 100") == 1 && tg.noted("every 2"));
+        tg.now = 1200, th.frame();
+        check("time: vh.wait(200) went on at 1200", tg.noted("step 2 at 1200") && !tg.noted("step 3", true));
+        tg.now = 1201, th.frame();
+        check("time: vh.wait() goes on in the next frame", tg.noted("step 3 at 1201"));
+        tg.now = 1300, th.frame();
+        check("time: after ran only once", count("after 100") == 1);
+        check("time: a timer's error turns its mod off with file and line, after its wait",
+              !th.mods()[1]->on && tg.logged("later/main.lua:3: late boom"));
+        check("time: an endless loop in a timer, after a wait, is stopped and its mod turned off",
+              !th.mods()[2]->on && tg.logged("spin/main.lua:1: ran too long"));
+        check("time: the other mod runs on", th.mods()[0]->on);
+        th.select(th.generation(), 0, 0, 0);
+        check("time: vh.cancel stops an every timer, and says false the second time", tg.noted("cancel true false"));
+        const size_t everies = tg.notes.size();
+        tg.now = 2000, th.frame();
+        check("time: a cancelled timer stays quiet", tg.notes.size() == everies);
     }
 
     // Tidy up the temp folder.

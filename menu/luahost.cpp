@@ -450,7 +450,12 @@ void* alloc(void* ud, void* p, size_t old, size_t now) {
 
 void countHook(lua_State* L, lua_Debug*) {
     Mod& m = modOf(L);
-    if ((m.budget -= kHookEvery) < 0) luaL_error(L, "ran too long (an endless loop?)");
+    if ((m.budget -= kHookEvery) >= 0) return;
+    // Level 0: the looping function's own line (luaL_error's level 1 is its caller, which a timer's coroutine lacks).
+    luaL_where(L, 0);
+    lua_pushstring(L, "ran too long (an endless loop?)");
+    lua_concat(L, 2);
+    lua_error(L);
 }
 
 int traceback(lua_State* L) {
@@ -569,6 +574,56 @@ int vhBlockInput(lua_State* L) {
     return 0;
 }
 
+// ---- time ---------------------------------------------------------------------------------------------------
+
+constexpr size_t kMaxTimers = 1000;  // per mod
+
+int addTimer(lua_State* L, bool repeat) {
+    Mod& m = modOf(L);
+    const lua_Integer ms = luaL_checkinteger(L, 1);
+    if (ms < 0 || ms > 0x7FFFFFFF) return luaL_error(L, "the time is 0 to 2147483647 ms");
+    if (repeat && ms == 0) return luaL_error(L, "vh.every needs a time over 0 ms");
+    if (m.timers.size() >= kMaxTimers) return luaL_error(L, "a mod has at most %d timers", static_cast<int>(kMaxTimers));
+    const int fn = ref(L, 2);
+    const int id = m.nextTimer++;
+    m.timers.push_back({id, gameOf(L).ticks() + static_cast<uint64_t>(ms), repeat ? static_cast<uint64_t>(ms) : 0, fn});
+    lua_pushinteger(L, id);
+    return 1;
+}
+int vhAfter(lua_State* L) { return addTimer(L, false); }
+int vhEvery(lua_State* L) { return addTimer(L, true); }
+int vhCancel(lua_State* L) {
+    Mod& m = modOf(L);
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    for (auto it = m.timers.begin(); it != m.timers.end(); ++it)
+        if (it->id == id) {
+            luaL_unref(L, LUA_REGISTRYINDEX, it->fn);
+            m.timers.erase(it);
+            lua_pushboolean(L, 1);
+            return 1;
+        }
+    lua_pushboolean(L, 0);
+    return 1;
+}
+int vhWait(lua_State* L) {
+    Mod& m = modOf(L);
+    const lua_Integer ms = luaL_optinteger(L, 1, 0);
+    if (ms < 0 || ms > 0x7FFFFFFF) return luaL_error(L, "the time is 0 to 2147483647 ms");
+    if (std::find(m.threads.begin(), m.threads.end(), L) == m.threads.end())
+        return luaL_error(L, "vh.wait works only inside a function vh.after or vh.every runs");
+    lua_settop(L, 0);
+    lua_pushinteger(L, ms);
+    return lua_yield(L, 1);
+}
+int vhGameTime(lua_State* L) {
+    uint64_t ret[4] = {}, none = 0;
+    std::string why;
+    if (!gameOf(L).native(0x582C0998B0981713ull, &none, 0, ret, &why))  // MISC::GET_GAME_TIMER
+        return luaL_error(L, "vh.game_time: %s", why.c_str());
+    lua_pushinteger(L, static_cast<int32_t>(ret[0]));
+    return 1;
+}
+
 // Only text chunks: Lua bytecode can break out of the sandbox.
 const char* kSandbox = R"(
 local load, select = load, select
@@ -614,6 +669,8 @@ void openApi(lua_State* L, Mod& m) {
         {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},
         {"key_down", vhKeyDown},      {"key_pressed", vhKeyPressed}, {"on_key", vhOnKey},
         {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
+        {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
+        {"wait", vhWait},             {"game_time", vhGameTime},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -753,11 +810,44 @@ void Host::fail(Mod& m, const std::string& why) {
     m.frameFns.clear();
     m.keys.clear();
     m.keyFns.clear();
+    m.timers.clear();
+    m.waits.clear();  // their threads stay referenced until the state closes, as callbacks do
     m.pages.clear();  // the Lua state stays until the next load: a callback may still be on its stack
     dirty_ = true;
     game_.log("Lua mod " + m.folder + " turned off: " + why);
     std::string first = why.substr(0, why.find('\n'));
     game_.notify("Lua mod " + m.name + " turned off: " + first);
+}
+
+void Host::start(Mod& m, int fn) {
+    lua_State* co = lua_newthread(m.L);
+    const int ref = luaL_ref(m.L, LUA_REGISTRYINDEX);  // keeps the thread while it waits
+    lua_rawgeti(co, LUA_REGISTRYINDEX, fn);
+    m.threads.push_back(co);
+    resume(m, co, ref);
+}
+
+void Host::resume(Mod& m, lua_State* co, int ref) {
+    m.budget = kBudget;
+    int results = 0;
+    const int st = lua_resume(co, m.L, 0, &results);
+    if (st == LUA_YIELD) {
+        // Only vh.wait yields to the host: a mod's own coroutine.yield here is the same as vh.wait(0).
+        const lua_Integer ms = results ? lua_tointeger(co, -1) : 0;
+        lua_pop(co, results);
+        m.waits.push_back({co, ref, game_.ticks() + static_cast<uint64_t>(ms)});
+        return;
+    }
+    m.threads.erase(std::remove(m.threads.begin(), m.threads.end(), co), m.threads.end());
+    if (st != LUA_OK) {
+        const char* msg = lua_tostring(co, -1);
+        luaL_traceback(m.L, co, msg ? msg : "error", 0);
+        std::string why = lua_tostring(m.L, -1);
+        lua_pop(m.L, 1);
+        luaL_unref(m.L, LUA_REGISTRYINDEX, ref);
+        return fail(m, why);
+    }
+    luaL_unref(m.L, LUA_REGISTRYINDEX, ref);
 }
 
 void Host::key(int vk, bool down, bool quiet) {
@@ -780,6 +870,31 @@ void Host::frame() {
                 lua_pushboolean(m.L, k.second);
                 run(m, 2);
             }
+    }
+    const uint64_t now = game_.ticks();
+    for (auto& mp : mods_) {  // timers that are due, then coroutines whose vh.wait is over
+        Mod& m = *mp;
+        std::vector<Mod::Timer> due;
+        for (auto& t : m.timers)
+            if (t.due <= now) due.push_back(t);
+        for (auto& t : due) {
+            if (!m.on) break;
+            auto it = std::find_if(m.timers.begin(), m.timers.end(), [&](const Mod::Timer& x) { return x.id == t.id; });
+            if (it == m.timers.end()) continue;  // cancelled by an earlier one
+            const int fn = it->fn;
+            if (it->every) it->due = std::max(it->due + it->every, now + 1);
+            else m.timers.erase(it);  // its function stays referenced until the coroutine is done
+            start(m, fn);
+            if (!t.every) luaL_unref(m.L, LUA_REGISTRYINDEX, fn);
+        }
+        std::vector<Mod::Wait> ready;
+        for (auto it = m.waits.begin(); it != m.waits.end();)
+            if (it->due <= now) ready.push_back(*it), it = m.waits.erase(it);
+            else ++it;
+        for (auto& w : ready) {
+            if (!m.on) break;
+            resume(m, w.co, w.ref);
+        }
     }
     for (auto& mp : mods_) {
         Mod& m = *mp;

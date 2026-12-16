@@ -24,6 +24,8 @@
 --                                       vh.on_key in the next fake.frame;  fake.pad_state = {a = true, lx = 0.5, ...}
 --                                       (nil: no pad);  fake.mouse_state = {x =, y =, left = true, ...};
 --                                       fake.blocked: what vh.block_input asked for in the last frame
+--   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
+--                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -352,6 +354,27 @@ local function api()
     if what ~= "keyboard" and what ~= "pad" then what = keyArg(what) end
     fake.blocked[#fake.blocked + 1] = what
   end
+  local function addTimer(ms, f, every)
+    if math.type(ms) ~= "integer" or ms < 0 then fail("the time is an integer of ms, 0 or more") end
+    if every and ms == 0 then fail("vh.every needs a time over 0 ms") end
+    fake.nextTimer = fake.nextTimer + 1
+    fake.timers[#fake.timers + 1] = {id = fake.nextTimer, due = fake.now + ms, every = every and ms or nil, fn = fn(f)}
+    return fake.nextTimer
+  end
+  function vh.after(ms, f) return addTimer(ms, f, false) end
+  function vh.every(ms, f) return addTimer(ms, f, true) end
+  function vh.cancel(id)
+    for i, t in ipairs(fake.timers) do if t.id == id then table.remove(fake.timers, i) return true end end
+    return false
+  end
+  function vh.wait(ms)
+    ms = ms or 0
+    if math.type(ms) ~= "integer" or ms < 0 then fail("the time is an integer of ms, 0 or more") end
+    local co, main = coroutine.running()
+    if main or not fake.threads[co] then fail("vh.wait works only inside a function vh.after or vh.every runs") end
+    coroutine.yield(ms)
+  end
+  function vh.game_time() return fake.game_time end
   function vh.text_width(text, size)
     nums("text_width", size)
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
@@ -407,6 +430,7 @@ function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
+  fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
@@ -417,6 +441,7 @@ end
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
+  fake.timers, fake.waits = {}, {}
   fake.load(assert(fake.dir, "no mod loaded"))
 end
 
@@ -480,10 +505,28 @@ function fake.key(k, down)
   fake.held[k] = down or nil
   fake.keyQueue[#fake.keyQueue + 1] = {k, down}
 end
+local function resume(co)
+  local ok, ms = coroutine.resume(co)
+  if not ok then error(ms, 0) end
+  if coroutine.status(co) == "suspended" then fake.waits[#fake.waits + 1] = {co = co, due = fake.now + (ms or 0)} end
+end
 function fake.frame(n)
   for _ = 1, n or 1 do
     fake.now = fake.now + fake.frame_ms
     fake.draws, fake.blocked = {}, {}
+    local due = {}
+    for _, t in ipairs(fake.timers) do if t.due <= fake.now then due[#due + 1] = t end end
+    for _, t in ipairs(due) do
+      if t.every then t.due = math.max(t.due + t.every, fake.now + 1)
+      else for i, x in ipairs(fake.timers) do if x == t then table.remove(fake.timers, i) break end end end
+      local co = coroutine.create(t.fn)
+      fake.threads[co] = true
+      resume(co)
+    end
+    local ready, waits = {}, {}
+    for _, w in ipairs(fake.waits) do if w.due <= fake.now then ready[#ready + 1] = w else waits[#waits + 1] = w end end
+    fake.waits = waits
+    for _, w in ipairs(ready) do resume(w.co) end
     local q = fake.keyQueue
     fake.keyQueue = {}
     for _, e in ipairs(q) do for _, f in ipairs(fake.keyFns) do f(e[1], e[2]) end end

@@ -76,7 +76,7 @@ A mod can:
 - call natives by name
 - add menu pages and items
 - bind hotkeys, and read keys, the pad and the mouse (0.12.0)
-- run code every frame
+- run code every frame, after a delay or on a timer, and wait inside a step-by-step job (0.12.0)
 - keep files in its own folder
 - spawn things
 - read and change vehicle parts

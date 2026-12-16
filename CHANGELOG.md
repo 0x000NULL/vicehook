@@ -9,6 +9,8 @@
 - **Lua: input.** `vh.key_down`, `vh.key_pressed`, `vh.on_key(fn)`, `vh.pad()`, `vh.mouse()` and
   `vh.block_input("keyboard" / "pad" / key)`. In the stand-in game: `fake.key`, `fake.pad_state`, `fake.mouse_state`,
   `fake.blocked`.
+- **Lua: timers.** `vh.after(ms, fn)`, `vh.every(ms, fn)`, `vh.cancel(id)`, `vh.wait(ms)` inside a timer's function
+  (it runs as a coroutine), and `vh.game_time()`. The stand-in game runs them in `fake.frame`.
 
 ## 0.11.0 (2026-12-16)
 

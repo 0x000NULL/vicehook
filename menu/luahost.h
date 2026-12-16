@@ -82,6 +82,12 @@ struct Mod {
     std::vector<int> frameFns;
     std::vector<std::pair<int, int>> keys;  // virtual-key code, function
     std::vector<int> keyFns;                // vh.on_key
+    struct Timer { int id; uint64_t due, every; int fn; };  // vh.after (every 0), vh.every
+    std::vector<Timer> timers;
+    int nextTimer = 1;
+    struct Wait { lua_State* co; int ref; uint64_t due; };   // a coroutine of the host in vh.wait
+    std::vector<Wait> waits;
+    std::vector<lua_State*> threads;        // the host's coroutines, running or waiting: vh.wait works in them
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;
@@ -121,6 +127,7 @@ public:
 
     // For the Lua functions (luahost.cpp).
     bool run(Mod& m, int nargs);  // calls the function under its NARGS arguments; turns the mod off when it fails
+    void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
@@ -129,6 +136,7 @@ public:
 private:
     void close();
     void fail(Mod& m, const std::string& why);
+    void resume(Mod& m, lua_State* co, int ref);
     bool load(Mod& m);
 
     Game& game_;

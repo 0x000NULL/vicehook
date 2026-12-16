@@ -192,6 +192,38 @@ for Shift, and so on. An unknown name is an error.
 - The game still gets a key a mod reads, unless the mod blocks it.
 - The mouse is not blocked from the game.
 
+## Timers and waiting
+
+Since 0.12.0. Times are in milliseconds of real time (`vh.ticks()`), checked once a frame, so a timer runs in the
+first frame after it is due.
+
+| Function | What it does |
+|---|---|
+| `vh.after(ms, fn) -> id` | Runs `fn()` once, `ms` from now. 0 runs it in the next frame. |
+| `vh.every(ms, fn) -> id` | Runs `fn()` every `ms` (more than 0) until it is cancelled. A frame that comes late runs it once, not once for each time it missed. |
+| `vh.cancel(id) -> bool` | Stops a timer. false when there is no such timer, or it already ran. |
+| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. |
+| `vh.game_time() -> ms` | The game's own clock (`GET_GAME_TIMER`), which stops while the game is paused. |
+
+A step-by-step job with `vh.wait`:
+
+```lua
+vh.page("Show"):action("Count down", function()
+  vh.after(0, function()
+    for i = 3, 1, -1 do
+      vh.notify(tostring(i))
+      vh.wait(1000)
+    end
+    vh.notify("Go!")
+  end)
+end)
+```
+
+- A mod has at most 1,000 timers.
+- An error in a timer's function turns the mod off, as an error anywhere else does. So does an endless loop: each
+  stretch between two waits counts as one call.
+- Reload Lua mods drops every timer and every waiting function.
+
 ## Messages and time
 
 | Function | What it does |
