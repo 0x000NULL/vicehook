@@ -8,39 +8,38 @@
 
 [中文说明](README.zh-CN.md)
 
-ViceHook is a script hook for GTA VI, like Script Hook V is for GTA V. It loads `.asi` plugins and Lua mods into the
-game, and it comes with ViceMenu, which is a mod menu.
+ViceHook is a script hook for GTA VI. It does what Script Hook V does for GTA V. It loads `.asi` plugins and Lua mods
+into the game. It also comes with ViceMenu, a mod menu.
 
-It's for offline story mode on the Xbox Series build v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp `1794606036`)
-running on a PC under an Xbox compatibility layer. That's VIctory, darner, larp and their forks. Nothing in it touches
-online play.
+It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
+`1794606036`). You run that build on a PC under an Xbox compatibility layer. Nothing in it touches online play.
 
 Only download it from this repo's [Releases](https://github.com/0x000NULL/vicehook/releases) or the mirror at
 [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/). Every zip has a `.sha256` next to
-it. I don't make or check the copies that get posted anywhere else, or the menus built on ViceHook, so problems with
-those need to go to whoever published them.
+it. I don't make or check copies posted anywhere else. I also don't check menus built on ViceHook. Problems with
+those go to whoever published them.
 
 ## Install
 
-1. Run the game under your layer once.
-2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest), unzip it and run
-   `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` and `ViceMenu.asi`
-   there. Close the game first.
-3. Start the game and press F4 (or RB + d-pad right on a pad) to open ViceMenu.
+1. Run the game under your layer once, then close it.
+2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest) and unzip it.
+3. Run `install.bat`. It finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and `ViceMenu.asi`
+   there.
+4. Start the game and press F4 to open ViceMenu. On a pad it's RB + d-pad right.
 
-To do it by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
-`%LOCALAPPDATA%\victory\mods` (make the folder if it isn't there).
+To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
+`%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
 
 To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first.
 
-[docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer, the installer's options, and what it does
-when another mod already put a `ViceHook.dll` there. What's been run under each layer is in
-[docs/COMPAT.md](docs/COMPAT.md). For a later game build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
+[docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
+what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists
+what's been run under each layer. For a later game build, see [docs/NEW-BUILD.md](docs/NEW-BUILD.md).
 
 ## ViceMenu
 
-ViceMenu is the mod menu that comes with ViceHook. It works with a keyboard (with or without a numpad) or an Xbox
-pad, and it's in English and Simplified Chinese.
+ViceMenu is the mod menu that comes with ViceHook. It works with a keyboard or an Xbox pad. The keyboard doesn't
+need a numpad. It's in English and Simplified Chinese.
 
 | Keyboard | Without a numpad | Xbox pad | |
 |---|---|---|---|
@@ -64,34 +63,45 @@ What's in it:
 - Time, weather and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
 
-All of it is in [docs/VICEMENU.md](docs/VICEMENU.md): every page, hotkeys, the settings file and the optional preview
-pictures. What was run in game for each version is in [docs/TEST-LOG.md](docs/TEST-LOG.md).
+[docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional
+preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game for each version.
 
 ## Lua mods
 
-Since 0.9.0 ViceMenu runs Lua 5.4 mods, so for most mods you don't need a compiler. A mod is a folder
-`scripts\<mod>\` next to `ViceMenu.asi` with a `main.lua` in it. It can call natives by name, add menu pages and
-items, bind hotkeys, run code every frame, keep files in its own folder, spawn things, and read and change vehicle
-parts. It's sandboxed, so there's no file access outside its folder, no `os.execute` and no `require`. If a mod
-fails, only that mod gets turned off, and its file and line are in `ViceHook.log`.
+Since 0.9.0 ViceMenu runs Lua 5.4 mods. Most mods don't need a compiler. A mod is a folder `scripts\<mod>\` next to
+`ViceMenu.asi` with a `main.lua` in it.
 
-To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them,
-and Reload Lua mods loads them all again without restarting the game.
+A mod can:
 
-To write one, start from [template-lua/](template-lua/), which is also on GitHub as
+- call natives by name
+- add menu pages and items
+- bind hotkeys
+- run code every frame
+- keep files in its own folder
+- spawn things
+- read and change vehicle parts
+
+It's sandboxed. It can't reach files outside its folder. It has no `os.execute` and no `require`. If a mod fails,
+only that mod gets turned off. Its file and line are in `ViceHook.log`.
+
+To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
+Reload Lua mods loads them all again without restarting the game.
+
+To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
-stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md). There are two examples.
-[examples/garage/](examples/garage/) is a full mod: saved vehicles with every part they have, a favourite on F11, and
-"Keep my last car". [examples/position-recorder/](examples/position-recorder/) is a small one that records your
-position to a file.
+stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
+
+There are two examples. [examples/garage/](examples/garage/) is a full mod. It saves vehicles with every part they
+have. It has a favourite on F11 and "Keep my last car". [examples/position-recorder/](examples/position-recorder/)
+is a small one. It records your position to a file.
 
 ## Writing plugins
 
-A C++ plugin is for the things Lua can't get to, like the overlay, raw engine access or your own threads. The SDK is
-`sdk/inc` plus `ViceHook.lib`, and both are in the release zip under `SDK/`.
+A C++ plugin is for what Lua can't get to. That's the overlay, raw engine access or your own threads. The SDK is
+`sdk/inc` plus `ViceHook.lib`. Both are in the release zip under `SDK/`.
 
-Start by copying [template/](template/), which is also on GitHub as
-[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project that builds
+Start by copying [template/](template/). It's also on GitHub as
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project. It builds
 `MyPlugin.asi` and opens a one-item menu on F12.
 
 ```cpp
@@ -116,20 +126,20 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 }
 ```
 
-Build it as an x64 DLL named `*.asi`, linked against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
-SDK function, and how GTA VI's script VM is different from GTA V's.
+Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
+SDK function. It also covers how GTA VI's script VM is different from GTA V's.
 
 ## Hot reload
 
-Press Insert, or type `reload` in the console, and every plugin gets unloaded and loaded again. Plugins load from
-copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi` straight into the mods folder while the game is running.
-There's more in [docs/PLUGINS.md](docs/PLUGINS.md#hot-reload).
+Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Plugins load from copies
+in `%TEMP%\ViceHook`. So you can rebuild an `.asi` straight into the mods folder while the game runs. There's more in
+[docs/PLUGINS.md](docs/PLUGINS.md#hot-reload).
 
 ## Native console
 
-Press `` ` `` (the key left of 1) in game. You type a native's name and its arguments, and the result shows up below
-it. Every call and result also goes to `ViceConsole.log`, which helps with working out the 4,700 natives that don't
-have a name yet.
+Press `` ` `` in game. It's the key left of 1. Type a native's name and its arguments. The result shows up below it.
+Every call and result also goes to `ViceConsole.log`. That helps with working out the 4,700 natives that don't have a
+name yet.
 
 ```
 SET_CLOCK_TIME 12 0 0
@@ -138,20 +148,20 @@ SET_ENTITY_COORDS me $1 false false false false -1.0
 GET_ENTITY_MODEL veh                -> $2 = 0x6B13B6B43F959856   (model keys are 64-bit)
 ```
 
-It also has `flow` commands that read and drive the story (build 1.0.2.1 only).
+It also has `flow` commands that read and drive the story. They work on build 1.0.2.1 only.
 [docs/CONSOLE.md](docs/CONSOLE.md) has all the commands.
 
 ## Native call tracer
 
-From the console, `trace NAME` logs each distinct call the game's own scripts make to a native, with the arguments
-and the result, to `ViceTrace.log`. `trace count 10` counts calls to every native for 10 seconds, so you can do
-something in game and see which natives it uses. The rest is in
+In the console, `trace NAME` logs the calls the game's own scripts make to a native. It logs each distinct call
+with the arguments and the result. The log is `ViceTrace.log`. `trace count 10` counts calls to every native for 10
+seconds. So you can do something in game and see which natives it uses. The rest is in
 [docs/CONSOLE.md](docs/CONSOLE.md#native-call-tracer).
 
 ## ViceHook.ini
 
-`ViceHook.ini` next to `ViceHook.dll` is optional (since 0.9.1). It moves ViceHook's two keys and can turn on its
-timing log:
+`ViceHook.ini` next to `ViceHook.dll` is optional. It was added in 0.9.1. It moves ViceHook's two keys. It can also
+turn on the timing log.
 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
@@ -166,13 +176,17 @@ Those keys are the defaults. The key names and the rest are in [docs/INSTALL.md]
 
 ## Shipping ViceHook with your mod
 
-ViceHook is MIT, so your mod can ship it. But a mods folder only has one `ViceHook.dll` and every plugin in it uses
-that one, so the best thing is to not ship it. Say which version your mod needs and link the
+ViceHook is MIT, so your mod can ship it. I think the best thing is to not ship it. A mods folder only has one
+`ViceHook.dll`, and every plugin in it uses that one. Say which version your mod needs and link the
 [releases page](https://github.com/0x000NULL/vicehook/releases).
 
-If you do ship it, use the official `bin\ViceHook.dll` unchanged, keep `LICENSE` and `NOTICE.md` with it, and don't
-install over a newer one. [docs/SHIPPING.md](docs/SHIPPING.md) covers installers, modified builds and plugins. Lua
-mods don't need any of this.
+If you do ship it:
+
+1. Use the official `bin\ViceHook.dll` unchanged.
+2. Keep `LICENSE` and `NOTICE.md` with it.
+3. Don't install over a newer one.
+
+[docs/SHIPPING.md](docs/SHIPPING.md) covers installers, modified builds and plugins. Lua mods don't need any of this.
 
 If you tag your repo `vicehook` on GitHub, it shows up on [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
@@ -187,28 +201,27 @@ cmake --build build --config Release
 cmake --install build --config Release --prefix dist
 ```
 
-[docs/BUILDING.md](docs/BUILDING.md) has the offline tests (they don't need the game), the release script and the
-generators. [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
+[docs/BUILDING.md](docs/BUILDING.md) has the offline tests, the release script and the generators. The tests don't
+need the game. [CONTRIBUTING.md](CONTRIBUTING.md) has what a pull request needs.
 
 ## How it works
 
 1. The layer loads `ViceHook.dll` from its `mods` folder before the game starts.
 2. ViceHook waits for the layer to map the game. It looks for the largest module whose debug record names
-   `game_scarlett_master.pdb`, or one named `victory-image-*`, `darner-image-*` or `larp-image-*`. Then it scans
-   that module's exception table for native handlers and reads each one's id.
-3. It detours the handler of `PLAYER_PED_ID`, which nearly every game script calls every frame (about 100,000 call
-   sites in 722 programs). Once per game frame it ticks the plugin scripts from inside that call, so they run on the
-   game's update path with a game script thread current.
-4. It loads every `.asi` next to it, from copies in `%TEMP%\ViceHook` so hot reload works. Each one registers its
-   scripts from `DllMain`.
+   `game_scarlett_master.pdb`. A module named `victory-image-*`, `darner-image-*` or `larp-image-*` also counts.
+   Then it scans that module's exception table for native handlers and reads each one's id.
+3. It detours the handler of `PLAYER_PED_ID`. Nearly every game script calls that native every frame. There are
+   about 100,000 call sites in 722 programs. Once per game frame it ticks the plugin scripts from inside that call.
+   So they run on the game's update path with a game script thread current.
+4. It loads every `.asi` next to it. It loads them from copies in `%TEMP%\ViceHook` so hot reload works. Each one
+   registers its scripts from `DllMain`.
 
-Every native call is guarded. If one faults, it's caught, logged once for that native, and returns zeros. A native
+Every native call is guarded. If one faults, it's caught and logged once for that native. It returns zeros. A native
 that faults on 3 plugin calls in a row doesn't get called again until the game restarts.
 
-There are no addresses from the game build in the code. Natives are bound by an id each handler has (6,820 of the
-6,829 known ids bind on 1.0.2.1), and the engine functions that aren't natives are found by byte pattern. I wrote a
-longer version of this on my blog:
-[How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook-script-hook).
+The code has no addresses from the game build. Natives are bound by an id each handler has. 6,820 of the 6,829 known
+ids bind on 1.0.2.1. The engine functions that aren't natives are found by byte pattern. There's a longer version on
+my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook-script-hook).
 
 ## Links
 
@@ -218,7 +231,7 @@ longer version of this on my blog:
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
 - How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 - Mods and tools tagged `vicehook`: [github.com/topics/vicehook](https://github.com/topics/vicehook). I don't check
-  these, and some of them ship their own `ViceHook.dll`.
+  these. Some of them ship their own `ViceHook.dll`.
 - [Kerosene](https://github.com/ACDevkit/Kerosene) ([kerosene.gg](https://kerosene.gg)), a story-mode mod menu and
   trainer built on the ViceHook SDK
 - Questions, ideas, or to show your mod: [Discussions](https://github.com/0x000NULL/vicehook/discussions)
@@ -229,10 +242,10 @@ longer version of this on my blog:
 
 ## Also for GTA VI
 
-- [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives: list, extract,
-  search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
+- [vicerpf](https://github.com/0x000NULL/vicerpf) is an OpenIV-style tool for GTA VI's RPF9 archives. It can list,
+  extract, search, mount, convert and repack. [Project page](https://projects.ethanaldrich.net/vicerpf/)
 - The [GTA VI save editor](https://projects.ethanaldrich.net/gta6-save-editor/) edits GTA VI story saves in your
-  browser, with nothing to install.
+  browser. There's nothing to install.
 - Format write-ups: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html) (GTA VI's natives and
   script VM), [RPF9 archives](https://projects.ethanaldrich.net/vicerpf/FORMAT.txt.html) and
   [save files](https://projects.ethanaldrich.net/gta6-save-editor/FORMAT.txt.html)

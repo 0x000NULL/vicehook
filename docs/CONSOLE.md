@@ -2,9 +2,9 @@
 
 ## Native console
 
-Press `` ` `` in game. That's the key left of 1, unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. You type a
-native's name and its arguments, and the result shows up below it. Every call and result also goes to
-`ViceConsole.log`, so you end up with a record you can use to name the 4,700 natives that don't have a name yet.
+Press `` ` `` in game. That's the key left of 1, unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. Type a
+native's name and its arguments. The result shows up below it. Every call and result also goes to
+`ViceConsole.log`. So you end up with a record you can use to name the 4,700 natives that don't have a name yet.
 While the console is open, keys don't reach the game or plugins.
 
 ```
@@ -24,7 +24,7 @@ Arguments can be:
 - `$1 $2 ...` for earlier results
 - `&0`…`&7` for zeroed buffers. These are shown after the call, for natives that write through a pointer.
 
-Tab completes a name, and the native's parameter types and confidence show as you type.
+Tab completes a name. The native's parameter types and confidence show as you type.
 
 Other commands:
 
@@ -32,24 +32,25 @@ Other commands:
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
-  It works while the game isn't in front too (since 0.6.0). It's there because a capture of the game window doesn't
+  Since 0.6.0 it also works while the game isn't in front. It's there because a capture of the game window doesn't
   show the overlay.
 - `spawn object|vehicle|ped KEY` creates one 3 m in front of you. `KEY` is a 64-bit model key, like one from
   `GET_ENTITY_MODEL veh`.
 - `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
-- `cash` runs the story cheat `playercash` (since 0.5.0, build 1.0.2.1 only), the same as ViceMenu's "Add cash".
+- `cash` runs the story cheat `playercash`, the same as ViceMenu's "Add cash". It was added in 0.5.0 and works on
+  build 1.0.2.1 only.
 
 ## The flow commands
 
-`flow` reads and drives the story flow (since 0.4.0). It only works on build 1.0.2.1. On any other build it answers
-`flow only knows build 1.0.2.1` and does nothing.
+`flow` reads and drives the story flow. It was added in 0.4.0. It only works on build 1.0.2.1. On any other build
+it answers `flow only knows build 1.0.2.1` and does nothing.
 
 Node ids and ports are written as `0x%08X`. A NODE is read as hex with or without `0x`, the way the listings print
-it. The other numbers (N, PORT, KIND, CODE, and the `jump` and `arm` options) are decimal, or hex with `0x`.
+it. The other numbers are decimal, or hex with `0x`. That's N, PORT, KIND, CODE, and the `jump` and `arm` options.
 
 The entries below are the reference for each command, with the dates things were tested in game. To skip the story,
-the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s offline skip is still the better way, for
-the reasons under `flow jump`.
+the [save editor](https://projects.ethanaldrich.net/gta6-save-editor/)'s offline skip is still the better way. The
+reasons are under `flow jump`.
 
 - `flow` status, `flow active [N]` and `flow finished [N]` list node ids (300 by default; a cut list ends in
   `(listed N of M: give a larger N)`), `flow node NODE` shows an active node's entry (its object, the object's
@@ -124,24 +125,24 @@ the reasons under `flow jump`.
 ## Scripted console runs
 
 For scripted tests, put console lines in a file named `ViceConsole.run` next to `ViceHook.dll`. They run every time
-the file changes, even when the console is closed, and `wait MS` pauses between lines. The output goes to
+the file changes, even when the console is closed. `wait MS` pauses between lines. The output goes to
 `ViceConsole.log`.
 
 ## Native call tracer
 
-The tracer is for figuring out what a native does, by watching the game's own scripts call it. You run it from the
+The tracer is for figuring out what a native does. It watches the game's own scripts call it. You run it from the
 console:
 
 - `trace NAME`, `trace PREFIX*` or `trace 0xID` logs the calls the game's scripts make to those natives, to
   `ViceTrace.log`. Each distinct call is logged with its decoded arguments, its result and the script thread that
-  made it. For a pointer argument (`Any`) the line ends with the 4 cells it points to after the call
-  (`*arg1 = ...`, since 0.10.0), which is how you see a message that a native filled in. Those cells are what make
-  a call distinct, and the buffer's address isn't. Calls from ViceHook and plugins are left out.
-- `trace count 10` counts calls to every native for 10 seconds. If you do something in game while it's counting,
-  like open a door or start a car, you can see which natives that uses.
-- `trace find V1 V2 ...` (since 0.4.0) hooks every native and logs each game script call that has one of those
-  values in it. It checks the low 32 bits of each argument and of the result, and the u32 an argument points to
-  after the call. Values are decimal, or hex with `0x`. Each distinct argument list is logged once per native, up to
-  6,000 lines, to `ViceTrace.log`. `@FILE` reads whitespace-separated values from a file next to `ViceHook.dll`. It
-  replaces a trace that's already running.
+  made it. For a pointer argument (`Any`), the line ends with the 4 cells it points to after the call
+  (`*arg1 = ...`, since 0.10.0). That's how you see a message that a native filled in. Those cells are what make a
+  call distinct. The buffer's address isn't. Calls from ViceHook and plugins are left out.
+- `trace count 10` counts calls to every native for 10 seconds. Do something in game while it's counting, like open
+  a door or start a car. Then you can see which natives that uses.
+- `trace find V1 V2 ...` hooks every native and logs each game script call that has one of those values in it. It
+  was added in 0.4.0. It checks the low 32 bits of each argument and of the result. It also checks the u32 an
+  argument points to after the call. Values are decimal, or hex with `0x`. Each distinct argument list is logged
+  once per native, up to 6,000 lines, to `ViceTrace.log`. `@FILE` reads whitespace-separated values from a file
+  next to `ViceHook.dll`. It replaces a trace that's already running.
 - `untrace` stops tracing.

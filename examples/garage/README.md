@@ -9,19 +9,19 @@ whole car: its paint and window tint, rims, neon, body parts and trim (a hardtop
 performance parts. Factory parts, parts from the game's shops and parts set through ViceMenu all get saved. There's
 no limit on how many vehicles you save.
 
-The Garage page (ViceMenu > Lua mods > Garage) lists them. Pick one and you can spawn it in front of you exactly as
-you saved it, with you in it. You can also rename it, make it the favourite, or delete it.
+The Garage page (ViceMenu > Lua mods > Garage) lists them. Pick one to spawn it in front of you, with you in it. It
+comes back exactly as you saved it. You can also rename it, make it the favourite, or delete it.
 
 F11 spawns the favourite (it's marked with `*`). F1 to F3 and F5 to F10 are the layers' own keys (VIctory, larp,
 VODKA).
 
-With "Keep my last car" on, the vehicle you last got out of comes back where you left it, facing the same way, when
-the game starts again.
+Turn on "Keep my last car" and the vehicle you last got out of comes back when the game starts again. It's where
+you left it, facing the same way.
 
 - It comes back once you're within 80 m of it and the world around you has loaded. If you start far away, it waits
   there for you.
-- It's watched for 10 seconds after it comes back. If it falls through a floor that hadn't loaded yet (a parking
-  deck), it gets put back and held still for 2 seconds, up to 5 times.
+- It's watched for 10 seconds after it comes back. It can fall through a floor that hadn't loaded yet, like a
+  parking deck. Then it gets put back and held still for 2 seconds, up to 5 times.
 - It only happens once per game start, so "Reload Lua mods" doesn't bring a second copy.
 
 If a saved vehicle's model isn't in this game, it's skipped with a message. It stays in the garage and in the file.
@@ -58,8 +58,8 @@ car=<model> <favourite 0/1> <parts> <name>
 ```
 
 - `model` is the 64-bit model key in hex, and `heading` is in radians.
-- `parts` is a comma-separated list of part ids, or `-` for none. A `=` in front marks the list as the whole car's,
-  and the spawned copy is made to match it exactly. Without the `=` (Garage 1.0.0), the parts are added to the
+- `parts` is a comma-separated list of part ids, or `-` for none. A `=` in front marks the list as the whole car's.
+  The spawned copy is then made to match it exactly. Without the `=` (Garage 1.0.0), the parts are added to the
   model's own.
 - `restored` is the game run the last car last came back in.
 

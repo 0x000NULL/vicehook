@@ -1,10 +1,10 @@
 # Compatibility
 
-ViceHook works with every Xbox compatibility layer that runs GTA VI's Xbox Series build 1.0.2.1
-(`game_scarlett_master.exe`, PE timestamp 1794606036) on a PC. That's VIctory and its forks (VIctory-NVIDIA,
-foxhound), darner, and larp and its forks (LarpCity, VODKA, GIMZZY's, Nerr). It finds the game by the game's own PDB
-name, no matter what the layer calls the module, and `ViceHook.log` says what it found. vicerpf's mod loader
-(`vicerpf_mods.dll`) works under the same layers. For a later build (an Xbox update or a PC release), see
+ViceHook works with every Xbox compatibility layer that runs GTA VI's Xbox Series build 1.0.2.1 on a PC. That build
+is `game_scarlett_master.exe`, PE timestamp 1794606036. The layers are VIctory and its forks (VIctory-NVIDIA,
+foxhound), darner, and larp and its forks (LarpCity, VODKA, GIMZZY's, Nerr). ViceHook finds the game by the game's
+own PDB name. It doesn't matter what the layer calls the module. `ViceHook.log` says what it found. vicerpf's mod
+loader (`vicerpf_mods.dll`) works under the same layers. For a later build (an Xbox update or a PC release), see
 [NEW-BUILD.md](NEW-BUILD.md).
 
 ## Runs
@@ -24,26 +24,31 @@ name, no matter what the layer calls the module, and `ViceHook.log` says what it
 ## How the 2026-12-13 runs were made
 
 Each layer was built from its own source repository, at the commit in its row. It was started on a copy of story
-saves (never the real ones), in a normal window, with this in its mods folder: the ViceHook build named in the row,
-an empty `ViceMenu.selftest`, the Garage Lua mod in `scripts\garage`, and (under larp and VODKA) vicerpf's mod
-loader with one rebuilt archive, `rpf\common.rpf`, whose `data\version.txt` has a changed `VERSION_NUMBER`
-(`930.048.020-VICERPF-LAYER-TEST`, built with `vicerpf mod pack`).
+saves, never the real ones, in a normal window. Its mods folder had:
 
-- **ViceHook**: ViceMenu's full self-test, which runs once the player is in the world (README, Building): reads and
-  writes, spawning, teleports, the garage, the story flow, the menu and its keys. Its last line is the result:
-  `selftest: done: N PASS, M FAIL; ViceHook x.y.z release <commit>; game build ...; layer ...` (`dev` in place of
-  `release` for a build of your own; before 0.9.1, `ViceHook x.y.z` alone).
-- **vicerpf**: `vicerpf_mods.log` shows the game's `G:\common.rpf` opened as the rebuilt copy, and the game then
-  mounts its other archives and reaches the world: a rebuilt archive the game refused would stop it in System Init.
+- the ViceHook build named in the row
+- an empty `ViceMenu.selftest`
+- the Garage Lua mod in `scripts\garage`
+- under larp and VODKA, vicerpf's mod loader with one rebuilt archive, `rpf\common.rpf`. Its `data\version.txt` has
+  a changed `VERSION_NUMBER` (`930.048.020-VICERPF-LAYER-TEST`, built with `vicerpf mod pack`).
 
-larp starts in its Safe Mode, without mods, after a run that was force-closed: the 0.9.1 larp run set
+What was checked:
+
+- **ViceHook**: ViceMenu's full self-test, which runs once the player is in the world (README, Building). It covers
+  reads and writes, spawning, teleports, the garage, the story flow, the menu and its keys. Its last line is the
+  result: `selftest: done: N PASS, M FAIL; ViceHook x.y.z release <commit>; game build ...; layer ...` (`dev` in
+  place of `release` for a build of your own; before 0.9.1, `ViceHook x.y.z` alone).
+- **vicerpf**: `vicerpf_mods.log` shows the game's `G:\common.rpf` opened as the rebuilt copy. The game then mounts
+  its other archives and reaches the world. A rebuilt archive the game refused would stop it in System Init.
+
+larp starts in its Safe Mode, without mods, after a run that was force-closed. The 0.9.1 larp run set
 `LARP_SAFE_MODE=0` to keep its mods.
 
-Each evidence file holds every self-test line and what the logs say about the game image, the natives, the engine
-patterns, the hooks and each open of `common.rpf`, with local paths replaced; VODKA's also holds the lines where it
-reports the GPU device removed.
+Each evidence file holds every self-test line. It also holds what the logs say about the game image, the natives,
+the engine patterns, the hooks and each open of `common.rpf`, with local paths replaced. VODKA's also holds the lines
+where it reports the GPU device removed.
 
 ## Add a run
 
-Run the self-test (an empty `ViceMenu.selftest` beside `ViceMenu.asi`, on a copy of your save) and open a
+Run the self-test on a copy of your save. It needs an empty `ViceMenu.selftest` next to `ViceMenu.asi`. Then open a
 **Compatibility report** issue with its last line and `ViceHook.log`.

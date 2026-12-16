@@ -6,12 +6,11 @@ script hook. On GitHub it's the template repo
 makes your own copy. It gets copied from `template/` in ViceHook at each release, so send changes to ViceHook.
 
 The plugin opens its own small menu on F12 with one item, "Heal me". Enter picks it, and Backspace or F12 closes it.
-It shows the three things most plugins need, which are a script loop, a key handler, and drawing on ViceHook's
-overlay.
+It shows what most plugins need. That's a script loop, a key handler, and drawing on ViceHook's overlay.
 
 For most mods a Lua mod is enough and you don't need a compiler. Use the Lua mod template for that,
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). A Lua mod can also add pages and items
-to ViceMenu. A C++ plugin is for the things Lua can't get to: the overlay, raw engine access, and your own threads.
+to ViceMenu. A C++ plugin is for what Lua can't get to. That's the overlay, raw engine access, and your own threads.
 ViceMenu doesn't have an API for C++ plugins, so this plugin draws its own menu.
 
 ## What's here
@@ -37,7 +36,7 @@ The plugin ends up at `build\Release\MyPlugin.asi`.
 3. Start the game, or press Insert in game to reload every plugin.
 4. Press F12, then Enter. You get "My plugin: healed".
 
-Insert reloads plugins from copies, so you can rebuild straight into the mods folder while the game is running.
+Insert reloads plugins from copies. So you can rebuild straight into the mods folder while the game is running.
 
 ## Changing it
 

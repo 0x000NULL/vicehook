@@ -1,19 +1,19 @@
 # Writing plugins
 
-For most mods a Lua mod is enough, and you don't need a compiler for one. See
-[Lua mods in the README](../README.md#lua-mods). A C++ plugin is for the things Lua can't get to, like the overlay,
-raw engine access or your own threads.
+For most mods a Lua mod is enough. You don't need a compiler for one. See
+[Lua mods in the README](../README.md#lua-mods). A C++ plugin is for what Lua can't get to. That's the overlay, raw
+engine access or your own threads.
 
 The SDK is `sdk/inc` plus `ViceHook.lib`. Both are in the release zip under `SDK/`.
 
 To start a plugin, copy [template/](../template/). It's also on GitHub as the template repo
-[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project that builds
-`MyPlugin.asi` with its own copy of the SDK and opens a one-item menu on F12 ("Heal me"). ViceMenu doesn't have a
+[vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template). It's a CMake project. It builds
+`MyPlugin.asi` with its own copy of the SDK. It opens a one-item menu on F12 ("Heal me"). ViceMenu doesn't have a
 menu API for C++ plugins, so the template draws its own menu.
 
 [examples/phone-app/](../examples/phone-app/) puts an app of your own on the in-game phone. It has a plugin that adds
-the tile with `phoneAppAdd`, and a script that makes the UI mod for the app's name and screen from your own game
-files.
+the tile with `phoneAppAdd`. It also has a script that makes the UI mod for the app's name and screen from your own
+game files.
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
@@ -37,9 +37,9 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 }
 ```
 
-Build it as an x64 DLL named `*.asi`, linked against `ViceHook.lib`.
+Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`.
 
-Since 0.9.1, if a plugin exports `void ViceHookOnLoad()` (`extern "C"`), ViceHook calls it right after loading the
+Since 0.9.1, a plugin can export `void ViceHookOnLoad()` (`extern "C"`). ViceHook calls it right after loading the
 plugin. It's for work that `DllMain` isn't allowed to do, like starting a process. Don't call natives in it.
 `main.h` says which thread it runs on.
 
@@ -83,44 +83,44 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 
 ## Hot reload
 
-Press Insert (unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it), or type `reload` in the console, and every
-plugin gets unloaded and loaded again. Plugins load from copies in `%TEMP%\ViceHook`, so you can rebuild an `.asi`
-straight into the mods folder while the game is running, and then press the reload key. `GetModuleFileName` still
-gives a plugin its path in the mods folder.
+Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Insert is the default,
+unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. Plugins load from copies in `%TEMP%\ViceHook`. So you can
+rebuild an `.asi` straight into the mods folder while the game is running, and then press the reload key.
+`GetModuleFileName` still gives a plugin its path in the mods folder.
 
 A plugin that starts its own threads has to stop them in `DLL_PROCESS_DETACH`. If it changed something in the game,
 it can put it back in a handler it gives to `unloadHandlerRegister()`. That handler runs on the script thread, where
-natives work, right before the reload unloads the plugin. It doesn't run when the game exits.
+natives work. It runs right before the reload unloads the plugin. It doesn't run when the game exits.
 
-A plugin can ask for the same reload with `pluginsReload()`, which is what a mod manager would do after switching a
-plugin on or off. It can list the plugins of the last load, including the ones that failed and why, with
-`getPluginCount()` and `getPluginInfo()`.
+A plugin can ask for the same reload with `pluginsReload()`. A mod manager would do that after switching a plugin on
+or off. `getPluginCount()` and `getPluginInfo()` list the plugins of the last load. That includes the ones that
+failed, and why.
 
 ## How the GTA VI script VM differs from GTA V
 
-- Natives don't have name hashes. Each native's handler has its own 64-bit id, and it writes the id out when it's
+- Natives don't have name hashes. Each native's handler has its own 64-bit id. It writes the id out when it's
   called with a negative argument count. ViceHook reads those ids from the game's code at startup and binds natives
-  by id, so there are no hard-coded addresses. 6,820 of the 6,829 known ids bind on 1.0.2.1.
-- Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity` in `types.h`), where
-  GTA V had an int handle. A `Vector3` is two cells (x and y in one, z in the next).
+  by id. So there are no hard-coded addresses. 6,820 of the 6,829 known ids bind on 1.0.2.1.
+- Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity` in `types.h`). GTA V
+  had an int handle. A `Vector3` is two cells: x and y in one, z in the next.
 - Headings are in radians. Model keys are 64-bit.
-- `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads, and no
-  game script calls it. When the game switches between the leads it uses `CHANGE_PLAYER_PED`
+- `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads. No game
+  script calls it. When the game switches between the leads it uses `CHANGE_PLAYER_PED`
   (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). So ViceMenu's Change model
   spawns a ped of the model and switches the player into it the same way
   ([research/player-model.md](research/player-model.md)).
 - There's no global array. Shared script state is in module statics.
-- There are no script drawing natives, because the UI is data-bound. That's why ViceHook has its own overlay, which
-  is described below.
+- There are no script drawing natives, because the UI is data-bound. That's why ViceHook has its own overlay. It's
+  described below.
 
 ### The overlay
 
 The overlay is a click-through layered window over the game, drawn with Direct2D. VIctory runs borderless, so it
 shows. It's hidden when there's nothing to draw.
 
-Where Direct2D has no DC target (Wine, or a DXVK `dxgi.dll` without `DXGID3D10CreateDevice`), the same picture is
-painted in software, with the text drawn by GDI. That's been there since 0.6.0 and came from Woovie's PR #8, which
-they tested under Wine.
+Some setups have no Direct2D DC target. That's Wine, or a DXVK `dxgi.dll` without `DXGID3D10CreateDevice`. There
+the same picture is painted in software, with the text drawn by GDI. That's been there since 0.6.0. It came from
+Woovie's PR #8, which they tested under Wine.
 
 The rest of this came from ACDevkit's Kerosene build:
 
@@ -132,11 +132,11 @@ The rest of this came from ACDevkit's Kerosene build:
 - It only repaints the part that changed.
 - `ViceHook.log` says where the window went, and why when a menu is drawn but not shown.
 
-If the menu shows up in the wrong place, an empty file named `overlay-legacy-dpi.txt` next to `ViceHook.dll` turns
-the per-monitor DPI handling off.
+If the menu shows up in the wrong place, make an empty file named `overlay-legacy-dpi.txt` next to `ViceHook.dll`.
+That turns the per-monitor DPI handling off.
 
 ### Native names
 
 The names in `natives.h` come from the GTA VI NativeDB (see [NOTICE.md](../NOTICE.md)). Each wrapper has the
-entry's confidence. `verified-*` names are checked in game, `corroborated` ones match the code layout, and `guide`
-names are unchecked. Arguments marked `Any` are unknown.
+entry's confidence. `verified-*` names are checked in game. `corroborated` ones match the code layout. `guide` names
+are unchecked. Arguments marked `Any` are unknown.
