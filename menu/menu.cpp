@@ -1170,6 +1170,7 @@ struct Item {
     uint64_t model = 0;                     // a spawn list entry: its model key (for favourites)
     vm::Preview preview;                    // independent of actions, hotkeys and favourites
     std::string id;                         // the English label: hotkeys name the item by it ("" = no hotkey)
+    std::string en;                         // the English label as built, kept when id is cleared: help.h finds it by it
 };
 
 struct Page {
@@ -1189,10 +1190,10 @@ HMODULE g_module;
 
 // Builders translate their label; a label that is not in the table (a model name, a number) stays as it is.
 Item action(const std::string& l, std::function<void()> f) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.action = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.action = std::move(f); return i;
 }
 Item toggle(const std::string& l, bool* b, std::function<void(bool)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.flag = b; i.onToggle = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.flag = b; i.onToggle = std::move(f); return i;
 }
 // A hotkey id other than the label: "" for items that can't have a hotkey (they open a page, or their page is built
 // again with other items), or the English text of a translated label.
@@ -1210,13 +1211,13 @@ std::string en(const char* fmt, ...) {
 bool hotkeyable(const Item& it) { return !it.id.empty() && (it.flag || it.action || it.value || it.onStep || it.page >= 0); }
 bool favouritable(const Item& it) { return !it.model && !it.id.empty() && it.page < 0 && (it.flag || it.action || it.value); }
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
 Item stepper(const std::string& l, std::function<void(int)> f) {
-    Item i; i.label = tr(l.c_str()); i.id = l; i.onStep = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = i.en = l; i.onStep = std::move(f); return i;
 }
 // A link's id says it is a page: "Weather (page)", apart from the Weather choice.
-Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.page = page; return i; }
+Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.en = l; i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
     Item i; i.label = i.id = m->name; i.model = m->key;
@@ -2207,12 +2208,13 @@ const char* padButton(char b) {
 // The highlighted row's help (help.h, by its English name), else a line for its kind; null for a line to read.
 // help.h names a row by its English label: a link's id without " (page)".
 std::string helpKey(const Item& it) {
+    if (!it.en.empty()) return it.en;  // a builder's row, its id kept or cleared
     const size_t n = it.id.size();
     return it.page >= 0 && n > 7 && it.id.compare(n - 7, 7, " (page)") == 0 ? it.id.substr(0, n - 7) : it.id;
 }
 std::string helpOf(const Item& it) {
     static const std::map<std::string, const char*> table(std::begin(kHelp), std::end(kHelp));
-    auto f = it.id.empty() ? table.end() : table.find(helpKey(it));
+    auto f = table.find(helpKey(it));
     if (f != table.end() && *f->second) return tr(f->second);
     if (it.model) return trf("Enter spawns it. Num * or %s adds it to Favourites.", padButton('Y'));
     if (it.page >= 0) return tr("Enter opens this page.");
@@ -2223,7 +2225,7 @@ std::string helpOf(const Item& it) {
 }
 int markOf(const Item& it) {
     static const std::map<std::string, int> table(std::begin(kMarks), std::end(kMarks));
-    auto f = it.id.empty() ? table.end() : table.find(helpKey(it));
+    auto f = table.find(helpKey(it));
     return f == table.end() ? 0 : f->second;
 }
 // TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
@@ -3210,6 +3212,7 @@ void selftest() {
     int hp = ENTITY::GET_ENTITY_HEALTH(p), max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
     snprintf(d, sizeof(d), "health %d / %d", hp, max);
     check("health", max > 0, d);
+    buildMods();  // the self-test loaded the Lua mods itself: Main > Time is the time mod's page
     int h0 = CLOCK::GET_CLOCK_HOURS();
     if (Item* hour = findItem("Hour +1")) hour->action();  // the built-in time mod's item
     WAIT(100);
@@ -3369,6 +3372,7 @@ void selftest() {
         check("mods: a zip installed, switched off and removed without leaving the game", installed && runs && off && gone, d);
     }
     {   // M9: Main > Time is the built-in time mod's page, with the ids the C++ page had (hotkeys and favourites use them)
+        buildMods();  // the mods step just above loaded the Lua mods again
         std::string ids;
         for (const Item& it : g_pages[TIME_P].items) ids += (ids.empty() ? "" : "|") + it.id;
         const lh::Mod* tm = g_lua.find("time");
@@ -3400,11 +3404,12 @@ void selftest() {
         std::set<std::string> ids;
         for (const Page& pg : g_pages)
             for (const Item& it : pg.items)
-                if (!it.id.empty()) ids.insert(helpKey(it));
+                if (!helpKey(it).empty()) ids.insert(helpKey(it));
         int reached = 0;
         std::string missing;
         for (auto& h : kHelp) {
-            if (ids.count(h.first)) reached++;
+            const std::string k = h.first;
+            if (ids.count(k) || k == "Forget a saved vehicle" || k == "Forget a saved position") reached++;  // shown once one is saved
             else if (missing.size() < 160) missing += std::string(missing.empty() ? "" : ", ") + h.first;
         }
         snprintf(d, sizeof(d), "%d of %zu reach a row; not found: %s", reached, std::size(kHelp), missing.empty() ? "none" : missing.c_str());
