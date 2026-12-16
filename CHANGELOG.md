@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lua: a cookbook.** [docs/cookbook.md](docs/cookbook.md) has 61 short mods, one job each, and 15 new example mods
+  are in [examples/](examples) with their own tests. CI runs every recipe and every example offline.
 - **Lua: drawing.** `vh.draw.rect`, `line`, `poly`, `text` (six fonts, three alignments) and `image` draw on the
   screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
   `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
