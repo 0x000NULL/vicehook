@@ -105,6 +105,8 @@ if (-not ($Publish -or $Finish)) {
         foreach ($h in Get-ChildItem sdk/inc/*.h) { Same $h.FullName "template/SDK/inc/$($h.Name)" }
         Same tools/natives.lua template-lua/tools/natives.lua
         Same tools/natives.lua examples/garage/tools/natives.lua
+        Same tools/vh.d.lua template-lua/tools/vh.d.lua
+        Same tools/vh.d.lua examples/garage/tools/vh.d.lua
         Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
         Same data/LICENSE-nativedb template/SDK/LICENSE-nativedb
         if (-not (Select-String -Path template/NOTICE.md -SimpleMatch -Quiet "ViceHook $Version release")) {

@@ -868,6 +868,52 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- tools/vh.d.lua (editor stubs) names every vh function the host has, and nothing it hasn't
+    std::wstring apiList = g_root + L"\\apilist";
+    CreateDirectoryW(apiList.c_str(), nullptr);
+    put(L"apilist\\list\\main.lua", R"(
+local names = {}
+for k, v in pairs(vh) do
+  if type(v) == "function" then names[#names + 1] = k
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store") then
+    for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
+  end
+end
+table.sort(names)
+vh.notify("api " .. table.concat(names, " "))
+)");
+    {
+        FakeGame lg;
+        lh::Host lhst(lg);
+        lhst.loadAll(apiList);
+        std::string have;
+        for (auto& n : lg.notes)
+            if (n.rfind("api ", 0) == 0) have = n.substr(4);
+        std::string stubs;
+        FILE* f = fopen("tools\\vh.d.lua", "rb");
+        if (f) {
+            char b[65536];
+            size_t n;
+            while ((n = fread(b, 1, sizeof(b), f)) > 0) stubs.append(b, n);
+            fclose(f);
+        }
+        std::string missing, extra;
+        size_t at = 0, count = 0;
+        while (at < have.size()) {
+            size_t sp = have.find(' ', at);
+            std::string name = have.substr(at, sp == std::string::npos ? std::string::npos : sp - at);
+            at = sp == std::string::npos ? have.size() : sp + 1;
+            count++;
+            if (stubs.find("function vh." + name + "(") == std::string::npos) missing += " " + name;
+        }
+        for (size_t p = stubs.find("\nfunction vh."); p != std::string::npos; p = stubs.find("\nfunction vh.", p + 1)) {
+            std::string name = stubs.substr(p + 13, stubs.find('(', p) - p - 13);
+            if ((" " + have + " ").find(" " + name + " ") == std::string::npos) extra += " " + name;
+        }
+        check("tools/vh.d.lua has a stub for each of the host's vh functions, and none it lacks (run from the repo's root)",
+              !stubs.empty() && count > 70 && missing.empty() && extra.empty(), "missing:" + missing + " extra:" + extra);
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

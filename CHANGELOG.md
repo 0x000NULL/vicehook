@@ -40,6 +40,9 @@
   `marker_name`), phone tiles (`vh.phone_app_add`, `remove`, `shown`), the story flow (`vh.flow_state`, `flow_active`,
   `vh.flow("pass ...")`), save holds (`vh.hold_saves`, `vh.autosave_running`), `vh.give_weapon`, `vh.mem_read` and
   `vh.game_base`, each as ViceHook's plugin function. The stand-in game has them all.
+- **Lua: editor stubs.** `tools/vh.d.lua` in the Lua template and Garage: the whole `vh` API and all 6,829 native
+  names as type stubs for the Lua language server, made by `tools/luanatives.py`. luatest checks it names every
+  function the host has; the template's tests check the stand-in game has each one.
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
 - ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).

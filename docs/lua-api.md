@@ -6,6 +6,9 @@ ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` 
 `template-lua/` from ViceHook's repo. For a complete mod, look at `examples/garage/` in
 [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
+For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
+Lua language server (LuaLS). ViceHook's `tools/luanatives.py` makes it.
+
 The Lua is 5.4.7. It's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
 because model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT numbers are doubles,
 and a double can't hold every 64-bit key. Lua 5.4 also builds from its C source with the project's own compiler. A

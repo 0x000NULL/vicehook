@@ -57,7 +57,9 @@ commit per release. Change them here, never in their repos. These files are copi
 they differ:
 
 - `sdk/inc/*.h` and `template/SDK/inc/*.h`
-- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`
+- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`;
+- `tools/vh.d.lua`, `template-lua/tools/vh.d.lua` and `examples/garage/tools/vh.d.lua` (all made by
+  `tools/luanatives.py` from `tools/vh-api.d.lua`: change that file when a `vh` function is added)
 - `template-lua/tools/fake-game.lua` and `examples/garage/tools/fake-game.lua`
 - `data/LICENSE-nativedb` and `template/SDK/LICENSE-nativedb`
 
