@@ -154,14 +154,15 @@ has the last 20.
 
 ### Previews
 
-Highlight a vehicle, prop or Give weapons entry to see its picture beside the menu. ViceMenu uses the
+In Vehicle → Looks → Rims, open a letter and highlight a rim to see it before applying it.
+ViceMenu also shows pictures for vehicles, props and entries in Give weapons. It uses the
 game's own pictures where available. The overlay reads them from `data/ttdb/ui/ttdb_ui.ttpf` on demand.
-The current catalog has built-in pictures for 278 vehicles, 26 props and 113 inventory entries on
+The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
 game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
 If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
 environment variable to the game folder before starting the launcher.
 
-For entries without built-in pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
+For vehicles, props and inventory entries without pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
 `vehicles/<model>.webp`, `props/<model>.webp` or `weapons/<key>.webp` in it.
 
 Model names come from the spawn list. Item keys are the eight lowercase hexadecimal digits in `menu/weaponlist.h`,

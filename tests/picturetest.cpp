@@ -36,7 +36,7 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!vm::native::picture(missing) && !vm::native::picture({}));
     vm::native::Requests legacy;
     int calls = 0;
-    auto miss = [&](const char*) { ++calls; return -1; };
+    auto miss = [&](const auto&) { ++calls; return -1; };
     CHECK(legacy.get(missing, miss) == -1 && !calls);
     CHECK(legacy.get(flamingo, miss) == -1 && legacy.get(flamingo, miss) == -1 && calls == 1);
     std::vector<Preview> rows;
@@ -52,6 +52,22 @@ int wmain(int argc, wchar_t** argv) {
     for (const auto& group : kProps) shelf(group, Preview::Prop);
     for (const auto& group : kWeapons)
         for (int i = 0; i < group.count; ++i) rows.push_back({Preview::Weapon, group.weapons[i].key});
+
+    // The same catalog ID that selects the rim also selects its picture.
+    std::set<uint64_t> rimPictures;
+    for (const auto& slot : kLooks) {
+        if (slot.slot != vm::native::rimSlot) continue;
+        for (int i = 0; i < slot.count; ++i) {
+            const Preview rim{Preview::Rim, slot.ids[i]};
+            const auto key = vm::native::picture(rim);
+            CHECK(key && rimPictures.insert(key).second);
+            rows.push_back(rim);
+        }
+    }
+    CHECK(!rimPictures.empty() && rimPictures.size() == std::size(vm::native::rims));
+    CHECK(!vm::native::picture({Preview::Rim, 0}));
+    vm::PreviewCache files;
+    CHECK(files.texture(rows.back(), miss) == -1 && calls == 1);
 
     const bool live = argc > 1;
     vm::native::Requests requests;
@@ -74,7 +90,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(ttpf::isOpen() && request(flamingo) == 0);
         CHECK(createTexture("game-preview:v/823335ecd7724117") == -1);
     }
-    int matches[4] = {};
+    int matches[Preview::Rim + 1] = {};
     Soft sw;
     for (auto& row : rows) {
         if (row.model) CHECK(ttpf::name64(row.model) == row.key);
@@ -96,7 +112,8 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(sw.images.size() <= kDecodedMax);
     }
     CHECK(matches[0] == 0 && matches[1] == std::size(vm::native::vehicles) &&
-          matches[2] == std::size(vm::native::props) && matches[3] == std::size(vm::native::inventory));
+          matches[2] == std::size(vm::native::props) && matches[3] == std::size(vm::native::inventory) &&
+          matches[Preview::Rim] == std::size(vm::native::rims));
     if (live) {
         CHECK(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)));
         ID2D1Factory* factory = nullptr;
@@ -117,7 +134,7 @@ int wmain(int argc, wchar_t** argv) {
         factory->Release();
         CoUninitialize();
     }
-    printf("PASS vehicles %d, props %d, inventory %d, registered textures %zu\n",
-           matches[1], matches[2], matches[3], g_textures.size());
+    printf("PASS vehicles %d, props %d, inventory %d, rims %d, registered textures %zu\n",
+           matches[1], matches[2], matches[3], matches[Preview::Rim], g_textures.size());
     return 0;
 }

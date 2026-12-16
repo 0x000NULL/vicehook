@@ -2069,6 +2069,8 @@ void build() {
             Item it;
             it.label = o[k];
             it.id = std::string(kLooks[i].title) + ": " + o[k];
+            if (kLooks[i].slot == vm::native::rimSlot)
+                it.preview = {vm::Preview::Rim, kLooks[i].ids[k]};
             it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
             p.items.push_back(std::move(it));
         }
