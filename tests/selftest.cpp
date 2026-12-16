@@ -615,6 +615,26 @@ void eventTests() {
     g_got.clear();
 }
 
+// memRead and memWrite on good and bad memory: nothing crashes, bad ones say FALSE.
+void memoryTests() {
+    int value = 1234, got = 0;
+    expect(memRead(&value, &got, sizeof(got)) && got == 1234, "memory: memRead reads a valid address");
+    expect(!memRead(nullptr, &got, 4) && !memRead(reinterpret_cast<void*>(0x10), &got, 4), "memory: null and a low address are refused");
+    void* freed = VirtualAlloc(nullptr, 4096, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    VirtualFree(freed, 0, MEM_RELEASE);
+    expect(!memRead(freed, &got, 4) && !memWrite(freed, &value, 4), "memory: freed memory is refused, read and write");
+    auto* two = static_cast<uint8_t*>(VirtualAlloc(nullptr, 8192, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    DWORD old;
+    VirtualProtect(two + 4096, 4096, PAGE_NOACCESS, &old);
+    expect(memRead(two + 4092, &got, 4) && !memRead(two + 4094, &got, 4), "memory: a read that runs into a no-access page is refused");
+    VirtualProtect(two + 4096, 4096, PAGE_READONLY, &old);
+    expect(memRead(two + 4096, &got, 4) && !memWrite(two + 4096, &value, 4), "memory: read-only pages are read, not written");
+    expect(memWrite(two, &value, 4) && *reinterpret_cast<int*>(two) == 1234, "memory: memWrite writes a writable page");
+    expect(!memWrite(reinterpret_cast<void*>(&memoryTests), &value, 4), "memory: code is never written");
+    expect(!memRead(two, nullptr, 4) && !memRead(two, &got, 0), "memory: no output buffer or no size is refused");
+    VirtualFree(two, 0, MEM_RELEASE);
+}
+
 int wmain(int argc, wchar_t** argv) {
     buildTests();
     hookIniTests();
@@ -623,6 +643,7 @@ int wmain(int argc, wchar_t** argv) {
     saveHoldTests();
     inputTests();    cutoffTests();    markerThreadTests();
     eventTests();
+    memoryTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

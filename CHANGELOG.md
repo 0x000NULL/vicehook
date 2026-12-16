@@ -17,6 +17,8 @@
   events itself: `player_spawned`, `player_died`, `entered_vehicle`, `left_vehicle`, `wanted_changed`,
   `mission_started`, `mission_ended`, `save_started`, `save_done`. ViceMenu adds `menu_opened`, `menu_closed`,
   `mod_loaded` and `mods_reloading`.
+- **For plugins: guarded memory.** `memRead` and `memWrite` return FALSE instead of crashing on an address that isn't
+  readable or writable memory. `memWrite` never writes code pages and refuses while ViceHook stands down.
 - **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and
   plugins talk to each other; `vh.json.encode` and `vh.json.decode`. The stand-in game: `fake.event`, `fake.emitted`.
 - The Lua instruction limit's error names the looping function's own line.

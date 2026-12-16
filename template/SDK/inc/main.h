@@ -305,6 +305,13 @@ VH_API uint32_t getHookVersion();
 VH_API void logLine(const char* utf8);
 // Address of the mapped game image (for advanced plugins).
 VH_API void* getGameBase();
+// Reads SIZE bytes at ADDRESS into OUT; FALSE, and nothing read, when any of it is not readable memory (not committed,
+// a guard page, no access) or a fault happens anyway. memWrite writes IN there, only into committed data pages that
+// are writable as they are (never code: ViceHook changes no page's protection), and FALSE while ViceHook stands down.
+// Neither crashes on a bad address. At most 64 MB a call. Any thread. Since ViceHook 0.12.0 (GetProcAddress for older
+// ones).
+VH_API BOOL memRead(const void* address, void* out, size_t size);
+VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // For a bug report, since ViceHook 0.7.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

@@ -1333,6 +1333,46 @@ VH_API void setPerfLog(BOOL on) {
 }
 VH_API void* getGameBase() { return g_base; }
 
+// ---- Guarded memory (memRead, memWrite) ------------------------------------------------------------------------
+
+namespace {
+constexpr DWORD kReadable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ |
+                            PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+constexpr DWORD kWritable = PAGE_READWRITE | PAGE_WRITECOPY;  // data pages only: code is never written here
+
+// Every page of [p, p+n) is committed, not a guard page, and has one of WANT's protections.
+bool pagesAre(const void* p, size_t n, DWORD want) {
+    auto a = reinterpret_cast<uintptr_t>(p);
+    if (!a || n == 0 || n > (64u << 20) || a + n < a) return false;
+    for (uintptr_t end = a + n; a < end;) {
+        MEMORY_BASIC_INFORMATION mi{};
+        if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
+            (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & want))
+            return false;
+        a = reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize;
+    }
+    return true;
+}
+bool copyGuarded(void* to, const void* from, size_t n) {  // no C++ objects here (__try)
+    __try {
+        memcpy(to, from, n);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+VH_API BOOL memRead(const void* address, void* out, size_t size) {
+    if (!out || !pagesAre(address, size, kReadable)) return FALSE;
+    return copyGuarded(out, address, size) ? TRUE : FALSE;
+}
+
+VH_API BOOL memWrite(void* address, const void* in, size_t size) {
+    if (g_stoodDown || !in || !pagesAre(address, size, kWritable)) return FALSE;
+    return copyGuarded(address, in, size) ? TRUE : FALSE;
+}
+
 VH_API int getNativeCount() { return static_cast<int>(g_natives.size()); }
 
 static int copyOutUtf8(const std::wstring& w, char* out, int cap) {
