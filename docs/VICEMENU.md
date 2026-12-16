@@ -147,8 +147,8 @@ ambient, service, gangs, story characters and the two leads). They spawn 5 m in 
 you in it unless you turn that off.
 
 Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
-`-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle god` finds
-God mode on the Vehicle page. Options come first, with their page in brackets, and they work right there: a toggle
+`-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle invisible`
+finds Invisible vehicle on the Vehicle page, not Invisible on the Player page. Options come first, with their page in brackets, and they work right there: a toggle
 switches, a choice changes. The English name of an option finds it in any language. You get up to 200 results.
 
 Num * or Y on any spawn entry adds it to Favourites or removes it. A favourite is marked with `*`. Recently spawned
