@@ -24,6 +24,8 @@ jobs:
         run: build\Release\dirtytest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
+      - name: picturetest
+        run: build\Release\picturetest.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release

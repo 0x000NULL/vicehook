@@ -1,7 +1,7 @@
 // Offline test, no running game required. Pass a game folder to check the
 // real UI store and both rendering paths. No images are written.
 #include "../src/overlay.cpp"
-#include "../menu/nativepictures.h"
+#include "../menu/preview.h"
 #include "../menu/spawnlist.h"
 #include "../menu/weaponlist.h"
 #include <cstdarg>
@@ -34,6 +34,10 @@ int wmain(int argc, wchar_t** argv) {
     const Preview missing{Preview::Vehicle, ttpf::name64("wheelchair"), "wheelchair"};
     CHECK(vm::native::picture(flamingo) == ttpf::name64("GRID_SML_L_VEH_FLAMINGO"));
     CHECK(!vm::native::picture(missing) && !vm::native::picture({}));
+    // A pending request must be retried. Zero is a valid texture ID.
+    vm::native::Requests pending;
+    CHECK(pending.get(flamingo, [](const char*) { return -2; }) == -2);
+    CHECK(pending.get(flamingo, [](const char*) { return 0; }) == 0);
     vm::native::Requests legacy;
     int calls = 0;
     auto miss = [&](const auto&) { ++calls; return -1; };
@@ -69,6 +73,7 @@ int wmain(int argc, wchar_t** argv) {
     vm::PreviewCache files;
     CHECK(files.texture(rows.back(), miss) == -1 && calls == 1);
 
+    CHECK(createTexture("game-preview:v/bad") == -1);
     const bool live = argc > 1;
     vm::native::Requests requests;
     auto request = [&](const Preview& row) { return requests.get(row, [](const char* file) { return createTexture(file); }); };
@@ -81,6 +86,7 @@ int wmain(int argc, wchar_t** argv) {
             SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", argv[1]);
         }
         CHECK(request(flamingo) == -2);
+        CHECK(request(flamingo) == -2);
         openGamePictures();
         if (!wcscmp(argv[1], L"--missing")) {
             CHECK(request(flamingo) == -1);
@@ -89,6 +95,11 @@ int wmain(int argc, wchar_t** argv) {
         }
         CHECK(ttpf::isOpen() && request(flamingo) == 0);
         CHECK(createTexture("game-preview:v/823335ecd7724117") == -1);
+    }
+    if (!live) {
+        // No worker or game files in CI. Check both the first and pending calls.
+        CHECK(request(flamingo) == -2 && request(flamingo) == -2);
+        CHECK(!ttpf::isOpen());
     }
     int matches[Preview::Rim + 1] = {};
     Soft sw;

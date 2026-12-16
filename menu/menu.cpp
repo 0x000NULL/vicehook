@@ -33,7 +33,7 @@
 #include "perflist.h"
 #include "places.h"
 #include "settings.h"
-#include "nativepictures.h"
+#include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
 #include "weaponlist.h"

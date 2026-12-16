@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).
+
 ## 0.11.0 (2026-12-16)
 
 - **For plugins: nine drawing and script calls** that VISE's copy of the ViceHook interface and Leonida Undead's build
