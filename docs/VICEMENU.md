@@ -25,6 +25,33 @@ While the menu is open, the pad's d-pad, A and B don't reach the game. The stick
 pads, which VIctory reads through XInput. Under larp it works for every pad larp reads through SDL 3. It doesn't
 work for PlayStation or other HID pads under VIctory.
 
+## The look
+
+Misc has the accent colour (Pink, Orange, Teal, Green, Purple, Red) and the layout: Left, Right, Centre, Compact (more
+rows, smaller) or Sidebar (full height at the left edge).
+
+For your own colours, a banner picture or another font, put a `ViceMenu.theme` file beside `ViceMenu.asi`. ViceMenu
+reads it again a second or two after you save it, so you see a change without restarting. While it is there, it
+wins over Misc's accent and layout. Delete it to go back.
+
+```
+; ViceMenu.theme: key = value. Colours are RRGGBB or 0xRRGGBBAA.
+accent = 3EC4B6
+header = 0x0F2224F5
+panel = 0x0E1118E8
+text = F2F2F7
+dim = 9AA0B4
+on = 2EE6D6
+on_accent = 0E1118
+layout = Sidebar
+font = 2
+banner = banner.png
+```
+
+`font` is 0 Segoe UI SemiBold, 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5
+Georgia. `banner` is a picture beside `ViceMenu.asi` that fills the header instead of the word VICEMENU. A line it
+doesn't know, or a bad value, is skipped and counted in ViceHook.log.
+
 ## The mouse
 
 With the menu open, the mouse works on it too. The row under the cursor is highlighted, and a click uses it. On a

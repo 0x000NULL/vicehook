@@ -6,6 +6,9 @@
   screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
   `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
   template's stand-in game records the drawing in `fake.draws`.
+- **ViceMenu: the look.** Six accent colours and five layouts (Left, Right, Centre, Compact, Sidebar) on Misc, and
+  `ViceMenu.theme` for your own colours, banner and font, read again when you save it. overlaytest renders each
+  layout.
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.

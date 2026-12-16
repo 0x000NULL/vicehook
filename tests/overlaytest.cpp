@@ -6,6 +6,7 @@
 // seen, and that early ones wait their turn.
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
+#include "../menu/theme.h"
 
 #include <cstdarg>
 
@@ -708,6 +709,84 @@ struct OverlayGame : lh::Game {
     int emit(const std::string&, const std::string&) override { return -1; }
 };
 
+// Paints LIST at 1280x720 into PX (0xAARRGGBB) and, when OUT is given, to that PNG. False when anything failed.
+bool renderList(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::vector<Item>& list,
+                const std::wstring& out, std::vector<uint32_t>& px) {
+    const int w = 1280, h = 720;
+    IWICBitmap* target = nullptr;
+    ID2D1RenderTarget* rt = nullptr;
+    if (FAILED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &target)) ||
+        FAILED(d2d->CreateWicBitmapRenderTarget(
+            target, D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+            &rt)))
+        return false;
+    rt->BeginDraw();
+    paint(rt, dw, wic, list, w, h);
+    bool ok = SUCCEEDED(rt->EndDraw());
+    if (!out.empty()) {
+        IWICStream* stream = nullptr;
+        IWICBitmapEncoder* enc = nullptr;
+        IWICBitmapFrameEncode* frame = nullptr;
+        ok = ok && SUCCEEDED(wic->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(out.c_str(), GENERIC_WRITE)) &&
+             SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+             SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+             SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->WriteSource(target, nullptr)) &&
+             SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+        if (frame) frame->Release();
+        if (enc) enc->Release();
+        if (stream) stream->Release();
+    }
+    px.assign(size_t(w) * h, 0);
+    WICRect all{0, 0, w, h};
+    ok = ok && SUCCEEDED(target->CopyPixels(&all, w * 4, static_cast<UINT>(px.size() * 4), reinterpret_cast<BYTE*>(px.data())));
+    rt->Release();
+    target->Release();
+    return ok;
+}
+
+// ViceMenu's page in each of theme.h's five layouts, to menu-<layout>.png in DIR: the panel and the highlighted row
+// are where the layout says, in the theme's colours; then the same page with a theme file's accent.
+int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
+    vm::MenuView view;
+    view.title = "Player", view.count = "3 / 12";
+    for (int i = 0; i < 12; i++) {
+        vm::MenuRow r;
+        r.label = "Row " + std::to_string(i + 1), r.selected = i == 2;
+        r.right = i % 3 == 0 ? "ON" : i % 3 == 1 ? "< Normal >" : ">";
+        r.on = i % 3 == 0;
+        view.rows.push_back(r);
+    }
+    view.hints = {"Up/Down or d-pad: move", "Enter or A: select"};
+    bool ok = true;
+    auto check = [&](const vm::Theme& t, const vm::Layout& l, const std::wstring& png) {
+        overlayBeginFrame();
+        drawRect(0, 0, 1, 1, 0x000000FF);  // stands in for the game
+        vm::drawMenu(t, l, -1, view);
+        const std::vector<Item> list = g_building;
+        std::vector<uint32_t> px;
+        const bool drawn = renderList(d2d, dw, wic, list, png, px);
+        auto at = [&](float x, float y) { return px[size_t(y * 720) * 1280 + size_t(x * 1280)] & 0xFFFFFF; };
+        const float selY = l.y + l.head + l.row * 3 + l.row / 2;  // the title row, two rows, then the highlighted one
+        const bool sel = drawn && at(l.x + l.w * 0.6f, selY) == (t.accent >> 8);
+        const bool outside = drawn && at(l.x + l.w + 0.01f > 0.99f ? l.x - 0.01f : l.x + l.w + 0.01f, selY) == 0;
+        printf("%s menu: layout %s, the highlighted row in the accent where the layout puts it; nothing beside it (%ls)\n",
+               sel && outside ? "pass" : "FAIL", l.name, png.c_str());
+        ok = ok && sel && outside;
+    };
+    for (const vm::Layout& l : vm::kLayouts) {
+        std::wstring name(l.name, l.name + strlen(l.name));
+        check(vm::Theme{}, l, dir + L"menu-" + name + L".png");
+    }
+    int layout = -1, bad = 0;
+    vm::Theme fromFile = vm::readTheme("; a theme\naccent = 0x40C040FF\nlayout = Right\nfont = 2\nnonsense = 1\n", &layout, &bad);
+    const bool read = fromFile.accent == 0x40C040FF && layout == 1 && fromFile.font == 2 && bad == 1;
+    printf("%s menu: a theme file's accent, layout and font read, a line it doesn't know skipped\n", read ? "pass" : "FAIL");
+    ok = ok && read;
+    if (read) check(fromFile, vm::kLayouts[layout], dir + L"menu-theme-file.png");
+    return ok ? 0 : 1;
+}
+
 int luaHudCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& out) {
     const int w = 1280, h = 720;
     IWICBitmap* target = nullptr;
@@ -893,6 +972,7 @@ int wmain(int argc, wchar_t** argv) {
     const size_t slash = hudPng.find_last_of(L"\\/");
     hudPng = (slash == std::wstring::npos ? L"" : hudPng.substr(0, slash + 1)) + L"lua-hud.png";
     ok = luaHudCheck(d2d, dw, wic, hudPng) == 0 && ok;
+    ok = menuLayoutsCheck(d2d, dw, wic, slash == std::wstring::npos ? L"" : hudPng.substr(0, slash + 1)) == 0 && ok;
 
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.

@@ -37,6 +37,7 @@
 #include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
+#include "theme.h"
 #include "weaponlist.h"
 
 #pragma comment(lib, "winhttp.lib")
@@ -177,6 +178,7 @@ struct {
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
+    int accent = 0, layout = 0;  // Misc: the accent preset and the layout (theme.h); ViceMenu.theme wins over both
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
@@ -2253,6 +2255,16 @@ void build() {
             Vector3 p = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
             notifyf("Position %.2f %.2f %.2f", p.x, p.y, p.z);
         }),
+        choice("Accent", &S.accent, [] {
+            std::vector<std::string> o;
+            for (auto& p : vm::kPresets) o.push_back(tr(p.name));
+            return o;
+        }()),
+        choice("Layout", &S.layout, [] {
+            std::vector<std::string> o;
+            for (auto& l : vm::kLayouts) o.push_back(tr(l.name));
+            return o;
+        }()),
         choice("Language", &g_langChoice, {tr("Automatic"), "English", "中文 (简体)"}, [](int) { g_rebuildAll = true; }),
         toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
             g_updateAnswer = on;
@@ -2356,6 +2368,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
         {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather},
         {"rain", nullptr, &g_rain, int(std::size(kRain))}, {"wind", nullptr, &g_wind, int(std::size(kWind))},
+        {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
         {"noCops", &S.noCops}, {"noTrains", &S.noTrains}, {"noBoats", &S.noBoats}, {"fleePeds", &S.fleePeds},
         {"gravity", nullptr, &S.gravity, int(std::size(kGravity))},
@@ -2844,10 +2857,58 @@ void handleInput() {
 // ---------------------------------------------------------------------------
 // Drawing
 // ---------------------------------------------------------------------------
-constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kText = 0xF2F2F7FF,
-                   kDim = 0x9AA0B4FF, kOn = 0x2EE6D6FF, kHeader = 0x1A1030F5;
-constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
-constexpr int kRows = 14;
+// The look (theme.h): Misc's accent and layout, unless ViceMenu.theme beside ViceMenu.asi says otherwise. That file is
+// read again when it changes, so a theme is tried without a restart. applyTheme sets these each frame.
+vm::Theme g_theme;
+uint32_t kSel, kText, kDim, kOn;     // the theme's accent, text, dim and ON colours, for the other drawing here
+float X, Y, W, HEAD, ROW, TS;        // the layout: top left, width, header and row height, text size
+int kRows;
+int g_banner = -1;                   // the theme's banner picture, -1: none
+struct ThemeFile {
+    vm::FileWatch watch;
+    bool have = false;
+    vm::Theme theme;
+    int layout = -1;
+    std::string banner;
+} g_themeFile;
+ULONGLONG g_themeLook;
+void applyTheme() {
+    if (GetTickCount64() - g_themeLook >= 1000) {  // the file, once a second
+        g_themeLook = GetTickCount64();
+        const std::wstring path = besideMe(L"ViceMenu.theme");
+        WIN32_FILE_ATTRIBUTE_DATA a{};
+        if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &a)) {
+            g_themeFile.have = false, g_themeFile.watch = {};  // no file (any more): Misc's accent and layout
+        } else if (g_themeFile.watch.moved(uint64_t(a.ftLastWriteTime.dwHighDateTime) << 32 | a.ftLastWriteTime.dwLowDateTime)) {
+            std::string text;
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                char b[4096];
+                for (size_t got; (got = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, got);
+                fclose(f);
+            }
+            int bad = 0, layout = -1;
+            g_themeFile.theme = vm::readTheme(text, &layout, &bad);
+            g_themeFile.layout = layout, g_themeFile.have = true;
+            char d[96];
+            snprintf(d, sizeof(d), "ViceMenu: ViceMenu.theme read (%d lines skipped: not known or not valid)", bad);
+            logLine(d);
+        }
+    }
+    if (g_themeFile.have) {
+        g_theme = g_themeFile.theme;
+    } else {
+        g_theme = vm::Theme{};
+        const vm::Preset& p = vm::kPresets[std::clamp(S.accent, 0, vm::kPresetCount - 1)];
+        g_theme.accent = p.accent, g_theme.header = p.header;
+    }
+    if (g_theme.banner != g_themeFile.banner) {
+        g_themeFile.banner = g_theme.banner;
+        g_banner = g_theme.banner.empty() ? -1 : createTexture(narrow(besideMe(std::wstring(g_theme.banner.begin(), g_theme.banner.end()).c_str())).c_str());
+    }
+    const vm::Layout& l = vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)];
+    X = l.x, Y = l.y, W = l.w, HEAD = l.head, ROW = l.row, TS = l.ts, kRows = l.rows;
+    kSel = g_theme.accent, kText = g_theme.text, kDim = g_theme.dim, kOn = g_theme.on;
+}
 
 // The mouse on the open menu: the row under it is highlighted, a click uses it (on a choice or stepper: the next option,
 // or drag left and right through them), the wheel scrolls, a right click goes back. Clicks and the wheel over the menu
@@ -2860,6 +2921,7 @@ struct MouseMenu {
     bool dragged = false;
 } g_mm;
 void mouseMenu() {
+    applyTheme();
     VhMouse m{};
     m.size = sizeof(m);
     const bool have = getMouseState(&m) != FALSE;
@@ -2933,16 +2995,17 @@ void drawPreview(const Item& row) {
     const int id = previewTexture(row.preview);
     if (id < 0) return;
 
-    constexpr float left = X + W + 0.008f;
+    const float left = X + W * 2 + 0.008f <= 1 ? X + W + 0.008f : X - W - 0.008f;  // beside the menu, on the side with room
     const std::string label = row.preview.model ? row.preview.model : row.label;
     const float font = TS * (label.size() > 34 ? 0.65f : label.size() > 26 ? 0.80f : 1.f);
-    drawRect(left, Y, W, ROW, kHeader);
+    drawRect(left, Y, W, ROW, g_theme.header);
     drawText(label.c_str(), left + 0.008f, Y + 0.005f, font, kOn, 0);
     drawRect(left, Y + ROW, W, 0.003f, kSel);
     drawImage(id, left, Y + ROW + 0.003f, W, 0.f, 1.f);
 }
 
 void draw() {
+    applyTheme();
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
@@ -2951,33 +3014,21 @@ void draw() {
     int shown = std::min(n, kRows);
     if (cur >= 0 && cur < n) drawPreview(page.items[cur]);
 
-    drawRect(X, Y, W, HEAD, kHeader);
-    drawRect(X, Y + HEAD - 0.004f, W, 0.004f, kSel);
-    drawText("VICEMENU", X + W / 2, Y + 0.006f, 0.030f, kSel, 1);
-    char count[32];
-    snprintf(count, sizeof(count), "%d / %d", cur + 1, n);
-    drawRect(X, Y + HEAD, W, ROW, 0x07080CF0);
-    drawText(page.title.c_str(), X + 0.008f, Y + HEAD + 0.005f, TS, kOn, 0);
-    drawText(count, X + W - 0.008f, Y + HEAD + 0.005f, TS, kDim, 2);
-
-    float y = Y + HEAD + ROW;
-    drawRect(X, y, W, ROW * shown, kPanel);
-    for (int i = first; i < first + shown; i++, y += ROW) {
+    vm::MenuView view;
+    view.title = page.title;
+    view.count = std::to_string(cur + 1) + " / " + std::to_string(n);
+    for (int i = first; i < first + shown; i++) {
         Item& it = page.items[i];
-        bool sel = i == cur;
-        if (sel) drawRect(X, y, W, ROW, kSel);
-        uint32_t tc = sel ? 0x0E1118FF : kText;
-        drawText(it.label.c_str(), X + 0.008f, y + 0.005f, TS, tc, 0);
-        std::string right;
-        uint32_t rc = sel ? 0x0E1118FF : kDim;
-        if (it.page >= 0) right = ">";
-        else if (it.flag) { right = *it.flag ? tr("ON") : tr("OFF"); if (*it.flag && !sel) rc = kOn; }
-        else if (it.value) right = "< " + it.options[*it.value] + " >";
-        else if (it.onStep) right = "< >";
-        else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
+        vm::MenuRow r;
+        r.label = it.label, r.selected = i == cur;
+        if (it.page >= 0) r.right = ">";
+        else if (it.flag) r.right = *it.flag ? tr("ON") : tr("OFF"), r.on = *it.flag;
+        else if (it.value) r.right = "< " + it.options[*it.value] + " >";
+        else if (it.onStep) r.right = "< >";
+        else if (it.model && isFav(it.model)) r.right = "*", r.on = true;
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
-            right = "[" + vkLabel(hk->vk) + "]" + (right.empty() ? "" : "  " + right);
-        if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
+            r.right = "[" + vkLabel(hk->vk) + "]" + (r.right.empty() ? "" : "  " + r.right);
+        view.rows.push_back(std::move(r));
     }
     // Lines in kOn first (a key to press now, NumLock), then the keys.
     std::vector<std::string> note, foot;
@@ -2996,13 +3047,9 @@ void draw() {
     foot.push_back(trf("%s or B: back", keysText(K_BACK).c_str()));
     if (n && (page.items[cur].model || favouritable(page.items[cur]))) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
-    size_t lines = note.size() + foot.size();
-    drawRect(X, y, W, 0.006f + 0.02f * lines, 0x07080CF0);
-    for (size_t i = 0; i < lines; i++) {
-        bool isNote = i < note.size();
-        drawText((isNote ? note[i] : foot[i - note.size()]).c_str(), X + W / 2, y + 0.004f + 0.02f * i, 0.014f,
-                 isNote ? kOn : kDim, 1);
-    }
+    view.notes = std::move(note), view.hints = std::move(foot);
+    vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],
+                 g_banner, view);
 }
 
 void drawHud() {
@@ -4007,6 +4054,22 @@ void selftest() {
           favRow && !goneShown && backAgain == g_favItems, d);
     g_favItems = favsWere;
     buildDynamic();
+    {   // M4: a theme file changes the look while the game runs, and the look comes back without it
+        const std::wstring tp = besideMe(L"ViceMenu.theme");
+        if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            check("theme: a theme file changes the look without a restart", true, "skipped: you have a ViceMenu.theme");
+        } else {
+            if (FILE* f = _wfopen(tp.c_str(), L"wb")) fputs("accent = 0x40C040FF\nlayout = Right\n", f), fclose(f);
+            int waited = 0;
+            for (; waited < 50 && !(g_theme.accent == 0x40C040FF && X > 0.5f); waited++) WAIT(100), applyTheme();
+            const bool changed = g_theme.accent == 0x40C040FF && X > 0.5f;
+            DeleteFileW(tp.c_str());
+            for (int i = 0; i < 50 && g_themeFile.have; i++) WAIT(100), applyTheme();
+            snprintf(d, sizeof(d), "accent %08X and the Right layout after %d ms; back to Misc's look: %s", g_theme.accent,
+                     waited * 100, g_themeFile.have ? "no" : "yes");
+            check("theme: a theme file changes the look without a restart", changed && !g_themeFile.have, d);
+        }
+    }
     g_query.clear();
     buildSearch();
     size_t cars = g_garage.size();
