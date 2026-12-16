@@ -154,6 +154,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
 // that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
 // mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
+// Called off the script thread, all five do nothing and return 0/FALSE.
 // Since ViceHook 0.10.0 (GetProcAddress for older ones).
 #define VH_MARKER_WAYPOINT 0x85C4987Bu   // BLIP_STYLE_WAYPOINT: a green pin
 #define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
