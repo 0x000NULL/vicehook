@@ -529,14 +529,16 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
         return {b.l - pad, b.t - pad, b.r + pad, b.b + pad};
     }
     float x = it.x * w, y = it.y * h, bw = it.w * w, bh = it.h * h;
+    // Its rectangle as given: drawImageAdd takes only w and h over 0.
+    if (it.kind == ADD_) return {x - 1, y - 1, x + bw + 1, y + bh + 1};
     if (it.kind == IMAGE_) {
         ID2D1Bitmap* bmp = texture(rt, wic, it.align);
         if (!bmp) return {};
         const D2D1_SIZE_F sz = bmp->GetSize();
         if (!(it.h > 0)) bh = sz.width > 0 ? bw * sz.height / sz.width : 0;  // as drawItem decides it
     }
-    // RECT_, IMAGE_ and ADD_ (its rectangle as given: drawImageAdd takes no h <= 0). A negative width or height draws
-    // (Direct2D takes the corners as given): box it the right way round.
+    // RECT_ and IMAGE_. A negative width or height draws (Direct2D takes the corners as given): box it the right way
+    // round.
     const float l = std::min(x, x + bw), r = std::max(x, x + bw), t = std::min(y, y + bh), b = std::max(y, y + bh);
     if (!(r > l && b > t)) return {};
     return {l - 1, t - 1, r + 1, b + 1};
@@ -677,6 +679,8 @@ bool pushMask(ID2D1RenderTarget* rt, const Item& m, int w, int h, MaskLayer* out
     return true;
 }
 
+int g_addRounds = 0;  // drawImageAdd's EndDraw/BeginDraw round trips (overlaytest counts them)
+
 // Paints the part `area` of a w x h picture (between BeginDraw and EndDraw). The target is that part alone (its
 // corner is the picture's area.l, area.t): it is cleared, and every item whose box meets it is drawn, in order.
 // `boxes`: each item's itemBox, or null to draw them all. `bits`: the w x h window picture the target is bound to (a
@@ -715,19 +719,32 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         } else if (it.kind == ADD_) {
             // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
             // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
-            // inside a mask, as in VISE and Leonida Undead (and a layer can't stay open over EndDraw).
+            // inside a mask, as in VISE and Leonida Undead (and a layer can't stay open over EndDraw). A run of them
+            // (items outside the area between them don't count) is added under one EndDraw and BeginDraw: each copies
+            // the whole area between the DIB and the target.
             if (!bits || open) continue;
-            int iw = 0, ih = 0;
-            const auto px = texturePixels(wic, it.align, &iw, &ih);
-            if (!px) continue;
-            const HRESULT hr = rt->EndDraw();
-            if (FAILED(hr) && SUCCEEDED(result)) result = hr;
-            GdiFlush();
             const RECT clip{std::max(0L, static_cast<LONG>(area.l)), std::max(0L, static_cast<LONG>(area.t)),
                             std::min<LONG>(w, static_cast<LONG>(area.r)), std::min<LONG>(h, static_cast<LONG>(area.b))};
-            addImage(bits, stride, 0, 0, clip, px->data(), iw, ih, it.x * w, it.y * h, (it.x + it.w) * w,
-                     (it.y + it.h) * h, it.rgba);
-            rt->BeginDraw();  // no Clear: the picture so far stays; the transform is kept
+            bool ended = false;
+            for (size_t j = i; j < items.size(); ++j) {
+                if (boxes && !dirty::meets((*boxes)[j], area)) continue;
+                const Item& a = items[j];
+                if (a.kind != ADD_) break;
+                i = j;
+                int iw = 0, ih = 0;
+                const auto px = texturePixels(wic, a.align, &iw, &ih);
+                if (!px) continue;
+                if (!ended) {
+                    ++g_addRounds;
+                    const HRESULT hr = rt->EndDraw();
+                    if (FAILED(hr) && SUCCEEDED(result)) result = hr;
+                    GdiFlush();
+                    ended = true;
+                }
+                addImage(bits, stride, 0, 0, clip, px->data(), iw, ih, a.x * w, a.y * h, (a.x + a.w) * w,
+                         (a.y + a.h) * h, a.rgba);
+            }
+            if (ended) rt->BeginDraw();  // no Clear: the picture so far stays; the transform is kept
         } else {
             drawItem(rt, dw, wic, brush, it, w, h);
         }
@@ -984,7 +1001,8 @@ std::vector<float> softOutline(const Soft& s, const Item& it) {
     if (it.kind != LINE_) return p;
     const float dx = p[2] - p[0], dy = p[3] - p[1], len = std::sqrt(dx * dx + dy * dy);
     if (!(len > 0)) return {};
-    const float k = lineWidthPx(it, s.fh) / 2 / len, nx = -dy * k, ny = dx * k;
+    // At least a pixel wide: softFill has no antialiasing, and a thinner quad can miss every pixel centre.
+    const float k = std::max(1.f, lineWidthPx(it, s.fh)) / 2 / len, nx = -dy * k, ny = dx * k;
     return {p[0] + nx, p[1] + ny, p[2] + nx, p[3] + ny, p[2] - nx, p[3] - ny, p[0] - nx, p[1] - ny};
 }
 
@@ -1920,10 +1938,10 @@ VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rg
 }
 
 // The calls below take no NaN or infinity anywhere: a NaN never equals itself, so the list would look changed every
-// frame and the overlay would repaint forever.
-static bool allFinite(std::initializer_list<float> v) {
-    return std::all_of(v.begin(), v.end(), [](float f) { return std::isfinite(f); });
-}
+// frame and the overlay would repaint forever. Nor a number past 1e6 either way: times the window's size, it can
+// become infinity.
+static bool usable(float f) { return std::abs(f) <= 1e6f; }  // false for a NaN too
+static bool allFinite(std::initializer_list<float> v) { return std::all_of(v.begin(), v.end(), usable); }
 
 VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_t rgba, int align, int font) {
     if (!utf8 || (rgba & 0xFF) == 0 || !allFinite({x, y, size})) return;
@@ -1934,7 +1952,7 @@ VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_
 
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
     if (!xy || n < 3 || n > 64 || (rgba & 0xFF) == 0) return;
-    if (!std::all_of(xy, xy + 2 * n, [](float f) { return std::isfinite(f); })) return;
+    if (!std::all_of(xy, xy + 2 * n, usable)) return;
     Item it{POLY_, 0, 0, 0, 0, rgba, 0, {}};
     it.pts.assign(xy, xy + 2 * n);
     g_building.push_back(std::move(it));

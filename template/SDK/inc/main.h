@@ -105,8 +105,8 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 VH_API void showNotification(const char* utf8);
 // The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones), with the names and arguments of VISE's
 // ViceHook interface and Leonida Undead's ViceHook build. The drawing calls are script thread only (a script fiber or a
-// keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN or infinity in any
-// argument draws nothing.
+// keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN, an infinity or a
+// number past 1e6 either way in any coordinate or size draws nothing.
 // drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift
 // SemiBold SemiCondensed, 4 Bahnschrift Light, 5 Georgia; any other number is 0. A font Windows lacks falls back to
 // another. Where the overlay draws in software (Wine), the fonts are GDI's and may not be these. getTextWidth measures
@@ -115,8 +115,8 @@ VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_
 // A filled polygon of n points (3 to 64), xy as x,y pairs in 0..1 of the window. A shape that crosses itself fills
 // even-odd. The points are copied.
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba);
-// A straight line with flat ends. width is a fraction of the window's height, drawn at least half a pixel wide (0 is a
-// hairline).
+// A straight line with flat ends. width is a fraction of the window's height. A line is never thinner than half a
+// pixel, or one pixel where the overlay draws in software (Wine), so 0 draws the thinnest line.
 VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba);
 // What is drawn from beginMask to its endMask shows only where the grid lets it through: w x h bytes (1 to 512 each),
 // rows from the top, 0 hidden and 255 shown, stretched smoothly over the whole window. Masks nest; one left open ends
@@ -128,7 +128,8 @@ VH_API void endMask();
 // Adds an image's light to what is drawn under it (black adds nothing): each colour channel gets the image's times
 // tint's (0xRRGGBBSS) times SS/128 (128 adds the image as it is, 255 about twice), capped at 255; alpha becomes at
 // least the brightest channel, so light on nothing shows as opaque colour. The image is stretched over x, y, w, h;
-// w and h must be over 0. Drawn on the CPU (each call costs a little), and not inside a mask (it draws nothing there).
+// w and h must be over 0. Drawn on the CPU, and not inside a mask (it draws nothing there). With Direct2D, each run
+// of these calls in a row copies the repainted part of the window out and back once, so draw glows one after another.
 VH_API void drawImageAdd(int texture, float x, float y, float w, float h, uint32_t tint);
 // Decodes these textures (ids from createTexture) on a worker thread now, so the first frame that draws them doesn't
 // wait for it. Ids already decoded, being decoded, or not valid are skipped, and at most 64 wait at a time (the rest

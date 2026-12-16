@@ -159,11 +159,26 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
             drawRect(0.9f, 0.9f, 0.05f, 0.05f, 0x00FF00FF);
         });
     };
+    // A rectangle drawn over the glow after it: the drawing that goes on after a drawImageAdd keeps its place in a
+    // partial repaint (its translation).
     auto added = [tex](float x, uint32_t under) {
         return listOf([&] {
             drawRect(0, 0, 1, 1, 0x202830FF);
             drawRect(0.45f, 0.45f, 0.05f, 0.05f, under);
             drawImageAdd(tex, x, 0.3f, 0.4f, 0.4f, 0x8080FF60);
+            drawRect(0.47f, 0.47f, 0.05f, 0.02f, 0xFFFFFF80);
+        });
+    };
+    // Three glows over the same pixels (drawn in one go), or with a rectangle between the first two.
+    auto glows = [tex](uint32_t under, bool between) {
+        return listOf([&] {
+            drawRect(0, 0, 1, 1, 0x202830FF);
+            drawRect(0.45f, 0.45f, 0.05f, 0.05f, under);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            if (between) drawRect(0.46f, 0.40f, 0.02f, 0.2f, 0x00FF0080);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            drawImageAdd(tex, 0.3f, 0.3f, 0.4f, 0.4f, 0x40404060);
+            drawRect(0.47f, 0.47f, 0.05f, 0.02f, 0xFFFFFF80);
         });
     };
     auto triangle = [](float dx) {
@@ -220,6 +235,10 @@ int dirtyCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, c
         {"an additive image moves", added(0.30f, 0x3E9AFFFF), added(0.31f, 0x3E9AFFFF)},
         {"something under an unchanged additive image changes (redrawn, clipped)", added(0.30f, 0x3E9AFFFF),
          added(0.30f, 0xFF4000FF), 0.05f},
+        {"something under three glows changes", glows(0x3E9AFFFF, false), glows(0xFF4000FF, false), 0.05f},
+        {"something under two glows with a rectangle between changes", glows(0x3E9AFFFF, true),
+         glows(0xFF4000FF, true), 0.05f},
+        {"three glows come", listOf([] {}), glows(0x3E9AFFFF, false)},
     };
     int failed = 0;
     for (const Case& c : cases) {
@@ -315,16 +334,17 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     };
     Soft sw;
     sw.dc = CreateCompatibleDC(nullptr);
-    auto softPaintList = [&](const std::vector<Item>& items) {
-        std::vector<uint32_t> px(size_t(w) * h);
+    auto softPaintAt = [&](const std::vector<Item>& items, int pw, int ph) {
+        std::vector<uint32_t> px(size_t(pw) * ph);
         sw.px = px.data();
-        sw.w = sw.fw = w;
-        sw.h = sw.fh = h;
+        sw.w = sw.fw = pw;
+        sw.h = sw.fh = ph;
         sw.ox = sw.oy = 0;
         g_texFrame++;
         softPaint(sw, wic, items);
         return px;
     };
+    auto softPaintList = [&](const std::vector<Item>& items) { return softPaintAt(items, w, h); };
     int failed = 0;
     auto expect = [&](bool ok, const char* what) {
         printf("%s %s\n", ok ? "pass" : "FAIL", what);
@@ -372,8 +392,18 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
         drawImageAdd(0, nan, 0, 1, 1, 0xFFFFFFFF);
         drawImageAdd(0, 0, 0, 1, 0, 0xFFFFFFFF);
         drawImageAdd(0, 0, 0, 0, 1, 0xFFFFFFFF);
+        // Finite, but infinity once times the window's size.
+        const float huge[] = {0, 0, 1e38f, 0, 0, 1};
+        drawPoly(huge, 3, 0xFFFFFFFF);
+        drawLine(0, 0, -2e6f, 1, 0.1f, 0xFFFFFFFF);
+        drawLine(0, 0, 1, 1, 1e7f, 0xFFFFFFFF);
+        drawTextFont("x", 1e38f, 0, 0.1f, 0xFFFFFFFF, 0, 1);
+        drawTextFont("x", 0, 0, 2e6f, 0xFFFFFFFF, 0, 1);
+        drawImageAdd(0, 0, -1e38f, 1, 1, 0xFFFFFFFF);
+        drawImageAdd(0, 0, 0, 1e38f, 1, 0xFFFFFFFF);
     });
-    expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing");
+    expect(refused.empty(), "bad input to drawPoly, drawLine, drawTextFont and drawImageAdd adds nothing (NaN, "
+                            "infinity, past 1e6, and the rest)");
     const uint8_t one = 255, zero = 0;
     const auto marks = listOf([&] {
         beginMask(&one, 513, 1);
@@ -404,6 +434,29 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          "drawPoly fills a crossed polygon even-odd");
     both(listOf([] { drawLine(0, 0.9f, 1, 0.9f, 0.1f, 0xFFFFFFFF); }), {{{60, 29}, 0xFFFFFFFF}, {{60, 20}, 0}},
          "drawLine draws a line 0.1 of the window high");
+    // Thin lines in software (Wine): at least a pixel wide there, or a line between two rows of pixel centres misses
+    // them all, and a thin diagonal comes out dotted.
+    {
+        const auto hair = softPaintList(listOf([] { drawLine(0, 0.5f, 1, 0.5f, 0, 0xFFFFFFFF); }));
+        expect(std::count(hair.begin(), hair.end(), 0xFFFFFFFFu) == w &&
+                   std::all_of(hair.begin() + 15 * w, hair.begin() + 16 * w, [](uint32_t c) { return c == 0xFFFFFFFF; }),
+               "software: a line 0 wide on a row boundary is one whole row of pixels");
+        const auto menu = softPaintAt(listOf([] { drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF); }), 1280, 720);
+        const auto lit = std::count(menu.begin(), menu.end(), 0xFFFFFFFFu);
+        printf("  ViceMenu's hairline at 1280x720: %td pixels\n", lit);
+        expect(lit == 512 && std::all_of(menu.begin() + 359 * 1280 + 384, menu.begin() + 359 * 1280 + 896,
+                                         [](uint32_t c) { return c == 0xFFFFFFFF; }),
+               "software: drawLine(0.3, 0.5, 0.7, 0.5, 0, white) at 1280x720 is row 359 from x 384 to 895");
+        const auto diag = softPaintAt(listOf([] { drawLine(0.1f, 0.1f, 0.9f, 0.6f, 0.001f, 0xFFFFFFFF); }), 1280, 720);
+        int gaps = 0;
+        for (int x = 130; x < 1150; x++) {
+            bool any = false;
+            for (int y = 0; y < 720 && !any; y++) any = diag[size_t(y) * 1280 + x] != 0;
+            gaps += !any;
+        }
+        printf("  a diagonal 0.001 wide at 1280x720: %d columns without a pixel\n", gaps);
+        expect(gaps == 0, "software: a diagonal line 0.001 wide has a pixel in every column it crosses");
+    }
 
     // Masks.
     const uint8_t zeros[4] = {0, 0, 0, 0}, ramp[2] = {0, 255};
@@ -462,6 +515,25 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
              drawImageAdd(tex, 0, 0, 1, 1, 0x404040FF);
          }),
          {{{32, 16}, 0xFF7F7F7F}}, "drawImageAdd: strength 0xFF about doubles");
+    // A run of them ends and begins Direct2D's drawing once; another item between two runs makes two.
+    const int rounds0 = g_addRounds;
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             for (int i = 0; i < 3; i++) drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+         }),
+         {{{32, 16}, 0xFFC0C0C0}}, "three drawImageAdd over the same pixels add up three times");
+    const int rounds1 = g_addRounds;
+    both(listOf([&] {
+             drawRect(0, 0, 1, 1, 0x000000FF);
+             drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+             drawRect(0, 0, 1, 1, 0xFF000080);
+             drawImageAdd(tex, 0, 0, 1, 1, 0x40404080);
+         }),
+         {{{32, 16}, 0xFFE06060}}, "drawImageAdd, a rectangle over it, drawImageAdd: each in its order");
+    printf("  EndDraw/BeginDraw round trips: %d for three in a row, %d with a rectangle between\n", rounds1 - rounds0,
+           g_addRounds - rounds1);
+    expect(rounds1 - rounds0 == 1 && g_addRounds - rounds1 == 2,
+           "drawImageAdd: a run of them costs one EndDraw/BeginDraw round trip");
     both(listOf([&] {
              drawRect(0, 0, 1, 1, 0x000000FF);
              beginMask(&one, 1, 1);
