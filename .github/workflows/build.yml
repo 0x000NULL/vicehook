@@ -5,6 +5,12 @@ on:
 permissions:
   contents: read
 jobs:
+  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
+  linux-installer:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sh tests/installtest.sh
   windows:
     runs-on: windows-2022
     steps:

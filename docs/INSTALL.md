@@ -122,6 +122,22 @@ What to do:
    <https://www.microsoft.com/wdsi/filesubmission>. Then open an issue here with the detection's name, so others
    can find it.
 
+## Linux (Wine and Proton)
+
+Since 0.12.0 the release zip has `install.sh` for Linux. It finds the Wine and Proton prefixes the layers run in and
+installs into the mods folders there, by the same rules as install.bat.
+
+1. Unzip the release.
+2. Run `sh install.sh --dry-run` to see which folders it found.
+3. Run `sh install.sh`.
+
+It looks in `$WINEPREFIX`, `~/.wine`, Steam's Proton prefixes (also the Flatpak's), Lutris's (`~/Games` and each
+game's `prefix` in `~/.config/lutris/games`), Heroic's, Bottles' and umu's. In each prefix it takes VIctory's,
+darner's and larp's mods folders under `AppData/Local`, and the mods folder beside a `larp.exe` or `vodka.exe`.
+`--prefix <dir>` adds a prefix and `--mods-folder <dir>` adds a mods folder. A different `ViceHook.dll` is backed up
+to `ViceHook-backup` first, and a file turned off (`.off` or `.disabled`) stays off. It only copies the two files:
+mod packages and the other options need install.bat.
+
 ## Other layers
 
 ViceHook works with every Xbox compatibility layer. That's VIctory and its forks, darner, and larp and its forks.

@@ -159,7 +159,7 @@ install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md DESTINATION docs)
-install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
+install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
 # The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
 # mods itself must not get it. Last, so it sees everything installed above.
 install(CODE [[
@@ -181,6 +181,14 @@ add_library(capi SHARED tests/capi.c)
 set_target_properties(capi PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STANDARD_REQUIRED ON)
 target_link_libraries(capi PRIVATE ViceHook)
 add_library(testplugin SHARED tests/testplugin.cpp)
+# Plugins for ViceMenu's in-game self-test (part lua2): slow, faulting, crashing on request (tests/gameplug.cpp)
+foreach(kind slow fault crash)
+  add_library(vh-${kind} SHARED tests/gameplug.cpp)
+  string(TOUPPER ${kind} KIND)
+  target_compile_definitions(vh-${kind} PRIVATE GAMEPLUG_${KIND})
+  target_link_libraries(vh-${kind} PRIVATE ViceHook)
+  set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
+endforeach()
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")

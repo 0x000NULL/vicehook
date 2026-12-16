@@ -2,3 +2,5 @@
 # release zips have them: install.ps1 LF, as in the repository; install.bat CRLF, as cmd expects.
 installer/install.ps1 text eol=lf
 installer/install.bat text eol=crlf
+installer/install.sh text eol=lf
+tests/installtest.sh text eol=lf
