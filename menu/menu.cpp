@@ -30,7 +30,6 @@
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
 #include "luahost.h"
-#include "lang_zh.h"
 #include "perflist.h"
 #include "places.h"
 #include "settings.h"
@@ -38,6 +37,7 @@
 #include "spawnlist.h"
 #include "storylist.h"
 #include "theme.h"
+#include "vh_langs.h"
 #include "weaponlist.h"
 
 #pragma comment(lib, "winhttp.lib")
@@ -45,17 +45,18 @@
 namespace {
 
 // ---------------------------------------------------------------------------
-// Language: English, or zh-CN from lang_zh.h (keyed by the English text; a missing entry stays English). Log lines
-// and the self-test stay English, so logs stay searchable.
+// Languages: English, and each language file: lang/*.txt, built in (vh_langs.h), and ViceMenu-lang\*.txt beside
+// ViceMenu.asi, read at start (a file there adds a language, or replaces a built-in one with its code). Keyed by the
+// English text; a missing entry stays English. Log lines and the self-test stay English, so logs stay searchable.
 // ---------------------------------------------------------------------------
-int g_langChoice;  // 0 auto (the Windows display language), 1 English, 2 Chinese
-bool g_zh;
+std::vector<vm::Language> g_langs;
+int g_langChoice;               // 0 auto (the Windows display language), 1 English, then g_langs[choice - 2]
+const vm::Language* g_lang;     // the language in use; null for English
 
 const char* tr(const char* en) {
-    static const std::map<std::string, const char*> table(std::begin(kZh), std::end(kZh));
-    if (!g_zh) return en;
-    auto it = table.find(en);
-    return it == table.end() ? en : it->second;
+    if (!g_lang) return en;
+    auto it = g_lang->text.find(en);
+    return it == g_lang->text.end() ? en : it->second.c_str();
 }
 
 // printf with a translated format: one whole sentence per message, so word order can change with the language.
@@ -68,8 +69,29 @@ std::string trf(const char* fmt, ...) {
     return b;
 }
 
+// Automatic: the language whose code is Windows' display language (de-DE), else its first part (de); Chinese in
+// Taiwan, Hong Kong and Macau is zh-TW.
 void pickLanguage() {
-    g_zh = g_langChoice == 2 || (g_langChoice == 0 && PRIMARYLANGID(GetUserDefaultUILanguage()) == LANG_CHINESE);
+    g_lang = nullptr;
+    if (g_langChoice >= 2) {
+        if (g_langChoice - 2 < static_cast<int>(g_langs.size())) g_lang = &g_langs[g_langChoice - 2];
+        return;
+    }
+    if (g_langChoice != 0) return;
+    wchar_t w[LOCALE_NAME_MAX_LENGTH] = L"";
+    if (!LCIDToLocaleName(MAKELCID(GetUserDefaultUILanguage(), SORT_DEFAULT), w, LOCALE_NAME_MAX_LENGTH, 0)) return;
+    std::string want;
+    for (const wchar_t* p = w; *p; p++) want += static_cast<char>(*p < 128 ? *p : '?');
+    const std::string primary = want.substr(0, want.find('-'));
+    if (primary == "zh")
+        want = want.find("TW") != std::string::npos || want.find("HK") != std::string::npos ||
+                       want.find("MO") != std::string::npos || want.find("Hant") != std::string::npos
+                   ? "zh-TW"
+                   : "zh-CN";
+    for (auto& l : g_langs)
+        if (_stricmp(l.code.c_str(), want.c_str()) == 0) return void(g_lang = &l);
+    for (auto& l : g_langs)
+        if (_stricmp(l.code.substr(0, l.code.find('-')).c_str(), primary.c_str()) == 0) return void(g_lang = &l);
 }
 
 // ---------------------------------------------------------------------------
@@ -2265,7 +2287,11 @@ void build() {
             for (auto& l : vm::kLayouts) o.push_back(tr(l.name));
             return o;
         }()),
-        choice("Language", &g_langChoice, {tr("Automatic"), "English", "中文 (简体)"}, [](int) { g_rebuildAll = true; }),
+        choice("Language", &g_langChoice, [] {
+            std::vector<std::string> o{tr("Automatic"), "English"};
+            for (auto& l : g_langs) o.push_back(l.machine ? l.name + " " + tr("(machine-made)") : l.name);
+            return o;
+        }(), [](int) { g_rebuildAll = true; }),
         toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
             g_updateAnswer = on;
             if (on) startUpdateCheck();
@@ -2375,7 +2401,49 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed},
     };
 }
-const char* const kLangIni[] = {"auto", "en", "zh-CN"};
+// The built-in languages, then ViceMenu-lang\*.txt beside ViceMenu.asi (one with a built-in code replaces it). Once:
+// tr's answers point into these, so they stay put while ViceMenu runs (AGAIN for the self-test, which then picks again).
+void loadLanguages(bool again = false) {
+    static bool done;
+    if (done && !again) return;
+    done = true;
+    g_lang = nullptr;
+    g_langs.clear();
+    auto add = [](vm::Language&& l) {
+        for (auto& had : g_langs)
+            if (_stricmp(had.code.c_str(), l.code.c_str()) == 0) return void(had = std::move(l));
+        g_langs.push_back(std::move(l));
+    };
+    for (const char* const* f = kShippedLangs; *f; f++) {
+        vm::Language l;
+        if (vm::parseLanguage(*f, l)) add(std::move(l));
+    }
+    WIN32_FIND_DATAW fd;
+    const std::wstring dir = besideMe(L"ViceMenu-lang");
+    HANDLE h = FindFirstFileW((dir + L"\\*.txt").c_str(), &fd);
+    for (BOOL more = h != INVALID_HANDLE_VALUE; more; more = FindNextFileW(h, &fd)) {
+        std::string text;
+        if (FILE* f = _wfopen((dir + L"\\" + fd.cFileName).c_str(), L"rb")) {
+            char b[4096];
+            for (size_t got; (got = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, got);
+            fclose(f);
+        }
+        vm::Language l;
+        int bad = 0;
+        char d[300];
+        if (vm::parseLanguage(text, l, &bad)) {
+            snprintf(d, sizeof(d), "ViceMenu: language %s (%s) from ViceMenu-lang\\%s, %zu texts, %d bad lines", l.name.c_str(),
+                     l.code.c_str(), narrow(fd.cFileName).c_str(), l.text.size(), bad);
+            add(std::move(l));
+        } else {
+            snprintf(d, sizeof(d), "ViceMenu: ViceMenu-lang\\%s has no \"# language:\" or \"# code:\" line: not read",
+                     narrow(fd.cFileName).c_str());
+        }
+        logLine(d);
+    }
+    if (h != INVALID_HANDLE_VALUE) FindClose(h);
+}
+std::string languageIni() { return g_langChoice == 0 ? "auto" : g_langChoice == 1 ? "en" : g_langs[g_langChoice - 2].code; }
 
 std::string joinKeys(const std::vector<uint64_t>& keys) {
     std::string s;
@@ -2385,7 +2453,7 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
 
 std::string settingsText() {
     vm::Ini ini;
-    ini.set("menu", "language", kLangIni[g_langChoice]);
+    ini.set("menu", "language", languageIni());
     if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     vm::writePlaces(ini, g_places);
@@ -2420,10 +2488,11 @@ void applySettings(const std::string& text) {
     vm::Ini ini = vm::Ini::parse(text);
     int bad = ini.bad;
     auto badIf = [&](const std::string* v, bool ok) { if (v && !ok) bad++; };
+    loadLanguages();
     if (const std::string* v = ini.get("menu", "language")) {
-        int found = -1;
-        for (int i = 0; i < 3; i++)
-            if (_stricmp(v->c_str(), kLangIni[i]) == 0) found = i;
+        int found = _stricmp(v->c_str(), "auto") == 0 ? 0 : _stricmp(v->c_str(), "en") == 0 ? 1 : -1;
+        for (size_t i = 0; i < g_langs.size(); i++)
+            if (_stricmp(v->c_str(), g_langs[i].code.c_str()) == 0) found = static_cast<int>(i) + 2;
         badIf(v, found >= 0);
         if (found >= 0) g_langChoice = found;
     }
@@ -4054,6 +4123,26 @@ void selftest() {
           favRow && !goneShown && backAgain == g_favItems, d);
     g_favItems = favsWere;
     buildDynamic();
+    {   // M5: a file in ViceMenu-lang adds a language without a rebuild
+        const std::wstring dir = besideMe(L"ViceMenu-lang"), file = dir + L"\\xx-test.txt";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        if (FILE* f = _wfopen(file.c_str(), L"wb")) fputs("# language: Test\n# code: xx-test\n# machine-made: no\nPlayer\tPLAYER XX\n", f), fclose(f);
+        const int was = g_langChoice;
+        loadLanguages(true);
+        int found = -1;
+        for (size_t i = 0; i < g_langs.size(); i++)
+            if (g_langs[i].code == "xx-test") found = static_cast<int>(i) + 2;
+        g_langChoice = found;
+        pickLanguage();
+        const std::string shown = tr("Player");
+        DeleteFileW(file.c_str());
+        RemoveDirectoryW(dir.c_str());  // only when it is empty: a folder of your own stays
+        loadLanguages(true);
+        g_langChoice = was;
+        pickLanguage();
+        snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
+        check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
+    }
     {   // M4: a theme file changes the look while the game runs, and the look comes back without it
         const std::wstring tp = besideMe(L"ViceMenu.theme");
         if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -4425,7 +4514,11 @@ void selftest() {
         {"prop editor", {0, SPAWN_P, PROPS_P}, nullptr},
         {"performance parts", {0, VEHICLE_P, PERF_P}, nullptr},
         {"change model", {0, PLAYER_P, g_modelShelf}, nullptr},
-        {"zh-CN main page", {0}, [] { g_langChoice = 2; g_rebuildAll = true; }},
+        {"zh-CN main page", {0}, [] {
+            for (size_t i = 0; i < g_langs.size(); i++)
+                if (g_langs[i].code == "zh-CN") g_langChoice = static_cast<int>(i) + 2;
+            g_rebuildAll = true;
+        }},
     };
     int lang = g_langChoice;
     for (auto& sh : shows) {
@@ -4462,7 +4555,7 @@ void scriptMain() {
     build();
     char hello[160];
     snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u, %s; ViceMenu.ini: %d values not read", getGameVersion(),
-             g_zh ? "zh-CN" : "English", g_iniBad);
+             g_lang ? g_lang->code.c_str() : "English", g_iniBad);
     logLine(hello);
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();

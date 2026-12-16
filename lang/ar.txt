@@ -1,0 +1,360 @@
+# language: العربية
+# code: ar
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	تعذرت قراءة %d سطر، و%d عنصر ليست في قائمة العناصر
+%d more: type more of the name	%d أخرى: اكتب المزيد من الاسم
+%s (%d looks)	%s (%d مظهر)
+%s could not be read	تعذرت قراءة %s
+%s could not be written	تعذرت كتابة %s
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s هو الآن مفتاح ViceHook: RB + السهم الأيمن في d-pad يفتح ViceMenu
+%s or A: select	%s أو A: اختيار
+%s or B: back	%s أو B: رجوع
+%s or Y: favourite	%s أو Y: مفضلة
+%s or d-pad: change	%s أو d-pad: تغيير
+%s or d-pad: move	%s أو d-pad: تحريك
+%s, second key: %s	%s، المفتاح الثاني: %s
+%s: %s	%s: %s
+%s: %s; press another key (Esc cancels)	%s: %s؛ اضغط مفتاحًا آخر (Esc للإلغاء)
+%s: hotkey removed	%s: أُزيل مفتاح الاختصار
+%s: off (%s)	%s: متوقف (%s)
+%s: running, no page	%s: يعمل، بلا صفحة
+%s: set a hotkey	%s: تعيين مفتاح اختصار
+%s: settings	%s: الإعدادات
+(empty)	(فارغ)
+A save made as a model may load another lead	قد يُحمَّل ملف حفظ أُنشئ كنموذج بشخصية رئيسية أخرى
+About	حول
+Accent	اللون المميز
+Add cash (story cheat, +$250,000)	إضافة مال (غش القصة، +$250,000)
+Added %s to favourites	أُضيف %s إلى المفضلة
+Apply	تطبيق
+Arm a mission that starts by itself	تجهيز مهمة تبدأ تلقائيًا
+Assault rifles	بنادق هجومية
+At %s	عند %s
+At %s (its ground did not load: placed at its height)	عند %s (لم تُحمَّل الأرض: وُضع على ارتفاعها)
+Auto repair	إصلاح تلقائي
+Automatic	تلقائي
+Back	رجوع
+Back to my own character	العودة إلى شخصيتي
+Back to normal weather	العودة إلى الطقس العادي
+Backspace deletes a letter	Backspace يحذف حرفًا
+Brakes	المكابح
+Bring the other character here	إحضار الشخصية الأخرى إلى هنا
+Brought the other character	تم إحضار الشخصية الأخرى
+Cash: $%lld	المال: $%lld
+Cash: $%lld -> $%lld	المال: $%lld -> $%lld
+Centre	وسط
+Change model	تغيير النموذج
+Chapter %d: %s	الفصل %d: %s
+Check for a new version at start	التحقق من إصدار جديد عند البدء
+Check for new versions at start?	التحقق من إصدارات جديدة عند البدء؟
+Clear	مسح
+Clear armed missions	مسح المهام المجهزة
+Clear screen effects	مسح تأثيرات الشاشة
+Clear the area (50 m)	تنظيف المنطقة (50 m)
+Clear wanted level	مسح مستوى المطلوب
+Close all doors	إغلاق كل الأبواب
+Compact	مضغوط
+Copied the Discord invite: paste it in your browser	تم نسخ دعوة Discord: الصقها في المتصفح
+Copied: paste it into the bug report, with ViceHook.log	تم النسخ: الصقها في تقرير الخطأ مع ViceHook.log
+Copy for bug report	نسخ لتقرير الخطأ
+Copy the Discord invite	نسخ دعوة Discord
+Delete all these props	حذف كل هذه العناصر
+Delete removes it, Esc cancels	Delete للحذف، Esc للإلغاء
+Delete this prop	حذف هذا العنصر
+Deleted %d props	حُذف %d عنصر
+Doors locked	الأبواب مقفلة
+Doors unlocked	الأبواب غير مقفلة
+Down	أسفل
+Down 5 m	5 m إلى الأسفل
+Edit a prop	تعديل عنصر
+Edit: %s	تعديل: %s
+Engine	المحرك
+Engine on	المحرك يعمل
+Engine power	قوة المحرك
+Esc cancels	Esc للإلغاء
+Evening (19:00)	المساء (19:00)
+Everyone ignores you	الجميع يتجاهلك
+Explode	تفجير
+Explosion ahead	انفجار أمامك
+Explosive bullets (aimed target)	رصاص متفجر (الهدف المصوَّب عليه)
+Fast run	جري سريع
+Favourite	مفضلة
+Favourites	المفضلة
+Fix tyres	إصلاح الإطارات
+Flip upright	قلب إلى الوضع القائم
+Flow status	حالة مسار القصة
+Fog	ضباب
+Follow PC clock	اتباع ساعة الكمبيوتر
+Forget a saved position	نسيان موقع محفوظ
+Forget a saved vehicle	نسيان مركبة محفوظة
+Forgot %s	تم نسيان %s
+Forgotten	تم النسيان
+Forward 5 m	5 m إلى الأمام
+Freeze clock	تجميد الساعة
+Freeze in place	تجميد في المكان
+Game speed	سرعة اللعبة
+Garage (saved vehicles)	المرآب (المركبات المحفوظة)
+Gave %d of %d weapons	أُعطي %d من %d سلاحًا
+Gave %s	أُعطي %s
+Get ViceHook from github.com/0x000NULL/vicehook/releases	احصل على ViceHook من github.com/0x000NULL/vicehook/releases
+Get in a vehicle first	اركب مركبة أولًا
+Get out of the vehicle first	انزل من المركبة أولًا
+Give all of these	إعطاء كل هذه
+Give every weapon	إعطاء كل سلاح
+Give weapons	إعطاء أسلحة
+God mode	وضع الإله
+Gravity	الجاذبية
+Green	أخضر
+Ground did not load: left above the waypoint	لم تُحمَّل الأرض: تُرك فوق نقطة الطريق
+Ground did not load: placed at the waypoint height	لم تُحمَّل الأرض: وُضع على ارتفاع نقطة الطريق
+Heal and restore vitals	علاج واستعادة الحيوية
+Healed	تم العلاج
+Heavy fog	ضباب كثيف
+Heavy rain	مطر غزير
+Help and chat: discord.gg/JMUHz5CDF3	المساعدة والدردشة: discord.gg/JMUHz5CDF3
+High pressure	ضغط مرتفع
+Hotkey %s removed	أُزيل مفتاح الاختصار %s
+Hotkey %s: %s	مفتاح الاختصار %s: %s
+Hotkey %s: no menu item "%s"	مفتاح الاختصار %s: لا يوجد عنصر قائمة "%s"
+Hotkeys	مفاتيح الاختصار
+Hour +1	الساعة +1
+Hour -1	الساعة -1
+Hurricane	إعصار
+Indestructible	غير قابل للتدمير
+Infinite ammo (no reload)	ذخيرة لا نهائية (بلا إعادة تعبئة)
+Into the nearest vehicle	إلى أقرب مركبة
+Invisible	غير مرئي
+Invisible vehicle	مركبة غير مرئية
+Jump	قفز
+Keep this weather	الإبقاء على هذا الطقس
+Keys	المفاتيح
+Landmarks (mission starts)	المعالم (بدايات المهام)
+Language	اللغة
+Launch up	إطلاق للأعلى
+Launchers	قاذفات
+Layout	التخطيط
+Left	يسار
+Left (change)	يسار (تغيير)
+Letters, digits and - (for _); Backspace deletes	أحرف وأرقام و - (بدل _)؛ Backspace يحذف
+Letters, digits, space, - and _ (Shift: capitals)	أحرف وأرقام ومسافة و - و _ (Shift: أحرف كبيرة)
+Level it (no tilt or roll)	تسوية (بلا ميل أو دوران)
+Lightning	برق
+Lights normal	إضاءة عادية
+Lights on	تشغيل الإضاءة
+Like ViceMenu? Star ViceHook on GitHub	أعجبك ViceMenu؟ ضع نجمة لـ ViceHook على GitHub
+Load a prop set	تحميل مجموعة عناصر
+Load a set	تحميل مجموعة
+Loaded %s: %d of %d props	تم تحميل %s: %d من %d عنصر
+Lock doors	قفل الأبواب
+Log position	تسجيل الموقع
+Looks	المظهر
+Low	منخفض
+Lua mods	حزم Lua
+Lua mods: %d of %d running	حزم Lua: %d من %d تعمل
+Machine guns	رشاشات
+Melee	قتال قريب
+Menu keys back to the defaults	أُعيدت مفاتيح القائمة إلى الافتراضي
+Midnight (00:00)	منتصف الليل (00:00)
+Misc	أخرى
+Missions on offer	المهام المتاحة
+Missions on offer: pass one	المهام المتاحة: تجاوز واحدة
+Mixed	مختلط
+Morning (07:00)	الصباح (07:00)
+Move east / west	تحريك شرقًا / غربًا
+Move north / south	تحريك شمالًا / جنوبًا
+Move step	خطوة التحريك
+Move up / down	تحريك لأعلى / لأسفل
+Name the prop set	تسمية مجموعة العناصر
+Name the set with letters or digits	سمِّ المجموعة بأحرف أو أرقام
+Name this position	تسمية هذا الموقع
+Name: %s_	الاسم: %s_
+Neon	نيون
+Never wanted	لا مطلوب أبدًا
+Next radio track	مقطع الراديو التالي
+No	لا
+No Lua mod is running	لا توجد حزمة Lua تعمل
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	لا توجد حزم Lua: كل واحدة في scripts\<الاسم>\main.lua بجانب ViceMenu.asi
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	لا مفضلة بعد: Num * أو Y على خيار أو عنصر في قائمة الإنشاء يضيف واحدًا
+No hotkeys yet: on a toggle or action, %s sets one	لا مفاتيح اختصار بعد: على مفتاح تبديل أو إجراء، %s يعيّن واحدًا
+No named mission is on offer	لا توجد مهمة مسمّاة متاحة
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	لم تضف أي إضافة صفحة (menuPageAdd في docs/PLUGINS.md)
+No props to save: spawn some first	لا عناصر للحفظ: أنشئ بعضها أولًا
+No props yet: spawn one first	لا عناصر بعد: أنشئ واحدًا أولًا
+No ragdoll	بلا دمية خرقة
+No random boats	بلا قوارب عشوائية
+No random police	بلا شرطة عشوائية
+No random trains	بلا قطارات عشوائية
+No saved positions	لا مواقع محفوظة
+No sets yet: save one from the prop editor	لا مجموعات بعد: احفظ واحدة من محرر العناصر
+No update check (Misc turns it on)	لا فحص للتحديثات (متفرقات تشغّله)
+No vehicle within 50 m	لا مركبة ضمن 50 m
+No waypoint set	لم تُحدَّد نقطة طريق
+No-clip (W/S, Space/Ctrl, Shift)	اختراق الجدران (W/S، Space/Ctrl، Shift)
+None	لا شيء
+Noon (12:00)	الظهر (12:00)
+Normal	عادي
+Not changed	لم يتغير
+Not in a vehicle	لست في مركبة
+Not tried in game yet: what each part	لم تُجرَّب في اللعبة بعد: ما تفعله كل قطعة
+Nothing found	لم يُعثر على شيء
+Nothing spawned yet	لم يُنشأ شيء بعد
+NumLock is off: the Num keys act as arrows	NumLock متوقف: مفاتيح Num تعمل كأسهم
+OFF	إيقاف
+ON	تشغيل
+On a toggle or action, %s sets its hotkey	على مفتاح تبديل أو إجراء، %s يعيّن مفتاح اختصاره
+One-shot kills (aimed target)	قتل بطلقة واحدة (الهدف المصوَّب عليه)
+Open / close	فتح / إغلاق
+Open all doors	فتح كل الأبواب
+Open it from the Story page	افتحه من صفحة القصة
+Orange	برتقالي
+Other	أخرى
+Paint 1	طلاء 1
+Paint 2	طلاء 2
+Paint 3	طلاء 3
+Paint 4	طلاء 4
+Paint 5	طلاء 5
+Pass only missions on offer, never one in progress	تجاوز المهام المتاحة فقط، وليس مهمة جارية
+Pass: %s (chapter %d)	تجاوز: %s (الفصل %d)
+Pedestrians	المشاة
+Pedestrians flee	المشاة يهربون
+Peds	المشاة
+Performance parts	قطع الأداء
+Pick another key for Open / close on the Keys page	اختر مفتاحًا آخر لفتح / إغلاق في صفحة المفاتيح
+Pink	وردي
+Pistols	مسدسات
+Player	اللاعب
+Plugins	الإضافات
+Police ignore you	الشرطة تتجاهلك
+Position %.2f %.2f %.2f	الموقع %.2f %.2f %.2f
+Press a key for: %s	اضغط مفتاحًا لـ: %s
+Prop deleted	حُذف العنصر
+Prop editor	محرر العناصر
+Props	العناصر
+Purple	بنفسجي
+Put me in spawned vehicles	أدخلني في المركبات المُنشأة
+Put the menu keys back to the defaults	إعادة مفاتيح القائمة إلى الافتراضي
+Rain	مطر
+Recently spawned	أُنشئ مؤخرًا
+Red	أحمر
+Reload Lua mods	إعادة تحميل حزم Lua
+Removed %s from favourites	أُزيل %s من المفضلة
+Repair and clean	إصلاح وتنظيف
+Revolvers	مسدسات ريفولفر
+Right	يمين
+Right (change)	يمين (تغيير)
+Rims	الجنوط
+Roll left / right	ميل يسارًا / يمينًا
+Run speed	سرعة الجري
+SMGs	رشاشات خفيفة
+Save	حفظ
+Save first: a pass can't be undone	احفظ أولًا: لا يمكن التراجع عن التجاوز
+Save first: missions expect your own character	احفظ أولًا: المهام تتوقع شخصيتك الأصلية
+Save these props as a set	حفظ هذه العناصر كمجموعة
+Save this position (type a name)	حفظ هذا الموقع (اكتب اسمًا)
+Save this position now	حفظ هذا الموقع الآن
+Save this vehicle (with the looks set here)	حفظ هذه المركبة (مع المظهر المعيّن هنا)
+Saved %d props as %s	حُفظ %d عنصر باسم %s
+Saved %s with %d looks set here	حُفظ %s مع %d مظهر معيّن هنا
+Saved position: %s	الموقع المحفوظ: %s
+Saved positions	المواقع المحفوظة
+Search	بحث
+Seatbelt (never fall off)	حزام الأمان (لا تسقط أبدًا)
+Select	اختيار
+Select one to remove it	اختر واحدًا لإزالته
+Select one, then press the new key	اختر واحدًا ثم اضغط المفتاح الجديد
+Set a hotkey	تعيين مفتاح اختصار
+Set wanted level	تعيين مستوى المطلوب
+Shotguns	بنادق الصيد
+Show armed missions	عرض المهام المجهزة
+Show cash	عرض المال
+Show position	عرض الموقع
+Sidebar	الشريط الجانبي
+Sniper rifles	بنادق القنص
+Spawn	إنشاء
+Spawn a prop	إنشاء عنصر
+Spawned %s	أُنشئ %s
+Special	خاصة
+Speed boost	تعزيز السرعة
+Speedometer	عداد السرعة
+Sports	رياضية
+Stop	إيقاف
+Stop camera shake	إيقاف اهتزاز الكاميرا
+Story	القصة
+Sunny	مشمس
+Super jump	قفزة خارقة
+Suspension	نظام التعليق
+Tactical rifles	بنادق تكتيكية
+Teal	أزرق مخضر
+Teleport	انتقال فوري
+Teleported to the waypoint	تم الانتقال إلى نقطة الطريق
+That prop is gone	هذا العنصر اختفى
+The cash cheat did not run (ViceHook.log says why)	لم يعمل غش المال (ViceHook.log يبيّن السبب)
+The clipboard could not be opened	تعذر فتح الحافظة
+The flow did not answer (ViceHook.log says why)	لم يردّ مسار القصة (ViceHook.log يبيّن السبب)
+The game is saving: try again in a moment	اللعبة تحفظ: حاول مرة أخرى بعد قليل
+The game is saving: you are your own character again	اللعبة تحفظ: عدتَ إلى شخصيتك الأصلية
+The game refused %s (ViceHook.log says why)	رفضت اللعبة %s (ViceHook.log يبيّن السبب)
+The game would not let you be %s	لم تسمح لك اللعبة بأن تكون %s
+The game would not switch you back	لم تسمح اللعبة بإعادتك
+The garage is empty	المرآب فارغ
+The garage is full (%d): forget one first	المرآب ممتلئ (%d): انسَ واحدة أولًا
+The other character is not available	الشخصية الأخرى غير متاحة
+The other character is parked off the map	الشخصية الأخرى مركونة خارج الخريطة
+The pad's buttons are fixed	أزرار يد التحكم ثابتة
+The story tools know game build 1.0.2.1 only	أدوات القصة تعرف نسخة اللعبة 1.0.2.1 فقط
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	لا تحتوي نسخة ViceHook هذه على صفحات قائمة للإضافات (0.12.0 وأحدث)
+This page is gone (the mod was reloaded or turned off)	هذه الصفحة اختفت (أُعيد تحميل المود أو أُوقف)
+This page is gone (the plugin was reloaded)	هذه الصفحة اختفت (أُعيد تحميل الإضافة)
+This vehicle is not in the spawn list, so it can't be saved	هذه المركبة ليست في قائمة الإنشاء، لذا لا يمكن حفظها
+Thrown	أسلحة رمي
+Thunderstorm	عاصفة رعدية
+Tilt forward / back	ميل للأمام / للخلف
+Time	الوقت
+Time %02d:%02d	الوقت %02d:%02d
+Time per frame	الوقت لكل إطار
+To map waypoint	إلى نقطة الطريق على الخريطة
+To the other character	إلى الشخصية الأخرى
+Tools	الأدوات
+Traffic	حركة المرور
+Transmission	ناقل الحركة
+Tropical storm	عاصفة استوائية
+Turn (heading)	الدوران (الاتجاه)
+Turn it on, or use arrows, Enter, Backspace	شغّله، أو استخدم الأسهم وEnter وBackspace
+Turn step	خطوة الدوران
+Type a name: %s_	اكتب اسمًا: %s_
+Unlimited stamina	تحمّل لا نهائي
+Unlock doors	فتح قفل الأبواب
+Up	أعلى
+Up 5 m	5 m إلى الأعلى
+Update check on: once per start (Misc turns it off)	فحص التحديثات يعمل: مرة عند كل بدء (متفرقات توقفه)
+Vehicle	المركبة
+Vehicle repaired	تم إصلاح المركبة
+Vehicles	المركبات
+Very low	منخفض جدًا
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	لا يستطيع ViceHook %d.%d.%d تشغيل هذا ViceMenu: راجع ViceHook.log
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	صدر ViceHook %d.%d.%d (هذه %d.%d.%d): github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	تم تحميل ViceHook %d.%d.%d: %s (أو RB + السهم الأيمن في d-pad) يفتح ViceMenu
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: %d قيمة غير مفهومة، تُركت على الافتراضي
+Walk on water (on foot)	المشي على الماء (سيرًا)
+Wanted level %d	مستوى المطلوب %d
+Wanted level cleared	تم مسح مستوى المطلوب
+Wanted level to set	مستوى المطلوب المراد تعيينه
+Weapons	الأسلحة
+Weather	الطقس
+Weather: %s	الطقس: %s
+Wheels	العجلات
+Wind speed	سرعة الرياح
+Window tint	تظليل النوافذ
+World	العالم
+Yes	نعم
+Yes: at each start, ViceMenu asks GitHub	نعم: عند كل بدء يسأل ViceMenu موقع GitHub
+You are already your own character	أنت بالفعل شخصيتك الأصلية
+You are now %s	أنت الآن %s
+You are your own character again	عدتَ إلى شخصيتك الأصلية
+Your own character is gone: load a save	شخصيتك الأصلية اختفت: حمّل ملف حفظ
+does is not known (README)	غير معروف (راجع README)
+for the latest release; nothing else is sent	للحصول على أحدث إصدار؛ ولا يُرسل شيء آخر
+none	لا شيء
+(machine-made)	(ترجمة آلية)

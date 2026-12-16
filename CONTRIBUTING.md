@@ -88,8 +88,8 @@ so in the PR, and test it in the game first.
   say since which version, so plugins for older builds can look them up with `GetProcAddress`.
 - Don't make a call from the script thread that can wait on a lock the layer holds. SDL's joystick lock is one. The
   game's watchdog ends the game when its frame waits on the script thread.
-- Menu texts go through `tr()` / `notifyf()` as whole sentences, not pieces glued together. Each one gets an entry
-  in `menu/lang_zh.h`, and `tools/langcheck.py` checks it. Log lines stay English.
+- Menu texts go through `tr()` / `notifyf()` as whole sentences, not pieces glued together. Each one gets a line
+  in every file in `lang/` (`python tools/langcheck.py --missing` lists them), and `tools/langcheck.py` checks it. Log lines stay English.
 - Hotkeys name an item by its English label (`Item::id`). Renaming a toggle or action breaks the hotkeys users gave
   it. Items whose page is built again with other items get no id. That's the garage and the missions on offer.
 - No fixed addresses. An engine function or global that isn't a native goes in the table in `src/patterns.cpp`.

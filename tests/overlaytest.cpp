@@ -6,6 +6,7 @@
 // seen, and that early ones wait their turn.
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
+#include "../menu/settings.h"
 #include "../menu/theme.h"
 
 #include <cstdarg>
@@ -784,6 +785,22 @@ int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* 
     printf("%s menu: a theme file's accent, layout and font read, a line it doesn't know skipped\n", read ? "pass" : "FAIL");
     ok = ok && read;
     if (read) check(fromFile, vm::kLayouts[layout], dir + L"menu-theme-file.png");
+    // Arabic, from lang/ar.txt: DirectWrite joins and orders the letters (menu-ar.png shows it)
+    std::string ar;
+    if (FILE* f = fopen("lang\\ar.txt", "rb")) {
+        char b[4096];
+        for (size_t got; (got = fread(b, 1, sizeof(b), f)) > 0;) ar.append(b, got);
+        fclose(f);
+    }
+    vm::Language lang;
+    const bool parsed = vm::parseLanguage(ar, lang) && lang.text.count("Player") && lang.text.count("God mode");
+    printf("%s menu: lang/ar.txt read (%zu texts; run from the repo's root)\n", parsed ? "pass" : "FAIL", lang.text.size());
+    ok = ok && parsed;
+    if (parsed) {
+        view.title = lang.text["Player"];
+        for (auto& r : view.rows) r.label = lang.text["God mode"];
+        check(vm::Theme{}, vm::kLayouts[0], dir + L"menu-ar.png");
+    }
     return ok ? 0 : 1;
 }
 

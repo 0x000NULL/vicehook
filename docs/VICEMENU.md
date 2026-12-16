@@ -330,9 +330,24 @@ position N" move to those positions and to "Save this position now".
 
 ## Language
 
-ViceMenu follows the Windows display language. It's Simplified Chinese if Windows is in Chinese, and English
-otherwise. Misc → Language or `language=` changes it. The Chinese texts in [menu/lang_zh.h](../menu/lang_zh.h) are
-machine-made. Corrections from native speakers are welcome. YorangSama's
+ViceMenu follows the Windows display language, and Misc → Language or `language=` changes it. It has English,
+Arabic, Chinese (Simplified and Traditional), French, German, Japanese, Korean, Polish, Portuguese (Brazil),
+Russian, Spanish and Turkish. Every language but English is machine-made, and says so in the Language list.
+Corrections from native speakers are welcome: each language is one file in [lang/](../lang), the English text, a
+tab and the translation on each line.
+
+To add a language, or to change one, put its file in a `ViceMenu-lang` folder beside `ViceMenu.asi`. ViceMenu reads
+that folder when the game starts, so no rebuild is needed. A file there with the code of a built-in language
+replaces it. Its first lines name it:
+
+```
+# language: Nederlands
+# code: nl
+# machine-made: no
+Player	Speler
+```
+
+`python tools/langcheck.py --list` prints every English text to translate. YorangSama's
 [vicehook-zh](https://github.com/YorangSama/vicehook-zh) fork has its own translation. Model and colour names stay
 the way the game names them. Log lines stay in English.
 

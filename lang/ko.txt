@@ -1,0 +1,360 @@
+# language: 한국어
+# code: ko
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	%d줄을 읽지 못했고, 소품 %d개가 소품 목록에 없습니다
+%d more: type more of the name	%d개 더: 이름을 더 입력하세요
+%s (%d looks)	%s (외형 %d개)
+%s could not be read	%s을(를) 읽을 수 없습니다
+%s could not be written	%s을(를) 쓸 수 없습니다
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s이(가) 이제 ViceHook 키입니다: RB + 방향키 오른쪽으로 ViceMenu 열기
+%s or A: select	%s 또는 A: 선택
+%s or B: back	%s 또는 B: 뒤로
+%s or Y: favourite	%s 또는 Y: 즐겨찾기
+%s or d-pad: change	%s 또는 방향키: 변경
+%s or d-pad: move	%s 또는 방향키: 이동
+%s, second key: %s	%s, 두 번째 키: %s
+%s: %s	%s: %s
+%s: %s; press another key (Esc cancels)	%s: %s; 다른 키를 누르세요 (Esc로 취소)
+%s: hotkey removed	%s: 단축키 제거됨
+%s: off (%s)	%s: 꺼짐 (%s)
+%s: running, no page	%s: 실행 중, 페이지 없음
+%s: set a hotkey	%s: 단축키 설정
+%s: settings	%s: 설정
+(empty)	(비어 있음)
+A save made as a model may load another lead	모델로 만든 세이브는 다른 주인공으로 불러와질 수 있습니다
+About	정보
+Accent	강조색
+Add cash (story cheat, +$250,000)	현금 추가 (스토리 치트, +$250,000)
+Added %s to favourites	%s을(를) 즐겨찾기에 추가했습니다
+Apply	적용
+Arm a mission that starts by itself	저절로 시작되는 미션 예약
+Assault rifles	돌격소총
+At %s	위치: %s
+At %s (its ground did not load: placed at its height)	위치: %s (지면이 로드되지 않아 그 높이에 배치)
+Auto repair	자동 수리
+Automatic	자동
+Back	뒤로
+Back to my own character	내 캐릭터로 돌아가기
+Back to normal weather	날씨 정상으로 되돌리기
+Backspace deletes a letter	Backspace로 글자 삭제
+Brakes	브레이크
+Bring the other character here	다른 캐릭터를 여기로 데려오기
+Brought the other character	다른 캐릭터를 데려왔습니다
+Cash: $%lld	현금: $%lld
+Cash: $%lld -> $%lld	현금: $%lld -> $%lld
+Centre	가운데
+Change model	모델 변경
+Chapter %d: %s	%d장: %s
+Check for a new version at start	시작할 때 새 버전 확인
+Check for new versions at start?	시작할 때 새 버전을 확인할까요?
+Clear	지우기
+Clear armed missions	예약한 미션 지우기
+Clear screen effects	화면 효과 지우기
+Clear the area (50 m)	주변 정리 (50 m)
+Clear wanted level	수배 레벨 지우기
+Close all doors	모든 문 닫기
+Compact	간략히
+Copied the Discord invite: paste it in your browser	Discord 초대 링크를 복사했습니다: 브라우저에 붙여넣으세요
+Copied: paste it into the bug report, with ViceHook.log	복사했습니다: ViceHook.log와 함께 버그 신고에 붙여넣으세요
+Copy for bug report	버그 신고용 복사
+Copy the Discord invite	Discord 초대 링크 복사
+Delete all these props	이 소품 모두 삭제
+Delete removes it, Esc cancels	Delete로 삭제, Esc로 취소
+Delete this prop	이 소품 삭제
+Deleted %d props	소품 %d개를 삭제했습니다
+Doors locked	문 잠김
+Doors unlocked	문 잠금 해제됨
+Down	아래
+Down 5 m	아래로 5 m
+Edit a prop	소품 편집
+Edit: %s	편집: %s
+Engine	엔진
+Engine on	엔진 켜짐
+Engine power	엔진 출력
+Esc cancels	Esc로 취소
+Evening (19:00)	저녁 (19:00)
+Everyone ignores you	모두가 나를 무시
+Explode	폭발시키기
+Explosion ahead	앞쪽 폭발
+Explosive bullets (aimed target)	폭발탄 (조준한 대상)
+Fast run	빠른 달리기
+Favourite	즐겨찾기
+Favourites	즐겨찾기
+Fix tyres	타이어 수리
+Flip upright	바로 세우기
+Flow status	플로우 상태
+Fog	안개
+Follow PC clock	PC 시계 따라가기
+Forget a saved position	저장한 위치 잊기
+Forget a saved vehicle	저장한 차량 잊기
+Forgot %s	%s을(를) 잊었습니다
+Forgotten	잊음
+Forward 5 m	앞으로 5 m
+Freeze clock	시계 멈추기
+Freeze in place	제자리에 고정
+Game speed	게임 속도
+Garage (saved vehicles)	차고 (저장한 차량)
+Gave %d of %d weapons	무기 %d / %d개를 지급했습니다
+Gave %s	%s을(를) 지급했습니다
+Get ViceHook from github.com/0x000NULL/vicehook/releases	ViceHook은 github.com/0x000NULL/vicehook/releases 에서 받으세요
+Get in a vehicle first	먼저 차량에 타세요
+Get out of the vehicle first	먼저 차량에서 내리세요
+Give all of these	이것 모두 지급
+Give every weapon	모든 무기 지급
+Give weapons	무기 지급
+God mode	무적 모드
+Gravity	중력
+Green	초록
+Ground did not load: left above the waypoint	지면이 로드되지 않음: 웨이포인트 위에 두었습니다
+Ground did not load: placed at the waypoint height	지면이 로드되지 않음: 웨이포인트 높이에 배치했습니다
+Heal and restore vitals	치료하고 상태 회복
+Healed	치료됨
+Heavy fog	짙은 안개
+Heavy rain	폭우
+Help and chat: discord.gg/JMUHz5CDF3	도움말 및 채팅: discord.gg/JMUHz5CDF3
+High pressure	고기압
+Hotkey %s removed	단축키 %s 제거됨
+Hotkey %s: %s	단축키 %s: %s
+Hotkey %s: no menu item "%s"	단축키 %s: 메뉴 항목 "%s" 없음
+Hotkeys	단축키
+Hour +1	시간 +1
+Hour -1	시간 -1
+Hurricane	허리케인
+Indestructible	파괴 불가
+Infinite ammo (no reload)	무한 탄약 (재장전 없음)
+Into the nearest vehicle	가장 가까운 차량 안으로
+Invisible	투명
+Invisible vehicle	투명 차량
+Jump	점프
+Keep this weather	이 날씨 유지
+Keys	키
+Landmarks (mission starts)	랜드마크 (미션 시작점)
+Language	언어
+Launch up	위로 발사
+Launchers	런처
+Layout	레이아웃
+Left	왼쪽
+Left (change)	왼쪽 (변경)
+Letters, digits and - (for _); Backspace deletes	영문자, 숫자, - (_ 대신); Backspace로 삭제
+Letters, digits, space, - and _ (Shift: capitals)	영문자, 숫자, 공백, - 및 _ (Shift: 대문자)
+Level it (no tilt or roll)	수평 맞추기 (기울기 없음)
+Lightning	번개
+Lights normal	조명 정상
+Lights on	조명 켜기
+Like ViceMenu? Star ViceHook on GitHub	ViceMenu가 마음에 드나요? GitHub에서 ViceHook에 별을 눌러 주세요
+Load a prop set	소품 세트 불러오기
+Load a set	세트 불러오기
+Loaded %s: %d of %d props	%s 불러옴: 소품 %d / %d개
+Lock doors	문 잠그기
+Log position	위치 기록
+Looks	외형
+Low	낮음
+Lua mods	Lua 모드
+Lua mods: %d of %d running	Lua 모드: %d / %d개 실행 중
+Machine guns	기관총
+Melee	근접
+Menu keys back to the defaults	메뉴 키를 기본값으로 되돌렸습니다
+Midnight (00:00)	자정 (00:00)
+Misc	기타
+Missions on offer	받을 수 있는 미션
+Missions on offer: pass one	받을 수 있는 미션: 하나 넘기기
+Mixed	혼합
+Morning (07:00)	아침 (07:00)
+Move east / west	동 / 서로 이동
+Move north / south	북 / 남으로 이동
+Move step	이동 단계
+Move up / down	위 / 아래로 이동
+Name the prop set	소품 세트 이름 짓기
+Name the set with letters or digits	문자나 숫자로 세트 이름을 지으세요
+Name this position	이 위치에 이름 짓기
+Name: %s_	이름: %s_
+Neon	네온
+Never wanted	수배 없음
+Next radio track	다음 라디오 곡
+No	아니요
+No Lua mod is running	실행 중인 Lua 모드가 없습니다
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Lua 모드 없음: 각 모드는 ViceMenu.asi 옆의 scripts\<이름>\main.lua 에 넣습니다
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	즐겨찾기가 아직 없습니다: 옵션이나 생성 목록 항목에서 Num * 또는 Y를 누르면 추가됩니다
+No hotkeys yet: on a toggle or action, %s sets one	단축키가 아직 없습니다: 토글이나 동작에서 %s을(를) 누르면 설정됩니다
+No named mission is on offer	받을 수 있는 이름 있는 미션이 없습니다
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	페이지를 추가한 플러그인이 없습니다 (docs/PLUGINS.md의 menuPageAdd)
+No props to save: spawn some first	저장할 소품이 없습니다: 먼저 생성하세요
+No props yet: spawn one first	소품이 아직 없습니다: 먼저 하나 생성하세요
+No ragdoll	래그돌 없음
+No random boats	무작위 보트 없음
+No random police	무작위 경찰 없음
+No random trains	무작위 기차 없음
+No saved positions	저장한 위치 없음
+No sets yet: save one from the prop editor	세트가 아직 없습니다: 소품 편집기에서 저장하세요
+No update check (Misc turns it on)	업데이트 확인 안 함 (기타에서 켤 수 있음)
+No vehicle within 50 m	50 m 안에 차량이 없습니다
+No waypoint set	웨이포인트가 설정되지 않았습니다
+No-clip (W/S, Space/Ctrl, Shift)	노클립 (W/S, Space/Ctrl, Shift)
+None	없음
+Noon (12:00)	정오 (12:00)
+Normal	보통
+Not changed	변경 안 됨
+Not in a vehicle	차량에 타고 있지 않습니다
+Not tried in game yet: what each part	게임에서 아직 시험 안 함: 각 부품의 기능
+Nothing found	찾은 것이 없습니다
+Nothing spawned yet	아직 생성한 것이 없습니다
+NumLock is off: the Num keys act as arrows	NumLock이 꺼져 있습니다: Num 키가 방향키로 동작합니다
+OFF	꺼짐
+ON	켜짐
+On a toggle or action, %s sets its hotkey	토글이나 동작에서 %s을(를) 누르면 단축키를 설정합니다
+One-shot kills (aimed target)	원샷 킬 (조준한 대상)
+Open / close	열기 / 닫기
+Open all doors	모든 문 열기
+Open it from the Story page	스토리 페이지에서 여세요
+Orange	주황
+Other	기타
+Paint 1	페인트 1
+Paint 2	페인트 2
+Paint 3	페인트 3
+Paint 4	페인트 4
+Paint 5	페인트 5
+Pass only missions on offer, never one in progress	받을 수 있는 미션만 넘기고, 진행 중인 미션은 넘기지 않음
+Pass: %s (chapter %d)	넘기기: %s (%d장)
+Pedestrians	행인
+Pedestrians flee	행인 도망
+Peds	행인
+Performance parts	성능 부품
+Pick another key for Open / close on the Keys page	키 페이지에서 열기 / 닫기에 다른 키를 고르세요
+Pink	분홍
+Pistols	권총
+Player	플레이어
+Plugins	플러그인
+Police ignore you	경찰이 나를 무시
+Position %.2f %.2f %.2f	위치 %.2f %.2f %.2f
+Press a key for: %s	다음 키를 누르세요: %s
+Prop deleted	소품 삭제됨
+Prop editor	소품 편집기
+Props	소품
+Purple	보라
+Put me in spawned vehicles	생성한 차량에 타기
+Put the menu keys back to the defaults	메뉴 키를 기본값으로 되돌리기
+Rain	비
+Recently spawned	최근 생성
+Red	빨강
+Reload Lua mods	Lua 모드 다시 불러오기
+Removed %s from favourites	%s을(를) 즐겨찾기에서 제거했습니다
+Repair and clean	수리 및 청소
+Revolvers	리볼버
+Right	오른쪽
+Right (change)	오른쪽 (변경)
+Rims	림
+Roll left / right	왼쪽 / 오른쪽으로 롤
+Run speed	달리기 속도
+SMGs	기관단총
+Save	저장
+Save first: a pass can't be undone	먼저 저장하세요: 넘기기는 되돌릴 수 없습니다
+Save first: missions expect your own character	먼저 저장하세요: 미션은 내 캐릭터를 전제로 합니다
+Save these props as a set	이 소품들을 세트로 저장
+Save this position (type a name)	이 위치 저장 (이름 입력)
+Save this position now	지금 이 위치 저장
+Save this vehicle (with the looks set here)	이 차량 저장 (여기서 설정한 외형 포함)
+Saved %d props as %s	소품 %d개를 %s(으)로 저장했습니다
+Saved %s with %d looks set here	%s을(를) 저장했습니다 (여기서 설정한 외형 %d개)
+Saved position: %s	저장한 위치: %s
+Saved positions	저장한 위치
+Search	검색
+Seatbelt (never fall off)	안전벨트 (떨어지지 않음)
+Select	선택
+Select one to remove it	하나를 선택하면 제거합니다
+Select one, then press the new key	하나를 선택한 뒤 새 키를 누르세요
+Set a hotkey	단축키 설정
+Set wanted level	수배 레벨 설정
+Shotguns	샷건
+Show armed missions	예약한 미션 보기
+Show cash	현금 표시
+Show position	위치 표시
+Sidebar	사이드바
+Sniper rifles	저격소총
+Spawn	생성
+Spawn a prop	소품 생성
+Spawned %s	%s을(를) 생성했습니다
+Special	특수
+Speed boost	속도 부스트
+Speedometer	속도계
+Sports	스포츠 용품
+Stop	정지
+Stop camera shake	카메라 흔들림 멈추기
+Story	스토리
+Sunny	맑음
+Super jump	슈퍼 점프
+Suspension	서스펜션
+Tactical rifles	전술 소총
+Teal	청록
+Teleport	순간이동
+Teleported to the waypoint	웨이포인트로 순간이동했습니다
+That prop is gone	그 소품은 사라졌습니다
+The cash cheat did not run (ViceHook.log says why)	현금 치트가 실행되지 않았습니다 (이유는 ViceHook.log)
+The clipboard could not be opened	클립보드를 열 수 없습니다
+The flow did not answer (ViceHook.log says why)	플로우가 응답하지 않았습니다 (이유는 ViceHook.log)
+The game is saving: try again in a moment	게임이 저장 중입니다: 잠시 후 다시 시도하세요
+The game is saving: you are your own character again	게임이 저장 중입니다: 다시 내 캐릭터가 되었습니다
+The game refused %s (ViceHook.log says why)	게임이 %s을(를) 거부했습니다 (이유는 ViceHook.log)
+The game would not let you be %s	게임이 %s이(가) 되는 것을 허용하지 않았습니다
+The game would not switch you back	게임이 원래대로 전환해 주지 않았습니다
+The garage is empty	차고가 비어 있습니다
+The garage is full (%d): forget one first	차고가 가득 찼습니다 (%d): 먼저 하나를 잊으세요
+The other character is not available	다른 캐릭터를 쓸 수 없습니다
+The other character is parked off the map	다른 캐릭터가 지도 밖에 주차되어 있습니다
+The pad's buttons are fixed	패드 버튼은 고정입니다
+The story tools know game build 1.0.2.1 only	스토리 도구는 게임 빌드 1.0.2.1만 지원합니다
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	이 ViceHook에는 플러그인용 메뉴 페이지가 없습니다 (0.12.0 이상)
+This page is gone (the mod was reloaded or turned off)	이 페이지는 사라졌습니다 (모드가 다시 로드되었거나 꺼짐)
+This page is gone (the plugin was reloaded)	이 페이지는 사라졌습니다 (플러그인이 다시 로드됨)
+This vehicle is not in the spawn list, so it can't be saved	이 차량은 생성 목록에 없어 저장할 수 없습니다
+Thrown	투척
+Thunderstorm	뇌우
+Tilt forward / back	앞 / 뒤로 기울이기
+Time	시간
+Time %02d:%02d	시간 %02d:%02d
+Time per frame	프레임당 시간
+To map waypoint	지도 웨이포인트로
+To the other character	다른 캐릭터에게로
+Tools	도구
+Traffic	교통
+Transmission	변속기
+Tropical storm	열대 폭풍
+Turn (heading)	회전 (방향)
+Turn it on, or use arrows, Enter, Backspace	켜거나, 화살표 키, Enter, Backspace를 쓰세요
+Turn step	회전 단계
+Type a name: %s_	이름 입력: %s_
+Unlimited stamina	무한 스태미나
+Unlock doors	문 잠금 해제
+Up	위
+Up 5 m	위로 5 m
+Update check on: once per start (Misc turns it off)	업데이트 확인 켜짐: 시작할 때마다 한 번 (기타에서 끌 수 있음)
+Vehicle	차량
+Vehicle repaired	차량을 수리했습니다
+Vehicles	차량
+Very low	매우 낮음
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d에서는 이 ViceMenu를 실행할 수 없습니다: ViceHook.log를 보세요
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d이(가) 나왔습니다 (현재 %d.%d.%d): github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d 로드됨: %s (또는 RB + 방향키 오른쪽)로 ViceMenu 열기
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini: 값 %d개를 이해하지 못해 기본값으로 두었습니다
+Walk on water (on foot)	물 위 걷기 (도보)
+Wanted level %d	수배 레벨 %d
+Wanted level cleared	수배 레벨을 지웠습니다
+Wanted level to set	설정할 수배 레벨
+Weapons	무기
+Weather	날씨
+Weather: %s	날씨: %s
+Wheels	휠
+Wind speed	풍속
+Window tint	창문 틴트
+World	월드
+Yes	예
+Yes: at each start, ViceMenu asks GitHub	예: 시작할 때마다 ViceMenu가 GitHub에 문의합니다
+You are already your own character	이미 내 캐릭터입니다
+You are now %s	이제 %s입니다
+You are your own character again	다시 내 캐릭터가 되었습니다
+Your own character is gone: load a save	내 캐릭터가 없습니다: 세이브를 불러오세요
+does is not known (README)	알 수 없음 (README 참고)
+for the latest release; nothing else is sent	최신 릴리스를 확인하기 위해서이며, 그 밖의 것은 전송되지 않습니다
+none	없음
+(machine-made)	(기계 번역)

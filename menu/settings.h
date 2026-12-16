@@ -422,6 +422,47 @@ inline int menuFirstRow(int wanted, int cur, int n, int rows) {
     int first = wanted >= 0 && cur >= wanted && cur < wanted + rows ? wanted : cur - rows / 2;
     return std::max(0, std::min(first, n - rows));
 }
+// A language file (lang/<code>.txt, or ViceMenu-lang\<code>.txt beside ViceMenu.asi): "# key: value" header lines
+// (language, code, machine-made), then the English text, a tab and the translation on each line. False without a
+// language name and a code; BAD counts lines without exactly one tab.
+struct Language {
+    std::string name, code;
+    bool machine = false;
+    std::map<std::string, std::string> text;  // English -> translation
+};
+inline bool parseLanguage(const std::string& file, Language& out, int* bad = nullptr) {
+    out = {};
+    int wrong = 0;
+    size_t at = 0;
+    if (file.compare(0, 3, "\xEF\xBB\xBF") == 0) at = 3;  // a byte-order mark from Notepad
+    while (at < file.size()) {
+        size_t end = file.find('\n', at);
+        std::string line = file.substr(at, end == std::string::npos ? std::string::npos : end - at);
+        at = end == std::string::npos ? file.size() : end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.empty()) continue;
+        if (line[0] == '#') {
+            size_t colon = line.find(':');
+            if (colon == std::string::npos) continue;
+            std::string k = line.substr(1, colon - 1), v = line.substr(colon + 1);
+            k.erase(0, k.find_first_not_of(' ')), k.erase(k.find_last_not_of(' ') + 1);
+            v.erase(0, v.find_first_not_of(' ')), v.erase(v.find_last_not_of(' ') + 1);
+            if (k == "language") out.name = v;
+            else if (k == "code") out.code = v;
+            else if (k == "machine-made") out.machine = v == "yes";
+            continue;
+        }
+        size_t tab = line.find('\t');
+        if (tab == std::string::npos || line.find('\t', tab + 1) != std::string::npos || tab + 1 == line.size()) {
+            wrong++;
+            continue;
+        }
+        out.text[line.substr(0, tab)] = line.substr(tab + 1);
+    }
+    if (bad) *bad = wrong;
+    return !out.name.empty() && !out.code.empty();
+}
+
 // Search over the menu's options: every word of the query is in "page label", in the shown language or in English.
 inline bool matchesItem(const std::string& page, const std::string& label, const std::string& english,
                         const std::string& query) {

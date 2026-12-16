@@ -58,6 +58,21 @@ configure_file(src/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_version
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS menu/vh.lua)
 file(READ menu/vh.lua VH_LUA_HEX HEX)
 string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," VH_LUA_HEX "${VH_LUA_HEX}")
+# lang/*.txt (ViceMenu's languages) the same way, as one list for menu/menu.cpp
+file(GLOB VH_LANG_FILES CONFIGURE_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/lang/*.txt)
+set(VH_LANGS "// Made by CMakeLists.txt from lang/*.txt. Do not edit.\n")
+set(VH_LANG_LIST "")
+set(VH_LANG_N 0)
+foreach(f ${VH_LANG_FILES})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${f})
+  file(READ ${f} hex HEX)
+  string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," hex "${hex}")
+  string(APPEND VH_LANGS "static const unsigned char kLang${VH_LANG_N}[] = {${hex}0};\n")
+  string(APPEND VH_LANG_LIST "reinterpret_cast<const char*>(kLang${VH_LANG_N}), ")
+  math(EXPR VH_LANG_N "${VH_LANG_N} + 1")
+endforeach()
+string(APPEND VH_LANGS "static const char* const kShippedLangs[] = {${VH_LANG_LIST}nullptr};\n")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_langs.h "${VH_LANGS}")
 file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists.txt from menu/vh.lua. Do not edit.\nstatic const char kVhLua[] = {${VH_LUA_HEX}0};\n")
 
 # Compile the read-only UI texture decoder once for the overlay and its tests.

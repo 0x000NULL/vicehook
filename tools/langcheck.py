@@ -1,11 +1,16 @@
-"""Checks that menu/lang_zh.h has an entry for every English text ViceMenu translates, and no stale ones.
+"""Checks that every language file in lang/ has an entry for every English text ViceMenu translates, no stale ones, the
+same format specifiers in the same order, and its header lines.
 
-  python tools/langcheck.py            exit 1 and list what is missing or stale
-  python tools/langcheck.py --missing  print only the missing texts, one per line (to translate)
+  python tools/langcheck.py            exit 1 and list what is missing, stale or wrong, file by file
+  python tools/langcheck.py --missing  print only the missing texts, file: text, one per line
+  python tools/langcheck.py --list     print every English text, one per line (to translate)
 
 The texts are the string literals menu/menu.cpp passes to tr, trf, notify, notifyf and the item builders (action,
-toggle, choice, link, info, buildKeyPage), the option-name arrays it passes to names(), and the Looks slot titles.
+toggle, choice, link, info, buildKeyPage), the option-name arrays it passes to names(), the Looks slot titles, and
+the accent and layout names in menu/theme.h.
 """
+import glob
+import os
 import re
 import sys
 
@@ -34,20 +39,55 @@ want |= set(re.findall(r'\{%s, 0x' % lit, re.search(r'kPresets\[\] = \{(.*?)\};'
 want |= set(re.findall(r'\{%s, \d' % lit, re.search(r'kLayouts\[\] = \{(.*?)\};', theme, re.S).group(1)))
 want = {w.replace('\\"', '"') for w in want if re.search('[A-Za-z]', w)}
 
-table = open('menu/lang_zh.h', encoding='utf-8').read()
-pairs = [(e.replace('\\"', '"'), z) for e, z in re.findall(r'\{%s,\s*%s\}' % (lit, lit), table)]
-have = {e for e, _ in pairs}
-spec = r'%[-+ 0#]*\d*(?:\.\d+)?(?:ll|l|z|h)?[diouxXfFeEgGsc%]'
-bad_spec = [e for e, z in pairs if re.findall(spec, e) != re.findall(spec, z)]
-missing, stale = sorted(want - have), sorted(have - want)
-if '--missing' in sys.argv:
-    print('\n'.join(missing))
+want = {w.replace('\\\\', '\x00').replace('\x00', '\\') for w in want}  # C's \\ is one backslash in the files
+
+if '--list' in sys.argv:  # every English text, one a line, for translating
+    print('\n'.join(sorted(want)))
     sys.exit(0)
-for w in missing:
-    print('missing:', w)
-for w in stale:
-    print('stale:', w)
-for w in bad_spec:
-    print('format specifiers differ:', w)
-print('%d texts, %d missing, %d stale' % (len(want), len(missing), len(stale)))
-sys.exit(1 if missing or stale or bad_spec else 0)
+
+# Each language is a file in lang/: "# key: value" header lines (language, code, machine-made), then the English text,
+# a tab and the translation on each line.
+spec = r'%[-+ 0#]*\d*(?:\.\d+)?(?:ll|l|z|h)?[diouxXfFeEgGsc%]'
+failed = False
+files = sorted(glob.glob('lang/*.txt'))
+if not files:
+    print('no language files in lang/')
+    sys.exit(1)
+for path in files:
+    head, pairs, junk = {}, [], 0
+    for line in open(path, encoding='utf-8').read().split('\n'):
+        if line.startswith('#'):
+            if ':' in line:
+                k, v = line[1:].split(':', 1)
+                head[k.strip()] = v.strip()
+        elif line.strip():
+            if line.count('\t') != 1:
+                junk += 1
+                continue
+            pairs.append(tuple(line.split('\t')))
+    have = {e for e, _ in pairs}
+    missing, stale = sorted(want - have), sorted(have - want)
+    bad_spec = [e for e, z in pairs if re.findall(spec, e) != re.findall(spec, z)]
+    empty = [e for e, z in pairs if not z.strip()]
+    no_head = [k for k in ('language', 'code', 'machine-made') if k not in head]
+    if '--missing' in sys.argv:
+        print('\n'.join('%s: %s' % (path, w) for w in missing))
+        continue
+    for w in missing:
+        print('%s: missing: %s' % (path, w))
+    for w in stale:
+        print('%s: stale: %s' % (path, w))
+    for w in bad_spec:
+        print('%s: format specifiers differ: %s' % (path, w))
+    for w in empty:
+        print('%s: empty: %s' % (path, w))
+    for k in no_head:
+        print('%s: no "# %s:" line' % (path, k))
+    if os.path.basename(path)[:-4] != head.get('code'):
+        print('%s: its "# code:" is %s, not its file name' % (path, head.get('code')))
+        failed = True
+    if junk:
+        print('%s: %d lines without exactly one tab' % (path, junk))
+    failed |= bool(missing or stale or bad_spec or empty or no_head or junk)
+    print('%s: %d texts, %d missing, %d stale' % (path, len(want), len(missing), len(stale)))
+sys.exit(1 if failed else 0)

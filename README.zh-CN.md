@@ -307,7 +307,8 @@ F13=Go to Home           ; 名为 Home 的保存位置
 ### 语言
 
 ViceMenu 跟随 Windows 显示语言：中文系统显示简体中文，否则显示英文（可在“其他”→“语言”中或用 `language=` 修改）。
-[menu/lang_zh.h](menu/lang_zh.h) 中的中文文本是机器翻译的：欢迎母语者指正。YorangSama 的
+[lang/zh-CN.txt](lang/zh-CN.txt) 中的中文文本是机器翻译的：欢迎母语者指正。ViceMenu 还有其他 11 种语言（都在 [lang/](lang) 中），
+把语言文件放进 ViceMenu.asi 旁边的 `ViceMenu-lang` 文件夹即可添加新语言，无需重新编译。YorangSama 的
 [vicehook-zh](https://github.com/YorangSama/vicehook-zh) 分支有自己的翻译。模型、颜色、武器和轮毂名称保持游戏中的
 英文名称；日志保持英文。
 

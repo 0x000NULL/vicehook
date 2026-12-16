@@ -1,0 +1,360 @@
+# language: 日本語
+# code: ja
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	%d 行を読み込めず、%d 個のプロップがプロップ一覧にありません
+%d more: type more of the name	あと %d 件：名前をもっと入力してください
+%s (%d looks)	%s（外見 %d 種）
+%s could not be read	%s を読み込めませんでした
+%s could not be written	%s を書き込めませんでした
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s は ViceHook のキーになりました：RB + 十字キー右で ViceMenu を開く
+%s or A: select	%s または A：決定
+%s or B: back	%s または B：戻る
+%s or Y: favourite	%s または Y：お気に入り
+%s or d-pad: change	%s または十字キー：変更
+%s or d-pad: move	%s または十字キー：移動
+%s, second key: %s	%s、2つ目のキー：%s
+%s: %s	%s：%s
+%s: %s; press another key (Esc cancels)	%s：%s；別のキーを押してください（Esc でキャンセル）
+%s: hotkey removed	%s：ホットキーを削除しました
+%s: off (%s)	%s：オフ（%s）
+%s: running, no page	%s：実行中、ページなし
+%s: set a hotkey	%s：ホットキーを設定
+%s: settings	%s：設定
+(empty)	（空）
+A save made as a model may load another lead	モデルとして作ったセーブは、別の主人公で読み込まれることがあります
+About	情報
+Accent	アクセント
+Add cash (story cheat, +$250,000)	お金を追加（ストーリーチート、+$250,000）
+Added %s to favourites	%s をお気に入りに追加しました
+Apply	適用
+Arm a mission that starts by itself	自動で始まるミッションを予約
+Assault rifles	アサルトライフル
+At %s	%s にいます
+At %s (its ground did not load: placed at its height)	%s にいます（地面が読み込まれず、その高さに配置）
+Auto repair	自動修理
+Automatic	自動
+Back	戻る
+Back to my own character	自分のキャラクターに戻る
+Back to normal weather	通常の天気に戻す
+Backspace deletes a letter	Backspace で1文字削除
+Brakes	ブレーキ
+Bring the other character here	もう一人のキャラクターをここへ呼ぶ
+Brought the other character	もう一人のキャラクターを呼びました
+Cash: $%lld	所持金：$%lld
+Cash: $%lld -> $%lld	所持金：$%lld -> $%lld
+Centre	中央
+Change model	モデル変更
+Chapter %d: %s	第 %d 章：%s
+Check for a new version at start	起動時に新バージョンを確認
+Check for new versions at start?	起動時に新バージョンを確認しますか？
+Clear	クリア
+Clear armed missions	予約したミッションをクリア
+Clear screen effects	画面効果をクリア
+Clear the area (50 m)	周囲をクリア（50 m）
+Clear wanted level	手配度をクリア
+Close all doors	すべてのドアを閉める
+Compact	コンパクト
+Copied the Discord invite: paste it in your browser	Discord の招待リンクをコピーしました：ブラウザに貼り付けてください
+Copied: paste it into the bug report, with ViceHook.log	コピーしました：ViceHook.log と一緒にバグ報告に貼り付けてください
+Copy for bug report	バグ報告用にコピー
+Copy the Discord invite	Discord の招待リンクをコピー
+Delete all these props	これらのプロップをすべて削除
+Delete removes it, Esc cancels	Delete で削除、Esc でキャンセル
+Delete this prop	このプロップを削除
+Deleted %d props	プロップを %d 個削除しました
+Doors locked	ドアをロックしました
+Doors unlocked	ドアのロックを解除しました
+Down	下
+Down 5 m	下へ 5 m
+Edit a prop	プロップを編集
+Edit: %s	編集：%s
+Engine	エンジン
+Engine on	エンジン始動
+Engine power	エンジン出力
+Esc cancels	Esc でキャンセル
+Evening (19:00)	夕方（19:00）
+Everyone ignores you	全員があなたを無視
+Explode	爆発させる
+Explosion ahead	前方で爆発
+Explosive bullets (aimed target)	爆発弾（狙った対象）
+Fast run	高速走行
+Favourite	お気に入り
+Favourites	お気に入り
+Fix tyres	タイヤを修理
+Flip upright	起こす
+Flow status	ストーリーフローの状態
+Fog	霧
+Follow PC clock	PC の時計に合わせる
+Forget a saved position	保存した位置を削除
+Forget a saved vehicle	保存した車両を削除
+Forgot %s	%s を削除しました
+Forgotten	削除しました
+Forward 5 m	前へ 5 m
+Freeze clock	時計を止める
+Freeze in place	その場で固定
+Game speed	ゲーム速度
+Garage (saved vehicles)	ガレージ（保存した車両）
+Gave %d of %d weapons	武器を %d / %d 個渡しました
+Gave %s	%s を渡しました
+Get ViceHook from github.com/0x000NULL/vicehook/releases	ViceHook は github.com/0x000NULL/vicehook/releases から入手
+Get in a vehicle first	先に車に乗ってください
+Get out of the vehicle first	先に車から降りてください
+Give all of these	これらをすべて渡す
+Give every weapon	全武器を渡す
+Give weapons	武器を渡す
+God mode	ゴッドモード
+Gravity	重力
+Green	緑
+Ground did not load: left above the waypoint	地面が読み込まれず：ウェイポイントの上に残しました
+Ground did not load: placed at the waypoint height	地面が読み込まれず：ウェイポイントの高さに配置しました
+Heal and restore vitals	回復して状態を戻す
+Healed	回復しました
+Heavy fog	濃霧
+Heavy rain	大雨
+Help and chat: discord.gg/JMUHz5CDF3	ヘルプとチャット：discord.gg/JMUHz5CDF3
+High pressure	高気圧
+Hotkey %s removed	ホットキー %s を削除しました
+Hotkey %s: %s	ホットキー %s：%s
+Hotkey %s: no menu item "%s"	ホットキー %s：メニュー項目「%s」がありません
+Hotkeys	ホットキー
+Hour +1	時間 +1
+Hour -1	時間 -1
+Hurricane	ハリケーン
+Indestructible	壊れない
+Infinite ammo (no reload)	弾薬無限（リロード不要）
+Into the nearest vehicle	最寄りの車両に乗る
+Invisible	透明
+Invisible vehicle	透明な車両
+Jump	ジャンプ
+Keep this weather	この天気を維持
+Keys	キー
+Landmarks (mission starts)	ランドマーク（ミッション開始地点）
+Language	言語
+Launch up	上へ打ち上げ
+Launchers	ランチャー
+Layout	レイアウト
+Left	左
+Left (change)	左（変更）
+Letters, digits and - (for _); Backspace deletes	英数字と -（_ の代わり）；Backspace で削除
+Letters, digits, space, - and _ (Shift: capitals)	英数字、スペース、- と _（Shift：大文字）
+Level it (no tilt or roll)	水平にする（傾きなし）
+Lightning	稲妻
+Lights normal	ライト通常
+Lights on	ライト点灯
+Like ViceMenu? Star ViceHook on GitHub	ViceMenu が気に入ったら GitHub で ViceHook にスターを
+Load a prop set	プロップセットを読み込む
+Load a set	セットを読み込む
+Loaded %s: %d of %d props	%s を読み込みました：プロップ %d / %d 個
+Lock doors	ドアをロック
+Log position	位置を記録
+Looks	外見
+Low	低
+Lua mods	Lua モッド
+Lua mods: %d of %d running	Lua モッド：%d / %d 個が実行中
+Machine guns	マシンガン
+Melee	近接
+Menu keys back to the defaults	メニューキーを初期設定に戻しました
+Midnight (00:00)	真夜中（00:00）
+Misc	その他
+Missions on offer	受注可能なミッション
+Missions on offer: pass one	受注可能なミッション：1つ飛ばす
+Mixed	混合
+Morning (07:00)	朝（07:00）
+Move east / west	東 / 西へ移動
+Move north / south	北 / 南へ移動
+Move step	移動ステップ
+Move up / down	上 / 下へ移動
+Name the prop set	プロップセットに名前を付ける
+Name the set with letters or digits	英数字でセット名を付けてください
+Name this position	この位置に名前を付ける
+Name: %s_	名前：%s_
+Neon	ネオン
+Never wanted	手配されない
+Next radio track	次のラジオ曲
+No	いいえ
+No Lua mod is running	実行中の Lua モッドはありません
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Lua モッドなし：各モッドは ViceMenu.asi の隣の scripts\<名前>\main.lua に置きます
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	お気に入りはまだありません：項目やスポーン一覧の項目で Num * または Y を押すと追加されます
+No hotkeys yet: on a toggle or action, %s sets one	ホットキーはまだありません：切り替えや操作で %s を押すと設定できます
+No named mission is on offer	受注可能な名前付きミッションはありません
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	ページを追加したプラグインはありません（docs/PLUGINS.md の menuPageAdd）
+No props to save: spawn some first	保存するプロップがありません：先にスポーンしてください
+No props yet: spawn one first	プロップはまだありません：先に1つスポーンしてください
+No ragdoll	ラグドールなし
+No random boats	ランダムな船なし
+No random police	ランダムな警察なし
+No random trains	ランダムな列車なし
+No saved positions	保存した位置はありません
+No sets yet: save one from the prop editor	セットはまだありません：プロップエディターで保存してください
+No update check (Misc turns it on)	更新確認なし（「その他」でオンにできます）
+No vehicle within 50 m	50 m 以内に車両がありません
+No waypoint set	ウェイポイントが未設定です
+No-clip (W/S, Space/Ctrl, Shift)	ノークリップ（W/S、Space/Ctrl、Shift）
+None	なし
+Noon (12:00)	正午（12:00）
+Normal	通常
+Not changed	変更なし
+Not in a vehicle	車両に乗っていません
+Not tried in game yet: what each part	ゲーム内で未検証：各パーツの働き
+Nothing found	何も見つかりません
+Nothing spawned yet	まだ何もスポーンしていません
+NumLock is off: the Num keys act as arrows	NumLock がオフです：Num キーが矢印キーになります
+OFF	オフ
+ON	オン
+On a toggle or action, %s sets its hotkey	切り替えや操作で %s を押すとホットキーを設定できます
+One-shot kills (aimed target)	一撃必殺（狙った対象）
+Open / close	開く / 閉じる
+Open all doors	すべてのドアを開ける
+Open it from the Story page	ストーリーページから開いてください
+Orange	オレンジ
+Other	その他
+Paint 1	ペイント 1
+Paint 2	ペイント 2
+Paint 3	ペイント 3
+Paint 4	ペイント 4
+Paint 5	ペイント 5
+Pass only missions on offer, never one in progress	受注可能なミッションだけを飛ばし、進行中は飛ばさない
+Pass: %s (chapter %d)	スキップ：%s（第 %d 章）
+Pedestrians	通行人
+Pedestrians flee	通行人が逃げる
+Peds	通行人
+Performance parts	パフォーマンスパーツ
+Pick another key for Open / close on the Keys page	「キー」ページで「開く / 閉じる」に別のキーを選んでください
+Pink	ピンク
+Pistols	ハンドガン
+Player	プレイヤー
+Plugins	プラグイン
+Police ignore you	警察があなたを無視
+Position %.2f %.2f %.2f	位置 %.2f %.2f %.2f
+Press a key for: %s	%s のキーを押してください
+Prop deleted	プロップを削除しました
+Prop editor	プロップエディター
+Props	プロップ
+Purple	紫
+Put me in spawned vehicles	スポーンした車両に乗る
+Put the menu keys back to the defaults	メニューキーを初期設定に戻す
+Rain	雨
+Recently spawned	最近スポーンした
+Red	赤
+Reload Lua mods	Lua モッドを再読み込み
+Removed %s from favourites	%s をお気に入りから外しました
+Repair and clean	修理して清掃
+Revolvers	リボルバー
+Right	右
+Right (change)	右（変更）
+Rims	リム
+Roll left / right	左 / 右にロール
+Run speed	走る速さ
+SMGs	サブマシンガン
+Save	保存
+Save first: a pass can't be undone	先にセーブしてください：スキップは元に戻せません
+Save first: missions expect your own character	先にセーブしてください：ミッションは自分のキャラクターが前提です
+Save these props as a set	これらのプロップをセットとして保存
+Save this position (type a name)	この位置を保存（名前を入力）
+Save this position now	今すぐこの位置を保存
+Save this vehicle (with the looks set here)	この車両を保存（ここで設定した外見を含む）
+Saved %d props as %s	プロップ %d 個を %s として保存しました
+Saved %s with %d looks set here	%s を保存しました（ここで設定した外見 %d 種）
+Saved position: %s	保存した位置：%s
+Saved positions	保存した位置
+Search	検索
+Seatbelt (never fall off)	シートベルト（落ちない）
+Select	決定
+Select one to remove it	選ぶと削除します
+Select one, then press the new key	1つ選び、新しいキーを押してください
+Set a hotkey	ホットキーを設定
+Set wanted level	手配度を設定
+Shotguns	ショットガン
+Show armed missions	予約したミッションを表示
+Show cash	所持金を表示
+Show position	位置を表示
+Sidebar	サイドバー
+Sniper rifles	スナイパーライフル
+Spawn	スポーン
+Spawn a prop	プロップをスポーン
+Spawned %s	%s をスポーンしました
+Special	スペシャル
+Speed boost	スピードブースト
+Speedometer	スピードメーター
+Sports	スポーツ用品
+Stop	停止
+Stop camera shake	カメラの揺れを止める
+Story	ストーリー
+Sunny	晴れ
+Super jump	スーパージャンプ
+Suspension	サスペンション
+Tactical rifles	タクティカルライフル
+Teal	ティール
+Teleport	テレポート
+Teleported to the waypoint	ウェイポイントへテレポートしました
+That prop is gone	そのプロップはもうありません
+The cash cheat did not run (ViceHook.log says why)	お金のチートが実行されませんでした（理由は ViceHook.log）
+The clipboard could not be opened	クリップボードを開けませんでした
+The flow did not answer (ViceHook.log says why)	フローが応答しませんでした（理由は ViceHook.log）
+The game is saving: try again in a moment	ゲームはセーブ中です：少し待ってからもう一度
+The game is saving: you are your own character again	ゲームはセーブ中です：自分のキャラクターに戻りました
+The game refused %s (ViceHook.log says why)	ゲームが %s を拒否しました（理由は ViceHook.log）
+The game would not let you be %s	ゲームが %s になることを許可しませんでした
+The game would not switch you back	ゲームが元に戻してくれませんでした
+The garage is empty	ガレージは空です
+The garage is full (%d): forget one first	ガレージがいっぱいです（%d）：先に1台削除してください
+The other character is not available	もう一人のキャラクターは使えません
+The other character is parked off the map	もう一人のキャラクターはマップ外に停めてあります
+The pad's buttons are fixed	パッドのボタンは固定です
+The story tools know game build 1.0.2.1 only	ストーリーツールはゲームビルド 1.0.2.1 のみ対応
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	この ViceHook にはプラグイン用のメニューページがありません（0.12.0 以降）
+This page is gone (the mod was reloaded or turned off)	このページはなくなりました（モッドが再読み込みまたはオフになりました）
+This page is gone (the plugin was reloaded)	このページはなくなりました（プラグインが再読み込みされました）
+This vehicle is not in the spawn list, so it can't be saved	この車両はスポーン一覧にないため保存できません
+Thrown	投擲物
+Thunderstorm	雷雨
+Tilt forward / back	前 / 後ろに傾ける
+Time	時間
+Time %02d:%02d	時間 %02d:%02d
+Time per frame	フレームあたりの時間
+To map waypoint	マップのウェイポイントへ
+To the other character	もう一人のキャラクターのもとへ
+Tools	ツール
+Traffic	交通
+Transmission	トランスミッション
+Tropical storm	熱帯低気圧
+Turn (heading)	旋回（向き）
+Turn it on, or use arrows, Enter, Backspace	オンにするか、矢印キー、Enter、Backspace を使ってください
+Turn step	旋回ステップ
+Type a name: %s_	名前を入力：%s_
+Unlimited stamina	スタミナ無限
+Unlock doors	ドアのロックを解除
+Up	上
+Up 5 m	上へ 5 m
+Update check on: once per start (Misc turns it off)	更新確認オン：起動ごとに1回（「その他」でオフにできます）
+Vehicle	車両
+Vehicle repaired	車両を修理しました
+Vehicles	車両
+Very low	極低
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ではこの ViceMenu を実行できません：ViceHook.log を確認してください
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d が公開されました（現在は %d.%d.%d）：github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d を読み込みました：%s（または RB + 十字キー右）で ViceMenu を開く
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini：%d 個の値を認識できず、初期値のままです
+Walk on water (on foot)	水上歩行（徒歩）
+Wanted level %d	手配度 %d
+Wanted level cleared	手配度をクリアしました
+Wanted level to set	設定する手配度
+Weapons	武器
+Weather	天気
+Weather: %s	天気：%s
+Wheels	ホイール
+Wind speed	風速
+Window tint	ウィンドウティント
+World	ワールド
+Yes	はい
+Yes: at each start, ViceMenu asks GitHub	はい：起動ごとに ViceMenu が GitHub に問い合わせます
+You are already your own character	あなたはすでに自分のキャラクターです
+You are now %s	あなたは今 %s です
+You are your own character again	自分のキャラクターに戻りました
+Your own character is gone: load a save	自分のキャラクターがいません：セーブを読み込んでください
+does is not known (README)	不明です（README を参照）
+for the latest release; nothing else is sent	最新リリースの確認のため。ほかには何も送信されません
+none	なし
+(machine-made)	（機械翻訳）

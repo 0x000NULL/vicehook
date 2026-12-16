@@ -233,6 +233,19 @@ int main() {
     check(matchesItem("\xe7\x8e\xa9\xe5\xae\xb6", "\xe6\x97\xa0\xe6\x95\x8c", "God mode", "god") && !matchesItem("Player", "", "", "x"),
           "search: an option shown in another language is found by its English label");
     check(!matchesQuery("banshee", "") && !matchesQuery("banshee", "   "), "an empty query matches nothing");
+    {   // Language files (M5): header lines, English<tab>translation, a byte-order mark, CRLF; bad lines counted
+        Language l;
+        int bad = 0;
+        const bool ok = parseLanguage("\xEF\xBB\xBF# language: Deutsch\r\n# code: de\r\n# machine-made: yes\r\n"
+                                      "Player\tSpieler\r\nGod mode\tGottmodus\r\nno tab here\r\na\tb\tc\r\nempty\t\r\n",
+                                      l, &bad);
+        check(ok && l.name == "Deutsch" && l.code == "de" && l.machine && l.text.size() == 2 && l.text["Player"] == "Spieler" &&
+                  bad == 3,
+              "languages: a file's name, code, machine-made mark and texts; three bad lines counted");
+        Language none;
+        check(!parseLanguage("Player\tSpieler\n", none) && !parseLanguage("# language: X\n", none),
+              "languages: a file without a language name or a code is not a language");
+    }
     // The menu's rows under the mouse (M3): rows start at 0.2, 0.05 high; 14 shown from row 10
     check(menuRowAt(0.19f, 0.2f, 0.05f, 10, 14) == -1 && menuRowAt(0.2f, 0.2f, 0.05f, 10, 14) == 10 &&
               menuRowAt(0.26f, 0.2f, 0.05f, 10, 14) == 11 && menuRowAt(0.2f + 14 * 0.05f + 0.001f, 0.2f, 0.05f, 10, 14) == -1,

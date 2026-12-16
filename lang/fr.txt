@@ -1,0 +1,360 @@
+# language: Français
+# code: fr
+# machine-made: yes
+# ViceMenu's texts: the English text, a tab, the translation. Corrections from native speakers are welcome.
+%d lines not read, %d props not in the prop list	%d lignes non lues, %d props absents de la liste des props
+%d more: type more of the name	%d de plus : tape plus du nom
+%s (%d looks)	%s (%d looks)
+%s could not be read	%s n'a pas pu être lu
+%s could not be written	%s n'a pas pu être écrit
+%s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s est maintenant la touche de ViceHook : RB + d-pad droite ouvre ViceMenu
+%s or A: select	%s ou A : choisir
+%s or B: back	%s ou B : retour
+%s or Y: favourite	%s ou Y : favori
+%s or d-pad: change	%s ou d-pad : changer
+%s or d-pad: move	%s ou d-pad : bouger
+%s, second key: %s	%s, deuxième touche : %s
+%s: %s	%s : %s
+%s: %s; press another key (Esc cancels)	%s : %s ; appuie sur une autre touche (Esc annule)
+%s: hotkey removed	%s : raccourci retiré
+%s: off (%s)	%s : désactivé (%s)
+%s: running, no page	%s : actif, pas de page
+%s: set a hotkey	%s : définir un raccourci
+%s: settings	%s : réglages
+(empty)	(vide)
+A save made as a model may load another lead	Une sauvegarde faite en tant que modèle peut charger un autre personnage principal
+About	À propos
+Accent	Accent
+Add cash (story cheat, +$250,000)	Ajouter de l'argent (cheat histoire, +$250,000)
+Added %s to favourites	%s ajouté aux favoris
+Apply	Appliquer
+Arm a mission that starts by itself	Armer une mission qui démarre seule
+Assault rifles	Fusils d'assaut
+At %s	À %s
+At %s (its ground did not load: placed at its height)	À %s (son sol n'a pas chargé : placé à sa hauteur)
+Auto repair	Réparation auto
+Automatic	Automatique
+Back	Retour
+Back to my own character	Retour à mon personnage
+Back to normal weather	Retour à la météo normale
+Backspace deletes a letter	Backspace efface une lettre
+Brakes	Freins
+Bring the other character here	Amener l'autre personnage ici
+Brought the other character	Autre personnage amené
+Cash: $%lld	Argent : $%lld
+Cash: $%lld -> $%lld	Argent : $%lld -> $%lld
+Centre	Centre
+Change model	Changer de modèle
+Chapter %d: %s	Chapitre %d : %s
+Check for a new version at start	Chercher une nouvelle version au démarrage
+Check for new versions at start?	Chercher les nouvelles versions au démarrage ?
+Clear	Effacer
+Clear armed missions	Effacer les missions armées
+Clear screen effects	Effacer les effets d'écran
+Clear the area (50 m)	Dégager la zone (50 m)
+Clear wanted level	Effacer le niveau de recherche
+Close all doors	Fermer toutes les portes
+Compact	Compact
+Copied the Discord invite: paste it in your browser	Invitation Discord copiée : colle-la dans ton navigateur
+Copied: paste it into the bug report, with ViceHook.log	Copié : colle-le dans le rapport de bug, avec ViceHook.log
+Copy for bug report	Copier pour rapport de bug
+Copy the Discord invite	Copier l'invitation Discord
+Delete all these props	Supprimer tous ces props
+Delete removes it, Esc cancels	Delete le supprime, Esc annule
+Delete this prop	Supprimer ce prop
+Deleted %d props	%d props supprimés
+Doors locked	Portes verrouillées
+Doors unlocked	Portes déverrouillées
+Down	Bas
+Down 5 m	Bas de 5 m
+Edit a prop	Modifier un prop
+Edit: %s	Modifier : %s
+Engine	Moteur
+Engine on	Moteur allumé
+Engine power	Puissance moteur
+Esc cancels	Esc annule
+Evening (19:00)	Soir (19:00)
+Everyone ignores you	Tout le monde t'ignore
+Explode	Exploser
+Explosion ahead	Explosion devant
+Explosive bullets (aimed target)	Balles explosives (cible visée)
+Fast run	Course rapide
+Favourite	Favori
+Favourites	Favoris
+Fix tyres	Réparer les pneus
+Flip upright	Remettre d'aplomb
+Flow status	État du flow
+Fog	Brouillard
+Follow PC clock	Suivre l'horloge du PC
+Forget a saved position	Oublier une position
+Forget a saved vehicle	Oublier un véhicule
+Forgot %s	%s oublié
+Forgotten	Oublié
+Forward 5 m	Avant de 5 m
+Freeze clock	Figer l'horloge
+Freeze in place	Figer sur place
+Game speed	Vitesse du jeu
+Garage (saved vehicles)	Garage (véhicules enregistrés)
+Gave %d of %d weapons	%d armes sur %d données
+Gave %s	%s donné
+Get ViceHook from github.com/0x000NULL/vicehook/releases	Télécharge ViceHook sur github.com/0x000NULL/vicehook/releases
+Get in a vehicle first	Monte d'abord dans un véhicule
+Get out of the vehicle first	Sors d'abord du véhicule
+Give all of these	Tout donner
+Give every weapon	Donner toutes les armes
+Give weapons	Donner des armes
+God mode	Mode dieu
+Gravity	Gravité
+Green	Vert
+Ground did not load: left above the waypoint	Sol non chargé : laissé au-dessus du waypoint
+Ground did not load: placed at the waypoint height	Sol non chargé : placé à la hauteur du waypoint
+Heal and restore vitals	Soigner et restaurer les constantes
+Healed	Soigné
+Heavy fog	Brouillard épais
+Heavy rain	Pluie forte
+Help and chat: discord.gg/JMUHz5CDF3	Aide et chat : discord.gg/JMUHz5CDF3
+High pressure	Haute pression
+Hotkey %s removed	Raccourci %s retiré
+Hotkey %s: %s	Raccourci %s : %s
+Hotkey %s: no menu item "%s"	Raccourci %s : pas d'élément de menu "%s"
+Hotkeys	Raccourcis
+Hour +1	Heure +1
+Hour -1	Heure -1
+Hurricane	Ouragan
+Indestructible	Indestructible
+Infinite ammo (no reload)	Munitions infinies (sans rechargement)
+Into the nearest vehicle	Dans le véhicule le plus proche
+Invisible	Invisible
+Invisible vehicle	Véhicule invisible
+Jump	Saut
+Keep this weather	Garder cette météo
+Keys	Touches
+Landmarks (mission starts)	Points de repère (débuts de mission)
+Language	Langue
+Launch up	Lancer en l'air
+Launchers	Lanceurs
+Layout	Disposition
+Left	Gauche
+Left (change)	Gauche (changer)
+Letters, digits and - (for _); Backspace deletes	Lettres, chiffres et - (pour _) ; Backspace efface
+Letters, digits, space, - and _ (Shift: capitals)	Lettres, chiffres, espace, - et _ (Shift : majuscules)
+Level it (no tilt or roll)	Remettre à plat (sans inclinaison ni roulis)
+Lightning	Éclair
+Lights normal	Feux normaux
+Lights on	Feux allumés
+Like ViceMenu? Star ViceHook on GitHub	Tu aimes ViceMenu ? Mets une étoile à ViceHook sur GitHub
+Load a prop set	Charger un lot de props
+Load a set	Charger un lot
+Loaded %s: %d of %d props	%s chargé : %d props sur %d
+Lock doors	Verrouiller les portes
+Log position	Noter la position
+Looks	Looks
+Low	Faible
+Lua mods	Mods Lua
+Lua mods: %d of %d running	Mods Lua : %d sur %d actifs
+Machine guns	Mitrailleuses
+Melee	Mêlée
+Menu keys back to the defaults	Touches du menu par défaut
+Midnight (00:00)	Minuit (00:00)
+Misc	Divers
+Missions on offer	Missions proposées
+Missions on offer: pass one	Missions proposées : en passer une
+Mixed	Mixte
+Morning (07:00)	Matin (07:00)
+Move east / west	Déplacer est / ouest
+Move north / south	Déplacer nord / sud
+Move step	Pas de déplacement
+Move up / down	Déplacer haut / bas
+Name the prop set	Nomme le lot de props
+Name the set with letters or digits	Nomme le lot avec des lettres ou chiffres
+Name this position	Nomme cette position
+Name: %s_	Nom : %s_
+Neon	Néon
+Never wanted	Jamais recherché
+Next radio track	Piste radio suivante
+No	Non
+No Lua mod is running	Aucun mod Lua actif
+No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Aucun mod Lua : chacun va dans scripts\<nom>\main.lua à côté de ViceMenu.asi
+No favourites yet: Num * or Y on an option or a spawn list entry adds one	Pas encore de favoris : Num * ou Y sur une option ou un élément de spawn en ajoute un
+No hotkeys yet: on a toggle or action, %s sets one	Pas encore de raccourcis : sur un interrupteur ou une action, %s en définit un
+No named mission is on offer	Aucune mission nommée n'est proposée
+No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Aucun plugin n'a ajouté de page (menuPageAdd dans docs/PLUGINS.md)
+No props to save: spawn some first	Aucun prop à enregistrer : fais-en d'abord apparaître
+No props yet: spawn one first	Pas encore de props : fais-en apparaître un d'abord
+No ragdoll	Sans ragdoll
+No random boats	Pas de bateaux aléatoires
+No random police	Pas de police aléatoire
+No random trains	Pas de trains aléatoires
+No saved positions	Aucune position enregistrée
+No sets yet: save one from the prop editor	Pas encore de lots : enregistre-en un depuis l'éditeur de props
+No update check (Misc turns it on)	Pas de recherche de mise à jour (Divers l'active)
+No vehicle within 50 m	Aucun véhicule à moins de 50 m
+No waypoint set	Aucun waypoint défini
+No-clip (W/S, Space/Ctrl, Shift)	No-clip (W/S, Space/Ctrl, Shift)
+None	Aucun
+Noon (12:00)	Midi (12:00)
+Normal	Normal
+Not changed	Inchangé
+Not in a vehicle	Pas dans un véhicule
+Not tried in game yet: what each part	Pas encore testé en jeu : ce que fait chaque partie
+Nothing found	Rien trouvé
+Nothing spawned yet	Rien n'est encore apparu
+NumLock is off: the Num keys act as arrows	NumLock est désactivé : les touches Num font office de flèches
+OFF	OFF
+ON	ON
+On a toggle or action, %s sets its hotkey	Sur un interrupteur ou une action, %s définit son raccourci
+One-shot kills (aimed target)	Kills en un coup (cible visée)
+Open / close	Ouvrir / fermer
+Open all doors	Ouvrir toutes les portes
+Open it from the Story page	Ouvre-le depuis la page Histoire
+Orange	Orange
+Other	Autre
+Paint 1	Peinture 1
+Paint 2	Peinture 2
+Paint 3	Peinture 3
+Paint 4	Peinture 4
+Paint 5	Peinture 5
+Pass only missions on offer, never one in progress	Passer seulement les missions proposées, jamais une en cours
+Pass: %s (chapter %d)	Passer : %s (chapitre %d)
+Pedestrians	Piétons
+Pedestrians flee	Les piétons fuient
+Peds	Piétons
+Performance parts	Pièces de performance
+Pick another key for Open / close on the Keys page	Choisis une autre touche pour Ouvrir / fermer dans la page Touches
+Pink	Rose
+Pistols	Pistolets
+Player	Joueur
+Plugins	Plugins
+Police ignore you	La police t'ignore
+Position %.2f %.2f %.2f	Position %.2f %.2f %.2f
+Press a key for: %s	Appuie sur une touche pour : %s
+Prop deleted	Prop supprimé
+Prop editor	Éditeur de props
+Props	Props
+Purple	Violet
+Put me in spawned vehicles	Me mettre dans les véhicules créés
+Put the menu keys back to the defaults	Remettre les touches du menu par défaut
+Rain	Pluie
+Recently spawned	Créés récemment
+Red	Rouge
+Reload Lua mods	Recharger les mods Lua
+Removed %s from favourites	%s retiré des favoris
+Repair and clean	Réparer et nettoyer
+Revolvers	Revolvers
+Right	Droite
+Right (change)	Droite (changer)
+Rims	Jantes
+Roll left / right	Rouler gauche / droite
+Run speed	Vitesse de course
+SMGs	Pistolets-mitrailleurs
+Save	Enregistrer
+Save first: a pass can't be undone	Enregistre d'abord : un passage ne s'annule pas
+Save first: missions expect your own character	Enregistre d'abord : les missions attendent ton propre personnage
+Save these props as a set	Enregistrer ces props comme lot
+Save this position (type a name)	Enregistrer cette position (tape un nom)
+Save this position now	Enregistrer cette position maintenant
+Save this vehicle (with the looks set here)	Enregistrer ce véhicule (avec les looks réglés ici)
+Saved %d props as %s	%d props enregistrés sous %s
+Saved %s with %d looks set here	%s enregistré avec %d looks réglés ici
+Saved position: %s	Position enregistrée : %s
+Saved positions	Positions enregistrées
+Search	Chercher
+Seatbelt (never fall off)	Ceinture (ne jamais tomber)
+Select	Choisir
+Select one to remove it	Choisis-en un pour le retirer
+Select one, then press the new key	Choisis-en un, puis appuie sur la nouvelle touche
+Set a hotkey	Définir un raccourci
+Set wanted level	Fixer le niveau de recherche
+Shotguns	Fusils à pompe
+Show armed missions	Voir les missions armées
+Show cash	Afficher l'argent
+Show position	Afficher la position
+Sidebar	Barre latérale
+Sniper rifles	Fusils de précision
+Spawn	Créer
+Spawn a prop	Créer un prop
+Spawned %s	%s créé
+Special	Spécial
+Speed boost	Boost de vitesse
+Speedometer	Compteur
+Sports	Sportives
+Stop	Stop
+Stop camera shake	Arrêter les secousses de caméra
+Story	Histoire
+Sunny	Ensoleillé
+Super jump	Super saut
+Suspension	Suspension
+Tactical rifles	Fusils tactiques
+Teal	Sarcelle
+Teleport	Téléportation
+Teleported to the waypoint	Téléporté au waypoint
+That prop is gone	Ce prop a disparu
+The cash cheat did not run (ViceHook.log says why)	Le cheat d'argent n'a pas marché (ViceHook.log dit pourquoi)
+The clipboard could not be opened	Le presse-papiers n'a pas pu être ouvert
+The flow did not answer (ViceHook.log says why)	Le flow n'a pas répondu (ViceHook.log dit pourquoi)
+The game is saving: try again in a moment	Le jeu sauvegarde : réessaie dans un instant
+The game is saving: you are your own character again	Le jeu sauvegarde : tu redeviens ton propre personnage
+The game refused %s (ViceHook.log says why)	Le jeu a refusé %s (ViceHook.log dit pourquoi)
+The game would not let you be %s	Le jeu ne t'a pas laissé être %s
+The game would not switch you back	Le jeu n'a pas voulu te remettre
+The garage is empty	Le garage est vide
+The garage is full (%d): forget one first	Le garage est plein (%d) : oublie-en un d'abord
+The other character is not available	L'autre personnage n'est pas disponible
+The other character is parked off the map	L'autre personnage est garé hors de la carte
+The pad's buttons are fixed	Les boutons de la manette sont fixes
+The story tools know game build 1.0.2.1 only	Les outils d'histoire ne connaissent que la version 1.0.2.1
+This ViceHook has no menu pages for plugins (0.12.0 and newer)	Ce ViceHook n'a pas de pages de menu pour les plugins (0.12.0 et plus récent)
+This page is gone (the mod was reloaded or turned off)	Cette page a disparu (le mod a été rechargé ou désactivé)
+This page is gone (the plugin was reloaded)	Cette page a disparu (le plugin a été rechargé)
+This vehicle is not in the spawn list, so it can't be saved	Ce véhicule n'est pas dans la liste de spawn, il ne peut pas être enregistré
+Thrown	Armes de jet
+Thunderstorm	Orage
+Tilt forward / back	Pencher avant / arrière
+Time	Heure
+Time %02d:%02d	Heure %02d:%02d
+Time per frame	Temps par image
+To map waypoint	Vers le waypoint
+To the other character	Vers l'autre personnage
+Tools	Outils
+Traffic	Circulation
+Transmission	Transmission
+Tropical storm	Tempête tropicale
+Turn (heading)	Tourner (cap)
+Turn it on, or use arrows, Enter, Backspace	Active-le, ou utilise flèches, Enter, Backspace
+Turn step	Pas de rotation
+Type a name: %s_	Tape un nom : %s_
+Unlimited stamina	Endurance illimitée
+Unlock doors	Déverrouiller les portes
+Up	Haut
+Up 5 m	Haut de 5 m
+Update check on: once per start (Misc turns it off)	Recherche de mise à jour active : une fois par démarrage (Divers la désactive)
+Vehicle	Véhicule
+Vehicle repaired	Véhicule réparé
+Vehicles	Véhicules
+Very low	Très faible
+ViceHook %d.%d.%d can't run this ViceMenu: see ViceHook.log	ViceHook %d.%d.%d ne peut pas lancer ce ViceMenu : voir ViceHook.log
+ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases	ViceHook %d.%d.%d est sorti (ici c'est %d.%d.%d) : github.com/0x000NULL/vicehook/releases
+ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu	ViceHook %d.%d.%d chargé : %s (ou RB + d-pad droite) ouvre ViceMenu
+ViceMenu	ViceMenu
+ViceMenu.ini: %d values not understood, left at their defaults	ViceMenu.ini : %d valeurs non comprises, laissées par défaut
+Walk on water (on foot)	Marcher sur l'eau (à pied)
+Wanted level %d	Niveau de recherche %d
+Wanted level cleared	Niveau de recherche effacé
+Wanted level to set	Niveau de recherche à fixer
+Weapons	Armes
+Weather	Météo
+Weather: %s	Météo : %s
+Wheels	Roues
+Wind speed	Vitesse du vent
+Window tint	Teinte des vitres
+World	Monde
+Yes	Oui
+Yes: at each start, ViceMenu asks GitHub	Oui : à chaque démarrage, ViceMenu interroge GitHub
+You are already your own character	Tu es déjà ton propre personnage
+You are now %s	Tu es maintenant %s
+You are your own character again	Tu redeviens ton propre personnage
+Your own character is gone: load a save	Ton propre personnage a disparu : charge une sauvegarde
+does is not known (README)	n'est pas connu (README)
+for the latest release; nothing else is sent	pour la dernière version ; rien d'autre n'est envoyé
+none	aucun
+(machine-made)	(traduction automatique)
