@@ -216,8 +216,9 @@ int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kep
 
 // Spawn favourites and the last spawned (model keys), and the garage: vehicles with the looks set on them here.
 std::vector<uint64_t> g_favs, g_recent;
+std::vector<std::string> g_favItems;  // favourite options, by their English names (the ids hotkeys use)
 bool g_dirtyPages;  // search, favourites, recent, garage: built again at the next input pass
-constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10;
+constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10, kMaxFavItems = 50;
 constexpr int kLookSlots = static_cast<int>(std::size(kLooks));
 struct GarageCar {
     uint64_t key;
@@ -1183,6 +1184,7 @@ std::string en(const char* fmt, ...) {
     return b;
 }
 bool hotkeyable(const Item& it) { return !it.id.empty() && it.page < 0 && (it.flag || it.action); }
+bool favouritable(const Item& it) { return !it.model && !it.id.empty() && it.page < 0 && (it.flag || it.action || it.value); }
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
     Item i; i.label = tr(l.c_str()); i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
@@ -1860,7 +1862,22 @@ void buildDynamic() {
     buildKeys();
     buildHotkeys();
     buildSearch();
-    buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on a spawn list entry adds one");
+    buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
+    // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
+    std::vector<Item> opts;
+    for (auto& id : g_favItems)
+        for (size_t pi = 0; pi < g_pages.size() && opts.size() < kMaxFavItems; pi++) {
+            if (pi == FAV_P || pi == SEARCH_P) continue;
+            auto& items = g_pages[pi].items;
+            auto it = std::find_if(items.begin(), items.end(), [&](const Item& x) { return favouritable(x) && x.id == id; });
+            if (it == items.end()) continue;
+            opts.push_back(*it);
+            opts.back().label = it->label + "  (" + g_pages[pi].title + ")";
+            break;
+        }
+    Page& fav = g_pages[FAV_P];
+    if (!opts.empty() && g_favs.empty()) fav.items.clear();  // not "No favourites yet"
+    fav.items.insert(fav.items.begin(), opts.begin(), opts.end());
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
     buildGarage();
 }
@@ -2059,7 +2076,7 @@ void startUpdateCheck();
 
 void build() {
     g_pages.assign(kFixedPages, Page{});
-    g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
+    g_pages[MAIN] = {tr("ViceMenu"), {link("Favourites", FAV_P), link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
                                   link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
                                   link("Lua mods", MODS_P), link("Plugins", PLUGINS_P), link("Keys", KEYS_P),
@@ -2369,6 +2386,7 @@ std::string settingsText() {
     vm::writePlaces(ini, g_places);
     g_bind.write(ini);
     ini.set("spawn", "favourites", joinKeys(g_favs));
+    if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
     ini.set("spawn", "recent", joinKeys(g_recent));
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
@@ -2427,6 +2445,7 @@ void applySettings(const std::string& text) {
     g_bind.read(ini, &bad);
     for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
+    g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     std::vector<GarageCar> garage;  // the file's whole list replaces the one in memory
     for (size_t i = 1; i <= kMaxGarage; i++) {
@@ -2800,11 +2819,18 @@ void handleInput() {
         *it.value = (*it.value + dir + m) % m;
         if (it.onChoice) it.onChoice(*it.value);
     }
-    if (take(K_FAV) && it.model) {
+    if (it.model && take(K_FAV)) {
         bool had = isFav(it.model);
         if (had) g_favs.erase(std::remove(g_favs.begin(), g_favs.end(), it.model), g_favs.end());
         else if (g_favs.size() < kMaxFavs) g_favs.push_back(it.model);
         notifyf(had ? "Removed %s from favourites" : "Added %s to favourites", it.label.c_str());
+        g_dirtyPages = true;
+    } else if (favouritable(it) && take(K_FAV)) {
+        auto at = std::find(g_favItems.begin(), g_favItems.end(), it.id);
+        const bool had = at != g_favItems.end();
+        if (had) g_favItems.erase(at);
+        else if (g_favItems.size() < kMaxFavItems) g_favItems.push_back(it.id);
+        notifyf(had ? "Removed %s from favourites" : "Added %s to favourites", tr(it.id.c_str()));
         g_dirtyPages = true;
     }
     if (take(K_HOTKEY) && hotkeyable(it)) g_capture = {true, K_NONE, 0, it.id, it.label};
@@ -2907,7 +2933,7 @@ void draw() {
     foot.push_back(trf("%s or d-pad: change", pairText(K_LEFT, K_RIGHT).c_str()));
     foot.push_back(trf("%s or A: select", keysText(K_SELECT).c_str()));
     foot.push_back(trf("%s or B: back", keysText(K_BACK).c_str()));
-    if (n && page.items[cur].model) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
+    if (n && (page.items[cur].model || favouritable(page.items[cur]))) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
     size_t lines = note.size() + foot.size();
     drawRect(X, y, W, 0.006f + 0.02f * lines, 0x07080CF0);
@@ -3905,6 +3931,21 @@ void selftest() {
              S.showSpeed ? "on" : "off");
     check("search: an option on another page is found and switched from the search page", row && S.showSpeed != speedWas, d);
     if (row) useItem(*row);  // back as it was
+    // M2: an option as a favourite, on the Favourites page and in ViceMenu.ini; one whose row is gone is left out
+    auto favsWere = g_favItems;
+    g_favItems = {"Speedometer", "An option that is gone"};
+    buildDynamic();
+    bool favRow = false, goneShown = false;
+    for (auto& it : g_pages[FAV_P].items) {
+        favRow |= it.flag == &S.showSpeed;
+        goneShown |= it.label.find("An option that is gone") != std::string::npos;
+    }
+    const auto backAgain = vm::splitNames(vm::Ini::parse(settingsText()).get("favourites", "items"), 50);
+    snprintf(d, sizeof(d), "%zu rows on Favourites; ViceMenu.ini gives back %zu names", g_pages[FAV_P].items.size(), backAgain.size());
+    check("favourites: an option is a favourite, kept in ViceMenu.ini; a gone one is left out",
+          favRow && !goneShown && backAgain == g_favItems, d);
+    g_favItems = favsWere;
+    buildDynamic();
     g_query.clear();
     buildSearch();
     size_t cars = g_garage.size();

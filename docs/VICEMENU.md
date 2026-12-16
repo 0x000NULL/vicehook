@@ -154,6 +154,10 @@ switches, a choice changes. The English name of an option finds it in any langua
 Num * or Y on any spawn entry adds it to Favourites or removes it. A favourite is marked with `*`. Recently spawned
 has the last 20.
 
+Num * or Y on an option (a toggle, an action or a choice) makes it a favourite too. Favourites is the first line of
+the main page, so it is a quick menu: your favourite options at the top, working right there, then your favourite
+spawns. They are kept in ViceMenu.ini's `[favourites]`. An option that is gone (a Lua mod you removed) is left out.
+
 ### Previews
 
 In Vehicle → Looks → Rims, open a letter and highlight a rim to see it before applying it.

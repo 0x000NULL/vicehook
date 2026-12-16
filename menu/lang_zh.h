@@ -150,7 +150,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Letters, digits and - (for _); Backspace deletes", "可输入字母、数字和 -（即 _）；退格键删除"},
     {"Nothing found", "没有找到"},
     {"%d more: type more of the name", "还有 %d 项：请输入更多名称"},
-    {"No favourites yet: Num * or Y on a spawn list entry adds one", "还没有收藏：在生成列表项上按 Num * 或 Y 添加"},
+    {"No favourites yet: Num * or Y on an option or a spawn list entry adds one", "还没有收藏：在选项或生成列表项上按 Num * 或 Y 添加"},
     {"Nothing spawned yet", "还没有生成任何东西"},
     {"Added %s to favourites", "已将 %s 加入收藏"},
     {"Removed %s from favourites", "已将 %s 移出收藏"},

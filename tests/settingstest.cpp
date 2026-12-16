@@ -233,6 +233,15 @@ int main() {
     check(matchesItem("\xe7\x8e\xa9\xe5\xae\xb6", "\xe6\x97\xa0\xe6\x95\x8c", "God mode", "god") && !matchesItem("Player", "", "", "x"),
           "search: an option shown in another language is found by its English label");
     check(!matchesQuery("banshee", "") && !matchesQuery("banshee", "   "), "an empty query matches nothing");
+    // Favourite options (M2): the names round trip; empty names, repeats and more than the cap are dropped
+    std::vector<std::string> favNames = splitNames(" God mode |Speedometer||God mode|Freeze clock", 10);
+    check(favNames == std::vector<std::string>{"God mode", "Speedometer", "Freeze clock"} &&
+              splitNames(joinNames(favNames), 10) == favNames && splitNames("a|b|c", 2).size() == 2 && splitNames("", 10).empty(),
+          "favourites: names read and written back, empty and repeated ones dropped, at most the cap");
+    {
+        Ini fav = Ini::parse("[favourites]\r\nitems=God mode|Speedometer\r\n");
+        check(splitNames(fav.get("favourites", "items"), 50).size() == 2, "favourites: read from ViceMenu.ini's [favourites] items");
+    }
     check(searchChar('A') == 'a' && searchChar('5') == '5' && searchChar(VK_OEM_MINUS) == '_' && searchChar(VK_F1) == 0,
           "typed characters");
 

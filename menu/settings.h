@@ -385,6 +385,30 @@ inline bool matchesQuery(const char* name, const std::string& query) {
     }
     return any;
 }
+// Favourite options, by the English names hotkeys use: "|" between them in ViceMenu.ini's [favourites] items.
+// Empty names and repeats are dropped, and at most CAP are kept.
+inline std::vector<std::string> splitNames(const std::string& s, size_t cap) {
+    std::vector<std::string> out;
+    size_t at = 0;
+    while (at <= s.size() && out.size() < cap) {
+        size_t bar = s.find('|', at);
+        std::string n = s.substr(at, bar == std::string::npos ? std::string::npos : bar - at);
+        n.erase(0, n.find_first_not_of(' '));
+        n.erase(n.find_last_not_of(' ') + 1);
+        if (!n.empty() && std::find(out.begin(), out.end(), n) == out.end()) out.push_back(n);
+        if (bar == std::string::npos) break;
+        at = bar + 1;
+    }
+    return out;
+}
+inline std::vector<std::string> splitNames(const std::string* s, size_t cap) {  // Ini::get's answer, null when none
+    return s ? splitNames(*s, cap) : std::vector<std::string>{};
+}
+inline std::string joinNames(const std::vector<std::string>& names) {
+    std::string s;
+    for (auto& n : names) s += (s.empty() ? "" : "|") + n;
+    return s;
+}
 // Search over the menu's options: every word of the query is in "page label", in the shown language or in English.
 inline bool matchesItem(const std::string& page, const std::string& label, const std::string& english,
                         const std::string& query) {
