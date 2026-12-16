@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "../menu/aim.h"
 #include "../menu/settings.h"
 #include "../menu/places.h"
 #include "../menu/weaponlist.h"
@@ -332,6 +333,87 @@ int main() {
         check(cache.texture(item, load) == -1 && cache.texture(item, load) == -1 && paths.size() == 5 &&
                   paths[3] == "VicePreviews\\weapons\\0000abcd.webp" && paths[4] == "VicePreviews\\weapons\\0000abcd.png",
               "inventory filenames use eight lowercase hex digits, missing files stay quiet");
+    }
+
+    // Aim math, FOV geometry, bone plausibility, residual stepping and pad look (menu/aim.h).
+    {
+        AimVec3 f0 = aimForwardFromRot({0.f, 0.f, 0.f}, true);
+        AimVec3 f90d = aimForwardFromRot({0.f, 0.f, 90.f}, false);
+        AimVec3 f90r = aimForwardFromRot({0.f, 0.f, 90.f * kAimRad}, true);
+        check(std::fabs(f0.y - 1.f) < 1e-4f && std::fabs(f90d.x + 1.f) < 1e-4f &&
+                  std::fabs(f90r.x - f90d.x) < 1e-4f && std::fabs(f90r.y - f90d.y) < 1e-4f,
+              "aim: forward vector matches degrees and radians");
+
+        AimVec3 fwd{}, right{}, up{};
+        aimCameraBasis({0.f, 0.f, 0.f}, false, &fwd, &right, &up);
+        check(std::fabs(aimDot(fwd, right)) < 1e-4f && std::fabs(aimDot(fwd, up)) < 1e-4f &&
+                  std::fabs(right.x - 1.f) < 1e-4f && std::fabs(up.z - 1.f) < 1e-4f,
+              "aim: camera basis is orthonormal (+Y fwd, +X right, +Z up)");
+
+        check(std::fabs(normalizeCamFovDeg(0.f) - 50.f) < 1e-3f &&
+                  std::fabs(normalizeCamFovDeg(50.f * kAimRad) - 50.f) < 0.1f &&
+                  std::fabs(normalizeCamFovDeg(65.f) - 65.f) < 1e-3f,
+              "aim: camera FOV normalization handles radians, degrees and zero");
+
+        float rx = 0.f, ry = 0.f;
+        fovScreenRadius(10.f, 50.f, 16.f / 9.f, &rx, &ry);
+        float angY = screenAngleDeg(0.5f, 0.5f + ry, 50.f, 16.f / 9.f);
+        float angX = screenAngleDeg(0.5f + rx, 0.5f, 50.f, 16.f / 9.f);
+        check(ry > rx && std::fabs(ry / rx - 16.f / 9.f) < 1e-4f && std::fabs(angY - 10.f) < 0.05f &&
+                  std::fabs(angX - 10.f) < 0.05f,
+              "aim: FOV screen radius forms true pixel circle matching screenAngleDeg");
+
+        AimVec3 base{100.f, 200.f, 10.f};
+        check(!isBonePlausible(0, base, base, 1.f) && !isBonePlausible(0, {0, 0, 0}, base, 1.f) &&
+                  !isBonePlausible(0, {100.f, 200.f, 9.2f}, base, 1.f) &&
+                  isBonePlausible(0, {100.f, 200.f, 10.65f}, base, 1.f) &&
+                  isBonePlausible(0, {100.8f, 200.f, 10.f}, base, 0.f),
+              "aim: bone plausibility rejects root/zero/feet and allows ragdoll");
+        check(!isBonePlausible(1, base, base, 1.f) && isBonePlausible(1, {100.f, 200.f, 10.22f}, base, 1.f) &&
+                  isBonePlausible(2, base, base, 1.f),
+              "aim: chest and pelvis bone plausibility");
+
+        float dx = 0.f, dy = 0.f;
+        worldDirToDelta({0, 0, 0}, fwd, right, up, {5.f, 10.f, -2.f}, &dx, &dy);
+        check(dx > 0.f && dy > 0.f && worldAngleDeg({0, 0, 0}, fwd, {0, 10, 0}) < 1e-3f,
+              "aim: worldDirToDelta signs (+right, +down) and worldAngleDeg");
+
+        float yaw = 0.f, pitch = 0.f, yaw2 = 0.f, pitch2 = 0.f;
+        aimWorldAngles({1.f, 2.f, 3.f}, {6.f, 12.f, 1.f}, &yaw, &pitch);
+        AimVec3 want = aimNorm(aimSub(AimVec3{6.f, 12.f, 1.f}, AimVec3{1.f, 2.f, 3.f}));
+        AimVec3 got = aimForwardFromRot({pitch, 0.f, yaw}, true);
+        aimAnglesFromForward(got, &yaw2, &pitch2);
+        check(aimLen(aimSub(want, got)) < 1e-4f && std::fabs(yaw - yaw2) < 1e-4f &&
+                  std::fabs(pitch - pitch2) < 1e-4f,
+              "aim: world angles round-trip through forward vector");
+        check(std::fabs(wrapAimPi(3.2f) - (3.2f - 2.f * 3.14159265f)) < 1e-4f &&
+                  std::fabs(wrapAimPi(-3.2f) - (-3.2f + 2.f * 3.14159265f)) < 1e-4f &&
+                  std::fabs(wrapAimPi(0.5f) - 0.5f) < 1e-4f,
+              "aim: yaw delta wraps across the +/-pi seam");
+
+        AimResidual res;
+        LONG mx = 0, my = 0, totalX = 0;
+        for (int i = 0; i < 4; i++) {
+            res.stepPixels(0.002f, 0.f, 1920, 1080, 4.f, 180, &mx, &my);
+            totalX += mx;
+        }
+        check(totalX >= 2 && my == 0, "aim: sub-pixel residual accumulates across smooth frames");
+        res.stepPixels(2.0f, -2.0f, 1920, 1080, 1.f, 120, &mx, &my);
+        check(mx == 120 && my == -120, "aim: stepPixels clamps to maxStep");
+
+        float px = 0.f, py = 0.f, pyInv = 0.f;
+        computePadLook(0.1f, 0.1f, 2.f, false, &px, &py);
+        computePadLook(0.1f, 0.1f, 2.f, true, &px, &pyInv);
+        check(px > 0.f && py > 0.f && std::fabs(py + pyInv) < 1e-5f, "aim: pad look and Y-inversion");
+
+        float s16 = aimSmoothAlpha(0.016f, 0.05f);
+        float s32 = aimSmoothAlpha(0.032f, 0.05f);
+        check(s16 > 0.f && s16 < 1.f && std::fabs((1.f - (1.f - s16) * (1.f - s16)) - s32) < 1e-5f &&
+                  aimSmoothAlpha(0.f, 0.05f) == 1.f,
+              "aim: smoothing alpha is frame-rate independent");
+        check(std::fabs(aimLerp(2.f, 6.f, 0.f) - 2.f) < 1e-6f && std::fabs(aimLerp(2.f, 6.f, 0.25f) - 3.f) < 1e-6f &&
+                  std::fabs(aimLerp(2.f, 6.f, 2.f) - 6.f) < 1e-6f,
+              "aim: lerp clamps and hits both ends");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

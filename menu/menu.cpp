@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "../sdk/inc/natives.h"
+#include "aim.h"
 #include "landmarks.h"
 #include "luahost.h"
 #include "lang_zh.h"
@@ -184,7 +185,36 @@ struct {
     int gravity; // SET_GRAVITY_LEVEL 0..3
     bool enterSpawned = true;
     int look[std::size(kLooks)];  // option per looks slot
+    // Aim, triggerbot, filters & visuals
+    bool aimbot;
+    int aimMode;            // 0 while aiming, 1 on aim key, 2 always
+    int aimMethod;          // 0 camera aimbot (native camera control), 1 bullet redirect
+    int aimBone;            // 0 head, 1 chest, 2 pelvis
+    int aimFov = 2;         // index into kAimFovs (8 deg)
+    int aimSmooth = 2;      // index into kAimSmooths (4)
+    int aimMaxDist = 1;     // index into kAimDists (100 m)
+    int aimKey;             // index into kAimKeys
+    bool triggerbot;
+    int triggerDelay = 1;   // index into kTriggerDelays (40 ms)
+    bool aimVisCheck = true;
+    bool aimIgnoreCops;
+    bool aimDrawFov;
+    bool aimHighlight;
+    bool aimVisInfo;            // distance text at the highlighted target
+    int aimVisColor;            // index into kAimColors
 } S;
+bool g_open;
+
+namespace aim {
+void releaseInputs();
+void tick(Ped p);
+}  // namespace aim
+
+const char* kAimModes[] = {"While aiming", "On aim key", "Always"};
+const char* kAimMethods[] = {"Camera aimbot (smooth)", "Silent aim (bullet redirect)"};
+const char* kAimBones[] = {"Head", "Chest", "Pelvis"};
+const char* kAimKeys[] = {"Right Mouse", "Left Alt", "Left Shift", "E", "X", "Mouse 4", "Mouse 5", "Pad LT"};
+const char* kAimColors[] = {"Cyan", "Pink", "White", "Lime", "Amber"};
 
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
 const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
@@ -886,6 +916,8 @@ void tickHeld() {
     if (S.superJump) tickSuperJump(p);
     water::tick(p, S.walkOnWater);
     if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
+    if (g_open) aim::releaseInputs();
+    else aim::tick(p);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1069,7 +1101,644 @@ struct Page {
 std::vector<Page> g_pages;
 std::vector<int> g_stack{0};
 std::vector<int> g_cursor;
-bool g_open;
+
+// ---------------------------------------------------------------------------
+// Aimbot, Triggerbot, target bone resolution, and overlay visuals
+// ---------------------------------------------------------------------------
+namespace aim {
+
+struct TargetInfo {
+    Ped ped{};
+    Vector3 bonePos{};
+    float sx = 0.5f, sy = 0.5f;
+    bool onScreen = false;
+    float fovDeg = 999.f;
+    float dist = 999.f;
+};
+
+struct VisualState {
+    float fovAlpha = 0.f, lock = 0.f, alpha = 0.f;
+    float x = 0.5f, y = 0.5f, bw = 0.012f;
+    bool hasPos = false, tracking = false;
+    Ped ped{};
+    ULONGLONG last = 0;
+};
+
+struct RuntimeState {
+    vm::AimResidual resid;
+    std::vector<Ped> seen;
+    TargetInfo hudTarget;
+    bool hasHudTarget = false;
+    bool locked = false;
+    int camRotUnit = 0;  // 0 unknown, 1 radians, -1 degrees
+    int probePhase = 0;
+    ULONGLONG trigHoverSince = 0;
+    ULONGLONG trigLastShot = 0;
+    ULONGLONG trigPulseUntil = 0;
+    bool trigMouseHeld = false;
+    VisualState vis;
+} G;
+
+vm::AimVec3 toAimVec(Vector3 v) { return {v.x, v.y, v.z}; }
+
+bool readPad(VhPad* out) {
+    using Fn = BOOL (*)(VhPad*);
+    static Fn fn = [] {
+        HMODULE vh = GetModuleHandleW(L"ViceHook.dll");
+        return vh ? reinterpret_cast<Fn>(GetProcAddress(vh, "getPadState")) : nullptr;
+    }();
+    return fn && fn(out) != FALSE;
+}
+
+uint32_t withAlpha(uint32_t rgb, float alpha) {
+    uint32_t a = static_cast<uint32_t>(std::clamp(alpha, 0.f, 1.f) * 255.f + 0.5f);
+    return (rgb & 0xFFFFFF00u) | a;
+}
+
+uint32_t accentColor(int choice, float alpha) {
+    static constexpr uint32_t kRgb[] = {0x2EE6D600u, 0xFF3E9A00u, 0xF2F2F700u, 0x9CFF5700u, 0xFFB84D00u};
+    uint32_t rgb = kRgb[std::clamp(choice, 0, static_cast<int>(std::size(kRgb)) - 1)];
+    return withAlpha(rgb, alpha);
+}
+
+void drawOverlayCircle(float cx, float cy, float radiusY, float thickness, uint32_t rgba, float aspect) {
+    using Fn = void (*)(float, float, float, float, uint32_t);
+    static Fn fn = [] {
+        HMODULE vh = GetModuleHandleW(L"ViceHook.dll");
+        return vh ? reinterpret_cast<Fn>(GetProcAddress(vh, "drawCircle")) : nullptr;
+    }();
+    if (fn) {
+        fn(cx, cy, radiusY, thickness, rgba);
+        return;
+    }
+    // Fallback for older ViceHook.dll builds lacking drawCircle.
+    float rx = radiusY / std::max(0.5f, aspect);
+    constexpr int kSegs = 96;
+    float dw = 0.0020f, dh = dw * aspect;
+    for (int i = 0; i < kSegs; i++) {
+        float a = (2.f * 3.14159265f * static_cast<float>(i)) / static_cast<float>(kSegs);
+        float x = cx + rx * std::cos(a) - dw * 0.5f;
+        float y = cy + radiusY * std::sin(a) - dh * 0.5f;
+        if (x >= 0.f && x + dw <= 1.f && y >= 0.f && y + dh <= 1.f) drawRect(x, y, dw, dh, rgba);
+    }
+}
+
+HWND foregroundGameWindow(int* outW = nullptr, int* outH = nullptr) {
+    HWND fg = GetForegroundWindow();
+    if (!fg) return nullptr;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    if (pid != GetCurrentProcessId()) return nullptr;
+    if (outW || outH) {
+        RECT r{};
+        GetClientRect(fg, &r);
+        if (outW) *outW = std::max(320, static_cast<int>(r.right - r.left));
+        if (outH) *outH = std::max(200, static_cast<int>(r.bottom - r.top));
+    }
+    return fg;
+}
+
+void sendMouseMove(LONG dx, LONG dy) {
+    if ((dx == 0 && dy == 0) || !foregroundGameWindow()) return;
+    INPUT in{};
+    in.type = INPUT_MOUSE;
+    in.mi.dx = dx;
+    in.mi.dy = dy;
+    in.mi.dwFlags = MOUSEEVENTF_MOVE;
+    SendInput(1, &in, sizeof(in));
+}
+
+void setTriggerMouse(bool down) {
+    if (down == G.trigMouseHeld) return;
+    if (down && !foregroundGameWindow()) return;
+    INPUT in{};
+    in.type = INPUT_MOUSE;
+    in.mi.dwFlags = down ? MOUSEEVENTF_LEFTDOWN : MOUSEEVENTF_LEFTUP;
+    SendInput(1, &in, sizeof(in));
+    G.trigMouseHeld = down;
+}
+
+void releaseInputs() {
+    setTriggerMouse(false);
+    G.resid.reset();
+    G.locked = false;
+    G.trigHoverSince = 0;
+    G.trigPulseUntil = 0;
+}
+
+void cleanup() {
+    releaseInputs();
+    G.seen.clear();
+    G.hasHudTarget = false;
+    G.vis = {};
+}
+
+bool worldToScreen(Vector3 w, float* outX, float* outY) {
+    uint64_t bx = 0, by = 0;
+    if (!GRAPHICS::GET_SCREEN_COORD_FROM_WORLD_COORD(w, reinterpret_cast<Any>(&bx), reinterpret_cast<Any>(&by)))
+        return false;
+    float sx = 0.f, sy = 0.f;
+    memcpy(&sx, &bx, sizeof(sx));
+    memcpy(&sy, &by, sizeof(sy));
+    if (!std::isfinite(sx) || !std::isfinite(sy)) return false;
+    if (sx < -0.5f || sx > 1.5f || sy < -0.5f || sy > 1.5f) return false;
+    *outX = sx;
+    *outY = sy;
+    return true;
+}
+
+float aspectRatio() {
+    int w = 0, h = 0;
+    if (foregroundGameWindow(&w, &h) && w > 0 && h > 0)
+        return static_cast<float>(w) / static_cast<float>(h);
+    float a = GRAPHICS::_GET_ASPECT_RATIO();
+    if (std::isfinite(a) && a >= 0.5f && a <= 4.f) return a;
+    return 16.f / 9.f;
+}
+
+void cameraPose(Vector3* pos, float* fovDeg, vm::AimVec3* fwd, vm::AimVec3* right, vm::AimVec3* up) {
+    Vector3 cp = CAM::GET_FINAL_RENDERED_CAM_COORD();
+    if (cp.x == 0.f && cp.y == 0.f && cp.z == 0.f) cp = CAM::GET_GAMEPLAY_CAM_COORD();
+    float rawFov = CAM::GET_FINAL_RENDERED_CAM_FOV();
+    if (!std::isfinite(rawFov) || rawFov <= 0.05f) rawFov = CAM::GET_GAMEPLAY_CAM_FOV();
+    Vector3 rot = CAM::GET_FINAL_RENDERED_CAM_ROT(2);
+    if (rot.x == 0.f && rot.y == 0.f && rot.z == 0.f) rot = CAM::GET_GAMEPLAY_CAM_ROT(2);
+
+    if (G.camRotUnit == 0) {
+        for (int unit : {1, -1}) {
+            vm::AimVec3 f = vm::aimForwardFromRot(toAimVec(rot), unit > 0);
+            float sx = 0.f, sy = 0.f;
+            Vector3 probe = vec(cp.x + f.x * 12.f, cp.y + f.y * 12.f, cp.z + f.z * 12.f);
+            if (worldToScreen(probe, &sx, &sy) && std::fabs(sx - 0.5f) < 0.06f && std::fabs(sy - 0.5f) < 0.06f) {
+                G.camRotUnit = unit;
+                break;
+            }
+        }
+    }
+    bool rad = G.camRotUnit >= 0;  // GTA VI rotates in radians by default
+    if (pos) *pos = cp;
+    if (fovDeg) *fovDeg = vm::normalizeCamFovDeg(rawFov);
+    vm::aimCameraBasis(toAimVec(rot), rad, fwd, right, up);
+}
+
+bool isAimingNow() {
+    int idx = PLAYER::GET_PLAYER_INDEX();
+    if (PLAYER::IS_PLAYER_FREE_AIMING(idx) || CAM::IS_AIM_CAM_ACTIVE() || CAM::IS_FIRST_PERSON_AIM_CAM_ACTIVE())
+        return true;
+    if (keyDown(VK_RBUTTON)) return true;
+    VhPad pad{};
+    return readPad(&pad) && pad.leftTrigger > 30;
+}
+
+bool aimKeyDown(int choiceIdx) {
+    static const int kAimVks[] = {VK_RBUTTON, VK_LMENU, VK_LSHIFT, 'E', 'X', VK_XBUTTON1, VK_XBUTTON2, -1};
+    int vk = kAimVks[std::clamp(choiceIdx, 0, int(std::size(kAimVks)) - 1)];
+    if (vk < 0) {
+        VhPad pad{};
+        return readPad(&pad) && pad.leftTrigger > 30;
+    }
+    return keyDown(vk);
+}
+
+bool aimbotRequested() {
+    if (!S.aimbot) return false;
+    if (S.aimMode == 2) return true;
+    if (S.aimMode == 1) return aimKeyDown(S.aimKey);
+    return isAimingNow();
+}
+
+Hash currentWeapon(Ped p) {
+    uint64_t w = 0;
+    if (WEAPON::GET_CURRENT_PED_WEAPON(p, reinterpret_cast<Any>(&w), 0, FALSE)) {
+        Hash h = static_cast<Hash>(w);
+        if (h != 0) return h;
+    }
+    return WEAPON::_GET_PED_CURRENT_HELD_WEAPON(p);
+}
+
+bool hasFirearm(Ped p) {
+    Hash w = currentWeapon(p);
+    if (w == 0) return false;
+    if (WEAPON::IS_WEAPON_MELEE_WEAPON(w) || WEAPON::_IS_WEAPON_KNIFE(w) || WEAPON::_IS_WEAPON_THROWABLE(w) ||
+        WEAPON::_IS_WEAPON_BINOCULARS(w))
+        return false;
+    return WEAPON::IS_WEAPON_A_GUN(w) || WEAPON::IS_PED_ARMED(p, 4);
+}
+
+bool isLawModel(uint64_t key) {
+    static const std::set<uint64_t> kLawKeys = [] {
+        std::set<uint64_t> s;
+        for (int g : {2, 3}) {
+            if (g >= kPeds.count) continue;
+            for (int i = 0; i < kPeds.groups[g].count; i++) {
+                const char* n = kPeds.groups[g].models[i].name;
+                if (strstr(n, "police") || strstr(n, "swat") || strstr(n, "dirtycops") || strstr(n, "coastguard") ||
+                    strstr(n, "parkranger") || strstr(n, "prison_guard") || strstr(n, "guard_prison") ||
+                    strstr(n, "wildernessranger"))
+                    s.insert(kPeds.groups[g].models[i].key);
+            }
+        }
+        return s;
+    }();
+    return kLawKeys.count(key) != 0;
+}
+
+bool isPolicePed(Ped ped) {
+    if (isLawModel(modelKey(ped))) return true;
+    Hash rg = PED::GET_PED_RELATIONSHIP_GROUP_HASH(ped);
+    static const Hash kLawGroups[] = {joaat("COP"), joaat("LAW"), joaat("POLICE"), joaat("SWAT"),
+                                      joaat("SECURITY_GUARD"), joaat("ARMY")};
+    for (Hash g : kLawGroups)
+        if (rg == g) return true;
+    return false;
+}
+
+bool pedAllowed(Ped self, Ped target, bool applyVis) {
+    if (!target.valid() || !ENTITY::DOES_ENTITY_EXIST(target) || !ENTITY::IS_ENTITY_A_PED(target)) return false;
+    if (sameEntity(target, self)) return false;
+    Ped other = otherCharacter();
+    if (other.valid() && sameEntity(target, other)) return false;
+    if (ENTITY::IS_ENTITY_DEAD(target) || PED::IS_PED_DEAD_OR_DYING(target, TRUE) ||
+        PED::IS_PED_FATALLY_INJURED(target) || ENTITY::GET_ENTITY_HEALTH(target) <= 0)
+        return false;
+    if (!PED::IS_PED_HUMAN(target) || ENTITY::GET_IS_ANIMAL(target)) return false;
+    if (S.aimIgnoreCops && isPolicePed(target)) return false;
+    if (applyVis && !ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY(self, target, TRUE, FALSE)) return false;
+    return true;
+}
+
+Vector3 resolveTargetBone(Ped ped, int boneSlot) {
+    int slot = std::clamp(boneSlot, 0, 2);
+    Vector3 base = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+    float upright = PED::IS_PED_RAGDOLL(ped) ? 0.f : ENTITY::GET_ENTITY_UPRIGHT_VALUE(ped);
+
+    // Try both GTA V and RDR2 bone tag conventions; verify bone index and reject root/zero fallbacks.
+    static constexpr int kTags[3][4] = {
+        {0x796E, 0x5226, 0x322C, 0},       // Head: GTA5 SKEL_Head, RDR2 SKEL_Head, IK_Head
+        {0x60F2, 0x384E, 0x384D, 0x60F1},  // Chest: GTA5 Spine3/2, RDR2 Spine4/3
+        {0x2E28, 0xDB88, 0x5C01, 0x384A},  // Pelvis: GTA5 Pelvis/Spine0, RDR2 Pelvis/Spine0
+    };
+    static constexpr float kDz[3] = {0.62f, 0.22f, 0.0f};
+
+    vm::AimVec3 baseV = toAimVec(base);
+    for (int tag : kTags[slot]) {
+        if (!tag) continue;
+        int idx = PED::GET_PED_BONE_INDEX(ped, tag);
+        if (slot == 2 ? idx >= 0 : idx > 0) {
+            Vector3 p = ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(ped, idx);
+            if (vm::isBonePlausible(slot, toAimVec(p), baseV, upright)) return p;
+            p = PED::GET_PED_BONE_COORDS(ped, tag, Vector3{});
+            if (vm::isBonePlausible(slot, toAimVec(p), baseV, upright)) return p;
+        }
+    }
+    // Secondary probe when bone-index table didn't match, still strictly rejecting root/base snaps.
+    for (int tag : kTags[slot]) {
+        if (!tag) continue;
+        Vector3 p = PED::GET_PED_BONE_COORDS(ped, tag, Vector3{});
+        if (vm::isBonePlausible(slot, toAimVec(p), baseV, upright)) return p;
+    }
+
+    Vector3 off = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(ped, vec(0.f, 0.f, kDz[slot]));
+    if (std::isfinite(off.x) && std::isfinite(off.y) && std::isfinite(off.z) &&
+        vm::aimLen(vm::aimSub(toAimVec(off), baseV)) <= 2.1f)
+        return off;
+    return vec(base.x, base.y, base.z + kDz[slot]);
+}
+
+void pushUniquePed(std::vector<Ped>& list, Ped p) {
+    if (!p.valid() || !ENTITY::DOES_ENTITY_EXIST(p) || !ENTITY::IS_ENTITY_A_PED(p)) return;
+    for (const Ped& e : list)
+        if (sameEntity(e, p)) return;
+    if (list.size() < 48) list.push_back(p);
+}
+
+void collectPeds(Ped self, Vector3 selfPos, Vector3 camPos, vm::AimVec3 fwd, vm::AimVec3 right, vm::AimVec3 up,
+                 float maxDist) {
+    for (size_t i = G.seen.size(); i-- > 0;) {
+        Ped e = G.seen[i];
+        if (!e.valid() || !ENTITY::DOES_ENTITY_EXIST(e) || !ENTITY::IS_ENTITY_A_PED(e)) {
+            G.seen.erase(G.seen.begin() + static_cast<ptrdiff_t>(i));
+            continue;
+        }
+        float d = vm::aimLen(vm::aimSub(toAimVec(ENTITY::GET_ENTITY_COORDS(e, FALSE)), toAimVec(selfPos)));
+        if (d > maxDist + 30.f) G.seen.erase(G.seen.begin() + static_cast<ptrdiff_t>(i));
+    }
+
+    Entity ent{};
+    int pid = PLAYER::GET_PLAYER_INDEX();
+    if (PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(pid, reinterpret_cast<Any>(&ent))) pushUniquePed(G.seen, ent);
+    ent = Entity{};
+    if (PLAYER::GET_PLAYER_TARGET_ENTITY(pid, reinterpret_cast<Any>(&ent))) pushUniquePed(G.seen, ent);
+    if (nativeExists(0x13EB5E998516C3BAull)) {
+        ent = Entity{};
+        if (PLAYER::_GET_PLAYER_FREE_AIM_CLOSEST_ENTITY(pid, reinterpret_cast<Any>(&ent))) pushUniquePed(G.seen, ent);
+    }
+    pushUniquePed(G.seen, PED::GET_CURRENT_TARGET_FOR_PED(self));
+
+    Ped cp{};
+    if (PED::GET_CLOSEST_PED(selfPos, std::min(maxDist, 120.f), TRUE, FALSE, reinterpret_cast<Any>(&cp), FALSE, FALSE,
+                             FALSE, FALSE))
+        pushUniquePed(G.seen, cp);
+    if (!cp.valid()) {
+        if (PED::GET_CLOSEST_PED(selfPos, std::min(maxDist, 80.f), TRUE, TRUE, reinterpret_cast<Any>(&cp), FALSE, FALSE,
+                                 FALSE, FALSE))
+            pushUniquePed(G.seen, cp);
+    }
+
+    static constexpr float kRaySteps[] = {8.f, 18.f, 34.f, 56.f, 85.f, 120.f};
+    for (float d : kRaySteps) {
+        if (d > maxDist) break;
+        Vector3 probe = vec(camPos.x + fwd.x * d, camPos.y + fwd.y * d, camPos.z + fwd.z * d);
+        float r = std::clamp(d * 0.45f, 6.f, 45.f);
+        Ped rp{};
+        if (PED::GET_CLOSEST_PED(probe, r, TRUE, FALSE, reinterpret_cast<Any>(&rp), FALSE, FALSE, FALSE, FALSE))
+            pushUniquePed(G.seen, rp);
+    }
+
+    static constexpr float kOffX[] = {-0.25f, 0.25f, 0.f, 0.f, -0.18f, 0.18f};
+    static constexpr float kOffY[] = {0.f, 0.f, 0.18f, -0.18f, 0.14f, -0.14f};
+    int ph = G.probePhase;
+    G.probePhase = (G.probePhase + 1) % 6;
+    float coneD = std::min(maxDist * 0.45f, 55.f);
+    if (coneD >= 6.f) {
+        vm::AimVec3 dir = vm::aimNorm(vm::aimAdd(fwd, vm::aimAdd(vm::aimMul(right, kOffX[ph]), vm::aimMul(up, kOffY[ph]))));
+        Vector3 probe = vec(camPos.x + dir.x * coneD, camPos.y + dir.y * coneD, camPos.z + dir.z * coneD);
+        Ped rp{};
+        if (PED::GET_CLOSEST_PED(probe, std::clamp(coneD * 0.45f, 8.f, 35.f), TRUE, FALSE, reinterpret_cast<Any>(&rp),
+                                 FALSE, FALSE, FALSE, FALSE))
+            pushUniquePed(G.seen, rp);
+    }
+}
+
+bool findBestTarget(Ped self, Vector3 selfPos, Vector3 camPos, float camFovDeg, float aspect, vm::AimVec3 fwd,
+                    vm::AimVec3 right, vm::AimVec3 up, TargetInfo* out) {
+    float maxDist = kAimDists[S.aimMaxDist];
+    float maxFov = kAimFovs[S.aimFov];
+    collectPeds(self, selfPos, camPos, fwd, right, up, maxDist);
+
+    bool found = false;
+    TargetInfo best{};
+    for (const Ped& cand : G.seen) {
+        if (!pedAllowed(self, cand, S.aimVisCheck)) continue;
+        Vector3 bone = resolveTargetBone(cand, S.aimBone);
+        float dist = vm::aimLen(vm::aimSub(toAimVec(bone), toAimVec(camPos)));
+        if (dist < 0.8f || dist > maxDist) continue;
+        float sx = 0.5f, sy = 0.5f;
+        bool onScr = worldToScreen(bone, &sx, &sy);
+        float ang = onScr ? vm::screenAngleDeg(sx, sy, camFovDeg, aspect)
+                          : vm::worldAngleDeg(toAimVec(camPos), fwd, toAimVec(bone));
+        if (ang > maxFov) continue;
+        if (!found || ang < best.fovDeg) {
+            best = {cand, bone, sx, sy, onScr, ang, dist};
+            found = true;
+        }
+    }
+    if (found) *out = best;
+    return found;
+}
+
+void applyAimbot(Ped self, const TargetInfo& tgt, Vector3 camPos, vm::AimVec3 fwd, vm::AimVec3 right, vm::AimVec3 up) {
+    if (S.aimMethod == 1) {  // Bullet redirect
+        if (PED::IS_PED_SHOOTING(self)) {
+            Hash w = currentWeapon(self);
+            if (w != 0) {
+                vm::AimVec3 dir = vm::aimNorm(vm::aimSub(toAimVec(tgt.bonePos), toAimVec(camPos)));
+                Vector3 start = vec(camPos.x + dir.x * 1.2f, camPos.y + dir.y * 1.2f, camPos.z + dir.z * 1.2f);
+                Vector3 end = vec(tgt.bonePos.x + dir.x * 0.15f, tgt.bonePos.y + dir.y * 0.15f, tgt.bonePos.z + dir.z * 0.15f);
+                MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY(start, end, 150, TRUE, w, self, TRUE, 300.f,
+                                                                       FALSE, self, myVehicle());
+            }
+        }
+        return;
+    }
+
+    float dx = 0.f, dy = 0.f;
+    if (tgt.onScreen) {
+        dx = tgt.sx - 0.5f;
+        dy = tgt.sy - 0.5f;
+    } else {
+        vm::worldDirToDelta(toAimVec(camPos), fwd, right, up, toAimVec(tgt.bonePos), &dx, &dy);
+    }
+
+    float smooth = kAimSmooths[S.aimSmooth];
+    // GTA VI 1.0.2.1: PAD::IS_USING_KEYBOARD_AND_MOUSE always reads 0 and scripted look controls don't move the
+    // gameplay camera. Drive the camera through its verified world heading/pitch native instead, with our own
+    // per-frame smoothing so it works with both keyboard/mouse and pad.
+    if (nativeExists(0xE18B647351886512ull)) {
+        float wantYaw = 0.f, wantPitch = 0.f, curYaw = 0.f, curPitch = 0.f;
+        vm::aimWorldAngles(toAimVec(camPos), toAimVec(tgt.bonePos), &wantYaw, &wantPitch);
+        vm::aimAnglesFromForward(fwd, &curYaw, &curPitch);
+        float alpha = 1.f / std::max(1.f, smooth);
+        float yaw = curYaw + vm::wrapAimPi(wantYaw - curYaw) * alpha;
+        float pitch = std::clamp(curPitch + (wantPitch - curPitch) * alpha, -1.50f, 1.50f);
+        _UNNAMED::_0xE18B647351886512(yaw, pitch, 0.f, FALSE);
+        return;
+    }
+    int w = 0, h = 0;
+    if (foregroundGameWindow(&w, &h)) {
+        LONG mx = 0, my = 0;
+        G.resid.stepPixels(dx, dy, w, h, smooth, 180, &mx, &my);
+        sendMouseMove(mx, my);
+    } else {
+        float px = 0.f, py = 0.f;
+        vm::computePadLook(dx, dy, smooth, PAD::IS_LOOK_INVERTED() != FALSE, &px, &py);
+        PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_LOOK_LR"), px);
+        PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_LOOK_UD"), py);
+    }
+}
+
+bool checkTriggerTarget(Ped self, Vector3 camPos, float camFovDeg, float aspect) {
+    int pid = PLAYER::GET_PLAYER_INDEX();
+    Entity ent{};
+    if (PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(pid, reinterpret_cast<Any>(&ent)) && ent.valid() &&
+        pedAllowed(self, ent, S.aimVisCheck))
+        return true;
+    ent = Entity{};
+    if (PLAYER::GET_PLAYER_TARGET_ENTITY(pid, reinterpret_cast<Any>(&ent)) && ent.valid() &&
+        pedAllowed(self, ent, S.aimVisCheck))
+        return true;
+
+    float maxDist = kAimDists[S.aimMaxDist];
+    for (const Ped& cand : G.seen) {
+        if (!pedAllowed(self, cand, true)) continue;
+        Vector3 b = resolveTargetBone(cand, S.aimBone);
+        float dist = vm::aimLen(vm::aimSub(toAimVec(b), toAimVec(camPos)));
+        if (dist < 0.8f || dist > maxDist) continue;
+        float sx = 0.f, sy = 0.f;
+        if (worldToScreen(b, &sx, &sy) && vm::screenAngleDeg(sx, sy, camFovDeg, aspect) <= 1.2f) return true;
+    }
+    return false;
+}
+
+void tickTriggerbot(Ped self, Vector3 camPos, float camFovDeg, float aspect, ULONGLONG now) {
+    if (!S.triggerbot || !isAimingNow() || !hasFirearm(self) || PED::IS_PED_RELOADING(self)) {
+        setTriggerMouse(false);
+        G.trigHoverSince = 0;
+        return;
+    }
+
+    if (G.trigMouseHeld && now >= G.trigPulseUntil) setTriggerMouse(false);
+
+    if (!checkTriggerTarget(self, camPos, camFovDeg, aspect)) {
+        setTriggerMouse(false);
+        G.trigHoverSince = 0;
+        return;
+    }
+
+    if (!G.trigHoverSince) G.trigHoverSince = now;
+    ULONGLONG delay = static_cast<ULONGLONG>(kTriggerDelays[S.triggerDelay]);
+    if (now - G.trigHoverSince < delay) return;
+
+    if (now - G.trigLastShot >= 90) {
+        if (foregroundGameWindow()) {
+            setTriggerMouse(true);
+            G.trigPulseUntil = now + 22;
+        } else {
+            Hash ctrl = myVehicle().valid() ? joaat("INPUT_VEH_ATTACK") : joaat("INPUT_ATTACK");
+            PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, ctrl, 1.0f);
+        }
+        G.trigLastShot = now;
+    }
+}
+
+void tick(Ped self) {
+    if (!self.valid() || ENTITY::IS_ENTITY_DEAD(self) || DLC::GET_IS_LOADING_SCREEN_ACTIVE()) {
+        releaseInputs();
+        G.hasHudTarget = false;
+        return;
+    }
+
+    if (!S.aimbot && !S.triggerbot && !S.aimHighlight && !S.aimVisInfo) {
+        releaseInputs();
+        G.hasHudTarget = false;
+        return;
+    }
+
+    Vector3 selfPos = ENTITY::GET_ENTITY_COORDS(self, FALSE);
+    Vector3 camPos{};
+    float camFovDeg = 50.f;
+    vm::AimVec3 fwd{}, right{}, up{};
+    cameraPose(&camPos, &camFovDeg, &fwd, &right, &up);
+    float aspect = aspectRatio();
+
+    bool wantAim = aimbotRequested() && hasFirearm(self) && !PED::IS_PED_RELOADING(self);
+    TargetInfo tgt{};
+    bool hasTgt = findBestTarget(self, selfPos, camPos, camFovDeg, aspect, fwd, right, up, &tgt);
+    G.hasHudTarget = hasTgt;
+    if (hasTgt) G.hudTarget = tgt;
+
+    if (wantAim && hasTgt) {
+        G.locked = true;
+        applyAimbot(self, tgt, camPos, fwd, right, up);
+    } else {
+        G.locked = false;
+        G.resid.reset();
+    }
+
+    tickTriggerbot(self, camPos, camFovDeg, aspect, GetTickCount64());
+}
+
+void drawOverlay(bool inAimMenu) {
+    VisualState& V = G.vis;
+    const bool wantTarget = S.aimHighlight || S.aimVisInfo;
+    const bool any = S.aimDrawFov || wantTarget;
+    const bool fading = V.fovAlpha > 0.01f || V.alpha > 0.01f;
+    if (!any && !fading) {
+        V.lock = 0.f;
+        V.last = 0;
+        return;
+    }
+    Ped self = me();
+    if (!self.valid() || ENTITY::IS_ENTITY_DEAD(self) || DLC::GET_IS_LOADING_SCREEN_ACTIVE() || !CAM::IS_SCREEN_FADED_IN())
+        return;
+    if (g_open && !inAimMenu) return;
+
+    const ULONGLONG now = GetTickCount64();
+    float dt = V.last ? static_cast<float>(now - V.last) / 1000.f : 1.f / 60.f;
+    V.last = now;
+    dt = std::clamp(dt, 0.f, 0.1f);
+    const float aFov = vm::aimSmoothAlpha(dt, 0.07f);
+    const float aLock = vm::aimSmoothAlpha(dt, 0.11f);
+    const float aPos = vm::aimSmoothAlpha(dt, 0.045f);
+    const float aBox = vm::aimSmoothAlpha(dt, 0.085f);
+    const float aVis = vm::aimSmoothAlpha(dt, 0.075f);
+
+    float aspect = aspectRatio();
+    float rawFov = CAM::GET_FINAL_RENDERED_CAM_FOV();
+    if (!std::isfinite(rawFov) || rawFov <= 0.05f) rawFov = CAM::GET_GAMEPLAY_CAM_FOV();
+    float camFovDeg = vm::normalizeCamFovDeg(rawFov);
+
+    V.lock = vm::aimLerp(V.lock, G.locked ? 1.f : 0.f, aLock);
+    V.fovAlpha = vm::aimLerp(V.fovAlpha, S.aimDrawFov ? 1.f : 0.f, aFov);
+    if (!S.aimDrawFov && V.fovAlpha < 0.01f) V.fovAlpha = 0.f;
+
+    bool haveTarget = false;
+    float tx = 0.5f, ty = 0.5f, tbw = 0.012f;
+    if (wantTarget && G.hasHudTarget && G.hudTarget.ped.valid() && ENTITY::DOES_ENTITY_EXIST(G.hudTarget.ped)) {
+        float sx = 0.f, sy = 0.f;
+        if (worldToScreen(G.hudTarget.bonePos, &sx, &sy) && sx > -0.15f && sx < 1.15f && sy > -0.15f && sy < 1.15f) {
+            haveTarget = true;
+            tx = sx;
+            ty = sy;
+            tbw = std::clamp(0.14f / std::max(2.f, G.hudTarget.dist), 0.006f, 0.028f);
+        }
+    }
+    if (haveTarget) {
+        if (!V.hasPos || std::hypot(tx - V.x, ty - V.y) > 0.22f) {
+            V.x = tx;
+            V.y = ty;
+            V.bw = tbw;
+        } else {
+            V.x = vm::aimLerp(V.x, tx, aPos);
+            V.y = vm::aimLerp(V.y, ty, aPos);
+            V.bw = vm::aimLerp(V.bw, tbw, aBox);
+        }
+        V.hasPos = true;
+    }
+    V.tracking = haveTarget;
+    V.alpha = vm::aimLerp(V.alpha, haveTarget ? 1.f : 0.f, aVis);
+    if (!haveTarget && V.alpha < 0.01f) {
+        V.alpha = 0.f;
+        V.hasPos = false;
+    }
+
+    const int colorIdx = S.aimVisColor;
+    const float pulse = std::sin(static_cast<float>(now % 100000) * 0.0062831853f);
+
+    if (V.fovAlpha > 0.01f) {
+        float fovDeg = kAimFovs[S.aimFov];
+        float rx = 0.f, ry = 0.f;
+        vm::fovScreenRadius(fovDeg, camFovDeg, aspect, &rx, &ry);
+        float rr = ry * (1.f + 0.012f * V.lock * pulse);
+        if (rr >= 0.005f && rr <= 0.68f) {
+            float base = V.fovAlpha * (0.58f + 0.30f * V.lock);
+            drawOverlayCircle(0.5f, 0.5f, rr, 0.0018f, accentColor(colorIdx, base), aspect);
+        }
+    }
+
+    const float dotHalf = std::clamp(V.bw * 0.14f, 0.0015f, 0.0036f) * (1.f + 0.18f * V.lock);
+    if (S.aimHighlight && V.alpha > 0.01f && V.hasPos) {
+        const float hx = dotHalf, hy = dotHalf * aspect;
+        const float pad = 0.0008f, py = pad * aspect;
+        drawRect(V.x - hx - pad, V.y - hy - py, 2.f * (hx + pad), 2.f * (hy + py),
+                 withAlpha(0x0E111800u, V.alpha * 0.70f));
+        drawRect(V.x - hx, V.y - hy, 2.f * hx, 2.f * hy,
+                 accentColor(colorIdx, V.alpha * (0.85f + 0.15f * V.lock)));
+    }
+
+    if (S.aimVisInfo && V.alpha > 0.01f && V.hasPos) {
+        char info[32];
+        snprintf(info, sizeof(info), "%.0f m", std::max(0.f, G.hudTarget.dist));
+        const float font = 0.0145f;
+        float iy = V.y + dotHalf * aspect + 0.0085f;
+        if (iy > 0.92f) iy = V.y - dotHalf * aspect - 0.0085f - font;
+        drawText(info, V.x + 0.0008f, iy + 0.0012f, font, withAlpha(0x0E111800u, V.alpha * 0.60f), 1);
+        drawText(info, V.x, iy, font, accentColor(colorIdx, V.alpha * (0.76f + 0.24f * V.lock)), 1);
+    }
+}
+
+}  // namespace aim
+
 bool g_rebuildAll;     // the language changed: every page is built again at the next input pass
 bool g_offersDirty;    // the Story page's missions on offer: the flow is asked again then
 bool g_queryChanged;   // the search text changed: the cursor goes to the first result
@@ -1122,9 +1791,16 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
     return o;
 }
 
-enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
-       SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, kFixedPages };
+template <size_t N> std::vector<std::string> ints(const int (&a)[N], const char* fmt) {
+    std::vector<std::string> o;
+    for (int v : a) { char b[16]; snprintf(b, sizeof(b), fmt, v); o.push_back(b); }
+    return o;
+}
+
+enum { MAIN, PLAYER_P, WEAPONS_P, AIM_P, AIMBOT_P, TRIGGER_P, AIM_FILTERS_P, AIM_VISUALS_P, VEHICLE_P, TELEPORT_P,
+       TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P, SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P,
+       OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P, LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P,
+       PROPEDIT_P, SETS_P, PERF_P, MODS_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1845,10 +2521,11 @@ void startUpdateCheck();
 
 void build() {
     g_pages.assign(kFixedPages, Page{});
-    g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
-                                  link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
-                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
-                                  link("Lua mods", MODS_P), link("Keys", KEYS_P), link("About", ABOUT_P)}};
+    g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Aim", AIM_P),
+                                  link("Vehicle", VEHICLE_P), link("Spawn", SPAWN_P), link("Story", STORY_P),
+                                  link("Teleport", TELEPORT_P), link("Time", TIME_P), link("Weather", WEATHER_P),
+                                  link("World", WORLD_P), link("Misc", MISC_P), link("Lua mods", MODS_P),
+                                  link("Keys", KEYS_P), link("About", ABOUT_P)}};
     g_pages[PLAYER_P] = {tr("Player"), {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -1912,6 +2589,36 @@ void build() {
         }
         g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
     }
+    g_pages[AIM_P] = {tr("Aim"), {
+        link("Aimbot", AIMBOT_P),
+        link("Triggerbot", TRIGGER_P),
+        link("Target filters", AIM_FILTERS_P),
+        link("Visuals", AIM_VISUALS_P),
+    }};
+    g_pages[AIMBOT_P] = {tr("Aimbot"), {
+        toggle("Aimbot", &S.aimbot, [](bool on) { if (!on) aim::releaseInputs(); }),
+        choice("Aim method", &S.aimMethod, names(kAimMethods, std::size(kAimMethods))),
+        choice("Aimbot mode", &S.aimMode, names(kAimModes, std::size(kAimModes))),
+        choice("Aim key", &S.aimKey, names(kAimKeys, std::size(kAimKeys))),
+        choice("Target bone", &S.aimBone, names(kAimBones, std::size(kAimBones))),
+        choice("FOV", &S.aimFov, floats(kAimFovs, "%.0f deg")),
+        choice("Smoothing", &S.aimSmooth, floats(kAimSmooths, "%.0f")),
+        choice("Max distance", &S.aimMaxDist, floats(kAimDists, "%.0f m")),
+    }};
+    g_pages[TRIGGER_P] = {tr("Triggerbot"), {
+        toggle("Triggerbot", &S.triggerbot, [](bool on) { if (!on) aim::releaseInputs(); }),
+        choice("Trigger delay", &S.triggerDelay, ints(kTriggerDelays, "%d ms")),
+    }};
+    g_pages[AIM_FILTERS_P] = {tr("Target filters"), {
+        toggle("Visibility check", &S.aimVisCheck),
+        toggle("Ignore police", &S.aimIgnoreCops),
+    }};
+    g_pages[AIM_VISUALS_P] = {tr("Visuals"), {
+        toggle("Draw FOV circle", &S.aimDrawFov),
+        toggle("Highlight target", &S.aimHighlight),
+        toggle("Target info", &S.aimVisInfo),
+        choice("Accent color", &S.aimVisColor, names(kAimColors, std::size(kAimColors))),
+    }};
     g_pages[VEHICLE_P] = {tr("Vehicle"), {
         link("Looks", LOOKS_P),
         link("Performance parts", PERF_P),
@@ -2123,6 +2830,18 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
+        {"aimbot", &S.aimbot}, {"aimMode", nullptr, &S.aimMode, int(std::size(kAimModes))},
+        {"aimMethod", nullptr, &S.aimMethod, int(std::size(kAimMethods))},
+        {"aimBone", nullptr, &S.aimBone, int(std::size(kAimBones))},
+        {"aimFov", nullptr, &S.aimFov, int(std::size(kAimFovs))},
+        {"aimSmooth", nullptr, &S.aimSmooth, int(std::size(kAimSmooths))},
+        {"aimMaxDist", nullptr, &S.aimMaxDist, int(std::size(kAimDists))},
+        {"aimKey", nullptr, &S.aimKey, int(std::size(kAimKeys))},
+        {"triggerbot", &S.triggerbot}, {"triggerDelay", nullptr, &S.triggerDelay, int(std::size(kTriggerDelays))},
+        {"aimVisCheck", &S.aimVisCheck}, {"aimIgnoreCops", &S.aimIgnoreCops},
+        {"aimDrawFov", &S.aimDrawFov}, {"aimHighlight", &S.aimHighlight},
+        {"aimVisInfo", &S.aimVisInfo},
+        {"aimVisColor", nullptr, &S.aimVisColor, int(std::size(kAimColors))},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
         {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
@@ -2294,7 +3013,8 @@ void watchSettings() {
 
 // Restored toggles and choices that act when set (clock freeze, gravity, rain, wind, ...): once the player exists.
 void applyRestored() {
-    for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P})
+    for (int pg : {PLAYER_P, WEAPONS_P, AIM_P, AIMBOT_P, TRIGGER_P, AIM_FILTERS_P, AIM_VISUALS_P, VEHICLE_P, TELEPORT_P,
+                   TIME_P, WEATHER_P, WORLD_P})
         for (auto& it : g_pages[pg].items) {
             if (it.flag && *it.flag && it.onToggle) it.onToggle(true);
             if (it.value && *it.value && it.onChoice) it.onChoice(*it.value);
@@ -2582,6 +3302,22 @@ constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kT
 constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
 constexpr int kRows = 14;
 
+// Cut a UTF-8 text on a code point boundary until it fits maxWidth with "..." at the end.
+std::string fitText(const std::string& text, float font, float maxWidth) {
+    if (maxWidth <= 0.f) return {};
+    if (getTextWidth(text.c_str(), font) <= maxWidth) return text;
+    const std::string dots = "...";
+    if (getTextWidth(dots.c_str(), font) > maxWidth) return {};
+    std::string s = text;
+    while (!s.empty()) {
+        while (!s.empty() && (static_cast<unsigned char>(s.back()) & 0xC0) == 0x80) s.pop_back();
+        if (!s.empty()) s.pop_back();
+        while (!s.empty() && s.back() == ' ') s.pop_back();
+        if (getTextWidth((s + dots).c_str(), font) <= maxWidth) return s + dots;
+    }
+    return dots;
+}
+
 void drawPreview(const Item& row) {
     if (row.preview.kind == vm::Preview::None) return;
     static const DWORD attr = GetFileAttributesW(besideMe(L"VicePreviews").c_str());
@@ -2630,7 +3366,6 @@ void draw() {
         bool sel = i == cur;
         if (sel) drawRect(X, y, W, ROW, kSel);
         uint32_t tc = sel ? 0x0E1118FF : kText;
-        drawText(it.label.c_str(), X + 0.008f, y + 0.005f, TS, tc, 0);
         std::string right;
         uint32_t rc = sel ? 0x0E1118FF : kDim;
         if (it.page >= 0) right = ">";
@@ -2640,7 +3375,26 @@ void draw() {
         else if (it.model && isFav(it.model)) { right = "*"; if (!sel) rc = kOn; }
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
             right = "[" + vkLabel(hk->vk) + "]" + (right.empty() ? "" : "  " + right);
-        if (!right.empty()) drawText(right.c_str(), X + W - 0.008f, y + 0.005f, TS, rc, 2);
+        // Keep the label and the value apart: the value may take at most 60% of the row, shrinking if needed, and
+        // the label is shortened with "..." to whatever is left. No two texts on a row can overlap any more.
+        constexpr float pad = 0.008f, gap = 0.008f;
+        const float inner = W - 2.f * pad;
+        float rightFont = TS;
+        if (!right.empty()) {
+            const float maxRight = inner * 0.60f;
+            float rightW = getTextWidth(right.c_str(), TS);
+            if (rightW > maxRight) {
+                rightFont = std::max(0.012f, TS * maxRight / rightW);
+                right = fitText(right, rightFont, maxRight);
+                rightW = getTextWidth(right.c_str(), rightFont);
+            }
+            if (!right.empty())
+                drawText(right.c_str(), X + W - pad, y + 0.005f, rightFont, rc, 2);
+            const float labelMax = inner - (right.empty() ? 0.f : rightW + gap);
+            drawText(fitText(it.label, TS, labelMax).c_str(), X + pad, y + 0.005f, TS, tc, 0);
+        } else {
+            drawText(fitText(it.label, TS, inner).c_str(), X + pad, y + 0.005f, TS, tc, 0);
+        }
     }
     // Lines in kOn first (a key to press now, NumLock), then the keys.
     std::vector<std::string> note, foot;
@@ -2669,6 +3423,8 @@ void draw() {
 }
 
 void drawHud() {
+    bool inAimMenu = !g_stack.empty() && g_stack.back() == AIM_P;
+    aim::drawOverlay(inAimMenu);
     if (S.showCoords) {
         Entity e = mover();
         Vector3 p = ENTITY::GET_ENTITY_COORDS(e, FALSE);
@@ -3929,6 +4685,9 @@ void scriptMain() {
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     if (g_checkUpdates) startUpdateCheck();
     g_lua.loadAll(besideMe(L"scripts"));
+    if (auto reg = reinterpret_cast<void (*)(HMODULE, void (*)())>(
+            GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "unloadHandlerRegister")))
+        reg(g_module, [] { aim::cleanup(); });
     bool restored = false;
     for (;;) {
         if (!restored && me().valid()) {
@@ -4025,6 +4784,7 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         scriptRegister(module, g_lackCount ? oldHostMain : scriptMain);
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH && g_bound) {  // also sent after a failed attach, maybe with nothing bound
+        aim::setTriggerMouse(false);
         scriptUnregister(module);
         keyboardHandlerUnregister(onKey);
     }
