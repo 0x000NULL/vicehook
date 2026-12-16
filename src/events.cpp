@@ -162,6 +162,7 @@ void eventsTick(bool game) {
                 vhLog("event handler %p of module %p faulted on \"%s\": unsubscribed", reinterpret_cast<void*>(s.fn),
                       s.module, ev.name.c_str());
                 eventUnsubscribe(s.id);
+                pluginFault(s.module, "an event handler");
             }
         }
     }

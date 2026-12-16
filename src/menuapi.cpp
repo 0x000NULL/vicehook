@@ -174,6 +174,7 @@ VH_API BOOL menuItemUse(int page, int item, int value) {
                       g_pages.end());
         g_version++;
     }
+    if (!c.ok) pluginFault(module, "a menu callback");
     return c.ok ? TRUE : FALSE;
 }
 

@@ -278,13 +278,19 @@ void asScript(void (*fn)());  // below: ViceHook's own native calls outside any 
 void* g_tickFiber;
 DWORD g_tickThread;
 
-void WINAPI scriptEntry(void* p) {
-    auto s = static_cast<Script*>(p);
+bool runScriptMain(Script* s) {  // no C++ objects here (__try)
     __try {
         s->main();
+        return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         vhLog("script of module %p faulted (0x%08X) and was stopped", s->module, GetExceptionCode());
+        return false;
     }
+}
+
+void WINAPI scriptEntry(void* p) {
+    auto s = static_cast<Script*>(p);
+    if (!runScriptMain(s)) pluginFault(s->module, "its script");
     s->dead = true;
     for (;;) SwitchToFiber(g_tickFiber);
 }
@@ -405,6 +411,15 @@ bool gameHasFocus() {
     return fg && pid == GetCurrentProcessId();
 }
 
+bool callKeyHandler(KeyboardHandler h, int vk, BYTE scan, bool alt, bool down) {  // no C++ objects here (__try)
+    __try {
+        h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 void pollKeyboard() {
     std::vector<KeyboardHandler> hs;
     {
@@ -439,7 +454,18 @@ void pollKeyboard() {
             continue;
         }
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
-        for (auto h : hs) h(vk, 1, scan, FALSE, alt, down ? FALSE : TRUE, down ? FALSE : TRUE);
+        for (auto h : hs)
+            if (!callKeyHandler(h, vk, scan, alt, down)) {  // dropped, and counted against its plugin
+                {
+                    std::lock_guard<std::mutex> lock(g_kbLock);
+                    g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), h), g_keyboard.end());
+                }
+                HMODULE m = nullptr;
+                GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                                   reinterpret_cast<LPCWSTR>(h), &m);
+                vhLog("keyboard handler %p (module %p) faulted: unregistered", reinterpret_cast<void*>(h), m);
+                pluginFault(m, "its keyboard handler");
+            }
     }
 }
 
@@ -661,6 +687,7 @@ void onTick() {
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
     pollKeyboard();
+    pluginFaultsDrain();
     eventsTick(true);
     const double t1 = perf ? perfMs() : 0;
     runScripts();
@@ -711,6 +738,9 @@ void hkPlayerPedId(NativeContext* ctx) {
 struct Plugin {
     HMODULE module;
     uintptr_t lo, hi;
+    size_t entry = 0;  // its line in g_pluginList
+    int faults = 0;    // pluginFault: three and it is switched off
+    bool off = false;
 };
 std::vector<Plugin> g_plugins;
 // What getPluginCount / getPluginInfo report, kept apart from g_plugins so a plugin's own thread can read it while
@@ -915,7 +945,7 @@ size_t loadPlugins() {
         MODULEINFO mi{};
         GetModuleInformation(GetCurrentProcess(), m, &mi, sizeof(mi));
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
-        g_plugins.push_back({m, lo, lo + mi.SizeOfImage});
+        g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
         list.push_back({fd.cFileName, 0});
         // Same name and point as Leonida Undead's ViceHook build: a plugin written for that build gets the same call.
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
@@ -1332,6 +1362,57 @@ VH_API void setPerfLog(BOOL on) {
              : "perf: off (a plugin asked)");
 }
 VH_API void* getGameBase() { return g_base; }
+
+// A plugin's code faulted (WHAT: where) and was stopped there. On the third fault since it loaded the plugin is
+// switched off: its scripts end, and its key handlers, event subscriptions, menu pages and hooks go. The DLL stays
+// loaded until the next reload. getPluginInfo then reports VH_PLUGIN_SWITCHED_OFF for it.
+std::mutex g_laterLock;
+std::vector<HMODULE> g_faultedLater;  // watchers' faults, from the game's worker threads
+void pluginFaultLater(HMODULE module) {
+    std::lock_guard<std::mutex> lock(g_laterLock);
+    if (g_faultedLater.size() < 64) g_faultedLater.push_back(module);
+}
+void pluginFaultsDrain() {
+    std::vector<HMODULE> m;
+    {
+        std::lock_guard<std::mutex> lock(g_laterLock);
+        m.swap(g_faultedLater);
+    }
+    for (HMODULE h : m) pluginFault(h, "a native watcher");
+}
+
+void pluginFault(HMODULE module, const char* what) {
+    for (auto& p : g_plugins) {
+        if (p.module != module || p.off) continue;
+        if (++p.faults < 3) {
+            vhLog("plugin %p: %s faulted (%d of 3 before it is switched off)", module, what, p.faults);
+            return;
+        }
+        p.off = true;
+        {
+            std::lock_guard<std::mutex> lock(g_scriptsLock);
+            for (auto s : g_scripts) if (s->module == module) s->dead = true;
+        }
+        {
+            std::lock_guard<std::mutex> lock(g_kbLock);
+            g_keyboard.erase(std::remove_if(g_keyboard.begin(), g_keyboard.end(), [&](KeyboardHandler k) {
+                auto a = reinterpret_cast<uintptr_t>(k);
+                return a >= p.lo && a < p.hi;
+            }), g_keyboard.end());
+        }
+        eventsDrop(module), menuDrop(module), hooksDrop(module);
+        std::wstring file;
+        {
+            std::lock_guard<std::mutex> lock(g_pluginListLock);
+            if (p.entry < g_pluginList.size()) g_pluginList[p.entry].error = VH_PLUGIN_SWITCHED_OFF, file = g_pluginList[p.entry].file;
+        }
+        vhLog("plugin %ls switched off: it faulted 3 times (the last in %s); reload plugins to try it again", file.c_str(), what);
+        char msg[160];
+        snprintf(msg, sizeof(msg), "Plugin %s switched off: it kept crashing (see ViceHook.log)", utf8(file).c_str());
+        showNotification(msg);
+        return;
+    }
+}
 bool stoodDown() { return g_stoodDown; }
 
 VH_API void* getGameImage(size_t* size) {

@@ -43,6 +43,9 @@ void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloa
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
+void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
+void pluginFaultLater(HMODULE module);  // the same from any thread: counted at the start of the next tick
+void pluginFaultsDrain();            // counts them (the tick)
 std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "Insert", "0", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes

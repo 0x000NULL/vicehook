@@ -52,7 +52,10 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
         MenuItem speed{sizeof(MenuItem), 3, "Speed", nullptr, 5, 0, 10, 1, 0, onItem, nullptr};
         add(p, &heal), add(p, &god), add(p, &speed);
     }
-    if (auto sub = hook<int(HMODULE, const char*, EventHandler, void*)>("eventSubscribe")) sub(g_self, "ping", onPing, nullptr);
+    if (auto sub = hook<int(HMODULE, const char*, EventHandler, void*)>("eventSubscribe")) {
+        sub(g_self, "ping", onPing, nullptr);
+        sub(g_self, "boom", [](const char*, const char*, void*) { *static_cast<volatile int*>(nullptr) = 1; }, nullptr);
+    }
     if (GetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", nullptr, 0)) {
         int* volatile nowhere = nullptr;
         *nowhere = 1;

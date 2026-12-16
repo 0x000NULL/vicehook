@@ -260,6 +260,10 @@ void traceEntry(NativeContext* ctx, Slot* s) {
             s->watchers--;
             vhLog("nativeWatch: the watcher at %p of %016llX faulted: dropped", reinterpret_cast<void*>(f),
                   static_cast<unsigned long long>(s->id));
+            HMODULE m = nullptr;
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               reinterpret_cast<LPCWSTR>(f), &m);
+            pluginFaultLater(m);
         }
     }
     g_inWatch--;

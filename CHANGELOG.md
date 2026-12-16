@@ -24,6 +24,10 @@
 - **For plugins: hooks and patterns.** `hookInstall` (with the bytes the plugin expects at the target) and
   `hookRemove`, removed for a plugin when it is unloaded and refused while ViceHook stands down; `patternFind` in the
   game's code and `getGameImage`.
+- **A plugin that keeps crashing is switched off.** A fault in a plugin's script, keyboard handler, event handler,
+  menu callback or native watcher stops that piece only; the third switches the plugin off (named in the log and a
+  notification, `VH_PLUGIN_SWITCHED_OFF` in `getPluginInfo`) and the others keep running. Keyboard handlers were not
+  guarded before.
 - **For plugins: guarded memory.** `memRead` and `memWrite` return FALSE instead of crashing on an address that isn't
   readable or writable memory. `memWrite` never writes code pages and refuses while ViceHook stands down.
 - **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and

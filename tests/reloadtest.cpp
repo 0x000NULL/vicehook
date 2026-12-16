@@ -218,6 +218,28 @@ int wmain(int argc, wchar_t** argv) {
         int (*volatile call)(int) = addTen;
         expect(call(2) == 12, "hooks: a reload removed the unloaded plugin's hook (the function is as it was)");
     }
+    {   // Fault isolation: the new copy's "boom" handler faults (1), two more faults switch the plugin off.
+        HMODULE now = g_plugins.empty() ? nullptr : g_plugins[0].module;
+        uint32_t err = 1;
+        char nm[64];
+        eventEmit("boom", "{}");
+        eventsTick(false);
+        getPluginInfo(0, nm, sizeof(nm), &err);
+        const bool still = err == 0 && !g_plugins[0].off && g_plugins[0].faults == 1;
+        pluginFault(now, "a test");
+        pluginFault(now, "a test");
+        int which = -1;
+        for (int i = 0; i < getPluginCount(); i++) {
+            getPluginInfo(i, nm, sizeof(nm), &err);
+            if (!strcmp(nm, "testplugin.asi")) which = i;
+        }
+        getPluginInfo(which, nm, sizeof(nm), &err);
+        expect(still && err == VH_PLUGIN_SWITCHED_OFF && g_plugins[0].off && pingPong() == 0,
+               "faults: a faulting event handler counts; the third fault switches the plugin off (getPluginInfo says so, its events go)");
+        reloadPlugins();
+        getPluginInfo(which, nm, sizeof(nm), &err);
+        expect(err == 0 && pingPong() == 1, "faults: a reload gives it a fresh start");
+    }
     expect(pageNow() != 0 && pageNow() != page1 && menuPageInfo(page1, nullptr, 0) == -1,
            "menu: after a reload the old copy's page is gone and the new copy's is there");
 

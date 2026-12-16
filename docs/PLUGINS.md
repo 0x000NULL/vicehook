@@ -97,6 +97,14 @@ or `game-preview:i/<key>` for an icon. Use the texture key from `menu/nativepict
 without `0x`. A return value of `-2` means the store is opening. Retry on a later frame. Treat `-1` as unavailable
 and cache only nonnegative ids, including zero. Ordinary file paths never return `-2`.
 
+## When a plugin crashes
+
+Since 0.12.0 a fault in a plugin's code stops only that piece: a script that faults ends, a keyboard handler, event
+handler or native watcher that faults is dropped, and a menu callback that faults takes its page away. Each is named in
+ViceHook.log. The third fault since the plugin loaded switches it off: its scripts end, and its handlers, event
+subscriptions, menu pages and hooks go. ViceHook.log and a notification name it, and `getPluginInfo` reports
+`VH_PLUGIN_SWITCHED_OFF` for it. The other plugins keep running. Reloading plugins (Insert) tries it again.
+
 ## Hot reload
 
 Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Insert is the default,
