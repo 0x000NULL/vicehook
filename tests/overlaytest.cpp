@@ -7,6 +7,8 @@
 //   overlaytest.exe <image file> <out.png>
 #include "../src/overlay.cpp"
 
+#include <thread>
+
 #include <cstdarg>
 
 void vhLog(const char* fmt, ...) {
@@ -787,6 +789,19 @@ int wmain(int argc, wchar_t** argv) {
     const bool kindsOk = newKindsCheck(d2d, dw, wic) == 0;
     const bool texturesOk = texturesCheck(d2d, dw, wic, argv[1]) == 0;
     ok = ok && kindsOk && texturesOk;
+
+    // Drawing from several threads at once (a plugin's own thread beside the script thread): every item arrives.
+    std::vector<Item> many = listOf([] {
+        std::vector<std::thread> ts;
+        for (int t = 0; t < 4; t++)
+            ts.emplace_back([] {
+                for (int i = 0; i < 2000; i++) drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFFFFFFFFu);
+            });
+        for (std::thread& t : ts) t.join();
+    });
+    const bool threads = many.size() == 8000;
+    printf("%s drawRect from four threads at once: %zu of 8000 items\n", threads ? "pass" : "FAIL", many.size());
+    ok = ok && threads;
 
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.

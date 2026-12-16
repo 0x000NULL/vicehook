@@ -21,6 +21,31 @@ uint64_t f32(float f) {
     return b;
 }
 
+// For the length of a test: this thread is the script thread, as a plugin's fiber or keyboard handler would be.
+struct OnScriptThread {
+    DWORD was = g_tickThread;
+    OnScriptThread() { g_tickThread = GetCurrentThreadId(); }
+    ~OnScriptThread() { g_tickThread = was; }
+};
+
+void fakeWatcher(uint64_t, const uint64_t* args, int argc, const uint64_t* ret);
+
+// The exports for the script thread only refuse a call from any other: they change state the tick owns.
+void offThreadTests() {
+    VhPad pad;
+    memset(&pad, 0xAB, sizeof(pad));
+    VhFlow fl{1, 1, 1, 1};
+    char out[64] = "";
+    expect(holdGameSaves(10000) == 0xFFFFFFFFu && !nativeWatch(0x1111, &fakeWatcher) && !setHookKey(VH_KEY_RELOAD, 'R') &&
+               !getPadState(&pad) && pad.buttons == 0 && pad.thumbRY == 0,
+           "off the script thread: holdGameSaves, nativeWatch, setHookKey and getPadState refuse (pad all zero)");
+    expect(!addStoryCash() && !getFlowState(&fl) && !fl.running && !setFlowRunning(TRUE) &&
+               getFlowActiveNodes(nullptr, 0) == -1 && flowRun("arm clear", out, sizeof(out)) == 0 &&
+               strstr(out, "script thread") && getVehicleParts(Entity{1, 1}, nullptr, 0) == -1 &&
+               !addVehiclePart(Entity{1, 1}, 1) && !removeVehiclePart(Entity{1, 1}, 1),
+           "off the script thread: the story, flow and vehicle part exports refuse");
+}
+
 void parserTests() {
     indexTable();
     auto look = [](const std::string& w, char t, uint64_t out[2]) {
@@ -91,6 +116,7 @@ __declspec(noinline) void fakeFill(NativeContext* c) {
 }
 
 void tracerTests() {
+    OnScriptThread here;
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     g_dir = std::wstring(tmp) + L"vh-tracetest";
@@ -190,6 +216,7 @@ __declspec(noinline) void fakeAutosave(NativeContext* c) { g_autoCalls++, g_auto
 // holdGameSaves on a stand-in for _QUEUE_SAVEGAME_OPERATION: a game call is held, ours is not, and a held save is
 // queued at the first tick the hold is off (again the tick after if the game refuses it).
 void saveHoldTests() {
+    OnScriptThread here;
     g_natives[0x25B9A814D864F969ull] = reinterpret_cast<void*>(&fakeQueueSave);
     g_natives[0xC558FB942845F764ull] = reinterpret_cast<void*>(&fakeAutosave);
     expect(holdGameSaves(0) == 0 && g_saveCalls == 0, "no hold: nothing hooked, nothing waiting");
@@ -358,6 +385,10 @@ void inputTests() {
     blockGameKey(VK_RETURN);
     inputEndFrame();
     expect(game(VK_UP), "a block on another key leaves Up to the game");
+    std::thread([] { blockGameKey(VK_UP); }).join();
+    inputEndFrame();
+    expect(!game(VK_UP), "a block asked from another thread holds for the frame");
+    inputEndFrame();
     // keyToText (the console's typing), in this machine's layout: what a letter or digit types is checked only under
     // US English (AZERTY's 7 types an e with a grave, a Cyrillic layout's A another letter).
     if (LOWORD(GetKeyboardLayout(0)) == 0x0409) {
@@ -382,9 +413,10 @@ void inputTests() {
     expect(whole, "keyToText's cut: never half a UTF-8 character");
 }
 
-// ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),
+// ViceHook.ini with [keys] console_key and reload_key by key name and [debug] perf_log,
 // read as start() reads it, from a folder of its own; then what setHookKey writes, read back.
 void hookIniTests() {
+    OnScriptThread here;
     bool names = true;
     for (int vk = 1; vk < 255; vk++)
         if (keyFromText(keyIniText(vk)) != vk) names = false, printf("  vk 0x%02X -> %s\n", vk, keyIniText(vk).c_str());
@@ -393,7 +425,7 @@ void hookIniTests() {
                keyFromText("0x2D") == VK_INSERT && keyFromText("0") == 0 && keyFromText("0x30") == '0' &&
                keyFromText("none") == 0 && keyFromText("Off") == 0 && keyFromText("") == 0 && keyFromText("banana") == -1 &&
                keyFromText("0x1FF") == -1,
-           "ViceHook.ini: key names in any case, 0xNN, none, off or 0 (no key, as in Kerosene's build); anything else is "
+           "ViceHook.ini: key names in any case, 0xNN, none, off or 0 (no key); anything else is "
            "not a key");
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -456,6 +488,25 @@ void buildTests() {
     expect(!getFlowState(&fl) && !fl.running && !fl.ticking && !fl.busy && !fl.activeNodes && !getFlowState(nullptr) &&
                getFlowActiveNodes(nullptr, 0) == -1 && !setFlowRunning(TRUE) && !setFlowRunning(FALSE),
            "an unknown build: the flow exports say they can't read it (FALSE, all zero, -1)");
+    HMODULE self = g_self;
+    g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
+    g_build = 1794606036;
+    expect(getHookFeature("getHookVersion") == 1 && getHookFeature("noSuchExport") == -1 && getHookFeature("") == -1 &&
+               getHookFeature(nullptr) == -1,
+           "getHookFeature: 1 for an export that needs nothing more, -1 for a name that is not an export");
+    expect(getHookFeature("spawnPed") == 0 && getHookFeature("addStoryCash") == 0,
+           "getHookFeature: 0 for spawning and story cash while their engine functions are not found");
+    auto set = [&](EnginePattern p, bool on) {  // patterns.cpp's results are read-only outside it
+        const_cast<PatternResult&>(pattern(p)).at = on ? reinterpret_cast<uint8_t*>(&self) : nullptr;
+    };
+    set(P_PIN, true), set(P_UNPIN, true);
+    bool spawn = getHookFeature("spawnVehicle") == 1;
+    g_build = 1;
+    for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
+    expect(spawn && getHookFeature("getFlowState") == 0,
+           "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
+    for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), false);
+    g_self = self;
     g_build = 0;
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit
@@ -572,6 +623,7 @@ int wmain(int argc, wchar_t** argv) {
     buildTests();
     hookIniTests();
     parserTests();
+    offThreadTests();
     tracerTests();
     saveHoldTests();
     inputTests();    cutoffTests();    markerThreadTests();

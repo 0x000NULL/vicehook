@@ -2,14 +2,39 @@
 
 ## Unreleased
 
+From this release on, the plugin SDK's changes come under three headings. **SDK: added** is new exports, macros and
+lists. **SDK: contract fixes** is where the header or docs said something the code didn't do. **SDK: behaviour
+changes** is where an existing export now does something different.
+
+### SDK: added
+
+- `getHookFeature(name)`: 1 when an export works in this game, 0 when this ViceHook has it but it can't work here, -1
+  when it isn't an export.
+- **The interface as a list:** `sdk/abi/exports.txt` has every export with its first release and declaration, and
+  `sdk/abi/natives.txt` every native name. `tools/abi.py check` fails CI when a line is removed or changed. A renamed
+  native keeps its old name as an alias. The conformance plugin (`ViceHookConformance.asi`, a zip of its own on the
+  release page) checks any ViceHook.dll in the game against the export list.
+- `main.h` and `types.h` compile as plain C11, for bindings in Rust, Zig or C#.
+- `VH_DEPRECATED("why")` marks a retired export. It keeps working, and the compiler warns.
+
+### SDK: contract fixes
+
+- The "Since" notes in `main.h` and docs/PLUGINS.md now match the releases: `blockGameKey`, `getNativeCount`,
+  `getLayerName`, `getLogPath` and `getPatterns` came in 0.9.0, not 0.7.0, and `addStoryCash` in 0.5.0.
+- `VhPad` (12 bytes) and `VhFlow` (16 bytes) keep their sizes for good, and the header checks that at build time.
+- Every export's thread rule is written in `main.h`, and the code now keeps it. The script thread's exports
+  (`getPadState`, `nativeWatch`, `holdGameSaves`, `setHookKey`, the story, flow and vehicle part calls) refuse a call
+  from another thread instead of racing the game's tick. The drawing calls, `blockGameInput` and `blockGameKey` are
+  safe from any thread: before, a draw from another thread could corrupt the frame's list.
+
+### Other
+
 - **Mod packages:** one zip with `vicemod.json` and up to three parts: plugins (`asi/`), a Lua mod (`scripts/<id>/`)
   and changed game data (`data/`, installed through vicerpf). `install.bat -Mod` installs it and `-RemoveMod <id>`
   removes it. `tools/vicemod.ps1` makes one. See docs/PACKAGE.md.
 - The installer uses `VICTORY_HOME` when it is set, as VIctory does.
-- **The interface as a list:** `sdk/abi/exports.txt` has every export with its first release and declaration, and
-  `tools/abi.py check` fails CI when one is removed or changed. The conformance plugin (`ViceHookConformance.asi`, a
-  zip of its own on the release page) checks any ViceHook.dll in the game against that list.
 - ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).
+- CI loads plugins built against the 0.1.0 and 0.6.0 SDKs on today's ViceHook.dll.
 
 ## 0.11.0 (2026-12-16)
 

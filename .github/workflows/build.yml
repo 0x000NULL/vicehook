@@ -51,6 +51,9 @@ jobs:
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe
+      # The reverse: plugins built against 0.1.0's and 0.6.0's SDK load on this ViceHook.dll and their calls answer.
+      - name: oldpluginhost
+        run: build\Release\oldpluginhost.exe
       # The C++ plugin template builds on its own, against its own copy of the SDK.
       - name: template builds
         working-directory: template
@@ -69,4 +72,5 @@ jobs:
       - name: abi check
         run: |
           python tools/abi.py selftest
+          python tools/gen_natives.py selftest
           python tools/abi.py check build\Release\ViceHook.dll
