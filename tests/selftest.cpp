@@ -345,6 +345,15 @@ void inputTests() {
     expect(typed(&upHeld, VK_F1) == "0:" && typed(&upHeld, VK_RETURN) == "0:" && typed(&ctrlHeld, 'C') == "0:" &&
                typed(&upHeld, VK_GAMEPAD_A) == "0:",
            "keyToText: F1, Enter, Ctrl+C and a pad button type nothing");
+    expect(typed(&upHeld, 300, 8) == "0:", "keyToText: a VK above 255 types nothing");
+    char cut[8];
+    copyUtf8(cut, 2, "\xC3\xA9");  // é: two bytes, room for one
+    bool whole = !cut[0];
+    copyUtf8(cut, 3, "\xC3\xA9");
+    whole = whole && !strcmp(cut, "\xC3\xA9");
+    copyUtf8(cut, 4, "a\xE4\xB8\xAD");  // a and a three-byte Chinese character, room for three bytes
+    whole = whole && !strcmp(cut, "a");
+    expect(whole, "keyToText's cut: never half a UTF-8 character");
 }
 
 // ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),

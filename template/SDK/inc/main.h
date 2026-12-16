@@ -55,8 +55,8 @@ VH_API void blockGameInput(uint32_t what);
 VH_API void blockGameKey(int vk);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
 // held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into OUT,
-// cut to CAP bytes; returns the whole length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C,
-// a dead key, a pad button). Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
+// cut to CAP bytes at a whole character; returns the whole length, 0 for a key that types nothing (F1, the arrows,
+// Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
 // (GetProcAddress for older ones).
 VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
