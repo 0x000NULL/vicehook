@@ -2,6 +2,8 @@ Like ViceHook? A [star on GitHub](https://github.com/0x000NULL/vicehook) helps o
 
 Project page, downloads and checksums: https://projects.ethanaldrich.net/vicehook/
 
+Help, chat and release pings: the [Discord server](https://discord.gg/JMUHz5CDF3)
+
 Check a download: `gh attestation verify <file> -R 0x000NULL/vicehook` ([GitHub CLI](https://cli.github.com/)) shows it was built by this repository's release workflow.
 
 **Also for GTA VI**, by the same author:

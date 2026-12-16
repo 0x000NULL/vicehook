@@ -71,6 +71,9 @@ name or hash. The CMake target `nativedb_page` runs it, so building needs Python
 
 ## Pull requests
 
+For anything bigger than a fix, ask in the [Discord server](https://discord.gg/JMUHz5CDF3) first. Someone may already
+be on it, or it may fit better as a plugin or a Lua mod.
+
 I use an AI coding agent for a lot of this project. Pull requests made with one are fine. Say
 so in the PR, and test it in the game first.
 
@@ -117,6 +120,7 @@ so in the PR, and test it in the game first.
 
 Use the bug report template. The ViceHook version, the layer and its version, the game build and the whole
 `ViceHook.log` answer most questions before they are asked.
+Questions that aren't bugs go in the [Discord server](https://discord.gg/JMUHz5CDF3).
 
 ## Licence
 
