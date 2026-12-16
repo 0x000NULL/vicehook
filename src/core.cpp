@@ -1138,6 +1138,7 @@ DWORD WINAPI start(void*) {
 }  // namespace
 
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
+bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 
 // ---------------------------------------------------------------------------
 // Exports

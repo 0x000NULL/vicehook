@@ -4,6 +4,8 @@
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
 
+#include <thread>
+
 namespace {
 
 int g_failed;
@@ -273,6 +275,30 @@ __declspec(noinline) void flakyNative(NativeContext* c) {
     c->ret[0] = 7;
 }
 
+void fakeBlipAdd(NativeContext* c) { c->ret[0] = 5; }
+void fakeRemoveBlip(NativeContext* c) { *reinterpret_cast<uint64_t*>(c->args[0]) = 0; }
+
+// Issue #58: the map-marker exports refuse calls off the script thread, also for an id they gave.
+void markerThreadTests() {
+    g_tickThread = GetCurrentThreadId();
+    g_current = reinterpret_cast<Script*>(1);
+    g_natives[0x09692FFDAAB262ACull] = reinterpret_cast<void*>(&fakeBlipAdd);     // BLIP_ADD_FOR_COORDS
+    g_natives[0xB8555AB50D3C3625ull] = reinterpret_cast<void*>(&fakeRemoveBlip);  // REMOVE_BLIP
+    const int id = mapMarkerAdd(Vector3{}, 0);
+    expect(id == 5, "map markers: mapMarkerAdd on the script thread");
+    bool refused = false;
+    std::thread([&] {
+        refused = !mapMarkerAdd(Vector3{}, 0) && !mapMarkerAddForEntity(Entity{1, 1}, 0) &&
+                  !mapMarkerMove(id, Vector3{}) && !mapMarkerName(id, 1) && !mapMarkerRemove(id);
+    }).join();
+    expect(refused, "map markers: 0/FALSE off the script thread, also for an id mapMarkerAdd gave");
+    expect(mapMarkerName(id, 1) && mapMarkerRemove(id), "map markers: the marker is still there on the script thread");
+    g_natives.erase(0x09692FFDAAB262ACull);
+    g_natives.erase(0xB8555AB50D3C3625ull);
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
 // Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls
 // neither count nor are cut off.
 void cutoffTests() {
@@ -539,7 +565,7 @@ int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    cutoffTests();
+    inputTests();    cutoffTests();    markerThreadTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
