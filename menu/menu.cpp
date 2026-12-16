@@ -1660,6 +1660,12 @@ void buildAbout() {
             p.items.push_back(i);
         }
     p.items.push_back(info("Like ViceMenu? Star ViceHook on GitHub"));  // not in aboutLines: not in bug reports
+    p.items.push_back(info("Help and chat: discord.gg/JMUHz5CDF3"));
+    p.items.push_back(action("Copy the Discord invite", [] {
+        if (copyText("https://discord.gg/JMUHz5CDF3")) notify("Copied the Discord invite: paste it in your browser");
+        else notify("The clipboard could not be opened");
+    }));
+    // Copy for bug report stays last: the self-test selects the last item
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
         for (auto& l : aboutLines()) text += l + "\r\n";

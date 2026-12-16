@@ -59,8 +59,8 @@ VH_API void blockGameInput(uint32_t what);
 VH_API void blockGameKey(int vk);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
 // held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into OUT,
-// cut to CAP bytes; returns the whole length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C,
-// a dead key, a pad button). Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
+// cut to CAP bytes at a whole character; returns the whole length, 0 for a key that types nothing (F1, the arrows,
+// Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
 // (GetProcAddress for older ones).
 VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
@@ -154,6 +154,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 // the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
 // that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
 // mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
+// Called off the script thread, all five do nothing and return 0/FALSE.
 // Since ViceHook 0.10.0 (GetProcAddress for older ones).
 #define VH_MARKER_WAYPOINT 0x85C4987Bu   // BLIP_STYLE_WAYPOINT: a green pin
 #define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
