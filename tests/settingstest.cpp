@@ -300,16 +300,17 @@ int main() {
 
     // #18: "Give every weapon" gives the wheel's weapons only; tools, sports items and Other are left to their groups.
     {
-        int every = 0, all = 0, melee = 0;
-        bool leftOut = true;
+        // By group, not by count: menu/weaponlist.h is regenerated for each game build.
+        int every = 0, all = 0;
+        bool rule = true;
         for (auto& g : kWeapons) {
             all += g.count;
             if (g.every) every += g.count;
-            if (!strcmp(g.title, "Melee")) melee = g.every;
-            if (!strcmp(g.title, "Tools") || !strcmp(g.title, "Sports") || !strcmp(g.title, "Other")) leftOut &= !g.every;
+            bool leftOut = !strcmp(g.title, "Tools") || !strcmp(g.title, "Sports") || !strcmp(g.title, "Other");
+            rule &= g.every != leftOut;
         }
-        check(all == 117 && every == 96, "weapons: every weapon is 96 of the 117");
-        check(leftOut && melee, "weapons: tools, sports and other are left out of every weapon, melee is not");
+        check(rule, "weapons: tools, sports and other are left out of every weapon, the weapon groups (pistols to melee) are in");
+        check(every > 0 && every < all, "weapons: every weapon is some of the weapons, not none or all");
     }
 
     // Static previews are optional. A failed lookup and a successful registration are both cached.
