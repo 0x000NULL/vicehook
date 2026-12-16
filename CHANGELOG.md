@@ -43,6 +43,9 @@
 - **Lua: editor stubs.** `tools/vh.d.lua` in the Lua template and Garage: the whole `vh` API and all 6,829 native
   names as type stubs for the Lua language server, made by `tools/luanatives.py`. luatest checks it names every
   function the host has; the template's tests check the stand-in game has each one.
+- **Lua: time and memory per mod.** ViceMenu times each mod; one over 5 ms a frame is named once in the log and a
+  notification, ViceMenu > Lua mods > Time per frame lists them, and `vh.perf()` gives a mod its own. ViceMenu.ini
+  `[lua] memory_mb` sets each mod's memory cap (64 MB by default).
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
 - ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).

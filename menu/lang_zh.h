@@ -363,6 +363,8 @@ inline const std::pair<const char*, const char*> kZh[] = {
     // 0.9.0: Lua mods
     {"Lua mods", "Lua 模组"},
     {"Reload Lua mods", "重新加载 Lua 模组"},
+    {"Time per frame", "每帧耗时"},
+    {"No Lua mod is running", "没有正在运行的 Lua 模组"},
     {"Lua mods: %d of %d running", "Lua 模组：%d / %d 个在运行"},
     {"%s: off (%s)", "%s：已关闭（%s）"},
     {"%s: running, no page", "%s：运行中，没有页面"},

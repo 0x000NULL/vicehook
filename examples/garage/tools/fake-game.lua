@@ -606,6 +606,7 @@ local function api()
     return b and b:sub(1, n) or nil
   end
   function vh.game_base() return fake.game_base end
+  function vh.perf() return fake.perf_ms or 0, fake.perf_ms or 0 end
   vh.api = 2
   function vh.has(path)
     local t = vh

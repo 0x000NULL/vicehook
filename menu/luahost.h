@@ -100,7 +100,11 @@ struct Mod {
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
-    bool trial = false;  // loading an edit while the last good version runs: a failure is not shown as "turned off"
+    bool trial = false;
+    double frameMs = 0;                     // its Lua time in the frame being counted
+    double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
+    uint64_t maxAt = 0;
+    bool slowSaid = false;                  // the over-5-ms warning, once per load  // loading an edit while the last good version runs: a failure is not shown as "turned off"
     std::wstring dir;
     lua_State* L = nullptr;
     bool on = false;
@@ -162,6 +166,10 @@ public:
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
     bool takeOpen(size_t* mod, size_t* page);
     bool takeBack() { bool b = back_; back_ = false; return b; }
+    // ViceMenu.ini [lua] memory_mb: each mod's memory cap (8 to 1024 MB; 64 by default), from the next load.
+    void setMemoryCap(size_t bytes) { memCap_ = bytes; }
+    size_t memoryCap() const { return memCap_; }
+    static constexpr double kSlowMs = 5.0;  // a mod above this per frame is named in the log and a notification
     // vh.ask_text: the menu shows its name page when this is set.
     bool takeAsk(std::string* title, std::string* start);
 
@@ -195,6 +203,7 @@ private:
     std::wstring libDir_;
     std::map<std::string, std::map<std::string, std::string>> kept_;
     uint64_t watchedAt_ = 0;
+    size_t memCap_ = 64u << 20;
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.

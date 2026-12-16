@@ -914,6 +914,37 @@ vh.notify("api " .. table.concat(names, " "))
               !stubs.empty() && count > 70 && missing.empty() && extra.empty(), "missing:" + missing + " extra:" + extra);
     }
 
+    // ---- time per mod per frame: vh.perf, and a warning once over 5 ms; the memory cap is a setting
+    std::wstring perfDir = g_root + L"\\perf";
+    CreateDirectoryW(perfDir.c_str(), nullptr);
+    put(L"perf\\slow\\main.lua", "vh.on_frame(function() local t = os.clock() while os.clock() - t < 0.007 do end end)\n"
+                                 "vh.page('Slow'):action('Perf', function() local a, m = vh.perf() vh.notify(string.format('perf %.1f %.1f', a, m)) end)\n");
+    put(L"perf\\quick\\main.lua", "vh.on_frame(function() end)\nvh.page('Quick'):action('Perf', function() local a = vh.perf() vh.notify('quick ' .. (a < 1 and 'fast' or a)) end)\n");
+    {
+        FakeGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(perfDir);
+        for (int i = 0; i < 60; i++) ph.frame();
+        int warned = 0;
+        for (auto& n : pg.notes) warned += n.find("Lua mod slow takes") != std::string::npos;
+        ph.select(ph.generation(), 0, 0, 0);
+        ph.select(ph.generation(), 1, 0, 0);
+        std::string perf;
+        for (auto& n : pg.notes)
+            if (n.rfind("perf ", 0) == 0) perf = n;
+        double avg = 0, mx = 0;
+        sscanf(perf.c_str(), "perf %lf %lf", &avg, &mx);
+        check("perf: a mod over 5 ms a frame is named once, in the log and a notification",
+              warned == 1 && pg.logged("Lua mod slow takes"), std::to_string(warned));
+        check("perf: vh.perf gives its average and most per frame", avg > 5 && mx >= avg, perf);
+        check("perf: a quick mod reads near 0 and is not named", pg.noted("quick fast") && !pg.logged("Lua mod quick takes"));
+        ph.setMemoryCap(16u << 20);
+        put(L"perf\\quick\\main.lua", "local t = {} for i = 1, 1e6 do t[i] = string.rep('x', 64) .. i end\n");
+        ph.loadAll(perfDir);
+        check("perf: the memory cap setting turns off a mod over it (16 MB here)",
+              !ph.find("quick")->on && ph.find("quick")->error.find("not enough memory") != std::string::npos, ph.find("quick")->error);
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

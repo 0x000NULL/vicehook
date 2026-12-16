@@ -1919,6 +1919,16 @@ void buildMods() {
     }
     if (mods.empty()) list.items.push_back(info("No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi"));
     list.items.push_back(action("Reload Lua mods", [] { g_luaReload = true; }));
+    list.items.push_back(action("Time per frame", [] {
+        std::string s;
+        for (auto& m : g_lua.mods())
+            if (m->on) {
+                char b[96];
+                snprintf(b, sizeof(b), "%s%s %.2f ms", s.empty() ? "" : ", ", m->name.c_str(), m->avgMs);
+                s += b;
+            }
+        notifyText(s.empty() ? tr("No Lua mod is running") : s, "Lua time per frame: " + s);
+    }));
     g_cursor.resize(g_pages.size(), 0);
 }
 
@@ -2279,6 +2289,11 @@ void applySettings(const std::string& text) {
             if (_stricmp(v->c_str(), kLangIni[i]) == 0) found = i;
         badIf(v, found >= 0);
         if (found >= 0) g_langChoice = found;
+    }
+    if (const std::string* v = ini.get("lua", "memory_mb")) {
+        long long mb = 0;
+        badIf(v, vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024);
+        if (vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024) g_lua.setMemoryCap(static_cast<size_t>(mb) << 20);
     }
     const std::string* up = ini.get("menu", "checkUpdates");
     g_updateAnswer = vm::updateAnswer(up);

@@ -227,7 +227,7 @@ Landmarks: 149 places by name. They're the start points of the story's missions,
 ### Lua mods
 
 Added in 0.9.0. It lists the mods in `scripts\` next to ViceMenu.asi, each with its pages. It also has Reload Lua
-mods. See [Lua mods in the README](../README.md#lua-mods).
+mods, and since 0.12.0 Time per frame, which shows how long each mod takes a frame. See [Lua mods in the README](../README.md#lua-mods).
 
 ## Settings (ViceMenu.ini)
 

@@ -18,7 +18,6 @@
 namespace lh {
 namespace {
 
-constexpr size_t kMaxMem = 64u << 20;       // per mod
 constexpr int64_t kBudget = 50'000'000;      // Lua instructions per call into a mod (load, a frame, a callback)
 constexpr int kHookEvery = 10'000;
 constexpr size_t kMaxPages = 100, kMaxItems = 2000;
@@ -556,7 +555,7 @@ void* alloc(void* ud, void* p, size_t old, size_t now) {
         m.mem -= old;
         return nullptr;
     }
-    if (now > old && m.mem + (now - old) > kMaxMem) return nullptr;  // Lua's "not enough memory" error
+    if (now > old && m.mem + (now - old) > m.host->memoryCap()) return nullptr;  // Lua's "not enough memory" error
     void* q = realloc(p, now);
     if (q) m.mem = m.mem - old + now;
     return q;
@@ -1234,6 +1233,12 @@ int vhMemRead(lua_State* L) {
     lua_pushlstring(L, bytes.data(), bytes.size());
     return 1;
 }
+int vhPerf(lua_State* L) {  // this mod's Lua time per frame: the average and the most in the last 2 s, in ms
+    Mod& m = modOf(L);
+    lua_pushnumber(L, m.avgMs);
+    lua_pushnumber(L, m.maxMs);
+    return 2;
+}
 int vhGameBase(lua_State* L) { return lua_pushinteger(L, static_cast<lua_Integer>(gameOf(L).gameBase())), 1; }
 
 // ---- require, vh.exports and vh.import ----------------------------------------------------------------------
@@ -1487,6 +1492,7 @@ void openApi(lua_State* L, Mod& m) {
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"give_weapon", vhGiveWeapon}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
+        {"perf", vhPerf},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -1650,13 +1656,22 @@ bool Host::load(Mod& m) {
     return run(m, 0);
 }
 
+double nowMs() {
+    static LARGE_INTEGER freq = [] { LARGE_INTEGER f; QueryPerformanceFrequency(&f); return f; }();
+    LARGE_INTEGER c;
+    QueryPerformanceCounter(&c);
+    return static_cast<double>(c.QuadPart) * 1000.0 / static_cast<double>(freq.QuadPart);
+}
+
 bool Host::run(Mod& m, int nargs) {
     lua_State* L = m.L;
     int fn = lua_gettop(L) - nargs;
     lua_pushcfunction(L, traceback);
     lua_insert(L, fn);
     m.budget = kBudget;
+    const double t0 = nowMs();
     int st = lua_pcall(L, nargs, 0, fn);
+    m.frameMs += nowMs() - t0;
     if (st != LUA_OK) {
         std::string why = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";
         lua_pop(L, 1);
@@ -1703,7 +1718,9 @@ void Host::start(Mod& m, int fn) {
 void Host::resume(Mod& m, lua_State* co, int ref) {
     m.budget = kBudget;
     int results = 0;
+    const double t0 = nowMs();
     const int st = lua_resume(co, m.L, 0, &results);
+    m.frameMs += nowMs() - t0;
     if (st == LUA_YIELD) {
         // Only vh.wait yields to the host: a mod's own coroutine.yield here is the same as vh.wait(0).
         const lua_Integer ms = results ? lua_tointeger(co, -1) : 0;
@@ -1840,6 +1857,21 @@ void Host::frame() {
         }
     }
     memset(pressed_, 0, sizeof(pressed_));  // vh.key_pressed: since the frame before
+    const uint64_t later = game_.ticks();
+    for (auto& mp : mods_) {  // each mod's time this frame: menu items and hotkeys since the last frame count too
+        Mod& m = *mp;
+        m.avgMs += (m.frameMs - m.avgMs) / 30;
+        if (m.frameMs >= m.maxMs || later - m.maxAt > 2000) m.maxMs = m.frameMs, m.maxAt = later;
+        m.frameMs = 0;
+        if (m.on && !m.slowSaid && m.avgMs > kSlowMs) {
+            m.slowSaid = true;
+            char line[160];
+            snprintf(line, sizeof(line), "Lua mod %s takes %.1f ms a frame (over %.0f ms): the game may stutter",
+                     m.name.c_str(), m.avgMs, kSlowMs);
+            game_.log(line);
+            game_.notify(line);
+        }
+    }
 }
 
 bool Host::bound(int vk) const {

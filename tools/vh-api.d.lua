@@ -172,6 +172,8 @@ function vh.give_weapon(ped, weapon) end
 function vh.mem_read(address, size) end
 ---@return integer
 function vh.game_base() end
+---@return number avg, number most
+function vh.perf() end
 function vh.draw.rect(x, y, w, h, color) end
 function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end

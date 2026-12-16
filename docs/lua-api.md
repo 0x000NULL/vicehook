@@ -29,7 +29,12 @@ The limits:
 
 - Each call into a mod can run 50 million Lua instructions. Past that it's stopped as an endless loop, and the mod is
   turned off.
-- A mod can use 64 MB of memory.
+- A mod can use 64 MB of memory. `memory_mb = 128` under `[lua]` in ViceMenu.ini changes that for every mod (8 to
+  1024), from the next load.
+- Since 0.12.0 ViceMenu times each mod. One that takes more than 5 ms a frame, on average, is named once in
+  ViceHook.log and in a notification. ViceMenu > Lua mods > Time per frame shows each mod's time.
+  `vh.perf() -> avg, most` gives a mod its own: the average in ms per frame over about a second, and the most in one
+  frame in the last 2 seconds.
 - A mod can have 100 pages, and a page can have 2,000 items.
 
 ## The sandbox
