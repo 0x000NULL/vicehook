@@ -19,6 +19,10 @@ Only download it from this repo's [Releases](https://github.com/0x000NULL/viceho
 it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
+Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does, and it isn't
+code-signed yet. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
+what to do after that.
+
 ## Install
 
 1. Run the game under your layer once, then close it.

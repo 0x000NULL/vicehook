@@ -137,6 +137,17 @@ gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
 
 即可确认该文件由本仓库的发布工作流构建。单独的 `ViceHook.dll` 和 `ViceMenu.asi`（例如其他模组附带的）也可以这样校验。
 
+### 杀毒软件报警怎么办
+
+ViceHook 做的一些事情恶意软件也会做，所以即使是真正的文件，杀毒软件也可能报警：它会修改正在运行的游戏的代码（挂钩游戏的一些函数，
+以及按键和手柄的读取 `GetAsyncKeyState`、XInput），会把 mods 文件夹里的每个 `.asi` 加载进游戏，文件还没有代码签名，
+`install.bat` 用 `-ExecutionPolicy Bypass` 启动 PowerShell（否则 Windows 会阻止未签名的脚本）。
+
+1. 先按上面的方法校验文件。SHA-256 或证明对不上，就删掉它：那不是我发布的文件。
+2. 对得上，就是误报。只为这个文件或 mods 文件夹添加排除项，不要排除整个磁盘，也不要关闭杀毒软件。
+3. 请向杀毒软件报告误报。Microsoft Defender 的地址是 <https://www.microsoft.com/wdsi/filesubmission>。然后在这里开一个
+   issue，写上检测名称，方便其他人查到。
+
 ## ViceMenu
 
 | 键盘 | 没有小键盘时（自 0.7.0 起） | Xbox 手柄 | |
