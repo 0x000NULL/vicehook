@@ -1200,15 +1200,18 @@ std::string en(const char* fmt, ...) {
     va_end(a);
     return b;
 }
-bool hotkeyable(const Item& it) { return !it.id.empty() && it.page < 0 && (it.flag || it.action); }
+// Any row that does something: a toggle, an action, a choice (the next option), a stepper (one step) or a page link
+// (opens the menu there). A spawn model has a spawn action.
+bool hotkeyable(const Item& it) { return !it.id.empty() && (it.flag || it.action || it.value || it.onStep || it.page >= 0); }
 bool favouritable(const Item& it) { return !it.model && !it.id.empty() && it.page < 0 && (it.flag || it.action || it.value); }
 Item choice(const std::string& l, int* v, std::vector<std::string> o, std::function<void(int)> f = nullptr) {
-    Item i; i.label = tr(l.c_str()); i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = l; i.value = v; i.options = std::move(o); i.onChoice = std::move(f); return i;
 }
 Item stepper(const std::string& l, std::function<void(int)> f) {
-    Item i; i.label = tr(l.c_str()); i.onStep = std::move(f); return i;
+    Item i; i.label = tr(l.c_str()); i.id = l; i.onStep = std::move(f); return i;
 }
-Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.page = page; return i; }
+// A link's id says it is a page: "Weather (page)", apart from the Weather choice.
+Item link(const std::string& l, int page) { Item i; i.label = tr(l.c_str()); i.id = l + " (page)"; i.page = page; return i; }
 Item info(const std::string& l) { Item i; i.label = tr(l.c_str()); return i; }  // a line to read: select does nothing
 Item spawnItem(const SpawnModel* m, int kind) {
     Item i; i.label = i.id = m->name; i.model = m->key;
@@ -1672,7 +1675,8 @@ void buildKeys() {
         g_dirtyPages = true;
     }));
     p.items.push_back(link("Hotkeys", HOTKEYS_P));
-    p.items.push_back(info(trf("On a toggle or action, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
+    p.items.push_back(info(trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
+    p.items.push_back(info("Hold Ctrl, Shift or Alt with the key, or two pad buttons"));
     p.items.push_back(info("The pad's buttons are fixed"));
     for (auto& it : p.items) it.id.clear();
 }
@@ -1681,17 +1685,27 @@ void buildHotkeys() {
     Page& p = g_pages[HOTKEYS_P];
     p.title = tr("Hotkeys");
     p.items.clear();
-    for (auto& h : g_bind.hot) {
-        int vk = h.vk;
-        std::string id = h.id;
+    static std::vector<int> when;  // the Works choices' values: kept here, as a choice points at its value
+    when.assign(g_bind.hot.size(), 0);
+    for (size_t i = 0; i < g_bind.hot.size(); i++) {
+        const vm::Hotkey& h = g_bind.hot[i];
+        const std::string keys = vm::chordName(h, true), id = h.id;
         Item* target = findItem(id);
-        p.items.push_back(action(vkLabel(vk) + ": " + (target ? target->label : id), [vk, id] {
+        p.items.push_back(action(keys + ": " + (target ? target->label : id), [keys, id] {
             g_bind.setHotkey(id, 0, nullptr);
-            notifyf("Hotkey %s removed", vkLabel(vk).c_str());
+            notifyf("Hotkey %s removed", keys.c_str());
             g_dirtyPages = true;
         }));
+        when[i] = h.when;
+        std::vector<std::string> opts;
+        for (const char* w : vm::kWhen) opts.push_back(tr(w));
+        p.items.push_back(choice("Works", &when[i], opts, [id](int w) {
+            std::string why;
+            if (!g_bind.setWhen(id, w, &why)) notifyf("%s: %s", tr(vm::kWhen[w]), why.c_str());
+            g_dirtyPages = true;  // back to what it is when refused
+        }));
     }
-    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on a toggle or action, %s sets one", keysText(K_HOTKEY).c_str())));
+    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on any option, %s sets one", keysText(K_HOTKEY).c_str())));
     else p.items.push_back(info("Select one to remove it"));
     for (auto& it : p.items) it.id.clear();
 }
@@ -2688,7 +2702,9 @@ void useItem(Item& it) {
     } else if (it.value && it.onChoice) it.onChoice(*it.value);
 }
 volatile LONG g_held[K_COUNT];
-std::vector<int> g_hotPressed;  // hotkeys pressed while the menu was closed: run at the next input pass
+std::vector<vm::Hotkey> g_hotPressed;  // keys pressed while the menu was closed (vk, mods, pad): run at the next input pass
+int g_mods;     // Ctrl, Shift and Alt held (vm::CH_)
+int g_padHeld;  // pad buttons held (vm::padBit)
 std::set<int> g_menuDown;       // keys the menu kept from the game, still down: kept until let go, menu closed or not
 bool g_numLock = true;          // read at start, then followed from the keys seen (Num 5 with NumLock off is VK_CLEAR)
 bool g_asked;                   // the update question was put this run
@@ -2720,20 +2736,29 @@ void noteNumLock(DWORD vk) {
 
 // A key down while a menu key or hotkey is being set.
 void captureKey(DWORD vk) {
-    if (vk == VK_ESCAPE || vk == VK_GAMEPAD_B) {
+    // A hotkey takes a pad combo: two or more buttons held (B alone cancels, as Esc).
+    const bool combo = !g_capture.id.empty() && vm::bitCount(g_padHeld) >= 2 && vm::padBit(static_cast<int>(vk));
+    if (vk == VK_ESCAPE || (vk == VK_GAMEPAD_B && g_padHeld == vm::padBit(VK_GAMEPAD_B))) {
         g_capture.active = false;
         return notify("Not changed");
     }
-    if (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT)) return;  // mouse, pad
-    int set = vk == VK_DELETE ? 0 : static_cast<int>(vk);  // Delete clears a second key or removes a hotkey
+    if (!combo && (vk <= VK_XBUTTON2 || (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT))) return;  // mouse, pad
+    switch (vk) {  // Ctrl, Shift and Alt: held for the key that comes next
+        case VK_SHIFT: case VK_CONTROL: case VK_MENU: case VK_LSHIFT: case VK_RSHIFT: case VK_LCONTROL: case VK_RCONTROL:
+        case VK_LMENU: case VK_RMENU:
+            return;
+    }
+    int set = combo || vk == VK_DELETE ? 0 : static_cast<int>(vk);  // Delete clears a second key or removes a hotkey
+    const int mods = g_capture.id.empty() || combo ? 0 : g_mods, pad = combo ? g_padHeld : 0;
+    const vm::Hotkey keys{set, "", mods, pad};
     std::string why;
     bool ok = g_capture.id.empty() ? g_bind.setMenuKey(g_capture.k, g_capture.slot, set, &why)
-                                   : g_bind.setHotkey(g_capture.id, set, &why);
-    if (!ok) return notifyf("%s: %s; press another key (Esc cancels)", vkLabel(static_cast<int>(vk)).c_str(), why.c_str());
+                                   : g_bind.setHotkey(g_capture.id, set, &why, mods, pad);
+    if (!ok) return notifyf("%s: %s; press another key (Esc cancels)", vm::chordName(keys, true).c_str(), why.c_str());
     g_capture.active = false;
     g_dirtyPages = true;
     if (g_capture.id.empty()) notifyf("%s: %s", g_capture.label.c_str(), keyName(set).c_str());
-    else if (set) notifyf("Hotkey %s: %s", vkLabel(set).c_str(), g_capture.label.c_str());
+    else if (set || pad) notifyf("Hotkey %s: %s", vm::chordName(keys, true).c_str(), g_capture.label.c_str());
     else notifyf("%s: hotkey removed", g_capture.label.c_str());
 }
 
@@ -2743,6 +2768,12 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = !isUpNow;
     int v = static_cast<int>(vk);
+    const int mod = vk == VK_CONTROL || vk == VK_LCONTROL || vk == VK_RCONTROL ? vm::CH_CTRL
+                    : vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT    ? vm::CH_SHIFT
+                    : vk == VK_MENU || vk == VK_LMENU || vk == VK_RMENU       ? vm::CH_ALT
+                                                                              : 0;
+    g_mods = isUpNow ? g_mods & ~mod : g_mods | mod;
+    g_padHeld = isUpNow ? g_padHeld & ~vm::padBit(v) : g_padHeld | vm::padBit(v);
     if (isUpNow) {
         g_menuDown.erase(v);
         if (Key k = g_bind.menuKey(v) ? g_bind.menuKey(v) : padKey(vk)) g_held[k] = 0;
@@ -2774,10 +2805,12 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
             return;
         }
     }
-    Route r = route(g_bind, v, g_open);
+    if (!g_open && vm::padBit(v) && vm::bitCount(g_padHeld) >= 2 && g_bind.hotkey(0, 0, g_padHeld))  // a pad combo
+        return g_hotPressed.push_back({0, "", 0, g_padHeld});
+    Route r = route(g_bind, v, g_open, g_mods);
     if (r.keepFromGame) g_menuDown.insert(v);
-    if (r.hot) return g_hotPressed.push_back(v);
-    if (!g_open && r.menuKey == K_NONE && g_lua.bound(v)) return g_hotPressed.push_back(v);  // a Lua mod's key
+    if (r.hot) return g_hotPressed.push_back({v, "", g_mods});
+    if (!g_open && r.menuKey == K_NONE && g_lua.bound(v)) return g_hotPressed.push_back({v, ""});  // a Lua mod's key
     Key k = r.menuKey ? r.menuKey : padKey(vk);
     if (k == K_RIGHT && vk == VK_GAMEPAD_DPAD_RIGHT && g_rbHeld) k = K_OPEN;  // RB + d-pad right
     if (k == K_NONE) return;
@@ -2785,14 +2818,28 @@ void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     InterlockedIncrement(&g_pressed[k]);
 }
 
-void runHotkey(int vk) {
-    const Hotkey* h = g_bind.hotkey(vk);
-    if (!h) {
-        g_lua.hotkey(vk);
+void stepItem(Item& it, int dir);
+// Keys pressed with the menu closed: the hotkey on them that works now (on foot or in a vehicle), else a Lua mod's.
+void runHotkey(const vm::Hotkey& keys) {
+    if (!g_bind.match(keys.vk, keys.mods, keys.pad, -1)) {
+        if (!keys.pad) g_lua.hotkey(keys.vk);
         return;
     }
+    const Ped me = PLAYER::PLAYER_PED_ID();
+    const Hotkey* h = g_bind.match(keys.vk, keys.mods, keys.pad, PED::IS_PED_IN_ANY_VEHICLE(me, FALSE, FALSE, FALSE) ? 2 : 1);
+    if (!h) return;  // it works only in a vehicle, or only on foot
     Item* it = findItem(h->id);
-    if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vkLabel(vk).c_str(), h->id.c_str());
+    if (!it) return notifyf("Hotkey %s: no menu item \"%s\"", vm::chordName(*h, true).c_str(), h->id.c_str());
+    if (it->page >= 0) {  // a page: the menu opens on it
+        g_open = true;
+        g_stack = {0, it->page};
+        return;
+    }
+    if (it->value || it->onStep) {  // a choice: its next option; a stepper: one step
+        stepItem(*it, 1);
+        if (it->value) notifyText(it->label + ": " + it->options[*it->value], h->id + ": " + std::to_string(*it->value));
+        return;
+    }
     if (!it->flag) return it->action();
     *it->flag = !*it->flag;
     if (it->onToggle) it->onToggle(*it->flag);
@@ -2880,10 +2927,10 @@ void mouseMenu();  // below, with the menu's layout
 
 void handleInput() {
     refreshPages();
-    std::vector<int> hot;
+    std::vector<vm::Hotkey> hot;
     hot.swap(g_hotPressed);
     if (!g_open)
-        for (int vk : hot) runHotkey(vk);
+        for (const vm::Hotkey& keys : hot) runHotkey(keys);
     if (take(K_OPEN)) {
         g_open = !g_open;
         if (!g_open) saveSettings(true);
@@ -3086,9 +3133,14 @@ const char* padButton(char b) {
 }
 
 // The highlighted row's help (help.h, by its English name), else a line for its kind; null for a line to read.
+// help.h names a row by its English label: a link's id without " (page)".
+std::string helpKey(const Item& it) {
+    const size_t n = it.id.size();
+    return it.page >= 0 && n > 7 && it.id.compare(n - 7, 7, " (page)") == 0 ? it.id.substr(0, n - 7) : it.id;
+}
 std::string helpOf(const Item& it) {
     static const std::map<std::string, const char*> table(std::begin(kHelp), std::end(kHelp));
-    auto f = it.id.empty() ? table.end() : table.find(it.id);
+    auto f = it.id.empty() ? table.end() : table.find(helpKey(it));
     if (f != table.end() && *f->second) return tr(f->second);
     if (it.model) return trf("Enter spawns it. Num * or %s adds it to Favourites.", padButton('Y'));
     if (it.page >= 0) return tr("Enter opens this page.");
@@ -3099,7 +3151,7 @@ std::string helpOf(const Item& it) {
 }
 int markOf(const Item& it) {
     static const std::map<std::string, int> table(std::begin(kMarks), std::end(kMarks));
-    auto f = it.id.empty() ? table.end() : table.find(it.id);
+    auto f = it.id.empty() ? table.end() : table.find(helpKey(it));
     return f == table.end() ? 0 : f->second;
 }
 // TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
@@ -3154,7 +3206,7 @@ void draw() {
         else if (it.onStep) r.right = "< >";
         else if (it.model && isFav(it.model)) r.right = "*", r.on = true;
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
-            r.right = "[" + vkLabel(hk->vk) + "]" + (r.right.empty() ? "" : "  " + r.right);
+            r.right = "[" + vm::chordName(*hk, true) + "]" + (r.right.empty() ? "" : "  " + r.right);
         if (const int mark = markOf(it)) r.badge = mark == kMarkNew ? tr("NEW") : tr("EXPERIMENTAL");
         view.rows.push_back(std::move(r));
     }
@@ -4204,6 +4256,20 @@ void selftest() {
         snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
         check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
     }
+    {   // M6: every help text in help.h reaches a row of a built page (by the row's English name)
+        std::set<std::string> ids;
+        for (const Page& pg : g_pages)
+            for (const Item& it : pg.items)
+                if (!it.id.empty()) ids.insert(helpKey(it));
+        int reached = 0;
+        std::string missing;
+        for (auto& h : kHelp) {
+            if (ids.count(h.first)) reached++;
+            else if (missing.size() < 160) missing += std::string(missing.empty() ? "" : ", ") + h.first;
+        }
+        snprintf(d, sizeof(d), "%d of %zu reach a row; not found: %s", reached, std::size(kHelp), missing.empty() ? "none" : missing.c_str());
+        check("help: every help text reaches its row", reached == static_cast<int>(std::size(kHelp)), d);
+    }
     {   // M4: a theme file changes the look while the game runs, and the look comes back without it
         const std::wstring tp = besideMe(L"ViceMenu.theme");
         if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
@@ -4400,7 +4466,7 @@ void selftest() {
         g_capture.active = false;
         g_open = false;
         S.god = false;
-        g_hotPressed.push_back(VK_F13);
+        g_hotPressed.push_back({VK_F13, ""});
         handleInput();
         saveSettings(true);
         disk = iniOnDisk();
@@ -4408,6 +4474,32 @@ void selftest() {
                  disk.find("F13=God mode\n") != std::string::npos ? "has" : "lacks");
         check("hotkey: F13 turns God mode on with the menu closed, saved, a taken key refused",
               S.god && refused && disk.find("F13=God mode\n") != std::string::npos, d);
+        {   // M7: Ctrl+F14 through the key handler, set to work where the player isn't, then where they are; LB+X
+            auto press = [](std::initializer_list<DWORD> keys) {
+                for (DWORD k : keys) onKey(k, 1, 0, FALSE, FALSE, FALSE, FALSE);
+                for (DWORD k : keys) onKey(k, 1, 0, FALSE, FALSE, TRUE, TRUE);
+                handleInput();
+            };
+            const int now = PED::IS_PED_IN_ANY_VEHICLE(PLAYER::PLAYER_PED_ID(), FALSE, FALSE, FALSE) ? 2 : 1;
+            std::string why;
+            S.god = false;
+            const bool set = g_bind.setHotkey("God mode", VK_F14, &why, CH_CTRL, 0, 3 - now);
+            press({VK_CONTROL, VK_F14});
+            const bool elsewhere = !S.god;
+            g_bind.setWhen("God mode", now, &why);
+            press({VK_CONTROL, VK_F14});
+            const bool here = S.god;
+            press({VK_F14});  // F14 without Ctrl: not this hotkey
+            const bool plain = S.god;
+            g_bind.setHotkey("God mode", 0, &why, 0, padBit(VK_GAMEPAD_LEFT_SHOULDER) | padBit(VK_GAMEPAD_X));
+            press({VK_GAMEPAD_LEFT_SHOULDER, VK_GAMEPAD_X});
+            const bool pad = !S.god;
+            snprintf(d, sizeof(d), "set %d; %s: not run where it doesn't work %d, run where it does %d, F14 alone left it %d; LB+X %d",
+                     set, now == 2 ? "in a vehicle" : "on foot", elsewhere, here, plain, pad);
+            check("bindings: Ctrl+F14 runs only where it is set to work; a pad combo runs too", set && elsewhere && here && plain && pad, d);
+            S.god = true;  // as the F13 step left it
+            g_bind.setHotkey("God mode", VK_F13, &why);
+        }
         // The update question: shown at the first open when unanswered, answered No, then not shown again.
         g_updateAnswer = -1;
         g_asked = false;

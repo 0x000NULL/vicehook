@@ -258,8 +258,6 @@ none	无
 Select one, then press the new key	选择一项，然后按新键
 Put the menu keys back to the defaults	将菜单按键恢复为默认
 Menu keys back to the defaults	菜单按键已恢复为默认
-On a toggle or action, %s sets its hotkey	在开关或操作上按 %s 可设置其快捷键
-No hotkeys yet: on a toggle or action, %s sets one	尚无快捷键：在开关或操作上按 %s 可设置
 Select one to remove it	选择一项以移除
 The pad's buttons are fixed	手柄按键不可更改
 Press a key for: %s	请按一个键：%s
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	菜单
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	你不会被撞下或甩出载具。保存在 ViceMenu.ini 中。
 You take no damage until you turn it off. Saved in ViceMenu.ini.	在你关闭之前不会受到伤害。保存在 ViceMenu.ini 中。
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	弹夹永远不会打空，不用换弹。保存在 ViceMenu.ini 中。
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	按住 Ctrl、Shift 或 Alt 加按键，或按两个手柄按键
+No hotkeys yet: on any option, %s sets one	还没有快捷键：在任意选项上按 %s 设置
+On any option, %s sets its hotkey	在任意选项上按 %s 设置快捷键
+Works	生效范围
+anywhere	任何时候
+in a vehicle	在载具中
+on foot	步行时

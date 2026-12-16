@@ -34,6 +34,7 @@ wl = open('menu/weaponlist.h', encoding='utf-8').read()
 want |= set(re.findall(r'\{%s, kW\d+' % lit, re.search(r'kWeapons\[\] = \{(.*?)\};', wl).group(1)))
 st = open('menu/settings.h', encoding='utf-8').read()  # the Keys page's names of the menu keys
 want |= set(re.findall(lit, re.search(r'kKeyTitle\[K_COUNT\] = \{(.*?)\};', st, re.S).group(1)))
+want |= set(re.findall(lit, re.search(r'kWhen\[3\] = \{(.*?)\};', st, re.S).group(1)))
 theme = open('menu/theme.h', encoding='utf-8').read()  # Misc's accent presets and layouts, by name
 want |= set(re.findall(r'\{%s, 0x' % lit, re.search(r'kPresets\[\] = \{(.*?)\};', theme, re.S).group(1)))
 want |= set(re.findall(r'\{%s, \d' % lit, re.search(r'kLayouts\[\] = \{(.*?)\};', theme, re.S).group(1)))

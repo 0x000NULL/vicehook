@@ -17,6 +17,9 @@
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **ViceMenu: key bindings.** Any option can have a hotkey now, choices and pages too. Hold Ctrl, Shift or Alt for a
+  key combination, or two pad buttons for a pad combo. Keys → Hotkeys sets where each one works: anywhere, on foot or
+  in a vehicle. Old `[hotkeys]` lines read as before.
 - **ViceMenu: help on every line.** The selected option says what it does in a line or two under the menu, in your
   language. New options carry a NEW badge, risky ones EXPERIMENTAL. The key hints show PlayStation buttons when a
   PlayStation pad was used last. For plugins: `getPadKind`.

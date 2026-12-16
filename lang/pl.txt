@@ -171,7 +171,6 @@ No	Nie
 No Lua mod is running	Żaden mod Lua nie działa
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Brak modów Lua: każdy trafia do scripts\<nazwa>\main.lua obok ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Brak ulubionych: Num * lub Y na opcji albo pozycji listy dodaje jedną
-No hotkeys yet: on a toggle or action, %s sets one	Brak skrótów: na przełączniku lub akcji %s ustawia skrót
 No named mission is on offer	Brak dostępnych misji z nazwą
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Żaden plugin nie dodał strony (menuPageAdd w docs/PLUGINS.md)
 No props to save: spawn some first	Brak obiektów do zapisu: najpierw jakieś stwórz
@@ -197,7 +196,6 @@ Nothing spawned yet	Jeszcze nic nie stworzono
 NumLock is off: the Num keys act as arrows	NumLock wyłączony: klawisze Num działają jak strzałki
 OFF	WYŁ.
 ON	WŁ.
-On a toggle or action, %s sets its hotkey	Na przełączniku lub akcji %s ustawia skrót
 One-shot kills (aimed target)	Zabójstwo jednym strzałem (namierzony cel)
 Open / close	Otwórz / zamknij
 Open all doors	Otwórz wszystkie drzwi
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Gdzie 
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Nie można cię zrzucić ani wyrzucić z pojazdu. Zapisywane w ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	Nie dostajesz obrażeń, aż to wyłączysz. Zapisywane w ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Magazynek ci się nie kończy, więc nie przeładowujesz. Zapisywane w ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Przytrzymaj Ctrl, Shift lub Alt z klawiszem albo dwa przyciski pada
+No hotkeys yet: on any option, %s sets one	Brak skrótów: przy dowolnej opcji %s ustawia skrót
+On any option, %s sets its hotkey	Przy dowolnej opcji %s ustawia jej skrót
+Works	Działa
+anywhere	wszędzie
+in a vehicle	w pojeździe
+on foot	pieszo

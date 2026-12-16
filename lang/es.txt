@@ -171,7 +171,6 @@ No	No
 No Lua mod is running	Ningún mod de Lua en marcha
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Sin mods de Lua: cada uno va en scripts\<nombre>\main.lua junto a ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Aún sin favoritos: Num * o Y en una opción o en la lista de spawn añade uno
-No hotkeys yet: on a toggle or action, %s sets one	Aún sin atajos: en un interruptor o acción, %s asigna uno
 No named mission is on offer	No hay ninguna misión con nombre disponible
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Ningún plugin ha añadido una página (menuPageAdd en docs/PLUGINS.md)
 No props to save: spawn some first	No hay props que guardar: crea algunos primero
@@ -197,7 +196,6 @@ Nothing spawned yet	Aún no has creado nada
 NumLock is off: the Num keys act as arrows	NumLock está apagado: las teclas Num actúan como flechas
 OFF	OFF
 ON	ON
-On a toggle or action, %s sets its hotkey	En un interruptor o acción, %s asigna su atajo
 One-shot kills (aimed target)	Muertes de un golpe (objetivo apuntado)
 Open / close	Abrir / cerrar
 Open all doors	Abrir todas las puertas
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Dónde
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	No te pueden tirar ni sacar de un vehículo. Se guarda en ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	No recibes daño hasta que lo desactives. Se guarda en ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Tu cargador nunca se vacía, así que no recargas. Se guarda en ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Mantén Ctrl, Shift o Alt con la tecla, o dos botones del mando
+No hotkeys yet: on any option, %s sets one	Aún no hay atajos: en cualquier opción, %s asigna uno
+On any option, %s sets its hotkey	En cualquier opción, %s asigna su atajo
+Works	Funciona
+anywhere	en cualquier sitio
+in a vehicle	en un vehículo
+on foot	a pie

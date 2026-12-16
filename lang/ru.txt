@@ -171,7 +171,6 @@ No	Нет
 No Lua mod is running	Моды Lua не запущены
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Нет модов Lua: каждый в scripts\<имя>\main.lua рядом с ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Избранного нет: Num * или Y на пункте или записи списка добавит
-No hotkeys yet: on a toggle or action, %s sets one	Горячих клавиш нет: на переключателе или действии %s задаёт её
 No named mission is on offer	Именных миссий нет
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Ни один плагин не добавил страницу (menuPageAdd в docs/PLUGINS.md)
 No props to save: spawn some first	Нет объектов для сохранения: сначала создай
@@ -197,7 +196,6 @@ Nothing spawned yet	Ничего не создано
 NumLock is off: the Num keys act as arrows	NumLock выключен: клавиши Num работают как стрелки
 OFF	ВЫКЛ
 ON	ВКЛ
-On a toggle or action, %s sets its hotkey	На переключателе или действии %s задаёт горячую клавишу
 One-shot kills (aimed target)	Убийство с одного выстрела (цель в прицеле)
 Open / close	Открыть / закрыть
 Open all doors	Открыть все двери
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Где
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Тебя не выбросит из машины и не собьёт с неё. Сохраняется в ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	Ты не получаешь урона, пока не выключишь. Сохраняется в ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Обойма не кончается, так что перезаряжаться не нужно. Сохраняется в ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Удерживай Ctrl, Shift или Alt вместе с клавишей, либо две кнопки геймпада
+No hotkeys yet: on any option, %s sets one	Горячих клавиш пока нет: на любом пункте %s задаёт её
+On any option, %s sets its hotkey	На любом пункте %s задаёт горячую клавишу
+Works	Работает
+anywhere	везде
+in a vehicle	в машине
+on foot	пешком

@@ -171,7 +171,6 @@ No	Nein
 No Lua mod is running	Kein Lua-Mod läuft
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Keine Lua-Mods: jeder kommt in scripts\<Name>\main.lua neben ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Noch keine Favoriten: Num * oder Y bei einer Option oder einem Spawn-Eintrag fügt einen hinzu
-No hotkeys yet: on a toggle or action, %s sets one	Noch keine Hotkeys: bei einem Schalter oder einer Aktion setzt %s einen
 No named mission is on offer	Keine benannte Mission verfügbar
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Kein Plugin hat eine Seite hinzugefügt (menuPageAdd in docs/PLUGINS.md)
 No props to save: spawn some first	Keine Props zum Speichern: erst welche spawnen
@@ -197,7 +196,6 @@ Nothing spawned yet	Noch nichts gespawnt
 NumLock is off: the Num keys act as arrows	NumLock ist aus: die Num-Tasten wirken als Pfeile
 OFF	AUS
 ON	AN
-On a toggle or action, %s sets its hotkey	Bei einem Schalter oder einer Aktion setzt %s den Hotkey
 One-shot kills (aimed target)	Sofort-Kills (anvisiertes Ziel)
 Open / close	Öffnen / schließen
 Open all doors	Alle Türen öffnen
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Wo das
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Du kannst nicht von einem Fahrzeug geworfen oder abgeworfen werden. Wird in ViceMenu.ini gespeichert.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	Du nimmst keinen Schaden, bis du es ausschaltest. Wird in ViceMenu.ini gespeichert.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Dein Magazin wird nie leer, also lädst du nie nach. Wird in ViceMenu.ini gespeichert.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Halte Ctrl, Shift oder Alt zur Taste gedrückt, oder zwei Pad-Tasten
+No hotkeys yet: on any option, %s sets one	Noch keine Hotkeys: Bei jeder Option setzt %s einen
+On any option, %s sets its hotkey	Bei jeder Option setzt %s ihren Hotkey
+Works	Gilt
+anywhere	überall
+in a vehicle	im Fahrzeug
+on foot	zu Fuß

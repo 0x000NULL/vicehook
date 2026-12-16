@@ -171,7 +171,6 @@ No	لا
 No Lua mod is running	لا توجد حزمة Lua تعمل
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	لا توجد حزم Lua: كل واحدة في scripts\<الاسم>\main.lua بجانب ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	لا مفضلة بعد: Num * أو Y على خيار أو عنصر في قائمة الإنشاء يضيف واحدًا
-No hotkeys yet: on a toggle or action, %s sets one	لا مفاتيح اختصار بعد: على مفتاح تبديل أو إجراء، %s يعيّن واحدًا
 No named mission is on offer	لا توجد مهمة مسمّاة متاحة
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	لم تضف أي إضافة صفحة (menuPageAdd في docs/PLUGINS.md)
 No props to save: spawn some first	لا عناصر للحفظ: أنشئ بعضها أولًا
@@ -197,7 +196,6 @@ Nothing spawned yet	لم يُنشأ شيء بعد
 NumLock is off: the Num keys act as arrows	NumLock متوقف: مفاتيح Num تعمل كأسهم
 OFF	إيقاف
 ON	تشغيل
-On a toggle or action, %s sets its hotkey	على مفتاح تبديل أو إجراء، %s يعيّن مفتاح اختصاره
 One-shot kills (aimed target)	قتل بطلقة واحدة (الهدف المصوَّب عليه)
 Open / close	فتح / إغلاق
 Open all doors	فتح كل الأبواب
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	مكا
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	لا يمكن إسقاطك أو رميك خارج مركبة. يُحفظ في ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	لا تتلقى أي ضرر حتى توقفه. يُحفظ في ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	مخزنك لا ينفد أبدًا، فلا تحتاج إلى إعادة التعبئة. يُحفظ في ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	اضغط Ctrl أو Shift أو Alt مع المفتاح، أو زرين من يد التحكم
+No hotkeys yet: on any option, %s sets one	لا توجد مفاتيح اختصار بعد: على أي خيار، %s يعيّن واحدًا
+On any option, %s sets its hotkey	على أي خيار، %s يعيّن مفتاح اختصاره
+Works	يعمل
+anywhere	في أي مكان
+in a vehicle	في مركبة
+on foot	سيرًا

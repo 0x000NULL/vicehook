@@ -171,7 +171,6 @@ No	아니요
 No Lua mod is running	실행 중인 Lua 모드가 없습니다
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Lua 모드 없음: 각 모드는 ViceMenu.asi 옆의 scripts\<이름>\main.lua 에 넣습니다
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	즐겨찾기가 아직 없습니다: 옵션이나 생성 목록 항목에서 Num * 또는 Y를 누르면 추가됩니다
-No hotkeys yet: on a toggle or action, %s sets one	단축키가 아직 없습니다: 토글이나 동작에서 %s을(를) 누르면 설정됩니다
 No named mission is on offer	받을 수 있는 이름 있는 미션이 없습니다
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	페이지를 추가한 플러그인이 없습니다 (docs/PLUGINS.md의 menuPageAdd)
 No props to save: spawn some first	저장할 소품이 없습니다: 먼저 생성하세요
@@ -197,7 +196,6 @@ Nothing spawned yet	아직 생성한 것이 없습니다
 NumLock is off: the Num keys act as arrows	NumLock이 꺼져 있습니다: Num 키가 방향키로 동작합니다
 OFF	꺼짐
 ON	켜짐
-On a toggle or action, %s sets its hotkey	토글이나 동작에서 %s을(를) 누르면 단축키를 설정합니다
 One-shot kills (aimed target)	원샷 킬 (조준한 대상)
 Open / close	열기 / 닫기
 Open all doors	모든 문 열기
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	메뉴
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	차량에서 떨어지거나 튕겨 나가지 않습니다. ViceMenu.ini에 저장됩니다.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	끌 때까지 피해를 입지 않습니다. ViceMenu.ini에 저장됩니다.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	탄창이 떨어지지 않아 재장전할 필요가 없습니다. ViceMenu.ini에 저장됩니다.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	키와 함께 Ctrl, Shift, Alt 중 하나를 누르거나, 패드 버튼 두 개를 누르세요
+No hotkeys yet: on any option, %s sets one	아직 단축키가 없습니다: 아무 옵션에서 %s을(를) 누르면 설정됩니다
+On any option, %s sets its hotkey	아무 옵션에서 %s을(를) 누르면 단축키를 설정합니다
+Works	작동 위치
+anywhere	어디서나
+in a vehicle	차량 안
+on foot	도보

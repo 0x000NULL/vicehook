@@ -81,16 +81,33 @@ d-pad right still opens the menu. "Put the menu keys back to the defaults" reset
 
 ## Hotkeys
 
-Any toggle or action can have a hotkey that works while the menu is closed. For example god mode on Page Up, "Repair
-and clean" on Page Down, or a spawn on F13.
+Any option can have a hotkey that works while the menu is closed. For example god mode on Page Up, "Repair and
+clean" on Ctrl+R, a spawn on F13, or the Teleport page on LB+Y.
 
 1. Select the item.
 2. Press Num / (or Home).
-3. Press the key.
+3. Press the key. Hold Ctrl, Shift or Alt with it for a key combination. On a pad, hold two or more buttons together,
+   such as LB and A.
 
-Delete removes the item's hotkey and Esc cancels. After that the item shows its key, like `[Page Up]`. A hotkey does
-the same as selecting the item in the menu. It turns a toggle on or off, with a notice, or it runs the action. Keys
-that are already menu keys or another item's hotkey are refused.
+Delete removes the item's hotkey and Esc cancels (B on the pad). After that the item shows its keys, like
+`[Page Up]` or `[Ctrl+R]`. A hotkey does the same as selecting the item in the menu. It turns a toggle on or off, with
+a notice, runs an action, moves a choice to its next option, or opens the menu on a page. Keys that are already menu
+keys or another item's hotkey are refused. Ctrl+Up is free even though Up is a menu key. RB + d-pad right opens the
+menu, so a pad combo can't hold both.
+
+A plain key still works while you hold Shift, so F5 works while you sprint. Ctrl+F5 is its own hotkey when you set one.
+
+Keys → Hotkeys lists the hotkeys. Under each one, Works sets where it works: anywhere, on foot or in a vehicle. Two
+hotkeys can share keys when one works on foot and the other in a vehicle. In ViceMenu.ini they look like this:
+
+```ini
+[hotkeys]
+F5=God mode
+CTRL+R=Repair and clean
+CTRL+F6 ON FOOT=Super jump
+CTRL+F6 IN VEHICLE=Flip upright
+PAD LB+Y=Teleport (page)
+```
 
 While the menu is open, hotkeys don't fire and their keys go to the game. While it's closed, the game and your layer
 also get the key. So pick a key nothing else uses.
@@ -101,8 +118,8 @@ plugins and its `` ` `` opens the console, unless [`ViceHook.ini`](INSTALL.md#vi
 
 Keys that are free: Page Up, Page Down, and F13 to F24 on keyboards that have them.
 
-Keys → Hotkeys lists the hotkeys. Select one to remove it. The garage's entries and the missions on offer can't have
-a hotkey, because those pages change as you use them.
+Select a hotkey on Keys → Hotkeys to remove it. The garage's entries and the missions on offer can't have a hotkey,
+because those pages change as you use them.
 
 ## About
 

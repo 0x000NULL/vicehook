@@ -171,7 +171,6 @@ No	Não
 No Lua mod is running	Nenhum mod de Lua rodando
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Sem mods de Lua: cada um fica em scripts\<nome>\main.lua ao lado do ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Sem favoritos ainda: Num * ou Y numa opção ou item de spawn adiciona um
-No hotkeys yet: on a toggle or action, %s sets one	Sem atalhos ainda: num interruptor ou ação, %s define um
 No named mission is on offer	Nenhuma missão com nome disponível
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Nenhum plugin adicionou uma página (menuPageAdd em docs/PLUGINS.md)
 No props to save: spawn some first	Sem props para salvar: crie alguns antes
@@ -197,7 +196,6 @@ Nothing spawned yet	Nada criado ainda
 NumLock is off: the Num keys act as arrows	NumLock está desligado: as teclas Num funcionam como setas
 OFF	OFF
 ON	ON
-On a toggle or action, %s sets its hotkey	Num interruptor ou ação, %s define o atalho
 One-shot kills (aimed target)	Mortes com um tiro (alvo mirado)
 Open / close	Abrir / fechar
 Open all doors	Abrir todas as portas
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Onde o
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Você não pode ser derrubado nem jogado para fora de um veículo. Salvo no ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	Você não sofre dano até desligar. Salvo no ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Seu pente nunca acaba, então você nunca recarrega. Salvo no ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Segure Ctrl, Shift ou Alt com a tecla, ou dois botões do controle
+No hotkeys yet: on any option, %s sets one	Ainda sem atalhos: em qualquer opção, %s define um
+On any option, %s sets its hotkey	Em qualquer opção, %s define o atalho dela
+Works	Funciona
+anywhere	em qualquer lugar
+in a vehicle	em um veículo
+on foot	a pé

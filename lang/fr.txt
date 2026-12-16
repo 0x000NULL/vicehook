@@ -171,7 +171,6 @@ No	Non
 No Lua mod is running	Aucun mod Lua actif
 No Lua mods: each goes in scripts\<name>\main.lua beside ViceMenu.asi	Aucun mod Lua : chacun va dans scripts\<nom>\main.lua à côté de ViceMenu.asi
 No favourites yet: Num * or Y on an option or a spawn list entry adds one	Pas encore de favoris : Num * ou Y sur une option ou un élément de spawn en ajoute un
-No hotkeys yet: on a toggle or action, %s sets one	Pas encore de raccourcis : sur un interrupteur ou une action, %s en définit un
 No named mission is on offer	Aucune mission nommée n'est proposée
 No plugin has added a page (menuPageAdd in docs/PLUGINS.md)	Aucun plugin n'a ajouté de page (menuPageAdd dans docs/PLUGINS.md)
 No props to save: spawn some first	Aucun prop à enregistrer : fais-en d'abord apparaître
@@ -197,7 +196,6 @@ Nothing spawned yet	Rien n'est encore apparu
 NumLock is off: the Num keys act as arrows	NumLock est désactivé : les touches Num font office de flèches
 OFF	OFF
 ON	ON
-On a toggle or action, %s sets its hotkey	Sur un interrupteur ou une action, %s définit son raccourci
 One-shot kills (aimed target)	Kills en un coup (cible visée)
 Open / close	Ouvrir / fermer
 Open all doors	Ouvrir toutes les portes
@@ -512,3 +510,10 @@ Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Où se
 You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Tu ne peux pas être jeté ni éjecté d'un véhicule. Enregistré dans ViceMenu.ini.
 You take no damage until you turn it off. Saved in ViceMenu.ini.	Tu ne subis aucun dégât tant que tu ne le désactives pas. Enregistré dans ViceMenu.ini.
 Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Ton chargeur ne se vide jamais, donc tu ne recharges jamais. Enregistré dans ViceMenu.ini.
+Hold Ctrl, Shift or Alt with the key, or two pad buttons	Maintiens Ctrl, Shift ou Alt avec la touche, ou deux boutons de la manette
+No hotkeys yet: on any option, %s sets one	Pas encore de raccourcis : sur n'importe quelle option, %s en définit un
+On any option, %s sets its hotkey	Sur n'importe quelle option, %s définit son raccourci
+Works	Actif
+anywhere	partout
+in a vehicle	dans un véhicule
+on foot	à pied

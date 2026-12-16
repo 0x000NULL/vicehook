@@ -154,6 +154,50 @@ int main() {
                   !mr.setHotkey("Repair and clean", VK_F7, &why) && why == "that key can't be bound",
               "reload moved to F7: the ini's F7 hotkey is kept (it waits for F7 to be free); the Keys page still refuses F7");
 
+        // M7: chords (Ctrl, Shift, Alt), pad combos and on-foot / in-vehicle conditions.
+        {
+            Hotkey ch;
+            const bool parsed = parseChord("ctrl+shift+F5", ch) && ch.vk == VK_F5 && ch.mods == (CH_CTRL | CH_SHIFT) && !ch.pad &&
+                                !ch.when && parseChord("PAD LB+A IN VEHICLE", ch) && !ch.vk && ch.when == 2 &&
+                                ch.pad == (padBit(VK_GAMEPAD_LEFT_SHOULDER) | padBit(VK_GAMEPAD_A)) &&
+                                parseChord("F6 on foot", ch) && ch.vk == VK_F6 && ch.when == 1 && !parseChord("PAD A", ch) &&
+                                !parseChord("CTRL+BANANA", ch) && !parseChord("HYPER+F5", ch) && !parseChord("PAD LB+Z", ch);
+            check(parsed, "chords read: Ctrl+Shift+F5, a pad combo in a vehicle, F6 on foot; one button, an unknown key or modifier refused");
+            Bindings k;
+            check(k.setHotkey("God mode", VK_F5, &why, CH_CTRL) && k.setHotkey("Heal", VK_F5, &why) &&
+                      k.setHotkey("Repair and clean", VK_UP, &why, CH_CTRL) && !k.setHotkey("Flip", VK_UP, &why) &&
+                      why == "already the menu key Up",
+                  "Ctrl+F5 and F5 are two hotkeys; Ctrl+Up is free, Up is the menu's");
+            Route r1 = route(k, VK_F5, false, CH_CTRL), r2 = route(k, VK_F5, false, 0), r3 = route(k, VK_F5, false, CH_SHIFT);
+            check(r1.hot && r1.hot->id == "God mode" && r2.hot && r2.hot->id == "Heal" && r3.hot && r3.hot->id == "Heal",
+                  "Ctrl+F5 runs its own; F5 with Shift held (sprinting) still runs F5's");
+            check(!k.setHotkey("Flip", VK_F5, &why, CH_CTRL) && why == "already the hotkey of God mode" &&
+                      k.setWhen("God mode", 1, &why) && k.setHotkey("Flip", VK_F5, &why, CH_CTRL, 0, 2) &&
+                      !k.setWhen("Flip", 0, &why) && k.hotkeyFor("Flip")->when == 2,
+                  "conflicts: the same keys clash unless one works on foot and the other in a vehicle");
+            check(k.match(VK_F5, CH_CTRL, 0, 1)->id == "God mode" && k.match(VK_F5, CH_CTRL, 0, 2)->id == "Flip",
+                  "on foot Ctrl+F5 is God mode's, in a vehicle Flip's");
+            const int lbA = padBit(VK_GAMEPAD_LEFT_SHOULDER) | padBit(VK_GAMEPAD_A);
+            const int rbRight = padBit(VK_GAMEPAD_RIGHT_SHOULDER) | padBit(VK_GAMEPAD_DPAD_RIGHT);
+            check(k.setHotkey("Speed boost", 0, &why, 0, lbA) && !k.setHotkey("Weather", 0, &why, 0, padBit(VK_GAMEPAD_A)) &&
+                      why == "hold two or more buttons" && !k.setHotkey("Weather", 0, &why, 0, rbRight | padBit(VK_GAMEPAD_A)) &&
+                      why == "RB + d-pad right opens the menu" && !k.setHotkey("Weather", 0, &why, 0, lbA),
+                  "pad combos: LB+A taken once; one button and the open combo refused");
+            Ini written;
+            k.write(written);
+            Bindings again;
+            bad = 0;
+            again.read(Ini::parse(written.text()), &bad);
+            check(bad == 0 && again.hot.size() == k.hot.size() && *written.get("hotkeys", "CTRL+F5 ON FOOT") == "God mode" &&
+                      *written.get("hotkeys", "CTRL+F5 IN VEHICLE") == "Flip" && *written.get("hotkeys", "PAD LB+A") == "Speed boost" &&
+                      *written.get("hotkeys", "F5") == "Heal" && again.match(0, 0, lbA, 1)->id == "Speed boost",
+                  "chords, combos and conditions written and read back; a plain key still F5=");
+            check(chordName(*again.hotkeyFor("God mode"), true) == "Ctrl+F5" && chordName(*again.hotkeyFor("Speed boost"), true) == "LB+A",
+                  "on screen: Ctrl+F5, LB+A");
+            k.resetKeys();
+            check(k.hotkeyFor("Repair and clean") && k.hotkeyFor("Heal"), "putting the menu keys back keeps chords");
+        }
+
         // NumLock hint: only when NumLock is off and a numpad key is a menu key.
         Bindings noNum;
         for (int k = K_OPEN; k < K_COUNT; k++) noNum.key[k][0] = VK_F13 + k;
