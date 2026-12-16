@@ -31,6 +31,9 @@
   name gets its arguments as they are and gives its raw result. `vh.buffer(size)` is memory for a pointer argument,
   read back with `buf:i32`, `f32`, `entity`, `vector`, `string` and the rest. `vh.api` (2), `vh.has(name)`, a
   `min_api` line in manifest.ini, `vh.joaat` and `vh.model_hash`. The stand-in game: `fake.natives_by_id`.
+- **Lua: edit a mod while the game runs.** ViceMenu reloads a mod by itself when its `.lua` files change, that mod
+  alone. An edit that doesn't load leaves the running version on, and says why. `vh.keep(name, value)` and
+  `vh.kept(name)` carry values through a reload.
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
 

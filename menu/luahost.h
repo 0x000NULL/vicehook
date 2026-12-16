@@ -6,6 +6,7 @@
 // Script thread only.
 #pragma once
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -78,6 +79,8 @@ struct Page {
 struct Mod {
     std::string folder, name, version, author, minVersion;
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
+    uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
+    bool trial = false;  // loading an edit while the last good version runs: a failure is not shown as "turned off"
     std::wstring dir;
     lua_State* L = nullptr;
     bool on = false;
@@ -119,6 +122,10 @@ public:
     // An event from the bus (or vh.emit without one), for vh.on handlers in the next frame.
     void event(const std::string& name, const std::string& json);
     void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
+    // Reloads one mod from its files. While its last version runs, an edit that fails to load is dropped and that
+    // version keeps running (false). Called by frame() when a mod's .lua files change (checked twice a second).
+    bool reloadMod(size_t index);
+    std::map<std::string, std::map<std::string, std::string>>& kept() { return kept_; }  // vh.keep, per mod, as JSON
     bool bound(int vk) const;             // a mod has a hotkey on VK
     bool hotkey(int vk);                  // runs them; false when none
     // A menu item was used: ACTION ran, TOGGLE flipped, CHOICE moved. GEN is generation() when the menu was built.
@@ -165,6 +172,8 @@ private:
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
     std::vector<std::pair<std::string, std::string>> eventQueue_;
     std::wstring libDir_;
+    std::map<std::string, std::map<std::string, std::string>> kept_;
+    uint64_t watchedAt_ = 0;
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.

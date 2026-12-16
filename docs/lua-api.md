@@ -319,6 +319,21 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   empty. The mod still loads.
 - Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
 
+## Editing a mod while the game runs
+
+Since 0.12.0. ViceMenu looks at each mod's `.lua` files twice a second. When one changes, that mod alone loads again
+from its files. The others keep running.
+
+- When the edited files don't load (a syntax error, or an error while `main.lua` runs), the version that was running
+  keeps running. ViceHook.log and a notification say why. Nothing is tried again until the files change again.
+- `vh.keep(name, value)` keeps a value through a reload of the mod, also through Reload Lua mods, but not after the
+  game restarts. `vh.kept(name)` gives it back, or nil. The value is copied as `vh.json` would copy it.
+
+```lua
+local laps = vh.kept("laps") or 0
+vh.page("Laps"):action("Add a lap", function() laps = laps + 1 vh.keep("laps", laps) end)
+```
+
 ## Modules and other mods
 
 Since 0.12.0.

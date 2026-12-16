@@ -31,6 +31,7 @@
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
 --   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
 --   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
+--   vh.keep / vh.kept                   values that last through fake.reload() (as through an edit in the game)
 --   fake.natives_by_id[0x...] = function(...)  your answer for vh.native by an id natives.lua doesn't name (it gets
 --                                       the arguments as given, buffers included); without one it returns 0
 local fake = {}
@@ -556,6 +557,14 @@ local function api()
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
   vh.exports = {}
+  function vh.keep(name, v)
+    if type(name) ~= "string" then fail("vh.keep takes a name") end
+    fake.kept[name] = v ~= nil and vh.json.encode(v) or nil
+  end
+  function vh.kept(name)
+    local j = fake.kept[name]
+    return j and (vh.json.decode(j))
+  end
   vh.api = 2
   function vh.has(path)
     local t = vh
@@ -687,6 +696,7 @@ end
 
 -- Everything back to the start: no mod, no files, a player standing at 0,0,0.
 function fake.reset()
+  fake.kept = {}
   fake.files, fake.models, fake.refuse, fake.part_ids = {}, {}, {}, setmetatable({}, {__index = function(_, id)
     return id > 0 end})
   fake.natives, fake.version, fake.now, fake.frame_ms, fake.dir = {}, "0.9.0", 0, 16, nil

@@ -773,6 +773,40 @@ vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE
         check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));
     }
 
+    // ---- reload on edit: only that mod, the last good version kept when the edit fails, vh.keep
+    std::wstring hotDir = g_root + L"\\hot";
+    CreateDirectoryW(hotDir.c_str(), nullptr);
+    put(L"hot\\counter\\main.lua", "local n = (vh.kept('n') or 0) + 1\nvh.keep('n', n)\nvh.notify('counter v1 load ' .. n)\n");
+    put(L"hot\\other\\main.lua", "vh.notify('other loaded')\n");
+    {
+        FakeGame hg;
+        lh::Host hh(hg);
+        hh.loadAll(hotDir);
+        auto count = [&](const std::string& s) {
+            int c = 0;
+            for (auto& n : hg.notes) c += n.rfind(s, 0) == 0;
+            return c;
+        };
+        hh.frame();
+        check("hot: nothing reloads while the files stay as they are", count("counter v1 load") == 1 && count("other loaded") == 1);
+        put(L"hot\\counter\\main.lua", "local n = (vh.kept('n') or 0) + 1\nvh.keep('n', n)\nvh.notify('counter v2 load ' .. n)\n");
+        hg.now += 600, hh.frame();
+        check("hot: an edited main.lua reloads that mod alone, and vh.kept carries a value over",
+              hg.noted("counter v2 load 2") && count("other loaded") == 1 && hg.logged("counter reloaded after its files changed"));
+        const uint32_t gen = hh.generation();
+        put(L"hot\\counter\\main.lua", "local n = = 1\n");
+        hg.now += 600, hh.frame();
+        check("hot: an edit with a syntax error leaves the last good version running, and says so",
+              hh.find("counter")->on && hg.logged("did not load, so the last good version keeps running") &&
+                  hg.noted("the edit did not load") && hh.generation() == gen);
+        hg.now += 600, hh.frame();
+        check("hot: the broken edit is not tried again until the files change", count("Lua mod counter: the edit did not load") == 1);
+        put(L"hot\\counter\\util.lua", "return 3\n");
+        put(L"hot\\counter\\main.lua", "local n = (vh.kept('n') or 0) + require('util')\nvh.keep('n', n)\nvh.notify('counter v3 load ' .. n)\n");
+        hg.now += 600, hh.frame();
+        check("hot: fixed again, it reloads (a new module too)", hg.noted("counter v3 load 5"));
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

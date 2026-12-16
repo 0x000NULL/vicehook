@@ -89,7 +89,8 @@ from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each oth
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
-Reload Lua mods loads them all again without restarting the game.
+Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
+save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a

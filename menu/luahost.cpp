@@ -1091,6 +1091,52 @@ uint32_t joaat(const char* s) {
 }
 int vhJoaat(lua_State* L) { return lua_pushinteger(L, joaat(luaL_checkstring(L, 1))), 1; }
 
+// ---- vh.keep and vh.kept: values that outlive a reload of the mod ---------------------------------------------
+
+int vhKeep(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 1);
+    luaL_checkany(L, 2);
+    std::string json, why;
+    if (!jsonEncode(L, 2, json, 0, &why)) return luaL_error(L, "vh.keep: %s", why.c_str());
+    auto& mine = m.host->kept()[m.folder];
+    if (lua_isnil(L, 2)) mine.erase(name);
+    else mine[name] = json;
+    return 0;
+}
+int vhKept(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 1);
+    auto& mine = m.host->kept()[m.folder];
+    auto it = mine.find(name);
+    std::string why;
+    if (it == mine.end() || !jsonDecode(L, it->second.data(), it->second.size(), &why)) lua_pushnil(L);
+    return 1;
+}
+
+// The mod's .lua files (its folder and the folders under it): names, sizes and write times, as one number.
+uint64_t luaStamp(const std::wstring& dir, int depth = 0) {
+    uint64_t h = 1469598103934665603ull;
+    auto mix = [&](uint64_t v) { h = (h ^ v) * 1099511628211ull; };
+    WIN32_FIND_DATAW fd;
+    HANDLE f = FindFirstFileW((dir + L"\\*").c_str(), &fd);
+    if (f == INVALID_HANDLE_VALUE) return h;
+    do {
+        const std::wstring name = fd.cFileName;
+        if (name == L"." || name == L"..") continue;
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            if (depth < 4) mix(luaStamp(dir + L"\\" + name, depth + 1));
+            continue;
+        }
+        if (name.size() < 4 || _wcsicmp(name.c_str() + name.size() - 4, L".lua") != 0) continue;
+        for (wchar_t c : name) mix(c);
+        mix(fd.nFileSizeLow);
+        mix(static_cast<uint64_t>(fd.ftLastWriteTime.dwHighDateTime) << 32 | fd.ftLastWriteTime.dwLowDateTime);
+    } while (FindNextFileW(f, &fd));
+    FindClose(f);
+    return h;
+}
+
 // ---- require, vh.exports and vh.import ----------------------------------------------------------------------
 
 // A module name: letters, digits, _ and -, parts joined by dots ("util", "ui.list"), each part not empty. Nothing else:
@@ -1335,6 +1381,7 @@ void openApi(lua_State* L, Mod& m) {
         {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},
         {"import", vhImport},         {"buffer", vhBuffer},       {"has", vhHas},
         {"joaat", vhJoaat},           {"model_hash", vhJoaat},
+        {"keep", vhKeep},             {"kept", vhKept},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -1432,6 +1479,7 @@ int Host::loadAll(const std::wstring& dir) {
         m->folder = m->name = narrow(f);
         m->dir = dir + L"\\" + f;
         m->host = this;
+        m->stamp = luaStamp(m->dir);
         mods_.push_back(std::move(m));
         if (load(*mods_.back())) {
             running++;
@@ -1515,6 +1563,7 @@ bool Host::run(Mod& m, int nargs) {
 void Host::fail(Mod& m, const std::string& why) {
     m.on = false;
     m.error = why;
+    if (m.trial) return;  // reloadMod says what happened
     m.frameFns.clear();
     m.keys.clear();
     m.keyFns.clear();
@@ -1571,7 +1620,46 @@ void Host::event(const std::string& name, const std::string& json) {
     if (eventQueue_.size() < 1024) eventQueue_.push_back({name, json});
 }
 
+bool Host::reloadMod(size_t index) {
+    if (index >= mods_.size()) return false;
+    Mod& old = *mods_[index];
+    auto fresh = std::make_unique<Mod>();
+    fresh->folder = fresh->name = old.folder;
+    fresh->dir = old.dir;
+    fresh->host = this;
+    fresh->stamp = luaStamp(old.dir);
+    fresh->trial = old.on;
+    const bool ok = load(*fresh);
+    fresh->trial = false;
+    if (!ok && old.on) {
+        old.stamp = fresh->stamp;  // not tried again until the files change again
+        game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
+                  fresh->error);
+        game_.notify("Lua mod " + old.name + ": the edit did not load, the last good version keeps running: " +
+                     fresh->error.substr(0, fresh->error.find('\n')));
+        if (fresh->L) lua_close(fresh->L);
+        return false;
+    }
+    if (old.L) lua_close(old.L);
+    mods_[index] = std::move(fresh);
+    gen_++;
+    dirty_ = true;
+    game_.log("Lua mod " + mods_[index]->folder + " reloaded after its files changed");
+    if (ok) {
+        std::string json = "{\"mod\":";
+        jsonString(json, mods_[index]->folder.data(), mods_[index]->folder.size());
+        json += '}';
+        if (game_.emit("mod_loaded", json) < 0) event("mod_loaded", json);
+    }
+    return ok;
+}
+
 void Host::frame() {
+    if (const uint64_t now = game_.ticks(); now - watchedAt_ >= 500) {  // edited files: that mod alone reloads
+        watchedAt_ = now;
+        for (size_t i = 0; i < mods_.size(); i++)
+            if (luaStamp(mods_[i]->dir) != mods_[i]->stamp) reloadMod(i);
+    }
     std::vector<std::pair<std::string, std::string>> events;
     events.swap(eventQueue_);
     for (auto& ev : events)
