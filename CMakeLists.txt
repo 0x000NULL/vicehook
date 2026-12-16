@@ -144,7 +144,8 @@ add_executable(settingstest tests/settingstest.cpp)
 target_compile_options(settingstest PRIVATE /W4)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
-add_executable(overlaytest tests/overlaytest.cpp)
+add_executable(overlaytest tests/overlaytest.cpp menu/luahost.cpp)
+target_link_libraries(overlaytest PRIVATE lua54)
 target_compile_options(overlaytest PRIVATE /EHa)
 
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe

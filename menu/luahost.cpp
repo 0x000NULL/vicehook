@@ -459,6 +459,59 @@ int traceback(lua_State* L) {
     return 1;
 }
 
+// ---- drawing --------------------------------------------------------------------------------------------------
+
+float num(lua_State* L, int i) { return static_cast<float>(luaL_checknumber(L, i)); }
+uint32_t color(lua_State* L, int i) { return static_cast<uint32_t>(luaL_checkinteger(L, i)); }
+
+int drawRectL(lua_State* L) {
+    gameOf(L).drawRect(num(L, 1), num(L, 2), num(L, 3), num(L, 4), color(L, 5));
+    return 0;
+}
+int drawLineL(lua_State* L) {
+    gameOf(L).drawLine(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), color(L, 6));
+    return 0;
+}
+int drawPolyL(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const lua_Integer n = luaL_len(L, 1);
+    if (n % 2 || n < 6 || n > 128) return luaL_error(L, "a polygon is a list {x1, y1, x2, y2, ...} of 3 to 64 points");
+    float xy[128];
+    for (lua_Integer i = 1; i <= n; i++) {
+        lua_geti(L, 1, i);
+        int ok = 0;
+        xy[i - 1] = static_cast<float>(lua_tonumberx(L, -1, &ok));
+        lua_pop(L, 1);
+        if (!ok) return luaL_error(L, "polygon point %d is not a number", static_cast<int>(i));
+    }
+    gameOf(L).drawPoly(xy, static_cast<int>(n / 2), color(L, 2));
+    return 0;
+}
+int drawTextL(lua_State* L) {
+    const char* text = luaL_checkstring(L, 1);
+    const lua_Integer align = luaL_optinteger(L, 6, 0), font = luaL_optinteger(L, 7, 0);
+    if (align < 0 || align > 2) return luaL_error(L, "align is 0 (left), 1 (centre) or 2 (right)");
+    if (font < 0 || font > 5) return luaL_error(L, "font is 0 to 5");
+    gameOf(L).drawText(text, num(L, 2), num(L, 3), num(L, 4), color(L, 5), static_cast<int>(align), static_cast<int>(font));
+    return 0;
+}
+int drawImageL(lua_State* L) {
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    gameOf(L).drawImage(static_cast<int>(id), num(L, 2), num(L, 3), num(L, 4), static_cast<float>(luaL_optnumber(L, 5, 0)),
+                        static_cast<float>(luaL_optnumber(L, 6, 1)));
+    return 0;
+}
+int vhTextWidth(lua_State* L) {
+    lua_pushnumber(L, gameOf(L).textWidth(luaL_checkstring(L, 1), num(L, 2)));
+    return 1;
+}
+int vhTexture(lua_State* L) {
+    const int id = gameOf(L).texture(fileIn(L, 1));
+    if (id < 0) return lua_pushnil(L), 1;
+    lua_pushinteger(L, id);
+    return 1;
+}
+
 // Only text chunks: Lua bytecode can break out of the sandbox.
 const char* kSandbox = R"(
 local load, select = load, select
@@ -501,8 +554,13 @@ void openApi(lua_State* L, Mod& m) {
         {"model_key", vhModelKey},    {"model_name", vhModelName}, {"find_model", vhFindModel},
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
-        {"session", vhSession},       {nullptr, nullptr}};
+        {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},
+        {nullptr, nullptr}};
     luaL_newlib(L, vh);
+    static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
+                                    {"text", drawTextL}, {"image", drawImageL}, {nullptr, nullptr}};
+    luaL_newlib(L, draw);
+    lua_setfield(L, -2, "draw");
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");
     lua_pushstring(L, m.name.c_str()), lua_setfield(L, -2, "name");

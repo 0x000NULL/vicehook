@@ -18,6 +18,8 @@
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
+--   fake.draws                          what vh.draw drew in the last frame: {kind = "rect", x =, y =, ...} each
+--   fake.textures[name]                 the id vh.texture gave a picture file (one in fake.files or the mod's folder)
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -109,6 +111,8 @@ local function keyKnown(k)
   k = k:upper()
   return k:find("^%w$") or k:find("^F%d%d?$") and tonumber(k:sub(2)) <= 24 or k:find("^NUMPAD%d$") or KEYS[k]
 end
+
+local readFile  -- below
 
 -- ---- the API ----------------------------------------------------------------------------------------------------
 
@@ -269,6 +273,61 @@ local function api()
   end
   function vh.session() return fake.session end
 
+  -- vh.draw: recorded in fake.draws (the last frame's); the same checks as ViceHook.
+  local function nums(what, ...)
+    for i = 1, select("#", ...) do
+      if type((select(i, ...))) ~= "number" then fail(what .. " argument " .. i .. ": a number") end
+    end
+  end
+  local function rgba(c, what)
+    if math.type(c) ~= "integer" then fail(what .. ": a colour is an integer 0xRRGGBBAA") end
+  end
+  local function drew(t) fake.draws[#fake.draws + 1] = t end
+  vh.draw = {}
+  function vh.draw.rect(x, y, w, h, c)
+    nums("rect", x, y, w, h) rgba(c, "rect")
+    drew({kind = "rect", x = x, y = y, w = w, h = h, color = c})
+  end
+  function vh.draw.line(x1, y1, x2, y2, width, c)
+    nums("line", x1, y1, x2, y2, width) rgba(c, "line")
+    drew({kind = "line", x1 = x1, y1 = y1, x2 = x2, y2 = y2, width = width, color = c})
+  end
+  function vh.draw.poly(points, c)
+    if type(points) ~= "table" or #points % 2 ~= 0 or #points < 6 or #points > 128 then
+      fail("a polygon is a list {x1, y1, x2, y2, ...} of 3 to 64 points")
+    end
+    for i, v in ipairs(points) do if type(v) ~= "number" then fail("polygon point " .. i .. " is not a number") end end
+    rgba(c, "poly")
+    drew({kind = "poly", points = points, color = c})
+  end
+  function vh.draw.text(text, x, y, size, c, align, font)
+    if type(text) ~= "string" and type(text) ~= "number" then fail("text: a string") end
+    nums("text", x, y, size) rgba(c, "text")
+    align, font = align or 0, font or 0
+    if math.type(align) ~= "integer" or align < 0 or align > 2 then fail("align is 0 (left), 1 (centre) or 2 (right)") end
+    if math.type(font) ~= "integer" or font < 0 or font > 5 then fail("font is 0 to 5") end
+    drew({kind = "text", text = tostring(text), x = x, y = y, size = size, color = c, align = align, font = font})
+  end
+  function vh.draw.image(id, x, y, w, h, opacity)
+    if math.type(id) ~= "integer" then fail("image: a texture id from vh.texture") end
+    nums("image", x, y, w, h or 0, opacity or 1)
+    drew({kind = "image", id = id, x = x, y = y, w = w, h = h or 0, opacity = opacity or 1})
+  end
+  function vh.texture(name)
+    checkName(name)
+    if fake.files[name] == nil and not readFile((fake.dir or ".") .. "/" .. name) then return nil end
+    if not fake.textures[name] then
+      local n = 0
+      for _ in pairs(fake.textures) do n = n + 1 end
+      fake.textures[name] = n
+    end
+    return fake.textures[name]
+  end
+  function vh.text_width(text, size)
+    nums("text_width", size)
+    return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
+  end
+
   vh.mod = {folder = mod.folder, name = mod.name, version = mod.version, author = mod.author}
   return vh
 end
@@ -296,7 +355,7 @@ end
 
 -- ---- driving it from a test -----------------------------------------------------------------------------------
 
-local function readFile(path)
+function readFile(path)
   local f = io.open(path, "rb")
   if not f then return nil end
   local s = f:read("a")
@@ -309,13 +368,14 @@ function fake.reset()
   fake.files, fake.models, fake.refuse, fake.part_ids = {}, {}, {}, setmetatable({}, {__index = function(_, id)
     return id > 0 end})
   fake.natives, fake.version, fake.now, fake.frame_ms, fake.dir = {}, "0.9.0", 0, 16, nil
+  fake.textures = {}
   fake.part_slot, fake.parts_full, fake.collision, fake.session = {}, true, true, 0
   fake.restart(true)
 end
 
 -- A new game session: the world and the mod start again; files, models and settings stay.
 function fake.restart(noLoad)
-  fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities = {}, {}, {}, {}, {}
+  fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
@@ -386,6 +446,7 @@ end
 function fake.frame(n)
   for _ = 1, n or 1 do
     fake.now = fake.now + fake.frame_ms
+    fake.draws = {}
     for _, f in ipairs(fake.frameFns) do f() end
   end
 end

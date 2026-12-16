@@ -38,6 +38,16 @@ struct Game {
     virtual uint64_t session() = 0;  // the same for one run of the game, across mod reloads
     virtual uint64_t ticks() = 0;    // milliseconds
     virtual uint32_t version() = 0;  // ViceHook's, 0xMMmmpp
+    // vh.draw: ViceHook's overlay calls (sdk/inc/main.h), 0..1 of the window, rgba 0xRRGGBBAA. FONT 0 to 5 as
+    // drawTextFont. Script thread; what is drawn shows for one frame.
+    virtual void drawRect(float x, float y, float w, float h, uint32_t rgba) = 0;
+    virtual void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) = 0;
+    virtual void drawPoly(const float* xy, int n, uint32_t rgba) = 0;
+    virtual void drawText(const std::string& text, float x, float y, float size, uint32_t rgba, int align, int font) = 0;
+    virtual void drawImage(int texture, float x, float y, float w, float h, float opacity) = 0;
+    virtual float textWidth(const std::string& text, float size) = 0;
+    // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
+    virtual int texture(const std::wstring& path) = 0;
 };
 
 struct Item {

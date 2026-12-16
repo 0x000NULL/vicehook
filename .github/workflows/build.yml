@@ -46,6 +46,9 @@ jobs:
       - name: position-recorder tests
         working-directory: examples/position-recorder
         run: ..\..\build\Release\lua.exe test.lua
+      - name: hud example tests
+        working-directory: examples/hud
+        run: ..\..\build\Release\lua.exe test.lua
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe

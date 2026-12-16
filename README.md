@@ -80,6 +80,7 @@ A mod can:
 - keep files in its own folder
 - spawn things
 - read and change vehicle parts
+- draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 
 It's sandboxed. It can't reach files outside its folder. It has no `os.execute` and no `require`. If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.

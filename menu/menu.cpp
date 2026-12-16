@@ -937,6 +937,17 @@ lh::ModelKind kindOf(int spawnKind) {
 }
 
 std::vector<Entity> g_luaSpawned;  // what Lua mods spawned, in order (the self-test's Garage checks)
+std::string narrow(const std::wstring& w);
+
+// An export newer than ViceHook 0.10.0, from the ViceHook.dll ViceMenu bound to, or null. Imported, one a
+// ViceHook.dll lacks would turn the whole menu off (DllMain).
+template <class F>
+F* hookProc(const char* name) {
+    HMODULE host = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+}
 
 struct MenuGame : lh::Game {
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
@@ -1039,6 +1050,29 @@ struct MenuGame : lh::Game {
     }
     uint64_t ticks() override { return GetTickCount64(); }
     uint32_t version() override { return getHookVersion(); }
+    // vh.draw. Line, polygon and fonts are ViceHook 0.11.0's: under an older ViceHook.dll they draw nothing.
+    void drawRect(float x, float y, float w, float h, uint32_t rgba) override { ::drawRect(x, y, w, h, rgba); }
+    void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawLine)>("drawLine");
+        if (fn) fn(x1, y1, x2, y2, width, rgba);
+    }
+    void drawPoly(const float* xy, int n, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawPoly)>("drawPoly");
+        if (fn) fn(xy, n, rgba);
+    }
+    void drawText(const std::string& s, float x, float y, float size, uint32_t rgba, int align, int font) override {
+        static auto fn = hookProc<decltype(::drawTextFont)>("drawTextFont");
+        if (font == 0) ::drawText(s.c_str(), x, y, size, rgba, align);
+        else if (fn) fn(s.c_str(), x, y, size, rgba, align, font);
+    }
+    void drawImage(int id, float x, float y, float w, float h, float opacity) override {
+        ::drawImage(id, x, y, w, h, opacity);
+    }
+    float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    int texture(const std::wstring& path) override {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
+        return createTexture(narrow(path).c_str());
+    }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);
 bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback

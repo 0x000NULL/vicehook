@@ -151,6 +151,30 @@ Runs `fn()` when `key` is pressed while the menu is closed.
 Calls `fn()` every frame, after the menu's input. Keep it short. For work that need not run each frame, check
 `vh.ticks()` and return early.
 
+## Drawing
+
+Since 0.12.0. A mod draws on ViceHook's overlay, the layer the menu is drawn on. Coordinates are 0 to 1 of the
+game window, from the top left. Draw in a `vh.on_frame` function: what is drawn shows for one frame. Colours are
+integers `0xRRGGBBAA`, and alpha 0 draws nothing.
+
+| Function | What it draws |
+|---|---|
+| `vh.draw.rect(x, y, w, h, color)` | A filled box. |
+| `vh.draw.line(x1, y1, x2, y2, width, color)` | A line with flat ends. `width` is a fraction of the window's height. 0 is the thinnest line. |
+| `vh.draw.poly(points, color)` | A filled shape. `points` is a list `{x1, y1, x2, y2, ...}` of 3 to 64 points. |
+| `vh.draw.text(text, x, y, size, color, align, font)` | Text. `size` is its height as a fraction of the window's height. `align` is 0 left (the default), 1 centre or 2 right of `x`. `font` is 0 Segoe UI SemiBold (the default), 1 Impact, 2 to 4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia. |
+| `vh.draw.image(texture, x, y, w, h, opacity)` | A picture from `vh.texture`. `h` 0 or left out keeps the picture's shape. `opacity` is 0 to 1, 1 by default. |
+
+| Function | What it does |
+|---|---|
+| `vh.texture(name) -> id or nil` | Loads a PNG, JPEG, BMP or GIF from the mod's folder. The name follows the same rules as `vh.read_file`. Call it once, when the mod loads, and keep the id. nil when the file isn't there. |
+| `vh.text_width(text, size) -> w` | How wide `vh.draw.text` draws that text in font 0, as a fraction of the window's width. 0 until ViceHook has found the game window. Measure again after the window changes size. |
+
+- A wrong argument is an error: a colour that isn't an integer, a shape with fewer than 3 or more than 64 points, an
+  `align` or `font` out of range.
+- Lines, shapes and fonts 1 to 5 need ViceHook 0.11.0 or newer. Under an older `ViceHook.dll` they draw nothing.
+- [examples/hud](../examples/hud) draws a small HUD with a picture.
+
 ## Messages and time
 
 | Function | What it does |

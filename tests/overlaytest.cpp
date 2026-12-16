@@ -9,6 +9,8 @@
 
 #include <cstdarg>
 
+#include "../menu/luahost.h"
+
 void vhLog(const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);
@@ -670,6 +672,101 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     return failed;
 }
 
+// ViceMenu's Lua drawing (vh.draw, row A1) through this overlay: examples/hud runs one frame through menu/luahost.cpp
+// with a game whose drawing calls are the overlay's own, and the list is painted to lua-hud.png beside the output.
+struct OverlayGame : lh::Game {
+    bool native(uint64_t, const uint64_t*, int, uint64_t* ret, std::string*) override {
+        for (int i = 0; i < 4; i++) ret[i] = 0;  // no player ped: the HUD says "On foot"
+        return true;
+    }
+    std::vector<std::string> notes;
+    void notify(const std::string& s) override { notes.push_back(s); }
+    void log(const std::string& s) override { notes.push_back(s); }
+    bool spawn(lh::ModelKind, uint64_t, Vector3, float, Entity*) override { return false; }
+    bool modelInfo(uint64_t, std::string*, lh::ModelKind*) override { return false; }
+    bool findModel(const std::string&, uint64_t*, lh::ModelKind*) override { return false; }
+    std::vector<uint32_t> parts(Entity, bool* full) override { return *full = false, std::vector<uint32_t>{}; }
+    bool addPart(Entity, uint32_t) override { return false; }
+    bool removePart(Entity, uint32_t) override { return false; }
+    bool changeModel(uint64_t) override { return false; }
+    bool backToOwn() override { return false; }
+    uint64_t session() override { return 1; }
+    uint64_t ticks() override { return GetTickCount64(); }
+    uint32_t version() override { return 0x000C00; }
+    void drawRect(float x, float y, float w, float h, uint32_t c) override { ::drawRect(x, y, w, h, c); }
+    void drawLine(float x1, float y1, float x2, float y2, float wd, uint32_t c) override { ::drawLine(x1, y1, x2, y2, wd, c); }
+    void drawPoly(const float* xy, int n, uint32_t c) override { ::drawPoly(xy, n, c); }
+    void drawText(const std::string& s, float x, float y, float size, uint32_t c, int align, int font) override {
+        ::drawTextFont(s.c_str(), x, y, size, c, align, font);
+    }
+    void drawImage(int id, float x, float y, float w, float h, float o) override { ::drawImage(id, x, y, w, h, o); }
+    float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    int texture(const std::wstring& path) override { return createTexture(utf8Of(path).c_str()); }
+};
+
+int luaHudCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& out) {
+    const int w = 1280, h = 720;
+    IWICBitmap* target = nullptr;
+    ID2D1RenderTarget* rt = nullptr;
+    if (FAILED(wic->CreateBitmap(w, h, GUID_WICPixelFormat32bppPBGRA, WICBitmapCacheOnLoad, &target)) ||
+        FAILED(d2d->CreateWicBitmapRenderTarget(
+            target, D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_DEFAULT,
+                                                 D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+            &rt))) {
+        printf("FAIL lua hud: no render target\n");
+        return 1;
+    }
+    OverlayGame game;
+    lh::Host host(game);
+    const int running = host.loadAll(L"examples\\hud");
+    overlayBeginFrame();
+    drawRect(0, 0, 1, 1, 0x000000FF);  // stands in for the game
+    host.frame();
+    const std::vector<Item> list = g_building;
+    rt->BeginDraw();
+    paint(rt, dw, wic, list, w, h);
+    bool ok = SUCCEEDED(rt->EndDraw());
+    IWICStream* stream = nullptr;
+    IWICBitmapEncoder* enc = nullptr;
+    IWICBitmapFrameEncode* frame = nullptr;
+    ok = ok && SUCCEEDED(wic->CreateStream(&stream)) && SUCCEEDED(stream->InitializeFromFilename(out.c_str(), GENERIC_WRITE)) &&
+         SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+         SUCCEEDED(enc->Initialize(stream, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&frame, nullptr)) &&
+         SUCCEEDED(frame->Initialize(nullptr)) && SUCCEEDED(frame->WriteSource(target, nullptr)) &&
+         SUCCEEDED(frame->Commit()) && SUCCEEDED(enc->Commit());
+    if (frame) frame->Release();
+    if (enc) enc->Release();
+    if (stream) stream->Release();
+    std::vector<uint32_t> px(size_t(w) * h);
+    WICRect all{0, 0, w, h};
+    ok = ok && SUCCEEDED(target->CopyPixels(&all, w * 4, static_cast<UINT>(px.size() * 4), reinterpret_cast<BYTE*>(px.data())));
+    auto at = [&](int x, int y) { return px[size_t(y) * w + x]; };  // 0xAARRGGBB
+    auto like = [](uint32_t c, uint32_t want, int slack) {
+        for (int s = 0; s < 24; s += 8)
+            if (std::abs(static_cast<int>((c >> s) & 0xFF) - static_cast<int>((want >> s) & 0xFF)) > slack) return false;
+        return true;
+    };
+    int white = 0;
+    for (int y = 587; y < 615; y++)
+        for (int x = 90; x < 200; x++) white += (at(x, y) & 0xFFFFFF) == 0xFFFFFF;
+    auto expect = [&](bool good, const char* what) {
+        printf("%s lua hud: %s\n", good ? "pass" : "FAIL", what);
+        ok = ok && good;
+    };
+    expect(running == 1 && host.mods().size() == 1 && host.mods()[0]->on, "examples/hud loads and runs");
+    expect(list.size() == 7, "one frame of it adds 6 drawing calls (a bar of 0 km/h is not drawn)");
+    expect(like(at(150, 635), 0x0C0F12, 2), "the panel, 0x101418 at alpha 0xC0 over black");
+    expect(like(at(150, 576), 0xFF8000, 8), "the orange line on top of it");
+    expect(like(at(150, 625), 0x303840, 2), "the empty speed bar");
+    expect(like(at(281, 593), 0x2EE6D6, 8), "the cyan triangle drawn with vh.draw.poly");
+    expect((at(40, 607) & 0xFF) > 200 && ((at(40, 607) >> 16) & 0xFF) < 120, "icon.png from the mod's folder, its blue ring");
+    expect(white > 40, "\"On foot\" in white with vh.draw.text");
+    printf("  wrote %ls (%d white text pixels)\n", out.c_str(), white);
+    rt->Release();
+    target->Release();
+    return ok ? 0 : 1;
+}
+
 }  // namespace
 
 bool g_front = true;  // stands in for the game window being in front (this test has no game window)
@@ -787,6 +884,11 @@ int wmain(int argc, wchar_t** argv) {
     const bool kindsOk = newKindsCheck(d2d, dw, wic) == 0;
     const bool texturesOk = texturesCheck(d2d, dw, wic, argv[1]) == 0;
     ok = ok && kindsOk && texturesOk;
+    // Lua drawing, through this overlay, to lua-hud.png beside the output.
+    std::wstring hudPng = argv[2];
+    const size_t slash = hudPng.find_last_of(L"\\/");
+    hudPng = (slash == std::wstring::npos ? L"" : hudPng.substr(0, slash + 1)) + L"lua-hud.png";
+    ok = luaHudCheck(d2d, dw, wic, hudPng) == 0 && ok;
 
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.

@@ -3,6 +3,7 @@
 // the sandbox. build/Release/luatest.exe; prints PASS or FAIL.
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdio>
 #include <map>
 #include <string>
@@ -58,6 +59,31 @@ struct FakeGame : lh::Game {
     uint64_t session() override { return 0x1234567890ull; }
     uint64_t ticks() override { return now; }
     uint32_t version() override { return 0x000900; }
+    std::vector<std::string> draws;  // vh.draw calls, as text
+    void put(const char* fmt, ...) {
+        char b[512];
+        va_list ap;
+        va_start(ap, fmt);
+        vsnprintf(b, sizeof(b), fmt, ap);
+        va_end(ap);
+        draws.push_back(b);
+    }
+    void drawRect(float x, float y, float w, float h, uint32_t c) override { put("rect %.2f %.2f %.2f %.2f %08X", x, y, w, h, c); }
+    void drawLine(float x1, float y1, float x2, float y2, float wd, uint32_t c) override {
+        put("line %.2f %.2f %.2f %.2f %.3f %08X", x1, y1, x2, y2, wd, c);
+    }
+    void drawPoly(const float* xy, int n, uint32_t c) override { put("poly %d %.2f %.2f %08X", n, xy[0], xy[2 * n - 1], c); }
+    void drawText(const std::string& s, float x, float y, float size, uint32_t c, int align, int font) override {
+        put("text %s %.2f %.2f %.2f %08X %d %d", s.c_str(), x, y, size, c, align, font);
+    }
+    void drawImage(int id, float x, float y, float w, float h, float o) override { put("image %d %.2f %.2f %.2f %.2f %.2f", id, x, y, w, h, o); }
+    float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
+    int texture(const std::wstring& path) override { return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ? -1 : 3; }
+    bool drew(const std::string& s) const {
+        for (auto& d : draws)
+            if (d == s) return true;
+        return false;
+    }
 
     bool noted(const std::string& s) const {
         for (auto& n : notes)
@@ -287,6 +313,58 @@ vh.notify("sandbox " .. table.concat(r, " "))
     g.notes.clear();
     h.select(gen, 0, 0, 0);
     check("reload: an item of the old menu does nothing", g.notes.empty() && h.generation() != gen);
+
+    // ---- vh.draw, vh.texture, vh.text_width (a host of their own, so the counts above stay)
+    std::wstring drawDir = g_root + L"\\drawing";
+    CreateDirectoryW(drawDir.c_str(), nullptr);
+    put(L"drawing\\hud\\icon.png", "not really a png");
+    put(L"drawing\\hud\\main.lua", R"(
+local icon, none = vh.texture("icon.png"), vh.texture("none.png")
+vh.notify("textures " .. tostring(icon) .. " " .. tostring(none) .. " width " .. vh.text_width("abcd", 0.5))
+vh.on_frame(function()
+  vh.draw.rect(0.1, 0.2, 0.3, 0.4, 0x11223344)
+  vh.draw.line(0.1, 0.2, 0.3, 0.4, 0.005, 0xFF8000FF)
+  vh.draw.poly({0.1, 0.1, 0.2, 0.1, 0.15, 0.3}, 0x00FF00FF)
+  vh.draw.text("hello", 0.5, 0.5, 0.04, 0xFFFFFFFF)
+  vh.draw.text("right", 0.9, 0.5, 0.04, 0xFFFFFFFF, 2, 4)
+  vh.draw.image(icon, 0.1, 0.1, 0.05)
+  vh.draw.image(icon, 0.1, 0.1, 0.05, 0.08, 0.5)
+end)
+local r = {}
+local function try(name, f) local ok = pcall(f) r[#r + 1] = name .. "=" .. (ok and "allowed" or "blocked") end
+try("poly of 2 points", function() vh.draw.poly({0, 0, 1, 1}, 0xFF) end)
+try("poly of 65 points", function() local t = {} for i = 1, 130 do t[i] = 0 end vh.draw.poly(t, 0xFF) end)
+try("poly odd count", function() vh.draw.poly({0, 0, 1, 1, 1}, 0xFF) end)
+try("poly not numbers", function() vh.draw.poly({0, 0, 1, "x", 1, 1}, 0xFF) end)
+try("align 3", function() vh.draw.text("x", 0, 0, 0.1, 0xFF, 3) end)
+try("font 6", function() vh.draw.text("x", 0, 0, 0.1, 0xFF, 0, 6) end)
+try("colour not an integer", function() vh.draw.rect(0, 0, 1, 1, 0.5) end)
+try("texture outside the folder", function() vh.texture("../icon.png") end)
+try("texture in a subfolder", function() vh.texture("sub\\icon.png") end)
+vh.notify("drawing " .. table.concat(r, " "))
+)");
+    {
+        FakeGame dg;
+        lh::Host dh(dg);
+        dh.loadAll(drawDir);
+        dh.frame();
+        check("draw: a mod's picture gets a texture id, a missing one nil, text_width the game's",
+              dg.noted("textures 3 nil width 2.0"), dg.notes.empty() ? "" : dg.notes[0]);
+        check("draw: rect", dg.drew("rect 0.10 0.20 0.30 0.40 11223344"));
+        check("draw: line", dg.drew("line 0.10 0.20 0.30 0.40 0.005 FF8000FF"));
+        check("draw: poly of 3 points", dg.drew("poly 3 0.10 0.30 00FF00FF"));
+        check("draw: text left in font 0 by default", dg.drew("text hello 0.50 0.50 0.04 FFFFFFFF 0 0"));
+        check("draw: text right-aligned in font 4", dg.drew("text right 0.90 0.50 0.04 FFFFFFFF 2 4"));
+        check("draw: image with its aspect kept and full opacity by default", dg.drew("image 3 0.10 0.10 0.05 0.00 1.00"));
+        check("draw: image stretched at half opacity", dg.drew("image 3 0.10 0.10 0.05 0.08 0.50"));
+        std::string res;
+        for (auto& n : dg.notes)
+            if (n.rfind("drawing ", 0) == 0) res = n;
+        for (const char* bad : {"poly of 2 points", "poly of 65 points", "poly odd count", "poly not numbers", "align 3",
+                                "font 6", "colour not an integer", "texture outside the folder", "texture in a subfolder"})
+            check((std::string("draw: refused: ") + bad).c_str(), res.find(std::string(bad) + "=blocked") != std::string::npos, res);
+        check("draw: the mod is still on after its refused calls", dh.mods().size() == 1 && dh.mods()[0]->on);
+    }
 
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";

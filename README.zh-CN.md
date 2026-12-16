@@ -25,7 +25,8 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 - **ViceMenu：**完整的模组菜单。可生成 325 辆载具、约 13,500 个道具和约 1,000 个行人，给予武器，更换玩家模型，
   传送到命名地点和已保存的位置，改装和喷漆，车库，并可为任意菜单项设置快捷键。支持键盘（有无小键盘均可）和
   Xbox 手柄，提供英文和简体中文。
-- **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面
+- **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面，
+  还能在屏幕上画方框、线条、图形、文字和自己文件夹里的图片（0.12.0）
   （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。
 - **插件：**用 C++ 编写的 `.asi` 文件，思路与 Script Hook V 相同：注册脚本，用 `WAIT` 循环，调用游戏的原生函数。
   可从 [插件模板](https://github.com/0x000NULL/vicehook-plugin-template) 或 [Lua 模板](https://github.com/0x000NULL/vicehook-lua-template) 开始。

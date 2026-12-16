@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Lua: drawing.** `vh.draw.rect`, `line`, `poly`, `text` (six fonts, three alignments) and `image` draw on the
+  screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
+  `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
+  template's stand-in game records the drawing in `fake.draws`.
+
 ## 0.11.0 (2026-12-16)
 
 - **For plugins: nine drawing and script calls** that VISE's copy of the ViceHook interface and Leonida Undead's build
