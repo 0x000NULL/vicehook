@@ -1,0 +1,471 @@
+// ViceMenu rows with native UI art in game build 1.0.2.1.
+// The identifiers are catalog keys only. No artwork is embedded here.
+#pragma once
+#include "settings.h"
+#include <set>
+
+namespace vm {
+namespace native {
+struct Binding { uint64_t row, texture; };
+
+template <size_t N> inline uint64_t lookup(const Binding (&rows)[N], uint64_t id) {
+    const auto* it = std::lower_bound(rows, rows + N, id, [](const Binding& b, uint64_t k) { return b.row < k; });
+    return it != rows + N && it->row == id ? it->texture : 0;
+}
+
+// GRID_SML_L_VEH_* from the UI store, including aliases such as FLAMINGO.
+inline constexpr Binding vehicles[] = {
+    {0x00408EADCA42BEF4ull, 0x23DCEA5250091BBEull},  // seacab
+    {0x006FB8715D528CAEull, 0xF8AC2F42D43BF9EDull},  // buffalo6
+    {0x01707A893E970344ull, 0x9CB00CB26DD8C128ull},  // duster2
+    {0x01A1AE9AB2380F78ull, 0x7821029302EEBFBFull},  // dominator
+    {0x047F7E807B407545ull, 0x3BFB83CF9DF3214Dull},  // outlaw
+    {0x0664E3ECEF2012C2ull, 0xEE8EF9672B32FD39ull},  // cliffhanger
+    {0x071F190F26C024CCull, 0xE38F78E1196B2DACull},  // moocher
+    {0x074C429DDE950BC5ull, 0xEEC416D748B8A810ull},  // sfb1000
+    {0x08B52B6B0C6D8F2Cull, 0x57E21AC6A764EA89ull},  // chavosxs
+    {0x090032E09079F6FEull, 0x61A0F57149B92388ull},  // bison1800
+    {0x096412BE222F408Bull, 0x7DC19E9C1DA5E666ull},  // feroci
+    {0x0969E976D376E60Bull, 0xA9EA4B826D2952D9ull},  // landstalker2
+    {0x0AF5430C4343839Eull, 0x2854E940CE791294ull},  // blade500
+    {0x0BB9FDEFC4BDE3DBull, 0x34B25D8611DAB705ull},  // riot
+    {0x0BC314DB3E5FF14Full, 0xEA4675BDAC07B013ull},  // sandkingxt
+    {0x0BF60E4074345147ull, 0x22253F26A934241Bull},  // picador
+    {0x1064EA864C37F874ull, 0xCDA49FDFAF5A280Eull},  // swamp
+    {0x10880FEC5B245C35ull, 0x963A23713CCB1D03ull},  // airgator
+    {0x109C27150483CB0Full, 0xE5722A66ECB141C2ull},  // dorado
+    {0x10B562DEC1E138AAull, 0x6FF6247219CC7612ull},  // dominatorbuggy
+    {0x10D323D555AC74DBull, 0xD3BCC902CB930EAFull},  // sanchez
+    {0x1226EFAFEE3CCE80ull, 0xA1E49AC290DA8242ull},  // granger
+    {0x12AD0BECCB5DE87Cull, 0x39C1DF701A8334E9ull},  // coastguard
+    {0x132AA45AE110FEDBull, 0x0AAA0F30EE326BACull},  // torlan
+    {0x13BE53D008CE965Full, 0x72073F00F89DEFADull},  // yakuruna
+    {0x14A504B2366C4081ull, 0x583C180AD20632D7ull},  // dump
+    {0x14B868D41CBF2B96ull, 0x3D3F586C16662534ull},  // fortune
+    {0x1798B68C10F9C5D6ull, 0xD1643B18325888D5ull},  // riata
+    {0x17CBD2686317A450ull, 0x1A49B5639DB158FEull},  // taco
+    {0x17E47FD641C94862ull, 0xD10C3D2E29D30B1Full},  // sultan
+    {0x1894B0C683E7E218ull, 0xED9453E424F718C9ull},  // squalo
+    {0x1A57DBC37E9F7092ull, 0xACFB638E4EAE5BCFull},  // greta
+    {0x1B71D2901009EB57ull, 0x0F1B9BF35A7F806Dull},  // supervolito
+    {0x1D607A69053F1E1Dull, 0x9425710D0003D2E9ull},  // seaenchantress
+    {0x1E24E10BAA8F013Aull, 0x79BA11E014BA3B6Full},  // forklift
+    {0x1E4C5B339626C217ull, 0x85DE1B8A2D8DD8F8ull},  // gauntlet4
+    {0x218ED6596DF2B209ull, 0x53D68B4585299CE4ull},  // marshall
+    {0x21D5061307A28EDCull, 0x7CEB31568D396F95ull},  // journey
+    {0x22E9AE3CD4DC5EFFull, 0x61B52DC549C351D6ull},  // seashark
+    {0x233129AD7F008CCFull, 0x2576316EA732FE1Full},  // astron
+    {0x2334AD44ED971FF4ull, 0x7D4C6F847E91B3B4ull},  // schutzen
+    {0x23C17EE8ED35894Aull, 0x7F1C54EEC04FBE2Aull},  // drafter
+    {0x253F459366E7DC59ull, 0x22A839A614C9DA78ull},  // dibnah
+    {0x2559BA9E0E35B891ull, 0x5439E9F2B5569DD8ull},  // trotter
+    {0x263BED25BE0A4AFAull, 0x69F4F05F23EC664Eull},  // impaler6
+    {0x27169B29EB40B641ull, 0xD67C6BE4B9734D6Cull},  // cargobob
+    {0x272CFEA2B47C0A26ull, 0xF1083BA4D35A48CCull},  // reclaimerclassic
+    {0x2C2AED8CDC208C27ull, 0x4881ACD5E4ACEA93ull},  // blista2
+    {0x2C53994D504CB073ull, 0x5C7D88A340663474ull},  // reclaimer
+    {0x2E0B7176D1978A5Cull, 0x744DA06784376C77ull},  // dubsta
+    {0x2E5F37F8732E594Full, 0x1A94B9FFE8712A54ull},  // mule
+    {0x2F81C06CC0A606B0ull, 0x24D8944D7D9CF792ull},  // hustler
+    {0x30034415462A23E1ull, 0x3CE02300D5C8E8D3ull},  // vigero3
+    {0x303FCE14BF767611ull, 0x97E7C783FE617B71ull},  // alvinov1
+    {0x321B763D05866BADull, 0x2D8B15BA4C0B230Eull},  // cypher
+    {0x32C29D59D28ACF7Aull, 0x9C1806B8B62E3BF4ull},  // nepa
+    {0x334A71C4C0F2E29Eull, 0x9C614C2015971B7Cull},  // primo
+    {0x370BE17E0B6B7ED5ull, 0x4A794AF790CFCAE2ull},  // sugoi
+    {0x37BBC46694970469ull, 0xDB27DB89D4A2A6C8ull},  // wastelander
+    {0x384976E3228FB145ull, 0x007664933954B154ull},  // tractor2
+    {0x3907B800D6180FB1ull, 0xC58EEC78618DFB1Cull},  // pmp700
+    {0x3A3B70BC9FAEDEE9ull, 0x0AC6EF210606F494ull},  // yosemite
+    {0x3B0670BEA7102573ull, 0x50437E356B071F77ull},  // ambulance
+    {0x3B2B126772B99471ull, 0xA8977D3BDCC4662Aull},  // inflatableflamingo
+    {0x3CBD42C50F146E14ull, 0xDEBB26B3ECDD1E10ull},  // mobilityscooter
+    {0x3D45E1E69EC09232ull, 0x376E3D8B79810991ull},  // tulip
+    {0x3E06C57806FDECD2ull, 0x5A87D86D145D8491ull},  // asterope2
+    {0x3E44C05A19E2EBBDull, 0x04514F31B1CF2288ull},  // apc
+    {0x3E6C5CF47EB6609Dull, 0xBA208EF5FC4AD903ull},  // lectro
+    {0x3F0D910B190DB6FCull, 0x93AB0629AF378128ull},  // towtruck
+    {0x3FF96578A9E94CCEull, 0x83D3CBF4FFA1291Aull},  // manana
+    {0x40992EE4E6B8203Dull, 0x85D9EC78F449610Eull},  // baller8
+    {0x42DC813EB4C33611ull, 0x3E4CBF457E7A76E1ull},  // kamacho
+    {0x4491DD0C59FF2889ull, 0x023C1A15EA019A24ull},  // sungrazer
+    {0x449A8943A9DA8B26ull, 0xBF5CFCFEE29FD081ull},  // mb210
+    {0x45F41128D3E3CCE2ull, 0xE493F173E8CF0D15ull},  // growler
+    {0x460AE9E4BC7992D1ull, 0x776BE63CD3E8B89Bull},  // zion2
+    {0x475005FA83394E3Eull, 0x28CEFC2E57D92B45ull},  // crusher
+    {0x4788466D317AC90Cull, 0x6ADD33CF16BC626Cull},  // lurepredator
+    {0x4892BE1F9E76DE37ull, 0x9678230FE6C3D7A9ull},  // banshee
+    {0x48AE8B3AD2BCF538ull, 0x534F0124A16BE9DCull},  // stallion
+    {0x4956E53AFB9AE09Aull, 0xD75B81C62F6A350Full},  // sentinelclassic2
+    {0x4987C27AFC041E6Dull, 0xE6A1758463E42E95ull},  // ambulance2
+    {0x49BCB0CD2D5CEE43ull, 0xFF8F11CAAE944731ull},  // coach
+    {0x4A107770FE63D53Aull, 0xAE8BD287A5D6183Dull},  // buffalo
+    {0x4B82320CC5293143ull, 0xA42B01FF4E15C714ull},  // verus
+    {0x4BAA0F622BBAB2ADull, 0xBA112E47040FDBD6ull},  // xls
+    {0x4C4015FEB328AF2Cull, 0x8DCAF737BA1EEDC0ull},  // futo
+    {0x4D2A4F546914F0A4ull, 0x20EA1C37BCDA2A37ull},  // vamos
+    {0x4D7D198C1208432Dull, 0xCEE835474B3FE2DCull},  // wymankitcar
+    {0x4F0A932DE35A0E73ull, 0x49DDDACA2DC040B6ull},  // ridgway
+    {0x4F973E5E23201EB3ull, 0x10C16EFCC9DCA08Dull},  // patriot3
+    {0x5003005B5D442414ull, 0x8CC23F3C45D751E7ull},  // bobcatxl
+    {0x502184DCCEADEC47ull, 0x79EF1F43E5408A71ull},  // manchez
+    {0x503D4B6178ED53FFull, 0xF75B5DE6429E66FBull},  // schafter3
+    {0x51FE21298AB08763ull, 0xF5BD2FBB60B54A3Eull},  // lombike
+    {0x53A3F4AE497E0C3Bull, 0x873BB9BE58B1F5F7ull},  // furia
+    {0x541613F9417C82BAull, 0x8B60DCE962589E28ull},  // infernus2
+    {0x56A1339AB42CC155ull, 0x771E370B420BA952ull},  // azure
+    {0x585D8E38D55ED8B4ull, 0x2406B39F6A343A08ull},  // iota
+    {0x58FC7079F9A30ABAull, 0x9A5DF77EE39DC183ull},  // polmav
+    {0x590417B30B283C70ull, 0xA2CC04CE926E9E50ull},  // kayak
+    {0x59428F74A4FF74E6ull, 0x32263B7A4B7698F1ull},  // shasa
+    {0x5C11A6E01395A464ull, 0x854C77144FD73170ull},  // sedna
+    {0x5C47104599AA0B25ull, 0x73E72509F3601BFBull},  // dominatorclassic
+    {0x5CC62112F58B4E42ull, 0xC576E1F6D9B7656Aull},  // ragno
+    {0x5E9E7A5F19DC7A1Aull, 0xC1770B2C34D20BCCull},  // buccaneer
+    {0x6034E585C058FD02ull, 0xB938D0064A2097ACull},  // bison4
+    {0x606B327520962239ull, 0xC66B22908D366F2Cull},  // tulip2
+    {0x61E7A0A5901B7F5Cull, 0x9F121EB4F4020AB2ull},  // ripley
+    {0x64C00B97DCD65192ull, 0x2D7D03FD721D0EC1ull},  // aphid
+    {0x65A46D35B8A9CFADull, 0x693066450F7F8F42ull},  // ganado
+    {0x67A1CBFE0ADDFD54ull, 0x189CA285992C730Aull},  // mammatus
+    {0x684A6B97B6B0AC27ull, 0xEA598E5A69FC2461ull},  // bus2
+    {0x6B51DDE796318472ull, 0xFCB93D9E4BC7CA87ull},  // chino
+    {0x6C0088BE0B1440A1ull, 0x40D7ED7920B9848Eull},  // lazer
+    {0x6CA96923A869BA29ull, 0x1FB6CF299E47D033ull},  // arcturus
+    {0x6D2E53BDC0867BE1ull, 0x6029BA0BE491C80Bull},  // burrito
+    {0x70D54E4D43616BCBull, 0x44BFE17729806005ull},  // bmx
+    {0x719E595BD68E4625ull, 0xB84BCB20677FBD48ull},  // jet
+    {0x72373068D9E0599Eull, 0xFE40A7AF083690ECull},  // stanier
+    {0x72439F02BA1A9AC3ull, 0x5A6DC0A74C993307ull},  // transgressor
+    {0x7261F9EAA39B720Eull, 0x95BAE73D6B7C3D13ull},  // maverick
+    {0x72B512241F9BB986ull, 0xE6A650E439897CBCull},  // shifter
+    {0x72D7BF7ED381CA0Cull, 0x0AF4EFB6C20A0E02ull},  // dominator9
+    {0x72FF33CB56CBAFCBull, 0x51AFCB471DDF2709ull},  // caracara4x4
+    {0x736D06980A834213ull, 0xE9103E5AB7B52195ull},  // carbonrs
+    {0x743D62FABE07D567ull, 0x8214D7DAA4A409C9ull},  // hemming
+    {0x7859CDC26928CE2Dull, 0xAD6C7EF92BD5D213ull},  // caddy
+    {0x785D0AEFE4DFABBBull, 0xFC391E00BF6AAF06ull},  // crake
+    {0x786497C08FD081F8ull, 0xE66BE3809C642890ull},  // pontoon
+    {0x78BDE0055076A5DEull, 0x82AA28447AA0A0A7ull},  // woodland
+    {0x7929BE798B1D0469ull, 0xBF44E2BE0C6332A2ull},  // calder
+    {0x7BC49229355A3150ull, 0xA347DCA7CD8948CEull},  // mambagt
+    {0x7D409A35DAD5745Bull, 0x18EAA9CC84132056ull},  // phoenix
+    {0x80E3E11FE143AFD4ull, 0x9FEA4420C4A42429ull},  // erode
+    {0x813B4B530E463889ull, 0x11B50DD4179ECA1Dull},  // brigade
+    {0x81641535832FBD74ull, 0xB1E47556569199C3ull},  // tiptruck
+    {0x81BDC927EE9C8D03ull, 0x6AB445EFC00127D8ull},  // bison
+    {0x81C17FD1616D25F4ull, 0x78174323D9EBE922ull},  // akane
+    {0x82DB2B6C2C21A79Aull, 0x0D11C8236143A297ull},  // swift
+    {0x833F7939ECB6A4E3ull, 0xFA8E98671003479Cull},  // rhino
+    {0x879E06ECBD2569E2ull, 0x193ADC17A8BDC898ull},  // gresleyxt
+    {0x87B6C9B709DD0B2Full, 0x15655578517ED372ull},  // esskey
+    {0x896C98E9E590C2EBull, 0x727F00B3CB5E4804ull},  // yosemite1500
+    {0x89A0FB6C8537830Eull, 0x9A76702C6ECB1BE5ull},  // gauntlet5
+    {0x8BE72B3190F3264Eull, 0xA350048B87202B51ull},  // valkyrie
+    {0x8DB3B5E206EACA67ull, 0x2A3AC67B27A789C6ull},  // emperor
+    {0x8EA8FC103C513F9Aull, 0x418E173BD1F1477Eull},  // eboost
+    {0x8F3AF4A6D6096AE5ull, 0x00E4D44B9673E9BBull},  // bison3800
+    {0x8FDCF2BD589C7CA0ull, 0x5DE62A6B0418C077ull},  // rentalbus
+    {0x910B1F8191B0BE04ull, 0xBD826844DC65723Aull},  // jugular
+    {0x9132B1FA6B156C7Cull, 0xBB19B32E7E3EE2F5ull},  // emerus
+    {0x94A0AD092C470C9Dull, 0x6BAD6797E951930Bull},  // avarus
+    {0x964E35F77D2E6F77ull, 0x54CECDFBA76DAE6Eull},  // buzzard
+    {0x9694FFEC76339500ull, 0x2DE631E4959BE9A1ull},  // youga2
+    {0x96CED66C211414EDull, 0xAEF3A5A1A27E3590ull},  // aleutian
+    {0x96E180FBD7265F71ull, 0xE95EF90AFF3106ABull},  // yougaxl
+    {0x96F79E5E3405B7E9ull, 0x17F8F577DAFCD23Bull},  // coquette4
+    {0x973E6181F0D879DDull, 0xFD4EB2BCB2A8F1BDull},  // tailgater2
+    {0x98616824B640027Aull, 0x28C4C20D17BACB7Full},  // thrax
+    {0x98DF87F7F6F8963Dull, 0x3A18CBF462E46495ull},  // reblagts
+    {0x9B5FFA9D722EF2D7ull, 0x73B7175376F0AB33ull},  // rhode
+    {0x9E726DFFC8D22DECull, 0xAEE49EF6EB7C61A7ull},  // sovereign107
+    {0x9F174535F0776A5Bull, 0xE1E6612EC40BABA8ull},  // firetruk2
+    {0x9F29DF31FB88898Full, 0xA0A363CC859C0A55ull},  // bison900
+    {0xA01897A6CC17886Aull, 0x7A20F213587FAD86ull},  // toros
+    {0xA10BB1F7EDA7D841ull, 0xADE834AC154A4417ull},  // 216cstreamer
+    {0xA12D0ADFB58E0BC1ull, 0x7A32EE7265BBD2CDull},  // shamal
+    {0xA2D98D0BFF75BABBull, 0x1900910ED7861535ull},  // hauler
+    {0xA31EFFE428B7274Cull, 0x9C8F9D56C42882B5ull},  // nightblade2
+    {0xA3BA78A119B73731ull, 0xF482E9C8F6F2145Bull},  // guardiantx2
+    {0xA44599A225B944EEull, 0x6DDFDD2827FABEEDull},  // duster
+    {0xA4E829B7E368EF47ull, 0xC0660595A8DF5B46ull},  // nimbe
+    {0xA50F1E0137DD851Full, 0x84D519F2942CB271ull},  // montagnexl
+    {0xA6476A758597B199ull, 0xB3DE70322EB43D6Full},  // deviant
+    {0xA71A14DE62ABC578ull, 0x514ACE6D9DE0CABEull},  // seasparrow
+    {0xA7F6AF9F0637077Cull, 0x3E135F3F74F00DC4ull},  // cheetah2
+    {0xA8E5B3B75595F855ull, 0x91ED6B03273C13C6ull},  // rubble
+    {0xA8F68CE7E46E0D83ull, 0x4682C9E7D535967Dull},  // impaler5
+    {0xAB50F48174204E80ull, 0xB5D0341EE4172CF3ull},  // carbonizzare
+    {0xAB82B7E169E2278Eull, 0x8322CFB2342DF1D1ull},  // penumbraff
+    {0xAB8A9425D879B1C4ull, 0x60D831F7CE23A0A5ull},  // montagne
+    {0xABC6A0AF403D7B74ull, 0x1544FEB7DCBF72E0ull},  // zombieb
+    {0xAC66DA55BED1EB5Full, 0x95E4B6E18DF4DC7Cull},  // baller2
+    {0xAE4C6DB4025AB2FEull, 0x6B20EA5F297AE86Eull},  // bandito
+    {0xAEBBE86DFF3FAC68ull, 0xC32CE95E31DAE025ull},  // crawler
+    {0xAF87F68524660D3Cull, 0x779DAD3593B9F8D7ull},  // skivvy
+    {0xAFB9906D03F76A66ull, 0x732303335C72C5E2ull},  // minivan
+    {0xAFBE251620DAF34Dull, 0x5959143D4071847Aull},  // dodo
+    {0xB0BE6E84D970FC62ull, 0xD73E4B47E6268620ull},  // parkland
+    {0xB1AABBE379E6C06Bull, 0xD556CFD92981CCD6ull},  // benson
+    {0xB30F87FE30CA5AC0ull, 0x24C8E34264944C58ull},  // willard
+    {0xB59FFDA014CF5C1Aull, 0x8C5A6D1C49D9BD36ull},  // golfcarthotrod
+    {0xB6D4DCD1E5ACCBE0ull, 0xF58A649E2E0D28E3ull},  // vitello
+    {0xB74B3DC9EF39491Eull, 0x237635B1A097B72Cull},  // walton
+    {0xB8A9409BD69C586Cull, 0x9FB72255D7BBE28Aull},  // scorcher
+    {0xB961DE72C18EDF77ull, 0x9F9B1A7A4841DDC6ull},  // caddy2
+    {0xB9B9435DF4F32CE5ull, 0x262573A0E878A0EDull},  // declasse500
+    {0xBACEFD457E065833ull, 0x464D2E0E08F74E13ull},  // marquis
+    {0xBBE573F0B7DA49A8ull, 0x6F7138C81E60BAA8ull},  // double
+    {0xBCAF15C845737BDDull, 0xF600D42783BD65D3ull},  // vivanite
+    {0xBD6121AD56729DC4ull, 0x486DC86C5D5C20A9ull},  // stockade
+    {0xBF0A70C52349C98Full, 0x3853B5F5FE6869B9ull},  // stanierg2
+    {0xBFB1B6CF400D352Aull, 0x0FDBDE65EA418F0Cull},  // mesa
+    {0xC38702A78B32861Bull, 0xB27E83FC64AEBDB3ull},  // shuttle
+    {0xC4B9356855245200ull, 0xF19BDCE10530C1DDull},  // jet2
+    {0xC5101D817A676095ull, 0x4FBFD91978E44B12ull},  // slamvan
+    {0xC5BD523449A93C6Full, 0x8E9F3EBB5289B5B5ull},  // flatdeck
+    {0xC5D7B9CD1CA9D5DEull, 0x7C4CCEA8F85F9EAFull},  // digger
+    {0xC5DFEB180225A12Aull, 0x853C533A000297C5ull},  // tempesta
+    {0xC63881012176A9D4ull, 0x2E2EA7B404420292ull},  // enduro
+    {0xC6886898E7AAE4AFull, 0x9D3964CF9BC82FDBull},  // tribike
+    {0xC7F646CD87F9A2F4ull, 0x735985B517D3E3FBull},  // fcr
+    {0xC82C4ABAAC7897A2ull, 0x4A6D207AA7E9C858ull},  // bombora
+    {0xC90B5928E300DA7Full, 0x298C691077215A0Cull},  // cruiser
+    {0xC9B18CF6B7CCF553ull, 0x01575FF7BC2AFD7Full},  // dominator7
+    {0xCA0D7CD291657C2Aull, 0xABD8CDF6F3FB7394ull},  // dinghy
+    {0xCAD62DB35E82D608ull, 0xD10A177C2A69B23Bull},  // vectre
+    {0xCECE28CC3ED61D3Eull, 0x1A3F038ACF2BD608ull},  // spritz
+    {0xD13C87879EDBAE35ull, 0xB2169B2A71F6D359ull},  // cometretro
+    {0xD15B07BA93B816BDull, 0x13E82077FDA345F7ull},  // hermes
+    {0xD1AC77F0E14DBC67ull, 0x8B00F3F7690FAD78ull},  // volatus
+    {0xD3A19CECE719C563ull, 0x1D8D36576C77B53Full},  // elegy
+    {0xD71B36A1BD18A62Cull, 0xA6A22E3347A558B6ull},  // coquette2
+    {0xD8AD81C94214C243ull, 0x28A4D90CF4B05C12ull},  // fr36
+    {0xD955DFF62D34D472ull, 0x6F33C427052E94DAull},  // meritlx
+    {0xD97CB42A0C5CC67Dull, 0x32973823B26242C6ull},  // paragon
+    {0xD9B8ECE077B55D68ull, 0x095C97E7401F872Aull},  // grouse
+    {0xD9DFB2A33DCC6CD0ull, 0x500CBA3AAB7BB130ull},  // packer
+    {0xDA58F0E6EFC40711ull, 0x1B8D1928AD999FDAull},  // animus
+    {0xDB4399E43A1C19DEull, 0xFC2DEF19A29235EEull},  // bulldozer
+    {0xDDEF8843112B2F92ull, 0x51895ED160AA3B74ull},  // biff
+    {0xDEAC79748CD8CB2Cull, 0x6ECD94725E4D3878ull},  // contender
+    {0xDFEDAFE6AF0544CAull, 0xE9828AF1BC8A58C1ull},  // jubilee
+    {0xE083106878133705ull, 0x781EEDB06AEC8141ull},  // nimbus
+    {0xE0E74980BEB45423ull, 0x6F1688521F0494CBull},  // devanity
+    {0xE10EC77986103679ull, 0x1DA8F9F5F51D275Aull},  // cavalcade3
+    {0xE1548070616D0EAAull, 0x67B9B9BA78F40DE7ull},  // bfinjection4
+    {0xE2DB600C92AC9F01ull, 0x2E50F6B872D2A33Bull},  // zorrusso
+    {0xE335F1738A073FEBull, 0x368D623E298D70F6ull},  // telehandler
+    {0xE35F4C932B2E9C3Full, 0x5973C6C68482D630ull},  // windsor2
+    {0xE37CF089BDAFE9F0ull, 0x1DD60A0ADF98EBE1ull},  // neon
+    {0xE5735C4129014981ull, 0x2C0FB1B1206440C4ull},  // stanier55
+    {0xE6D023B848F1A02Cull, 0x0178AE3400F42223ull},  // rebel
+    {0xE72C86983FEF4C16ull, 0x4123C1146355777Cull},  // lowline
+    {0xE8C66FF6F335D9C2ull, 0xF2D3F7DCEDD09798ull},  // clarion
+    {0xEAA63C6E490A96D5ull, 0x8285B5E0CFDCA409ull},  // granger3600lx
+    {0xEAAF21F38026627Dull, 0x87F4CE6A6418B95Eull},  // coquette
+    {0xEB823EA1DAEE0460ull, 0xE51EFF0EC961425Eull},  // cretacean
+    {0xEBFC100021CE01E2ull, 0x18A79B369F4AF4C2ull},  // lasso
+    {0xEEBAE6AD3830E800ull, 0x91534A0CB8D2B283ull},  // airbus
+    {0xEED924E131E0F119ull, 0x558DC01DB750195Dull},  // speeder700gt
+    {0xEF09B242B682B9A9ull, 0xF7EA9D3860B2EA81ull},  // furrowtc2350
+    {0xEFA16C1FC306C197ull, 0xB77D381B92E639ADull},  // phantom3
+    {0xEFBDE46D13A6E565ull, 0xEF4CF891BEBF89D0ull},  // boxville
+    {0xF061C09618DF81F2ull, 0xA994EC7E1DCB1CECull},  // comet7
+    {0xF1F7FF01F23FE089ull, 0x94F22612F4BE79B4ull},  // rumpo
+    {0xF2126B1FE8E6E83Cull, 0x60A63D3F771DA9B2ull},  // raiden
+    {0xF213540D1A44A7F7ull, 0xEFA213C6724397FEull},  // penumbra
+    {0xF2AE22B4FF884488ull, 0xB5F0E151F2B431A2ull},  // bogan
+    {0xF5CCDB992CA0BFD0ull, 0xF50EA1FB9A705D46ull},  // airtug
+    {0xF6A2671DB763F034ull, 0xDCBAC36969D2DE5Aull},  // allander
+    {0xF72D33977C9E3BBBull, 0xE7AF903CA0E4EFD6ull},  // blazer4
+    {0xF859BABFBA9680C7ull, 0x810C508B1C19910Cull},  // intruder
+    {0xF8725D4D916C3935ull, 0x28A7ECF7735ACCECull},  // montagnepu
+    {0xF93024C990FA5BEEull, 0xEBBDAB4FCAAE4C9Aull},  // crane
+    {0xF9C61F0E90752BEDull, 0x1289ED0C5E9EA714ull},  // mallard
+    {0xFA7E8F53297907DCull, 0x7536C20C5082C193ull},  // tao
+    {0xFBE64412FD712CE6ull, 0x2EEB79F92C815492ull},  // speedo
+    {0xFC18BB001EEEAB2Full, 0xD88BE6B046B055E2ull},  // schafters
+    {0xFC18EF4CCE88602Dull, 0xA491A453BC5E0D15ull},  // italirsx
+    {0xFD47A5EC186F2E11ull, 0xA41721D77DA63EEEull},  // vstr
+    {0xFD7543F31248CA3Aull, 0x59DC9EBD26985F11ull},  // ruiner
+    {0xFD9FB6022CD2E727ull, 0xE568DAE7AB872B9Bull},  // riataclassic
+    {0xFDA9BEA1D416F987ull, 0x7C85024A25967E75ull},  // blast
+    {0xFDC2384703533C75ull, 0x1E3A594ACAA273E8ull},  // rancher
+    {0xFDF0D712CD97F52Cull, 0x6284BA226E5C3A29ull},  // hellion
+};
+
+// catalog_sp.zmt model ID -> unique inventory icon. Ambiguous matches are omitted.
+inline constexpr Binding props[] = {
+    {0x062C98419A15F437ull, 0xD8D35EB7B833B151ull},  // prop_am_vape_01b
+    {0x0DEC53ACCA6F7770ull, 0xA35CF169267CA5ECull},  // prop_am_basketball_01a
+    {0x13D628C109D8AFDFull, 0x9AB0AC980D99A739ull},  // prop_am_pu_ammo_bag_01b
+    {0x166BFCE4A0CFB975ull, 0xC195488543E5143Aull},  // prop_am_fuel_can_01a
+    {0x45B51F114EA5ED55ull, 0x006DDFF2BB2B41F2ull},  // prop_am_tennis_racket_01a
+    {0x4622341466E1FC28ull, 0x3750040FE766678Cull},  // prop_am_com_drugs_meth_bagged_01a
+    {0x4BE895B7477AA36Dull, 0xC5611F943F838599ull},  // prop_am_com_drugs_steroids_bagged_01a
+    {0x610992765C5C3F44ull, 0xFC16B7518B1A81EDull},  // prop_am_pen_injector_02a
+    {0x6617D8869E9FB710ull, 0xD325AA599ED8D75Aull},  // prop_am_com_drugs_weed_bagged_01a
+    {0x7E59C56EDCFF8ECEull, 0x38720C5FFB257F16ull},  // prop_am_rum_saltysquid_bottle_01a
+    {0x87F3B035A37F98A9ull, 0xE9A0049E1A863868ull},  // prop_am_com_cash_cassette_01a
+    {0x8A5F858AE77F6CA6ull, 0x38720C5FFB257F16ull},  // prop_am_rum_saltysquid_box_01a
+    {0x8D0D515E6493C977ull, 0xB0910C7C0F341B2Bull},  // prop_am_cigarette_01b
+    {0x954972CC61470DE4ull, 0x3B37AC20239387F4ull},  // prop_am_joint_01a
+    {0x96CBFC2474941578ull, 0x419765522D6DA1BCull},  // prop_am_com_cash_strap_bagged_01a
+    {0x984F3DE9F93EE2CDull, 0x018B39B318C42F6Full},  // prop_am_com_drugs_lean_bagged_01a
+    {0x99B4D5245434442Aull, 0xA1EC5BF505DE3A2Full},  // prop_am_com_drugs_ecstacy_bagged_01a
+    {0xA38DFF890CB1E259ull, 0xF7032C39AE164B47ull},  // prop_am_con_bag_player_dodo_01a
+    {0xB1DBBDCB99195042ull, 0x39ACCB159FBE5E6Dull},  // prop_am_com_pills_bottle_02a
+    {0xB70B0947AD626E7Bull, 0x3C63B2AD1AD99D79ull},  // prop_am_com_drugs_mushrooms_bagged_01a
+    {0xC3FD797A0FA6A16Cull, 0xB706AEAF872D14BEull},  // prop_am_ped_cigar_01a
+    {0xC5A1B1AAD79B45B7ull, 0x99EA7DF277789C02ull},  // prop_am_player_parachute_ram_bag_01a
+    {0xCFFB5AC427DF0E09ull, 0x0FFFD4B6D3A371D3ull},  // prop_am_pool_cue_01a
+    {0xD0712070127161E7ull, 0xAB2244216A38F777ull},  // prop_am_pu_ammo_bag_01a
+    {0xD272163847A7E566ull, 0x223D3B5771BD8D77ull},  // prop_am_com_drugs_acid_bagged_01a
+    {0xFB0A92EFEEE70262ull, 0x3AC59655B6AE8FE2ull},  // prop_am_football_01a
+};
+
+// catalog_sp.zmt item ID -> AB4B056D inventory artwork.
+inline constexpr Binding inventory[] = {
+    {0x01B42DD9u, 0x0484A1DB4AF846DFull},
+    {0x0208AC5Fu, 0x7B5D1ECCE954BB67ull},
+    {0x027DF103u, 0xC7EA9BC5D7EEE228ull},
+    {0x13A8DC79u, 0x36F17A57A308011Eull},
+    {0x1CDD313Eu, 0xB4FFA0A94152FA55ull},
+    {0x1D1EABBBu, 0x3A99760567D08B64ull},
+    {0x1F1A340Cu, 0xB1BF96A705D2544Dull},
+    {0x1FEF3CBDu, 0xA3F4506D4B50CE39ull},
+    {0x218CBD7Du, 0x6E858DB58F5A2BEDull},
+    {0x241C85A2u, 0x3049C80DA0CE7E14ull},
+    {0x25DCBACCu, 0x0FFFD4B6D3A371D3ull},
+    {0x25EAE03Cu, 0xC3699CB10F752C89ull},
+    {0x298D4E30u, 0xA214196A68DBA913ull},
+    {0x29E48687u, 0xFB03B9530FE97961ull},
+    {0x29EB8AE0u, 0xF608BA391808452Dull},
+    {0x2ADA4BA0u, 0x987928894D1E2D2Eull},
+    {0x2B14D923u, 0xDDF9FCAAB86696A1ull},
+    {0x2E40179Cu, 0x448C1ADA49161F3Full},
+    {0x2EDAFB4Bu, 0xA72BF84090CFA2FCull},
+    {0x2F824957u, 0x553321006931913Bull},
+    {0x300AEA9Fu, 0x3AC59655B6AE8FE2ull},
+    {0x304358EDu, 0x25F7E15BB92E4F4Aull},
+    {0x362C337Eu, 0x29F45D1CA0261D0Dull},
+    {0x3A7F4DE1u, 0x1C0632D580F7CD0Aull},
+    {0x3B209582u, 0x3B4B26E757C11C38ull},
+    {0x3BB4EDF6u, 0x51DAE9904314692Full},
+    {0x3DB03763u, 0x2174427A56FF6BCAull},
+    {0x3DEF9F33u, 0x77AC16EF09D0A08Dull},
+    {0x40C2BFB8u, 0x5A8828D4DE5B20C0ull},
+    {0x42A2194Au, 0x86ABB31FD9DFDB9Aull},
+    {0x44B3E022u, 0x05FA1544347F2D21ull},
+    {0x48281305u, 0x1F3B3EA39307FD58ull},
+    {0x4969611Cu, 0x7843979D3AC0517Full},
+    {0x517AB3F0u, 0x9FD46B264FA6FA8Dull},
+    {0x535741A4u, 0x5D83D63F24BAC900ull},
+    {0x5694B416u, 0x40EA16FC1E663A24ull},
+    {0x573FE73Au, 0x380182E26DE9BE69ull},
+    {0x57DF654Fu, 0x00C5F554F797FB25ull},
+    {0x5875B5DCu, 0xD4088950DC370E89ull},
+    {0x58A6DAA2u, 0x7D16612A59DC78C1ull},
+    {0x5DD5E66Du, 0x1594E53EA8AC7D61ull},
+    {0x5DDF8E20u, 0xA3F4506D4B50CE39ull},
+    {0x5EA6E528u, 0xC2F28D82AD38ABDCull},
+    {0x62315124u, 0x2E7F9E0200D7712Full},
+    {0x63701876u, 0xA065CBB863A2A541ull},
+    {0x63900E61u, 0xD8E16398D7A2A2E9ull},
+    {0x6531E559u, 0x0A2D92079C66B02Cull},
+    {0x665A20B5u, 0xA35CF169267CA5ECull},
+    {0x6B992EEEu, 0x8628420CD1CE12AEull},
+    {0x6D3C24F6u, 0x64C592969CD36DA9ull},
+    {0x6EE185ACu, 0xF94EFA1F1FCF19C9ull},
+    {0x7115D13Au, 0x9417C3FD560C702Eull},
+    {0x72E7B75Cu, 0x2AFCE452B69FF5C2ull},
+    {0x73C0E6BDu, 0x055171CFAF03BF02ull},
+    {0x74FBF8D2u, 0x8881F24B3AC9FEC8ull},
+    {0x77080F3Eu, 0xEAEC6451D9E57175ull},
+    {0x78F78BADu, 0x5A449E40013E8227ull},
+    {0x796A1F2Au, 0x2E77F6F96A29ADE1ull},
+    {0x7B806ACEu, 0x006DDFF2BB2B41F2ull},
+    {0x817F229Bu, 0x8743C86CDA6AD42Eull},
+    {0x82ACE2D4u, 0xA263F3D7B0FC30FDull},
+    {0x8A47693Cu, 0x1E27BEC08C5BE4ECull},
+    {0x8A545EC9u, 0x6DF98F68818DCAB7ull},
+    {0x8D6185FCu, 0x56403E51FC305FD9ull},
+    {0x92B24A47u, 0x89B4DEFC20766852ull},
+    {0x98E79C22u, 0x5981500BE7A16AF6ull},
+    {0x9A605B86u, 0xB2D6997EBA7D0625ull},
+    {0x9B877501u, 0x806F4AE05A557B93ull},
+    {0x9BFBEA47u, 0x430623630D00D0D1ull},
+    {0x9C7767FEu, 0x45BDB927943642CBull},
+    {0x9FCAD864u, 0xC52CBA11016DA743ull},
+    {0xA0F6D6A7u, 0x3CDB1BD346BBF5D1ull},
+    {0xA120AF7Bu, 0x0C1172252AB59C12ull},
+    {0xA17B7528u, 0x2A18033E9B69B874ull},
+    {0xA2FB1CAEu, 0xC195488543E5143Aull},
+    {0xA4C51AAEu, 0x319E627B8BAB7B85ull},
+    {0xA6023444u, 0x97E2F0503A9F91DEull},
+    {0xA856495Au, 0x7F3120FBE6C17119ull},
+    {0xA96D4140u, 0xF35F6D13097B50D3ull},
+    {0xACBF3E81u, 0xDE55216BE51CAC80ull},
+    {0xB0942FB7u, 0x03245BAC152460E1ull},
+    {0xB371B958u, 0xB3E52EB86C1CE4B4ull},
+    {0xB46F4EFEu, 0xE6A4BDC58455201Eull},
+    {0xB77A8708u, 0x5A6E9C96BF3DB89Bull},
+    {0xBB98E9A9u, 0x58035B3FA0D36B6Cull},
+    {0xC24E18BFu, 0x5DB88ED5A78FCE29ull},
+    {0xC35C9BF1u, 0x898ED811D69DCA6Cull},
+    {0xC4E9D4EDu, 0xEE33E7BD9AA5EF8Dull},
+    {0xC64CC482u, 0x7CC39510DF651868ull},
+    {0xCCCA787Du, 0x457D00B6159906D2ull},
+    {0xCD41EFD4u, 0x6AD5630E805DE3E2ull},
+    {0xCECD88ABu, 0x875C789BC2A45658ull},
+    {0xCF339C0Du, 0xC0BFD40F313BCA08ull},
+    {0xD17E2826u, 0x5A431E2067CA6D95ull},
+    {0xD1882243u, 0x405EB52EB289F993ull},
+    {0xD20C3144u, 0xD2384D96D1BCCE0Dull},
+    {0xD39BACD9u, 0xAA8C63A1D6F91095ull},
+    {0xD5B28DE0u, 0x4ECF58387FAF1EA2ull},
+    {0xDC972F17u, 0x109EAA8BD63BF1B6ull},
+    {0xDD26FA33u, 0xEA117C62DBA42440ull},
+    {0xE685E32Fu, 0x149F71498D2A65E0ull},
+    {0xE9578D10u, 0xB18FED5D509CF737ull},
+    {0xEBA4BBDEu, 0xC4BD3E5E103C3920ull},
+    {0xEC26DA4Au, 0xFF98980774FE9C63ull},
+    {0xED6E6008u, 0x35033DB14F5A016Eull},
+    {0xEDDA1BF8u, 0xE5994AB68C0D5C4Bull},
+    {0xF238661Cu, 0xF539EDA79B4BA5CDull},
+    {0xF2FB85F4u, 0x2FCEFFB2310F5BADull},
+    {0xF591E1D5u, 0x3B613984B5A78FAFull},
+    {0xF59F9D17u, 0x51DAE9904314692Full},
+    {0xF6A49C8Cu, 0x3386BBCA0273B2D2ull},
+    {0xF6F083A9u, 0x4705F9A4F47D3414ull},
+    {0xFB1F3128u, 0x7875C7574E1F90A3ull},
+};
+
+inline uint64_t picture(const Preview& p) {
+    switch (p.kind) {
+    case Preview::Vehicle: return lookup(vehicles, p.key);
+    case Preview::Prop: return lookup(props, p.key);
+    case Preview::Weapon: return lookup(inventory, p.key);
+    default: return 0;
+    }
+}
+
+// Keep the string protocol private to ViceMenu and its matching overlay.
+// An old host treats the request as a missing file, so remember misses.
+class Requests {
+    std::set<uint64_t> missing;
+public:
+    template<class Load> int get(const Preview& p, Load load) {
+        const auto key = picture(p);
+        if (!key || missing.count(key)) return -1;
+        char name[48];
+        snprintf(name, sizeof name, "game-preview:%c/%016llx", p.kind == Preview::Vehicle ? 'v' : 'i',
+                 (unsigned long long)key);
+        const int id = load(name);
+        if (id == -1) missing.insert(key);
+        return id;
+    }
+};
+}  // namespace native
+}  // namespace vm

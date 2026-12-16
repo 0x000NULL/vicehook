@@ -64,6 +64,7 @@
 #include <vector>
 
 #include "core.h"
+#include "gamepictures.h"
 #include "overlay_dirty.h"
 #include "../sdk/inc/main.h"
 
@@ -99,6 +100,7 @@ HANDLE g_wake;
 // Textures: paths from createTexture (any thread), decoded on the overlay thread.
 struct Texture {
     std::wstring path;
+    gamepic::Request game{};
     ID2D1Bitmap* bitmap = nullptr;
     bool failed = false;
     uint64_t used = 0;  // the frame it was last drawn in
@@ -110,6 +112,30 @@ std::map<std::wstring, int> g_texIds;  // a path registered again (a plugin relo
 // is let go and decoded again when next drawn. Never one drawn in the frame being painted.
 constexpr size_t kDecodedMax = 64;
 uint64_t g_texFrame = 1;  // overlay thread: counts painted frames
+
+// The script only requests an open. The overlay owns all file access.
+enum class StoreState { Idle, Requested, Ready, Missing };
+std::atomic<StoreState> g_gameStore{StoreState::Idle};
+
+void openGamePictures() {
+    if (g_gameStore != StoreState::Requested) return;
+    const auto path = gamepic::storePath(vhDir());
+    std::string why;
+    const bool ok = !path.empty() && ttpf::open(path, &why);
+    g_gameStore = ok ? StoreState::Ready : StoreState::Missing;
+    if (ok) vhLog("previews: opened the game's UI texture store");
+    else vhLog("previews: %s; local previews still available",
+               path.empty() ? "ttdb_ui.ttpf not found (set VICEHOOK_GAME_DIR)" : why.c_str());
+}
+
+bool gamePixels(int id, gamepic::Request r, ttpf::Picture& pic) {
+    std::string why;
+    if (gamepic::decode(r, pic, why)) return true;
+    vhLog("previews: %016llX: %s", (unsigned long long)r.key, why.c_str());
+    std::lock_guard<std::mutex> lock(g_texLock);
+    g_textures[id].failed = true;
+    return false;
+}
 
 struct Toast {
     std::wstring text;
@@ -178,6 +204,7 @@ ID2D1Bitmap* decode(ID2D1RenderTarget* rt, IWICImagingFactory* wic, const std::w
 
 ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     std::wstring path;
+    gamepic::Request native;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
@@ -185,8 +212,18 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
         t.used = g_texFrame;
         if (t.bitmap || t.failed) return t.bitmap;
         path = t.path;
+        native = t.game;
     }
-    ID2D1Bitmap* bmp = decode(rt, wic, path);
+    ID2D1Bitmap* bmp = nullptr;
+    if (native.key) {
+        ttpf::Picture pic;
+        if (!gamePixels(id, native, pic)) return nullptr;
+        const auto fmt = D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED);
+        rt->CreateBitmap(D2D1::SizeU(pic.width, pic.height), pic.bgra.data(), pic.width * 4,
+                         D2D1::BitmapProperties(fmt), &bmp);
+    } else {
+        bmp = decode(rt, wic, path);
+    }
     if (!bmp) vhLog("overlay: could not decode texture %d", id);
     std::lock_guard<std::mutex> lock(g_texLock);
     g_textures[id].bitmap = bmp;
@@ -548,10 +585,21 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     img.used = g_texFrame;
     img.failed = true;
     std::wstring path;
+    gamepic::Request native;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
         path = g_textures[id].path;
+        native = g_textures[id].game;
+    }
+    if (native.key) {
+        ttpf::Picture pic;
+        if (!gamePixels(id, native, pic)) return nullptr;
+        img.w = pic.width;
+        img.h = pic.height;
+        img.px = std::move(pic.bgra);
+        img.failed = false;
+        return &img;
     }
     IWICBitmapDecoder* dec = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
@@ -1129,6 +1177,7 @@ DWORD WINAPI overlayThread(void*) {
 
     for (;;) {
         WaitForSingleObject(g_wake, again ? 30 : 250);
+        openGamePictures();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         bool newList;
@@ -1479,6 +1528,23 @@ VH_API float getTextWidth(const char* utf8, float size) {
 
 VH_API int createTexture(const char* utf8Path) {
     if (!utf8Path) return -1;
+    if (!std::strncmp(utf8Path, gamepic::prefix, sizeof(gamepic::prefix) - 1)) {
+        gamepic::Request r;
+        if (!gamepic::parse(utf8Path, r)) return -1;
+        auto state = g_gameStore.load();
+        if (state == StoreState::Idle && g_gameStore.compare_exchange_strong(state, StoreState::Requested)) {
+            if (g_wake) SetEvent(g_wake);
+            return -2;  // pending: ViceMenu asks again on its next draw
+        }
+        if (state == StoreState::Requested) return -2;
+        if (state != StoreState::Ready || !ttpf::has(r.key)) return -1;
+        const auto name = wide(utf8Path);
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (auto it = g_texIds.find(name); it != g_texIds.end())
+            return g_textures[it->second].failed ? -1 : it->second;
+        g_textures.push_back({{}, r});
+        return g_texIds[name] = static_cast<int>(g_textures.size() - 1);
+    }
     std::wstring p = wide(utf8Path);
     bool relative = p.size() < 2 || (p[1] != L':' && p[0] != L'\\' && p[0] != L'/');
     if (relative) p = vhDir() + L"\\" + p;
