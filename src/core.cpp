@@ -697,6 +697,7 @@ void onTick() {
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
     pollKeyboard();
+    pipeTick();
     pluginFaultsDrain();
     eventsTick(true);
     const double t1 = perf ? perfMs() : 0;
@@ -1133,6 +1134,7 @@ DWORD WINAPI start(void*) {
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     loadHookKeys();
     loadDebug();
+    if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
     size_t natives = 0;
     for (int i = 0;; i++) {
         if ((g_base = findGameImage())) {

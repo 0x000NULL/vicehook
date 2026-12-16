@@ -4,6 +4,7 @@
 //                                                  the exe as an image, binds natives by id as in game)
 #include "../src/core.cpp"
 
+#include <algorithm>
 #include <thread>
 
 namespace {
@@ -618,6 +619,38 @@ void eventTests() {
 }
 
 // memRead and memWrite on good and bad memory: nothing crashes, bad ones say FALSE.
+// The control pipe: off, nothing listens; on, a client sends console lines and gets one JSON line back for each.
+std::string pipeAsk(const wchar_t* name, const std::string& lines, int replies) {
+    HANDLE h = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 100 && h == INVALID_HANDLE_VALUE; i++) {
+        h = CreateFileW(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) Sleep(20);
+    }
+    if (h == INVALID_HANDLE_VALUE) return "no pipe";
+    DWORD n;
+    WriteFile(h, lines.data(), static_cast<DWORD>(lines.size()), &n, nullptr);
+    std::string got;
+    char b[4096];
+    while (std::count(got.begin(), got.end(), '\n') < replies && ReadFile(h, b, sizeof(b), &n, nullptr) && n) got.append(b, n);
+    CloseHandle(h);
+    return got;
+}
+void pipeTests() {
+    const wchar_t* name = L"\\\\.\\pipe\\ViceHook-selftest";
+    expect(pipeAsk(name, "help\n", 1) == "no pipe", "pipe: nothing listens while it is off");
+    pipeStart(name);
+    std::string got;
+    std::thread client([&] { got = pipeAsk(name, "find PLAYER_PED_ID\nfind NO_SUCH_NATIVE_X\nnosuchcommand 1\n", 3); });
+    for (int i = 0; i < 300 && got.empty(); i++) pipeTick(), Sleep(10);
+    client.join();
+    printf("  %s", got.c_str());
+    const size_t a = got.find('\n'), b = got.find('\n', a + 1);
+    const std::string first = got.substr(0, a), third = b == std::string::npos ? "" : got.substr(b + 1);
+    expect(first.rfind("{\"ok\":true,\"lines\":[", 0) == 0 && first.find("PLAYER_PED_ID") != std::string::npos,
+           "pipe: a console line in, its output as one JSON line out");
+    expect(third.rfind("{\"ok\":false", 0) == 0, "pipe: an unknown command answers ok false");
+}
+
 void memoryTests() {
     int value = 1234, got = 0;
     expect(memRead(&value, &got, sizeof(got)) && got == 1234, "memory: memRead reads a valid address");
@@ -646,6 +679,7 @@ int wmain(int argc, wchar_t** argv) {
     inputTests();    cutoffTests();    markerThreadTests();
     eventTests();
     memoryTests();
+    pipeTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

@@ -24,6 +24,9 @@
 - **For plugins: hooks and patterns.** `hookInstall` (with the bytes the plugin expects at the target) and
   `hookRemove`, removed for a plugin when it is unloaded and refused while ViceHook stands down; `patternFind` in the
   game's code and `getGameImage`.
+- **A control pipe**, off unless ViceHook.ini has `[pipe] on = 1`: `\\.\pipe\ViceHook` takes console lines from
+  programs of the same Windows user on this PC and answers each with one line of JSON. For editors, macro pads and
+  scripts. The console also has `perf`.
 - **A crash report.** When the game dies of a crash nothing caught, `ViceHook-crash.txt` beside ViceHook.dll names
   the module it happened in (with the offset), the loaded plugins and the last natives plugins called. Written
   locally, never sent. `crashtest` checks it in CI.

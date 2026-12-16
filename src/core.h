@@ -100,6 +100,11 @@ bool consoleOpen();
 void consoleToggle();
 void consoleKey(int vk);   // a key went down while the console is open
 void consolePrint(const std::string& line);
+// Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
+std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);
+// pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeTick runs the lines that wait (the tick).
+void pipeStart(const std::wstring& name);
+void pipeTick();
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.
 std::string formatCells(const char* types, const uint64_t* cells, int count);
 std::vector<std::string> consoleTokens(const std::string& line);

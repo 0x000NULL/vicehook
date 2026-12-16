@@ -77,7 +77,9 @@ void record(const std::string& s) {
     fflush(g_log);
 }
 
+std::vector<std::pair<std::string, bool>>* g_capture;  // consoleRunCaptured: each line printed, and whether an error
 void print(const std::string& s, uint32_t rgba = kText) {
+    if (g_capture) g_capture->push_back({s, rgba == kErr});
     record(s);  // the screen and ViceConsole.log say the same
     g_lines.push_back({s, rgba});
     if (g_lines.size() > 400) g_lines.erase(g_lines.begin(), g_lines.begin() + 100);
@@ -786,6 +788,15 @@ void consoleToggle() {
     g_open = !g_open;
     g_repeatVk = 0;
 }
+std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line) {
+    std::vector<std::pair<std::string, bool>> out;
+    g_capture = &out;
+    run(line);
+    g_capture = nullptr;
+    if (!out.empty() && out.front().first == "> " + line) out.erase(out.begin());  // the echo of the line itself
+    return out;
+}
+
 void consolePrint(const std::string& line) {
     print(line, kOk);
 }
