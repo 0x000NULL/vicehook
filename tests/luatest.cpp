@@ -27,6 +27,7 @@ struct FakeGame : lh::Game {
     uint64_t now = 1000;
     bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
         if (id == 0x1111111111111111ull) return *why = "not in this game", false;
+        if (id == 0xF111EDull && n >= 1 && cells[n - 1]) memcpy(reinterpret_cast<void*>(cells[n - 1]), "\x2A\0\0\0", 4);  // fills its pointer argument with 42
         calls.push_back({id, std::vector<uint64_t>(cells, cells + n)});
         auto r = results.find(id);
         for (int i = 0; i < 4; i++) ret[i] = r != results.end() && i < static_cast<int>(r->second.size()) ? r->second[i] : 0;
@@ -724,6 +725,52 @@ end)
         check("examples/exports: the shop pays into the bank through vh.import, and the bank keeps it",
               copied && xg.noted("Sold. The bank has 1000") && exists(ex + L"\\bank\\store.json"),
               xg.notes.empty() ? "no notes (run from the repo's root)" : xg.notes.back());
+    }
+
+    // ---- natives by id, buffers for pointer arguments, vh.api, vh.has, min_api, vh.joaat
+    std::wstring apiDir = g_root + L"\\api";
+    CreateDirectoryW(apiDir.c_str(), nullptr);
+    put(L"api\\newer\\manifest.ini", "min_api = 99\n");
+    put(L"api\\newer\\main.lua", "vh.notify('newer api ran')\n");
+    put(L"api\\use\\manifest.ini", "min_api = 2\n");
+    put(L"api\\use\\main.lua", R"(
+local me = vh.native(0x6471F11FF69D8A77)
+vh.notify("by id " .. tostring(me ~= nil))
+local buf = vh.buffer(16)
+local r = vh.native(0xF111ED, 1, 2.5, true, buf)
+vh.notify(string.format("raw %d filled %d size %d", r, buf:i32(0), buf:size()))
+buf:set_f32(4, 1.5) buf:set_i64(8, -2) buf:set_u8(0, 255)
+vh.notify(string.format("buf %.1f %d %d %d", buf:f32(4), buf:i64(8), buf:u8(0), buf:u32(0)))
+vh.notify("buf errors " .. tostring(pcall(buf.i32, buf, 13)) .. " " .. tostring(pcall(buf.i32, buf, -1)) .. " " ..
+  tostring(pcall(vh.buffer, 0)) .. " " .. tostring(pcall(vh.buffer, 70000)))
+vh.notify(string.format("api %d has %s %s %s %s", vh.api, tostring(vh.has("draw.rect")), tostring(vh.has("api")),
+  tostring(vh.has("nope.x")), tostring(vh.has("draw.nope"))))
+vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE"), vh.model_hash("PLAYER_ZERO")))
+)");
+    {
+        FakeGame ag;
+        ag.results[0xF111EDull] = {7};
+        ag.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ah(ag);
+        ah.loadAll(apiDir);
+        check("api: a mod that needs a newer Lua API is not run, and says so",
+              !ah.find("newer")->on && !ag.noted("newer api ran") && ah.find("newer")->error.find("needs Lua API 99") != std::string::npos);
+        check("api: a mod with min_api 2 runs (and the others, with none, too)", ah.find("use")->on);
+        check("natives: by id, with natives.h's signature (an entity back)", ag.noted("by id true"));
+        bool cells = false;
+        for (auto& c : ag.calls)
+            if (c.first == 0xF111EDull) {
+                float f = 0;
+                memcpy(&f, &c.second[1], 4);
+                cells = c.second.size() == 4 && c.second[0] == 1 && f == 2.5f && c.second[2] == 1 && c.second[3] != 0;
+            }
+        check("natives: an unknown id takes an integer, a float, a boolean and a buffer's address as cells", cells);
+        check("natives: the game fills a buffer through its pointer; the raw result comes back", ag.noted("raw 7 filled 42 size 16"));
+        check("buffer: set and read back f32, i64, u8, u32", ag.noted("buf 1.5 -2 255 255"));
+        check("buffer: reads past it, a negative offset, sizes 0 and over 64 KiB are errors", ag.noted("buf errors false false false false"));
+        check("api: vh.api is 2; vh.has finds functions and values, not what isn't there",
+              ag.noted("api 2 has true true false false"));
+        check("hash: vh.joaat lowercases (banshee 0xC1E908D2), vh.model_hash the same", ag.noted("joaat 3253274834 3253274834 225514697"));
     }
 
     // Tidy up the temp folder.

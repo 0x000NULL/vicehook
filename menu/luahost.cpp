@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <type_traits>
 
 #include "lauxlib.h"
 #include "lua.h"
@@ -150,16 +151,119 @@ const LuaNative* findNative(const char* name) {
     return it != end && !strcmp(it->name, name) ? it : nullptr;
 }
 
+const LuaNative* nativeById(uint64_t id) {
+    for (auto& n : kLuaNatives)
+        if (n.id == id) return &n;
+    return nullptr;
+}
+
+// vh.buffer(size): memory a native can write into through a pointer argument, read back with its methods.
+const char* kBuffer = "vh.buffer";
+constexpr size_t kMaxBuffer = 64 * 1024;
+struct Buffer {
+    size_t size;
+    uint8_t* bytes() { return reinterpret_cast<uint8_t*>(this + 1); }
+};
+Buffer* checkBuffer(lua_State* L, int i) { return static_cast<Buffer*>(luaL_checkudata(L, i, kBuffer)); }
+int vhBuffer(lua_State* L) {
+    const lua_Integer n = luaL_checkinteger(L, 1);
+    if (n < 1 || n > static_cast<lua_Integer>(kMaxBuffer)) return luaL_error(L, "a buffer is 1 to %d bytes", static_cast<int>(kMaxBuffer));
+    auto* b = static_cast<Buffer*>(lua_newuserdatauv(L, sizeof(Buffer) + static_cast<size_t>(n), 0));
+    b->size = static_cast<size_t>(n);
+    memset(b->bytes(), 0, b->size);
+    luaL_setmetatable(L, kBuffer);
+    return 1;
+}
+uint8_t* at(lua_State* L, Buffer* b, size_t width) {
+    const lua_Integer off = luaL_checkinteger(L, 2);
+    if (off < 0 || static_cast<size_t>(off) + width > b->size)
+        luaL_error(L, "offset %d and %d bytes are past the buffer's %d", static_cast<int>(off), static_cast<int>(width), static_cast<int>(b->size));
+    return b->bytes() + off;
+}
+template <typename T> int bufGet(lua_State* L) {
+    T v;
+    memcpy(&v, at(L, checkBuffer(L, 1), sizeof(T)), sizeof(T));
+    if constexpr (std::is_floating_point_v<T>) lua_pushnumber(L, v);
+    else lua_pushinteger(L, static_cast<lua_Integer>(v));
+    return 1;
+}
+template <typename T> int bufSet(lua_State* L) {
+    Buffer* b = checkBuffer(L, 1);
+    T v;
+    if constexpr (std::is_floating_point_v<T>) v = static_cast<T>(luaL_checknumber(L, 3));
+    else v = static_cast<T>(luaL_checkinteger(L, 3));
+    memcpy(at(L, b, sizeof(T)), &v, sizeof(T));
+    return 0;
+}
+int bufEntity(lua_State* L) {
+    Entity e;
+    memcpy(&e, at(L, checkBuffer(L, 1), sizeof(Entity)), sizeof(Entity));
+    pushEntity(L, e);
+    return 1;
+}
+int bufVector(lua_State* L) {
+    float f[3];
+    memcpy(f, at(L, checkBuffer(L, 1), 12), 12);
+    pushVector(L, Vector3{f[0], f[1], f[2]});
+    return 1;
+}
+int bufString(lua_State* L) {  // the text from OFFSET up to a 0 byte or the end
+    Buffer* b = checkBuffer(L, 1);
+    const char* s = reinterpret_cast<const char*>(at(L, b, 0));
+    const size_t room = b->size - (reinterpret_cast<const uint8_t*>(s) - b->bytes());
+    lua_pushlstring(L, s, strnlen(s, room));
+    return 1;
+}
+int bufSize(lua_State* L) { return lua_pushinteger(L, static_cast<lua_Integer>(checkBuffer(L, 1)->size)), 1; }
+
 template <typename T> void cell(uint64_t* c, int* k, const T& v) {
     uint64_t x = 0;
     memcpy(&x, &v, sizeof(T));
     c[(*k)++] = x;
 }
 
+// A native ViceHook has no signature for, by id: each argument as the cell it naturally is, the result as the raw first
+// cell (an integer).
+int nativeRaw(lua_State* L, uint64_t id) {
+    uint64_t c[64];
+    int k = 0;
+    const int n = lua_gettop(L);
+    for (int a = 2; a <= n; a++) {
+        if (k > 60) return luaL_error(L, "too many arguments");
+        switch (lua_type(L, a)) {
+        case LUA_TNIL: c[k++] = 0; break;
+        case LUA_TBOOLEAN: c[k++] = lua_toboolean(L, a); break;
+        case LUA_TNUMBER:
+            if (lua_isinteger(L, a)) c[k++] = static_cast<uint64_t>(lua_tointeger(L, a));
+            else cell(c, &k, static_cast<float>(lua_tonumber(L, a)));
+            break;
+        case LUA_TTABLE: { Vector3 v = checkVector(L, a); uint64_t two[2]; memcpy(two, &v, 16); c[k++] = two[0]; c[k++] = two[1]; break; }
+        case LUA_TUSERDATA:
+            if (luaL_testudata(L, a, kBuffer)) { c[k++] = reinterpret_cast<uint64_t>(checkBuffer(L, a)->bytes()); break; }
+            { Entity e = checkEntity(L, a); c[k++] = e.a; c[k++] = e.b; }
+            break;
+        default: return luaL_error(L, "argument %d: a %s can't go to a native", a - 1, luaL_typename(L, a));
+        }
+    }
+    uint64_t r[4] = {};
+    std::string why;
+    if (!gameOf(L).native(id, c, k, r, &why)) return luaL_error(L, "native 0x%llX: %s", static_cast<unsigned long long>(id), why.c_str());
+    lua_pushinteger(L, static_cast<lua_Integer>(r[0]));
+    return 1;
+}
+
 int vhNative(lua_State* L) {
-    const char* name = luaL_checkstring(L, 1);
-    const LuaNative* n = findNative(name);
-    if (!n) return luaL_error(L, "no native %s in natives.h (names are NAMESPACE::NAME)", name);
+    const LuaNative* n;
+    std::string label;
+    if (lua_isinteger(L, 1)) {  // by id: its signature when natives.h has it
+        const uint64_t id = static_cast<uint64_t>(lua_tointeger(L, 1));
+        n = nativeById(id);
+        if (!n) return nativeRaw(L, id);
+    } else {
+        n = findNative(luaL_checkstring(L, 1));
+        if (!n) return luaL_error(L, "no native %s in natives.h (names are NAMESPACE::NAME)", lua_tostring(L, 1));
+    }
+    const char* name = n->name;
     int want = static_cast<int>(strlen(n->sig)) - 1, got = lua_gettop(L) - 1;
     if (got != want) return luaL_error(L, "%s takes %d arguments, not %d", name, want, got);
     uint64_t c[64];
@@ -173,9 +277,10 @@ int vhNative(lua_State* L) {
         case 'i': cell(c, &k, static_cast<int32_t>(luaL_checkinteger(L, a))); break;
         case 'h': cell(c, &k, static_cast<uint32_t>(luaL_checkinteger(L, a))); break;
         case 'b': cell(c, &k, static_cast<int32_t>(lua_isboolean(L, a) ? lua_toboolean(L, a) : luaL_checkinteger(L, a) != 0)); break;
-        default:  // 'a'
-            c[k++] = lua_isboolean(L, a) ? static_cast<uint64_t>(lua_toboolean(L, a))
-                                         : static_cast<uint64_t>(luaL_checkinteger(L, a));
+        default:  // 'a': a raw cell, or a buffer's address for a pointer argument
+            if (luaL_testudata(L, a, kBuffer)) c[k++] = reinterpret_cast<uint64_t>(checkBuffer(L, a)->bytes());
+            else c[k++] = lua_isboolean(L, a) ? static_cast<uint64_t>(lua_toboolean(L, a))
+                                               : static_cast<uint64_t>(luaL_checkinteger(L, a));
         }
     }
     uint64_t r[4] = {};
@@ -955,6 +1060,37 @@ int storeDelete(lua_State* L) {
     return saveStore(L);
 }
 
+// ---- API level, hashes --------------------------------------------------------------------------------------
+
+constexpr int kApi = 2;  // vh.api: 1 for ViceMenu 0.9.0 to 0.11.x, 2 since 0.12.0. It only grows.
+
+int vhHas(lua_State* L) {  // vh.has("draw.rect"): that function or table is there
+    const std::string path = luaL_checkstring(L, 1);
+    lua_getglobal(L, "vh");
+    for (size_t at = 0;;) {
+        if (!lua_istable(L, -1)) return lua_pushboolean(L, 0), 1;
+        const size_t dot = path.find('.', at);
+        const std::string part = path.substr(at, dot == std::string::npos ? std::string::npos : dot - at);
+        if (part.empty()) return lua_pushboolean(L, 0), 1;
+        lua_getfield(L, -1, part.c_str());
+        if (dot == std::string::npos) return lua_pushboolean(L, !lua_isnil(L, -1)), 1;
+        at = dot + 1;
+    }
+}
+uint32_t joaat(const char* s) {
+    uint32_t h = 0;
+    for (; *s; ++s) {
+        h += static_cast<uint8_t>(tolower(static_cast<unsigned char>(*s)));
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    h += h << 15;
+    return h;
+}
+int vhJoaat(lua_State* L) { return lua_pushinteger(L, joaat(luaL_checkstring(L, 1))), 1; }
+
 // ---- require, vh.exports and vh.import ----------------------------------------------------------------------
 
 // A module name: letters, digits, _ and -, parts joined by dots ("util", "ui.list"), each part not empty. Nothing else:
@@ -1197,7 +1333,8 @@ void openApi(lua_State* L, Mod& m) {
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
         {"wait", vhWait},             {"game_time", vhGameTime},
         {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},
-        {"import", vhImport},
+        {"import", vhImport},         {"buffer", vhBuffer},       {"has", vhHas},
+        {"joaat", vhJoaat},           {"model_hash", vhJoaat},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -1216,6 +1353,17 @@ void openApi(lua_State* L, Mod& m) {
     lua_pushcfunction(L, exportsGet), lua_setfield(L, -2, "__index");
     lua_setmetatable(L, -2);
     lua_setfield(L, -2, "exports");
+    lua_pushinteger(L, kApi);
+    lua_setfield(L, -2, "api");
+    static const luaL_Reg buffer[] = {{"i32", bufGet<int32_t>}, {"u32", bufGet<uint32_t>}, {"i64", bufGet<int64_t>},
+                                      {"f32", bufGet<float>},   {"u8", bufGet<uint8_t>},   {"set_i32", bufSet<int32_t>},
+                                      {"set_u32", bufSet<uint32_t>}, {"set_i64", bufSet<int64_t>}, {"set_f32", bufSet<float>},
+                                      {"set_u8", bufSet<uint8_t>}, {"entity", bufEntity}, {"vector", bufVector},
+                                      {"string", bufString},    {"size", bufSize},         {nullptr, nullptr}};
+    luaL_newmetatable(L, kBuffer);
+    luaL_newlib(L, buffer);
+    lua_setfield(L, -2, "__index");
+    lua_pop(L, 1);
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");
     lua_pushstring(L, m.name.c_str()), lua_setfield(L, -2, "name");
@@ -1314,6 +1462,7 @@ bool Host::load(Mod& m) {
             else if (k == "version") m.version = v;
             else if (k == "author") m.author = v;
             else if (k == "min_vicehook") m.minVersion = v;
+            else if (k == "min_api") m.minApi = atoi(v.c_str());
         }
     }
     if (!m.minVersion.empty() && parseVersion(m.minVersion) > game_.version()) {
@@ -1321,6 +1470,10 @@ bool Host::load(Mod& m) {
         char have[16];
         snprintf(have, sizeof(have), "%u.%u.%u", v >> 16, (v >> 8) & 0xFF, v & 0xFF);
         fail(m, "needs ViceHook " + m.minVersion + " or newer (this is " + have + ")");
+        return false;
+    }
+    if (m.minApi > kApi) {
+        fail(m, "needs Lua API " + std::to_string(m.minApi) + " or newer (this ViceMenu has " + std::to_string(kApi) + ")");
         return false;
     }
     if (!readAll(m.dir + L"\\main.lua", &text)) {

@@ -77,6 +77,7 @@ struct Page {
 
 struct Mod {
     std::string folder, name, version, author, minVersion;
+    int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     std::wstring dir;
     lua_State* L = nullptr;
     bool on = false;

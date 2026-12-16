@@ -31,6 +31,8 @@
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
 --   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
 --   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
+--   fake.natives_by_id[0x...] = function(...)  your answer for vh.native by an id natives.lua doesn't name (it gets
+--                                       the arguments as given, buffers included); without one it returns 0
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -131,6 +133,12 @@ local function api()
   local vh, mod = {}, fake.mod
 
   function vh.native(name, ...)
+    if math.type(name) == "integer" then  -- by id: natives.lua has names only, so an id is always "unknown" here
+      fake.calls[#fake.calls + 1] = {id = name, args = table.pack(...)}
+      local f = fake.natives_by_id[name]
+      if f then return f(...) end
+      return 0
+    end
     local sig = signatures[name]
     if not sig then fail("no native " .. tostring(name) .. " in natives.h (names are NAMESPACE::NAME)") end
     local n = select("#", ...)
@@ -548,6 +556,52 @@ local function api()
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
   vh.exports = {}
+  vh.api = 2
+  function vh.has(path)
+    local t = vh
+    for part in tostring(path):gmatch("[^%.]+") do
+      if type(t) ~= "table" then return false end
+      t = t[part]
+    end
+    return t ~= nil and path ~= ""
+  end
+  function vh.joaat(s)
+    if type(s) ~= "string" then fail("vh.joaat takes a string") end
+    local h = 0
+    for c in s:lower():gmatch(".") do
+      h = (h + c:byte()) & 0xFFFFFFFF
+      h = (h + (h << 10)) & 0xFFFFFFFF
+      h = h ~ (h >> 6)
+    end
+    h = (h + (h << 3)) & 0xFFFFFFFF
+    h = h ~ (h >> 11)
+    return (h + (h << 15)) & 0xFFFFFFFF
+  end
+  vh.model_hash = vh.joaat
+  -- vh.buffer: the same methods and bounds as ViceHook's, over a byte string.
+  local Buffer = {}
+  Buffer.__index = Buffer
+  local function span(b, off, n)
+    if math.type(off) ~= "integer" or off < 0 or off + n > #b.bytes then
+      fail("offset " .. tostring(off) .. " and " .. n .. " bytes are past the buffer's " .. #b.bytes)
+    end
+  end
+  local function getter(fmt, n) return function(b, off) span(b, off, n) return (string.unpack(fmt, b.bytes, off + 1)) end end
+  local function setter(fmt, n)
+    return function(b, off, v)
+      span(b, off, n)
+      b.bytes = b.bytes:sub(1, off) .. string.pack(fmt, v) .. b.bytes:sub(off + n + 1)
+    end
+  end
+  Buffer.i32, Buffer.u32, Buffer.i64, Buffer.f32, Buffer.u8 = getter("<i4", 4), getter("<I4", 4), getter("<i8", 8), getter("<f", 4), getter("B", 1)
+  Buffer.set_i32, Buffer.set_u32, Buffer.set_i64, Buffer.set_f32, Buffer.set_u8 = setter("<i4", 4), setter("<I4", 4), setter("<i8", 8), setter("<f", 4), setter("B", 1)
+  function Buffer.vector(b, off) span(b, off, 12) local x, y, z = string.unpack("<fff", b.bytes, off + 1) return {x = x, y = y, z = z} end
+  function Buffer.string(b, off) span(b, off, 0) return (b.bytes:sub(off + 1):match("^[^%z]*")) end
+  function Buffer.size(b) return #b.bytes end
+  function vh.buffer(n)
+    if math.type(n) ~= "integer" or n < 1 or n > 65536 then fail("a buffer is 1 to 65536 bytes") end
+    return setmetatable({bytes = string.rep("\0", n)}, Buffer)
+  end
   function vh.import(folder) return fake.imports[folder] end
   -- Events: vh.emit goes to fake.emitted and, as with ViceHook's bus, to every vh.on handler in the next fake.frame.
   local function eventName(n, star)
@@ -647,7 +701,7 @@ function fake.restart(noLoad)
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
-  fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports = {}, {}, {}, {}
+  fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
@@ -672,6 +726,9 @@ function fake.load(dir)
     if k == "name" and v ~= "" then mod.name = v elseif k then mod[k == "min_vicehook" and "min" or k] = v end
   end
   fake.mod, fake.storeTable = mod, nil
+  if tonumber(mod.min_api or "") and tonumber(mod.min_api) > 2 then
+    error("the mod needs Lua API " .. mod.min_api .. " or newer (this ViceMenu has 2)", 2)
+  end
   local text = assert(readFile(dir .. "/main.lua"), "no " .. dir .. "/main.lua")
   local chunk = assert(load(text, "@" .. dir .. "/main.lua", "t", sandbox(api())))
   chunk()

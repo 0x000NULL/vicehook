@@ -27,6 +27,10 @@
   `scripts\lib`, and refuses any name that could reach outside them. `vh.exports.<name> = fn` offers a function and
   `vh.import(mod)` calls another mod's, with arguments and results copied. [examples/exports](examples/exports) has a
   bank and a shop. The stand-in game: `require` and `fake.imports`.
+- **Lua: natives by id and pointer arguments.** `vh.native(0x...)` calls a native by its id; one natives.h doesn't
+  name gets its arguments as they are and gives its raw result. `vh.buffer(size)` is memory for a pointer argument,
+  read back with `buf:i32`, `f32`, `entity`, `vector`, `string` and the rest. `vh.api` (2), `vh.has(name)`, a
+  `min_api` line in manifest.ini, `vh.joaat` and `vh.model_hash`. The stand-in game: `fake.natives_by_id`.
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
 

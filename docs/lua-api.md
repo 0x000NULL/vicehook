@@ -51,7 +51,10 @@ name = Garage          # shown in ViceMenu > Lua mods; default: the folder name
 version = 1.0.0
 author = Your name
 min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
+min_api = 2            # the vh.api level the mod needs (since 0.12.0); a ViceMenu with less does not run it
 ```
+
+A mod without `min_api` loads everywhere, as before.
 
 ## Values
 
@@ -92,8 +95,39 @@ vh.native("ENTITY::SET_ENTITY_HEADING", me, 1.57)
   - a boolean;
   - nothing for `void`.
 - **When it is an error:** when the running game has no handler for the native.
-- **Pointer arguments:** natives that take a pointer, typed `Any`, cannot be given one from Lua. Use the functions
-  below where they exist.
+- **Pointer arguments:** a native that takes a pointer, typed `Any`, gets a `vh.buffer` (below). The game writes into
+  it, and the mod reads it back.
+
+### `vh.native(id, ...)`
+
+Since 0.12.0. The same call by the native's 64-bit id, as in natives.h (`vh.native(0x6471F11FF69D8A77)` is
+`PLAYER::PLAYER_PED_ID`). An id natives.h has gets its types from there. Any other id gets each argument as it is: an
+integer, a number as a float, a boolean as 0 or 1, an entity, a vector, a buffer's address, nil as 0. Its result is
+the raw first cell, an integer.
+
+### `vh.buffer(size) -> buffer`
+
+Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's pointer argument.
+
+| Method | What it does |
+|---|---|
+| `buf:i32(offset)`, `buf:u32(offset)`, `buf:i64(offset)`, `buf:f32(offset)`, `buf:u8(offset)` | Reads a number at the byte offset. |
+| `buf:set_i32(offset, v)`, `set_u32`, `set_i64`, `set_f32`, `set_u8` | Writes one. |
+| `buf:entity(offset)`, `buf:vector(offset)` | Reads an entity (16 bytes) or a vector (three floats). |
+| `buf:string(offset)` | The text from the offset up to a 0 byte. |
+| `buf:size()` | Its size. |
+
+An offset past the end is an error. Natives that write more than the buffer holds overwrite memory and can crash the
+game: make it as big as the native needs.
+
+### The API level and hashes
+
+| Value or function | What it is |
+|---|---|
+| `vh.api` | The Lua API's level: 1 for ViceMenu 0.9.0 to 0.11.x, 2 since 0.12.0. It only grows. |
+| `vh.has(name) -> bool` | The function or value is there: `vh.has("draw.rect")`, `vh.has("store")`. For a mod that runs on older versions too. |
+| `vh.joaat(text) -> hash` | The game's hash of a text (lowercased first), as natives take it: `vh.joaat("banshee")` is `0xC1E908D2`. |
+| `vh.model_hash(name) -> hash` | The same, for a model name. |
 
 How much each native was checked is in natives.h, on the comment above it: verified in game, inferred, or a guide
 name. Natives that crash the game crash it from Lua too.
