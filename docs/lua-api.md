@@ -3,8 +3,8 @@
 ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
-`template-lua/` from ViceHook's repo. For a complete mod, look at `examples/garage/` in
-[ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
+`template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 61 short mods to copy from. For a complete mod,
+look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vicehook/tree/main/examples/garage).
 
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
 Lua language server (LuaLS). ViceHook's `tools/luanatives.py` makes it.
