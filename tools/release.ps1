@@ -93,10 +93,14 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\dirtytest.exe
         Run build\Release\crashtest.exe build\Release\testplugin.asi
         Run build\Release\oldhost.exe
+        Run build\Release\oldpluginhost.exe
         Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
+        if (Select-String -Path sdk/abi/exports.txt -Pattern '^\w+  next  ' -Quiet) {
+            throw "sdk/abi/exports.txt has exports whose first release is 'next': set them to $Version"
+        }
         Run python tools/abi.py selftest
         Run python tools/abi.py check build\Release\ViceHook.dll
 
@@ -118,7 +122,7 @@ if (-not ($Publish -or $Finish)) {
             throw "template/NOTICE.md does not name the ViceHook $Version release: change it with the SDK copy"
         }
         $lib = [IO.File]::ReadAllText("$PWD\template\SDK\lib\ViceHook.lib", [Text.Encoding]::Latin1)
-        $exports = Select-String -Path sdk/inc/main.h -Pattern '^VH_API\s.*?(\w+)\(' | ForEach-Object { $_.Matches[0].Groups[1].Value }
+        $exports = Get-Content sdk/abi/exports.txt | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { ($_ -split '\s+')[0] }
         $missing = $exports | Where-Object { -not $lib.Contains("__imp_$_`0") }
         if ($missing) { throw "template/SDK/lib/ViceHook.lib lacks $($missing -join ', '): copy in build\Release\ViceHook.lib" }
         Run cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64

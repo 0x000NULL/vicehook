@@ -45,6 +45,9 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 
 ## Exports
 
+An export marked "script thread only" runs from a script fiber or a keyboard handler. Called from another thread it
+does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing calls take any thread.
+
 | Export | |
 |---|---|
 | `scriptRegister(module, main)` / `scriptUnregister(module)` | a script's main runs as a fiber on the game's script update thread |
@@ -59,17 +62,17 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 | `getPadState(&pad)` | every pad merged (XInput, and the layer's SDL 3 gamepads under larp): buttons, sticks, triggers, in `XINPUT_GAMEPAD`'s layout; script thread only; since 0.6.0 |
 | `getPadKind()` | the kind of pad used last, for button prompts: `VH_PAD_XBOX`, `VH_PAD_PLAYSTATION`, `VH_PAD_OTHER`, 0 before any pad; script thread only; since 0.12.0 |
 | `blockGameInput(VH_BLOCK_KEYBOARD \| VH_BLOCK_PAD_NAV)` | keep keys, or the pad's d-pad, A and B, from the game this frame (call it every frame) |
-| `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.7.0 |
+| `blockGameKey(vk)` | keep one key from the game this frame, the others still reach it (call it every frame); since 0.9.0 |
 | `keyToText(vk, buf, n)` | the UTF-8 text a key press types with the Shift, Ctrl and Alt keys held now (what the console inserts), 0 for a key that types nothing; any thread; since 0.10.0 |
-| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.7.0 |
+| `getNativeCount()`, `getLayerName(buf, n)`, `getLogPath(buf, n)`, `getPatterns(buf, n)` | for a bug report: natives bound, the layer found, `ViceHook.log`'s path, which engine patterns resolved; since 0.9.0 |
 | `pluginsReload()`, `getPluginCount()`, `getPluginInfo(i, buf, n, &error)` | reload every plugin as Insert does (any thread; the caller is reloaded too); the `.asi` files of the last load, each with 0 or the Windows error that stopped it; since 0.9.0 |
 | `drawRect`, `drawText` | the 2D overlay: coordinates 0..1 of the window, colours `0xRRGGBBAA`; draw every frame |
 | `getTextWidth(text, size)` | how wide `drawText` draws that text at that size, as a fraction of the window's width (0 until the game window is found); it changes with the window's size; any thread; since 0.10.0 |
 | `createTexture(path)`, `drawImage(id, x, y, w, h, opacity)` | File images or game pictures (see below). Only ids >= 0 are valid. `h <= 0` keeps the aspect ratio. |
-| `drawTextFont(text, x, y, size, rgba, align, font)` | `drawText` in font 0 Segoe UI SemiBold (drawText's), 1 Impact, 2-4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia; script thread only; since 0.11.0 |
-| `drawPoly(xy, n, rgba)`, `drawLine(x1, y1, x2, y2, width, rgba)` | a filled polygon of 3 to 64 points (even-odd), and a line with flat ends, `width` a fraction of the window's height (0: the thinnest line, half a pixel, or one pixel in software); script thread only; since 0.11.0 |
-| `beginMask(grid, w, h)`, `endMask()` | what is drawn between them shows only where a `w` x `h` opacity grid (up to 512 x 512, 0 hidden, 255 shown) stretched over the window lets it through; masks nest; script thread only; since 0.11.0 |
-| `drawImageAdd(id, x, y, w, h, tint)` | adds an image's light to what is under it (a glow): times the tint `0xRRGGBBSS`, `SS` 128 as is; not inside a mask; script thread only; since 0.11.0 |
+| `drawTextFont(text, x, y, size, rgba, align, font)` | `drawText` in font 0 Segoe UI SemiBold (drawText's), 1 Impact, 2-4 Bahnschrift (bold condensed, semibold semicondensed, light) or 5 Georgia; any thread; since 0.11.0 |
+| `drawPoly(xy, n, rgba)`, `drawLine(x1, y1, x2, y2, width, rgba)` | a filled polygon of 3 to 64 points (even-odd), and a line with flat ends, `width` a fraction of the window's height (0: the thinnest line, half a pixel, or one pixel in software); any thread; since 0.11.0 |
+| `beginMask(grid, w, h)`, `endMask()` | what is drawn between them shows only where a `w` x `h` opacity grid (up to 512 x 512, 0 hidden, 255 shown) stretched over the window lets it through; masks nest; any thread; since 0.11.0 |
+| `drawImageAdd(id, x, y, w, h, tint)` | adds an image's light to what is under it (a glow): times the tint `0xRRGGBBSS`, `SS` 128 as is; not inside a mask; any thread; since 0.11.0 |
 | `preloadTextures(ids, n)`, `releaseTexture(id)` | decode textures on a worker thread before they are first drawn (up to 64 waiting), and free one (its id stays valid: drawn again, it is decoded again); any thread; since 0.11.0 |
 | `showNotification(text)` | a message in the corner for a few seconds |
 | `spawnObject(key, pos, &out)`, `spawnVehicle(key, pos, heading, &out)`, `spawnPed(key, pos, heading, &out)` | create an object, vehicle or ped from a 64-bit model key; waits a few frames, so call it from a script fiber |
@@ -89,9 +92,10 @@ plugin. It's for work that `DllMain` isn't allowed to do, like starting a proces
 | `addStoryCash()` | run the story cheat `playercash` (since 0.5.0; build 1.0.2.1); from a script fiber |
 | `getGameVersion()`, `getHookVersion()`, `getGameBase()`, `logLine()` | |
 | `getGameBuildName(buf, n)`, `gameStoryKnown()` | the game build's name, such as `Xbox Series 1.0.2.1` (empty for a build ViceHook doesn't know), and whether ViceHook knows this build's story programs (the flow commands, story cash); since 0.9.1 |
+| `getHookFeature(name)` | whether an export works in this game: 1 yes, 0 when this ViceHook has it but it can't work here (an engine function for spawning or the story programs' layout not found, or ViceHook stood down), -1 when `name` is not an export; ask from a script once the game started; any thread; since 0.12.0 |
 | `getHookBuild(buf, n)` | this build: `0.9.1 release 1a2b3c4` when `tools/release.ps1` built it (any other build says `dev`), with the commit it was built from; only the SHA-256 on the release page, or the file's attestation ([Verify your download](INSTALL.md#verify-your-download)), proves a file official; since 0.9.1 |
 | `getHookKey(which)`, `setHookKey(which, vk)` | ViceHook's own keys, `VH_KEY_CONSOLE` (`` ` `` by default) and `VH_KEY_RELOAD` (Insert by default): the virtual-key code (0: none; -1 for another `which`), and move one (0: no key; not a mouse or pad button, nor the other one's key), written into [`ViceHook.ini`](INSTALL.md#vicehookini); `setHookKey` from the script thread; since 0.9.1 |
-| `requestPluginReload()` | the same as `pluginsReload()`, under the name Kerosene's ViceHook build gave it; since 0.9.1 |
+| `requestPluginReload()` | the same as `pluginsReload()`; since 0.9.1 |
 | `setPerfLog(on)` | the game thread's timings in `ViceHook.log` every 10 s, as `perf_log=1` in `ViceHook.ini` does; since 0.9.1 |
 | `gameInView()` | TRUE while the game is in front (keys reach keyboard handlers only then), or in plain view behind another program (pad buttons still reach them); since 0.9.1, plain view since 0.10.0 |
 

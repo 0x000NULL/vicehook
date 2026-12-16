@@ -142,7 +142,8 @@ Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUG
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
 
 Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
-removed or changed, and CI checks that. The conformance plugin checks any ViceHook.dll against that list in the game
+removed or changed, and CI checks that. `main.h` is plain C too, so Rust, Zig or C# bindings can read it.
+`getHookFeature(name)` says whether an export works in the running game, not only whether it is there. The conformance plugin checks any ViceHook.dll against that list in the game
 ([sdk/conformance/README.md](sdk/conformance/README.md)).
 
 ## Hot reload

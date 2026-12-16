@@ -42,12 +42,12 @@ Copy `packed\data.rpf` to `rpf\data.rpf` in the mods folder, with the game close
 
 ### As one package
 
-Both halves in one zip, which `install.bat -Mod` installs (see [docs/PACKAGE.md](../../docs/PACKAGE.md)). The mod
+Both halves in one zip, with a small Lua page (`lua`) that says what they do, which `install.bat -Mod` installs (see [docs/PACKAGE.md](../../docs/PACKAGE.md)). The mod
 folder needs vicerpf's manifest first. The zip holds the layouts made from your game files, so keep it to yourself.
 
 ```
 vicerpf mod init mod --name phone-app-example --game G
-powershell -ExecutionPolicy Bypass -File ..\..\tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\PhoneApp.asi -Data mod -Out phone-app-example-1.0.0.zip
+powershell -ExecutionPolicy Bypass -File ..\..\tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\PhoneApp.asi -Scripts lua -Data mod -Out phone-app-example-1.0.0.zip
 ..\..\installer\install.bat -Mod phone-app-example-1.0.0.zip -GameDir G
 ```
 

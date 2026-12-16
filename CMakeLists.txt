@@ -176,6 +176,10 @@ target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
 # Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
+# The SDK header as plain C (tests/capi.c): it compiles as C11 and links against ViceHook.lib. Built, never run.
+add_library(capi SHARED tests/capi.c)
+set_target_properties(capi PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STANDARD_REQUIRED ON)
+target_link_libraries(capi PRIVATE ViceHook)
 add_library(testplugin SHARED tests/testplugin.cpp)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
@@ -223,6 +227,18 @@ add_library(oldhostvh SHARED tests/oldhostvh.cpp)
 add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
 add_executable(oldhost tests/oldhost.cpp)
+# The reverse: plugins built against 0.1.0's and 0.6.0's SDK (tests/oldsdk, copied from those tags) on the ViceHook.dll
+# built here: build/Release/oldpluginhost.exe
+foreach(old 0_1_0 0_6_0)
+  add_library(oldplugin_${old} SHARED tests/oldplugin.cpp)
+  string(REPLACE "_" "." dotted ${old})
+  set_target_properties(oldplugin_${old} PROPERTIES SUFFIX ".asi")
+  target_include_directories(oldplugin_${old} PRIVATE tests/oldsdk/${dotted})
+  target_compile_definitions(oldplugin_${old} PRIVATE OLD_SDK_${old})
+  target_link_libraries(oldplugin_${old} PRIVATE ViceHook)
+endforeach()
+add_executable(oldpluginhost tests/oldpluginhost.cpp)
+add_dependencies(oldpluginhost ViceHook oldplugin_0_1_0 oldplugin_0_6_0)
 target_compile_options(oldhost PRIVATE /W4)
 
 # The installer against made-up mods folders, with these stand-ins for other projects' ViceHook.dll:

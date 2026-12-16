@@ -100,7 +100,12 @@ struct Item {
 std::atomic<bool> g_softText{false};
 
 std::mutex g_lock;
-std::vector<Item> g_building;   // script thread
+std::vector<Item> g_building;   // this frame's items so far, under g_buildLock: a plugin may draw from any thread
+std::mutex g_buildLock;
+void build(Item&& it) {
+    std::lock_guard<std::mutex> lock(g_buildLock);
+    g_building.push_back(std::move(it));
+}
 std::vector<Item> g_published;  // read by the overlay thread
 bool g_dirty;
 HANDLE g_wake;
@@ -1958,7 +1963,10 @@ void overlayStart() {
     if (HANDLE t = CreateThread(nullptr, 0, overlayThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 
-void overlayBeginFrame() { g_building.clear(); }
+void overlayBeginFrame() {
+    std::lock_guard<std::mutex> lock(g_buildLock);
+    g_building.clear();
+}
 
 // Bottom left, newest at the bottom; each fades out at the end. The 5 oldest are drawn, and the rest wait their turn.
 // A toast's time starts when it can first be seen: not while the player is in another window, where the overlay hides.
@@ -1977,14 +1985,15 @@ void overlayToasts() {
         ULONGLONG left = it->until - now;
         float fade = left < kFadeMs ? static_cast<float>(left) / kFadeMs : 1.f;
         auto alpha = [&](uint32_t rgba) { return (rgba & 0xFFFFFF00) | static_cast<uint32_t>((rgba & 0xFF) * fade); };
-        g_building.push_back({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
-        g_building.push_back({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
-        g_building.push_back({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
+        build({RECT_, 0.015f, y, 0.30f, 0.040f, alpha(0x0E1118E8), 0, {}});
+        build({RECT_, 0.015f, y, 0.004f, 0.040f, alpha(0xFF3E9AFF), 0, {}});
+        build({TEXT_, 0.026f, y + 0.009f, 0, 0.019f, alpha(0xF2F2F7FF), 0, it->text});
     }
 }
 
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);
+    std::lock_guard<std::mutex> building(g_buildLock);
     if (g_building == g_published) return;  // nothing changed: no repaint
     g_published.swap(g_building);
     g_dirty = true;
@@ -1993,12 +2002,12 @@ void overlayEndFrame() {
 
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {
     if ((rgba & 0xFF) == 0) return;
-    g_building.push_back({RECT_, x, y, w, h, rgba, 0, {}});
+    build({RECT_, x, y, w, h, rgba, 0, {}});
 }
 
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align) {
     if (!utf8 || (rgba & 0xFF) == 0) return;
-    g_building.push_back({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
+    build({TEXT_, x, y, 0, size, rgba, align, wide(utf8)});
 }
 
 // The calls below take no NaN or infinity anywhere: a NaN never equals itself, so the list would look changed every
@@ -2011,7 +2020,7 @@ VH_API void drawTextFont(const char* utf8, float x, float y, float size, uint32_
     if (!utf8 || (rgba & 0xFF) == 0 || !allFinite({x, y, size})) return;
     Item it{TEXT_, x, y, 0, size, rgba, align, wide(utf8)};
     it.font = font >= 0 && font < kFontCount ? font : 0;
-    g_building.push_back(std::move(it));
+    build(std::move(it));
 }
 
 VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
@@ -2019,14 +2028,14 @@ VH_API void drawPoly(const float* xy, int n, uint32_t rgba) {
     if (!std::all_of(xy, xy + 2 * n, usable)) return;
     Item it{POLY_, 0, 0, 0, 0, rgba, 0, {}};
     it.pts.assign(xy, xy + 2 * n);
-    g_building.push_back(std::move(it));
+    build(std::move(it));
 }
 
 VH_API void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) {
     if ((rgba & 0xFF) == 0 || !allFinite({x1, y1, x2, y2, width})) return;
     Item it{LINE_, 0, 0, width, 0, rgba, 0, {}};
     it.pts = {x1, y1, x2, y2};
-    g_building.push_back(std::move(it));
+    build(std::move(it));
 }
 
 VH_API void beginMask(const uint8_t* alpha, int w, int h) {
@@ -2036,16 +2045,16 @@ VH_API void beginMask(const uint8_t* alpha, int w, int h) {
         it.font = h;
         it.mask.assign(alpha, alpha + static_cast<size_t>(w) * h);
     }  // else a marker that masks nothing, so its endMask doesn't close an outer mask
-    g_building.push_back(std::move(it));
+    build(std::move(it));
 }
 
-VH_API void endMask() { g_building.push_back({MASK_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
+VH_API void endMask() { build({MASK_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
 
 VH_API void drawImageAdd(int texture, float x, float y, float w, float h, uint32_t tint) {
     if (texture < 0 || (tint & 0xFF) == 0 || (tint & 0xFFFFFF00) == 0 || !allFinite({x, y, w, h}) || !(w > 0) ||
         !(h > 0))
         return;
-    g_building.push_back({ADD_, x, y, w, h, tint, texture, {}});
+    build({ADD_, x, y, w, h, tint, texture, {}});
 }
 
 VH_API void preloadTextures(const int* ids, int n) {
@@ -2119,7 +2128,7 @@ VH_API int createTexture(const char* utf8Path) {
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
     auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
     if (texture < 0 || a == 0) return;
-    g_building.push_back({IMAGE_, x, y, w, h, a, texture, {}});
+    build({IMAGE_, x, y, w, h, a, texture, {}});
 }
 
 VH_API void showNotification(const char* utf8) {

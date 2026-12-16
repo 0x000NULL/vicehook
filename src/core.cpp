@@ -332,7 +332,7 @@ std::string keyText(int vk) {
     snprintf(b, sizeof(b), "0x%02X", vk);
     return b;
 }
-// "Insert", "F12", "none" (or off, or 0, as in Kerosene's ViceHook build, which reads the same file), "0x2D"; -1 if it
+// "Insert", "F12", "none" (or off, or 0), "0x2D"; -1 if it
 // isn't a key. The 0 key is written as 0x30 (keyIniText), which both builds read as that key.
 int keyFromText(std::string t) {
     while (!t.empty() && (t.back() == ' ' || t.back() == '\t' || t.back() == '\r')) t.pop_back();
@@ -963,7 +963,6 @@ size_t loadPlugins() {
         auto lo = reinterpret_cast<uintptr_t>(mi.lpBaseOfDll);
         g_plugins.push_back({m, lo, lo + mi.SizeOfImage, list.size()});
         list.push_back({fd.cFileName, 0});
-        // Same name and point as Leonida Undead's ViceHook build: a plugin written for that build gets the same call.
         FARPROC onLoad = GetProcAddress(m, "ViceHookOnLoad");
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
@@ -1204,6 +1203,7 @@ DWORD WINAPI start(void*) {
 
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
+bool onScriptThread() { return GetCurrentThreadId() == g_tickThread; }
 
 // ---------------------------------------------------------------------------
 // Exports
@@ -1345,7 +1345,7 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler) {
 VH_API int getHookKey(int which) { return which >= 0 && which < VH_KEY_COUNT ? g_hookKeys[which].load() : -1; }
 
 VH_API BOOL setHookKey(int which, int vk) {
-    if (which < 0 || which >= VH_KEY_COUNT || !hookKeyUsable(vk)) return FALSE;
+    if (!onScriptThread() || which < 0 || which >= VH_KEY_COUNT || !hookKeyUsable(vk)) return FALSE;
     if (vk && g_hookKeys[1 - which] == vk) return FALSE;  // the console and the reload can't share a key
     const int was = g_hookKeys[which].exchange(vk);
     if (vk) g_keyWas[vk] = 1;  // the press that picked it (if it's still down) isn't one for the new job
@@ -1614,6 +1614,19 @@ VH_API int getGameBuildName(char* out, int cap) {
     return copyOutUtf8(b ? std::wstring(b->name, b->name + strlen(b->name)) : std::wstring(), out, cap);
 }
 VH_API bool gameStoryKnown() { return storyLayoutKnown(); }
+VH_API int getHookFeature(const char* name) {
+    if (!name || !*name || !GetProcAddress(g_self, name)) return -1;
+    if (g_off || g_stoodDown) return 0;
+    auto found = [](std::initializer_list<EnginePattern> ps) { return patternNeed(ps).empty(); };
+    // The exports that need more than the export: an engine function found by pattern, or the story programs' layout.
+    static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed"};
+    static const char* const kStory[] = {"addStoryCash", "flowRun", "getFlowState", "setFlowRunning", "getFlowActiveNodes"};
+    for (const char* s : kSpawn)
+        if (!strcmp(name, s)) return found({P_PIN, P_UNPIN});
+    for (const char* s : kStory)
+        if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
+    return 1;
+}
 VH_API int getHookBuild(char* out, int cap) {
     char b[128];
     snprintf(b, sizeof(b), "%d.%d.%d %s %s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,

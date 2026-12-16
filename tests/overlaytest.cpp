@@ -9,6 +9,8 @@
 #include "../menu/settings.h"
 #include "../menu/theme.h"
 
+#include <thread>
+
 #include <cstdarg>
 
 #include "../menu/luahost.h"
@@ -993,6 +995,19 @@ int wmain(int argc, wchar_t** argv) {
     hudPng = (slash == std::wstring::npos ? L"" : hudPng.substr(0, slash + 1)) + L"lua-hud.png";
     ok = luaHudCheck(d2d, dw, wic, hudPng) == 0 && ok;
     ok = menuLayoutsCheck(d2d, dw, wic, slash == std::wstring::npos ? L"" : hudPng.substr(0, slash + 1)) == 0 && ok;
+
+    // Drawing from several threads at once (a plugin's own thread beside the script thread): every item arrives.
+    std::vector<Item> many = listOf([] {
+        std::vector<std::thread> ts;
+        for (int t = 0; t < 4; t++)
+            ts.emplace_back([] {
+                for (int i = 0; i < 2000; i++) drawRect(0.1f, 0.1f, 0.1f, 0.1f, 0xFFFFFFFFu);
+            });
+        for (std::thread& t : ts) t.join();
+    });
+    const bool threads = many.size() == 8000;
+    printf("%s drawRect from four threads at once: %zu of 8000 items\n", threads ? "pass" : "FAIL", many.size());
+    ok = ok && threads;
 
     // Plugins load, and may toast, about 45 s before the game's first frame: a toast sent long before it is first
     // drawn still shows, while the sample's, drawn above, have run out by then.

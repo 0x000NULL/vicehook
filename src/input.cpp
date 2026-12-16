@@ -32,9 +32,9 @@ PadFn g_pad;                     // the original XInputGetState, or null without
 
 std::atomic<uint32_t> g_block;
 std::atomic<ULONGLONG> g_blockAt;
-uint32_t g_blockNext;  // asked during the current tick
+std::atomic<uint32_t> g_blockNext;  // asked during the current tick (from any thread)
 std::atomic<uint64_t> g_keyBlock[4];  // blockGameKey: one bit per virtual key, for this tick
-uint64_t g_keyBlockNext[4];
+std::atomic<uint64_t> g_keyBlockNext[4];
 
 constexpr WORD kPadNav = XINPUT_GAMEPAD_DPAD_UP | XINPUT_GAMEPAD_DPAD_DOWN | XINPUT_GAMEPAD_DPAD_LEFT |
                          XINPUT_GAMEPAD_DPAD_RIGHT | XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_B;
@@ -366,6 +366,7 @@ void inputStart() {
 }
 
 VH_API int getPadKind() {
+    if (!onScriptThread()) return 0;  // pollPads may hook SDL: the tick's job, as getPadState
     pollPads();
     return g_padKind;
 }
@@ -412,20 +413,20 @@ PerfStat inputPerfTake() {
 }
 
 void inputEndFrame() {
-    g_block = g_blockNext;
-    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i], g_keyBlockNext[i] = 0;
+    g_block = g_blockNext.exchange(0);
+    for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i].exchange(0);
     g_blockAt = GetTickCount64();
-    g_blockNext = 0;
 }
 
-VH_API void blockGameInput(uint32_t what) { g_blockNext |= what; }
+VH_API void blockGameInput(uint32_t what) { g_blockNext.fetch_or(what); }
 
 VH_API void blockGameKey(int vk) {
-    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6] |= 1ull << (vk & 63);
+    if (vk > 0 && vk < 256) g_keyBlockNext[vk >> 6].fetch_or(1ull << (vk & 63));
 }
 
 VH_API BOOL getPadState(VhPad* out) {
     if (!out) return FALSE;
+    if (!onScriptThread()) return memset(out, 0, sizeof(*out)), FALSE;  // pollPads may hook SDL: the tick's job
     pollPads();
     memcpy(out, &g_merged, sizeof(*out));
     return g_anyPad ? TRUE : FALSE;
