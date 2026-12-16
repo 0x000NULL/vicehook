@@ -257,6 +257,25 @@ int wmain(int argc, wchar_t** argv) {
     }
     expect(pageNow() != 0 && pageNow() != page1 && menuPageInfo(page1, nullptr, 0) == -1,
            "menu: after a reload the old copy's page is gone and the new copy's is there");
+    {   // The conformance plugin, loaded under this host: it finds every export of sdk/abi/exports.txt
+        std::wstring asi = argv[1];
+        asi = asi.substr(0, asi.find_last_of(L"\\/") + 1) + L"ViceHookConformance.asi";
+        std::wstring report = asi.substr(0, asi.find_last_of(L"\\/") + 1) + L"ViceHook-conformance.txt";
+        DeleteFileW(report.c_str());
+        HMODULE c = LoadLibraryW(asi.c_str());
+        for (int i = 0; i < 3; i++) runScripts();
+        std::string text;
+        if (FILE* f = _wfopen(report.c_str(), L"rb")) {
+            char b[8192];
+            text.assign(b, fread(b, 1, sizeof(b), f));
+            fclose(f);
+        }
+        int have = 0, all = -1;  // the behaviour checks need the game: only the export count counts here
+        if (size_t at = text.find("\nPASS "); at != std::string::npos) sscanf(text.c_str() + at, "\nPASS %d of %d", &have, &all);
+        expect(c && have == all && have > 70,
+               "conformance plugin: every listed export is present under this build");
+        if (c) scriptUnregister(c), purgeDead();
+    }
 
     reloadPlugins();  // the earlier copy folder is free now
     expect(g_unloadOrder == "AfB" && env("VH_TEST_DETACH") == "no onUnload" && g_unload.size() == 1,

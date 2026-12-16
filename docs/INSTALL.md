@@ -34,6 +34,8 @@ Run these from a command prompt:
 
 - `install.bat -DryRun` says what it would do and changes nothing
 - `install.bat -ModsFolder D:\x\mods` adds a folder
+- `install.bat -Mod my-mod.zip` installs a Lua mod or a mod package, and `install.bat -RemoveMod <id>` removes a
+  package ([PACKAGE.md](PACKAGE.md))
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook
@@ -82,6 +84,26 @@ gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
 
 It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll`, a
 `ViceMenu.asi` or the loader's `xinput1_4.dll` alone, which helps when another mod ships them.
+
+## Why does my antivirus complain
+
+ViceHook does things that malware also does, so a scanner can flag it even when the file is the real one:
+
+- It changes code in the running game. It hooks some of the game's functions and the key and pad reads
+  (`GetAsyncKeyState`, XInput) so plugins and the menu get them.
+- It loads other DLLs into the game: every `.asi` in the mods folder.
+- Its files are not code-signed yet.
+- `install.bat` starts PowerShell with `-ExecutionPolicy Bypass`, because Windows blocks unsigned scripts otherwise.
+
+What to do:
+
+1. Check the file first, as in [Verify your download](#verify-your-download). If the SHA-256 or the attestation
+   doesn't match, delete it. That copy isn't mine.
+2. If it matches, it is a false positive. Add an exclusion for that one file or the mods folder, not for the whole
+   drive, and don't turn the antivirus off.
+3. Please report it to your antivirus as a false positive. For Microsoft Defender that is
+   <https://www.microsoft.com/wdsi/filesubmission>. Then open an issue here with the detection's name, so others
+   can find it.
 
 ## Other layers
 

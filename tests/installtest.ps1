@@ -43,8 +43,9 @@ function New-Tree([hashtable]$put = @{}) {
 }
 # Everything install.ps1 looks at is inside the tree. A folder that doesn't exist stands for none, not '': Windows
 # PowerShell drops an empty argument to a program it starts, so the next option would take its place.
-function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir) {
+function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir, [string]$victoryHome) {
     if (-not $larpModsDir) { $larpModsDir = "$r\none" }
+    if (-not $victoryHome) { $victoryHome = "$r\none" }
     # -Loader and -RemoveLoader refuse the options that find folders, so those runs give only -LocalAppData
     if ($more -contains '-Loader' -or $more -contains '-RemoveLoader') {
         $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -LocalAppData "$r\LocalAppData" @more)
@@ -53,7 +54,7 @@ function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo
     }
     $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -From $bin `
         -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" `
-        -LarpModsDir $larpModsDir @more)
+        -LarpModsDir $larpModsDir -VictoryHome $victoryHome @more)
     $script:code = $LASTEXITCODE
 }
 # The last run exited with $code and printed a line matching $pattern, and $also holds
@@ -356,6 +357,112 @@ Copy-Item -LiteralPath $ours -Destination "$bin\xinput1_4.dll"
 $r = New-Tree
 try { Invoke-Install $r } finally { Remove-Item -LiteralPath "$bin\xinput1_4.dll" }
 Assert-Run 'xinput1_4.dll in bin\: not copied into mods' 0 '^  ViceHook\.dll +added$' (-not (Test-Path "$r\$mods\xinput1_4.dll"))
+
+
+# Mod packages (docs/PACKAGE.md): vicemod.json with asi/, scripts/<id>/ and data/. vicerpf is a stand-in that logs
+# what it was asked and exits with FAKE_VICERPF_EXIT; the game folder holds a stand-in game_scarlett_master.exe.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+function New-Zip([string]$path, [hashtable]$entries) {  # entry name -> text; names with / as the zip spec has them
+    $z = [IO.Compression.ZipFile]::Open($path, 'Create')
+    try {
+        foreach ($k in $entries.Keys) {
+            $w = New-Object IO.StreamWriter($z.CreateEntry($k).Open())
+            try { $w.Write($entries[$k]) } finally { $w.Dispose() }
+        }
+    } finally { $z.Dispose() }
+    $path
+}
+$fake = "$t\vicerpf\vicerpf.cmd"
+New-Item -ItemType Directory -Force -Path (Split-Path $fake) | Out-Null
+[IO.File]::WriteAllText($fake, "@echo off`r`necho %* >> `"%~dp0calls.txt`"`r`necho vicerpf stand-in: %1 %2`r`nexit /b %FAKE_VICERPF_EXIT%`r`n")
+[IO.File]::WriteAllText("$t\vicerpf\vicerpf_mods.dll", 'the loader stand-in')
+$game = "$t\game"
+New-Item -ItemType Directory -Force -Path $game | Out-Null
+[IO.File]::WriteAllText("$game\game_scarlett_master.exe", 'the game stand-in')
+$manifest = '{"id": "demo", "name": "Demo package", "version": "1.0.0", "author": "test", "game_build": "1.0.2.1"}'
+$full = New-Zip "$t\demo.zip" @{
+    'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'; 'scripts/demo/main.lua' = 'vh.log("demo")'
+    'data/vicerpf-mod.json' = '{"name": "demo-data", "version": "1.0.0"}'; 'data/common.rpf/data/version.txt' = 'changed'
+}
+$pkg = @('-Vicerpf', $fake, '-GameDir', $game, '-NoPrompt', '-GameProcess', 'no-such-game')
+$env:FAKE_VICERPF_EXIT = '0'
+
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg)
+$calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vicerpf\calls.txt") } else { '' }
+Assert-Run 'package with all three parts: the .asi with its SHA-256, the Lua mod, data through vicerpf' 0 `
+    '^  Demo\.asi +added \(not checked by ViceHook; SHA-256 [0-9a-f]{64}\)$' `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\main.lua") -and
+     $calls -match "^mod install $([regex]::Escape($game)) .*vicemod-demo-\d+ --mods $([regex]::Escape("$r\$mods"))" -and
+     (Test-Path "$r\$mods\vicerpf_mods.dll") -and (Test-Path "$r\$mods\ViceHook-mods\demo.json") -and
+     -not (Test-Path "$r\$mods\ViceHook.dll"))
+$installed = $r
+
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+Invoke-Install $installed (@('-RemoveMod', 'demo') + $pkg)
+$calls = if (Test-Path "$t\vicerpf\calls.txt") { [IO.File]::ReadAllText("$t\vicerpf\calls.txt") } else { '' }
+Assert-Run 'package removed: its .asi, its Lua folder, its data through vicerpf, its record' 0 '^  Demo\.asi +removed$' `
+    (-not (Test-Path "$installed\$mods\Demo.asi") -and -not (Test-Path "$installed\$mods\scripts\demo") -and
+     $calls -match '^mod uninstall .* demo-data --mods ' -and -not (Test-Path "$installed\$mods\ViceHook-mods\demo.json"))
+
+$r = New-Tree
+$path = $env:PATH
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"  # no vicerpf on it
+try { Invoke-Install $r @('-Mod', $full, '-GameDir', $game, '-NoPrompt', '-GameProcess', 'no-such-game') } finally { $env:PATH = $path }
+Assert-Run 'package with data\, no vicerpf: refused, nothing written' 1 'needs vicerpf, and none was found: give it with -Vicerpf' `
+    (-not (Test-Path "$r\$mods\Demo.asi"))
+
+$r = New-Tree
+$wrong = New-Zip "$t\not-vicerpf.zip" @{ 'vicerpf.exe' = 'not the release' }
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"
+try { Invoke-Install $r @('-Mod', $full, '-GameDir', $game, '-GetVicerpf', '-VicerpfUrl', ([Uri]$wrong).AbsoluteUri, '-NoPrompt', '-GameProcess', 'no-such-game') }
+finally { $env:PATH = $path }
+Assert-Run 'a vicerpf download with the wrong SHA-256: not used, nothing written' 1 "^The vicerpf download's SHA-256 is [0-9a-f]{64}, not the " `
+    (-not (Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path "$repo\installer\vicerpf"))
+
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '0') + $pkg[0..4] + @('-GameProcess', 'powershell'))
+Assert-Run 'a package while the game runs: refused, nothing written' 1 '^The game is running \(powershell\.exe\): close it' `
+    (-not (Test-Path "$r\$mods\Demo.asi"))
+
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $full, '-MinFreeGB', '1000000') + $pkg)
+Assert-Run 'a package with too little disk space for data\: data not installed, the rest is' 1 '^  data +NOT installed: \d+ GB free on .*, and a rebuild can need 1000000 GB' `
+    ((Test-Path "$r\$mods\Demo.asi") -and -not (Test-Path "$r\$mods\vicerpf_mods.dll"))
+
+$r = New-Tree
+$bad = New-Zip "$t\carries-vicehook.zip" @{ 'vicemod.json' = $manifest; 'asi/ViceHook.dll' = 'a copy' }
+Invoke-Install $r (@('-Mod', $bad) + $pkg)
+Assert-Run 'a package carrying ViceHook.dll: refused' 1 'a package never carries ViceHook\.dll' (-not (Test-Path "$r\$mods\ViceHook.dll"))
+
+# tools\vicemod.ps1 makes a package that install.bat takes
+$src = "$t\packsrc"
+New-Item -ItemType Directory -Force -Path "$src\lua\lib", "$src\data" | Out-Null
+[IO.File]::WriteAllText("$src\vicemod.json", $manifest)
+[IO.File]::WriteAllText("$src\Demo.asi", 'the demo plugin')
+[IO.File]::WriteAllText("$src\lua\main.lua", 'vh.log("demo")')
+[IO.File]::WriteAllText("$src\lua\lib\util.lua", 'return {}')
+[IO.File]::WriteAllText("$src\data\vicerpf-mod.json", '{"name": "demo-data", "version": "1.0.0"}')
+$packed = "$t\packed.zip"
+$null = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\vicemod.ps1" -Manifest "$src\vicemod.json" `
+    -Asi "$src\Demo.asi" -Scripts "$src\lua" -Data "$src\data" -Out $packed
+$r = New-Tree
+Invoke-Install $r (@('-Mod', $packed, '-MinFreeGB', '0') + $pkg)
+Assert-Run 'a package made by tools\vicemod.ps1 installs' 0 '^  scripts\\demo +added$' `
+    ((Test-Path "$r\$mods\Demo.asi") -and (Test-Path "$r\$mods\scripts\demo\lib\util.lua"))
+
+# VIctory with VICTORY_HOME set keeps its data there, not in %LOCALAPPDATA%\victory
+$r = New-Tree
+New-Item -ItemType Directory -Force -Path "$r\VictoryData" | Out-Null
+Invoke-Install $r -victoryHome "$r\VictoryData"
+Assert-Run 'VICTORY_HOME: ViceHook goes to its mods folder, not to %LOCALAPPDATA%\victory' 0 '^  ViceHook\.dll +added$' `
+    ((Test-Path "$r\VictoryData\mods\ViceHook.dll") -and -not (Test-Path "$r\$vh"))
+
+$r = New-Tree @{ "$mods\Demo.asi.disabled" = $dummy }
+$asiOnly = New-Zip "$t\asi-only.zip" @{ 'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin' }
+Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
+Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
+    (-not (Test-Path "$r\$mods\Demo.asi"))
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force

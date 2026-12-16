@@ -74,3 +74,8 @@ jobs:
           cmake --build build --config Release
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
+      # The interface promise: every export in sdk/abi/exports.txt is still in main.h, unchanged, and in the DLL.
+      - name: abi check
+        run: |
+          python tools/abi.py selftest
+          python tools/abi.py check build\Release\ViceHook.dll

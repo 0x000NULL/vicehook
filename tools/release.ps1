@@ -97,6 +97,8 @@ if (-not ($Publish -or $Finish)) {
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
+        Run python tools/abi.py selftest
+        Run python tools/abi.py check build\Release\ViceHook.dll
 
         # The two templates, which -Finish also pushes to their own repos: they build and pass their tests, and the
         # ViceHook files they carry copies of are current.
@@ -157,6 +159,11 @@ if (-not ($Publish -or $Finish)) {
             Compress-Archive -Path $loaderFiles -DestinationPath $loaderZip -Force
             Write-Sha256 $loaderZip
         }
+
+        # The conformance plugin, for other builds of ViceHook to run: also not windows-x64, for the same reason.
+        $confZip = "ViceHook-conformance-$Version-x64.zip"
+        Compress-Archive -Path build\Release\ViceHookConformance.asi, sdk\conformance\README.md -DestinationPath $confZip -Force
+        Write-Sha256 $confZip
 
         # Every release page ends with the same links, kept once in footer.md: change them there, not in each
         # release's notes. The release workflow posts this page.

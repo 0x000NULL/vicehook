@@ -138,6 +138,17 @@ gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
 
 即可确认该文件由本仓库的发布工作流构建。单独的 `ViceHook.dll` 和 `ViceMenu.asi`（例如其他模组附带的）也可以这样校验。
 
+### 杀毒软件报警怎么办
+
+ViceHook 做的一些事情恶意软件也会做，所以即使是真正的文件，杀毒软件也可能报警：它会修改正在运行的游戏的代码（挂钩游戏的一些函数，
+以及按键和手柄的读取 `GetAsyncKeyState`、XInput），会把 mods 文件夹里的每个 `.asi` 加载进游戏，文件还没有代码签名，
+`install.bat` 用 `-ExecutionPolicy Bypass` 启动 PowerShell（否则 Windows 会阻止未签名的脚本）。
+
+1. 先按上面的方法校验文件。SHA-256 或证明对不上，就删掉它：那不是我发布的文件。
+2. 对得上，就是误报。只为这个文件或 mods 文件夹添加排除项，不要排除整个磁盘，也不要关闭杀毒软件。
+3. 请向杀毒软件报告误报。Microsoft Defender 的地址是 <https://www.microsoft.com/wdsi/filesubmission>。然后在这里开一个
+   issue，写上检测名称，方便其他人查到。
+
 ## ViceMenu
 
 | 键盘 | 没有小键盘时（自 0.7.0 起） | Xbox 手柄 | |
@@ -391,6 +402,8 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
+同时带有插件或修改过的游戏数据的模组可以打成一个包（zip），`install.bat -Mod` 同样可以安装，`install.bat -RemoveMod <id>`
+可以移除。制作方法见 [docs/PACKAGE.md](docs/PACKAGE.md)（英文）。
 
 编写模组请从 [template-lua/](template-lua/)（GitHub 模板仓库 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template)）开始，它自带针对模拟游戏的离线测试。
 
@@ -471,6 +484,8 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `%TEMP%\ViceHook` 中的副本加载，因此可以在游戏运行时把重新构建的 `.asi` 直接放进 mods 文件夹。插件也可以用
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
+- [导出列表](sdk/abi/exports.txt)：每个导出及其首次出现的版本。列出的导出永远不会被删除或更改，CI 会检查这一点。
+  一致性插件（[sdk/conformance/README.md](sdk/conformance/README.md)）在游戏中按这个列表检查任何 ViceHook.dll。
 - [Writing plugins](docs/PLUGINS.md)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库

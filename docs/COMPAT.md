@@ -52,6 +52,20 @@ Each evidence file holds every self-test line. It also holds what the logs say a
 the engine patterns, the hooks and each open of `common.rpf`, with local paths replaced. VODKA's also holds the lines
 where it reports the GPU device removed.
 
+## The conformance plugin
+
+`ViceHookConformance.asi` checks a ViceHook.dll against [sdk/abi/exports.txt](../sdk/abi/exports.txt), the list of
+every export ViceHook has promised. Any build of the interface can run it: see
+[sdk/conformance/README.md](../sdk/conformance/README.md).
+
+| Date | ViceHook.dll | Layer | Exports | Behaviour checks | Evidence |
+|---|---|---|---|---|---|
+| 2026-12-16 | official 0.11.0 (release zip, attested) | VIctory-NVIDIA c71899d | 72 of 72 | 8 of 8 | [compat/conformance-0.11.0-victory-20261216.txt](compat/conformance-0.11.0-victory-20261216.txt) |
+| 2026-12-16 | official 0.11.0 (release zip, attested) | larp (LarpCity) 3384f9f | 72 of 72 | 8 of 8 | [compat/conformance-0.11.0-larp-20261216.txt](compat/conformance-0.11.0-larp-20261216.txt) |
+
+To add another build, run the plugin under it and open a **Compatibility report** issue with
+`ViceHook-conformance.txt`.
+
 ## Add a run
 
 Run the self-test on a copy of your save. It needs an empty `ViceMenu.selftest` next to `ViceMenu.asi`. Then open a

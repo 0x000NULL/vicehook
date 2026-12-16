@@ -89,6 +89,11 @@ endif()
 # layer's program with no mods loader of its own hands every XInput call on to the system's and loads ViceHook.dll
 # from the mods folder (loader/xinput1_4.cpp; VODKA: only the mods folder beside vodka.exe). Kerosene ships it too.
 # Built to build/loader/<config>/, not build/Release: the test exes there load xinput1_4.dll by name and would get it.
+# The conformance plugin (sdk/conformance): every export of sdk/abi/exports.txt there, and a set of them behaving.
+# A release asset of its own, for forks and other copies of the interface to run.
+add_library(ViceHookConformance SHARED sdk/conformance/conformance.cpp)
+set_target_properties(ViceHookConformance PROPERTIES SUFFIX ".asi")
+
 add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def loader/xinput1_4.rc)
 target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
@@ -135,7 +140,7 @@ add_library(testplugin SHARED tests/testplugin.cpp)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 

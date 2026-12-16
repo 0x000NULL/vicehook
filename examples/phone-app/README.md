@@ -40,6 +40,17 @@ vicerpf mod pack  G mod -o packed
 Copy `packed\data.rpf` to `rpf\data.rpf` in the mods folder, with the game closed, and have vicerpf's mod loader
 (`vicerpf_mods.dll`) there too. `vicerpf mod install` does both; see vicerpf's documentation.
 
+### As one package
+
+Both halves in one zip, which `install.bat -Mod` installs (see [docs/PACKAGE.md](../../docs/PACKAGE.md)). The mod
+folder needs vicerpf's manifest first. The zip holds the layouts made from your game files, so keep it to yourself.
+
+```
+vicerpf mod init mod --name phone-app-example --game G
+powershell -ExecutionPolicy Bypass -File ..\..\tools\vicemod.ps1 -Manifest vicemod.json -Asi build\Release\PhoneApp.asi -Data mod -Out phone-app-example-1.0.0.zip
+..\..\installer\install.bat -Mod phone-app-example-1.0.0.zip -GameDir G
+```
+
 **Back up the game folder first**, or at least `data.rpf` and `data\ttdb\ui\ttdb_ui.ttpf`, before `vicerpf mod install` or
 `mod live`: both write beside the game, and `mod live` writes into archives the running game has open.
 

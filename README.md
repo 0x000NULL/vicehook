@@ -19,6 +19,10 @@ Only download it from this repo's [Releases](https://github.com/0x000NULL/viceho
 it ([how to check a download](docs/INSTALL.md#verify-your-download)). I don't make or check copies posted anywhere
 else. I also don't check menus built on ViceHook. Problems with those go to whoever published them.
 
+Antivirus warning? ViceHook hooks the game's code and loads other DLLs into it, as malware also does, and it isn't
+code-signed yet. Check the file's hash first. [docs/INSTALL.md](docs/INSTALL.md#why-does-my-antivirus-complain) says
+what to do after that.
+
 ## Install
 
 1. Run the game under your layer once, then close it.
@@ -89,6 +93,8 @@ from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each oth
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
+A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
+`install.bat -RemoveMod <id>` removes. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
 Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
 save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
@@ -133,6 +139,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
+
+Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
+removed or changed, and CI checks that. The conformance plugin checks any ViceHook.dll against that list in the game
+([sdk/conformance/README.md](sdk/conformance/README.md)).
 
 ## Hot reload
 
