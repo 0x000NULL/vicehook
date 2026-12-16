@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The interface as a list:** `sdk/abi/exports.txt` has every export with its first release and declaration, and
+  `tools/abi.py check` fails CI when one is removed or changed. The conformance plugin (`ViceHookConformance.asi`, a
+  zip of its own on the release page) checks any ViceHook.dll in the game against that list.
 - ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).
 
 ## 0.11.0 (2026-12-16)

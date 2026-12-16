@@ -92,6 +92,19 @@ or `game-preview:i/<key>` for an icon. Use the texture key from `menu/nativepict
 without `0x`. A return value of `-2` means the store is opening. Retry on a later frame. Treat `-1` as unavailable
 and cache only nonnegative ids, including zero. Ordinary file paths never return `-2`.
 
+## The interface list and the conformance plugin
+
+[sdk/abi/exports.txt](../sdk/abi/exports.txt) lists every export, one per line: its name, the first release that had
+it, and its declaration. A line is never removed or changed, so a plugin built against any release still loads.
+`python tools/abi.py check build\Release\ViceHook.dll` fails when a listed export is gone from `main.h` or the DLL,
+when its declaration changed, or when `main.h` has an export the list lacks. CI and `tools/release.ps1` run it. For a
+new export, run `python tools/abi.py write`: it adds the line with the next version.
+
+The conformance plugin (`ViceHookConformance.asi`, a zip of its own on each release page from 0.12.0) checks a
+ViceHook.dll in the game: every listed export is there and a set of them behave as this page says. Any build of the
+interface can run it. See [sdk/conformance/README.md](../sdk/conformance/README.md). Results are in
+[COMPAT.md](COMPAT.md#the-conformance-plugin).
+
 ## Hot reload
 
 Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Insert is the default,
