@@ -33,6 +33,7 @@
 #include "perflist.h"
 #include "places.h"
 #include "settings.h"
+#include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
 #include "weaponlist.h"
@@ -2074,6 +2075,8 @@ void build() {
             Item it;
             it.label = o[k];
             it.id = std::string(kLooks[i].title) + ": " + o[k];
+            if (kLooks[i].slot == vm::native::rimSlot)
+                it.preview = {vm::Preview::Rim, kLooks[i].ids[k]};
             it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
             p.items.push_back(std::move(it));
         }
@@ -2588,19 +2591,28 @@ constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kT
 constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
 constexpr int kRows = 14;
 
-void drawPreview(const Item& row) {
-    if (row.preview.kind == vm::Preview::None) return;
+int previewTexture(const vm::Preview& preview) {
+    static vm::native::Requests requests;
+    const int native = requests.get(preview, [](const char* path) { return createTexture(path); });
+    if (native != -1) return native;  // -2 while the overlay opens the store
+    // Continue to support the existing optional files on unmapped rows,
+    // a missing store, an unsupported codec or a previous ViceHook build.
     static const DWORD attr = GetFileAttributesW(besideMe(L"VicePreviews").c_str());
-    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return;
+    if (attr == INVALID_FILE_ATTRIBUTES || !(attr & FILE_ATTRIBUTE_DIRECTORY)) return -1;
 
     static vm::PreviewCache cache;
-    const int id = cache.texture(row.preview, [](const std::string& path) {
+    return cache.texture(preview, [](const std::string& path) {
         const std::wstring local(path.begin(), path.end());
         const DWORD file = GetFileAttributesW(besideMe(local.c_str()).c_str());
         // A missing optional file is normal. Avoid createTexture's missing-file log.
         if (file == INVALID_FILE_ATTRIBUTES || (file & FILE_ATTRIBUTE_DIRECTORY)) return -1;
         return createTexture(path.c_str());
     });
+}
+
+void drawPreview(const Item& row) {
+    if (row.preview.kind == vm::Preview::None) return;
+    const int id = previewTexture(row.preview);
     if (id < 0) return;
 
     constexpr float left = X + W + 0.008f;

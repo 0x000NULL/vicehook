@@ -68,6 +68,7 @@
 #include <vector>
 
 #include "core.h"
+#include "gamepictures.h"
 #include "overlay_dirty.h"
 #include "../sdk/inc/main.h"
 
@@ -108,6 +109,7 @@ HANDLE g_wake;
 // Textures: paths from createTexture (any thread), decoded on the overlay thread or the preload worker.
 struct Texture {
     std::wstring path;
+    gamepic::Request game{};
     ID2D1Bitmap* bitmap = nullptr;
     bool failed = false;
     uint64_t used = 0;  // the frame it was last drawn in
@@ -126,6 +128,21 @@ std::map<std::wstring, int> g_texIds;  // a path registered again (a plugin relo
 // is let go and decoded again when next drawn. Never one drawn in the frame being painted.
 constexpr size_t kDecodedMax = 64;
 uint64_t g_texFrame = 1;  // overlay thread: counts painted frames
+
+// Open on the overlay thread. Both the overlay and preload worker can read the store.
+enum class StoreState { Idle, Requested, Ready, Missing };
+std::atomic<StoreState> g_gameStore{StoreState::Idle};
+
+void openGamePictures() {
+    if (g_gameStore != StoreState::Requested) return;
+    const auto path = gamepic::storePath(vhDir());
+    std::string why;
+    const bool ok = !path.empty() && ttpf::open(path, &why);
+    g_gameStore = ok ? StoreState::Ready : StoreState::Missing;
+    if (ok) vhLog("previews: opened the game's UI texture store");
+    else vhLog("previews: %s; local previews still available",
+               path.empty() ? "ttdb_ui.ttpf not found (set VICEHOOK_GAME_DIR)" : why.c_str());
+}
 
 struct Toast {
     std::wstring text;
@@ -192,8 +209,22 @@ ID2D1Bitmap* decode(ID2D1RenderTarget* rt, IWICImagingFactory* wic, const std::w
     return bmp;
 }
 
-// An image file as premultiplied BGRA pixels. Any thread with COM started (the preload worker has its own factory).
-bool decodePixels(IWICImagingFactory* wic, const std::wstring& path, std::vector<uint32_t>& px, int& w, int& h) {
+// A file or a game preview as premultiplied BGRA. Copy the source under
+// g_texLock, then decode outside the lock on the overlay or preload thread.
+bool decodePixels(IWICImagingFactory* wic, const std::wstring& path, gamepic::Request game,
+                  std::vector<uint32_t>& px, int& w, int& h) {
+    if (game.key) {
+        ttpf::Picture pic;
+        std::string why;
+        if (!gamepic::decode(game, pic, why)) {
+            vhLog("previews: %016llX: %s", (unsigned long long)game.key, why.c_str());
+            return false;
+        }
+        w = pic.width;
+        h = pic.height;
+        px = std::move(pic.bgra);
+        return true;
+    }
     IWICBitmapDecoder* dec = nullptr;
     IWICBitmapFrameDecode* frame = nullptr;
     IWICFormatConverter* conv = nullptr;
@@ -234,6 +265,7 @@ void evictTextures() {
 
 ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     std::wstring path;
+    gamepic::Request game;
     std::shared_ptr<const std::vector<uint32_t>> cpu;
     int cw = 0, ch = 0;
     {
@@ -243,15 +275,20 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
         t.used = g_texFrame;
         if (t.bitmap || t.failed) return t.bitmap;
         path = t.path;
+        game = t.game;
         cpu = t.cpu;
         cw = t.cw;
         ch = t.ch;
     }
     ID2D1Bitmap* bmp = nullptr;
-    if (cpu) {  // preloaded, or decoded for drawImageAdd: no second decode
-        const auto props =
-            D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        rt->CreateBitmap(D2D1::SizeU(cw, ch), cpu->data(), cw * 4, props, &bmp);
+    if (cpu || game.key) {
+        // Prefer the preloaded pixels. Normal file textures keep their direct WIC path.
+        std::vector<uint32_t> px;
+        if (cpu || decodePixels(wic, path, game, px, cw, ch)) {
+            const auto props =
+                D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+            rt->CreateBitmap(D2D1::SizeU(cw, ch), cpu ? cpu->data() : px.data(), cw * 4, props, &bmp);
+        }
     } else {
         bmp = decode(rt, wic, path);
     }
@@ -268,6 +305,7 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
 // drawImageAdd's pixels (decoded on the overlay thread when not preloaded), kept beside the bitmap. Null: none.
 std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* wic, int id, int* w, int* h) {
     std::wstring path;
+    gamepic::Request game;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
@@ -281,10 +319,11 @@ std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* w
         }
         if (t.failed) return nullptr;
         path = t.path;
+        game = t.game;
     }
     std::vector<uint32_t> px;
     int cw = 0, ch = 0;
-    const bool ok = decodePixels(wic, path, px, cw, ch);
+    const bool ok = decodePixels(wic, path, game, px, cw, ch);
     std::lock_guard<std::mutex> lock(g_texLock);
     Texture& t = g_textures[id];
     if (!ok) {
@@ -321,10 +360,11 @@ DWORD WINAPI preloadThread(void*) {
         const int id = g_preloadQueue.front();
         g_preloadQueue.pop_front();
         const std::wstring path = g_textures[id].path;
+        const auto game = g_textures[id].game;
         lock.unlock();
         std::vector<uint32_t> px;
         int w = 0, h = 0;
-        const bool ok = decodePixels(wic, path, px, w, h);
+        const bool ok = decodePixels(wic, path, game, px, w, h);
         lock.lock();
         Texture& t = g_textures[id];
         t.loading = false;
@@ -928,12 +968,14 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     img.used = g_texFrame;
     img.failed = true;
     std::wstring path;
+    gamepic::Request game;
     std::shared_ptr<const std::vector<uint32_t>> cpu;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
         Texture& t = g_textures[id];
         path = t.path;
+        game = t.game;
         cpu.swap(t.cpu);  // preloaded: taken over, so it isn't kept twice
         img.w = t.cw;
         img.h = t.ch;
@@ -942,7 +984,11 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
         img.px = *cpu;
         img.failed = false;
     } else {
-        img.failed = !decodePixels(wic, path, img.px, img.w, img.h);
+        img.failed = !decodePixels(wic, path, game, img.px, img.w, img.h);
+        if (img.failed && game.key) {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            g_textures[id].failed = true;  // let ViceMenu fall back to the local image
+        }
     }
     if (img.failed) vhLog("overlay: could not decode texture %d", id);
     return img.failed ? nullptr : &img;
@@ -1595,6 +1641,7 @@ DWORD WINAPI overlayThread(void*) {
 
     for (;;) {
         WaitForSingleObject(g_wake, again ? 30 : 250);
+        openGamePictures();
         MSG m;
         while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) DispatchMessageW(&m);
         bool newList;
@@ -2040,6 +2087,23 @@ VH_API float getTextWidth(const char* utf8, float size) {
 
 VH_API int createTexture(const char* utf8Path) {
     if (!utf8Path) return -1;
+    if (!std::strncmp(utf8Path, gamepic::prefix, sizeof(gamepic::prefix) - 1)) {
+        gamepic::Request r;
+        if (!gamepic::parse(utf8Path, r)) return -1;
+        auto state = g_gameStore.load();
+        if (state == StoreState::Idle && g_gameStore.compare_exchange_strong(state, StoreState::Requested)) {
+            if (g_wake) SetEvent(g_wake);
+            return -2;  // pending: ViceMenu asks again on its next draw
+        }
+        if (state == StoreState::Requested) return -2;
+        if (state != StoreState::Ready || !ttpf::has(r.key)) return -1;
+        const auto name = wide(utf8Path);
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (auto it = g_texIds.find(name); it != g_texIds.end())
+            return g_textures[it->second].failed ? -1 : it->second;
+        g_textures.push_back({{}, r});
+        return g_texIds[name] = static_cast<int>(g_textures.size() - 1);
+    }
     std::wstring p = wide(utf8Path);
     bool relative = p.size() < 2 || (p[1] != L':' && p[0] != L'\\' && p[0] != L'/');
     if (relative) p = vhDir() + L"\\" + p;

@@ -154,8 +154,15 @@ has the last 20.
 
 ### Previews
 
-Optional preview pictures show next to the highlighted vehicle or prop. They also show next to the highlighted
-item in Give weapons. Put a `VicePreviews` folder next to `ViceMenu.asi` in the mods folder. Put
+In Vehicle → Looks → Rims, open a letter and highlight a rim to see it before applying it.
+ViceMenu also shows pictures for vehicles, props and entries in Give weapons. It uses the
+game's own pictures where available. The overlay reads them from `data/ttdb/ui/ttdb_ui.ttpf` on demand.
+The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
+game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
+If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
+environment variable to the game folder before starting the launcher.
+
+For vehicles, props and inventory entries without pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
 `vehicles/<model>.webp`, `props/<model>.webp` or `weapons/<key>.webp` in it.
 
 Model names come from the spawn list. Item keys are the eight lowercase hexadecimal digits in `menu/weaponlist.h`,
@@ -163,7 +170,7 @@ without `0x`. A 400 × 225 image works well. WebP needs a compatible Windows ima
 WebP file isn't there. If an image is missing, the menu looks the way it did before. Garage shows the base model.
 Restart the game after changing the files.
 
-The images aren't part of ViceHook. afkarxyz made a pack,
+The optional files are available in a pack by afkarxyz,
 [VicePreviews.zip](https://github.com/afkarxyz/vicehook/releases/tag/VicePreviews) (121 MB), with 13,948 of them
 (every vehicle, prop and weapon). Unzip it into the mods folder.
 

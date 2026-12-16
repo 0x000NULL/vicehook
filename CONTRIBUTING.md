@@ -11,6 +11,7 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 build\Release\selftest.exe [path\to\game_scarlett_master.exe]   # console parser, tracer, fault cutoff, key blocking; with the exe: the native scan and engine patterns
 build\Release\settingstest.exe                                    # ViceMenu.ini, keys and hotkeys, key routing, search, clipboard
+build\Release\picturetest.exe                                     # preview keys and fallbacks, no game files needed
 build\Release\reloadtest.exe build\Release\testplugin.asi         # plugin loading and hot reload
 build\Release\overlaytest.exe assets\social-preview.png out.png   # the overlay's drawing
 build\Release\dirtytest.exe                                       # the overlay's changed-part repaints
@@ -112,9 +113,21 @@ so in the PR, and test it in the game first.
   Mods get nothing written for one mod alone. What Garage needed went in as a general function.
 - Don't load a system DLL by bare name to probe it on Windows. A game-folder proxy (ReShade, DXVK, Streamline) would
   load early.
-- Generated files are committed. That's `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
-  `menu/perflist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
+- Generated files are committed. That's `menu/nativepictures.h`, `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
+  `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
   `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on.
+  To refresh the picture keys after updating `spawnlist.h` and `weaponlist.h`, run the following from the repo root
+  with Python 3.9+ and [ViceRPF](https://github.com/0x000NULL/vicerpf) (tested with 0.3.4).
+
+  ```powershell
+  python tools/nativepictures.py "D:\Game" --vicerpf "D:\Tools\vicerpf.exe"
+  build\Release\picturetest.exe "D:\Game"
+  ```
+
+  Point both commands at the game folder containing `data` and `pack`. The generator reads the UI texture index
+  and uses ViceRPF to convert the story item catalog to temporary XML. Only the header is committed. Review any
+  missing keys and vehicle aliases when the game changes. Add `--check` to the Python command to compare without
+  writing. A normal build and the offline CI test use the committed header.
 
 ## Issues
 
