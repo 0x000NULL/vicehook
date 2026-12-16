@@ -93,6 +93,7 @@ struct Mod {
     std::vector<lua_State*> threads;        // the host's coroutines, running or waiting: vh.wait works in them
     struct EventSub { int id; std::string name; int fn; };  // vh.on ("*": every event)
     std::vector<EventSub> eventSubs;
+    int store = -2;                         // vh.store: its table in the registry, read from store.json on first use
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;

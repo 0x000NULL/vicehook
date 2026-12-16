@@ -79,7 +79,7 @@ A mod can:
 - run code every frame, after a delay or on a timer, and wait inside a step-by-step job (0.12.0)
 - react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
   plugins through events (0.12.0)
-- keep files in its own folder
+- keep files in its own folder, and settings in a store that lasts between sessions (0.12.0)
 - spawn things
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)

@@ -269,6 +269,23 @@ Since 0.12.0.
 | `vh.json.encode(value) -> text` | A Lua value as JSON. A table with keys 1 to n is a list, one with only string keys an object, and an empty table `[]`. Integers stay integers and other numbers keep a decimal point. It is an error for a function, a table with other keys or holes, nan or inf, or tables nested deeper than 64. |
 | `vh.json.decode(text) -> value` or `nil, why` | JSON as a Lua value. `null` becomes nil, so a list with a null in it has a hole. Bad JSON gives nil and the reason, never an error. |
 
+## Storage
+
+Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store.json` in its folder.
+
+| Function | What it does |
+|---|---|
+| `vh.store.get(key, default) -> value` | The value kept under `key`, or `default` (nil if left out) when there is none. |
+| `vh.store.set(key, value)` | Keeps `value` (anything `vh.json.encode` takes) under `key` and writes the file. A copy is kept, so changing the table later doesn't change what is kept. |
+| `vh.store.delete(key)` | Removes the key and writes the file. |
+
+- A key is a string of 1 to 256 bytes. The whole store is at most 4 MB as JSON.
+- Each `set` and `delete` writes the file, through a temp file, so a crash leaves the old one. Don't call them every
+  frame.
+- A `store.json` that isn't a JSON object is renamed to `store.json.bad`, ViceHook.log says why, and the store starts
+  empty. The mod still loads.
+- Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
+
 ## Messages and time
 
 | Function | What it does |

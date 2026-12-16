@@ -28,6 +28,7 @@
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
+--   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -511,6 +512,39 @@ local function api()
     if type(s) ~= "string" then fail("vh.json.decode takes a string") end
     return decode(s)
   end
+  -- vh.store: one JSON object in fake.files["store.json"]; a broken one is moved to store.json.bad.
+  local function store()
+    if not fake.storeTable then
+      local text = fake.files["store.json"]
+      local t = text and vh.json.decode(text)
+      if text and type(t) ~= "table" then
+        fake.files["store.json.bad"], fake.files["store.json"] = text, nil
+        fake.logs[#fake.logs + 1] = "store.json could not be read: kept as store.json.bad, the store starts empty"
+      end
+      fake.storeTable = type(t) == "table" and t or {}
+    end
+    return fake.storeTable
+  end
+  local function key(k)
+    if type(k) ~= "string" or #k == 0 or #k > 256 then fail("a store key is a string of 1 to 256 bytes") end
+    return k
+  end
+  local function save()
+    local json = vh.json.encode(store())
+    fake.files["store.json"] = json == "[]" and "{}" or json
+  end
+  vh.store = {}
+  function vh.store.get(k, default)
+    local v = store()[key(k)]
+    if v == nil then return default end
+    return v
+  end
+  function vh.store.set(k, v)
+    key(k)
+    store()[k] = vh.json.decode(vh.json.encode(v))
+    save()
+  end
+  function vh.store.delete(k) store()[key(k)] = nil save() end
   -- Events: vh.emit goes to fake.emitted and, as with ViceHook's bus, to every vh.on handler in the next fake.frame.
   local function eventName(n, star)
     return type(n) == "string" and ((star and n == "*") or (#n >= 1 and #n <= 128 and not n:find("[^%w_:%.%-]")))
@@ -615,7 +649,7 @@ function fake.load(dir)
     local k, v = line:match("^%s*([%w_]+)%s*=%s*(.-)%s*$")
     if k == "name" and v ~= "" then mod.name = v elseif k then mod[k == "min_vicehook" and "min" or k] = v end
   end
-  fake.mod = mod
+  fake.mod, fake.storeTable = mod, nil
   local text = assert(readFile(dir .. "/main.lua"), "no " .. dir .. "/main.lua")
   local chunk = assert(load(text, "@" .. dir .. "/main.lua", "t", sandbox(api())))
   chunk()

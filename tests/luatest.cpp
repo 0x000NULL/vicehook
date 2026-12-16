@@ -593,6 +593,54 @@ end)
                   eg.emitted.back() == "mod_loaded {\"mod\":\"talk\"}", eg.emitted.back());
     }
 
+    // ---- vh.store: values in store.json survive a reload and a restart; a bad file never stops the mod
+    std::wstring stDir = g_root + L"\\store";
+    CreateDirectoryW(stDir.c_str(), nullptr);
+    put(L"store\\keep\\main.lua", R"(
+local n = vh.store.get("runs", 0) + 1
+vh.store.set("runs", n)
+vh.store.set("cfg", {speed = 2, list = {1, 2}, name = "x"})
+local cfg = {a = 1}
+vh.store.set("copy", cfg)
+cfg.a = 2
+vh.store.set("gone", true)
+vh.store.delete("gone")
+vh.notify(string.format("runs %d cfg %d %d %s missing %s %s copy %d gone %s", n, vh.store.get("cfg").speed,
+  vh.store.get("cfg").list[2], vh.store.get("cfg").name, tostring(vh.store.get("missing")), vh.store.get("missing", "def"),
+  vh.store.get("copy").a, tostring(vh.store.get("gone"))))
+vh.notify("store errors " .. tostring(pcall(vh.store.set, "f", print)) .. " " .. tostring(pcall(vh.store.set, "", 1)) ..
+  " " .. tostring(pcall(vh.store.get, string.rep("k", 257))))
+)");
+    {
+        auto runs = [&](FakeGame& g) {
+            for (auto it = g.notes.rbegin(); it != g.notes.rend(); ++it)
+                if (it->rfind("runs ", 0) == 0) return *it;
+            return std::string();
+        };
+        FakeGame sg;
+        {
+            lh::Host sh(sg);
+            sh.loadAll(stDir);
+            check("store: set and get, a default, a copy is stored, delete",
+                  runs(sg) == "runs 1 cfg 2 2 x missing nil def copy 1 gone nil", runs(sg));
+            check("store: a function, an empty key and a 257-byte key are errors",
+                  sg.noted("store errors false false false"));
+            sh.loadAll(stDir);
+            check("store: values survive Reload Lua mods", runs(sg).rfind("runs 2 ", 0) == 0, runs(sg));
+        }
+        lh::Host sh2(sg);
+        sh2.loadAll(stDir);
+        check("store: values survive a restart (a new host)", runs(sg).rfind("runs 3 ", 0) == 0, runs(sg));
+        put(L"store\\keep\\store.json", "{\"runs\": 41, broken");
+        sh2.loadAll(stDir);
+        check("store: a broken store.json is kept as store.json.bad, the mod still loads with an empty store",
+              runs(sg).rfind("runs 1 ", 0) == 0 && sh2.mods()[0]->on && exists(stDir + L"\\keep\\store.json.bad") &&
+                  sg.logged("store.json could not be read"), runs(sg));
+        put(L"store\\keep\\store.json", "[1, 2]");
+        sh2.loadAll(stDir);
+        check("store: a store.json that is not an object is set aside too", runs(sg).rfind("runs 1 ", 0) == 0, runs(sg));
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

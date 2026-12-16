@@ -877,6 +877,76 @@ int vhJsonDecode(lua_State* L) {
     return 1;
 }
 
+// ---- storage: vh.store, one JSON object per mod in its store.json ------------------------------------------------
+
+constexpr size_t kMaxKey = 256;
+
+// Pushes the mod's store table, reading store.json the first time. A file that isn't a JSON object is kept as
+// store.json.bad and the store starts empty: a broken file never stops the mod.
+void pushStore(lua_State* L) {
+    Mod& m = modOf(L);
+    if (m.store == -2) {
+        const int top = lua_gettop(L);
+        const std::wstring path = m.dir + L"\\store.json";
+        std::string text, why;
+        bool ok = false;
+        if (readAll(path, &text)) {
+            if (jsonDecode(L, text.data(), text.size(), &why)) {
+                if (lua_istable(L, -1)) ok = true;
+                else why = "not a JSON object";
+            }
+            if (!ok) {
+                MoveFileExW(path.c_str(), (path + L".bad").c_str(), MOVEFILE_REPLACE_EXISTING);
+                m.host->game().log("Lua " + m.folder + ": store.json could not be read (" + why +
+                                   "): kept as store.json.bad, the store starts empty");
+            }
+        }
+        if (!ok) lua_settop(L, top), lua_newtable(L);
+        m.store = luaL_ref(L, LUA_REGISTRYINDEX);
+    }
+    lua_rawgeti(L, LUA_REGISTRYINDEX, m.store);
+}
+const char* storeKey(lua_State* L) {
+    size_t n;
+    const char* k = luaL_checklstring(L, 1, &n);
+    if (n == 0 || n > kMaxKey) luaL_error(L, "a store key is a string of 1 to %d bytes", static_cast<int>(kMaxKey));
+    return k;
+}
+int saveStore(lua_State* L) {  // the store table on top
+    Mod& m = modOf(L);
+    std::string json, why;
+    if (!jsonEncode(L, -1, json, 0, &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
+    if (json.size() > kMaxFile) return luaL_error(L, "vh.store: the store would be %d bytes, over 4 MB", static_cast<int>(json.size()));
+    if (json == "[]") json = "{}";  // an empty store is an object
+    if (!writeAll(m.dir + L"\\store.json", json)) return luaL_error(L, "vh.store: could not write store.json");
+    return 0;
+}
+int storeGet(lua_State* L) {
+    const char* k = storeKey(L);
+    lua_settop(L, 2);  // the default, or nil, at 2 before the store goes on top
+    pushStore(L);
+    lua_getfield(L, -1, k);
+    if (lua_isnil(L, -1)) lua_pushvalue(L, 2);  // the default (nil when none was given)
+    return 1;
+}
+int storeSet(lua_State* L) {
+    const char* k = storeKey(L);
+    luaL_checkany(L, 2);
+    std::string json, why;
+    if (!jsonEncode(L, 2, json, 0, &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
+    pushStore(L);
+    jsonDecode(L, json.data(), json.size(), &why);  // a copy: a table changed later does not change the store
+    lua_setfield(L, -2, k);
+    return saveStore(L);
+}
+int storeDelete(lua_State* L) {
+    const char* k = storeKey(L);
+    pushStore(L);
+    lua_pushnil(L);
+    lua_setfield(L, -2, k);
+    return saveStore(L);
+}
+
 // ---- events -------------------------------------------------------------------------------------------------
 
 constexpr size_t kMaxEventSubs = 256, kMaxPayload = 32 * 1024;
@@ -986,6 +1056,9 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};
     luaL_newlib(L, json);
     lua_setfield(L, -2, "json");
+    static const luaL_Reg store[] = {{"get", storeGet}, {"set", storeSet}, {"delete", storeDelete}, {nullptr, nullptr}};
+    luaL_newlib(L, store);
+    lua_setfield(L, -2, "store");
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");
     lua_pushstring(L, m.name.c_str()), lua_setfield(L, -2, "name");

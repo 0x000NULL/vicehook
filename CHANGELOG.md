@@ -20,6 +20,9 @@
 - **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and
   plugins talk to each other; `vh.json.encode` and `vh.json.decode`. The stand-in game: `fake.event`, `fake.emitted`.
 - The Lua instruction limit's error names the looping function's own line.
+- **Lua: storage.** `vh.store.get(key, default)`, `vh.store.set(key, value)` and `vh.store.delete(key)` keep values in
+  the mod's `store.json` across reloads and restarts. A broken file is set aside as `store.json.bad` and the mod still
+  loads. The stand-in game keeps it in `fake.files["store.json"]`.
 
 ## 0.11.0 (2026-12-16)
 
