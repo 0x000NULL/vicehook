@@ -29,6 +29,7 @@ Tab completes a name. The native's parameter types and confidence show as you ty
 Other commands:
 
 - `find TEXT`, `info NAME`, `# note` and `help`
+- `perf`: each plugin's time per frame, its average and the most in one frame (since 0.12.0)
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.

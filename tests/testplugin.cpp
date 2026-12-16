@@ -55,6 +55,10 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
     if (auto sub = hook<int(HMODULE, const char*, EventHandler, void*)>("eventSubscribe")) {
         sub(g_self, "ping", onPing, nullptr);
         sub(g_self, "boom", [](const char*, const char*, void*) { *static_cast<volatile int*>(nullptr) = 1; }, nullptr);
+        sub(g_self, "slow", [](const char*, const char*, void*) {  // 7 ms of work
+            const ULONGLONG end = GetTickCount64() + 7;
+            while (GetTickCount64() < end) {}
+        }, nullptr);
     }
     if (GetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", nullptr, 0)) {
         int* volatile nowhere = nullptr;

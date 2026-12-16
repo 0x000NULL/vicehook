@@ -24,6 +24,8 @@
 - **For plugins: hooks and patterns.** `hookInstall` (with the bytes the plugin expects at the target) and
   `hookRemove`, removed for a plugin when it is unloaded and refused while ViceHook stands down; `patternFind` in the
   game's code and `getGameImage`.
+- **Time per plugin.** ViceHook times each plugin's scripts and handlers. `getPluginTime` gives a plugin's ms per frame,
+  the console's `perf` lists them, and one over 5 ms is named once in ViceHook.log.
 - **A plugin that keeps crashing is switched off.** A fault in a plugin's script, keyboard handler, event handler,
   menu callback or native watcher stops that piece only; the third switches the plugin off (named in the log and a
   notification, `VH_PLUGIN_SWITCHED_OFF` in `getPluginInfo`) and the others keep running. Keyboard handlers were not

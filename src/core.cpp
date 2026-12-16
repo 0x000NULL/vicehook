@@ -31,6 +31,9 @@
 #define VH_RELEASE 0
 #endif
 
+void keyTime(KeyboardHandler h, double ms);  // below: per-plugin time
+void pluginTimesTick();
+
 namespace {
 
 constexpr uint32_t kHookVersion = 0x000B00;  // 0.11.0
@@ -455,7 +458,7 @@ void pollKeyboard() {
         }
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
         for (auto h : hs)
-            if (!callKeyHandler(h, vk, scan, alt, down)) {  // dropped, and counted against its plugin
+            if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
                 {
                     std::lock_guard<std::mutex> lock(g_kbLock);
                     g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), h), g_keyboard.end());
@@ -498,7 +501,9 @@ void runScripts() {
         if (!s->fiber) s->fiber = CreateFiber(1 << 20, scriptEntry, s);
         if (!s->fiber) { s->dead = true; continue; }
         g_current = s;
+        const double t0 = perfMs();
         SwitchToFiber(s->fiber);
+        pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;
     }
     purgeDead();
@@ -699,6 +704,7 @@ void onTick() {
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
+    pluginTimesTick();
     if (perf) {
         tickPerf(t0, t1, t2, perfMs());
     } else if (g_tickPerf.since != 0) {  // switched off: start afresh next time
@@ -741,6 +747,9 @@ struct Plugin {
     size_t entry = 0;  // its line in g_pluginList
     int faults = 0;    // pluginFault: three and it is switched off
     bool off = false;
+    double frameMs = 0, avgMs = 0, maxMs = 0;  // its time this tick; per tick, an average over about a second, the most
+    ULONGLONG maxAt = 0;
+    bool slowSaid = false;
 };
 std::vector<Plugin> g_plugins;
 // What getPluginCount / getPluginInfo report, kept apart from g_plugins so a plugin's own thread can read it while
@@ -748,6 +757,7 @@ std::vector<Plugin> g_plugins;
 struct PluginEntry {
     std::wstring file;
     DWORD error;
+    float avgMs = -1, maxMs = -1;  // getPluginTime: -1 for one that isn't loaded
 };
 std::vector<PluginEntry> g_pluginList;
 std::mutex g_pluginListLock;
@@ -990,7 +1000,9 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg) {
     Script standIn{module ? module : g_self, nullptr};
     Script* was = g_current;
     g_current = &standIn;
+    const double t0 = perfMs();
     fn(arg);
+    if (module) pluginTime(module, perfMs() - t0);
     g_current = was;
 }
 
@@ -1381,6 +1393,46 @@ void pluginFaultsDrain() {
     for (HMODULE h : m) pluginFault(h, "a native watcher");
 }
 
+void pluginTime(HMODULE module, double ms) {
+    for (auto& p : g_plugins)
+        if (p.module == module) return void(p.frameMs += ms);
+}
+void keyTime(KeyboardHandler h, double ms) {
+    auto a = reinterpret_cast<uintptr_t>(h);
+    for (auto& p : g_plugins)
+        if (a >= p.lo && a < p.hi) return void(p.frameMs += ms);
+}
+
+// The end of a tick: each plugin's time in it goes into its average; one over 5 ms a tick is named once.
+void pluginTimesTick() {
+    const ULONGLONG now = GetTickCount64();
+    std::lock_guard<std::mutex> lock(g_pluginListLock);
+    for (auto& p : g_plugins) {
+        p.avgMs += (p.frameMs - p.avgMs) / 30;
+        if (p.frameMs >= p.maxMs || now - p.maxAt > 2000) p.maxMs = p.frameMs, p.maxAt = now;
+        p.frameMs = 0;
+        if (p.entry >= g_pluginList.size()) continue;
+        g_pluginList[p.entry].avgMs = static_cast<float>(p.avgMs), g_pluginList[p.entry].maxMs = static_cast<float>(p.maxMs);
+        if (!p.slowSaid && p.avgMs > 5.0) {
+            p.slowSaid = true;
+            vhLog("plugin %ls takes %.1f ms a frame (over 5 ms): the game may stutter (console: perf)",
+                  g_pluginList[p.entry].file.c_str(), p.avgMs);
+        }
+    }
+}
+
+std::string pluginTimesText() {  // the console's perf
+    std::lock_guard<std::mutex> lock(g_pluginListLock);
+    std::string s;
+    for (auto& e : g_pluginList) {
+        if (e.avgMs < 0) continue;
+        char b[160];
+        snprintf(b, sizeof(b), "%s%s %.2f ms a frame (most %.2f)", s.empty() ? "" : "\n", utf8(e.file).c_str(), e.avgMs, e.maxMs);
+        s += b;
+    }
+    return s.empty() ? "no plugins loaded" : s;
+}
+
 void pluginFault(HMODULE module, const char* what) {
     for (auto& p : g_plugins) {
         if (p.module != module || p.off) continue;
@@ -1507,6 +1559,13 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     }
     if (error) *error = err;
     return copyOutUtf8(file, name, cap);
+}
+
+VH_API float getPluginTime(int index, float* most) {
+    std::lock_guard<std::mutex> lock(g_pluginListLock);
+    if (index < 0 || index >= static_cast<int>(g_pluginList.size())) return -1;
+    if (most) *most = g_pluginList[index].maxMs;
+    return g_pluginList[index].avgMs;
 }
 
 VH_API int getLogPath(char* out, int cap) { return copyOutUtf8(g_dir + L"\\ViceHook.log", out, cap); }

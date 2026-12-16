@@ -218,6 +218,21 @@ int wmain(int argc, wchar_t** argv) {
         int (*volatile call)(int) = addTen;
         expect(call(2) == 12, "hooks: a reload removed the unloaded plugin's hook (the function is as it was)");
     }
+    {   // Time per plugin per frame: a 7 ms event handler each frame is over 5 ms, and named once
+        int which = -1;
+        char nm[64];
+        uint32_t err;
+        for (int i = 0; i < getPluginCount(); i++)
+            if (getPluginInfo(i, nm, sizeof(nm), &err) > 0 && !strcmp(nm, "testplugin.asi")) which = i;
+        for (int i = 0; i < 40; i++) eventEmit("slow", "{}"), eventsTick(false), pluginTimesTick();
+        float most = 0;
+        const float avg = getPluginTime(which, &most);
+        expect(avg > 5 && most >= 6 && g_plugins[0].slowSaid && getPluginTime(99, nullptr) == -1 &&
+                   pluginTimesText().find("testplugin.asi") != std::string::npos,
+               "perf: a plugin's time per frame, over 5 ms here, flagged; console perf lists it");
+        for (int i = 0; i < 90; i++) pluginTimesTick();
+        expect(getPluginTime(which, nullptr) < 1, "perf: back near 0 once the slow handler stops");
+    }
     {   // Fault isolation: the new copy's "boom" handler faults (1), two more faults switch the plugin off.
         HMODULE now = g_plugins.empty() ? nullptr : g_plugins[0].module;
         uint32_t err = 1;

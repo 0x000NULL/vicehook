@@ -515,6 +515,7 @@ void help() {
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
+             "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
              "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
@@ -577,6 +578,15 @@ void run(const std::string& line) {
     std::string cmd = upper(t[0]);
     if (cmd == "HELP" || cmd == "?") return help();
     if (cmd == "CLEAR") return g_lines.clear();
+    if (cmd == "PERF") {
+        const std::string s = pluginTimesText();
+        for (size_t a = 0, b; a < s.size(); a = b + 1) {
+            b = s.find('\n', a);
+            if (b == std::string::npos) b = s.size();
+            print(s.substr(a, b - a), kOk);
+        }
+        return;
+    }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
