@@ -385,6 +385,11 @@ inline bool matchesQuery(const char* name, const std::string& query) {
     }
     return any;
 }
+// Search over the menu's options: every word of the query is in "page label", in the shown language or in English.
+inline bool matchesItem(const std::string& page, const std::string& label, const std::string& english,
+                        const std::string& query) {
+    return matchesQuery((page + " " + label).c_str(), query) || (!english.empty() && matchesQuery((page + " " + english).c_str(), query));
+}
 
 // The character a key types into the search field: model names are lower case, digits and underscores.
 inline char searchChar(int vk) {

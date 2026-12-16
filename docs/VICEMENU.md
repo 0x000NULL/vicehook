@@ -146,8 +146,10 @@ It has every base vehicle (325, by class), props (about 13,500, by category and 
 ambient, service, gangs, story characters and the two leads). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 
-Search goes across all of them. Type part of a name (letters, digits, `-` for `_`). Words separated by a space all
-have to match. You get up to 200 results.
+Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
+`-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle god` finds
+God mode on the Vehicle page. Options come first, with their page in brackets, and they work right there: a toggle
+switches, a choice changes. The English name of an option finds it in any language. You get up to 200 results.
 
 Num * or Y on any spawn entry adds it to Favourites or removes it. A favourite is marked with `*`. Recently spawned
 has the last 20.

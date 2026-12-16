@@ -6,6 +6,8 @@
   screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
   `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
   template's stand-in game records the drawing in `fake.draws`.
+- **ViceMenu: search finds options too.** Every option on every page, by its name, its page's title or its English
+  name, and it works from the search page.
 - **Lua: settings.** `vh.settings{...}` makes a mod's settings page from one table and keeps the values with
   `vh.store`. ViceMenu > Lua mods lists it under the mod. `vh.page(title, "settings")` marks any page so. Garage 1.2.0
   has its two options there.

@@ -1445,7 +1445,21 @@ void buildSearch() {
         p.items.push_back(info("Letters, digits and - (for _); Backspace deletes"));
         return;
     }
-    int found = 0;
+    // Options on every page: a copy of the row works as the row itself (toggles and choices point at the same value)
+    int options = 0;
+    for (size_t pi = 0; pi < g_pages.size(); pi++) {
+        if (pi == SEARCH_P || pi == FAV_P || pi == RECENT_P) continue;
+        const Page& pg = g_pages[pi];
+        for (const Item& it : pg.items) {
+            const bool usable = it.flag || it.value || it.action || it.onStep || it.page >= 0;
+            if (!usable || it.model || !vm::matchesItem(pg.title, it.label, it.id, g_query)) continue;
+            if (options++ >= kMaxResults) continue;
+            Item copy = it;
+            copy.label = it.label + "  (" + pg.title + ")";
+            p.items.push_back(std::move(copy));
+        }
+    }
+    int found = options;
     forEachModel([&](const SpawnModel& m, int kind) {
         if (vm::matchesQuery(m.name, g_query) && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
     });
@@ -2566,6 +2580,19 @@ void tickUpdate() {
 // Input
 // ---------------------------------------------------------------------------
 volatile LONG g_pressed[K_COUNT];
+
+// What Enter does on a row: open its page, switch its toggle, run its action, or tell its choice again.
+void useItem(Item& it) {
+    if (it.page >= 0) g_stack.push_back(it.page);
+    else if (it.flag) {
+        *it.flag = !*it.flag;
+        if (it.onToggle) it.onToggle(*it.flag);
+    } else if (it.action) {
+        it.action();
+        // Presses made while it ran (a long one hides the menu and frees the pad) don't count: they re-ran it (#18).
+        for (auto& p : g_pressed) InterlockedExchange(&p, 0);
+    } else if (it.value && it.onChoice) it.onChoice(*it.value);
+}
 volatile LONG g_held[K_COUNT];
 std::vector<int> g_hotPressed;  // hotkeys pressed while the menu was closed: run at the next input pass
 std::set<int> g_menuDown;       // keys the menu kept from the game, still down: kept until let go, menu closed or not
@@ -2781,17 +2808,7 @@ void handleInput() {
         g_dirtyPages = true;
     }
     if (take(K_HOTKEY) && hotkeyable(it)) g_capture = {true, K_NONE, 0, it.id, it.label};
-    if (take(K_SELECT)) {
-        if (it.page >= 0) g_stack.push_back(it.page);
-        else if (it.flag) {
-            *it.flag = !*it.flag;
-            if (it.onToggle) it.onToggle(*it.flag);
-        } else if (it.action) {
-            it.action();
-            // Presses made while it ran (a long one hides the menu and frees the pad) don't count: they re-ran it (#18).
-            for (auto& p : g_pressed) InterlockedExchange(&p, 0);
-        } else if (it.value && it.onChoice) it.onChoice(*it.value);
-    }
+    if (take(K_SELECT)) useItem(it);
     if (take(K_BACK)) {
         if (g_stack.size() > 1) g_stack.pop_back();
         else g_open = false, saveSettings(true);
@@ -3876,6 +3893,18 @@ void selftest() {
     for (auto& it : g_pages[SEARCH_P].items) hit |= banshee && it.model == banshee->key;
     snprintf(d, sizeof(d), "%zu rows for \"banshee\"", g_pages[SEARCH_P].items.size());
     check("search", hit, d);
+    // M1: options are found too, on any page, and work from the search page (Speedometer is on a page of its own)
+    g_query = "speedometer";
+    buildSearch();
+    const bool speedWas = S.showSpeed;
+    Item* row = nullptr;
+    for (auto& it : g_pages[SEARCH_P].items)
+        if (it.flag == &S.showSpeed) row = &it;
+    if (row) useItem(*row);
+    snprintf(d, sizeof(d), "%s; Speedometer %s, then %s", row ? row->label.c_str() : "not found", speedWas ? "on" : "off",
+             S.showSpeed ? "on" : "off");
+    check("search: an option on another page is found and switched from the search page", row && S.showSpeed != speedWas, d);
+    if (row) useItem(*row);  // back as it was
     g_query.clear();
     buildSearch();
     size_t cars = g_garage.size();

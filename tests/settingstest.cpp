@@ -226,6 +226,12 @@ int main() {
     check(matchesQuery("banshee", "BAN"), "substring, any case");
     check(matchesQuery("prop_am_gurney_01a", "gurney 01") && !matchesQuery("prop_am_gurney_01a", "gurney 02"),
           "every word must match");
+    // Search over options (M1): the page's title counts, the English label too, every word must match
+    check(matchesItem("Display", "Speedometer", "Speedometer", "speedo") && matchesItem("Display", "Speedometer", "", "display speed") &&
+              matchesItem("Player", "God mode", "God mode", "GOD") && !matchesItem("Player", "God mode", "God mode", "god vehicle"),
+          "search: an option by its label, its page's title and the words of both, any case");
+    check(matchesItem("\xe7\x8e\xa9\xe5\xae\xb6", "\xe6\x97\xa0\xe6\x95\x8c", "God mode", "god") && !matchesItem("Player", "", "", "x"),
+          "search: an option shown in another language is found by its English label");
     check(!matchesQuery("banshee", "") && !matchesQuery("banshee", "   "), "an empty query matches nothing");
     check(searchChar('A') == 'a' && searchChar('5') == '5' && searchChar(VK_OEM_MINUS) == '_' && searchChar(VK_F1) == 0,
           "typed characters");
