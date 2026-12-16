@@ -155,7 +155,7 @@ target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
-install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATION .)
+install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md DESTINATION docs)
