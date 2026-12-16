@@ -20,6 +20,10 @@
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
 --   fake.draws                          what vh.draw drew in the last frame: {kind = "rect", x =, y =, ...} each
 --   fake.textures[name]                 the id vh.texture gave a picture file (one in fake.files or the mod's folder)
+--   fake.key("W", true)                 a key goes down (false: up), seen by vh.key_down now and by vh.key_pressed and
+--                                       vh.on_key in the next fake.frame;  fake.pad_state = {a = true, lx = 0.5, ...}
+--                                       (nil: no pad);  fake.mouse_state = {x =, y =, left = true, ...};
+--                                       fake.blocked: what vh.block_input asked for in the last frame
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -323,6 +327,31 @@ local function api()
     end
     return fake.textures[name]
   end
+  local function keyArg(k)
+    if not keyKnown(k) then fail('unknown key "' .. tostring(k) .. '" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)') end
+    return k:upper()
+  end
+  function vh.key_down(k) return fake.held[keyArg(k)] == true end
+  function vh.key_pressed(k) return fake.pressed[keyArg(k)] == true end
+  function vh.on_key(f) fake.keyFns[#fake.keyFns + 1] = fn(f) end
+  local BUTTONS = {"a", "b", "x", "y", "lb", "rb", "up", "down", "left", "right", "start", "back", "ls", "rs"}
+  function vh.pad()
+    if not fake.pad_state then return nil end
+    local p = {lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0, buttons = 0}
+    for _, b in ipairs(BUTTONS) do p[b] = false end
+    for k, v in pairs(fake.pad_state) do p[k] = v end
+    return p
+  end
+  function vh.mouse()
+    if not fake.mouse_state then return nil end
+    local m = {x = 0.5, y = 0.5, inside = true, left = false, right = false, middle = false}
+    for k, v in pairs(fake.mouse_state) do m[k] = v end
+    return m
+  end
+  function vh.block_input(what)
+    if what ~= "keyboard" and what ~= "pad" then what = keyArg(what) end
+    fake.blocked[#fake.blocked + 1] = what
+  end
   function vh.text_width(text, size)
     nums("text_width", size)
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
@@ -376,6 +405,8 @@ end
 -- A new game session: the world and the mod start again; files, models and settings stay.
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
+  fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
+  fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
@@ -385,7 +416,7 @@ end
 
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
-  fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked = {}, {}, {}, nil, nil
+  fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.load(assert(fake.dir, "no mod loaded"))
 end
 
@@ -443,11 +474,21 @@ function fake.press(key)
   if f then f() end
   return f ~= nil
 end
+function fake.key(k, down)
+  k = k:upper()
+  if down and not fake.held[k] then fake.pressed[k] = true end
+  fake.held[k] = down or nil
+  fake.keyQueue[#fake.keyQueue + 1] = {k, down}
+end
 function fake.frame(n)
   for _ = 1, n or 1 do
     fake.now = fake.now + fake.frame_ms
-    fake.draws = {}
+    fake.draws, fake.blocked = {}, {}
+    local q = fake.keyQueue
+    fake.keyQueue = {}
+    for _, e in ipairs(q) do for _, f in ipairs(fake.keyFns) do f(e[1], e[2]) end end
     for _, f in ipairs(fake.frameFns) do f() end
+    fake.pressed = {}
   end
 end
 function fake.answer(text)

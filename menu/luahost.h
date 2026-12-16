@@ -10,7 +10,7 @@
 #include <string>
 #include <vector>
 
-#include "../sdk/inc/types.h"
+#include "../sdk/inc/main.h"  // VhPad, and types.h
 
 struct lua_State;
 
@@ -48,6 +48,12 @@ struct Game {
     virtual float textWidth(const std::string& text, float size) = 0;
     // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
     virtual int texture(const std::wstring& path) = 0;
+    // vh.pad, vh.mouse, vh.block_input. PAD: getPadState's layout; false without a pad. MOUSE: the cursor in 0..1 of
+    // the game window (false when there is none), BUTTONS bit 0 left, 1 right, 2 middle. BLOCK: blockGameInput's
+    // WHAT (VH_BLOCK_*), or with WHAT 0 the one key VK, for this frame.
+    virtual bool pad(VhPad* out) = 0;
+    virtual bool mouse(float* x, float* y, bool* inside, int* buttons) = 0;
+    virtual void block(uint32_t what, int vk) = 0;
 };
 
 struct Item {
@@ -75,6 +81,7 @@ struct Mod {
     std::vector<Page> pages;
     std::vector<int> frameFns;
     std::vector<std::pair<int, int>> keys;  // virtual-key code, function
+    std::vector<int> keyFns;                // vh.on_key
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;
@@ -89,7 +96,12 @@ public:
 
     // Loads every scripts\<mod>\main.lua under DIR, after closing the mods loaded before. Returns how many run.
     int loadAll(const std::wstring& dir);
-    void frame();                         // every vh.on_frame function
+    // Every key going down or up (a virtual-key code, pad buttons too), as ViceMenu's keyboard handler gets it.
+    // QUIET: the menu has the key (open, or typing), so vh.on_key is not told; key_down still sees it.
+    void key(int vk, bool down, bool quiet);
+    bool keyDown(int vk) const { return vk > 0 && vk < 256 && down_[vk]; }
+    bool keyPressed(int vk) const { return vk > 0 && vk < 256 && pressed_[vk]; }
+    void frame();                         // the keys since the last frame to vh.on_key, then every vh.on_frame
     bool bound(int vk) const;             // a mod has a hotkey on VK
     bool hotkey(int vk);                  // runs them; false when none
     // A menu item was used: ACTION ran, TOGGLE flipped, CHOICE moved. GEN is generation() when the menu was built.
@@ -128,6 +140,8 @@ private:
     int askFn_ = -2;
     bool askNew_ = false;
     std::string askTitle_, askStart_;
+    bool down_[256] = {}, pressed_[256] = {};
+    std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.

@@ -175,6 +175,23 @@ integers `0xRRGGBBAA`, and alpha 0 draws nothing.
 - Lines, shapes and fonts 1 to 5 need ViceHook 0.11.0 or newer. Under an older `ViceHook.dll` they draw nothing.
 - [examples/hud](../examples/hud) draws a small HUD with a picture.
 
+## Input
+
+Since 0.12.0. Key names are the ones `vh.hotkey` takes (as in ViceMenu.ini): `W`, `F7`, `NUMPAD5`, `SPACE`, `0x10`
+for Shift, and so on. An unknown name is an error.
+
+| Function | What it does |
+|---|---|
+| `vh.key_down(key) -> bool` | The key is held now. It sees every key, also while the menu is open. |
+| `vh.key_pressed(key) -> bool` | The key went down since the frame before. True in one frame for each press. |
+| `vh.on_key(fn)` | `fn(key, down)` for every key that goes down (`down` true) or up, by its name, at the start of the next frame. Keys the menu is using (while it is open, or while the player types) are not passed on. Pad buttons come too, as `0xC3` and so on (winuser.h's `VK_GAMEPAD_*`). |
+| `vh.pad() -> table or nil` | The pad: `a`, `b`, `x`, `y`, `lb`, `rb`, `up`, `down`, `left`, `right`, `start`, `back`, `ls`, `rs` as booleans, the sticks `lx`, `ly`, `rx`, `ry` from -1 to 1 (up and right positive), the triggers `lt`, `rt` from 0 to 1, and `buttons`, the raw bits. Xbox pads, and PlayStation pads under larp. nil without a pad. |
+| `vh.mouse() -> table or nil` | The cursor: `x`, `y` in 0 to 1 of the game window (outside it they go past), `inside`, and `left`, `right`, `middle` held. nil while the game window is not in front. |
+| `vh.block_input(what)` | Keeps input from the game for this frame: `"keyboard"` (every key), `"pad"` (the d-pad, A and B) or one key by name. Call it every frame you need it. |
+
+- The game still gets a key a mod reads, unless the mod blocks it.
+- The mouse is not blocked from the game.
+
 ## Messages and time
 
 | Function | What it does |

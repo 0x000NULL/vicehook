@@ -79,6 +79,14 @@ struct FakeGame : lh::Game {
     void drawImage(int id, float x, float y, float w, float h, float o) override { put("image %d %.2f %.2f %.2f %.2f %.2f", id, x, y, w, h, o); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
     int texture(const std::wstring& path) override { return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ? -1 : 3; }
+    bool hasPad = false;
+    VhPad padState{};
+    bool pad(VhPad* out) override { return hasPad && (*out = padState, true); }
+    bool mouse(float* x, float* y, bool* inside, int* buttons) override {
+        return *x = 0.25f, *y = 1.5f, *inside = false, *buttons = 5, true;
+    }
+    std::vector<std::pair<uint32_t, int>> blocks;
+    void block(uint32_t what, int vk) override { blocks.push_back({what, vk}); }
     bool drew(const std::string& s) const {
         for (auto& d : draws)
             if (d == s) return true;
@@ -364,6 +372,75 @@ vh.notify("drawing " .. table.concat(r, " "))
                                 "font 6", "colour not an integer", "texture outside the folder", "texture in a subfolder"})
             check((std::string("draw: refused: ") + bad).c_str(), res.find(std::string(bad) + "=blocked") != std::string::npos, res);
         check("draw: the mod is still on after its refused calls", dh.mods().size() == 1 && dh.mods()[0]->on);
+    }
+
+    // ---- input: vh.key_down, key_pressed, on_key, pad, mouse, block_input
+    std::wstring inDir = g_root + L"\\input";
+    CreateDirectoryW(inDir.c_str(), nullptr);
+    put(L"input\\keys\\main.lua", R"(
+local seen = {}
+vh.on_key(function(name, down) seen[#seen + 1] = name .. (down and "+" or "-") end)
+vh.on_frame(function()
+  vh.notify(string.format("frame K down %s pressed %s; F7 down %s", tostring(vh.key_down("K")), tostring(vh.key_pressed("k")),
+    tostring(vh.key_down("F7"))))
+  if #seen > 0 then vh.notify("keys " .. table.concat(seen, " ")) seen = {} end
+end)
+local keys = vh.page("Keys")
+keys:action("Pad", function()
+  local p = vh.pad()
+  if not p then return vh.notify("no pad") end
+  vh.notify(string.format("pad a %s b %s up %s lx %.2f ly %.2f lt %.2f rt %.2f buttons %d", tostring(p.a), tostring(p.b),
+    tostring(p.up), p.lx, p.ly, p.lt, p.rt, p.buttons))
+end)
+keys:action("Mouse", function()
+  local m = vh.mouse()
+  vh.notify(string.format("mouse %.2f %.2f %s %s %s %s", m.x, m.y, tostring(m.inside), tostring(m.left), tostring(m.right),
+    tostring(m.middle)))
+end)
+keys:action("Block", function()
+  vh.block_input("keyboard") vh.block_input("pad") vh.block_input("W")
+  vh.notify("unknown key " .. tostring(pcall(vh.block_input, "NOPE")) .. " " .. tostring(pcall(vh.key_down, "NOPE")))
+end)
+)");
+    {
+        FakeGame ig;
+        lh::Host ih(ig);
+        ih.loadAll(inDir);
+        auto last = [&](const char* prefix) {
+            for (auto it = ig.notes.rbegin(); it != ig.notes.rend(); ++it)
+                if (it->rfind(prefix, 0) == 0) return *it;
+            return std::string();
+        };
+        ih.key('K', true, false);
+        ih.frame();
+        check("input: key_down and key_pressed in the frame after K went down",
+              last("frame") == "frame K down true pressed true; F7 down false", last("frame"));
+        check("input: on_key gets the key by its ViceMenu.ini name", last("keys") == "keys K+", last("keys"));
+        ig.notes.clear();
+        ih.frame();
+        check("input: key_pressed only in that one frame, key_down while held",
+              last("frame") == "frame K down true pressed false; F7 down false", last("frame"));
+        ih.key('K', false, false);
+        ih.key(VK_F7, true, true);  // the menu has it (open, or typing)
+        ih.frame();
+        check("input: on_key gets K going up, and nothing of a key the menu had", last("keys") == "keys K-", last("keys"));
+        check("input: key_down still sees a key the menu had", last("frame") == "frame K down false pressed false; F7 down true",
+              last("frame"));
+        ih.select(ih.generation(), 0, 0, 0);
+        check("input: pad is nil without a pad", last("no pad") == "no pad");
+        ig.hasPad = true;
+        ig.padState.buttons = 0x1000 | 0x0001;  // A, d-pad up
+        ig.padState.thumbLX = 32767, ig.padState.thumbLY = -32768, ig.padState.leftTrigger = 255;
+        ih.select(ih.generation(), 0, 0, 0);
+        check("input: pad buttons, sticks -1..1, triggers 0..1",
+              last("pad") == "pad a true b false up true lx 1.00 ly -1.00 lt 1.00 rt 0.00 buttons 4097", last("pad"));
+        ih.select(ih.generation(), 0, 0, 1);
+        check("input: mouse position and buttons", last("mouse") == "mouse 0.25 1.50 false true false true", last("mouse"));
+        ih.select(ih.generation(), 0, 0, 2);
+        check("input: block_input keyboard, pad and one key",
+              ig.blocks.size() == 3 && ig.blocks[0] == std::make_pair(1u, 0) && ig.blocks[1] == std::make_pair(2u, 0) &&
+                  ig.blocks[2] == std::make_pair(0u, static_cast<int>('W')));
+        check("input: an unknown key name is an error", last("unknown key") == "unknown key false false", last("unknown key"));
     }
 
     // Tidy up the temp folder.

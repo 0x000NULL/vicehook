@@ -702,6 +702,9 @@ struct OverlayGame : lh::Game {
     void drawImage(int id, float x, float y, float w, float h, float o) override { ::drawImage(id, x, y, w, h, o); }
     float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
     int texture(const std::wstring& path) override { return createTexture(utf8Of(path).c_str()); }
+    bool pad(VhPad*) override { return false; }
+    bool mouse(float*, float*, bool*, int*) override { return false; }
+    void block(uint32_t, int) override {}
 };
 
 int luaHudCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& out) {

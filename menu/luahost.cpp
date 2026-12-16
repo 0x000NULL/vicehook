@@ -512,6 +512,63 @@ int vhTexture(lua_State* L) {
     return 1;
 }
 
+// ---- input --------------------------------------------------------------------------------------------------
+
+int keyArg(lua_State* L, int i) {
+    const char* key = luaL_checkstring(L, i);
+    int vk = vm::vkFromName(key);
+    if (!vk) luaL_error(L, "unknown key \"%s\" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)", key);
+    return vk;
+}
+int vhKeyDown(lua_State* L) {
+    lua_pushboolean(L, modOf(L).host->keyDown(keyArg(L, 1)));
+    return 1;
+}
+int vhKeyPressed(lua_State* L) {
+    lua_pushboolean(L, modOf(L).host->keyPressed(keyArg(L, 1)));
+    return 1;
+}
+int vhOnKey(lua_State* L) {
+    modOf(L).keyFns.push_back(ref(L, 1));
+    return 0;
+}
+void setBool(lua_State* L, const char* k, bool v) { lua_pushboolean(L, v), lua_setfield(L, -2, k); }
+void setNum(lua_State* L, const char* k, double v) { lua_pushnumber(L, v), lua_setfield(L, -2, k); }
+double stick(SHORT v) { return v < 0 ? v / 32768.0 : v / 32767.0; }
+int vhPad(lua_State* L) {
+    VhPad p{};
+    if (!gameOf(L).pad(&p)) return lua_pushnil(L), 1;
+    static const struct { const char* name; WORD bit; } kButtons[] = {
+        {"up", 0x0001}, {"down", 0x0002}, {"left", 0x0004}, {"right", 0x0008}, {"start", 0x0010}, {"back", 0x0020},
+        {"ls", 0x0040}, {"rs", 0x0080}, {"lb", 0x0100}, {"rb", 0x0200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000},
+        {"y", 0x8000}};
+    lua_createtable(L, 0, 21);
+    for (auto& b : kButtons) setBool(L, b.name, (p.buttons & b.bit) != 0);
+    setNum(L, "lx", stick(p.thumbLX)), setNum(L, "ly", stick(p.thumbLY));
+    setNum(L, "rx", stick(p.thumbRX)), setNum(L, "ry", stick(p.thumbRY));
+    setNum(L, "lt", p.leftTrigger / 255.0), setNum(L, "rt", p.rightTrigger / 255.0);
+    lua_pushinteger(L, p.buttons), lua_setfield(L, -2, "buttons");
+    return 1;
+}
+int vhMouse(lua_State* L) {
+    float x = 0, y = 0;
+    bool inside = false;
+    int buttons = 0;
+    if (!gameOf(L).mouse(&x, &y, &inside, &buttons)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 6);
+    setNum(L, "x", x), setNum(L, "y", y);
+    setBool(L, "inside", inside);
+    setBool(L, "left", buttons & 1), setBool(L, "right", buttons & 2), setBool(L, "middle", buttons & 4);
+    return 1;
+}
+int vhBlockInput(lua_State* L) {
+    const char* what = luaL_checkstring(L, 1);
+    if (strcmp(what, "keyboard") == 0) gameOf(L).block(1, 0);       // VH_BLOCK_KEYBOARD
+    else if (strcmp(what, "pad") == 0) gameOf(L).block(2, 0);       // VH_BLOCK_PAD_NAV
+    else gameOf(L).block(0, keyArg(L, 1));
+    return 0;
+}
+
 // Only text chunks: Lua bytecode can break out of the sandbox.
 const char* kSandbox = R"(
 local load, select = load, select
@@ -555,6 +612,8 @@ void openApi(lua_State* L, Mod& m) {
         {"change_model", vhChangeModel}, {"back_to_own", vhBackToOwn},
         {"vehicle_parts", vhVehicleParts}, {"add_part", vhAddPart}, {"remove_part", vhRemovePart},
         {"session", vhSession},       {"text_width", vhTextWidth}, {"texture", vhTexture},
+        {"key_down", vhKeyDown},      {"key_pressed", vhKeyPressed}, {"on_key", vhOnKey},
+        {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -693,6 +752,7 @@ void Host::fail(Mod& m, const std::string& why) {
     m.error = why;
     m.frameFns.clear();
     m.keys.clear();
+    m.keyFns.clear();
     m.pages.clear();  // the Lua state stays until the next load: a callback may still be on its stack
     dirty_ = true;
     game_.log("Lua mod " + m.folder + " turned off: " + why);
@@ -700,7 +760,27 @@ void Host::fail(Mod& m, const std::string& why) {
     game_.notify("Lua mod " + m.name + " turned off: " + first);
 }
 
+void Host::key(int vk, bool down, bool quiet) {
+    if (vk <= 0 || vk >= 256) return;
+    if (down && !down_[vk]) pressed_[vk] = true;
+    down_[vk] = down;
+    if (!quiet && keyQueue_.size() < 256) keyQueue_.push_back({vk, down});
+}
+
 void Host::frame() {
+    std::vector<std::pair<int, bool>> keys;
+    keys.swap(keyQueue_);
+    for (auto& mp : mods_) {
+        Mod& m = *mp;
+        for (auto& k : keys)
+            for (int f : std::vector<int>(m.keyFns)) {
+                if (!m.on) break;
+                lua_rawgeti(m.L, LUA_REGISTRYINDEX, f);
+                lua_pushstring(m.L, vm::vkName(k.first).c_str());
+                lua_pushboolean(m.L, k.second);
+                run(m, 2);
+            }
+    }
     for (auto& mp : mods_) {
         Mod& m = *mp;
         std::vector<int> fns = m.frameFns;
@@ -710,6 +790,7 @@ void Host::frame() {
             run(m, 0);
         }
     }
+    memset(pressed_, 0, sizeof(pressed_));  // vh.key_pressed: since the frame before
 }
 
 bool Host::bound(int vk) const {

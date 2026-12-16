@@ -1073,6 +1073,24 @@ struct MenuGame : lh::Game {
         if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
         return createTexture(narrow(path).c_str());
     }
+    bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
+    // The cursor over the game's window, while it is in front.
+    bool mouse(float* x, float* y, bool* inside, int* buttons) override {
+        HWND fg = GetForegroundWindow();
+        DWORD pid = 0;
+        GetWindowThreadProcessId(fg, &pid);
+        RECT cr{};
+        POINT p{};
+        if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || cr.right <= 0 || cr.bottom <= 0 ||
+            !GetCursorPos(&p) || !ScreenToClient(fg, &p))
+            return false;
+        *x = static_cast<float>(p.x) / cr.right, *y = static_cast<float>(p.y) / cr.bottom;
+        *inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
+        *buttons = (GetAsyncKeyState(VK_LBUTTON) < 0) | (GetAsyncKeyState(VK_RBUTTON) < 0) << 1 |
+                   (GetAsyncKeyState(VK_MBUTTON) < 0) << 2;
+        return true;
+    }
+    void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);
 bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback
@@ -2441,6 +2459,8 @@ void captureKey(DWORD vk) {
 }
 
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    // Lua mods see every key (vh.key_down); vh.on_key only those the menu isn't using.
+    g_lua.key(static_cast<int>(vk), !isUpNow, g_open || g_capture.active || searching() || naming());
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = !isUpNow;
     int v = static_cast<int>(vk);

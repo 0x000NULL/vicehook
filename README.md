@@ -75,7 +75,7 @@ A mod can:
 
 - call natives by name
 - add menu pages and items
-- bind hotkeys
+- bind hotkeys, and read keys, the pad and the mouse (0.12.0)
 - run code every frame
 - keep files in its own folder
 - spawn things
