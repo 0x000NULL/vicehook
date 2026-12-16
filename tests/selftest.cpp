@@ -361,6 +361,34 @@ void inputTests() {
     blockGameKey(VK_RETURN);
     inputEndFrame();
     expect(game(VK_UP), "a block on another key leaves Up to the game");
+    {   // The mouse hook: buttons and wheel kept; VH_BLOCK_MOUSE eats clicks and wheel over the game's window, but not a
+        // release whose press the game got
+        auto over = +[](POINT) { return true; };
+        MSLLHOOKSTRUCT m{};
+        VhMouse ms{sizeof(VhMouse)};
+        getMouseState(&ms);
+        const int32_t wheel0 = ms.wheel;
+        inputEndFrame(), inputEndFrame();
+        const bool pressThrough = mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0;
+        blockGameInput(VH_BLOCK_MOUSE);
+        inputEndFrame();
+        const bool releaseThrough = mouseHookForTest(WM_LBUTTONUP, &m, over) == 0;
+        const bool rightEaten = mouseHookForTest(WM_RBUTTONDOWN, &m, over) == 1;
+        getMouseState(&ms);
+        const bool rightSeen = (ms.buttons & 2) != 0;
+        const bool rightUpEaten = mouseHookForTest(WM_RBUTTONUP, &m, over) == 1;
+        m.mouseData = MAKELONG(0, WHEEL_DELTA);
+        const bool wheelEaten = mouseHookForTest(WM_MOUSEWHEEL, &m, over) == 1;
+        const bool notOver = mouseHookForTest(WM_MBUTTONDOWN, &m, +[](POINT) { return false; }) == 0;
+        mouseHookForTest(WM_MBUTTONUP, &m, over);
+        getMouseState(&ms);
+        expect(pressThrough && releaseThrough && rightEaten && rightSeen && rightUpEaten && wheelEaten && notOver &&
+                   ms.wheel == wheel0 + WHEEL_DELTA && ms.buttons == 0 && !getMouseState(nullptr),
+               "mouse: VH_BLOCK_MOUSE eats clicks and the wheel over the game, not a release the game saw pressed; getMouseState sees them all");
+        inputEndFrame(), inputEndFrame();
+        expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
+        mouseHookForTest(WM_LBUTTONUP, &m, over);
+    }
     // keyToText (the console's typing), in this machine's layout: what a letter or digit types is checked only under
     // US English (AZERTY's 7 types an e with a grave, a Cyrillic layout's A another letter).
     if (LOWORD(GetKeyboardLayout(0)) == 0x0409) {

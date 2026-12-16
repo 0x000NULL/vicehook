@@ -409,6 +409,19 @@ inline std::string joinNames(const std::vector<std::string>& names) {
     for (auto& n : names) s += (s.empty() ? "" : "|") + n;
     return s;
 }
+// The menu's rows on screen. menuRowAt: the row under height Y (rows start at TOP, ROW high, FIRST shown first, SHOWN of
+// them), -1 for none. menuFirstRow: the row shown first, WANTED by the mouse's scrolling (-1: none, the cursor centred);
+// a cursor the keys moved out of view centres it again.
+inline int menuRowAt(float y, float top, float row, int first, int shown) {
+    if (y < top || row <= 0) return -1;
+    const int i = static_cast<int>((y - top) / row);
+    return i < shown ? first + i : -1;
+}
+inline int menuFirstRow(int wanted, int cur, int n, int rows) {
+    if (n <= rows) return 0;
+    int first = wanted >= 0 && cur >= wanted && cur < wanted + rows ? wanted : cur - rows / 2;
+    return std::max(0, std::min(first, n - rows));
+}
 // Search over the menu's options: every word of the query is in "page label", in the shown language or in English.
 inline bool matchesItem(const std::string& page, const std::string& label, const std::string& english,
                         const std::string& query) {

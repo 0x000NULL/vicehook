@@ -372,7 +372,7 @@ local function api()
     return m
   end
   function vh.block_input(what)
-    if what ~= "keyboard" and what ~= "pad" then what = keyArg(what) end
+    if what ~= "keyboard" and what ~= "pad" and what ~= "mouse" then what = keyArg(what) end
     fake.blocked[#fake.blocked + 1] = what
   end
   local function addTimer(ms, f, every)

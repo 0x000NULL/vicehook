@@ -53,6 +53,9 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // pads read through XInput, and under larp every pad it reads through SDL 3.
 #define VH_BLOCK_KEYBOARD 1
 #define VH_BLOCK_PAD_NAV 2
+// VH_BLOCK_MOUSE (since ViceHook 0.12.0): mouse clicks and wheel turns over the game's window. A release whose press
+// the game got still reaches it. getMouseState still sees them.
+#define VH_BLOCK_MOUSE 4
 VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
@@ -78,6 +81,20 @@ typedef struct VhPad {
     SHORT thumbLX, thumbLY, thumbRX, thumbRY;
 } VhPad;
 VH_API BOOL getPadState(VhPad* out);
+// The mouse over the game's window: x and y from 0 to 1 of its client area (outside it they go past), inside, the
+// buttons held (bit 0 left, 1 right, 2 middle) and wheel, a running total in WHEEL_DELTA units (120 a notch: compare
+// with the last call). The buttons and the wheel count clicks kept from the game by VH_BLOCK_MOUSE too. Set size to
+// sizeof(VhMouse) first. FALSE, with x, y and inside 0, while the game's window is not in front. Any thread. Since
+// ViceHook 0.12.0 (GetProcAddress for older ones).
+typedef struct VhMouse {
+    uint32_t size;
+    float x, y;
+    BOOL inside;
+    uint32_t buttons;
+    int32_t wheel;
+} VhMouse;
+static_assert(sizeof(VhMouse) == 24, "VhMouse");  // VH_STATIC_ASSERT once main is merged in
+VH_API BOOL getMouseState(VhMouse* out);
 
 // ---- Overlay drawing ------------------------------------------------------
 // GTA VI has no script drawing natives, so ViceHook draws a 2D overlay on top

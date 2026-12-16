@@ -25,6 +25,13 @@ While the menu is open, the pad's d-pad, A and B don't reach the game. The stick
 pads, which VIctory reads through XInput. Under larp it works for every pad larp reads through SDL 3. It doesn't
 work for PlayStation or other HID pads under VIctory.
 
+## The mouse
+
+With the menu open, the mouse works on it too. The row under the cursor is highlighted, and a click uses it. On a
+choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls, and a
+right click goes back. Clicks and the wheel over the menu don't reach the game. The search page and the name page
+take typing from the keyboard as before.
+
 ## Keys page
 
 The Keys page is on the main page. It was added in 0.7.0. It lists every menu key with its two keys. Select one and

@@ -685,6 +685,7 @@ int vhBlockInput(lua_State* L) {
     const char* what = luaL_checkstring(L, 1);
     if (strcmp(what, "keyboard") == 0) gameOf(L).block(1, 0);       // VH_BLOCK_KEYBOARD
     else if (strcmp(what, "pad") == 0) gameOf(L).block(2, 0);       // VH_BLOCK_PAD_NAV
+    else if (strcmp(what, "mouse") == 0) gameOf(L).block(4, 0);     // VH_BLOCK_MOUSE: clicks and the wheel
     else gameOf(L).block(0, keyArg(L, 1));
     return 0;
 }

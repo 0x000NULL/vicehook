@@ -233,6 +233,14 @@ int main() {
     check(matchesItem("\xe7\x8e\xa9\xe5\xae\xb6", "\xe6\x97\xa0\xe6\x95\x8c", "God mode", "god") && !matchesItem("Player", "", "", "x"),
           "search: an option shown in another language is found by its English label");
     check(!matchesQuery("banshee", "") && !matchesQuery("banshee", "   "), "an empty query matches nothing");
+    // The menu's rows under the mouse (M3): rows start at 0.2, 0.05 high; 14 shown from row 10
+    check(menuRowAt(0.19f, 0.2f, 0.05f, 10, 14) == -1 && menuRowAt(0.2f, 0.2f, 0.05f, 10, 14) == 10 &&
+              menuRowAt(0.26f, 0.2f, 0.05f, 10, 14) == 11 && menuRowAt(0.2f + 14 * 0.05f + 0.001f, 0.2f, 0.05f, 10, 14) == -1,
+          "mouse: the row under the cursor, none above or below the rows");
+    check(menuFirstRow(-1, 20, 40, 14) == 13 && menuFirstRow(-1, 2, 40, 14) == 0 && menuFirstRow(-1, 39, 40, 14) == 26 &&
+              menuFirstRow(5, 10, 40, 14) == 5 && menuFirstRow(5, 30, 40, 14) == 23 && menuFirstRow(30, 35, 40, 14) == 26 &&
+              menuFirstRow(3, 5, 10, 14) == 0,
+          "mouse: the first row shown: centred on the cursor, where the wheel put it while the cursor is in view, never past the end");
     // Favourite options (M2): the names round trip; empty names, repeats and more than the cap are dropped
     std::vector<std::string> favNames = splitNames(" God mode |Speedometer||God mode|Freeze clock", 10);
     check(favNames == std::vector<std::string>{"God mode", "Speedometer", "Freeze clock"} &&

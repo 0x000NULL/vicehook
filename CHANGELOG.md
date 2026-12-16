@@ -6,6 +6,9 @@
   screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
   `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
   template's stand-in game records the drawing in `fake.draws`.
+- **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
+  back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
+  for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
 - **ViceMenu: favourite options.** Num * or Y on any toggle, action or choice adds it to Favourites, now the first
   line of the main page. Kept in ViceMenu.ini.
 - **ViceMenu: search finds options too.** Every option on every page, by its name, its page's title or its English

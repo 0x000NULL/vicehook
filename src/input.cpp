@@ -279,7 +279,61 @@ void pollPadsNow(ULONGLONG now) {
     }
 }
 
+
+// ---- The mouse: a low-level hook on a thread of its own, with its own message loop (Windows drops a hook whose thread
+// doesn't answer in time). It keeps the buttons and the wheel for getMouseState, and eats clicks and wheel turns over
+// the game's window while a plugin blocks the mouse (blockGameInput(VH_BLOCK_MOUSE)), so the game doesn't get them.
+std::atomic<uint32_t> g_mouseButtons;  // bit 0 left, 1 right, 2 middle: held now
+std::atomic<int32_t> g_mouseWheel;     // a running total in WHEEL_DELTA units (120 a notch)
+uint32_t g_gameSaw;                    // the buttons whose press the game got: their release always reaches it
+bool overGameWindow(POINT pt) {
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    RECT cr{};
+    if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || !ScreenToClient(fg, &pt)) return false;
+    return pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
+}
+bool (*g_overGame)(POINT) = overGameWindow;  // a test puts its own here
+LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
+    if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, l);
+    const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
+    uint32_t bit = 0;
+    bool down = false;
+    switch (msg) {
+        case WM_LBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_LBUTTONUP: bit = 1; break;
+        case WM_RBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_RBUTTONUP: bit = 2; break;
+        case WM_MBUTTONDOWN: down = true; [[fallthrough]];
+        case WM_MBUTTONUP: bit = 4; break;
+    }
+    if (bit) down ? g_mouseButtons.fetch_or(bit) : g_mouseButtons.fetch_and(~bit);
+    if (msg == WM_MOUSEWHEEL) g_mouseWheel += static_cast<short>(HIWORD(m->mouseData));
+    if (!bit && msg != WM_MOUSEWHEEL) return CallNextHookEx(nullptr, code, msg, l);
+    const bool eat = blocked(VH_BLOCK_MOUSE) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
+    if (eat) return 1;
+    if (bit) g_gameSaw = down ? g_gameSaw | bit : g_gameSaw & ~bit;
+    return CallNextHookEx(nullptr, code, msg, l);
+}
+DWORD WINAPI mouseThread(void*) {
+    HHOOK h = SetWindowsHookExW(WH_MOUSE_LL, mouseProc, GetModuleHandleW(nullptr), 0);
+    if (!h) return vhLog("input: no mouse hook (error %lu): the mouse can't be kept from the game", GetLastError()), 0;
+    MSG msg;
+    while (GetMessageW(&msg, nullptr, 0, 0) > 0) DispatchMessageW(&msg);
+    UnhookWindowsHookEx(h);
+    return 0;
+}
 }  // namespace
+
+// For selftest: the hook's message handling without a real mouse, and where the game's window is
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT)) {
+    auto was = g_overGame;
+    g_overGame = over;
+    LRESULT r = mouseProc(HC_ACTION, msg, reinterpret_cast<LPARAM>(m));
+    g_overGame = was;
+    return r;
+}
 
 void inputStart() {
     if (!hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState")),
@@ -293,6 +347,24 @@ void inputStart() {
         vhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
+    if (HANDLE t = CreateThread(nullptr, 0, mouseThread, nullptr, 0, nullptr)) CloseHandle(t);
+}
+
+VH_API BOOL getMouseState(VhMouse* out) {
+    if (!out || out->size < sizeof(VhMouse)) return FALSE;
+    out->buttons = g_mouseButtons, out->wheel = g_mouseWheel;
+    out->x = out->y = 0, out->inside = FALSE;
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    GetWindowThreadProcessId(fg, &pid);
+    RECT cr{};
+    POINT p{};
+    if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || cr.right <= 0 || cr.bottom <= 0 || !GetCursorPos(&p) ||
+        !ScreenToClient(fg, &p))
+        return FALSE;
+    out->x = static_cast<float>(p.x) / cr.right, out->y = static_cast<float>(p.y) / cr.bottom;
+    out->inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
+    return TRUE;
 }
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }

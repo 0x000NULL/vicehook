@@ -64,6 +64,7 @@ return function(vh)
     end
     if s.drag and left then s.x, s.y = m.x - s.drag[1], m.y - s.drag[2] elseif not left then s.drag = nil end
     local h = barH + s.n * ROW + PAD
+    if m and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then vh.block_input("mouse") end
     if click and m.x >= s.x and m.x <= s.x + width and m.y >= s.y and m.y < s.y + h then focus = title end
     local focused = focus == title
     local up, down = padEdge("up"), padEdge("down")

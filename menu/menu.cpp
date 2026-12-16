@@ -1079,18 +1079,10 @@ struct MenuGame : lh::Game {
     bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
     // The cursor over the game's window, while it is in front.
     bool mouse(float* x, float* y, bool* inside, int* buttons) override {
-        HWND fg = GetForegroundWindow();
-        DWORD pid = 0;
-        GetWindowThreadProcessId(fg, &pid);
-        RECT cr{};
-        POINT p{};
-        if (pid != GetCurrentProcessId() || !GetClientRect(fg, &cr) || cr.right <= 0 || cr.bottom <= 0 ||
-            !GetCursorPos(&p) || !ScreenToClient(fg, &p))
-            return false;
-        *x = static_cast<float>(p.x) / cr.right, *y = static_cast<float>(p.y) / cr.bottom;
-        *inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
-        *buttons = (GetAsyncKeyState(VK_LBUTTON) < 0) | (GetAsyncKeyState(VK_RBUTTON) < 0) << 1 |
-                   (GetAsyncKeyState(VK_MBUTTON) < 0) << 2;
+        VhMouse m{};
+        m.size = sizeof(m);
+        if (!getMouseState(&m)) return false;  // its buttons count clicks kept from the game too
+        *x = m.x, *y = m.y, *inside = m.inside != FALSE, *buttons = static_cast<int>(m.buttons);
         return true;
     }
     void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
@@ -2787,6 +2779,22 @@ void refreshPages() {
     }
 }
 
+// Left and Right on a row: a stepper's step, a choice's next or last option
+void stepItem(Item& it, int dir) {
+    if (dir && it.onStep) it.onStep(dir);
+    if (dir && it.value) {
+        int m = static_cast<int>(it.options.size());
+        *it.value = ((*it.value + dir) % m + m) % m;
+        if (it.onChoice) it.onChoice(*it.value);
+    }
+}
+void goBack() {
+    if (g_stack.size() > 1) g_stack.pop_back();
+    else g_open = false, saveSettings(true);
+}
+std::map<int, int> g_firstRow;  // page -> the row the mouse scrolled to show first (none: the cursor centred)
+void mouseMenu();  // below, with the menu's layout
+
 void handleInput() {
     refreshPages();
     std::vector<int> hot;
@@ -2809,16 +2817,11 @@ void handleInput() {
     Page& page = g_pages[g_stack.back()];
     int& cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
-    if (take(K_UP)) cur = (cur + n - 1) % n;
-    if (take(K_DOWN)) cur = (cur + 1) % n;
+    mouseMenu();
+    if (take(K_UP)) cur = (cur + n - 1) % n, g_firstRow.erase(g_stack.back());
+    if (take(K_DOWN)) cur = (cur + 1) % n, g_firstRow.erase(g_stack.back());
     Item& it = page.items[cur];
-    int dir = take(K_RIGHT) ? 1 : take(K_LEFT) ? -1 : 0;
-    if (dir && it.onStep) it.onStep(dir);
-    if (dir && it.value) {
-        int m = static_cast<int>(it.options.size());
-        *it.value = (*it.value + dir + m) % m;
-        if (it.onChoice) it.onChoice(*it.value);
-    }
+    stepItem(it, take(K_RIGHT) ? 1 : take(K_LEFT) ? -1 : 0);
     if (it.model && take(K_FAV)) {
         bool had = isFav(it.model);
         if (had) g_favs.erase(std::remove(g_favs.begin(), g_favs.end(), it.model), g_favs.end());
@@ -2835,10 +2838,7 @@ void handleInput() {
     }
     if (take(K_HOTKEY) && hotkeyable(it)) g_capture = {true, K_NONE, 0, it.id, it.label};
     if (take(K_SELECT)) useItem(it);
-    if (take(K_BACK)) {
-        if (g_stack.size() > 1) g_stack.pop_back();
-        else g_open = false, saveSettings(true);
-    }
+    if (take(K_BACK)) goBack();
 }
 
 // ---------------------------------------------------------------------------
@@ -2848,6 +2848,66 @@ constexpr uint32_t kPanel = 0x0E1118E8, kRow = 0x00000000, kSel = 0xFF3E9AFF, kT
                    kDim = 0x9AA0B4FF, kOn = 0x2EE6D6FF, kHeader = 0x1A1030F5;
 constexpr float X = 0.025f, Y = 0.10f, W = 0.21f, HEAD = 0.06f, ROW = 0.032f, TS = 0.019f;
 constexpr int kRows = 14;
+
+// The mouse on the open menu: the row under it is highlighted, a click uses it (on a choice or stepper: the next option,
+// or drag left and right through them), the wheel scrolls, a right click goes back. Clicks and the wheel over the menu
+// are kept from the game.
+struct MouseMenu {
+    uint32_t buttons = 0;
+    int32_t wheel = 0;
+    float x = -1, y = -1, dragX = 0;
+    int dragRow = -1, dragPage = -1;
+    bool dragged = false;
+} g_mm;
+void mouseMenu() {
+    VhMouse m{};
+    m.size = sizeof(m);
+    const bool have = getMouseState(&m) != FALSE;
+    const uint32_t pressed = m.buttons & ~g_mm.buttons, released = g_mm.buttons & ~m.buttons;
+    const int notches = (m.wheel - g_mm.wheel) / WHEEL_DELTA;
+    g_mm.wheel += notches * WHEEL_DELTA;  // a part of a notch waits for the rest
+    const bool moved = m.x != g_mm.x || m.y != g_mm.y;
+    g_mm.buttons = m.buttons, g_mm.x = m.x, g_mm.y = m.y;
+    if (!have || !m.inside) return void(g_mm.dragRow = -1);
+    const int pg = g_stack.back();
+    Page& page = g_pages[pg];
+    const int n = static_cast<int>(page.items.size());
+    int& cur = g_cursor[pg];
+    auto wanted = g_firstRow.find(pg);
+    const int first = vm::menuFirstRow(wanted == g_firstRow.end() ? -1 : wanted->second, cur, n, kRows);
+    const int shown = std::min(n, kRows);
+    const float top = Y + HEAD + ROW;
+    const bool over = m.x >= X && m.x <= X + W && m.y >= Y && m.y < top + ROW * shown;
+    if (over || g_mm.dragRow >= 0) blockGameInput(VH_BLOCK_MOUSE);
+    if (over && notches) {
+        const int f = std::max(0, std::min(first - notches * 3, std::max(0, n - kRows)));
+        g_firstRow[pg] = f;
+        cur = std::max(f, std::min(cur, f + kRows - 1));  // the cursor stays in view
+        return;
+    }
+    const int row = over ? vm::menuRowAt(m.y, top, ROW, first, shown) : -1;
+    if (row >= 0 && moved && g_mm.dragRow < 0) g_firstRow[pg] = first, cur = row;
+    if ((pressed & 1) && row >= 0) {
+        g_firstRow[pg] = first, cur = row;
+        Item& it = page.items[row];
+        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false};
+        else useItem(it);
+        return;
+    }
+    if (g_mm.dragRow >= 0 && g_mm.dragPage == pg && g_mm.dragRow < n) {
+        Item& it = page.items[g_mm.dragRow];
+        const int steps = static_cast<int>((m.x - g_mm.dragX) / 0.015f);
+        for (int i = 0; i < std::abs(steps); i++) stepItem(it, steps > 0 ? 1 : -1);
+        if (steps) g_mm.dragX += steps * 0.015f, g_mm.dragged = true;
+        if (released & 1) {
+            if (!g_mm.dragged) stepItem(it, 1);
+            g_mm.dragRow = -1;
+        }
+    } else if (released & 1) {
+        g_mm.dragRow = -1;
+    }
+    if ((pressed & 2) && over) goBack();
+}
 
 int previewTexture(const vm::Preview& preview) {
     static vm::native::Requests requests;
@@ -2886,7 +2946,8 @@ void draw() {
     Page& page = g_pages[g_stack.back()];
     int cur = g_cursor[g_stack.back()];
     int n = static_cast<int>(page.items.size());
-    int first = std::max(0, std::min(cur - kRows / 2, n - kRows));
+    auto wanted = g_firstRow.find(g_stack.back());
+    int first = vm::menuFirstRow(wanted == g_firstRow.end() ? -1 : wanted->second, cur, n, kRows);
     int shown = std::min(n, kRows);
     if (cur >= 0 && cur < n) drawPreview(page.items[cur]);
 
