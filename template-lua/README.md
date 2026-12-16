@@ -7,11 +7,11 @@ each release, so send changes to ViceHook.
 
 What's in it:
 
-- `mod/` is the mod as it installs: `manifest.ini`, and `main.lua` with one menu page, one hotkey (F12) and one
-  saved value.
+- `mod/` is the mod as it installs. It has `manifest.ini`, and a `main.lua` with one menu page, one hotkey (F12)
+  and one saved value.
 - `tests/` has its tests, which run offline with stock Lua 5.4.
-- `tools/` has `fake-game.lua` (a stand-in for the whole Lua API), `natives.lua` (the natives a mod can call),
-  `test.lua` (the test runner) and `package.ps1` (makes the zip).
+- `tools/` has four files. `fake-game.lua` is a stand-in for the whole Lua API. `natives.lua` has the natives a mod
+  can call. `test.lua` is the test runner. `package.ps1` makes the zip.
 
 The API is in ViceHook's [docs/lua-api.md](https://github.com/0x000NULL/vicehook/blob/main/docs/lua-api.md), which is
 also in the ViceHook zip (at its root). ViceHook's
@@ -38,7 +38,7 @@ template.
 - An error only turns off this mod. `ViceHook.log` has the file, the line and a traceback.
 - `vh.read_file` and `vh.write_file` only reach the mod's own folder. Installing a new version keeps the saved
   files.
-- The mod has no `io`, no `os.execute`, no `require` and no `debug`, so mods are safe to share. If you want several
+- The mod has no `io`, no `os.execute`, no `require` and no `debug`. So mods are safe to share. If you want several
   files, keep them in one `main.lua`, or `load` text you read with `vh.read_file`.
 - `tools/natives.lua` comes from ViceHook's `tools/luanatives.py`. Copy in a newer one when ViceHook adds natives.
 - The zip that `package.ps1` makes only has `scripts\<id>\` in it, and ViceHook isn't included. Say which ViceHook

@@ -2,14 +2,14 @@
 
 ## With install.bat
 
-1. Run the game under your layer (VIctory, darner, larp or VODKA) once.
-2. Unzip the release and double-click `install.bat` (it has been in the release since 0.7.0). Close the game first,
-   because a ViceHook that's in use can't be replaced. The installer tells you if that's what happened.
-3. Start the game like normal and press F4.
+1. Run the game under your layer once. That's VIctory, darner, larp or VODKA.
+2. Close the game. A ViceHook that's in use can't be replaced. The installer tells you if that's what happened.
+3. Unzip the release and double-click `install.bat`. It has been in the release since 0.7.0.
+4. Start the game like normal and press F4.
 
-The installer finds the mods folder for each layer on the PC and copies `ViceHook.dll` and `ViceMenu.asi` there, over
-any older ViceHook. It keeps `ViceMenu.ini` (your settings) and every other mod. It skips layers that aren't
-installed, and it lists the folders it changed.
+The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and `ViceMenu.asi` there,
+over any older ViceHook. It keeps `ViceMenu.ini`, which holds your settings, and every other mod. It skips layers
+that aren't installed. It lists the folders it changed.
 
 Where it looks:
 
@@ -20,13 +20,13 @@ Where it looks:
 | larp | `%LOCALAPPDATA%\larp\mods`, `%LARP_MODS_DIR%`, and the `mods` folders beside each `larp.exe` and beside its `bin` folder |
 | VODKA | `%LARP_MODS_DIR%`, `%LOCALAPPDATA%\VODKA\mods`, the extra mods folder set in VODKA's launcher, and the `mods` folder beside each `vodka.exe` |
 
-It looks for `larp.exe` and `vodka.exe` on every fixed drive and in your user folder, up to 5 folders deep, which can
-take a minute. A copy with no `mods` folder next to it, like a backup, gets skipped and named.
+It looks for `larp.exe` and `vodka.exe` on every fixed drive and in your user folder. It goes up to 5 folders deep,
+which can take a minute. A copy with no `mods` folder next to it gets skipped and named. A backup is an example.
 
 larp and VODKA run the first `ViceHook.dll` they find in their folders. So out of one larp's or VODKA's folders, the
-installer only updates the ones that already have ViceHook (or a `ViceMenu.ini`) in them. If it put a new copy in a
-folder that loads earlier, that copy would run and you'd be without your settings and mods. If none of the folders
-have it yet, a new install goes to the first folder larp loads, or next to `vodka.exe`.
+installer only updates the ones that already have ViceHook in them. A `ViceMenu.ini` counts too. A new copy in a
+folder that loads earlier would run instead, and you'd be without your settings and mods. If none of the folders
+have it yet, a new install goes to the first folder larp loads. For VODKA it goes next to `vodka.exe`.
 
 ### Options
 
@@ -40,16 +40,16 @@ Run these from a command prompt:
 
 ### When there's already a ViceHook.dll
 
-Since 0.9.1 the installer reads the `ViceHook.dll` that's already in a mods folder, without loading it. It knows each
-official release by its SHA-256.
+Since 0.9.1 the installer reads the `ViceHook.dll` that's already in a mods folder. It doesn't load it. It knows
+each official release by its SHA-256.
 
 - A newer ViceHook is kept, along with its `ViceMenu.asi`.
-- A `ViceHook.dll` that another mod put there gets replaced, and the installer names the mod. The one Kerosene ships
-  (a build of ACDevkit's fork) is an example. If that mod's installer or updater puts its copy back, ViceMenu tells
-  you in game, and you run `install.bat` again.
-- A replaced file that isn't an official build gets copied to a `ViceHook-backup` folder next to the mods folder
-  first.
-- A folder is left alone when its `ViceHook.dll` isn't ViceHook at all (another mod with the same file name).
+- A `ViceHook.dll` that another mod put there gets replaced. The installer names the mod. The one Kerosene ships is
+  an example. It's a build of ACDevkit's fork. If that mod's installer or updater puts its copy back, ViceMenu tells
+  you in game. Then you run `install.bat` again.
+- A replaced file that isn't an official build gets copied to a `ViceHook-backup` folder first. That folder is next
+  to the mods folder.
+- A folder is left alone when its `ViceHook.dll` isn't ViceHook at all. That's another mod with the same file name.
 - A folder is also left alone when Leonida Undead's `ZombieMode.asi` is next to another project's `ViceHook.dll`.
   ZombieMode needs that one, and ViceMenu can't run on it.
 - A file that's turned off in VODKA's launcher stays off. While `ViceHook.dll` is off there, `ViceMenu.asi` doesn't
@@ -57,9 +57,9 @@ official release by its SHA-256.
 
 ## By hand
 
-Copy `ViceHook.dll` and `ViceMenu.asi` (and any other `.asi` plugins) into the layer's mods folder. For VIctory
-that's `%LOCALAPPDATA%\victory\mods`, and you make the `mods` folder if it isn't there. VIctory loads every DLL in
-that folder when it starts, and then ViceHook loads the `.asi` files next to it.
+Copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. Copy any other `.asi` plugins there too. For
+VIctory that's `%LOCALAPPDATA%\victory\mods`. Make the `mods` folder if it isn't there. VIctory loads every DLL in
+that folder when it starts. Then ViceHook loads the `.asi` files next to it.
 
 ## Uninstalling
 
@@ -85,10 +85,10 @@ It passes only for a file that this repository's release workflow built. It also
 
 ## Other layers
 
-ViceHook works with every Xbox compatibility layer: VIctory and its forks, darner, and larp and its forks. You copy
-the same files into the layer's `mods` folder. ViceHook finds the game by its debug record
-(`game_scarlett_master.pdb`), no matter what the layer names the module, and `ViceHook.log` says which module it
-found. What was run under each layer, and when, is in [COMPAT.md](COMPAT.md).
+ViceHook works with every Xbox compatibility layer. That's VIctory and its forks, darner, and larp and its forks.
+You copy the same files into the layer's `mods` folder. ViceHook finds the game by its debug record
+(`game_scarlett_master.pdb`). It doesn't matter what the layer names the module. `ViceHook.log` says which module it
+found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 
 | Layer | Mods folder |
 |---|---|
@@ -104,28 +104,28 @@ The optional ViceHook loader (`xinput1_4.dll`, a zip of its own on the release p
 mods loader of its own. Today that's GIMZZY's larp build. [loader/LOADER.md](../loader/LOADER.md) says how to place
 it and how to remove it.
 
-larp loads every `.dll` and `.asi` in its mods folders itself, but it leaves the `.asi` files next to `ViceHook.dll`
-for ViceHook, so they only load once. Builds of larp from before that change load them twice.
+larp loads every `.dll` and `.asi` in its mods folders itself. But it leaves the `.asi` files next to
+`ViceHook.dll` for ViceHook, so they only load once. Builds of larp from before that change load them twice.
 
-Some layers load `SDL3.dll` and read their controllers through it. That's the larp builds that ship `bin\SDL3.dll`
-(57b0877 for example) and Nerr. Since 0.6.0 ViceHook reads the pads those layers read, from the layer's own reads,
-and that includes PlayStation pads. So pad buttons reach ViceMenu and plugins, and the menu keeps the d-pad, A and B
-from the game the same way it does with Xbox pads. This came from ACDevkit's PR #6, and they tested it with a
-DualSense under larp 57b0877. larp dd35cab, which I tested, doesn't load `SDL3.dll`. It uses the system's XInput,
-and ViceHook reads that anyway.
+Some layers load `SDL3.dll` and read their controllers through it. That's Nerr and the larp builds that ship
+`bin\SDL3.dll`, 57b0877 for example. Since 0.6.0 ViceHook reads the pads those layers read, from the layer's own
+reads. That includes PlayStation pads. So pad buttons reach ViceMenu and plugins. The menu also keeps the d-pad, A
+and B from the game, the same way it does with Xbox pads. This came from ACDevkit's PR #6. They tested it with a
+DualSense under larp 57b0877. I tested larp dd35cab, which doesn't load `SDL3.dll`. It uses the system's XInput, and
+ViceHook reads that anyway.
 
-VODKA loads mods the same way larp does and leaves the `.asi` files next to `ViceHook.dll` for ViceHook. It ships
+VODKA loads mods the same way larp does. It leaves the `.asi` files next to `ViceHook.dll` for ViceHook. It ships
 `SDL3.dll`, and ViceHook reads its pads. ViceMenu's self-test passed in full under VODKA v0.5.5 (8c65543) on
-2026-12-11, including the waypoint teleport (ViceHook 0.6.0, build 1.0.2.1, NVIDIA RTX 3090 Ti).
+2026-12-11. That included the waypoint teleport. It was ViceHook 0.6.0 on build 1.0.2.1 with an NVIDIA RTX 3090 Ti.
 
-Under darner, the Gamepad input mode's Sony fallback and DualSense (Native) read the controller directly and don't
-go through XInput. ViceMenu's pad buttons and its input blocking don't see that controller there. The keyboard
+Under darner, the Gamepad input mode's Sony fallback and DualSense (Native) read the controller directly. They don't
+go through XInput. So ViceMenu's pad buttons and its input blocking don't see that controller there. The keyboard
 works. darner uses F1 for its own settings menu.
 
 ## ViceHook.ini
 
-`ViceHook.ini` next to `ViceHook.dll` is optional (since 0.9.1). It moves ViceHook's own two keys and turns on its
-timings:
+`ViceHook.ini` next to `ViceHook.dll` is optional. It was added in 0.9.1. It moves ViceHook's own two keys and
+turns on its timings:
 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
@@ -136,23 +136,24 @@ reload_key=Insert
 perf_log=1
 ```
 
-`console_key` opens the native console and `reload_key` reloads the plugins. The keys above are the defaults, and
-they apply when the file or the line isn't there.
+`console_key` opens the native console. `reload_key` reloads the plugins. The keys above are the defaults. They
+apply when the file or the line isn't there.
 
-A key can be a name like `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or `Num *`, a virtual-key code like
-`0x2D`, or `none` (or `0`) for no key. It can't be a mouse or pad button. Pick keys you never type, because both keys
-are taken away from the console and from every plugin, and every press of the reload key reloads every plugin. If
-ViceHook doesn't know a key, it keeps the default and says so in `ViceHook.log`. If the same key is on both lines,
-the console keeps it.
+A key can be a name like `` ` ``, `Insert`, `Home`, `Page Up`, `F12`, `Num 5` or `Num *`. It can be a virtual-key
+code like `0x2D`. It can be `none` (or `0`) for no key. It can't be a mouse or pad button.
 
-A comment is a whole line that starts with `;`. Save the file as plain text. Windows reads a UTF-8 BOM (which Windows
-PowerShell's `-Encoding UTF8` writes) as part of the first line, and that hides the section on that line unless a
+Pick keys you never type. Both keys are taken away from the console and from every plugin. Also, every press of the
+reload key reloads every plugin. If ViceHook doesn't know a key, it keeps the default and says so in `ViceHook.log`.
+If the same key is on both lines, the console keeps it.
+
+A comment is a whole line that starts with `;`. Save the file as plain text. Windows PowerShell's `-Encoding UTF8`
+writes a UTF-8 BOM. Windows reads that BOM as part of the first line. That hides the section on that line unless a
 comment line comes first, like in the example. `ViceHook.log` warns about a BOM.
 
-`perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s: keys and pads, plugins, and the end of
-the frame.
+`perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s. It covers keys and pads, plugins, and
+the end of the frame.
 
-ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`, and the new
-key gets written into the file (the 0 key is written as `0x30`). Kerosene's Settings > Hotkeys > Reload Plugins does
+ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key
+gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you
 set there carry over.

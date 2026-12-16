@@ -577,6 +577,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   游戏窗口，按各显示器的 DPI 以物理像素绘制（`ViceHook.dll` 旁放一个空的 `overlay-legacy-dpi.txt` 可关闭）；另一程序在前台
   但未遮挡游戏时覆盖层仍显示；不被 Lossless Scaling 和 Magpie 捕获并画在其缩放画面上；只重绘变化的部分；还有空 XInput
   槽位错开询问和 DLL 版本信息（#51 至 #54，0.10.0）。
+- XandarNull：在 Wine 的 X11 驱动下，覆盖层显示在无边框全屏的游戏之上（#60，0.10.1）。
 - DeVerino-DVR：找到了菜单打开时游戏显示为“未响应”变灰的原因（Kerosene issue #47）。
 - NicolaiVdS：`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`、`keyToText`、`unloadHandlerRegister`、
   `getTextWidth`、`nativeWatch`、手机磁贴和 examples/phone-app、地图标记、生成的行人可见、追踪器的指针单元和研究笔记

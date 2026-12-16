@@ -1,8 +1,8 @@
 # Building
 
 You need Visual Studio 2022 (MSVC, x64), CMake 3.21+ and Python 3. Python has been needed since 0.9.0, because the
-build makes the natives page. MinHook and Lua 5.4.7 (source, from lua.org, checked by its SHA-256) get fetched at
-configure time.
+build makes the natives page. MinHook and Lua 5.4.7 get fetched at configure time. Lua comes as source from lua.org
+and is checked by its SHA-256.
 
 ```
 cmake -S . -B build -G "Visual Studio 17 2022" -A x64
@@ -15,38 +15,39 @@ cmake --install build --config Release --prefix dist
 None of these need the game.
 
 - `build\Release\selftest.exe [path to game_scarlett_master.exe]` tests the console's argument parser and the
-  tracer's hook on a stand-in handler. If you give it the exe, it also checks the native scan against your dump, the
-  natives, code and VM offsets that `flow` relies on, and that each engine pattern (`src/patterns.cpp`) matches
-  exactly once, at the address build 1.0.2.1 used. It only maps the file, and no game code runs.
+  tracer's hook on a stand-in handler. Give it the exe and it checks more. It checks the native scan against your
+  dump, and the natives, code and VM offsets that `flow` relies on. It also checks that each engine pattern
+  (`src/patterns.cpp`) matches exactly once, at the address build 1.0.2.1 used. It only maps the file. No game code
+  runs.
 - `build\Release\reloadtest.exe build\Release\testplugin.asi` tests plugin loading from copies, the paths plugins
   see, and hot reload.
-- `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications through the
-  overlay's paint code into a PNG. It also checks that repainting only the part that changed gives the same pixels
-  as a whole repaint, for the kind of changes a menu makes.
-- `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`) on random draw lists
-  against whole repaints.
+- `build\Release\overlaytest.exe <image> out.png` renders rectangles, text, images and notifications into a PNG. It
+  uses the overlay's paint code. It also checks that repainting only the changed part gives the same pixels as a
+  whole repaint. It does that for the kind of changes a menu makes.
+- `build\Release\dirtytest.exe` checks the overlay's changed-part logic (`src/overlay_dirty.h`). It runs random draw
+  lists against whole repaints.
 - `build\Release\settingstest.exe` tests ViceMenu's ini reading and writing, key names and search matching.
 - `build\Release\luatest.exe` tests Lua mods without the game: loading, reloading, a failing mod getting turned off
-  by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` (run in `template-lua/` and `examples/garage/`)
-  runs those mods' own tests.
+  by itself, and the sandbox. `build\Release\lua.exe tools/test.lua` runs those mods' own tests. Run it in
+  `template-lua/` and `examples/garage/`.
 - `powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release` runs the installer the
-  way `install.bat` does (Windows PowerShell 5.1) against made-up mods folders, with stand-ins for other projects'
-  `ViceHook.dll`.
+  way `install.bat` does, on Windows PowerShell 5.1. It runs against made-up mods folders, with stand-ins for other
+  projects' `ViceHook.dll`.
 - `build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll` runs the optional
-  loader (`xinput1_4.dll`) under a host that imports it: XInput is passed on, the ordinals are the system's, and
-  `ViceHook.dll` is loaded from `mods` when there is one and nothing is loaded when there is none. It also checks that
-  no `xinput1_4.dll` is in `build\Release`.
-- `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0. ViceMenu loads, logs what that DLL
-  is missing, shows its notice in place of the menu, and leaves `ViceMenu.ini` alone. Under a DLL that isn't
-  ViceHook, and with no `ViceHook.dll` at all, ViceMenu refuses to load and nothing crashes. Last, the `ViceHook.dll`
-  built here gets loaded after the stand-in. It stays off and says to remove or move the older one, and a renamed
-  copy says to rename it as well.
+  loader (`xinput1_4.dll`) under a host that imports it. XInput is passed on and the ordinals are the system's.
+  `ViceHook.dll` is loaded from `mods` when there is one, and nothing is loaded when there is none. It also checks
+  that no `xinput1_4.dll` is in `build\Release`.
+- `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0. ViceMenu loads and logs what that
+  DLL is missing. It shows its notice in place of the menu and leaves `ViceMenu.ini` alone. Under a DLL that isn't
+  ViceHook, ViceMenu refuses to load and nothing crashes. The same goes for no `ViceHook.dll` at all. Last, the
+  `ViceHook.dll` built here gets loaded after the stand-in. It stays off and says to remove or move the older one. A
+  renamed copy says to rename it as well.
 - `python tools/langcheck.py` checks that the zh-CN table has every menu text, with the same format specifiers.
 
 ## CI and releases
 
-CI (GitHub Actions, `.github/workflows/build.yml`) builds and runs all of these on every push and pull request, and
-builds `template/`.
+CI is GitHub Actions (`.github/workflows/build.yml`). It builds and runs all of these on every push and pull
+request. It also builds `template/`.
 
 Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow runs
 `tools/release.ps1 X.Y.Z`, which builds, tests and packs the release. Then it attests every file, and also `bin`'s two
@@ -72,26 +73,26 @@ Every run also:
   that `-Publish` and `-Finish` stop where they should
 
 `-Publish` runs on main only. It fetches main and checks that HEAD is `origin/main` and that `build.yml` passed on
-it. A tag `vX.Y.Z` that already exists, here or on origin, must be on HEAD. Then it makes the tag and pushes it, waits
-for the workflow, downloads the draft's files and checks each one's attestation and `.sha256`. Those files then get
-tested in game. After that, `-Finish` publishes the draft, adds the two SHA-256 to
-`installer/install.ps1` on main and pushes each template to its template repo as one commit, "From ViceHook X.Y.Z"
-(the repos are made on first use). The originals live here, so change the templates in ViceHook and
-never in their repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
+it. A tag `vX.Y.Z` that already exists, here or on origin, must be on HEAD. Then it makes the tag and pushes it. It
+waits for the workflow, downloads the draft's files and checks each one's attestation and `.sha256`. Those files
+then get tested in game. After that, `-Finish` publishes the draft and adds the two SHA-256 to
+`installer/install.ps1` on main. It pushes each template to its template repo as one commit, "From ViceHook X.Y.Z".
+The repos are made on first use. The originals live here, so change the templates in ViceHook and never in their
+repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators
 
 - `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
 - `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
-- `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h`, and
+- `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h`.
   `python tools/perflist.py VEHPARTS.json` regenerates `menu/perflist.h`. Each script says where its inputs come
   from.
-- `python tools/luanatives.py` regenerates `menu/luanatives.h` and the `natives.lua` lists that the Lua template and
-  Garage carry, from `sdk/inc/natives.h`.
+- `python tools/luanatives.py` regenerates `menu/luanatives.h` from `sdk/inc/natives.h`. It also regenerates the
+  `natives.lua` lists that the Lua template and Garage carry.
 - `python tools/nativedb_page.py [OUT]` builds the site's
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) from `data/natives-1794606036.json`. The
-  build runs it. The `nativedb_page` target writes `build/natives.html`, and writes it again whenever the data or
-  the script changes.
+  build runs it. The `nativedb_page` target writes `build/natives.html`. It writes it again whenever the data or the
+  script changes.
 
 ## ViceMenu's self-test
 
