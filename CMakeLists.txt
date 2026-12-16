@@ -13,7 +13,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")  # no VC
 include(FetchContent)
 FetchContent_Declare(minhook
   GIT_REPOSITORY https://github.com/TsudaKageyu/minhook.git
-  GIT_TAG v1.3.3)
+  GIT_TAG 9fbd087432700d73fc571118d6a9697a36443d88)  # v1.3.3, by commit: a tag can be moved, and releases are attested
 FetchContent_GetProperties(minhook)
 if(NOT minhook_POPULATED)
   FetchContent_Populate(minhook)  # v1.3.3 has no CMake build of its own
@@ -42,7 +42,7 @@ target_include_directories(lua54 PUBLIC ${lua_SOURCE_DIR}/src)
 # The stock interpreter, source unchanged, to run a mod's offline tests (template-lua/README.md): build/Release/lua.exe
 add_executable(lua ${LUA_SOURCES} ${lua_SOURCE_DIR}/src/lua.c)
 
-# The version info Windows shows for ViceHook.dll and ViceMenu.asi (src/versioninfo.rch): the version is read from
+# The version info Windows shows for ViceHook.dll, ViceMenu.asi and the loader (src/versioninfo.rch): the version is read from
 # kHookVersion in src/core.cpp, the one place it is set, into build/generated/vh_version.h.
 file(STRINGS ${CMAKE_CURRENT_SOURCE_DIR}/src/core.cpp VH_VERSION_LINE
   REGEX "^constexpr uint32_t kHookVersion = 0x[0-9A-Fa-f]+")
@@ -64,8 +64,8 @@ add_library(ViceHook SHARED src/core.cpp src/overlay.cpp src/console.cpp src/tra
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
-# Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which release.ps1
-# makes after the build), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
+# Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which the release
+# workflow builds from), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
 # shortcut: taken when CMake configures, so a build after a later commit or edit names the old one until CMake
 # configures again; release.ps1 always does. Move it to a build step if dev builds are handed out.
 option(VICEHOOK_RELEASE "Name ViceHook.dll a release build (tools/release.ps1 sets it)" OFF)
@@ -84,6 +84,16 @@ target_compile_definitions(ViceHook PRIVATE VH_COMMIT="${VH_COMMIT}")
 if(VICEHOOK_RELEASE)
   target_compile_definitions(ViceHook PRIVATE VH_RELEASE=1)
 endif()
+
+# The optional loader (loader/LOADER.md), shipped as a file of its own, never in the main zip: xinput1_4.dll beside a
+# layer's program with no mods loader of its own hands every XInput call on to the system's and loads ViceHook.dll
+# from the mods folder (loader/xinput1_4.cpp; VODKA: only the mods folder beside vodka.exe). Kerosene ships it too.
+# Built to build/loader/<config>/, not build/Release: the test exes there load xinput1_4.dll by name and would get it.
+add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def loader/xinput1_4.rc)
+target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
+  RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>)
+target_compile_options(ViceHookLoader PRIVATE /W4)
 
 # The bundled cheat menu: ViceMenu.asi
 add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
@@ -105,6 +115,14 @@ install(FILES README.md CHANGELOG.md LICENSE NOTICE.md docs/lua-api.md DESTINATI
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat DESTINATION .)  # finds each layer's mods folder
+# The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
+# mods itself must not get it. Last, so it sees everything installed above.
+install(CODE [[
+  file(GLOB_RECURSE vh_loader "$ENV{DESTDIR}${CMAKE_INSTALL_PREFIX}/xinput1_4.dll")
+  if(vh_loader)
+    message(FATAL_ERROR "${vh_loader}: the loader must not be in the main release; it ships as a file of its own")
+  endif()
+]])
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
@@ -168,6 +186,15 @@ target_compile_definitions(fakehook_lean PRIVATE FAKE_VERSION=0x302 FAKE_PADSTAT
 target_compile_definitions(fakehook_newer PRIVATE FAKE_VERSION=0x7F0000)
 target_compile_definitions(fakehook_other PRIVATE FAKE_OTHER)
 target_compile_definitions(fakehook_vise PRIVATE FAKE_VERSION=0x600 FAKE_VISE)
+
+# The loader with a host that imports xinput1_4.dll, as larp.exe does, and fakehook_lean as the stand-in ViceHook.dll:
+# build/Release/loadertest.exe build/loader/Release/xinput1_4.dll build/Release/fakehook_lean.dll
+add_executable(loaderhost tests/loaderhost.cpp)
+target_link_libraries(loaderhost PRIVATE xinput)
+target_compile_options(loaderhost PRIVATE /W4)
+add_executable(loadertest tests/loadertest.cpp)
+target_compile_options(loadertest PRIVATE /W4)
+add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean)
 
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)

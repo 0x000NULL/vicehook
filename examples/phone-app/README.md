@@ -56,7 +56,8 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
 
 - The game reports focus on the `CELLPHONE` script event channel. The plugin reads the phone script's own
   `EVENTS_UI_PEEK_MESSAGE` calls with `nativeWatch` (it never peeks or pops itself: that would take events from the
-  game) and remembers the id of the focused item.
+  game) and remembers the id of the focused item. Closing the phone sends `ITEM_SELECTED` with `TEMP_EXIT_SCREEN`
+  and no focus event, so the plugin forgets the focus then (going back from an app sends it too, then focus again).
 - The plugin publishes one bool with the `DATABINDING` natives, `ScriptDatastoreRoot.examplephoneapp.focus`. A UI
   layout can bind any property to such a value: here a hotkey's `Enabled` and the pill's `Visible`. Ints and floats
   work the same way, which is how a screen shows live data. Names are hashed as written (joaat without lower-casing),

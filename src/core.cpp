@@ -33,7 +33,7 @@
 
 namespace {
 
-constexpr uint32_t kHookVersion = 0x000A01;  // 0.10.1
+constexpr uint32_t kHookVersion = 0x000B00;  // 0.11.0
 // The game builds ViceHook knows, by PE timestamp. story: the script programs' layout that flow, cash and tasktypes
 // read is known for that build. A new build (an Xbox update or a PC release) gets a row here: docs/NEW-BUILD.md.
 const BuildInfo kBuilds[] = {
@@ -991,6 +991,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
+    overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
     asScript(mapMarkersDrop);
@@ -1138,6 +1139,7 @@ DWORD WINAPI start(void*) {
 }  // namespace
 
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
+bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 
 // ---------------------------------------------------------------------------
 // Exports
@@ -1146,10 +1148,15 @@ void requestReload() { g_reload = true; }
 bool nativeHooked(uint64_t id) { return id == kPlayerPedId; }
 
 VH_API void scriptRegister(HMODULE module, void (*main)()) {
+    if (!main) return;  // its fiber would run address 0
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     g_pending.push_back(new Script{module, main});
     vhLog("script registered by module %p", module);
 }
+
+// Script Hook V's name for a module's second (third, ...) script: scriptRegister already gives each its own fiber, and
+// scriptUnregister ends them all.
+VH_API void scriptRegisterAdditionalThread(HMODULE module, void (*main)()) { scriptRegister(module, main); }
 
 VH_API void scriptUnregister(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);

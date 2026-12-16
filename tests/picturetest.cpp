@@ -92,6 +92,30 @@ int wmain(int argc, wchar_t** argv) {
     }
     int matches[Preview::Rim + 1] = {};
     Soft sw;
+    if (live) {
+        // Exercise the 0.11 preload worker, software, release and additive paths
+        // on the same native texture. No WIC file exists for this request.
+        const int id = request(flamingo);
+        preloadTextures(&id, 1);
+        for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end; Sleep(5)) {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            if (!g_textures[id].loading) break;
+        }
+        overlayPreloadStop();
+        const auto preloaded = g_textures[id].cpu;
+        CHECK(preloaded && !preloaded->empty() && !g_textures[id].failed);
+        const auto* img = softImage(sw, nullptr, id);
+        CHECK(img && img->px == *preloaded && !g_textures[id].cpu);
+        releaseTexture(id);
+        tendTextures(&sw);
+        CHECK(!sw.images.count(id) && request(flamingo) == id);
+        int w = 0, h = 0;
+        const auto additive = texturePixels(nullptr, id, &w, &h);
+        CHECK(additive && w == 512 && h == 256 && *additive == *preloaded);
+        releaseTexture(id);
+        tendTextures(&sw);
+        CHECK(!g_textures[id].cpu && !g_textures[id].drop);
+    }
     for (auto& row : rows) {
         if (row.model) CHECK(ttpf::name64(row.model) == row.key);
         const uint64_t key = vm::native::picture(row);

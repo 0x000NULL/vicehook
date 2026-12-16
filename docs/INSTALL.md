@@ -67,6 +67,22 @@ Delete the two files. Leave `ViceHook.dll` if another mod in the folder still us
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.
 
+## Verify your download
+
+Every release zip has a `.sha256` file next to it. In PowerShell, `Get-FileHash ViceHook-X.Y.Z-windows-x64.zip` has to
+print the same hash (`certutil -hashfile <zip> SHA256` works too). The release page also lists the SHA-256 of
+`bin\ViceHook.dll` and `bin\ViceMenu.asi`.
+
+Releases after 0.10.0 are built by GitHub Actions from the release's tag, and every file is attested. With the
+[GitHub CLI](https://cli.github.com/) you can check that:
+
+```
+gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
+```
+
+It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll`, a
+`ViceMenu.asi` or the loader's `xinput1_4.dll` alone, which helps when another mod ships them.
+
 ## Other layers
 
 ViceHook works with every Xbox compatibility layer. That's VIctory and its forks, darner, and larp and its forks.
@@ -80,8 +96,13 @@ found. [COMPAT.md](COMPAT.md) has what was run under each layer, and when.
 | foxhound and other VIctory forks | `%LOCALAPPDATA%\victory\mods` |
 | darner | `%DARNER_HOME%\mods`, else `%LOCALAPPDATA%\darner\mods` |
 | larp (LarpCity) | `<larp folder>\mods`, `<larp.exe folder>\mods` or `%LOCALAPPDATA%\larp\mods` |
-| GIMZZY's larp build and Nerr (builds of larp) | the same as larp |
+| GIMZZY's larp build | `<larp folder>\mods` or `<larp.exe folder>\mods`, with the ViceHook loader beside `larp.exe`: this build has no mods loader of its own |
+| Nerr (a build of larp) | the same as larp, but only while Nerr's **Load local DLL and ASI mods** is on (`LARP_LOAD_MODS=1`, off by default; its Mods page turns it on while an ASI or DLL mod is ticked) |
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
+
+The optional ViceHook loader (`xinput1_4.dll`, a zip of its own on the release page) is only for a layer with no
+mods loader of its own. Today that's GIMZZY's larp build. [loader/LOADER.md](../loader/LOADER.md) says how to place
+it and how to remove it.
 
 larp loads every `.dll` and `.asi` in its mods folders itself. But it leaves the `.asi` files next to
 `ViceHook.dll` for ViceHook, so they only load once. Builds of larp from before that change load them twice.

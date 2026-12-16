@@ -30,6 +30,7 @@ const NativeInfo* nativeByName(const std::string& upper);
 const NativeInfo* nativeTable(size_t* count);
 void* nativeHandler(uint64_t id);  // the bound handler (hooks may sit in front of it), or null
 bool scriptCanWait();               // a script fiber runs on the tick thread (not an unload handler)
+bool scriptCanCall();               // natives run here: the tick thread with a script current (fiber, unload handler, asScript)
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
@@ -60,6 +61,7 @@ struct PerfStat {
 // overlay.cpp
 void overlayStart();
 void overlaySnapshot();    // the next overlay frame drawn is saved as ViceOverlay.png
+void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a plugin reload); a preload starts it again
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
@@ -73,6 +75,7 @@ uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned

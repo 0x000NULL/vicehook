@@ -1609,6 +1609,12 @@ void buildAbout() {
             p.items.push_back(i);
         }
     p.items.push_back(info("Like ViceMenu? Star ViceHook on GitHub"));  // not in aboutLines: not in bug reports
+    p.items.push_back(info("Help and chat: discord.gg/JMUHz5CDF3"));
+    p.items.push_back(action("Copy the Discord invite", [] {
+        if (copyText("https://discord.gg/JMUHz5CDF3")) notify("Copied the Discord invite: paste it in your browser");
+        else notify("The clipboard could not be opened");
+    }));
+    // Copy for bug report stays last: the self-test selects the last item
     p.items.push_back(action("Copy for bug report", [] {
         std::string text;
         for (auto& l : aboutLines()) text += l + "\r\n";
@@ -2705,7 +2711,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
 // then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
 // phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
-// markers of mapMarkerAdd, which stay 20 s for the tester to look at.
+// markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3369,6 +3375,116 @@ void selftestMarker() {
           !mapMarkerRemove(north), d);
 }
 
+// The drawing calls of 0.11.0 (VISE's and Leonida Undead's names), each drawn for 2 s for a tester's eyes. PASS when a
+// call returned without a fault: what they draw is checked offline (tests/overlaytest.cpp, on both paint paths).
+bool drawsCleanly(void (*fn)()) {
+    __try {
+        fn();
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The 0.11.0 drawing calls, bound by name in selftestDraw. Imported, any one a ViceHook.dll lacks would turn the whole
+// menu off (DllMain), for a test a player never runs.
+namespace st {
+decltype(&::drawTextFont) drawTextFont;
+decltype(&::drawPoly) drawPoly;
+decltype(&::drawLine) drawLine;
+decltype(&::beginMask) beginMask;
+decltype(&::endMask) endMask;
+decltype(&::drawImageAdd) drawImageAdd;
+decltype(&::preloadTextures) preloadTextures;
+decltype(&::releaseTexture) releaseTexture;
+}  // namespace st
+
+template <class F>
+void bindDrawCall(HMODULE host, F*& fn, const char* name, std::string& missing) {
+    fn = host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+    if (!fn) missing += (missing.empty() ? "" : ", ") + std::string(name);
+}
+
+int g_stDrawTexture = -1;
+void selftestDraw() {
+    HMODULE host = nullptr;  // the ViceHook.dll ViceMenu bound to, as logLacks finds it
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    std::string missing;
+    bindDrawCall(host, st::drawTextFont, "drawTextFont", missing);
+    bindDrawCall(host, st::drawPoly, "drawPoly", missing);
+    bindDrawCall(host, st::drawLine, "drawLine", missing);
+    bindDrawCall(host, st::beginMask, "beginMask", missing);
+    bindDrawCall(host, st::endMask, "endMask", missing);
+    bindDrawCall(host, st::drawImageAdd, "drawImageAdd", missing);
+    bindDrawCall(host, st::preloadTextures, "preloadTextures", missing);
+    bindDrawCall(host, st::releaseTexture, "releaseTexture", missing);
+    if (!missing.empty()) return check("draw: this ViceHook has the 0.11.0 drawing calls", false, missing.c_str());
+    // drawImageAdd's picture: an 8 x 8 white BMP beside ViceMenu.
+    const std::wstring white = besideMe(L"ViceMenu-selftest.bmp");
+    if (FILE* f = _wfopen(white.c_str(), L"wb")) {
+        const BITMAPFILEHEADER fh{0x4D42, 54 + 8 * 8 * 3, 0, 0, 54};
+        const BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), 8, 8, 1, 24, BI_RGB, 8 * 8 * 3, 0, 0, 0, 0};
+        const std::vector<BYTE> px(8 * 8 * 3, 0xFF);
+        fwrite(&fh, sizeof fh, 1, f);
+        fwrite(&ih, sizeof ih, 1, f);
+        fwrite(px.data(), 1, px.size(), f);
+        fclose(f);
+    }
+    g_stDrawTexture = createTexture(narrow(white).c_str());
+    struct Step {
+        const char* what;
+        void (*fn)();
+    };
+    static const Step kSteps[] = {
+        {"drawTextFont, fonts 0 to 5", [] {
+             for (int f = 0; f < 6; f++)
+                 st::drawTextFont("ViceHook drawTextFont 0123", 0.30f, 0.20f + f * 0.06f, 0.04f, 0xFFFFFFFF, 0, f);
+         }},
+        {"drawPoly, a blue star", [] {
+             static const float star[] = {0.5f, 0.25f, 0.62f, 0.68f, 0.31f, 0.40f, 0.69f, 0.40f, 0.38f, 0.68f};
+             st::drawPoly(star, 5, 0x3E9AFFFF);
+         }},
+        {"drawLine, an orange X and a white hairline", [] {
+             st::drawLine(0.35f, 0.3f, 0.65f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.65f, 0.3f, 0.35f, 0.7f, 0.01f, 0xFF8000FF);
+             st::drawLine(0.3f, 0.5f, 0.7f, 0.5f, 0, 0xFFFFFFFF);
+         }},
+        {"beginMask and endMask, a white panel fading in from the left", [] {
+             static const uint8_t ramp[2] = {0, 255};
+             st::beginMask(ramp, 2, 1);
+             drawRect(0.25f, 0.3f, 0.5f, 0.4f, 0xFFFFFFFF);
+             st::endMask();
+         }},
+        {"drawImageAdd, a red glow on a dark panel", [] {
+             drawRect(0.3f, 0.3f, 0.4f, 0.4f, 0x101418FF);
+             st::drawImageAdd(g_stDrawTexture, 0.35f, 0.35f, 0.3f, 0.3f, 0xFF2000C0);
+         }},
+        {"preloadTextures and releaseTexture, the white picture", [] {
+             st::preloadTextures(&g_stDrawTexture, 1);
+             st::releaseTexture(g_stDrawTexture);
+             st::preloadTextures(&g_stDrawTexture, 1);
+             drawImage(g_stDrawTexture, 0.45f, 0.4f, 0.1f, 0, 1.f);
+         }},
+    };
+    for (size_t i = 0; i < std::size(kSteps); i++) {
+        bool ok = true, pictured = false;
+        const ULONGLONG start = GetTickCount64();
+        for (ULONGLONG now = start; now < start + 2000; now = GetTickCount64()) {
+            drawText(kSteps[i].what, 0.30f, 0.12f, 0.025f, 0xFFFFFFFF, 0);
+            ok = drawsCleanly(kSteps[i].fn) && ok;
+            if (!pictured && now >= start + 1000) {
+                logLine(("selftest: picture draw-" + std::to_string(i + 1)).c_str());
+                pictured = true;
+            }
+            WAIT(0);
+        }
+        check((std::string("draw: ") + kSteps[i].what).c_str(), ok,
+              g_stDrawTexture >= 0 ? "drawn for 2 s" : "drawn for 2 s, no picture for drawImageAdd");
+    }
+    DeleteFileW(white.c_str());  // the texture keeps its decoded copy until it is released
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3446,6 +3562,11 @@ void selftest() {
     }
     if (selftestOnly("marker")) {
         selftestMarker();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("draw")) {
+        selftestDraw();
         selftestDone("(part)");
         return;
     }

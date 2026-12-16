@@ -17,8 +17,11 @@ $dummy = "$t\dummy.txt"
 [IO.File]::WriteAllText($dummy, 'not a DLL')
 $empty = "$t\empty.dll"
 [IO.File]::WriteAllBytes($empty, [byte[]]@())
-$loader = "$t\loader.dll"  # stands for ACDevkit's xinput1_4.dll, found by the name of its log
+$loader = "$t\loader.dll"  # stands for an older ViceHook loader (xinput1_4.dll, Kerosene's), found by the name of its log
 [IO.File]::WriteAllBytes($loader, [Text.Encoding]::Unicode.GetBytes('loaded into ViceHookLoader.log'))
+$ours = "$t\loader\xinput1_4.dll"  # and for this release's, in the loader folder -LoaderFrom names
+New-Item -ItemType Directory -Path (Split-Path $ours) | Out-Null
+[IO.File]::WriteAllBytes($ours, [Text.Encoding]::Unicode.GetBytes('this one, ViceHookLoader.log'))
 $fails = 0
 $trees = 0
 
@@ -42,6 +45,12 @@ function New-Tree([hashtable]$put = @{}) {
 # PowerShell drops an empty argument to a program it starts, so the next option would take its place.
 function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir) {
     if (-not $larpModsDir) { $larpModsDir = "$r\none" }
+    # -Loader and -RemoveLoader refuse the options that find folders, so those runs give only -LocalAppData
+    if ($more -contains '-Loader' -or $more -contains '-RemoveLoader') {
+        $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -LocalAppData "$r\LocalAppData" @more)
+        $script:code = $LASTEXITCODE
+        return
+    }
     $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -From $bin `
         -SearchRoot "$r\Games" -LocalAppData "$r\LocalAppData" -AppData "$r\AppData" -DarnerHome "$r\none" `
         -LarpModsDir $larpModsDir @more)
@@ -69,15 +78,22 @@ Assert-Run 'this version: already this version' 0 '^  ViceHook\.dll +already thi
 Assert-Run 'this version: nothing changed' 0 '^Nothing changed: every folder already has this version\.$'
 Assert-Run 'a second ViceHook in the folder is named' 0 '^  ViceHook - Copy\.dll +a second ViceHook'
 
-# An older official build, known by its hash: a copy of install.ps1 whose table also calls the lean fork and the dummy
-# the files of 0.3.2
+# An older official build, known by its hash: tools/add-official.ps1, as a release adds its own two files, calls the
+# lean fork and the dummy the files of 0.3.3 (a version never released) in a copy of install.ps1. Run twice: the
+# second changes nothing.
 $ps1 = "$t\install.ps1"
-$table = "`$official = @{ '$((Get-Hash $lean).Replace('-', ''))' = 'ViceHook.dll 0.3.2'; '$((Get-Hash $dummy).Replace('-', ''))' = 'ViceMenu.asi 0.3.2'"
-[IO.File]::WriteAllText($ps1, [IO.File]::ReadAllText("$repo\installer\install.ps1").Replace('$official = @{', $table))
+Copy-Item -LiteralPath "$repo\installer\install.ps1" -Destination $ps1
+$leanHash, $dummyHash = (Get-Hash $lean).Replace('-', ''), (Get-Hash $dummy).Replace('-', '')
+foreach ($i in 1, 2) {
+    $out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\tools\add-official.ps1" $ps1 0.3.3 $leanHash $dummyHash)
+    $code = $LASTEXITCODE
+}
+Assert-Run 'add-official: a second run changes nothing' 0 'already knows 0\.3\.3$' `
+    (@(Select-String -LiteralPath $ps1 -SimpleMatch "= 'ViceHook.dll 0.3.3'").Count -eq 1)
 $r = New-Tree @{ $vh = $lean; $vm = $dummy }
 Invoke-Install $r @() $ps1
-Assert-Run 'official: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$bak"))
-Assert-Run 'official: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.3\.2\)$' ((Get-Hash "$r\$vm") -eq (Get-Hash "$bin\ViceMenu.asi"))
+Assert-Run 'official: replaced, no backup' 0 '^  ViceHook\.dll +replaced \(was 0\.3\.3\)$' ((Get-Hash "$r\$vh") -eq $mine -and -not (Test-Path "$r\$bak"))
+Assert-Run 'official: its ViceMenu.asi too' 0 '^  ViceMenu\.asi +replaced \(was 0\.3\.3\)$' ((Get-Hash "$r\$vm") -eq (Get-Hash "$bin\ViceMenu.asi"))
 
 $r = New-Tree @{ $vh = $empty }
 Invoke-Install $r
@@ -201,7 +217,7 @@ $r = New-Tree @{
     'Games\other\app\larp.exe' = $dummy; 'Games\other\app\mods\readme.txt' = $dummy; 'Games\other\mods\ViceHook.dll' = $fork
 }
 Invoke-Install $r
-Assert-Run 'larp: the loader Kerosene ships is named' 0 '\\Games\\larp\\bin\\xinput1_4\.dll is the ViceHook loader that Kerosene and other mods ship'
+Assert-Run 'larp: the ViceHook loader beside it is named' 0 '\\Games\\larp\\bin has the ViceHook loader \(xinput1_4\.dll\)\. .*install\.bat -RemoveLoader'
 Assert-Run 'larp: a ViceHook.dll beside larp.exe is named' 0 '^Warning: .*\\Games\\larp\\bin\\ViceHook\.dll, beside larp\.exe'
 Assert-Run 'larp in bin: a new install goes to the mods folder beside bin only' 0 '^larp: .*\\Games\\larp\\mods$' `
     ((Get-Hash "$r\Games\larp\mods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\Games\larp\bin\mods\ViceHook.dll") -and
@@ -237,7 +253,7 @@ New-Item -ItemType Directory -Path (Split-Path $config) | Out-Null
 Invoke-Install $r
 Assert-Run 'VODKA in LocalAppData' 0 '^VODKA: .*\\LocalAppData\\VODKA\\mods$' ((Get-Hash "$r\LocalAppData\VODKA\mods\ViceHook.dll") -eq $mine)
 Assert-Run "VODKA: a new install leaves the launcher's extra mods folder out" 0 '^VODKA: ' (-not (Test-Path "$r\Extra\ViceHook.dll"))
-Assert-Run 'VODKA: the loader beside its vodka.exe is named' 0 '\\LocalAppData\\VODKA\\xinput1_4\.dll is the ViceHook loader'
+Assert-Run 'VODKA: the loader beside its vodka.exe is named' 0 '\\LocalAppData\\VODKA has the ViceHook loader \(xinput1_4\.dll\)'
 Remove-Item -LiteralPath "$r\LocalAppData\VODKA\mods\ViceHook.dll", "$r\LocalAppData\VODKA\mods\ViceMenu.asi"
 Put $dummy "$r\Extra\ViceMenu.ini"
 Invoke-Install $r
@@ -257,6 +273,89 @@ Put $dummy "$r\LarpMods\ViceMenu.ini"
 Invoke-Install $r -larpModsDir "$r\LarpMods"
 Assert-Run 'LARP_MODS_DIR: an install there is updated there' 0 '^larp / VODKA \(LARP_MODS_DIR\): .*\\LarpMods$' `
     ((Get-Hash "$r\LarpMods\ViceHook.dll") -eq $mine -and -not (Test-Path "$r\LocalAppData\VODKA\mods\ViceHook.dll"))
+
+# The loader (-Loader, -RemoveLoader): one file beside a layer's program, never in a mods folder
+$r = New-Tree @{ 'Games\gimzzy\bin\larp.exe' = $dummy; 'Games\a\bin\larp.exe' = $dummy; 'Games\a\bin\xinput1_4.dll' = $loader
+                 'Games\b\bin\larp.exe' = $dummy; 'Games\b\bin\xinput1_4.dll' = $dummy; 'Games\none\readme.txt' = $dummy }
+$g = "$r\Games\gimzzy\bin"
+Invoke-Install $r @('-Loader', $g)
+Assert-Run 'loader: none beside install.ps1, which release file has it' 1 "^No ViceHook loader in .*\\loader: it is xinput1_4\.dll in the release's ViceHook-loader-<version>-x64\.zip\." `
+    (-not (Test-Path "$g\xinput1_4.dll"))
+Invoke-Install $r @('-Loader', "$r\Games\none", '-LoaderFrom', (Split-Path $ours))
+Assert-Run 'loader: a folder with no program' 1 '^No program \(\.exe\) in .*\\Games\\none: name the folder'
+Invoke-Install $r @('-Loader', $g, '-LoaderFrom', (Split-Path $ours), '-DryRun')
+Assert-Run 'loader, dry run: would be added, nothing written' 0 '^.*\\gimzzy\\bin\\xinput1_4\.dll, the ViceHook loader, would be added$' (-not (Test-Path "$g\xinput1_4.dll"))
+Invoke-Install $r @('-Loader', $g, '-LoaderFrom', (Split-Path $ours))
+Assert-Run 'loader: added beside the program' 0 '^.*\\gimzzy\\bin\\xinput1_4\.dll, the ViceHook loader, added$' `
+    ((Get-Hash "$g\xinput1_4.dll") -eq (Get-Hash $ours) -and -not (Test-Path "$r\Games\gimzzy\bin\mods") -and -not (Test-Path "$r\$mods\xinput1_4.dll"))
+Assert-Run 'loader: no ViceHook.dll for it yet, where to install one' 0 'there is none beside .*\\gimzzy\\bin yet: install\.bat -ModsFolder'
+Invoke-Install $r @('-Loader', $g, '-LoaderFrom', (Split-Path $ours))
+Assert-Run 'loader: the same file, said so' 0 '^.*\\gimzzy\\bin\\xinput1_4\.dll is already this ViceHook loader\.$'
+Invoke-Install $r @('-Loader', "$r\Games\a\bin", '-LoaderFrom', (Split-Path $ours))
+Assert-Run 'loader: an older ViceHook loader replaced, with a backup' 0 "xinput1_4\.dll, the ViceHook loader, replaced: it was an older ViceHook loader; backup: $([regex]::Escape("$r\Games\a\ViceHook-backup\xinput1_4.dll"))$" `
+    ((Get-Hash "$r\Games\a\bin\xinput1_4.dll") -eq (Get-Hash $ours) -and (Get-Hash "$r\Games\a\ViceHook-backup\xinput1_4.dll") -eq (Get-Hash $loader))
+$x = "$r\Games\b\bin\xinput1_4.dll"
+Invoke-Install $r @('-Loader', "$r\Games\b\bin", '-LoaderFrom', (Split-Path $ours))
+Assert-Run "loader: another mod's xinput1_4.dll kept" 1 'Kept as it is: .*, and only one xinput1_4\.dll can sit beside the program\. install\.bat -Loader .* -Replace' `
+    ((Get-Hash $x) -eq (Get-Hash $dummy))
+Invoke-Install $r @('-RemoveLoader', "$r\Games\b\bin")
+Assert-Run "-RemoveLoader: another mod's xinput1_4.dll kept" 1 "^Kept as it is: .* is not the ViceHook loader but another mod's file\.$" ((Get-Hash $x) -eq (Get-Hash $dummy))
+Invoke-Install $r @('-Loader', "$r\Games\b\bin", '-LoaderFrom', (Split-Path $ours), '-Replace', '-DryRun')
+Assert-Run "loader -Replace, dry run: nothing written" 0 "would be replaced: it was another mod's file; backup: " `
+    ((Get-Hash $x) -eq (Get-Hash $dummy) -and -not (Test-Path "$r\Games\b\ViceHook-backup"))
+Invoke-Install $r @('-Loader', "$r\Games\b\bin", '-LoaderFrom', (Split-Path $ours), '-Replace')
+Assert-Run "loader -Replace: another mod's file replaced, with a backup" 0 "replaced: it was another mod's file; backup: " `
+    ((Get-Hash $x) -eq (Get-Hash $ours) -and (Get-Hash "$r\Games\b\ViceHook-backup\xinput1_4.dll") -eq (Get-Hash $dummy))
+$lock = [IO.File]::Open("$g\xinput1_4.dll", 'Open', 'Read', 'Read')  # as a running larp.exe holds it
+try { Invoke-Install $r @('-RemoveLoader', $g) } finally { $lock.Dispose() }
+Assert-Run '-RemoveLoader, in use: not removed' 1 'xinput1_4\.dll was NOT removed \(in use\?' (Test-Path "$g\xinput1_4.dll")
+Invoke-Install $r @('-RemoveLoader', $g, '-DryRun')
+Assert-Run '-RemoveLoader, dry run: nothing removed' 0 'xinput1_4\.dll, the ViceHook loader, would be removed\.$' (Test-Path "$g\xinput1_4.dll")
+Invoke-Install $r @('-RemoveLoader', $g)
+Assert-Run '-RemoveLoader: the ViceHook loader removed' 0 'xinput1_4\.dll, the ViceHook loader, removed\.$' (-not (Test-Path "$g\xinput1_4.dll"))
+Invoke-Install $r @('-RemoveLoader', $g)
+Assert-Run '-RemoveLoader again: nothing to remove' 0 '^No xinput1_4\.dll in .*: nothing to remove\.$'
+
+# A loader file that can't be read (held open with no sharing) is said to be unreadable, not another mod's file
+$u = "$r\Games\a\bin\xinput1_4.dll"
+$lock = [IO.File]::Open($u, 'Open', 'ReadWrite', 'None')
+try {
+    Invoke-Install $r @('-Loader', "$r\Games\a\bin", '-LoaderFrom', (Split-Path $ours))
+    $c1, $o1 = $script:code, $script:out
+    Invoke-Install $r @('-Loader', "$r\Games\a\bin", '-LoaderFrom', (Split-Path $ours), '-Replace')
+    $c2, $o2 = $script:code, $script:out
+    Invoke-Install $r @('-RemoveLoader', "$r\Games\a\bin")
+} finally { $lock.Dispose() }
+Assert-Run '-RemoveLoader, unreadable: said so, kept' 1 'xinput1_4\.dll could not be read \(in use\? no access\?\), so it was not removed\.$' (Test-Path $u)
+$script:code, $script:out = $c1, $o1
+Assert-Run '-Loader, unreadable: said so, kept' 1 'xinput1_4\.dll could not be read \(in use\? no access\?\), so it was not replaced\.$' ((Get-Hash $u) -eq (Get-Hash $ours))
+$script:code, $script:out = $c2, $o2
+Assert-Run '-Loader -Replace, unreadable: said so, kept' 1 'xinput1_4\.dll could not be read \(in use\? no access\?\), so it was not replaced\.$'
+
+# -Loader and -RemoveLoader refuse the options that mean nothing to them, before anything is written
+$r = New-Tree @{ 'Games\gimzzy\bin\larp.exe' = $dummy }
+$g = "$r\Games\gimzzy\bin"
+function Invoke-Raw([string[]]$more) {
+    $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$repo\installer\install.ps1" -LocalAppData "$r\LocalAppData" @more)
+    $script:code = $LASTEXITCODE
+}
+Invoke-Raw @('-Loader', $g, '-LoaderFrom', (Split-Path $ours), '-ModsFolder', "$g\mods")
+Assert-Run '-Loader with -ModsFolder: refused, nothing written' 1 "^-ModsFolder can't be given with -Loader: " `
+    (-not (Test-Path "$g\xinput1_4.dll") -and -not (Test-Path "$g\mods"))
+Invoke-Raw @('-RemoveLoader', $g, '-Mod', "$t\none.zip", '-Depth', '2')
+Assert-Run '-RemoveLoader with -Mod and -Depth: both named' 1 "^-Mod, -Depth can't be given with -RemoveLoader: "
+foreach ($o in 'SearchRoot', 'From', 'DarnerHome', 'LarpModsDir', 'AppData') {
+    Invoke-Raw @('-Loader', $g, '-LoaderFrom', (Split-Path $ours), "-$o", $g)
+    Assert-Run "-Loader with -$o`: refused" 1 "^-$o can't be given with -Loader: " (-not (Test-Path "$g\xinput1_4.dll"))
+}
+Invoke-Raw @('-Loader', $g, '-LoaderFrom', (Split-Path $ours), '-Replace', '-DryRun')
+Assert-Run '-Loader with -Replace, -DryRun and -LoaderFrom: allowed' 0 'would be added$'
+
+# A loader in the release's bin\ (a mistake in packing) is never copied into a mods folder
+Copy-Item -LiteralPath $ours -Destination "$bin\xinput1_4.dll"
+$r = New-Tree
+try { Invoke-Install $r } finally { Remove-Item -LiteralPath "$bin\xinput1_4.dll" }
+Assert-Run 'xinput1_4.dll in bin\: not copied into mods' 0 '^  ViceHook\.dll +added$' (-not (Test-Path "$r\$mods\xinput1_4.dll"))
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
