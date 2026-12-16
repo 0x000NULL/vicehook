@@ -340,6 +340,9 @@ F13=Go to Home           ; a saved position named Home
 [teleports]              ; since 0.8.0: N=x y z heading name, in order; no limit
 1=-2349.900 -5538.300 6.950 1.571 Home   ; heading in radians, as the game gives it
 2=-2950.000 -6374.394 3.631 0.000 Lab Fees parking
+[profile: Driving]       ; since 0.12.0: a profile, with [menu]'s keys
+god=0
+vehGod=1
 ```
 
 The `;` notes in that example are only there for reading. In the real file a comment has to be a whole line starting
@@ -349,6 +352,19 @@ A `ViceMenu.ini` from 0.6 works without changes. Its keys stay the way they were
 defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works too. Its three `[positions]` slots
 `p1`..`p3` become the saved positions "Position 1".."Position 3". Its hotkeys on "Go to position N" and "Save
 position N" move to those positions and to "Save this position now".
+
+## Profiles
+
+Misc → Profiles keeps named sets of every setting: each toggle and choice that ViceMenu.ini keeps, the accent and
+the layout too. Up to 8.
+
+1. Set things up the way you want them.
+2. Select "Save these settings as a profile" and type a name, such as Driving.
+3. Later, select "Use Driving". Every setting changes at once, as if you'd set each one in the menu.
+
+"Save these settings to Driving" updates it. "Turn everything off" turns off every saved toggle. Choices keep their
+values. "Reset every setting" puts every saved setting back to how a first start has it. "Use Driving" can have a
+hotkey like any other option.
 
 ## Language
 

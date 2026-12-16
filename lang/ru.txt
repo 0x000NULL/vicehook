@@ -517,3 +517,22 @@ Works	Работает
 anywhere	везде
 in a vehicle	в машине
 on foot	пешком
+8 profiles at most: delete one first	Не больше 8 профилей: сначала удали один
+Delete %s	Удалить %s
+Every setting back to its default	Все настройки по умолчанию
+Everything off	Всё выключено
+Name this profile	Назови этот профиль
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	Именованные наборы всех настроек. Сохрани один и сразу переключись на него или выключи всё.
+No profile %s	Нет профиля %s
+No profiles yet	Профилей пока нет
+Profile %s deleted	Профиль %s удалён
+Profile %s in use	Профиль %s используется
+Profile %s saved	Профиль %s сохранён
+Profiles	Профили
+Puts every saved setting back as it was at the first start, colours and layout too.	Возвращает все сохранённые настройки к виду при первом запуске, включая цвета и вид.
+Reset every setting	Сбросить все настройки
+Save these settings as a profile (type a name)	Сохранить эти настройки как профиль (введи имя)
+Save these settings to %s	Сохранить эти настройки в %s
+Turn everything off	Выключить всё
+Turns off every saved toggle at once. Choices keep their values.	Сразу выключает все сохранённые переключатели. Выбранные значения остаются.
+Use %s	Использовать %s

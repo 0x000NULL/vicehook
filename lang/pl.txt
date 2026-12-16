@@ -517,3 +517,22 @@ Works	Działa
 anywhere	wszędzie
 in a vehicle	w pojeździe
 on foot	pieszo
+8 profiles at most: delete one first	Maksymalnie 8 profili: najpierw usuń jeden
+Delete %s	Usuń %s
+Every setting back to its default	Wszystkie ustawienia na domyślne
+Everything off	Wszystko wyłączone
+Name this profile	Nazwij ten profil
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	Nazwane zestawy wszystkich ustawień. Zapisz jeden i od razu na niego przełącz albo wyłącz wszystko.
+No profile %s	Brak profilu %s
+No profiles yet	Brak profili
+Profile %s deleted	Usunięto profil %s
+Profile %s in use	Profil %s w użyciu
+Profile %s saved	Zapisano profil %s
+Profiles	Profile
+Puts every saved setting back as it was at the first start, colours and layout too.	Przywraca wszystkie zapisane ustawienia do stanu z pierwszego uruchomienia, w tym kolory i układ.
+Reset every setting	Zresetuj wszystkie ustawienia
+Save these settings as a profile (type a name)	Zapisz te ustawienia jako profil (wpisz nazwę)
+Save these settings to %s	Zapisz te ustawienia w %s
+Turn everything off	Wyłącz wszystko
+Turns off every saved toggle at once. Choices keep their values.	Wyłącza naraz wszystkie zapisane przełączniki. Wybory zachowują wartości.
+Use %s	Użyj %s

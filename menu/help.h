@@ -5,6 +5,9 @@
 #include <utility>
 
 inline const std::pair<const char*, const char*> kHelp[] = {
+    {"Profiles", "Named sets of every setting. Save one, then switch to it at once, or turn everything off."},
+    {"Turn everything off", "Turns off every saved toggle at once. Choices keep their values."},
+    {"Reset every setting", "Puts every saved setting back as it was at the first start, colours and layout too."},
     {"Back to my own character", "Puts you back in your own character. Get out of any vehicle first."},
     {"Save this vehicle (with the looks set here)", "Saves the vehicle you're in with the looks you set here. The garage holds 10."},
     {"Flow status", "Shows the story flow's status in notifications. The full text goes to ViceHook.log."},
@@ -156,6 +159,7 @@ inline const std::pair<const char*, const char*> kHelp[] = {
 
 constexpr int kMarkNew = 1, kMarkExperimental = 2;
 inline const std::pair<const char*, int> kMarks[] = {
+    {"Profiles", kMarkNew},
     {"Favourites", kMarkNew},
     {"Search", kMarkNew},
     {"Language", kMarkNew},

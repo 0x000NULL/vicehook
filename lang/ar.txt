@@ -517,3 +517,22 @@ Works	يعمل
 anywhere	في أي مكان
 in a vehicle	في مركبة
 on foot	سيرًا
+8 profiles at most: delete one first	حدّ أقصى 8 ملفات شخصية: احذف واحدًا أولًا
+Delete %s	حذف %s
+Every setting back to its default	كل الإعدادات إلى الافتراضي
+Everything off	إيقاف كل شيء
+Name this profile	سمِّ هذا الملف الشخصي
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	مجموعات مسمّاة من كل الإعدادات. احفظ واحدة ثم بدّل إليها فورًا، أو أوقف كل شيء.
+No profile %s	لا يوجد ملف شخصي %s
+No profiles yet	لا توجد ملفات شخصية بعد
+Profile %s deleted	حُذف الملف الشخصي %s
+Profile %s in use	الملف الشخصي %s قيد الاستخدام
+Profile %s saved	حُفظ الملف الشخصي %s
+Profiles	الملفات الشخصية
+Puts every saved setting back as it was at the first start, colours and layout too.	يعيد كل الإعدادات المحفوظة كما كانت عند أول تشغيل، بما في ذلك الألوان والتخطيط.
+Reset every setting	إعادة ضبط كل الإعدادات
+Save these settings as a profile (type a name)	احفظ هذه الإعدادات كملف شخصي (اكتب اسمًا)
+Save these settings to %s	احفظ هذه الإعدادات في %s
+Turn everything off	إيقاف كل شيء
+Turns off every saved toggle at once. Choices keep their values.	يوقف كل المفاتيح المحفوظة دفعة واحدة. الخيارات تبقى بقيمها.
+Use %s	استخدام %s

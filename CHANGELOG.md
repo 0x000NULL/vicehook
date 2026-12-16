@@ -17,6 +17,8 @@
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **ViceMenu: profiles.** Misc → Profiles saves every setting under a name and switches to it at once. Also "Turn
+  everything off" and "Reset every setting".
 - **ViceMenu: key bindings.** Any option can have a hotkey now, choices and pages too. Hold Ctrl, Shift or Alt for a
   key combination, or two pad buttons for a pad combo. Keys → Hotkeys sets where each one works: anywhere, on foot or
   in a vehicle. Old `[hotkeys]` lines read as before.

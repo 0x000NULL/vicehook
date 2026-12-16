@@ -517,3 +517,22 @@ Works	작동 위치
 anywhere	어디서나
 in a vehicle	차량 안
 on foot	도보
+8 profiles at most: delete one first	프로필은 최대 8개입니다. 먼저 하나를 삭제하세요
+Delete %s	%s 삭제
+Every setting back to its default	모든 설정을 기본값으로
+Everything off	모두 끄기
+Name this profile	이 프로필 이름 정하기
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	모든 설정을 묶은 이름 있는 세트입니다. 저장해서 바로 전환하거나 모두 끌 수 있습니다.
+No profile %s	프로필 %s 없음
+No profiles yet	아직 프로필이 없습니다
+Profile %s deleted	프로필 %s을(를) 삭제했습니다
+Profile %s in use	프로필 %s 사용 중
+Profile %s saved	프로필 %s을(를) 저장했습니다
+Profiles	프로필
+Puts every saved setting back as it was at the first start, colours and layout too.	저장된 모든 설정을 처음 시작했을 때로 되돌립니다. 색과 레이아웃도 포함됩니다.
+Reset every setting	모든 설정 초기화
+Save these settings as a profile (type a name)	이 설정을 프로필로 저장 (이름 입력)
+Save these settings to %s	이 설정을 %s에 저장
+Turn everything off	모두 끄기
+Turns off every saved toggle at once. Choices keep their values.	저장된 토글을 한 번에 모두 끕니다. 선택 항목은 값이 그대로입니다.
+Use %s	%s 사용

@@ -517,3 +517,22 @@ Works	生效范围
 anywhere	任何时候
 in a vehicle	在载具中
 on foot	步行时
+8 profiles at most: delete one first	最多 8 个配置：请先删除一个
+Delete %s	删除 %s
+Every setting back to its default	所有设置恢复默认
+Everything off	全部关闭
+Name this profile	为此配置命名
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	所有设置的命名组合。可保存一个并立即切换，也可全部关闭。
+No profile %s	没有配置 %s
+No profiles yet	还没有配置
+Profile %s deleted	已删除配置 %s
+Profile %s in use	正在使用配置 %s
+Profile %s saved	已保存配置 %s
+Profiles	配置
+Puts every saved setting back as it was at the first start, colours and layout too.	将所有已保存的设置恢复为首次启动时的状态，颜色和布局也一样。
+Reset every setting	重置所有设置
+Save these settings as a profile (type a name)	将这些设置保存为配置（输入名称）
+Save these settings to %s	将这些设置保存到 %s
+Turn everything off	全部关闭
+Turns off every saved toggle at once. Choices keep their values.	一次关闭所有已保存的开关。选项保持原值。
+Use %s	使用 %s

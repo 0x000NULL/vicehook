@@ -4,6 +4,7 @@
 
 #include "../menu/settings.h"
 #include "../menu/places.h"
+#include "../menu/profiles.h"
 #include "../menu/weaponlist.h"
 
 static int g_fail;
@@ -196,6 +197,28 @@ int main() {
                   "on screen: Ctrl+F5, LB+A");
             k.resetKeys();
             check(k.hotkeyFor("Repair and clean") && k.hotkeyFor("Heal"), "putting the menu keys back keeps chords");
+        }
+
+        // M8: profiles, [profile: Name] sections with [menu]'s keys.
+        {
+            int pbad = 0;
+            auto ps = readProfiles(Ini::parse("[menu]\ngod=1\n[profile: Driving]\nvehGod=1\ngod=0\n[profile: Driving]\nseatbelt=1\n"
+                                              "[profile:  ]\ngod=1\n[profile: Walk]\nsuperJump=1\n"), &pbad);
+            check(pbad == 1 && ps.size() == 2 && ps[0].name == "Driving" && ps[0].values.size() == 3 && ps[0].values["god"] == "0" &&
+                      ps[1].name == "Walk",
+                  "profiles read: a section split in two joins, one with no name skipped");
+            check(nextProfileName(ps) == "Profile 1" && keepProfile(ps, "Profile 1", {{"god", "1"}}) &&
+                      nextProfileName(ps) == "Profile 2" && keepProfile(ps, "Walk", {{"fastRun", "1"}}) && ps.size() == 3 &&
+                      ps[1].values.size() == 1 && ps[1].values["fastRun"] == "1",
+                  "profiles: a new name adds one, a taken name replaces its settings");
+            for (int i = 0; ps.size() < kMaxProfiles; i++) keepProfile(ps, "P" + std::to_string(i), {{"god", "1"}});
+            check(!keepProfile(ps, "One too many", {}) && keepProfile(ps, "Walk", {{"god", "0"}}), "profiles: at most 8; one kept can still change");
+            Ini pw;
+            writeProfiles(pw, ps);
+            pbad = 0;
+            auto again = readProfiles(Ini::parse(pw.text()), &pbad);
+            check(pbad == 0 && again.size() == ps.size() && again[0].values == ps[0].values && again[2].name == "Profile 1",
+                  "profiles written and read back");
         }
 
         // NumLock hint: only when NumLock is off and a numpad key is a menu key.

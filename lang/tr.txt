@@ -517,3 +517,22 @@ Works	Çalıştığı yer
 anywhere	her yerde
 in a vehicle	araçta
 on foot	yayayken
+8 profiles at most: delete one first	En fazla 8 profil: önce birini sil
+Delete %s	%s sil
+Every setting back to its default	Tüm ayarlar varsayılana
+Everything off	Hepsi kapalı
+Name this profile	Bu profile ad ver
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	Tüm ayarların adlı kümeleri. Birini kaydet ve hemen ona geç, ya da hepsini kapat.
+No profile %s	%s profili yok
+No profiles yet	Henüz profil yok
+Profile %s deleted	%s profili silindi
+Profile %s in use	%s profili kullanımda
+Profile %s saved	%s profili kaydedildi
+Profiles	Profiller
+Puts every saved setting back as it was at the first start, colours and layout too.	Kayıtlı tüm ayarları ilk açılıştaki hâline döndürür, renkler ve düzen de dahil.
+Reset every setting	Tüm ayarları sıfırla
+Save these settings as a profile (type a name)	Bu ayarları profil olarak kaydet (ad yaz)
+Save these settings to %s	Bu ayarları %s profiline kaydet
+Turn everything off	Hepsini kapat
+Turns off every saved toggle at once. Choices keep their values.	Kayıtlı tüm anahtarları tek seferde kapatır. Seçimler değerini korur.
+Use %s	%s kullan

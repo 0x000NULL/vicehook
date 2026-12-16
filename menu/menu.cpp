@@ -32,6 +32,7 @@
 #include "luahost.h"
 #include "perflist.h"
 #include "places.h"
+#include "profiles.h"
 #include "settings.h"
 #include "preview.h"
 #include "spawnlist.h"
@@ -1234,7 +1235,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1299,7 +1300,9 @@ void goToPlace(size_t i) {
 }
 
 // A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET, NAME_LUA };
+enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE };
+std::vector<vm::Profile> g_profiles;  // Misc > Profiles
+std::map<std::string, std::string> fieldValues();  // below, with ViceMenu.ini
 int g_nameFor;
 std::string g_name;
 std::string g_nameTitle;  // NAME_LUA: the title a mod gave (vh.ask_text)
@@ -1440,7 +1443,12 @@ void commitName() {
         return g_lua.answer(n);
     }
     if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
-    else if (!saveSet(n)) return;  // stays on the page to fix the name
+    else if (g_nameFor == NAME_PROFILE) {
+        const std::string name = n.empty() ? vm::nextProfileName(g_profiles) : n;
+        if (!vm::keepProfile(g_profiles, name, fieldValues())) return notify("8 profiles at most: delete one first");
+        notifyf("Profile %s saved", name.c_str());
+        g_dirtyPages = true;
+    } else if (!saveSet(n)) return;  // stays on the page to fix the name
     if (g_stack.back() == NAME_P) g_stack.pop_back();
 }
 
@@ -1804,7 +1812,10 @@ void buildPlaces() {
 
 void buildName() {
     Page& p = g_pages[NAME_P];
-    p.title = g_nameFor == NAME_LUA ? g_nameTitle : g_nameFor == NAME_SET ? tr("Name the prop set") : tr("Name this position");
+    p.title = g_nameFor == NAME_LUA       ? g_nameTitle
+              : g_nameFor == NAME_SET     ? tr("Name the prop set")
+              : g_nameFor == NAME_PROFILE ? tr("Name this profile")
+                                          : tr("Name this position");
     p.items.clear();
     p.items.push_back(info(trf("Name: %s_", g_name.c_str())));
     p.items.push_back(named(action("Save", [] { commitName(); }), ""));
@@ -1885,7 +1896,35 @@ void buildSets() {
     if (p.items.empty()) p.items.push_back(info("No sets yet: save one from the prop editor"));
 }
 
+void useProfile(const std::string& name);
+void settingsOff();
+void settingsReset();
+void buildProfiles() {
+    Page& p = g_pages[PROFILES_P];
+    p.title = tr("Profiles");
+    p.items.clear();
+    p.items.push_back(named(action("Save these settings as a profile (type a name)", [] { startNaming(NAME_PROFILE, ""); }), ""));
+    for (const vm::Profile& pr : g_profiles) {
+        const std::string name = pr.name;
+        p.items.push_back(named(action(trf("Use %s", name.c_str()), [name] { useProfile(name); }), "Use profile " + name));
+        p.items.push_back(named(action(trf("Save these settings to %s", name.c_str()), [name] {
+            vm::keepProfile(g_profiles, name, fieldValues());
+            notifyf("Profile %s saved", name.c_str());
+        }), ""));
+        p.items.push_back(named(action(trf("Delete %s", name.c_str()), [name] {
+            g_profiles.erase(std::remove_if(g_profiles.begin(), g_profiles.end(), [&](const vm::Profile& q) { return q.name == name; }),
+                             g_profiles.end());
+            notifyf("Profile %s deleted", name.c_str());
+            g_dirtyPages = true;
+        }), ""));
+    }
+    if (g_profiles.empty()) p.items.push_back(info("No profiles yet"));
+    p.items.push_back(action("Turn everything off", [] { settingsOff(); notify("Everything off"); }));
+    p.items.push_back(action("Reset every setting", [] { settingsReset(); notify("Every setting back to its default"); }));
+}
+
 void buildDynamic() {
+    buildProfiles();
     buildPlaces();
     buildName();
     buildProps();
@@ -2307,6 +2346,7 @@ void build() {
             for (auto& l : g_langs) o.push_back(l.machine ? l.name + " " + tr("(machine-made)") : l.name);
             return o;
         }(), [](int) { g_rebuildAll = true; }),
+        link("Profiles", PROFILES_P),
         toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
             g_updateAnswer = on;
             if (on) startUpdateCheck();
@@ -2476,6 +2516,7 @@ std::string settingsText() {
     ini.set("spawn", "favourites", joinKeys(g_favs));
     if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
     ini.set("spawn", "recent", joinKeys(g_recent));
+    vm::writeProfiles(ini, g_profiles);
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
         for (int l : g_garage[i].look) v += " " + std::to_string(l);
@@ -2536,6 +2577,7 @@ void applySettings(const std::string& text) {
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
     g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
+    g_profiles = vm::readProfiles(ini, &bad);
     std::vector<GarageCar> garage;  // the file's whole list replaces the one in memory
     for (size_t i = 1; i <= kMaxGarage; i++) {
         const std::string* v = ini.get("garage", "car" + std::to_string(i));
@@ -2586,6 +2628,60 @@ void saveSettings(bool now) {
     g_saveFailed = true;
 }
 
+// Runs CHANGE, then acts on every toggle and choice it changed as if it had been set in the menu (onToggle, onChoice):
+// the file read again, or a profile used.
+void actOnChanges(const std::function<void()>& change) {
+    std::vector<std::pair<const Item*, int>> before;
+    for (const Page& p : g_pages)
+        for (const Item& it : p.items) {
+            if (it.flag && it.onToggle) before.emplace_back(&it, *it.flag ? 1 : 0);
+            else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
+        }
+    change();
+    for (auto& [it, was] : before) {
+        if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
+        else if (it->value && *it->value != was) it->onChoice(*it->value);
+    }
+    g_dirtyPages = true;
+}
+
+// Every saved setting as [menu] writes it, and back (a key not in VALUES keeps its value), acted on at once.
+std::map<std::string, std::string> fieldValues() {
+    std::map<std::string, std::string> v;
+    for (auto& f : savedFields()) v[f.key] = f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i);
+    return v;
+}
+void setFields(const std::map<std::string, std::string>& values) {
+    actOnChanges([&] {
+        for (auto& f : savedFields()) {
+            auto it = values.find(f.key);
+            if (it == values.end()) continue;
+            if (f.b) *f.b = vm::boolOr(&it->second, *f.b);
+            else *f.i = vm::choiceOr(&it->second, f.n, *f.i);
+        }
+    });
+}
+void useProfile(const std::string& name) {
+    for (const vm::Profile& p : g_profiles)
+        if (p.name == name) return setFields(p.values), notifyf("Profile %s in use", name.c_str());
+    notifyf("No profile %s", name.c_str());
+}
+void settingsOff() {  // every saved toggle off; choices stay
+    actOnChanges([] {
+        for (auto& f : savedFields())
+            if (f.b) *f.b = false;
+    });
+}
+void settingsReset() {  // every saved setting as a first start has it
+    const auto keep = S;
+    const int rain = g_rain, wind = g_wind;
+    S = decltype(S){};
+    g_rain = g_wind = 0;
+    const auto defaults = fieldValues();
+    S = keep, g_rain = rain, g_wind = wind;
+    setFields(defaults);
+}
+
 // ViceMenu.ini changed by something else while the game runs (a mod manager, or by hand): read it again and act on
 // what changed, as if it had been set in the menu. Looked at twice a second; a file ViceMenu wrote itself is skipped.
 ULONGLONG g_nextWatch;
@@ -2604,21 +2700,10 @@ void watchSettings() {
         return;
     }
     if (!vm::FileWatch::changed(text, g_lastSaved)) return;
-    // What every toggle and choice holds now, to act on the ones the file changes.
-    std::vector<std::pair<const Item*, int>> before;
-    for (const Page& p : g_pages)
-        for (const Item& it : p.items) {
-            if (it.flag && it.onToggle) before.emplace_back(&it, *it.flag ? 1 : 0);
-            else if (it.value && it.onChoice) before.emplace_back(&it, *it.value);
-        }
     const int lang = g_langChoice;
     // shortcut: an outside write wins over a menu change made in the 2 s before it that isn't saved yet; a key-by-key
     // merge with g_lastSaved would keep both.
-    applySettings(text);
-    for (auto& [it, was] : before) {
-        if (it->flag && (*it->flag ? 1 : 0) != was) it->onToggle(*it->flag);
-        else if (it->value && *it->value != was) it->onChoice(*it->value);
-    }
+    actOnChanges([&] { applySettings(text); });
     if (g_langChoice != lang) g_rebuildAll = true;
     g_dirtyPages = true;
     logLine("ViceMenu: ViceMenu.ini changed on disk, read again");
@@ -4255,6 +4340,35 @@ void selftest() {
         pickLanguage();
         snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
         check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
+    }
+    {   // Every page's rows to ViceMenu-items.txt (page, title, id, kind, label): the list M9's split must keep
+        if (FILE* f = _wfopen(besideMe(L"ViceMenu-items.txt").c_str(), L"wb")) {
+            for (size_t pi = 0; pi < g_pages.size(); pi++)
+                for (const Item& it : g_pages[pi].items) {
+                    const char* kind = it.model ? "model" : it.page >= 0 ? "page" : it.flag ? "toggle" : it.value ? "choice"
+                                     : it.onStep ? "stepper" : it.action ? "action" : "info";
+                    fprintf(f, "%zu\t%s\t%s\t%s\t%s\n", pi, g_pages[pi].title.c_str(), it.id.c_str(), kind, it.label.c_str());
+                }
+            fclose(f);
+        }
+    }
+    {   // M8: a profile saved, everything off, the profile used again, every setting reset; all acted on at once
+        const auto was = fieldValues();
+        const auto profilesWere = g_profiles;
+        S.god = S.superJump = true;
+        S.runRate = 0;
+        vm::keepProfile(g_profiles, "selftest", fieldValues());
+        settingsOff();
+        const bool off = !S.god && !S.superJump && S.runRate == 0;
+        useProfile("selftest");
+        const bool used = S.god && S.superJump && S.runRate == 0;
+        settingsReset();
+        const bool reset = !S.god && !S.superJump && S.runRate == 2 && S.enterSpawned;
+        const bool kept = settingsText().find("[profile: selftest]") != std::string::npos;
+        g_profiles = profilesWere;
+        setFields(was);
+        snprintf(d, sizeof(d), "everything off %d, the profile back %d, reset %d, in ViceMenu.ini %d", off, used, reset, kept);
+        check("profiles: switching a profile applies it at once; everything off; reset", off && used && reset && kept, d);
     }
     {   // M6: every help text in help.h reaches a row of a built page (by the row's English name)
         std::set<std::string> ids;

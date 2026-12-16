@@ -517,3 +517,22 @@ Works	適用範圍
 anywhere	任何時候
 in a vehicle	在載具中
 on foot	步行時
+8 profiles at most: delete one first	最多 8 個設定檔：請先刪除一個
+Delete %s	刪除 %s
+Every setting back to its default	所有設定恢復預設
+Everything off	全部關閉
+Name this profile	為此設定檔命名
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	所有設定的命名組合。可儲存一個並立即切換，也可全部關閉。
+No profile %s	沒有設定檔 %s
+No profiles yet	還沒有設定檔
+Profile %s deleted	已刪除設定檔 %s
+Profile %s in use	正在使用設定檔 %s
+Profile %s saved	已儲存設定檔 %s
+Profiles	設定檔
+Puts every saved setting back as it was at the first start, colours and layout too.	將所有已儲存的設定恢復為首次啟動時的狀態，顏色和版面也一樣。
+Reset every setting	重設所有設定
+Save these settings as a profile (type a name)	將這些設定儲存為設定檔（輸入名稱）
+Save these settings to %s	將這些設定儲存到 %s
+Turn everything off	全部關閉
+Turns off every saved toggle at once. Choices keep their values.	一次關閉所有已儲存的開關。選項保持原值。
+Use %s	使用 %s

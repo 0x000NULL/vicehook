@@ -517,3 +517,22 @@ Works	有効な場面
 anywhere	どこでも
 in a vehicle	車両内
 on foot	徒歩
+8 profiles at most: delete one first	プロフィールは最大8個です。先にどれか削除してください
+Delete %s	%s を削除
+Every setting back to its default	すべての設定を初期値に戻す
+Everything off	すべてオフ
+Name this profile	このプロフィールに名前を付ける
+Named sets of every setting. Save one, then switch to it at once, or turn everything off.	すべての設定をまとめた名前付きセット。保存してすぐ切り替えるか、すべてオフにできます。
+No profile %s	プロフィール %s はありません
+No profiles yet	プロフィールはまだありません
+Profile %s deleted	プロフィール %s を削除しました
+Profile %s in use	プロフィール %s を使用中
+Profile %s saved	プロフィール %s を保存しました
+Profiles	プロフィール
+Puts every saved setting back as it was at the first start, colours and layout too.	保存済みの設定を最初の起動時の状態に戻します。色とレイアウトも戻ります。
+Reset every setting	すべての設定をリセット
+Save these settings as a profile (type a name)	この設定をプロフィールとして保存（名前を入力）
+Save these settings to %s	この設定を %s に保存
+Turn everything off	すべてオフにする
+Turns off every saved toggle at once. Choices keep their values.	保存済みのトグルをまとめてオフにします。選択項目の値はそのままです。
+Use %s	%s を使う
