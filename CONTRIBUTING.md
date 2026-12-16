@@ -67,6 +67,9 @@ name or hash. The CMake target `nativedb_page` runs it, so building needs Python
 
 ## Pull requests
 
+I use an AI coding agent for a lot of this project. Pull requests made with one are fine. Say
+so in the PR, and test it in the game first.
+
 - One topic per pull request. A layer's support, an input change and an overlay change are three pull requests,
   even if you wrote them together. That way each one can be reviewed and reverted on its own.
 - A new layer gets a row in the "Other layers" table in [docs/INSTALL.md](docs/INSTALL.md#other-layers), with its

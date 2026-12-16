@@ -277,6 +277,11 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
 - YorangSama: the first zh-CN translation (#2), continued in vicehook-zh.
 - sdelectron: the waypoint crash report under larp (#9).
 
+## How it's built
+
+Most of this code is written by an AI coding agent. I set the goals and the rules, write some
+of the code myself and review the rest. I test releases in the game before they ship.
+
 ## Licence
 
 MIT for ViceHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
