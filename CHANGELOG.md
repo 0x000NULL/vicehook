@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.11.0 (2026-12-16)
+
+- **For plugins: nine drawing and script calls** that VISE's copy of the ViceHook interface and Leonida Undead's build
+  already had, with the same names and arguments: `drawTextFont` (six fonts), `drawPoly`, `drawLine`, `beginMask` and
+  `endMask` (an opacity grid over what is drawn between them), `drawImageAdd` (an additive glow), `preloadTextures`,
+  `releaseTexture` and `scriptRegisterAdditionalThread`. A plugin built for those builds now runs on official
+  ViceHook. Each refuses a NaN, an infinity or a number past 1e6. ViceMenu's self-test has a `draw` part for them.
+- **The optional loader** (`xinput1_4.dll`, a zip of its own on the release page) loads ViceHook under a layer with
+  no mods loader of its own. Today that is GIMZZY's larp build. It passes XInput on to the system's DLL. ACDevkit
+  wrote it for Kerosene. `install.bat -Loader <folder>` places it after a backup of anything there, and
+  `-RemoveLoader <folder>` takes it out again. See [loader/LOADER.md](loader/LOADER.md).
+- **Releases are built by GitHub Actions from the tag** and every file is attested. `gh attestation verify <file> -R
+  0x000NULL/vicehook` shows a file came from this repo's release workflow. Both READMEs say how to check a download.
+- `scriptRegister` ignores a null main function instead of starting a script that crashes.
+- MinHook is fetched by commit, not by its tag, which can be moved.
+- Software drawing (Wine): a line is at least one pixel wide.
+
 ## 0.10.1 (2026-12-15)
 
 - **Fix: under Wine's X11 driver the menu was hidden behind a borderless-fullscreen game.** There the overlay window

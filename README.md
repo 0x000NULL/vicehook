@@ -260,7 +260,7 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
   `getHookKey`, `setHookKey`, `requestPluginReload`, `setPerfLog` and the `ViceHook.ini` format, ported from
   Kerosene's ViceHook build for 0.9.1; the overlay work from the same build (no owner window, the game in plain view,
   per-monitor DPI, out of scalers' capture, partial repaints), the XInput retry spread and the version info (#51 to
-  #54, 0.10.0).
+  #54, 0.10.0); the optional `xinput1_4.dll` loader (0.11.0).
 - XandarNull: the overlay above a borderless-fullscreen game under Wine's X11 driver (#60, 0.10.1).
 - DeVerino-DVR: found why the game greyed out as "not responding" under the menu (Kerosene issue #47).
 - NicolaiVdS: `getFlowState`, `setFlowRunning`, `getFlowActiveNodes`, `keyToText`, `unloadHandlerRegister`,
