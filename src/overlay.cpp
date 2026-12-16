@@ -1,6 +1,5 @@
-// The 2D overlay plugins draw with (drawRect / drawText / drawImage, and since 0.11.0 the calls of VISE's and Leonida
-// Undead's ViceHook: drawTextFont, drawPoly, drawLine, beginMask / endMask, drawImageAdd) and the notifications
-// (showNotification).
+// The 2D overlay plugins draw with (drawRect / drawText / drawImage, and since 0.11.0 drawTextFont, drawPoly, drawLine,
+// beginMask / endMask, drawImageAdd) and the notifications (showNotification).
 //
 // GTA VI's scripts have no drawing natives (its UI is data-bound), so ViceHook
 // draws on its own: a click-through, layered, topmost window over the game
@@ -403,7 +402,7 @@ void tendTextures(Soft* soft) {
     evictTextures();
 }
 
-// drawTextFont's fonts, as VISE and Leonida Undead number them; 0 is drawText's. Any other number draws as 0. The GDI
+// drawTextFont's fonts; 0 is drawText's. Any other number draws as 0. The GDI
 // names are for the software path, which has no stretch: the condensed Bahnschrifts by their GDI family names (a name
 // a system lacks, as Wine may, falls back to its default font).
 struct FontFace {
@@ -614,7 +613,7 @@ void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic
     }
     if (it.kind == POLY_) {
         if (it.pts.size() < 6) return;
-        // Filled even-odd (Direct2D's ALTERNATE), as in VISE and Leonida Undead.
+        // Filled even-odd (Direct2D's ALTERNATE).
         ID2D1Factory* f = nullptr;
         ID2D1PathGeometry* path = nullptr;
         ID2D1GeometrySink* sink = nullptr;
@@ -763,7 +762,7 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         } else if (it.kind == ADD_) {
             // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
             // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
-            // inside a mask, as in VISE and Leonida Undead (and a layer can't stay open over EndDraw). A run of them
+            // inside a mask (a layer can't stay open over EndDraw). A run of them
             // (items outside the area between them don't count) is added under one EndDraw and BeginDraw: each copies
             // the whole area between the DIB and the target.
             if (!bits || open) continue;

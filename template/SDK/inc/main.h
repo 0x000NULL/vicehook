@@ -110,8 +110,7 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
 // A message in the corner of the screen for a few seconds; up to five stack.
 // Any thread.
 VH_API void showNotification(const char* utf8);
-// The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones), with the names and arguments of VISE's
-// ViceHook interface and Leonida Undead's ViceHook build. The drawing calls are script thread only (a script fiber or a
+// The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones). The drawing calls are script thread only (a script fiber or a
 // keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN, an infinity or a
 // number past 1e6 either way in any coordinate or size draws nothing.
 // drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift

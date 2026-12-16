@@ -315,7 +315,7 @@ std::wstring tempFile(const wchar_t* name) {
     return std::wstring(tmp) + name;
 }
 
-// The 0.11.0 drawing calls on a 64 x 32 picture, as VISE's tests check them, through both paint paths: Direct2D on a
+// The 0.11.0 drawing calls on a 64 x 32 picture, through both paint paths: Direct2D on a
 // DC target and DIB (as the overlay window), and the software path (Wine). Text is compared on Direct2D only: the
 // software path's fonts are GDI's.
 int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic) {

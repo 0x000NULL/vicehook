@@ -3375,7 +3375,7 @@ void selftestMarker() {
           !mapMarkerRemove(north), d);
 }
 
-// The drawing calls of 0.11.0 (VISE's and Leonida Undead's names), each drawn for 2 s for a tester's eyes. PASS when a
+// The drawing calls of 0.11.0, each drawn for 2 s for a tester's eyes. PASS when a
 // call returned without a fault: what they draw is checked offline (tests/overlaytest.cpp, on both paint paths).
 bool drawsCleanly(void (*fn)()) {
     __try {
