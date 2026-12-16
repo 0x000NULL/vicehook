@@ -91,6 +91,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\reloadtest.exe build\Release\testplugin.asi
         Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
         Run build\Release\dirtytest.exe
+        Run build\Release\crashtest.exe build\Release\testplugin.asi
         Run build\Release\oldhost.exe
         Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1

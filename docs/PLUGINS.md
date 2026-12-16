@@ -106,6 +106,11 @@ ViceHook.log. The third fault since the plugin loaded switches it off: its scrip
 subscriptions, menu pages and hooks go. ViceHook.log and a notification name it, and `getPluginInfo` reports
 `VH_PLUGIN_SWITCHED_OFF` for it. The other plugins keep running. Reloading plugins (Insert) tries it again.
 
+When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
+exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the
+last 16 natives plugins called, with which plugin called each. It stays on your PC; ViceHook sends nothing anywhere.
+The layer's own crash handling runs after it.
+
 ## Hot reload
 
 Press Insert, or type `reload` in the console. Every plugin gets unloaded and loaded again. Insert is the default,

@@ -24,6 +24,9 @@
 - **For plugins: hooks and patterns.** `hookInstall` (with the bytes the plugin expects at the target) and
   `hookRemove`, removed for a plugin when it is unloaded and refused while ViceHook stands down; `patternFind` in the
   game's code and `getGameImage`.
+- **A crash report.** When the game dies of a crash nothing caught, `ViceHook-crash.txt` beside ViceHook.dll names
+  the module it happened in (with the offset), the loaded plugins and the last natives plugins called. Written
+  locally, never sent. `crashtest` checks it in CI.
 - **Time per plugin.** ViceHook times each plugin's scripts and handlers. `getPluginTime` gives a plugin's ms per frame,
   the console's `perf` lists them, and one over 5 ms is named once in ViceHook.log.
 - **A plugin that keeps crashing is switched off.** A fault in a plugin's script, keyboard handler, event handler,

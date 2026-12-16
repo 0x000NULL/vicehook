@@ -37,6 +37,8 @@ None of these need the game.
   loader (`xinput1_4.dll`) under a host that imports it. XInput is passed on and the ordinals are the system's.
   `ViceHook.dll` is loaded from `mods` when there is one, and nothing is loaded when there is none. It also checks
   that no `xinput1_4.dll` is in `build\Release`.
+- `build\Release\crashtest.exe build\Release\testplugin.asi` lets a child process die in `testplugin.asi` and
+  checks the crash report it leaves names the plugin, the exception and ViceHook's own lines.
 - `build\Release\oldhost.exe` runs ViceMenu under a stand-in for ViceHook 0.2.0. ViceMenu loads and logs what that
   DLL is missing. It shows its notice in place of the menu and leaves `ViceMenu.ini` alone. Under a DLL that isn't
   ViceHook, ViceMenu refuses to load and nothing crashes. The same goes for no `ViceHook.dll` at all. Last, the

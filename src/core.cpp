@@ -20,6 +20,7 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "crash.h"
 #include "../sdk/inc/main.h"
 
 // The build's identity, from CMakeLists.txt: the commit CMake configured at, and VH_RELEASE when tools/release.ps1
@@ -32,6 +33,10 @@
 #endif
 
 void keyTime(KeyboardHandler h, double ms);  // below: per-plugin time
+std::string crashExtra();
+struct LastNative { uint64_t id; HMODULE module; };
+LastNative g_lastNatives[16];  // the crash report: the last natives plugins called
+std::atomic<unsigned> g_lastNativeAt{0};
 void pluginTimesTick();
 
 namespace {
@@ -1125,6 +1130,7 @@ DWORD WINAPI start(void*) {
         tellRunningCopy();
         return 0;
     }
+    crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     loadHookKeys();
     loadDebug();
     size_t natives = 0;
@@ -1296,6 +1302,10 @@ uint64_t* callNative(bool counted) {
         warnOnce(g_id, "not in this game build");
         return g_ret;
     }
+    if (g_current->module != g_self) {  // for the crash report: the last natives plugins called, and by which
+        const unsigned at = g_lastNativeAt.fetch_add(1) % 16;
+        g_lastNatives[at] = {g_id, g_current->module};
+    }
     int& run = g_faultRun[g_id];
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
@@ -1419,6 +1429,34 @@ void pluginTimesTick() {
                   g_pluginList[p.entry].file.c_str(), p.avgMs);
         }
     }
+}
+
+// The crash report's own lines. It runs as the game dies: no waiting on a lock another thread may hold.
+std::string crashExtra() {
+    std::string s = "ViceHook: " + std::to_string(kHookVersion >> 16) + "." + std::to_string((kHookVersion >> 8) & 0xFF) +
+                    "." + std::to_string(kHookVersion & 0xFF) + "; game build " + std::to_string(g_build) + "\nPlugins loaded:";
+    if (g_pluginListLock.try_lock()) {
+        for (auto& e : g_pluginList)
+            if (e.error == 0 || e.error == VH_PLUGIN_SWITCHED_OFF)
+                s += " " + utf8(e.file) + (e.error ? " (switched off)" : "");
+        g_pluginListLock.unlock();
+    } else {
+        s += " (the list was busy)";
+    }
+    s += "\nThe last natives plugins called, newest last:\n";
+    const unsigned end = g_lastNativeAt.load();
+    for (unsigned i = end > 16 ? end - 16 : 0; i < end; i++) {
+        const LastNative& n = g_lastNatives[i % 16];
+        const NativeInfo* info = nativeInfo(n.id);
+        wchar_t mod[MAX_PATH] = L"?";
+        GetModuleFileNameW(n.module, mod, MAX_PATH);
+        const wchar_t* base = wcsrchr(mod, L'\\') ? wcsrchr(mod, L'\\') + 1 : mod;
+        char line[256];
+        snprintf(line, sizeof(line), "  %016llX %s, from %s\n", static_cast<unsigned long long>(n.id),
+                 info && info->name ? info->name : "", utf8(base).c_str());
+        s += line;
+    }
+    return s;
 }
 
 std::string pluginTimesText() {  // the console's perf

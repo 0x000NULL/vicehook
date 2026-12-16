@@ -66,3 +66,5 @@ extern "C" __declspec(dllexport) void ViceHookOnLoad() {
     }
 }
 extern "C" __declspec(dllexport) int onLoadCalls() { return g_onLoads; }
+// For crashtest: a fault nothing catches.
+extern "C" __declspec(dllexport) void crashNow() { *static_cast<volatile int*>(nullptr) = 1; }

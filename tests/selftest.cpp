@@ -281,7 +281,8 @@ void fakeRemoveBlip(NativeContext* c) { *reinterpret_cast<uint64_t*>(c->args[0])
 // Issue #58: the map-marker exports refuse calls off the script thread, also for an id they gave.
 void markerThreadTests() {
     g_tickThread = GetCurrentThreadId();
-    g_current = reinterpret_cast<Script*>(1);
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;
     g_natives[0x09692FFDAAB262ACull] = reinterpret_cast<void*>(&fakeBlipAdd);     // BLIP_ADD_FOR_COORDS
     g_natives[0xB8555AB50D3C3625ull] = reinterpret_cast<void*>(&fakeRemoveBlip);  // REMOVE_BLIP
     const int id = mapMarkerAdd(Vector3{}, 0);
@@ -303,7 +304,8 @@ void markerThreadTests() {
 // neither count nor are cut off.
 void cutoffTests() {
     g_tickThread = GetCurrentThreadId();
-    g_current = reinterpret_cast<Script*>(1);  // nativeCall only checks that a script is running
+    static Script standIn{nullptr, nullptr};
+    g_current = &standIn;  // a script is running (nativeCall also notes its module for the crash report)
     g_natives[0x2222] = reinterpret_cast<void*>(&flakyNative);
     auto call = [](bool counted) {
         nativeInit(0x2222);
