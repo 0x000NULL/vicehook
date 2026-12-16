@@ -51,6 +51,9 @@ jobs:
       - name: position-recorder tests
         working-directory: examples/position-recorder
         run: ..\..\build\Release\lua.exe test.lua
+      - name: settings window example tests
+        working-directory: examples/settings-window
+        run: ..\..\build\Release\lua.exe test.lua
       - name: hud example tests
         working-directory: examples/hud
         run: ..\..\build\Release\lua.exe test.lua

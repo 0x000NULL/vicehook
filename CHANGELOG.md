@@ -6,6 +6,9 @@
   screen from a mod, as ViceHook's overlay calls do. `vh.texture(name)` loads a picture from the mod's own folder and
   `vh.text_width(text, size)` measures text. [examples/hud](examples/hud) is a small HUD with a picture. The Lua
   template's stand-in game records the drawing in `fake.draws`.
+- **Lua: widgets.** `vh.ui.window` with `label`, `button`, `checkbox`, `slider`, `text_input` and `list`, used with
+  the mouse, the keys or a pad. [examples/settings-window](examples/settings-window) is a settings window with tests
+  for all three. The stand-in game has the same widgets (`tools/vhui.lua`).
 - **Lua: input.** `vh.key_down`, `vh.key_pressed`, `vh.on_key(fn)`, `vh.pad()`, `vh.mouse()` and
   `vh.block_input("keyboard" / "pad" / key)`. In the stand-in game: `fake.key`, `fake.pad_state`, `fake.mouse_state`,
   `fake.blocked`.

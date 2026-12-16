@@ -233,6 +233,43 @@ for Shift, and so on. An unknown name is an error.
 - The game still gets a key a mod reads, unless the mod blocks it.
 - The mouse is not blocked from the game.
 
+## Widgets
+
+Since 0.12.0. `vh.ui` draws a window of widgets with `vh.draw` and reads the mouse, the keys and the pad for it. Call
+`vh.ui.window` from `vh.on_frame`, every frame the window is shown, and the widgets inside its function. Each widget
+takes its value and returns the new one, so a mod keeps the values itself.
+
+```lua
+local s = {hud = true, speed = 1.0, name = "Player", weather = 1}
+vh.on_frame(function()
+  vh.ui.window("Settings", 0.05, 0.15, 0.30, function()
+    s.hud = vh.ui.checkbox("Show the HUD", s.hud)
+    s.speed = vh.ui.slider("Speed", s.speed, 0.5, 2.0, 0.1)
+    s.name = vh.ui.text_input("Name", s.name)
+    s.weather = vh.ui.list("Weather", {"Sunny", "Rain"}, s.weather)
+    if vh.ui.button("Reset") then s.speed = 1.0 end
+  end)
+end)
+```
+
+| Function | What it does |
+|---|---|
+| `vh.ui.window(title, x, y, width, fn) -> open` | A window with its top left at `x`, `y` (0 to 1 of the screen); `fn` draws its widgets. Dragging the title bar moves it. Returns false in the frame the player backs out (Escape, Backspace or B). |
+| `vh.ui.focus(title)` | Which window the keys and the pad steer; nil gives them back to the game. A click on a window gives it them too. The first window shown takes them when no window has them. |
+| `vh.ui.label(text, color)` | A line of text. It can't be highlighted. |
+| `vh.ui.button(text) -> used` | True in the frame it is used. |
+| `vh.ui.checkbox(text, on) -> on` | On and off. |
+| `vh.ui.slider(text, value, min, max, step) -> value` | A number from `min` to `max` in steps of `step` (a twentieth of the range when left out). Left and right move it a step; the mouse drags its bar. |
+| `vh.ui.text_input(text, value) -> value` | Opens ViceMenu's name page (`vh.ask_text`) to type a new value. The new value comes back a frame after the player saves it. |
+| `vh.ui.list(text, options, index) -> index` | `options` as rows under `text`; returns the index of the one picked. |
+
+- Keys: Up and Down move the highlight, Enter uses it, Left and Right move a slider, Escape or Backspace backs out.
+  The pad: the d-pad, A and B. The mouse: a widget under it is highlighted and a click uses it.
+- While a window has the keys, the arrow keys, Enter, Escape, Backspace and the pad's d-pad, A and B don't reach the
+  game. Call `vh.ui.focus(nil)` when you hide it, so they do again.
+- [examples/settings-window](../examples/settings-window) is a whole settings window, with offline tests for all three
+  ways to use it. The Lua template's stand-in game draws the widgets into `fake.draws`.
+
 ## Timers and waiting
 
 Since 0.12.0. Times are in milliseconds of real time (`vh.ticks()`), checked once a frame, so a timer runs in the

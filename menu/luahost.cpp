@@ -1436,6 +1436,8 @@ int vhEmit(lua_State* L) {
 }
 
 // Only text chunks: Lua bytecode can break out of the sandbox.
+#include "vhui.h"
+
 const char* kSandbox = R"(
 local load, select = load, select
 _G.load = function(chunk, name, mode, ...)
@@ -1532,6 +1534,16 @@ void openApi(lua_State* L, Mod& m) {
     lua_pushcfunction(L, vhRequire);
     lua_setglobal(L, "require");
     if (luaL_dostring(L, kSandbox) != LUA_OK) lua_pop(L, 1);  // our own text: it runs
+    // vh.ui (menu/vhui.lua): a function of vh that returns the widgets
+    lua_getglobal(L, "vh");
+    if (luaL_loadbuffer(L, kUi, sizeof(kUi) - 1, "=vhui") == LUA_OK && lua_pcall(L, 0, 1, 0) == LUA_OK) {
+        lua_pushvalue(L, -2);
+        if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_setfield(L, -2, "ui");
+        else lua_pop(L, 1);
+    } else {
+        lua_pop(L, 1);
+    }
+    lua_pop(L, 1);
 }
 
 std::string trim(std::string s) {

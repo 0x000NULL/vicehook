@@ -875,7 +875,7 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

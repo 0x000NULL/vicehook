@@ -111,6 +111,8 @@ if (-not ($Publish -or $Finish)) {
         Same tools/vh.d.lua template-lua/tools/vh.d.lua
         Same tools/vh.d.lua examples/garage/tools/vh.d.lua
         Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
+        Same menu/vhui.lua template-lua/tools/vhui.lua
+        Same menu/vhui.lua examples/garage/tools/vhui.lua
         Same data/LICENSE-nativedb template/SDK/LICENSE-nativedb
         if (-not (Select-String -Path template/NOTICE.md -SimpleMatch -Quiet "ViceHook $Version release")) {
             throw "template/NOTICE.md does not name the ViceHook $Version release: change it with the SDK copy"

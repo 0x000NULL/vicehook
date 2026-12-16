@@ -38,6 +38,7 @@
 ---@field exports table<string, function>
 vh = {}
 vh.draw = {}
+vh.ui = {}
 vh.json = {}
 vh.store = {}
 
@@ -179,6 +180,23 @@ function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+---@param fn fun()
+---@return boolean open false in the frame the player backs out
+function vh.ui.window(title, x, y, width, fn) end
+---@param title string?
+function vh.ui.focus(title) end
+function vh.ui.label(text, color) end
+---@return boolean used
+function vh.ui.button(text) end
+---@return boolean
+function vh.ui.checkbox(text, on) end
+---@return number
+function vh.ui.slider(text, value, min, max, step) end
+---@return string
+function vh.ui.text_input(text, value) end
+---@param options string[]
+---@return integer
+function vh.ui.list(text, options, index) end
 ---@return string
 function vh.json.encode(value) end
 ---@return any, string?

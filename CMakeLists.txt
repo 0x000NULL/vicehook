@@ -54,6 +54,11 @@ math(EXPR VH_VERSION_MAJOR "0x${CMAKE_MATCH_1}" OUTPUT_FORMAT DECIMAL)
 math(EXPR VH_VERSION_MINOR "0x${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
 math(EXPR VH_VERSION_PATCH "0x${CMAKE_MATCH_3}" OUTPUT_FORMAT DECIMAL)
 configure_file(src/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_version.h @ONLY)
+# menu/vhui.lua (vh.ui, the Lua widgets) as bytes for menu/luahost.cpp, made again when the file changes
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS menu/vhui.lua)
+file(READ menu/vhui.lua VHUI_HEX HEX)
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," VHUI_HEX "${VHUI_HEX}")
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vhui.h "// Made by CMakeLists.txt from menu/vhui.lua. Do not edit.\nstatic const char kUi[] = {${VHUI_HEX}0};\n")
 
 # Compile the read-only UI texture decoder once for the overlay and its tests.
 add_library(gamepictures STATIC src/ttpf.cpp)
@@ -155,6 +160,7 @@ target_compile_options(settingstest PRIVATE /W4)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp menu/luahost.cpp)
+target_include_directories(overlaytest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(overlaytest PRIVATE lua54 gamepictures)
 target_compile_options(overlaytest PRIVATE /EHa)
 
@@ -169,6 +175,7 @@ target_compile_options(picturetest PRIVATE /EHa /utf-8)
 # Lua mods without the game (menu/luahost.cpp with a stand-in game): load, reload, a failing mod, the sandbox.
 # build/Release/luatest.exe
 add_executable(luatest tests/luatest.cpp menu/luahost.cpp)
+target_include_directories(luatest PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(luatest PRIVATE lua54)
 target_compile_options(luatest PRIVATE /W4 /utf-8)
 target_compile_definitions(luatest PRIVATE _CRT_SECURE_NO_WARNINGS)

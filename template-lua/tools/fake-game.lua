@@ -36,6 +36,8 @@
 --   fake.flow = {running =, ticking =, busy =, active = {ids}}  (nil: unreadable);  fake.flow_answer(line) -> ok, text
 --   fake.saves_held (ms of the last vh.hold_saves), fake.autosave (true/false/nil), fake.weapons ({ped =, key =}),
 --   fake.memory[address] = "bytes", fake.game_base
+--   vh.ui                               the widgets, as in ViceMenu: drive them with fake.key, fake.mouse_state and
+--                                       fake.pad_state, and fake.answer for vh.ui.text_input
 --   fake.natives_by_id[0x...] = function(...)  your answer for vh.native by an id natives.lua doesn't name (it gets
 --                                       the arguments as given, buffers included); without one it returns 0
 local fake = {}
@@ -682,6 +684,7 @@ local function api()
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
   end
 
+  vh.ui = dofile(here .. "vhui.lua")(vh)  -- ViceMenu's own vh.ui (menu/vhui.lua), drawn into fake.draws
   fake.mod_vh = vh
   vh.mod = {folder = mod.folder, name = mod.name, version = mod.version, author = mod.author}
   return vh
