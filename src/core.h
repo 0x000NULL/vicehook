@@ -41,6 +41,8 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
+void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
+bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
 std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "Insert", "0", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes

@@ -363,6 +363,18 @@ VH_API void* getGameBase();
 // ones).
 VH_API BOOL memRead(const void* address, void* out, size_t size);
 VH_API BOOL memWrite(void* address, const void* in, size_t size);
+// Hooks: hookInstall puts DETOUR in front of the function at TARGET (MinHook's inline detour) and sets *ORIGINAL to a
+// pointer that calls the function as it was. With EXPECTED (up to 64 bytes) the hook is made only when the bytes at
+// TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
+// while ViceHook stands down, a bad argument, the bytes differ, or TARGET is already hooked through this function.
+// hookRemove takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any
+// thread. patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
+// 4 fixed bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets
+// how many (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
+VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize);
+VH_API BOOL hookRemove(int id);
+VH_API void* patternFind(const char* pattern, int* count);
+VH_API void* getGameImage(size_t* size);
 // For a bug report, since ViceHook 0.7.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

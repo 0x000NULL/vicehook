@@ -667,6 +667,16 @@ int wmain(int argc, wchar_t** argv) {
                    rva(0xF9F5FD94F97BC258ull) == 0x3C13760,  // SET_ENTITY_COORDS
                "native scan");
         expect(namesGamePdb(g_base), "the game is known by its PDB name");
+        {
+            int n = -1, none = -1;
+            uint8_t* at = static_cast<uint8_t*>(patternFind("80 3D ?? ?? ?? ?? 00 74 03 31 C0 C3 48 8B 0D ? ? ? ? B0 01 83 79 08 01 74 EE C3", &n));
+            size_t size = 0;
+            uint8_t* image = static_cast<uint8_t*>(getGameImage(&size));
+            expect(n == 1 && at && image == g_base && at > image && at < image + size && !patternFind("C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3 C3", &none) && none == 0,
+                   "patternFind: the autosave check once, inside getGameImage's range; a pattern that isn't there gives null and 0");
+            expect(!patternFind("48 8B", nullptr) && !patternFind("ZZ 8B 05 00 00", nullptr) && !patternFind(nullptr, nullptr),
+                   "patternFind: under 4 fixed bytes, a bad hex byte, null are refused");
+        }
         expect(!namesGamePdb(reinterpret_cast<uint8_t*>(GetModuleHandleW(L"kernel32.dll"))),
                "another module is not taken for the game");
         // The natives "flow pass" calls by id (Discovery bit, stats bus pass and result), at their handlers in

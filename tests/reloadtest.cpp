@@ -5,6 +5,13 @@
 #include "../src/core.cpp"
 
 namespace {
+// A stand-in for a game function, for the hook checks.
+__declspec(noinline) int addTen(int x) {
+    volatile int ten = 10;
+    return x + ten;
+}
+int (*g_addTenOriginal)(int);
+int addTenDetour(int x) { return g_addTenOriginal(x) * 2; }
 int g_failed;
 void expect(bool ok, const char* what) {
     printf("%s %s\n", ok ? "pass" : "FAIL", what);
@@ -116,6 +123,30 @@ int wmain(int argc, wchar_t** argv) {
         return pongs;
     };
     expect(pingPong() == 1 && pongJson == "{\"n\":7}", "events: a plugin and the host exchange events (ping, pong)");
+    // Hooks: a detour on a function, the original still callable; expected bytes; one hook a function; reload drops.
+    {
+        int (*volatile call)(int) = addTen;
+        uint8_t head[8];
+        memcpy(head, reinterpret_cast<void*>(&addTen), 8);
+        uint8_t wrong[8];
+        memcpy(wrong, head, 8);
+        wrong[0] ^= 0xFF;
+        const int refused = hookInstall(first, reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour),
+                                        reinterpret_cast<void**>(&g_addTenOriginal), wrong, 8);
+        const int id = hookInstall(first, reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour),
+                                   reinterpret_cast<void**>(&g_addTenOriginal), head, 8);
+        expect(!refused && id > 0 && call(1) == 22, "hooks: the bytes must be the expected ones; then the detour runs and calls the original");
+        expect(!hookInstall(first, reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour),
+                            reinterpret_cast<void**>(&g_addTenOriginal), nullptr, 0),
+               "hooks: one hook a function");
+        expect(hookRemove(id) && !hookRemove(id) && call(1) == 11 && !memcmp(head, reinterpret_cast<void*>(&addTen), 8),
+               "hooks: hookRemove puts the function's bytes back");
+        expect(hookInstall(first, reinterpret_cast<void*>(&addTen), reinterpret_cast<void*>(&addTenDetour),
+                           reinterpret_cast<void**>(&g_addTenOriginal), nullptr, 0) > 0 && call(2) == 24,
+               "hooks: installed again, for the reload check below");
+        expect(!hookInstall(first, nullptr, reinterpret_cast<void*>(&addTenDetour), reinterpret_cast<void**>(&g_addTenOriginal), nullptr, 0),
+               "hooks: a null target is refused");
+    }
     // The menu registry: the plugin's page, read as a menu would, used, and a value kept.
     auto pageNow = [] {
         int ids[8];
@@ -183,6 +214,10 @@ int wmain(int argc, wchar_t** argv) {
     expect(GetModuleHandleW(raw) == nullptr, "the old copy is unloaded");
     expect(g_keyboard.size() == 1 && g_keyboard[0] == dummyKeys, "the old plugin's keyboard handler is dropped");
     expect(pingPong() == 1, "events: after a reload only the new copy answers (the old copy's subscription went with it)");
+    {
+        int (*volatile call)(int) = addTen;
+        expect(call(2) == 12, "hooks: a reload removed the unloaded plugin's hook (the function is as it was)");
+    }
     expect(pageNow() != 0 && pageNow() != page1 && menuPageInfo(page1, nullptr, 0) == -1,
            "menu: after a reload the old copy's page is gone and the new copy's is there");
 

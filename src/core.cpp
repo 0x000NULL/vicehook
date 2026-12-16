@@ -1004,7 +1004,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -1332,6 +1332,12 @@ VH_API void setPerfLog(BOOL on) {
              : "perf: off (a plugin asked)");
 }
 VH_API void* getGameBase() { return g_base; }
+bool stoodDown() { return g_stoodDown; }
+
+VH_API void* getGameImage(size_t* size) {
+    if (size) *size = g_base ? ntOf(g_base)->OptionalHeader.SizeOfImage : 0;
+    return g_base;
+}
 
 // ---- Guarded memory (memRead, memWrite) ------------------------------------------------------------------------
 
