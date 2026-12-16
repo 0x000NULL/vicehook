@@ -945,6 +945,52 @@ vh.notify("api " .. table.concat(names, " "))
               !ph.find("quick")->on && ph.find("quick")->error.find("not enough memory") != std::string::npos, ph.find("quick")->error);
     }
 
+    // ---- vh.settings and vh.ui come from menu/vh.lua, built into the host
+    std::wstring setDir = g_root + L"\\settings";
+    CreateDirectoryW(setDir.c_str(), nullptr);
+    put(L"settings\\cfg\\main.lua", R"(
+local s = vh.settings({
+  {key = "on", label = "On", default = true},
+  {key = "level", label = "Level", default = 2, min = 1, max = 3, step = 1},
+  {key = "mode", label = "Mode", default = "b", options = {"a", "b"}},
+}, function(k, v) vh.notify("changed " .. k .. " " .. tostring(v)) end)
+vh.page("Main"):action("Show", function() vh.notify(string.format("values %s %d %s", tostring(s.on), s.level, s.mode)) end)
+local ok, why = pcall(vh.settings, {{key = "x", label = "X", default = {}}})
+vh.notify("bad " .. tostring(not ok))
+vh.notify("ui " .. type(vh.ui.window))
+)");
+    {
+        FakeGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(setDir);
+        lh::Mod* cm = sh.find("cfg");
+        const bool page = cm && cm->pages.size() == 2 && cm->pages[0].settings && cm->pages[0].title == "cfg settings" &&
+                          cm->pages[0].items.size() == 3 && !cm->pages[1].settings;
+        check("settings: vh.settings makes a settings page of three items, a bad default is an error, vh.ui is there",
+              page && sg.noted("bad true") && sg.noted("ui function"),
+              cm ? std::to_string(cm->pages.size()) + " pages, first " + (cm->pages.empty() ? "" : cm->pages[0].title) + ", " +
+                       std::to_string(cm->pages.empty() ? 0 : cm->pages[0].items.size()) + " items; " + cm->error
+                 : "no mod");
+        *cm->pages[0].items[0].on = false;    // the menu turns the toggle off, then tells the mod
+        sh.select(sh.generation(), 0, 0, 0);
+        *cm->pages[0].items[2].value = 0;     // the menu moves the choice to "a", then tells the mod
+        sh.select(sh.generation(), 0, 0, 2);
+        sh.select(sh.generation(), 0, 1, 0);  // Main page: Show
+        auto readText = [](const std::wstring& path) {
+            std::string t;
+            if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+                char b[4096];
+                size_t n;
+                while ((n = fread(b, 1, sizeof(b), f)) > 0) t.append(b, n);
+                fclose(f);
+            }
+            return t;
+        };
+        check("settings: a change is told, kept in the values and saved in store.json",
+              sg.noted("changed on false") && sg.noted("values false 2 a") && readText(setDir + L"\\cfg\\store.json").find("\"mode\":\"a\"") != std::string::npos,
+              readText(setDir + L"\\cfg\\store.json"));
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

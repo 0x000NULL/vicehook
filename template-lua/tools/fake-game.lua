@@ -192,10 +192,11 @@ local function api()
   function Page:title(t) self.name = t end
   function Page:open() fake.opened = self end
 
-  function vh.page(title)
+  function vh.page(title, kind)
     if type(title) ~= "string" then fail("a page needs a title") end
+    if kind ~= nil and kind ~= "page" and kind ~= "settings" then fail('a page is "page" or "settings"') end
     if #fake.pages >= 100 then fail("a mod has at most 100 pages") end
-    local p = setmetatable({name = title, items = {}}, Page)
+    local p = setmetatable({name = title, items = {}, settings = kind == "settings"}, Page)
     fake.pages[#fake.pages + 1] = p
     return p
   end
@@ -684,7 +685,7 @@ local function api()
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
   end
 
-  vh.ui = dofile(here .. "vhui.lua")(vh)  -- ViceMenu's own vh.ui (menu/vhui.lua), drawn into fake.draws
+  dofile(here .. "vh.lua")(vh)  -- ViceMenu's own vh.ui and vh.settings (menu/vh.lua); widgets draw into fake.draws
   fake.mod_vh = vh
   vh.mod = {folder = mod.folder, name = mod.name, version = mod.version, author = mod.author}
   return vh

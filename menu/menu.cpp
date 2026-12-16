@@ -2005,6 +2005,13 @@ void buildMods() {
             l.label = label;
             l.page = m.pages[0].menu;
             list.items.push_back(std::move(l));
+            for (size_t pi = 1; pi < m.pages.size(); pi++)  // vh.settings' page, under the mod
+                if (m.pages[pi].settings) {
+                    Item s;
+                    s.label = trf("%s: settings", m.name.c_str());
+                    s.page = m.pages[pi].menu;
+                    list.items.push_back(std::move(s));
+                }
         }
     }
     if (mods.empty()) list.items.push_back(info("No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi"));

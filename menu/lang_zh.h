@@ -372,6 +372,7 @@ inline const std::pair<const char*, const char*> kZh[] = {
     {"Lua mods: %d of %d running", "Lua 模组：%d / %d 个在运行"},
     {"%s: off (%s)", "%s：已关闭（%s）"},
     {"%s: running, no page", "%s：运行中，没有页面"},
+    {"%s: settings", "%s：设置"},
     {"(empty)", "（空）"},
     {"No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi", "没有 Lua 模组：每个模组放在 ViceMenu.asi 旁边的 scripts\\<名称>\\main.lua"},
     {"This page is gone (the mod was reloaded or turned off)", "此页面已不存在（模组已重新加载或已关闭）"},

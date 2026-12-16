@@ -321,8 +321,10 @@ Item& addItem(lua_State* L, Item::Kind kind) {
 int vhPage(lua_State* L) {
     Mod& m = modOf(L);
     const char* title = luaL_checkstring(L, 1);
+    static const char* const kKinds[] = {"page", "settings", nullptr};
+    const bool settings = luaL_checkoption(L, 2, "page", kKinds) == 1;
     if (m.pages.size() >= kMaxPages) return luaL_error(L, "a mod has at most %d pages", static_cast<int>(kMaxPages));
-    m.pages.push_back(Page{title, {}, -1});
+    m.pages.push_back(Page{title, {}, -1, settings});
     *static_cast<size_t*>(lua_newuserdatauv(L, sizeof(size_t), 0)) = m.pages.size() - 1;
     luaL_setmetatable(L, kPage);
     m.host->markDirty();
@@ -1436,7 +1438,7 @@ int vhEmit(lua_State* L) {
 }
 
 // Only text chunks: Lua bytecode can break out of the sandbox.
-#include "vhui.h"
+#include "vh_lua.h"
 
 const char* kSandbox = R"(
 local load, select = load, select
@@ -1534,16 +1536,13 @@ void openApi(lua_State* L, Mod& m) {
     lua_pushcfunction(L, vhRequire);
     lua_setglobal(L, "require");
     if (luaL_dostring(L, kSandbox) != LUA_OK) lua_pop(L, 1);  // our own text: it runs
-    // vh.ui (menu/vhui.lua): a function of vh that returns the widgets
-    lua_getglobal(L, "vh");
-    if (luaL_loadbuffer(L, kUi, sizeof(kUi) - 1, "=vhui") == LUA_OK && lua_pcall(L, 0, 1, 0) == LUA_OK) {
-        lua_pushvalue(L, -2);
-        if (lua_pcall(L, 1, 1, 0) == LUA_OK) lua_setfield(L, -2, "ui");
-        else lua_pop(L, 1);
+    // The parts of vh written in Lua (menu/vh.lua): a function of vh that adds them to it
+    if (luaL_loadbuffer(L, kVhLua, sizeof(kVhLua) - 1, "=vh.lua") == LUA_OK && lua_pcall(L, 0, 1, 0) == LUA_OK) {
+        lua_getglobal(L, "vh");
+        if (lua_pcall(L, 1, 0, 0) != LUA_OK) lua_pop(L, 1);
     } else {
         lua_pop(L, 1);
     }
-    lua_pop(L, 1);
 }
 
 std::string trim(std::string s) {

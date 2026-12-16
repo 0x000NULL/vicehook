@@ -47,7 +47,8 @@ vh.store = {}
 function vh.native(name, ...) end
 ---@param title string
 ---@return vh.Page
-function vh.page(title) end
+---@param kind "page"|"settings"?
+function vh.page(title, kind) end
 function vh.back() end
 ---@param title string
 ---@param start string
@@ -180,6 +181,10 @@ function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+---@param list {key: string, label: string, default: any, options: any[]?, min: number?, max: number?, step: number?}[]
+---@param on_change fun(key: string, value: any)?
+---@return table<string, any> values
+function vh.settings(list, on_change) end
 ---@param fn fun()
 ---@return boolean open false in the frame the player backs out
 function vh.ui.window(title, x, y, width, fn) end

@@ -142,10 +142,11 @@ name. Natives that crash the game crash it from Lua too.
 
 ## Menu
 
-### `vh.page(title) -> page`
+### `vh.page(title, kind) -> page`
 
 A new page. The mod's first page is linked from **ViceMenu > Lua mods**, and its other pages are reached through links.
-Item labels are shown as they are.
+Item labels are shown as they are. With `kind` `"settings"` (since 0.12.0) the page is also linked on the Lua mods
+page, as `<mod>: settings`; `vh.settings` makes such a page.
 
 | Method | What it adds or does |
 |---|---|
@@ -269,6 +270,33 @@ end)
   game. Call `vh.ui.focus(nil)` when you hide it, so they do again.
 - [examples/settings-window](../examples/settings-window) is a whole settings window, with offline tests for all three
   ways to use it. The Lua template's stand-in game draws the widgets into `fake.draws`.
+
+## Settings
+
+Since 0.12.0. `vh.settings(list, on_change)` makes the mod's settings page from one table, keeps the values with
+`vh.store` (its `settings` key) and returns them by key. ViceMenu lists the page on the Lua mods page as
+`<mod>: settings`.
+
+```lua
+local cfg = vh.settings({
+  {key = "hud", label = "Show the HUD", default = true},
+  {key = "speed", label = "Speed", default = 1.0, min = 0.5, max = 2.0, step = 0.5},
+  {key = "colour", label = "Colour", default = "Blue", options = {"Red", "Blue", "Green"}},
+  {key = "name", label = "Name", default = "Player"},
+}, function(key, value) vh.log(key .. " is now " .. tostring(value)) end)
+if cfg.hud then ... end
+```
+
+| Default | Item on the page |
+|---|---|
+| a boolean | ON/OFF |
+| a number, with `min`, `max` and `step` (a tenth of the range when left out) | a choice of every step |
+| any value, with `options` | a choice of the options |
+| a string | an item that opens the name page to type it |
+
+- A saved value that no longer fits (the wrong type, out of range, not an option) gives way to the default.
+- `on_change(key, value)` is called after each change, and the table returned has the new value by then.
+- A bad entry is an error, and no page is made.
 
 ## Timers and waiting
 

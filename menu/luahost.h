@@ -92,6 +92,7 @@ struct Page {
     std::string title;
     std::vector<Item> items;
     int menu = -1;  // the menu's index for it: the menu keeps this
+    bool settings = false;  // vh.page(title, "settings"): linked on the Lua mods page under the mod
 };
 
 struct Mod {

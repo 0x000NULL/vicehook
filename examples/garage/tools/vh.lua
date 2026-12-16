@@ -1,6 +1,6 @@
--- vh.ui: windows of widgets for a Lua mod, drawn with vh.draw and used with the mouse, the keys or a pad.
--- ViceMenu runs this file to make each mod's vh.ui. The Lua template's stand-in game runs a copy (tools/vhui.lua), so
--- a mod's tests see the same widgets. docs/lua-api.md, "Widgets", is the manual.
+-- The parts of vh written in Lua: vh.ui (windows of widgets, drawn with vh.draw and used with the mouse, the keys or a
+-- pad) and vh.settings (a settings page from one table). ViceMenu runs this file for each mod. The Lua template's
+-- stand-in game runs a copy (tools/vh.lua), so a mod's tests see the same. docs/lua-api.md, "Widgets" and "Settings".
 return function(vh)
   local ui = {}
   local C = {bg = 0x101418E8, bar = 0x1E2530FF, hot = 0x3E9AFF55, accent = 0x3E9AFFFF, text = 0xF2F2F7FF,
@@ -166,5 +166,77 @@ return function(vh)
     return index
   end
 
-  return ui
+  vh.ui = ui
+
+  -- vh.settings{...}: a settings page from one table, values kept with vh.store (its "settings" key) and shown on
+  -- ViceMenu's Lua mods page under the mod. Each entry: key, label, default, and for a choice options = {...}, for a
+  -- number min, max and step. A boolean is ON/OFF, a string is typed (vh.ask_text). Returns the values by key; the
+  -- menu changes them, and on_change(key, value) is told.
+  function vh.settings(list, on_change)
+    if type(list) ~= "table" then error("vh.settings{...}: a list of settings", 2) end
+    local saved = vh.store.get("settings", {})
+    if type(saved) ~= "table" then saved = {} end
+    local values = {}
+    for i, it in ipairs(list) do
+      local t = type(it.default)
+      if type(it.key) ~= "string" or it.key == "" or type(it.label) ~= "string" then
+        error("vh.settings entry " .. i .. ": a key and a label", 2)
+      end
+      if it.options then
+        if type(it.options) ~= "table" or #it.options == 0 then error("vh.settings " .. it.key .. ": options is a list", 2) end
+      elseif t == "number" then
+        if type(it.min) ~= "number" or type(it.max) ~= "number" or not (it.max > it.min) then
+          error("vh.settings " .. it.key .. ": a number needs min and max", 2)
+        end
+      elseif t ~= "boolean" and t ~= "string" then
+        error("vh.settings " .. it.key .. ": the default is a boolean, a number, a string or one of options", 2)
+      end
+      local v = saved[it.key]
+      local ok = type(v) == t
+      if ok and it.options then
+        ok = false
+        for _, o in ipairs(it.options) do if o == v then ok = true end end
+      elseif ok and t == "number" then ok = v >= it.min and v <= it.max end
+      values[it.key] = ok and v or it.default
+    end
+    local page = vh.page((vh.mod and vh.mod.name or "Mod") .. " settings", "settings")  -- once every entry is good
+    local build
+    local function set(key, v)
+      values[key], saved[key] = v, v
+      vh.store.set("settings", saved)
+      if on_change then on_change(key, v) end
+    end
+    function build()
+      page:clear()
+      for _, it in ipairs(list) do
+        local key, v = it.key, values[it.key]
+        if it.options then
+          local at = 1
+          for k, o in ipairs(it.options) do if o == v then at = k end end
+          local shown = {}
+          for k, o in ipairs(it.options) do shown[k] = tostring(o) end
+          page:choice(it.label, shown, at, function(k) set(key, it.options[k]) end)
+        elseif type(it.default) == "boolean" then
+          page:toggle(it.label, v, function(on) set(key, on) end)
+        elseif type(it.default) == "number" then
+          local step = it.step or (it.max - it.min) / 10
+          local steps, at = {}, 1
+          for k = 0, math.floor((it.max - it.min) / step + 0.5) do
+            local n = it.min + k * step
+            steps[#steps + 1] = n
+            if math.abs(n - v) < step / 2 then at = #steps end
+          end
+          local shown = {}
+          for k, n in ipairs(steps) do shown[k] = math.type(n) == "integer" and tostring(n) or string.format("%.2f", n) end
+          page:choice(it.label, shown, at, function(k) set(key, steps[k]) end)
+        else
+          page:action(it.label .. ": " .. v, function()
+            vh.ask_text(it.label, values[key], function(text) set(key, text) build() end)
+          end)
+        end
+      end
+    end
+    build()
+    return values
+  end
 end
