@@ -54,6 +54,9 @@ struct Game {
     virtual bool pad(VhPad* out) = 0;
     virtual bool mouse(float* x, float* y, bool* inside, int* buttons) = 0;
     virtual void block(uint32_t what, int vk) = 0;
+    // vh.emit: onto ViceHook's event bus (eventEmit). 1 sent, 0 refused, -1 no bus in this ViceHook (the host then
+    // hands the event to its own mods). What the bus delivers comes back through Host::event.
+    virtual int emit(const std::string& name, const std::string& json) = 0;
 };
 
 struct Item {
@@ -88,6 +91,8 @@ struct Mod {
     struct Wait { lua_State* co; int ref; uint64_t due; };   // a coroutine of the host in vh.wait
     std::vector<Wait> waits;
     std::vector<lua_State*> threads;        // the host's coroutines, running or waiting: vh.wait works in them
+    struct EventSub { int id; std::string name; int fn; };  // vh.on ("*": every event)
+    std::vector<EventSub> eventSubs;
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;
@@ -107,7 +112,9 @@ public:
     void key(int vk, bool down, bool quiet);
     bool keyDown(int vk) const { return vk > 0 && vk < 256 && down_[vk]; }
     bool keyPressed(int vk) const { return vk > 0 && vk < 256 && pressed_[vk]; }
-    void frame();                         // the keys since the last frame to vh.on_key, then every vh.on_frame
+    // An event from the bus (or vh.emit without one), for vh.on handlers in the next frame.
+    void event(const std::string& name, const std::string& json);
+    void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
     bool bound(int vk) const;             // a mod has a hotkey on VK
     bool hotkey(int vk);                  // runs them; false when none
     // A menu item was used: ACTION ran, TOGGLE flipped, CHOICE moved. GEN is generation() when the menu was built.
@@ -150,6 +157,7 @@ private:
     std::string askTitle_, askStart_;
     bool down_[256] = {}, pressed_[256] = {};
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
+    std::vector<std::pair<std::string, std::string>> eventQueue_;
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.

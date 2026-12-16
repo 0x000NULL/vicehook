@@ -661,6 +661,7 @@ void onTick() {
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
     pollKeyboard();
+    eventsTick(true);
     const double t1 = perf ? perfMs() : 0;
     runScripts();
     if (g_reload.exchange(false)) reloadPlugins();
@@ -953,6 +954,18 @@ void asScript(void (*fn)()) {
     g_current = nullptr;
 }
 
+}  // namespace
+
+void asScriptOf(HMODULE module, void (*fn)(void*), void* arg) {
+    Script standIn{module ? module : g_self, nullptr};
+    Script* was = g_current;
+    g_current = &standIn;
+    fn(arg);
+    g_current = was;
+}
+
+namespace {
+
 void runUnloadHandlers(HMODULE module) {
     auto take = [&] {
         std::lock_guard<std::mutex> lock(g_unloadLock);
@@ -991,6 +1004,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
+    for (auto& p : g_plugins) eventsDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();

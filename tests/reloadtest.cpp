@@ -103,6 +103,19 @@ int wmain(int argc, wchar_t** argv) {
         return calls ? calls() : -1;
     };
     expect(onLoads(first) == 1, "ViceHookOnLoad ran once after the plugin loaded");
+    // Events: the plugin answers a ping with a pong (it subscribed in ViceHookOnLoad).
+    static int pongs;
+    static std::string pongJson;
+    eventSubscribe(GetModuleHandleW(nullptr), "pong", [](const char*, const char* json, void*) { pongs++, pongJson = json; },
+                   nullptr);
+    auto pingPong = [] {
+        pongs = 0;
+        eventEmit("ping", "{\"n\":7}");
+        eventsTick(false);  // the plugin gets the ping and emits a pong
+        eventsTick(false);  // the pong reaches us
+        return pongs;
+    };
+    expect(pingPong() == 1 && pongJson == "{\"n\":7}", "events: a plugin and the host exchange events (ping, pong)");
     wchar_t raw[MAX_PATH];
     g_modNameW(first, raw, MAX_PATH);
     expect(_wcsnicmp(raw, g_shadowRoot.c_str(), g_shadowRoot.size()) == 0, "loaded from a copy");
@@ -144,6 +157,7 @@ int wmain(int argc, wchar_t** argv) {
     expect(second && onLoads(second) == 1, "ViceHookOnLoad ran once after the reload loaded it again");
     expect(GetModuleHandleW(raw) == nullptr, "the old copy is unloaded");
     expect(g_keyboard.size() == 1 && g_keyboard[0] == dummyKeys, "the old plugin's keyboard handler is dropped");
+    expect(pingPong() == 1, "events: after a reload only the new copy answers (the old copy's subscription went with it)");
 
     reloadPlugins();  // the earlier copy folder is free now
     expect(g_unloadOrder == "AfB" && env("VH_TEST_DETACH") == "no onUnload" && g_unload.size() == 1,

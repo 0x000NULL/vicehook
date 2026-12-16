@@ -568,6 +568,53 @@ void twoCopiesTests() {
     expect(warnOtherHooks() == 3 && warnOtherHooks() == 0, "two ViceHooks: the scan finds the other three, once each");
 }
 
+// The event bus (events.cpp): what eventEmit takes, delivery on eventsTick in order, "*", unsubscribing, a faulting
+// handler dropped, a plugin's subscriptions dropped on reload, the queue's limit. No game: eventsTick(false).
+std::vector<std::string> g_got;
+void onEvent(const char* name, const char* json, void* ctx) {
+    g_got.push_back(std::string(static_cast<const char*>(ctx)) + " " + name + " " + json);
+}
+void onEventFault(const char*, const char*, void*) { *static_cast<volatile int*>(nullptr) = 1; }
+void eventTests() {
+    HMODULE a = reinterpret_cast<HMODULE>(0x1000), b = reinterpret_cast<HMODULE>(0x2000);
+    expect(eventEmit("nobody", "{}") == TRUE, "events: an emit with nobody listening is fine (and kept nowhere)");
+    const int one = eventSubscribe(a, "ping", onEvent, const_cast<char*>("a"));
+    const int all = eventSubscribe(b, "*", onEvent, const_cast<char*>("b"));
+    expect(one > 0 && all > one, "events: subscribe gives ids over 0");
+    expect(!eventSubscribe(a, "bad name", onEvent, nullptr) && !eventSubscribe(a, "", onEvent, nullptr) &&
+               !eventSubscribe(a, "ok", nullptr, nullptr) && !eventSubscribe(a, std::string(129, 'x').c_str(), onEvent, nullptr),
+           "events: a name with a space, an empty or 129-byte name, a null handler are refused");
+    expect(eventSubscribe(a, std::string(128, 'x').c_str(), onEvent, nullptr) > 0, "events: a 128-byte name is taken");
+    expect(!eventEmit("bad name", "{}") && !eventEmit("ok", "\xFF\xFE") && !eventEmit("ok", std::string(32 * 1024 + 1, ' ').c_str()),
+           "events: a bad name, text that isn't UTF-8, a payload over 32 KiB are refused");
+    expect(eventEmit("ping", "{\"n\":1}") && eventEmit("pong", nullptr) && eventEmit("ping", std::string(32 * 1024, ' ').c_str()),
+           "events: emits queued (a 32 KiB payload is taken)");
+    expect(g_got.empty(), "events: nothing is delivered before the tick");
+    eventsTick(false);
+    expect(g_got.size() == 5 && g_got[0] == "a ping {\"n\":1}" && g_got[1] == "b ping {\"n\":1}" && g_got[2] == "b pong null" &&
+               g_got[3].rfind("a ping  ", 0) == 0 && g_got[3].size() == 7 + 32 * 1024,
+           "events: delivered at the tick, in order, to the name's and to \"*\" subscribers; null is \"null\"");
+    g_got.clear();
+    expect(eventUnsubscribe(one) && !eventUnsubscribe(one), "events: unsubscribe once");
+    const int bad = eventSubscribe(a, "ping", onEventFault, nullptr);
+    eventEmit("ping", "1"), eventEmit("ping", "2");
+    eventsTick(false);
+    expect(g_got.size() == 2 && g_got[1] == "b ping 2" && !eventUnsubscribe(bad),
+           "events: a handler that faults is unsubscribed, the others go on");
+    g_got.clear();
+    eventsDrop(b);
+    eventEmit("ping", "3");
+    eventsTick(false);
+    expect(g_got.empty(), "events: a plugin's subscriptions go when it is unloaded");
+    eventSubscribe(b, "*", onEvent, const_cast<char*>("b"));
+    int taken = 0;
+    for (int i = 0; i < 1100; i++) taken += eventEmit("flood", "{}");
+    eventsTick(false);
+    expect(taken == 1024 && g_got.size() == 1024, "events: at most 1024 wait for one tick, the rest are refused");
+    eventsDrop(a), eventsDrop(b);
+    g_got.clear();
+}
+
 int wmain(int argc, wchar_t** argv) {
     buildTests();
     hookIniTests();
@@ -575,6 +622,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     inputTests();    cutoffTests();    markerThreadTests();
+    eventTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

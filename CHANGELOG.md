@@ -11,6 +11,15 @@
   `fake.blocked`.
 - **Lua: timers.** `vh.after(ms, fn)`, `vh.every(ms, fn)`, `vh.cancel(id)`, `vh.wait(ms)` inside a timer's function
   (it runs as a coroutine), and `vh.game_time()`. The stand-in game runs them in `fake.frame`.
+- **For plugins: an event bus.** `eventSubscribe`, `eventUnsubscribe` and `eventEmit`: a name and a UTF-8 text (JSON by
+  convention) up to 32 KiB, queued from any thread and handed to each subscriber on the script thread in the next
+  frame. A handler that faults is unsubscribed; a reload drops a plugin's subscriptions. ViceHook raises the game's
+  events itself: `player_spawned`, `player_died`, `entered_vehicle`, `left_vehicle`, `wanted_changed`,
+  `mission_started`, `mission_ended`, `save_started`, `save_done`. ViceMenu adds `menu_opened`, `menu_closed`,
+  `mod_loaded` and `mods_reloading`.
+- **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and
+  plugins talk to each other; `vh.json.encode` and `vh.json.decode`. The stand-in game: `fake.event`, `fake.emitted`.
+- The Lua instruction limit's error names the looping function's own line.
 
 ## 0.11.0 (2026-12-16)
 

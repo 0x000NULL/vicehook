@@ -77,6 +77,8 @@ A mod can:
 - add menu pages and items
 - bind hotkeys, and read keys, the pad and the mouse (0.12.0)
 - run code every frame, after a delay or on a timer, and wait inside a step-by-step job (0.12.0)
+- react to game events (player died, got in a car, wanted level, mission started) and talk to other mods and
+  plugins through events (0.12.0)
 - keep files in its own folder
 - spawn things
 - read and change vehicle parts

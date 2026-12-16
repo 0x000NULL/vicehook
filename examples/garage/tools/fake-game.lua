@@ -26,6 +26,8 @@
 --                                       fake.blocked: what vh.block_input asked for in the last frame
 --   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
+--   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
+--                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -375,11 +377,169 @@ local function api()
     coroutine.yield(ms)
   end
   function vh.game_time() return fake.game_time end
+  -- vh.json: the same rules as ViceHook's (lists 1..n, objects with string keys, 64 deep at most).
+  local function encode(v, depth, out)
+    local t = type(v)
+    if v == nil then out[#out + 1] = "null"
+    elseif t == "boolean" then out[#out + 1] = tostring(v)
+    elseif math.type(v) == "integer" then out[#out + 1] = string.format("%d", v)
+    elseif t == "number" then
+      if v ~= v or v == math.huge or v == -math.huge then fail("vh.json.encode: a number that is not finite (nan or inf)") end
+      local s = string.format("%.17g", v)
+      out[#out + 1] = s:find("[%.eE]") and s or s .. ".0"
+    elseif t == "string" then
+      out[#out + 1] = '"' .. v:gsub('[%c"\\]', function(c)
+        local named = {['"'] = '\\"', ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t"}
+        return named[c] or string.format("\\u%04x", c:byte())
+      end) .. '"'
+    elseif t == "table" then
+      if depth >= 64 then fail("vh.json.encode: tables nested deeper than 64") end
+      local n, count, listy, strs = #v, 0, true, true
+      for k in pairs(v) do
+        count = count + 1
+        if type(k) ~= "string" then strs = false end
+        if math.type(k) ~= "integer" or k < 1 or k > n then listy = false end
+      end
+      if count == 0 then out[#out + 1] = "[]"
+      elseif listy and count == n then
+        out[#out + 1] = "["
+        for i = 1, n do if i > 1 then out[#out + 1] = "," end encode(v[i], depth + 1, out) end
+        out[#out + 1] = "]"
+      elseif strs then
+        out[#out + 1] = "{"
+        local first = true
+        for k, x in pairs(v) do
+          if not first then out[#out + 1] = "," end
+          first = false
+          encode(k, depth + 1, out) out[#out + 1] = ":" encode(x, depth + 1, out)
+        end
+        out[#out + 1] = "}"
+      else fail("vh.json.encode: a table with keys that are neither 1..n nor all strings") end
+    else fail("vh.json.encode: a " .. t .. " can't be JSON") end
+  end
+  local function decode(s)
+    local i = 1
+    local function ws() i = s:find("[^ \t\r\n]", i) or #s + 1 end
+    local value
+    local function str()
+      local o = {}
+      i = i + 1
+      while true do
+        local c = s:sub(i, i)
+        if c == "" then error("a string that doesn't end", 0) end
+        if c == '"' then i = i + 1 return table.concat(o) end
+        if c:byte() < 32 then error("a control character in a string", 0) end
+        if c == "\\" then
+          local e = s:sub(i + 1, i + 1)
+          local simple = {['"'] = '"', ["\\"] = "\\", ["/"] = "/", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t"}
+          if simple[e] then o[#o + 1] = simple[e] i = i + 2
+          elseif e == "u" then
+            local h = tonumber(s:sub(i + 2, i + 5):match("^%x%x%x%x$") or "", 16)
+            if not h then error("a bad \\u escape", 0) end
+            i = i + 6
+            if h >= 0xD800 and h < 0xDC00 then
+              local l = s:sub(i, i + 1) == "\\u" and tonumber(s:sub(i + 2, i + 5):match("^%x%x%x%x$") or "", 16)
+              if not l or l < 0xDC00 or l > 0xDFFF then error("a lone surrogate in \\u", 0) end
+              h, i = 0x10000 + ((h - 0xD800) << 10) + (l - 0xDC00), i + 6
+            end
+            o[#o + 1] = utf8.char(h)
+          else error("a bad escape in a string", 0) end
+        else o[#o + 1] = c i = i + 1 end
+      end
+    end
+    value = function(depth)
+      if depth > 64 then error("nested deeper than 64", 0) end
+      ws()
+      local c = s:sub(i, i)
+      if c == '"' then return str() end
+      for lit, v in pairs({["true"] = true, ["false"] = false}) do
+        if s:sub(i, i + #lit - 1) == lit then i = i + #lit return v end
+      end
+      if s:sub(i, i + 3) == "null" then i = i + 4 return nil end
+      if c == "[" then
+        i = i + 1
+        local t, k = {}, 0
+        ws()
+        if s:sub(i, i) == "]" then i = i + 1 return t end
+        while true do
+          k = k + 1
+          t[k] = value(depth + 1)
+          ws()
+          local d = s:sub(i, i)
+          i = i + 1
+          if d == "]" then return t end
+          if d ~= "," then error("a list that is not closed with ]", 0) end
+        end
+      end
+      if c == "{" then
+        i = i + 1
+        local t = {}
+        ws()
+        if s:sub(i, i) == "}" then i = i + 1 return t end
+        while true do
+          ws()
+          if s:sub(i, i) ~= '"' then error("an object key that is not a string", 0) end
+          local k = str()
+          ws()
+          if s:sub(i, i) ~= ":" then error("a key without a : after it", 0) end
+          i = i + 1
+          t[k] = value(depth + 1)
+          ws()
+          local d = s:sub(i, i)
+          i = i + 1
+          if d == "}" then return t end
+          if d ~= "," then error("an object that is not closed with }", 0) end
+        end
+      end
+      local num = s:match("^-?[%d%.eE+-]+", i)
+      if num and math.tointeger(tonumber(num)) ~= nil and not num:find("[%.eE]") then i = i + #num return math.tointeger(tonumber(num)) end
+      if num and tonumber(num) then i = i + #num return tonumber(num) + 0.0 end
+      error("not JSON", 0)
+    end
+    local ok, v = pcall(function()
+      local r = value(0)
+      ws()
+      if i <= #s then error("more text after the value", 0) end
+      return r
+    end)
+    if ok then return v end
+    return nil, v .. " (at byte " .. (i - 1) .. ")"
+  end
+  vh.json = {}
+  function vh.json.encode(v) local out = {} encode(v, 0, out) return table.concat(out) end
+  function vh.json.decode(s)
+    if type(s) ~= "string" then fail("vh.json.decode takes a string") end
+    return decode(s)
+  end
+  -- Events: vh.emit goes to fake.emitted and, as with ViceHook's bus, to every vh.on handler in the next fake.frame.
+  local function eventName(n, star)
+    return type(n) == "string" and ((star and n == "*") or (#n >= 1 and #n <= 128 and not n:find("[^%w_:%.%-]")))
+  end
+  function vh.on(name, f)
+    if not eventName(name, true) then fail('"' .. tostring(name) .. '" is not an event name (1 to 128 letters, digits, _ : . -, or *)') end
+    fake.nextTimer = fake.nextTimer + 1
+    fake.eventSubs[#fake.eventSubs + 1] = {id = fake.nextTimer, name = name, fn = fn(f)}
+    return fake.nextTimer
+  end
+  function vh.off(id)
+    for i, s in ipairs(fake.eventSubs) do if s.id == id then table.remove(fake.eventSubs, i) return true end end
+    return false
+  end
+  function vh.emit(name, v)
+    if not eventName(name) then fail('"' .. tostring(name) .. '" is not an event name (1 to 128 letters, digits, _ : . -)') end
+    local json = vh.json.encode(v)
+    if #json > 32 * 1024 then fail("vh.emit: the payload is " .. #json .. " bytes as JSON, over 32 KiB") end
+    fake.emitted[#fake.emitted + 1] = {name = name, json = json}
+    fake.event(name, json)
+    return true
+  end
+
   function vh.text_width(text, size)
     nums("text_width", size)
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
   end
 
+  fake.mod_vh = vh
   vh.mod = {folder = mod.folder, name = mod.name, version = mod.version, author = mod.author}
   return vh
 end
@@ -431,6 +591,7 @@ function fake.restart(noLoad)
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
+  fake.eventSubs, fake.eventQueue, fake.emitted = {}, {}, {}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil
@@ -441,7 +602,7 @@ end
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
-  fake.timers, fake.waits = {}, {}
+  fake.timers, fake.waits, fake.eventSubs = {}, {}, {}
   fake.load(assert(fake.dir, "no mod loaded"))
 end
 
@@ -510,8 +671,20 @@ local function resume(co)
   if not ok then error(ms, 0) end
   if coroutine.status(co) == "suspended" then fake.waits[#fake.waits + 1] = {co = co, due = fake.now + (ms or 0)} end
 end
+function fake.event(name, json) fake.eventQueue[#fake.eventQueue + 1] = {name, json} end
 function fake.frame(n)
   for _ = 1, n or 1 do
+    local evs = fake.eventQueue
+    fake.eventQueue = {}
+    for _, e in ipairs(evs) do
+      for _, s in ipairs(fake.eventSubs) do
+        if s.name == "*" or s.name == e[1] then
+          local v, why = fake.mod_vh.json.decode(e[2])
+          if why then v = e[2] end
+          s.fn(e[1], v)
+        end
+      end
+    end
     fake.now = fake.now + fake.frame_ms
     fake.draws, fake.blocked = {}, {}
     local due = {}

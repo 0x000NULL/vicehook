@@ -224,6 +224,51 @@ end)
   stretch between two waits counts as one call.
 - Reload Lua mods drops every timer and every waiting function.
 
+## Events
+
+Since 0.12.0. Mods, plugins and ViceHook share one event bus. An event has a name and a value.
+
+| Function | What it does |
+|---|---|
+| `vh.on(name, fn) -> id` | Calls `fn(name, value)` for each event of that name, or for every event with `"*"`. Events come at the start of the next frame. |
+| `vh.off(id) -> bool` | Stops one `vh.on`. false when there is no such id. |
+| `vh.emit(name, value) -> bool` | Sends an event to every mod and plugin. `value` goes as JSON (see `vh.json`), at most 32 KiB. A name is 1 to 128 letters, digits and `_ : . -`. |
+
+The game's events, from ViceHook:
+
+| Event | When | Value |
+|---|---|---|
+| `player_spawned` | a new player ped, or the player alive again | `{}` |
+| `player_died` | the player dies | `{}` |
+| `entered_vehicle`, `left_vehicle` | the player gets in or out of a vehicle | `{}` |
+| `wanted_changed` | the wanted level changes | `{level = 2, was = 0}` |
+| `mission_started`, `mission_ended` | a story mission starts or ends (the story flow is held while one runs). Game build 1.0.2.1 only | `{}` |
+| `save_started`, `save_done` | the free-roam autosave is written. A save from the pause menu is not seen | `{}` |
+| `menu_opened`, `menu_closed` | ViceMenu opens or closes | `{}` |
+| `mod_loaded` | a Lua mod loaded | `{mod = "<folder>"}` |
+| `mods_reloading` | Reload Lua mods starts. The mods that get it are plugins and the mods loaded after it | `{}` |
+
+- `ped_spawned` and `vehicle_spawned` are not there yet. They need a reliable way to see the game make a ped or a
+  vehicle.
+- A value that isn't JSON (a plugin may send any text) comes as the text.
+- An error in a handler turns the mod off, as anywhere else.
+
+```lua
+vh.on("wanted_changed", function(_, v)
+  if v.level > v.was then vh.notify("Wanted level " .. v.level) end
+end)
+vh.emit("mymod:ready", {version = 2})
+```
+
+## JSON
+
+Since 0.12.0.
+
+| Function | What it does |
+|---|---|
+| `vh.json.encode(value) -> text` | A Lua value as JSON. A table with keys 1 to n is a list, one with only string keys an object, and an empty table `[]`. Integers stay integers and other numbers keep a decimal point. It is an error for a function, a table with other keys or holes, nan or inf, or tables nested deeper than 64. |
+| `vh.json.decode(text) -> value` or `nil, why` | JSON as a Lua value. `null` becomes nil, so a list with a null in it has a hole. Bad JSON gives nil and the reason, never an error. |
+
 ## Messages and time
 
 | Function | What it does |

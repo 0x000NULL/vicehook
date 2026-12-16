@@ -1091,6 +1091,10 @@ struct MenuGame : lh::Game {
         return true;
     }
     void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
+    int emit(const std::string& name, const std::string& json) override {
+        static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
+        return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
+    }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);
 bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback
@@ -4103,6 +4107,9 @@ void scriptMain() {
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     if (g_checkUpdates) startUpdateCheck();
+    // Every event on ViceHook's bus goes to the Lua mods (queued: handed to them in their next frame).
+    if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
+        sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {
@@ -4130,6 +4137,10 @@ void scriptMain() {
         saveSettings(false);
         if (restored) watchSettings();
         guardSaves();
+        if (static bool wasOpen; g_open != wasOpen) {
+            wasOpen = g_open;
+            g_luaGame.emit(g_open ? "menu_opened" : "menu_closed", "{}");
+        }
         WAIT(0);
     }
 }

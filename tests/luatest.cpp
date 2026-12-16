@@ -87,6 +87,13 @@ struct FakeGame : lh::Game {
     }
     std::vector<std::pair<uint32_t, int>> blocks;
     void block(uint32_t what, int vk) override { blocks.push_back({what, vk}); }
+    std::vector<std::string> emitted;  // with bus: what went onto it
+    bool bus = false;
+    int emit(const std::string& name, const std::string& json) override {
+        if (!bus) return -1;
+        emitted.push_back(name + " " + json);
+        return 1;
+    }
     bool drew(const std::string& s) const {
         for (auto& d : draws)
             if (d == s) return true;
@@ -167,6 +174,7 @@ vh.notify("alpha " .. vh.mod.name .. " " .. vh.mod.version .. " on " .. vh.versi
 }  // namespace
 
 int main() {
+    setvbuf(stdout, nullptr, _IONBF, 0);  // a crash keeps every line before it
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
     g_root = std::wstring(tmp) + L"vh-luatest-" + std::to_wstring(GetCurrentProcessId());
@@ -499,6 +507,90 @@ vh.notify("bad times " .. tostring(pcall(vh.every, 0, print)) .. " " .. tostring
         const size_t everies = tg.notes.size();
         tg.now = 2000, th.frame();
         check("time: a cancelled timer stays quiet", tg.notes.size() == everies);
+    }
+
+    // ---- vh.json and events: vh.on, vh.off, vh.emit
+    std::wstring evDir = g_root + L"\\events";
+    CreateDirectoryW(evDir.c_str(), nullptr);
+    put(L"events\\json\\main.lua", R"(
+local e = vh.json.encode
+vh.notify("enc " .. e({1, 2, "x"}) .. " " .. e({}) .. " " .. e(true) .. " " .. e(nil) .. " " .. e(1.5) .. " " .. e(3.0) ..
+  " " .. e("a\"b\n\1") .. " " .. e({k = {1}}))
+local t = vh.json.decode('{"a":[1,2.5,"s\\u00e9\\ud83d\\ude00",true,null,{"b":{}}],"n":-3e2}')
+vh.notify(string.format("dec %d %s %s %s %s %s %s", t.a[1], tostring(t.a[2]), t.a[3], tostring(t.a[4]), tostring(t.a[5]),
+  type(t.a[6].b), tostring(t.n)))
+local bad = {}
+for _, s in ipairs({"{", "[1,]", "{'a':1}", "1 2", "\"\\x\"", "nul", "\"\\ud800\"", string.rep("[", 70) .. string.rep("]", 70)}) do
+  local v, why = vh.json.decode(s)
+  bad[#bad + 1] = (v == nil and why and "nil" or "?")
+end
+vh.notify("badjson " .. table.concat(bad, ","))
+local enc = {}
+for _, v in ipairs({function() end, {[1] = 1, [3] = 3}, {1, x = 2}, 0/0}) do enc[#enc + 1] = tostring(pcall(e, v)) end
+local deep = {} local d = deep for i = 1, 70 do d[1] = {} d = d[1] end
+enc[#enc + 1] = tostring(pcall(e, deep))
+vh.notify("bad enc " .. table.concat(enc, ","))
+)");
+    put(L"events\\talk\\main.lua", R"(
+local got = {}
+local ping = vh.on("ping", function(name, v) got[#got + 1] = name .. ":" .. vh.json.encode(v) end)
+vh.on("*", function(name, v) if name ~= "ping" and name ~= "mod_loaded" then got[#got + 1] = "*" .. name .. ":" .. (type(v) == "table" and "table" or tostring(v)) end end)
+vh.on("mod_loaded", function(_, v) got[#got + 1] = "loaded " .. v.mod end)
+vh.on_frame(function() if #got > 0 then vh.notify("got " .. table.concat(got, " ")) got = {} end end)
+local p = vh.page("Talk")
+p:action("Ping", function() vh.notify("emit " .. tostring(vh.emit("ping", {n = 1, list = {"a"}}))) end)
+p:action("Off", function() vh.notify("off " .. tostring(vh.off(ping)) .. " " .. tostring(vh.off(ping))) end)
+p:action("Bad", function()
+  vh.notify("bad emit " .. tostring(pcall(vh.emit, "*")) .. " " .. tostring(pcall(vh.emit, "x y")) .. " " ..
+    tostring(pcall(vh.emit, "big", string.rep("x", 40000))) .. " " .. tostring(pcall(vh.on, "", print)))
+end)
+)");
+    {
+        FakeGame eg;
+        lh::Host eh(eg);
+        eh.loadAll(evDir);
+        auto last = [&](const char* prefix) {
+            for (auto it = eg.notes.rbegin(); it != eg.notes.rend(); ++it)
+                if (it->rfind(prefix, 0) == 0) return *it;
+            return std::string();
+        };
+        check("json: encode lists, an empty table, values, floats that stay floats, escapes, objects",
+              last("enc") == "enc [1,2,\"x\"] [] true null 1.5 3.0 \"a\\\"b\\n\\u0001\" {\"k\":[1]}", last("enc"));
+        check("json: decode objects, lists, numbers, \\u escapes with a surrogate pair, true, null, nesting",
+              last("dec") == "dec 1 2.5 s\xC3\xA9\xF0\x9F\x98\x80 true nil table -300.0", last("dec"));
+        check("json: bad JSON gives nil and a reason, never an error (8 kinds, 70 deep among them)",
+              last("badjson") == "badjson nil,nil,nil,nil,nil,nil,nil,nil", last("badjson"));
+        check("json: a function, a list with a hole, mixed keys, nan and 70 deep are errors to encode",
+              last("bad enc") == "bad enc false,false,false,false,false", last("bad enc"));
+        eh.frame();
+        check("events: mod_loaded reaches the mods (without a bus, from the host itself)",
+              last("got") == "got loaded json loaded talk", last("got"));
+        eh.select(eh.generation(), 1, 0, 0);
+        check("events: vh.emit without a bus still reaches this host's mods, and says true", last("emit") == "emit true");
+        eh.frame();
+        check("events: vh.on gets the name and the payload as a Lua value", last("got") == "got ping:{\"list\":[\"a\"],\"n\":1}" ||
+              last("got") == "got ping:{\"n\":1,\"list\":[\"a\"]}", last("got"));
+        eh.event("wanted_changed", "{\"level\":2,\"was\":0}");
+        eh.event("plain", "not json");
+        eh.frame();
+        check("events: from the bus to \"*\": a JSON payload decoded, other text as it is",
+              last("got") == "got *wanted_changed:table *plain:not json", last("got"));
+        eh.select(eh.generation(), 1, 0, 1);
+        check("events: vh.off once", last("off") == "off true false");
+        eh.select(eh.generation(), 1, 0, 0);
+        eh.frame();
+        check("events: an off handler is not called", last("got") != "got ping:{\"list\":[\"a\"],\"n\":1}" || eg.notes.back().rfind("got", 0) != 0);
+        eh.select(eh.generation(), 1, 0, 2);
+        check("events: \"*\" or a bad name can't be emitted, a payload over 32 KiB is refused, an empty name to vh.on",
+              last("bad emit") == "bad emit false false false false", last("bad emit"));
+        eg.bus = true;
+        eh.select(eh.generation(), 1, 0, 0);
+        check("events: with a bus, vh.emit sends the name and JSON to it", last("emit") == "emit true" && !eg.emitted.empty() &&
+              eg.emitted.back().rfind("ping {", 0) == 0, eg.emitted.empty() ? "" : eg.emitted.back());
+        eh.loadAll(evDir);
+        check("events: a reload sends mods_reloading, then mod_loaded for each mod, onto the bus",
+              eg.emitted.size() >= 4 && eg.emitted[eg.emitted.size() - 3] == "mods_reloading {}" &&
+                  eg.emitted.back() == "mod_loaded {\"mod\":\"talk\"}", eg.emitted.back());
     }
 
     // Tidy up the temp folder.

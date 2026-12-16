@@ -222,6 +222,25 @@ VH_API BOOL setFlowRunning(BOOL run);
 // (GetProcAddress for older ones).
 VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 
+// ---- Events ---------------------------------------------------------------
+// One bus for plugins and ViceMenu's Lua mods (vh.on, vh.emit). An event is a NAME, 1 to 128 bytes of letters, digits
+// and _ : . -, with a UTF-8 text, JSON by convention, up to 32 KiB. eventEmit queues it, from any thread, and returns
+// FALSE for a bad name or text, or when 1,024 events already wait; null JSON is sent as "null". At the start of the
+// next tick, on the script thread, every handler subscribed to that name, or to "*" (every event), is called with it,
+// in the order the events were emitted. A handler runs as its module's script: it may call natives but not
+// scriptWait. Its two strings are valid only during the call. A handler that faults is unsubscribed and named in
+// ViceHook.log. A plugin's subscriptions go when it is unloaded (a reload). eventSubscribe returns an id over 0, or 0
+// for a bad name or a null handler.
+// ViceHook raises these itself, with "{}" unless said: player_spawned (a new player ped, or alive again),
+// player_died, entered_vehicle, left_vehicle, wanted_changed ({"level":N,"was":M}), mission_started and
+// mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
+// free-roam autosave; not a save from the pause menu). ViceMenu raises menu_opened and menu_closed, and its Lua host
+// mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
+VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
+VH_API BOOL eventUnsubscribe(int id);
+VH_API BOOL eventEmit(const char* name, const char* json);
+
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
 // calls (ops 0 and 1, in-memory story saves) and the free-roam autosave _0xC558FB942845F764, which writes the story

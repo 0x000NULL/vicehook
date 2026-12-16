@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -624,6 +625,310 @@ int vhGameTime(lua_State* L) {
     return 1;
 }
 
+// ---- JSON (vh.json, and event payloads) ---------------------------------------------------------------------
+
+constexpr int kJsonDepth = 64;
+
+void jsonString(std::string& out, const char* s, size_t n) {
+    out += '"';
+    for (size_t i = 0; i < n; i++) {
+        const unsigned char c = static_cast<unsigned char>(s[i]);
+        switch (c) {
+            case '"': out += "\\\""; break;
+            case '\\': out += "\\\\"; break;
+            case '\n': out += "\\n"; break;
+            case '\r': out += "\\r"; break;
+            case '\t': out += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    char b[8];
+                    snprintf(b, sizeof(b), "\\u%04x", c);
+                    out += b;
+                } else {
+                    out += static_cast<char>(c);
+                }
+        }
+    }
+    out += '"';
+}
+
+// The value at stack index I as JSON into OUT; false with WHY for what JSON can't hold.
+bool jsonEncode(lua_State* L, int i, std::string& out, int depth, std::string* why) {
+    i = lua_absindex(L, i);
+    switch (lua_type(L, i)) {
+        case LUA_TNIL: out += "null"; return true;
+        case LUA_TBOOLEAN: out += lua_toboolean(L, i) ? "true" : "false"; return true;
+        case LUA_TNUMBER: {
+            char b[40];
+            if (lua_isinteger(L, i)) {
+                snprintf(b, sizeof(b), "%lld", static_cast<long long>(lua_tointeger(L, i)));
+            } else {
+                const double d = lua_tonumber(L, i);
+                if (!std::isfinite(d)) return *why = "a number that is not finite (nan or inf)", false;
+                snprintf(b, sizeof(b), "%.17g", d);
+                if (!strpbrk(b, ".eE")) strcat_s(b, ".0");  // stays a float when read back
+            }
+            out += b;
+            return true;
+        }
+        case LUA_TSTRING: {
+            size_t n;
+            const char* s = lua_tolstring(L, i, &n);
+            jsonString(out, s, n);
+            return true;
+        }
+        case LUA_TTABLE: {
+            if (depth >= kJsonDepth) return *why = "tables nested deeper than 64", false;
+            if (!lua_checkstack(L, 4)) return *why = "tables nested too deep", false;  // a key and a value per level
+            const lua_Integer n = luaL_len(L, i);
+            lua_Integer count = 0;
+            bool keysOk = true, allStrings = true;
+            lua_pushnil(L);
+            while (lua_next(L, i)) {
+                lua_pop(L, 1);
+                count++;
+                if (lua_type(L, -1) != LUA_TSTRING) allStrings = false;
+                if (!lua_isinteger(L, -1) || lua_tointeger(L, -1) < 1 || lua_tointeger(L, -1) > n) keysOk = false;
+            }
+            if (count == 0) return out += "[]", true;  // an empty table: an empty list
+            if (keysOk && count == n) {
+                out += '[';
+                for (lua_Integer k = 1; k <= n; k++) {
+                    if (k > 1) out += ',';
+                    lua_geti(L, i, k);
+                    const bool ok = jsonEncode(L, -1, out, depth + 1, why);
+                    lua_pop(L, 1);
+                    if (!ok) return false;
+                }
+                out += ']';
+                return true;
+            }
+            if (!allStrings) return *why = "a table with keys that are neither 1..n nor all strings", false;
+            out += '{';
+            bool first = true;
+            lua_pushnil(L);
+            while (lua_next(L, i)) {
+                if (!first) out += ',';
+                first = false;
+                size_t kn;
+                const char* k = lua_tolstring(L, -2, &kn);
+                jsonString(out, k, kn);
+                out += ':';
+                const bool ok = jsonEncode(L, -1, out, depth + 1, why);
+                lua_pop(L, 1);
+                if (!ok) return lua_pop(L, 1), false;
+            }
+            out += '}';
+            return true;
+        }
+        default: return *why = std::string("a ") + luaL_typename(L, i) + " can't be JSON", false;
+    }
+}
+
+struct JsonReader {
+    lua_State* L;
+    const char* p;
+    const char* end;
+    std::string why;
+    void ws() { while (p < end && (*p == ' ' || *p == '\t' || *p == '\n' || *p == '\r')) p++; }
+    bool fail(const char* w) { return why.empty() && (why = w, true), false; }
+    bool lit(const char* s) {
+        size_t n = strlen(s);
+        if (static_cast<size_t>(end - p) < n || memcmp(p, s, n)) return false;
+        p += n;
+        return true;
+    }
+    void utf8(std::string& o, uint32_t c) {
+        if (c < 0x80) o += static_cast<char>(c);
+        else if (c < 0x800) o += static_cast<char>(0xC0 | c >> 6), o += static_cast<char>(0x80 | (c & 0x3F));
+        else if (c < 0x10000) o += static_cast<char>(0xE0 | c >> 12), o += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), o += static_cast<char>(0x80 | (c & 0x3F));
+        else o += static_cast<char>(0xF0 | c >> 18), o += static_cast<char>(0x80 | ((c >> 12) & 0x3F)), o += static_cast<char>(0x80 | ((c >> 6) & 0x3F)), o += static_cast<char>(0x80 | (c & 0x3F));
+    }
+    bool hex4(uint32_t* v) {
+        if (end - p < 4) return false;
+        *v = 0;
+        for (int k = 0; k < 4; k++) {
+            const char c = *p++;
+            *v = *v * 16 + (c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'f' ? c - 'a' + 10 : c >= 'A' && c <= 'F' ? c - 'A' + 10 : 99);
+            if (*v > 0xFFFF) return false;
+        }
+        return true;
+    }
+    bool str() {  // after the opening quote; pushes the string
+        std::string o;
+        while (p < end && *p != '"') {
+            const unsigned char c = static_cast<unsigned char>(*p++);
+            if (c < 0x20) return fail("a control character in a string");
+            if (c != '\\') { o += static_cast<char>(c); continue; }
+            if (p >= end) return fail("a string that doesn't end");
+            switch (*p++) {
+                case '"': o += '"'; break;
+                case '\\': o += '\\'; break;
+                case '/': o += '/'; break;
+                case 'b': o += '\b'; break;
+                case 'f': o += '\f'; break;
+                case 'n': o += '\n'; break;
+                case 'r': o += '\r'; break;
+                case 't': o += '\t'; break;
+                case 'u': {
+                    uint32_t c1;
+                    if (!hex4(&c1)) return fail("a bad \\u escape");
+                    if (c1 >= 0xD800 && c1 < 0xDC00) {
+                        uint32_t c2;
+                        if (!lit("\\u") || !hex4(&c2) || c2 < 0xDC00 || c2 > 0xDFFF) return fail("a lone surrogate in \\u");
+                        c1 = 0x10000 + ((c1 - 0xD800) << 10) + (c2 - 0xDC00);
+                    }
+                    utf8(o, c1);
+                    break;
+                }
+                default: return fail("a bad escape in a string");
+            }
+        }
+        if (p >= end) return fail("a string that doesn't end");
+        p++;
+        lua_pushlstring(L, o.data(), o.size());
+        return true;
+    }
+    bool value(int depth) {
+        if (depth > kJsonDepth) return fail("nested deeper than 64");
+        if (!lua_checkstack(L, 4)) return fail("nested too deep");
+        ws();
+        if (p >= end) return fail("the text ends where a value should be");
+        const char c = *p;
+        if (c == '"') return p++, str();
+        if (lit("true")) return lua_pushboolean(L, 1), true;
+        if (lit("false")) return lua_pushboolean(L, 0), true;
+        if (lit("null")) return lua_pushnil(L), true;
+        if (c == '[') {
+            p++;
+            lua_newtable(L);
+            ws();
+            if (p < end && *p == ']') return p++, true;
+            for (lua_Integer k = 1;; k++) {
+                if (!value(depth + 1)) return false;
+                lua_seti(L, -2, k);  // a null leaves a hole, as nil does in Lua
+                ws();
+                if (p < end && *p == ',') { p++; continue; }
+                if (p < end && *p == ']') return p++, true;
+                return fail("a list that is not closed with ]");
+            }
+        }
+        if (c == '{') {
+            p++;
+            lua_newtable(L);
+            ws();
+            if (p < end && *p == '}') return p++, true;
+            for (;;) {
+                ws();
+                if (p >= end || *p != '"') return fail("an object key that is not a string");
+                p++;
+                if (!str()) return false;
+                ws();
+                if (p >= end || *p != ':') return fail("a key without a : after it");
+                p++;
+                if (!value(depth + 1)) return false;
+                lua_rawset(L, -3);
+                ws();
+                if (p < end && *p == ',') { p++; continue; }
+                if (p < end && *p == '}') return p++, true;
+                return fail("an object that is not closed with }");
+            }
+        }
+        if (c == '-' || (c >= '0' && c <= '9')) {
+            const char* s = p;
+            if (*p == '-') p++;
+            while (p < end && ((*p >= '0' && *p <= '9') || *p == '.' || *p == 'e' || *p == 'E' || *p == '+' || *p == '-')) p++;
+            std::string num(s, p);
+            if (lua_stringtonumber(L, num.c_str()) != num.size() + 1) return fail("a bad number");
+            return true;
+        }
+        return fail("not JSON");
+    }
+};
+
+// Decodes JSON TEXT and pushes the value; false with WHY (nothing pushed) when it isn't JSON.
+bool jsonDecode(lua_State* L, const char* text, size_t n, std::string* why) {
+    const int top = lua_gettop(L);
+    JsonReader r{L, text, text + n, {}};
+    bool ok = r.value(0);
+    if (ok) {
+        r.ws();
+        if (r.p != r.end) ok = r.fail("more text after the value");
+    }
+    if (!ok) {
+        lua_settop(L, top);
+        *why = r.why + " (at byte " + std::to_string(r.p - text) + ")";
+    }
+    return ok;
+}
+
+int vhJsonEncode(lua_State* L) {
+    luaL_checkany(L, 1);
+    std::string out, why;
+    if (!jsonEncode(L, 1, out, 0, &why)) return luaL_error(L, "vh.json.encode: %s", why.c_str());
+    lua_pushlstring(L, out.data(), out.size());
+    return 1;
+}
+int vhJsonDecode(lua_State* L) {
+    size_t n;
+    const char* s = luaL_checklstring(L, 1, &n);
+    std::string why;
+    if (!jsonDecode(L, s, n, &why)) return lua_pushnil(L), lua_pushstring(L, why.c_str()), 2;
+    return 1;
+}
+
+// ---- events -------------------------------------------------------------------------------------------------
+
+constexpr size_t kMaxEventSubs = 256, kMaxPayload = 32 * 1024;
+
+bool eventName(const char* s) {
+    if (strcmp(s, "*") == 0) return true;
+    size_t n = 0;
+    for (; s[n]; n++) {
+        const char c = s[n];
+        if (n >= 128 || !(isalnum(static_cast<unsigned char>(c)) || c == '_' || c == ':' || c == '.' || c == '-')) return false;
+    }
+    return n > 0;
+}
+int vhOn(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 1);
+    if (!eventName(name)) return luaL_error(L, "\"%s\" is not an event name (1 to 128 letters, digits, _ : . -, or *)", name);
+    if (m.eventSubs.size() >= kMaxEventSubs) return luaL_error(L, "a mod has at most %d event handlers", static_cast<int>(kMaxEventSubs));
+    const int fn = ref(L, 2);
+    const int id = m.nextTimer++;
+    m.eventSubs.push_back({id, name, fn});
+    lua_pushinteger(L, id);
+    return 1;
+}
+int vhOff(lua_State* L) {
+    Mod& m = modOf(L);
+    const lua_Integer id = luaL_checkinteger(L, 1);
+    for (auto it = m.eventSubs.begin(); it != m.eventSubs.end(); ++it)
+        if (it->id == id) {
+            luaL_unref(L, LUA_REGISTRYINDEX, it->fn);
+            m.eventSubs.erase(it);
+            lua_pushboolean(L, 1);
+            return 1;
+        }
+    lua_pushboolean(L, 0);
+    return 1;
+}
+int vhEmit(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    if (!eventName(name) || strcmp(name, "*") == 0)
+        return luaL_error(L, "\"%s\" is not an event name (1 to 128 letters, digits, _ : . -)", name);
+    std::string json, why;
+    if (lua_isnone(L, 2)) json = "null";
+    else if (!jsonEncode(L, 2, json, 0, &why)) return luaL_error(L, "vh.emit: %s", why.c_str());
+    if (json.size() > kMaxPayload) return luaL_error(L, "vh.emit: the payload is %d bytes as JSON, over 32 KiB", static_cast<int>(json.size()));
+    Mod& m = modOf(L);
+    const int sent = gameOf(L).emit(name, json);
+    if (sent < 0) m.host->event(name, json);  // no bus in this ViceHook: to this host's mods only
+    lua_pushboolean(L, sent != 0);
+    return 1;
+}
+
 // Only text chunks: Lua bytecode can break out of the sandbox.
 const char* kSandbox = R"(
 local load, select = load, select
@@ -671,12 +976,16 @@ void openApi(lua_State* L, Mod& m) {
         {"pad", vhPad},               {"mouse", vhMouse},         {"block_input", vhBlockInput},
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
         {"wait", vhWait},             {"game_time", vhGameTime},
+        {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
                                     {"text", drawTextL}, {"image", drawImageL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
+    static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};
+    luaL_newlib(L, json);
+    lua_setfield(L, -2, "json");
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");
     lua_pushstring(L, m.name.c_str()), lua_setfield(L, -2, "name");
@@ -715,6 +1024,7 @@ void Host::close() {
 }
 
 int Host::loadAll(const std::wstring& dir) {
+    if (!mods_.empty() && game_.emit("mods_reloading", "{}") < 0) event("mods_reloading", "{}");
     close();
     gen_++;
     dirty_ = true;
@@ -736,7 +1046,13 @@ int Host::loadAll(const std::wstring& dir) {
         m->dir = dir + L"\\" + f;
         m->host = this;
         mods_.push_back(std::move(m));
-        running += load(*mods_.back());
+        if (load(*mods_.back())) {
+            running++;
+            std::string json = "{\"mod\":";
+            jsonString(json, mods_.back()->folder.data(), mods_.back()->folder.size());
+            json += '}';
+            if (game_.emit("mod_loaded", json) < 0) event("mod_loaded", json);
+        }
     }
     char line[96];
     snprintf(line, sizeof(line), "Lua mods: %d of %d running", running, static_cast<int>(mods_.size()));
@@ -811,6 +1127,7 @@ void Host::fail(Mod& m, const std::string& why) {
     m.keys.clear();
     m.keyFns.clear();
     m.timers.clear();
+    m.eventSubs.clear();
     m.waits.clear();  // their threads stay referenced until the state closes, as callbacks do
     m.pages.clear();  // the Lua state stays until the next load: a callback may still be on its stack
     dirty_ = true;
@@ -857,7 +1174,28 @@ void Host::key(int vk, bool down, bool quiet) {
     if (!quiet && keyQueue_.size() < 256) keyQueue_.push_back({vk, down});
 }
 
+void Host::event(const std::string& name, const std::string& json) {
+    if (eventQueue_.size() < 1024) eventQueue_.push_back({name, json});
+}
+
 void Host::frame() {
+    std::vector<std::pair<std::string, std::string>> events;
+    events.swap(eventQueue_);
+    for (auto& ev : events)
+        for (auto& mp : mods_) {
+            Mod& m = *mp;
+            for (auto s : std::vector<Mod::EventSub>(m.eventSubs)) {
+                if (!m.on) break;
+                if (s.name != "*" && s.name != ev.first) continue;
+                lua_rawgeti(m.L, LUA_REGISTRYINDEX, s.fn);
+                lua_pushstring(m.L, ev.first.c_str());
+                std::string why;
+                if (!jsonDecode(m.L, ev.second.data(), ev.second.size(), &why)) {  // not JSON: the text as it is
+                    lua_pushlstring(m.L, ev.second.data(), ev.second.size());
+                }
+                run(m, 2);
+            }
+        }
     std::vector<std::pair<int, bool>> keys;
     keys.swap(keyQueue_);
     for (auto& mp : mods_) {

@@ -18,8 +18,22 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 // Each load is a fresh copy, so onLoadCalls counts that load's calls. With VH_TEST_ONLOAD_FAULT set it faults.
 static int g_onLoads;
+// The event bus: a "ping" is answered with a "pong" carrying the same payload. ViceHook's exports are in ViceHook.dll,
+// or in the test program that builds ViceHook's code in (reloadtest).
+template <class F>
+static F* hook(const char* name) {
+    HMODULE h = GetModuleHandleW(L"ViceHook.dll");
+    FARPROC f = h ? GetProcAddress(h, name) : nullptr;
+    return reinterpret_cast<F*>(f ? f : GetProcAddress(GetModuleHandleW(nullptr), name));
+}
+typedef void (*EventHandler)(const char*, const char*, void*);
+static void onPing(const char*, const char* json, void*) {
+    if (auto emit = hook<BOOL(const char*, const char*)>("eventEmit")) emit("pong", json);
+}
+
 extern "C" __declspec(dllexport) void ViceHookOnLoad() {
     g_onLoads++;
+    if (auto sub = hook<int(HMODULE, const char*, EventHandler, void*)>("eventSubscribe")) sub(g_self, "ping", onPing, nullptr);
     if (GetEnvironmentVariableA("VH_TEST_ONLOAD_FAULT", nullptr, 0)) {
         int* volatile nowhere = nullptr;
         *nowhere = 1;
