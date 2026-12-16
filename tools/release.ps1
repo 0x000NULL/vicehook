@@ -5,13 +5,18 @@
 #   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256), the
 #                                            Garage zip and the loader zip (+ .sha256), and build\release-page.md:
 #                                            docs/release-notes/0.6.0.md, the SHA-256 of bin\'s two files and footer.md
-#   pwsh tools/release.ps1 0.6.0 -Publish    tag v0.6.0 and push it, wait for the release workflow's draft, download
-#                                            its files to build\release-v0.6.0 and check each one's attestation and
-#                                            .sha256. Test those files in the game, then:
+#   pwsh tools/release.ps1 0.6.0 -Publish    on main, equal to origin/main, with build.yml passed on it: tag v0.6.0
+#                                            and push the tag, wait for the release workflow's draft, download its
+#                                            files to build\release-v0.6.0 and check each one's attestation and
+#                                            .sha256. A tag already made (here or on origin) must be on HEAD. Test
+#                                            those files in the game, then:
 #   pwsh tools/release.ps1 0.6.0 -Finish     publish the draft (only if it still holds exactly those files), mark the
 #                                            release before as older, add bin's two SHA-256 to installer/install.ps1's
 #                                            table on main and push, and push template/ and template-lua/ to their
 #                                            template repos (made on first use)
+#
+# A dry run of the release workflow itself, from main, with no tag: gh workflow run release.yml -f version=0.6.0. It
+# makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
@@ -19,9 +24,13 @@ param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
-function Run([string]$what) {
-    Write-Host "> $what $args"
-    & $what @args
+# No param block: a named parameter takes any flag that starts its name (-w was read as -what), and CmdletBinding's
+# common parameters would take others (-e). A list with commas goes in quotes: unquoted, it is split into arguments.
+function Run {
+    $what = $args[0]
+    $rest = @($args | Select-Object -Skip 1)  # an array even for one argument, which @ would not pass whole
+    Write-Host "> $args"
+    & $what @rest
     if ($LASTEXITCODE) { throw "$what failed ($LASTEXITCODE)" }
 }
 
@@ -83,6 +92,8 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\overlaytest.exe assets\social-preview.png build\overlaytest.png
         Run build\Release\dirtytest.exe
         Run build\Release\oldhost.exe
+        Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
+        Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
 
@@ -165,17 +176,30 @@ v$Version), fix it on main, and run -Publish again.
 "@
 
 if ($Publish) {
-    $since = [datetimeoffset]::MinValue
-    if (-not (git tag -l "v$Version")) {  # already made: an earlier -Publish stopped while waiting
+    # Checked before any tag is made or pushed: the tag goes on main as origin has it, with build.yml green there.
+    if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw "check out main: a release is tagged on main" }
+    Run git fetch origin main
+    $sha = git rev-parse HEAD
+    if ($sha -ne (git rev-parse origin/main)) { throw "HEAD is not origin/main: push main, or pull it, and wait for build.yml" }
+    $ci = Run gh run list --workflow build.yml --commit $sha --limit 1 --json 'status,conclusion' | ConvertFrom-Json | Select-Object -First 1
+    if (-not $ci) { throw "build.yml has no run on ${sha}: wait for it to start and pass" }
+    if ($ci.status -ne 'completed') { throw "build.yml is still running on ${sha}: wait for it to pass" }
+    if ($ci.conclusion -ne 'success') { throw "build.yml ended in $($ci.conclusion) on ${sha}: fix main first" }
+    # On origin already only if an earlier -Publish of this same commit stopped while waiting
+    $remote = (Run git ls-remote --tags origin "refs/tags/v$Version" "refs/tags/v$Version^{}" | Select-Object -Last 1) -replace '\s.*'
+    if ($remote -and $remote -ne $sha) { throw "origin has v$Version on $remote, not on HEAD ($sha)" }
+    if (git tag -l "v$Version") {
+        $local = git rev-parse "refs/tags/v$Version^{commit}"
+        if ($local -ne $sha) { throw "the tag v$Version here is on $local, not on HEAD (${sha}): delete it (git tag -d v$Version)" }
+    } else {
         Run git tag -a "v$Version" -m "ViceHook $Version"
-        $since = [datetimeoffset]::UtcNow.AddMinutes(-2)  # not a run of an earlier tag of this name
     }
-    Run git push origin HEAD
+    # A new push starts a new run: not one of an earlier tag of this name
+    $since = if ($remote) { [datetimeoffset]::MinValue } else { [datetimeoffset]::UtcNow.AddMinutes(-2) }
     Run git push origin "refs/tags/v$Version"  # a branch of the same name made a bare "v0.6.1" ambiguous
-    $sha = git rev-parse "refs/tags/v$Version^{commit}"
     Write-Host "Waiting for the release workflow on v$Version ($sha)"
     for ($i = 0; ; $i++) {
-        $run = Run gh run list -w release.yml -e push -c $sha --json databaseId,headBranch,createdAt | ConvertFrom-Json |
+        $run = Run gh run list --workflow release.yml -e push -c $sha --json 'databaseId,headBranch,createdAt' | ConvertFrom-Json |
             Where-Object { $_.headBranch -eq "v$Version" -and [datetimeoffset]$_.createdAt -ge $since } | Select-Object -First 1
         if ($run) { break }
         if ($i -ge 30) { throw "no release workflow run for v$Version after 5 minutes: see https://github.com/0x000NULL/vicehook/actions" }
@@ -209,8 +233,19 @@ if ($Finish) {
     if ((($assets.name | Sort-Object) -join ', ') -ne (($tested.Name | Sort-Object) -join ', ')) {
         throw "the draft's files are not the ones in ${draft}: run -Publish again and test those"
     }
+    $got = @{}
+    foreach ($a in $assets) { $got[$a.name] = $a.digest }
+    if ($assets | Where-Object { -not $_.digest }) {
+        # The API gave no digest for a file: hash a new download of the draft instead
+        $check = Join-Path ([IO.Path]::GetTempPath()) "vicehook-draft-v$Version"
+        if (Test-Path $check) { Remove-Item $check -Recurse -Force }
+        try {
+            Run gh release download "v$Version" -D $check
+            foreach ($f in Get-ChildItem $check -File) { $got[$f.Name] = "sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" }
+        } finally { if (Test-Path $check) { Remove-Item $check -Recurse -Force } }
+    }
     foreach ($f in $tested) {
-        if ("sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" -ne ($assets | Where-Object name -eq $f.Name).digest) {
+        if ("sha256:$((Get-FileHash $f.FullName -Algorithm SHA256).Hash.ToLower())" -ne $got[$f.Name]) {
             throw "the draft's $($f.Name) is not the one in ${draft}: run -Publish again and test that"
         }
     }
@@ -221,7 +256,7 @@ if ($Finish) {
     $older = '**Older release.** The latest ViceHook is at https://github.com/0x000NULL/vicehook/releases/latest.'
     $encoding = [Console]::OutputEncoding
     [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false  # gh writes UTF-8; read in the code page, the page's non-ASCII text would come back changed
-    try { $body = (Run gh api "repos/0x000NULL/vicehook/releases/tags/$prev" | ConvertFrom-Json).body } finally { [Console]::OutputEncoding = $encoding }
+    try { $body = [string](Run gh api "repos/0x000NULL/vicehook/releases/tags/$prev" | ConvertFrom-Json).body } finally { [Console]::OutputEncoding = $encoding }
     if (-not $body.StartsWith('**Older release.**')) {
         $pageNotes = Join-Path ([IO.Path]::GetTempPath()) "vicehook-notes-$prev.md"
         [IO.File]::WriteAllText($pageNotes, "$older`n`n$body")

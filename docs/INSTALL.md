@@ -80,8 +80,8 @@ Releases after 0.10.0 are built by GitHub Actions from the release's tag, and ev
 gh attestation verify ViceHook-X.Y.Z-windows-x64.zip -R 0x000NULL/vicehook
 ```
 
-It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll` or a
-`ViceMenu.asi` alone, which helps when another mod ships them.
+It passes only for a file that this repository's release workflow built. It also works on a `ViceHook.dll`, a
+`ViceMenu.asi` or the loader's `xinput1_4.dll` alone, which helps when another mod ships them.
 
 ## Other layers
 
