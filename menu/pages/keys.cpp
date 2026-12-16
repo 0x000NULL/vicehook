@@ -1,5 +1,5 @@
-// ViceMenu: Keys, Hotkeys, About and the update question. Included by menu.cpp at this point of it and built as part of it: it uses the state and
-// helpers above that point, and the code after it uses what it defines.
+// ViceMenu: Keys, Hotkeys, About and the update question. Included by menu.cpp at this point of it and built as part of
+// it: it uses the state and helpers above that point, and the code after it uses what it defines.
 
 // ---------------------------------------------------------------------------
 // Keys, hotkeys, About, and the update question asked once

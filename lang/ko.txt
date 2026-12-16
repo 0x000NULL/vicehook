@@ -536,3 +536,41 @@ Turn everything off	모두 끄기
 Turns off every saved toggle at once. Choices keep their values.	저장된 토글을 한 번에 모두 끕니다. 선택 항목은 값이 그대로입니다.
 Use %s	%s 사용
 The Time mod isn't running: ViceMenu > Lua mods says why	시간 모드가 실행되고 있지 않습니다: ViceMenu > Lua 모드에서 이유를 볼 수 있습니다
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s에 확인할 GitHub 저장소가 적혀 있지 않습니다 (manifest.ini repo = owner/name)
+%s off: plugins reload	%s 꺼짐: 플러그인을 다시 로드합니다
+%s on: plugins reload	%s 켜짐: 플러그인을 다시 로드합니다
+%s removed (it is in the Recycle Bin)	%s을(를) 제거했습니다 (휴지통에 있습니다)
+%s: not removed (a file in use?)	%s: 제거하지 못했습니다 (파일이 사용 중?)
+%s: not switched (a file in use?)	%s: 전환하지 못했습니다 (파일이 사용 중?)
+A Lua mod zip, or a package without game data	Lua 모드 zip, 또는 게임 데이터가 없는 패키지
+A package with game data: install.bat -Mod	게임 데이터가 있는 패키지: install.bat -Mod
+An install or a check is still running	설치 또는 확인이 아직 진행 중입니다
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	manifest.ini에 저장소를 적은 모드마다 GitHub에 물어봅니다. 이것을 선택하기 전에는 아무것도 묻지 않습니다.
+Built into ViceMenu: it can be switched off, not removed	ViceMenu에 내장됨: 끌 수는 있지만 제거할 수는 없습니다
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu에 내장됨: 저장한 내용은 scripts\time에 있습니다
+Check for a newer version	새 버전 확인
+Check for newer versions	새 버전 모두 확인
+Data mods (they change with the game closed)	데이터 모드 (게임을 닫았을 때만 바뀝니다)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	모든 Lua 모드와 플러그인: 끄기, 버전과 프레임당 시간 보기, 제거, zip 설치.
+Install %s	%s 설치
+Install from a zip	zip에서 설치
+Installing...	설치하는 중...
+Its settings	이 모드의 설정
+Mods	모드
+No .zip in Downloads or beside ViceMenu.asi	다운로드와 ViceMenu.asi 옆에 .zip이 없습니다
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	GitHub 저장소를 적은 모드가 없습니다 (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	로드 안 됨: Windows 오류 %u (ViceHook.log)
+On	켜짐
+Open its page	페이지 열기
+Plugins (.asi)	플러그인 (.asi)
+Remove (to the Recycle Bin)	제거 (휴지통으로)
+Time per frame: %.2f ms, at most %.2f ms	프레임당 시간: %.2f ms, 최대 %.2f ms
+Version %s	버전 %s
+ViceHook switched it off after its code faulted three times	코드가 세 번 오류를 일으켜 ViceHook이 껐습니다
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 자체: 멈추려면 ViceMenu.asi를 제거하세요
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	다운로드와 ViceMenu.asi 옆의 zip. Lua 모드와 게임 데이터가 없는 패키지는 여기서 설치합니다.
+not loaded	로드 안 됨
+off	꺼짐
+on	켜짐
+switched off by ViceHook	ViceHook이 껐음

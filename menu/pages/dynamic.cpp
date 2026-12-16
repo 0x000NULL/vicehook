@@ -1,5 +1,6 @@
-// ViceMenu: the pages built again while the menu runs: search, favourites, recently spawned, the garage, the story and missions on offer. Included by menu.cpp at this point of it and built as part of it: it uses the state and
-// helpers above that point, and the code after it uses what it defines.
+// ViceMenu: the pages built again while the menu runs: search, favourites, recently spawned, the garage, the story and
+// missions on offer. Included by menu.cpp at this point of it and built as part of it: it uses the state and helpers
+// above that point, and the code after it uses what it defines.
 
 // ---------------------------------------------------------------------------
 // Pages built again while the menu runs: search, favourites, recent, garage, story

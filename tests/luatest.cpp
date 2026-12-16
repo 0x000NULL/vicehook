@@ -471,6 +471,14 @@ end)
                   bg.noted("built in") && exists(bDir + L"\\clock\\store.json"));
         check("built-in: a folder of its name runs in its place", other && !other->builtin() && bg.noted("other from its folder") &&
                                                                      !bg.noted("other built in", true));
+        bh.setOff({"clock"});
+        bh.loadAll(bDir);
+        clock = bh.find("clock");
+        check("off: a mod switched off is listed, its manifest read, and not run", clock && !clock->on && clock->switchedOff &&
+                                                                                    clock->name == "Clock" && clock->pages.empty());
+        bh.setOff({});
+        bh.loadAll(bDir);
+        check("off: switched on again, it runs", bh.find("clock") && bh.find("clock")->on);
     }
 
     // ---- time: vh.after, vh.every, vh.cancel, vh.wait, vh.game_time

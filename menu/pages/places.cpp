@@ -1,5 +1,6 @@
-// ViceMenu: saved positions, the prop editor and its prop sets, and the name page. Included by menu.cpp at this point of it and built as part of it: it uses the state and
-// helpers above that point, and the code after it uses what it defines.
+// ViceMenu: saved positions, the prop editor and its prop sets, and the name page. Included by menu.cpp at this point
+// of it and built as part of it: it uses the state and helpers above that point, and the code after it uses what it
+// defines.
 
 // ---------------------------------------------------------------------------
 // Saved positions, the prop editor and its sets, performance parts (0.8.0)

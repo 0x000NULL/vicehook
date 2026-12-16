@@ -97,6 +97,8 @@ struct Page {
 
 struct Mod {
     std::string folder, name, version, author, minVersion;
+    std::string repo;  // manifest.ini repo: owner/name on GitHub, whose latest release the Mods page compares
+    bool switchedOff = false;  // switched off on the Mods page: listed, not run
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
@@ -147,6 +149,8 @@ public:
     int loadAll(const std::wstring& dir);
     // A mod built into ViceMenu: FOLDER (its name under scripts\), its manifest.ini and main.lua texts (kept, not copied).
     void addBuiltin(const std::string& folder, const char* manifest, const char* main) { builtins_.push_back({folder, manifest, main}); }
+    // The mods (folder names) the player switched off: loadAll lists them, reads their manifest, and runs none of them.
+    void setOff(std::vector<std::string> folders) { off_ = std::move(folders); }
     // Every key going down or up (a virtual-key code, pad buttons too), as ViceMenu's keyboard handler gets it.
     // QUIET: the menu has the key (open, or typing), so vh.on_key is not told; key_down still sees it.
     void key(int vk, bool down, bool quiet);
@@ -201,6 +205,7 @@ private:
     std::vector<std::unique_ptr<Mod>> mods_;
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
+    std::vector<std::string> off_;
     uint32_t gen_ = 0;
     bool dirty_ = false, back_ = false;
     long openMod_ = -1, openPage_ = -1;

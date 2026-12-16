@@ -15,6 +15,11 @@
 
 #include <algorithm>
 #include <atomic>
+#include <shlobj.h>
+#include <shellapi.h>
+#include <bcrypt.h>
+
+#include <atomic>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -23,6 +28,8 @@
 #include <iterator>
 #include <deque>
 #include <map>
+#include <memory>
+#include <mutex>
 #include <set>
 #include <string>
 #include <vector>
@@ -30,6 +37,7 @@
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
 #include "luahost.h"
+#include "modlist.h"
 #include "perflist.h"
 #include "places.h"
 #include "profiles.h"
@@ -44,6 +52,9 @@
 #include "weaponlist.h"
 
 #pragma comment(lib, "winhttp.lib")
+#pragma comment(lib, "shell32.lib")
+#pragma comment(lib, "bcrypt.lib")
+#pragma comment(lib, "ole32.lib")
 
 namespace {
 
@@ -1228,7 +1239,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1306,11 +1317,13 @@ void buildDynamic() {
 }
 
 #include "pages/mods.cpp"
+#include "pages/modlist.cpp"
 
 void reloadLua() {
     int running = g_lua.loadAll(besideMe(L"scripts"));
     notifyf("Lua mods: %d of %d running", running, static_cast<int>(g_lua.mods().size()));
-    g_stack = g_open ? std::vector<int>{MAIN, MODS_P} : std::vector<int>{MAIN};
+    g_stack = g_open ? std::vector<int>{MAIN, g_keepModsPage ? MODLIST_P : MODS_P} : std::vector<int>{MAIN};
+    g_keepModsPage = false;
 }
 
 void clampCursors() {
@@ -1334,6 +1347,7 @@ void startUpdateCheck();
 
 void build() {
     g_pages.assign(kFixedPages, Page{});
+    g_modListSlots.clear();
     buildMainPage();
     buildPlayerPage();
     buildWeaponsPage();
@@ -1355,6 +1369,7 @@ void build() {
     for (auto& m : g_lua.mods())
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
+    buildModList();
     g_pluginSlot.clear(), g_pluginSlotsFree.clear();
     buildPlugins();
     g_cursor.assign(g_pages.size(), 0);
@@ -1460,6 +1475,7 @@ std::string settingsText() {
     if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
     ini.set("spawn", "recent", joinKeys(g_recent));
     vm::writeProfiles(ini, g_profiles);
+    if (!g_luaOff.empty()) ini.set("mods", "off", vm::joinNames(g_luaOff));
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
         for (int l : g_garage[i].look) v += " " + std::to_string(l);
@@ -1521,6 +1537,8 @@ void applySettings(const std::string& text) {
     g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     g_profiles = vm::readProfiles(ini, &bad);
+    g_luaOff = vm::splitNames(ini.get("mods", "off"), 64);
+    g_lua.setOff(g_luaOff);
     // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
     // Moved once, while that file doesn't exist yet: the next save leaves the old lines out.
     const std::string *frozen = ini.get("menu", "clockFrozen"), *sync = ini.get("menu", "clockSync"),
@@ -1924,6 +1942,17 @@ void refreshPages() {
     if (g_lua.takeDirty()) {
         buildMods();
         clampCursors();
+    }
+    {   // Mods and its pages: built again each second while one is shown (time per frame, new zips, plugins)
+        static ULONGLONG next;
+        const int top = g_stack.back();
+        const bool here = g_open && (top == MODLIST_P || top == MODZIP_P ||
+                                     std::find(g_modListSlots.begin(), g_modListSlots.end(), top) != g_modListSlots.end());
+        if (here && GetTickCount64() >= next) {
+            next = GetTickCount64() + 1000;
+            buildModList();
+            clampCursors();
+        }
     }
     static auto registryVersion = hookProc<decltype(::menuRegistryVersion)>("menuRegistryVersion");
     static auto takeOpen = hookProc<decltype(::menuTakeOpen)>("menuTakeOpen");
@@ -3310,6 +3339,35 @@ void selftest() {
             fclose(f);
         }
     }
+    {   // M10: a Lua mod zip installed, run, switched off and removed, all without leaving the game
+        const std::wstring work = besideMe(L"ViceHook-selftest-zip"), zip = besideMe(L"vh-selftest-mod.zip");
+        const std::wstring mod = besideMe(L"scripts\\vh-selftest-mod");
+        toRecycleBin(work, false), toRecycleBin(mod, false), DeleteFileW(zip.c_str());
+        CreateDirectoryW(work.c_str(), nullptr);
+        CreateDirectoryW((work + L"\\scripts").c_str(), nullptr);
+        CreateDirectoryW((work + L"\\scripts\\vh-selftest-mod").c_str(), nullptr);
+        if (FILE* f = _wfopen((work + L"\\scripts\\vh-selftest-mod\\main.lua").c_str(), L"wb"))
+            fputs("vh.page('Selftest mod'):action('Hi', function() end)\n", f), fclose(f);
+        const bool zipped = runTar(L"-a -cf \"" + zip + L"\" -C \"" + work + L"\" scripts", nullptr);
+        const bool installed = zipped && installZip(zip);
+        tickModJobs();
+        g_lua.loadAll(besideMe(L"scripts"));
+        const lh::Mod* sm = g_lua.find("vh-selftest-mod");
+        const bool runs = sm && sm->on && sm->pages.size() == 1;
+        switchLuaMod("vh-selftest-mod", false);
+        g_lua.loadAll(besideMe(L"scripts"));
+        sm = g_lua.find("vh-selftest-mod");
+        const bool off = sm && !sm->on && sm->switchedOff && settingsText().find("off=vh-selftest-mod") != std::string::npos;
+        const bool removed = toRecycleBin(mod);
+        switchLuaMod("vh-selftest-mod", true);
+        g_lua.loadAll(besideMe(L"scripts"));
+        const bool gone = removed && !g_lua.find("vh-selftest-mod");
+        g_luaReload = g_keepModsPage = false;
+        toRecycleBin(work, false), DeleteFileW(zip.c_str());
+        snprintf(d, sizeof(d), "zipped %d, installed %d, runs %d, switched off and kept off %d, removed to the Recycle Bin %d",
+                 zipped, installed, runs, off, gone);
+        check("mods: a zip installed, switched off and removed without leaving the game", installed && runs && off && gone, d);
+    }
     {   // M9: Main > Time is the built-in time mod's page, with the ids the C++ page had (hotkeys and favourites use them)
         std::string ids;
         for (const Item& it : g_pages[TIME_P].items) ids += (ids.empty() ? "" : "|") + it.id;
@@ -3817,6 +3875,7 @@ void scriptMain() {
         g_lua.frame();
         tickHeld();
         tickUpdate();
+        tickModJobs();
         if (g_open) {
             draw();
             blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));

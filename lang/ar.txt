@@ -536,3 +536,41 @@ Turn everything off	إيقاف كل شيء
 Turns off every saved toggle at once. Choices keep their values.	يوقف كل المفاتيح المحفوظة دفعة واحدة. الخيارات تبقى بقيمها.
 Use %s	استخدام %s
 The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت لا تعمل: ViceMenu > حزم Lua تذكر السبب
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s لا يحدد مستودع GitHub للتحقق منه (manifest.ini repo = owner/name)
+%s off: plugins reload	%s إيقاف: إعادة تحميل الإضافات
+%s on: plugins reload	%s تشغيل: إعادة تحميل الإضافات
+%s removed (it is in the Recycle Bin)	أُزيل %s (هو في سلة المحذوفات)
+%s: not removed (a file in use?)	%s: لم يُزل (ملف قيد الاستخدام؟)
+%s: not switched (a file in use?)	%s: لم يُبدَّل (ملف قيد الاستخدام؟)
+A Lua mod zip, or a package without game data	ملف zip لحزمة Lua، أو حزمة بلا بيانات اللعبة
+A package with game data: install.bat -Mod	حزمة ببيانات اللعبة: install.bat -Mod
+An install or a check is still running	ما زال تثبيت أو تحقق قيد التنفيذ
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	يسأل GitHub عن كل حزمة تذكر مستودعها في manifest.ini. لا يُسأل عن شيء حتى تختار هذا.
+Built into ViceMenu: it can be switched off, not removed	مدمج في ViceMenu: يمكن إيقافه ولا يمكن إزالته
+Built into ViceMenu: scripts\time holds what it saved	مدمج في ViceMenu: scripts\time يحتوي على ما حفظه
+Check for a newer version	التحقق من إصدار جديد
+Check for newer versions	التحقق من إصدارات جديدة
+Data mods (they change with the game closed)	حزم البيانات (لا تتغير إلا واللعبة مغلقة)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	كل حزم Lua والإضافات: أوقف واحدة، أو شاهد إصدارها ووقتها لكل إطار، أو أزلها، أو ثبّت ملف zip.
+Install %s	تثبيت %s
+Install from a zip	التثبيت من ملف zip
+Installing...	جارٍ التثبيت...
+Its settings	إعداداتها
+Mods	الحزم
+No .zip in Downloads or beside ViceMenu.asi	لا يوجد ملف .zip في التنزيلات أو بجانب ViceMenu.asi
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	لا حزمة تذكر مستودع GitHub (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	غير محمّلة: خطأ Windows %u (ViceHook.log)
+On	تشغيل
+Open its page	افتح صفحتها
+Plugins (.asi)	الإضافات (.asi)
+Remove (to the Recycle Bin)	إزالة (إلى سلة المحذوفات)
+Time per frame: %.2f ms, at most %.2f ms	الوقت لكل إطار: %.2f ms، بحد أقصى %.2f ms
+Version %s	الإصدار %s
+ViceHook switched it off after its code faulted three times	أوقفها ViceHook بعد أن تعطّل كودها ثلاث مرات
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu نفسه: أزل ViceMenu.asi لإيقافه
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ملفات zip في التنزيلات وبجانب ViceMenu.asi. تُثبَّت هنا حزمة Lua أو حزمة بلا بيانات اللعبة.
+not loaded	غير محمّلة
+off	إيقاف
+on	تشغيل
+switched off by ViceHook	أوقفها ViceHook

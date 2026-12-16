@@ -536,3 +536,41 @@ Turn everything off	すべてオフにする
 Turns off every saved toggle at once. Choices keep their values.	保存済みのトグルをまとめてオフにします。選択項目の値はそのままです。
 Use %s	%s を使う
 The Time mod isn't running: ViceMenu > Lua mods says why	時間モッドが動いていません：ViceMenu > Lua モッド に理由があります
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s には確認する GitHub リポジトリの指定がありません（manifest.ini repo = owner/name）
+%s off: plugins reload	%s オフ：プラグインを再読み込みします
+%s on: plugins reload	%s オン：プラグインを再読み込みします
+%s removed (it is in the Recycle Bin)	%s を削除しました（ごみ箱に入っています）
+%s: not removed (a file in use?)	%s：削除できませんでした（ファイルが使用中？）
+%s: not switched (a file in use?)	%s：切り替えできませんでした（ファイルが使用中？）
+A Lua mod zip, or a package without game data	Lua モッドの zip、またはゲームデータなしのパッケージ
+A package with game data: install.bat -Mod	ゲームデータありのパッケージ：install.bat -Mod
+An install or a check is still running	インストールまたは確認がまだ実行中です
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	manifest.ini で repo を指定している各モッドについて GitHub に問い合わせます。これを選ぶまで何も問い合わせません。
+Built into ViceMenu: it can be switched off, not removed	ViceMenu に内蔵：オフにできますが、削除はできません
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu に内蔵：保存した内容は scripts\time にあります
+Check for a newer version	新バージョンを確認
+Check for newer versions	新バージョンをすべて確認
+Data mods (they change with the game closed)	データモッド（ゲームを閉じているときだけ変更されます）
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	すべての Lua モッドとプラグイン：オフにする、バージョンと 1 フレームあたりの時間を見る、削除する、zip をインストールする。
+Install %s	%s をインストール
+Install from a zip	zip からインストール
+Installing...	インストール中...
+Its settings	その設定
+Mods	モッド
+No .zip in Downloads or beside ViceMenu.asi	ダウンロードにも ViceMenu.asi の横にも .zip がありません
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	GitHub リポジトリを指定しているモッドはありません（manifest.ini repo = owner/name）
+Not loaded: Windows error %u (ViceHook.log)	未読み込み：Windows エラー %u（ViceHook.log）
+On	オン
+Open its page	ページを開く
+Plugins (.asi)	プラグイン (.asi)
+Remove (to the Recycle Bin)	削除（ごみ箱へ）
+Time per frame: %.2f ms, at most %.2f ms	フレームあたりの時間：%.2f ms、最大 %.2f ms
+Version %s	バージョン %s
+ViceHook switched it off after its code faulted three times	コードが 3 回エラーを起こしたため、ViceHook がオフにしました
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本体：止めるには ViceMenu.asi を削除してください
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	ダウンロードと ViceMenu.asi の横にある zip。Lua モッドとゲームデータなしのパッケージはここでインストールします。
+not loaded	未読み込み
+off	オフ
+on	オン
+switched off by ViceHook	ViceHook がオフにしました

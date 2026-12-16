@@ -1,5 +1,6 @@
-// ViceMenu: Lua mods (each mod's pages, and Main > Time from the built-in time mod) and the plugins' pages. Included by menu.cpp at this point of it and built as part of it: it uses the state and
-// helpers above that point, and the code after it uses what it defines.
+// ViceMenu: Lua mods (each mod's pages, and Main > Time from the built-in time mod) and the plugins' pages. Included by
+// menu.cpp at this point of it and built as part of it: it uses the state and helpers above that point, and the code
+// after it uses what it defines.
 
 // Lua mods' pages: the Lua mods page lists the mods, each links to its first page. Menu indexes for mod pages come from
 // g_modSlots (pages added since build()); a page given up (a reload, a mod turned off) frees its slot.

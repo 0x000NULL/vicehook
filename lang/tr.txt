@@ -536,3 +536,41 @@ Turn everything off	Hepsini kapat
 Turns off every saved toggle at once. Choices keep their values.	Kayıtlı tüm anahtarları tek seferde kapatır. Seçimler değerini korur.
 Use %s	%s kullan
 The Time mod isn't running: ViceMenu > Lua mods says why	Zaman modu çalışmıyor: nedeni ViceMenu > Lua modları sayfasında
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s denetlenecek bir GitHub deposu belirtmiyor (manifest.ini repo = owner/name)
+%s off: plugins reload	%s kapalı: eklentiler yeniden yüklenir
+%s on: plugins reload	%s açık: eklentiler yeniden yüklenir
+%s removed (it is in the Recycle Bin)	%s kaldırıldı (Geri Dönüşüm Kutusu'nda)
+%s: not removed (a file in use?)	%s: kaldırılmadı (dosya kullanımda mı?)
+%s: not switched (a file in use?)	%s: değiştirilmedi (dosya kullanımda mı?)
+A Lua mod zip, or a package without game data	Bir Lua modu zip'i veya oyun verisi olmayan paket
+A package with game data: install.bat -Mod	Oyun verisi olan paket: install.bat -Mod
+An install or a check is still running	Bir kurulum ya da denetim hâlâ sürüyor
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	manifest.ini'de deposunu belirten her mod için GitHub'a sorar. Bunu seçene kadar hiçbir şey sorulmaz.
+Built into ViceMenu: it can be switched off, not removed	ViceMenu'ye dahil: kapatılabilir, kaldırılamaz
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu'ye dahil: scripts\time kaydettiklerini tutar
+Check for a newer version	Yeni sürümü denetle
+Check for newer versions	Yeni sürümleri denetle
+Data mods (they change with the game closed)	Veri modları (yalnızca oyun kapalıyken değişir)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	Tüm Lua modları ve eklentiler: birini kapat, sürümünü ve kare başına süresini gör, kaldır ya da bir zip kur.
+Install %s	%s kur
+Install from a zip	Zip'ten kur
+Installing...	Kuruluyor...
+Its settings	Ayarları
+Mods	Modlar
+No .zip in Downloads or beside ViceMenu.asi	İndirilenler'de ve ViceMenu.asi'nin yanında .zip yok
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	Hiçbir mod GitHub deposu belirtmiyor (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	Yüklenmedi: Windows hatası %u (ViceHook.log)
+On	Açık
+Open its page	Sayfasını aç
+Plugins (.asi)	Eklentiler (.asi)
+Remove (to the Recycle Bin)	Kaldır (Geri Dönüşüm Kutusu'na)
+Time per frame: %.2f ms, at most %.2f ms	Kare başına süre: %.2f ms, en çok %.2f ms
+Version %s	Sürüm %s
+ViceHook switched it off after its code faulted three times	ViceHook, kodu üç kez hata verince kapattı
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu'nün kendisi: durdurmak için ViceMenu.asi'yi kaldır
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	İndirilenler'deki ve ViceMenu.asi'nin yanındaki zipler. Bir Lua modu ya da oyun verisi olmayan paket burada kurulur.
+not loaded	yüklenmedi
+off	kapalı
+on	açık
+switched off by ViceHook	ViceHook tarafından kapatıldı

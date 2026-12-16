@@ -536,3 +536,41 @@ Turn everything off	全部關閉
 Turns off every saved toggle at once. Choices keep their values.	一次關閉所有已儲存的開關。選項保持原值。
 Use %s	使用 %s
 The Time mod isn't running: ViceMenu > Lua mods says why	時間模組沒有執行：原因請見 ViceMenu > Lua 模組
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s 沒有寫明要檢查的 GitHub 儲存庫（manifest.ini repo = owner/name）
+%s off: plugins reload	%s 關：外掛會重新載入
+%s on: plugins reload	%s 開：外掛會重新載入
+%s removed (it is in the Recycle Bin)	已移除 %s（在資源回收筒裡）
+%s: not removed (a file in use?)	%s：未移除（檔案使用中？）
+%s: not switched (a file in use?)	%s：未切換（檔案使用中？）
+A Lua mod zip, or a package without game data	Lua 模組 zip，或不含遊戲資料的套件
+A package with game data: install.bat -Mod	含遊戲資料的套件：install.bat -Mod
+An install or a check is still running	安裝或檢查仍在進行
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	對在 manifest.ini 裡寫明儲存庫的每個模組向 GitHub 查詢。選擇此項之前不會查詢任何內容。
+Built into ViceMenu: it can be switched off, not removed	ViceMenu 內建：可以關閉，不能移除
+Built into ViceMenu: scripts\time holds what it saved	ViceMenu 內建：它儲存的內容在 scripts\time 裡
+Check for a newer version	檢查新版本
+Check for newer versions	檢查所有新版本
+Data mods (they change with the game closed)	資料模組（僅在遊戲關閉時變更）
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	所有 Lua 模組和外掛：關閉其中一個、查看版本和每幀耗時、移除，或安裝 zip。
+Install %s	安裝 %s
+Install from a zip	從 zip 安裝
+Installing...	安裝中...
+Its settings	其設定
+Mods	模組
+No .zip in Downloads or beside ViceMenu.asi	「下載」資料夾和 ViceMenu.asi 旁都沒有 .zip
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	沒有模組寫明 GitHub 儲存庫（manifest.ini repo = owner/name）
+Not loaded: Windows error %u (ViceHook.log)	未載入：Windows 錯誤 %u（ViceHook.log）
+On	開
+Open its page	開啟其頁面
+Plugins (.asi)	外掛 (.asi)
+Remove (to the Recycle Bin)	移除（至資源回收筒）
+Time per frame: %.2f ms, at most %.2f ms	每幀耗時：%.2f ms，最多 %.2f ms
+Version %s	版本 %s
+ViceHook switched it off after its code faulted three times	其程式碼出錯三次後，ViceHook 已將其關閉
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu 本身：移除 ViceMenu.asi 即可停止
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	「下載」資料夾和 ViceMenu.asi 旁的 zip。Lua 模組或不含遊戲資料的套件在這裡安裝。
+not loaded	未載入
+off	關
+on	開
+switched off by ViceHook	已被 ViceHook 關閉

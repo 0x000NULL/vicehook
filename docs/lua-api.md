@@ -60,6 +60,7 @@ version = 1.0.0
 author = Your name
 min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
 min_api = 2            # the vh.api level the mod needs (since 0.12.0); a ViceMenu with less does not run it
+repo = you/my-mod      # since 0.12.0: its GitHub repo; Mods > Check for newer versions compares its latest release
 ```
 
 A mod without `min_api` loads everywhere, as before.

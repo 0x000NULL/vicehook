@@ -536,3 +536,41 @@ Turn everything off	Alles ausschalten
 Turns off every saved toggle at once. Choices keep their values.	Schaltet alle gespeicherten Schalter auf einmal aus. Auswahlwerte bleiben.
 Use %s	%s verwenden
 The Time mod isn't running: ViceMenu > Lua mods says why	Die Zeit-Mod läuft nicht: ViceMenu > Lua-Mods nennt den Grund
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s nennt kein GitHub-Repo zum Prüfen (manifest.ini repo = owner/name)
+%s off: plugins reload	%s aus: Plugins werden neu geladen
+%s on: plugins reload	%s an: Plugins werden neu geladen
+%s removed (it is in the Recycle Bin)	%s entfernt (liegt im Papierkorb)
+%s: not removed (a file in use?)	%s: nicht entfernt (Datei in Benutzung?)
+%s: not switched (a file in use?)	%s: nicht umgeschaltet (Datei in Benutzung?)
+A Lua mod zip, or a package without game data	Ein Lua-Mod-Zip oder ein Paket ohne Spieldaten
+A package with game data: install.bat -Mod	Ein Paket mit Spieldaten: install.bat -Mod
+An install or a check is still running	Eine Installation oder Prüfung läuft noch
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	Fragt GitHub für jeden Mod, der in manifest.ini sein Repo nennt. Es wird nichts abgefragt, bevor du das wählst.
+Built into ViceMenu: it can be switched off, not removed	In ViceMenu eingebaut: lässt sich ausschalten, nicht entfernen
+Built into ViceMenu: scripts\time holds what it saved	In ViceMenu eingebaut: scripts\time enthält, was es gespeichert hat
+Check for a newer version	Nach neuer Version suchen
+Check for newer versions	Nach neuen Versionen suchen
+Data mods (they change with the game closed)	Daten-Mods (ändern sich nur bei geschlossenem Spiel)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	Alle Lua-Mods und Plugins: eins ausschalten, Version und Zeit pro Frame sehen, entfernen oder ein Zip installieren.
+Install %s	%s installieren
+Install from a zip	Aus einem Zip installieren
+Installing...	Installiere...
+Its settings	Seine Einstellungen
+Mods	Mods
+No .zip in Downloads or beside ViceMenu.asi	Kein .zip in Downloads oder neben ViceMenu.asi
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	Kein Mod nennt ein GitHub-Repo (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	Nicht geladen: Windows-Fehler %u (ViceHook.log)
+On	An
+Open its page	Seite öffnen
+Plugins (.asi)	Plugins (.asi)
+Remove (to the Recycle Bin)	Entfernen (in den Papierkorb)
+Time per frame: %.2f ms, at most %.2f ms	Zeit pro Frame: %.2f ms, höchstens %.2f ms
+Version %s	Version %s
+ViceHook switched it off after its code faulted three times	ViceHook hat es abgeschaltet, nachdem sein Code dreimal abgestürzt ist
+ViceMenu itself: remove ViceMenu.asi to stop it	ViceMenu selbst: ViceMenu.asi entfernen, um es zu stoppen
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zips in Downloads und neben ViceMenu.asi. Ein Lua-Mod oder ein Paket ohne Spieldaten wird hier installiert.
+not loaded	nicht geladen
+off	aus
+on	an
+switched off by ViceHook	von ViceHook abgeschaltet

@@ -355,6 +355,30 @@ defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works too
 `p1`..`p3` become the saved positions "Position 1".."Position 3". Its hotkeys on "Go to position N" and "Save
 position N" move to those positions and to "Save this position now".
 
+## Mods
+
+Main → Mods lists every Lua mod and every .asi plugin, each with its time per frame or its state. Select one for its
+page:
+
+- **On** switches it off or on without leaving the game. A Lua mod switched off stays off (ViceMenu.ini `[mods]
+  off=`), and the Lua mods load again. A plugin is renamed to `<name>.asi.off`, the name install.bat also keeps off,
+  and the plugins reload. That reloads ViceMenu too.
+- Its version, its time per frame, and why it stopped when it did.
+- **Open its page** and **Its settings** for a Lua mod.
+- **Check for a newer version**, for a mod whose manifest.ini names its GitHub repo (`repo = owner/name`). Nothing is
+  asked until you pick it. Then it's one request to GitHub, as ViceHook's own update check.
+- **Remove** puts the mod's folder or the .asi in the Recycle Bin, so you can get it back.
+
+**Install from a zip** lists the zips in your Downloads folder and beside ViceMenu.asi, newest first. Select one to
+install it. ViceMenu checks every file in it first, with the same rules as install.bat. Then Windows' tar.exe takes it
+apart. A Lua mod goes to `scripts\<id>\` (files the mod saved there are kept). A package's plugins go beside
+ViceMenu.asi, and a file they replace is backed up in `ViceHook-backup` next to the mods folder. A package also gets
+its record in `ViceHook-mods\<id>.json`, so `install.bat -RemoveMod <id>` takes it out again.
+
+A package with game data (a `data/` folder) is not installed here. vicerpf rebuilds the game's files for it, and it
+can't do that while the game has them open. Use `install.bat -Mod` with the game closed. Data mods put here by
+install.bat are listed at the bottom of Mods.
+
 ## Profiles
 
 Misc → Profiles keeps named sets of every setting: each toggle and choice that ViceMenu.ini keeps, the accent and

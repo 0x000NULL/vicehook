@@ -1646,7 +1646,13 @@ bool Host::load(Mod& m) {
             else if (k == "author") m.author = v;
             else if (k == "min_vicehook") m.minVersion = v;
             else if (k == "min_api") m.minApi = atoi(v.c_str());
+            else if (k == "repo") m.repo = v;
         }
+    }
+    if (std::any_of(off_.begin(), off_.end(), [&](const std::string& f) { return _stricmp(f.c_str(), m.folder.c_str()) == 0; })) {
+        m.switchedOff = true;
+        m.error = "switched off on the Mods page";
+        return false;
     }
     if (!m.minVersion.empty() && parseVersion(m.minVersion) > game_.version()) {
         uint32_t v = game_.version();

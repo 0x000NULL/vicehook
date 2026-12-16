@@ -536,3 +536,41 @@ Turn everything off	Выключить всё
 Turns off every saved toggle at once. Choices keep their values.	Сразу выключает все сохранённые переключатели. Выбранные значения остаются.
 Use %s	Использовать %s
 The Time mod isn't running: ViceMenu > Lua mods says why	Мод «Время» не работает: причина в ViceMenu > Моды Lua
+%s %s: install.bat -RemoveMod %s	%s %s: install.bat -RemoveMod %s
+%s names no GitHub repo to check (manifest.ini repo = owner/name)	%s не указывает репозиторий GitHub для проверки (manifest.ini repo = owner/name)
+%s off: plugins reload	%s выкл: плагины перезагрузятся
+%s on: plugins reload	%s вкл: плагины перезагрузятся
+%s removed (it is in the Recycle Bin)	%s убрано (оно в Корзине)
+%s: not removed (a file in use?)	%s: не убрано (файл занят?)
+%s: not switched (a file in use?)	%s: не переключено (файл занят?)
+A Lua mod zip, or a package without game data	Zip мода Lua или пакет без данных игры
+A package with game data: install.bat -Mod	Пакет с данными игры: install.bat -Mod
+An install or a check is still running	Установка или проверка ещё идёт
+Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this.	Спрашивает GitHub про каждый мод, который указывает репозиторий в manifest.ini. Пока не выберешь это, ничего не спрашивается.
+Built into ViceMenu: it can be switched off, not removed	Встроено в ViceMenu: можно выключить, нельзя убрать
+Built into ViceMenu: scripts\time holds what it saved	Встроено в ViceMenu: в scripts\time лежит то, что оно сохранило
+Check for a newer version	Проверить новую версию
+Check for newer versions	Проверить новые версии
+Data mods (they change with the game closed)	Моды данных (меняются только при закрытой игре)
+Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip.	Все моды Lua и плагины: выключи один, посмотри версию и время на кадр, убери или установи zip.
+Install %s	Установить %s
+Install from a zip	Установить из zip
+Installing...	Установка...
+Its settings	Его настройки
+Mods	Моды
+No .zip in Downloads or beside ViceMenu.asi	Нет .zip в Загрузках и рядом с ViceMenu.asi
+No mod here names a GitHub repo (manifest.ini repo = owner/name)	Ни один мод не указывает репозиторий GitHub (manifest.ini repo = owner/name)
+Not loaded: Windows error %u (ViceHook.log)	Не загружен: ошибка Windows %u (ViceHook.log)
+On	Вкл
+Open its page	Открыть его страницу
+Plugins (.asi)	Плагины (.asi)
+Remove (to the Recycle Bin)	Убрать (в Корзину)
+Time per frame: %.2f ms, at most %.2f ms	Время на кадр: %.2f ms, не больше %.2f ms
+Version %s	Версия %s
+ViceHook switched it off after its code faulted three times	ViceHook выключил его после трёх сбоев его кода
+ViceMenu itself: remove ViceMenu.asi to stop it	Сам ViceMenu: убери ViceMenu.asi, чтобы остановить его
+Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here.	Zip-файлы в Загрузках и рядом с ViceMenu.asi. Мод Lua или пакет без данных игры устанавливается здесь.
+not loaded	не загружен
+off	выкл
+on	вкл
+switched off by ViceHook	выключен ViceHook

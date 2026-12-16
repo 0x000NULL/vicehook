@@ -5,6 +5,9 @@
 #include <utility>
 
 inline const std::pair<const char*, const char*> kHelp[] = {
+    {"Mods", "Every Lua mod and plugin: switch one off, see its version and time per frame, remove it, or install a zip."},
+    {"Install from a zip", "Zips in Downloads and beside ViceMenu.asi. A Lua mod or a package without game data installs here."},
+    {"Check for newer versions", "Asks GitHub for each mod that names its repo in manifest.ini. Nothing is asked until you pick this."},
     {"Profiles", "Named sets of every setting. Save one, then switch to it at once, or turn everything off."},
     {"Turn everything off", "Turns off every saved toggle at once. Choices keep their values."},
     {"Reset every setting", "Puts every saved setting back as it was at the first start, colours and layout too."},
@@ -159,6 +162,7 @@ inline const std::pair<const char*, const char*> kHelp[] = {
 
 constexpr int kMarkNew = 1, kMarkExperimental = 2;
 inline const std::pair<const char*, int> kMarks[] = {
+    {"Mods", kMarkNew},
     {"Profiles", kMarkNew},
     {"Favourites", kMarkNew},
     {"Search", kMarkNew},

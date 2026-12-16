@@ -5,6 +5,7 @@
 #include "../menu/settings.h"
 #include "../menu/places.h"
 #include "../menu/profiles.h"
+#include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
 
 static int g_fail;
@@ -219,6 +220,36 @@ int main() {
             auto again = readProfiles(Ini::parse(pw.text()), &pbad);
             check(pbad == 0 && again.size() == ps.size() && again[0].values == ps[0].values && again[2].name == "Profile 1",
                   "profiles written and read back");
+        }
+
+        // M10: what the Mods page installs from a zip, and the versions it reads.
+        {
+            auto lua = planZip({"scripts/", "scripts/radio/", "scripts/radio/main.lua", "scripts/radio/util.lua"}, "");
+            check(lua.ok && lua.id == "radio" && lua.scripts && !lua.package && lua.asi.empty(), "zip: a Lua mod zip");
+            const std::string vm = R"({"id": "phone-app", "name": "Phone \"app\"", "version": "1.0.0"})";
+            auto pkg = planZip({"vicemod.json", "asi/PhoneApp.asi", "scripts/phone-app/main.lua", "data/vicerpf-mod.json"}, vm);
+            check(pkg.ok && pkg.package && pkg.id == "phone-app" && pkg.name == "Phone \"app\"" && pkg.asi.size() == 1 &&
+                      pkg.asi[0] == "PhoneApp.asi" && pkg.scripts && pkg.data,
+                  "zip: a package with a plugin, a Lua part and data");
+            int refused = 0;
+            for (auto& z : std::vector<std::vector<std::string>>{
+                     {"scripts/a/main.lua", "scripts/b/main.lua"},          // two ids
+                     {"scripts/a/../../ViceHook.dll", "scripts/a/main.lua"},  // a parent part
+                     {"/scripts/a/main.lua"}, {"C:/x/main.lua"}, {"scripts\\a\\main.lua"},
+                     {"scripts/a/util.lua"},                                 // no main.lua
+                     {"readme.txt"}})
+                refused += !planZip(z, "").ok;
+            for (auto& z : std::vector<std::vector<std::string>>{
+                     {"vicemod.json", "asi/ViceHook.dll"}, {"vicemod.json", "asi/sub/x.asi"}, {"vicemod.json", "other/x"},
+                     {"vicemod.json", "scripts/phone-app/util.lua"}, {"vicemod.json"}})
+                refused += !planZip(z, vm).ok;
+            refused += !planZip({"vicemod.json", "asi/x.asi"}, R"({"id": "a b", "name": "x", "version": "1"})").ok;
+            check(refused == 13, "zip: two ids, unsafe paths, no main.lua, stray files, our own DLLs, a bad id refused (13)");
+            check(versionIn("v1.2.0") == 0x010200 && versionIn("garage-1.10.3") == 0x010A03 && versionIn("1.2") == 0 &&
+                      versionIn("x") == 0 && versionIn("v300.0.0") == 0,
+                  "versions: the first a.b.c of a tag");
+            check(jsonField(R"({"tag_name":"v0.12.0","name":"x"})", "tag_name") == "v0.12.0" && jsonField("{}", "id").empty(),
+                  "json: a string field");
         }
 
         // NumLock hint: only when NumLock is off and a numpad key is a menu key.
