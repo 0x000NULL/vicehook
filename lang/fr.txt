@@ -304,7 +304,6 @@ Thrown	Armes de jet
 Thunderstorm	Orage
 Tilt forward / back	Pencher avant / arrière
 Time	Heure
-Time %02d:%02d	Heure %02d:%02d
 Time per frame	Temps par image
 To map waypoint	Vers le waypoint
 To the other character	Vers l'autre personnage
@@ -536,3 +535,4 @@ Save these settings to %s	Enregistrer ces réglages dans %s
 Turn everything off	Tout désactiver
 Turns off every saved toggle at once. Choices keep their values.	Désactive d'un coup tous les interrupteurs enregistrés. Les choix gardent leur valeur.
 Use %s	Utiliser %s
+The Time mod isn't running: ViceMenu > Lua mods says why	Le mod Heure ne tourne pas : ViceMenu > Mods Lua dit pourquoi

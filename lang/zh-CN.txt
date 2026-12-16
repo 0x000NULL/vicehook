@@ -166,7 +166,6 @@ Down 5 m	向下 5 米
 No-clip (W/S, Space/Ctrl, Shift)	穿墙飞行（W/S、空格/Ctrl、Shift）
 Hour +1	小时 +1
 Hour -1	小时 -1
-Time %02d:%02d	时间 %02d:%02d
 Morning (07:00)	早晨（07:00）
 Noon (12:00)	中午（12:00）
 Evening (19:00)	傍晚（19:00）
@@ -536,3 +535,4 @@ Save these settings to %s	将这些设置保存到 %s
 Turn everything off	全部关闭
 Turns off every saved toggle at once. Choices keep their values.	一次关闭所有已保存的开关。选项保持原值。
 Use %s	使用 %s
+The Time mod isn't running: ViceMenu > Lua mods says why	时间模组没有运行：原因见 ViceMenu > Lua 模组

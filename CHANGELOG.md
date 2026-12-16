@@ -17,6 +17,10 @@
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **ViceMenu: the Time page is a Lua mod now**, built into ViceMenu.asi. It works and saves as before, and
+  hotkeys and favourites on its options still work. Its three settings move from ViceMenu.ini to
+  `scripts\time\store.json` the first time. A `scripts\time\` folder of your own replaces it. For contributors:
+  each page has a file in `menu/pages/`.
 - **ViceMenu: profiles.** Misc → Profiles saves every setting under a name and switches to it at once. Also "Turn
   everything off" and "Reset every setting".
 - **ViceMenu: key bindings.** Any option can have a hotkey now, choices and pages too. Hold Ctrl, Shift or Alt for a

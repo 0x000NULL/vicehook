@@ -304,7 +304,6 @@ Thrown	Wurfwaffen
 Thunderstorm	Gewitter
 Tilt forward / back	Nach vorn / hinten neigen
 Time	Zeit
-Time %02d:%02d	Zeit %02d:%02d
 Time per frame	Zeit pro Frame
 To map waypoint	Zum Wegpunkt
 To the other character	Zur anderen Figur
@@ -536,3 +535,4 @@ Save these settings to %s	Diese Einstellungen in %s speichern
 Turn everything off	Alles ausschalten
 Turns off every saved toggle at once. Choices keep their values.	Schaltet alle gespeicherten Schalter auf einmal aus. Auswahlwerte bleiben.
 Use %s	%s verwenden
+The Time mod isn't running: ViceMenu > Lua mods says why	Die Zeit-Mod läuft nicht: ViceMenu > Lua-Mods nennt den Grund

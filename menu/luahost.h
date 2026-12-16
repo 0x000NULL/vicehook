@@ -107,6 +107,11 @@ struct Mod {
     uint64_t maxAt = 0;
     bool slowSaid = false;                  // the over-5-ms warning, once per load  // loading an edit while the last good version runs: a failure is not shown as "turned off"
     std::wstring dir;
+    // Built into ViceMenu (addBuiltin): its manifest.ini and main.lua come from these; its folder holds only what it
+    // saves (store.json), made on the first write.
+    const char* builtinManifest = nullptr;
+    const char* builtinMain = nullptr;
+    bool builtin() const { return builtinMain != nullptr; }
     lua_State* L = nullptr;
     bool on = false;
     std::string error;  // why it is off
@@ -137,8 +142,11 @@ public:
     Host(const Host&) = delete;
     Host& operator=(const Host&) = delete;
 
-    // Loads every scripts\<mod>\main.lua under DIR, after closing the mods loaded before. Returns how many run.
+    // Loads every scripts\<mod>\main.lua under DIR, after closing the mods loaded before, and each mod built in with
+    // addBuiltin unless DIR has a folder of its name (one of your own replaces it). Returns how many run.
     int loadAll(const std::wstring& dir);
+    // A mod built into ViceMenu: FOLDER (its name under scripts\), its manifest.ini and main.lua texts (kept, not copied).
+    void addBuiltin(const std::string& folder, const char* manifest, const char* main) { builtins_.push_back({folder, manifest, main}); }
     // Every key going down or up (a virtual-key code, pad buttons too), as ViceMenu's keyboard handler gets it.
     // QUIET: the menu has the key (open, or typing), so vh.on_key is not told; key_down still sees it.
     void key(int vk, bool down, bool quiet);
@@ -191,6 +199,8 @@ private:
 
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
+    struct Builtin { std::string folder; const char* manifest; const char* main; };
+    std::vector<Builtin> builtins_;
     uint32_t gen_ = 0;
     bool dirty_ = false, back_ = false;
     long openMod_ = -1, openPage_ = -1;

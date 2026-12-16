@@ -104,6 +104,11 @@ so in the PR, and test it in the game first.
 - Logic that needs no game goes in `menu/settings.h`, or in `menu/places.h` for saved positions, prop sets and typed
   names. It gets a check in `tests/settingstest.cpp` (keys, routing, hotkeys, the ini, the file formats). What needs
   the game gets a step in ViceMenu's self-test.
+- ViceMenu's pages each have a file in `menu/pages/` (Player, Vehicle, Keys, Lua mods and so on). `menu/menu.cpp`
+  includes them at the point where they were, and they build as part of it: they use its state and helpers. A page
+  that only needs natives can be a Lua mod built into ViceMenu instead, in `menu/mods/<id>/` (Main > Time is
+  `menu/mods/time`). CMake embeds its `main.lua` and `manifest.ini`; its items keep plain ids such as `Hour +1`, so
+  hotkeys and favourites set on the old page still work. A `scripts\<id>\` folder of the user's own replaces it.
 - Pages are never rebuilt inside an item's own callback. Set a flag and rebuild at the start of the next input pass
   (`refreshPages()` in `menu/menu.cpp`).
 - The Lua API (`menu/luahost.cpp`) has no game in it. What it needs from the game goes through `lh::Game`

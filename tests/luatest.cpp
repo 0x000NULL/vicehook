@@ -452,6 +452,27 @@ end)
         check("input: an unknown key name is an error", last("unknown key") == "unknown key false false", last("unknown key"));
     }
 
+    // ---- built-in mods (addBuiltin): loaded from memory, a folder of the same name replaces one, vh.store makes its folder
+    {
+        std::wstring bDir = g_root + L"\\builtin";
+        CreateDirectoryW(bDir.c_str(), nullptr);
+        static const char kManifest[] = "name = Clock\nversion = 1.0.0\n";
+        static const char kMain[] = "vh.page('Clock'):action('Tick', function() end)\nvh.store.set('n', 1)\nvh.notify('built in')\n";
+        FakeGame bg;
+        lh::Host bh(bg);
+        bh.addBuiltin("clock", kManifest, kMain);
+        bh.addBuiltin("other", kManifest, "vh.notify('other built in')\n");
+        put(L"builtin\\other\\main.lua", "vh.notify('other from its folder')\n");
+        const int bRunning = bh.loadAll(bDir);
+        lh::Mod* clock = bh.find("clock");
+        lh::Mod* other = bh.find("other");
+        check("built-in: loads from memory, with its manifest's name, and keeps its store in scripts\\clock",
+              bRunning == 2 && clock && clock->builtin() && clock->name == "Clock" && clock->pages.size() == 1 &&
+                  bg.noted("built in") && exists(bDir + L"\\clock\\store.json"));
+        check("built-in: a folder of its name runs in its place", other && !other->builtin() && bg.noted("other from its folder") &&
+                                                                     !bg.noted("other built in", true));
+    }
+
     // ---- time: vh.after, vh.every, vh.cancel, vh.wait, vh.game_time
     std::wstring timeDir = g_root + L"\\time";
     CreateDirectoryW(timeDir.c_str(), nullptr);

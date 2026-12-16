@@ -304,7 +304,6 @@ Thrown	Брошено
 Thunderstorm	Гроза
 Tilt forward / back	Наклон вперёд / назад
 Time	Время
-Time %02d:%02d	Время %02d:%02d
 Time per frame	Время кадра
 To map waypoint	К метке на карте
 To the other character	К другому герою
@@ -536,3 +535,4 @@ Save these settings to %s	Сохранить эти настройки в %s
 Turn everything off	Выключить всё
 Turns off every saved toggle at once. Choices keep their values.	Сразу выключает все сохранённые переключатели. Выбранные значения остаются.
 Use %s	Использовать %s
+The Time mod isn't running: ViceMenu > Lua mods says why	Мод «Время» не работает: причина в ViceMenu > Моды Lua

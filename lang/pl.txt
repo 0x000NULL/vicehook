@@ -304,7 +304,6 @@ Thrown	Rzucone
 Thunderstorm	Burza z piorunami
 Tilt forward / back	Pochyl przód / tył
 Time	Czas
-Time %02d:%02d	Czas %02d:%02d
 Time per frame	Czas klatki
 To map waypoint	Do znacznika na mapie
 To the other character	Do drugiej postaci
@@ -536,3 +535,4 @@ Save these settings to %s	Zapisz te ustawienia w %s
 Turn everything off	Wyłącz wszystko
 Turns off every saved toggle at once. Choices keep their values.	Wyłącza naraz wszystkie zapisane przełączniki. Wybory zachowują wartości.
 Use %s	Użyj %s
+The Time mod isn't running: ViceMenu > Lua mods says why	Mod Czas nie działa: ViceMenu > Mody Lua podaje powód

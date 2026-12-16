@@ -279,7 +279,9 @@ Landmarks: 149 places by name. They're the start points of the story's missions,
 
 ### Time, Weather, World, Misc
 
-- Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion).
+- Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion). Since 0.12.0 this page is a Lua mod built into
+  ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
+  from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
 - Weather: eleven weather types, keep the weather, back to normal, rain, wind speed.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the
   area, explosion ahead.

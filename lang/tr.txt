@@ -304,7 +304,6 @@ Thrown	Fırlatılan
 Thunderstorm	Gök gürültülü fırtına
 Tilt forward / back	Öne / arkaya eğ
 Time	Zaman
-Time %02d:%02d	Zaman %02d:%02d
 Time per frame	Kare süresi
 To map waypoint	Haritadaki yol noktasına
 To the other character	Diğer karaktere
@@ -536,3 +535,4 @@ Save these settings to %s	Bu ayarları %s profiline kaydet
 Turn everything off	Hepsini kapat
 Turns off every saved toggle at once. Choices keep their values.	Kayıtlı tüm anahtarları tek seferde kapatır. Seçimler değerini korur.
 Use %s	%s kullan
+The Time mod isn't running: ViceMenu > Lua mods says why	Zaman modu çalışmıyor: nedeni ViceMenu > Lua modları sayfasında

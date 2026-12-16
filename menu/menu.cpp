@@ -39,6 +39,7 @@
 #include "storylist.h"
 #include "help.h"
 #include "theme.h"
+#include "vh_builtins.h"
 #include "vh_langs.h"
 #include "weaponlist.h"
 
@@ -195,8 +196,6 @@ struct {
     bool infAmmo;
     bool vehGod, vehAutoRepair, seatbelt, vehInvisible;
     bool noclip;
-    bool clockFrozen, clockSync;
-    int timeScale;  // index into kScales
     int weather;
     bool holdWeather;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
@@ -215,7 +214,6 @@ struct {
 } S;
 
 const float kRates[] = {1.25f, 1.5f, 2.0f, 2.5f, 3.0f};
-const float kScales[] = {1.0f, 0.75f, 0.5f, 0.25f};
 const float kDensity[] = {0.0f, 0.25f, 0.5f, 0.75f, 1.0f, 1.5f, 2.0f};
 const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
 const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
@@ -705,12 +703,6 @@ void setWeather(int i) {
     MISC::SET_WEATHER_TYPE(joaat(kWeathers[i]), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE);
 }
 
-void addHours(int h) {
-    int hour = ((CLOCK::GET_CLOCK_HOURS() + h) % 24 + 24) % 24;
-    CLOCK::SET_CLOCK_TIME(hour, CLOCK::GET_CLOCK_MINUTES(), 0, FALSE);
-    notifyf("Time %02d:%02d", hour, CLOCK::GET_CLOCK_MINUTES());
-}
-
 // ---------------------------------------------------------------------------
 // Held features: re-applied while on
 // ---------------------------------------------------------------------------
@@ -906,7 +898,6 @@ void tickHeld() {
         PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[S.peds]);
         PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME(kDensity[S.peds]);
     }
-    if (S.timeScale) MISC::SET_TIME_SCALE(kScales[S.timeScale]);
     if (S.neverWanted) {
         PLAYER::CLEAR_PLAYER_WANTED_LEVEL(p);
         PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(p, TRUE);
@@ -946,11 +937,6 @@ void tickHeld() {
         }
         if (S.vehAutoRepair) repairVehicle();
         if (S.vehInvisible) ENTITY::SET_ENTITY_VISIBLE(v, FALSE);
-    }
-    if (S.clockSync) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        CLOCK::SET_CLOCK_TIME(t.wHour, t.wMinute, t.wSecond, FALSE);
     }
     if (S.holdWeather) setWeather(S.weather);
     if (S.noCops) PED::SET_CREATE_RANDOM_COPS(FALSE);
@@ -1148,6 +1134,13 @@ struct MenuGame : lh::Game {
     }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);
+// The Lua mods built into ViceMenu (menu/mods/): each loads unless scripts\ has a folder of its name.
+const bool g_builtinsAdded = [] {
+    for (auto& b : kBuiltinMods) g_lua.addBuiltin(b.id, b.manifest, b.main);
+    return true;
+}();
+// The fixed page a built-in mod's first page is: Main > Time is the time mod's. -1 for a mod of your own.
+int builtinPage(const lh::Mod& m);
 bool g_luaReload;  // "Reload Lua mods": done at the top of the next frame, never inside a mod's own callback
 
 // ---------------------------------------------------------------------------
@@ -1275,653 +1268,13 @@ int modelPage() {
     return addPage(std::move(shelf));
 }
 
-// ---------------------------------------------------------------------------
-// Saved positions, the prop editor and its sets, performance parts (0.8.0)
-// ---------------------------------------------------------------------------
-std::wstring besideMe(const wchar_t* file);
+#include "pages/places.cpp"
 
-void savePlace(const std::string& name, Vector3 at, float heading) {
-    g_places.push_back({name, at.x, at.y, at.z, heading});
-    notifyf("Saved position: %s", name.c_str());
-    g_dirtyPages = true;
-}
+#include "pages/dynamic.cpp"
 
-void savePlaceHere(const std::string& name) {
-    Entity e = mover();
-    savePlace(name, ENTITY::GET_ENTITY_COORDS(e, FALSE), ENTITY::GET_ENTITY_HEADING(e));
-}
+#include "pages/keys.cpp"
 
-void goToPlace(size_t i) {
-    if (i >= g_places.size()) return;
-    const vm::Place& p = g_places[i];
-    Entity e = mover();
-    teleport(e, vec(p.x, p.y, p.z));
-    ENTITY::SET_ENTITY_HEADING(e, p.heading);
-}
-
-// A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE };
-std::vector<vm::Profile> g_profiles;  // Misc > Profiles
-std::map<std::string, std::string> fieldValues();  // below, with ViceMenu.ini
-int g_nameFor;
-std::string g_name;
-std::string g_nameTitle;  // NAME_LUA: the title a mod gave (vh.ask_text)
-Vector3 g_namePos;
-float g_nameHeading;
-int g_propShelf;  // Spawn > Props
-int g_modelShelf;  // Player > Change model
-
-void startNaming(int what, const std::string& start) {
-    g_nameFor = what;
-    g_name = start;
-    if (what == NAME_PLACE) {
-        Entity e = mover();
-        g_namePos = ENTITY::GET_ENTITY_COORDS(e, FALSE);
-        g_nameHeading = ENTITY::GET_ENTITY_HEADING(e);
-    }
-    g_dirtyPages = true;
-    g_stack.push_back(NAME_P);
-    if (g_cursor.size() > NAME_P) g_cursor[NAME_P] = 1;  // on "Save"
-}
-
-void pruneProps() {
-    for (size_t i = g_props.size(); i-- > 0;)
-        if (!ENTITY::DOES_ENTITY_EXIST(g_props[i].e)) {
-            g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
-            if (g_sel == static_cast<int>(i)) g_sel = -1;
-            else if (g_sel > static_cast<int>(i)) g_sel--;
-        }
-}
-
-LiveProp* selectedProp() {
-    if (g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) && ENTITY::DOES_ENTITY_EXIST(g_props[g_sel].e)) return &g_props[g_sel];
-    notify("That prop is gone");
-    g_dirtyPages = true;
-    return nullptr;
-}
-
-// World axes: 0 x (east), 1 y (north), 2 z (up). The prop is frozen, so it stays where it is put.
-void moveProp(int axis, int dir) {
-    LiveProp* p = selectedProp();
-    if (!p) return;
-    Vector3 c = ENTITY::GET_ENTITY_COORDS(p->e, FALSE);
-    float d = kMoveSteps[g_moveStep] * static_cast<float>(dir);
-    (axis == 0 ? c.x : axis == 1 ? c.y : c.z) += d;
-    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
-    teleport(p->e, c);
-}
-
-// Rotation order 2, as flipVehicle uses it: 0 pitch, 1 roll, 2 yaw (heading); radians.
-void turnProp(int axis, int dir) {
-    LiveProp* p = selectedProp();
-    if (!p) return;
-    Vector3 r = ENTITY::GET_ENTITY_ROTATION(p->e, 2);
-    float d = kTurnSteps[g_turnStep] * kRad * static_cast<float>(dir);
-    (axis == 0 ? r.x : axis == 1 ? r.y : r.z) += d;
-    ENTITY::FREEZE_ENTITY_POSITION(p->e, TRUE);
-    ENTITY::SET_ENTITY_ROTATION(p->e, r, 2, TRUE);
-}
-
-// DELETE_ENTITY's one cell is a pointer to the 16-byte entity (its handler passes [cell 0] on), as in GTA V.
-void deleteProp(size_t i) {
-    if (i >= g_props.size()) return;
-    Entity e = g_props[i].e;
-    if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
-    g_props.erase(g_props.begin() + static_cast<ptrdiff_t>(i));
-    if (g_sel == static_cast<int>(i)) g_sel = -1;
-    else if (g_sel > static_cast<int>(i)) g_sel--;
-    g_dirtyPages = true;
-}
-
-std::wstring setsDir() { return besideMe(L"ViceMenu props"); }
-
-std::string readFileText(const std::wstring& path, bool* ok) {
-    std::string text;
-    *ok = false;
-    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
-        char b[4096];
-        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0 && text.size() < (1u << 20);) text.append(b, n);
-        fclose(f);
-        *ok = true;
-    }
-    return text;
-}
-
-// Every prop in the editor, where it is now, to "ViceMenu props\<name>.txt" (replaced if it exists).
-bool saveSet(const std::string& name) {
-    std::string file = vm::setFileName(name);
-    if (file.empty()) { notify("Name the set with letters or digits"); return false; }
-    pruneProps();
-    if (g_props.empty()) { notify("No props to save: spawn some first"); return false; }
-    std::vector<vm::PropRec> recs;
-    for (auto& p : g_props) {
-        Vector3 c = ENTITY::GET_ENTITY_COORDS(p.e, FALSE), r = ENTITY::GET_ENTITY_ROTATION(p.e, 2);
-        recs.push_back({p.key, c.x, c.y, c.z, r.x / kRad, r.y / kRad, r.z / kRad});
-    }
-    CreateDirectoryW(setsDir().c_str(), nullptr);
-    std::wstring path = setsDir() + L"\\" + std::wstring(file.begin(), file.end());  // ASCII only (setFileName)
-    std::string t = vm::propSetText(recs);
-    FILE* f = _wfopen(path.c_str(), L"wb");
-    bool ok = f && fwrite(t.data(), 1, t.size(), f) == t.size();
-    if (f) ok = fclose(f) == 0 && ok;
-    if (ok) notifyf("Saved %d props as %s", static_cast<int>(recs.size()), file.c_str());
-    else notifyf("%s could not be written", file.c_str());
-    g_dirtyPages = true;
-    return ok;
-}
-
-// Spawns a set's props where they were saved, frozen there; only props in the spawn list's props are made.
-int loadSet(const std::wstring& path, const std::string& label) {
-    bool read = false;
-    std::string text = readFileText(path, &read);
-    if (!read) { notifyf("%s could not be read", label.c_str()); return 0; }
-    int bad = 0, made = 0, unknown = 0;
-    std::vector<vm::PropRec> recs = vm::parsePropSet(text, &bad);
-    for (auto& r : recs) {
-        int kind = -1;
-        const SpawnModel* m = findByKey(r.model, &kind);
-        if (!m || kind != SPAWN_OBJECT) { unknown++; continue; }
-        Entity e{};
-        if (!spawnObject(m->key, vec(r.x, r.y, r.z), &e)) continue;
-        ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
-        teleport(e, vec(r.x, r.y, r.z));
-        ENTITY::SET_ENTITY_ROTATION(e, vec(r.pitch * kRad, r.roll * kRad, r.yaw * kRad), 2, TRUE);
-        g_props.push_back({e, m->key, m->name});
-        made++;
-    }
-    notifyf("Loaded %s: %d of %d props", label.c_str(), made, static_cast<int>(recs.size()));
-    if (bad || unknown)
-        notifyf("%d lines not read, %d props not in the prop list", bad, unknown);
-    g_dirtyPages = true;
-    return made;
-}
-
-void commitName() {
-    std::string n = vm::cleanName(g_name);
-    if (g_nameFor == NAME_LUA) {
-        if (g_stack.back() == NAME_P) g_stack.pop_back();
-        return g_lua.answer(n);
-    }
-    if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
-    else if (g_nameFor == NAME_PROFILE) {
-        const std::string name = n.empty() ? vm::nextProfileName(g_profiles) : n;
-        if (!vm::keepProfile(g_profiles, name, fieldValues())) return notify("8 profiles at most: delete one first");
-        notifyf("Profile %s saved", name.c_str());
-        g_dirtyPages = true;
-    } else if (!saveSet(n)) return;  // stays on the page to fix the name
-    if (g_stack.back() == NAME_P) g_stack.pop_back();
-}
-
-// Performance parts go on like looks: adding one replaces the slot's current part.
-void applyPerf(int slot, int option) {
-    Vehicle v = myVehicle();
-    if (!v.valid()) return notify("Get in a vehicle first");
-    _UNNAMED::_0xF8D9720AB9633C40(v, static_cast<int>(kPerf[slot].ids[option]));
-    noteVehicle(v);
-    g_perfSet[slot] = option;
-}
-
-// ---------------------------------------------------------------------------
-// Pages built again while the menu runs: search, favourites, recent, garage, story
-// ---------------------------------------------------------------------------
-constexpr int kMaxResults = 200;
-
-void buildSearch() {
-    Page& p = g_pages[SEARCH_P];
-    p.title = tr("Search");
-    p.items.clear();
-    p.items.push_back(info(trf("Type a name: %s_", g_query.c_str())));
-    if (g_query.empty()) {
-        p.items.push_back(info("Letters, digits and - (for _); Backspace deletes"));
-        return;
-    }
-    // Options on every page: a copy of the row works as the row itself (toggles and choices point at the same value)
-    int options = 0;
-    for (size_t pi = 0; pi < g_pages.size(); pi++) {
-        if (pi == SEARCH_P || pi == FAV_P || pi == RECENT_P) continue;
-        const Page& pg = g_pages[pi];
-        for (const Item& it : pg.items) {
-            const bool usable = it.flag || it.value || it.action || it.onStep || it.page >= 0;
-            if (!usable || it.model || !vm::matchesItem(pg.title, it.label, it.id, g_query)) continue;
-            if (options++ >= kMaxResults) continue;
-            Item copy = it;
-            copy.label = it.label + "  (" + pg.title + ")";
-            p.items.push_back(std::move(copy));
-        }
-    }
-    int found = options;
-    forEachModel([&](const SpawnModel& m, int kind) {
-        if (vm::matchesQuery(m.name, g_query) && found++ < kMaxResults) p.items.push_back(spawnItem(&m, kind));
-    });
-    if (!found) p.items.push_back(info("Nothing found"));
-    else if (found > kMaxResults) p.items.push_back(info(trf("%d more: type more of the name", found - kMaxResults)));
-}
-
-void buildKeyPage(int page, const char* title, const std::vector<uint64_t>& keys, const char* empty) {
-    Page& p = g_pages[page];
-    p.title = tr(title);
-    p.items.clear();
-    for (uint64_t k : keys) {
-        int kind = 0;
-        if (const SpawnModel* m = findByKey(k, &kind)) p.items.push_back(spawnItem(m, kind));
-    }
-    if (p.items.empty()) p.items.push_back(info(empty));
-}
-
-std::string garageLabel(const GarageCar& c, vm::Preview* preview = nullptr) {
-    int kind = 0, looks = 0;
-    const SpawnModel* m = findByKey(c.key, &kind);
-    if (preview && m && kind == SPAWN_VEHICLE) *preview = {vm::Preview::Vehicle, m->key, m->name};
-    for (int l : c.look) looks += l >= 0;
-    return trf("%s (%d looks)", m ? m->name : vm::hex64(c.key).c_str(), looks);
-}
-
-void buildGarage() {
-    Page& p = g_pages[GARAGE_P];
-    p.title = tr("Garage (saved vehicles)");
-    p.items.clear();
-    p.items.push_back(action("Save this vehicle (with the looks set here)", [] { saveVehicle(); g_dirtyPages = true; }));
-    for (size_t i = 0; i < g_garage.size(); i++) {
-        vm::Preview preview;
-        const std::string label = garageLabel(g_garage[i], &preview);
-        p.items.push_back(action(label, [i] { if (i < g_garage.size()) spawnSaved(g_garage[i]); }));
-        p.items.back().preview = preview;
-    }
-    if (!g_garage.empty()) p.items.push_back(link("Forget a saved vehicle", FORGET_P));
-    Page& f = g_pages[FORGET_P];
-    f.title = tr("Forget a saved vehicle");
-    f.items.clear();
-    for (size_t i = 0; i < g_garage.size(); i++)
-        f.items.push_back(action(garageLabel(g_garage[i]), [i] {
-            if (i >= g_garage.size()) return;
-            g_garage.erase(g_garage.begin() + static_cast<ptrdiff_t>(i));
-            notify("Forgotten");
-            g_dirtyPages = true;
-        }));
-    if (f.items.empty()) f.items.push_back(info("The garage is empty"));
-    for (Page* pg : {&p, &f})
-        for (auto& it : pg->items) it.id.clear();  // built again as the garage changes: no hotkeys here
-}
-
-
-std::string flowText(const char* line, bool* ok = nullptr) {
-    static char out[65536];
-    int r = flowRun(line, out, sizeof(out));
-    if (ok) *ok = r != 0;
-    return out;
-}
-
-// The flow's answer, as the console prints it (English): its first lines as notifications, all of it in the log.
-void notifyLines(const std::string& text, int max) {
-    size_t at = 0;
-    for (int n = 0; at < text.size(); n++) {
-        size_t nl = text.find('\n', at);
-        std::string line = text.substr(at, nl == std::string::npos ? std::string::npos : nl - at);
-        at = nl == std::string::npos ? text.size() : nl + 1;
-        if (n < max) notifyText(line, line);
-        else logLine(("ViceMenu: " + line).c_str());
-    }
-}
-
-void flowNode(const char* verb, uint32_t node, int lines) {
-    char l[40];
-    snprintf(l, sizeof(l), "%s 0x%08X", verb, node);
-    notifyLines(flowText(l), lines);
-}
-
-void buildStory() {
-    Page& p = g_pages[STORY_P];
-    p.title = tr("Story");
-    p.items.clear();
-    Page& a = g_pages[ARM_P];
-    a.title = tr("Arm a mission that starts by itself");
-    a.items.clear();
-    if (!gameStoryKnown()) {
-        p.items.push_back(info("The story tools know game build 1.0.2.1 only"));
-        a.items.push_back(info("The story tools know game build 1.0.2.1 only"));
-        return;
-    }
-    p.items.push_back(action("Flow status", [] { notifyLines(flowText(""), 3); }));
-    p.items.push_back(named(action("Missions on offer: pass one", [] { g_offersDirty = true; g_stack.push_back(OFFER_P); }), ""));
-    p.items.push_back(link("Arm a mission that starts by itself", ARM_P));
-    p.items.push_back(action("Show armed missions", [] { notifyLines(flowText("arm"), 3); }));
-    p.items.push_back(action("Clear armed missions", [] { notifyLines(flowText("arm clear"), 1); }));
-    p.items.push_back(info("Save first: a pass can't be undone"));
-    p.items.push_back(info("Pass only missions on offer, never one in progress"));
-    for (const StoryMission& m : kStory)
-        if (m.selfStart && *m.title)
-            a.items.push_back(named(action(trf("Chapter %d: %s", m.chapter, m.title), [&m] { flowNode("arm", m.node, 2); }),
-                                    en("Chapter %d: %s", m.chapter, m.title)));
-}
-
-// Missions whose node is active now, to pass with `flow pass` (an idle offer only).
-void buildOffers() {
-    Page& p = g_pages[OFFER_P];
-    p.title = tr("Missions on offer");
-    p.items.clear();
-    static uint32_t ids[5000];
-    int n = getFlowActiveNodes(ids, static_cast<int>(std::size(ids)));
-    bool ok = n >= 0;
-    std::set<uint32_t> active(ids, ids + std::clamp(n, 0, static_cast<int>(std::size(ids))));
-    for (const StoryMission& m : kStory)
-        if (*m.title && active.count(m.node))
-            p.items.push_back(action(trf("Pass: %s (chapter %d)", m.title, m.chapter), [&m] {
-                flowNode("pass", m.node, 3);
-                g_offersDirty = true;
-            }));
-    if (p.items.empty()) p.items.push_back(info(ok ? "No named mission is on offer" : "The flow did not answer (ViceHook.log says why)"));
-    for (auto& it : p.items) it.id.clear();  // what is on offer changes: no hotkeys here
-}
-
-// ---------------------------------------------------------------------------
-// Keys, hotkeys, About, and the update question asked once
-// ---------------------------------------------------------------------------
-// Waiting for a key: for menu key K (its first or second key: SLOT), or for the hotkey of the item ID.
-struct Capture { bool active; int k, slot; std::string id, label; };
-Capture g_capture;
-
-std::string keyName(int vk) { return vk ? vkLabel(vk) : tr("none"); }
-std::string keyLabel(Key k) { return vkLabel(g_bind.key[k][0]); }
-
-// ViceHook's console and reload keys never reach the menu, and a plugin can move them at any time (Kerosene's Hotkeys
-// page does), so they are read again every frame: no binding takes one, and an open key that became one is said once.
-int g_openTaken;  // the open key ViceHook has, as last said; 0 for none
-void readHookKeys() {
-    g_bind.hookKey[0] = getHookKey(VH_KEY_CONSOLE);
-    g_bind.hookKey[1] = getHookKey(VH_KEY_RELOAD);
-    int taken = 0;
-    for (int vk : g_bind.key[K_OPEN])
-        if (vk && (vk == g_bind.hookKey[0] || vk == g_bind.hookKey[1])) taken = vk;
-    if (taken && taken != g_openTaken) {  // two short toasts: a toast's box is 0.30 of the window wide
-        notifyf("%s is ViceHook's key now: RB + d-pad right opens ViceMenu", vkLabel(taken).c_str());
-        notify("Pick another key for Open / close on the Keys page");
-    }
-    g_openTaken = taken;
-}
-
-// A menu key's keys for the screen: "Num 5, Enter".
-std::string keysText(Key k) {
-    std::string s = keyName(g_bind.key[k][0]);
-    if (g_bind.key[k][1] && g_bind.key[k][1] != g_bind.key[k][0]) s += ", " + vkLabel(g_bind.key[k][1]);
-    return s;
-}
-
-// Two menu keys for the footer: "Num 8/2, Up/Down".
-std::string pairText(Key a, Key b) {
-    auto pair = [](int x, int y) {
-        std::string p = vkLabel(x), q = vkLabel(y);
-        return p.rfind("Num ", 0) == 0 && q.rfind("Num ", 0) == 0 ? p + "/" + q.substr(4) : p + "/" + q;
-    };
-    std::string s = pair(g_bind.key[a][0], g_bind.key[b][0]);
-    if (g_bind.key[a][1] && g_bind.key[b][1]) s += ", " + pair(g_bind.key[a][1], g_bind.key[b][1]);
-    return s;
-}
-
-// The item a hotkey runs: a toggle or action with that id.
-Item* findItem(const std::string& id) {
-    for (auto& pg : g_pages)
-        for (auto& it : pg.items)
-            if (hotkeyable(it) && it.id == id) return &it;
-    return nullptr;
-}
-
-void buildKeys() {
-    Page& p = g_pages[KEYS_P];
-    p.title = tr("Keys");
-    p.items.clear();
-    p.items.push_back(info("Select one, then press the new key"));
-    for (int k = K_OPEN; k < K_COUNT; k++)
-        for (int s = 0; s < 2; s++) {
-            std::string name = keyName(g_bind.key[k][s]);
-            std::string label = s ? trf("%s, second key: %s", tr(kKeyTitle[k]), name.c_str())
-                                  : trf("%s: %s", tr(kKeyTitle[k]), name.c_str());
-            p.items.push_back(action(label, [k, s] { g_capture = {true, k, s, "", tr(kKeyTitle[k])}; }));
-        }
-    p.items.push_back(action("Put the menu keys back to the defaults", [] {
-        g_bind.resetKeys();
-        notify("Menu keys back to the defaults");
-        g_dirtyPages = true;
-    }));
-    p.items.push_back(link("Hotkeys", HOTKEYS_P));
-    p.items.push_back(info(trf("On any option, %s sets its hotkey", keysText(K_HOTKEY).c_str())));
-    p.items.push_back(info("Hold Ctrl, Shift or Alt with the key, or two pad buttons"));
-    p.items.push_back(info("The pad's buttons are fixed"));
-    for (auto& it : p.items) it.id.clear();
-}
-
-void buildHotkeys() {
-    Page& p = g_pages[HOTKEYS_P];
-    p.title = tr("Hotkeys");
-    p.items.clear();
-    static std::vector<int> when;  // the Works choices' values: kept here, as a choice points at its value
-    when.assign(g_bind.hot.size(), 0);
-    for (size_t i = 0; i < g_bind.hot.size(); i++) {
-        const vm::Hotkey& h = g_bind.hot[i];
-        const std::string keys = vm::chordName(h, true), id = h.id;
-        Item* target = findItem(id);
-        p.items.push_back(action(keys + ": " + (target ? target->label : id), [keys, id] {
-            g_bind.setHotkey(id, 0, nullptr);
-            notifyf("Hotkey %s removed", keys.c_str());
-            g_dirtyPages = true;
-        }));
-        when[i] = h.when;
-        std::vector<std::string> opts;
-        for (const char* w : vm::kWhen) opts.push_back(tr(w));
-        p.items.push_back(choice("Works", &when[i], opts, [id](int w) {
-            std::string why;
-            if (!g_bind.setWhen(id, w, &why)) notifyf("%s: %s", tr(vm::kWhen[w]), why.c_str());
-            g_dirtyPages = true;  // back to what it is when refused
-        }));
-    }
-    if (p.items.empty()) p.items.push_back(info(trf("No hotkeys yet: on any option, %s sets one", keysText(K_HOTKEY).c_str())));
-    else p.items.push_back(info("Select one to remove it"));
-    for (auto& it : p.items) it.id.clear();
-}
-
-// ViceHook's build, "0.9.1 release 1a2b3c4": About, Copy for bug report and the self-test's last line.
-std::string hookBuild() {
-    char b[128] = "";
-    getHookBuild(b, sizeof(b));
-    return b;
-}
-
-// For the About page and a bug report: English, so a report reads the same whatever the menu's language.
-std::vector<std::string> aboutLines() {
-    uint32_t game = getGameVersion();
-    char layer[512] = "", log[1024] = "", pats[256] = "", build[128] = "";
-    getLayerName(layer, sizeof(layer));
-    getGameBuildName(build, sizeof(build));
-    getLogPath(log, sizeof(log));
-    getPatterns(pats, sizeof(pats));
-    return {"ViceHook " + hookBuild(),
-            en("Game build: %u (%s)", game, build[0] ? build : game ? "a build ViceHook does not know" : "no game found"),
-            std::string("Layer: ") + layer, en("Natives bound: %d", getNativeCount()), std::string("Patterns: ") + pats,
-            std::string("Log: ") + log};
-}
-
-
-void buildAbout() {
-    Page& p = g_pages[ABOUT_P];
-    p.title = tr("About");
-    p.items.clear();
-    for (auto& l : aboutLines())
-        for (auto& row : wrapRows(l, 40)) {  // the layer and the log's path are wider than the panel
-            Item i;
-            i.label = row;
-            p.items.push_back(i);
-        }
-    p.items.push_back(info("Like ViceMenu? Star ViceHook on GitHub"));  // not in aboutLines: not in bug reports
-    p.items.push_back(info("Help and chat: discord.gg/JMUHz5CDF3"));
-    p.items.push_back(action("Copy the Discord invite", [] {
-        if (copyText("https://discord.gg/JMUHz5CDF3")) notify("Copied the Discord invite: paste it in your browser");
-        else notify("The clipboard could not be opened");
-    }));
-    // Copy for bug report stays last: the self-test selects the last item
-    p.items.push_back(action("Copy for bug report", [] {
-        std::string text;
-        for (auto& l : aboutLines()) text += l + "\r\n";
-        if (copyText(text)) notify("Copied: paste it into the bug report, with ViceHook.log");
-        else notify("The clipboard could not be opened");
-    }));
-}
-
-void startUpdateCheck();
-
-void answerUpdates(bool yes) {
-    g_updateAnswer = yes;
-    g_checkUpdates = yes;
-    if (yes) {
-        startUpdateCheck();
-        notify("Update check on: once per start (Misc turns it off)");
-    } else {
-        notify("No update check (Misc turns it on)");
-    }
-    if (g_stack.back() == ASK_P) g_stack.pop_back();
-}
-
-void buildAsk() {
-    g_pages[ASK_P] = {tr("Check for new versions at start?"), {
-        named(action("Yes", [] { answerUpdates(true); }), ""),
-        named(action("No", [] { answerUpdates(false); }), ""),
-        info("Yes: at each start, ViceMenu asks GitHub"),
-        info("for the latest release; nothing else is sent"),
-    }};
-}
-
-void buildPlaces() {
-    Page& p = g_pages[PLACES_P];
-    p.title = tr("Saved positions");
-    p.items.clear();
-    p.items.push_back(named(action("Save this position (type a name)", [] { startNaming(NAME_PLACE, ""); }), ""));
-    p.items.push_back(action("Save this position now", [] { savePlaceHere(vm::nextPlaceName(g_places)); }));
-    for (size_t i = 0; i < g_places.size(); i++)  // a hotkey names a position by its name: "Go to Home"
-        p.items.push_back(named(action(g_places[i].name, [i] { goToPlace(i); }), "Go to " + g_places[i].name));
-    if (!g_places.empty()) p.items.push_back(link("Forget a saved position", PLACES_FORGET_P));
-    Page& f = g_pages[PLACES_FORGET_P];
-    f.title = tr("Forget a saved position");
-    f.items.clear();
-    for (size_t i = 0; i < g_places.size(); i++)
-        f.items.push_back(named(action(g_places[i].name, [i] {
-            if (i >= g_places.size()) return;
-            notifyf("Forgot %s", g_places[i].name.c_str());
-            g_places.erase(g_places.begin() + static_cast<ptrdiff_t>(i));
-            g_dirtyPages = true;
-        }), ""));
-    if (f.items.empty()) f.items.push_back(info("No saved positions"));
-}
-
-void buildName() {
-    Page& p = g_pages[NAME_P];
-    p.title = g_nameFor == NAME_LUA       ? g_nameTitle
-              : g_nameFor == NAME_SET     ? tr("Name the prop set")
-              : g_nameFor == NAME_PROFILE ? tr("Name this profile")
-                                          : tr("Name this position");
-    p.items.clear();
-    p.items.push_back(info(trf("Name: %s_", g_name.c_str())));
-    p.items.push_back(named(action("Save", [] { commitName(); }), ""));
-    p.items.push_back(info("Letters, digits, space, - and _ (Shift: capitals)"));
-    p.items.push_back(info("Backspace deletes a letter"));
-}
-
-void buildProps() {
-    pruneProps();
-    Page& p = g_pages[PROPS_P];
-    p.title = tr("Prop editor");
-    p.items.clear();
-    p.items.push_back(link("Spawn a prop", g_propShelf));
-    for (size_t i = 0; i < g_props.size(); i++)
-        p.items.push_back(named(action(trf("Edit: %s", g_props[i].name), [i] {
-            g_sel = static_cast<int>(i);
-            g_dirtyPages = true;
-            g_stack.push_back(PROPEDIT_P);
-        }), ""));
-    p.items.push_back(named(action("Save these props as a set", [] { startNaming(NAME_SET, ""); }), ""));
-    p.items.push_back(link("Load a set", SETS_P));
-    if (!g_props.empty())
-        p.items.push_back(action("Delete all these props", [] {
-            int n = static_cast<int>(g_props.size());
-            while (!g_props.empty()) deleteProp(g_props.size() - 1);
-            notifyf("Deleted %d props", n);
-        }));
-    else p.items.push_back(info("No props yet: spawn one first"));
-
-    Page& e = g_pages[PROPEDIT_P];
-    e.title = g_sel >= 0 && g_sel < static_cast<int>(g_props.size()) ? trf("Edit: %s", g_props[g_sel].name) : tr("Edit a prop");
-    e.items.clear();
-    e.items.push_back(choice("Move step", &g_moveStep, floats(kMoveSteps, "%.2f m")));
-    e.items.push_back(stepper("Move east / west", [](int d) { moveProp(0, d); }));
-    e.items.push_back(stepper("Move north / south", [](int d) { moveProp(1, d); }));
-    e.items.push_back(stepper("Move up / down", [](int d) { moveProp(2, d); }));
-    e.items.push_back(choice("Turn step", &g_turnStep, floats(kTurnSteps, "%.0f deg")));
-    e.items.push_back(stepper("Turn (heading)", [](int d) { turnProp(2, d); }));
-    e.items.push_back(stepper("Tilt forward / back", [](int d) { turnProp(0, d); }));
-    e.items.push_back(stepper("Roll left / right", [](int d) { turnProp(1, d); }));
-    e.items.push_back(action("Level it (no tilt or roll)", [] {
-        if (LiveProp* lp = selectedProp()) {
-            Vector3 r = ENTITY::GET_ENTITY_ROTATION(lp->e, 2);
-            ENTITY::SET_ENTITY_ROTATION(lp->e, vec(0, 0, r.z), 2, TRUE);
-        }
-    }));
-    e.items.push_back(action("Delete this prop", [] {
-        if (selectedProp()) {
-            deleteProp(static_cast<size_t>(g_sel));
-            notify("Prop deleted");
-            if (g_stack.back() == PROPEDIT_P) g_stack.pop_back();
-        }
-    }));
-}
-
-std::string narrow(const std::wstring& w) {
-    std::string s(w.size() * 3 + 1, '\0');
-    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), &s[0], static_cast<int>(s.size()), nullptr, nullptr);
-    s.resize(static_cast<size_t>(std::max(0, n)));
-    return s;
-}
-
-void buildSets() {
-    Page& p = g_pages[SETS_P];
-    p.title = tr("Load a prop set");
-    p.items.clear();
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((setsDir() + L"\\*.txt").c_str(), &fd);
-    if (h != INVALID_HANDLE_VALUE) {
-        do {
-            if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
-            std::wstring file = fd.cFileName;
-            std::string label = narrow(file.substr(0, file.size() - 4));
-            p.items.push_back(named(action(label, [file, label] { loadSet(setsDir() + L"\\" + file, label); }), ""));
-        } while (FindNextFileW(h, &fd));
-        FindClose(h);
-    }
-    if (p.items.empty()) p.items.push_back(info("No sets yet: save one from the prop editor"));
-}
-
-void useProfile(const std::string& name);
-void settingsOff();
-void settingsReset();
-void buildProfiles() {
-    Page& p = g_pages[PROFILES_P];
-    p.title = tr("Profiles");
-    p.items.clear();
-    p.items.push_back(named(action("Save these settings as a profile (type a name)", [] { startNaming(NAME_PROFILE, ""); }), ""));
-    for (const vm::Profile& pr : g_profiles) {
-        const std::string name = pr.name;
-        p.items.push_back(named(action(trf("Use %s", name.c_str()), [name] { useProfile(name); }), "Use profile " + name));
-        p.items.push_back(named(action(trf("Save these settings to %s", name.c_str()), [name] {
-            vm::keepProfile(g_profiles, name, fieldValues());
-            notifyf("Profile %s saved", name.c_str());
-        }), ""));
-        p.items.push_back(named(action(trf("Delete %s", name.c_str()), [name] {
-            g_profiles.erase(std::remove_if(g_profiles.begin(), g_profiles.end(), [&](const vm::Profile& q) { return q.name == name; }),
-                             g_profiles.end());
-            notifyf("Profile %s deleted", name.c_str());
-            g_dirtyPages = true;
-        }), ""));
-    }
-    if (g_profiles.empty()) p.items.push_back(info("No profiles yet"));
-    p.items.push_back(action("Turn everything off", [] { settingsOff(); notify("Everything off"); }));
-    p.items.push_back(action("Reset every setting", [] { settingsReset(); notify("Every setting back to its default"); }));
-}
+#include "pages/profiles.cpp"
 
 void buildDynamic() {
     buildProfiles();
@@ -1952,183 +1305,7 @@ void buildDynamic() {
     buildGarage();
 }
 
-// Lua mods' pages: the Lua mods page lists the mods, each links to its first page. Menu indexes for mod pages come from
-// g_modSlots (pages added since build()); a page given up (a reload, a mod turned off) frees its slot.
-std::vector<int> g_modSlots;
-
-Item modItem(uint32_t gen, size_t mi, size_t pi, size_t ii, const lh::Mod& m) {
-    const lh::Item& h = m.pages[pi].items[ii];
-    Item it;
-    it.label = h.label;
-    auto use = [gen, mi, pi, ii] { g_lua.select(gen, mi, pi, ii); };
-    switch (h.kind) {
-    case lh::Item::ACTION: it.id = m.name + ": " + h.label; it.action = use; break;
-    case lh::Item::TOGGLE:
-        it.id = m.name + ": " + h.label;
-        it.flag = h.on.get();
-        it.onToggle = [use, keep = h.on](bool) { use(); };
-        break;
-    case lh::Item::CHOICE:
-        it.value = h.value.get();
-        it.options = h.options;
-        it.onChoice = [use, keep = h.value](int) { use(); };
-        break;
-    case lh::Item::LINK: it.page = m.pages[h.page].menu; break;
-    default: break;
-    }
-    return it;
-}
-
-// ---- Plugins: the pages plugins put in ViceHook's menu registry (menuPageAdd), rebuilt when it changes ----
-std::map<int, int> g_pluginSlot;     // registry page id -> its g_pages index
-std::vector<int> g_pluginSlotsFree;  // g_pages of pages that went, for the next ones
-std::deque<bool> g_pluginFlags;      // toggles' values, at stable addresses
-std::deque<int> g_pluginValues;      // choices' and sliders' indexes
-uint32_t g_pluginVersion;
-
-void buildPlugins() {
-    static auto list = hookProc<decltype(::menuPageList)>("menuPageList");
-    static auto pageInfo = hookProc<decltype(::menuPageInfo)>("menuPageInfo");
-    static auto itemInfo = hookProc<decltype(::menuItemInfo)>("menuItemInfo");
-    static auto use = hookProc<decltype(::menuItemUse)>("menuItemUse");
-    Page& top = g_pages[PLUGINS_P];
-    top = {tr("Plugins"), {}};
-    if (!list || !pageInfo || !itemInfo || !use) {
-        top.items.push_back(info("This ViceHook has no menu pages for plugins (0.12.0 and newer)"));
-        return;
-    }
-    std::vector<int> ids(static_cast<size_t>(std::max(0, list(nullptr, 0))));
-    ids.resize(static_cast<size_t>(std::clamp(list(ids.data(), static_cast<int>(ids.size())), 0, static_cast<int>(ids.size()))));
-    for (auto it = g_pluginSlot.begin(); it != g_pluginSlot.end();)  // pages that went
-        if (std::find(ids.begin(), ids.end(), it->first) == ids.end()) {
-            g_pages[it->second] = {tr("Plugins"), {info("This page is gone (the plugin was reloaded)")}};
-            g_pluginSlotsFree.push_back(it->second);
-            it = g_pluginSlot.erase(it);
-        } else {
-            ++it;
-        }
-    for (int id : ids)
-        if (!g_pluginSlot.count(id)) {
-            int slot;
-            if (g_pluginSlotsFree.empty()) slot = addPage(Page{});
-            else slot = g_pluginSlotsFree.back(), g_pluginSlotsFree.pop_back();
-            g_pluginSlot[id] = slot;
-        }
-    g_pluginFlags.clear();
-    g_pluginValues.clear();
-    for (int id : ids) {
-        char title[256] = {};
-        const int n = pageInfo(id, title, sizeof(title));
-        Page p{title, {}};
-        for (int i = 0; i < n; i++) {
-            VhMenuItem it{sizeof(VhMenuItem)};
-            char label[512] = {}, options[8192] = {};
-            const int kind = itemInfo(id, i, &it, label, sizeof(label), options, sizeof(options));
-            Item item;
-            item.label = label;
-            switch (kind) {
-            case VH_ITEM_ACTION: item.action = [id, i] { use(id, i, 0); }; break;
-            case VH_ITEM_TOGGLE:
-                g_pluginFlags.push_back(it.value != 0);
-                item.flag = &g_pluginFlags.back();
-                item.onToggle = [id, i](bool on) { use(id, i, on ? 1 : 0); };
-                break;
-            case VH_ITEM_CHOICE:
-            case VH_ITEM_SLIDER: {
-                if (kind == VH_ITEM_CHOICE) {
-                    for (const char *s = options, *e; *s; s = *e ? e + 1 : e) {
-                        e = s + strcspn(s, "\n");
-                        item.options.emplace_back(s, e);
-                    }
-                    g_pluginValues.push_back(it.value);
-                } else {
-                    for (int v = it.min; v <= it.max && item.options.size() < 1000; v += it.step) item.options.push_back(std::to_string(v));
-                    g_pluginValues.push_back((it.value - it.min) / it.step);
-                }
-                item.value = &g_pluginValues.back();
-                const int min = it.min, step = it.step;
-                const bool slider = kind == VH_ITEM_SLIDER;
-                item.onChoice = [id, i, min, step, slider](int at) { use(id, i, slider ? min + at * step : at); };
-                break;
-            }
-            case VH_ITEM_LINK:
-                if (g_pluginSlot.count(it.link)) item.page = g_pluginSlot[it.link];
-                break;
-            default: break;  // INFO, or one that went: a line to read
-            }
-            p.items.push_back(std::move(item));
-        }
-        if (p.items.empty()) p.items.push_back(info("(empty)"));
-        g_pages[g_pluginSlot[id]] = std::move(p);
-        Item l;
-        l.label = title;
-        l.page = g_pluginSlot[id];
-        top.items.push_back(std::move(l));
-    }
-    if (ids.empty()) top.items.push_back(info("No plugin has added a page (menuPageAdd in docs/PLUGINS.md)"));
-}
-
-void buildMods() {
-    auto& mods = g_lua.mods();
-    std::set<int> used;
-    for (auto& m : mods)
-        for (auto& p : m->pages)
-            if (p.menu >= 0) used.insert(p.menu);
-    std::vector<int> spare;
-    for (int s : g_modSlots)
-        if (!used.count(s)) spare.push_back(s), g_pages[s] = {tr("Lua mods"), {info("This page is gone (the mod was reloaded or turned off)")}};
-    for (auto& m : mods)
-        for (auto& p : m->pages)
-            if (p.menu < 0) {
-                if (spare.empty()) g_modSlots.push_back(p.menu = addPage(Page{}));
-                else p.menu = spare.back(), spare.pop_back();
-            }
-    Page& list = g_pages[MODS_P];
-    list = {tr("Lua mods"), {}};
-    uint32_t gen = g_lua.generation();
-    for (size_t mi = 0; mi < mods.size(); mi++) {
-        lh::Mod& m = *mods[mi];
-        for (size_t pi = 0; pi < m.pages.size(); pi++) {
-            Page p{m.pages[pi].title, {}};
-            for (size_t ii = 0; ii < m.pages[pi].items.size(); ii++) p.items.push_back(modItem(gen, mi, pi, ii, m));
-            if (p.items.empty()) p.items.push_back(info("(empty)"));
-            g_pages[m.pages[pi].menu] = std::move(p);
-        }
-        std::string label = m.version.empty() ? m.name : m.name + " " + m.version;
-        if (!m.on) {
-            std::string why = m.error.substr(0, m.error.find('\n'));
-            if (why.size() > 70) why = why.substr(0, 67) + "...";
-            list.items.push_back(info(trf("%s: off (%s)", label.c_str(), why.c_str())));
-        } else if (m.pages.empty()) {
-            list.items.push_back(info(trf("%s: running, no page", label.c_str())));
-        } else {
-            Item l;
-            l.label = label;
-            l.page = m.pages[0].menu;
-            list.items.push_back(std::move(l));
-            for (size_t pi = 1; pi < m.pages.size(); pi++)  // vh.settings' page, under the mod
-                if (m.pages[pi].settings) {
-                    Item s;
-                    s.label = trf("%s: settings", m.name.c_str());
-                    s.page = m.pages[pi].menu;
-                    list.items.push_back(std::move(s));
-                }
-        }
-    }
-    if (mods.empty()) list.items.push_back(info("No Lua mods: each goes in scripts\\<name>\\main.lua beside ViceMenu.asi"));
-    list.items.push_back(action("Reload Lua mods", [] { g_luaReload = true; }));
-    list.items.push_back(action("Time per frame", [] {
-        std::string s;
-        for (auto& m : g_lua.mods())
-            if (m->on) {
-                char b[96];
-                snprintf(b, sizeof(b), "%s%s %.2f ms", s.empty() ? "" : ", ", m->name.c_str(), m->avgMs);
-                s += b;
-            }
-        notifyText(s.empty() ? tr("No Lua mod is running") : s, "Lua time per frame: " + s);
-    }));
-    g_cursor.resize(g_pages.size(), 0);
-}
+#include "pages/mods.cpp"
 
 void reloadLua() {
     int running = g_lua.loadAll(besideMe(L"scripts"));
@@ -2144,264 +1321,31 @@ void clampCursors() {
 
 void startUpdateCheck();
 
+// The pages, one file each (menu/pages/), in the order build() calls them.
+#include "pages/main.cpp"
+#include "pages/player.cpp"
+#include "pages/weapons.cpp"
+#include "pages/vehicle.cpp"
+#include "pages/teleport.cpp"
+#include "pages/weather.cpp"
+#include "pages/world.cpp"
+#include "pages/misc.cpp"
+#include "pages/spawn.cpp"
+
 void build() {
     g_pages.assign(kFixedPages, Page{});
-    g_pages[MAIN] = {tr("ViceMenu"), {link("Favourites", FAV_P), link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
-                                  link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
-                                  link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
-                                  link("Lua mods", MODS_P), link("Plugins", PLUGINS_P), link("Keys", KEYS_P),
-                                  link("About", ABOUT_P)}};
-    g_pages[PLAYER_P] = {tr("Player"), {
-        toggle("God mode", &S.god, [](bool on) {
-            if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
-        }),
-        action("Heal and restore vitals", [] { heal(); notify("Healed"); }),
-        toggle("Never wanted", &S.neverWanted, [](bool on) {
-            if (on) { S.savedWanted = PLAYER::GET_MAX_WANTED_LEVEL(); PLAYER::SET_MAX_WANTED_LEVEL(0); clearWanted(); }
-            else {
-                PLAYER::_SET_DISABLE_PLAYER_WANTED_LEVEL(me(), FALSE);
-                PLAYER::SET_MAX_WANTED_LEVEL(S.savedWanted > 0 ? S.savedWanted : 5);
-            }
-        }),
-        action("Clear wanted level", [] { clearWanted(); notify("Wanted level cleared"); }),
-        choice("Wanted level to set", &S.wanted, {"0", "1", "2", "3", "4", "5"}),
-        action("Set wanted level", [] {
-            setWanted(S.wanted);
-            notifyf("Wanted level %d", PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
-        }),
-        toggle("Police ignore you", &S.policeIgnore, [](bool on) { if (!on) PLAYER::SET_POLICE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("Everyone ignores you", &S.everyoneIgnore, [](bool on) { if (!on) PLAYER::SET_EVERYONE_IGNORE_PLAYER(me(), FALSE); }),
-        toggle("No ragdoll", &S.noRagdoll, [](bool on) { if (!on) PED::SET_PED_CAN_RAGDOLL(me(), TRUE); }),
-        toggle("Invisible", &S.invisible, [](bool on) { if (!on) ENTITY::SET_ENTITY_VISIBLE(me(), TRUE); }),
-        toggle("Unlimited stamina", &S.stamina),
-        toggle("Fast run", &S.fastRun, [](bool on) { if (!on) PED::SET_PED_MOVE_RATE_OVERRIDE(me(), 1.0f); }),
-        choice("Run speed", &S.runRate, floats(kRates, "x%.2f")),
-        toggle("Freeze in place", &S.freeze, [](bool on) { if (!on) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE); }),
-        toggle("Super jump", &S.superJump),
-        toggle("Walk on water (on foot)", &S.walkOnWater),
-        action("Launch up", [] { launch(me(), 0.f, 25.f); }),
-        action("Bring the other character here", [] { bringOtherCharacter(); }),
-        link("Change model", g_modelShelf = modelPage()),
-        action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
-        action("Add cash (story cheat, +$250,000)", [] {
-            int64_t before = cashBalance();
-            if (!addStoryCash()) return notify("The cash cheat did not run (ViceHook.log says why)");
-            for (int i = 0; i < 40 && cashBalance() == before; i++) WAIT(50);  // it lands a few frames later
-            notifyf("Cash: $%lld -> $%lld", static_cast<long long>(before), static_cast<long long>(cashBalance()));
-        }),
-    }};
-    g_pages[WEAPONS_P] = {tr("Weapons"), {
-        toggle("Explosive bullets (aimed target)", &S.explosiveAmmo),
-        toggle("One-shot kills (aimed target)", &S.oneShot),
-        toggle("Infinite ammo (no reload)", &S.infAmmo, [](bool on) { if (!on) WEAPON::SET_PED_INFINITE_AMMO_CLIP(me(), FALSE); }),
-        action("Give every weapon", [] { giveGroups(0, std::size(kWeapons), true); }),
-    }};
-    {
-        Page give{tr("Give weapons"), {}};
-        for (size_t gi = 0; gi < std::size(kWeapons); gi++) {
-            auto& g = kWeapons[gi];
-            Page group{tr(g.title), {named(action("Give all of these", [gi] { giveGroups(gi, gi + 1); }),
-                                           std::string("Give all ") + g.title)}};
-            for (int i = 0; i < g.count; i++) {
-                const GiveWeapon* w = &g.weapons[i];
-                group.items.push_back(action(w->name, [w] {
-                    if (giveWeapon(me(), w->key)) notifyf("Gave %s", w->name);
-                    else notifyf("The game refused %s (ViceHook.log says why)", w->name);
-                }));
-                group.items.back().preview = {vm::Preview::Weapon, w->key};
-            }
-            give.items.push_back(link(g.title, addPage(std::move(group))));
-        }
-        g_pages[WEAPONS_P].items.push_back(link("Give weapons", addPage(std::move(give))));
-    }
-    g_pages[VEHICLE_P] = {tr("Vehicle"), {
-        link("Looks", LOOKS_P),
-        link("Performance parts", PERF_P),
-        link("Garage (saved vehicles)", GARAGE_P),
-        action("Repair and clean", [] { repairVehicle(); if (myVehicle().valid()) notify("Vehicle repaired"); }),
-        toggle("Indestructible", &S.vehGod, [](bool on) {
-            Vehicle v = myVehicle();
-            if (!on && v.valid()) {
-                ENTITY::SET_ENTITY_INVINCIBLE(v, FALSE);
-                VEHICLE::SET_VEHICLE_CAN_BE_VISIBLY_DAMAGED(v, TRUE);
-                VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(v, TRUE);
-            }
-        }),
-        toggle("Auto repair", &S.vehAutoRepair),
-        choice("Engine power", &S.power, floats(kPower, "x%.0f"), [](int i) {
-            Vehicle v = myVehicle();
-            if (i == 0 && v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, 1.0f);
-        }),
-        action("Speed boost", [] { boost(15.f); }),
-        action("Jump", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) launch(v, ENTITY::GET_ENTITY_SPEED(v), 9.f);
-        }),
-        action("Fix tyres", [] { fixTyres(); }),
-        action("Open all doors", [] { vehicleDoors(true); }),
-        action("Close all doors", [] { vehicleDoors(false); }),
-        action("Lock doors", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 2); notify("Doors locked"); }
-        }),
-        action("Unlock doors", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) { VEHICLE::SET_VEHICLE_DOORS_LOCKED(v, 1); notify("Doors unlocked"); }
-        }),
-        action("Lights on", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 3); }),
-        action("Lights normal", [] { Vehicle v = myVehicle(); if (v.valid()) VEHICLE::SET_VEHICLE_LIGHTS(v, 0); }),
-        action("Stop", [] { boost(0.f); }),
-        action("Flip upright", [] { flipVehicle(); }),
-        action("Engine on", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
-        }),
-        toggle("Seatbelt (never fall off)", &S.seatbelt, [](bool on) { if (!on) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(me(), 0); }),
-        toggle("Invisible vehicle", &S.vehInvisible, [](bool on) {
-            Vehicle v = myVehicle();
-            if (!on && v.valid()) ENTITY::SET_ENTITY_VISIBLE(v, TRUE);
-        }),
-        action("Explode", [] {
-            Vehicle v = myVehicle();
-            if (v.valid()) VEHICLE::EXPLODE_VEHICLE(v, TRUE, FALSE, Entity{});
-        }),
-    }};
-    g_pages[TELEPORT_P] = {tr("Teleport"), {
-        action("To map waypoint", [] { startWaypointTeleport(); }),
-        link("Saved positions", PLACES_P),
-        link("Landmarks (mission starts)", LANDMARKS_P),
-        action("Into the nearest vehicle", [] { enterNearestVehicle(); }),
-        action("To the other character", [] { goToOtherCharacter(); }),
-        action("Forward 5 m", [] { step(5, 0); }),
-        action("Up 5 m", [] { step(0, 5); }),
-        action("Down 5 m", [] { step(0, -5); }),
-        toggle("No-clip (W/S, Space/Ctrl, Shift)", &S.noclip, [](bool on) { if (!on) stopNoclip(); }),
-    }};
-    g_pages[LANDMARKS_P].title = tr("Landmarks (mission starts)");
-    for (const Landmark& l : kLandmarks)  // held above, then lowered onto the ground once it loads, as the waypoint
-        g_pages[LANDMARKS_P].items.push_back(action(l.name, [&l] { teleportToward(vec(l.x, l.y, l.z), l.name); }));
-    g_pages[PERF_P].title = tr("Performance parts");
-    for (int i = 0; i < static_cast<int>(std::size(kPerf)); i++) {
-        std::vector<std::string> o;
-        for (int k = 1; k <= kPerf[i].count; k++) o.push_back(std::to_string(k));
-        g_pages[PERF_P].items.push_back(choice(kPerf[i].title, &g_perf[i], o, [i](int k) { applyPerf(i, k); }));
-    }
-    g_pages[PERF_P].items.push_back(info("Not tried in game yet: what each part"));
-    g_pages[PERF_P].items.push_back(info("does is not known (README)"));
-    g_pages[TIME_P] = {tr("Time"), {
-        action("Hour +1", [] { addHours(1); }),
-        action("Hour -1", [] { addHours(-1); }),
-        action("Morning (07:00)", [] { CLOCK::SET_CLOCK_TIME(7, 0, 0, FALSE); }),
-        action("Noon (12:00)", [] { CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE); }),
-        action("Evening (19:00)", [] { CLOCK::SET_CLOCK_TIME(19, 0, 0, FALSE); }),
-        action("Midnight (00:00)", [] { CLOCK::SET_CLOCK_TIME(0, 0, 0, FALSE); }),
-        toggle("Freeze clock", &S.clockFrozen, [](bool on) { CLOCK::PAUSE_CLOCK(on ? TRUE : FALSE, FALSE); }),
-        toggle("Follow PC clock", &S.clockSync),
-        choice("Game speed", &S.timeScale, floats(kScales, "x%.2f"), [](int i) { if (i == 0) MISC::SET_TIME_SCALE(1.0f); }),
-    }};
-    g_pages[WEATHER_P] = {tr("Weather"), {
-        choice("Weather", &S.weather, names(kWeatherNames, 11)),
-        action("Apply", [] { setWeather(S.weather); notifyf("Weather: %s", tr(kWeatherNames[S.weather])); }),
-        toggle("Keep this weather", &S.holdWeather),
-        action("Back to normal weather", [] { S.holdWeather = false; MISC::CLEAR_WEATHER_TYPE_PERSIST(); }),
-        choice("Rain", &g_rain, floats(kRain, "%.2f"), [](int i) { MISC::SET_RAIN(kRain[i]); }),
-        choice("Wind speed", &g_wind, floats(kWind, "%.0f m/s"), [](int i) { MISC::SET_WIND_SPEED(kWind[i]); }),
-    }};
-    g_pages[WORLD_P] = {tr("World"), {
-        choice("Traffic", &S.traffic, floats(kDensity, "x%.2f")),
-        choice("Pedestrians", &S.peds, floats(kDensity, "x%.2f")),
-        toggle("No random police", &S.noCops, [](bool on) { if (!on) PED::SET_CREATE_RANDOM_COPS(TRUE); }),
-        toggle("No random trains", &S.noTrains, [](bool on) { if (!on) VEHICLE::SET_RANDOM_TRAINS(TRUE); }),
-        toggle("No random boats", &S.noBoats, [](bool on) { if (!on) VEHICLE::SET_RANDOM_BOATS(TRUE); }),
-        toggle("Pedestrians flee", &S.fleePeds),
-        choice("Gravity", &S.gravity, names(kGravity, 4), [](int i) { MISC::SET_GRAVITY_LEVEL(i); }),
-        action("Clear the area (50 m)", [] { MISC::CLEAR_AREA(ENTITY::GET_ENTITY_COORDS(me(), FALSE), 50.f, 0); }),
-        action("Explosion ahead", [] {
-            Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 12, 0));
-            FIRE::ADD_EXPLOSION(p, 2, 1.0f, TRUE, FALSE, 1.0f);
-        }),
-    }};
-    g_pages[MISC_P] = {tr("Misc"), {
-        toggle("Show position", &S.showCoords),
-        toggle("Speedometer", &S.showSpeed),
-        action("Clear screen effects", [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
-        action("Next radio track", [] { AUDIO::SKIP_RADIO_FORWARD(); }),
-        action("Stop camera shake", [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),
-        action("Log position", [] {
-            Vector3 p = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-            notifyf("Position %.2f %.2f %.2f", p.x, p.y, p.z);
-        }),
-        choice("Accent", &S.accent, [] {
-            std::vector<std::string> o;
-            for (auto& p : vm::kPresets) o.push_back(tr(p.name));
-            return o;
-        }()),
-        choice("Layout", &S.layout, [] {
-            std::vector<std::string> o;
-            for (auto& l : vm::kLayouts) o.push_back(tr(l.name));
-            return o;
-        }()),
-        choice("Language", &g_langChoice, [] {
-            std::vector<std::string> o{tr("Automatic"), "English"};
-            for (auto& l : g_langs) o.push_back(l.machine ? l.name + " " + tr("(machine-made)") : l.name);
-            return o;
-        }(), [](int) { g_rebuildAll = true; }),
-        link("Profiles", PROFILES_P),
-        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
-            g_updateAnswer = on;
-            if (on) startUpdateCheck();
-        }),
-    }};
-    g_pages[SPAWN_P] = {tr("Spawn"), {
-        named(action("Search", [] { g_query.clear(); g_dirtyPages = true; g_stack.push_back(SEARCH_P); }), ""),
-        link("Favourites", FAV_P),
-        link("Recently spawned", RECENT_P),
-        link("Prop editor", PROPS_P),
-        toggle("Put me in spawned vehicles", &S.enterSpawned),
-        link("Vehicles", shelfPage(kVehicles, SPAWN_VEHICLE)),
-        link("Peds", shelfPage(kPeds, SPAWN_PED)),
-    }};
-    {
-        Page props{tr("Props"), {}};
-        for (auto& s : kProps) props.items.push_back(link(s.title, shelfPage(s, SPAWN_OBJECT)));
-        g_propShelf = addPage(std::move(props));
-        g_pages[SPAWN_P].items.push_back(link("Props", g_propShelf));
-    }
-    for (int i = 0; i < static_cast<int>(std::size(kLooks)); i++) {
-        std::vector<std::string> o;
-        for (int k = 1; k <= kLooks[i].count; k++)   // the colour's name where the game's data gives one, else its number
-            o.push_back(kLooks[i].names && kLooks[i].names[k - 1] ? kLooks[i].names[k - 1] : std::to_string(k));
-        if (o.size() <= 30) {
-            g_pages[LOOKS_P].items.push_back(choice(kLooks[i].title, &S.look[i], o, [i](int k) { applyLook(i, k); }));
-            continue;
-        }
-        // Rims (475): a page per first letter, as stepping through them one by one would take too long.
-        std::map<std::string, Page> byLetter;
-        for (int k = 0; k < static_cast<int>(o.size()); k++) {
-            unsigned char c = o[k][0];
-            std::string letter = isdigit(c) ? "0-9" : std::string(1, static_cast<char>(toupper(c)));
-            Page& p = byLetter[letter];
-            if (p.title.empty()) p.title = std::string(tr(kLooks[i].title)) + ": " + letter;
-            Item it;
-            it.label = o[k];
-            it.id = std::string(kLooks[i].title) + ": " + o[k];
-            if (kLooks[i].slot == vm::native::rimSlot)
-                it.preview = {vm::Preview::Rim, kLooks[i].ids[k]};
-            it.action = [i, k] { if (applyLook(i, k)) S.look[i] = k; };
-            p.items.push_back(std::move(it));
-        }
-        Page slot{tr(kLooks[i].title), {}};
-        for (auto& [letter, p] : byLetter) {
-            std::string label = letter + " (" + std::to_string(p.items.size()) + ")";
-            int at = addPage(std::move(p));
-            Item l;
-            l.label = label;
-            l.page = at;
-            slot.items.push_back(std::move(l));
-        }
-        g_pages[LOOKS_P].items.push_back(link(kLooks[i].title, addPage(std::move(slot))));
-    }
-    g_pages[LOOKS_P].title = tr("Looks");
+    buildMainPage();
+    buildPlayerPage();
+    buildWeaponsPage();
+    buildVehiclePage();
+    buildTeleportPage();
+    buildPerfPage();
+    // TIME_P: the built-in time mod's page (menu/mods/time), filled by buildMods
+    buildWeatherPage();
+    buildWorldPage();
+    buildMiscPage();
+    buildSpawnPage();
+    buildLooksPage();
     if (!g_pages[OFFER_P].items.size()) g_pages[OFFER_P] = {tr("Missions on offer"), {info("Open it from the Story page")}};
     buildStory();
     buildAbout();
@@ -2446,7 +1390,6 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
-        {"clockFrozen", &S.clockFrozen}, {"clockSync", &S.clockSync}, {"timeScale", nullptr, &S.timeScale, int(std::size(kScales))},
         {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather},
         {"rain", nullptr, &g_rain, int(std::size(kRain))}, {"wind", nullptr, &g_wind, int(std::size(kWind))},
         {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
@@ -2578,6 +1521,21 @@ void applySettings(const std::string& text) {
     g_favItems = vm::splitNames(ini.get("favourites", "items"), kMaxFavItems);
     g_recent = vm::keyList(ini.get("spawn", "recent"), kMaxRecent);
     g_profiles = vm::readProfiles(ini, &bad);
+    // Up to 0.11 the Time page's three settings were [menu] lines; the time mod keeps them in its store.json now.
+    // Moved once, while that file doesn't exist yet: the next save leaves the old lines out.
+    const std::string *frozen = ini.get("menu", "clockFrozen"), *sync = ini.get("menu", "clockSync"),
+                      *scale = ini.get("menu", "timeScale");
+    const std::wstring timeStore = besideMe(L"scripts\\time\\store.json");
+    if ((frozen || sync || scale) && GetFileAttributesW(timeStore.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        CreateDirectoryW(besideMe(L"scripts").c_str(), nullptr);
+        CreateDirectoryW(besideMe(L"scripts\\time").c_str(), nullptr);
+        const int speed = vm::choiceOr(scale, 4, 0) + 1;  // the mod counts its options from 1
+        if (FILE* f = _wfopen(timeStore.c_str(), L"wb")) {
+            fprintf(f, "{\"frozen\":%s,\"sync\":%s,\"speed\":%d}", vm::boolOr(frozen, false) ? "true" : "false",
+                    vm::boolOr(sync, false) ? "true" : "false", speed);
+            fclose(f);
+        }
+    }
     std::vector<GarageCar> garage;  // the file's whole list replaces the one in memory
     for (size_t i = 1; i <= kMaxGarage; i++) {
         const std::string* v = ini.get("garage", "car" + std::to_string(i));
@@ -2711,7 +1669,7 @@ void watchSettings() {
 
 // Restored toggles and choices that act when set (clock freeze, gravity, rain, wind, ...): once the player exists.
 void applyRestored() {
-    for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P})
+    for (int pg : {PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, WEATHER_P, WORLD_P})  // the time mod restores its own
         for (auto& it : g_pages[pg].items) {
             if (it.flag && *it.flag && it.onToggle) it.onToggle(true);
             if (it.value && *it.value && it.onChoice) it.onChoice(*it.value);
@@ -4224,7 +3182,7 @@ void selftest() {
     snprintf(d, sizeof(d), "health %d / %d", hp, max);
     check("health", max > 0, d);
     int h0 = CLOCK::GET_CLOCK_HOURS();
-    addHours(1);
+    if (Item* hour = findItem("Hour +1")) hour->action();  // the built-in time mod's item
     WAIT(100);
     int h1 = CLOCK::GET_CLOCK_HOURS();
     snprintf(d, sizeof(d), "%d -> %d", h0, h1);
@@ -4351,6 +3309,16 @@ void selftest() {
                 }
             fclose(f);
         }
+    }
+    {   // M9: Main > Time is the built-in time mod's page, with the ids the C++ page had (hotkeys and favourites use them)
+        std::string ids;
+        for (const Item& it : g_pages[TIME_P].items) ids += (ids.empty() ? "" : "|") + it.id;
+        const lh::Mod* tm = g_lua.find("time");
+        const bool same = ids == "Hour +1|Hour -1|Morning (07:00)|Noon (12:00)|Evening (19:00)|Midnight (00:00)|Freeze clock|"
+                                 "Follow PC clock|Game speed";
+        snprintf(d, sizeof(d), "time mod %s; ids %s", tm ? (tm->builtin() ? "built in" : "from scripts\\time") : "not loaded",
+                 ids.substr(0, 150).c_str());
+        check("time page: the built-in Lua mod, same ids as before", tm && tm->on && same && findItem("Freeze clock"), d);
     }
     {   // M8: a profile saved, everything off, the profile used again, every setting reset; all acted on at once
         const auto was = fieldValues();

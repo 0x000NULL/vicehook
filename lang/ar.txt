@@ -304,7 +304,6 @@ Thrown	أسلحة رمي
 Thunderstorm	عاصفة رعدية
 Tilt forward / back	ميل للأمام / للخلف
 Time	الوقت
-Time %02d:%02d	الوقت %02d:%02d
 Time per frame	الوقت لكل إطار
 To map waypoint	إلى نقطة الطريق على الخريطة
 To the other character	إلى الشخصية الأخرى
@@ -536,3 +535,4 @@ Save these settings to %s	احفظ هذه الإعدادات في %s
 Turn everything off	إيقاف كل شيء
 Turns off every saved toggle at once. Choices keep their values.	يوقف كل المفاتيح المحفوظة دفعة واحدة. الخيارات تبقى بقيمها.
 Use %s	استخدام %s
+The Time mod isn't running: ViceMenu > Lua mods says why	حزمة الوقت لا تعمل: ViceMenu > حزم Lua تذكر السبب

@@ -1033,6 +1033,7 @@ int saveStore(lua_State* L) {  // the store table on top
     if (!jsonEncode(L, -1, json, 0, &why)) return luaL_error(L, "vh.store.set: %s", why.c_str());
     if (json.size() > kMaxFile) return luaL_error(L, "vh.store: the store would be %d bytes, over 4 MB", static_cast<int>(json.size()));
     if (json == "[]") json = "{}";  // an empty store is an object
+    CreateDirectoryW(m.dir.c_str(), nullptr);  // a built-in mod's folder is made on its first write
     if (!writeAll(m.dir + L"\\store.json", json)) return luaL_error(L, "vh.store: could not write store.json");
     return 0;
 }
@@ -1595,14 +1596,24 @@ int Host::loadAll(const std::wstring& dir) {
         } while (FindNextFileW(h, &fd));
         FindClose(h);
     }
-    std::sort(folders.begin(), folders.end());
+    std::vector<std::wstring> mine;  // the folders with a main.lua
+    for (auto& f : folders)
+        if (GetFileAttributesW((dir + L"\\" + f + L"\\main.lua").c_str()) != INVALID_FILE_ATTRIBUTES) mine.push_back(f);
+    std::vector<std::pair<std::wstring, const Builtin*>> list;
+    for (auto& f : mine) list.push_back({f, nullptr});
+    for (auto& b : builtins_) {
+        const std::wstring f = wide(b.folder);
+        if (std::none_of(mine.begin(), mine.end(), [&](const std::wstring& x) { return _wcsicmp(x.c_str(), f.c_str()) == 0; }))
+            list.push_back({f, &b});
+    }
+    std::sort(list.begin(), list.end(), [](auto& a, auto& b) { return a.first < b.first; });
     int running = 0;
-    for (auto& f : folders) {
-        if (GetFileAttributesW((dir + L"\\" + f + L"\\main.lua").c_str()) == INVALID_FILE_ATTRIBUTES) continue;
+    for (auto& [f, b] : list) {
         auto m = std::make_unique<Mod>();
         m->folder = m->name = narrow(f);
         m->dir = dir + L"\\" + f;
         m->host = this;
+        if (b) m->builtinManifest = b->manifest, m->builtinMain = b->main;
         m->stamp = luaStamp(m->dir);
         mods_.push_back(std::move(m));
         if (load(*mods_.back())) {
@@ -1621,7 +1632,7 @@ int Host::loadAll(const std::wstring& dir) {
 
 bool Host::load(Mod& m) {
     std::string text;
-    if (readAll(m.dir + L"\\manifest.ini", &text)) {
+    if (m.builtin() ? (text = m.builtinManifest, true) : readAll(m.dir + L"\\manifest.ini", &text)) {
         size_t at = 0;
         while (at < text.size()) {
             size_t end = text.find('\n', at);
@@ -1648,7 +1659,8 @@ bool Host::load(Mod& m) {
         fail(m, "needs Lua API " + std::to_string(m.minApi) + " or newer (this ViceMenu has " + std::to_string(kApi) + ")");
         return false;
     }
-    if (!readAll(m.dir + L"\\main.lua", &text)) {
+    if (m.builtin()) text = m.builtinMain;
+    else if (!readAll(m.dir + L"\\main.lua", &text)) {
         fail(m, m.folder + "/main.lua: could not read it");
         return false;
     }

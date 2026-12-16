@@ -304,7 +304,6 @@ Thrown	投擲物
 Thunderstorm	雷雨
 Tilt forward / back	向前 / 後傾斜
 Time	時間
-Time %02d:%02d	時間 %02d:%02d
 Time per frame	每幀時間
 To map waypoint	到地圖導航點
 To the other character	到另一個角色那裡
@@ -536,3 +535,4 @@ Save these settings to %s	將這些設定儲存到 %s
 Turn everything off	全部關閉
 Turns off every saved toggle at once. Choices keep their values.	一次關閉所有已儲存的開關。選項保持原值。
 Use %s	使用 %s
+The Time mod isn't running: ViceMenu > Lua mods says why	時間模組沒有執行：原因請見 ViceMenu > Lua 模組

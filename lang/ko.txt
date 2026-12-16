@@ -304,7 +304,6 @@ Thrown	투척
 Thunderstorm	뇌우
 Tilt forward / back	앞 / 뒤로 기울이기
 Time	시간
-Time %02d:%02d	시간 %02d:%02d
 Time per frame	프레임당 시간
 To map waypoint	지도 웨이포인트로
 To the other character	다른 캐릭터에게로
@@ -536,3 +535,4 @@ Save these settings to %s	이 설정을 %s에 저장
 Turn everything off	모두 끄기
 Turns off every saved toggle at once. Choices keep their values.	저장된 토글을 한 번에 모두 끕니다. 선택 항목은 값이 그대로입니다.
 Use %s	%s 사용
+The Time mod isn't running: ViceMenu > Lua mods says why	시간 모드가 실행되고 있지 않습니다: ViceMenu > Lua 모드에서 이유를 볼 수 있습니다

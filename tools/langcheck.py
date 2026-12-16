@@ -5,9 +5,10 @@ same format specifiers in the same order, and its header lines.
   python tools/langcheck.py --missing  print only the missing texts, file: text, one per line
   python tools/langcheck.py --list     print every English text, one per line (to translate)
 
-The texts are the string literals menu/menu.cpp passes to tr, trf, notify, notifyf and the item builders (action,
+The texts are the string literals menu/menu.cpp (and the page files it includes, menu/pages/*.cpp) passes to tr, trf, notify, notifyf and the item builders (action,
 toggle, choice, link, info, buildKeyPage), the option-name arrays it passes to names(), the Looks slot titles, and
-the accent and layout names in menu/theme.h.
+the accent and layout names in menu/theme.h, and the page titles and item labels of the Lua mods built into ViceMenu
+(menu/mods/*/main.lua).
 """
 import glob
 import os
@@ -15,6 +16,8 @@ import re
 import sys
 
 src = open('menu/menu.cpp', encoding='utf-8').read()
+for f in sorted(glob.glob('menu/pages/*.cpp')):  # the page files menu.cpp includes
+    src += open(f, encoding='utf-8').read()
 want = set()
 lit = r'"((?:[^"\\]|\\.)*)"'
 for fn in ('tr', 'trf', 'notify', 'notifyf', 'action', 'toggle', 'choice', 'link', 'info', 'stepper'):
@@ -32,6 +35,10 @@ perf = re.search(r'kPerf\[\] = \{(.*?)\};', open('menu/perflist.h', encoding='ut
 want |= set(re.findall(r'\{%s, 0x' % lit, perf))
 wl = open('menu/weaponlist.h', encoding='utf-8').read()
 want |= set(re.findall(r'\{%s, kW\d+' % lit, re.search(r'kWeapons\[\] = \{(.*?)\};', wl).group(1)))
+# The Lua mods built into ViceMenu (menu/mods/): their page titles and item labels go through tr too
+for f in sorted(glob.glob('menu/mods/*/main.lua')):
+    lua = open(f, encoding='utf-8').read()
+    want |= set(re.findall(r'(?:vh\.page|:action|:toggle|:choice)\(%s' % lit, lua))
 st = open('menu/settings.h', encoding='utf-8').read()  # the Keys page's names of the menu keys
 want |= set(re.findall(lit, re.search(r'kKeyTitle\[K_COUNT\] = \{(.*?)\};', st, re.S).group(1)))
 want |= set(re.findall(lit, re.search(r'kWhen\[3\] = \{(.*?)\};', st, re.S).group(1)))
