@@ -818,7 +818,8 @@ vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE
         };
         hh.frame();
         check("hot: nothing reloads while the files stay as they are", count("counter v1 load") == 1 && count("other loaded") == 1);
-        put(L"hot\\counter\\main.lua", "local n = (vh.kept('n') or 0) + 1\nvh.keep('n', n)\nvh.notify('counter v2 load ' .. n)\n");
+        // A size of its own: a file system with coarse write times (CI's) can give two quick writes the same time
+        put(L"hot\\counter\\main.lua", "local n = (vh.kept('n') or 0) + 1\nvh.keep('n', n)\nvh.notify('counter v2 load ' .. n)\n-- v2\n");
         hg.now += 600, hh.frame();
         check("hot: an edited main.lua reloads that mod alone, and vh.kept carries a value over",
               hg.noted("counter v2 load 2") && count("other loaded") == 1 && hg.logged("counter reloaded after its files changed"));
