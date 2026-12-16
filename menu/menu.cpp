@@ -21,6 +21,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <deque>
 #include <map>
 #include <set>
 #include <string>
@@ -1211,7 +1212,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
-       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, kFixedPages };
+       LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1877,6 +1878,95 @@ Item modItem(uint32_t gen, size_t mi, size_t pi, size_t ii, const lh::Mod& m) {
     return it;
 }
 
+// ---- Plugins: the pages plugins put in ViceHook's menu registry (menuPageAdd), rebuilt when it changes ----
+std::map<int, int> g_pluginSlot;     // registry page id -> its g_pages index
+std::vector<int> g_pluginSlotsFree;  // g_pages of pages that went, for the next ones
+std::deque<bool> g_pluginFlags;      // toggles' values, at stable addresses
+std::deque<int> g_pluginValues;      // choices' and sliders' indexes
+uint32_t g_pluginVersion;
+
+void buildPlugins() {
+    static auto list = hookProc<decltype(::menuPageList)>("menuPageList");
+    static auto pageInfo = hookProc<decltype(::menuPageInfo)>("menuPageInfo");
+    static auto itemInfo = hookProc<decltype(::menuItemInfo)>("menuItemInfo");
+    static auto use = hookProc<decltype(::menuItemUse)>("menuItemUse");
+    Page& top = g_pages[PLUGINS_P];
+    top = {tr("Plugins"), {}};
+    if (!list || !pageInfo || !itemInfo || !use) {
+        top.items.push_back(info("This ViceHook has no menu pages for plugins (0.12.0 and newer)"));
+        return;
+    }
+    std::vector<int> ids(static_cast<size_t>(std::max(0, list(nullptr, 0))));
+    ids.resize(static_cast<size_t>(std::clamp(list(ids.data(), static_cast<int>(ids.size())), 0, static_cast<int>(ids.size()))));
+    for (auto it = g_pluginSlot.begin(); it != g_pluginSlot.end();)  // pages that went
+        if (std::find(ids.begin(), ids.end(), it->first) == ids.end()) {
+            g_pages[it->second] = {tr("Plugins"), {info("This page is gone (the plugin was reloaded)")}};
+            g_pluginSlotsFree.push_back(it->second);
+            it = g_pluginSlot.erase(it);
+        } else {
+            ++it;
+        }
+    for (int id : ids)
+        if (!g_pluginSlot.count(id)) {
+            int slot;
+            if (g_pluginSlotsFree.empty()) slot = addPage(Page{});
+            else slot = g_pluginSlotsFree.back(), g_pluginSlotsFree.pop_back();
+            g_pluginSlot[id] = slot;
+        }
+    g_pluginFlags.clear();
+    g_pluginValues.clear();
+    for (int id : ids) {
+        char title[256] = {};
+        const int n = pageInfo(id, title, sizeof(title));
+        Page p{title, {}};
+        for (int i = 0; i < n; i++) {
+            VhMenuItem it{sizeof(VhMenuItem)};
+            char label[512] = {}, options[8192] = {};
+            const int kind = itemInfo(id, i, &it, label, sizeof(label), options, sizeof(options));
+            Item item;
+            item.label = label;
+            switch (kind) {
+            case VH_ITEM_ACTION: item.action = [id, i] { use(id, i, 0); }; break;
+            case VH_ITEM_TOGGLE:
+                g_pluginFlags.push_back(it.value != 0);
+                item.flag = &g_pluginFlags.back();
+                item.onToggle = [id, i](bool on) { use(id, i, on ? 1 : 0); };
+                break;
+            case VH_ITEM_CHOICE:
+            case VH_ITEM_SLIDER: {
+                if (kind == VH_ITEM_CHOICE) {
+                    for (const char *s = options, *e; *s; s = *e ? e + 1 : e) {
+                        e = s + strcspn(s, "\n");
+                        item.options.emplace_back(s, e);
+                    }
+                    g_pluginValues.push_back(it.value);
+                } else {
+                    for (int v = it.min; v <= it.max && item.options.size() < 1000; v += it.step) item.options.push_back(std::to_string(v));
+                    g_pluginValues.push_back((it.value - it.min) / it.step);
+                }
+                item.value = &g_pluginValues.back();
+                const int min = it.min, step = it.step;
+                const bool slider = kind == VH_ITEM_SLIDER;
+                item.onChoice = [id, i, min, step, slider](int at) { use(id, i, slider ? min + at * step : at); };
+                break;
+            }
+            case VH_ITEM_LINK:
+                if (g_pluginSlot.count(it.link)) item.page = g_pluginSlot[it.link];
+                break;
+            default: break;  // INFO, or one that went: a line to read
+            }
+            p.items.push_back(std::move(item));
+        }
+        if (p.items.empty()) p.items.push_back(info("(empty)"));
+        g_pages[g_pluginSlot[id]] = std::move(p);
+        Item l;
+        l.label = title;
+        l.page = g_pluginSlot[id];
+        top.items.push_back(std::move(l));
+    }
+    if (ids.empty()) top.items.push_back(info("No plugin has added a page (menuPageAdd in docs/PLUGINS.md)"));
+}
+
 void buildMods() {
     auto& mods = g_lua.mods();
     std::set<int> used;
@@ -1951,7 +2041,8 @@ void build() {
     g_pages[MAIN] = {tr("ViceMenu"), {link("Player", PLAYER_P), link("Weapons", WEAPONS_P), link("Vehicle", VEHICLE_P),
                                   link("Spawn", SPAWN_P), link("Story", STORY_P), link("Teleport", TELEPORT_P), link("Time", TIME_P),
                                   link("Weather", WEATHER_P), link("World", WORLD_P), link("Misc", MISC_P),
-                                  link("Lua mods", MODS_P), link("Keys", KEYS_P), link("About", ABOUT_P)}};
+                                  link("Lua mods", MODS_P), link("Plugins", PLUGINS_P), link("Keys", KEYS_P),
+                                  link("About", ABOUT_P)}};
     g_pages[PLAYER_P] = {tr("Player"), {
         toggle("God mode", &S.god, [](bool on) {
             if (!on) { ENTITY::SET_ENTITY_INVINCIBLE(me(), FALSE); ENTITY::SET_ENTITY_CAN_BE_DAMAGED(me(), TRUE); }
@@ -2197,6 +2288,8 @@ void build() {
     for (auto& m : g_lua.mods())
         for (auto& p : m->pages) p.menu = -1;
     buildMods();
+    g_pluginSlot.clear(), g_pluginSlotsFree.clear();
+    buildPlugins();
     g_cursor.assign(g_pages.size(), 0);
 }
 
@@ -2613,6 +2706,18 @@ void refreshPages() {
     if (g_lua.takeDirty()) {
         buildMods();
         clampCursors();
+    }
+    static auto registryVersion = hookProc<decltype(::menuRegistryVersion)>("menuRegistryVersion");
+    static auto takeOpen = hookProc<decltype(::menuTakeOpen)>("menuTakeOpen");
+    if (registryVersion && registryVersion() != g_pluginVersion) {
+        g_pluginVersion = registryVersion();
+        buildPlugins();
+        g_cursor.resize(g_pages.size(), 0);
+        clampCursors();
+    }
+    if (const int asked = takeOpen ? takeOpen() : 0; asked && g_pluginSlot.count(asked)) {
+        if (g_stack.back() != g_pluginSlot[asked]) g_stack.push_back(g_pluginSlot[asked]);
+        g_open = true;
     }
     size_t mi, pi;
     if (g_lua.takeOpen(&mi, &pi) && mi < g_lua.mods().size() && pi < g_lua.mods()[mi]->pages.size()) {

@@ -116,6 +116,31 @@ int wmain(int argc, wchar_t** argv) {
         return pongs;
     };
     expect(pingPong() == 1 && pongJson == "{\"n\":7}", "events: a plugin and the host exchange events (ping, pong)");
+    // The menu registry: the plugin's page, read as a menu would, used, and a value kept.
+    auto pageNow = [] {
+        int ids[8];
+        return menuPageList(ids, 8) == 1 ? ids[0] : 0;
+    };
+    const int page1 = pageNow();
+    char title[64] = {}, label[64] = {};
+    VhMenuItem info{sizeof(VhMenuItem)};
+    const int items = menuPageInfo(page1, title, sizeof(title));
+    const int kind = menuItemInfo(page1, 2, &info, label, sizeof(label), nullptr, 0);
+    expect(page1 > 0 && items == 3 && !strcmp(title, "Test plugin") && kind == VH_ITEM_SLIDER && !strcmp(label, "Speed") &&
+               info.value == 5 && info.min == 0 && info.max == 10 && !info.callback,
+           "menu: the plugin's page and items, read as a menu reads them");
+    auto calls = [](HMODULE m) { return reinterpret_cast<int (*)()>(GetProcAddress(m, "menuCalls"))(); };
+    const uint32_t v0 = menuRegistryVersion();
+    expect(menuItemUse(page1, 0, 0) && menuItemUse(page1, 1, 1) && menuItemUse(page1, 2, 42) && calls(first) == 100 + 201 + 310,
+           "menu: using an item calls the plugin (a slider's value is kept in range: 42 became 10)");
+    menuItemInfo(page1, 1, &info, nullptr, 0, nullptr, 0);
+    expect(info.value == 1 && menuRegistryVersion() != v0, "menu: a toggle's new value is kept, and the registry says it changed");
+    expect(menuItemSet(page1, 2, -5) && menuItemInfo(page1, 2, &info, nullptr, 0, nullptr, 0) == VH_ITEM_SLIDER && info.value == 0,
+           "menu: the plugin sets a value (clamped)");
+    expect(menuPageOpen(page1) && menuTakeOpen() == page1 && menuTakeOpen() == 0, "menu: a page the plugin asks to open is taken once");
+    VhMenuItem bad{sizeof(VhMenuItem), VH_ITEM_CHOICE, "No options"};
+    expect(menuItemAdd(page1, &bad) == -1 && menuPageAdd(nullptr, "") == 0 && menuItemAdd(999, &info) == -1,
+           "menu: a choice without options, an empty title, an unknown page are refused");
     wchar_t raw[MAX_PATH];
     g_modNameW(first, raw, MAX_PATH);
     expect(_wcsnicmp(raw, g_shadowRoot.c_str(), g_shadowRoot.size()) == 0, "loaded from a copy");
@@ -158,6 +183,8 @@ int wmain(int argc, wchar_t** argv) {
     expect(GetModuleHandleW(raw) == nullptr, "the old copy is unloaded");
     expect(g_keyboard.size() == 1 && g_keyboard[0] == dummyKeys, "the old plugin's keyboard handler is dropped");
     expect(pingPong() == 1, "events: after a reload only the new copy answers (the old copy's subscription went with it)");
+    expect(pageNow() != 0 && pageNow() != page1 && menuPageInfo(page1, nullptr, 0) == -1,
+           "menu: after a reload the old copy's page is gone and the new copy's is there");
 
     reloadPlugins();  // the earlier copy folder is free now
     expect(g_unloadOrder == "AfB" && env("VH_TEST_DETACH") == "no onUnload" && g_unload.size() == 1,

@@ -247,6 +247,51 @@ VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handl
 VH_API BOOL eventUnsubscribe(int id);
 VH_API BOOL eventEmit(const char* name, const char* json);
 
+// ---- Menu pages -----------------------------------------------------------
+// Pages of a plugin's own in the menu, without drawing one: ViceMenu shows them under Plugins, and any other menu that
+// reads this registry can too. menuPageAdd gives a page id over 0 (0: a bad title, 1 to 128 bytes). menuItemAdd adds
+// an item and gives its index (-1: a bad item or page). The item is copied: its strings may go after the call.
+//   ACTION  select calls CALLBACK (value 0)
+//   TOGGLE  on and off; VALUE 0 or 1. Each change calls CALLBACK with the new value
+//   CHOICE  one of OPTIONS ('\n' between them); VALUE the index
+//   SLIDER  a number from MIN to MAX in steps of STEP; VALUE where it starts
+//   LINK    opens page LINK (made before it)
+//   INFO    a line to read
+// menuItemSet changes a toggle's, choice's or slider's value from the plugin. menuPageOpen asks the menu to open a
+// page. A callback runs on the script thread as the plugin's script (natives yes, scriptWait no); one that faults
+// removes its page and is named in ViceHook.log. A plugin's pages go when it is unloaded (a reload).
+// The rest are for a menu that draws the registry: menuRegistryVersion changes whenever a page or value changes;
+// menuPageList, menuPageInfo and menuItemInfo read it (item strings are copied into LABEL and OPTIONS, its callback
+// left out); menuItemUse is the player using an item (VALUE the new value), menuTakeOpen the page a plugin asked to
+// open, once. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+#define VH_ITEM_ACTION 0
+#define VH_ITEM_TOGGLE 1
+#define VH_ITEM_CHOICE 2
+#define VH_ITEM_SLIDER 3
+#define VH_ITEM_LINK 4
+#define VH_ITEM_INFO 5
+typedef void (*VhMenuCallback)(int page, int item, int value, void* ctx);
+typedef struct VhMenuItem {
+    uint32_t size;  // sizeof(VhMenuItem)
+    int kind;       // VH_ITEM_*
+    const char* label;
+    const char* options;
+    int value, min, max, step;
+    int link;
+    VhMenuCallback callback;
+    void* ctx;
+} VhMenuItem;
+VH_API int menuPageAdd(HMODULE module, const char* title);
+VH_API int menuItemAdd(int page, const VhMenuItem* item);
+VH_API BOOL menuItemSet(int page, int item, int value);
+VH_API BOOL menuPageOpen(int page);
+VH_API uint32_t menuRegistryVersion();
+VH_API int menuPageList(int* ids, int cap);
+VH_API int menuPageInfo(int page, char* title, int cap);
+VH_API int menuItemInfo(int page, int item, VhMenuItem* out, char* label, int labelCap, char* options, int optionsCap);
+VH_API BOOL menuItemUse(int page, int item, int value);
+VH_API int menuTakeOpen();
+
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
 // calls (ops 0 and 1, in-memory story saves) and the free-roam autosave _0xC558FB942845F764, which writes the story

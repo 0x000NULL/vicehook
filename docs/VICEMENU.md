@@ -224,6 +224,11 @@ Landmarks: 149 places by name. They're the start points of the story's missions,
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language
   (automatic, English, Simplified Chinese), check for a new version at start.
 
+### Plugins
+
+Added in 0.12.0. The pages C++ plugins add with ViceHook's menu functions (`menuPageAdd`), each with its items.
+A page goes when its plugin is reloaded.
+
 ### Lua mods
 
 Added in 0.9.0. It lists the mods in `scripts\` next to ViceMenu.asi, each with its pages. It also has Reload Lua

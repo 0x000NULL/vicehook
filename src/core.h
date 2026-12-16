@@ -40,6 +40,7 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 // events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 std::string hookKeyText(int which);  // ViceHook's VH_KEY_* key by name: "`", "Insert", "0", "none"
 extern thread_local bool t_ours;   // set while ViceHook or a plugin is the caller: the tracer skips those calls
 int cellsOf(const char* type);     // cells a parameter or return type takes

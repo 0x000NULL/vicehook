@@ -17,6 +17,10 @@
   events itself: `player_spawned`, `player_died`, `entered_vehicle`, `left_vehicle`, `wanted_changed`,
   `mission_started`, `mission_ended`, `save_started`, `save_done`. ViceMenu adds `menu_opened`, `menu_closed`,
   `mod_loaded` and `mods_reloading`.
+- **For plugins: menu pages.** `menuPageAdd` and `menuItemAdd` (action, toggle, choice, slider, link, info),
+  `menuItemSet` and `menuPageOpen` put a plugin's pages in ViceMenu > Plugins, so a plugin needs no menu of its own.
+  The registry is in ViceHook.dll and any menu can read it. A reload removes a plugin's pages. The C++ template uses it
+  now instead of drawing its own menu, and needs ViceHook 0.12.0.
 - **For plugins: guarded memory.** `memRead` and `memWrite` return FALSE instead of crashing on an address that isn't
   readable or writable memory. `memWrite` never writes code pages and refuses while ViceHook stands down.
 - **Lua: events and JSON.** `vh.on(name, fn)`, `vh.off(id)`, `vh.emit(name, value)` on the same bus, so Lua mods and
