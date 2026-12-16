@@ -76,6 +76,10 @@ void inputEndFrame();
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
+struct _XINPUT_STATE;
+using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
+PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
+void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned

@@ -16,6 +16,7 @@
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
+#include <utility>
 
 #include "MinHook.h"
 #include "core.h"
@@ -299,6 +300,8 @@ bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
+PadSourceForTest inputPadSourceForTest(PadSourceForTest fn) { return std::exchange(g_pad, fn); }
+void inputPadPollForTest(ULONGLONG now) { pollPadsNow(now); }
 
 WORD padButtonsRaw() {
     pollPads();

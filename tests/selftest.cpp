@@ -382,6 +382,33 @@ void inputTests() {
     expect(whole, "keyToText's cut: never half a UTF-8 character");
 }
 
+ULONGLONG g_padNow, g_padAsked[XUSER_MAX_COUNT], g_padGap;
+int g_padFrameAsks;
+DWORD WINAPI noPad(DWORD slot, _XINPUT_STATE*) {
+    g_padFrameAsks++;
+    if (g_padAsked[slot]) g_padGap = (std::max)(g_padGap, g_padNow - g_padAsked[slot]);
+    g_padAsked[slot] = g_padNow;
+    return ERROR_DEVICE_NOT_CONNECTED;
+}
+
+// Issue #57: with no pad plugged in, the empty slots are asked one per frame at most (each costs about a
+// millisecond), and each is still asked often enough that a pad plugged in is seen within 3.5 s.
+void padSpreadTests() {
+    auto old = inputPadSourceForTest(&noPad);
+    const ULONGLONG start = GetTickCount64() + 10000, frame = 33;  // past any retry time a real poll left behind
+    int worst = 0, frames = 0;
+    for (g_padNow = start; g_padNow < start + 10000; g_padNow += frame, frames++) {
+        g_padFrameAsks = 0;
+        inputPadPollForTest(g_padNow);
+        if (frames) worst = (std::max)(worst, g_padFrameAsks);
+    }
+    inputPadSourceForTest(old);
+    bool all = true;
+    for (ULONGLONG at : g_padAsked) all = all && at + 3500 + frame > g_padNow;
+    expect(worst == 1, "pads: after the first frame no frame asks more than one empty slot");
+    expect(all && g_padGap <= 3500 + frame, "pads: each empty slot is asked again within 3.5 s");
+}
+
 // ViceHook.ini as Kerosene's ViceHook build writes it ([keys] console_key and reload_key by key name, [debug] perf_log),
 // read as start() reads it, from a folder of its own; then what setHookKey writes, read back.
 void hookIniTests() {
@@ -574,7 +601,7 @@ int wmain(int argc, wchar_t** argv) {
     parserTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    cutoffTests();    markerThreadTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
