@@ -292,5 +292,6 @@ of the code myself and review the rest. I test releases in the game before they 
 ## Licence
 
 MIT for ViceHook's code ([LICENSE](LICENSE)). The native database and `natives.h` are CC BY
-4.0. See [NOTICE.md](NOTICE.md). Not affiliated with Rockstar Games, Take-Two, VIctory or
+4.0. The preview reader comes from [Kerosene](https://github.com/ACDevkit/Kerosene) and uses
+[bcpack-rs](https://github.com/Ahmet-Dedeler/bcpack-rs) by Ahmet Dedeler. See [NOTICE.md](NOTICE.md). Not affiliated with Rockstar Games, Take-Two, VIctory or
 Script Hook V.

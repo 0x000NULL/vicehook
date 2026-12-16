@@ -42,14 +42,13 @@
   `vh.game_base`, each as ViceHook's plugin function. The stand-in game has them all.
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
+- ViceMenu shows the game's own pictures for vehicles, rims, props and inventory items where available, with optional local images as a fallback (#66).
 
 ## 0.11.0 (2026-12-16)
 
-- **For plugins: nine drawing and script calls** that VISE's copy of the ViceHook interface and Leonida Undead's build
-  already had, with the same names and arguments: `drawTextFont` (six fonts), `drawPoly`, `drawLine`, `beginMask` and
+- **For plugins: nine drawing and script calls:** `drawTextFont` (six fonts), `drawPoly`, `drawLine`, `beginMask` and
   `endMask` (an opacity grid over what is drawn between them), `drawImageAdd` (an additive glow), `preloadTextures`,
-  `releaseTexture` and `scriptRegisterAdditionalThread`. A plugin built for those builds now runs on official
-  ViceHook. Each refuses a NaN, an infinity or a number past 1e6. ViceMenu's self-test has a `draw` part for them.
+  `releaseTexture` and `scriptRegisterAdditionalThread`. Each refuses a NaN, an infinity or a number past 1e6. ViceMenu's self-test has a `draw` part for them.
 - **The optional loader** (`xinput1_4.dll`, a zip of its own on the release page) loads ViceHook under a layer with
   no mods loader of its own. Today that is GIMZZY's larp build. It passes XInput on to the system's DLL. ACDevkit
   wrote it for Kerosene. `install.bat -Loader <folder>` places it after a backup of anything there, and

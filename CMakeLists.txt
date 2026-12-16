@@ -55,11 +55,14 @@ math(EXPR VH_VERSION_MINOR "0x${CMAKE_MATCH_2}" OUTPUT_FORMAT DECIMAL)
 math(EXPR VH_VERSION_PATCH "0x${CMAKE_MATCH_3}" OUTPUT_FORMAT DECIMAL)
 configure_file(src/version.h.in ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_version.h @ONLY)
 
+# Compile the read-only UI texture decoder once for the overlay and its tests.
+add_library(gamepictures STATIC src/ttpf.cpp)
+
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
 add_library(ViceHook SHARED src/core.cpp src/events.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(ViceHook PRIVATE minhook psapi)
+target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 # Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which the release
 # workflow builds from), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
@@ -124,14 +127,14 @@ install(CODE [[
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
 add_executable(selftest tests/selftest.cpp src/events.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp)
-target_link_libraries(selftest PRIVATE minhook psapi)
+target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
 # Plugin loading and hot reload with a stand-in plugin: build/Release/reloadtest.exe build/Release/testplugin.asi
 add_library(testplugin SHARED tests/testplugin.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
 add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/overlay.cpp src/console.cpp src/trace.cpp src/input.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp)
-target_link_libraries(reloadtest PRIVATE minhook psapi)
+target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
 # Spawning experiments in game (docs/SPAWNING.md): copy build/Release/SpawnLab.asi into the mods folder, then reload
@@ -145,11 +148,16 @@ target_compile_options(settingstest PRIVATE /W4)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp menu/luahost.cpp)
-target_link_libraries(overlaytest PRIVATE lua54)
+target_link_libraries(overlaytest PRIVATE lua54 gamepictures)
 target_compile_options(overlaytest PRIVATE /EHa)
 
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
 add_executable(dirtytest tests/dirtytest.cpp)
+
+# Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
+add_executable(picturetest tests/picturetest.cpp)
+target_link_libraries(picturetest PRIVATE gamepictures)
+target_compile_options(picturetest PRIVATE /EHa /utf-8)
 
 # Lua mods without the game (menu/luahost.cpp with a stand-in game): load, reload, a failing mod, the sandbox.
 # build/Release/luatest.exe

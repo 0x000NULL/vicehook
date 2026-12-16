@@ -93,18 +93,24 @@ VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rg
 // answer changes with the window's size (pixels are rounded, and text is never under 6 pixels high): measure again
 // after a resize rather than keeping it. Any thread. Since ViceHook 0.10.0 (GetProcAddress for older ones).
 VH_API float getTextWidth(const char* utf8, float size);
-// A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
-// folder. Returns a texture id for drawImage, or -1 when the file isn't there.
-// Load once, draw every frame. The same path again gives the same id. At most 64 images stay decoded: one not
-// drawn for a while is decoded again when next drawn.
+// Any thread. PNG, JPEG, BMP, GIF and TIFF paths are relative to ViceHook's
+// folder unless absolute. Load once and draw every frame.
+// Returns a nonnegative texture id for drawImage (0 is valid), or -1 on failure.
+// Keep only ids >= 0. A registered path keeps its id. At most 64 images stay decoded.
+//
+// New in ViceHook 0.12.0 (proposed, unreleased): game-preview:v/<key> requests a
+// vehicle picture and game-preview:i/<key> an icon on a dark background.
+// <key> is the nonzero UI texture name64 as 16 lowercase hex digits without 0x.
+// For these requests only, -2 means the store is opening. Retry on a later frame,
+// never spin or pass a negative id to drawImage. -1 means unavailable.
+// ViceHook 0.11.0 and earlier only accept file paths.
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1.
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
 // A message in the corner of the screen for a few seconds; up to five stack.
 // Any thread.
 VH_API void showNotification(const char* utf8);
-// The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones), with the names and arguments of VISE's
-// ViceHook interface and Leonida Undead's ViceHook build. The drawing calls are script thread only (a script fiber or a
+// The eight below: since ViceHook 0.11.0 (GetProcAddress for older ones). The drawing calls are script thread only (a script fiber or a
 // keyboard handler), as drawRect; preloadTextures and releaseTexture any thread. A call with a NaN, an infinity or a
 // number past 1e6 either way in any coordinate or size draws nothing.
 // drawText in another font: 0 Segoe UI SemiBold (drawText's), 1 Impact, 2 Bahnschrift Bold Condensed, 3 Bahnschrift
