@@ -8,11 +8,6 @@
 %s could not be read	No se pudo leer %s
 %s could not be written	No se pudo escribir %s
 %s is ViceHook's key now: RB + d-pad right opens ViceMenu	%s es ahora la tecla de ViceHook: RB + d-pad derecha abre ViceMenu
-%s or A: select	%s o A: elegir
-%s or B: back	%s o B: atrás
-%s or Y: favourite	%s o Y: favorito
-%s or d-pad: change	%s o d-pad: cambiar
-%s or d-pad: move	%s o d-pad: mover
 %s, second key: %s	%s, segunda tecla: %s
 %s: %s	%s: %s
 %s: %s; press another key (Esc cancels)	%s: %s; pulsa otra tecla (Esc cancela)
@@ -358,3 +353,162 @@ does is not known (README)	no se conoce (README)
 for the latest release; nothing else is sent	la última versión; no se envía nada más
 none	ninguno
 (machine-made)	(traducción automática)
+%s or %s: back	%s o %s: atrás
+%s or %s: change	%s o %s: cambiar
+%s or %s: favourite	%s o %s: favorito
+%s or %s: move	%s o %s: mover
+%s or %s: select	%s o %s: elegir
+Ammo and bullet options, and weapons to give yourself.	Opciones de munición y balas, y armas para darte a ti mismo.
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	Al iniciar, ViceMenu pregunta a GitHub por la última versión y avisa si hay una nueva.
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	Al iniciar, ViceMenu pregunta a GitHub por la última versión. No se envía nada más.
+Become another ped model. Save first: missions expect your own character.	Conviértete en otro modelo de peatón. Guarda antes: las misiones esperan a tu propio personaje.
+Blows up the vehicle you're in.	Hace explotar el vehículo en el que estás.
+Brings the other lead character to stand just in front of you.	Pone al otro protagonista justo delante de ti.
+Change the keys that run the menu, and see or remove your hotkeys.	Cambia las teclas que manejan el menú, y mira o quita tus atajos.
+Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	Cambia el color de resalte del menú. Un archivo ViceMenu.theme tiene prioridad.
+Changes the menu's language. Automatic follows the Windows display language.	Cambia el idioma del menú. Automático sigue el idioma de pantalla de Windows.
+Clears the area within 50 m of you.	Despeja la zona en un radio de 50 m.
+Clears your wanted level now. The police can still come after you again.	Quita ahora tu nivel de búsqueda. La policía puede volver a perseguirte.
+Copies the Discord invite link, to paste in your browser.	Copia el enlace de invitación de Discord, para pegarlo en tu navegador.
+Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Copia la versión de ViceHook, la del juego, la capa y la ruta del registro. Adjunta también ViceHook.log.
+Deletes every prop in the prop editor from the world.	Borra del mundo todos los props del editor de props.
+Deletes this prop from the world.	Borra este prop del mundo.
+Drops every armed mission, so none get passed by themselves.	Quita todas las misiones preparadas, para que ninguna se pase sola.
+EXPERIMENTAL	EXPERIMENTAL
+Engine, transmission, brakes and suspension parts. What each one does isn't known yet.	Piezas de motor, transmisión, frenos y suspensión. Aún no se sabe qué hace cada una.
+Enter opens this page.	Enter abre esta página.
+Enter runs it.	Enter lo ejecuta.
+Enter spawns it. Num * or %s adds it to Favourites.	Enter lo crea. Num * o %s lo añade a Favoritos.
+Enter turns it on or off.	Enter lo activa o desactiva.
+Fills your health and your vitals to full.	Llena tu salud y tus constantes al máximo.
+Finds options on every page and models to spawn by the name you type.	Busca opciones en todas las páginas y modelos para crear, por el nombre que escribas.
+Fixes every burst tyre on the vehicle you're in.	Arregla todos los neumáticos reventados del vehículo en el que estás.
+Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	Arregla la carrocería, el motor y el depósito del vehículo en el que estás, y lo lava.
+Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	Atraviesa todo volando: W/S según la cámara, Space/Ctrl arriba y abajo, Shift más rápido.
+Gives you every weapon except tools, sports items and the Other group.	Te da todas las armas excepto herramientas, objetos deportivos y el grupo Otros.
+Gives you every weapon on this page.	Te da todas las armas de esta página.
+Gives you the wanted level picked in Wanted level to set.	Te da el nivel de búsqueda elegido en Nivel de búsqueda a fijar.
+Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	Ve al punto de ruta, a una posición guardada, a un lugar de interés o al otro personaje, o usa no-clip.
+Health, wanted level, movement, model and cash for your character.	Salud, nivel de búsqueda, movimiento, modelo y dinero de tu personaje.
+Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	Los golpes, caídas y choques no te tiran. Se guarda en ViceMenu.ini.
+Holds you where you are until you turn it off. Always off when the game starts.	Te mantiene donde estás hasta que lo desactives. Siempre desactivado al iniciar el juego.
+How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	Cuánto se mueve el prop por paso: 0.05, 0.25, 1 o 5 m.
+How far the prop turns per step: 1, 5, 15 or 45 degrees.	Cuánto gira el prop por paso: 1, 5, 15 o 45 grados.
+How fast Fast run makes you, from 1.25 to 3 times normal.	Qué tan rápido te hace Correr rápido, de 1.25 a 3 veces lo normal.
+Keeps putting back the weather picked above. Saved in ViceMenu.ini.	Sigue poniendo el clima elegido arriba. Se guarda en ViceMenu.ini.
+Keeps your stamina full. Saved in ViceMenu.ini.	Mantiene tu aguante lleno. Se guarda en ViceMenu.ini.
+Keeps your wanted level at zero. Turning it off puts the max level back.	Mantiene tu nivel de búsqueda en cero. Al desactivarlo vuelve el nivel máximo.
+Leaves the update check off. You can turn it on in Misc.	Deja la búsqueda de actualizaciones desactivada. Puedes activarla en Varios.
+Left and Right change it.	Izquierda y Derecha lo cambian.
+Lets you walk on calm water. Invisible blocks under your feet hold you up.	Te deja andar sobre agua en calma. Bloques invisibles bajo tus pies te sostienen.
+Lists missions that start by themselves. Arm one to pass it the moment it comes on.	Lista las misiones que empiezan solas. Prepara una para pasarla en cuanto se active.
+Lists the hotkeys you set. Pick one to remove it.	Lista los atajos que has asignado. Elige uno para quitarlo.
+Lists the named missions on offer now, to pass one. Save first: a pass can't be undone.	Lista las misiones con nombre disponibles ahora, para pasar una. Guarda antes: un pase no se puede deshacer.
+Lists your Lua mods and opens their pages. Reload them or see their time per frame.	Lista tus mods de Lua y abre sus páginas. Recárgalos o mira su tiempo por fotograma.
+Lists your saved positions. Pick one to remove it.	Lista tus posiciones guardadas. Elige una para quitarla.
+Lists your saved prop sets. Pick one to spawn its props where they were saved.	Lista tus conjuntos de props guardados. Elige uno para crear sus props donde se guardaron.
+Lists your saved vehicles. Pick one to remove it from the garage.	Lista tus vehículos guardados. Elige uno para quitarlo del garaje.
+Loads every Lua mod again from the scripts folder, without restarting the game.	Vuelve a cargar todos los mods de Lua de la carpeta scripts, sin reiniciar el juego.
+Locks the doors of the vehicle you're in.	Bloquea las puertas del vehículo en el que estás.
+Looks, parts, garage, repair and handling for the vehicle you're in.	Aspectos, piezas, garaje, reparación y manejo del vehículo en el que estás.
+Makes people around you run away. Saved in ViceMenu.ini.	Hace que la gente a tu alrededor huya. Se guarda en ViceMenu.ini.
+Makes the vehicle you're in invisible. Turning it off shows it again.	Hace invisible el vehículo en el que estás. Al desactivarlo vuelve a verse.
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	Te hace correr más rápido, a la velocidad al correr elegida abajo. Se guarda en ViceMenu.ini.
+Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	Hace invisible a tu personaje hasta que lo desactives. Se guarda en ViceMenu.ini.
+Move, turn and delete props you spawned here, and save or load them as sets.	Mueve, gira y borra los props que creaste aquí, y guárdalos o cárgalos como conjuntos.
+Moves the game clock one hour back.	Retrocede el reloj del juego una hora.
+Moves the game clock one hour forward.	Adelanta el reloj del juego una hora.
+Moves the prop east or west by the move step.	Mueve el prop al este o al oeste según el paso de movimiento.
+Moves the prop north or south by the move step.	Mueve el prop al norte o al sur según el paso de movimiento.
+Moves the prop up or down by the move step.	Mueve el prop arriba o abajo según el paso de movimiento.
+Moves you 5 m down, in your vehicle if you're in one.	Te mueve 5 m hacia abajo, en tu vehículo si estás en uno.
+Moves you 5 m forward, in your vehicle if you're in one.	Te mueve 5 m hacia delante, en tu vehículo si estás en uno.
+Moves you 5 m up, in your vehicle if you're in one.	Te mueve 5 m hacia arriba, en tu vehículo si estás en uno.
+Multiplies the engine power of the vehicle you're in, up to 50 times.	Multiplica la potencia del motor del vehículo en el que estás, hasta 50 veces.
+NEW	NUEVO
+Nobody, police included, takes notice of you while it's on. Saved in ViceMenu.ini.	Nadie, ni la policía, se fija en ti mientras esté activado. Se guarda en ViceMenu.ini.
+Opens all doors of the vehicle you're in.	Abre todas las puertas del vehículo en el que estás.
+Opens the prop lists, to spawn a prop to edit.	Abre las listas de props, para crear un prop y editarlo.
+Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	Páginas que los plugins .asi añadieron al menú. Necesita ViceHook 0.12.0 o más reciente.
+Paint, window tint, neon, wheels and rims for the vehicle you're in.	Pintura, tintado de lunas, neón, ruedas y llantas del vehículo en el que estás.
+Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	Pasa o prepara misiones de la historia y mira el estado del flujo. Solo versión del juego 1.0.2.1.
+Peds by group. Pick one to spawn it in front of you.	Peatones por grupo. Elige uno para crearlo delante de ti.
+Picks a weather. Apply sets it now, Keep this weather holds it.	Elige un clima. Aplicar lo fija ahora, Mantener este clima lo sostiene.
+Position and speed on screen, screen effects, the menu's look, language and updates.	Posición y velocidad en pantalla, efectos de pantalla, el aspecto del menú, idioma y actualizaciones.
+Props by group. Pick one to spawn it in front of you.	Props por grupo. Elige uno para crearlo delante de ti.
+Pushes the vehicle you're in forward, 15 m/s faster than it was going.	Empuja hacia delante el vehículo en el que estás, 15 m/s más rápido de lo que iba.
+Puts the vehicle's lights back to normal after Lights on.	Devuelve las luces del vehículo a la normalidad tras Luces encendidas.
+Puts you back in your own character. Get out of any vehicle first.	Te devuelve a tu propio personaje. Baja antes de cualquier vehículo.
+Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	Te pone al volante de cada vehículo que creas. Se guarda en ViceMenu.ini.
+Puts you in the driver's seat of the nearest vehicle within 50 m.	Te pone al volante del vehículo más cercano en un radio de 50 m.
+Removes a colour filter the game put on the screen.	Quita un filtro de color que el juego puso en la pantalla.
+Repairs and cleans the vehicle you're in twice a second.	Repara y limpia el vehículo en el que estás dos veces por segundo.
+Rolls the prop left or right by the turn step.	Hace rodar el prop a izquierda o derecha según el paso de giro.
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	Ejecuta el truco de dinero de la historia del juego por $250,000 y muestra tu dinero antes y después.
+Save the vehicle you're in with the looks set here, and spawn it again later.	Guarda el vehículo en el que estás con los aspectos puestos aquí, y créalo de nuevo más tarde.
+Save where you are, go back to a saved position, or forget one.	Guarda dónde estás, vuelve a una posición guardada u olvida una.
+Saves every prop in the editor, where it is now, as a set you name.	Guarda todos los props del editor, donde están ahora, como un conjunto con el nombre que le pongas.
+Saves the name you typed.	Guarda el nombre que escribiste.
+Saves the vehicle you're in with the looks you set here. The garage holds 10.	Guarda el vehículo en el que estás con los aspectos que pusiste aquí. El garaje admite 10.
+Saves where you are now right away, as Position and the next number.	Guarda al instante dónde estás, como Posición y el número siguiente.
+Saves where you are now under a name you type.	Guarda dónde estás ahora con un nombre que escribas.
+Set or freeze the game clock, and change the game speed.	Ajusta o congela el reloj del juego, y cambia la velocidad del juego.
+Sets every menu key back to its default. A hotkey on one of those keys is removed.	Devuelve cada tecla del menú a su valor por defecto. Un atajo en una de esas teclas se quita.
+Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Fija la gravedad: normal, baja, muy baja o ninguna. Se guarda en ViceMenu.ini.
+Sets how hard it rains, from none to full.	Fija qué tan fuerte llueve, de nada a máximo.
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Fija cuánta gente hay alrededor, de nadie al doble de lo normal. Se guarda en ViceMenu.ini.
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Fija cuánto tráfico hay, de ninguno al doble de lo normal. Se guarda en ViceMenu.ini.
+Sets off an explosion 12 m in front of you.	Provoca una explosión a 12 m delante de ti.
+Sets the game clock to 00:00.	Pone el reloj del juego a las 00:00.
+Sets the game clock to 07:00.	Pone el reloj del juego a las 07:00.
+Sets the game clock to 12:00.	Pone el reloj del juego a las 12:00.
+Sets the game clock to 19:00.	Pone el reloj del juego a las 19:00.
+Sets the game clock to your PC's time and keeps it there. Saved in ViceMenu.ini.	Pone el reloj del juego a la hora de tu PC y lo mantiene ahí. Se guarda en ViceMenu.ini.
+Sets the weather picked above now.	Pone ahora el clima elegido arriba.
+Sets the wind speed: 0, 3, 8 or 12 m/s.	Fija la velocidad del viento: 0, 3, 8 o 12 m/s.
+Shows how many ms each running Lua mod takes per frame.	Muestra cuántos ms por fotograma usa cada mod de Lua en marcha.
+Shows the missions armed to pass by themselves.	Muestra las misiones preparadas para pasar solas.
+Shows the story flow's status in notifications. The full text goes to ViceHook.log.	Muestra el estado del flujo de la historia en notificaciones. El texto completo va a ViceHook.log.
+Shows your X, Y and Z position at the top of the screen.	Muestra tu posición X, Y y Z en la parte superior de la pantalla.
+Shows your X, Y and Z position in a notification and in ViceHook.log.	Muestra tu posición X, Y y Z en una notificación y en ViceHook.log.
+Shows your speed in km/h at the bottom right of the screen.	Muestra tu velocidad en km/h abajo a la derecha de la pantalla.
+Shows your story cash.	Muestra tu dinero de la historia.
+Shuts all doors of the vehicle you're in.	Cierra todas las puertas del vehículo en el que estás.
+Skips the radio to the next track.	Salta a la siguiente canción de la radio.
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	Ralentiza todo el juego, hasta una cuarta parte de la velocidad. Se guarda en ViceMenu.ini.
+Spawn vehicles, peds and props, with search, favourites and a prop editor.	Crea vehículos, peatones y props, con búsqueda, favoritos y un editor de props.
+Starts the engine of the vehicle you're in right away.	Arranca al instante el motor del vehículo en el que estás.
+Stops random boats. Saved in ViceMenu.ini.	Detiene los barcos aleatorios. Se guarda en ViceMenu.ini.
+Stops random trains. Saved in ViceMenu.ini.	Detiene los trenes aleatorios. Se guarda en ViceMenu.ini.
+Stops the camera shaking.	Detiene el temblor de la cámara.
+Stops the game clock until you turn it off. Saved in ViceMenu.ini.	Detiene el reloj del juego hasta que lo desactives. Se guarda en ViceMenu.ini.
+Stops the game making random police. Saved in ViceMenu.ini.	Evita que el juego cree policía aleatoria. Se guarda en ViceMenu.ini.
+Stops the vehicle you're in dead.	Frena en seco el vehículo en el que estás.
+Takes the tilt and roll off the prop and keeps its heading.	Quita la inclinación y el giro del prop y mantiene su rumbo.
+Teleport by name to 149 places where story missions start.	Teletransporte por nombre a 149 lugares donde empiezan misiones de la historia.
+Teleports you to just behind the other lead character.	Te teletransporta justo detrás del otro protagonista.
+Teleports you to the map waypoint, then lowers you to the ground once it loads.	Te teletransporta al punto de ruta del mapa y te baja al suelo cuando carga.
+The last 20 models you spawned, to spawn again.	Los últimos 20 modelos que creaste, para crearlos de nuevo.
+The options and models you marked as favourites, on one page.	Las opciones y modelos que marcaste como favoritos, en una página.
+The police leave you alone while it's on. Saved in ViceMenu.ini.	La policía te deja en paz mientras esté activado. Se guarda en ViceMenu.ini.
+The vehicle you're in takes no damage and its tyres can't burst.	El vehículo en el que estás no recibe daño y sus neumáticos no revientan.
+The wanted level, 0 to 5, that Set wanted level gives you.	El nivel de búsqueda, de 0 a 5, que te da Fijar nivel de búsqueda.
+Throws the vehicle you're in up into the air, keeping its speed.	Lanza al aire el vehículo en el que estás, manteniendo su velocidad.
+Throws you much higher and further when you jump. Saved in ViceMenu.ini.	Te lanza mucho más alto y más lejos al saltar. Se guarda en ViceMenu.ini.
+Throws you straight up into the air.	Te lanza recto hacia arriba.
+Tilts the prop forward or back by the turn step.	Inclina el prop hacia delante o atrás según el paso de giro.
+Traffic, people, police, trains, boats and gravity.	Tráfico, gente, policía, trenes, barcos y gravedad.
+Turns off Keep this weather and lets the game pick the weather again.	Desactiva Mantener este clima y deja que el juego vuelva a elegir el clima.
+Turns on the lights of the vehicle you're in.	Enciende las luces del vehículo en el que estás.
+Turns the prop left or right by the turn step.	Gira el prop a izquierda o derecha según el paso de giro.
+Turns the vehicle you're in back onto its wheels.	Pone de nuevo sobre sus ruedas el vehículo en el que estás.
+Unlocks the doors of the vehicle you're in.	Desbloquea las puertas del vehículo en el que estás.
+Vehicles by group. Pick one to spawn it in front of you.	Vehículos por grupo. Elige uno para crearlo delante de ti.
+ViceHook and game build info, the Discord invite and a copy for bug reports.	Información de versión de ViceHook y del juego, la invitación de Discord y una copia para informes de error.
+Weapons by group. Give one, or a whole group.	Armas por grupo. Da una, o un grupo entero.
+When you shoot a person while aiming, they die in one shot. Saved in ViceMenu.ini.	Si disparas a una persona apuntando, muere de un tiro. Se guarda en ViceMenu.ini.
+When you shoot while aiming, the target explodes. Saved in ViceMenu.ini.	Si disparas apuntando, el objetivo explota. Se guarda en ViceMenu.ini.
+Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Dónde está el menú y qué aspecto tiene. Un archivo ViceMenu.theme tiene prioridad.
+You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	No te pueden tirar ni sacar de un vehículo. Se guarda en ViceMenu.ini.
+You take no damage until you turn it off. Saved in ViceMenu.ini.	No recibes daño hasta que lo desactives. Se guarda en ViceMenu.ini.
+Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Tu cargador nunca se vacía, así que no recargas. Se guarda en ViceMenu.ini.

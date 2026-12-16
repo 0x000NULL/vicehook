@@ -36,6 +36,7 @@
 #include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
+#include "help.h"
 #include "theme.h"
 #include "vh_langs.h"
 #include "weaponlist.h"
@@ -3073,6 +3074,63 @@ void drawPreview(const Item& row) {
     drawImage(id, left, Y + ROW + 0.003f, W, 0.f, 1.f);
 }
 
+// The pad's names for its buttons in the key hints: PlayStation's shapes while that pad is the one in use.
+const char* padButton(char b) {
+    const bool ps = getPadKind() == VH_PAD_PLAYSTATION;
+    switch (b) {
+        case 'A': return ps ? "\xE2\x9C\x95" : "A";       // a cross
+        case 'B': return ps ? "\xE2\x97\x8B" : "B";       // a circle
+        case 'Y': return ps ? "\xE2\x96\xB3" : "Y";       // a triangle
+        default: return "d-pad";
+    }
+}
+
+// The highlighted row's help (help.h, by its English name), else a line for its kind; null for a line to read.
+std::string helpOf(const Item& it) {
+    static const std::map<std::string, const char*> table(std::begin(kHelp), std::end(kHelp));
+    auto f = it.id.empty() ? table.end() : table.find(it.id);
+    if (f != table.end() && *f->second) return tr(f->second);
+    if (it.model) return trf("Enter spawns it. Num * or %s adds it to Favourites.", padButton('Y'));
+    if (it.page >= 0) return tr("Enter opens this page.");
+    if (it.flag) return tr("Enter turns it on or off.");
+    if (it.value || it.onStep) return tr("Left and Right change it.");
+    if (it.action) return tr("Enter runs it.");
+    return "";
+}
+int markOf(const Item& it) {
+    static const std::map<std::string, int> table(std::begin(kMarks), std::end(kMarks));
+    auto f = it.id.empty() ? table.end() : table.find(it.id);
+    return f == table.end() ? 0 : f->second;
+}
+// TEXT in lines no wider than WIDTH (a fraction of the window) at SIZE, broken after a space, or between two
+// characters for a language without spaces; at most three lines. Whole when the window's width isn't known yet.
+std::vector<std::string> fitLines(const std::string& text, float width, float size) {
+    std::vector<std::string> lines;
+    std::string line;
+    size_t space = std::string::npos;  // in LINE: where it can break
+    for (size_t i = 0; i < text.size();) {
+        size_t n = 1;
+        while (i + n < text.size() && (static_cast<unsigned char>(text[i + n]) & 0xC0) == 0x80) n++;  // one character
+        std::string next = line + text.substr(i, n);
+        if (!line.empty() && getTextWidth(next.c_str(), size) > width && lines.size() < 2) {
+            if (space != std::string::npos && text[i] != ' ') {
+                lines.push_back(line.substr(0, space));
+                line = line.substr(space + 1) + text.substr(i, n);
+            } else {
+                lines.push_back(line);
+                line = text[i] == ' ' ? "" : text.substr(i, n);
+            }
+            space = std::string::npos;
+        } else {
+            line = std::move(next);
+        }
+        if (text[i] == ' ') space = line.size() - 1;
+        i += n;
+    }
+    if (!line.empty()) lines.push_back(line);
+    return lines;
+}
+
 void draw() {
     applyTheme();
     Page& page = g_pages[g_stack.back()];
@@ -3097,6 +3155,7 @@ void draw() {
         else if (it.model && isFav(it.model)) r.right = "*", r.on = true;
         if (const Hotkey* hk = it.id.empty() ? nullptr : g_bind.hotkeyFor(it.id))
             r.right = "[" + vkLabel(hk->vk) + "]" + (r.right.empty() ? "" : "  " + r.right);
+        if (const int mark = markOf(it)) r.badge = mark == kMarkNew ? tr("NEW") : tr("EXPERIMENTAL");
         view.rows.push_back(std::move(r));
     }
     // Lines in kOn first (a key to press now, NumLock), then the keys.
@@ -3110,11 +3169,13 @@ void draw() {
         note.push_back(tr("NumLock is off: the Num keys act as arrows"));
         note.push_back(tr("Turn it on, or use arrows, Enter, Backspace"));
     }
-    foot.push_back(trf("%s or d-pad: move", pairText(K_UP, K_DOWN).c_str()));
-    foot.push_back(trf("%s or d-pad: change", pairText(K_LEFT, K_RIGHT).c_str()));
-    foot.push_back(trf("%s or A: select", keysText(K_SELECT).c_str()));
-    foot.push_back(trf("%s or B: back", keysText(K_BACK).c_str()));
-    if (n && (page.items[cur].model || favouritable(page.items[cur]))) foot.push_back(trf("%s or Y: favourite", keysText(K_FAV).c_str()));
+    foot.push_back(trf("%s or %s: move", pairText(K_UP, K_DOWN).c_str(), padButton('D')));
+    foot.push_back(trf("%s or %s: change", pairText(K_LEFT, K_RIGHT).c_str(), padButton('D')));
+    foot.push_back(trf("%s or %s: select", keysText(K_SELECT).c_str(), padButton('A')));
+    foot.push_back(trf("%s or %s: back", keysText(K_BACK).c_str(), padButton('B')));
+    if (n && (page.items[cur].model || favouritable(page.items[cur])))
+        foot.push_back(trf("%s or %s: favourite", keysText(K_FAV).c_str(), padButton('Y')));
+    if (cur >= 0 && cur < n) view.help = fitLines(helpOf(page.items[cur]), W - 0.016f, TS * 0.74f);
     if (n && hotkeyable(page.items[cur])) foot.push_back(trf("%s: set a hotkey", keysText(K_HOTKEY).c_str()));
     view.notes = std::move(note), view.hints = std::move(foot);
     vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],

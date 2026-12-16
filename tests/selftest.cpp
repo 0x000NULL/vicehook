@@ -389,6 +389,10 @@ void inputTests() {
         expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
         mouseHookForTest(WM_LBUTTONUP, &m, over);
     }
+    {
+        const int kind = getPadKind();  // 0 on a machine with no pad, else the kind seen last
+        expect(kind >= 0 && kind <= VH_PAD_OTHER, "getPadKind is 0 or a VH_PAD_ kind");
+    }
     // keyToText (the console's typing), in this machine's layout: what a letter or digit types is checked only under
     // US English (AZERTY's 7 types an e with a grave, a Cyrillic layout's A another letter).
     if (LOWORD(GetKeyboardLayout(0)) == 0x0409) {

@@ -749,6 +749,7 @@ bool renderList(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, 
 // ViceMenu's page in each of theme.h's five layouts, to menu-<layout>.png in DIR: the panel and the highlighted row
 // are where the layout says, in the theme's colours; then the same page with a theme file's accent.
 int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic, const std::wstring& dir) {
+    vm::menuTextWidth = +[](const char* s, float size) { return textWidthPx(wide(s), size, 720, false) / 1280; };
     vm::MenuView view;
     view.title = "Player", view.count = "3 / 12";
     for (int i = 0; i < 12; i++) {
@@ -756,9 +757,11 @@ int menuLayoutsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* 
         r.label = "Row " + std::to_string(i + 1), r.selected = i == 2;
         r.right = i % 3 == 0 ? "ON" : i % 3 == 1 ? "< Normal >" : ">";
         r.on = i % 3 == 0;
+        r.badge = i == 2 ? "NEW" : i == 4 ? "EXPERIMENTAL" : "";
         view.rows.push_back(r);
     }
-    view.hints = {"Up/Down or d-pad: move", "Enter or A: select"};
+    view.help = {"You take no damage until you turn it off.", "Saved in ViceMenu.ini."};
+    view.hints = {"Up/Down or d-pad: move", "Enter or \xE2\x9C\x95: select"};  // a PlayStation pad's button
     bool ok = true;
     auto check = [&](const vm::Theme& t, const vm::Layout& l, const std::wstring& png) {
         overlayBeginFrame();

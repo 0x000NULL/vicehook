@@ -81,6 +81,13 @@ typedef struct VhPad {
     SHORT thumbLX, thumbLY, thumbRX, thumbRY;
 } VhPad;
 VH_API BOOL getPadState(VhPad* out);
+// The kind of pad used last, for button prompts: VH_PAD_XBOX (any XInput pad), VH_PAD_PLAYSTATION (one the layer reads
+// through SDL 3 as a PlayStation 3, 4 or 5 pad), VH_PAD_OTHER (another SDL pad), 0 before any pad was seen. Script
+// thread only, as getPadState. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+#define VH_PAD_XBOX 1
+#define VH_PAD_PLAYSTATION 2
+#define VH_PAD_OTHER 3
+VH_API int getPadKind();
 // The mouse over the game's window: x and y from 0 to 1 of its client area (outside it they go past), inside, the
 // buttons held (bit 0 left, 1 right, 2 middle) and wheel, a running total in WHEEL_DELTA units (120 a notch: compare
 // with the last call). The buttons and the wheel count clicks kept from the game by VH_BLOCK_MOUSE too. Set size to

@@ -110,14 +110,18 @@ inline Theme readTheme(const std::string& text, int* layout = nullptr, int* bad 
 
 // One page as the menu shows it: the title, "3 / 12", the rows, and the notes and key hints under it.
 struct MenuRow {
-    std::string label, right;
+    std::string label, right, badge;    // badge: NEW or EXPERIMENTAL after the label, small, in the accent
     bool selected = false, on = false;  // on: the right text in the theme's ON colour
 };
 struct MenuView {
     std::string title, count;
     std::vector<MenuRow> rows;  // only the rows shown
+    std::vector<std::string> help;  // the highlighted row's help, a line each
     std::vector<std::string> notes, hints;
 };
+
+// The width a text takes, as getTextWidth; overlaytest, which has no game window, sets its own measure.
+inline float (*menuTextWidth)(const char*, float) = getTextWidth;
 
 inline void menuText(const Theme& t, const char* s, float x, float y, float size, uint32_t rgba, int align) {
     if (t.font) drawTextFont(s, x, y, size, rgba, align, t.font);
@@ -142,12 +146,20 @@ inline void drawMenu(const Theme& t, const Layout& l, int banner, const MenuView
     for (const MenuRow& r : v.rows) {
         if (r.selected) drawRect(l.x, y, l.w, l.row, t.accent);
         menuText(t, r.label.c_str(), l.x + pad, y + ty, l.ts, r.selected ? t.onAccent : t.text, 0);
+        if (!r.badge.empty())
+            menuText(t, r.badge.c_str(), l.x + pad * 2 + menuTextWidth(r.label.c_str(), l.ts), y + ty + l.ts * 0.15f, l.ts * 0.6f,
+                     r.selected ? t.onAccent : t.accent, 0);
         if (!r.right.empty())
             menuText(t, r.right.c_str(), l.x + l.w - pad, y + ty, l.ts, r.selected ? t.onAccent : r.on ? t.on : t.dim, 2);
         y += l.row;
     }
-    const size_t lines = v.notes.size() + v.hints.size();
     const float line = l.ts * 1.05f;
+    if (!v.help.empty()) {  // the highlighted row's help, in the text colour, over the key hints
+        drawRect(l.x, y, l.w, 0.006f + line * v.help.size(), t.panel);
+        for (size_t i = 0; i < v.help.size(); i++) menuText(t, v.help[i].c_str(), l.x + pad, y + 0.004f + line * i, l.ts * 0.74f, t.text, 0);
+        y += 0.006f + line * v.help.size();
+    }
+    const size_t lines = v.notes.size() + v.hints.size();
     drawRect(l.x, y, l.w, 0.006f + line * lines, 0x07080CF0);
     for (size_t i = 0; i < lines; i++) {
         const bool note = i < v.notes.size();

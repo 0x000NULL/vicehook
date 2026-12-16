@@ -8,11 +8,6 @@
 %s could not be read	Не удалось прочитать %s
 %s could not be written	Не удалось записать %s
 %s is ViceHook's key now: RB + d-pad right opens ViceMenu	Теперь клавиша ViceHook: %s. RB + d-pad вправо открывает ViceMenu
-%s or A: select	%s или A: выбрать
-%s or B: back	%s или B: назад
-%s or Y: favourite	%s или Y: в избранное
-%s or d-pad: change	%s или d-pad: изменить
-%s or d-pad: move	%s или d-pad: двигаться
 %s, second key: %s	%s, вторая клавиша: %s
 %s: %s	%s: %s
 %s: %s; press another key (Esc cancels)	%s: %s; нажми другую клавишу (Esc: отмена)
@@ -358,3 +353,162 @@ does is not known (README)	does неизвестно (README)
 for the latest release; nothing else is sent	о последнем выпуске; больше ничего не отправляется
 none	нет
 (machine-made)	(машинный перевод)
+%s or %s: back	%s или %s: назад
+%s or %s: change	%s или %s: изменить
+%s or %s: favourite	%s или %s: в избранное
+%s or %s: move	%s или %s: двигать
+%s or %s: select	%s или %s: выбрать
+Ammo and bullet options, and weapons to give yourself.	Настройки патронов и пуль, а также оружие для себя.
+At each start, ViceMenu asks GitHub for the latest release and says if one is out.	При каждом запуске ViceMenu спрашивает GitHub о последнем выпуске и сообщает, если есть новый.
+At each start, ViceMenu asks GitHub for the latest release. Nothing else is sent.	При каждом запуске ViceMenu спрашивает GitHub о последнем выпуске. Больше ничего не отправляется.
+Become another ped model. Save first: missions expect your own character.	Стань другой моделью пешехода. Сначала сохрани: миссии ждут твоего героя.
+Blows up the vehicle you're in.	Взрывает машину, в которой ты сидишь.
+Brings the other lead character to stand just in front of you.	Ставит другого главного героя прямо перед тобой.
+Change the keys that run the menu, and see or remove your hotkeys.	Меняй клавиши управления меню, смотри и удаляй свои горячие клавиши.
+Changes the menu's highlight colour. A ViceMenu.theme file wins over it.	Меняет цвет акцента меню. Файл ViceMenu.theme важнее.
+Changes the menu's language. Automatic follows the Windows display language.	Меняет язык меню. «Автоматическая» берёт язык интерфейса Windows.
+Clears the area within 50 m of you.	Очищает область в радиусе 50 m вокруг тебя.
+Clears your wanted level now. The police can still come after you again.	Сразу снимает розыск. Полиция может снова начать погоню.
+Copies the Discord invite link, to paste in your browser.	Копирует ссылку-приглашение в Discord, чтобы вставить в браузер.
+Copies the ViceHook build, game build, layer and log path. Attach ViceHook.log too.	Копирует сборку ViceHook, сборку игры, слой и путь к журналу. Приложи ещё ViceHook.log.
+Deletes every prop in the prop editor from the world.	Удаляет из мира все объекты из редактора объектов.
+Deletes this prop from the world.	Удаляет этот объект из мира.
+Drops every armed mission, so none get passed by themselves.	Сбрасывает все взведённые миссии, так что ни одна не пропустится сама.
+EXPERIMENTAL	ЭКСПЕРИМЕНТ
+Engine, transmission, brakes and suspension parts. What each one does isn't known yet.	Детали двигателя, коробки передач, тормозов и подвески. Что делает каждая, пока неизвестно.
+Enter opens this page.	Enter открывает эту страницу.
+Enter runs it.	Enter запускает.
+Enter spawns it. Num * or %s adds it to Favourites.	Enter создаёт. Num * или %s добавляет в Избранное.
+Enter turns it on or off.	Enter включает или выключает.
+Fills your health and your vitals to full.	Полностью восстанавливает здоровье и силы.
+Finds options on every page and models to spawn by the name you type.	Ищет пункты на всех страницах и модели для создания по введённому названию.
+Fixes every burst tyre on the vehicle you're in.	Чинит все пробитые шины машины, в которой ты сидишь.
+Fixes the body, engine and fuel tank of the vehicle you're in, and washes it.	Чинит кузов, двигатель и бак машины, в которой ты сидишь, и моет её.
+Fly through anything: W/S along the camera, Space/Ctrl up and down, Shift faster.	Лети сквозь всё: W/S вдоль камеры, Space/Ctrl вверх и вниз, Shift быстрее.
+Gives you every weapon except tools, sports items and the Other group.	Выдаёт всё оружие, кроме инструментов, спортивных предметов и группы «Другое».
+Gives you every weapon on this page.	Выдаёт всё оружие с этой страницы.
+Gives you the wanted level picked in Wanted level to set.	Задаёт розыск, выбранный в «Какой розыск задать».
+Go to the waypoint, a saved position, a landmark or the other character, or no-clip.	Перемещайся к метке, сохранённой позиции, месту или другому герою, или включи ноуклип.
+Health, wanted level, movement, model and cash for your character.	Здоровье, розыск, движение, модель и деньги твоего героя.
+Hits, falls and crashes don't knock you over. Saved in ViceMenu.ini.	Удары, падения и аварии не сбивают тебя с ног. Сохраняется в ViceMenu.ini.
+Holds you where you are until you turn it off. Always off when the game starts.	Держит тебя на месте, пока не выключишь. При запуске игры всегда выключено.
+How far the prop moves per step: 0.05, 0.25, 1 or 5 m.	На сколько сдвигается объект за шаг: 0.05, 0.25, 1 или 5 m.
+How far the prop turns per step: 1, 5, 15 or 45 degrees.	На сколько поворачивается объект за шаг: 1, 5, 15 или 45 градусов.
+How fast Fast run makes you, from 1.25 to 3 times normal.	Насколько быстрым делает тебя «Быстрый бег»: от 1.25 до 3 раз быстрее обычного.
+Keeps putting back the weather picked above. Saved in ViceMenu.ini.	Постоянно возвращает выбранную выше погоду. Сохраняется в ViceMenu.ini.
+Keeps your stamina full. Saved in ViceMenu.ini.	Держит выносливость полной. Сохраняется в ViceMenu.ini.
+Keeps your wanted level at zero. Turning it off puts the max level back.	Держит розыск на нуле. После выключения возвращается максимальный уровень.
+Leaves the update check off. You can turn it on in Misc.	Оставляет проверку обновлений выключенной. Включить можно в «Разное».
+Left and Right change it.	Влево и Вправо меняют это.
+Lets you walk on calm water. Invisible blocks under your feet hold you up.	Позволяет ходить по спокойной воде. Невидимые блоки под ногами держат тебя.
+Lists missions that start by themselves. Arm one to pass it the moment it comes on.	Список миссий, что стартуют сами. Взведи одну, чтобы пропустить её в момент старта.
+Lists the hotkeys you set. Pick one to remove it.	Список заданных горячих клавиш. Выбери одну, чтобы убрать.
+Lists the named missions on offer now, to pass one. Save first: a pass can't be undone.	Список именных миссий, доступных сейчас, чтобы пропустить одну. Сначала сохрани: пропуск не отменить.
+Lists your Lua mods and opens their pages. Reload them or see their time per frame.	Список твоих модов Lua и их страницы. Перезагрузи их или посмотри время кадра.
+Lists your saved positions. Pick one to remove it.	Список сохранённых позиций. Выбери одну, чтобы убрать.
+Lists your saved prop sets. Pick one to spawn its props where they were saved.	Список сохранённых наборов объектов. Выбери набор, чтобы создать его объекты там, где они были сохранены.
+Lists your saved vehicles. Pick one to remove it from the garage.	Список сохранённых машин. Выбери одну, чтобы убрать её из гаража.
+Loads every Lua mod again from the scripts folder, without restarting the game.	Заново загружает все моды Lua из папки scripts, без перезапуска игры.
+Locks the doors of the vehicle you're in.	Запирает двери машины, в которой ты сидишь.
+Looks, parts, garage, repair and handling for the vehicle you're in.	Виды, детали, гараж, ремонт и управляемость машины, в которой ты сидишь.
+Makes people around you run away. Saved in ViceMenu.ini.	Заставляет людей вокруг убегать. Сохраняется в ViceMenu.ini.
+Makes the vehicle you're in invisible. Turning it off shows it again.	Делает машину, в которой ты сидишь, невидимой. После выключения она снова видна.
+Makes you run faster, at the Run speed picked below. Saved in ViceMenu.ini.	Ускоряет твой бег до значения «Скорость бега», выбранного ниже. Сохраняется в ViceMenu.ini.
+Makes your character invisible until you turn it off. Saved in ViceMenu.ini.	Делает твоего героя невидимым, пока не выключишь. Сохраняется в ViceMenu.ini.
+Move, turn and delete props you spawned here, and save or load them as sets.	Двигай, поворачивай и удаляй созданные здесь объекты, сохраняй и загружай их наборами.
+Moves the game clock one hour back.	Переводит игровые часы на час назад.
+Moves the game clock one hour forward.	Переводит игровые часы на час вперёд.
+Moves the prop east or west by the move step.	Сдвигает объект на восток или запад на шаг сдвига.
+Moves the prop north or south by the move step.	Сдвигает объект на север или юг на шаг сдвига.
+Moves the prop up or down by the move step.	Сдвигает объект вверх или вниз на шаг сдвига.
+Moves you 5 m down, in your vehicle if you're in one.	Сдвигает тебя на 5 m вниз, вместе с машиной, если ты в ней.
+Moves you 5 m forward, in your vehicle if you're in one.	Сдвигает тебя на 5 m вперёд, вместе с машиной, если ты в ней.
+Moves you 5 m up, in your vehicle if you're in one.	Сдвигает тебя на 5 m вверх, вместе с машиной, если ты в ней.
+Multiplies the engine power of the vehicle you're in, up to 50 times.	Умножает мощность двигателя машины, в которой ты сидишь, до 50 раз.
+NEW	НОВОЕ
+Nobody, police included, takes notice of you while it's on. Saved in ViceMenu.ini.	Никто, включая полицию, не обращает на тебя внимания, пока включено. Сохраняется в ViceMenu.ini.
+Opens all doors of the vehicle you're in.	Открывает все двери машины, в которой ты сидишь.
+Opens the prop lists, to spawn a prop to edit.	Открывает списки объектов, чтобы создать объект для правки.
+Pages that .asi plugins added to the menu. Needs ViceHook 0.12.0 or newer.	Страницы, которые плагины .asi добавили в меню. Нужен ViceHook 0.12.0 или новее.
+Paint, window tint, neon, wheels and rims for the vehicle you're in.	Краска, тонировка, неон, колёса и диски машины, в которой ты сидишь.
+Pass or arm story missions and see the flow status. Game build 1.0.2.1 only.	Пропускай или взводи сюжетные миссии и смотри статус потока. Только сборка игры 1.0.2.1.
+Peds by group. Pick one to spawn it in front of you.	Пеши по группам. Выбери одного, чтобы создать его перед собой.
+Picks a weather. Apply sets it now, Keep this weather holds it.	Выбирает погоду. «Применить» ставит её сейчас, «Оставить эту погоду» удерживает.
+Position and speed on screen, screen effects, the menu's look, language and updates.	Позиция и скорость на экране, эффекты экрана, вид меню, язык и обновления.
+Props by group. Pick one to spawn it in front of you.	Объекты по группам. Выбери один, чтобы создать его перед собой.
+Pushes the vehicle you're in forward, 15 m/s faster than it was going.	Толкает машину, в которой ты сидишь, вперёд, на 15 m/s быстрее, чем она ехала.
+Puts the vehicle's lights back to normal after Lights on.	Возвращает фарам обычный режим после «Фары включены».
+Puts you back in your own character. Get out of any vehicle first.	Возвращает тебя в твоего героя. Сначала выйди из машины.
+Puts you in the driver's seat of each vehicle you spawn. Saved in ViceMenu.ini.	Сажает тебя за руль каждой созданной машины. Сохраняется в ViceMenu.ini.
+Puts you in the driver's seat of the nearest vehicle within 50 m.	Сажает тебя за руль ближайшей машины в радиусе 50 m.
+Removes a colour filter the game put on the screen.	Убирает цветовой фильтр, который игра наложила на экран.
+Repairs and cleans the vehicle you're in twice a second.	Чинит и моет машину, в которой ты сидишь, дважды в секунду.
+Rolls the prop left or right by the turn step.	Кренит объект влево или вправо на шаг поворота.
+Runs the game's story cash cheat for $250,000 and shows your cash before and after.	Запускает чит денег сюжета на $250,000 и показывает деньги до и после.
+Save the vehicle you're in with the looks set here, and spawn it again later.	Сохрани машину, в которой ты сидишь, с заданным здесь видом и создай её снова позже.
+Save where you are, go back to a saved position, or forget one.	Сохрани, где ты находишься, вернись на сохранённую позицию или забудь одну.
+Saves every prop in the editor, where it is now, as a set you name.	Сохраняет все объекты редактора там, где они сейчас, как набор с твоим именем.
+Saves the name you typed.	Сохраняет введённое имя.
+Saves the vehicle you're in with the looks you set here. The garage holds 10.	Сохраняет машину, в которой ты сидишь, с заданным здесь видом. В гараже помещается 10.
+Saves where you are now right away, as Position and the next number.	Сразу сохраняет, где ты сейчас, как «Позиция» со следующим номером.
+Saves where you are now under a name you type.	Сохраняет, где ты сейчас, под введённым именем.
+Set or freeze the game clock, and change the game speed.	Задай или останови игровые часы и измени скорость игры.
+Sets every menu key back to its default. A hotkey on one of those keys is removed.	Возвращает все клавиши меню по умолчанию. Горячая клавиша на одной из них удаляется.
+Sets gravity: normal, low, very low or none. Saved in ViceMenu.ini.	Задаёт гравитацию: обычная, низкая, очень низкая или нет. Сохраняется в ViceMenu.ini.
+Sets how hard it rains, from none to full.	Задаёт силу дождя, от нуля до полной.
+Sets how many people are around, from none to twice normal. Saved in ViceMenu.ini.	Задаёт, сколько вокруг людей, от нуля до вдвое больше обычного. Сохраняется в ViceMenu.ini.
+Sets how much traffic there is, from none to twice normal. Saved in ViceMenu.ini.	Задаёт, сколько на дорогах машин, от нуля до вдвое больше обычного. Сохраняется в ViceMenu.ini.
+Sets off an explosion 12 m in front of you.	Вызывает взрыв в 12 m перед тобой.
+Sets the game clock to 00:00.	Ставит игровые часы на 00:00.
+Sets the game clock to 07:00.	Ставит игровые часы на 07:00.
+Sets the game clock to 12:00.	Ставит игровые часы на 12:00.
+Sets the game clock to 19:00.	Ставит игровые часы на 19:00.
+Sets the game clock to your PC's time and keeps it there. Saved in ViceMenu.ini.	Ставит игровые часы по времени ПК и держит их так. Сохраняется в ViceMenu.ini.
+Sets the weather picked above now.	Сразу ставит выбранную выше погоду.
+Sets the wind speed: 0, 3, 8 or 12 m/s.	Задаёт скорость ветра: 0, 3, 8 или 12 m/s.
+Shows how many ms each running Lua mod takes per frame.	Показывает, сколько ms на кадр занимает каждый работающий мод Lua.
+Shows the missions armed to pass by themselves.	Показывает миссии, взведённые на автопропуск.
+Shows the story flow's status in notifications. The full text goes to ViceHook.log.	Показывает статус потока сюжета в уведомлениях. Полный текст идёт в ViceHook.log.
+Shows your X, Y and Z position at the top of the screen.	Показывает твою позицию X, Y и Z вверху экрана.
+Shows your X, Y and Z position in a notification and in ViceHook.log.	Показывает твою позицию X, Y и Z в уведомлении и в ViceHook.log.
+Shows your speed in km/h at the bottom right of the screen.	Показывает твою скорость в км/ч в правом нижнем углу экрана.
+Shows your story cash.	Показывает твои деньги сюжета.
+Shuts all doors of the vehicle you're in.	Закрывает все двери машины, в которой ты сидишь.
+Skips the radio to the next track.	Переключает радио на следующий трек.
+Slows the whole game down, to as little as a quarter speed. Saved in ViceMenu.ini.	Замедляет всю игру, вплоть до четверти скорости. Сохраняется в ViceMenu.ini.
+Spawn vehicles, peds and props, with search, favourites and a prop editor.	Создавай машины, пешеходов и объекты, с поиском, избранным и редактором объектов.
+Starts the engine of the vehicle you're in right away.	Сразу заводит двигатель машины, в которой ты сидишь.
+Stops random boats. Saved in ViceMenu.ini.	Убирает случайные лодки. Сохраняется в ViceMenu.ini.
+Stops random trains. Saved in ViceMenu.ini.	Убирает случайные поезда. Сохраняется в ViceMenu.ini.
+Stops the camera shaking.	Убирает тряску камеры.
+Stops the game clock until you turn it off. Saved in ViceMenu.ini.	Останавливает игровые часы, пока не выключишь. Сохраняется в ViceMenu.ini.
+Stops the game making random police. Saved in ViceMenu.ini.	Игра перестаёт создавать случайную полицию. Сохраняется в ViceMenu.ini.
+Stops the vehicle you're in dead.	Мгновенно останавливает машину, в которой ты сидишь.
+Takes the tilt and roll off the prop and keeps its heading.	Убирает наклон и крен объекта, сохраняя курс.
+Teleport by name to 149 places where story missions start.	Телепорт по названию в 149 мест, где стартуют сюжетные миссии.
+Teleports you to just behind the other lead character.	Телепортирует тебя прямо за другого главного героя.
+Teleports you to the map waypoint, then lowers you to the ground once it loads.	Телепортирует тебя к метке на карте, а когда земля загрузится, опускает на неё.
+The last 20 models you spawned, to spawn again.	Последние 20 созданных моделей, чтобы создать снова.
+The options and models you marked as favourites, on one page.	Пункты и модели, которые ты отметил избранными, на одной странице.
+The police leave you alone while it's on. Saved in ViceMenu.ini.	Полиция не трогает тебя, пока включено. Сохраняется в ViceMenu.ini.
+The vehicle you're in takes no damage and its tyres can't burst.	Машина, в которой ты сидишь, не получает урона, а шины не лопаются.
+The wanted level, 0 to 5, that Set wanted level gives you.	Розыск от 0 до 5, который задаёт «Задать розыск».
+Throws the vehicle you're in up into the air, keeping its speed.	Подбрасывает машину, в которой ты сидишь, в воздух, сохраняя скорость.
+Throws you much higher and further when you jump. Saved in ViceMenu.ini.	Подбрасывает тебя намного выше и дальше при прыжке. Сохраняется в ViceMenu.ini.
+Throws you straight up into the air.	Подбрасывает тебя прямо вверх.
+Tilts the prop forward or back by the turn step.	Наклоняет объект вперёд или назад на шаг поворота.
+Traffic, people, police, trains, boats and gravity.	Трафик, люди, полиция, поезда, лодки и гравитация.
+Turns off Keep this weather and lets the game pick the weather again.	Выключает «Оставить эту погоду» и снова отдаёт выбор погоды игре.
+Turns on the lights of the vehicle you're in.	Включает фары машины, в которой ты сидишь.
+Turns the prop left or right by the turn step.	Поворачивает объект влево или вправо на шаг поворота.
+Turns the vehicle you're in back onto its wheels.	Ставит машину, в которой ты сидишь, обратно на колёса.
+Unlocks the doors of the vehicle you're in.	Отпирает двери машины, в которой ты сидишь.
+Vehicles by group. Pick one to spawn it in front of you.	Машины по группам. Выбери одну, чтобы создать её перед собой.
+ViceHook and game build info, the Discord invite and a copy for bug reports.	Сведения о сборке ViceHook и игры, приглашение в Discord и копия для отчётов об ошибках.
+Weapons by group. Give one, or a whole group.	Оружие по группам. Выдай одно или целую группу.
+When you shoot a person while aiming, they die in one shot. Saved in ViceMenu.ini.	Когда ты стреляешь в человека, целясь, он погибает с одного выстрела. Сохраняется в ViceMenu.ini.
+When you shoot while aiming, the target explodes. Saved in ViceMenu.ini.	Когда ты стреляешь, целясь, цель взрывается. Сохраняется в ViceMenu.ini.
+Where the menu sits and how it looks. A ViceMenu.theme file wins over it.	Где стоит меню и как оно выглядит. Файл ViceMenu.theme важнее.
+You can't be knocked off or thrown out of a vehicle. Saved in ViceMenu.ini.	Тебя не выбросит из машины и не собьёт с неё. Сохраняется в ViceMenu.ini.
+You take no damage until you turn it off. Saved in ViceMenu.ini.	Ты не получаешь урона, пока не выключишь. Сохраняется в ViceMenu.ini.
+Your clip never runs out, so you never reload. Saved in ViceMenu.ini.	Обойма не кончается, так что перезаряжаться не нужно. Сохраняется в ViceMenu.ini.

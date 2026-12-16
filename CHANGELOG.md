@@ -17,6 +17,9 @@
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **ViceMenu: help on every line.** The selected option says what it does in a line or two under the menu, in your
+  language. New options carry a NEW badge, risky ones EXPERIMENTAL. The key hints show PlayStation buttons when a
+  PlayStation pad was used last. For plugins: `getPadKind`.
 - **ViceMenu: favourite options.** Num * or Y on any toggle, action or choice adds it to Favourites, now the first
   line of the main page. Kept in ViceMenu.ini.
 - **ViceMenu: search finds options too.** Every option on every page, by its name, its page's title or its English

@@ -119,6 +119,11 @@ struct SdlSeen {
     std::atomic<ULONGLONG> at;  // GetTickCount64 of the layer's last read
 };
 SdlSeen g_sdlSeen[kSdlMax];  // static storage: all zero at start
+int g_sdlKind[kSdlMax];      // script thread: VH_PAD_PLAYSTATION or VH_PAD_OTHER for each slot's pad, 0 not asked yet
+void* g_sdlKindOf[kSdlMax];  // the pad g_sdlKind is for
+using SdlTypeFn = int(__cdecl*)(void*);
+SdlTypeFn g_sdlType;         // SDL_GetGamepadType, when SDL3.dll has it
+int g_padKind;               // getPadKind: the kind of the pad used last
 bool g_sdlLive[kSdlMax];     // script thread only: for the log
 
 SdlSeen* sdlSlot(void* pad, ULONGLONG now) {
@@ -174,6 +179,7 @@ void sdlFind(ULONGLONG now) {
     g_sdlMod = m;
     void* button = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadButton"));
     void* axis = reinterpret_cast<void*>(GetProcAddress(m, "SDL_GetGamepadAxis"));
+    g_sdlType = reinterpret_cast<SdlTypeFn>(GetProcAddress(m, "SDL_GetGamepadType"));
     // MinHook still holds the old hooks. One at the same address is dropped first (it writes back the original
     // bytes, which a fresh copy already has); one elsewhere is left alone, as its memory is no longer SDL's.
     for (int i = 0; i < 2; i++)
@@ -253,6 +259,8 @@ void pollPadsNow(ULONGLONG now) {
                 spread += 500;
             } else {
                 merge(g_padState[i].Gamepad);
+                const XINPUT_GAMEPAD& x = g_padState[i].Gamepad;
+                if (x.wButtons || x.bLeftTrigger > 30 || x.bRightTrigger > 30 || !g_padKind) g_padKind = VH_PAD_XBOX;
             }
         }
     sdlFind(now);
@@ -276,6 +284,13 @@ void pollPadsNow(ULONGLONG now) {
         g.bLeftTrigger = trigger(s.axes[kSdlLeftTrigger].load(std::memory_order_relaxed));
         g.bRightTrigger = trigger(s.axes[kSdlRightTrigger].load(std::memory_order_relaxed));
         merge(g);
+        void* pad = s.pad.load(std::memory_order_relaxed);
+        if (g_sdlKindOf[i] != pad) {  // SDL_GamepadType: 4 to 6 are PlayStation 3, 4 and 5 pads
+            const int t = g_sdlType ? g_sdlType(pad) : 0;
+            g_sdlKind[i] = t >= 4 && t <= 6 ? VH_PAD_PLAYSTATION : VH_PAD_OTHER;
+            g_sdlKindOf[i] = pad;
+        }
+        if (bits || !g_padKind) g_padKind = g_sdlKind[i];
     }
 }
 
@@ -348,6 +363,11 @@ void inputStart() {
     }
     sdlFind(GetTickCount64());
     if (HANDLE t = CreateThread(nullptr, 0, mouseThread, nullptr, 0, nullptr)) CloseHandle(t);
+}
+
+VH_API int getPadKind() {
+    pollPads();
+    return g_padKind;
 }
 
 VH_API BOOL getMouseState(VhMouse* out) {

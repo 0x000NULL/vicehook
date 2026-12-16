@@ -25,6 +25,11 @@ While the menu is open, the pad's d-pad, A and B don't reach the game. The stick
 pads, which VIctory reads through XInput. Under larp it works for every pad larp reads through SDL 3. It doesn't
 work for PlayStation or other HID pads under VIctory.
 
+Under the menu, a line or two says what the selected option does. The key hints below it name the pad's buttons
+too. When the last pad used is a PlayStation pad under larp, they show its buttons (✕, ○, △). A NEW badge marks an
+option added in the last release. EXPERIMENTAL marks one that can still go wrong in a story, such as the flow and
+mission tools or Change model.
+
 ## The look
 
 Misc has the accent colour (Pink, Orange, Teal, Green, Purple, Red) and the layout: Left, Right, Centre, Compact (more

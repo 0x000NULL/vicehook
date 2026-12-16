@@ -37,6 +37,8 @@ want |= set(re.findall(lit, re.search(r'kKeyTitle\[K_COUNT\] = \{(.*?)\};', st, 
 theme = open('menu/theme.h', encoding='utf-8').read()  # Misc's accent presets and layouts, by name
 want |= set(re.findall(r'\{%s, 0x' % lit, re.search(r'kPresets\[\] = \{(.*?)\};', theme, re.S).group(1)))
 want |= set(re.findall(r'\{%s, \d' % lit, re.search(r'kLayouts\[\] = \{(.*?)\};', theme, re.S).group(1)))
+helpH = open('menu/help.h', encoding='utf-8').read()  # the help line's texts, by row (the rows' names are elsewhere)
+want |= {h for _, h in re.findall(r'\{%s,\s*%s\}' % (lit, lit), re.search(r'kHelp\[\] = \{(.*?)\n\};', helpH, re.S).group(1))}
 want = {w.replace('\\"', '"') for w in want if re.search('[A-Za-z]', w)}
 
 want = {w.replace('\\\\', '\x00').replace('\x00', '\\') for w in want}  # C's \\ is one backslash in the files
