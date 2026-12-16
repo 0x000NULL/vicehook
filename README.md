@@ -222,6 +222,7 @@ longer version of this on my blog:
 - [Kerosene](https://github.com/ACDevkit/Kerosene) ([kerosene.gg](https://kerosene.gg)), a story-mode mod menu and
   trainer built on the ViceHook SDK
 - Questions, ideas, or to show your mod: [Discussions](https://github.com/0x000NULL/vicehook/discussions)
+- Help, chat and release pings: the [Discord server](https://discord.gg/JMUHz5CDF3)
 - If you want to help:
   [good first issues](https://github.com/0x000NULL/vicehook/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)
   and [CONTRIBUTING.md](CONTRIBUTING.md)
