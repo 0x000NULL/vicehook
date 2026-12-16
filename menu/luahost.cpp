@@ -64,7 +64,15 @@ bool writeAll(const std::wstring& path, const std::string& text) {
     if (!f) return false;
     bool ok = fwrite(text.data(), 1, text.size(), f) == text.size();
     ok = fclose(f) == 0 && ok;
-    return ok && MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!ok) return DeleteFileW(tmp.c_str()), false;
+    // A virus scanner can hold the old file for a moment after it was written: try again a few times.
+    for (int i = 0; i < 10; i++) {
+        if (MoveFileExW(tmp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+        if (GetLastError() != ERROR_ACCESS_DENIED && GetLastError() != ERROR_SHARING_VIOLATION) break;
+        Sleep(20);
+    }
+    DeleteFileW(tmp.c_str());
+    return false;
 }
 
 // A plain file name in the mod's folder: letters, digits, - _ . (not first), no folders, no device names.
@@ -947,6 +955,148 @@ int storeDelete(lua_State* L) {
     return saveStore(L);
 }
 
+// ---- require, vh.exports and vh.import ----------------------------------------------------------------------
+
+// A module name: letters, digits, _ and -, parts joined by dots ("util", "ui.list"), each part not empty. Nothing else:
+// no folders by slash, no "..", no drive.
+bool moduleName(const char* s) {
+    if (!*s || strlen(s) > 128) return false;
+    bool partEmpty = true;
+    for (const char* p = s; *p; ++p) {
+        if (*p == '.') {
+            if (partEmpty) return false;
+            partEmpty = true;
+        } else if (isalnum(static_cast<unsigned char>(*p)) || *p == '_' || *p == '-') {
+            partEmpty = false;
+        } else {
+            return false;
+        }
+    }
+    return !partEmpty;
+}
+int vhRequire(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 1);
+    if (!moduleName(name))
+        return luaL_error(L, "require \"%s\": a module name is letters, digits, _ and -, in parts joined by dots", name);
+    if (m.modules == -2) lua_newtable(L), m.modules = luaL_ref(L, LUA_REGISTRYINDEX);
+    lua_rawgeti(L, LUA_REGISTRYINDEX, m.modules);
+    lua_getfield(L, -1, name);
+    if (!lua_isnil(L, -1)) return 1;
+    lua_pop(L, 1);
+    std::wstring rel = wide(name);
+    std::replace(rel.begin(), rel.end(), L'.', L'\\');
+    rel += L".lua";
+    std::string text, chunk;
+    if (readAll(m.dir + L"\\" + rel, &text)) {
+        chunk = "@" + m.folder + "/" + narrow(rel) + "";
+    } else if (!m.host->libDir().empty() && readAll(m.host->libDir() + L"\\" + rel, &text)) {
+        chunk = "@lib/" + narrow(rel);
+    } else {
+        return luaL_error(L, "require \"%s\": no %s in the mod's folder or in scripts\\lib", name, narrow(rel).c_str());
+    }
+    std::replace(chunk.begin(), chunk.end(), '\\', '/');
+    lua_pushboolean(L, 1);
+    lua_setfield(L, -2, name);  // a module that requires itself gets true, not a loop
+    if (luaL_loadbufferx(L, text.data(), text.size(), chunk.c_str(), "t") != LUA_OK) return lua_error(L);
+    lua_pushstring(L, name);
+    lua_call(L, 1, 1);
+    if (lua_isnil(L, -1)) lua_pop(L, 1), lua_pushboolean(L, 1);
+    lua_pushvalue(L, -1);
+    lua_setfield(L, -3, name);
+    return 1;
+}
+
+// vh.exports.<name> = fn publishes fn to other mods; vh.import(folder) gives a table of that mod's exports. A call
+// copies its arguments and results as vh.json would (tables are copied, functions can't pass), and runs the function
+// in the other mod's own Lua. An error there comes back as an error here; the other mod stays on.
+int exportsSet(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 2);
+    for (auto it = m.exports.begin(); it != m.exports.end(); ++it)
+        if (it->first == name) {
+            luaL_unref(L, LUA_REGISTRYINDEX, it->second);
+            m.exports.erase(it);
+            break;
+        }
+    if (lua_isnil(L, 3)) return 0;
+    luaL_checktype(L, 3, LUA_TFUNCTION);
+    lua_pushvalue(L, 3);
+    m.exports.push_back({name, luaL_ref(L, LUA_REGISTRYINDEX)});
+    return 0;
+}
+int exportsGet(lua_State* L) {
+    Mod& m = modOf(L);
+    const char* name = luaL_checkstring(L, 2);
+    for (auto& e : m.exports)
+        if (e.first == name) return lua_rawgeti(L, LUA_REGISTRYINDEX, e.second), 1;
+    return lua_pushnil(L), 1;
+}
+int callExport(lua_State* L) {
+    const char* folder = lua_tostring(L, lua_upvalueindex(1));
+    const char* name = lua_tostring(L, lua_upvalueindex(2));
+    Mod& me = modOf(L);
+    Mod* other = me.host->find(folder);
+    if (!other || !other->on) return luaL_error(L, "%s.%s: the mod %s is not running", folder, name, folder);
+    int fn = -2;
+    for (auto& e : other->exports)
+        if (e.first == name) fn = e.second;
+    if (fn == -2) return luaL_error(L, "%s.%s: the mod %s exports no %s", folder, name, folder, name);
+    // The arguments as one JSON list, read back in the other mod's Lua.
+    const int n = lua_gettop(L);
+    lua_createtable(L, n, 0);
+    for (int i = 1; i <= n; i++) lua_pushvalue(L, i), lua_seti(L, -2, i);
+    std::string args, why;
+    if (!jsonEncode(L, -1, args, 1, &why)) return luaL_error(L, "%s.%s: an argument can't be passed: %s", folder, name, why.c_str());
+    lua_State* O = other->L;
+    const int top = lua_gettop(O);
+    if (!lua_checkstack(O, n + 4)) return luaL_error(L, "%s.%s: no stack room", folder, name);
+    lua_pushcfunction(O, traceback);
+    lua_rawgeti(O, LUA_REGISTRYINDEX, fn);
+    jsonDecode(O, args.data(), args.size(), &why);
+    const int listAt = lua_gettop(O);
+    for (int i = 1; i <= n; i++) lua_geti(O, listAt, i);
+    lua_remove(O, listAt);
+    const int64_t budget = other->budget;
+    other->budget = kBudget;
+    const int st = lua_pcall(O, n, LUA_MULTRET, top + 1);
+    other->budget = budget;
+    if (st != LUA_OK) {
+        std::string msg = lua_tostring(O, -1) ? lua_tostring(O, -1) : "error";
+        lua_settop(O, top);
+        return luaL_error(L, "%s.%s failed: %s", folder, name, msg.substr(0, msg.find('\n')).c_str());
+    }
+    const int results = lua_gettop(O) - (top + 1);
+    lua_createtable(O, results, 0);
+    for (int i = 1; i <= results; i++) lua_pushvalue(O, top + 1 + i), lua_seti(O, -2, i);
+    std::string rets;
+    const bool ok = jsonEncode(O, -1, rets, 1, &why);
+    lua_settop(O, top);
+    if (!ok) return luaL_error(L, "%s.%s: a result can't be passed back: %s", folder, name, why.c_str());
+    jsonDecode(L, rets.data(), rets.size(), &why);
+    const int at = lua_gettop(L);
+    for (int i = 1; i <= results; i++) lua_geti(L, at, i);
+    return results;
+}
+int importIndex(lua_State* L) {
+    lua_getfield(L, 1, "__mod");
+    lua_pushvalue(L, 2);
+    lua_pushcclosure(L, callExport, 2);
+    return 1;
+}
+int vhImport(lua_State* L) {
+    const char* folder = luaL_checkstring(L, 1);
+    if (!modOf(L).host->find(folder)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 1);
+    lua_pushstring(L, folder);
+    lua_setfield(L, -2, "__mod");
+    lua_createtable(L, 0, 1);
+    lua_pushcfunction(L, importIndex);
+    lua_setfield(L, -2, "__index");
+    lua_setmetatable(L, -2);
+    return 1;
+}
+
 // ---- events -------------------------------------------------------------------------------------------------
 
 constexpr size_t kMaxEventSubs = 256, kMaxPayload = 32 * 1024;
@@ -1047,6 +1197,7 @@ void openApi(lua_State* L, Mod& m) {
         {"after", vhAfter},           {"every", vhEvery},         {"cancel", vhCancel},
         {"wait", vhWait},             {"game_time", vhGameTime},
         {"on", vhOn},                 {"off", vhOff},             {"emit", vhEmit},
+        {"import", vhImport},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -1059,6 +1210,12 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg store[] = {{"get", storeGet}, {"set", storeSet}, {"delete", storeDelete}, {nullptr, nullptr}};
     luaL_newlib(L, store);
     lua_setfield(L, -2, "store");
+    lua_newtable(L);  // vh.exports: assignments go to the mod's export list
+    lua_createtable(L, 0, 2);
+    lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
+    lua_pushcfunction(L, exportsGet), lua_setfield(L, -2, "__index");
+    lua_setmetatable(L, -2);
+    lua_setfield(L, -2, "exports");
     lua_createtable(L, 0, 4);
     lua_pushstring(L, m.folder.c_str()), lua_setfield(L, -2, "folder");
     lua_pushstring(L, m.name.c_str()), lua_setfield(L, -2, "name");
@@ -1066,6 +1223,8 @@ void openApi(lua_State* L, Mod& m) {
     lua_pushstring(L, m.author.c_str()), lua_setfield(L, -2, "author");
     lua_setfield(L, -2, "mod");
     lua_setglobal(L, "vh");
+    lua_pushcfunction(L, vhRequire);
+    lua_setglobal(L, "require");
     if (luaL_dostring(L, kSandbox) != LUA_OK) lua_pop(L, 1);  // our own text: it runs
 }
 
@@ -1096,7 +1255,14 @@ void Host::close() {
     askNew_ = back_ = false;
 }
 
+Mod* Host::find(const std::string& folder) {
+    for (auto& m : mods_)
+        if (m->folder == folder) return m.get();
+    return nullptr;
+}
+
 int Host::loadAll(const std::wstring& dir) {
+    libDir_ = dir + L"\\lib";
     if (!mods_.empty() && game_.emit("mods_reloading", "{}") < 0) event("mods_reloading", "{}");
     close();
     gen_++;
@@ -1201,6 +1367,7 @@ void Host::fail(Mod& m, const std::string& why) {
     m.keyFns.clear();
     m.timers.clear();
     m.eventSubs.clear();
+    m.exports.clear();  // the Lua state stays until the next load; its functions are no longer offered
     m.waits.clear();  // their threads stay referenced until the state closes, as callbacks do
     m.pages.clear();  // the Lua state stays until the next load: a callback may still be on its stack
     dirty_ = true;

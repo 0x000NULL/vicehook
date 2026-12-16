@@ -23,6 +23,12 @@
 - **Lua: storage.** `vh.store.get(key, default)`, `vh.store.set(key, value)` and `vh.store.delete(key)` keep values in
   the mod's `store.json` across reloads and restarts. A broken file is set aside as `store.json.bad` and the mod still
   loads. The stand-in game keeps it in `fake.files["store.json"]`.
+- **Lua: modules and calls between mods.** `require(name)` loads a module from the mod's folder or a shared
+  `scripts\lib`, and refuses any name that could reach outside them. `vh.exports.<name> = fn` offers a function and
+  `vh.import(mod)` calls another mod's, with arguments and results copied. [examples/exports](examples/exports) has a
+  bank and a shop. The stand-in game: `require` and `fake.imports`.
+- `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
+  the old file for a moment.
 
 ## 0.11.0 (2026-12-16)
 

@@ -635,10 +635,95 @@ vh.notify("store errors " .. tostring(pcall(vh.store.set, "f", print)) .. " " ..
         sh2.loadAll(stDir);
         check("store: a broken store.json is kept as store.json.bad, the mod still loads with an empty store",
               runs(sg).rfind("runs 1 ", 0) == 0 && sh2.mods()[0]->on && exists(stDir + L"\\keep\\store.json.bad") &&
-                  sg.logged("store.json could not be read"), runs(sg));
+                  sg.logged("store.json could not be read"), runs(sg) + " / " + sh2.mods()[0]->error);
         put(L"store\\keep\\store.json", "[1, 2]");
         sh2.loadAll(stDir);
         check("store: a store.json that is not an object is set aside too", runs(sg).rfind("runs 1 ", 0) == 0, runs(sg));
+    }
+
+    // ---- require (the mod's folder, then scripts\lib) and vh.exports / vh.import between mods
+    std::wstring rqDir = g_root + L"\\require";
+    CreateDirectoryW(rqDir.c_str(), nullptr);
+    put(L"require\\lib\\shared.lua", "return {hello = function() return 'shared hi' end}\n");
+    put(L"require\\bank\\main.lua", R"(
+local balance = 0
+vh.exports.deposit = function(n, note) balance = balance + n return balance, {note = note, at = balance} end
+vh.exports.fail = function() error("no money") end
+vh.exports.gone = function() end
+vh.exports.gone = nil
+local util = require("util")
+vh.notify("own util " .. util.twice(4) .. " " .. util.name .. " " .. require("ui.list"))
+)");
+    put(L"require\\bank\\util.lua", "local name = ... return {twice = function(x) return x * 2 end, name = name}\n");
+    put(L"require\\bank\\ui\\list.lua", "return 'list module'\n");
+    put(L"require\\shop\\main.lua", R"(
+local util = require("util")
+vh.notify("util " .. tostring(util))
+)");
+    put(L"require\\zshop\\main.lua", R"(
+local r = {}
+local function try(name, f) local ok, e = pcall(f) r[#r + 1] = name .. "=" .. (ok and "allowed" or "blocked") end
+try("parent", function() require("..bank.util") end)
+try("slash", function() require("bank/util") end)
+try("drive", function() require("C:x") end)
+try("empty part", function() require("a..b") end)
+try("missing", function() require("nothere") end)
+vh.notify("require " .. table.concat(r, " "))
+vh.notify("lib " .. require("shared").hello() .. " same " .. tostring(require("shared") == require("shared")))
+local bank = vh.import("bank")
+vh.notify("import missing " .. tostring(vh.import("nobank")))
+vh.page("Shop"):action("Buy", function()
+  local note = {"keep"}
+  local bal, rec = bank.deposit(5, note)
+  local bal2 = bank.deposit(10, "x")
+  local ok, e = pcall(bank.fail)
+  local ok2, e2 = pcall(bank.gone)
+  local ok3 = pcall(bank.deposit, function() end)
+  vh.notify(string.format("bank %d %d %s %s | %s %s | %s %s | %s", bal, bal2, rec.note[1], tostring(rec.note ~= note),
+    tostring(ok), e:match("bank.fail failed: [^:]+:%d+: no money") or e, tostring(ok2), e2:match("exports no gone") or e2,
+    tostring(ok3)))
+end)
+)");
+    put(L"require\\bank\\nested.lua", "");
+    {
+        FakeGame rg;
+        lh::Host rh(rg);
+        rh.loadAll(rqDir);
+        auto last = [&](const char* prefix) {
+            for (auto it = rg.notes.rbegin(); it != rg.notes.rend(); ++it)
+                if (it->rfind(prefix, 0) == 0) return *it;
+            return std::string();
+        };
+        check("require: a module from another mod's folder is not found (each mod has its own)",
+              !rh.find("shop")->on && rg.logged("shop/main.lua:2: require \"util\": no util.lua"), rg.logs.back());
+        check("require: a parent folder, a slash, a drive, an empty part, a missing module are refused",
+              last("require") == "require parent=blocked slash=blocked drive=blocked empty part=blocked missing=blocked", last("require"));
+        check("require: scripts\\lib's modules, loaded once", last("lib") == "lib shared hi same true", last("lib"));
+        check("import: an unknown mod gives nil", last("import missing") == "import missing nil");
+        check("require: modules in the mod's own folder and subfolders (ui.list), given their name", last("own util") == "own util 8 util list module", last("own util"));
+        rh.select(rh.generation(), 2, 0, 0);  // zshop: Buy
+        check("exports: calls run in the other mod with copies; an error there is an error here; unknown and unpassable",
+              last("bank") == "bank 5 15 keep true | false bank.fail failed: bank/main.lua:4: no money | false exports no gone | false",
+              last("bank"));
+        check("exports: the other mod stays on after its function failed", rh.find("bank")->on);
+    }
+    {   // examples/exports, the real files, in a copy (the bank writes store.json)
+        std::wstring ex = g_root + L"\\examples";
+        CreateDirectoryW(ex.c_str(), nullptr);
+        bool copied = true;
+        for (const wchar_t* m : {L"bank", L"shop"}) {
+            CreateDirectoryW((ex + L"\\" + m).c_str(), nullptr);
+            copied &= CopyFileW((std::wstring(L"examples\\exports\\") + m + L"\\main.lua").c_str(),
+                                (ex + L"\\" + m + L"\\main.lua").c_str(), FALSE) != 0;
+        }
+        FakeGame xg;
+        lh::Host xh(xg);
+        xh.loadAll(ex);
+        xh.select(xh.generation(), 1, 0, 0);
+        xh.select(xh.generation(), 1, 0, 0);
+        check("examples/exports: the shop pays into the bank through vh.import, and the bank keeps it",
+              copied && xg.noted("Sold. The bank has 1000") && exists(ex + L"\\bank\\store.json"),
+              xg.notes.empty() ? "no notes (run from the repo's root)" : xg.notes.back());
     }
 
     // Tidy up the temp folder.

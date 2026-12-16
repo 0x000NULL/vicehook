@@ -29,6 +29,8 @@
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
+--   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
+--   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
 local fake = {}
 
 local here = (debug.getinfo(1, "S").source:match("^@(.*[/\\])") or "./")
@@ -545,6 +547,8 @@ local function api()
     save()
   end
   function vh.store.delete(k) store()[key(k)] = nil save() end
+  vh.exports = {}
+  function vh.import(folder) return fake.imports[folder] end
   -- Events: vh.emit goes to fake.emitted and, as with ViceHook's bus, to every vh.on handler in the next fake.frame.
   local function eventName(n, star)
     return type(n) == "string" and ((star and n == "*") or (#n >= 1 and #n <= 128 and not n:find("[^%w_:%.%-]")))
@@ -595,6 +599,24 @@ local function sandbox(vh)
     return load(chunk, name, "t", env)
   end
   env.print = function(...) vh.log(...) end
+  local loaded = {}
+  env.require = function(name)
+    if type(name) ~= "string" or #name > 128 or not name:find("^[%w_%-]+$") and not name:find("^[%w_%-]+[%w_%-%.]*[%w_%-]$")
+        or name:find("%.%.") then
+      error('require "' .. tostring(name) .. '": a module name is letters, digits, _ and -, in parts joined by dots', 2)
+    end
+    if loaded[name] ~= nil then return loaded[name] end
+    local rel = name:gsub("%.", "/") .. ".lua"
+    local dir = fake.dir or "."
+    local text, chunk = readFile(dir .. "/" .. rel), "@" .. fake.mod.folder .. "/" .. rel
+    if not text then text, chunk = readFile(dir .. "/../lib/" .. rel), "@lib/" .. rel end
+    if not text then error('require "' .. name .. '": no ' .. rel .. " in the mod's folder or in scripts\\lib", 2) end
+    loaded[name] = true
+    local r = assert(load(text, chunk, "t", env))(name)
+    if r == nil then r = true end
+    loaded[name] = r
+    return r
+  end
   env._G = env
   return env
 end
@@ -625,7 +647,7 @@ function fake.restart(noLoad)
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
-  fake.eventSubs, fake.eventQueue, fake.emitted = {}, {}, {}
+  fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports = {}, {}, {}, {}
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil

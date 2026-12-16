@@ -36,8 +36,7 @@ and `os.difftime`.
 
 It does not have:
 
-- `io`, the rest of `os` (`os.execute`, `os.remove`, `os.getenv`...), `package`, `require`, `debug`, `dofile` or
-  `loadfile`;
+- `io`, the rest of `os` (`os.execute`, `os.remove`, `os.getenv`...), `package`, `debug`, `dofile` or `loadfile`;
 - `load` with Lua bytecode. A text chunk loads. Bytecode can break a sandbox.
 
 Files are only reached through `vh.read_file` and `vh.write_file`, and only in the mod's own folder.
@@ -285,6 +284,33 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
 - A `store.json` that isn't a JSON object is renamed to `store.json.bad`, ViceHook.log says why, and the store starts
   empty. The mod still loads.
 - Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
+
+## Modules and other mods
+
+Since 0.12.0.
+
+`require(name)` loads a module, once per mod, and gives what it returned (true when it returned nothing). It looks
+for `<name>.lua` in the mod's own folder, then in `scripts\lib\` beside the mods, which every mod can use. Dots
+are folders: `require("ui.list")` loads `ui\list.lua`. A name is letters, digits, `_` and `-` in parts joined by
+dots, so a module can't be loaded from outside those two folders. The module gets its name as `...`.
+
+A mod offers functions to other mods with `vh.exports`, and calls another mod's with `vh.import`:
+
+```lua
+-- in scripts\bank\main.lua
+vh.exports.deposit = function(amount) balance = balance + amount return balance end
+
+-- in scripts\shop\main.lua
+local bank = vh.import("bank")   -- nil when there is no such mod
+local now = bank.deposit(500)
+```
+
+- A call runs in the other mod's own Lua. Its arguments and results are copied as `vh.json` would copy them: a table
+  arrives as a copy, and a function can't be passed (that is an error).
+- An error in the other mod's function comes back as an error to the caller, with its message. The other mod stays
+  on.
+- Calling a mod that is off, or a name it doesn't export, is an error. `vh.exports.name = nil` takes one back.
+- [examples/exports](../examples/exports) has two mods that call each other.
 
 ## Messages and time
 

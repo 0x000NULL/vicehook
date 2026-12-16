@@ -84,7 +84,8 @@ A mod can:
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 
-It's sandboxed. It can't reach files outside its folder. It has no `os.execute` and no `require`. If a mod fails,
+It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
+from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.

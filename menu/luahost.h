@@ -94,6 +94,8 @@ struct Mod {
     struct EventSub { int id; std::string name; int fn; };  // vh.on ("*": every event)
     std::vector<EventSub> eventSubs;
     int store = -2;                         // vh.store: its table in the registry, read from store.json on first use
+    int modules = -2;                       // require: what each module returned, by name (a table in the registry)
+    std::vector<std::pair<std::string, int>> exports;  // vh.exports.<name> = function
     size_t mem = 0;
     int64_t budget = 0;
     class Host* host = nullptr;
@@ -124,6 +126,8 @@ public:
     void cancelAsk();
 
     std::vector<std::unique_ptr<Mod>>& mods() { return mods_; }
+    Mod* find(const std::string& folder);
+    const std::wstring& libDir() const { return libDir_; }  // scripts\lib: modules every mod can require
     Game& game() { return game_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
@@ -159,6 +163,7 @@ private:
     bool down_[256] = {}, pressed_[256] = {};
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
     std::vector<std::pair<std::string, std::string>> eventQueue_;
+    std::wstring libDir_;
 };
 
 // "0.9.0" -> 0x000900; 0 when it isn't a version.
