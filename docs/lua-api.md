@@ -319,6 +319,25 @@ Since 0.12.0. `vh.store` keeps values for a mod between game sessions, in `store
   empty. The mod still loads.
 - Installing a newer version of the mod keeps `store.json`, as it keeps the mod's other files.
 
+## Game features
+
+Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUGINS.md says more about each).
+
+| Function | What it does |
+|---|---|
+| `vh.marker_add(pos, style) -> id or nil` | A marker of the mod's own on the map and minimap. `style` is `"waypoint"` (the default), `"friendly"`, `"objective"`, `"safehouse"` or a style hash. |
+| `vh.marker_add_for(entity, style) -> id or nil` | One that follows an entity. |
+| `vh.marker_move(id, pos)`, `vh.marker_remove(id)`, `vh.marker_name(id, label)` | Move, remove, or name one with a text label (its key, or its hash). A mod's markers go when it reloads or is turned off. |
+| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to six), as `phoneAppAdd`. A mod's tiles go when it reloads or is turned off. |
+| `vh.flow_state() -> table or nil` | The story flow: `running`, `ticking` (false while a mission holds it), `busy`, `active` (how many nodes). nil when it can't be read. Game build 1.0.2.1. |
+| `vh.flow_active() -> {ids} or nil` | The active nodes' ids. |
+| `vh.flow(line) -> ok, text` | The console's `flow` command: `""` for the status, `"pass 0x1234ABCD"`, `"arm 0x1234ABCD"`, `"active 300"`. Build 1.0.2.1 only. |
+| `vh.hold_saves(ms) -> bits or nil` | Holds the game's own saves `ms` longer (call it every frame while they must wait). The bits say which saves wait. nil when ViceHook can't hold them. |
+| `vh.autosave_running() -> bool or nil` | The free-roam autosave is being written. nil when ViceHook can't tell. |
+| `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
+| `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
+| `vh.game_base() -> address` | Where the game's image starts in memory. |
+
 ## Editing a mod while the game runs
 
 Since 0.12.0. ViceMenu looks at each mod's `.lua` files twice a second. When one changes, that mod alone loads again

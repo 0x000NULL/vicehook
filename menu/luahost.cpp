@@ -1137,6 +1137,105 @@ uint64_t luaStamp(const std::wstring& dir, int depth = 0) {
     return h;
 }
 
+// ---- game features: map markers, phone tiles, the story flow, saves, weapons, memory --------------------------
+
+uint32_t markerStyle(lua_State* L, int i) {
+    if (lua_isnoneornil(L, i)) return 0x85C4987Bu;  // VH_MARKER_WAYPOINT
+    if (lua_isinteger(L, i)) return static_cast<uint32_t>(lua_tointeger(L, i));
+    static const struct { const char* name; uint32_t style; } kStyles[] = {
+        {"waypoint", 0x85C4987Bu}, {"friendly", 0xFAAB68A9u}, {"objective", 0x1857A152u}, {"safehouse", 0xFA79D23Fu}};
+    const char* s = luaL_checkstring(L, i);
+    for (auto& k : kStyles)
+        if (!strcmp(s, k.name)) return k.style;
+    luaL_error(L, "marker style \"%s\": waypoint, friendly, objective, safehouse, or a style hash", s);
+    return 0;
+}
+int pushId(lua_State* L, int id) { return id ? (lua_pushinteger(L, id), 1) : (lua_pushnil(L), 1); }
+int keepMarker(lua_State* L, int id) {
+    if (id) modOf(L).markers.push_back(id);
+    return pushId(L, id);
+}
+int vhMarkerAdd(lua_State* L) { return keepMarker(L, gameOf(L).markerAdd(checkVector(L, 1), markerStyle(L, 2))); }
+int vhMarkerAddFor(lua_State* L) { return keepMarker(L, gameOf(L).markerAddFor(checkEntity(L, 1), markerStyle(L, 2))); }
+int vhMarkerMove(lua_State* L) {
+    return lua_pushboolean(L, gameOf(L).markerMove(static_cast<int>(luaL_checkinteger(L, 1)), checkVector(L, 2))), 1;
+}
+int vhMarkerRemove(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).markers;
+    mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+    return lua_pushboolean(L, gameOf(L).markerRemove(id)), 1;
+}
+int vhMarkerName(lua_State* L) {
+    const uint32_t label = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    return lua_pushboolean(L, gameOf(L).markerName(static_cast<int>(luaL_checkinteger(L, 1)), label)), 1;
+}
+int vhPhoneAdd(lua_State* L) {
+    const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
+    const bool ok = gameOf(L).phoneAdd(id, static_cast<uint64_t>(luaL_checkinteger(L, 2)));
+    auto& mine = modOf(L).phoneApps;
+    if (ok && std::find(mine.begin(), mine.end(), id) == mine.end()) mine.push_back(id);
+    return lua_pushboolean(L, ok), 1;
+}
+int vhPhoneRemove(lua_State* L) {
+    const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).phoneApps;
+    mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+    return lua_pushboolean(L, gameOf(L).phoneRemove(id)), 1;
+}
+int vhPhoneShown(lua_State* L) {
+    const int n = gameOf(L).phoneShown(static_cast<uint32_t>(luaL_checkinteger(L, 1)));
+    return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
+}
+int vhFlowState(lua_State* L) {
+    VhFlow f{};
+    if (!gameOf(L).flowState(&f)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, f.running), lua_setfield(L, -2, "running");
+    lua_pushboolean(L, f.ticking), lua_setfield(L, -2, "ticking");
+    lua_pushboolean(L, f.busy), lua_setfield(L, -2, "busy");
+    lua_pushinteger(L, f.activeNodes), lua_setfield(L, -2, "active");
+    return 1;
+}
+int vhFlowActive(lua_State* L) {
+    std::vector<uint32_t> ids;
+    if (gameOf(L).flowActive(&ids) < 0) return lua_pushnil(L), 1;
+    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    for (size_t i = 0; i < ids.size(); i++) lua_pushinteger(L, ids[i]), lua_seti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int vhFlow(lua_State* L) {
+    std::string out;
+    const int ok = gameOf(L).flowRun(luaL_optstring(L, 1, ""), &out);
+    lua_pushboolean(L, ok == 1);
+    lua_pushlstring(L, out.data(), out.size());
+    return 2;
+}
+int vhHoldSaves(lua_State* L) {
+    const lua_Integer ms = luaL_checkinteger(L, 1);
+    if (ms < 0 || ms > 600000) return luaL_error(L, "vh.hold_saves: 0 to 600000 ms");
+    const uint32_t bits = gameOf(L).holdSaves(static_cast<uint32_t>(ms));
+    return bits == 0xFFFFFFFF ? (lua_pushnil(L), 1) : (lua_pushinteger(L, bits), 1);
+}
+int vhAutosaveRunning(lua_State* L) {
+    const int r = gameOf(L).autosaveRunning();
+    return r < 0 ? (lua_pushnil(L), 1) : (lua_pushboolean(L, r), 1);
+}
+int vhGiveWeapon(lua_State* L) {
+    const uint32_t key = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    return lua_pushboolean(L, gameOf(L).giveWeapon(checkEntity(L, 1), key)), 1;
+}
+int vhMemRead(lua_State* L) {
+    const uint64_t at = static_cast<uint64_t>(luaL_checkinteger(L, 1));
+    const lua_Integer n = luaL_checkinteger(L, 2);
+    if (n < 1 || n > 4096) return luaL_error(L, "vh.mem_read reads 1 to 4096 bytes");
+    std::string bytes(static_cast<size_t>(n), '\0');
+    if (!gameOf(L).memRead(at, bytes.data(), bytes.size())) return lua_pushnil(L), 1;
+    lua_pushlstring(L, bytes.data(), bytes.size());
+    return 1;
+}
+int vhGameBase(lua_State* L) { return lua_pushinteger(L, static_cast<lua_Integer>(gameOf(L).gameBase())), 1; }
+
 // ---- require, vh.exports and vh.import ----------------------------------------------------------------------
 
 // A module name: letters, digits, _ and -, parts joined by dots ("util", "ui.list"), each part not empty. Nothing else:
@@ -1382,6 +1481,12 @@ void openApi(lua_State* L, Mod& m) {
         {"import", vhImport},         {"buffer", vhBuffer},       {"has", vhHas},
         {"joaat", vhJoaat},           {"model_hash", vhJoaat},
         {"keep", vhKeep},             {"kept", vhKept},
+        {"marker_add", vhMarkerAdd},  {"marker_add_for", vhMarkerAddFor}, {"marker_move", vhMarkerMove},
+        {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName},
+        {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
+        {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
+        {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
+        {"give_weapon", vhGiveWeapon}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -1442,6 +1547,7 @@ Host::~Host() { close(); }
 
 void Host::close() {
     for (auto& m : mods_) {
+        dropGameThings(*m);
         m->on = false;
         if (m->L) lua_close(m->L);
     }
@@ -1560,9 +1666,17 @@ bool Host::run(Mod& m, int nargs) {
     return st == LUA_OK;
 }
 
+void Host::dropGameThings(Mod& m) {
+    for (int id : m.markers) game_.markerRemove(id);
+    for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
+    m.markers.clear();
+    m.phoneApps.clear();
+}
+
 void Host::fail(Mod& m, const std::string& why) {
     m.on = false;
     m.error = why;
+    dropGameThings(m);
     if (m.trial) return;  // reloadMod says what happened
     m.frameFns.clear();
     m.keys.clear();
@@ -1640,6 +1754,7 @@ bool Host::reloadMod(size_t index) {
         if (fresh->L) lua_close(fresh->L);
         return false;
     }
+    dropGameThings(old);
     if (old.L) lua_close(old.L);
     mods_[index] = std::move(fresh);
     gen_++;

@@ -807,6 +807,67 @@ vh.notify(string.format("joaat %d %d %d", vh.joaat("banshee"), vh.joaat("BANSHEE
         check("hot: fixed again, it reloads (a new module too)", hg.noted("counter v3 load 5"));
     }
 
+    // ---- game features from Lua (A10): markers, phone tiles, the story flow, saves, weapons, memory
+    struct FeatureGame : FakeGame {
+        std::vector<std::string> did;
+        int markerAdd(Vector3 p, uint32_t s) override { return did.push_back("add " + std::to_string(int(p.x)) + " " + std::to_string(s)), 11; }
+        int markerAddFor(Entity e, uint32_t s) override { return did.push_back("for " + std::to_string(e.a) + " " + std::to_string(s)), 12; }
+        bool markerMove(int id, Vector3 p) override { return did.push_back("move " + std::to_string(id) + " " + std::to_string(int(p.y))), id == 11; }
+        bool markerRemove(int id) override { return did.push_back("remove " + std::to_string(id)), id == 11; }
+        bool markerName(int id, uint32_t label) override { return did.push_back("name " + std::to_string(id) + " " + std::to_string(label)), true; }
+        bool phoneAdd(uint32_t id, uint64_t icon) override { return did.push_back("phone " + std::to_string(id) + " " + std::to_string(icon)), true; }
+        int phoneShown(uint32_t id) override { return id == 5 ? 2 : -1; }
+        bool flowState(VhFlow* f) override { return f->running = TRUE, f->ticking = FALSE, f->activeNodes = 3, true; }
+        int flowActive(std::vector<uint32_t>* ids) override { return *ids = {7, 8, 9}, 3; }
+        int flowRun(const std::string& line, std::string* out) override { return *out = "ran " + line, 1; }
+        uint32_t holdSaves(uint32_t ms) override { return did.push_back("hold " + std::to_string(ms)), 4; }
+        int autosaveRunning() override { return 1; }
+        bool giveWeapon(Entity e, uint32_t key) override { return did.push_back("weapon " + std::to_string(e.a) + " " + std::to_string(key)), true; }
+        bool memRead(uint64_t at, void* out, size_t n) override { return at == 0x1000 && (memcpy(out, "ABCD", n < 4 ? n : 4), true); }
+        uint64_t gameBase() override { return 0x140000000ull; }
+    };
+    std::wstring ftDir = g_root + L"\\features";
+    CreateDirectoryW(ftDir.c_str(), nullptr);
+    put(L"features\\f\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.marker_add({x = 3, y = 0, z = 0}, "objective")
+local b = vh.marker_add_for(me)
+local s = vh.flow_state()
+local act = vh.flow_active()
+local ok, text = vh.flow("pass 0x1234")
+vh.notify(string.format("features %d %d %s %s %s %s %s|%s %d %d %d|%s %s|%s %d %s|%s %s|%s %s %d",
+  a, b, tostring(vh.marker_move(a, {x = 0, y = 7, z = 0})), tostring(vh.marker_remove(b)),
+  tostring(vh.marker_name(a, "CT_CONTACTS")), tostring(vh.phone_app_add(5, 0x77)), tostring(vh.phone_app_shown(5)),
+  tostring(s.running), s.active, #act, act[3], tostring(ok), text,
+  tostring(vh.hold_saves(5000)), vh.joaat("weapon_pistol"), tostring(vh.give_weapon(me, "weapon_pistol")),
+  tostring(vh.autosave_running()), tostring(vh.phone_app_shown(6)),
+  vh.mem_read(0x1000, 4), tostring(vh.mem_read(0x2000, 4)), vh.game_base()))
+vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 0}, "nope")) .. " " ..
+  tostring(pcall(vh.mem_read, 0x1000, 5000)) .. " " .. tostring(pcall(vh.hold_saves, -1)))
+)");
+    {
+        FeatureGame fg;
+        fg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host fh(fg);
+        fh.loadAll(ftDir);
+        std::string line;
+        for (auto& n : fg.notes)
+            if (n.rfind("features ", 0) == 0) line = n;
+        check("features: markers, phone tiles, the flow, save holds, give weapon and memory reach the game from Lua",
+              line == "features 11 12 true false true true 2|true 3 3 9|true ran pass 0x1234|4 453432689 true|true nil|ABCD nil 5368709120",
+              line);
+        bool calls = false;
+        for (size_t i = 0; i + 1 < fg.did.size(); i++) calls |= fg.did[i] == "add 3 408396114" && fg.did[i + 1] == "for 5 2244253819";
+        check("features: a style by name (objective) and the waypoint by default", calls);
+        check("features: an unknown style, a read over 4096 bytes and a negative hold are errors",
+              fg.noted("feature errors false false false"));
+        fg.did.clear();
+        fh.loadAll(ftDir);
+        bool dropped = fg.did.size() >= 2 && fg.did[0] == "remove 11";
+        check("features: a mod's markers and tiles go when it reloads (marker 11 was still there)", dropped,
+              fg.did.empty() ? "" : fg.did[0]);
+    }
+
     // Tidy up the temp folder.
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

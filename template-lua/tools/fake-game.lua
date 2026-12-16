@@ -32,6 +32,10 @@
 --   require("util")                     the mod's util.lua, else ../lib/util.lua (ViceHook's scripts\lib)
 --   fake.imports["bank"] = {deposit = f}  what vh.import("bank") gives (the fake runs one mod); vh.exports: a table
 --   vh.keep / vh.kept                   values that last through fake.reload() (as through an edit in the game)
+--   fake.markers[id] = {pos =, entity =, style =, name =}   map markers;  fake.phone[id] = {icon =, shown = n}
+--   fake.flow = {running =, ticking =, busy =, active = {ids}}  (nil: unreadable);  fake.flow_answer(line) -> ok, text
+--   fake.saves_held (ms of the last vh.hold_saves), fake.autosave (true/false/nil), fake.weapons ({ped =, key =}),
+--   fake.memory[address] = "bytes", fake.game_base
 --   fake.natives_by_id[0x...] = function(...)  your answer for vh.native by an id natives.lua doesn't name (it gets
 --                                       the arguments as given, buffers included); without one it returns 0
 local fake = {}
@@ -565,6 +569,43 @@ local function api()
     local j = fake.kept[name]
     return j and (vh.json.decode(j))
   end
+  local STYLES = {waypoint = 0x85C4987B, friendly = 0xFAAB68A9, objective = 0x1857A152, safehouse = 0xFA79D23F}
+  local function style(s)
+    if s == nil then return STYLES.waypoint end
+    if math.type(s) == "integer" then return s end
+    return STYLES[s] or fail('marker style "' .. tostring(s) .. '": waypoint, friendly, objective, safehouse, or a style hash')
+  end
+  local function marker(t) fake.nextTimer = fake.nextTimer + 1 fake.markers[fake.nextTimer] = t return fake.nextTimer end
+  function vh.marker_add(pos, s) checkVector(pos, "marker position") return marker({pos = copy(pos), style = style(s)}) end
+  function vh.marker_add_for(e, s) return e and marker({entity = e, style = style(s)}) or nil end
+  function vh.marker_move(id, pos) checkVector(pos, "marker position") local m = fake.markers[id] if m then m.pos = copy(pos) end return m ~= nil end
+  function vh.marker_remove(id) local m = fake.markers[id] fake.markers[id] = nil return m ~= nil end
+  function vh.marker_name(id, label) local m = fake.markers[id] if m then m.name = label end return m ~= nil end
+  function vh.phone_app_add(id, icon) fake.phone[id] = {icon = icon, shown = 0} return true end
+  function vh.phone_app_remove(id) local p = fake.phone[id] fake.phone[id] = nil return p ~= nil end
+  function vh.phone_app_shown(id) return fake.phone[id] and fake.phone[id].shown or nil end
+  function vh.flow_state()
+    local f = fake.flow
+    return f and {running = f.running ~= false, ticking = f.ticking ~= false, busy = f.busy == true, active = #(f.active or {})}
+  end
+  function vh.flow_active() return fake.flow and {table.unpack(fake.flow.active or {})} or nil end
+  function vh.flow(line) return fake.flow_answer(line or "") end
+  function vh.hold_saves(ms)
+    if math.type(ms) ~= "integer" or ms < 0 or ms > 600000 then fail("vh.hold_saves: 0 to 600000 ms") end
+    fake.saves_held = ms
+    return 0
+  end
+  function vh.autosave_running() return fake.autosave end
+  function vh.give_weapon(ped, key)
+    fake.weapons[#fake.weapons + 1] = {ped = ped, key = type(key) == "string" and vh.joaat(key) or key}
+    return ped ~= nil
+  end
+  function vh.mem_read(at, n)
+    if math.type(n) ~= "integer" or n < 1 or n > 4096 then fail("vh.mem_read reads 1 to 4096 bytes") end
+    local b = fake.memory[at]
+    return b and b:sub(1, n) or nil
+  end
+  function vh.game_base() return fake.game_base end
   vh.api = 2
   function vh.has(path)
     local t = vh
@@ -712,6 +753,9 @@ function fake.restart(noLoad)
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}
+  fake.markers, fake.phone, fake.weapons, fake.memory, fake.game_base = {}, {}, {}, {}, 0x140000000
+  fake.flow, fake.autosave, fake.saves_held = nil, false, nil
+  fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
   fake.player_vehicle, fake.own = nil, nil

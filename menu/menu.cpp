@@ -1091,6 +1091,36 @@ struct MenuGame : lh::Game {
         return true;
     }
     void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
+    int markerAdd(Vector3 p, uint32_t s) override { return mapMarkerAdd(p, s); }
+    int markerAddFor(Entity e, uint32_t s) override { return mapMarkerAddForEntity(e, s); }
+    bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
+    bool markerRemove(int id) override { return mapMarkerRemove(id) != FALSE; }
+    bool markerName(int id, uint32_t label) override { return mapMarkerName(id, label) != FALSE; }
+    bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
+    bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
+    int phoneShown(uint32_t id) override { return phoneAppShown(id); }
+    bool flowState(VhFlow* f) override { return getFlowState(f) != FALSE; }
+    int flowActive(std::vector<uint32_t>* ids) override {
+        ids->resize(512);
+        const int n = getFlowActiveNodes(ids->data(), 512);
+        ids->resize(static_cast<size_t>(std::clamp(n, 0, 512)));
+        return n;
+    }
+    int flowRun(const std::string& line, std::string* out) override {
+        std::string buf(8192, '\0');
+        const int ok = ::flowRun(line.c_str(), buf.data(), static_cast<int>(buf.size()));
+        buf.resize(strlen(buf.c_str()));
+        *out = buf;
+        return ok;
+    }
+    uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
+    int autosaveRunning() override { return ::autosaveRunning(); }
+    bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
+    bool memRead(uint64_t at, void* out, size_t n) override {
+        static auto fn = hookProc<decltype(::memRead)>("memRead");
+        return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
+    }
+    uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
     int emit(const std::string& name, const std::string& json) override {
         static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
         return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;

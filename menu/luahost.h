@@ -58,6 +58,24 @@ struct Game {
     // vh.emit: onto ViceHook's event bus (eventEmit). 1 sent, 0 refused, -1 no bus in this ViceHook (the host then
     // hands the event to its own mods). What the bus delivers comes back through Host::event.
     virtual int emit(const std::string& name, const std::string& json) = 0;
+    // The game features of A10, each as ViceHook's export of the same name does it (sdk/inc/main.h). The defaults say
+    // "not here": a stand-in game overrides what it tests.
+    virtual int markerAdd(Vector3, uint32_t) { return 0; }
+    virtual int markerAddFor(Entity, uint32_t) { return 0; }
+    virtual bool markerMove(int, Vector3) { return false; }
+    virtual bool markerRemove(int) { return false; }
+    virtual bool markerName(int, uint32_t) { return false; }
+    virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
+    virtual bool phoneRemove(uint32_t) { return false; }
+    virtual int phoneShown(uint32_t) { return -1; }
+    virtual bool flowState(VhFlow*) { return false; }
+    virtual int flowActive(std::vector<uint32_t>*) { return -1; }
+    virtual int flowRun(const std::string&, std::string* out) { return *out = "flow: not in this ViceHook", 0; }
+    virtual uint32_t holdSaves(uint32_t) { return 0xFFFFFFFF; }
+    virtual int autosaveRunning() { return -1; }
+    virtual bool giveWeapon(Entity, uint32_t) { return false; }
+    virtual bool memRead(uint64_t, void*, size_t) { return false; }
+    virtual uint64_t gameBase() { return 0; }
 };
 
 struct Item {
@@ -80,6 +98,8 @@ struct Mod {
     std::string folder, name, version, author, minVersion;
     int minApi = 0;  // manifest.ini min_api: the vh.api level the mod needs
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
+    std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
+    std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
     bool trial = false;  // loading an edit while the last good version runs: a failure is not shown as "turned off"
     std::wstring dir;
     lua_State* L = nullptr;
@@ -157,6 +177,7 @@ private:
     void close();
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
+    void dropGameThings(Mod& m);  // its map markers and phone tiles
     bool load(Mod& m);
 
     Game& game_;

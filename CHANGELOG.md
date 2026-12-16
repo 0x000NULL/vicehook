@@ -36,6 +36,10 @@
 - **Lua: edit a mod while the game runs.** ViceMenu reloads a mod by itself when its `.lua` files change, that mod
   alone. An edit that doesn't load leaves the running version on, and says why. `vh.keep(name, value)` and
   `vh.kept(name)` carry values through a reload.
+- **Lua: game features.** Map markers (`vh.marker_add`, `marker_add_for`, `marker_move`, `marker_remove`,
+  `marker_name`), phone tiles (`vh.phone_app_add`, `remove`, `shown`), the story flow (`vh.flow_state`, `flow_active`,
+  `vh.flow("pass ...")`), save holds (`vh.hold_saves`, `vh.autosave_running`), `vh.give_weapon`, `vh.mem_read` and
+  `vh.game_base`, each as ViceHook's plugin function. The stand-in game has them all.
 - `vh.write_file` and `vh.store` try the final rename a few more times when another program (a virus scanner) holds
   the old file for a moment.
 
