@@ -240,8 +240,20 @@ void paste() {
 
 }  // namespace
 
+void copyUtf8(char* out, int cap, const char* s) {
+    if (!out || cap <= 0) return;
+    size_t n = strlen(s);
+    if (n >= static_cast<size_t>(cap)) {
+        n = static_cast<size_t>(cap) - 1;
+        while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) n--;  // s[n] continues a cut character
+    }
+    memcpy(out, s, n);
+    out[n] = 0;
+}
+
 VH_API int keyToText(DWORD vk, char* out, int cap) {
     if (out && cap > 0) *out = 0;
+    if (vk > 255) return 0;  // not a virtual-key code
     BYTE state[256] = {};
     for (int k : {VK_SHIFT, VK_CONTROL, VK_MENU, VK_LSHIFT, VK_RSHIFT, VK_LCONTROL, VK_RCONTROL, VK_LMENU, VK_RMENU})
         if (keyDownRaw(k)) state[k] = 0x80;
@@ -253,7 +265,7 @@ VH_API int keyToText(DWORD vk, char* out, int cap) {
     int m = WideCharToMultiByte(CP_UTF8, 0, w, n, b, sizeof(b) - 1, nullptr, nullptr);
     if (m <= 0 || static_cast<unsigned char>(b[0]) < 0x20) return 0;
     b[m] = 0;
-    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", b);
+    copyUtf8(out, cap, b);
     return m;
 }
 
