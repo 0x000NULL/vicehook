@@ -100,7 +100,7 @@ found. What was run under each layer, and when, is in [COMPAT.md](COMPAT.md).
 | Nerr (a build of larp) | the same as larp, but only while Nerr's **Load local DLL and ASI mods** is on (`LARP_LOAD_MODS=1`, off by default; its Mods page turns it on while an ASI or DLL mod is ticked) |
 | [VODKA](https://github.com/skuza-oss/vodka) (a fork of larp) | `<vodka.exe folder>\mods`, or the folder in `LARP_MODS_DIR` |
 
-The optional ViceHook loader (`xinput1_4.dll`, a file of its own on the release page) is only for a layer with no
+The optional ViceHook loader (`xinput1_4.dll`, a zip of its own on the release page) is only for a layer with no
 mods loader of its own. Today that's GIMZZY's larp build. [loader/LOADER.md](../loader/LOADER.md) says how to place
 it and how to remove it.
 

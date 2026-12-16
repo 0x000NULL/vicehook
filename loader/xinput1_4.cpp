@@ -3,7 +3,8 @@
 // Built as xinput1_4.dll and placed beside the layer's program (larp: bin\, beside larp.exe). The program
 // imports xinput1_4.dll and Windows looks in the program's folder first, so this copy is loaded instead of
 // the system's. It does two things:
-//   1. hands every XInput call, by name or by ordinal, to the system's xinput1_4.dll, unchanged;
+//   1. hands the XInput functions programs use, by name or by ordinal, to the system's xinput1_4.dll, unchanged:
+//      the seven named ones and ordinals 100-104 and 108. The system's ordinals 1 and 109 are not exported here;
 //   2. loads ViceHook.dll from the mods folder beside the program's folder (larp's package folder) when one is
 //      there, else from the mods folder beside the program; under vodka.exe only from the one beside vodka.exe.
 //      ViceHook finds the game and loads the .asi plugins beside it, as under VIctory. Without a ViceHook.dll

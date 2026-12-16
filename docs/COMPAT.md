@@ -7,6 +7,10 @@ name, no matter what the layer calls the module, and `ViceHook.log` says what it
 (`vicerpf_mods.dll`) works under the same layers. For a later build (an Xbox update or a PC release), see
 [NEW-BUILD.md](NEW-BUILD.md).
 
+GIMZZY's build has no mods loader of its own, so ViceHook only starts there with the optional ViceHook loader
+(`xinput1_4.dll`) beside `larp.exe`; [INSTALL.md](INSTALL.md) says where it goes. Nerr loads mods only while its
+**Load local DLL and ASI mods** option is on, and the loader is not needed there.
+
 ## Runs
 
 | Date | Layer | ViceHook | Result | Evidence |
