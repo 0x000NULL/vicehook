@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Mod packages:** one zip with `vicemod.json` and up to three parts: plugins (`asi/`), a Lua mod (`scripts/<id>/`)
+  and changed game data (`data/`, installed through vicerpf). `install.bat -Mod` installs it and `-RemoveMod <id>`
+  removes it. `tools/vicemod.ps1` makes one. See docs/PACKAGE.md.
+- The installer uses `VICTORY_HOME` when it is set, as VIctory does.
 - **The interface as a list:** `sdk/abi/exports.txt` has every export with its first release and declaration, and
   `tools/abi.py check` fails CI when one is removed or changed. The conformance plugin (`ViceHookConformance.asi`, a
   zip of its own on the release page) checks any ViceHook.dll in the game against that list.

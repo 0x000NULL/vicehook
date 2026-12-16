@@ -34,6 +34,8 @@ Run these from a command prompt:
 
 - `install.bat -DryRun` says what it would do and changes nothing
 - `install.bat -ModsFolder D:\x\mods` adds a folder
+- `install.bat -Mod my-mod.zip` installs a Lua mod or a mod package, and `install.bat -RemoveMod <id>` removes a
+  package ([PACKAGE.md](PACKAGE.md))
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook

@@ -85,6 +85,8 @@ It's sandboxed. It can't reach files outside its folder. It has no `os.execute` 
 only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
+A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
+`install.bat -RemoveMod <id>` removes. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
 Reload Lua mods loads them all again without restarting the game.
 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
