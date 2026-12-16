@@ -17,6 +17,11 @@
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **Installer: -Update, -Doctor, -Toggle, -Uninstall.** `-Update` downloads the latest release and checks its
+  SHA-256 first. `-Doctor` says what's wrong in each mods folder. `-Toggle` turns a file off or on. `-Uninstall`
+  removes what the installer put there, from `ViceHook-installed.json`. A file that can't be copied puts the ones
+  copied before it back, so a folder keeps a pair that runs together. Also fixed: `Expand-Archive` failed when
+  install.bat was started from PowerShell 7.
 - **ViceMenu: Mods.** Every Lua mod and plugin on one page, each with a switch, its version, time per frame and
   errors, its settings, a check for a newer version and Remove (to the Recycle Bin). Install a Lua mod zip or a
   package without game data from Downloads, without leaving the game. Lua mods: `repo = owner/name` in manifest.ini.

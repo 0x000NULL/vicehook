@@ -464,6 +464,65 @@ Invoke-Install $r (@('-Mod', $asiOnly) + $pkg)
 Assert-Run "a package's .asi turned off in VODKA's launcher stays off" 0 "^  Demo\.asi +kept off \(turned off in VODKA's launcher\)$" `
     (-not (Test-Path "$r\$mods\Demo.asi"))
 
+# G1: what an install placed is recorded; -Doctor, -Toggle, -Uninstall read it; a failed step puts the others back;
+# -Update checks the download's SHA-256 first.
+$rec = "$mods\ViceHook-installed.json"
+$r = New-Tree
+Invoke-Install $r
+$list = if (Test-Path "$r\$rec") { [IO.File]::ReadAllText("$r\$rec") | ConvertFrom-Json }
+Assert-Run 'record: ViceHook-installed.json lists both files with their SHA-256' 0 '^  ViceHook\.dll +added$' `
+    ($list -and @($list.files).Count -eq 2 -and @($list.files | Where-Object { $_.file -eq 'ViceHook.dll' })[0].sha256 -eq $mine.Replace('-', ''))
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: a fresh install has no problems' 0 '^No problems found\.$'
+Put $newer "$r\$mods\ViceHook - Copy.dll"
+Put $dummy "$r\$mods\xinput1_4.dll"
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: a second ViceHook and the loader in mods are problems' 1 '^2 problem\(s\) found: see above\.$' `
+    (@($script:out -match '^  PROBLEM ViceHook - Copy\.dll').Count -eq 1)
+Remove-Item -LiteralPath "$r\$mods\ViceHook - Copy.dll", "$r\$mods\xinput1_4.dll"
+Invoke-Install $r @('-Toggle', 'ViceMenu.asi')
+Assert-Run '-Toggle: ViceMenu.asi turned off' 0 '^  ViceMenu\.asi +turned off \(ViceMenu\.asi\.off\)$' `
+    ((Test-Path "$r\$vm.off") -and -not (Test-Path "$r\$vm"))
+Invoke-Install $r @('-Doctor')
+Assert-Run '-Doctor: a turned-off ViceMenu.asi is said, not a problem' 0 '^  ok +ViceMenu\.asi +turned off$'
+Invoke-Install $r @('-Toggle', 'ViceMenu.asi')
+Assert-Run '-Toggle: and back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
+Invoke-Install $r @('-Toggle', '..\x.asi')
+Assert-Run '-Toggle: a path is refused' 1 'is not a \.asi or \.dll file name$'
+[IO.File]::WriteAllText("$r\$mods\ViceMenu.ini", "[menu]`r`ngod=1`r`n")
+[IO.File]::AppendAllText("$r\$vm", 'changed')
+Invoke-Install $r @('-Uninstall')
+Assert-Run '-Uninstall: the recorded ViceHook.dll removed' 0 '^  ViceHook\.dll +removed$' (-not (Test-Path "$r\$vh"))
+Assert-Run '-Uninstall: a file changed since is kept, so are the settings' 0 '^  ViceMenu\.asi +kept: it changed since' `
+    ((Test-Path "$r\$vm") -and (Test-Path "$r\$mods\ViceMenu.ini") -and -not (Test-Path "$r\$rec"))
+
+# A way back: ViceMenu.asi held by the game (readable, not writable) after ViceHook.dll was replaced puts the old
+# ViceHook.dll back, so the folder keeps a pair that runs together
+$r = New-Tree @{ $vh = $fork; $vm = $dummy }
+$lock = [IO.File]::Open("$r\$vm", 'Open', 'Read', 'Read')
+try { Invoke-Install $r } finally { $lock.Dispose() }
+Assert-Run 'way back: ViceMenu.asi in use, so ViceHook.dll is put back as it was' 1 '^  ViceHook\.dll +put back as it was, since a file after it failed$' `
+    ((Get-Hash "$r\$vh") -eq (Get-Hash $fork) -and -not (Test-Path "$r\$rec"))
+
+# -Update: a release zip and its .sha256, as GitHub serves them (here as files)
+$rel = "$t\release"
+New-Item -ItemType Directory -Force -Path "$rel\src\bin" | Out-Null
+Copy-Item -LiteralPath "$bin\ViceHook.dll", "$bin\ViceMenu.asi" -Destination "$rel\src\bin"
+$relZip = "$rel\ViceHook-9.9.9-windows-x64.zip"
+Compress-Archive -Path "$rel\src\*" -DestinationPath $relZip
+$sum = (Get-Hash $relZip).Replace('-', '').ToLower()
+[IO.File]::WriteAllText("$relZip.sha256", "0000000000000000000000000000000000000000000000000000000000000000 *ViceHook-9.9.9-windows-x64.zip`n")
+$r = New-Tree @{ $vh = $fork }
+Invoke-Install $r @('-UpdateUrl', ([Uri]$relZip).AbsoluteUri)
+Assert-Run '-Update: a download whose SHA-256 is not its .sha256 is not installed' 1 'not installed\. Nothing was changed\.$' `
+    ((Get-Hash "$r\$vh") -eq (Get-Hash $fork))
+[IO.File]::WriteAllText("$relZip.sha256", "$sum *ViceHook-9.9.9-windows-x64.zip`n")
+Invoke-Install $r @('-UpdateUrl', ([Uri]$relZip).AbsoluteUri)
+Assert-Run '-Update: checked, then installed' 0 '^Downloaded .*\(SHA-256 checked\): installing it$' `
+    ((Get-Hash "$r\$vh") -eq $mine -and (Test-Path "$r\$vm"))
+Invoke-Install $r @('-Update', '-Uninstall')
+Assert-Run '-Update with -Uninstall: one at a time' 1 '^Give one of '
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

@@ -39,6 +39,19 @@ Run these from a command prompt:
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook
+- `install.bat -Update` downloads the latest release from GitHub. It checks the zip's SHA-256 against the release's
+  `.sha256` file first, and installs nothing when they differ. Since 0.12.0
+- `install.bat -Doctor` checks each mods folder and says what's wrong: a missing or foreign `ViceHook.dll`, a
+  `ViceMenu.asi` from another release, a second ViceHook, the loader in a mods folder, files turned off. It changes
+  nothing. Since 0.12.0
+- `install.bat -Toggle Kerosene.asi` turns that file off in each mods folder (it becomes `Kerosene.asi.off`, as
+  VODKA's launcher does it), or back on. Since 0.12.0
+- `install.bat -Uninstall` removes what the installer put in each folder (below). Since 0.12.0
+
+Since 0.12.0 an install writes `ViceHook-installed.json` in each mods folder, with what it put there and each file's
+SHA-256. When a file can't be copied after another one was, say the game still holds `ViceMenu.asi`, the files
+already copied are put back as they were. So a folder never ends up with a new `ViceHook.dll` and an old
+`ViceMenu.asi`.
 
 ### When there's already a ViceHook.dll
 
@@ -65,7 +78,11 @@ that folder when it starts. Then ViceHook loads the `.asi` files next to it.
 
 ## Uninstalling
 
-Delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
+Run `install.bat -Uninstall`. It removes the files listed in each folder's `ViceHook-installed.json`. A file that
+changed since then is kept, and so are `ViceMenu.ini`, `ViceHook.ini` and `scripts\`. A folder installed before
+0.12.0 has no list, so it removes the official builds it finds there.
+
+By hand: delete the two files. Leave `ViceHook.dll` if another mod in the folder still uses it.
 
 ViceHook writes `ViceHook.log` in the same folder. Look there first if something doesn't work.
 
