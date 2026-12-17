@@ -4161,13 +4161,15 @@ bool standsOnGround(char* why, size_t n) {
 }
 
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
-// its ground is under water ("noworld: <hash> <name>"). Word "noworld"; it takes about an hour and checks nothing.
+// its ground is under water ("noworld: <hash> <name>"). Word "noworld" visits the regions (about an hour), "noworldall"
+// the activity spots too; it checks nothing.
 void selftestNoWorld() {
     char l[200];
     int seen = 0, empty = 0;
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    const bool spots = selftestOnly("noworldall");  // the 2,190 activity spots too: about three hours, not one
     for (const MapPlace& p : kPlaces) {
-        if (p.water || !p.in) continue;
+        if (p.water || !p.in || (!spots && p.kind >= 7)) continue;
         seen++;
         const Vector3 d = vec(p.x, p.y, 0.f);
         float z = 0, w = 0;
