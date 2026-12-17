@@ -707,3 +707,17 @@ Spawned %s as an object	%s создан как объект
 The game has no model %s (ViceHook.log says why)	В игре нет модели %s (причина в ViceHook.log)
 Type a model name or its 16-digit key	Введите имя модели или её 16-значный ключ
 Type a model name or its key	Введите имя модели или ключ
+Stunt jumps	Трюковые прыжки
+Base jumps	Бейсджампинг
+Bridges to fly under	Мосты для пролёта
+Knife flights	Полёты на ребре
+Drone races	Гонки дронов
+Photo spots	Места для фото
+Discoverables	Находки
+Puzzles	Головоломки
+Secrets	Секреты
+Activities and strangers	Занятия и незнакомцы
+Points of interest	Интересные места
+Shops	Магазины
+Gas stations	Заправки
+Properties	Недвижимость

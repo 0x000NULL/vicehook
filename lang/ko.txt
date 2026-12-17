@@ -707,3 +707,17 @@ Spawned %s as an object	%s을(를) 물체로 소환함
 The game has no model %s (ViceHook.log says why)	게임에 %s 모델이 없습니다(이유는 ViceHook.log)
 Type a model name or its 16-digit key	모델 이름이나 16자리 키를 입력하세요
 Type a model name or its key	모델 이름이나 키를 입력하세요
+Stunt jumps	스턴트 점프
+Base jumps	베이스 점프
+Bridges to fly under	아래로 비행할 다리
+Knife flights	나이프 비행
+Drone races	드론 레이스
+Photo spots	사진 명소
+Discoverables	발견물
+Puzzles	퍼즐
+Secrets	비밀
+Activities and strangers	활동과 낯선 사람
+Points of interest	관심 지점
+Shops	상점
+Gas stations	주유소
+Properties	부동산

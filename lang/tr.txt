@@ -707,3 +707,17 @@ Spawned %s as an object	%s nesne olarak çağrıldı
 The game has no model %s (ViceHook.log says why)	Oyunda %s modeli yok (ViceHook.log nedenini yazar)
 Type a model name or its 16-digit key	Bir model adı ya da 16 haneli anahtarını yaz
 Type a model name or its key	Bir model adı ya da anahtarı yaz
+Stunt jumps	Akrobatik atlayışlar
+Base jumps	Base atlayışları
+Bridges to fly under	Altından uçulacak köprüler
+Knife flights	Bıçak uçuşları
+Drone races	Drone yarışları
+Photo spots	Fotoğraf noktaları
+Discoverables	Keşifler
+Puzzles	Bulmacalar
+Secrets	Sırlar
+Activities and strangers	Etkinlikler ve yabancılar
+Points of interest	İlgi çekici yerler
+Shops	Mağazalar
+Gas stations	Benzin istasyonları
+Properties	Mülkler

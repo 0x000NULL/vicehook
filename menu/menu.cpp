@@ -4401,7 +4401,7 @@ void selftestPlaces() {
     int land = 0, named = 0;
     for (const MapPlace& p : kPlaces) land += p.kind != 6 && p.in, named += p.named;
     snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
-    check("places: the list holds the map's regions", std::size(kPlaces) > 1000 && named > 90, d);
+    check("places: the list holds the map's regions and activity spots", std::size(kPlaces) >= 2757 && named > 90, d);
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     int tried = 0, landed = 0;
     std::string missed;

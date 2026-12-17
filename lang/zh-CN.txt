@@ -707,3 +707,17 @@ Spawned %s as an object	已将 %s 生成为物体
 The game has no model %s (ViceHook.log says why)	游戏中没有模型 %s（原因见 ViceHook.log）
 Type a model name or its 16-digit key	输入模型名或其 16 位键
 Type a model name or its key	输入模型名或键
+Stunt jumps	特技跳跃
+Base jumps	低空跳伞
+Bridges to fly under	可从下方飞过的桥
+Knife flights	侧翼飞行
+Drone races	无人机竞速
+Photo spots	拍照地点
+Discoverables	可发现物
+Puzzles	谜题
+Secrets	秘密
+Activities and strangers	活动与陌生人
+Points of interest	兴趣点
+Shops	商店
+Gas stations	加油站
+Properties	房产

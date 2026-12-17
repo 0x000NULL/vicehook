@@ -707,3 +707,17 @@ Spawned %s as an object	%s generado como objeto
 The game has no model %s (ViceHook.log says why)	El juego no tiene el modelo %s (ViceHook.log dice por qué)
 Type a model name or its 16-digit key	Escribe un nombre de modelo o su clave de 16 dígitos
 Type a model name or its key	Escribe un nombre de modelo o su clave
+Stunt jumps	Saltos acrobáticos
+Base jumps	Saltos BASE
+Bridges to fly under	Puentes para volar por debajo
+Knife flights	Vuelos de filo
+Drone races	Carreras de drones
+Photo spots	Lugares para fotos
+Discoverables	Descubrimientos
+Puzzles	Puzles
+Secrets	Secretos
+Activities and strangers	Actividades y desconocidos
+Points of interest	Puntos de interés
+Shops	Tiendas
+Gas stations	Gasolineras
+Properties	Propiedades

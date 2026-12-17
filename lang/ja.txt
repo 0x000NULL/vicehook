@@ -707,3 +707,17 @@ Spawned %s as an object	%sを物体として出しました
 The game has no model %s (ViceHook.log says why)	ゲームにモデル%sはありません（理由はViceHook.log）
 Type a model name or its 16-digit key	モデル名か16桁のキーを入力
 Type a model name or its key	モデル名かキーを入力
+Stunt jumps	スタントジャンプ
+Base jumps	ベースジャンプ
+Bridges to fly under	下をくぐる橋
+Knife flights	ナイフフライト
+Drone races	ドローンレース
+Photo spots	写真スポット
+Discoverables	発見物
+Puzzles	パズル
+Secrets	秘密
+Activities and strangers	アクティビティと見知らぬ人
+Points of interest	注目スポット
+Shops	ショップ
+Gas stations	ガソリンスタンド
+Properties	物件

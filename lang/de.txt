@@ -707,3 +707,17 @@ Spawned %s as an object	%s als Objekt erzeugt
 The game has no model %s (ViceHook.log says why)	Das Spiel hat kein Modell %s (ViceHook.log sagt warum)
 Type a model name or its 16-digit key	Modellname oder 16-stelligen Schlüssel eingeben
 Type a model name or its key	Modellname oder Schlüssel eingeben
+Stunt jumps	Stuntsprünge
+Base jumps	Basejumps
+Bridges to fly under	Brücken zum Unterfliegen
+Knife flights	Messerflüge
+Drone races	Drohnenrennen
+Photo spots	Fotospots
+Discoverables	Entdeckungen
+Puzzles	Rätsel
+Secrets	Geheimnisse
+Activities and strangers	Aktivitäten und Fremde
+Points of interest	Sehenswürdigkeiten
+Shops	Läden
+Gas stations	Tankstellen
+Properties	Immobilien

@@ -497,8 +497,8 @@ int main() {
         check(back.size() == 200 && back[0] == 0x1000 && back[199] == 0x1000 + 199, "saved looks: read back, at most 200");
     }
 
-    {   // M12: the map's regions (tools/placelist.py): every kind, names from the game's text, each region once, on the map
-        int named = 0, kinds[7] = {};
+    {   // M12: the map's regions and activity spots (tools/placelist.py): every kind, names from the game's text, on the map
+        int named = 0, kinds[std::size(kPlaceKinds)] = {};
         std::set<uint32_t> hashes;
         bool onMap = true;
         for (const MapPlace& p : kPlaces) {
@@ -507,8 +507,11 @@ int main() {
             hashes.insert(p.hash);
             onMap &= std::fabs(p.x) < 15000 && std::fabs(p.y) < 15000;
         }
-        check(std::size(kPlaces) == 1144 && hashes.size() >= 1143 && named >= 96 && onMap && kinds[3] == 52 && kinds[4] == 182,
-              "places: 1,144 map regions (one name used twice), 96 or more named from the game's text, on the map");
+        int regions = 0;
+        bool everyKind = true;
+        for (int k = 0; k < static_cast<int>(std::size(kinds)); k++) k < 7 ? regions += kinds[k] : everyKind &= kinds[k] > 0;
+        check(regions == 1144 && std::size(kPlaces) >= 2757 && everyKind && named >= 96 && onMap && kinds[3] == 52 && kinds[4] == 182,
+              "places: 1,144 map regions, 2,757 or more with the activity spots, every kind, 96 or more named, on the map");
         // and the interiors' names (tools/interiornames.py): sorted by key, and the one seen in game names right
         bool sorted = true, seen = false;
         for (size_t i = 0; i < std::size(kInteriorNames); i++) {

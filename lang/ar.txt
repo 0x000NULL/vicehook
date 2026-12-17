@@ -707,3 +707,17 @@ Spawned %s as an object	تم استدعاء %s ككائن
 The game has no model %s (ViceHook.log says why)	لا تحتوي اللعبة على النموذج %s (يذكر ViceHook.log السبب)
 Type a model name or its 16-digit key	اكتب اسم نموذج أو مفتاحه المكوّن من 16 رقماً
 Type a model name or its key	اكتب اسم نموذج أو مفتاحه
+Stunt jumps	قفزات استعراضية
+Base jumps	قفزات بيس
+Bridges to fly under	جسور للطيران تحتها
+Knife flights	طيران بحافة الجناح
+Drone races	سباقات الطائرات المسيّرة
+Photo spots	أماكن التصوير
+Discoverables	أشياء للاكتشاف
+Puzzles	ألغاز
+Secrets	أسرار
+Activities and strangers	أنشطة وغرباء
+Points of interest	أماكن مهمة
+Shops	متاجر
+Gas stations	محطات وقود
+Properties	عقارات

@@ -1,25 +1,30 @@
 #!/usr/bin/env python3
 """Writes menu/placelist.h: ViceMenu's places, the map's own regions (state, counties, districts, cities and towns,
-neighbourhoods, sub-neighbourhoods and bodies of water), from the game's files.
+neighbourhoods, sub-neighbourhoods and bodies of water) and its activity spots (stunt jumps, shops, gas stations,
+collectibles ...), from the game's files.
 
     python tools/placelist.py SHAPES TEXT [NOWORLD]
 
 SHAPES is a folder holding the converted region files, as
 `vicerpf convert <game>/levels.rpf/levels/americas/gameshapes/americascommon.rpf -o SHAPES` writes them
-(americascommon/map_regions_<NN>_<kind>/all.zmt.xml). TEXT is a folder of the game's text tables as JSON, as
+(americascommon/map_regions_<NN>_<kind>/all.zmt.xml), and the story's own shapes beside them, as `vicerpf convert
+<game>/pack/story000/story000.rpf/levels/americas/gameshapes/americasstory000.rpf -o SHAPES` writes them. TEXT is a folder of the game's text tables as JSON, as
 `vicerpf convert <game>/data.rpf/data/lang/american_final.rpf -o TEXT` (and american_story000.rpf) writes them.
 
 Each region has a name hash and an outline. The hash is joaat("region_" + its name in lowercase, without spaces):
 region_littlecuba is Little Cuba. A region whose name is a whole text label of the game gets that label as its name.
 The rest have no name the files give, so they are listed by the region they lie in ("Little Cuba, area 3"). A place's
 point is inside its outline (the centre when that is inside, else the middle of the widest span through it); the
-menu finds the ground there. NOWORLD is a ViceHook.log from ViceMenu's "noworld" self-test, which visits every land
+menu finds the ground there. An activity spot is a shape in one of the ACTIVITIES folders (stunt jumps, shops ...):
+the game gives it no name, so it is listed by kind and the region it lies in ("Little Cuba, shop 2"); shapes of one
+kind within 25 m of each other are one spot. NOWORLD is a ViceHook.log from ViceMenu's "noworld" self-test, which visits every land
 place in the game: the places it logs ("noworld: <hash> <name>": no ground and no water there) are left out. The header
 is committed, so building ViceHook needs none of these.
 """
 import glob
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -27,6 +32,12 @@ import xml.etree.ElementTree as ET
 
 KINDS = {"10_states": "State", "20_counties": "County", "30_districts": "District", "40_city_town_rural": "City or town",
          "50_neighborhoods": "Neighbourhood", "90_subneighborhoods": "Sub-neighbourhood", "97_water": "Water"}
+# Shape folders of activity spots, in either archive: folder -> the kind's name in a place name
+ACTIVITIES = {"stuntjumps": "stunt jump", "basejumps": "base jump", "underthebridge": "bridge",
+              "knifeflights": "knife flight", "droneraces": "drone race", "photo_collectibles": "photo spot",
+              "discoverables": "discoverable", "puzzles": "puzzle", "secrets": "secret",
+              "discovery_activitylocationsandstrangers": "activity", "map_locations_poi": "point of interest",
+              "shops_mapstates": "shop", "gasstations": "gas station", "realestate": "property", "sports": "sport"}
 
 
 def joaat(s):
@@ -112,34 +123,53 @@ def main(shapes, text, noworld=None):
                 continue
             poly = [tuple(map(float, p.text.split(",")))[:2] for p in outline]
             regions.append((kind_i, int(it.findtext("_0xACEC22BE"), 16), poly))
+    for kind_i, folder in enumerate(ACTIVITIES, len(KINDS)):
+        spots = []
+        for f in sorted(glob.glob(os.path.join(shapes, "**", folder, "**", "*.xml"), recursive=True)):
+            for it in ET.parse(f).getroot().iterfind("./_0x2FEEA5D2/Item[@type='_0xB55501C9']"):
+                c = it.findtext("_0xAB0B13D9/_0x82DCC546")
+                if c:
+                    pt = tuple(map(float, c.split(",")))[:2]
+                else:
+                    outline = next((e for e in it.iter() if e.tag == "_0x6120CADE"), None)
+                    if outline is None or not len(outline):
+                        continue
+                    pts = [tuple(map(float, p.text.split(",")))[:2] for p in outline]
+                    pt = (sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts))
+                if all(math.dist(pt, q) > 25 for q in spots):
+                    spots.append(pt)
+                    regions.append((kind_i, int(it.findtext("_0xACEC22BE"), 16), [pt]))
+        if not spots:
+            sys.exit(f"no {folder} shapes under {shapes}")
     places = []
     water = [poly for kind_i, _, poly in regions if kind_i == 6]
     for kind_i, h, poly in regions:
-        x, y = point_in(poly, water if kind_i != 6 else ())
+        x, y = poly[0] if len(poly) == 1 else point_in(poly, water if kind_i != 6 else ())
         places.append({"kind": kind_i, "hash": h, "x": x, "y": y, "poly": poly, "name": labels.get(h)})
     # the region a place lies in: the smallest named region of a bigger kind (not water) holding its point
     for p in places:
         p["in"] = None
         for q in sorted(places, key=lambda q: -q["kind"]):
-            if q["kind"] < p["kind"] and q["kind"] != 6 and q["name"] and inside((p["x"], p["y"]), q["poly"]):
+            if q["kind"] < min(p["kind"], 6) and q["name"] and inside((p["x"], p["y"]), q["poly"]):
                 p["in"] = q["name"]
                 break
     unnamed = {}
     for p in places:
         if not p["name"]:
             base = p["in"] or "Leonida"
-            unnamed[base] = unnamed.get(base, 0) + 1
-            p["name"] = f"{base}, {KINDS_SHORT[p['kind']]} {unnamed[base]}"
+            key = base if p["kind"] < len(KINDS) else (base, p["kind"])  # a spot is numbered among its own kind
+            unnamed[key] = unnamed.get(key, 0) + 1
+            p["name"] = f"{base}, {KINDS_SHORT[p['kind']]} {unnamed[key]}"
     if noworld:
         empty = {int(m.group(1), 16) for m in re.finditer(r"noworld: ([0-9A-F]{8}) ", open(noworld, encoding="utf-8", errors="replace").read())}
         assert empty, f"no noworld lines in {noworld}"
         before = len(places)
         places = [p for p in places if p["kind"] == 6 or p["hash"] not in empty]
         print(f"left out {before - len(places)} places with no ground and no water in the game")
-    out = ["// Generated by tools/placelist.py: do not edit. The map's own regions (build 1.0.2.1 map shapes).",
+    out = ["// Generated by tools/placelist.py: do not edit. The map's own regions and activity spots (build 1.0.2.1 map shapes).",
            "#pragma once", "#include <cstdint>", "",
            "struct MapPlace { const char* name; const char* in; uint8_t kind; bool named; uint32_t hash; float x, y; };", "",
-           "inline const char* const kPlaceKinds[] = {" + ", ".join(f'"{k}"' for k in KINDS.values()) + "};",
+           "inline const char* const kPlaceKinds[] = {" + ", ".join(f'"{k}"' for k in list(KINDS.values()) + list(ACTIVITIES.values())) + "};",
            "inline const MapPlace kPlaces[] = {"]
     for p in sorted(places, key=lambda p: (p["kind"], p["name"].lower())):
         assert '"' not in p["name"]
@@ -151,10 +181,11 @@ def main(shapes, text, noworld=None):
     open("menu/placelist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out) + "\n")
     named = sum(p["hash"] in labels for p in places)
     print(f"regions with no outline: {len(skipped)}")
-    print(f"places {len(places)}, named in the game's text {named}, the rest by the region they lie in")
+    print(f"places {len(places)} ({sum(p['kind'] >= len(KINDS) for p in places)} activity spots), "
+          f"named in the game's text {named}, the rest by the region they lie in")
 
 
-KINDS_SHORT = ["state", "county", "district", "town", "neighbourhood", "area", "water"]
+KINDS_SHORT = ["state", "county", "district", "town", "neighbourhood", "area", "water"] + list(ACTIVITIES.values())
 
 if __name__ == "__main__":
     main(*sys.argv[1:4])

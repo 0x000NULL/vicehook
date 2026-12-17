@@ -332,7 +332,11 @@ Places (since 0.14.0): the map's own regions, 1,144 of them, from the game's map
 state, 5 counties, 2 districts, 52 cities and towns, 182 neighbourhoods, 836 smaller areas and 66 bodies of water.
 A region's name hash is the joaat of `region_` and its name, so 96 of them get their name from the game's own text
 (Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
-they lie in ("Downtown, area 1"). The menu search finds them all. You go to a point inside the region and the menu
+they lie in ("Downtown, area 1"). Then 2,190 activity spots in 15 kinds, from the shapes the game uses for them:
+stunt jumps, base jumps, bridges to fly under, knife flights, drone races, photo spots, discoverables, puzzles,
+secrets, activities and strangers, points of interest, shops, gas stations, properties and sports. The game gives a
+spot no name, so it's listed by kind and region ("Little Cuba, shop 2"). That makes 3,334 places. The menu search
+finds them all. You go to a point inside the region and the menu
 finds the ground, as for the waypoint. Also: Nearest places (the 20 closest), Back to where I was (the last 20
 teleports), and Go to coordinates (type x y and an optional z, in whole metres). The 35 regions outside every county
 lie on the open sea around the map. A place's point is inside its region and, for land, outside every body of water.

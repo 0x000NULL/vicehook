@@ -3,9 +3,13 @@
 // takes the next page number.
 
 void buildInteriors();  // below
-// Places: the map's own regions (menu/placelist.h), by kind, and the larger kinds' places by the region they lie in.
+// Places: the map's own regions and activity spots (menu/placelist.h), by kind, and the larger kinds' places by the region they lie in.
 const char* const kPlaceKindTitles[] = {"State", "Counties", "Districts", "Cities and towns", "Neighbourhoods",
-                                        "Smaller areas", "Water"};
+                                        "Smaller areas", "Water", "Stunt jumps", "Base jumps", "Bridges to fly under",
+                                        "Knife flights", "Drone races", "Photo spots", "Discoverables", "Puzzles",
+                                        "Secrets", "Activities and strangers", "Points of interest", "Shops",
+                                        "Gas stations", "Properties", "Sports"};
+static_assert(std::size(kPlaceKindTitles) == std::size(kPlaceKinds), "a title for each kind in menu/placelist.h");
 Item placeItem(const MapPlace& p) {
     Item it = named(action(p.name, [&p] { teleportToward(vec(p.x, p.y, 0.f), p.name, 20000); }), "");  // far ground streams in slowly
     it.label = p.name;  // the game's own name, not a menu text

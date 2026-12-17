@@ -16,8 +16,9 @@
   host.
 - **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
   native. ViceHook now gives back what that native took.
-- **ViceMenu: places.** Teleport > Places has the map's own 1,144 regions from its map shapes, 96 named from the
-  game's text and the rest by the region they lie in, plus Nearest places, Back to where I was, Go to coordinates, and
+- **ViceMenu: places.** Teleport > Places has 3,334 places from the map's shapes: its own 1,144 regions (96 named
+  from the game's text, the rest by the region they lie in) and 2,190 activity spots in 15 kinds (stunt jumps, shops,
+  gas stations, photo spots ...), plus Nearest places, Back to where I was, Go to coordinates, and
   the game's own interiors (about 2,590), read from the game and named from the game's files.
 - **ViceMenu: weather.** Every weather type the game can set (167), its 4,591 time-cycle presets, a lightning flash,
   snow, thermal and night vision, and waves. The weather types now take at once (the old ones often didn't).
