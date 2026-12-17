@@ -330,7 +330,9 @@ GET_INTERIOR_LOCATION_AND_NAMEHASH reads: the position and the name64 of the nam
 that native, which hangs the game on an interior the pool no longer holds. A byte pattern finds the pool; on a build
 where it isn't found, the page is empty and the log says so. The names come from
 `tools/interiornames.py` (the interior definitions in the game's files and vicerpf's name list); one with no known
-name is shown by its key. You go in at the interior's position once the game has it loaded.
+name is shown by its key. You go in at the interior's position once the game has it loaded. An interior also gets the name the
+game shows for it ("The Rusty Anchor"), from the nearest of 1,119 named positions in the game's
+locationnamelookups.meta (`tools/interiorlabels.py`, 735 names).
 
 ### Time, Weather, World, Misc
 

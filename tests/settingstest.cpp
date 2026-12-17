@@ -13,6 +13,7 @@
 #include "../menu/interiornames.h"
 #include "../menu/weatherlist.h"
 #include "../menu/scenariolist.h"
+#include "../menu/interiorlabels.h"
 
 #include <set>
 
@@ -532,6 +533,13 @@ int main() {
             vm::Ini many;
             for (int i = 1; i <= 25; i++) many.set("loadouts", std::to_string(i), "63701876 L" + std::to_string(i));
             check(vm::readLoadouts(many, &bad).size() == vm::kMaxLoadouts, "loadouts: 20 at most");
+        }
+        // M12: the names the game shows for its interiors, with positions (tools/interiorlabels.py)
+        {
+            std::set<std::string> names;
+            bool rusty = false;
+            for (const InteriorLabel& l : kInteriorLabels) names.insert(l.name), rusty |= !strcmp(l.name, "The Rusty Anchor");
+            check(std::size(kInteriorLabels) >= 1000 && names.size() >= 700 && rusty, "interiors: 1,000 or more named positions, 700 or more names");
         }
         // M14: the game's scenarios (tools/scenariolist.py), each with a name and a hash of its own
         int scen = 0;

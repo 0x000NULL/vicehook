@@ -39,6 +39,7 @@
 #include "landmarks.h"
 #include "placelist.h"
 #include "interiornames.h"
+#include "interiorlabels.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
 #include "luahost.h"
@@ -4138,6 +4139,12 @@ void selftestPlaces() {
         return n;
     }());
     check("places: the game's interiors are listed (565 or more)", g_interiors.size() >= 565, d);
+    int shownNames = 0;
+    std::set<std::string> distinct;
+    for (const FoundInterior& in : g_interiors)
+        if (const char* l = interiorLabel(in.at)) shownNames++, distinct.insert(l);
+    snprintf(d, sizeof(d), "%d of %zu interiors have the name the game shows, %zu different names", shownNames, g_interiors.size(), distinct.size());
+    check("places: interiors named as the game shows them (565 or more)", static_cast<int>(distinct.size()) >= 565, d);
     int inside = 0, tried2 = 0;
     std::string out;
     for (size_t i = 0; i < g_interiors.size() && tried2 < 20; i += std::max<size_t>(1, g_interiors.size() / 20), tried2++) {

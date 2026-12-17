@@ -126,6 +126,17 @@ const char* interiorKind(const std::string& n) {
     if (std::find(codes.begin(), codes.end(), code) == codes.end()) codes.push_back(code);
     return std::find(codes.begin(), codes.end(), code)->c_str();
 }
+// The name the game shows for the interior at AT ("The Rusty Anchor"): the nearest of menu/interiorlabels.h within
+// 30 m across and 10 m up or down, else none.
+const char* interiorLabel(Vector3 at) {
+    const char* best = nullptr;
+    float bestD = 30.f * 30.f;
+    for (const InteriorLabel& l : kInteriorLabels) {
+        const float dx = l.x - at.x, dy = l.y - at.y, d = dx * dx + dy * dy;
+        if (d < bestD && std::fabs(l.z - at.z) < 10.f) bestD = d, best = l.name;
+    }
+    return best;
+}
 void buildInteriors() {
     Page& p = g_pages[INTERIORS_P];
     p.title = tr("Interiors");
@@ -134,8 +145,10 @@ void buildInteriors() {
     std::map<std::string, Page> byKind;
     for (const FoundInterior& in : g_interiors) {
         const char* n = interiorName(in.key);
-        const std::string name = n ? n : vm::hex64(in.key);
-        Page& k = byKind[n ? interiorKind(name) : "?"];
+        const std::string file = n ? n : vm::hex64(in.key);
+        const char* shown = interiorLabel(in.at);
+        const std::string name = shown ? std::string(shown) + " (" + file + ")" : file;
+        Page& k = byKind[n ? interiorKind(file) : "?"];
         Item it = named(action(name, [in] { goIntoInterior(in); }), "");
         it.label = name;
         k.items.push_back(std::move(it));
