@@ -4939,6 +4939,43 @@ void selftestWatch() {
     check("watch: nativeWatch takes GET_GAME_TIMER and doesn't show my own calls", ok && mine == 0, d);
 }
 
+// The story flow exports, with a stop and start of the flow. Last in the full run: after the flow restarts, every
+// window picture of the T1 runs came out black (change-model, About, #18, #17; vh-improve's retries, 2026-12-17).
+void selftestFlow() {
+    char d[300];
+    if (!gameStoryKnown()) return;
+    {
+        bool ok = false;
+        std::string status = flowText("", &ok);
+        snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
+        check("story: flow status", ok && !status.empty(), d);
+        // The flow exports. The script thread of a frame may not run the story program: a few frames are tried.
+        VhFlow fl{}, stopped{}, started{};
+        BOOL read = FALSE;
+        for (int i = 0; i < 100 && !(read = getFlowState(&fl)); i++) WAIT(0);
+        static uint32_t nodes[5000];
+        int count = getFlowActiveNodes(nodes, static_cast<int>(std::size(nodes)));
+        snprintf(d, sizeof(d), "read %d: running %d ticking %d busy %d active %d; getFlowActiveNodes %d, first %08X",
+                 read, fl.running, fl.ticking, fl.busy, fl.activeNodes, count, count > 0 ? nodes[0] : 0);
+        check("story: getFlowState and getFlowActiveNodes agree", read && count == fl.activeNodes && count > 0, d);
+        // Stop and start only from free roam (running, ticking, no jump). StopFlow clears ticking too (seen in game
+        // 2026-12-14), so setFlowRunning starts what it stopped itself; `flow start` puts the flow back if it doesn't.
+        if (read && fl.running && fl.ticking && !fl.busy) {
+            BOOL stop = FALSE, start = FALSE;
+            for (int i = 0; i < 100 && !(stop = setFlowRunning(FALSE)); i++) WAIT(0);
+            for (int i = 0; i < 100 && !getFlowState(&stopped); i++) WAIT(0);
+            for (int i = 0; i < 100 && !(start = setFlowRunning(TRUE)); i++) WAIT(0);
+            if (!start) flowText("start");
+            for (int i = 0; i < 100 && !getFlowState(&started); i++) WAIT(0);
+            snprintf(d, sizeof(d), "stop %d: running %d ticking %d; start %d: running %d ticking %d", stop,
+                     stopped.running, stopped.ticking, start, started.running, started.ticking);
+            check("story: setFlowRunning stops and starts the flow", stop && !stopped.running && start && started.running, d);
+        } else {
+            logLine("selftest: setFlowRunning not tried: the flow is not running, ticking and idle");
+        }
+    }
+}
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -5334,36 +5371,6 @@ void selftest() {
         for (ULONGLONG until = GetTickCount64() + 1000; GetTickCount64() < until;) bar();
         check("overlay: a picture of the bar and its two texts", shot("text-width", "overlay", bar), "text-width");
     }
-    if (gameStoryKnown()) {
-        bool ok = false;
-        std::string status = flowText("", &ok);
-        snprintf(d, sizeof(d), "%.150s", status.substr(0, status.find('\n')).c_str());
-        check("story: flow status", ok && !status.empty(), d);
-        // The flow exports. The script thread of a frame may not run the story program: a few frames are tried.
-        VhFlow fl{}, stopped{}, started{};
-        BOOL read = FALSE;
-        for (int i = 0; i < 100 && !(read = getFlowState(&fl)); i++) WAIT(0);
-        static uint32_t nodes[5000];
-        int count = getFlowActiveNodes(nodes, static_cast<int>(std::size(nodes)));
-        snprintf(d, sizeof(d), "read %d: running %d ticking %d busy %d active %d; getFlowActiveNodes %d, first %08X",
-                 read, fl.running, fl.ticking, fl.busy, fl.activeNodes, count, count > 0 ? nodes[0] : 0);
-        check("story: getFlowState and getFlowActiveNodes agree", read && count == fl.activeNodes && count > 0, d);
-        // Stop and start only from free roam (running, ticking, no jump). StopFlow clears ticking too (seen in game
-        // 2026-12-14), so setFlowRunning starts what it stopped itself; `flow start` puts the flow back if it doesn't.
-        if (read && fl.running && fl.ticking && !fl.busy) {
-            BOOL stop = FALSE, start = FALSE;
-            for (int i = 0; i < 100 && !(stop = setFlowRunning(FALSE)); i++) WAIT(0);
-            for (int i = 0; i < 100 && !getFlowState(&stopped); i++) WAIT(0);
-            for (int i = 0; i < 100 && !(start = setFlowRunning(TRUE)); i++) WAIT(0);
-            if (!start) flowText("start");
-            for (int i = 0; i < 100 && !getFlowState(&started); i++) WAIT(0);
-            snprintf(d, sizeof(d), "stop %d: running %d ticking %d; start %d: running %d ticking %d", stop,
-                     stopped.running, stopped.ticking, start, started.running, started.ticking);
-            check("story: setFlowRunning stops and starts the flow", stop && !stopped.running && start && started.running, d);
-        } else {
-            logLine("selftest: setFlowRunning not tried: the flow is not running, ticking and idle");
-        }
-    }
     // 0.8.0: saved positions, a landmark, the prop editor and its sets, performance parts. Each is put back after.
     {
         Entity mv = mover();
@@ -5714,7 +5721,8 @@ void selftest() {
     refreshPages();
     g_stack = {0};
     g_open = false;
-    selftestKeys();  // last: it leaves the menu as a player would, closed by F4
+    selftestKeys();  // it leaves the menu as a player would, closed by F4
+    selftestFlow();  // last: the game draws black for a while after the flow restarts
     selftestDone();
 }
 
