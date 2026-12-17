@@ -259,7 +259,8 @@ vise_status_t VISE_CALL hQueryCapability(void*, vise_str_view_t name, int32_t* o
                                         "natives",     "target_image", "hooks", "log_read"};
     const std::string n = text(name);
     *out = 0;  // "overlay" and "pause_menu" too: their functions are absent here
-    for (const char* h : kHave) *out |= n == h;
+    for (const char* h : kHave)
+        if (n == h) *out = 1;
     return VISE_OK;
 }
 
