@@ -168,6 +168,16 @@ struct VehPartsCode {
     uint32_t count, list, pendingAdd, pendingRemove;
 };
 bool vehPartsDecode(uint8_t* addPartHandler, uint8_t* removePartHandler, VehPartsCode* out, const char** why);
+// The natives' lock is recursive: its first 8 bytes hold the owner's game thread id in the top half, and a count says
+// how often the owner took it. A native that faults after taking it would leave it held, and the game's next native
+// would wait for it for ever. nativeLockHeld is how often this thread holds it now (0: not), nativeLockReleaseTo
+// gives it back down to HELD and returns how many times it did. Off (0) when the lock's code is not the shape known.
+uint32_t nativeLockHeld();
+int nativeLockReleaseTo(uint32_t held);
+// What the two above read, from the lock function's code (mov edi, [rax + owner]; inc dword [rsi + count]).
+bool nativeLockOffsets(const uint8_t* lockFn, uint32_t* ownerOff, uint32_t* countOff);
+// The release itself, for tests: LOCK as described, ME this thread's game id, UNLOCK the game's release function.
+int nativeLockReleaseWith(uint8_t* lock, uint32_t countOff, uint32_t me, uint32_t held, void (*unlock)(uint8_t*));
 
 // trace.cpp: each returns a line for the console
 std::string traceNatives(const std::string& pattern);  // a NAME, a NAME_PREFIX*, or 0x<id>

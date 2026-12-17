@@ -561,6 +561,26 @@ void buildTests() {
                "native remap: a moved id binds under its old id; a kept one keeps its own handler; a gone one stays unbound");
         g_natives = saved;
     }
+    {  // the natives' lock after a fault: a made-up lock of the game's shape (owner id in the top half, count at +0x10)
+        alignas(8) static uint8_t lock[0x20];
+        auto set = [](uint32_t owner, uint32_t count) {
+            *reinterpret_cast<uint64_t*>(lock) = static_cast<uint64_t>(owner) << 32 | 1;
+            *reinterpret_cast<uint32_t*>(lock + 0x10) = count;
+        };
+        auto unlock = [](uint8_t* l) {  // as the game's: one hold less, and free (owner -1) at none
+            if (--*reinterpret_cast<uint32_t*>(l + 0x10) == 0) *reinterpret_cast<uint64_t*>(l) = 0xFFFFFFFF00000000ull;
+        };
+        set(7, 2);
+        const int freed = nativeLockReleaseWith(lock, 0x10, 7, 0, unlock);
+        const bool free = *reinterpret_cast<uint64_t*>(lock) >> 32 == 0xFFFFFFFF;
+        set(7, 3);
+        const int kept = nativeLockReleaseWith(lock, 0x10, 7, 1, unlock);
+        const uint32_t left = *reinterpret_cast<uint32_t*>(lock + 0x10);
+        set(9, 2);
+        const int other = nativeLockReleaseWith(lock, 0x10, 7, 0, unlock);
+        expect(freed == 2 && free && kept == 2 && left == 1 && other == 0,
+               "natives' lock after a fault: this thread's new holds are given back, its earlier one kept, another's never");
+    }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit
     snprintf(want, sizeof(want), "%d.%d.%d dev unknown", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF,
@@ -1011,6 +1031,13 @@ int wmain(int argc, wchar_t** argv) {
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].
         expect(heapAsWas(), "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
+        {
+            uint32_t owner = 0, count = 0;
+            const bool read = nativeLockOffsets(g_base + 0x4B40, &owner, &count);
+            char what[128];
+            snprintf(what, sizeof(what), "the natives' lock function says: owner id at game block +0x%X, count at +0x%X", owner, count);
+            expect(read && owner == 0x1454 && count == 0x10, what);
+        }
     }
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded

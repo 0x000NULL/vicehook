@@ -1363,8 +1363,12 @@ uint64_t* callNative(bool counted) {
     int& run = g_faultRun[g_id];
     if (counted && run >= kFaultCutoff) return g_ret;
     NativeContext ctx{g_args, g_ret, g_argc, 4};
+    const uint32_t held = nativeLockHeld();
     int code = callHandler(it->second, &ctx);
     if (code) {
+        // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
+        if (const int n = nativeLockReleaseTo(held))
+            vhLog("native 0x%016llX: faulted holding the natives' lock: given back (%d)", static_cast<unsigned long long>(g_id), n);
         char msg[64];
         snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
         warnOnce(g_id, msg);

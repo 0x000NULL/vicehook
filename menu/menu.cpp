@@ -3739,6 +3739,33 @@ void selftestDrill() {
     }
 }
 
+// A native that faults holding the natives' lock (GET_INTERIOR_LOCATION_AND_NAMEHASH with an id past the interior
+// pool): ViceHook gives the lock back, so the game keeps running and the next natives answer.
+void selftestLock() {
+    char d[300], path[MAX_PATH * 3] = "";
+    alignas(16) uint64_t out[4] = {};
+    nativeInit(0xC3D4FD797BAE1782ull);  // INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH
+    nativePush64(0x7FFFFFF0);
+    nativePush64(reinterpret_cast<uint64_t>(&out[0]));
+    nativePush64(reinterpret_cast<uint64_t>(&out[2]));
+    nativeCall();
+    const int frame0 = MISC::GET_FRAME_COUNT();
+    scriptWait(2000);
+    const int frames = MISC::GET_FRAME_COUNT() - frame0;
+    getLogPath(path, sizeof(path));
+    bool ok = false;
+    const std::string log = readFileText(std::wstring(path, path + strlen(path)), &ok);
+    const bool faulted = log.find("native 0xC3D4FD797BAE1782: faulted") != std::string::npos;
+    const bool given = log.find("native 0xC3D4FD797BAE1782: faulted holding the natives' lock: given back") != std::string::npos;
+    snprintf(d, sizeof(d), "the native %s; the lock %s; %d frames in the 2 s after", faulted ? "faulted" : "did NOT fault",
+             given ? "was given back" : "was NOT given back (or never taken)", frames);
+    check("lock: a native that faults holding the natives' lock gives it back, and the game keeps running",
+          faulted && given && frames > 10, d);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), TRUE);
+    snprintf(d, sizeof(d), "player at %.1f %.1f %.1f", at.x, at.y, at.z);
+    check("lock: natives answer after it", ENTITY::DOES_ENTITY_EXIST(me()) && (at.x || at.y), d);
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3811,6 +3838,11 @@ void selftest() {
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();
+        return;
+    }
+    if (selftestOnly("lock")) {
+        selftestLock();
+        selftestDone("(part)");
         return;
     }
     if (selftestOnly("drill")) {
