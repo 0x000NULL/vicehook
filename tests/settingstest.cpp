@@ -510,8 +510,8 @@ int main() {
         int regions = 0;
         bool everyKind = true;
         for (int k = 0; k < static_cast<int>(std::size(kinds)); k++) k < 7 ? regions += kinds[k] : everyKind &= kinds[k] > 0;
-        check(regions == 1144 && std::size(kPlaces) >= 2757 && everyKind && named >= 96 && onMap && kinds[3] == 52 && kinds[4] == 182,
-              "places: 1,144 map regions, 2,757 or more with the activity spots, every kind, 96 or more named, on the map");
+        check(regions == 1088 && std::size(kPlaces) >= 2757 && everyKind && named >= 94 && onMap && kinds[3] == 50 && kinds[4] == 173,
+              "places: 1,088 map regions with ground, 2,757 or more with the activity spots, every kind, 94 or more named, on the map");
         // and the interiors' names (tools/interiornames.py): sorted by key, and the one seen in game names right
         bool sorted = true, seen = false;
         for (size_t i = 0; i < std::size(kInteriorNames); i++) {

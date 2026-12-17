@@ -24,7 +24,7 @@
   host.
 - **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
   native. ViceHook now gives back what that native took.
-- **ViceMenu: places.** Teleport > Places has 3,334 places from the map's shapes: its own 1,144 regions (96 named
+- **ViceMenu: places.** Teleport > Places has 3,278 places from the map's shapes: its own regions with ground to stand on (1,088, 94 named
   from the game's text, the rest by the region they lie in) and 2,190 activity spots in 15 kinds (stunt jumps, shops,
   gas stations, photo spots ...), plus Nearest places, Back to where I was, Go to coordinates, and
   the game's own interiors (about 2,590), read from the game and named from the game's files.

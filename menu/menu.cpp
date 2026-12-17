@@ -4443,9 +4443,13 @@ void selftestGuards() {
 
 // M17 controls: auto drive moves the car with no one at the keys; a flying car 30 m up stays up, and falls once fly
 // is off. The car is gone afterwards and the player is on foot where it started.
+void goToTestStart();  // below
 void selftestVehicles() {
     char d[300];
     leaveVehicleForTest();
+    // from the start beach: the game finds a road node only where its paths are loaded, and in the M29 runs the part
+    // began wherever the parts before left the player (no node found); a probe from the beach found one 30 m off
+    goToTestStart();
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     const SpawnModel* m = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
     Vehicle car{};
@@ -4880,6 +4884,13 @@ void selftestPreviews() {
     check("previews: a picture from tools/previews.py shows beside its row", with >= 0 && none < 0, d);
 }
 
+// The beach where VIctory's save starts: open ground with a road a few metres off. Parts that need either go there.
+void goToTestStart() {
+    teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
+    for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    WAIT(2000);
+}
+
 // "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
@@ -4887,10 +4898,7 @@ void selftestR5() {
     // game sets no wanted level, a car has no room and a real armchair keeps a sit going (M29 larp runs, 2026-12-17), so
     // the player starts from the beach where VIctory's save starts, whichever save is loaded.
     if (INTERIOR::GET_INTERIOR_FROM_ENTITY(me()) != 0) {
-        const Vector3 beach = vec(-2376.f, -5621.f, 0.f);
-        teleportToward(beach, "the self-test's start", 30000);
-        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
-        WAIT(2000);
+        goToTestStart();
         char d[200];
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
         snprintf(d, sizeof(d), "started in an interior; now at %.0f %.0f %.0f, landed %d, interior %d", at.x, at.y, at.z, g_tp.landed,

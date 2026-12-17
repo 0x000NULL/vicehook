@@ -346,14 +346,15 @@ or forget it. A hotkey can go to one (`Go to <name>`).
 Landmarks: 149 places by name. They're the start points of the story's missions, from the game's script data (build
 1.0.2.1, `tools/landmarks.py`). You get to them the same way as the waypoint.
 
-Places (since 0.14.0): the map's own regions, 1,144 of them, from the game's map shapes (`tools/placelist.py`): the
-state, 5 counties, 2 districts, 52 cities and towns, 182 neighbourhoods, 836 smaller areas and 66 bodies of water.
-A region's name hash is the joaat of `region_` and its name, so 96 of them get their name from the game's own text
+Places (since 0.14.0): the map's own regions, 1,088 of them, from the game's map shapes (`tools/placelist.py`): the
+state, 5 counties, 2 districts, 50 cities and towns, 173 neighbourhoods, 791 smaller areas and 66 bodies of water.
+That leaves out the 56 whose point has no ground, or ground under water (a self-test visited every one). A region's
+name hash is the joaat of `region_` and its name, so 94 of them get their name from the game's own text
 (Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
 they lie in ("Downtown, area 1"). Then 2,190 activity spots in 15 kinds, from the shapes the game uses for them:
 stunt jumps, base jumps, bridges to fly under, knife flights, drone races, photo spots, discoverables, puzzles,
 secrets, activities and strangers, points of interest, shops, gas stations, properties and sports. The game gives a
-spot no name, so it's listed by kind and region ("Little Cuba, shop 2"). That makes 3,334 places. The menu search
+spot no name, so it's listed by kind and region ("Little Cuba, shop 2"). That makes 3,278 places. The menu search
 finds them all. You go to a point inside the region and the menu
 finds the ground, as for the waypoint. Also: Nearest places (the 20 closest), Back to where I was (the last 20
 teleports), and Go to coordinates (type x y and an optional z, in whole metres). The 35 regions outside every county
