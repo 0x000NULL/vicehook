@@ -4518,7 +4518,7 @@ void selftestR5() {
     if (all || selftestOnly("anims")) selftestAnimations();
     if (all || selftestOnly("weapons")) selftestWeapons();
     if (all || selftestOnly("objects")) selftestObjects();
-    if (all || selftestOnly("guards")) selftestGuards();
+    if (all || selftestOnly("squad")) selftestGuards();
     if (all || selftestOnly("vehicles")) selftestVehicles();
 }
 
@@ -4810,7 +4810,7 @@ void selftest() {
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
         selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
-        selftestOnly("guards") || selftestOnly("vehicles")) {
+        selftestOnly("squad") || selftestOnly("vehicles")) {
         selftestR5();
         selftestDone("(part)");
         return;
