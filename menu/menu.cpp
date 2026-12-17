@@ -3828,11 +3828,16 @@ void selftestNoWorld() {
         const Vector3 d = vec(p.x, p.y, 0.f);
         float z = 0, w = 0;
         bool ground = false;
-        for (ULONGLONG end = GetTickCount64() + 8000; !ground && GetTickCount64() < end; WAIT(100)) {
-            teleport(mover(), vec(d.x, d.y, holdZ(d)));
+        // One hop, then frames go by before the first ground probe: in the frame of the hop the collision check still
+        // speaks for the old spot, and a probe there faulted inside the game (2026-12-16, three in a row switch it off).
+        teleport(mover(), vec(d.x, d.y, holdZ(d)));
+        WAIT(500);
+        for (ULONGLONG end = GetTickCount64() + 10000; !ground && GetTickCount64() < end; WAIT(250)) {
+            ENTITY::FREEZE_ENTITY_POSITION(mover(), TRUE);
             STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
             ground = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && groundZ(d, &z);
         }
+        ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
         if (!ground && !water::calmWater(vec(d.x, d.y, 500.f), &w)) {
             empty++;
             snprintf(l, sizeof(l), "noworld: %08X %s", p.hash, p.name);
