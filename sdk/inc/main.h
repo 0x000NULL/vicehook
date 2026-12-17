@@ -243,13 +243,6 @@ VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32
 VH_API BOOL hudObjective(const char* text, int ms);
 VH_API BOOL hudObjectiveClear();
 VH_API int hudObjectiveGet(char* out, int cap);
-// A GPS route on the map and minimap to POS, or to TARGET while it exists (pass an empty Entity for a place), in SLOT
-// (1 to 255; 0 is the player's waypoint, never touched), in COLOUR (a HUD colour hash; 0 the game's own).
-// hudRouteShown: 1 while the game has a route in SLOT, else 0.
-VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour);
-VH_API void hudRouteStop(int slot);
-VH_API int hudRouteShown(int slot);
-
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.

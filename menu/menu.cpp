@@ -5213,7 +5213,7 @@ void selftestHelpers() {
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
 }
 
-// ---- part "hud": B11, the game's own HUD from plugins (the objective line, a GPS route), read back from the game
+// ---- part "hud": B11, the game's own HUD from plugins (the objective line), read back from the game
 void selftestHud() {
     char d[700];
     char was[300] = "";
@@ -5231,19 +5231,6 @@ void selftestHud() {
     hudObjectiveGet(now, sizeof(now));
     snprintf(d, sizeof(d), "hudObjectiveClear %d; the line holds \"%s\"", cleared, now);
     check("B11: hudObjectiveClear takes it away", cleared && !now[0], d);
-    // a GPS route 300 m ahead in slot 7
-    const Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 300, 0));
-    const int before = hudRouteShown(7);
-    hudRoute(7, there, Entity{}, 0);
-    int shown = 0;
-    for (int i = 0; i < 40 && !shown; i++) WAIT(50), shown = hudRouteShown(7);
-    WAIT(1000);
-    const bool routePic = shot("hud-route", "window", [] { WAIT(0); });
-    hudRouteStop(7);
-    int gone = 1;
-    for (int i = 0; i < 40 && gone; i++) WAIT(50), gone = hudRouteShown(7);
-    snprintf(d, sizeof(d), "slot 7 before %d, after hudRoute %d, after hudRouteStop %d; picture %d", before, shown, gone, routePic);
-    check("B11: hudRoute makes a GPS route the game reports in its slot, hudRouteStop ends it", !before && shown == 1 && !gone, d);
 }
 
 void selftestOthers() {
