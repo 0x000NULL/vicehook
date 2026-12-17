@@ -3966,45 +3966,54 @@ void selftestAnimations() {
     for (const ScenarioGroup& g : kScenarioGroups) {
         std::string what = std::string("animations: ") + g.title + " plays";
         if (!g.animal) {
-            const Scenario& sc = g.items[0];
-            playScenario(sc.hash);
-            bool on = false;
-            for (int k = 0; k < 50 && !on; k++, WAIT(100)) on = usingScenario(me());
-            if (&g == &kScenarioGroups[0]) gt::picture("anim-playing", me(), side, 300);
-            stopScenario();
-            WAIT(800);
-            const bool off = !usingScenario(me());
-            snprintf(d, sizeof(d), "%s: playing %d, stopped %d", sc.name, on, off);
+            // Up to five of the category in turn: some play only at a prop or a spot of their own (carry a box)
+            std::string didnt;
+            bool on = false, off = true;
+            const Scenario* sc = nullptr;
+            for (int i = 0; i < g.count && i < 5 && !on; i++) {
+                sc = &g.items[i];
+                playScenario(sc->hash);
+                for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
+                if (on && &g == &kScenarioGroups[0]) gt::picture("anim-playing", me(), side, 300);
+                stopScenario();
+                WAIT(800);
+                off = !usingScenario(me());
+                if (!on) didnt += std::string(didnt.empty() ? "" : ", ") + sc->name;
+            }
+            snprintf(d, sizeof(d), "%s: playing %d, stopped %d; didn't play: %s", sc ? sc->name : "none", on, off,
+                     didnt.empty() ? "none" : didnt.substr(0, 150).c_str());
             check(what.c_str(), on && off, d);
             continue;
         }
-        // an animal of the species the scenario's name gives ("land mammal armadillo ...": armadillo)
-        const Scenario* pick = nullptr;
-        const SpawnModel* who = nullptr;
-        for (int i = 0; i < g.count && !who; i++) {
-            std::string n = g.items[i].name, sp;
-            size_t a = n.find(' '), b = a == std::string::npos ? a : n.find(' ', a + 1);
-            if (b == std::string::npos) continue;
-            sp = n.substr(b + 1, n.find(' ', b + 1) - b - 1);
-            for (int gi = 0; gi < kPeds.count && !who; gi++)
-                for (int m = 0; m < kPeds.groups[gi].count && !who; m++) {
-                    const SpawnModel& sm = kPeds.groups[gi].models[m];
-                    if (!strncmp(sm.name, "cr", 2) && strstr(sm.name, ("_" + sp + "_").c_str())) who = &sm, pick = &g.items[i];
-                }
-        }
-        if (!who) {
-            check(what.c_str(), false, "no animal model of a species these scenarios name");
-            continue;
-        }
-        Ped a = stSpawnPed(who->key, 4.f);
+        // an animal of the species the scenario's name gives ("land mammal armadillo ...": armadillo), up to five tries
+        auto animalFor = [](const std::string& n) -> const SpawnModel* {
+            const size_t a = n.find(' '), b = a == std::string::npos ? a : n.find(' ', a + 1);
+            if (b == std::string::npos) return nullptr;
+            const std::string sp = "_" + n.substr(b + 1, n.find(' ', b + 1) - b - 1) + "_";
+            for (int gi = 0; gi < kPeds.count; gi++)
+                for (int m = 0; m < kPeds.groups[gi].count; m++)
+                    if (!strncmp(kPeds.groups[gi].models[m].name, "cr", 2) && strstr(kPeds.groups[gi].models[m].name, sp.c_str()))
+                        return &kPeds.groups[gi].models[m];
+            return nullptr;
+        };
+        std::string didnt, played;
+        int tries = 0;
         bool on = false;
-        if (a.valid()) {
-            TASK::TASK_START_SCENARIO_IN_PLACE_HASH(a, pick->hash, -1, TRUE, 0, ENTITY::GET_ENTITY_HEADING(a), FALSE);
-            for (int k = 0; k < 50 && !on; k++, WAIT(100)) on = usingScenario(a);
+        for (int i = 0; i < g.count && tries < 5 && !on; i++) {
+            const SpawnModel* who = animalFor(g.items[i].name);
+            if (!who) continue;
+            tries++;
+            Ped a = stSpawnPed(who->key, 4.f);
+            if (a.valid()) {
+                TASK::TASK_START_SCENARIO_IN_PLACE_HASH(a, g.items[i].hash, -1, TRUE, 0, ENTITY::GET_ENTITY_HEADING(a), FALSE);
+                for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(a);
+                deletePed(a);
+            }
+            (on ? played : didnt) += std::string((on ? played : didnt).empty() ? "" : ", ") + g.items[i].name + " on " + who->name;
         }
-        snprintf(d, sizeof(d), "%s on %s: %s", pick->name, who->name, a.valid() ? (on ? "playing" : "not playing") : "not made");
-        check(what.c_str(), on, d);
-        if (a.valid()) deletePed(a);
+        snprintf(d, sizeof(d), "playing: %s; didn't play: %s", played.empty() ? "none" : played.c_str(),
+                 didnt.empty() ? "none" : didnt.substr(0, 150).c_str());
+        check(what.c_str(), on, tries ? d : "no animal model of a species these scenarios name");
     }
 }
 
