@@ -388,13 +388,73 @@ uint8_t* localInventoryGuarded(void* fn) {
 }
 }  // namespace
 
+// A deposit into the stash or a bank account: the pay-in's own steps (its body, where the pay-in's first bytes jump),
+// with that bucket's definition where the pay-in passes none, as VISE's menu does for the bank (MIT; credited there to
+// ACDevkit/Kerosene). Each step is the call at its place in the body (build 1.0.2.1 game+0x2EC47E0): +0x37 open a
+// transaction, +0x80 find the slots, +0x109 make a change, +0x118 add it, +0x120 free it, +0x152 commit, +0x1B1 free
+// a grown list; the "no item" id is read at +0xD2. Returns the transaction id, NONE when none was made, or 0 when the
+// body is not as expected or a step faulted.
+uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
+    auto target = [](uint8_t* call) { int32_t d; memcpy(&d, call + 1, 4); return call + 5 + d; };
+    __try {
+        if (thunk[3] != 0x0F || thunk[4] != 0x8F) return 0;
+        int32_t jd;
+        memcpy(&jd, thunk + 5, 4);
+        uint8_t* body = thunk + 9 + jd;
+        for (int off : {0x37, 0x80, 0x109, 0x118, 0x120, 0x152, 0x1B1})
+            if (body[off] != 0xE8) return 0;
+        if (body[0xCE] != 0xC5 || body[0xCF] != 0xF8 || body[0xD0] != 0x28 || body[0xD1] != 0x05) return 0;
+        int32_t nd;
+        memcpy(&nd, body + 0xD2, 4);
+        const uint8_t* noItem = body + 0xD6 + nd;
+        auto openTx = reinterpret_cast<uint8_t* (*)(uint64_t, uint32_t, uint8_t, uint64_t)>(target(body + 0x37));
+        auto findSlots = reinterpret_cast<bool (*)(uint64_t, uint32_t, int64_t, void*, const void*, uint64_t)>(target(body + 0x80));
+        auto makeChange = reinterpret_cast<void (*)(void*, uint32_t, int64_t, void*, uint32_t, uint8_t, uint32_t, const void*, uint64_t, uint8_t)>(target(body + 0x109));
+        auto addChange = reinterpret_cast<void (*)(void*, void*, uint8_t)>(target(body + 0x118));
+        auto freeChange = reinterpret_cast<void (*)(void*)>(target(body + 0x120));
+        auto commit = reinterpret_cast<void (*)(uint64_t, uint32_t*, uint8_t**)>(target(body + 0x152));
+        auto freeList = reinterpret_cast<void (*)(void*)>(target(body + 0x1B1));
+        uint8_t* tx = openTx(query, kPayReason, 0, 0);
+        if (!tx) return none;
+        struct List { uint32_t cap, count; uint8_t* items; alignas(16) uint8_t inline_[4 * 0x38]; } list{};
+        list.cap = 4, list.items = list.inline_;
+        alignas(16) uint8_t change[0x200];
+        if (findSlots(query, kCurrencyCash, amount, &list, def, 0)) {
+            for (uint32_t i = 0; i < list.count; i++) {
+                uint8_t* e = list.items + i * 0x38;
+                const uint32_t slot = *reinterpret_cast<uint32_t*>(e + 0x30);
+                const int64_t part = *reinterpret_cast<int64_t*>(e + 0x20);
+                if (!slot || !*reinterpret_cast<uint64_t*>(e) || !*reinterpret_cast<uint64_t*>(e + 8) || part <= 0) continue;
+                makeChange(change, kCurrencyCash, part, e, slot, 0, kPayReason, noItem, 0, 1);
+                addChange(tx, change, 0);
+                freeChange(change);
+            }
+        }
+        uint32_t id = none;
+        if (*reinterpret_cast<uint32_t*>(tx + 0x16C)) commit(query, &id, &tx);
+        else reinterpret_cast<void (*)(uint8_t*, int)>((*reinterpret_cast<void***>(tx))[3])(tx, 1);
+        if (list.items != list.inline_ && list.items) freeList(list.items);
+        return id;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+const void* definitionGuarded(void* fn, uint32_t pathset) {
+    __try {
+        return reinterpret_cast<const void* (*)(uint32_t)>(fn)(pathset);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
 // Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
 // pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
 // passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
 // A negative amount takes cash out through the pay-out, as the game does when it uses up an item.
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
-    if (which != VH_MONEY_WALLET) return vhLog("%s: only the wallet so far", what), FALSE;
+    if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
+    if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
@@ -408,6 +468,17 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     uint32_t none = 0;
     memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
     uint32_t tx = none;
+    if (which != VH_MONEY_WALLET) {
+        static const uint32_t kPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};  // stash, checking, savings
+        if (!pattern(P_ITEM_DEFINITION).at) return vhLog("%s: the stash and bank are %s", what, patternNeed({P_ITEM_DEFINITION}).c_str()), FALSE;
+        const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kPathset[which]);
+        if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kPathset[which]), FALSE;
+        tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
+        if (!tx) return vhLog("%s: the game's deposit steps are not as expected, or one faulted", what), FALSE;
+        if (tx == none) return vhLog("%s: the game made no transaction for $%lld into bucket 0x%08X", what, static_cast<long long>(amount), kPathset[which]), FALSE;
+        vhLog("%s: $%lld into bucket 0x%08X, transaction %u", what, static_cast<long long>(amount), kPathset[which], tx);
+        return TRUE;
+    }
     if (amount < 0 && moneyGet(VH_MONEY_WALLET) < -amount)
         return vhLog("%s: the wallet has less than $%lld", what, static_cast<long long>(-amount)), FALSE;
     static const uint8_t flags[8] = {};

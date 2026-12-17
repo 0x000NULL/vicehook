@@ -100,6 +100,10 @@ const Pattern kPatterns[P_COUNT] = {
     // with the same calls. Build 1.0.2.1 game+0x5897A00.
     {"pickup_resolve", "56 48 83 EC 30 48 89 CE E8 ? ? ? ? 48 85 C0 74 ? E8 ? ? ? ? C5 F8 10 06 48 8D 54 24 20 C5 F8 29 02 48 8B 48 20 E8 ? ? ? ? 48 85 C0 74 ? 48 89 C6 48 8B 00 48 89 F1 FF 50 08 66 83 F8 06", -1,
      "worldGetAll (pickups)"},
+    // item_definition: an inventory bucket's definition by its pathset hash, const void*(u32): push rsi; mov rax,
+    // [definitions]; test; je; movzx edx, word [rax+0xB8]; test; je; mov r8, [rax+0xB0]. Build 1.0.2.1 game+0x3338D40.
+    {"item_definition", "56 48 8B 05 ? ? ? ? 48 85 C0 74 ? 0F B7 90 B8 00 00 00 48 85 D2 74 ? 4C 8B 80 B0 00 00 00", -1,
+     "moneyAdd (stash and bank)"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -203,7 +207,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "17 of 17 engine patterns resolved", or "15 of 17 engine patterns resolved; not found: young_space, old_space".
+// "18 of 18 engine patterns resolved", or "16 of 18 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

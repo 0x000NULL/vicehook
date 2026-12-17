@@ -6,7 +6,7 @@
 - **Helpers for menus.** `giveItem` gives any inventory item with a count. `outfitSave` and `outfitApply` save what
   a ped wears and put it on any ped, and `spawnPedOutfit` makes a ped in it. `timecycleSet` and `timecycleClear` put
   the game's time-cycle modifiers on and off, `moneyGet` reads the wallet, the stash and both bank accounts, and `moneyAdd` pays money into the wallet
-  the way the game does.
+  or takes it out, or deposits it into the stash or a bank account, the way the game does.
 - **Sound.** Plugins play a WAV or MP3 with `audioPlay`, or at a place in the world with `audioPlayAt`, quieter with
   distance from the camera, and `audioStop` and `audioVolume` it. Lua mods get the same as `vh.audio.play`, `play_at`,
   `stop` and `volume`, for files in the mod's folder ([docs/lua-api.md](docs/lua-api.md#sound)).
