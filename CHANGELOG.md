@@ -18,6 +18,8 @@
 - **ScriptHook VI plugins:** an `.asi` that exports `shvi_plugin_load` now loads with a table at ABI 1.14: scripts,
   ticks, keys, natives by id or name, notifications, pictures, input blocks, spawning a ped, and finding, calling and
   hooking game functions. The functions ViceHook has no part for yet say so.
+- **Other launchers' packages:** `install.bat -Mod` takes Keystone's `mod.json` and VISE's `mods.json` packages for
+  their plugins, and says why when it can't run one (a Luau mod, a Keystone script or framework).
 - **Loader under four more names:** the loader zip has `other-names\` with `version.dll`, `winmm.dll`, `dinput8.dll`
   and `dxgi.dll`, for a program that doesn't import `xinput1_4.dll`. One that finds `<name>.next.dll` beside it (a
   proxy that was there first, renamed) passes its calls on to that, so both keep working.
