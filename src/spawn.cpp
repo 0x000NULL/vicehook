@@ -394,7 +394,9 @@ uint8_t* localInventoryGuarded(void* fn) {
 // transaction, +0x80 find the slots, +0x109 make a change, +0x118 add it, +0x120 free it, +0x152 commit, +0x1B1 free
 // a grown list; the "no item" id is read at +0xD2. Returns the transaction id, NONE when none was made, or 0 when the
 // body is not as expected or a step faulted.
-uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
+static int g_depositStep;  // the step a deposit was at, for the log when it fails
+static uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
+    g_depositStep = 0;
     auto target = [](uint8_t* call) { int32_t d; memcpy(&d, call + 1, 4); return call + 5 + d; };
     __try {
         if (thunk[3] != 0x0F || thunk[4] != 0x8F) return 0;
@@ -414,12 +416,15 @@ uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t
         auto freeChange = reinterpret_cast<void (*)(void*)>(target(body + 0x120));
         auto commit = reinterpret_cast<void (*)(uint64_t, uint32_t*, uint8_t**)>(target(body + 0x152));
         auto freeList = reinterpret_cast<void (*)(void*)>(target(body + 0x1B1));
+        g_depositStep = 1;
         uint8_t* tx = openTx(query, kPayReason, 0, 0);
         if (!tx) return none;
         struct List { uint32_t cap, count; uint8_t* items; alignas(16) uint8_t inline_[4 * 0x38]; } list{};
         list.cap = 4, list.items = list.inline_;
         alignas(16) uint8_t change[0x200];
+        g_depositStep = 2;
         if (findSlots(query, kCurrencyCash, amount, &list, def, 0)) {
+            g_depositStep = 3;
             for (uint32_t i = 0; i < list.count; i++) {
                 uint8_t* e = list.items + i * 0x38;
                 const uint32_t slot = *reinterpret_cast<uint32_t*>(e + 0x30);
@@ -430,6 +435,7 @@ uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t
                 freeChange(change);
             }
         }
+        g_depositStep = 4;
         uint32_t id = none;
         if (*reinterpret_cast<uint32_t*>(tx + 0x16C)) commit(query, &id, &tx);
         else reinterpret_cast<void (*)(uint8_t*, int)>((*reinterpret_cast<void***>(tx))[3])(tx, 1);
@@ -439,7 +445,7 @@ uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t
         return 0;
     }
 }
-const void* definitionGuarded(void* fn, uint32_t pathset) {
+static const void* definitionGuarded(void* fn, uint32_t pathset) {
     __try {
         return reinterpret_cast<const void* (*)(uint32_t)>(fn)(pathset);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -474,7 +480,11 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kPathset[which]);
         if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kPathset[which]), FALSE;
         tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
-        if (!tx) return vhLog("%s: the game's deposit steps are not as expected, or one faulted", what), FALSE;
+        if (!tx) {
+            static const char* const kStep[] = {"its body is not as expected", "opening the transaction faulted", "finding the slots faulted",
+                                                "making a change faulted", "committing faulted"};
+            return vhLog("%s: a deposit into bucket 0x%08X: %s", what, kPathset[which], kStep[g_depositStep]), FALSE;
+        }
         if (tx == none) return vhLog("%s: the game made no transaction for $%lld into bucket 0x%08X", what, static_cast<long long>(amount), kPathset[which]), FALSE;
         vhLog("%s: $%lld into bucket 0x%08X, transaction %u", what, static_cast<long long>(amount), kPathset[which], tx);
         return TRUE;
@@ -500,11 +510,13 @@ struct PoolHeader {
     uint64_t pages, freeHead, slots;
     uint32_t mask, pad;
 };
-// The 16-byte handle natives take, under a guard; false when it faulted or the handle is not a whole one
+// The 16-byte handle natives take, under a guard; false when it faulted or the entity has none. Mode 0 only looks it
+// up: mode 2 makes one for an entity without, and a walk of the objects that way filled a pool of the game's and
+// stopped it (seen in game 2026-12-17).
 bool handleGuarded(void* fn, uint64_t entity, Entity* out) {
     alignas(16) uint64_t h[2] = {};
     __try {
-        reinterpret_cast<void (*)(uint64_t, uint64_t*, int)>(fn)(entity, h, 2);
+        reinterpret_cast<void (*)(uint64_t, uint64_t*, int)>(fn)(entity, h, 0);
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
     }
@@ -571,16 +583,17 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
     std::vector<uint32_t> flags(h.capacity);
     if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
+    std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
+    if (!memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return vhLog("%s: the %s pool's entities can't be read", what, kName[kind]), -1;
     int n = 0, typed = 0, full = 0;
     for (uint32_t i = 0; i < h.capacity; i++) {
-        const bool masked = (flags[i] & h.mask) == h.mask;
-        full += masked;
-        // VISE's vehicle code reads a full mask as a free slot, its ped and object code as a used one: the type byte
-        // and a whole handle decide here, and the first call logs how the two agree (seen in game 2026-12-17)
-        if (kind == VH_WORLD_VEHICLES ? masked : !masked) continue;
+        // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
+        // free (the counts agree with the pool's own count of used slots, seen in game 2026-12-17)
+        if ((flags[i] & h.mask) != h.mask) continue;
+        full++;
         const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
-        uint8_t type = 0;
-        if (!memRead(reinterpret_cast<void*>(e + 0x30), &type, 1) || type != kType[kind]) continue;
+        // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
+        if (kind != VH_WORLD_VEHICLES && items[static_cast<size_t>(i) * h.stride + 0x30] != kType[kind]) continue;
         typed++;
         Entity ent;
         if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
@@ -588,8 +601,8 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         n++;
     }
     static bool said[3];
-    if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots with a full mask, %d taken of type %u, %d with a handle",
-                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, kType[kind], n);
+    if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
+                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
     return n;
 }
 
