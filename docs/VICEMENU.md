@@ -279,7 +279,8 @@ game's own pictures where available. The overlay reads them from `data/ttdb/ui/t
 The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
 game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
 If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
-environment variable to the game folder before starting the launcher.
+environment variable to the game folder before starting the launcher. VODKA's Linux launcher (`linux/run.sh`) sets
+`LARP_GAME_DIR`, which ViceHook also reads.
 
 For vehicles, props and inventory entries without pictures, you can still put a `VicePreviews` folder beside `ViceMenu.asi`. Put
 `vehicles/<model>.webp`, `props/<model>.webp` or `weapons/<key>.webp` in it.
