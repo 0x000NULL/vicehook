@@ -4476,7 +4476,16 @@ void selftestGuards() {
     check("bodyguards: one is made and joins the player's group", member, d);
     if (!g.valid()) return;
     // follow: the player 15 m ahead, the guard comes after
-    const Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 15, 0));
+    // 15 m off on dry ground the guard can walk to: from the start beach "ahead" can be the sea (M29 run, 2026-12-17)
+    Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 15, 0));
+    for (const Vector3& off : {vec(0, 15, 0), vec(0, -15, 0), vec(15, 0, 0), vec(-15, 0, 0)}) {
+        const Vector3 p = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), off);
+        float gz = 0, wz = 0;
+        if (groundZ(p, &gz) && !(water::calmWater(vec(p.x, p.y, 500.f), &wz) && wz > gz)) {
+            there = vec(p.x, p.y, gz + 1.f);
+            break;
+        }
+    }
     teleport(me(), there);
     const float d0 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
     float d1 = d0;

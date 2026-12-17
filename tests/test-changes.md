@@ -6,6 +6,7 @@ The evidence files in docs/compat point to this list.
 
 | Date | Check | What failed | What changed, and why |
 |------|-------|-------------|-----------------------|
+| 2026-12-17 | bodyguards: the bodyguard follows | M29 VIctory run at e96b6ad (the part now starts at the beach): 14.8 m after 12 s | The player moves 15 m in the first of four directions with dry ground there (ahead, back, right, left), not always ahead, which from the beach can be the sea. The check is unchanged (within 6 m in 12 s). |
 | 2026-12-17 | animations: <category> plays (Lean, Kneel, Squat, Use an item, Big ones) | M29 VIctory run at e96b6ad: "playing 1, stopped 0": still in the scenario 0.8 s after Stop | The check now waits up to 3 s for the stop, as the game plays each scenario's exit first. It still needs the scenario to start and to stop. |
 | 2026-12-17 | places: into the game's interiors | M29 VIctory run at e96b6ad: 19 of 20; int_con_1_gfa was not ready after 5 s | Not a test change: going into an interior now waits up to 15 s for it to stream in, for players too. The check is unchanged (20 of 20). |
 | 2026-12-17 | under larp: places: put back where the part started, player: heat read, bodyguards: the bodyguard follows | M29 larp run at 12fc412: the parts after places ran at larp's high-rise start (-22 -926 184), where the move to the start beach had left a "Back to where I was" entry that the places part used | The move to the start beach leaves no entry for Back to where I was. No check is changed. |
