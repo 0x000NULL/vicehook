@@ -88,6 +88,8 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
    DLL；ViceHook 再加载它旁边的 `.asi` 文件。
 3. 像平常一样启动游戏。在游戏中按 **F4**。
 
+在 Linux 上，用 `sh install.sh` 代替第 2 步的 `install.bat`（自 0.12.0 起）。它会找到 Wine 和 Proton 的前缀（Steam、Lutris、Heroic、Bottles、umu）。详见 [docs/INSTALL.md](docs/INSTALL.md)。
+
 卸载时删除这两个文件即可（如果文件夹里还有别的模组要用 `ViceHook.dll`，就保留它）。ViceHook 会在同一文件夹中写出
 `ViceHook.log`：
 如果有什么不正常，先看这个文件。
@@ -529,6 +531,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   参数是 8 字节单元，实体是 16 字节引用，没有脚本绘图原生函数（因此 ViceHook 有自己的覆盖层；在 Wine 下以软件
   绘制，来自 Woovie 的 PR #8）。
 - [Shipping ViceHook with your mod](docs/SHIPPING.md)：ViceHook 是 MIT 许可，模组可以附带它。
+- [docs/LAUNCHERS.md](docs/LAUNCHERS.md)（英文）：自 0.12.0 起，每个发布都有 `vicehook-bundle.json`，供启动器使用。
   一个 mods 文件夹里只有一个 `ViceHook.dll`，供其中所有插件使用，所以附带的方式决定了别的模组能否继续运行。Lua 模组
   不需要这些：只发布自己的 `scripts\<mod>\` 文件夹。最好不附带：写明需要哪个 ViceHook（例如“ViceHook 0.9.0 或更新”），
   并链接发布页面。如果附带：用固定版本的官方 zip 里未修改的 `bin\ViceHook.dll`，文件名不变，先用 zip 的 `.sha256`

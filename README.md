@@ -34,6 +34,8 @@ what to do after that.
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
 `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
 
+On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
+
 To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
@@ -204,6 +206,7 @@ If you do ship it:
 3. Don't install over a newer one.
 
 [docs/SHIPPING.md](docs/SHIPPING.md) covers installers, modified builds and plugins. Lua mods don't need any of this.
+Launchers can use `vicehook-bundle.json` from each release. [docs/LAUNCHERS.md](docs/LAUNCHERS.md) says how.
 
 If you tag your repo `vicehook` on GitHub, it shows up on [github.com/topics/vicehook](https://github.com/topics/vicehook).
 
