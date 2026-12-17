@@ -117,6 +117,7 @@ First it drives the Garage Lua mod's own menu items. Then, in order, it:
 - reads ViceMenu.ini again after something else changed it (the garage is kept)
 - changes the player's model and back
 - opens the menu for a minute while it changes the paint and rims every 8 s
+- draws three of the game's own previews (a vehicle, a weapon icon and a rim) for 2 s each
 
 A word in the file runs only part of it:
 
@@ -125,3 +126,5 @@ A word in the file runs only part of it:
 - `phone`: only a tile of `phoneAppAdd` on the phone, which it opens itself
 - `marker`: only the map markers of `mapMarkerAdd`, which stay for 20 s so you can look at them
 - `draw`: only the drawing calls added in 0.11.0, each drawn for 2 s
+- `preview`: only the game's own previews: a vehicle, a weapon icon and a rim, each from the game's UI texture
+  store and drawn for 2 s, and a key the store doesn't have
