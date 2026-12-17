@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (2026-12-16)
 
 From this release on, the plugin SDK's changes come under three headings. **SDK: added** is new exports, macros and
 lists. **SDK: contract fixes** is where the header or docs said something the code didn't do. **SDK: behaviour
