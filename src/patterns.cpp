@@ -128,6 +128,11 @@ const Pattern kPatterns[P_COUNT] = {
     // subtitle_data: the global pointing at the subtitle renderer's data, read by a thunk that passes it on: mov rcx,
     // [data]; jmp; then the next function's first bytes. Build 1.0.2.1 game+0xAB83DC8.
     {"subtitle_data", "48 8B 0D ? ? ? ? E9 ? ? ? ? CC CC CC CC 56 57 48 83 EC 38 4C", 3, "hudSubtitle"},
+    // tip_ctor and toast_ctor: the constructors of HUD messages of type 4 (a tip) and 11 (a toast), 0x68 bytes each:
+    // push rsi; sub rsp, 0x20; mov edx, TYPE; mov rsi, rcx; call (the base); its two vtables; +0x58 and +0x60 (its text)
+    // zeroed. Build 1.0.2.1 game+0x237EA50 and game+0x5A7A130. Seen in VISE (MIT; core/src/game_ui.cpp).
+    {"tip_ctor", "56 48 83 EC 20 BA 04 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
+    {"toast_ctor", "56 48 83 EC 20 BA 0B 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -231,7 +236,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "24 of 24 engine patterns resolved", or "22 of 24 engine patterns resolved; not found: young_space, old_space".
+// "26 of 26 engine patterns resolved", or "24 of 26 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

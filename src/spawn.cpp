@@ -794,6 +794,48 @@ VH_API int hudSubtitleCount() {
     return static_cast<int>(n);
 }
 
+// A one-line HUD message of type 4 (a tip) or 11 (a toast): the record (0x68 bytes) from the game's allocate and that
+// type's own constructor, its line at +0x60, posted as the hint is.
+namespace {
+int noticeGuarded(const ObjectiveFns& o, const HintFns& h, uint8_t* ctor, int type, const char* text, float seconds) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    int id = 0;
+    __try {
+        void* mgr = reinterpret_cast<void* (*)()>(h.manager)();
+        uint8_t* msg = mgr ? reinterpret_cast<uint8_t* (*)(uint64_t)>(h.allocate)(0x68) : nullptr;
+        if (msg) {
+            reinterpret_cast<void* (*)(void*)>(ctor)(msg);
+            if (type == 4) *reinterpret_cast<uint32_t*>(msg + 0x34) = 0xEDE11BCF;  // the tips' category, as the game's own carry
+            *reinterpret_cast<uint32_t*>(msg + 0x48) = static_cast<uint32_t>(type);
+            *reinterpret_cast<float*>(msg + 0x4C) = seconds;
+            reinterpret_cast<void (*)(void*, const char*)>(h.setString)(msg + 0x60, text);
+            id = reinterpret_cast<int (*)(void*, int, void*)>(h.post)(mgr, type, msg);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return id;
+}
+}  // namespace
+
+VH_API int hudNotice(int kind, const char* text, float seconds) {
+    const char* what = "hudNotice";
+    if ((kind != VH_NOTICE_TIP && kind != VH_NOTICE_TOAST) || !text || !*text || !textOk(text, 255) || !(seconds > 0) || seconds > 60)
+        return vhLog("%s: VH_NOTICE_TIP or VH_NOTICE_TOAST, a text of 1 to 255 bytes with no control characters, 0 to 60 s", what), 0;
+    const EnginePattern ctor = kind == VH_NOTICE_TIP ? P_TIP_CTOR : P_TOAST_CTOR;
+    ObjectiveFns o;
+    HintFns h;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_HINT_BUILDER, ctor});
+    if (!off.empty()) return vhLog("%s: notices are %s", what, off.c_str()), 0;
+    if (!hintFnsGuarded(&h)) return vhLog("%s: the messages' functions are not where this build's were", what), 0;
+    const int id = noticeGuarded(o, h, pattern(ctor).at, kind, text, seconds);
+    if (id < 0) vhLog("%s: building the notice faulted", what);
+    return id > 0 ? id : 0;
+}
+VH_API void hudNoticeClear(int kind, int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(static_cast<uint32_t>(kind)), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
+
 VH_API void hudHintClear(int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(7), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
 VH_API int hudMessageStatus(int id) {
     nativeInit(0x333B03B7D4BE2E66ull), nativePush64(7), nativePush64(static_cast<uint32_t>(id));

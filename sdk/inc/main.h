@@ -255,6 +255,13 @@ VH_API int hudMessageStatus(int id);
 VH_API uint32_t hudSubtitle(const char* text, int ms);
 VH_API BOOL hudSubtitleClear(uint32_t handle);
 VH_API int hudSubtitleCount();
+// A one-line HUD message of the game's own: VH_NOTICE_TIP (a tip) or VH_NOTICE_TOAST, with TEXT (UTF-8, up to 255
+// bytes, no control characters) for SECONDS (above 0, up to 60). Its id, or 0. hudNoticeClear(kind, id) takes it
+// down; hudMessageStatus reads a hint's status (type 7) only.
+#define VH_NOTICE_TIP 4
+#define VH_NOTICE_TOAST 11
+VH_API int hudNotice(int kind, const char* text, float seconds);
+VH_API void hudNoticeClear(int kind, int id);
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.

@@ -5258,6 +5258,17 @@ void selftestHud() {
     snprintf(d, sizeof(d), "hudSubtitle handle %u; the renderer's count %d -> %d; cleared %d; picture %d", sub, subs0, subs1, subGone, subPic);
     check("B11: hudSubtitle shows a subtitle through the game's renderer (its count goes up by one), hudSubtitleClear takes it down",
           sub && subs0 >= 0 && subs1 == subs0 + 1 && subGone, d);
+    // a tip and a toast: the game gives each an id, and a picture of each
+    const int tip = hudNotice(VH_NOTICE_TIP, "ViceHook test: a tip from a plugin", 10.f);
+    WAIT(1500);
+    const bool tipPic = shot("hud-tip", "window", [] { WAIT(0); });
+    if (tip) hudNoticeClear(VH_NOTICE_TIP, tip);
+    const int toast = hudNotice(VH_NOTICE_TOAST, "ViceHook test: a toast from a plugin", 10.f);
+    WAIT(1500);
+    const bool toastPic = shot("hud-toast", "window", [] { WAIT(0); });
+    if (toast) hudNoticeClear(VH_NOTICE_TOAST, toast);
+    snprintf(d, sizeof(d), "tip id %d (picture %d), toast id %d (picture %d)", tip, tipPic, toast, toastPic);
+    check("B11: hudNotice posts a tip and a toast the game takes (an id each)", tip > 0 && toast > 0, d);
 }
 
 void selftestOthers() {
@@ -6000,7 +6011,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 24 of 24 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 26 of 26 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

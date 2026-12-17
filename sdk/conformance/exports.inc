@@ -52,6 +52,8 @@ inline const ExportLine kExports[] = {
     {"hudSubtitle", "next"},
     {"hudSubtitleClear", "next"},
     {"hudSubtitleCount", "next"},
+    {"hudNotice", "next"},
+    {"hudNoticeClear", "next"},
     {"outfitSave", "next"},
     {"outfitApply", "next"},
     {"outfitRelease", "next"},

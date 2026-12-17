@@ -3,7 +3,8 @@
 ## Unreleased
 
 - **The game's HUD.** `hudObjective` writes the game's own objective line (never over one of the game's), and
-  `hudHint` shows the game's hint box with your words, and `hudSubtitle` a subtitle line.
+  `hudHint` shows the game's hint box with your words, `hudSubtitle` a subtitle line, and `hudNotice`
+  a tip or a toast.
 - **The world.** `worldGetAll` lists every ped, vehicle, object and pickup the game has now, from its own lists.
 - **Helpers for menus.** `giveItem` gives any inventory item with a count. `outfitSave` and `outfitApply` save what
   a ped wears and put it on any ped, and `spawnPedOutfit` makes a ped in it. `timecycleSet` and `timecycleClear` put
