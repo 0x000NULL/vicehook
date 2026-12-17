@@ -1683,20 +1683,21 @@ DWORD WINAPI overlayThread(void*) {
             }
         }
         HWND paintOn = want;
-        if (!want && snap) {
+        // In the game's frame (in_frame=1) the picture goes in whichever window is in front: painted on the game window
+        const bool inFrame = !items.empty() && frameInFrameNow();
+        if (!want && (snap || inFrame)) {
             HWND o = g_owner.load();
             if (o && IsWindow(o) && !IsIconic(o)) paintOn = o;
         }
         if (!want) {
-            if (shown) ShowWindow(overlay, SW_HIDE);
-            shown = false;
-            framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+            if (shown && !inFrameShown) ShowWindow(overlay, SW_HIDE);
+            if (!inFrame) shown = false, framePicture(nullptr, 0, 0, RECT{}, 0, 0);
             // Say why the menu can't be seen, once per reason and window in front. Another program being in front is
             // routine (alt-tab), so that is logged a few times only; anything else a few more.
             HWND fgNow = GetForegroundWindow();
             const bool routine = why == Why::OtherProcess || why == Why::NoForeground;
             int& logged = routine ? routineLogs : oddLogs;
-            if (!items.empty() && (why != lastWhy || fgNow != lastFg) && logged < (routine ? 5 : 10)) {
+            if (!inFrame && !items.empty() && (why != lastWhy || fgNow != lastFg) && logged < (routine ? 5 : 10)) {
                 lastWhy = why;
                 lastFg = fgNow;
                 logged++;
@@ -1772,7 +1773,7 @@ DWORD WINAPI overlayThread(void*) {
         if (!newList && shown && !moved && !again && !snap && !repaintAll) {
             // Kept above the game: a window made topmost after this one (a scaler's picture) would cover it. Raised
             // only then: raising it every half second moved it in the z-order for nothing.
-            if (now - raisedAt >= 500) {
+            if (overlay && !inFrameShown && now - raisedAt >= 500) {
                 raisedAt = now;
                 if (coveredAbove(overlay))
                     SetWindowPos(overlay, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -1881,8 +1882,8 @@ DWORD WINAPI overlayThread(void*) {
         }
 
         if (g_snapAsked.exchange(false)) saveSnapshot(wic, dibBits, bw, bh, POINT{box.left, box.top});
-        if (!want) continue;  // painted for the snapshot only: the game can't be seen
-        if (frameInFrameNow()) {  // into the game's frame: the window stays hidden
+        if (!want && !inFrame) continue;  // painted for the snapshot only: the game can't be seen
+        if (inFrame) {  // into the game's frame: the window stays hidden
             framePicture(static_cast<uint32_t*>(dibBits), bw, bh, box, w, h);
             if (overlay && IsWindowVisible(overlay)) ShowWindow(overlay, SW_HIDE);
             shown = inFrameShown = true;  // for repainting: the picture is up
