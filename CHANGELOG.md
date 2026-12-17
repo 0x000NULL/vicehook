@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2026-12-17)
 
 - **Drawing in the game's frame.** With `[overlay] in_frame=1` in `ViceHook.ini` the overlay is drawn into the game's
   own picture, so a game capture records the menu. Plugins draw there with Direct3D 12 through `presentRegister`,
