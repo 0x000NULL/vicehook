@@ -39,6 +39,8 @@ jobs:
         run: python tools/shotcheck.py selftest
       - name: runsummary selftest
         run: python tools/runsummary.py selftest
+      - name: previews selftest
+        run: python tools/previews.py selftest
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.

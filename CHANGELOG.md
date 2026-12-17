@@ -37,6 +37,9 @@
   anim scenes they play, from the game's scenario files.
 - **ViceMenu: loadouts.** Weapons > Loadouts saves the weapons you have (up to 20 loadouts) and gives them back, with
   four presets.
+- **ViceMenu: pictures from your own game.** `tools/previews.py` draws a picture of every prop and of each vehicle
+  the game has none for, from your copy of the game's models (vicerpf and Blender), into `VicePreviews`. The menu
+  shows them beside the row.
 - **ViceMenu: every object.** Spawn > Props has every model under the game's props and vegetation: 26,566 (was about
   13,500), with prefabs, plants, rocks, the props in the two packs the story loads, and the flat cards the game draws for plants far away.
 - **ViceMenu: bodyguards.** Spawn > Bodyguards makes or recruits up to 7, with follow, stay, attack and dismiss.

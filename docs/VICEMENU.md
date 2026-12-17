@@ -289,7 +289,18 @@ without `0x`. A 400 × 225 image works well. WebP needs a compatible Windows ima
 WebP file isn't there. If an image is missing, the menu looks the way it did before. Garage shows the base model.
 Restart the game after changing the files.
 
-The optional files are available in a pack by afkarxyz,
+Since 0.14.0 you can also make these files yourself from your own copy of the game, with no download:
+
+1. Install [Blender](https://www.blender.org/) and vicerpf (0.3.4 or later), and build vicerpf's archive index
+   (`vicerpf index <game>`).
+2. Run `python tools/previews.py <game> <index.tsv> <mods>\VicePreviews --vicerpf <path to vicerpf.exe>`.
+
+It draws every prop of the lists, and every vehicle the game has no picture of, from the game's own models and
+textures: 400 × 225, a three-quarter view. It takes about a second a model, so all 26,566 props take most of a
+day. Add `--only 20` for a quick try, or `--kinds vehicles` for the 47 vehicles alone. Pictures already there are
+kept. Nothing from the game is put in ViceHook's downloads: the pictures are made on your machine.
+
+The optional files are also available in a pack by afkarxyz,
 [VicePreviews.zip](https://github.com/afkarxyz/vicehook/releases/tag/VicePreviews) (121 MB), with 13,948 of them
 (every vehicle, prop and weapon). Unzip it into the mods folder.
 

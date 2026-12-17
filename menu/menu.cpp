@@ -4831,6 +4831,53 @@ void selftestPlayer() {
             "hash and scope, but the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no hash is known");
 }
 
+// M19: a picture tools/previews.py drew from the game's files shows beside its row in the prop lists. The run puts a
+// VicePreviews folder from the tool beside ViceMenu.asi (rt.ps1 -Extra); a prop with a file and one with none are shown,
+// and the two overlay pictures must differ beside the menu.
+void selftestPreviews() {
+    char d[300];
+    int withPage = -1, withRow = -1, withoutPage = -1, withoutRow = -1, files = 0;
+    for (int pi = 0; pi < static_cast<int>(g_pages.size()); pi++)
+        for (int r = 0; r < static_cast<int>(g_pages[pi].items.size()); r++) {
+            const Item& it = g_pages[pi].items[r];
+            if (it.preview.kind != vm::Preview::Prop) continue;
+            const std::string stem = it.preview.stem() + ".png";
+            const DWORD a = GetFileAttributesW(besideMe(std::wstring(stem.begin(), stem.end()).c_str()).c_str());
+            const bool has = a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+            files += has;
+            if (has && withPage < 0) withPage = pi, withRow = r;
+            const bool native = std::any_of(std::begin(vm::native::props), std::end(vm::native::props),
+                                            [&](const vm::native::Binding& b) { return b.row == it.preview.key; });  // the game's own picture
+            if (!has && !native && withoutPage < 0 && withPage >= 0 && pi == withPage) withoutPage = pi, withoutRow = r;
+        }
+    auto show = [&](const char* name, int page, int row) {
+        const bool wasOpen = g_open;
+        const std::vector<int> stack = g_stack;
+        g_open = true;
+        g_stack = {0, page};
+        g_cursor[page] = row;
+        int tex = -2;
+        for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end && tex == -2; WAIT(0)) {
+            menuFrame(false);
+            tex = previewTexture(g_pages[page].items[row].preview);
+        }
+        for (ULONGLONG end = GetTickCount64() + 600; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+        shot(name, "overlay", [] { menuFrame(false); });
+        g_open = wasOpen;
+        g_stack = stack;
+        WAIT(0);
+        return tex;
+    };
+    if (withPage < 0 || withoutPage < 0) {
+        snprintf(d, sizeof(d), "%d prop pictures beside ViceMenu.asi; run tools/previews.py into VicePreviews", files);
+        return void(check("previews: a picture from tools/previews.py shows beside its row", false, d));
+    }
+    const int none = show("preview-none", withoutPage, withoutRow), with = show("preview-prop", withPage, withRow);
+    snprintf(d, sizeof(d), "%d prop pictures; %s: texture %d; %s (no file): texture %d", files,
+             g_pages[withPage].items[withRow].label.c_str(), with, g_pages[withoutPage].items[withoutRow].label.c_str(), none);
+    check("previews: a picture from tools/previews.py shows beside its row", with >= 0 && none < 0, d);
+}
+
 // "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
@@ -4857,6 +4904,7 @@ void selftestR5() {
     if (all || selftestOnly("objects")) selftestObjects();
     if (all || selftestOnly("squad")) selftestGuards();
     if (all || selftestOnly("vehicles")) selftestVehicles();
+    if (all || selftestOnly("previews")) selftestPreviews();
 }
 
 
@@ -5313,7 +5361,7 @@ void selftest() {
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
         selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
-        selftestOnly("squad") || selftestOnly("vehicles")) {
+        selftestOnly("squad") || selftestOnly("vehicles") || selftestOnly("previews")) {
         selftestR5();
         selftestDone("(part)");
         return;

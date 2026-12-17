@@ -69,6 +69,7 @@ What's in it:
 - Story: pass a mission that's on offer
 - Time, weather (all 167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
+- Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
 [docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional
 preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game for each version.
