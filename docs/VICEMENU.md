@@ -296,7 +296,14 @@ A region's name hash is the joaat of `region_` and its name, so 96 of them get t
 (Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
 they lie in ("Downtown, area 1"). The menu search finds them all. You go to a point inside the region and the menu
 finds the ground, as for the waypoint. Also: Nearest places (the 20 closest), Back to where I was (the last 20
-teleports), and Go to coordinates (type x y and an optional z, in whole metres).
+teleports), and Go to coordinates (type x y and an optional z, in whole metres). The 35 regions outside every county
+lie on the open sea around the map. A place's point is inside its region and, for land, outside every body of water.
+
+Interiors: the game's own, about 2,590 of them on 1.0.2.1, by kind (clothes shops, apartments, warehouses...). The menu
+walks them in the running game the first time you open the page: an interior's id is (index << 8) | 1, and
+GET_INTERIOR_LOCATION_AND_NAMEHASH gives its position and the name64 of its name (nm04_clt_3_gf). The names come from
+`tools/interiornames.py` (the interior definitions in the game's files and vicerpf's name list); one with no known
+name is shown by its key. You go in at the interior's position once the game has it loaded.
 
 ### Time, Weather, World, Misc
 
@@ -304,9 +311,10 @@ teleports), and Go to coordinates (type x y and an optional z, in whole metres).
   ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
   from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
 - Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.13.0 also every weather
-  type of the game's weather.xml (168), its 4,591 time-cycle presets by file, a lightning flash, snow, night
-  vision, thermal vision and waves. Night and thermal vision are two natives with no name in the native list,
-  found as the setters of what GET_USINGNIGHTVISION and GET_USINGSEETHROUGH read. No native sets snow: the weather
+  type of the game's weather.xml that it can set (167 of 168: HAIL is sent on to AM_Hail, which the game doesn't
+  have), its 4,591 time-cycle presets by file, a lightning flash, snow, thermal vision and waves. Thermal vision is a
+  native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads. Night vision's
+  setter starts an effect that isn't in this build's data, so it shows nothing and the menu leaves it out. No native sets snow: the weather
   code writes the snow level each frame, and with Snow on the menu writes it after, at the one place a byte pattern
   finds. On a build where the pattern isn't found, Snow says so and stays off.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the

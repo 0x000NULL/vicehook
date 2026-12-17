@@ -37,6 +37,7 @@
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
 #include "placelist.h"
+#include "interiornames.h"
 #include "weatherlist.h"
 #include "luahost.h"
 #include "modlist.h"
@@ -211,7 +212,7 @@ struct {
     bool noclip;
     int weather;
     bool holdWeather;
-    bool snow, nightVision, thermalVision;
+    bool snow, thermalVision;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
@@ -846,18 +847,17 @@ int64_t cashBalance() {
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
 }
 
-void setWeather(int i) {
-    MISC::SET_WEATHER_TYPE(joaat(kWeathers[i]), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE);
-}
+// Set at once and kept: the setter's path with both flags (tried in game 2026-12-16: with only the first flag, most
+// types did not take).
+void setWeatherName(const char* name) { MISC::SET_WEATHER_TYPE(joaat(name), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE); }
+void setWeather(int i) { setWeatherName(kWeathers[i]); }
 
 template <class F> F* hookProc(const char* name);  // below
 
-// M13: any of the game's weather types (menu/weatherlist.h), by name.
-void setWeatherName(const char* name) { MISC::SET_WEATHER_TYPE(joaat(name), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE); }
 
-// Night and thermal vision: natives with no name in the native list, found as the setters of what GET_USINGNIGHTVISION
-// and GET_USINGSEETHROUGH read (game+0x3C248E0 and +0x3C236B0 in 1.0.2.1, each called by one native's handler).
-void setNightVision(bool on) { vh::invoke<void>(0x2F40D851A5AE175Eull, on ? TRUE : FALSE); }
+// Thermal vision: a native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads
+// (game+0x3C236B0 in 1.0.2.1, called by one native's handler). Night vision's setter (0x2F40D851A5AE175E) starts an
+// effect stack, 0xBA6F5E18, that is not in the game's animpostfx_stacks: on 1.0.2.1 it shows nothing, so it is left out.
 void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TRUE : FALSE); }
 
 // Snow: no native sets it. The weather code writes the snow level (what GET_SNOW_LEVEL reads) each frame, at the one
@@ -1408,7 +1408,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -3758,11 +3758,12 @@ void selftestPeds() {
     }
 }
 
-// M12: the map's regions as places; 50 of them, spread over the list (water left out), each lands on the ground.
+// M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
+// outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
     char d[300];
     int land = 0, named = 0;
-    for (const MapPlace& p : kPlaces) land += p.kind != 6, named += p.named;
+    for (const MapPlace& p : kPlaces) land += p.kind != 6 && p.in, named += p.named;
     snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
     check("places: the list holds the map's regions", std::size(kPlaces) > 1000 && named > 90, d);
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
@@ -3770,7 +3771,7 @@ void selftestPlaces() {
     std::string missed;
     for (int i = 0, n = 0; i < static_cast<int>(std::size(kPlaces)) && tried < 50; i++) {
         const MapPlace& p = kPlaces[i];
-        if (p.kind == 6 || n++ % (land / 50) != 0) continue;
+        if (p.kind == 6 || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
         for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
@@ -3803,6 +3804,32 @@ void selftestPlaces() {
     snprintf(d, sizeof(d), "%zu rows, the first %s", g_pages[PLACES_NEAR_P].items.size(),
              g_pages[PLACES_NEAR_P].items.empty() ? "none" : g_pages[PLACES_NEAR_P].items[0].label.c_str());
     check("places: the nearest places", g_pages[PLACES_NEAR_P].items.size() == 20, d);
+    // Interiors: the game's own, walked in game; 20 of them, spread over the list, each one the player ends up inside
+    buildInteriors();
+    snprintf(d, sizeof(d), "%zu interiors, %d named", g_interiors.size(), [] {
+        int n = 0;
+        for (const FoundInterior& in : g_interiors) n += interiorName(in.key) != nullptr;
+        return n;
+    }());
+    check("places: the game's interiors are listed (rivals list 565)", g_interiors.size() >= 565, d);
+    int inside = 0, tried2 = 0;
+    std::string out;
+    for (size_t i = 0; i < g_interiors.size() && tried2 < 20; i += std::max<size_t>(1, g_interiors.size() / 20), tried2++) {
+        const FoundInterior& in = g_interiors[i];
+        goIntoInterior(in);
+        WAIT(500);
+        const int at = INTERIOR::GET_INTERIOR_FROM_ENTITY(me());
+        const int here = INTERIOR::GET_INTERIOR_AT_COORDS(ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+        if (at == in.id || here == in.id) inside++;
+        else {
+            const char* n = interiorName(in.key);
+            char s[96];
+            snprintf(s, sizeof(s), "%s%s (%d, here %d)", out.empty() ? "" : ", ", n ? n : "?", in.id, here);
+            out += s;
+        }
+    }
+    snprintf(d, sizeof(d), "%d of %d inside; not: %s", inside, tried2, out.empty() ? "none" : out.substr(0, 300).c_str());
+    check("places: into the game's interiors", tried2 == 20 && inside == 20, d);
     teleport(mover(), start);
 }
 
@@ -3812,10 +3839,12 @@ void selftestWeather() {
     char d[600];
     std::string bad;
     int ok = 0;
-    for (const char* w : kWeatherTypes) {
+    for (const WeatherType& wt : kWeatherTypes) {
+        const char* w = wt.name;
         setWeatherName(w);
         bool now = false;
-        for (int k = 0; k < 40 && !now; k++, WAIT(100)) now = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME() == joaat(w);
+        for (int k = 0; k < 40 && !now; k++, WAIT(100))
+            now = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME() == joaat(wt.becomes) || MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME() == joaat(wt.becomes);
         if (now) ok++;
         else bad += std::string(bad.empty() ? "" : ", ") + w;
         logLine((std::string("selftest: weather ") + w + (now ? " read back" : " not read back")).c_str());
@@ -3844,14 +3873,6 @@ void selftestWeather() {
     for (int k = 0; k < 30 && !thOff; k++, WAIT(100)) thOff = GRAPHICS::GET_USINGSEETHROUGH() == FALSE;
     snprintf(d, sizeof(d), "on %d, off again %d", th, thOff);
     check("weather: thermal vision", th && thOff, d);
-    setNightVision(true);
-    bool nv = false;
-    for (int k = 0; k < 30 && !nv; k++, WAIT(100)) nv = GRAPHICS::GET_USINGNIGHTVISION() != FALSE;
-    setNightVision(false);
-    bool nvOff = false;
-    for (int k = 0; k < 30 && !nvOff; k++, WAIT(100)) nvOff = GRAPHICS::GET_USINGNIGHTVISION() == FALSE;
-    snprintf(d, sizeof(d), "on %d, off again %d", nv, nvOff);
-    check("weather: night vision", nv && nvOff, d);
     const float before = MISC::GET_SNOW_LEVEL();
     float during = before;
     for (int k = 0; k < 20; k++, WAIT(0)) setSnow(1.f), during = std::max(during, MISC::GET_SNOW_LEVEL());

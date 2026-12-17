@@ -610,9 +610,11 @@ Water	المياه
 Clear the time-cycle preset	أزل إعداد دورة الوقت
 Every weather type	كل أنواع الطقس
 Lightning flash	وميض البرق
-Night vision	الرؤية الليلية
 Snow	الثلج
 Snow can't be set on this game build	لا يمكن تفعيل الثلج في إصدار اللعبة هذا
 Thermal vision	الرؤية الحرارية
 Time-cycle presets	إعدادات دورة الوقت
 Waves	الأمواج
+%d interiors	%d من الأماكن الداخلية
+Interiors	الأماكن الداخلية
+Interiors (the game's own)	الأماكن الداخلية (من اللعبة)

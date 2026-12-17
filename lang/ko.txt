@@ -610,9 +610,11 @@ Water	수역
 Clear the time-cycle preset	타임사이클 프리셋 해제
 Every weather type	모든 날씨 유형
 Lightning flash	번개
-Night vision	야간 투시
 Snow	눈
 Snow can't be set on this game build	이 게임 버전에서는 눈을 설정할 수 없습니다
 Thermal vision	열화상
 Time-cycle presets	타임사이클 프리셋
 Waves	파도
+%d interiors	실내 %d곳
+Interiors	실내
+Interiors (the game's own)	실내 (게임 자체)

@@ -610,9 +610,11 @@ Water	Вода
 Clear the time-cycle preset	Убрать пресет таймцикла
 Every weather type	Все типы погоды
 Lightning flash	Вспышка молнии
-Night vision	Ночное видение
 Snow	Снег
 Snow can't be set on this game build	В этой версии игры снег включить нельзя
 Thermal vision	Тепловизор
 Time-cycle presets	Пресеты таймцикла
 Waves	Волны
+%d interiors	Интерьеров: %d
+Interiors	Интерьеры
+Interiors (the game's own)	Интерьеры (из игры)

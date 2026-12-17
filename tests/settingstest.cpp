@@ -507,7 +507,7 @@ int main() {
         // M13: the game's weather types and time-cycle presets (tools/weatherlist.py)
         int presets = 0;
         for (const TimecycleGroup& g : kTimecycles) presets += g.count;
-        check(std::size(kWeatherTypes) == 168 && presets >= 4500, "weather: 168 weather types, 4,500 or more time-cycle presets");
+        check(std::size(kWeatherTypes) == 167 && presets >= 4500, "weather: 167 weather types (HAIL goes to a type the game lacks), 4,500 or more time-cycle presets");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

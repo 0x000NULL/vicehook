@@ -5,7 +5,8 @@
 // The game's weather types (weather.xml), one row each; and its time-cycle presets, by the file they are in.
 int weatherTypesPage() {
     Page p{tr("Every weather type"), {}};
-    for (const char* w : kWeatherTypes) {
+    for (const WeatherType& wt : kWeatherTypes) {
+        const char* w = wt.name;
         Item it = named(action(w, [w] { setWeatherName(w); notifyf("Weather: %s", w); }), "");
         it.label = w;
         p.items.push_back(std::move(it));
@@ -43,7 +44,6 @@ void buildWeatherPage() {
         link("Time-cycle presets", timecyclePage()),
         action("Lightning flash", [] { MISC::FORCE_LIGHTNING_FLASH(); }),
         toggle("Snow", &S.snow, [](bool on) { if (on && !snowLevel()) { S.snow = false; notify("Snow can't be set on this game build"); } }),
-        toggle("Night vision", &S.nightVision, [](bool on) { setNightVision(on); }),
         toggle("Thermal vision", &S.thermalVision, [](bool on) { setThermalVision(on); }),
         choice("Waves", &g_waves, floats(kWaves, "x%.1f"), [](int i) { MISC::WATER_OVERRIDE_SET_STRENGTH(kWaves[i]); }),
     }};

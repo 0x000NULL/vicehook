@@ -610,9 +610,11 @@ Water	Agua
 Clear the time-cycle preset	Quitar el preajuste de ciclo horario
 Every weather type	Todos los tipos de clima
 Lightning flash	Relámpago
-Night vision	Visión nocturna
 Snow	Nieve
 Snow can't be set on this game build	La nieve no se puede poner en esta versión del juego
 Thermal vision	Visión térmica
 Time-cycle presets	Preajustes de ciclo horario
 Waves	Olas
+%d interiors	%d interiores
+Interiors	Interiores
+Interiors (the game's own)	Interiores (los del juego)

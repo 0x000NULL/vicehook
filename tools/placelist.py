@@ -50,19 +50,30 @@ def inside(pt, poly):
     return c
 
 
-def point_in(poly):
+def spans_at(poly, y):
+    xs = sorted((x2 - x1) * (y - y1) / (y2 - y1) + x1
+                for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]) if (y1 > y) != (y2 > y))
+    return [(xs[i], xs[i + 1]) for i in range(0, len(xs) - 1, 2)]
+
+
+def point_in(poly, water=()):
+    """A point inside POLY and, for a land region, outside every body of water: the centre when it is, else the
+    middle of the widest span of lines across the region from its middle outwards."""
     cx = sum(p[0] for p in poly) / len(poly)
     cy = sum(p[1] for p in poly) / len(poly)
-    if inside((cx, cy), poly):
+    ok = lambda pt: inside(pt, poly) and not any(inside(pt, w) for w in water)
+    if ok((cx, cy)):
         return cx, cy
-    xs = []  # the widest span of a horizontal line through the centre
-    for (x1, y1), (x2, y2) in zip(poly, poly[1:] + poly[:1]):
-        if (y1 > cy) != (y2 > cy):
-            xs.append((x2 - x1) * (cy - y1) / (y2 - y1) + x1)
-    xs.sort()
-    spans = [(xs[i], xs[i + 1]) for i in range(0, len(xs) - 1, 2)]
-    a, b = max(spans, key=lambda s: s[1] - s[0]) if spans else (poly[0][0], poly[0][0])
-    return (a + b) / 2, cy
+    lo, hi = min(p[1] for p in poly), max(p[1] for p in poly)
+    for f in (0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.1, 0.9):
+        y = lo + (hi - lo) * f
+        for a, b in sorted(spans_at(poly, y), key=lambda s: s[0] - s[1]):
+            for g in (0.5, 0.25, 0.75):
+                pt = (a + (b - a) * g, y)
+                if ok(pt):
+                    return pt
+    s = spans_at(poly, cy)
+    return ((s[0][0] + s[0][1]) / 2, cy) if s else (poly[0][0], poly[0][1])
 
 
 def nicer(a, b):
@@ -100,8 +111,9 @@ def main(shapes, text):
             poly = [tuple(map(float, p.text.split(",")))[:2] for p in outline]
             regions.append((kind_i, int(it.findtext("_0xACEC22BE"), 16), poly))
     places = []
+    water = [poly for kind_i, _, poly in regions if kind_i == 6]
     for kind_i, h, poly in regions:
-        x, y = point_in(poly)
+        x, y = point_in(poly, water if kind_i != 6 else ())
         places.append({"kind": kind_i, "hash": h, "x": x, "y": y, "poly": poly, "name": labels.get(h)})
     # the region a place lies in: the smallest named region of a bigger kind (not water) holding its point
     for p in places:

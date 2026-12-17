@@ -610,9 +610,11 @@ Water	水域
 Clear the time-cycle preset	清除时间循环预设
 Every weather type	所有天气类型
 Lightning flash	闪电
-Night vision	夜视
 Snow	雪
 Snow can't be set on this game build	此游戏版本无法设置雪
 Thermal vision	热成像
 Time-cycle presets	时间循环预设
 Waves	海浪
+%d interiors	%d 个室内场所
+Interiors	室内场所
+Interiors (the game's own)	室内场所（游戏自带）
