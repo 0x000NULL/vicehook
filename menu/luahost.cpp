@@ -1245,6 +1245,69 @@ int vhPerf(lua_State* L) {  // this mod's Lua time per frame: the average and th
 }
 int vhGameBase(lua_State* L) { return lua_pushinteger(L, static_cast<lua_Integer>(gameOf(L).gameBase())), 1; }
 
+// ---- audio (A11) --------------------------------------------------------------------------------------------
+
+constexpr size_t kMaxSounds = 16;  // per mod, at once
+float vol01(lua_State* L, int i) { return static_cast<float>(std::clamp(luaL_checknumber(L, i), 0.0, 1.0)); }
+// vh.audio.play and play_at: OPTS (a table or nil) at index I. One id, or nil and why.
+int playSound(lua_State* L, int name, int opts, bool at, Vector3 pos, float range) {
+    Mod& m = modOf(L);
+    const std::wstring path = fileIn(L, name);
+    float vol = 1;
+    bool loop = false;
+    if (!lua_isnoneornil(L, opts)) {
+        luaL_checktype(L, opts, LUA_TTABLE);
+        if (lua_getfield(L, opts, "volume") != LUA_TNIL) vol = vol01(L, -1);
+        lua_pop(L, 1);
+        lua_getfield(L, opts, "loop");
+        loop = lua_toboolean(L, -1);
+        lua_pop(L, 1);
+    }
+    Game& g = m.host->game();
+    auto& mine = m.sounds;  // finished ones first make room
+    mine.erase(std::remove_if(mine.begin(), mine.end(), [&](const Mod::Sound& s) { return g.soundPlaying(s.id) != 1; }), mine.end());
+    if (mine.size() >= kMaxSounds) return luaL_error(L, "vh.audio: a mod plays at most %d sounds at once", static_cast<int>(kMaxSounds));
+    float start = vol;
+    if (at) {  // silent until the camera can be read: never a loud start far away
+        Vector3 c;
+        start = g.listener(&c) ? vol * audioGain(std::sqrt((c.x - pos.x) * (c.x - pos.x) + (c.y - pos.y) * (c.y - pos.y) +
+                                                           (c.z - pos.z) * (c.z - pos.z)), range)
+                               : 0.0f;
+    }
+    std::string why;
+    const int id = g.soundPlay(path, start, loop, &why);
+    if (!id) return lua_pushnil(L), lua_pushstring(L, why.c_str()), 2;
+    mine.push_back({id, vol, at, pos, range});
+    return lua_pushinteger(L, id), 1;
+}
+int audioPlay(lua_State* L) { return playSound(L, 1, 2, false, {}, 0); }
+int audioPlayAt(lua_State* L) {
+    const Vector3 pos = checkVector(L, 2);
+    const double range = luaL_optnumber(L, 3, 30);
+    luaL_argcheck(L, range > 0, 3, "the range is in metres, above 0");
+    return playSound(L, 1, 4, true, pos, static_cast<float>(range));
+}
+int audioStop(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).sounds;
+    auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Sound& s) { return s.id == id; });
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only its own sounds
+    mine.erase(it);
+    return lua_pushboolean(L, gameOf(L).soundStop(id)), 1;
+}
+int audioVolume(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const float v = vol01(L, 2);
+    Mod& m = modOf(L);
+    for (auto& s : m.sounds)
+        if (s.id == id) {
+            s.volume = v;
+            if (s.at) return lua_pushboolean(L, true), 1;  // the next frame sets it, with the distance
+            return lua_pushboolean(L, m.host->game().soundVolume(id, v)), 1;
+        }
+    return lua_pushboolean(L, false), 1;
+}
+
 // ---- require, vh.exports and vh.import ----------------------------------------------------------------------
 
 // A module name: letters, digits, _ and -, parts joined by dots ("util", "ui.list"), each part not empty. Nothing else:
@@ -1511,6 +1574,10 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg store[] = {{"get", storeGet}, {"set", storeSet}, {"delete", storeDelete}, {nullptr, nullptr}};
     luaL_newlib(L, store);
     lua_setfield(L, -2, "store");
+    static const luaL_Reg audio[] = {{"play", audioPlay}, {"play_at", audioPlayAt}, {"stop", audioStop},
+                                     {"volume", audioVolume}, {nullptr, nullptr}};
+    luaL_newlib(L, audio);
+    lua_setfield(L, -2, "audio");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -1714,8 +1781,25 @@ bool Host::run(Mod& m, int nargs) {
 void Host::dropGameThings(Mod& m) {
     for (int id : m.markers) game_.markerRemove(id);
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
+    for (auto& s : m.sounds) game_.soundStop(s.id);
     m.markers.clear();
     m.phoneApps.clear();
+    m.sounds.clear();
+}
+
+float audioGain(float d, float range) { return d >= range ? 0.0f : 1.0f - d / range; }  // straight down to silence at RANGE
+
+void Host::placeSounds() {
+    Vector3 c;
+    bool have = false, read = false;
+    for (auto& mp : mods_)
+        for (auto& s : mp->sounds) {
+            if (!s.at) continue;
+            if (!read) read = true, have = game_.listener(&c);
+            if (!have) return;
+            const float dx = c.x - s.pos.x, dy = c.y - s.pos.y, dz = c.z - s.pos.z;
+            game_.soundVolume(s.id, s.volume * audioGain(std::sqrt(dx * dx + dy * dy + dz * dz), s.range));
+        }
 }
 
 void Host::fail(Mod& m, const std::string& why) {
@@ -1817,6 +1901,7 @@ bool Host::reloadMod(size_t index) {
 }
 
 void Host::frame() {
+    placeSounds();
     if (const uint64_t now = game_.ticks(); now - watchedAt_ >= 500) {  // edited files: that mod alone reloads
         watchedAt_ = now;
         for (size_t i = 0; i < mods_.size(); i++)

@@ -41,6 +41,7 @@ vh.draw = {}
 vh.ui = {}
 vh.json = {}
 vh.store = {}
+vh.audio = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -210,5 +211,22 @@ function vh.json.decode(text) end
 function vh.store.get(key, default) end
 function vh.store.set(key, value) end
 function vh.store.delete(key) end
+---Plays a sound file from the mod's folder (WAV, MP3, AAC, FLAC, WMA). opts: {volume = 0..1, loop = bool}.
+---@param name string
+---@param opts? {volume?: number, loop?: boolean}
+---@return integer?, string?
+function vh.audio.play(name, opts) end
+---Plays it at a place in the world: quieter with distance from the camera, silent past range metres (30 by default).
+---@param name string
+---@param pos vh.Vector
+---@param range? number
+---@param opts? {volume?: number, loop?: boolean}
+---@return integer?, string?
+function vh.audio.play_at(name, pos, range, opts) end
+---@return boolean
+function vh.audio.stop(id) end
+---@param volume number 0 to 1
+---@return boolean
+function vh.audio.volume(id, volume) end
 
 -- Every native vh.native takes by name (from natives.h).

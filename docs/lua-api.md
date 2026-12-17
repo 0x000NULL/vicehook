@@ -413,6 +413,26 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
 
+## Sound
+
+Since 0.14.0. A mod plays sound files from its own folder.
+
+| Function | What it does |
+|---|---|
+| `vh.audio.play(name, opts) -> id or nil, why` | Plays the file `name`. `opts` is optional: `volume` 0 to 1 (1 by default), `loop` true to play it again and again. |
+| `vh.audio.play_at(name, pos, range, opts) -> id or nil, why` | Plays it at a place in the world. Heard from the game camera: full volume there, quieter further away, silent at `range` metres (30 by default) and beyond. |
+| `vh.audio.stop(id) -> bool` | Stops it. False when it isn't one of this mod's sounds. |
+| `vh.audio.volume(id, volume) -> bool` | Sets its volume, 0 to 1. For a `play_at` sound it is the volume at the spot itself. |
+
+- **Files:** WAV and MP3, and what else Windows can read (AAC, FLAC, WMA). The name follows the same rule as
+  `vh.read_file`. A file plays once it is decoded, which can take a moment for a long one. Up to about 12 minutes.
+- **Distance:** the volume falls in a straight line from the spot to `range`. At half the range it is half as loud.
+- **Up to 16 sounds** at once per mod. A sound that has finished doesn't count. One more is an error.
+- **When the mod stops:** its sounds stop when it reloads, is turned off or fails.
+- **nil and why:** a file that isn't there or isn't a sound, or a Windows without sound (an N edition needs the Media
+  Feature Pack).
+- The sound comes through Windows, not the game's own mixer, so the game's volume settings don't change it.
+
 ## Editing a mod while the game runs
 
 Since 0.12.0. ViceMenu looks at each mod's `.lua` files twice a second. When one changes, that mod alone loads again

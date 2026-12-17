@@ -36,6 +36,8 @@
 --   fake.flow = {running =, ticking =, busy =, active = {ids}}  (nil: unreadable);  fake.flow_answer(line) -> ok, text
 --   fake.saves_held (ms of the last vh.hold_saves), fake.autosave (true/false/nil), fake.weapons ({ped =, key =}),
 --   fake.memory[address] = "bytes", fake.game_base
+--   fake.sounds[id] = {file =, volume =, loop =, pos =, range =}   what vh.audio plays (a file in fake.files or the
+--                                       mod's folder);  fake.camera = {x =, y =, z =};  fake.heard(id): its volume now
 --   vh.ui                               the widgets, as in ViceMenu: drive them with fake.key, fake.mouse_state and
 --                                       fake.pad_state, and fake.answer for vh.ui.text_input
 --   fake.natives_by_id[0x...] = function(...)  your answer for vh.native by an id natives.lua doesn't name (it gets
@@ -593,6 +595,35 @@ local function api()
   end
   function vh.flow_active() return fake.flow and {table.unpack(fake.flow.active or {})} or nil end
   function vh.flow(line) return fake.flow_answer(line or "") end
+  -- vh.audio: recorded in fake.sounds; play_at is as loud as ViceHook makes it, from fake.camera (fake.heard)
+  local function playSound(name, opts, pos, range)
+    checkName(name)
+    if opts ~= nil and type(opts) ~= "table" then fail("vh.audio: the options are a table") end
+    opts = opts or {}
+    if fake.files[name] == nil and not readFile((fake.dir or ".") .. "/" .. name) then return nil, "not a sound file Windows can read" end
+    local n = 0
+    for _ in pairs(fake.sounds) do n = n + 1 end
+    if n >= 16 then fail("vh.audio: a mod plays at most 16 sounds at once") end
+    local v = math.max(0, math.min(1, tonumber(opts.volume) or 1))
+    fake.nextTimer = fake.nextTimer + 1
+    fake.sounds[fake.nextTimer] = {file = name, volume = v, loop = opts.loop and true or false, pos = pos and copy(pos), range = range}
+    return fake.nextTimer
+  end
+  vh.audio = {}
+  function vh.audio.play(name, opts) return playSound(name, opts) end
+  function vh.audio.play_at(name, pos, range, opts)
+    checkVector(pos, "sound position")
+    range = range or 30
+    if type(range) ~= "number" or range <= 0 then fail("the range is in metres, above 0") end
+    return playSound(name, opts, pos, range)
+  end
+  function vh.audio.stop(id) local s = fake.sounds[id] fake.sounds[id] = nil return s ~= nil end
+  function vh.audio.volume(id, v)
+    if type(v) ~= "number" then fail("vh.audio.volume: a number, 0 to 1") end
+    local s = fake.sounds[id]
+    if s then s.volume = math.max(0, math.min(1, v)) end
+    return s ~= nil
+  end
   function vh.hold_saves(ms)
     if math.type(ms) ~= "integer" or ms < 0 or ms > 600000 then fail("vh.hold_saves: 0 to 600000 ms") end
     fake.saves_held = ms
@@ -751,6 +782,16 @@ function fake.reset()
   fake.restart(true)
 end
 
+-- How loud sound ID is now: its volume, and for play_at, straight down to silence at its range from fake.camera
+function fake.heard(id)
+  local s = fake.sounds[id]
+  if not s then return nil end
+  if not s.pos then return s.volume end
+  local c = fake.camera
+  local d = math.sqrt((c.x - s.pos.x) ^ 2 + (c.y - s.pos.y) ^ 2 + (c.z - s.pos.z) ^ 2)
+  return d >= s.range and 0 or s.volume * (1 - d / s.range)
+end
+
 -- A new game session: the world and the mod start again; files, models and settings stay.
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
@@ -760,6 +801,7 @@ function fake.restart(noLoad)
   fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}
   fake.markers, fake.phone, fake.weapons, fake.memory, fake.game_base = {}, {}, {}, {}, 0x140000000
   fake.flow, fake.autosave, fake.saves_held = nil, false, nil
+  fake.sounds, fake.camera = {}, {x = 0, y = 0, z = 0}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
@@ -771,7 +813,7 @@ end
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
-  fake.timers, fake.waits, fake.eventSubs = {}, {}, {}
+  fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
   fake.load(assert(fake.dir, "no mod loaded"))
 end
 

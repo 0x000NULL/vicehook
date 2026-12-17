@@ -42,6 +42,7 @@
 #include "interiorlabels.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
+#include "audio.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -1474,6 +1475,11 @@ struct MenuGame : lh::Game {
         return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
     }
     uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
+    int soundPlay(const std::wstring& path, float v, bool loop, std::string* why) override { return audio::play(path, v, loop, why); }
+    bool soundStop(int id) override { return audio::stop(id); }
+    bool soundVolume(int id, float v) override { return audio::volume(id, v); }
+    int soundPlaying(int id) override { return audio::playing(id); }
+    bool listener(Vector3* out) override { return *out = CAM::GET_GAMEPLAY_CAM_COORD(), true; }
     int emit(const std::string& name, const std::string& json) override {
         static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
         return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
@@ -3664,6 +3670,22 @@ vh.on("lua2.features", function()
   r.mem = okm and bytes == "MZ"
   vh.emit("lua2.featured", r)
 end)
+local sounds = {}
+vh.on("lua2.audio", function()  -- A11: a quiet tone, and three more 5, 15 and 40 m from the camera (range 20)
+  local c = vh.native("CAM::GET_GAMEPLAY_CAM_COORD")
+  local o = {volume = 0.1, loop = true}
+  local a, why = vh.audio.play("tone.wav", o)
+  local near = vh.audio.play_at("tone.wav", {x = c.x + 5, y = c.y, z = c.z}, 20, o)
+  local far = vh.audio.play_at("tone.wav", {x = c.x + 15, y = c.y, z = c.z}, 20, o)
+  local out = vh.audio.play_at("tone.wav", {x = c.x + 40, y = c.y, z = c.z}, 20, o)
+  sounds = {a, near, far, out}
+  vh.emit("lua2.audioed", {a = a or 0, near = near or 0, far = far or 0, out = out or 0, why = why or ""})
+end)
+vh.on("lua2.audiostop", function()
+  local ok = #sounds == 4
+  for _, id in ipairs(sounds) do ok = vh.audio.stop(id) and ok end
+  vh.emit("lua2.audiostopped", {ok = ok})
+end)
 )LUA";
 
 // Writes the test mod's main.lua (VERSION, or a syntax error when VERSION is 0).
@@ -3692,6 +3714,16 @@ void selftestLua2Prepare() {
         std::vector<BYTE> px;
         for (int i = 0; i < 64; i++) px.insert(px.end(), {0x20, 0x80, 0xFF});
         fwrite(&fh, sizeof fh, 1, f), fwrite(&ih, sizeof ih, 1, f), fwrite(px.data(), 1, px.size(), f), fclose(f);
+    }
+    if (FILE* f = _wfopen((dir + L"\\tone.wav").c_str(), L"wb")) {  // A11: 1 s of 440 Hz, 22,050 Hz mono 16-bit
+        std::vector<int16_t> pcm(22050);
+        for (size_t i = 0; i < pcm.size(); i++) pcm[i] = static_cast<int16_t>(8000 * sin(6.283185307 * 440 * i / 22050.0));
+        const uint32_t data = static_cast<uint32_t>(pcm.size() * 2), riff = 36 + data, fmtLen = 16, rate = 22050, bps = 44100;
+        const uint16_t pcmTag = 1, ch = 1, align = 2, bits = 16;
+        fwrite("RIFF", 1, 4, f), fwrite(&riff, 4, 1, f), fwrite("WAVEfmt ", 1, 8, f), fwrite(&fmtLen, 4, 1, f);
+        fwrite(&pcmTag, 2, 1, f), fwrite(&ch, 2, 1, f), fwrite(&rate, 4, 1, f), fwrite(&bps, 4, 1, f);
+        fwrite(&align, 2, 1, f), fwrite(&bits, 2, 1, f), fwrite("data", 1, 4, f), fwrite(&data, 4, 1, f);
+        fwrite(pcm.data(), 2, pcm.size(), f), fclose(f);
     }
     l2WriteMain(1);
     if (FILE* f = _wfopen((slow + L"\\main.lua").c_str(), L"wb"))  // 8 ms of Lua every frame
@@ -3758,6 +3790,26 @@ void selftestLua2() {
     check("A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua",
           l2Num(feat, "marker") == 1 && l2Num(feat, "moved") == 1 && l2Num(feat, "removed") == 1 && l2Num(feat, "flow") == 1 &&
               l2Num(feat, "hold") == 1 && l2Num(feat, "autosave") == 1 && l2Num(feat, "weapon") == 1 && l2Num(feat, "mem") == 1, d);
+
+    // A11: sound from Lua. Played: the voice has played samples; play_at: the volume falls with distance (0.1 at the
+    // spot, range 20 m: 0.075 at 5 m, 0.025 at 15 m, 0 at 40 m). The camera may drift a little in 1 s: 0.01 of slack.
+    {
+        const std::string got = l2Ask("lua2.audio", "{}", "lua2.audioed");
+        gt::pump(1000);
+        const int ids[4] = {static_cast<int>(l2Num(got, "a")), static_cast<int>(l2Num(got, "near")),
+                            static_cast<int>(l2Num(got, "far")), static_cast<int>(l2Num(got, "out"))};
+        uint64_t played[4] = {};
+        float vol[4] = {-1, -1, -1, -1};
+        std::string err[4];
+        for (int i = 0; i < 4; i++) audio::state(ids[i], &played[i], &vol[i], &err[i]);
+        snprintf(d, sizeof(d), "%s; played %llu samples, error \"%s\"; volumes %.3f %.3f %.3f %.3f", got.c_str(),
+                 static_cast<unsigned long long>(played[0]), err[0].c_str(), vol[0], vol[1], vol[2], vol[3]);
+        check("A11: a mod plays a WAV from its folder (the sound device took samples)", ids[0] > 0 && played[0] > 0 && err[0].empty(), d);
+        check("A11: play_at gets quieter with distance (5, 15 and 40 m of a 20 m range)",
+              fabs(vol[1] - 0.075f) < 0.01f && fabs(vol[2] - 0.025f) < 0.01f && vol[3] == 0.0f && vol[1] > vol[2], d);
+        const std::string stopped = l2Ask("lua2.audiostop", "{}", "lua2.audiostopped");
+        check("A11: vh.audio.stop stops them", l2Num(stopped, "ok") == 1 && audio::playing(ids[0]) == -1, stopped.c_str());
+    }
 
     // A15: the slow mod is named
     gt::pump(2500);

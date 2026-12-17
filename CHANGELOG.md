@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Lua: sound.** `vh.audio.play` plays a WAV or MP3 from the mod's folder, and `vh.audio.play_at` plays it at a place
+  in the world, quieter with distance from the camera. `stop` and `volume` too ([docs/lua-api.md](docs/lua-api.md#sound)).
 - **Other launchers' packages:** `install.bat -Mod` takes Keystone's `mod.json` and VISE's `mods.json` packages for
   their plugins, and says why when it can't run one (a Luau mod, a Keystone script or framework).
 - **Loader under four more names:** the loader zip has `other-names\` with `version.dll`, `winmm.dll`, `dinput8.dll`

@@ -157,7 +157,7 @@ foreach(proxy version winmm dinput8 dxgi)
 endforeach()
 
 # The bundled cheat menu: ViceMenu.asi
-add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
+add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/audio.cpp menu/version.rc)
 target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
 # what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.

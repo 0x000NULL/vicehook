@@ -90,6 +90,7 @@ A mod can:
 - spawn things
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
+- play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
 
 It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
