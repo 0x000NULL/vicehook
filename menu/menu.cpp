@@ -1502,6 +1502,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 #include "pages/model.cpp"
 #include "pages/animations.cpp"
 #include "pages/loadouts.cpp"
+#include "pages/guards.cpp"
 
 #include "pages/places.cpp"
 
@@ -4099,6 +4100,51 @@ void selftestObjects() {
     }
 }
 
+// M18 bodyguards: one is made and is in the player's group, follows when the player moves 15 m off, and fights a ped
+// it is sent at (the game says it is in combat with it, or the ped was hurt). Recruiting the nearest NPC adds it to
+// the group. The squad and the peds made are gone afterwards.
+void selftestGuards() {
+    char d[300];
+    leaveVehicleForTest();
+    dismissGuards();
+    const Ped g = spawnGuard();
+    const bool member = g.valid() && PED::IS_PED_GROUP_MEMBER(g, playerGroup(), FALSE);
+    snprintf(d, sizeof(d), "made %d, in the player's group %d", g.valid(), member);
+    check("bodyguards: one is made and joins the player's group", member, d);
+    if (!g.valid()) return;
+    // follow: the player 15 m ahead, the guard comes after
+    const Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 15, 0));
+    teleport(me(), there);
+    const float d0 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+    float d1 = d0;
+    for (int k = 0; k < 120 && d1 > 6.f; k++, WAIT(100)) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+    snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 12 s", d0, d1);
+    check("bodyguards: the bodyguard follows", d0 > 10.f && d1 <= 6.f, d);
+    // fight: a ped 10 m ahead, the guard sent at it
+    Ped t{};
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 10, 0)), 0.f, &t);
+    bool fought = false;
+    int hp0 = t.valid() ? ENTITY::GET_ENTITY_HEALTH(t) : 0;
+    if (t.valid() && guardsAttack(t))
+        for (int k = 0; k < 100 && !fought; k++, WAIT(100))
+            fought = PED::IS_PED_IN_COMBAT(g, t) || ENTITY::GET_ENTITY_HEALTH(t) < hp0 || ENTITY::IS_ENTITY_DEAD(t);
+    snprintf(d, sizeof(d), "target made %d; in combat or hurt %d (health %d -> %d)", t.valid(), fought, hp0,
+             t.valid() ? ENTITY::GET_ENTITY_HEALTH(t) : 0);
+    check("bodyguards: the bodyguard fights the ped it is sent at", fought, d);
+    if (t.valid()) deletePed(t);
+    // recruit: a ped 3 m ahead is the nearest NPC
+    Ped r = amb ? stSpawnPed(amb->key, 3.f) : Ped{};
+    WAIT(500);
+    const bool joined = r.valid() && addGuard(nearestPed()) && PED::IS_PED_GROUP_MEMBER(g_guards.back(), playerGroup(), FALSE);
+    snprintf(d, sizeof(d), "%zu in the squad", g_guards.size());
+    check("bodyguards: the nearest NPC is recruited", joined && g_guards.size() == 2, d);
+    dismissGuards();
+    if (r.valid() && ENTITY::DOES_ENTITY_EXIST(r)) deletePed(r);
+    snprintf(d, sizeof(d), "squad %zu, guard exists %d", g_guards.size(), ENTITY::DOES_ENTITY_EXIST(g));
+    check("bodyguards: dismissed, none left", g_guards.empty() && !ENTITY::DOES_ENTITY_EXIST(g), d);
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4371,6 +4417,7 @@ void selftestR5() {
     if (all || selftestOnly("anims")) selftestAnimations();
     if (all || selftestOnly("weapons")) selftestWeapons();
     if (all || selftestOnly("objects")) selftestObjects();
+    if (all || selftestOnly("guards")) selftestGuards();
 }
 
 
@@ -4660,7 +4707,8 @@ void selftest() {
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
-        selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects")) {
+        selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
+        selftestOnly("guards")) {
         selftestR5();
         selftestDone("(part)");
         return;

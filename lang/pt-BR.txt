@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s salvo (%d armas)
 Sniper	Atirador
 Street	Rua
 You have no weapons to save	Você não tem armas para salvar
+%d in the squad	%d no esquadrão
+Aim at someone first	Mire em alguém primeiro
+Attack what I aim at	Atacar o que eu miro
+Attacking	Atacando
+Bodyguards	Guarda-costas
+Dismiss the squad	Dispensar o esquadrão
+Follow me	Sigam-me
+Following you	Seguindo você
+No bodyguard model in this build's list	Nenhum modelo de guarda-costas na lista desta versão
+No one to take on	Ninguém para recrutar
+Recruit the nearest NPC	Recrutar o NPC mais próximo
+Spawn a bodyguard	Gerar um guarda-costas
+Squad dismissed	Esquadrão dispensado
+Stay here	Fiquem aqui
+Staying here	Ficando aqui
+The game refused the bodyguard	O jogo recusou o guarda-costas
+The squad is full (%d)	O esquadrão está cheio (%d)

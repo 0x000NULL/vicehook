@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%sを保存しました（武器%d個）
 Sniper	スナイパー
 Street	ストリート
 You have no weapons to save	保存する武器がありません
+%d in the squad	部隊に%d人
+Aim at someone first	先に誰かを狙ってください
+Attack what I aim at	狙っている相手を攻撃
+Attacking	攻撃中
+Bodyguards	ボディーガード
+Dismiss the squad	部隊を解散
+Follow me	ついて来い
+Following you	ついて来ています
+No bodyguard model in this build's list	このバージョンのリストにボディーガードのモデルがありません
+No one to take on	加えられる人がいません
+Recruit the nearest NPC	一番近いNPCを仲間にする
+Spawn a bodyguard	ボディーガードを出す
+Squad dismissed	部隊を解散しました
+Stay here	ここで待て
+Staying here	ここで待機中
+The game refused the bodyguard	ゲームがボディーガードを拒否しました
+The squad is full (%d)	部隊は満員です（%d）

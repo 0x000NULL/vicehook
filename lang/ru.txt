@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s сохранён (%d оружия)
 Sniper	Снайпер
 Street	Улица
 You have no weapons to save	У вас нет оружия для сохранения
+%d in the squad	%d в отряде
+Aim at someone first	Сначала прицельтесь в кого-нибудь
+Attack what I aim at	Атаковать цель прицела
+Attacking	Атакуют
+Bodyguards	Телохранители
+Dismiss the squad	Распустить отряд
+Follow me	За мной
+Following you	Следуют за вами
+No bodyguard model in this build's list	В списке этой версии нет модели телохранителя
+No one to take on	Некого взять
+Recruit the nearest NPC	Нанять ближайшего NPC
+Spawn a bodyguard	Создать телохранителя
+Squad dismissed	Отряд распущен
+Stay here	Оставаться здесь
+Staying here	Остаются здесь
+The game refused the bodyguard	Игра отказала в телохранителе
+The squad is full (%d)	Отряд полон (%d)

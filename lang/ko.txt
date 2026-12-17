@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s 저장됨(무기 %d개)
 Sniper	저격
 Street	거리
 You have no weapons to save	저장할 무기가 없습니다
+%d in the squad	분대원 %d명
+Aim at someone first	먼저 누군가를 조준하세요
+Attack what I aim at	조준한 대상 공격
+Attacking	공격 중
+Bodyguards	경호원
+Dismiss the squad	분대 해산
+Follow me	따라와
+Following you	따라오는 중
+No bodyguard model in this build's list	이 버전 목록에 경호원 모델이 없습니다
+No one to take on	영입할 사람이 없습니다
+Recruit the nearest NPC	가장 가까운 NPC 영입
+Spawn a bodyguard	경호원 소환
+Squad dismissed	분대 해산됨
+Stay here	여기 있어
+Staying here	여기서 대기 중
+The game refused the bodyguard	게임이 경호원을 거부했습니다
+The squad is full (%d)	분대가 가득 찼습니다(%d)

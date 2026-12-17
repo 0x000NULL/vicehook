@@ -64,7 +64,7 @@ What's in it:
   1,399 animations (the game's scenarios)
 - Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts
-- Spawn: 325 vehicles, 25,394 objects and 2,715 peds (260 animals), with search, favourites and a prop editor
+- Spawn: 325 vehicles, 25,394 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
 - A garage, saved positions, 149 landmarks, the map's 1,144 regions and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
 - Time, weather (all 167 types, 4,591 time-cycle presets, snow, thermal and night vision) and world settings

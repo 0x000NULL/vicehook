@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s kaydedildi (%d silah)
 Sniper	Keskin nişancı
 Street	Sokak
 You have no weapons to save	Kaydedecek silahın yok
+%d in the squad	Ekipte %d kişi
+Aim at someone first	Önce birine nişan al
+Attack what I aim at	Nişan aldığıma saldır
+Attacking	Saldırıyorlar
+Bodyguards	Korumalar
+Dismiss the squad	Ekibi dağıt
+Follow me	Beni takip edin
+Following you	Seni takip ediyorlar
+No bodyguard model in this build's list	Bu sürümün listesinde koruma modeli yok
+No one to take on	Alınacak kimse yok
+Recruit the nearest NPC	En yakın NPC'yi işe al
+Spawn a bodyguard	Koruma çağır
+Squad dismissed	Ekip dağıtıldı
+Stay here	Burada kalın
+Staying here	Burada kalıyorlar
+The game refused the bodyguard	Oyun korumayı reddetti
+The squad is full (%d)	Ekip dolu (%d)

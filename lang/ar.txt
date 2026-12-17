@@ -673,3 +673,20 @@ Saved %s (%d weapons)	تم حفظ %s (%d أسلحة)
 Sniper	قناص
 Street	الشارع
 You have no weapons to save	ليس لديك أسلحة لحفظها
+%d in the squad	%d في الفرقة
+Aim at someone first	صوّب على شخص أولاً
+Attack what I aim at	هاجم ما أصوّب عليه
+Attacking	يهاجمون
+Bodyguards	الحراس الشخصيون
+Dismiss the squad	تسريح الفرقة
+Follow me	اتبعوني
+Following you	يتبعونك
+No bodyguard model in this build's list	لا يوجد نموذج حارس في قائمة هذا الإصدار
+No one to take on	لا يوجد أحد لضمه
+Recruit the nearest NPC	تجنيد أقرب شخصية
+Spawn a bodyguard	استدعاء حارس شخصي
+Squad dismissed	تم تسريح الفرقة
+Stay here	ابقوا هنا
+Staying here	يبقون هنا
+The game refused the bodyguard	رفضت اللعبة الحارس
+The squad is full (%d)	الفرقة ممتلئة (%d)

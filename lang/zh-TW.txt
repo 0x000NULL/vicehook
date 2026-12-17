@@ -673,3 +673,20 @@ Saved %s (%d weapons)	已儲存 %s（%d 件武器）
 Sniper	狙擊
 Street	街頭
 You have no weapons to save	你沒有可儲存的武器
+%d in the squad	小隊裡有 %d 人
+Aim at someone first	先瞄準一個人
+Attack what I aim at	攻擊我瞄準的目標
+Attacking	正在攻擊
+Bodyguards	保鑣
+Dismiss the squad	解散小隊
+Follow me	跟著我
+Following you	正在跟隨你
+No bodyguard model in this build's list	此版本的列表中沒有保鑣模型
+No one to take on	沒有可招募的人
+Recruit the nearest NPC	招募最近的 NPC
+Spawn a bodyguard	生成保鑣
+Squad dismissed	小隊已解散
+Stay here	待在這裡
+Staying here	待在原地
+The game refused the bodyguard	遊戲拒絕了保鑣
+The squad is full (%d)	小隊已滿（%d）

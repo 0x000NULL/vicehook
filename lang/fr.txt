@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s enregistré (%d armes)
 Sniper	Sniper
 Street	Rue
 You have no weapons to save	Vous n'avez aucune arme à enregistrer
+%d in the squad	%d dans l'escouade
+Aim at someone first	Visez d'abord quelqu'un
+Attack what I aim at	Attaquer ce que je vise
+Attacking	Attaque
+Bodyguards	Gardes du corps
+Dismiss the squad	Renvoyer l'escouade
+Follow me	Suivez-moi
+Following you	Ils vous suivent
+No bodyguard model in this build's list	Aucun modèle de garde du corps dans la liste de cette version
+No one to take on	Personne à recruter
+Recruit the nearest NPC	Recruter le PNJ le plus proche
+Spawn a bodyguard	Faire apparaître un garde du corps
+Squad dismissed	Escouade renvoyée
+Stay here	Restez ici
+Staying here	Ils restent ici
+The game refused the bodyguard	Le jeu a refusé le garde du corps
+The squad is full (%d)	L'escouade est pleine (%d)

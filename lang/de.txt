@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s gespeichert (%d Waffen)
 Sniper	Scharfschütze
 Street	Straße
 You have no weapons to save	Du hast keine Waffen zum Speichern
+%d in the squad	%d im Trupp
+Aim at someone first	Ziele zuerst auf jemanden
+Attack what I aim at	Angreifen, worauf ich ziele
+Attacking	Greift an
+Bodyguards	Leibwächter
+Dismiss the squad	Trupp entlassen
+Follow me	Folgt mir
+Following you	Folgen dir
+No bodyguard model in this build's list	Kein Leibwächter-Modell in der Liste dieser Version
+No one to take on	Niemand zum Aufnehmen
+Recruit the nearest NPC	Nächsten NPC anwerben
+Spawn a bodyguard	Leibwächter erzeugen
+Squad dismissed	Trupp entlassen
+Stay here	Bleibt hier
+Staying here	Bleiben hier
+The game refused the bodyguard	Das Spiel hat den Leibwächter abgelehnt
+The squad is full (%d)	Der Trupp ist voll (%d)

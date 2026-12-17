@@ -673,3 +673,20 @@ Saved %s (%d weapons)	%s guardado (%d armas)
 Sniper	Francotirador
 Street	Callejero
 You have no weapons to save	No tienes armas que guardar
+%d in the squad	%d en el escuadrón
+Aim at someone first	Apunta a alguien primero
+Attack what I aim at	Atacar a lo que apunto
+Attacking	Atacando
+Bodyguards	Guardaespaldas
+Dismiss the squad	Despedir al escuadrón
+Follow me	Seguidme
+Following you	Te siguen
+No bodyguard model in this build's list	No hay modelo de guardaespaldas en la lista de esta versión
+No one to take on	No hay nadie a quien reclutar
+Recruit the nearest NPC	Reclutar al PNJ más cercano
+Spawn a bodyguard	Generar un guardaespaldas
+Squad dismissed	Escuadrón despedido
+Stay here	Quedaos aquí
+Staying here	Se quedan aquí
+The game refused the bodyguard	El juego rechazó al guardaespaldas
+The squad is full (%d)	El escuadrón está lleno (%d)

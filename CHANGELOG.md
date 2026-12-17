@@ -30,6 +30,7 @@
   four presets.
 - **ViceMenu: every object.** Spawn > Props has every model under the game's props and vegetation: 25,394 (was about
   13,500), with prefabs, plants and rocks.
+- **ViceMenu: bodyguards.** Spawn > Bodyguards makes or recruits up to 7, with follow, stay, attack and dismiss.
 - **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
   back, and checks that could not fail are now INFO lines.
 

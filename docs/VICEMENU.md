@@ -240,6 +240,10 @@ It has every base vehicle (325, by class), objects (25,394 since 0.14.0, every m
 categories: ambient, service, gangs, story and mission characters, the two leads and 260 animals). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 
+Bodyguards (since 0.14.0, on the Spawn page): spawn one (a private security guard with a Kalinga .50) or recruit
+the nearest NPC, up to 7. They join your group, so they follow you and fight whoever fights you. Orders: follow me,
+stay here, attack what I aim at, and dismiss the squad (which deletes them).
+
 Search goes across all of them, and across every option on every page too. Type part of a name (letters, digits,
 `-` for `_`). Words separated by a space all have to match, and an option's page title counts: `vehicle invisible`
 finds Invisible vehicle on the Vehicle page, not Invisible on the Player page. Options come first, with their page in brackets, and they work right there: a toggle

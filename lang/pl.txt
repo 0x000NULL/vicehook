@@ -673,3 +673,20 @@ Saved %s (%d weapons)	Zapisano %s (%d broni)
 Sniper	Snajper
 Street	Ulica
 You have no weapons to save	Nie masz broni do zapisania
+%d in the squad	%d w oddziale
+Aim at someone first	Najpierw wyceluj w kogoś
+Attack what I aim at	Atakuj to, w co celuję
+Attacking	Atakują
+Bodyguards	Ochroniarze
+Dismiss the squad	Rozwiąż oddział
+Follow me	Za mną
+Following you	Idą za tobą
+No bodyguard model in this build's list	Brak modelu ochroniarza na liście tej wersji
+No one to take on	Nie ma kogo przyjąć
+Recruit the nearest NPC	Zwerbuj najbliższego NPC
+Spawn a bodyguard	Przywołaj ochroniarza
+Squad dismissed	Oddział rozwiązany
+Stay here	Zostańcie tutaj
+Staying here	Zostają tutaj
+The game refused the bodyguard	Gra odrzuciła ochroniarza
+The squad is full (%d)	Oddział jest pełny (%d)
