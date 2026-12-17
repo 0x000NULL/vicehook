@@ -2524,8 +2524,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
 // "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
 // "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
-// weather, animations, player, weapons, vehicles, spawner, pictures); "hold" no checks, only in the world, for the
-// console and the control pipe.
+// weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
+// control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
+// control pipe.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -2552,13 +2553,18 @@ void check(const char* what, bool ok, const char* detail) { checkAccepted(what, 
 // T1: asks the run script for a picture of the step on screen, "selftest: picture NAME KIND" (KIND overlay: ViceHook's
 // overlay through overlayshot; window: the game's own frame by PrintWindow), and waits for shots\NAME.done beside
 // ViceMenu.asi, which the script writes once the PNG is saved (tools/shotcheck.py compares it). Without the script
-// (no shots\.on) it only logs the line. False when no picture came within 15 s.
-bool shot(const char* name, const char* kind = "window") {
+// (no shots\.on) it only logs the line. False when no picture came within 15 s. MENU: the menu runs its own frames
+// meanwhile (it is in the picture), else the self-test just waits.
+void menuFrame(bool restored);
+bool shot(const char* name, const char* kind = "window", bool menu = false) {
     logLine((std::string("selftest: picture ") + name + " " + kind).c_str());
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
     const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
-    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end; WAIT(100))
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end;) {
         if (DeleteFileW(done.c_str())) return true;
+        if (menu) menuFrame(false);
+        else WAIT(100);
+    }
     logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
     return false;
 }
@@ -4156,6 +4162,75 @@ void selftestLock() {
     check("lock: natives answer after it", ENTITY::DOES_ENTITY_EXIST(me()) && (at.x || at.y), d);
 }
 
+// T1: one key press as a player makes it. The run script sees "selftest: press NAME KEYS", sends "key KEYS" through the
+// control pipe (ViceHook hands it to plugins as typed keys) and writes shots\NAME.done; the menu runs its own frames
+// meanwhile, and half a second more after. False without the run script (no shots\.on) or no answer within 10 s.
+int g_pressN;
+bool press(const char* keys) {
+    char name[32];
+    snprintf(name, sizeof(name), "press-%d", ++g_pressN);
+    logLine((std::string("selftest: press ") + name + " " + keys).c_str());
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return false;
+    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    ULONGLONG end = GetTickCount64() + 10000, after = 0;
+    for (;;) {
+        menuFrame(false);
+        const ULONGLONG now = GetTickCount64();
+        if (!after && DeleteFileW(done.c_str())) after = now + 500;
+        if (after && now >= after) return true;
+        if (!after && now >= end) {
+            logLine((std::string("selftest: press ") + name + ": no answer within 10 s").c_str());
+            return false;
+        }
+    }
+}
+// What the menu shows now, read back from its own state: "closed" or "PAGE TITLE / ROW".
+std::string shownNow() {
+    if (!g_open) return "closed";
+    const Page& p = g_pages[g_stack.back()];
+    const int c = g_cursor[g_stack.back()];
+    return p.title + " / " + (c >= 0 && c < static_cast<int>(p.items.size()) ? p.items[c].label : "(no row)");
+}
+
+// T1: ViceMenu driven by keys along one path per page of the main page: F4 opens it, Down to each row, Enter shows its
+// page, a picture of it, Backspace back to the row; F4 closes it. The page and row are read back after each press.
+void selftestKeys() {
+    char d[700];
+    g_asked = true;  // the update question would come first at the first open
+    g_stack = {0};
+    g_cursor[0] = 0;
+    g_open = false;
+    bool ok = press("F4");
+    snprintf(d, sizeof(d), "the key went through %d; now %s", ok, shownNow().c_str());
+    check("keys: F4 opens ViceMenu on the main page, first row", ok && g_open && g_stack.size() == 1 && g_cursor[0] == 0, d);
+    ok = shot("keys-main", "overlay", true);
+    check("keys: a picture of the main page", ok, "keys-main");
+    const int rows = static_cast<int>(g_pages[0].items.size());
+    for (int i = 0; i < rows && g_open; i++) {
+        if (i > 0) ok = press("DOWN");
+        const Item it = g_pages[0].items[i];
+        const bool on = ok && g_open && g_stack.size() == 1 && g_cursor[0] == i;
+        if (it.page < 0) {  // an action or a value on the main page: only the row is checked, nothing is run
+            snprintf(d, sizeof(d), "now %s", shownNow().c_str());
+            check(("keys: Down reaches row " + std::to_string(i) + " (" + it.label + ")").c_str(), on, d);
+            continue;
+        }
+        const bool entered = press("ENTER") && g_open && g_stack.back() == it.page;
+        const std::string there = shownNow();
+        char name[40];
+        snprintf(name, sizeof(name), "keys-page-%02d", i);
+        const bool pic = shot(name, "overlay", true);
+        const bool back = press("BACK") && g_open && g_stack.size() == 1 && g_cursor[0] == i;
+        snprintf(d, sizeof(d), "Down to the row %d; Enter showed %s %d; picture %s %d; Backspace back on the row %d (now %s)",
+                 on, there.c_str(), entered, name, pic, back, shownNow().c_str());
+        check(("keys: row " + std::to_string(i) + " (" + it.label + ") opens its page and Backspace comes back").c_str(),
+              on && entered && pic && back, d);
+    }
+    ok = press("F4");
+    snprintf(d, sizeof(d), "the key went through %d; now %s", ok, shownNow().c_str());
+    check("keys: F4 closes it", ok && !g_open, d);
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -4241,6 +4316,11 @@ void selftest() {
     }
     if (selftestOnly("drill")) {
         selftestDrill();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("keys")) {
+        selftestKeys();
         selftestDone("(part)");
         return;
     }
@@ -4936,7 +5016,32 @@ void selftest() {
     refreshPages();
     g_stack = {0};
     g_open = false;
+    selftestKeys();  // last: it leaves the menu as a player would, closed by F4
     selftestDone();
+}
+
+// One frame of the menu: keys, the page, drawing. The self-test's keys part runs it too, between its presses.
+void menuFrame(bool restored) {
+    readHookKeys();
+    handleInput();
+    g_lua.frame();
+    tickHeld();
+    tickUpdate();
+    tickModJobs();
+    if (g_open) {
+        draw();
+        blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
+        for (int vk = 1; vk < 256; vk++)  // the menu's own keys (numpad, arrows, Enter, Backspace ...); not the rest
+            if (route(g_bind, vk, true).keepFromGame) blockGameKey(vk);
+    }
+    for (int vk : g_menuDown) blockGameKey(vk);  // until let go, also after the menu closed
+    drawHud();
+    saveSettings(false);
+    if (restored) watchSettings();
+    guardSaves();
+    modelAfterSave();
+    tickMenuEvents();
+    WAIT(0);
 }
 
 void scriptMain() {
@@ -4970,26 +5075,7 @@ void scriptMain() {
             g_luaReload = false;
             reloadLua();
         }
-        readHookKeys();
-        handleInput();
-        g_lua.frame();
-        tickHeld();
-        tickUpdate();
-        tickModJobs();
-        if (g_open) {
-            draw();
-            blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
-            for (int vk = 1; vk < 256; vk++)  // the menu's own keys (numpad, arrows, Enter, Backspace ...); not the rest
-                if (route(g_bind, vk, true).keepFromGame) blockGameKey(vk);
-        }
-        for (int vk : g_menuDown) blockGameKey(vk);  // until let go, also after the menu closed
-        drawHud();
-        saveSettings(false);
-        if (restored) watchSettings();
-        guardSaves();
-        modelAfterSave();
-        tickMenuEvents();
-        WAIT(0);
+        menuFrame(restored);
     }
 }
 

@@ -18,7 +18,8 @@ box is x, y, width, height in 0..1 of the picture. drawn: in an overlay picture,
 are not transparent; in a window picture, the region is not one flat colour. empty: an overlay region with no more
 than max (0.005) of its pixels drawn. colour: at least min (0.2) of the pixels within tol (30) of the colour on each
 channel. differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM.
-A picture with no spec fails: every step that shows something is compared. Prints one line per region,
+A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
+that shows something is compared. Prints one line per region,
 "shot PASS name: region (numbers)" or "shot FAIL ...", and exits with the number of failures.
 """
 import json
@@ -124,6 +125,9 @@ def run(shots, specs):
             continue
         name = f[:-4]
         path = os.path.join(specs, name + ".json")
+        base, _, num = name.rpartition("-")
+        if not os.path.exists(path) and base and num.isdigit():
+            path = os.path.join(specs, base + ".json")
         if not os.path.exists(path):
             print(f"shot FAIL {name}: no spec in {specs} (every picture is compared)")
             fails += 1
@@ -148,6 +152,8 @@ def selftest():
                   lambda x, y: (255, 128, 32, 255) if 10 <= x < 40 and 20 <= y < 30 else (0, 0, 0, 0))
         write_png(os.path.join(shots, "blank.png"), 100, 50, lambda x, y: (0, 0, 0, 0))
         write_png(os.path.join(shots, "nospec.png"), 10, 10, lambda x, y: (0, 0, 0, 0))
+        write_png(os.path.join(shots, "hud-07.png"), 100, 50,  # numbered: uses hud.json
+                  lambda x, y: (255, 128, 32, 255) if 10 <= x < 40 and 20 <= y < 30 else (0, 0, 0, 0))
         box = [0.1, 0.4, 0.3, 0.2]
         good = {"kind": "overlay", "regions": [
             {"name": "box", "box": box, "expect": "drawn"},
@@ -165,13 +171,14 @@ def selftest():
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
             fails = run(shots, specs)
-        ok3 = fails == 2 and "no spec" in out.getvalue()  # blank's box not drawn, nospec has no spec
+        # blank's box not drawn, nospec has no spec; hud-07 passes on hud.json
+        ok3 = fails == 2 and "no spec" in out.getvalue() and "shot PASS hud-07: orange" in out.getvalue()
         w, h, rows = read_png(os.path.join(shots, "hud.png"))
         ok4 = (w, h) == (100, 50) and rows[25][20] == (255, 128, 32, 255) and rows[0][0][3] == 0
     for ok, what in ((ok4, "a PNG written and read back pixel for pixel"),
                      (ok1, "a picture that shows what its spec says passes every region"),
                      (ok2, "an empty overlay fails a region that should be drawn"),
-                     (ok3, "a run counts the failures, and a picture with no spec fails")):
+                     (ok3, "a run counts the failures, a picture with no spec fails, a numbered one uses its base spec")):
         print(("pass " if ok else "FAIL ") + what)
     return 0 if ok1 and ok2 and ok3 and ok4 else 1
 
