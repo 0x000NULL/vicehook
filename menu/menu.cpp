@@ -3215,8 +3215,10 @@ std::atomic<int> g_l2Hooked;
 uint64_t (*g_l2Original)(uint64_t, uint64_t, uint64_t, uint64_t);
 uint64_t l2Detour(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { g_l2Hooked++; return g_l2Original(a, b, c, d); }
 
-void selftestLua2() {
-    char d[400];
+int g_l2Sub;
+// Before the world settles: VIctory autosaves about 4 s after the player is there, and the test mod and ViceMenu's
+// subscription see that save's two events.
+void selftestLua2Prepare() {
     const std::wstring dir = besideMe(L"scripts\\vh-lua2"), slow = besideMe(L"scripts\\vh-lua2slow");
     toRecycleBin(dir, false), toRecycleBin(slow, false);
     CreateDirectoryW(besideMe(L"scripts").c_str(), nullptr);
@@ -3232,9 +3234,15 @@ void selftestLua2() {
     l2WriteMain(1);
     if (FILE* f = _wfopen((slow + L"\\main.lua").c_str(), L"wb"))  // 8 ms of Lua every frame
         fputs("vh.on_frame(function() local t = os.clock() while os.clock() - t < 0.008 do end end)\n", f), fclose(f);
-    const int sub = eventSubscribe(g_module, "*", l2Handler, nullptr);
+    g_l2Sub = eventSubscribe(g_module, "*", l2Handler, nullptr);
     g_lua.loadAll(besideMe(L"scripts"));
     buildMods();
+}
+
+void selftestLua2() {
+    char d[400];
+    const std::wstring dir = besideMe(L"scripts\\vh-lua2"), slow = besideMe(L"scripts\\vh-lua2slow");
+    const int sub = g_l2Sub;
     const lh::Mod* mod = g_lua.find("vh-lua2");
     check("lua2: the test mod loads", mod && mod->on && sub > 0, mod ? mod->error.c_str() : "not found");
     gt::pump(1500);
@@ -3493,6 +3501,7 @@ void selftest() {
     }
     logLine("selftest: player ped found, checking in 15 s");
     gt::start();
+    if (selftestOnly("lua2")) selftestLua2Prepare();  // after gt::start's reload of the Lua mods
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
