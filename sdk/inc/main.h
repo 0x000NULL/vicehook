@@ -244,8 +244,9 @@ VH_API void timecycleClear();
 #define VH_MONEY_CHECKING 2
 #define VH_MONEY_SAVINGS 3
 VH_API int64_t moneyGet(int which);
-// Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own. Only
-// VH_MONEY_WALLET so far. FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
+// Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
+// negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Only VH_MONEY_WALLET so far.
+// FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
 VH_API BOOL moneyAdd(int which, int64_t amount);
 
 // ---- Vehicle parts --------------------------------------------------------

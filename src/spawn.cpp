@@ -370,10 +370,10 @@ VH_API void timecycleClear() {
 namespace {
 constexpr uint32_t kCurrencyCash = 0x7C407083, kPayReason = 0xBC9403C8;
 // The pay-in itself, under a guard: false when it faulted. No C++ objects here (__try).
-bool payGuarded(void* fn, uint64_t query, uint32_t* tx, int64_t amount) {
-    static const uint8_t flags[8] = {};
+constexpr uint32_t kUseReason = 0x518E5C1C;  // the pay-out's reason when the game uses up an item
+bool payGuarded(void* fn, uint64_t first, uint32_t* tx, int64_t amount, uint32_t reason, const uint8_t* flags) {
     __try {
-        reinterpret_cast<void (*)(uint64_t, uint32_t*, uint32_t, int64_t, uint32_t, const uint8_t*)>(fn)(query, tx, kCurrencyCash, amount, kPayReason, flags);
+        reinterpret_cast<void (*)(uint64_t, uint32_t*, uint32_t, int64_t, uint32_t, const uint8_t*)>(fn)(first, tx, kCurrencyCash, amount, reason, flags);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -391,12 +391,15 @@ uint8_t* localInventoryGuarded(void* fn) {
 // Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
 // pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
 // passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
+// A negative amount takes cash out through the pay-out, as the game does when it uses up an item.
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which != VH_MONEY_WALLET) return vhLog("%s: only the wallet so far", what), FALSE;
-    if (amount < 1 || amount > 999999999) return vhLog("%s: an amount is 1 to 999,999,999, not %lld", what, static_cast<long long>(amount)), FALSE;
+    if (amount == 0 || amount < -999999999 || amount > 999999999)
+        return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
-    std::string off = patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
+    std::string off = amount > 0 ? patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY})
+                                 : patternNeed({P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;
     uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
     uint64_t query = 0;
@@ -405,9 +408,14 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     uint32_t none = 0;
     memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
     uint32_t tx = none;
-    if (!payGuarded(pattern(P_PAY_CREDIT).at, query, &tx, amount)) return vhLog("%s: the pay-in faulted", what), FALSE;
+    if (amount < 0 && moneyGet(VH_MONEY_WALLET) < -amount)
+        return vhLog("%s: the wallet has less than $%lld", what, static_cast<long long>(-amount)), FALSE;
+    static const uint8_t flags[8] = {};
+    const bool ran = amount > 0 ? payGuarded(pattern(P_PAY_CREDIT).at, query, &tx, amount, kPayReason, flags)
+                                : payGuarded(pattern(P_PAY_OUT).at, reinterpret_cast<uint64_t>(inv + 0x190), &tx, -amount, kUseReason, nullptr);
+    if (!ran) return vhLog("%s: the game's %s faulted", what, amount > 0 ? "pay-in" : "pay-out"), FALSE;
     if (tx == none) return vhLog("%s: the game made no transaction for $%lld", what, static_cast<long long>(amount)), FALSE;
-    vhLog("%s: $%lld into the wallet, transaction %u", what, static_cast<long long>(amount), tx);
+    vhLog("%s: $%lld %s the wallet, transaction %u", what, static_cast<long long>(amount > 0 ? amount : -amount), amount > 0 ? "into" : "out of", tx);
     return TRUE;
 }
 

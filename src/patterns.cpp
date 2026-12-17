@@ -75,6 +75,11 @@ const Pattern kPatterns[P_COUNT] = {
     // way. Build 1.0.2.1 game+0x2EDE700.
     {"local_inventory", "48 8B 05 ? ? ? ? 48 85 C0 74 0B 8B 88 9C 00 00 00 E9 ? ? ? ? 31 C0 C3 CC CC CC CC CC CC 41 57 41 56 56 57 53 48 83 EC 20 0F B6 42 30", -1,
      "moneyAdd"},
+    // pay_out: the inventory's pay-out, (transactions, u32* transaction, item, i64 amount, reason, const u8* flags), where
+    // transactions+8 is pay_credit's query; it takes only five reasons (0x518E5C1C is the one the game passes when it
+    // uses up an item). Pushes; sub rsp, 0x50; test r9, r9; je; mov ebp, [rsp+0xA0]; mov esi, r8d; mov rdi, rcx;
+    // cmp ebp, imm. Build 1.0.2.1 game+0x11FC840.
+    {"pay_out", "41 56 56 57 55 53 48 83 EC 50 4D 85 C9 0F 84 ? ? ? ? 8B AC 24 A0 00 00 00 44 89 C6 48 89 CF 81 FD", -1, "moneyAdd (taking)"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -178,7 +183,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "11 of 11 engine patterns resolved", or "9 of 11 engine patterns resolved; not found: young_space, old_space".
+// "12 of 12 engine patterns resolved", or "10 of 12 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

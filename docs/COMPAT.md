@@ -19,7 +19,7 @@ stay off there and say so in `ViceHook.log`.
 
 | Build | PE timestamp | Natives bound | Engine patterns | Story tools, spawning, phone tiles | Status |
 |---|---|---|---|---|---|
-| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 11 of 11, one match each | on | supported since 0.1.0 |
+| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 12 of 12, one match each | on | supported since 0.1.0 |
 
 ## Runs
 
