@@ -536,6 +536,19 @@ int main() {
                     for (int i = 0; i < sh.groups[g].count; i++) bad += vm::name64(sh.groups[g].models[i].name) != sh.groups[g].models[i].key;
             check(bad == 0, "spawn by name: every prop name hashes to its key");
         }
+        // M15: the menu's own regeneration: x10 for 8 s at 60 frames a second gives 80 points, capped at the max; a
+        // frame half a minute late gives no more than half a second's worth; Off gives none
+        {
+            float carry = 0.f;
+            int h = 100;
+            for (int f = 0; f < 480; f++) h = vm::regenStep(carry, 10.f, 1.f / 60.f, h, 400);
+            float c2 = 0.f, c3 = 0.f;
+            const int late = vm::regenStep(c2, 10.f, 30.f, 100, 400), capped = vm::regenStep(c3, 10.f, 0.5f, 398, 400);
+            float c4 = 0.f;
+            const int off = vm::regenStep(c4, 0.f, 8.f, 100, 400);
+            check(h >= 179 && h <= 180 && late == 105 && capped == 400 && off == 100,
+                  "regeneration: 10 points a second, capped at the max, no burst after a pause, none when off");
+        }
         // M16: loadouts in ViceMenu.ini read back as written; a bad row is counted, not read; 20 at most
         {
             std::vector<vm::Loadout> ls = {{"Street run", {0x63701876u, 0x29EB8AE0u}}, {"Loadout 2", {}}};

@@ -925,13 +925,8 @@ void tickRegen() {
     const Ped p = me();
     if (i < 2 || !p.valid() || ENTITY::IS_ENTITY_DEAD(p)) return void(g_regenCarry = 0.f);
     const int h = ENTITY::GET_ENTITY_HEALTH(p), max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
-    if (h >= max) return void(g_regenCarry = 0.f);
-    g_regenCarry += kRegen[i] * std::min(dt, 0.5f);
-    if (g_regenCarry >= 1.f) {
-        const int add = static_cast<int>(g_regenCarry);
-        g_regenCarry -= add;
-        ENTITY::SET_ENTITY_HEALTH(p, std::min(max, h + add), Ped{}, FALSE, FALSE);
-    }
+    const int to = vm::regenStep(g_regenCarry, kRegen[i], dt, h, max);
+    if (to != h) ENTITY::SET_ENTITY_HEALTH(p, to, Ped{}, FALSE, FALSE);
 }
 // Focus: the leads' special ability 0 (read 11 of 100 in game at the start of a save); charged to full.
 void fillFocus() { PLAYER::VI_CHARGE_SPECIAL_ABILITY(me(), 0, 100.f, TRUE, FALSE); }

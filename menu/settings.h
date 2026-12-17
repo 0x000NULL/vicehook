@@ -15,6 +15,17 @@
 
 namespace vm {
 
+// The menu's own health regeneration (M15): RATE points a second, DT seconds since the last frame (at most half a
+// second counts, so a pause gives no burst). CARRY keeps the fraction between frames; the health to set is returned,
+// never above MAX.
+inline int regenStep(float& carry, float rate, float dt, int health, int max) {
+    if (rate <= 0.f || health >= max) return carry = 0.f, health;
+    carry += rate * (dt < 0.5f ? dt : 0.5f);
+    const int add = static_cast<int>(carry);
+    carry -= static_cast<float>(add);
+    return health + add < max ? health + add : max;
+}
+
 // A small ini: [section] then key=value lines, ; or # comments. Unknown and malformed lines are counted in
 // `bad` and skipped, so a damaged file never stops the menu: every value it lacks keeps its default.
 struct Ini {
