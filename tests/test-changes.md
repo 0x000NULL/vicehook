@@ -6,6 +6,7 @@ The evidence files in docs/compat point to this list.
 
 | Date | Check | What failed | What changed, and why |
 |------|-------|-------------|-----------------------|
+| 2026-12-17 | places: a sample of 50 lands on solid ground | M29 VIctory run at 7a568c4, one of two boots: 49 of 50; Corsair Key, area 10 put the player at z -0.7, in the water at the key's edge | Not a test change: a teleport whose ground is under water now goes to the nearest dry ground within 30 m, for players too. 50 of 50 is still needed. |
 | 2026-12-17 | bodyguards: the bodyguard follows | M29 VIctory run at 7a568c4: 19.3 m after 12 s; the part ran where the objects part had left two barrels and other props | The squad part starts from the open start beach, and the guard has up to 20 s, not 12, to come within 6 m (a guard that starts its catch-up late runs most of the way). Within 6 m is unchanged. |
 | 2026-12-17 | bodyguards: the bodyguard follows | M29 VIctory run at e96b6ad (the part now starts at the beach): 14.8 m after 12 s | The player moves 15 m in the first of four directions with dry ground there (ahead, back, right, left), not always ahead, which from the beach can be the sea. The check is unchanged (within 6 m in 12 s). |
 | 2026-12-17 | animations: <category> plays (Lean, Kneel, Squat, Use an item, Big ones) | M29 VIctory run at e96b6ad: "playing 1, stopped 0": still in the scenario 0.8 s after Stop | The check now waits up to 3 s for the stop, as the game plays each scenario's exit first. It still needs the scenario to start and to stop. |

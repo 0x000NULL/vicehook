@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: a place teleport could leave you in the water** where a place's point lies at the water's edge. When the
+  ground there is under water, you now go to the nearest dry ground within 30 m.
+- **Fixed: going into a far interior** sometimes gave up before it loaded. It now waits up to 15 s.
 - **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
   error. `install.bat -Mod a.zip,b.zip` now installs both.
 

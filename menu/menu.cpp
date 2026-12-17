@@ -469,6 +469,19 @@ void tickWaypointTeleport() {
         logLine(l);
     }
     if (got) {
+        // Ground under water (a point at a key's edge, Corsair Key, area 10, in an M29 run): the nearest dry ground within
+        // 30 m instead, if there is any
+        float w = 0;
+        if (water::calmWater(vec(d.x, d.y, 500.f), &w) && w > z + 0.5f) {
+            bool dry = false;
+            for (float r : {5.f, 10.f, 20.f, 30.f})
+                for (int a = 0; a < 8 && !dry; a++) {
+                    const float t = a * 0.785398f;
+                    const Vector3 p = vec(d.x + r * std::cos(t), d.y + r * std::sin(t), 0.f);
+                    float gz = 0;
+                    if (groundZ(p, &gz) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
+                }
+        }
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
         g_tp.landed = true;
