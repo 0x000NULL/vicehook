@@ -637,3 +637,4 @@ x2	x2
 x5	x5
 At %s (no ground found: on the water)	%s（地面が見つからず：水上）
 No ground found: on the water	地面が見つからず：水上
+Night vision	暗視

@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "a ped in front of the player",
+   "box": [
+    0.3,
+    0.2,
+    0.4,
+    0.7
+   ],
+   "expect": "differs",
+   "from": "ped-before",
+   "min": 0.05
+  }
+ ]
+}

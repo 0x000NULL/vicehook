@@ -217,7 +217,7 @@ struct {
     bool noclip;
     int weather;
     bool holdWeather;
-    bool snow, thermalVision;
+    bool snow, thermalVision, nightVision;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
@@ -916,6 +916,12 @@ template <class F> F* hookProc(const char* name);  // below
 // Thermal vision: a native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads
 // (game+0x3C236B0 in 1.0.2.1, called by one native's handler). Night vision's setter (0x2F40D851A5AE175E) starts an
 // effect stack, 0xBA6F5E18, that is not in the game's animpostfx_stacks: on 1.0.2.1 it shows nothing, so it is left out.
+// Night vision: the game's own night-vision look, its time-cycle preset EquipmentNightVision (the setter of the
+// effect that GET_USINGNIGHTVISION reads starts an effect this build's data doesn't have).
+void setNightVision(bool on) {
+    if (on) GRAPHICS::SET_TRANSITION_TIMECYCLE_MODIFIER(static_cast<int>(joaat("EquipmentNightVision")), 0.f);
+    else GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
+}
 void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TRUE : FALSE); }
 
 // Snow: no native sets it. The weather code writes the snow level (what GET_SNOW_LEVEL reads) each frame, at the one
@@ -3775,7 +3781,13 @@ void selftestPeds() {
     }
     // Play as the nearest NPC: a ped made 3 m ahead is the nearest one
     const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    // On screen (tests/shots): from behind the player, the spot 3 m ahead before and after the ped is made
+    const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(me());
+    const Vector3 behind = vec(-fw.x * 4.f, -fw.y * 4.f, 2.f);
+    gt::picture("ped-before", me(), behind, 300);
     Ped own = me(), npc = amb ? stSpawnPed(amb->key, 3.f) : Ped{};
+    WAIT(1000);
+    gt::picture("ped-spawned", me(), behind, 300);
     WAIT(500);
     Ped near_ = nearestPed();
     // The one made 3 m ahead, or one measured closer than it (someone walking by)
@@ -4019,6 +4031,14 @@ void selftestWeather() {
     std::string bad;
     int ok = 0;
     const Hash weatherWas = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME();  // put back at the end
+    // On screen (tests/shots): one fixed camera on the player, sunny, then fog
+    const Vector3 camOff = vec(4.f, 4.f, 2.f);
+    setWeatherName("SUNNY");
+    WAIT(3000);
+    gt::picture("weather-sunny", me(), camOff, 300);
+    setWeatherName("FOG");
+    WAIT(8000);
+    gt::picture("weather-fog", me(), camOff, 300);
     for (const WeatherType& wt : kWeatherTypes) {
         const char* w = wt.name;
         setWeatherName(w);
@@ -4060,13 +4080,31 @@ void selftestWeather() {
     for (int k = 0; k < 30 && !thOff; k++, WAIT(100)) thOff = GRAPHICS::GET_USINGSEETHROUGH() == FALSE;
     snprintf(d, sizeof(d), "on %d, off again %d", th, thOff);
     check("weather: thermal vision", th && thOff, d);
+    // On screen: plain (sunny), thermal vision, night vision, each from the same camera
+    MISC::CLEAR_WEATHER_TYPE_PERSIST();
+    setWeatherName("SUNNY");
+    WAIT(3000);
+    gt::picture("look-plain", me(), camOff, 300);
+    setThermalVision(true);
+    gt::picture("thermal-on", me(), camOff, 300);
+    setThermalVision(false);
+    setNightVision(true);
+    WAIT(300);
+    const int nvIdx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
+    gt::picture("nightvision-on", me(), camOff, 300);
+    setNightVision(false);
+    WAIT(300);
+    snprintf(d, sizeof(d), "time-cycle index on %d, off %d", nvIdx, GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX());
+    check("weather: night vision", nvIdx >= 0 && GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1, d);
     const float before = MISC::GET_SNOW_LEVEL();
     float during = before;
     for (int k = 0; k < 20; k++, WAIT(0)) setSnow(1.f), during = std::max(during, MISC::GET_SNOW_LEVEL());
     snprintf(d, sizeof(d), "snow level %.2f, with snow on %.2f; found %d", before, during, snowLevel() != nullptr);
     check("weather: snow", snowLevel() && during > 0.9f, d);
-    logLine("selftest: picture snow");
+    S.snow = true;  // the menu's tick writes it each frame while the picture is taken
     WAIT(2000);
+    gt::picture("snow-on", me(), camOff, 300);
+    S.snow = false;
     // as it was: the snow the weather code writes, no time-cycle preset, thermal off, the weather from before
     setSnow(before);
     GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();

@@ -637,3 +637,4 @@ x2	x2
 x5	x5
 At %s (no ground found: on the water)	在 %s（找不到地面：在水面上）
 No ground found: on the water	找不到地面：在水面上
+Night vision	夜視

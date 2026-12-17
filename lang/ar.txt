@@ -637,3 +637,4 @@ x2	x2
 x5	x5
 At %s (no ground found: on the water)	في %s (لم يُعثر على أرض: على الماء)
 No ground found: on the water	لم يُعثر على أرض: على الماء
+Night vision	الرؤية الليلية

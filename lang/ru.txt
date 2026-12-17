@@ -637,3 +637,4 @@ x2	x2
 x5	x5
 At %s (no ground found: on the water)	В %s (земля не найдена: на воде)
 No ground found: on the water	Земля не найдена: на воде
+Night vision	Ночное видение

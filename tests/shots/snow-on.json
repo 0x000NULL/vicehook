@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "snow on the ground",
+   "box": [
+    0,
+    0.5,
+    1,
+    0.5
+   ],
+   "expect": "differs",
+   "from": "look-plain",
+   "min": 0.15
+  }
+ ]
+}
