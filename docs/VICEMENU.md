@@ -148,6 +148,19 @@ God mode, heal (health and all six vitals), never wanted, clear or set the wante
 ignores you, no ragdoll, invisible, unlimited stamina, fast run with a speed choice, freeze, super jump, launch up,
 bring the other protagonist to you, and show cash.
 
+Since 0.14.0 the page also has: switch to the other character, health regeneration (Normal, Off, x2, x5, x10), fill
+focus and unlimited focus, refill stamina, show wallet and stash, and show heat (the game's wanted score). The self-test
+checks each one in game. Regeneration is checked against Off, and heat must go back to 0 once the wanted level is
+cleared.
+
+Some player values can't be read on 1.0.2.1, so the page leaves them out:
+
+- Armour: no native of the 6,829 is named for armour, and no armour value was found.
+- Training levels, relationship and criminal profile: the STAT_ID natives take a stat id. The game's stats file
+  (metadata_progression_stats) holds only unnamed, empty tables, so there's no id to ask for.
+- First person: it can be read (IS_FIRST_PERSON_CAMERA_ACTIVE). The game picks it from the active camera's type, and
+  no known native sets it.
+
 Walk on water works on foot. Nine invisible blocks follow you at the calm water level.
 
 Add cash runs the game's own `playercash` cheat. It adds $250,000, but the carried cash stops at $20,000.
