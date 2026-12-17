@@ -2824,7 +2824,7 @@ void picture(const char* name, Entity e, Vector3 off, int ms, const std::functio
                                              50.f, TRUE, 2);
     CAM::POINT_CAM_AT_ENTITY(cam, e, vec(0, 0, 0), TRUE);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
-    frames(1500);
+    frames(4000);  // the session's first scripted camera still showed black after 1.5 s, in every T1 run (2026-12-17)
     // T1: a window picture taken while the screen is faded (a teleport, a model change) is black: wait for it, up to 5 s
     for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) frames(100);
     if (!CAM::IS_SCREEN_FADED_IN()) logLine((std::string("selftest: picture ") + name + ": the screen is still faded").c_str());
