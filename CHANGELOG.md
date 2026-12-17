@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+- **Other launchers' packages:** `install.bat -Mod` takes Keystone's `mod.json` and VISE's `mods.json` packages for
+  their plugins, and says why when it can't run one (a Luau mod, a Keystone script or framework).
+- **Loader under four more names:** the loader zip has `other-names\` with `version.dll`, `winmm.dll`, `dinput8.dll`
+  and `dxgi.dll`, for a program that doesn't import `xinput1_4.dll`. One that finds `<name>.next.dll` beside it (a
+  proxy that was there first, renamed) passes its calls on to that, so both keep working.
+- **The unknown-build drill:** `pretend_build` under `[debug]` in ViceHook.ini makes ViceHook take the game for another
+  build, and the self-test part `drill` checks that everything tied to the known build switches off and says why
+  ([docs/NEW-BUILD.md](docs/NEW-BUILD.md)).
+- **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
+  native. ViceHook now gives back what that native took.
+
 ## 0.13.0 (2026-12-16)
 
 - **vicerpf mods from plugins:** `rpfModInstall`, `rpfModUninstall`, `rpfModList`, `rpfModJobState`,
@@ -18,11 +31,6 @@
 - **ScriptHook VI plugins:** an `.asi` that exports `shvi_plugin_load` now loads with a table at ABI 1.14: scripts,
   ticks, keys, natives by id or name, notifications, pictures, input blocks, spawning a ped, and finding, calling and
   hooking game functions. The functions ViceHook has no part for yet say so.
-- **Other launchers' packages:** `install.bat -Mod` takes Keystone's `mod.json` and VISE's `mods.json` packages for
-  their plugins, and says why when it can't run one (a Luau mod, a Keystone script or framework).
-- **Loader under four more names:** the loader zip has `other-names\` with `version.dll`, `winmm.dll`, `dinput8.dll`
-  and `dxgi.dll`, for a program that doesn't import `xinput1_4.dll`. One that finds `<name>.next.dll` beside it (a
-  proxy that was there first, renamed) passes its calls on to that, so both keep working.
 - **New game builds:** `selftest.exe --report <exe>` and `tools/newbuild.ps1` say what a new build changed.
   Spawning, giving a weapon and phone tiles stay off on a build ViceHook doesn't know.
 
