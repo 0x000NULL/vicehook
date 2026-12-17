@@ -4834,6 +4834,20 @@ void selftestPlayer() {
 // "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
+    // The parts expect to start outdoors on open ground. larp's save starts in a high-rise interior (z 194), where the
+    // game sets no wanted level, a car has no room and a real armchair keeps a sit going (M29 larp runs, 2026-12-17), so
+    // the player starts from the beach where VIctory's save starts, whichever save is loaded.
+    if (INTERIOR::GET_INTERIOR_FROM_ENTITY(me()) != 0) {
+        const Vector3 beach = vec(-2376.f, -5621.f, 0.f);
+        teleportToward(beach, "the self-test's start", 30000);
+        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        WAIT(2000);
+        char d[200];
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        snprintf(d, sizeof(d), "started in an interior; now at %.0f %.0f %.0f, landed %d, interior %d", at.x, at.y, at.z, g_tp.landed,
+                 INTERIOR::GET_INTERIOR_FROM_ENTITY(me()));
+        stInfo("r5: moved to the start outdoors", d);
+    }
     if (all || selftestOnly("peds")) selftestPeds();
     if (all || selftestOnly("places")) selftestPlaces();
     if (all || selftestOnly("weather")) selftestWeather();
