@@ -591,3 +591,4 @@ The game would not let you be that ped	Игра не даёт стать эти�
 Wear the nearest NPC's look	Принять облик ближайшего NPC
 You are now the nearest NPC	Теперь вы ближайший NPC
 Your model could not be read	Не удалось прочитать вашу модель
+Too far to bite: get within 3 m	Слишком далеко для укуса: подойдите на 3 м

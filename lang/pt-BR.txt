@@ -591,3 +591,4 @@ The game would not let you be that ped	O jogo não deixou você ser esse pedestr
 Wear the nearest NPC's look	Usar o visual do NPC mais próximo
 You are now the nearest NPC	Agora você é o NPC mais próximo
 Your model could not be read	Não foi possível ler seu modelo
+Too far to bite: get within 3 m	Longe demais para morder: chegue a 3 m

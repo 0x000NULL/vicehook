@@ -591,3 +591,4 @@ The game would not let you be that ped	游戏不允许你成为该行人
 Wear the nearest NPC's look	换上最近NPC的外观
 You are now the nearest NPC	你现在是最近的NPC
 Your model could not be read	无法读取你的模型
+Too far to bite: get within 3 m	太远咬不到：靠近到 3 米以内

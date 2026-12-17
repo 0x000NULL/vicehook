@@ -591,3 +591,4 @@ The game would not let you be that ped	Gra nie pozwala ci być tym przechodniem
 Wear the nearest NPC's look	Przyjmij wygląd najbliższego NPC
 You are now the nearest NPC	Jesteś teraz najbliższym NPC
 Your model could not be read	Nie udało się odczytać twojego modelu
+Too far to bite: get within 3 m	Za daleko, by ugryźć: podejdź na 3 m

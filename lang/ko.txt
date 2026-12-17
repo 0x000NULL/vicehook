@@ -591,3 +591,4 @@ The game would not let you be that ped	게임이 그 보행자가 되는 것을 
 Wear the nearest NPC's look	가장 가까운 NPC의 외형 입기
 You are now the nearest NPC	이제 가장 가까운 NPC입니다
 Your model could not be read	모델을 읽을 수 없습니다
+Too far to bite: get within 3 m	물기에는 너무 멉니다: 3 m 이내로 다가가세요

@@ -591,3 +591,4 @@ The game would not let you be that ped	لم تسمح اللعبة بأن تصب�
 Wear the nearest NPC's look	البس مظهر أقرب شخصية
 You are now the nearest NPC	أنت الآن أقرب شخصية
 Your model could not be read	تعذّرت قراءة نموذجك
+Too far to bite: get within 3 m	بعيد جدًا عن العض: اقترب إلى 3 م

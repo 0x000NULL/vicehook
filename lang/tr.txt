@@ -591,3 +591,4 @@ The game would not let you be that ped	Oyun o yaya olmana izin vermedi
 Wear the nearest NPC's look	En yakın NPC'nin görünümünü al
 You are now the nearest NPC	Artık en yakın NPC'sin
 Your model could not be read	Modelin okunamadı
+Too far to bite: get within 3 m	Isırmak için çok uzak: 3 m yaklaş
