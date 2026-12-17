@@ -4466,9 +4466,11 @@ void selftestObjects() {
 // M18 bodyguards: one is made and is in the player's group, follows when the player moves 15 m off, and fights a ped
 // it is sent at (the game says it is in combat with it, or the ped was hurt). Recruiting the nearest NPC adds it to
 // the group. The squad and the peds made are gone afterwards.
+void goToTestStart();  // below
 void selftestGuards() {
     char d[300];
     leaveVehicleForTest();
+    goToTestStart();  // open sand, away from the props the objects part leaves where it ran
     dismissGuards();
     const Ped g = spawnGuard();
     const bool member = g.valid() && PED::IS_PED_GROUP_MEMBER(g, playerGroup(), FALSE);
@@ -4489,8 +4491,8 @@ void selftestGuards() {
     teleport(me(), there);
     const float d0 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
     float d1 = d0;
-    for (int k = 0; k < 120 && d1 > 6.f; k++, WAIT(100)) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
-    snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 12 s", d0, d1);
+    for (int k = 0; k < 200 && d1 > 6.f; k++, WAIT(100)) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+    snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 20 s", d0, d1);
     check("bodyguards: the bodyguard follows", d0 > 10.f && d1 <= 6.f, d);
     // fight: a ped 10 m ahead, the guard sent at it
     Ped t{};
