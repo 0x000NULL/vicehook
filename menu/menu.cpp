@@ -3023,13 +3023,14 @@ void selftestModelDeath() {
     Ped own = me();
     uint64_t ownKey = modelKey(own);
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    gt::picture("model-own", own, vec(2.f, 2.f, 0.8f), 300);  // the same camera before and after (tests/shots)
     bool changed = pm && changeModel(*pm);
     Ped as = me();
     snprintf(d, sizeof(d), "ped %016llx:%016llx model %016llx, own %016llx:%016llx", (unsigned long long)as.a,
              (unsigned long long)as.b, (unsigned long long)modelKey(as), (unsigned long long)own.a, (unsigned long long)own.b);
     check("model: changed to an ambient ped", changed && pm && modelKey(as) == pm->key, d);
     if (!changed) return;  // never the own character: only the model's ped dies here
-    logLine("selftest: picture model-changed");
+    gt::picture("model-changed", as, vec(2.f, 2.f, 0.8f), 300);
     WAIT(3000);
     bool god = S.god;
     S.god = false;  // so the death happens
@@ -3044,7 +3045,7 @@ void selftestModelDeath() {
                  (unsigned long long)modelKey(now), ENTITY::IS_ENTITY_DEAD(now), ENTITY::DOES_ENTITY_EXIST(as),
                  ENTITY::DOES_ENTITY_EXIST(own));
         logLine(d);
-        if (t == 10) logLine("selftest: picture model-after-death");
+        if (t == 10) shot("model-after-death");
     }
     bool back = backToOwn();
     WAIT(500);
@@ -3053,7 +3054,7 @@ void selftestModelDeath() {
     check("model: own character again after dying as another model", sameEntity(me(), own) && modelKey(me()) == ownKey &&
               !ENTITY::IS_ENTITY_DEAD(me()), d);
     S.god = god;
-    logLine("selftest: picture model-back");
+    gt::picture("model-back", me(), vec(2.f, 2.f, 0.8f), 300);
 }
 
 // What the game makes of a changed player: a story autosave while changed (queued as the game's own scripts queue it,
@@ -3090,7 +3091,7 @@ void selftestEdge() {
     snprintf(d, sizeof(d), "queued %d, seen running %d, status %d (0 saved, 2 failed)", queued, ran, status);
     check("edge: a story autosave while changed", queued && ran && status == 0, d);
     state("after the save");
-    logLine("selftest: picture edge-saved");
+    shot("edge-saved");
     selftestDone("(edge: watching for 20 minutes)");
     for (int t = 1; t <= 1200; t++) {
         WAIT(1000);
@@ -4371,7 +4372,7 @@ void selftestGuard() {
              MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(1), autosaveRunning());
     check("guard: the game's autosave waited for Back to my own character, then went through",
           (seen & 4) && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
-    logLine("selftest: picture guard-back");
+    shot("guard-back");
     ULONGLONG t = GetTickCount64();
     for (; GetTickCount64() < t + 60000 && !g_ownPed.valid(); WAIT(100)) guardSaves(), modelAfterSave();
     snprintf(d, sizeof(d), "after %llu s: model %016llx (want %016llx), own parked %d, autosave %d", (GetTickCount64() - t) / 1000,
@@ -5055,6 +5056,7 @@ void selftest() {
         Ped own = me();
         uint64_t ownKey = modelKey(own);
         const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        gt::picture("change-model-own", own, vec(2.f, 2.f, 0.8f), 300);
         bool changed = pm && changeModel(*pm);
         Ped as = me();
         snprintf(d, sizeof(d), "on foot %d, ped %016llx:%016llx model %016llx (want %016llx), own %016llx parked %d", !car.valid() ||
@@ -5062,8 +5064,8 @@ void selftest() {
                  (unsigned long long)(pm ? pm->key : 0), (unsigned long long)ownKey, sameEntity(g_ownPed, own));
         check("change model: the player is a new ped of the chosen model", changed && !sameEntity(as, own) && pm &&
                   modelKey(as) == pm->key && sameEntity(g_ownPed, own), d);
-        logLine("selftest: picture change-model");
-        for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) tickHeld();  // while it is taken
+        gt::picture("change-model", as, vec(2.f, 2.f, 0.8f), 300);
+        for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) tickHeld();
         bool returned = backToOwn();
         WAIT(100);
         snprintf(d, sizeof(d), "own again %d, model %016llx (own %016llx), the model's ped gone %d", sameEntity(me(), own),
