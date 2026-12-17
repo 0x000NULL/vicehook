@@ -5238,6 +5238,16 @@ void selftestHud() {
     hudObjectiveGet(now, sizeof(now));
     snprintf(d, sizeof(d), "hudObjectiveClear %d; the line holds \"%s\"", cleared, now);
     check("B11: hudObjectiveClear takes it away", cleared && !now[0], d);
+    // the hint box: shown, what the game says of it (its message status) while up and after hudHintClear
+    const int hint = hudHint("ViceHook test", "A hint from a plugin, through the game's own hint box", 20.f);
+    WAIT(1500);
+    const int up = hint ? hudMessageStatus(hint) : -1;
+    const bool hintPic = shot("hud-hint", "window", [] { WAIT(0); });
+    if (hint) hudHintClear(hint);
+    WAIT(1500);
+    const int down = hint ? hudMessageStatus(hint) : -1;
+    snprintf(d, sizeof(d), "hudHint id %d; message status 0x%X while up, 0x%X after hudHintClear; picture %d", hint, up, down, hintPic);
+    check("B11: hudHint posts a hint the game takes, and its status changes when it is cleared", hint > 0 && up != down, d);
 }
 
 void selftestOthers() {
@@ -5980,7 +5990,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 20 of 20 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 21 of 21 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

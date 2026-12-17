@@ -112,6 +112,12 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0x44BC7A0.
     {"objective_clear", "56 48 83 EC 20 83 79 10 00 78 ? 48 8D 35 ? ? ? ? 48 89 F1 E8 ? ? ? ? E8 ? ? ? ? 48 89 F1 48 83 C4 20 5E E9 ? ? ? ? 48 8B 01 48 B9 E8 2B 0F 20 07 BE 84 D8 48 89 08 EB", -1,
      "hudObjective"},
+    // hint_builder: the game's builder of a hint message (HUD message type 7): pushes; sub rsp, 0x28; lea rax, [rcx+8];
+    // lea rsi, [rsp+0x20]; mov [rsi], rax; mov rdi, [rcx]; call (the message manager); mov ecx, 0xF8 (its size); its calls
+    // lead to the manager, allocate, the record's constructor (and so its vtables and set_string) and post. Build
+    // 1.0.2.1 game+0x44F2520. Seen in VISE (MIT; core/src/hud_hint.cpp).
+    {"hint_builder", "41 56 56 57 53 48 83 EC 28 48 8D 41 08 48 8D 74 24 20 48 89 06 48 8B 39 E8 ? ? ? ? B9 F8 00 00 00 48 89 C3", -1,
+     "hudHint"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -215,7 +221,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "20 of 20 engine patterns resolved", or "18 of 20 engine patterns resolved; not found: young_space, old_space".
+// "21 of 21 engine patterns resolved", or "19 of 21 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

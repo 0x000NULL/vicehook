@@ -243,6 +243,12 @@ VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32
 VH_API BOOL hudObjective(const char* text, int ms);
 VH_API BOOL hudObjectiveClear();
 VH_API int hudObjectiveGet(char* out, int cap);
+// The game's hint box with BODY and an optional TITLE (UTF-8, up to 255 bytes each, no control characters) for SECONDS
+// (above 0, up to 60): the message's id, or 0 when it can't (ViceHook.log says why). hudHintClear takes it down.
+// hudMessageStatus: what the game says of the message now (its _GET_MESSAGE_REQUEST_STATUS).
+VH_API int hudHint(const char* title, const char* body, float seconds);
+VH_API void hudHintClear(int id);
+VH_API int hudMessageStatus(int id);
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.

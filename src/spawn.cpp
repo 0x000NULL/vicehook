@@ -682,7 +682,84 @@ bool objectiveReady(ObjectiveFns* f, const char* what) {
     if (!objectiveFnsGuarded(f)) return vhLog("%s: the objective's functions are not where this build's were", what), false;
     return true;
 }
+// The hint box: a HUD message of type 7 (0xF8 bytes) built as the game's constructor builds one, with the texts
+// written by the game's set_string (title +0x60, body +0x70), then posted to the message manager under the UI lock.
+struct HintFns {
+    uint8_t *manager, *allocate, *ctor, *post, *baseInit, *partInit, *setString;
+    void *vtable, *vtable2;
+};
+bool hintFnsGuarded(HintFns* h) {
+    __try {
+        uint8_t* b = pattern(P_HINT_BUILDER).at;
+        h->manager = relAt(b, 0x19), h->allocate = relAt(b, 0x26), h->ctor = relAt(b, 0x37), h->post = relAt(b, 0x58);
+        uint8_t* fields = h->ctor + 0x25;
+        h->baseInit = relAt(h->ctor, 0x21), h->vtable = relAt(fields, 3), h->vtable2 = relAt(fields, 0x11), h->partInit = relAt(fields, 0x2A);
+        h->setString = relAt(h->ctor + 0xEF, 0x10);
+        return startsWith(h->manager, "48 8B 05 ? ? ? ? C3") && startsWith(h->allocate, "BA 10 00 00 00 E9") &&
+               startsWith(h->ctor, "41 57 41 56 56 57 53 48 83 EC 60 4D 8B 48 20") && startsWith(h->post, "56 57 55 53 48 83 EC 38 4C 89 C6 45 8B 40 34") &&
+               startsWith(h->baseInit, "41 56 56 57 55 53 48 83 EC 50") && startsWith(fields, "48 8D 05") && startsWith(fields + 0x0E, "48 8D 05") &&
+               startsWith(h->partInit, "48 89 C8 48 8D 15") && startsWith(h->ctor + 0xEF, "4C 8D 76 60 E8") &&
+               startsWith(h->setString, "56 57 48 83 EC 28 48 89 CE 48 89 D1 BA FF FF FF FF");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// The message's id, 0 when the game took none, -1 when it faulted
+int hintGuarded(const ObjectiveFns& o, const HintFns& h, const char* title, const char* body, float seconds) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    int id = 0;
+    __try {
+        void* mgr = reinterpret_cast<void* (*)()>(h.manager)();
+        uint8_t* msg = mgr ? reinterpret_cast<uint8_t* (*)(uint64_t)>(h.allocate)(0xF8) : nullptr;
+        if (msg) {
+            void* noSource = nullptr;
+            reinterpret_cast<void (*)(void*, int, void**, void*)>(h.baseInit)(msg, 7, &noSource, nullptr);
+            *reinterpret_cast<void**>(msg) = h.vtable, *reinterpret_cast<void**>(msg + 0x10) = h.vtable2;
+            *reinterpret_cast<uint32_t*>(msg + 0x58) = 0, *reinterpret_cast<uint64_t*>(msg + 0x60) = 0;
+            *reinterpret_cast<uint32_t*>(msg + 0x68) = 0, *reinterpret_cast<uint64_t*>(msg + 0x70) = 0;
+            for (int off = 0x78; off < 0xF8; off += 0x10) reinterpret_cast<void (*)(void*)>(h.partInit)(msg + off);
+            auto setString = reinterpret_cast<void (*)(void*, const char*)>(h.setString);
+            if (title && *title) setString(msg + 0x60, title);
+            setString(msg + 0x70, body);
+            *reinterpret_cast<uint32_t*>(msg + 0x34) = 0xF77A5ECE;  // the hint's category, as the game's own hints carry
+            *reinterpret_cast<uint32_t*>(msg + 0x38) = 0, *reinterpret_cast<uint32_t*>(msg + 0x3C) = 0, *reinterpret_cast<uint32_t*>(msg + 0x40) = 0;
+            *reinterpret_cast<uint32_t*>(msg + 0x48) = 7;
+            *reinterpret_cast<float*>(msg + 0x4C) = seconds;
+            id = reinterpret_cast<int (*)(void*, int, void*)>(h.post)(mgr, 7, msg);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        id = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return id;
+}
+bool textOk(const char* t, size_t max) {
+    if (!t || strlen(t) > max) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(t); *p; p++)
+        if (*p < 0x20 || *p == 0x7F) return false;
+    return true;
+}
 }  // namespace
+
+VH_API int hudHint(const char* title, const char* body, float seconds) {
+    const char* what = "hudHint";
+    if (!body || !*body || !textOk(body, 255) || (title && !textOk(title, 255)) || !(seconds > 0) || seconds > 60)
+        return vhLog("%s: a body of 1 to 255 bytes (and a title up to 255), no control characters, 0 to 60 s", what), 0;
+    ObjectiveFns o;
+    HintFns h;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_HINT_BUILDER});
+    if (!off.empty()) return vhLog("%s: the hint box is %s", what, off.c_str()), 0;
+    if (!hintFnsGuarded(&h)) return vhLog("%s: the hint's functions are not where this build's were", what), 0;
+    const int id = hintGuarded(o, h, title, body, seconds);
+    if (id < 0) vhLog("%s: building the hint faulted", what);
+    return id > 0 ? id : 0;
+}
+VH_API void hudHintClear(int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(7), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
+VH_API int hudMessageStatus(int id) {
+    nativeInit(0x333B03B7D4BE2E66ull), nativePush64(7), nativePush64(static_cast<uint32_t>(id));
+    return static_cast<int32_t>(nativeCall()[0]);
+}
 
 VH_API BOOL hudObjective(const char* text, int ms) {
     const char* what = "hudObjective";

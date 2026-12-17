@@ -158,7 +158,7 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
 enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_AUTOSAVE_JOB, P_OUTFIT_REQUEST, P_PAY_CREDIT, P_NO_TRANSACTION,
                      P_LOCAL_INVENTORY, P_PAY_OUT, P_PED_POOL,
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
-                     P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_COUNT };
+                     P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
