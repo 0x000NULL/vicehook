@@ -6,6 +6,7 @@ The evidence files in docs/compat point to this list.
 
 | Date | Check | What failed | What changed, and why |
 |------|-------|-------------|-----------------------|
+| 2026-12-17 | places: into the game's interiors | M29 VIctory run at e96b6ad: 19 of 20; int_con_1_gfa was not ready after 5 s | Not a test change: going into an interior now waits up to 15 s for it to stream in, for players too. The check is unchanged (20 of 20). |
 | 2026-12-17 | under larp: places: put back where the part started, player: heat read, bodyguards: the bodyguard follows | M29 larp run at 12fc412: the parts after places ran at larp's high-rise start (-22 -926 184), where the move to the start beach had left a "Back to where I was" entry that the places part used | The move to the start beach leaves no entry for Back to where I was. No check is changed. |
 | 2026-12-17 | picture anim-playing | M29 VIctory run at 12fc412: 0.8% differed. The picture was taken during "lying beachchair flat sunbathe facedown", which the game reports as playing, but with no beach chair the ped stands. | The picture is taken during "lying ground onback male average", which needs no furniture, 3 s after it starts. The spec is unchanged. |
 | 2026-12-17 | places: put back where the part started | M29 VIctory run at 12fc412: 16.6 m off; the INFO line shows the part began with the player 22.7 m up at the beach, where an earlier part left them, so the spot it puts the player back to is in the air | The places part starts from the beach start on the ground. The check is unchanged. |
