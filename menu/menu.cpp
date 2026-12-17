@@ -4292,7 +4292,8 @@ void selftestAnimations() {
                 WAIT(3000);  // down on the ground
                 gt::picture("anim-playing", me(), side, 300);
                 stopScenario();
-                WAIT(1500);
+                for (int k = 0; k < 30 && usingScenario(me()); k++) WAIT(100);
+                WAIT(500);
             }
     for (const ScenarioGroup& g : kScenarioGroups) {
         std::string what = std::string("animations: ") + g.title + " plays";
@@ -4306,7 +4307,8 @@ void selftestAnimations() {
                 playScenario(sc->hash);
                 for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
                 stopScenario();
-                WAIT(800);
+                // the game's own exit: a lean or a kneel plays one first, which took more than 0.8 s in an M29 run
+                for (int k = 0; k < 30 && usingScenario(me()); k++) WAIT(100);
                 off = !usingScenario(me());
                 if (!on) didnt += std::string(didnt.empty() ? "" : ", ") + sc->name;
             }

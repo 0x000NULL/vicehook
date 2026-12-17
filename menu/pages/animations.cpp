@@ -11,7 +11,7 @@ bool playScenario(uint32_t hash) {
 }
 void stopScenario() { TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE); }
 
-// No hotkey ids and no favourites for the 1,399 rows: the names are the game's, not ours to keep.
+// No hotkey ids and no favourites for the 1,212 rows: the names are the game's, not ours to keep.
 int animationsPage() {
     Page top{tr("Animations"), {
         action("Stop the animation", [] { stopScenario(); }),
