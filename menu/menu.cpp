@@ -715,11 +715,17 @@ void animalJump() {
     ENTITY::FREEZE_ENTITY_POSITION(a, FALSE);
     teleport(a, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(a, vec(0, 1.f, 1.6f)));
 }
-// The game's own animal charge, at the given ped.
+// A bite (40 health) on a ped within 3 m; one further off gets the game's own animal charge first.
 bool animalAttack(Ped t) {
     if (!t.valid()) return notify("No one near you: aim at someone or go closer"), false;
-    ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
-    TASK::TASK_COMBAT_ANIMAL_CHARGE_PED(me(), t, 0, TRUE);
+    Ped a = me();
+    Vector3 p = ENTITY::GET_ENTITY_COORDS(a, FALSE), q = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    if ((p.x - q.x) * (p.x - q.x) + (p.y - q.y) * (p.y - q.y) + (p.z - q.z) * (p.z - q.z) > 9.f) {
+        TASK::TASK_COMBAT_ANIMAL_CHARGE_PED(a, t, 0, TRUE);
+        return notify("Too far to bite: get within 3 m"), false;
+    }
+    const int hp = ENTITY::GET_ENTITY_HEALTH(t);
+    ENTITY::SET_ENTITY_HEALTH(t, hp > 40 ? hp - 40 : 0, a, FALSE, FALSE);
     return true;
 }
 bool animalFly() {
@@ -3662,17 +3668,13 @@ void selftestPeds() {
         for (int i = 0; i < 40; i++, WAIT(25)) top = std::max(top, ENTITY::GET_ENTITY_COORDS(a, FALSE).z);
         snprintf(d, sizeof(d), "z %.2f, highest %.2f", z0, top);
         check("animals: jump", top - z0 > 1.f, d);
-        Ped victim = amb ? stSpawnPed(amb->key, 12.f) : Ped{};
-        WAIT(500);
+        Ped victim = amb ? stSpawnPed(amb->key, 1.8f) : Ped{};
         const int hp0 = ENTITY::GET_ENTITY_HEALTH(victim);
-        float before = gt::dist(ENTITY::GET_ENTITY_COORDS(a, FALSE), ENTITY::GET_ENTITY_COORDS(victim, FALSE));
-        bool bit = animalAttack(victim);
-        float after = before;
-        for (int i = 0; i < 60 && ENTITY::GET_ENTITY_HEALTH(victim) >= hp0; i++, WAIT(100))
-            after = gt::dist(ENTITY::GET_ENTITY_COORDS(a, FALSE), ENTITY::GET_ENTITY_COORDS(victim, FALSE));
-        after = gt::dist(ENTITY::GET_ENTITY_COORDS(a, FALSE), ENTITY::GET_ENTITY_COORDS(victim, FALSE));
-        snprintf(d, sizeof(d), "%.1f m -> %.1f m from the ped, its health %d -> %d", before, after, hp0, ENTITY::GET_ENTITY_HEALTH(victim));
-        check("animals: attack a ped", bit && (after < before - 3.f || ENTITY::GET_ENTITY_HEALTH(victim) < hp0), d);
+        const bool bit = animalAttack(victim);
+        WAIT(200);
+        snprintf(d, sizeof(d), "%.1f m away, its health %d -> %d", gt::dist(ENTITY::GET_ENTITY_COORDS(a, FALSE), ENTITY::GET_ENTITY_COORDS(victim, FALSE)),
+                 hp0, ENTITY::GET_ENTITY_HEALTH(victim));
+        check("animals: bite a ped", bit && ENTITY::GET_ENTITY_HEALTH(victim) < hp0, d);
         deletePed(victim);
         stBack("dog");
     } else {
