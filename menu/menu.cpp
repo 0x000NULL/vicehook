@@ -3739,14 +3739,15 @@ void selftestDrill() {
     }
 }
 
-// A native that faults holding the natives' lock (GET_INTERIOR_LOCATION_AND_NAMEHASH with an id past the interior
-// pool): ViceHook gives the lock back, so the game keeps running and the next natives answer.
+// A native that faults holding the natives' lock: GET_INTERIOR_LOCATION_AND_NAMEHASH takes the lock, then its lookup
+// first writes 16 bytes to the position it was given. Given an address nothing is mapped at, that write faults under the
+// lock. ViceHook gives the lock back, so the game keeps running and the next natives answer.
 void selftestLock() {
     char d[300], path[MAX_PATH * 3] = "";
-    alignas(16) uint64_t out[4] = {};
+    alignas(16) uint64_t out[4] = {};  // out[2]: the name hash, a real address
     nativeInit(0xC3D4FD797BAE1782ull);  // INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH
-    nativePush64(0x7FFFFFF0);
-    nativePush64(reinterpret_cast<uint64_t>(&out[0]));
+    nativePush64(0);
+    nativePush64(0x10);  // nothing is mapped there: the lookup's first write faults
     nativePush64(reinterpret_cast<uint64_t>(&out[2]));
     nativeCall();
     const int frame0 = MISC::GET_FRAME_COUNT();
