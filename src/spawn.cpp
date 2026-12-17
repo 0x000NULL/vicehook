@@ -1029,6 +1029,53 @@ VH_API BOOL mapMarkerName(int id, uint32_t label) {
     return TRUE;
 }
 
+// B15: a marker's sprite, colour and size with the game's natives, and what the game holds for it read from its blip
+// pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140 is its id, +0x88 its style,
+// +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash at +0x08, +0xE8 its
+// size), as VISE read them (MIT).
+VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
+    if (!scriptCanCall() || !sprite || markerFind(id) == g_markers.end()) return FALSE;
+    nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(sprite), nativePush64(1);
+    nativeCall();
+    return TRUE;
+}
+VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
+    if (!scriptCanCall() || markerFind(id) == g_markers.end()) return FALSE;
+    nativeInit(0xB8122E322D15FD34ull);  // _BLIP_OVERRIDE_COLOUR: id, on, the COLOR_* name's joaat
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(colour ? 1 : 0), nativePush64(colour);
+    return (nativeCall()[0] & 0xFF) ? TRUE : FALSE;
+}
+VH_API BOOL mapMarkerScale(int id, float scale) {
+    if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;
+    uint32_t u;
+    memcpy(&u, &scale, 4);
+    nativeInit(0x84D05DA82C78BBE9ull);  // SET_BLIP_SCALE
+    nativePush64(static_cast<uint32_t>(id)), nativePush64(u);
+    nativeCall();
+    return TRUE;
+}
+VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
+    if (!out || !id || !pattern(P_BLIP_POOL).at) return FALSE;
+    uint64_t poolAt = 0;
+    struct { uint64_t entries; uint32_t stride, count; } pool{};
+    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
+        pool.stride != 0x150 || !pool.entries)
+        return FALSE;
+    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
+    if (slot >= pool.count) return FALSE;
+    uint8_t b[0x150];
+    if (!memRead(reinterpret_cast<void*>(pool.entries + static_cast<uint64_t>(slot) * 0x150), b, sizeof(b))) return FALSE;
+    int32_t handle;
+    memcpy(&handle, b + 0x140, 4);
+    if (handle != id || b[0x14A]) return FALSE;  // another blip in the slot now, or removed
+    uint64_t spriteRec;
+    memcpy(&out->style, b + 0x88, 4), memcpy(&out->category, b + 0x110, 4), memcpy(&out->scale, b + 0xE8, 4), memcpy(&spriteRec, b + 0x128, 8);
+    out->sprite = 0;
+    if (spriteRec) memRead(reinterpret_cast<void*>(spriteRec + 8), &out->sprite, 4);
+    return TRUE;
+}
+
 VH_API BOOL mapMarkerRemove(int id) {
     if (!scriptCanCall()) return FALSE;
     auto it = markerFind(id);

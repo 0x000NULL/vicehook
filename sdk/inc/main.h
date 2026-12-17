@@ -211,6 +211,19 @@ VH_API BOOL mapMarkerRemove(int id);
 // A marker's name on the map: label is the joaat of a text label's key (CT_CONTACTS shows "Contacts"), so the
 // text is one the game has. FALSE for an id mapMarkerAdd did not give. The game has no return value for it.
 VH_API BOOL mapMarkerName(int id, uint32_t label);
+// Since ViceHook 0.14.0: a marker's sprite (the icon: a sprite hash; the map then names it after the sprite), its
+// colour (the joaat of a COLOR_* name such as COLOR_RED; 0 back to the style's own), and its size (above 0, up to 10).
+// The pause map's filter row a marker shows under comes with its style (VH_MARKER_SAFEHOUSE shows under
+// Safehouses). mapMarkerInfo reads what the game holds for a marker now: FALSE when it can't (an id it no longer has,
+// or getHookFeature("mapMarkerInfo") is 0).
+typedef struct VhMarkerInfo {
+    uint32_t style, sprite, category;  // category: the filter row's
+    float scale;
+} VhMarkerInfo;
+VH_API BOOL mapMarkerSprite(int id, uint32_t sprite);
+VH_API BOOL mapMarkerColour(int id, uint32_t colour);
+VH_API BOOL mapMarkerScale(int id, float scale);
+VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the

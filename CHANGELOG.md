@@ -6,6 +6,8 @@
   `hudHint` shows the game's hint box with your words, `hudSubtitle` a subtitle line, `hudNotice`
   a tip or a toast, and `hudPrompt` a button prompt with your label.
   Lua mods get them as `vh.hud`.
+- **Map markers:** `mapMarkerSprite`, `mapMarkerColour` and `mapMarkerScale` change a marker's icon, colour and size,
+  and `mapMarkerInfo` reads back what the game holds for it.
 - **The world.** `worldGetAll` lists every ped, vehicle, object and pickup the game has now, from its own lists.
 - **Helpers for menus.** `giveItem` gives any inventory item with a count. `outfitSave` and `outfitApply` save what
   a ped wears and put it on any ped, and `spawnPedOutfit` makes a ped in it. `timecycleSet` and `timecycleClear` put

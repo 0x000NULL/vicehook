@@ -139,6 +139,10 @@ const Pattern kPatterns[P_COUNT] = {
     // prompt_set_text: a prompt's label as literal text, void(prompt, u32 label, const char* text): test rcx, rcx; je;
     // test r8, r8; jne; jmp; mov rdx, r8; jmp. Build 1.0.2.1 game+0x508D30.
     {"prompt_set_text", "48 85 C9 74 12 4D 85 C0 75 05 E9 ? ? ? ? 4C 89 C2 E9 ? ? ? ? C3", -1, "hudPrompt"},
+    // blip_pool: the global pointing at the map markers' pool, read by a slot lookup: mov r14, [pool]; mov rdx,
+    // [r14+0x28] (the slots' flags); mov ecx, ebx; mov rdi, [r14] (the entries); and ecx, 0xFFFFFF. Build 1.0.2.1
+    // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
+    {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -242,7 +246,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "28 of 28 engine patterns resolved", or "26 of 28 engine patterns resolved; not found: young_space, old_space".
+// "29 of 29 engine patterns resolved", or "27 of 29 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

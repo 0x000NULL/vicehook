@@ -3478,6 +3478,25 @@ void selftestMarker() {
     snprintf(d, sizeof(d), "selftest: marker: on the map for 20 s: 60 m north a pin (id %d), on the ped a blue dot (id %d), "
              "60 m east a pink dot (id %d), 60 m west a house (id %d)", north, onPed, east, west);
     logLine(d);
+    // B15: a sprite, a colour and a size on the first marker, read back from the game's blip pool; the filter row
+    // (category) of each style
+    {
+        VhMarkerInfo before{}, after{};
+        const BOOL infoBefore = mapMarkerInfo(north, &before);
+        const BOOL sprite = mapMarkerSprite(north, 0x8A7166BC), colour = mapMarkerColour(north, 0x333FC632), scale = mapMarkerScale(north, 1.5f);
+        WAIT(200);
+        const BOOL infoAfter = mapMarkerInfo(north, &after);
+        snprintf(d, sizeof(d), "info %d/%d; style 0x%08X; sprite 0x%08X -> 0x%08X (set %d); colour set %d; size %.2f -> %.2f (set %d); row 0x%08X",
+                 infoBefore, infoAfter, after.style, before.sprite, after.sprite, sprite, colour, before.scale, after.scale, scale, after.category);
+        check("B15: mapMarkerSprite changes the marker's sprite, read back from the game", infoAfter && sprite && after.sprite == 0x8A7166BCu, d);
+        stInfo("B15: colour and size", d);
+        char rows[200] = "";
+        for (int id : {north, onPed, east, west, south}) {
+            VhMarkerInfo i{};
+            if (id && mapMarkerInfo(id, &i)) snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "0x%08X:0x%08X ", i.style, i.category);
+        }
+        stInfo("B15: each style's filter row (style:row)", rows);
+    }
     showNotification("Self-test: five markers are on the map for 20 s");
     WAIT(20000);
     int removed = 0, left = 0, made = 0;
@@ -6043,7 +6062,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 28 of 28 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 29 of 29 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;
