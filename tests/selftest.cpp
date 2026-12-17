@@ -598,6 +598,11 @@ void buildTests() {
                    buttons == (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN) && other == ERROR_DEVICE_NOT_CONNECTED &&
                    after == ERROR_DEVICE_NOT_CONNECTED,
                "pad press: slot 0 reads A and down for 300 ms with no pad there, then nothing; other slots never");
+        keyPress(VK_F4, 200);
+        const bool held = keyPressedNow(VK_F4) && !keyPressedNow(VK_F5) && padPressedNow() == 0;
+        Sleep(300);
+        expect(held && !keyPressedNow(VK_F4) && !keyPressedNow(0) && !keyPressedNow(300),
+               "key press: F4 reads as down for 200 ms, then not; other keys never");
     }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit

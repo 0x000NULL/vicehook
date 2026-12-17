@@ -412,6 +412,13 @@ VH_API BOOL getMouseState(VhMouse* out) {
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 
+std::atomic<ULONGLONG> g_keyUntil[256];  // keyPress: until when each key reads as down
+void keyPress(int vk, DWORD ms) {
+    if (vk > 0 && vk < 256) g_keyUntil[vk].store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+bool keyPressedNow(int vk) { return vk > 0 && vk < 256 && GetTickCount64() < g_keyUntil[vk].load(std::memory_order_relaxed); }
+WORD padPressedNow() { return pressedNow(); }
+
 void padPress(WORD buttons, DWORD ms) {
     g_pressUntil.store(0, std::memory_order_relaxed);
     g_press.store(buttons, std::memory_order_relaxed);

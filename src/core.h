@@ -116,6 +116,11 @@ PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_lo
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
 void padPress(WORD buttons, DWORD ms);
+WORD padPressedNow();               // the buttons padPress holds down now
+// A key held down for MS for plugins (ViceMenu) as if typed in the game, focus or not: for test scripts (the
+// console's and the pipe's "key"). The game itself doesn't get it.
+void keyPress(int vk, DWORD ms);
+bool keyPressedNow(int vk);
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)

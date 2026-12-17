@@ -466,7 +466,7 @@ void pollKeyboard() {
     // Pads also while another program is in front but the game is in plain view (Discord on another monitor): a pad
     // isn't typed into that program. Keyboard keys only with the game in front.
     const bool padOk = focus || overlayGameInView();
-    WORD pad = padOk ? padButtonsRaw() : 0;
+    WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
     uint8_t triggers = padOk ? padTriggersRaw() : 0;
     for (int vk = 1; vk < 255; vk++) {
         bool down;
@@ -476,7 +476,7 @@ void pollKeyboard() {
             if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
             if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
         } else {
-            down = focus && keyDownRaw(vk);
+            down = (focus && keyDownRaw(vk)) || keyPressedNow(vk);
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;
