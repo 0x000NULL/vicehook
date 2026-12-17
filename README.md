@@ -63,7 +63,7 @@ What's in it:
   changing your player model
 - Weapons: 117 weapons by category, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts
-- Spawn: 325 vehicles, about 13,500 props and about 1,000 peds, with search, favourites and a prop editor
+- Spawn: 325 vehicles, about 13,500 props and 2,715 peds (260 animals), with search, favourites and a prop editor
 - A garage, saved positions, and 149 landmarks to teleport to
 - Story: pass a mission that's on offer
 - Time, weather and world settings
