@@ -609,8 +609,6 @@ Water	Wasser
 Clear the time-cycle preset	Zeitzyklus-Preset entfernen
 Every weather type	Alle Wettertypen
 Lightning flash	Blitz
-Snow	Schnee
-Snow can't be set on this game build	Schnee lässt sich in dieser Spielversion nicht setzen
 Thermal vision	Wärmebild
 Time-cycle presets	Zeitzyklus-Presets
 Waves	Wellen

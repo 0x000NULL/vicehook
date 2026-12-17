@@ -43,7 +43,6 @@ void buildWeatherPage() {
         link("Every weather type", weatherTypesPage()),
         link("Time-cycle presets", timecyclePage()),
         action("Lightning flash", [] { MISC::FORCE_LIGHTNING_FLASH(); }),
-        toggle("Snow", &S.snow, [](bool on) { if (on && !snowLevel()) { S.snow = false; notify("Snow can't be set on this game build"); } }),
         toggle("Thermal vision", &S.thermalVision, [](bool on) { setThermalVision(on); }),
         toggle("Night vision", &S.nightVision, [](bool on) { setNightVision(on); }),
         choice("Waves", &g_waves, floats(kWaves, "x%.1f"), [](int i) { MISC::WATER_OVERRIDE_SET_STRENGTH(kWaves[i]); }),

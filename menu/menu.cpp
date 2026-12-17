@@ -224,7 +224,7 @@ struct {
     bool noclip;
     int weather;
     bool holdWeather;
-    bool snow, thermalVision, nightVision;
+    bool thermalVision, nightVision;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
@@ -976,25 +976,6 @@ void setNightVision(bool on) {
 }
 void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TRUE : FALSE); }
 
-// Snow: no native sets it. The weather code writes the snow level (what GET_SNOW_LEVEL reads) each frame, at the one
-// store this pattern finds; snow on writes 1 there each frame after it. Off, the weather sets it back by itself.
-float* snowLevel() {
-    static float* at = [] {
-        auto find = hookProc<void*(const char*, int*)>("patternFind");
-        int n = 0;
-        auto* code = find ? static_cast<uint8_t*>(find("C5 FA 11 05 ? ? ? ? EB ? 48 6B C9 38 48 8B 44 08 28 C5 FA 10 58 1C EB", &n)) : nullptr;
-        if (!code || n != 1) return static_cast<float*>(nullptr);
-        int32_t rel;
-        memcpy(&rel, code + 4, 4);
-        return reinterpret_cast<float*>(code + 8 + rel);
-    }();
-    return at;
-}
-bool setSnow(float level) {
-    float* at = snowLevel();
-    auto write = hookProc<BOOL(void*, const void*, size_t)>("memWrite");
-    return at && write && write(at, &level, sizeof(level));
-}
 
 // ---------------------------------------------------------------------------
 // Held features: re-applied while on
@@ -1301,7 +1282,6 @@ void tickHeld() {
         if (S.vehInvisible) ENTITY::SET_ENTITY_VISIBLE(v, FALSE);
     }
     if (S.holdWeather) setWeather(S.weather);
-    if (S.snow) setSnow(1.f);
     if (S.noCops) PED::SET_CREATE_RANDOM_COPS(FALSE);
     if (S.noTrains) VEHICLE::SET_RANDOM_TRAINS(FALSE);
     if (S.noBoats) VEHICLE::SET_RANDOM_BOATS(FALSE);
@@ -1746,7 +1726,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
-        {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather}, {"snow", &S.snow},
+        {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather},
         {"rain", nullptr, &g_rain, int(std::size(kRain))}, {"wind", nullptr, &g_wind, int(std::size(kWind))},
         {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
@@ -2892,7 +2872,7 @@ Vector3 behind(Entity e) {
     const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(e);
     return vec(-fw.x * 3.f, -fw.y * 3.f, 1.2f);
 }
-// EACH runs every frame while the picture is set up and taken: what the menu's own frame would do (snow, a flying car),
+// EACH runs every frame while the picture is set up and taken: what the menu's own frame would do (a flying car),
 // as the menu's frame doesn't run while the self-test waits.
 void picture(const char* name, Entity e, Vector3 off, int ms, const std::function<void()>& each = nullptr) {
     if (!ENTITY::DOES_ENTITY_EXIST(e)) return;
@@ -4562,7 +4542,7 @@ void selftestPlaces() {
 }
 
 // M13: every weather type set and read back (GET_PREV_WEATHER_TYPE_HASH_NAME is the weather now); a time-cycle preset of
-// each group read back by its index; night and thermal vision; snow read back by GET_SNOW_LEVEL.
+// each group read back by its index; night and thermal vision.
 void selftestWeather() {
     char d[600];
     std::string bad;
@@ -4633,14 +4613,7 @@ void selftestWeather() {
     WAIT(300);
     snprintf(d, sizeof(d), "time-cycle index on %d, off %d", nvIdx, GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX());
     check("weather: night vision", nvIdx >= 0 && GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1, d);
-    const float before = MISC::GET_SNOW_LEVEL();
-    float during = before;
-    for (int k = 0; k < 20; k++, WAIT(0)) setSnow(1.f), during = std::max(during, MISC::GET_SNOW_LEVEL());
-    snprintf(d, sizeof(d), "snow level %.2f, with snow on %.2f; found %d", before, during, snowLevel() != nullptr);
-    check("weather: snow", snowLevel() && during > 0.9f, d);
-    gt::picture("snow-on", me(), camOff, 300, [] { setSnow(1.f); });  // written each frame, as Snow on does
-    // as it was: the snow the weather code writes, no time-cycle preset, thermal off, the weather from before
-    setSnow(before);
+    // as it was: no time-cycle preset, thermal off, the weather from before
     GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
     setThermalVision(false);
     MISC::CLEAR_OVERRIDE_WEATHER();

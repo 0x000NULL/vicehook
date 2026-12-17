@@ -609,8 +609,6 @@ Water	水域
 Clear the time-cycle preset	タイムサイクルのプリセットを解除
 Every weather type	すべての天候
 Lightning flash	稲妻
-Snow	雪
-Snow can't be set on this game build	このゲームのバージョンでは雪を設定できません
 Thermal vision	サーマルビジョン
 Time-cycle presets	タイムサイクルのプリセット
 Waves	波

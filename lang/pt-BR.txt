@@ -609,8 +609,6 @@ Water	Água
 Clear the time-cycle preset	Remover a predefinição de ciclo de tempo
 Every weather type	Todos os tipos de clima
 Lightning flash	Relâmpago
-Snow	Neve
-Snow can't be set on this game build	A neve não pode ser ligada nesta versão do jogo
 Thermal vision	Visão térmica
 Time-cycle presets	Predefinições de ciclo de tempo
 Waves	Ondas

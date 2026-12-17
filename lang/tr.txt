@@ -609,8 +609,6 @@ Water	Su
 Clear the time-cycle preset	Zaman döngüsü ön ayarını kaldır
 Every weather type	Tüm hava türleri
 Lightning flash	Şimşek
-Snow	Kar
-Snow can't be set on this game build	Bu oyun sürümünde kar açılamaz
 Thermal vision	Termal görüş
 Time-cycle presets	Zaman döngüsü ön ayarları
 Waves	Dalgalar

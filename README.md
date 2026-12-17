@@ -67,7 +67,7 @@ What's in it:
 - Spawn: 325 vehicles, 25,765 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
 - A garage, saved positions, 149 landmarks, the map's 1,144 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
-- Time, weather (all 167 types, 4,591 time-cycle presets, snow, thermal and night vision) and world settings
+- Time, weather (all 167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
 
 [docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional

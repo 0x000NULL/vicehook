@@ -609,8 +609,6 @@ Water	Woda
 Clear the time-cycle preset	Usuń ustawienie cyklu czasu
 Every weather type	Wszystkie rodzaje pogody
 Lightning flash	Błyskawica
-Snow	Śnieg
-Snow can't be set on this game build	W tej wersji gry nie można włączyć śniegu
 Thermal vision	Termowizja
 Time-cycle presets	Ustawienia cyklu czasu
 Waves	Fale
