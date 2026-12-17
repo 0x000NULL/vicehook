@@ -4825,6 +4825,49 @@ void selftestKeys() {
     check("keys: F4 closes it", ok && !g_open, d);
 }
 
+// D1, D4: another project's plugin under ViceHook's VISE or ScriptHook VI host. ViceMenu.selftest holds "others KEY"
+// (the key that opens the plugin's menu; ViceMenu's own open key is moved off it in ViceMenu.ini for the run). Checks
+// that ViceHook.log says it loaded on a host, that it runs 20 s with no fault line, and pictures before and after KEY.
+void selftestOthers() {
+    char d[600];
+    bool ok = false;
+    const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
+    const size_t at = word.find("others");
+    std::string key = at == std::string::npos ? "" : word.substr(at + 6);
+    key.erase(0, key.find_first_not_of(" \t\r\n"));
+    key = key.substr(0, key.find_first_of(" \t\r\n"));
+    char path[MAX_PATH * 3] = "";
+    getLogPath(path, sizeof(path));
+    auto logText = [&] { bool r = false; return readFileText(std::wstring(path, path + strlen(path)), &r); };
+    std::string hosted;
+    for (const char* host : {"VISE plugin ", "ScriptHook VI plugin "}) {
+        const std::string log = logText();
+        for (size_t p = log.find(host); p != std::string::npos; p = log.find(host, p + 1)) {
+            const size_t e = log.find('\n', p);
+            const std::string line = log.substr(p, e == std::string::npos ? std::string::npos : e - p);
+            if (line.find("on ViceHook's") != std::string::npos)
+                hosted += line + "; ";
+        }
+    }
+    snprintf(d, sizeof(d), "%s", hosted.empty() ? "no plugin line says it loaded on a host" : hosted.c_str());
+    check("others: the plugin loaded on ViceHook's VISE or ScriptHook VI host", !hosted.empty(), d);
+    const size_t faultsBefore = [&] { const std::string l = logText(); size_t n = 0; for (size_t p = l.find("faulted"); p != std::string::npos; p = l.find("faulted", p + 1)) n++; return n; }();
+    gt::pump(20000);
+    const std::string after = logText();
+    size_t faults = 0;
+    for (size_t p = after.find("faulted"); p != std::string::npos; p = after.find("faulted", p + 1)) faults++;
+    snprintf(d, sizeof(d), "%zu fault lines in ViceHook.log during 20 s of play with it", faults - faultsBefore);
+    check("others: it runs 20 s with no fault", faults == faultsBefore, d);
+    if (key.empty()) return logLine("selftest: others: no open key given (ViceMenu.selftest: others KEY)");
+    const bool before = shot("others-before", "overlay", [] { gt::pump(1); });
+    const bool pressed = press(key.c_str());
+    gt::pump(2000);
+    const bool open = shot("others-open", "overlay", [] { gt::pump(1); });
+    press(key.c_str());  // closed again
+    snprintf(d, sizeof(d), "pictures before %d, after %s %d, the key went through %d", before, key.c_str(), open, pressed);
+    check("others: pictures before and after its open key (compared by shotcheck)", before && open && pressed, d);
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -4910,6 +4953,11 @@ void selftest() {
     }
     if (selftestOnly("drill")) {
         selftestDrill();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("others")) {
+        selftestOthers();
         selftestDone("(part)");
         return;
     }
