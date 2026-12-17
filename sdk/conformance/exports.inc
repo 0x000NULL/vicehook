@@ -41,6 +41,7 @@ inline const ExportLine kExports[] = {
     {"mapMarkerName", "0.10.0"},
     {"giveWeapon", "0.6.0"},
     {"giveItem", "next"},
+    {"worldGetAll", "next"},
     {"spawnPedOutfit", "next"},
     {"outfitSave", "next"},
     {"outfitApply", "next"},

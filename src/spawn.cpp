@@ -419,6 +419,69 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     return TRUE;
 }
 
+// ---- B5: every ped, vehicle and object the game has, from its entity pools. A pool's global points at a header:
+// +0x00 the entities, +0x08 u32 stride, +0x0C u32 capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30
+// u32 mask. Entity +0x30 is its type (2 vehicle, 3 ped, 4 object). Layout seen in VISE (MIT).
+namespace {
+struct PoolHeader {
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+// The 16-byte handle natives take, under a guard; false when it faulted or the handle is not a whole one
+bool handleGuarded(void* fn, uint64_t entity, Entity* out) {
+    alignas(16) uint64_t h[2] = {};
+    __try {
+        reinterpret_cast<void (*)(uint64_t, uint64_t*, int)>(fn)(entity, h, 2);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+    for (uint64_t c : h)
+        if (c == 0 || c == ~0ull || static_cast<uint32_t>(c) == 0xFFFFFFFFu || (c >> 32) == 0xFFFFFFFFu) return false;
+    out->a = h[0], out->b = h[1];
+    return true;
+}
+}  // namespace
+
+VH_API int worldGetAll(int kind, Entity* out, int cap) {
+    const char* what = "worldGetAll";
+    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+    static const uint8_t kType[] = {3, 2, 4};
+    static const char* const kName[] = {"peds", "vehicles", "objects"};
+    if (kind == VH_WORLD_PICKUPS) return vhLog("%s: pickups are not found yet", what), -1;
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
+    std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
+    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
+    uint64_t at = 0;
+    PoolHeader h{};
+    if (!memRead(pattern(kPool[kind]).at, &at, 8) || !at || !memRead(reinterpret_cast<void*>(at), &h, sizeof(h)) ||
+        h.storage < 0x10000 || h.slots < 0x10000 || h.stride < 0x40 || h.stride > 0x4000 || !h.capacity || h.capacity > 65536 || !h.mask)
+        return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
+    std::vector<uint32_t> flags(h.capacity);
+    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
+    int n = 0, typed = 0, full = 0;
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        const bool masked = (flags[i] & h.mask) == h.mask;
+        full += masked;
+        // VISE's vehicle code reads a full mask as a free slot, its ped and object code as a used one: the type byte
+        // and a whole handle decide here, and the first call logs how the two agree (seen in game 2026-12-17)
+        if (kind == VH_WORLD_VEHICLES ? masked : !masked) continue;
+        const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
+        uint8_t type = 0;
+        if (!memRead(reinterpret_cast<void*>(e + 0x30), &type, 1) || type != kType[kind]) continue;
+        typed++;
+        Entity ent;
+        if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
+        if (n < cap) out[n] = ent;
+        n++;
+    }
+    static bool said[3];
+    if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots with a full mask, %d taken of type %u, %d with a handle",
+                                       what, kName[kind], h.capacity, h.used, h.mask, full, typed, kType[kind], n);
+    return n;
+}
+
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
 // the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
 // character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.

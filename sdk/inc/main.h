@@ -219,6 +219,15 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 // Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
 // script fiber. FALSE when the game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
+// Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
+// there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
+// needs (getHookFeature("worldGetAll") is 0) or for VH_WORLD_PICKUPS, which is not found yet. Script thread only.
+// Since ViceHook 0.14.0.
+#define VH_WORLD_PEDS 0
+#define VH_WORLD_VEHICLES 1
+#define VH_WORLD_OBJECTS 2
+#define VH_WORLD_PICKUPS 3
+VH_API int worldGetAll(int kind, Entity* out, int cap);
 // Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);

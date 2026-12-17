@@ -5137,6 +5137,50 @@ void selftestHelpers() {
     outfitRelease(mine), outfitRelease(theirs);
     for (Ped* p : {&other, &dressed})
         if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
+
+    // B5: worldGetAll lists the player, and a ped, a vehicle and an object made now; every entry is a live entity of
+    // its kind; counts before and after
+    static Entity all[70000];
+    auto has = [](int kind, Entity e, int* n) {
+        *n = worldGetAll(kind, all, static_cast<int>(std::size(all)));
+        for (int i = 0; i < *n && i < static_cast<int>(std::size(all)); i++)
+            if (all[i] == e) return true;
+        return false;
+    };
+    auto allOfKind = [](int kind, int n) {
+        int bad = 0;
+        for (int i = 0; i < n && i < static_cast<int>(std::size(all)); i++)
+            bad += !ENTITY::DOES_ENTITY_EXIST(all[i]) || !(kind == VH_WORLD_PEDS ? ENTITY::IS_ENTITY_A_PED(all[i])
+                                                           : kind == VH_WORLD_VEHICLES ? ENTITY::IS_ENTITY_A_VEHICLE(all[i])
+                                                                                       : ENTITY::IS_ENTITY_AN_OBJECT(all[i]));
+        return bad;
+    };
+    int peds0 = 0, veh0 = 0, obj0 = 0;
+    const bool playerListed = has(VH_WORLD_PEDS, me(), &peds0);
+    veh0 = worldGetAll(VH_WORLD_VEHICLES, nullptr, 0), obj0 = worldGetAll(VH_WORLD_OBJECTS, nullptr, 0);
+    Ped wp{};
+    Vehicle wv{};
+    Object wo{};
+    const SpawnModel *car = findModel("banshee"), *barrel = findModel("prop_am_barrel_biohazard_01a");
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-2, 4, 0)), 0.f, &wp);
+    if (car) spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &wv);
+    if (barrel) spawnObject(barrel->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(3, 4, 0)), &wo);
+    WAIT(500);
+    int peds1 = 0, veh1 = 0, obj1 = 0;
+    const bool pedListed = wp.valid() && has(VH_WORLD_PEDS, wp, &peds1);
+    const int badPeds = allOfKind(VH_WORLD_PEDS, peds1);
+    const bool vehListed = wv.valid() && has(VH_WORLD_VEHICLES, wv, &veh1);
+    const int badVeh = allOfKind(VH_WORLD_VEHICLES, veh1);
+    const bool objListed = wo.valid() && has(VH_WORLD_OBJECTS, wo, &obj1);
+    const int badObj = allOfKind(VH_WORLD_OBJECTS, obj1);
+    snprintf(d, sizeof(d), "peds %d -> %d (player %d, new %d, not a live ped %d); vehicles %d -> %d (new %d, bad %d); objects %d -> %d (new %d, bad %d); pickups %d",
+             peds0, peds1, playerListed, pedListed, badPeds, veh0, veh1, vehListed, badVeh, obj0, obj1, objListed, badObj,
+             worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
+    check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
+          playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
+    if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
+    if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
+    if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
 }
 
 void selftestOthers() {
@@ -5874,7 +5918,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 12 of 12 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 16 of 16 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

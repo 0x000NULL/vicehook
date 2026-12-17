@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The world.** `worldGetAll` lists every ped, vehicle and object the game has now, from its own entity pools.
 - **Helpers for menus.** `giveItem` gives any inventory item with a count. `outfitSave` and `outfitApply` save what
   a ped wears and put it on any ped, and `spawnPedOutfit` makes a ped in it. `timecycleSet` and `timecycleClear` put
   the game's time-cycle modifiers on and off, `moneyGet` reads the wallet, the stash and both bank accounts, and `moneyAdd` pays money into the wallet
