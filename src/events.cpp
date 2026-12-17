@@ -105,6 +105,10 @@ void poll(void*) {
     const bool inVehicle = PED::GET_VEHICLE_PED_IS_USING(ped, FALSE).valid();
     const int wanted = PLAYER::GET_PLAYER_WANTED_LEVEL(ped);  // takes the player's ped here, as ViceMenu's wanted cheats do
     int saving = autosaveRunning();
+    if (static int logged = -2; saving != logged) {  // each change, for ViceHook.log: a save the events missed shows here
+        vhLog("events: the autosave job's state %d -> %d", logged, saving);
+        logged = saving;
+    }
     int mission = g_seen.mission;
     if (storyLayoutKnown() && GetTickCount64() - g_seen.flowAt >= 500) {  // getFlowState searches the heaps: twice a second
         g_seen.flowAt = GetTickCount64();
@@ -122,7 +126,10 @@ void poll(void*) {
     }
     g_seen.have = true;
     g_seen.ped = ped, g_seen.dead = dead, g_seen.inVehicle = inVehicle, g_seen.wanted = wanted;
-    g_seen.mission = mission, g_seen.saving = saving;
+    // A poll that can't tell (-1) keeps the last known state: else a save that ended after one such poll gave no
+    // save_done (seen under VIctory on 2026-12-16: save_started, then autosaveRunning 0, and nothing)
+    if (mission >= 0) g_seen.mission = mission;
+    if (saving >= 0) g_seen.saving = saving;
 }
 
 }  // namespace

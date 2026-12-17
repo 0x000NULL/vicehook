@@ -33,6 +33,8 @@ changes** is where an existing export now does something different.
 
 ### Other
 
+- The event bus: a poll that can't read the autosave's state no longer makes ViceHook miss the `save_done` after it,
+  and Lua mods get the bus's events from the start, also during ViceMenu's self-test.
 - **Lua: a cookbook.** [docs/cookbook.md](docs/cookbook.md) has 61 short mods, one job each, and 15 new example mods
   are in [examples/](examples) with their own tests. CI runs every recipe and every example offline.
 - **Lua: drawing.** `vh.draw.rect`, `line`, `poly`, `text` (six fonts, three alignments) and `image` draw on the

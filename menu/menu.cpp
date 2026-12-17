@@ -2333,7 +2333,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // changed, then 20 minutes of watching while the tester drives the story from the console; "guard" Change model,
 // then the game's own autosave, which must wait for Back to my own character and then go through; "phone" a tile of
 // phoneAppAdd on the phone, which it opens itself, and the frame rate without and with the tile; "marker" the map
-// markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s.
+// markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
+// "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
+// "crash" after it, vh-crash.asi crashing the game for its crash report.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3107,6 +3109,331 @@ void selftestDraw() {
     DeleteFileW(white.c_str());  // the texture keeps its decoded copy until it is released
 }
 
+// menu_opened and menu_closed, when the menu opened or closed since the last call
+void tickMenuEvents() {
+    if (static bool wasOpen; g_open != wasOpen) {
+        wasOpen = g_open;
+        g_luaGame.emit(g_open ? "menu_opened" : "menu_closed", "{}");
+    }
+}
+
+// ---- part "lua2": the 0.12.0 Lua API and plugin features in the game (the R2 rows), with a Lua mod this part writes
+// into scripts\vh-lua2\, and ViceMenu as the C++ plugin on the event bus. The test plugins vh-slow.asi, vh-fault.asi
+// and the template's MyPlugin.asi are checked when they are beside ViceMenu (rt11 copies them in). ----
+std::vector<std::string> g_l2Seen;  // events ViceMenu got on the bus: "name json"
+void l2Handler(const char* name, const char* json, void*) {
+    if (g_l2Seen.size() < 4000) g_l2Seen.push_back(std::string(name) + " " + (json ? json : ""));
+}
+// The JSON of the last event NAME ViceMenu got, or "".
+std::string l2Last(const std::string& name) {
+    for (size_t i = g_l2Seen.size(); i-- > 0;)
+        if (g_l2Seen[i].rfind(name + " ", 0) == 0) return g_l2Seen[i].substr(name.size() + 1);
+    return "";
+}
+// A number or true/false of a flat JSON object (as vh.json writes one); NAN when it isn't there.
+double l2Num(const std::string& json, const std::string& key) {
+    size_t at = json.find("\"" + key + "\"");
+    if (at == std::string::npos || (at = json.find(':', at)) == std::string::npos) return NAN;
+    while (++at < json.size() && json[at] == ' ') {}
+    if (json.compare(at, 4, "true") == 0) return 1;
+    if (json.compare(at, 5, "false") == 0) return 0;
+    return atof(json.c_str() + at);
+}
+// Sends NAME to the bus and pumps frames until the event REPLY comes back (or MS pass); its JSON, or "".
+std::string l2Ask(const char* name, const char* json, const std::string& reply, int ms = 3000) {
+    const size_t before = g_l2Seen.size();
+    eventEmit(name, json);
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        gt::pump(50);
+        for (size_t i = before; i < g_l2Seen.size(); i++)
+            if (g_l2Seen[i].rfind(reply + " ", 0) == 0) return g_l2Seen[i].substr(reply.size() + 1);
+    }
+    return "";
+}
+
+const char* const kLua2Main = R"LUA(-- ViceMenu's self-test (part lua2). It answers the self-test's events with its own, "lua2.*".
+local VERSION = 1
+local tex = vh.texture("pic.bmp")
+local drew, held = 0, 0
+local seen = {}
+local loads = (vh.store.get("loads", 0) or 0) + 1
+vh.store.set("loads", loads)
+vh.on("*", function(name) if not name:find("^lua2%.") and not name:find("^gameplug%.") then seen[#seen + 1] = name end end)
+vh.on_frame(function()
+  vh.draw.rect(0.02, 0.62, 0.24, 0.07, 0x202020C0)
+  vh.draw.text("Lua HUD (self-test)", 0.03, 0.635, 0.025, 0xFFFFFFFF)
+  if tex then vh.draw.image(tex, 0.22, 0.627, 0.03, 0) end
+  drew = drew + 1
+  if vh.key_down("F15") then held = held + 1 end
+end)
+vh.after(0, function()
+  local t0, g0, f0 = vh.ticks(), vh.game_time(), drew
+  vh.wait(500)
+  vh.emit("lua2.waited", {ms = vh.ticks() - t0, game = vh.game_time() - g0, frames = drew - f0})
+end)
+vh.on("lua2.ping", function(_, v) vh.emit("lua2.pong", {got = v and v.n or -1, version = VERSION}) end)
+vh.on("lua2.report", function()
+  vh.emit("lua2.state", {drew = drew, tex = tex ~= nil, held = held, loads = loads, pad = vh.pad() ~= nil,
+    seen = "," .. table.concat(seen, ",") .. ",", version = VERSION})
+end)
+vh.on("lua2.water", function(_, v)
+  local h = vh.buffer(16)
+  local ok = vh.native(0x5D9D3FC0230C96F5, {x = v.x, y = v.y, z = v.z}, h)  -- WATER::GET_WATER_HEIGHT_NO_WAVES
+  vh.emit("lua2.waterh", {ok = ok, h = h:f32(0)})
+end)
+vh.on("lua2.features", function()
+  local r = {}
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_ENTITY_COORDS", me, false)
+  local ok, id = pcall(vh.marker_add, at, "objective")
+  r.marker = ok and id ~= nil
+  if r.marker then
+    r.moved = pcall(vh.marker_move, id, {x = at.x + 5, y = at.y, z = at.z})
+    r.removed = pcall(vh.marker_remove, id)
+  end
+  local okf, fs = pcall(vh.flow_state)
+  r.flow = okf and fs ~= nil
+  local okh, bits = pcall(vh.hold_saves, 0)
+  r.hold = okh and bits ~= nil
+  local oka, auto = pcall(vh.autosave_running)
+  r.autosave = oka and auto ~= nil
+  r.weapon = pcall(vh.give_weapon, me, "weapon_pistol")
+  local okm, bytes = pcall(vh.mem_read, vh.game_base(), 2)
+  r.mem = okm and bytes == "MZ"
+  vh.emit("lua2.featured", r)
+end)
+)LUA";
+
+// Writes the test mod's main.lua (VERSION, or a syntax error when VERSION is 0).
+void l2WriteMain(int version) {
+    std::string text = version ? kLua2Main : "local VERSION = = 3\n";
+    if (version > 1) text.replace(text.find("local VERSION = 1"), 17, "local VERSION = " + std::to_string(version) + " ");
+    if (FILE* f = _wfopen(besideMe(L"scripts\\vh-lua2\\main.lua").c_str(), L"wb")) fputs(text.c_str(), f), fclose(f);
+}
+
+std::atomic<int> g_l2Hooked;
+uint64_t (*g_l2Original)(uint64_t, uint64_t, uint64_t, uint64_t);
+uint64_t l2Detour(uint64_t a, uint64_t b, uint64_t c, uint64_t d) { g_l2Hooked++; return g_l2Original(a, b, c, d); }
+
+void selftestLua2() {
+    char d[400];
+    const std::wstring dir = besideMe(L"scripts\\vh-lua2"), slow = besideMe(L"scripts\\vh-lua2slow");
+    toRecycleBin(dir, false), toRecycleBin(slow, false);
+    CreateDirectoryW(besideMe(L"scripts").c_str(), nullptr);
+    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW(slow.c_str(), nullptr);
+    if (FILE* f = _wfopen((dir + L"\\pic.bmp").c_str(), L"wb")) {  // the HUD's picture: 8 x 8, orange
+        const BITMAPFILEHEADER fh{0x4D42, 54 + 8 * 8 * 3, 0, 0, 54};
+        const BITMAPINFOHEADER ih{sizeof(BITMAPINFOHEADER), 8, 8, 1, 24, BI_RGB, 8 * 8 * 3, 0, 0, 0, 0};
+        std::vector<BYTE> px;
+        for (int i = 0; i < 64; i++) px.insert(px.end(), {0x20, 0x80, 0xFF});
+        fwrite(&fh, sizeof fh, 1, f), fwrite(&ih, sizeof ih, 1, f), fwrite(px.data(), 1, px.size(), f), fclose(f);
+    }
+    l2WriteMain(1);
+    if (FILE* f = _wfopen((slow + L"\\main.lua").c_str(), L"wb"))  // 8 ms of Lua every frame
+        fputs("vh.on_frame(function() local t = os.clock() while os.clock() - t < 0.008 do end end)\n", f), fclose(f);
+    const int sub = eventSubscribe(g_module, "*", l2Handler, nullptr);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+    const lh::Mod* mod = g_lua.find("vh-lua2");
+    check("lua2: the test mod loads", mod && mod->on && sub > 0, mod ? mod->error.c_str() : "not found");
+    gt::pump(1500);
+
+    // A4: a timer waits across frames
+    const std::string waited = l2Last("lua2.waited");
+    snprintf(d, sizeof(d), "%s", waited.c_str());
+    check("A4: vh.wait(500) in a timer goes on half a second later, frames passing meanwhile",
+          l2Num(waited, "ms") >= 450 && l2Num(waited, "frames") >= 2, d);
+
+    // A3: a held key; the pad when there is one
+    onKey(VK_F15, 1, 0, FALSE, FALSE, FALSE, FALSE);
+    gt::pump(500);
+    onKey(VK_F15, 1, 0, FALSE, FALSE, TRUE, TRUE);
+    std::string state = l2Ask("lua2.report", "{}", "lua2.state");
+    snprintf(d, sizeof(d), "F15 held in %g frames; a pad %s", l2Num(state, "held"), l2Num(state, "pad") == 1 ? "is there" : "is not there here (vh.pad() nil)");
+    check("A3: a mod reads a key held in the game (vh.key_down)", l2Num(state, "held") >= 5, d);
+
+    // A1: the HUD with its picture, drawn every frame (a picture is taken)
+    snprintf(d, sizeof(d), "drew %g frames, the picture %s", l2Num(state, "drew"), l2Num(state, "tex") == 1 ? "loaded" : "NOT loaded");
+    check("A1: a Lua mod draws a HUD with a picture from its folder", l2Num(state, "drew") >= 10 && l2Num(state, "tex") == 1, d);
+    logLine("selftest: picture lua2-hud");
+    gt::pump(1500);
+
+    // B1: ViceMenu (a C++ plugin) and the Lua mod, both ways
+    const std::string pong = l2Ask("lua2.ping", "{\"n\":7}", "lua2.pong");
+    snprintf(d, sizeof(d), "pong %s", pong.c_str());
+    check("B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe)", l2Num(pong, "got") == 7, d);
+
+    // A8: a native that fills a pointer, read from Lua, against ViceMenu's own call: the water height at a point of
+    // water near the player (calmWater, walk on water's call, read through its pointer in game on 2026-12-12)
+    {
+        const Vector3 here = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+        float h = 0, wx = 0, wy = 0;
+        bool water = false;
+        for (int r = 0; r <= 12 && !water; r++)
+            for (int i = -r; i <= r && !water; i++)
+                for (int j = -r; j <= r && !water; j++)
+                    if (std::max(std::abs(i), std::abs(j)) == r && water::calmWater(vec(here.x + i * 250.f, here.y + j * 250.f, 0), &h))
+                        water = true, wx = here.x + i * 250.f, wy = here.y + j * 250.f;
+        char ask[128];
+        snprintf(ask, sizeof(ask), "{\"x\":%.2f,\"y\":%.2f,\"z\":0}", wx, wy);
+        const std::string wh = water ? l2Ask("lua2.water", ask, "lua2.waterh") : "";
+        snprintf(d, sizeof(d), "water at %.0f %.0f: ViceMenu %.2f, Lua %s", wx, wy, h, water ? wh.c_str() : "(no water within 3 km)");
+        check("A8: a native that fills a pointer is read from Lua (vh.buffer)", water && l2Num(wh, "ok") != 0 && fabs(l2Num(wh, "h") - h) < 0.05, d);
+    }
+
+    // A10: the game features from Lua
+    const std::string feat = l2Ask("lua2.features", "{}", "lua2.featured");
+    snprintf(d, sizeof(d), "%s", feat.c_str());
+    check("A10: markers, the flow state, save holds, the autosave state, give weapon and memory from Lua",
+          l2Num(feat, "marker") == 1 && l2Num(feat, "moved") == 1 && l2Num(feat, "removed") == 1 && l2Num(feat, "flow") == 1 &&
+              l2Num(feat, "hold") == 1 && l2Num(feat, "autosave") == 1 && l2Num(feat, "weapon") == 1 && l2Num(feat, "mem") == 1, d);
+
+    // A15: the slow mod is named
+    gt::pump(2500);
+    const lh::Mod* sm = g_lua.find("vh-lua2slow");
+    snprintf(d, sizeof(d), "%.1f ms a frame on average, named %d", sm ? sm->avgMs : -1.0, sm ? sm->slowSaid : 0);
+    check("A15: a mod over 5 ms a frame is named", sm && sm->slowSaid, d);
+
+    // A5: ViceHook's and ViceMenu's events, as the mod and ViceMenu see them
+    g_open = true, tickMenuEvents(), gt::pump(300);
+    g_open = false, tickMenuEvents(), gt::pump(300);
+    setWanted(2), gt::pump(2500);
+    const int wantedNow = PLAYER::GET_PLAYER_WANTED_LEVEL(me());  // under larp's save the game kept it at 0 (2026-12-16)
+    snprintf(d, sizeof(d), "selftest: lua2: wanted level after raising it to 2: %d", wantedNow);
+    logLine(d);
+    clearWanted(), gt::pump(1500);
+    if (const SpawnModel* car = findModel("banshee")) {
+        Vehicle v;
+        Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0));
+        if (spawnVehicle(car->key, at, ENTITY::GET_ENTITY_HEADING(me()), &v)) {
+            PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+            gt::pump(1000);
+            leaveVehicleForTest();
+            gt::pump(1000);
+        }
+    }
+    MISC::_QUEUE_SAVEGAME_OPERATION(0);  // the free-roam autosave, on this save copy
+    int lastSaving = -2;
+    const ULONGLONG queued = GetTickCount64();
+    auto noteSaving = [&] {  // each change of autosaveRunning, and the save events so far, for the log
+        const int now = autosaveRunning();
+        if (now == lastSaving) return;
+        lastSaving = now;
+        snprintf(d, sizeof(d), "selftest: lua2: %llu ms after queueing: autosaveRunning %d; save_started %s, save_done %s",
+                 GetTickCount64() - queued, now, l2Last("save_started").empty() ? "no" : "yes", l2Last("save_done").empty() ? "no" : "yes");
+        logLine(d);
+    };
+    // Until both save events were seen (a natural autosave counts too), queueing another after 45 s
+    for (ULONGLONG end = GetTickCount64() + 240000, again = queued + 45000;  // under VIctory a queued save began after 3 min
+         GetTickCount64() < end && (l2Last("save_started").empty() || l2Last("save_done").empty());) {
+        noteSaving();
+        if (GetTickCount64() >= again) {
+            again = GetTickCount64() + 45000;
+            MISC::_QUEUE_SAVEGAME_OPERATION(0);
+            logLine("selftest: lua2: autosave queued again");
+        }
+        gt::pump(50);
+    }
+    noteSaving();
+    ENTITY::SET_ENTITY_HEALTH(me(), 0, Entity{}, FALSE, FALSE);
+    for (ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && l2Last("player_spawned").empty();) gt::pump(250);
+    gt::pump(3000);
+    const std::string beforeReload = l2Ask("lua2.report", "{}", "lua2.state");  // a reload starts the mod's list again
+    g_lua.loadAll(besideMe(L"scripts"));  // mods_reloading, then mod_loaded
+    buildMods();
+    gt::pump(1000);
+    state = l2Ask("lua2.report", "{}", "lua2.state");
+    std::string both, onlyCpp, missing;
+    for (const char* e : {"menu_opened", "menu_closed", "wanted_changed", "entered_vehicle", "left_vehicle", "save_started", "save_done",
+                          "player_died", "player_spawned", "mods_reloading", "mod_loaded", "mission_started", "mission_ended"}) {
+        const bool cpp = !l2Last(e).empty() || (std::string(e) == "mod_loaded" && !l2Last("mod_loaded").empty());
+        const bool lua = (state + beforeReload).find(std::string(",") + e + ",") != std::string::npos;
+        (cpp && lua ? both : cpp ? onlyCpp : missing) += std::string(e) + " ";
+    }
+    snprintf(d, sizeof(d), "seen by ViceMenu and the mod: %s| ViceMenu only: %s| not raised: %s", both.c_str(), onlyCpp.c_str(), missing.c_str());
+    logLine((std::string("selftest: lua2 events: ") + d).c_str());
+    std::string expectMissing = "mission_started mission_ended ";
+    if (wantedNow == 0) expectMissing = "wanted_changed " + expectMissing;  // the game didn't change it here: no event is right
+    check(wantedNow ? "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test)"
+                    : "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test; the game kept the wanted level at 0 here)",
+          missing == expectMissing && onlyCpp.empty(), d);
+
+    // A6: the store survived the reload; a broken store.json doesn't stop the mod
+    snprintf(d, sizeof(d), "loads %g after one reload", l2Num(state, "loads"));
+    check("A6: vh.store keeps a value through a reload", l2Num(state, "loads") >= 2, d);
+    if (FILE* f = _wfopen((dir + L"\\store.json").c_str(), L"wb")) fputs("{broken", f), fclose(f);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+    mod = g_lua.find("vh-lua2");
+    const bool bad = GetFileAttributesW((dir + L"\\store.json.bad").c_str()) != INVALID_FILE_ATTRIBUTES;
+    check("A6: a broken store.json is set aside and the mod still loads", mod && mod->on && bad, bad ? "store.json.bad kept" : "no store.json.bad");
+
+    // A9: an edit reloads only that mod; a syntax error leaves the last good version running
+    gt::pump(600);
+    l2WriteMain(2);
+    gt::pump(1500);
+    std::string v2 = l2Ask("lua2.ping", "{\"n\":2}", "lua2.pong");
+    l2WriteMain(0);
+    gt::pump(1500);
+    std::string still = l2Ask("lua2.ping", "{\"n\":3}", "lua2.pong");
+    mod = g_lua.find("vh-lua2");
+    snprintf(d, sizeof(d), "after the edit %s; after a syntax error %s", v2.c_str(), still.c_str());
+    check("A9: editing main.lua in the game reloads that mod; a syntax error leaves the last good version running",
+          l2Num(v2, "version") == 2 && l2Num(still, "version") == 2 && l2Num(still, "got") == 3 && mod && mod->on, d);
+
+    // B3: a game function found by pattern, hooked, then unhooked: its bytes as they were
+    int matches = 0;
+    void* pin = patternFind("41 57 41 56 41 54 56 57 53 48 83 EC 38 48 89 D7 8B 05 ? ? ? ?", &matches);
+    BYTE before[14] = {}, during[14] = {}, after[14] = {};
+    int hid = 0;
+    if (pin) {
+        memRead(pin, before, sizeof before);
+        hid = hookInstall(g_module, pin, reinterpret_cast<void*>(&l2Detour), reinterpret_cast<void**>(&g_l2Original), before, 6);
+        memRead(pin, during, sizeof during);
+        if (hid) hookRemove(hid);
+        memRead(pin, after, sizeof after);
+    }
+    snprintf(d, sizeof(d), "%d match(es), hook %d, first byte %02X then %02X then %02X, called %d times while hooked", matches, hid,
+             before[0], during[0], after[0], g_l2Hooked.load());
+    check("B3: a game function found by pattern is hooked and unhooked; its bytes come back",
+          pin && hid > 0 && memcmp(before, during, sizeof before) != 0 && memcmp(before, after, sizeof before) == 0, d);
+
+    // B2, B6, B9: the test plugins, when rt11 put them beside ViceMenu
+    int myPlugin = -1, fault = -1, slowAsi = -1;
+    for (int i = 0, n = getPluginCount(); i < n; i++) {
+        char name[MAX_PATH] = {};
+        uint32_t err = 0;
+        getPluginInfo(i, name, sizeof name, &err);
+        if (!_stricmp(name, "MyPlugin.asi")) myPlugin = i;
+        if (!_stricmp(name, "vh-fault.asi")) fault = i;
+        if (!_stricmp(name, "vh-slow.asi")) slowAsi = i;
+    }
+    if (myPlugin >= 0) {
+        buildPlugins();
+        bool listed = false;
+        for (const Item& it : g_pages[PLUGINS_P].items) listed |= it.label == "My plugin";
+        check("B2: the C++ template's page shows under ViceMenu > Plugins", listed, listed ? "My plugin" : "not listed");
+    }
+    if (slowAsi >= 0) {
+        float most = 0, avg = getPluginTime(slowAsi, &most);
+        snprintf(d, sizeof(d), "vh-slow.asi %.1f ms a frame on average, %.1f at most", avg, most);
+        check("B9: a slow plugin's time per frame is measured (over 5 ms)", avg > 5, d);
+    }
+    if (fault >= 0) {
+        eventEmit("gameplug.fault", "{}"), gt::pump(600);  // its three handlers fault once each
+        char name[MAX_PATH] = {};
+        uint32_t err = 0;
+        getPluginInfo(fault, name, sizeof name, &err);
+        snprintf(d, sizeof(d), "after 3 faults: error 0x%X", err);
+        check("B6: a plugin that faults three times is switched off; the others run on", err == VH_PLUGIN_SWITCHED_OFF && me().valid(), d);
+    }
+    eventUnsubscribe(sub);
+    toRecycleBin(dir, false), toRecycleBin(slow, false);
+    g_lua.loadAll(besideMe(L"scripts"));
+    buildMods();
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3185,6 +3512,16 @@ void selftest() {
     if (selftestOnly("marker")) {
         selftestMarker();
         selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("lua2")) {
+        selftestLua2();
+        selftestDone("(part)");
+        if (selftestOnly("crash")) {  // B7: last, as it ends the game: vh-crash.asi crashes on a thread of its own
+            logLine("selftest: crash: asking vh-crash.asi to crash the game");
+            eventEmit("gameplug.crash", "{}");
+            WAIT(5000);
+        }
         return;
     }
     if (selftestOnly("draw")) {
@@ -3855,15 +4192,16 @@ void scriptMain() {
     snprintf(hello, sizeof(hello), "ViceMenu ready on game build %u, %s; ViceMenu.ini: %d values not read", getGameVersion(),
              g_lang ? g_lang->code.c_str() : "English", g_iniBad);
     logLine(hello);
+    // Every event on ViceHook's bus goes to the Lua mods (queued: handed to them in their next frame). Before
+    // the self-test, whose Lua mods use the bus too.
+    if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
+        sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     if (g_checkUpdates) startUpdateCheck();
-    // Every event on ViceHook's bus goes to the Lua mods (queued: handed to them in their next frame).
-    if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
-        sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {
@@ -3892,10 +4230,7 @@ void scriptMain() {
         saveSettings(false);
         if (restored) watchSettings();
         guardSaves();
-        if (static bool wasOpen; g_open != wasOpen) {
-            wasOpen = g_open;
-            g_luaGame.emit(g_open ? "menu_opened" : "menu_closed", "{}");
-        }
+        tickMenuEvents();
         WAIT(0);
     }
 }
