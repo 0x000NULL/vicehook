@@ -2711,12 +2711,26 @@ void check(const char* what, bool ok, const char* detail) { checkAccepted(what, 
 // meanwhile (it draws what the picture is of, and waits a frame), else the self-test just waits.
 void menuFrame(bool restored);
 std::string shownNow();
+// Why the run script didn't take the last picture, when it answered shots\NAME.none (a layer where it can't, e.g. a
+// window picture under larp); empty when it took it. A check that needs the picture is then accepted with this reason.
+std::string g_shotSkipped;
 bool shot(const char* name, const char* kind = "window", const std::function<void()>& frame = nullptr) {
     logLine((std::string("selftest: picture ") + name + " " + kind).c_str());
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
     const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    const std::wstring none = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".none";
+    g_shotSkipped.clear();
     for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end;) {
         if (DeleteFileW(done.c_str())) return true;
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool ok = false;
+            g_shotSkipped = readFileText(none, &ok);
+            while (!g_shotSkipped.empty() && (g_shotSkipped.back() == '\n' || g_shotSkipped.back() == '\r')) g_shotSkipped.pop_back();
+            if (g_shotSkipped.empty()) g_shotSkipped = "the run script took no picture";
+            DeleteFileW(none.c_str());
+            logLine((std::string("selftest: picture ") + name + ": not taken: " + g_shotSkipped).c_str());
+            return false;
+        }
         if (frame) frame();
         else WAIT(100);
     }
