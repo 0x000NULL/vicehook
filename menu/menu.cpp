@@ -4972,7 +4972,11 @@ void selftestPreviews() {
 
 // The beach where VIctory's save starts: open ground with a road a few metres off. Parts that need either go there.
 void goToTestStart() {
+    // not a spot for "Back to where I was" to return to: under larp that sent the player back to its high-rise start
+    // (M29 larp run, 2026-12-17)
+    const size_t undo = g_undo.size();
     teleportToward(vec(-2376.f, -5621.f, 0.f), "the self-test's start", 30000);
+    g_undo.resize(undo);
     for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     WAIT(2000);
 }
