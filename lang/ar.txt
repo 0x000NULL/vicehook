@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	في %s (لم يُعثر على أرض: على الماء)
 No ground found: on the water	لم يُعثر على أرض: على الماء
 Night vision	الرؤية الليلية
+Animations	الرسوم المتحركة
+Big ones	الكبيرة
+Birds	الطيور
+Carry	حمل
+Cower	الانكماش
+Kneel	الركوع
+Lean	الاتكاء
+Lie down	الاستلقاء
+Mammals	الثدييات
+Mechanic	الميكانيكي
+Other animals	حيوانات أخرى
+Reptiles	الزواحف
+Shared	مشتركة
+Short ones	القصيرة
+Sit	الجلوس
+Squat	القرفصاء
+Stand	الوقوف
+Stop the animation	إيقاف الحركة
+Swim	السباحة
+The animal ones play when you are that animal (Change model)	تعمل حركات الحيوانات عندما تكون ذلك الحيوان (تغيير النموذج)
+Use an item	استخدام غرض
+With a prop	مع أداة
+With a vehicle	مع مركبة

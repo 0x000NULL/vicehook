@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	%s（地面が見つからず：水上）
 No ground found: on the water	地面が見つからず：水上
 Night vision	暗視
+Animations	アニメーション
+Big ones	大きいもの
+Birds	鳥
+Carry	運ぶ
+Cower	すくむ
+Kneel	ひざまずく
+Lean	寄りかかる
+Lie down	横になる
+Mammals	哺乳類
+Mechanic	整備
+Other animals	その他の動物
+Reptiles	爬虫類
+Shared	共有
+Short ones	短いもの
+Sit	座る
+Squat	しゃがむ
+Stand	立つ
+Stop the animation	アニメーションを止める
+Swim	泳ぐ
+The animal ones play when you are that animal (Change model)	動物のものはその動物になっているときに動きます（モデル変更）
+Use an item	アイテムを使う
+With a prop	小道具あり
+With a vehicle	乗り物あり

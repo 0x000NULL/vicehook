@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	En %s (no se encontró suelo: sobre el agua)
 No ground found: on the water	No se encontró suelo: sobre el agua
 Night vision	Visión nocturna
+Animations	Animaciones
+Big ones	Grandes
+Birds	Aves
+Carry	Cargar
+Cower	Encogerse
+Kneel	Arrodillarse
+Lean	Apoyarse
+Lie down	Tumbarse
+Mammals	Mamíferos
+Mechanic	Mecánico
+Other animals	Otros animales
+Reptiles	Reptiles
+Shared	Compartidas
+Short ones	Cortas
+Sit	Sentarse
+Squat	Agacharse
+Stand	De pie
+Stop the animation	Detener la animación
+Swim	Nadar
+The animal ones play when you are that animal (Change model)	Las de animales funcionan cuando eres ese animal (Cambiar modelo)
+Use an item	Usar un objeto
+With a prop	Con un objeto
+With a vehicle	Con un vehículo

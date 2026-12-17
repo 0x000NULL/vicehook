@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	В %s (земля не найдена: на воде)
 No ground found: on the water	Земля не найдена: на воде
 Night vision	Ночное видение
+Animations	Анимации
+Big ones	Большие
+Birds	Птицы
+Carry	Нести
+Cower	Сжаться
+Kneel	На коленях
+Lean	Опереться
+Lie down	Лечь
+Mammals	Млекопитающие
+Mechanic	Механик
+Other animals	Другие животные
+Reptiles	Рептилии
+Shared	Общие
+Short ones	Короткие
+Sit	Сесть
+Squat	Присесть
+Stand	Стоять
+Stop the animation	Остановить анимацию
+Swim	Плавать
+The animal ones play when you are that animal (Change model)	Анимации животных работают, когда вы это животное (Сменить модель)
+Use an item	Использовать предмет
+With a prop	С предметом
+With a vehicle	С транспортом

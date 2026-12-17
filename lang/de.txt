@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	Bei %s (kein Boden gefunden: auf dem Wasser)
 No ground found: on the water	Kein Boden gefunden: auf dem Wasser
 Night vision	Nachtsicht
+Animations	Animationen
+Big ones	Große
+Birds	Vögel
+Carry	Tragen
+Cower	Ducken
+Kneel	Knien
+Lean	Anlehnen
+Lie down	Hinlegen
+Mammals	Säugetiere
+Mechanic	Mechaniker
+Other animals	Andere Tiere
+Reptiles	Reptilien
+Shared	Gemeinsam
+Short ones	Kurze
+Sit	Sitzen
+Squat	Hocken
+Stand	Stehen
+Stop the animation	Animation beenden
+Swim	Schwimmen
+The animal ones play when you are that animal (Change model)	Die Tier-Animationen laufen, wenn du dieses Tier bist (Modell ändern)
+Use an item	Gegenstand benutzen
+With a prop	Mit Requisite
+With a vehicle	Mit Fahrzeug

@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	在 %s（找不到地面：在水面上）
 No ground found: on the water	找不到地面：在水面上
 Night vision	夜視
+Animations	動作
+Big ones	大型
+Birds	鳥類
+Carry	搬運
+Cower	畏縮
+Kneel	下跪
+Lean	倚靠
+Lie down	躺下
+Mammals	哺乳動物
+Mechanic	機修
+Other animals	其他動物
+Reptiles	爬蟲類
+Shared	共用
+Short ones	短動作
+Sit	坐下
+Squat	蹲下
+Stand	站立
+Stop the animation	停止動作
+Swim	游泳
+The animal ones play when you are that animal (Change model)	動物動作在你變成該動物時才會播放（更換模型）
+Use an item	使用物品
+With a prop	帶道具
+With a vehicle	帶載具

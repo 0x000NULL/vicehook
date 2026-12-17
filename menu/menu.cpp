@@ -40,6 +40,7 @@
 #include "placelist.h"
 #include "interiornames.h"
 #include "weatherlist.h"
+#include "scenariolist.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -1492,6 +1493,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 }
 
 #include "pages/model.cpp"
+#include "pages/animations.cpp"
 
 #include "pages/places.cpp"
 
@@ -3942,6 +3944,64 @@ void selftestNoWorld() {
     logLine(l);
 }
 
+// M14: each scenario category plays a sample: the player's on the player, an animal one on an animal of the species
+// its name gives (bird chicken: a chicken), made 4 m ahead. The game's own scenario state says it took.
+bool usingScenario(Ped p) { return PED::IS_PED_USING_ANY_SCENARIO(p, FALSE) || TASK::PED_HAS_USE_SCENARIO_TASK(p); }
+void selftestAnimations() {
+    char d[300];
+    int total = 0;
+    for (const ScenarioGroup& g : kScenarioGroups) total += g.count;
+    snprintf(d, sizeof(d), "%d scenarios in %zu categories", total, std::size(kScenarioGroups));
+    check("animations: the list holds the game's scenarios (742 or more)", total >= 742, d);
+    leaveVehicleForTest();
+    const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(me());
+    const Vector3 side = vec(fw.y * 3.f, -fw.x * 3.f, 1.f);
+    gt::picture("anim-before", me(), side, 300);
+    for (const ScenarioGroup& g : kScenarioGroups) {
+        std::string what = std::string("animations: ") + g.title + " plays";
+        if (!g.animal) {
+            const Scenario& sc = g.items[0];
+            playScenario(sc.hash);
+            bool on = false;
+            for (int k = 0; k < 50 && !on; k++, WAIT(100)) on = usingScenario(me());
+            if (&g == &kScenarioGroups[0]) gt::picture("anim-playing", me(), side, 300);
+            stopScenario();
+            WAIT(800);
+            const bool off = !usingScenario(me());
+            snprintf(d, sizeof(d), "%s: playing %d, stopped %d", sc.name, on, off);
+            check(what.c_str(), on && off, d);
+            continue;
+        }
+        // an animal of the species the scenario's name gives ("land mammal armadillo ...": armadillo)
+        const Scenario* pick = nullptr;
+        const SpawnModel* who = nullptr;
+        for (int i = 0; i < g.count && !who; i++) {
+            std::string n = g.items[i].name, sp;
+            size_t a = n.find(' '), b = a == std::string::npos ? a : n.find(' ', a + 1);
+            if (b == std::string::npos) continue;
+            sp = n.substr(b + 1, n.find(' ', b + 1) - b - 1);
+            for (int gi = 0; gi < kPeds.count && !who; gi++)
+                for (int m = 0; m < kPeds.groups[gi].count && !who; m++) {
+                    const SpawnModel& sm = kPeds.groups[gi].models[m];
+                    if (!strncmp(sm.name, "cr", 2) && strstr(sm.name, ("_" + sp + "_").c_str())) who = &sm, pick = &g.items[i];
+                }
+        }
+        if (!who) {
+            check(what.c_str(), false, "no animal model of a species these scenarios name");
+            continue;
+        }
+        Ped a = stSpawnPed(who->key, 4.f);
+        bool on = false;
+        if (a.valid()) {
+            TASK::TASK_START_SCENARIO_IN_PLACE_HASH(a, pick->hash, -1, TRUE, 0, ENTITY::GET_ENTITY_HEADING(a), FALSE);
+            for (int k = 0; k < 50 && !on; k++, WAIT(100)) on = usingScenario(a);
+        }
+        snprintf(d, sizeof(d), "%s on %s: %s", pick->name, who->name, a.valid() ? (on ? "playing" : "not playing") : "not made");
+        check(what.c_str(), on, d);
+        if (a.valid()) deletePed(a);
+    }
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4205,6 +4265,7 @@ void selftestR5() {
     if (all || selftestOnly("places")) selftestPlaces();
     if (all || selftestOnly("weather")) selftestWeather();
     if (all || selftestOnly("player")) selftestPlayer();
+    if (all || selftestOnly("anims")) selftestAnimations();
 }
 
 
@@ -4474,7 +4535,8 @@ void selftest() {
         selftestDone("(noworld)");
         return;
     }
-    if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player")) {
+    if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
+        selftestOnly("anims")) {
         selftestR5();
         selftestDone("(part)");
         return;

@@ -638,3 +638,26 @@ x5	x5
 At %s (no ground found: on the water)	%s (zemin bulunamadı: suyun üstünde)
 No ground found: on the water	Zemin bulunamadı: suyun üstünde
 Night vision	Gece görüşü
+Animations	Animasyonlar
+Big ones	Büyük olanlar
+Birds	Kuşlar
+Carry	Taşı
+Cower	Sinmek
+Kneel	Diz çök
+Lean	Yaslan
+Lie down	Uzan
+Mammals	Memeliler
+Mechanic	Tamirci
+Other animals	Diğer hayvanlar
+Reptiles	Sürüngenler
+Shared	Ortak
+Short ones	Kısa olanlar
+Sit	Otur
+Squat	Çömel
+Stand	Ayakta
+Stop the animation	Animasyonu durdur
+Swim	Yüz
+The animal ones play when you are that animal (Change model)	Hayvan olanlar, o hayvan olduğunda çalışır (Model değiştir)
+Use an item	Eşya kullan
+With a prop	Bir eşyayla
+With a vehicle	Bir araçla

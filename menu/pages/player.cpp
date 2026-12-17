@@ -35,6 +35,7 @@ void buildPlayerPage() {
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
         link("Change model", g_modelShelf = modelPage()),
+        link("Animations", animationsPage()),
         action("Switch to the other character", [] { switchCharacter(); }),
         choice("Health regeneration", &S.regen, names(kRegenNames, 5), [](int i) { setRegen(i); }),
         action("Fill focus", [] { fillFocus(); notifyf("Focus %.0f", focusAmount()); }),
