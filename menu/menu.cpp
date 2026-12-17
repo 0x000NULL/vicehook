@@ -1032,7 +1032,9 @@ bool applyGunMode(int mode, Entity target) {
     case 2: {
         const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
         const float pitch = r.x * 0.0174533f, yaw = r.z * 0.0174533f;
-        const Vector3 f = vec(-std::sin(yaw) * std::cos(pitch) * 60.f, std::cos(yaw) * std::cos(pitch) * 60.f, 15.f + std::sin(pitch) * 60.f);
+        // a car took the push a ped takes and moved under a metre (M29 run, 2026-12-17): four times as hard for one
+        const float k = ENTITY::IS_ENTITY_A_VEHICLE(target) ? 240.f : 60.f;
+        const Vector3 f = vec(-std::sin(yaw) * std::cos(pitch) * k, std::cos(yaw) * std::cos(pitch) * k, k / 4.f + std::sin(pitch) * k);
         ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(target, 1, f, FALSE, FALSE, TRUE, FALSE);
         return true;
     }
@@ -4282,6 +4284,19 @@ void selftestAnimations() {
     const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(me());
     const Vector3 side = vec(fw.y * 3.f, -fw.x * 3.f, 1.f);
     gt::picture("anim-before", me(), side, 300);
+    // The picture: lying on the ground on the back, a pose that shows plainly from above. The first ones of Sit and Lie
+    // down need a chair or a beach chair, so the ped stands, though the game says the scenario plays (M29 runs).
+    for (const ScenarioGroup& g : kScenarioGroups)
+        for (int i = 0; i < g.count; i++)
+            if (!strcmp(g.items[i].name, "lying ground onback male average")) {
+                playScenario(g.items[i].hash);
+                bool on = false;
+                for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
+                WAIT(3000);  // down on the ground
+                gt::picture("anim-playing", me(), side, 300);
+                stopScenario();
+                WAIT(1500);
+            }
     for (const ScenarioGroup& g : kScenarioGroups) {
         std::string what = std::string("animations: ") + g.title + " plays";
         if (!g.animal) {
@@ -4293,8 +4308,6 @@ void selftestAnimations() {
                 sc = &g.items[i];
                 playScenario(sc->hash);
                 for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
-                // the picture: lying down shows plainly from above; the first sit ones need a chair and look like standing
-                if (on && !strcmp(g.title, "Lie down")) gt::picture("anim-playing", me(), side, 300);
                 stopScenario();
                 WAIT(800);
                 off = !usingScenario(me());
@@ -4596,8 +4609,10 @@ void selftestNoPlay() {
 
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
+void goToTestStart();  // below
 void selftestPlaces() {
     char d[300];
+    goToTestStart();  // the parts before can leave the player up high (22.7 m in an M29 run), a bad spot to come back to
     int land = 0, named = 0;
     for (const MapPlace& p : kPlaces) land += !p.water && p.in, named += p.named;
     snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
