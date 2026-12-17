@@ -721,3 +721,5 @@ Points of interest	Sehenswürdigkeiten
 Shops	Läden
 Gas stations	Tankstellen
 Properties	Immobilien
+Show bank (checking and savings)	Bank zeigen (Giro und Sparen)
+Checking $%lld, savings $%lld	Giro $%lld, Sparen $%lld

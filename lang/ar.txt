@@ -721,3 +721,5 @@ Points of interest	أماكن مهمة
 Shops	متاجر
 Gas stations	محطات وقود
 Properties	عقارات
+Show bank (checking and savings)	عرض البنك (الحساب الجاري والتوفير)
+Checking $%lld, savings $%lld	الحساب الجاري $%lld، التوفير $%lld

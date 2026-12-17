@@ -96,6 +96,9 @@ void scanInteriors() {
         if (!read(words + i, &word, sizeof(word)) || (~word & mask) || !read(e + 0x20, at, sizeof(at)) ||
             !read(e + 0x110, &key, sizeof(key)) || !key)
             continue;
+        // One entry with no name sits at 1300 1600 300, on whole hundreds, and never loads (M29 runs and a probe of all
+        // 2,590, 2026-12-17: the only one of the 1,535 unnamed ones on whole hundreds): a placeholder, not a place
+        if (!interiorName(key) && std::fmod(std::fabs(at[0]), 100.f) == 0.f && std::fmod(std::fabs(at[1]), 100.f) == 0.f) continue;
         g_interiors.push_back({static_cast<int>(i << 8 | (word >> 24 & 0x7F)), vec(at[0], at[1], at[2]), key});
     }
 }

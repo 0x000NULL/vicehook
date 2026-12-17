@@ -149,9 +149,12 @@ ignores you, no ragdoll, invisible, unlimited stamina, fast run with a speed cho
 bring the other protagonist to you, and show cash.
 
 Since 0.14.0 the page also has: switch to the other character, health regeneration (Normal, Off, x2, x5, x10), fill
-focus and unlimited focus, refill stamina, show wallet and stash, and show heat (the game's wanted score). The self-test
-checks each one in game. Regeneration is checked against Off, and heat must go back to 0 once the wanted level is
-cleared.
+focus and unlimited focus, refill stamina, show wallet and stash, show bank (checking and savings), and show heat (the
+game's wanted score). The game gives the player no health back by itself on 1.0.2.1, with or without its own
+multiplier, so x2, x5 and x10 are the menu's: that many health points a second. Stash and bank come from the game's
+stats, the copy it keeps of each amount. The self-test checks each one in game. Regeneration is checked against Off,
+the stash against its own cash stack, the total against wallet + stash + checking, and heat must go back to 0 once
+the wanted level is cleared.
 
 Animations (since 0.14.0, on the Player page) has the game's own scenarios: 1,399 of them in 21 categories (sit,
 stand, lean, lie down, carry, with a prop, use an item and more, plus birds, mammals, reptiles and other animals).

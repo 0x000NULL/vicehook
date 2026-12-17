@@ -721,3 +721,5 @@ Points of interest	Puntos de interés
 Shops	Tiendas
 Gas stations	Gasolineras
 Properties	Propiedades
+Show bank (checking and savings)	Ver banco (corriente y ahorros)
+Checking $%lld, savings $%lld	Corriente $%lld, ahorros $%lld

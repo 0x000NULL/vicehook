@@ -721,3 +721,5 @@ Points of interest	兴趣点
 Shops	商店
 Gas stations	加油站
 Properties	房产
+Show bank (checking and savings)	查看银行（支票和储蓄）
+Checking $%lld, savings $%lld	支票 $%lld，储蓄 $%lld

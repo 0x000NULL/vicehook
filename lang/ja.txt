@@ -721,3 +721,5 @@ Points of interest	注目スポット
 Shops	ショップ
 Gas stations	ガソリンスタンド
 Properties	物件
+Show bank (checking and savings)	銀行を表示（当座と貯蓄）
+Checking $%lld, savings $%lld	当座 $%lld、貯蓄 $%lld

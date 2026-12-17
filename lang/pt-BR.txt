@@ -721,3 +721,5 @@ Points of interest	Pontos de interesse
 Shops	Lojas
 Gas stations	Postos de gasolina
 Properties	Imóveis
+Show bank (checking and savings)	Ver banco (corrente e poupança)
+Checking $%lld, savings $%lld	Corrente $%lld, poupança $%lld

@@ -45,6 +45,9 @@ void buildPlayerPage() {
             notifyf("Wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
         }),
         action("Show heat", [] { notifyf("Heat %d", LAW::GET_WANTED_SCORE(me())); }),
+        action("Show bank (checking and savings)", [] {
+            notifyf("Checking $%lld, savings $%lld", static_cast<long long>(checkingBalance()), static_cast<long long>(savingsBalance()));
+        }),
         action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
         action("Add cash (story cheat, +$250,000)", [] {
             int64_t before = cashBalance();

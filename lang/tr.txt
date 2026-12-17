@@ -721,3 +721,5 @@ Points of interest	İlgi çekici yerler
 Shops	Mağazalar
 Gas stations	Benzin istasyonları
 Properties	Mülkler
+Show bank (checking and savings)	Bankayı göster (vadesiz ve birikim)
+Checking $%lld, savings $%lld	Vadesiz $%lld, birikim $%lld

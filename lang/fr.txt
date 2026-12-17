@@ -721,3 +721,5 @@ Points of interest	Points d'intérêt
 Shops	Magasins
 Gas stations	Stations-service
 Properties	Propriétés
+Show bank (checking and savings)	Voir la banque (courant et épargne)
+Checking $%lld, savings $%lld	Courant $%lld, épargne $%lld

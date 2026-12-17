@@ -721,3 +721,5 @@ Points of interest	Интересные места
 Shops	Магазины
 Gas stations	Заправки
 Properties	Недвижимость
+Show bank (checking and savings)	Показать банк (текущий и сберегательный)
+Checking $%lld, savings $%lld	Текущий $%lld, сбережения $%lld

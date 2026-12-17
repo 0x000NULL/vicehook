@@ -721,3 +721,5 @@ Points of interest	관심 지점
 Shops	상점
 Gas stations	주유소
 Properties	부동산
+Show bank (checking and savings)	은행 보기 (입출금과 저축)
+Checking $%lld, savings $%lld	입출금 $%lld, 저축 $%lld

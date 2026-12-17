@@ -906,15 +906,52 @@ Entity spawnSaved(const GarageCar& c) {
 // M15. Health regeneration: the game's multiplier for the player (the menu keeps it; Normal is 1).
 const float kRegen[] = {1.f, 0.f, 2.f, 5.f, 10.f};
 const char* kRegenNames[] = {"Normal", "Off", "x2", "x5", "x10"};
-void setRegen(int i) { PLAYER::SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(PLAYER::GET_PLAYER_INDEX(), kRegen[i]); }
+// The game gives the player no health back by itself on this build: none in 15 s from 105, 120 or 150 of 170, with the
+// player's or the ped's multiplier at x10 (2026-12-17). So x2, x5 and x10 are the menu's own: that many health points
+// a second, while alive. The game's multiplier is still set, for a build where it works.
+int g_regenNow = -1;  // the choice in force: setRegen's, else the saved one
+float g_regenCarry = 0.f;
+ULONGLONG g_lastRegen = 0;
+void setRegen(int i) {
+    g_regenNow = i;
+    PLAYER::SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(PLAYER::GET_PLAYER_INDEX(), kRegen[i]);
+}
+void tickRegen() {
+    const ULONGLONG now = GetTickCount64();
+    const float dt = g_lastRegen ? (now - g_lastRegen) / 1000.f : 0.f;
+    g_lastRegen = now;
+    const int i = g_regenNow >= 0 ? g_regenNow : S.regen;
+    const Ped p = me();
+    if (i < 2 || !p.valid() || ENTITY::IS_ENTITY_DEAD(p)) return void(g_regenCarry = 0.f);
+    const int h = ENTITY::GET_ENTITY_HEALTH(p), max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
+    if (h >= max) return void(g_regenCarry = 0.f);
+    g_regenCarry += kRegen[i] * std::min(dt, 0.5f);
+    if (g_regenCarry >= 1.f) {
+        const int add = static_cast<int>(g_regenCarry);
+        g_regenCarry -= add;
+        ENTITY::SET_ENTITY_HEALTH(p, std::min(max, h + add), Ped{}, FALSE, FALSE);
+    }
+}
 // Focus: the leads' special ability 0 (read 11 of 100 in game at the start of a save); charged to full.
 void fillFocus() { PLAYER::VI_CHARGE_SPECIAL_ABILITY(me(), 0, 100.f, TRUE, FALSE); }
 float focusAmount() { return PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(me(), 0); }
 
-// Story cash is an inventory item, currency_cash, not a ped value.
-// The house stash holds the same item in inventory 0xC0000002; the wallet is the player's own, 0xC0000003 (the save
-// editor's notes; both read in game 2026-12-16).
-int64_t stashBalance() { return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(static_cast<int>(0xC0000002u), 0x7C407083, TRUE); }
+// Story cash is an inventory item, currency_cash, not a ped value; the wallet is the player's own inventory's.
+// The game keeps a copy of each amount in its stats (the save editor's research/pso/findings/money.md). A stat id is two
+// 64-bit cells, the stat's hash and its scope: Jason 25350e5c, Lucia b3634b85 (read in game 2026-12-17; the other
+// layouts tried are not valid ids). The stash is a stack in inventory 0xC0000002 too, but that inventory's count of
+// the item reads 0, so the stat is used.
+const uint32_t kJason = 0x25350e5c, kLucia = 0xb3634b85;
+int64_t statInt(uint32_t stat, uint32_t scope, bool* ok = nullptr) {
+    alignas(16) uint64_t id[4] = {stat, scope};
+    alignas(16) int64_t out[2] = {};
+    const bool got = STATS::STAT_ID_GET_INT(reinterpret_cast<Any>(id), reinterpret_cast<Any>(out)) != FALSE;
+    if (ok) *ok = got;
+    return got ? static_cast<int32_t>(out[0]) : 0;
+}
+int64_t stashBalance() { return statInt(0xb2b08393, kJason); }     // Jason's home stash
+int64_t checkingBalance() { return statInt(0xf910bc27, kLucia); }  // BuckMe checking
+int64_t savingsBalance() { return statInt(0x76ec53b8, kLucia); }   // Family Savings
 int64_t cashBalance() {
     int inv = INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(me());
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
@@ -1209,6 +1246,7 @@ void tickHeld() {
     if (!p.valid()) return;
     ULONGLONG now = GetTickCount64();
     // Every frame.
+    tickRegen();
     if (S.fastRun) PED::SET_PED_MOVE_RATE_OVERRIDE(p, kRates[S.runRate]);
     if (S.noclip) tickNoclip();
     if (S.traffic != 4) {
@@ -4220,12 +4258,16 @@ void selftestWeapons() {
     Entity t = target();
     const bool deleted = applyGunMode(1, t) && (WAIT(300), !ENTITY::DOES_ENTITY_EXIST(t));
     checkAccepted("weapons: gun mode Delete deletes the target", deleted, deleted ? "gone" : "still there", why);
-    t = target();
+    // Push on a car: a spawned prop doesn't move at all, by a force or even a set velocity (probe, 2026-12-17)
+    t = Entity{};
+    if (kVehicles.count && kVehicles.groups[0].count)
+        spawnVehicle(kVehicles.groups[0].models[0].key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 7, 0)), ENTITY::GET_ENTITY_HEADING(me()), &t);
+    WAIT(1000);
     Vector3 a = ENTITY::GET_ENTITY_COORDS(t, FALSE);
     applyGunMode(2, t);
     WAIT(1000);
     const float pushed = t.valid() ? gt::dist(a, ENTITY::GET_ENTITY_COORDS(t, FALSE)) : 0.f;
-    snprintf(d, sizeof(d), "moved %.1f m in 1 s", pushed);
+    snprintf(d, sizeof(d), "a car moved %.1f m in 1 s", pushed);
     checkAccepted("weapons: gun mode Push throws the target", pushed > 1.f, d, why);
     applyGunMode(3, t);
     a = ENTITY::GET_ENTITY_COORDS(t, FALSE);
@@ -4340,7 +4382,16 @@ void selftestVehicles() {
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     const SpawnModel* m = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
     Vehicle car{};
-    if (m) spawnVehicle(m->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), ENTITY::GET_ENTITY_HEADING(me()), &car);
+    // On the nearest road, facing along it: in the start's parking lot the game's driver barely moved with any style
+    // (0 to 7 m in 8 s; M29 runs and a probe, 2026-12-17). Else 6 m ahead, as before.
+    alignas(16) Vector3 node{};
+    alignas(16) float nodeHeading[4] = {};
+    const bool road = PATHFIND::GET_CLOSEST_VEHICLE_NODE_WITH_HEADING(start, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(nodeHeading), 1, 3.f, FALSE) &&
+                      gt::dist(start, node) < 300.f;
+    snprintf(d, sizeof(d), "nearest road %d at %.0f %.0f %.0f, %.0f m away, heading %.0f", road, node.x, node.y, node.z, gt::dist(start, node), nodeHeading[0]);
+    stInfo("vehicles: where the car is made", d);
+    if (m && road) spawnVehicle(m->key, vec(node.x, node.y, node.z + 0.5f), nodeHeading[0], &car);
+    else if (m) spawnVehicle(m->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), ENTITY::GET_ENTITY_HEADING(me()), &car);
     if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
     snprintf(d, sizeof(d), "%s, in it %d", m ? m->name : "no vehicle in the list", car.valid() && sameEntity(myVehicle(), car));
     check("vehicles: a car is made and the player is in it", car.valid() && sameEntity(myVehicle(), car), d);
@@ -4614,7 +4665,8 @@ void selftestPlayer() {
         setRegen(choice);
         ENTITY::SET_ENTITY_HEALTH(p, max - 60, Ped{}, FALSE, FALSE);
         const int hurt = ENTITY::GET_ENTITY_HEALTH(p);
-        WAIT(8000);
+        g_lastRegen = 0;
+        for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end; WAIT(0)) tickRegen();  // the menu's frame work
         return ENTITY::GET_ENTITY_HEALTH(p) - hurt;
     };
     const int off = gain(1), x10 = gain(4);
@@ -4636,9 +4688,21 @@ void selftestPlayer() {
     snprintf(d, sizeof(d), "stamina %.1f -> %.1f of %.1f", s0, PED::_GET_PED_STAMINA(p), PED::_GET_PED_MAX_STAMINA(p));
     check("player: refill stamina", PED::_GET_PED_STAMINA(p) > s0, d);
     // wallet and stash read (the wallet is what the cash cheat changes)
-    snprintf(d, sizeof(d), "wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
-    checkAccepted("player: wallet and stash read", cashBalance() > 0 && stashBalance() >= 0, d,  // both test saves carry cash
-                  "read only: the menu has nothing that changes them to compare against");
+    // wallet, stash and bank, each read against another of the game's own records: the stash stat against the stash's
+    // cash stack in inventory 0xC0000002 (slot f8248dc6), and Jason's total stat (fac57990) against wallet + stash +
+    // checking, as the save editor found it in every save
+    {
+        alignas(16) uint64_t parent[16] = {}, guid[16] = {};
+        const bool found = INVENTORY::INVENTORY_GET_GUID_FROM_ITEMID(static_cast<int>(0xC0000002u), reinterpret_cast<Any>(parent), 0x7C407083,
+                                                                     0xf8248dc6, reinterpret_cast<Any>(guid)) != FALSE;
+        const int64_t stack = found ? INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID(static_cast<int>(0xC0000002u), reinterpret_cast<Any>(guid), TRUE) : -1;
+        bool okTotal = false;
+        const int64_t wallet = cashBalance(), stash = stashBalance(), checking = checkingBalance(), total = statInt(0xfac57990, kJason, &okTotal);
+        snprintf(d, sizeof(d), "wallet $%lld, stash $%lld (its stack $%lld), checking $%lld, savings $%lld; Jason's total $%lld",
+                 static_cast<long long>(wallet), static_cast<long long>(stash), static_cast<long long>(stack), static_cast<long long>(checking),
+                 static_cast<long long>(savingsBalance()), static_cast<long long>(total));
+        check("player: wallet, stash and bank read", wallet > 0 && stash == stack && okTotal && total == wallet + stash + checking, d);
+    }
     // heat: the wanted score with two stars
     setWanted(2);
     WAIT(1000);

@@ -23,7 +23,8 @@
 - **ViceMenu: weather.** Every weather type the game can set (167), its 4,591 time-cycle presets, a lightning flash,
   snow, thermal and night vision, and waves. The weather types now take at once (the old ones often didn't).
 - **ViceMenu: player.** Switch to the other character, health regeneration (Off to x10), fill and unlimited focus,
-  refill stamina, wallet and stash, and heat. Armour, training levels, relationship and criminal profile can't be read
+  refill stamina, wallet, stash and bank (checking and savings, from the game's own stats), and heat. The game gives no
+  health back by itself on this build, so regeneration's x2, x5 and x10 are the menu's own. Armour, training levels, relationship and criminal profile can't be read
   on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.
 - **ViceMenu: animations.** Player > Animations has the game's 1,399 scenarios in 21 categories, named after the
   anim scenes they play, from the game's scenario files.
