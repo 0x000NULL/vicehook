@@ -1245,6 +1245,58 @@ int vhPerf(lua_State* L) {  // this mod's Lua time per frame: the average and th
 }
 int vhGameBase(lua_State* L) { return lua_pushinteger(L, static_cast<lua_Integer>(gameOf(L).gameBase())), 1; }
 
+// ---- the game's HUD (B11) ------------------------------------------------------------------------------------
+
+std::string hudText(lua_State* L, int i, size_t max) {
+    size_t n;
+    const char* s = luaL_checklstring(L, i, &n);
+    if (!n || n > max) luaL_error(L, "vh.hud: a text of 1 to %d bytes", static_cast<int>(max));
+    for (size_t k = 0; k < n; k++)
+        if (static_cast<unsigned char>(s[k]) < 0x20 || s[k] == 0x7F) luaL_error(L, "vh.hud: no control characters in the text");
+    return std::string(s, n);
+}
+float hudSeconds(lua_State* L, int i, double def) {
+    const double s = luaL_optnumber(L, i, def);
+    luaL_argcheck(L, s > 0 && s <= 60, i, "0 to 60 seconds");
+    return static_cast<float>(s);
+}
+int hudPushId(lua_State* L, int id) { return id ? (lua_pushinteger(L, id), 1) : (lua_pushnil(L), 1); }
+int hudObjectiveL(lua_State* L) {
+    const std::string t = hudText(L, 1, 255);
+    const double s = luaL_optnumber(L, 2, 0);
+    luaL_argcheck(L, s >= 0 && s <= 60, 2, "0 to 60 seconds (0 stays up)");
+    return lua_pushboolean(L, gameOf(L).hudShow(0, "", t, static_cast<float>(s)) != 0), 1;
+}
+int hudObjectiveClearL(lua_State* L) { return gameOf(L).hudClear(0, 0), 0; }
+int hudObjectiveTextL(lua_State* L) { return lua_pushstring(L, gameOf(L).hudObjectiveText().c_str()), 1; }
+int hudHintL(lua_State* L) {
+    const std::string body = hudText(L, 1, 255);
+    const std::string title = lua_isnoneornil(L, 2) ? "" : hudText(L, 2, 255);
+    return hudPushId(L, gameOf(L).hudShow(7, title, body, hudSeconds(L, 3, 8)));
+}
+int hudSubtitleL(lua_State* L) { const std::string t = hudText(L, 1, 511); return hudPushId(L, gameOf(L).hudShow(100, "", t, hudSeconds(L, 2, 4))); }
+int hudTipL(lua_State* L) { const std::string t = hudText(L, 1, 255); return hudPushId(L, gameOf(L).hudShow(4, "", t, hudSeconds(L, 2, 7.5))); }
+int hudToastL(lua_State* L) { const std::string t = hudText(L, 1, 255); return hudPushId(L, gameOf(L).hudShow(11, "", t, hudSeconds(L, 2, 5))); }
+int hudPromptL(lua_State* L) {
+    const std::string t = hudText(L, 1, 255);
+    const int id = gameOf(L).hudShow(200, "", t, 0);
+    if (id) modOf(L).prompts.push_back(id);
+    return hudPushId(L, id);
+}
+int hudPressedL(lua_State* L) { return lua_pushboolean(L, gameOf(L).hudPromptPressed(static_cast<int>(luaL_checkinteger(L, 1)))), 1; }
+// vh.hud.clear(id, kind): KIND "hint", "subtitle", "tip", "toast" or "prompt"
+int hudClearL(lua_State* L) {
+    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", nullptr};
+    static const int kKinds[] = {7, 100, 4, 11, 200};
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const int kind = kKinds[luaL_checkoption(L, 2, nullptr, kNames)];
+    if (kind == 200) {
+        auto& mine = modOf(L).prompts;
+        mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+    }
+    return gameOf(L).hudClear(kind, id), 0;
+}
+
 // ---- audio (A11) --------------------------------------------------------------------------------------------
 
 constexpr size_t kMaxSounds = 16;  // per mod, at once
@@ -1566,6 +1618,11 @@ void openApi(lua_State* L, Mod& m) {
                                      {"volume", audioVolume}, {nullptr, nullptr}};
     luaL_newlib(L, audio);
     lua_setfield(L, -2, "audio");
+    static const luaL_Reg hud[] = {{"objective", hudObjectiveL}, {"objective_clear", hudObjectiveClearL}, {"objective_text", hudObjectiveTextL},
+                                   {"hint", hudHintL}, {"subtitle", hudSubtitleL}, {"tip", hudTipL}, {"toast", hudToastL},
+                                   {"prompt", hudPromptL}, {"pressed", hudPressedL}, {"clear", hudClearL}, {nullptr, nullptr}};
+    luaL_newlib(L, hud);
+    lua_setfield(L, -2, "hud");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -1770,6 +1827,8 @@ void Host::dropGameThings(Mod& m) {
     for (int id : m.markers) game_.markerRemove(id);
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
     for (int id : m.sounds) game_.soundStop(id);
+    for (int id : m.prompts) game_.hudClear(200, id);
+    m.prompts.clear();
     m.markers.clear();
     m.phoneApps.clear();
     m.sounds.clear();

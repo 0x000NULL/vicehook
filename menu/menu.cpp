@@ -1486,6 +1486,28 @@ struct MenuGame : lh::Game {
     bool soundStop(int id) override { return audioStop(id) != FALSE; }
     bool soundVolume(int id, float v) override { return audioVolume(id, v) != FALSE; }
     int soundPlaying(int id) override { return audioPlaying(id); }
+    int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+        switch (kind) {
+        case 0: return hudObjective(text.c_str(), static_cast<int>(s * 1000)) ? 1 : 0;
+        case 7: return ::hudHint(title.empty() ? nullptr : title.c_str(), text.c_str(), s);
+        case 100: return static_cast<int>(::hudSubtitle(text.c_str(), static_cast<int>(s * 1000)));
+        case 200: return ::hudPrompt(text.c_str());
+        default: return hudNotice(kind, text.c_str(), s);
+        }
+    }
+    void hudClear(int kind, int id) override {
+        if (kind == 0) hudObjectiveClear();
+        else if (kind == 7) hudHintClear(id);
+        else if (kind == 100) hudSubtitleClear(static_cast<uint32_t>(id));
+        else if (kind == 200) hudPromptDelete(id);
+        else hudNoticeClear(kind, id);
+    }
+    bool hudPromptPressed(int id) override { return ::hudPromptPressed(id) != FALSE; }
+    std::string hudObjectiveText() override {
+        char b[300] = "";
+        hudObjectiveGet(b, sizeof(b));
+        return b;
+    }
     int emit(const std::string& name, const std::string& json) override {
         static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
         return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;

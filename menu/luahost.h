@@ -84,6 +84,12 @@ struct Game {
     virtual bool soundStop(int) { return false; }
     virtual bool soundVolume(int, float) { return false; }
     virtual int soundPlaying(int) { return -1; }
+    // vh.hud: ViceHook's hud* exports (sdk/inc/main.h). KIND: 0 objective (ID 0), 7 hint, 4 tip, 11 toast, 100
+    // subtitle, 200 prompt. hudShow returns an id (objective 1), or 0 when the game took none.
+    virtual int hudShow(int kind, const std::string& title, const std::string& text, float seconds) { return 0; }
+    virtual void hudClear(int kind, int id) {}
+    virtual bool hudPromptPressed(int) { return false; }
+    virtual std::string hudObjectiveText() { return ""; }
 };
 
 struct Item {
@@ -112,6 +118,7 @@ struct Mod {
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
+    std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s

@@ -36,6 +36,8 @@
 --   fake.flow = {running =, ticking =, busy =, active = {ids}}  (nil: unreadable);  fake.flow_answer(line) -> ok, text
 --   fake.saves_held (ms of the last vh.hold_saves), fake.autosave (true/false/nil), fake.weapons ({ped =, key =}),
 --   fake.memory[address] = "bytes", fake.game_base
+--   fake.hud[id] = {kind =, title =, text =, seconds =}   what vh.hud shows;  fake.objective: the objective line;
+--                                       fake.pressed_prompt = id: vh.hud.pressed(id) is true
 --   fake.sounds[id] = {file =, volume =, loop =, pos =, range =}   what vh.audio plays (a file in fake.files or the
 --                                       mod's folder);  fake.camera = {x =, y =, z =};  fake.heard(id): its volume now
 --   vh.ui                               the widgets, as in ViceMenu: drive them with fake.key, fake.mouse_state and
@@ -624,6 +626,35 @@ local function api()
     if s then s.volume = math.max(0, math.min(1, v)) end
     return s ~= nil
   end
+  -- vh.hud: recorded in fake.hud ({kind =, title =, text =, seconds =} by id); fake.objective is the objective line
+  local function hudText(t, max)
+    if type(t) ~= "string" or #t == 0 or #t > max or t:find("[%c\127]") then fail("vh.hud: a text of 1 to " .. max .. " bytes, no control characters") end
+    return t
+  end
+  local function hudSeconds(s, def)
+    s = s == nil and def or s
+    if type(s) ~= "number" or s <= 0 or s > 60 then fail("vh.hud: 0 to 60 seconds") end
+    return s
+  end
+  local function shown(kind, title, text, seconds)
+    fake.nextTimer = fake.nextTimer + 1
+    fake.hud[fake.nextTimer] = {kind = kind, title = title, text = text, seconds = seconds}
+    return fake.nextTimer
+  end
+  vh.hud = {}
+  function vh.hud.objective(text, seconds) fake.objective = hudText(text, 255) return true end
+  function vh.hud.objective_clear() fake.objective = "" end
+  function vh.hud.objective_text() return fake.objective end
+  function vh.hud.hint(body, title, seconds) return shown("hint", title and hudText(title, 255), hudText(body, 255), hudSeconds(seconds, 8)) end
+  function vh.hud.subtitle(text, seconds) return shown("subtitle", nil, hudText(text, 511), hudSeconds(seconds, 4)) end
+  function vh.hud.tip(text, seconds) return shown("tip", nil, hudText(text, 255), hudSeconds(seconds, 7.5)) end
+  function vh.hud.toast(text, seconds) return shown("toast", nil, hudText(text, 255), hudSeconds(seconds, 5)) end
+  function vh.hud.prompt(text) return shown("prompt", nil, hudText(text, 255), 0) end
+  function vh.hud.pressed(id) return fake.pressed_prompt == id end
+  function vh.hud.clear(id, kind)
+    if kind ~= "hint" and kind ~= "subtitle" and kind ~= "tip" and kind ~= "toast" and kind ~= "prompt" then fail("vh.hud.clear: hint, subtitle, tip, toast or prompt") end
+    fake.hud[id] = nil
+  end
   function vh.hold_saves(ms)
     if math.type(ms) ~= "integer" or ms < 0 or ms > 600000 then fail("vh.hold_saves: 0 to 600000 ms") end
     fake.saves_held = ms
@@ -802,6 +833,7 @@ function fake.restart(noLoad)
   fake.markers, fake.phone, fake.weapons, fake.memory, fake.game_base = {}, {}, {}, {}, 0x140000000
   fake.flow, fake.autosave, fake.saves_held = nil, false, nil
   fake.sounds, fake.camera = {}, {x = 0, y = 0, z = 0}
+  fake.hud, fake.objective, fake.pressed_prompt = {}, "", nil
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})

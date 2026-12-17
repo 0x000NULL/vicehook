@@ -434,6 +434,24 @@ Since 0.14.0. A mod plays sound files from its own folder.
 - It is ViceHook's `audioPlay` and `audioPlayAt` (docs/PLUGINS.md), which plugins use too.
 - The sound comes through Windows, not the game's own mixer, so the game's volume settings don't change it.
 
+## The game's HUD
+
+Since 0.14.0. The game's own HUD with your words: ViceHook's `hud*` functions (docs/PLUGINS.md).
+
+| Function | What it does |
+|---|---|
+| `vh.hud.objective(text, seconds) -> bool` | The objective line at the bottom. `seconds` 0 (the default) keeps it up. False when the game shows an objective of its own, which is never replaced. |
+| `vh.hud.objective_clear()`, `vh.hud.objective_text() -> text` | Take your words away; what the objective line holds now. |
+| `vh.hud.hint(body, title, seconds) -> id or nil` | The hint box. `title` may be nil. 8 s by default. |
+| `vh.hud.subtitle(text, seconds) -> id or nil` | A subtitle line, up to 511 bytes. 4 s by default. |
+| `vh.hud.tip(text, seconds)`, `vh.hud.toast(text, seconds) -> id or nil` | A tip (7.5 s) or a toast (5 s). |
+| `vh.hud.prompt(text) -> id or nil`, `vh.hud.pressed(id) -> bool` | A button prompt (A, or E on the keyboard) with your label, and whether it was pressed this frame. |
+| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"` or `"prompt"`. |
+
+- Texts are UTF-8, 1 to 255 bytes (subtitles 511), with no control characters; times are above 0 and up to 60 s.
+  Anything else is an error.
+- A mod's prompts are deleted when it reloads, is turned off or fails. The other messages end by themselves.
+
 ## Editing a mod while the game runs
 
 Since 0.12.0. ViceMenu looks at each mod's `.lua` files twice a second. When one changes, that mod alone loads again

@@ -957,6 +957,45 @@ end)
               std::to_string(ag.stopped.size()));
     }
 
+    // ---- vh.hud (B11): the game's own HUD through ViceHook's hud* exports
+    struct HudGame : FakeGame {
+        std::vector<std::string> shown;
+        std::vector<std::pair<int, int>> cleared;
+        int next = 1;
+        int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+            return shown.push_back(std::to_string(kind) + "|" + title + "|" + text + "|" + std::to_string(int(s * 10))), kind == 0 ? 1 : next++;
+        }
+        void hudClear(int kind, int id) override { cleared.push_back({kind, id}); }
+        bool hudPromptPressed(int id) override { return id == 3; }
+        std::string hudObjectiveText() override { return "the words"; }
+    };
+    std::wstring hudDir = g_root + L"\\hud";
+    CreateDirectoryW(hudDir.c_str(), nullptr);
+    put(L"hud\\h\\main.lua", R"(
+local ok = vh.hud.objective("Go to the marker", 10)
+local h = vh.hud.hint("Body", "Title")
+local s = vh.hud.subtitle("A line", 3)
+local p = vh.hud.prompt("Open")
+vh.hud.clear(h, "hint")
+vh.notify(string.format("hud %s %d %d %d %s %s", tostring(ok), h, s, p, tostring(vh.hud.pressed(p)), vh.hud.objective_text()))
+vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pcall(vh.hud.toast, "a\nb")) .. " " ..
+  tostring(pcall(vh.hud.hint, "x", nil, 61)) .. " " .. tostring(pcall(vh.hud.clear, 1, "nope")))
+)");
+    {
+        HudGame hg2;
+        lh::Host hh2(hg2);
+        hh2.loadAll(hudDir);
+        check("hud: objective, hint, subtitle and prompt reach ViceHook with their texts and times",
+              hg2.shown.size() == 4 && hg2.shown[0] == "0||Go to the marker|100" && hg2.shown[1] == "7|Title|Body|80" &&
+                  hg2.shown[2] == "100||A line|30" && hg2.shown[3] == "200||Open|0",
+              hg2.shown.empty() ? "" : hg2.shown[0] + " / " + hg2.shown.back());
+        check("hud: ids come back, pressed and the objective's text are read", hg2.noted("hud true 1 2 3 true the words"));
+        check("hud: an empty text, a control character, over 60 s and an unknown kind are errors", hg2.noted("hud errors false false false false"));
+        hg2.cleared.clear();
+        hh2.loadAll(hudDir);
+        check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
+    }
+
     // ---- tools/vh.d.lua (editor stubs) names every vh function the host has, and nothing it hasn't
     std::wstring apiList = g_root + L"\\apilist";
     CreateDirectoryW(apiList.c_str(), nullptr);
@@ -964,7 +1003,7 @@ end)
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end
