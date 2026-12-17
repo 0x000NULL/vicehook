@@ -4160,8 +4160,8 @@ bool standsOnGround(char* why, size_t n) {
     return ok;
 }
 
-// For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there
-// ("noworld: <hash> <name>"). Word "noworld"; it takes about an hour and checks nothing.
+// For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there, or
+// its ground is under water ("noworld: <hash> <name>"). Word "noworld"; it takes about an hour and checks nothing.
 void selftestNoWorld() {
     char l[200];
     int seen = 0, empty = 0;
@@ -4197,9 +4197,14 @@ void selftestNoWorld() {
             groundZ(start, &z2);
             continue;
         }
-        if (!ground && !water::calmWater(vec(d.x, d.y, 500.f), &w)) {
+        const bool wet = water::calmWater(vec(d.x, d.y, 500.f), &w);
+        if (!ground && !wet) {
             empty++;
             snprintf(l, sizeof(l), "noworld: %08X %s", p.hash, p.name);
+            logLine(l);
+        } else if (ground && wet && w > z + 0.5f) {  // the ground there is under water: the player would land in it
+            empty++;
+            snprintf(l, sizeof(l), "noworld: %08X %s (ground %.1f under water at %.1f)", p.hash, p.name, z, w);
             logLine(l);
         }
     }

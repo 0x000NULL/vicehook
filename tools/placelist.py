@@ -18,7 +18,8 @@ point is inside its outline (the centre when that is inside, else the middle of 
 menu finds the ground there. An activity spot is a shape in one of the ACTIVITIES folders (stunt jumps, shops ...):
 the game gives it no name, so it is listed by kind and the region it lies in ("Little Cuba, shop 2"); shapes of one
 kind within 25 m of each other are one spot. NOWORLD is a ViceHook.log from ViceMenu's "noworld" self-test, which visits every land
-place in the game: the places it logs ("noworld: <hash> <name>": no ground and no water there) are left out. The header
+place in the game: the places it logs ("noworld: <hash> <name>": no ground and no water there, or ground under water) are
+left out. The header
 is committed, so building ViceHook needs none of these.
 """
 import glob
