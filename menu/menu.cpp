@@ -2050,7 +2050,9 @@ void captureKey(DWORD vk) {
     else notifyf("%s: hotkey removed", g_capture.label.c_str());
 }
 
+LONG g_keyUps[256];  // key-ups seen here, per key: the self-test's press() waits for its key's
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (isUpNow && vk < 256) InterlockedIncrement(&g_keyUps[vk]);
     // Lua mods see every key (vh.key_down); vh.on_key only those the menu isn't using.
     g_lua.key(static_cast<int>(vk), !isUpNow, g_open || g_capture.active || searching() || naming());
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
@@ -4391,21 +4393,40 @@ void selftestLock() {
 
 // T1: one key press as a player makes it. The run script sees "selftest: press NAME KEYS", sends "key KEYS" through the
 // control pipe (ViceHook hands it to plugins as typed keys) and writes shots\NAME.done; the menu runs its own frames
-// meanwhile, and half a second more after. False without the run script (no shots\.on) or no answer within 10 s.
+// meanwhile, until its key handler had the key's up and four frames more. False without the run script (no
+// shots\.on), with no answer within 10 s, or when the key never came.
 int g_pressN;
+extern LONG g_keyUps[256];
+int pressVk(const char* keys) {  // the key press() names: F1-F24, ENTER, BACK, ESC, UP, DOWN, LEFT, RIGHT
+    static const struct { const char* name; int vk; } kNames[] = {{"ENTER", VK_RETURN}, {"BACK", VK_BACK}, {"ESC", VK_ESCAPE},
+        {"UP", VK_UP}, {"DOWN", VK_DOWN}, {"LEFT", VK_LEFT}, {"RIGHT", VK_RIGHT}};
+    for (const auto& k : kNames)
+        if (!strcmp(keys, k.name)) return k.vk;
+    return keys[0] == 'F' ? VK_F1 + atoi(keys + 1) - 1 : 0;
+}
 bool press(const char* keys) {
     char name[32];
     snprintf(name, sizeof(name), "press-%d", ++g_pressN);
     logLine((std::string("selftest: press ") + name + " " + keys).c_str());
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return false;
     const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
-    ULONGLONG end = GetTickCount64() + 10000, after = 0;
+    // Done when the menu has had the key's up, then a few frames to act on it (not a fixed time: ticks can be slow)
+    const int vk = pressVk(keys);
+    const LONG upsBefore = vk ? g_keyUps[vk] : 0;
+    ULONGLONG end = GetTickCount64() + 10000;
+    bool answered = false;
+    int framesAfter = -1;
     for (;;) {
         menuFrame(false);
         const ULONGLONG now = GetTickCount64();
-        if (!after && DeleteFileW(done.c_str())) after = now + 500;
-        if (after && now >= after) return true;
-        if (!after && now >= end) {
+        if (!answered && DeleteFileW(done.c_str())) answered = true;
+        if (answered && framesAfter < 0 && (!vk || g_keyUps[vk] != upsBefore)) framesAfter = 0;
+        if (framesAfter >= 0 && ++framesAfter > 4) return true;
+        if (answered && framesAfter < 0 && now >= end) {
+            logLine((std::string("selftest: press ") + name + ": the menu never had the key").c_str());
+            return false;
+        }
+        if (!answered && now >= end) {
             logLine((std::string("selftest: press ") + name + ": no answer within 10 s").c_str());
             return false;
         }

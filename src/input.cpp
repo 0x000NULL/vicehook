@@ -428,10 +428,18 @@ VH_API BOOL getMouseState(VhMouse* out) {
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
 
 std::atomic<ULONGLONG> g_keyUntil[256];  // keyPress: until when each key reads as down
+std::atomic<bool> g_keyOwed[256];    // a press no key poll has seen down yet
 void keyPress(int vk, DWORD ms) {
-    if (vk > 0 && vk < 256) g_keyUntil[vk].store(GetTickCount64() + ms, std::memory_order_relaxed);
+    if (vk > 0 && vk < 256) g_keyOwed[vk] = true, g_keyUntil[vk].store(GetTickCount64() + ms, std::memory_order_relaxed);
 }
 bool keyPressedNow(int vk) { return vk > 0 && vk < 256 && GetTickCount64() < g_keyUntil[vk].load(std::memory_order_relaxed); }
+// For the key poll: a press reads as down until its time is up AND the poll has seen it down once, so a slow script
+// tick (longer than the press) can't miss it.
+bool keyPressedPoll(int vk) {
+    if (vk <= 0 || vk >= 256) return false;
+    if (keyPressedNow(vk)) return g_keyOwed[vk] = false, true;
+    return g_keyOwed[vk].exchange(false);
+}
 WORD padPressedNow() { return pressedNow(); }
 
 void padPressSay() {

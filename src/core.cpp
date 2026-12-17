@@ -477,7 +477,7 @@ void pollKeyboard() {
             if (vk == VK_GAMEPAD_LEFT_TRIGGER) down = (triggers & 1) != 0;
             if (vk == VK_GAMEPAD_RIGHT_TRIGGER) down = (triggers & 2) != 0;
         } else {
-            down = (focus && keyDownRaw(vk)) || keyPressedNow(vk);
+            down = (focus && keyDownRaw(vk)) || keyPressedPoll(vk);
         }
         if (down == (g_keyWas[vk] != 0)) continue;
         g_keyWas[vk] = down;

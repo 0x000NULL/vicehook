@@ -614,6 +614,10 @@ void buildTests() {
         Sleep(300);
         expect(held && !keyPressedNow(VK_F4) && !keyPressedNow(0) && !keyPressedNow(300),
                "key press: F4 reads as down for 200 ms, then not; other keys never");
+        keyPress(VK_F6, 50);
+        Sleep(120);  // the press is over before any poll looked
+        const bool late = keyPressedPoll(VK_F6), then = keyPressedPoll(VK_F6);
+        expect(late && !then, "key press: one no poll saw in time reads as down to the next poll once, then up");
     }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit

@@ -123,6 +123,7 @@ void padConnect();                  // slot 0 reads as a connected pad from now 
 // console's and the pipe's "key"). The game itself doesn't get it.
 void keyPress(int vk, DWORD ms);
 bool keyPressedNow(int vk);
+bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
