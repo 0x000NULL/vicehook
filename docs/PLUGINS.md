@@ -119,7 +119,7 @@ The layer's own crash handling runs after it.
 
 ## VISE plugins
 
-Since the next release, ViceHook runs plugins written for VISE too. A VISE plugin is an `.asi` that exports
+Since 0.13.0, ViceHook runs plugins written for VISE too. A VISE plugin is an `.asi` that exports
 `vise_plugin_init`. Put it in the mods folder like any other plugin. ViceHook gives it a `vise_host_api_v1` table at
 ABI 1.8, built from VISE's MIT header (`sdk/compat/vise/vise.h`, with its licence beside it), and ViceHook.log names
 the plugin, its version and author. Nothing of this runs when no such plugin is there.
@@ -147,7 +147,7 @@ handler or an event handler drops that callback and counts against the plugin, a
 
 ## ScriptHook VI plugins
 
-Since the next release, ViceHook also runs ScriptHook VI plugins: an `.asi` that exports `shvi_plugin_load`. It gets
+Since 0.13.0, ViceHook also runs ScriptHook VI plugins: an `.asi` that exports `shvi_plugin_load`. It gets
 a `shvi_api` table at ABI 1.14, from the MIT header VISE wrote for that interface (`sdk/compat/shvi/shvi.h`, with its
 licence beside it).
 
@@ -164,6 +164,61 @@ licence beside it).
 Not here yet: `global_ptr`, `world_get_all`, `entity_ptr`, `static_ptr`, the present callbacks, calls into the game's
 own scripts and their objects, contexts and tasks, and the subtitle and help box. They answer `SHVI_E_UNSUPPORTED`,
 or null for a pointer. So does `game_call` with `SHVI_CALL_SCRIPT_HEAP`.
+
+## vicerpf mods
+
+Since 0.13.0 a plugin can install [vicerpf](https://github.com/0x000NULL/vicerpf) mods: textures, text labels, map
+entities and the other game files vicerpf can rebuild. A vicerpf mod is a folder with `vicerpf-mod.json` (`vicerpf
+mod init` writes it), or a zip of one. ViceHook runs vicerpf.exe for it. vicerpf rebuilds the archives and texture
+stores the mod goes into, under `rpf\` of the mods folder. The first time, ViceHook also puts vicerpf's loader
+(`vicerpf_mods.dll`) beside ViceHook.dll, and the layer loads it from the next start.
+
+The game opens its archives and texture stores once, at boot. So a mod is used from the next start: tell the player
+to restart when the job is done.
+
+```cpp
+int job = rpfModInstall("mods-in-my-menu\\neon-signs");  // a relative path is from ViceHook's folder
+// later, from your script (each call returns at once):
+switch (rpfModJobState(job)) {
+case VH_RPFMOD_DONE:   showNotification("Neon signs installed: restart the game to see them"); break;
+case VH_RPFMOD_FAILED: {
+    char why[2048];
+    rpfModJobOutput(job, why, sizeof(why));  // vicerpf's own message, and ViceHook's
+    showNotification(why);
+    break;
+}
+default: break;  // VH_RPFMOD_QUEUED or VH_RPFMOD_RUNNING: a rebuild can take minutes
+}
+```
+
+- `rpfModInstall(path)` installs or upgrades. `rpfModUninstall(name)` removes a mod by its manifest's name.
+  `rpfModList()` gives `vicerpf mod list --json` in its output, one JSON object per line.
+- Jobs run one at a time, in the order asked, on a thread of ViceHook's own. vicerpf is all or nothing: a job that
+  fails leaves the mods folder as it was.
+- A job that can't start still gets an id and fails with the reason: no vicerpf.exe, no game folder, no such path.
+- `rpfModInfo` says where ViceHook found vicerpf.exe and the game folder. The console's `rpfmod info`, `rpfmod list`,
+  `rpfmod install PATH`, `rpfmod uninstall NAME` and `rpfmod job N` do the same by hand.
+
+Where vicerpf.exe comes from: the release zip carries vicerpf and its loader in `vicerpf\`, and install.bat copies
+them to `%LOCALAPPDATA%\ViceHook\vicerpf`. ViceHook looks there, then in `vicerpf\` beside ViceHook.dll, then on PATH.
+`ViceHook.ini` can name both places:
+
+```ini
+[vicerpf]
+exe=D:\tools\vicerpf\vicerpf.exe
+game=D:\Games\GTA VI
+```
+
+The game folder is the one with `game_scarlett_master.exe`. Without `game=`, ViceHook uses `VICEHOOK_GAME_DIR`, then
+the folder its game pictures come from, then the one install.bat asked for.
+
+Limits:
+- Replacing a file the game already has open fails. That happens when a mod changes an archive another mod already
+  rebuilt. vicerpf leaves everything as it was. Install it again with the game closed (`install.bat -Mod`).
+- A rebuild can write many GB. vicerpf rebuilds every archive a mod touches, from every installed mod.
+- New models aren't there yet. vicerpf can't import a model, so a mod can replace textures but not add a new prop.
+- Not run in the game yet in 0.13.0: the exports were tested against a stand-in vicerpf.exe (`tests/rpfmodtest.cpp`)
+  and the real vicerpf 0.4.0 outside the game.
 
 ## The interface list and the conformance plugin
 

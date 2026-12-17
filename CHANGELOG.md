@@ -1,7 +1,14 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 (2026-12-16)
 
+- **vicerpf mods from plugins:** `rpfModInstall`, `rpfModUninstall`, `rpfModList`, `rpfModJobState`,
+  `rpfModJobOutput` and `rpfModInfo` run vicerpf.exe to install texture, label and map mods, one job at a time on a
+  thread of ViceHook's own. What a job builds is used from the next start. The console has `rpfmod`.
+  [docs/PLUGINS.md](docs/PLUGINS.md) "vicerpf mods" has an example.
+- **vicerpf in the zip:** `vicerpf\` holds vicerpf 0.4.0 and its loader (vicerpf_mods.dll 0.1.0). install.bat copies
+  them to `%LOCALAPPDATA%\ViceHook\vicerpf` for the exports above, and uses them for a package's `data\` without a
+  download. When it does download vicerpf, it now gets 0.4.0 and the loader, both checked against their SHA-256.
 - **ViceMenu: every ped.** The Peds list and Change model have every character kit in the game's files: 2,715
   models in 24 categories, 260 of them animals (was about 1,000). New in Change model: play as the nearest NPC, wear
   its look, saved looks (200), and abilities for when you are an animal (jump, attack, fly for birds).

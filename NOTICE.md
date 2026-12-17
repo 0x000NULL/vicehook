@@ -159,6 +159,14 @@ VIctory to run it. GTA VI is a trademark of
 Take-Two Interactive. This project is not affiliated with Rockstar Games, Take-Two, the VIctory
 authors, or the authors of Script Hook V.
 
+## vicerpf (MIT)
+
+The release zip's `vicerpf\` folder holds vicerpf.exe from the [vicerpf 0.4.0
+release](https://github.com/0x000NULL/vicerpf/releases/tag/v0.4.0) and vicerpf_mods.dll from the [vicerpf-modloader
+0.1.0 release](https://github.com/0x000NULL/vicerpf-modloader/releases/tag/v0.1.0), both by Ethan Aldrich under the
+MIT licence, unchanged and checked against their SHA-256 when the release is built. vicerpf's own `LICENSE` and
+`THIRD_PARTY_NOTICES.md` are beside it in that folder.
+
 ## In-game picture reader
 
 `src/ttpf.cpp` and `src/ttpf.h` come from [Kerosene](https://github.com/ACDevkit/Kerosene/tree/v0.13.0-alpha/src).
