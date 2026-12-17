@@ -248,7 +248,6 @@ Save this position (type a name)	儲存此位置（輸入名稱）
 Save this position now	立即儲存此位置
 Save this vehicle (with the looks set here)	儲存此載具（含這裡設定的外觀）
 Saved %d props as %s	已將 %d 個道具儲存為 %s
-Saved %s with %d looks set here	已儲存 %s，含此處設定的 %d 項外觀
 Saved position: %s	已儲存的位置：%s
 Saved positions	已儲存的位置
 Search	搜尋
@@ -690,3 +689,4 @@ Stay here	待在這裡
 Staying here	待在原地
 The game refused the bodyguard	遊戲拒絕了保鑣
 The squad is full (%d)	小隊已滿（%d）
+Saved %s with %d parts	已儲存 %s（%d 個部件）

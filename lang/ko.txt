@@ -248,7 +248,6 @@ Save this position (type a name)	이 위치 저장 (이름 입력)
 Save this position now	지금 이 위치 저장
 Save this vehicle (with the looks set here)	이 차량 저장 (여기서 설정한 외형 포함)
 Saved %d props as %s	소품 %d개를 %s(으)로 저장했습니다
-Saved %s with %d looks set here	%s을(를) 저장했습니다 (여기서 설정한 외형 %d개)
 Saved position: %s	저장한 위치: %s
 Saved positions	저장한 위치
 Search	검색
@@ -690,3 +689,4 @@ Stay here	여기 있어
 Staying here	여기서 대기 중
 The game refused the bodyguard	게임이 경호원을 거부했습니다
 The squad is full (%d)	분대가 가득 찼습니다(%d)
+Saved %s with %d parts	%s 저장됨(부품 %d개)

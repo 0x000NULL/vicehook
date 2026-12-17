@@ -248,7 +248,6 @@ Save this position (type a name)	Enregistrer cette position (tape un nom)
 Save this position now	Enregistrer cette position maintenant
 Save this vehicle (with the looks set here)	Enregistrer ce véhicule (avec les looks réglés ici)
 Saved %d props as %s	%d props enregistrés sous %s
-Saved %s with %d looks set here	%s enregistré avec %d looks réglés ici
 Saved position: %s	Position enregistrée : %s
 Saved positions	Positions enregistrées
 Search	Chercher
@@ -690,3 +689,4 @@ Stay here	Restez ici
 Staying here	Ils restent ici
 The game refused the bodyguard	Le jeu a refusé le garde du corps
 The squad is full (%d)	L'escouade est pleine (%d)
+Saved %s with %d parts	%s enregistré avec %d pièces

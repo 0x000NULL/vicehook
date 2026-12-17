@@ -123,7 +123,6 @@ Neon	霓虹灯
 Wheels	车轮
 Rims	轮毂
 Save this vehicle (with the looks set here)	保存这辆载具（含在此设置的外观）
-Saved %s with %d looks set here	已保存 %s，含 %d 项在此设置的外观
 This vehicle is not in the spawn list, so it can't be saved	这辆载具不在生成列表中，无法保存
 The garage is full (%d): forget one first	车库已满（%d）：请先删除一辆
 %s (%d looks)	%s（%d 项外观）
@@ -690,3 +689,4 @@ Stay here	待在这里
 Staying here	待在原地
 The game refused the bodyguard	游戏拒绝了保镖
 The squad is full (%d)	小队已满（%d）
+Saved %s with %d parts	已保存 %s（%d 个部件）

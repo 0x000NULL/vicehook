@@ -248,7 +248,6 @@ Save this position (type a name)	Salvar esta posição (digite um nome)
 Save this position now	Salvar esta posição agora
 Save this vehicle (with the looks set here)	Salvar este veículo (com os visuais definidos aqui)
 Saved %d props as %s	%d props salvos como %s
-Saved %s with %d looks set here	%s salvo com %d visuais definidos aqui
 Saved position: %s	Posição salva: %s
 Saved positions	Posições salvas
 Search	Buscar
@@ -690,3 +689,4 @@ Stay here	Fiquem aqui
 Staying here	Ficando aqui
 The game refused the bodyguard	O jogo recusou o guarda-costas
 The squad is full (%d)	O esquadrão está cheio (%d)
+Saved %s with %d parts	%s salvo com %d peças

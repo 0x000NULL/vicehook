@@ -272,11 +272,12 @@ int g_perf[std::size(kPerf)];  // the option shown per performance slot (not kep
 std::vector<uint64_t> g_favs, g_recent;
 std::vector<std::string> g_favItems;  // favourite options, by their English names (the ids hotkeys use)
 bool g_dirtyPages;  // search, favourites, recent, garage: built again at the next input pass
-constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 10, kMaxFavItems = 50, kMaxLooks = 200;
+constexpr size_t kMaxFavs = 100, kMaxRecent = 20, kMaxGarage = 200, kMaxFavItems = 50, kMaxLooks = 200;
 constexpr int kLookSlots = static_cast<int>(std::size(kLooks));
 struct GarageCar {
     uint64_t key;
-    int look[kLookSlots];  // option per slot, -1 = not set here
+    int look[kLookSlots];          // option per slot, -1 = not set here
+    std::vector<uint32_t> parts;   // every part it had (getVehicleParts), put back with addVehiclePart
 };
 std::vector<GarageCar> g_garage;
 std::vector<uint64_t> g_savedLooks;  // Change model's saved looks: ped model keys, newest first
@@ -875,12 +876,14 @@ void saveVehicle() {
     const SpawnModel* m = findByKey(key, &kind);
     if (!m || kind != SPAWN_VEHICLE) return notify("This vehicle is not in the spawn list, so it can't be saved");
     if (g_garage.size() >= kMaxGarage) return notifyf("The garage is full (%d): forget one first", int(kMaxGarage));
-    GarageCar c{key, {}};
+    GarageCar c{key, {}, {}};
     for (int i = 0; i < kLookSlots; i++) c.look[i] = sameEntity(v, g_lookVeh) ? g_lookSet[i] : -1;
+    c.parts.resize(512);
+    int n = getVehicleParts(v, c.parts.data(), static_cast<int>(c.parts.size()));
+    if (n > static_cast<int>(c.parts.size())) c.parts.resize(n), n = getVehicleParts(v, c.parts.data(), n);
+    c.parts.resize(n > 0 && n <= static_cast<int>(c.parts.size()) ? n : 0);
     g_garage.push_back(c);
-    int looks = 0;
-    for (int l : c.look) looks += l >= 0;
-    notifyf("Saved %s with %d looks set here", m->name, looks);
+    notifyf("Saved %s with %d parts", m->name, static_cast<int>(c.parts.size()));
 }
 
 Entity spawnSaved(const GarageCar& c) {
@@ -891,6 +894,7 @@ Entity spawnSaved(const GarageCar& c) {
     if (!e.valid()) return e;
     for (int i = 0; i < kLookSlots; i++)
         if (c.look[i] >= 0 && c.look[i] < kLooks[i].count) addLook(e, i, c.look[i]);
+    for (uint32_t part : c.parts) addVehiclePart(e, part);  // every part it had when saved
     noteVehicle(e);
     std::copy(std::begin(c.look), std::end(c.look), std::begin(g_lookSet));
     return e;
@@ -1710,6 +1714,11 @@ std::string settingsText() {
     for (size_t i = 0; i < g_garage.size(); i++) {
         std::string v = vm::hex64(g_garage[i].key);
         for (int l : g_garage[i].look) v += " " + std::to_string(l);
+        if (!g_garage[i].parts.empty()) {  // " | <part>,<part>..." in hex: every part it had
+            v += " |";
+            char b[12];
+            for (size_t k = 0; k < g_garage[i].parts.size(); k++) snprintf(b, sizeof(b), "%s%X", k ? "," : " ", g_garage[i].parts[k]), v += b;
+        }
         ini.set("garage", "car" + std::to_string(i + 1), v);
     }
     return "; ViceMenu's settings, written by ViceMenu (README: \"Settings\"). A line it can't read keeps its default.\n" +
@@ -1795,6 +1804,17 @@ void applySettings(const std::string& text) {
         size_t sp = v->find(' ');
         bool ok = vm::parseU64(v->substr(0, sp), &c.key);
         std::string rest = sp == std::string::npos ? "" : v->substr(sp + 1);
+        if (const size_t bar = rest.find(" | "); bar != std::string::npos) {  // every part it had, in hex
+            for (size_t at = bar + 3; at < rest.size();) {
+                const size_t end = std::min(rest.find(',', at), rest.size());
+                const std::string hex = rest.substr(at, end - at);
+                char* stop = nullptr;
+                const unsigned long part = strtoul(hex.c_str(), &stop, 16);
+                if (!hex.empty() && !*stop && c.parts.size() < 2048) c.parts.push_back(static_cast<uint32_t>(part));
+                at = end + 1;
+            }
+            rest.resize(bar);
+        }
         for (int s = 0, at = 0; s < kLookSlots; s++) {  // a missing or bad look is "not set"
             int n = 0, used = 0;
             c.look[s] = -1;
@@ -4969,6 +4989,21 @@ void selftest() {
     Entity again = saved ? spawnSaved(g_garage.back()) : Entity{};
     snprintf(d, sizeof(d), "saved %d, spawned %016llx:%016llx", saved, (unsigned long long)again.a, (unsigned long long)again.b);
     check("garage: save the painted vehicle and spawn it again with its looks", saved && again.valid(), d);
+    // M17: every part it had is on the copy (read back from the game), and the line in ViceMenu.ini reads back the same
+    if (saved && again.valid()) {
+        std::vector<uint32_t> back(1024);
+        const int n = getVehicleParts(again, back.data(), static_cast<int>(back.size()));
+        back.resize(n > 0 && n <= 1024 ? n : 0);
+        int have = 0;
+        for (uint32_t pt : g_garage.back().parts) have += std::find(back.begin(), back.end(), pt) != back.end();
+        char first[16] = "";
+        if (!g_garage.back().parts.empty()) snprintf(first, sizeof(first), " | %X", g_garage.back().parts[0]);
+        const bool inIni = first[0] && settingsText().find(first) != std::string::npos;
+        snprintf(d, sizeof(d), "%zu parts saved, %d of them on the copy (%d parts in all); in ViceMenu.ini %d", g_garage.back().parts.size(),
+                 have, n, inIni);
+        check("garage: every part of a saved vehicle is on the copy", !g_garage.back().parts.empty() && inIni &&
+                  have == static_cast<int>(g_garage.back().parts.size()), d);
+    }
     if (saved) g_garage.pop_back();
     BOOL gave = giveWeapon(me(), 0x63701876);  // WEAPONSPEC_PISTOL_SERVICE_DEFAULT, the Duke 1922
     WAIT(100);

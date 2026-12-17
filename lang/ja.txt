@@ -248,7 +248,6 @@ Save this position (type a name)	この位置を保存（名前を入力）
 Save this position now	今すぐこの位置を保存
 Save this vehicle (with the looks set here)	この車両を保存（ここで設定した外見を含む）
 Saved %d props as %s	プロップ %d 個を %s として保存しました
-Saved %s with %d looks set here	%s を保存しました（ここで設定した外見 %d 種）
 Saved position: %s	保存した位置：%s
 Saved positions	保存した位置
 Search	検索
@@ -690,3 +689,4 @@ Stay here	ここで待て
 Staying here	ここで待機中
 The game refused the bodyguard	ゲームがボディーガードを拒否しました
 The squad is full (%d)	部隊は満員です（%d）
+Saved %s with %d parts	%sを%d個のパーツと一緒に保存しました

@@ -248,7 +248,6 @@ Save this position (type a name)	Position speichern (Name tippen)
 Save this position now	Position jetzt speichern
 Save this vehicle (with the looks set here)	Fahrzeug speichern (mit den hier gesetzten Looks)
 Saved %d props as %s	%d Props als %s gespeichert
-Saved %s with %d looks set here	%s mit %d hier gesetzten Looks gespeichert
 Saved position: %s	Gespeicherte Position: %s
 Saved positions	Gespeicherte Positionen
 Search	Suchen
@@ -690,3 +689,4 @@ Stay here	Bleibt hier
 Staying here	Bleiben hier
 The game refused the bodyguard	Das Spiel hat den Leibwächter abgelehnt
 The squad is full (%d)	Der Trupp ist voll (%d)
+Saved %s with %d parts	%s mit %d Teilen gespeichert

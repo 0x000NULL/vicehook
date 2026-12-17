@@ -291,9 +291,10 @@ It's one line per prop: `0xMODEL x y z pitch roll yaw`.
 
 ### Garage
 
-Save the vehicle you're sitting in, with the Looks you set on it here. It saves only those, for up to 10 vehicles.
-You can spawn one again with its looks, or forget it. For the whole car with every part it has, use the Garage Lua
-mod ([examples/garage/](../examples/garage/)).
+Save the vehicle you're sitting in, with every part it has (paint, wheels, trims, performance parts and the rest,
+read from the game), for up to 200 vehicles. You can spawn one again with all of them, or forget it. Since 0.14.0 it
+keeps every part, as the Garage Lua mod ([examples/garage/](../examples/garage/)) does; before, it kept only the
+Looks set through ViceMenu, for 10 vehicles.
 
 ### Story
 

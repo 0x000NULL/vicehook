@@ -248,7 +248,6 @@ Save this position (type a name)	حفظ هذا الموقع (اكتب اسمًا
 Save this position now	حفظ هذا الموقع الآن
 Save this vehicle (with the looks set here)	حفظ هذه المركبة (مع المظهر المعيّن هنا)
 Saved %d props as %s	حُفظ %d عنصر باسم %s
-Saved %s with %d looks set here	حُفظ %s مع %d مظهر معيّن هنا
 Saved position: %s	الموقع المحفوظ: %s
 Saved positions	المواقع المحفوظة
 Search	بحث
@@ -690,3 +689,4 @@ Stay here	ابقوا هنا
 Staying here	يبقون هنا
 The game refused the bodyguard	رفضت اللعبة الحارس
 The squad is full (%d)	الفرقة ممتلئة (%d)
+Saved %s with %d parts	تم حفظ %s مع %d قطعة

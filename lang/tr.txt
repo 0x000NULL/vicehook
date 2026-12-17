@@ -248,7 +248,6 @@ Save this position (type a name)	Bu konumu kaydet (ad yaz)
 Save this position now	Bu konumu şimdi kaydet
 Save this vehicle (with the looks set here)	Bu aracı kaydet (burada ayarlanan görünümle)
 Saved %d props as %s	%d nesne %s olarak kaydedildi
-Saved %s with %d looks set here	%s kaydedildi, burada ayarlanan %d görünümle
 Saved position: %s	Kayıtlı konum: %s
 Saved positions	Kayıtlı konumlar
 Search	Ara
@@ -690,3 +689,4 @@ Stay here	Burada kalın
 Staying here	Burada kalıyorlar
 The game refused the bodyguard	Oyun korumayı reddetti
 The squad is full (%d)	Ekip dolu (%d)
+Saved %s with %d parts	%s, %d parçayla kaydedildi

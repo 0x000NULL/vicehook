@@ -248,7 +248,6 @@ Save this position (type a name)	Сохранить позицию (введи �
 Save this position now	Сохранить позицию сейчас
 Save this vehicle (with the looks set here)	Сохранить машину (с этим видом)
 Saved %d props as %s	Сохранено объектов: %d, набор %s
-Saved %s with %d looks set here	Сохранено %s, видов задано: %d
 Saved position: %s	Позиция сохранена: %s
 Saved positions	Сохранённые позиции
 Search	Поиск
@@ -690,3 +689,4 @@ Stay here	Оставаться здесь
 Staying here	Остаются здесь
 The game refused the bodyguard	Игра отказала в телохранителе
 The squad is full (%d)	Отряд полон (%d)
+Saved %s with %d parts	%s сохранён с %d деталями
