@@ -6335,11 +6335,29 @@ void selftest() {
     selftestDone();
 }
 
+// ViceHook checks for missions (a search of the script heaps) only while someone subscribes to mission_started or
+// mission_ended by name. For the Lua mods that listen for them (or for "*"), ViceMenu holds those two subscriptions.
+// They do nothing themselves: the "*" one made at start hands every event on to the Lua mods, these two included.
+void tickMissionEvents() {
+    static int subs[2];
+    static auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe");
+    static auto unsub = hookProc<decltype(::eventUnsubscribe)>("eventUnsubscribe");
+    if (!sub || !unsub) return;
+    const bool want = g_lua.wantsEvent("mission_started") || g_lua.wantsEvent("mission_ended");
+    if (want == (subs[0] != 0)) return;
+    static const char* const names[] = {"mission_started", "mission_ended"};
+    for (int i = 0; i < 2; i++) {
+        if (want) subs[i] = sub(g_module, names[i], [](const char*, const char*, void*) {}, nullptr);
+        else unsub(subs[i]), subs[i] = 0;
+    }
+}
+
 // One frame of the menu: keys, the page, drawing. The self-test's keys part runs it too, between its presses.
 void menuFrame(bool restored) {
     readHookKeys();
     handleInput();
     g_lua.frame();
+    tickMissionEvents();
     tickHeld();
     tickUpdate();
     tickModJobs();

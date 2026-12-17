@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.14.1 (2026-12-17)
+
+- **Fixed: the game stuttered with ViceMenu loaded** (since 0.12.0). ViceMenu subscribes to every event for its Lua
+  mods, and ViceHook then checked for a mission twice a second by searching the game's script heaps, which takes 100
+  to 300 ms on a long session. The check now runs only while a plugin or Lua mod listens for `mission_started` or
+  `mission_ended`, and then at most 5% of the time.
+  Thanks to the three players who sent their logs.
+- **Drawing in the game's frame:** with `[overlay] in_frame=1`, ViceHook now hooks the game's frames once its hooks
+  are ready, and draws there whichever window is in front.
+
 ## 0.14.0 (2026-12-17)
 
 - **Drawing in the game's frame.** With `[overlay] in_frame=1` in `ViceHook.ini` the overlay is drawn into the game's

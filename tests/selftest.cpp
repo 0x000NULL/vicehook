@@ -765,6 +765,11 @@ void eventTests() {
                g_got[3].rfind("a ping  ", 0) == 0 && g_got[3].size() == 7 + 32 * 1024,
            "events: delivered at the tick, in order, to the name's and to \"*\" subscribers; null is \"null\"");
     g_got.clear();
+    // The mission check searches the heaps: only a subscriber naming a mission event starts it, never "*" alone
+    expect(!eventsWantMission(), "events: \"*\" and other names don't start the mission check");
+    const int mission = eventSubscribe(a, "mission_ended", onEvent, nullptr);
+    expect(eventsWantMission(), "events: a mission_ended subscriber starts the mission check");
+    expect(eventUnsubscribe(mission) && !eventsWantMission(), "events: unsubscribed, the mission check stops");
     expect(eventUnsubscribe(one) && !eventUnsubscribe(one), "events: unsubscribe once");
     const int bad = eventSubscribe(a, "ping", onEventFault, nullptr);
     eventEmit("ping", "1"), eventEmit("ping", "2");
