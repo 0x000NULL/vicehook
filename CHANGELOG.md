@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
+  error. `install.bat -Mod a.zip,b.zip` now installs both.
+
 ## 0.14.2 (2026-12-17)
 
 The same fixes as the 0.14.1 tag, which has no release: its release build stopped on a stale version in the

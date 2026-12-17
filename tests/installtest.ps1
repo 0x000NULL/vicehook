@@ -583,6 +583,14 @@ Assert-Run 'other projects beside it: -Doctor changes none of their files' $scri
 Invoke-Install $r @('-Uninstall')
 Assert-Run 'other projects beside it: -Uninstall removes only ViceHook' 0 '^  ViceHook\.dll +removed$' ((& $same) -and -not (Test-Path "$r\$vh"))
 
+# Two Lua mods in one run, as install.bat hands them over (-File: a.zip,b.zip is one string)
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi" }
+$one = New-Zip "$t\one.zip" @{ 'scripts/one/main.lua' = 'vh.log("one")' }
+$two = New-Zip "$t\two.zip" @{ 'scripts/two/main.lua' = 'vh.log("two")' }
+Invoke-Install $r @('-Mod', "$one,$two", '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'two Lua mods in one run (-Mod a.zip,b.zip through install.bat): both installed' 0 '.' `
+    ((Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\two\main.lua"))
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

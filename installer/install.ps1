@@ -30,7 +30,7 @@
 # larp.exe and vodka.exe are looked for on every fixed drive and in your user folder, up to -Depth folders deep (it
 # can take a minute); a copy with no mods folder beside it (or beside its bin folder) is skipped, and named.
 #
-# Lua mods: install.bat -Mod <mod.zip> [-Mod <other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
+# Lua mods: install.bat -Mod <mod.zip>[,<other.zip>] puts each mod (a zip made by a mod's tools\package.ps1:
 # every file under scripts/<id>/) into scripts\<id>\ of every mods folder, and nothing else. Files the mod saved
 # there (its settings, a garage) stay; the mod's own files are replaced.
 #
@@ -388,6 +388,8 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
 }
+# install.bat starts this script with -File, which hands -Mod a.zip,b.zip over as one string
+$Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $mods = @()
 foreach ($z in $Mod) {
     if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
