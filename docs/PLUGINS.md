@@ -255,6 +255,10 @@ failed, and why.
   by id. So there are no hard-coded addresses. 6,820 of the 6,829 known ids bind on 1.0.2.1.
 - Arguments and results are 8-byte cells. An entity is a 16-byte reference (two cells, `Entity` in `types.h`). GTA V
   had an int handle. A `Vector3` is two cells: x and y in one, z in the next.
+- A native that writes through a pointer you pass (a float, a vector, an entity) can use 16-byte vector stores. Give
+  each such buffer 16-byte alignment, for example `alignas(16) float normal[4];`. A buffer with less faults with
+  0xC0000005 (access violation) or not, depending on where the compiler put it on the stack.
+  `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` did that in ViceMenu on 2026-12-16.
 - Headings are in radians. Model keys are 64-bit.
 - `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads. No game
   script calls it. When the game switches between the leads it uses `CHANGE_PLAYER_PED`
