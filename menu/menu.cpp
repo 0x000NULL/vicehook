@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -184,13 +185,16 @@ Entity mover() {
 void teleport(Entity e, Vector3 p) { ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f); }
 
 namespace water { bool calmWater(Vector3 at, float* h); }
-bool groundZ(Vector3 at, float* z) {
-    Vector3 normal;
-    float found = 0;
+// The ground under AT. The native writes the height on every return it makes; when it faults (ViceHook catches it) the
+// height stays NaN, and FAULTED says so. Three faults in a row and ViceHook stops calling it for the session, so the
+// callers stop at two (2026-12-16: it faulted in game at a county's point although collision read as loaded).
+bool groundZ(Vector3 at, float* z, bool* faulted = nullptr) {
+    float normal[4] = {}, found = std::numeric_limits<float>::quiet_NaN();
     at.z = 1000.f;
     // The native writes through plain pointers (float*, vector*).
-    if (!MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(at, reinterpret_cast<Any>(&found), reinterpret_cast<Any>(&normal)))
-        return false;
+    const bool ok = MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(at, reinterpret_cast<Any>(&found), reinterpret_cast<Any>(normal)) != FALSE;
+    if (faulted) *faulted = !ok && std::isnan(found);
+    if (!ok) return false;
     *z = found;
     return true;
 }
@@ -400,6 +404,8 @@ struct {
     const char* label;  // a landmark's name, or nullptr for the waypoint
     Vector3 dest;
     ULONGLONG until;
+    ULONGLONG loadedAt;  // when collision first read as loaded around the player, 0 while it doesn't
+    int faults;          // ground probes of this teleport that faulted
 } g_tp;
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
@@ -418,6 +424,12 @@ void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 80
     g_tp.phase = 1;
     g_tp.landed = false;
     g_tp.until = GetTickCount64() + waitMs;
+    g_tp.loadedAt = 0;
+    g_tp.faults = 0;
+    // One probe where the player stands, on loaded ground: a probe that returns ends any run of faults ViceHook counts
+    float here;
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) groundZ(at, &here);
     teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, holdZ(dest)));
 }
 
@@ -432,7 +444,19 @@ void tickWaypointTeleport() {
     Vector3 d = g_tp.dest;
     STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
     float z = 0;
-    if (ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) && groundZ(d, &z)) {
+    // Collision must read as loaded for half a second before the ground is asked: right after a hop it can still
+    // speak for the old spot. After two faults this teleport stops asking.
+    const bool loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) != FALSE;
+    const ULONGLONG now = GetTickCount64();
+    g_tp.loadedAt = loaded ? (g_tp.loadedAt ? g_tp.loadedAt : now) : 0;
+    bool faulted = false;
+    const bool got = loaded && now - g_tp.loadedAt >= 500 && g_tp.faults < 2 && groundZ(d, &z, &faulted);
+    if (faulted) {
+        char l[128];
+        snprintf(l, sizeof(l), "ViceMenu: the ground probe faulted at %.0f %.0f (%d for this teleport)", d.x, d.y, ++g_tp.faults);
+        logLine(l);
+    }
+    if (got) {
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
         g_tp.landed = true;
@@ -3851,6 +3875,7 @@ bool standsOnGround(char* why, size_t n) {
 void selftestNoWorld() {
     char l[200];
     int seen = 0, empty = 0;
+    const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     for (const MapPlace& p : kPlaces) {
         if (p.kind == 6 || !p.in) continue;
         seen++;
@@ -3861,12 +3886,27 @@ void selftestNoWorld() {
         // speaks for the old spot, and a probe there faulted inside the game (2026-12-16, three in a row switch it off).
         teleport(mover(), vec(d.x, d.y, holdZ(d)));
         WAIT(500);
-        for (ULONGLONG end = GetTickCount64() + 10000; !ground && GetTickCount64() < end; WAIT(250)) {
+        int faults = 0, loadedFor = 0;
+        for (ULONGLONG end = GetTickCount64() + 10000; !ground && faults < 2 && GetTickCount64() < end; WAIT(250)) {
             ENTITY::FREEZE_ENTITY_POSITION(mover(), TRUE);
             STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
-            ground = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && groundZ(d, &z);
+            loadedFor = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) ? loadedFor + 1 : 0;
+            bool faulted = false;
+            ground = loadedFor >= 2 && groundZ(d, &z, &faulted);
+            faults += faulted;
         }
         ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
+        if (faults) {
+            snprintf(l, sizeof(l), "noworld fault: %08X %s: the ground probe faulted", p.hash, p.name);
+            logLine(l);
+            // back where the sweep started, loaded, for a probe that returns: it ends ViceHook's run of faults
+            teleport(mover(), start);
+            for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()); WAIT(100)) {}
+            WAIT(1000);
+            float z2;
+            groundZ(start, &z2);
+            continue;
+        }
         if (!ground && !water::calmWater(vec(d.x, d.y, 500.f), &w)) {
             empty++;
             snprintf(l, sizeof(l), "noworld: %08X %s", p.hash, p.name);
@@ -3903,7 +3943,7 @@ void selftestPlaces() {
         } else {  // why: collision around the player, ground under the point, water there
             float gz = 0, w = 0;
             const bool col = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE;
-            const bool gr = groundZ(vec(p.x, p.y, 0.f), &gz), wa = water::calmWater(vec(p.x, p.y, 500.f), &w);
+            const bool gr = col && groundZ(vec(p.x, p.y, 0.f), &gz), wa = water::calmWater(vec(p.x, p.y, 500.f), &w);  // only on loaded collision
             char why[160];
             snprintf(why, sizeof(why), "%s (%.0f %.0f: collision %d, ground %d, water %d at %.1f)", p.name, p.x, p.y, col, gr, wa, w);
             missed += std::string(missed.empty() ? "" : "; ") + why;
