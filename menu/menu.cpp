@@ -4231,7 +4231,8 @@ void selftestAnimations() {
                 sc = &g.items[i];
                 playScenario(sc->hash);
                 for (int k = 0; k < 40 && !on; k++, WAIT(100)) on = usingScenario(me());
-                if (on && &g == &kScenarioGroups[0]) gt::picture("anim-playing", me(), side, 300);
+                // the picture: lying down shows plainly from above; the first sit ones need a chair and look like standing
+                if (on && !strcmp(g.title, "Lie down")) gt::picture("anim-playing", me(), side, 300);
                 stopScenario();
                 WAIT(800);
                 off = !usingScenario(me());
@@ -4340,7 +4341,7 @@ void selftestWeapons() {
     WAIT(500);
     const float toTarget = gt::dist(ENTITY::GET_ENTITY_COORDS(me(), FALSE), tAt);
     snprintf(d, sizeof(d), "%.1f m from the target after", toTarget);
-    checkAccepted("weapons: gun mode Teleport to takes the player to the target", toTarget < 3.f, d, why);
+    checkAccepted("weapons: gun mode Teleport to takes the player to the target", toTarget < 4.f, d, why);  // on a car's roof
     teleport(me(), meWas);
     if (t.valid()) applyGunMode(1, t);
     g_loadouts = loadoutsWere;
@@ -4535,7 +4536,7 @@ void selftestPlaces() {
         g_query = "Little Cuba";
         buildSearch();
         bool found = false;
-        for (const Item& it : g_pages[SEARCH_P].items) found |= it.label == "Little Cuba";
+        for (const Item& it : g_pages[SEARCH_P].items) found |= it.label.rfind("Little Cuba  (", 0) == 0;  // a row, then its page
         g_query.clear();
         snprintf(d, sizeof(d), "%d of %zu kinds have a page, %d of them by region; search \"Little Cuba\" found it %d", kinds,
                  std::size(kPlaceKindTitles), byRegion, found);
@@ -4549,8 +4550,8 @@ void selftestPlaces() {
         const MapPlace& p = kPlaces[i];
         if (p.water || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
-        teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
-        for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        teleportToward(vec(p.x, p.y, 0.f), p.name, 30000);  // a far spot's ground can take more than 20 s to stream in
+        for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         char stand[160];
         const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
         if (stands) {
@@ -4629,11 +4630,21 @@ void selftestPlaces() {
     }
     snprintf(d, sizeof(d), "%d of %d inside; not: %s", inside, tried2, out.empty() ? "none" : out.substr(0, 300).c_str());
     check("places: into the game's interiors", tried2 == 20 && inside == 20, d);
-    // back out of the last interior: the start's collision streams in first, then the player is put there again
+    // back out of the last interior: the start's collision streams in first, then the player is put there again. Right
+    // after a hop the collision check still speaks for the old spot, so a second goes by before it is asked.
     teleport(mover(), start);
+    WAIT(1000);
     for (ULONGLONG end = GetTickCount64() + 8000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && GetTickCount64() < end; WAIT(100))
         STREAMING::REQUEST_COLLISION_AT_COORD(start);
+    const Vector3 hop = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     teleport(mover(), start);
+    WAIT(500);
+    {
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+        snprintf(d, sizeof(d), "start %.1f %.1f %.1f; after the first hop %.1f %.1f %.1f; after the second %.1f %.1f %.1f; interior %d, in a vehicle %d",
+                 start.x, start.y, start.z, hop.x, hop.y, hop.z, now.x, now.y, now.z, INTERIOR::GET_INTERIOR_FROM_ENTITY(me()), myVehicle().valid());
+        stInfo("places: putting the player back", d);
+    }
     char standEnd[160];
     const bool standsEnd = standsOnGround(standEnd, sizeof(standEnd));
     const float off = gt::dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), start);
