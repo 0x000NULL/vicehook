@@ -5269,6 +5269,16 @@ void selftestHud() {
     if (toast) hudNoticeClear(VH_NOTICE_TOAST, toast);
     snprintf(d, sizeof(d), "tip id %d (picture %d), toast id %d (picture %d)", tip, tipPic, toast, toastPic);
     check("B11: hudNotice posts a tip and a toast the game takes (an id each)", tip > 0 && toast > 0, d);
+    // a prompt: the game reports it valid while it is up, and not after hudPromptDelete
+    const int prompt = hudPrompt("ViceHook test prompt");
+    WAIT(1000);
+    const BOOL promptUp = prompt ? hudPromptShown(prompt) : FALSE;
+    const bool promptPic = shot("hud-prompt", "window", [] { WAIT(0); });
+    if (prompt) hudPromptDelete(prompt);
+    WAIT(500);
+    const BOOL promptGone = prompt ? !hudPromptShown(prompt) : FALSE;
+    snprintf(d, sizeof(d), "hudPrompt handle %d; the game has it %d; after hudPromptDelete gone %d; picture %d", prompt, promptUp, promptGone, promptPic);
+    check("B11: hudPrompt makes a prompt the game has, and hudPromptDelete removes it", prompt && promptUp && promptGone, d);
 }
 
 void selftestOthers() {
@@ -6011,7 +6021,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 26 of 26 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 28 of 28 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

@@ -836,6 +836,52 @@ VH_API int hudNotice(int kind, const char* text, float seconds) {
 }
 VH_API void hudNoticeClear(int kind, int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(static_cast<uint32_t>(kind)), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
 
+// A prompt of the game's prompt manager (a button and a label near the bottom), made as the game's own Leave prompt is:
+// register, types 7 and 17 (no input test, shows anywhere), the A / E context action, standard mode, the label as
+// literal text (under the UI lock), end registration. Seen in VISE (MIT; core/src/game_ui.cpp).
+namespace {
+constexpr uint64_t kPromptBegin = 0xA5AE6BE6FB06821Bull, kPromptType = 0x6406DC4E0B5A3BAFull, kPromptAction = 0x6B5F7DA74ACAD48Bull,
+                   kPromptMode = 0x66888BE43399A986ull, kPromptEnd = 0x5DD527460855D969ull, kPromptPressed = 0xE2C0533AD878339Eull,
+                   kPromptDelete = 0xB2EC30A6FF121772ull, kPromptValid = 0x22EA7656CB8B9604ull;
+uint64_t callNative(uint64_t id, std::initializer_list<uint64_t> cells) {
+    nativeInit(id);
+    for (uint64_t c : cells) nativePush64(c);
+    return nativeCall()[0];
+}
+bool promptTextGuarded(const ObjectiveFns& o, int32_t handle, const char* text) {
+    reinterpret_cast<void (*)(void*)>(o.lock)(o.nativeLock);
+    bool ok = false;
+    __try {
+        void* p = reinterpret_cast<void* (*)(int32_t)>(pattern(P_PROMPT_LOOKUP).at)(handle);
+        if (p) reinterpret_cast<void (*)(void*, uint32_t, const char*)>(pattern(P_PROMPT_SET_TEXT).at)(p, 0, text), ok = true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        ok = false;
+    }
+    reinterpret_cast<void (*)(void*)>(o.unlock)(o.nativeLock);
+    return ok;
+}
+}  // namespace
+
+VH_API int hudPrompt(const char* text) {
+    const char* what = "hudPrompt";
+    if (!text || !*text || !textOk(text, 255)) return vhLog("%s: a text of 1 to 255 bytes, no control characters", what), 0;
+    ObjectiveFns o;
+    if (!objectiveReady(&o, what)) return 0;
+    std::string off = patternNeed({P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
+    if (!off.empty()) return vhLog("%s: prompts are %s", what, off.c_str()), 0;
+    const int32_t h = static_cast<int32_t>(callNative(kPromptBegin, {}));
+    if (!h) return vhLog("%s: the game gave no prompt", what), 0;
+    callNative(kPromptType, {static_cast<uint32_t>(h), 7}), callNative(kPromptType, {static_cast<uint32_t>(h), 17});
+    callNative(kPromptAction, {static_cast<uint32_t>(h), 0x5181713D});  // INPUT_CONTEXT_A
+    callNative(kPromptMode, {static_cast<uint32_t>(h), 0});
+    if (!promptTextGuarded(o, h, text)) vhLog("%s: the label could not be set", what);
+    callNative(kPromptEnd, {static_cast<uint32_t>(h)});
+    return h;
+}
+VH_API BOOL hudPromptPressed(int handle) { return (callNative(kPromptPressed, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
+VH_API BOOL hudPromptShown(int handle) { return (callNative(kPromptValid, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
+VH_API void hudPromptDelete(int handle) { callNative(kPromptDelete, {static_cast<uint32_t>(handle)}); }
+
 VH_API void hudHintClear(int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(7), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
 VH_API int hudMessageStatus(int id) {
     nativeInit(0x333B03B7D4BE2E66ull), nativePush64(7), nativePush64(static_cast<uint32_t>(id));

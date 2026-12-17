@@ -133,6 +133,12 @@ const Pattern kPatterns[P_COUNT] = {
     // zeroed. Build 1.0.2.1 game+0x237EA50 and game+0x5A7A130. Seen in VISE (MIT; core/src/game_ui.cpp).
     {"tip_ctor", "56 48 83 EC 20 BA 04 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
     {"toast_ctor", "56 48 83 EC 20 BA 0B 00 00 00 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 0D ? ? ? ? 48 89 06 48 89 4E 10 C7 46 58 00 00 00 00 48 C7 46 60 00 00 00 00 48 89 F0", -1, "hudNotice"},
+    // prompt_lookup: a prompt of the prompt manager by its handle, void*(int32): push rsi; sub rsp, 0x20; call; test rax,
+    // rax; je; ... mov edx, 0x658AF017; ... call [r8+8]. Build 1.0.2.1 game+0x29E8D30. Seen in VISE (MIT).
+    {"prompt_lookup", "56 48 83 EC 20 E8 ? ? ? ? 48 85 C0 74 1B 4C 8B 00 48 89 C1 BA 17 F0 8A 65 48 89 C6 41 FF 50 08", -1, "hudPrompt"},
+    // prompt_set_text: a prompt's label as literal text, void(prompt, u32 label, const char* text): test rcx, rcx; je;
+    // test r8, r8; jne; jmp; mov rdx, r8; jmp. Build 1.0.2.1 game+0x508D30.
+    {"prompt_set_text", "48 85 C9 74 12 4D 85 C0 75 05 E9 ? ? ? ? 4C 89 C2 E9 ? ? ? ? C3", -1, "hudPrompt"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -236,7 +242,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "26 of 26 engine patterns resolved", or "24 of 26 engine patterns resolved; not found: young_space, old_space".
+// "28 of 28 engine patterns resolved", or "26 of 28 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();
