@@ -233,7 +233,8 @@ VH_API uint32_t outfitSave(Ped ped);
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
 VH_API void outfitRelease(uint32_t outfit);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
-// at STRENGTH (1 is full), over the weather, until timecycleClear. FALSE when the game has no modifier of that name.
+// at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
+// it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.
 VH_API BOOL timecycleSet(uint32_t modifier, float strength);
 VH_API void timecycleClear();
 // Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts

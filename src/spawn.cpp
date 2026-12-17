@@ -328,14 +328,16 @@ VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
     // script-side loads pass it; each callback a 32-byte delegate the game copies, all zero for none
     alignas(32) static const uint8_t none[32] = {};
     auto request = reinterpret_cast<bool (*)(uint32_t, uint8_t, const void*, const void*)>(pattern(P_OUTFIT_REQUEST).at);
-    if (!request(outfit, 6, none, none)) return vhLog("%s: the game would not load outfit 0x%08X", what, outfit), FALSE;
+    // false also for one loaded before (its second use, seen in game 2026-12-17): its look is there all the same
+    const bool asked = request(outfit, 6, none, none);
     nativeInit(kCollectionAppearance), nativePush64(outfit);
     const uint64_t* r = nativeCall();
     const uint64_t req[2] = {r[0], r[1] & 0xFFFFFFFFull};  // 12 bytes; the game leaves the rest as it was
-    for (int frame = 0;; frame++) {  // loaded in 1 to 4 frames in VISE's tests; 5 s at most
+    for (int frame = 0;; frame++) {  // loaded in 1 to 4 frames in VISE's tests; 5 s at most (1 s for one not asked)
         nativeInit(kRequestLoaded), nativePush64(req[0]), nativePush64(req[1]);
         if (nativeCall()[0] & 0xFF) break;
-        if (frame > 300) return vhLog("%s: outfit 0x%08X did not load in 5 s", what, outfit), FALSE;
+        if (frame > (asked ? 300 : 60))
+            return vhLog("%s: outfit 0x%08X %s", what, outfit, asked ? "did not load in 5 s" : "would not load"), FALSE;
         scriptWait(0);
     }
     nativeInit(kApplyItemToPed);
@@ -351,8 +353,13 @@ VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
     nativeInit(kTransitionTimecycle), nativePush64(modifier), nativePush64(f32(0.0f)), nativeCall();
     nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
-    nativeInit(kTimecycleIndex);
-    return static_cast<int32_t>(nativeCall()[0]) >= 0;
+    if (!scriptCanWait()) return TRUE;  // can't see yet: the game takes it on in a frame or two
+    for (int frame = 0; frame < 10; frame++) {
+        scriptWait(0);
+        nativeInit(kTimecycleIndex);
+        if (static_cast<int32_t>(nativeCall()[0]) >= 0) return TRUE;
+    }
+    return vhLog("timecycleSet: no time-cycle modifier 0x%08X in this game", modifier), FALSE;
 }
 
 VH_API void timecycleClear() {
