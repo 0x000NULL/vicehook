@@ -4705,6 +4705,12 @@ void selftestPlayer() {
     logLine(d);
     logLine("selftest: player: first person: read only on 1.0.2.1. The game picks it from the active camera's type (0xA2E92989), "
             "and no native of the 6,829 is known to set it");
+    {   // Jason and Lucia's relationship, "Running on Empty (1/4)" to "Hot Together (4/4)": the native the story reads for
+        // it (the save editor's wf2.md); logged to learn what it returns before the menu shows it
+        const uint32_t rel = static_cast<uint32_t>(PLAYER::_0x1042FF45EADB37E1());
+        snprintf(d, sizeof(d), "%u (%08x)", rel, rel);
+        stInfo("player: relationship read (native 1042FF45EADB37E1)", d);
+    }
     logLine("selftest: player: armour: not read on 1.0.2.1. No native of the 6,829 is named for armour, and no armour value was found");
     logLine("selftest: player: training levels, relationship and criminal profile: not read on 1.0.2.1. The STAT_ID natives take a "
             "stat id, and the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no id is known");
