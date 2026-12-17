@@ -1673,6 +1673,14 @@ DWORD WINAPI overlayThread(void*) {
         else if (HWND o = g_owner.load(); !o || !IsWindow(o)) g_owner = findGameWindow();
         // A snapshot is painted even while the game can't be seen (not shown): on the game window.
         const bool snap = g_snapAsked.load() && !items.empty();
+        if (g_snapAsked.load() && items.empty()) {  // nothing is drawn: the picture is the game window, all transparent
+            RECT cr{};
+            const HWND o = g_owner.load();
+            if (o && IsWindow(o) && GetClientRect(o, &cr) && cr.right > 0 && cr.bottom > 0 && g_snapAsked.exchange(false)) {
+                std::vector<uint32_t> none(static_cast<size_t>(cr.right) * cr.bottom, 0);
+                saveSnapshot(wic, none.data(), cr.right, cr.bottom, POINT{0, 0});
+            }
+        }
         HWND paintOn = want;
         if (!want && snap) {
             HWND o = g_owner.load();
