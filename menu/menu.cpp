@@ -2695,7 +2695,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
 // weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
 // control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
-// control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits).
+// control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits); "hud" the game's own HUD
+// from plugins (B11).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -5212,6 +5213,39 @@ void selftestHelpers() {
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
 }
 
+// ---- part "hud": B11, the game's own HUD from plugins (the objective line, a GPS route), read back from the game
+void selftestHud() {
+    char d[700];
+    char was[300] = "";
+    hudObjectiveGet(was, sizeof(was));
+    const char* words = "ViceHook test: reach the marker";
+    const BOOL set = hudObjective(words, 20000);
+    char now[300] = "";
+    const int n = hudObjectiveGet(now, sizeof(now));
+    WAIT(1500);
+    const bool pic = shot("hud-objective", "window", [] { WAIT(0); });
+    snprintf(d, sizeof(d), "before \"%s\"; hudObjective %d; the line holds \"%s\" (%d bytes); picture %d", was, set, now, n, pic);
+    check("B11: hudObjective puts a line in the game's objective, read back from the game", set && !strcmp(now, words), d);
+    const BOOL cleared = hudObjectiveClear();
+    now[0] = 0;
+    hudObjectiveGet(now, sizeof(now));
+    snprintf(d, sizeof(d), "hudObjectiveClear %d; the line holds \"%s\"", cleared, now);
+    check("B11: hudObjectiveClear takes it away", cleared && !now[0], d);
+    // a GPS route 300 m ahead in slot 7
+    const Vector3 there = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 300, 0));
+    const int before = hudRouteShown(7);
+    hudRoute(7, there, Entity{}, 0);
+    int shown = 0;
+    for (int i = 0; i < 40 && !shown; i++) WAIT(50), shown = hudRouteShown(7);
+    WAIT(1000);
+    const bool routePic = shot("hud-route", "window", [] { WAIT(0); });
+    hudRouteStop(7);
+    int gone = 1;
+    for (int i = 0; i < 40 && gone; i++) WAIT(50), gone = hudRouteShown(7);
+    snprintf(d, sizeof(d), "slot 7 before %d, after hudRoute %d, after hudRouteStop %d; picture %d", before, shown, gone, routePic);
+    check("B11: hudRoute makes a GPS route the game reports in its slot, hudRouteStop ends it", !before && shown == 1 && !gone, d);
+}
+
 void selftestOthers() {
     char d[600];
     bool ok = false;
@@ -5374,6 +5408,11 @@ void selftest() {
     }
     if (selftestOnly("drill")) {
         selftestDrill();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("hud")) {
+        selftestHud();
         selftestDone("(part)");
         return;
     }
@@ -5947,7 +5986,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 18 of 18 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 20 of 20 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

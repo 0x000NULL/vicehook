@@ -233,6 +233,23 @@ VH_API int worldGetAll(int kind, Entity* out, int cap);
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);
 
+// ---- The game's own HUD ---------------------------------------------------
+// Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only.
+// The objective line at the bottom of the screen: TEXT (UTF-8, 1 to 255 bytes, no control characters) for MS
+// milliseconds (0 to 60000; 0 leaves it up). FALSE when the game shows an objective of its own (never replaced) or
+// can't; ViceHook.log says why. hudObjectiveClear takes it away again (only words hudObjective put there).
+// hudObjectiveGet copies what the line holds now (UTF-8, cut to CAP bytes) and returns its length; -1 when it can't
+// be read (getHookFeature("hudObjective") is 0 on a build where ViceHook can't find the line).
+VH_API BOOL hudObjective(const char* text, int ms);
+VH_API BOOL hudObjectiveClear();
+VH_API int hudObjectiveGet(char* out, int cap);
+// A GPS route on the map and minimap to POS, or to TARGET while it exists (pass an empty Entity for a place), in SLOT
+// (1 to 255; 0 is the player's waypoint, never touched), in COLOUR (a HUD colour hash; 0 the game's own).
+// hudRouteShown: 1 while the game has a route in SLOT, else 0.
+VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour);
+VH_API void hudRouteStop(int slot);
+VH_API int hudRouteShown(int slot);
+
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.

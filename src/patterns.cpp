@@ -104,6 +104,14 @@ const Pattern kPatterns[P_COUNT] = {
     // [definitions]; test; je; movzx edx, word [rax+0xB8]; test; je; mov r8, [rax+0xB0]. Build 1.0.2.1 game+0x3338D40.
     {"item_definition", "56 48 8B 05 ? ? ? ? 48 85 C0 74 ? 0F B7 90 B8 00 00 00 48 85 D2 74 ? 4C 8B 80 B0 00 00 00", -1,
      "moneyAdd (stash and bank)"},
+    // objective_set: in UILOG_SET_CACHED_OBJECTIVE's handler, where it writes its own hash and jumps on: mov rax, [rsi];
+    // mov rcx, 0xBB8C275AF34A2E1E; mov [rax], rcx; jmp (the body, whose calls lead to the objective's manager, set_text
+    // and print, and the UI lock). Build 1.0.2.1 game+0x44CD584. The chain was seen in VISE (MIT).
+    {"objective_set", "48 8B 06 48 B9 1E 2E 4A F3 5A 27 8C BB 48 89 08 E9 ? ? ? ?", -1, "hudObjective"},
+    // objective_clear: _CLEAR_CACHED_OBJECTIVE's handler, whose call at +0x1A leads to clear. Build 1.0.2.1
+    // game+0x44BC7A0.
+    {"objective_clear", "56 48 83 EC 20 83 79 10 00 78 ? 48 8D 35 ? ? ? ? 48 89 F1 E8 ? ? ? ? E8 ? ? ? ? 48 89 F1 48 83 C4 20 5E E9 ? ? ? ? 48 8B 01 48 B9 E8 2B 0F 20 07 BE 84 D8 48 89 08 EB", -1,
+     "hudObjective"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -207,7 +215,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "18 of 18 engine patterns resolved", or "16 of 18 engine patterns resolved; not found: young_space, old_space".
+// "20 of 20 engine patterns resolved", or "18 of 20 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

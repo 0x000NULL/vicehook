@@ -606,6 +606,139 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     return n;
 }
 
+// ---- B11: the game's own HUD. The objective line: the game's objective manager, its set_text, print and clear and
+// the scripts' UI lock, each reached from the two native handlers the patterns find (offsets below, checked by their
+// first bytes); the slot is the manager's +0x130 (0x200 bytes), as VISE found it (MIT; docs/objective-text.md).
+namespace {
+struct ObjectiveFns {
+    uint8_t *nativeLock, *lock, *unlock, *manager, *setText, *print, *clear;
+};
+uint8_t* relAt(uint8_t* p, int at) { int32_t d; memcpy(&d, p + at, 4); return p + at + 4 + d; }
+bool startsWith(const uint8_t* p, const char* hex) {
+    for (const char* s = hex; *s;) {
+        if (*s == ' ') { s++; continue; }
+        if (*s == '?') { p++, s++; continue; }
+        if (*p++ != static_cast<uint8_t>(strtoul(std::string(s, 2).c_str(), nullptr, 16))) return false;
+        s += 2;
+    }
+    return true;
+}
+bool objectiveFnsGuarded(ObjectiveFns* f) {
+    __try {
+        uint8_t* body = relAt(pattern(P_OBJECTIVE_SET).at, 0x11);
+        if (body[0] != 0x48 || body[1] != 0x8D || body[2] != 0x0D || body[7] != 0xE8 || body[0x6A] != 0xE8) return false;
+        f->nativeLock = relAt(body, 0x03), f->lock = relAt(body, 0x08), f->unlock = relAt(body, 0x77);
+        uint8_t* wrapper = relAt(body, 0x6B);
+        f->manager = relAt(wrapper, 0x0E), f->setText = relAt(wrapper, 0x1E);
+        f->print = relAt(f->setText, 0x58);
+        f->clear = relAt(relAt(pattern(P_OBJECTIVE_CLEAR).at, 0x1B), 0x11);
+        return startsWith(f->lock, "41 57 41 56 56 57 55 53 48 83 EC 28 8B 69 1C") && startsWith(f->unlock, "48 8B 01 FF 49 10") &&
+               startsWith(f->manager, "48 8B 05 ? ? ? ? C3") && startsWith(f->setText, "56 57 48 83 EC 28 48 8D 44 24 20 48 8D B9 30 01 00 00") &&
+               startsWith(f->print, "56 57 48 83 EC 28 48 89 CE 8A 89 30 01 00 00") && startsWith(f->clear, "56 48 83 EC 20 80 B9 30 01 00 00 00");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+char g_objectiveMine[0x200];  // the words hudObjective put there last: another objective of the game's is never touched
+// 1 done, 0 the game shows an objective of its own (or no UI yet), -1 faulted. TEXT null: clear.
+int objectiveGuarded(const ObjectiveFns& f, const char* text, int ms) {
+    reinterpret_cast<void (*)(void*)>(f.lock)(f.nativeLock);
+    int r = 0;
+    __try {
+        uint8_t* mgr = reinterpret_cast<uint8_t* (*)()>(f.manager)();
+        if (mgr) {
+            const char* slot = reinterpret_cast<const char*>(mgr + 0x130);
+            const bool ours = !slot[0] || !strncmp(slot, g_objectiveMine, sizeof(g_objectiveMine));
+            if (ours && text) {
+                reinterpret_cast<void (*)(void*, const char*)>(f.setText)(mgr, text);
+                reinterpret_cast<void (*)(void*, int32_t)>(f.print)(mgr, ms);
+                r = 1;
+            } else if (ours && slot[0]) {
+                reinterpret_cast<void (*)(void*)>(f.clear)(mgr);
+                r = 1;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        r = -1;
+    }
+    reinterpret_cast<void (*)(void*)>(f.unlock)(f.nativeLock);
+    return r;
+}
+int objectiveReadGuarded(const ObjectiveFns& f, char* out, int cap) {
+    __try {
+        uint8_t* mgr = reinterpret_cast<uint8_t* (*)()>(f.manager)();
+        if (!mgr) return -1;
+        const char* slot = reinterpret_cast<const char*>(mgr + 0x130);
+        const int n = static_cast<int>(strnlen(slot, 0x1FF));
+        if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%.*s", n, slot);
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+bool objectiveReady(ObjectiveFns* f, const char* what) {
+    std::string off = patternNeed({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
+    if (!off.empty()) return vhLog("%s: the objective line is %s", what, off.c_str()), false;
+    if (!objectiveFnsGuarded(f)) return vhLog("%s: the objective's functions are not where this build's were", what), false;
+    return true;
+}
+constexpr uint64_t kInitRoute = 0x899A7A8AEDA43CE7ull, kStartRoute = 0x4099BB3CF947ADCEull, kStopRoute = 0xFD65655FBAC675BEull,
+                   kHasRoute = 0xA62271C0366ECBA9ull;
+}  // namespace
+
+VH_API BOOL hudObjective(const char* text, int ms) {
+    const char* what = "hudObjective";
+    if (!text || !*text || strlen(text) > 255 || ms < 0 || ms > 60000) return vhLog("%s: a text of 1 to 255 bytes and 0 to 60000 ms", what), FALSE;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(text); *p; p++)
+        if (*p < 0x20 || *p == 0x7F) return vhLog("%s: no control characters in the text", what), FALSE;
+    ObjectiveFns f;
+    if (!objectiveReady(&f, what)) return FALSE;
+    const int r = objectiveGuarded(f, text, ms);
+    if (r == 1) snprintf(g_objectiveMine, sizeof(g_objectiveMine), "%s", text);
+    if (r == 0) vhLog("%s: the game shows an objective of its own: not replaced", what);
+    if (r < 0) vhLog("%s: the game's objective faulted", what);
+    return r == 1;
+}
+VH_API BOOL hudObjectiveClear() {
+    ObjectiveFns f;
+    if (!objectiveReady(&f, "hudObjectiveClear")) return FALSE;
+    const int r = objectiveGuarded(f, nullptr, 0);
+    if (r == 1) g_objectiveMine[0] = 0;
+    return r == 1;
+}
+VH_API int hudObjectiveGet(char* out, int cap) {
+    ObjectiveFns f;
+    if (!objectiveReady(&f, "hudObjectiveGet")) return -1;
+    return objectiveReadGuarded(f, out, cap);
+}
+
+// The GPS route to a place or an entity in a slot of the game's (0 is the player's waypoint), with the game's natives:
+// a 0x40-byte request the first native fills, then the slot, colour and target written in, and the second starts it.
+// The target is the game's "point or entity" (type 0x97EAD593B2EF6F44 at the descriptor's +0x10): the point at the
+// target's +0x08 and the entity at +0x18. Seen in VISE (MIT; core/src/gps_route.cpp).
+VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
+    if (slot < 1 || slot > 255) return vhLog("hudRoute: a slot is 1 to 255 (0 is the player's waypoint)"), FALSE;
+    static const uint64_t descriptor[4] = {0, 0, 0x97EAD593B2EF6F44ull, 0};
+    struct alignas(16) Target { uint64_t pad; const void* type; uint64_t point[2]; uint64_t entity[2]; } t{};
+    t.type = descriptor;
+    memcpy(t.point, &pos, 12);
+    t.entity[0] = target.a, t.entity[1] = target.b;
+    alignas(16) uint8_t params[0x40] = {};
+    nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    const uint32_t s = static_cast<uint32_t>(slot);
+    memcpy(params + 0x08, &s, 4);
+    memcpy(params + 0x1C, &colour, 4);
+    const void* typeAt = &t.type;
+    memcpy(params + 0x30, &typeAt, 8);
+    nativeInit(kStartRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    return TRUE;
+}
+VH_API void hudRouteStop(int slot) { nativeInit(kStopRoute), nativePush64(static_cast<uint32_t>(slot)), nativeCall(); }
+VH_API int hudRouteShown(int slot) {
+    nativeInit(kHasRoute), nativePush64(static_cast<uint32_t>(slot));
+    return (nativeCall()[0] & 0xFF) ? 1 : 0;
+}
+
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
 // the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
 // character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.
