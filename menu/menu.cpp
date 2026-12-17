@@ -42,7 +42,6 @@
 #include "interiorlabels.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
-#include "audio.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -1475,11 +1474,18 @@ struct MenuGame : lh::Game {
         return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
     }
     uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
-    int soundPlay(const std::wstring& path, float v, bool loop, std::string* why) override { return audio::play(path, v, loop, why); }
-    bool soundStop(int id) override { return audio::stop(id); }
-    bool soundVolume(int id, float v) override { return audio::volume(id, v); }
-    int soundPlaying(int id) override { return audio::playing(id); }
-    bool listener(Vector3* out) override { return *out = CAM::GET_GAMEPLAY_CAM_COORD(), true; }
+    int soundPlay(const std::wstring& path, float v, bool loop, const Vector3* at, float range, std::string* why) override {
+        const int id = at ? audioPlayAt(path.c_str(), *at, range, v, loop) : audioPlay(path.c_str(), v, loop);
+        if (!id) {
+            char b[256];
+            audioError(b, sizeof(b));
+            *why = b;
+        }
+        return id;
+    }
+    bool soundStop(int id) override { return audioStop(id) != FALSE; }
+    bool soundVolume(int id, float v) override { return audioVolume(id, v) != FALSE; }
+    int soundPlaying(int id) override { return audioPlaying(id); }
     int emit(const std::string& name, const std::string& json) override {
         static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
         return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
@@ -3800,15 +3806,19 @@ void selftestLua2() {
                             static_cast<int>(l2Num(got, "far")), static_cast<int>(l2Num(got, "out"))};
         uint64_t played[4] = {};
         float vol[4] = {-1, -1, -1, -1};
-        std::string err[4];
-        for (int i = 0; i < 4; i++) audio::state(ids[i], &played[i], &vol[i], &err[i]);
-        snprintf(d, sizeof(d), "%s; played %llu samples, error \"%s\"; volumes %.3f %.3f %.3f %.3f", got.c_str(),
-                 static_cast<unsigned long long>(played[0]), err[0].c_str(), vol[0], vol[1], vol[2], vol[3]);
-        check("A11: a mod plays a WAV from its folder (the sound device took samples)", ids[0] > 0 && played[0] > 0 && err[0].empty(), d);
-        check("A11: play_at gets quieter with distance (5, 15 and 40 m of a 20 m range)",
+        for (int i = 0; i < 4; i++) audioState(ids[i], &played[i], &vol[i]);
+        snprintf(d, sizeof(d), "%s; played %llu samples; volumes %.3f %.3f %.3f %.3f", got.c_str(),
+                 static_cast<unsigned long long>(played[0]), vol[0], vol[1], vol[2], vol[3]);
+        check("A11, B17: a mod plays a WAV from its folder through audioPlay (the sound device took samples)",
+              ids[0] > 0 && played[0] > 0 && audioPlaying(ids[0]) == 1, d);
+        check("A11, B17: play_at (audioPlayAt) gets quieter with distance (5, 15 and 40 m of a 20 m range)",
               fabs(vol[1] - 0.075f) < 0.01f && fabs(vol[2] - 0.025f) < 0.01f && vol[3] == 0.0f && vol[1] > vol[2], d);
         const std::string stopped = l2Ask("lua2.audiostop", "{}", "lua2.audiostopped");
-        check("A11: vh.audio.stop stops them", l2Num(stopped, "ok") == 1 && audio::playing(ids[0]) == -1, stopped.c_str());
+        check("A11, B17: vh.audio.stop (audioStop) stops them", l2Num(stopped, "ok") == 1 && audioPlaying(ids[0]) == -1, stopped.c_str());
+        char why[128] = "";
+        const int none = audioPlay((dir + L"\\no-such.wav").c_str(), 1, FALSE);
+        audioError(why, sizeof(why));
+        check("B17: audioPlay of a file that isn't there gives 0 and audioError says why", none == 0 && !strcmp(why, "no such file"), why);
     }
 
     // A15: the slow mod is named

@@ -983,6 +983,54 @@ int report(const wchar_t* exe, const wchar_t* json, const wchar_t* ids) {
     return 0;
 }
 
+// Sound (audio.cpp): the distance rule, the refusals, and a real play at volume 0 when this machine has a sound device
+void audioTests() {
+    expect(audioGain(0, 20) == 1 && audioGain(5, 20) == 0.75f && audioGain(10, 20) == 0.5f && audioGain(20, 20) == 0 &&
+               audioGain(40, 20) == 0,
+           "audio: play_at's volume falls in a straight line to silence at its range");
+    char why[128] = "";
+    const int none = audioPlay(L"C:\\no\\such\\file.wav", 1, FALSE);
+    audioError(why, sizeof(why));
+    expect(none == 0 && !strcmp(why, "no such file"), "audio: a file that isn't there gives 0, and audioError says why");
+    expect(audioPlay(nullptr, 1, FALSE) == 0 && audioStop(12345) == FALSE && audioVolume(12345, 1) == FALSE &&
+               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE,
+           "audio: no path, and an id that isn't a sound, are refused");
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring wav = std::wstring(tmp) + L"vh-selftest-tone.wav";
+    if (FILE* f = _wfopen(wav.c_str(), L"wb")) {  // 0.2 s of 440 Hz, 22,050 Hz mono 16-bit
+        std::vector<int16_t> pcm(4410);
+        for (size_t i = 0; i < pcm.size(); i++) pcm[i] = static_cast<int16_t>(8000 * sin(6.283185307 * 440 * i / 22050.0));
+        const uint32_t data = static_cast<uint32_t>(pcm.size() * 2), riff = 36 + data, fmtLen = 16, rate = 22050, bps = 44100;
+        const uint16_t tag = 1, ch = 1, align = 2, bits = 16;
+        fwrite("RIFF", 1, 4, f), fwrite(&riff, 4, 1, f), fwrite("WAVEfmt ", 1, 8, f), fwrite(&fmtLen, 4, 1, f);
+        fwrite(&tag, 2, 1, f), fwrite(&ch, 2, 1, f), fwrite(&rate, 4, 1, f), fwrite(&bps, 4, 1, f);
+        fwrite(&align, 2, 1, f), fwrite(&bits, 2, 1, f), fwrite("data", 1, 4, f), fwrite(&data, 4, 1, f);
+        fwrite(pcm.data(), 2, pcm.size(), f), fclose(f);
+    }
+    const Vector3 there{10, 0, 0};
+    expect(audioPlayAt(wav.c_str(), there, 0, 1, FALSE) == 0, "audio: audioPlayAt with a range of 0 is refused");
+    const int id = audioPlay(wav.c_str(), 0, FALSE);
+    if (!id) {  // a CI runner without a sound device
+        audioError(why, sizeof(why));
+        printf("skip audio: a real play (%s)\n", why);
+        DeleteFileW(wav.c_str());
+        return;
+    }
+    uint64_t played = 0;
+    float vol = -1;
+    for (int i = 0; i < 100 && played == 0; i++) Sleep(20), audioState(id, &played, &vol);
+    expect(played > 0 && vol == 0, "audio: a WAV decodes and plays (samples played)");
+    for (int i = 0; i < 100 && audioPlaying(id) == 1; i++) Sleep(20);
+    expect(audioPlaying(id) == 0, "audio: a sound played once is done after it");
+    const int at = audioPlayAt(wav.c_str(), there, 20, 1, TRUE);
+    float atVol = -1;
+    audioState(at, nullptr, &atVol);
+    expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
+    DeleteFileW(wav.c_str());
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -996,6 +1044,7 @@ int wmain(int argc, wchar_t** argv) {
     eventTests();
     memoryTests();
     pipeTests();
+    audioTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

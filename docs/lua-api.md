@@ -429,8 +429,9 @@ Since 0.14.0. A mod plays sound files from its own folder.
 - **Distance:** the volume falls in a straight line from the spot to `range`. At half the range it is half as loud.
 - **Up to 16 sounds** at once per mod. A sound that has finished doesn't count. One more is an error.
 - **When the mod stops:** its sounds stop when it reloads, is turned off or fails.
-- **nil and why:** a file that isn't there or isn't a sound, or a Windows without sound (an N edition needs the Media
-  Feature Pack).
+- **nil and why:** a file that isn't there, or a Windows without sound (an N edition needs the Media Feature Pack). A
+  file that isn't a sound plays nothing, and `ViceHook.log` says why.
+- It is ViceHook's `audioPlay` and `audioPlayAt` (docs/PLUGINS.md), which plugins use too.
 - The sound comes through Windows, not the game's own mixer, so the game's volume settings don't change it.
 
 ## Editing a mod while the game runs

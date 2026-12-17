@@ -750,6 +750,7 @@ void onTick() {
     traceTick();
     flowTick();
     asScript(mapMarkersTick);
+    asScript(audioTick);
     overlayToasts();
     inputEndFrame();
     overlayEndFrame();
@@ -1105,6 +1106,7 @@ void reloadPlugins() {
     watchersDrop();
     phoneAppsDrop();
     asScript(mapMarkersDrop);
+    audioDropAll();
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();
@@ -1703,6 +1705,7 @@ VH_API int getHookFeature(const char* name) {
     for (const char* s : kSpawn)  // and the task layout of a known build
         if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
+    if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

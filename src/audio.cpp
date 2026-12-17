@@ -1,6 +1,8 @@
-// vh.audio's sound in the game (menu/audio.h)
-#include "audio.h"
-
+// Sound for plugins and Lua mods (sdk/inc/main.h, "Sound"): XAudio2 plays, Media Foundation decodes (WAV, MP3, and
+// what else Windows reads: AAC, FLAC, WMA). Both are loaded when the first sound plays, so ViceHook still loads on a
+// Windows without them (the N editions lack Media Foundation). Each file is decoded on a thread of its own, then
+// played; audioTick sets audioPlayAt's volumes from the game camera once a frame.
+#define VICEHOOK_BUILDING
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
@@ -9,27 +11,37 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <mutex>
+#include <string>
+#include <thread>
 #include <vector>
+
+#include "../sdk/inc/main.h"
+#include "core.h"
 
 #pragma comment(lib, "mfuuid.lib")  // GUIDs only: a static library, no DLL
 
-namespace audio {
 namespace {
 
 constexpr size_t kMaxPcm = 128u << 20;  // decoded: about 12 minutes of 44.1 kHz 16-bit stereo
+constexpr uint64_t kCamCoord = 0xF467A691A6ACDFDFull;  // CAM::GET_GAMEPLAY_CAM_COORD
 
 struct Sound {
     std::vector<BYTE> pcm;
     std::vector<BYTE> format;           // a WAVEFORMATEX and what follows it
     IXAudio2SourceVoice* voice = nullptr;
-    float vol = 1;
+    float vol = 1;                      // its own; for one at a place, the volume at the spot itself
+    float heard = 0;                    // what plays: vol, or for one at a place vol by the distance (audioTick)
+    bool at = false;
+    Vector3 pos;
+    float range = 0;
     bool loop = false;
     std::atomic<bool> cancelled{false};
     bool decoding = true;
-    std::string error;
     std::wstring path;
 };
 
@@ -40,6 +52,7 @@ IXAudio2* g_xa = nullptr;
 IXAudio2MasteringVoice* g_master = nullptr;
 bool g_tried = false;
 std::string g_why;
+thread_local std::string t_error;  // audioError: why this thread's last audioPlay gave 0
 
 using MFStartupFn = HRESULT(WINAPI*)(ULONG, DWORD);
 using MFCreateSourceReaderFromURLFn = HRESULT(WINAPI*)(LPCWSTR, IMFAttributes*, IMFSourceReader**);
@@ -49,7 +62,7 @@ MFCreateSourceReaderFromURLFn g_reader;
 MFCreateMediaTypeFn g_mediaType;
 MFCreateWaveFormatExFn g_waveFormat;
 
-// The engine and the decoder, the first time a sound plays. False with g_why when Windows hasn't them.
+// Under g_mu: the engine and the decoder, the first time. False with g_why when Windows hasn't them.
 bool ready() {
     if (g_tried) return g_xa != nullptr;
     g_tried = true;
@@ -60,17 +73,14 @@ bool ready() {
     g_mediaType = plat ? reinterpret_cast<MFCreateMediaTypeFn>(GetProcAddress(plat, "MFCreateMediaType")) : nullptr;
     g_waveFormat = plat ? reinterpret_cast<MFCreateWaveFormatExFn>(GetProcAddress(plat, "MFCreateWaveFormatExFromMFMediaType")) : nullptr;
     g_reader = rw ? reinterpret_cast<MFCreateSourceReaderFromURLFn>(GetProcAddress(rw, "MFCreateSourceReaderFromURL")) : nullptr;
-    if (!create) return g_why = "no XAudio2 2.9 in this Windows", false;
-    if (!startup || !g_mediaType || !g_waveFormat || !g_reader)
-        return g_why = "no Media Foundation in this Windows (an N edition needs the Media Feature Pack)", false;
-    if (FAILED(startup(MF_VERSION, MFSTARTUP_LITE))) return g_why = "Media Foundation would not start", false;
-    if (FAILED(create(&g_xa, 0, XAUDIO2_DEFAULT_PROCESSOR))) return g_xa = nullptr, g_why = "XAudio2 would not start", false;
-    if (FAILED(g_xa->CreateMasteringVoice(&g_master))) {
-        g_xa->Release();
-        g_xa = nullptr;
-        return g_why = "no sound device", false;
-    }
-    return true;
+    if (!create) g_why = "no XAudio2 2.9 in this Windows";
+    else if (!startup || !g_mediaType || !g_waveFormat || !g_reader)
+        g_why = "no Media Foundation in this Windows (an N edition needs the Media Feature Pack)";
+    else if (FAILED(startup(MF_VERSION, MFSTARTUP_LITE))) g_why = "Media Foundation would not start";
+    else if (FAILED(create(&g_xa, 0, XAUDIO2_DEFAULT_PROCESSOR))) g_xa = nullptr, g_why = "XAudio2 would not start";
+    else if (FAILED(g_xa->CreateMasteringVoice(&g_master))) g_xa->Release(), g_xa = nullptr, g_why = "no sound device";
+    if (!g_xa) vhLog("sound: off, %s", g_why.c_str());
+    return g_xa != nullptr;
 }
 
 // The whole file as 16-bit PCM, in FORMAT. False with WHY.
@@ -129,38 +139,48 @@ void startVoice(Sound& s) {
     b.pAudioData = s.pcm.data();
     b.LoopCount = s.loop ? XAUDIO2_LOOP_INFINITE : 0;
     if (FAILED(g_xa->CreateSourceVoice(&s.voice, reinterpret_cast<const WAVEFORMATEX*>(s.format.data())))) {
-        s.voice = nullptr, s.error = "XAudio2 would not play this format";
+        s.voice = nullptr;
+        vhLog("sound: %ls not played: XAudio2 would not play its format", s.path.c_str());
         return;
     }
-    s.voice->SetVolume(s.vol);
-    if (FAILED(s.voice->SubmitSourceBuffer(&b)) || FAILED(s.voice->Start(0))) s.error = "XAudio2 would not play it";
+    s.voice->SetVolume(s.heard);
+    if (FAILED(s.voice->SubmitSourceBuffer(&b)) || FAILED(s.voice->Start(0))) vhLog("sound: %ls not played: XAudio2 refused it", s.path.c_str());
 }
 
-// The decoding thread. It holds a reference to ViceMenu.asi, so a reload of ViceMenu can't unmap this code under it.
-DWORD WINAPI decodeThread(void* arg) {
-    auto* keep = static_cast<std::shared_ptr<Sound>*>(arg);
-    std::shared_ptr<Sound> s = *keep;
-    delete keep;
-    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+void decodeThread(std::shared_ptr<Sound> s) {
+    const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     std::vector<BYTE> pcm, format;
     std::string why;
     const bool ok = decode(s->path, &pcm, &format, s->cancelled, &why);
-    CoUninitialize();
-    {
-        std::lock_guard<std::mutex> lock(g_mu);
-        s->decoding = false;
-        if (!s->cancelled) {
-            if (!ok) s->error = why;
-            else {
-                s->pcm.swap(pcm), s->format.swap(format);
-                startVoice(*s);
-            }
-        }
+    if (SUCCEEDED(com)) CoUninitialize();
+    std::lock_guard<std::mutex> lock(g_mu);
+    s->decoding = false;
+    if (s->cancelled) return;
+    if (!ok) return vhLog("sound: %ls not played: %s", s->path.c_str(), why.c_str());
+    s->pcm.swap(pcm), s->format.swap(format);
+    startVoice(*s);
+}
+
+int start(const wchar_t* path, float volume, BOOL loop, const Vector3* at, float range) {
+    t_error.clear();
+    if (!path || !*path) return t_error = "no file named", 0;
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return t_error = "no such file", 0;
+    if (at && !(range > 0)) return t_error = "the range must be above 0", 0;
+    auto s = std::make_shared<Sound>();
+    s->path = path, s->vol = std::clamp(volume, 0.0f, 1.0f), s->loop = loop != FALSE;
+    s->at = at != nullptr, s->pos = at ? *at : Vector3{}, s->range = range;
+    s->heard = s->at ? 0.0f : s->vol;  // one at a place stays silent until audioTick has placed it
+    std::lock_guard<std::mutex> lock(g_mu);
+    if (!ready()) return t_error = g_why, 0;
+    const int id = g_next++;
+    g_sounds[id] = s;
+    try {
+        std::thread(decodeThread, s).detach();
+    } catch (...) {
+        g_sounds.erase(id);
+        return t_error = "no thread to decode it", 0;
     }
-    HMODULE me = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&decodeThread), &me);
-    FreeLibraryAndExitThread(me, 0);
+    return id;
 }
 
 std::shared_ptr<Sound> find(int id) {
@@ -168,61 +188,76 @@ std::shared_ptr<Sound> find(int id) {
     return it == g_sounds.end() ? nullptr : it->second;
 }
 
-// At unload: the engine stops first, so it reads none of the sounds' memory as it goes
-struct Shutdown {
-    ~Shutdown() {
-        if (!g_xa) return;
-        g_xa->StopEngine();
-        for (auto& [id, s] : g_sounds)
-            if (s->voice) s->voice->DestroyVoice();
-        g_xa->Release();
-    }
-} g_shutdown;
-
 }  // namespace
 
-int play(const std::wstring& path, float volume, bool loop, std::string* why) {
-    if (!ready()) return *why = g_why, 0;
-    auto s = std::make_shared<Sound>();
-    s->path = path, s->vol = volume, s->loop = loop;
-    HMODULE me = nullptr;
-    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS, reinterpret_cast<LPCWSTR>(&decodeThread), &me))
-        return *why = "no thread for it", 0;
-    std::lock_guard<std::mutex> lock(g_mu);
-    const int id = g_next++;
-    g_sounds[id] = s;
-    HANDLE t = CreateThread(nullptr, 0, decodeThread, new std::shared_ptr<Sound>(s), 0, nullptr);
-    if (!t) {
-        FreeLibrary(me);
-        g_sounds.erase(id);
-        return *why = "no thread for it", 0;
+float audioGain(float d, float range) { return d >= range ? 0.0f : 1.0f - d / range; }  // straight down to silence
+
+void audioTick() {
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        bool any = false;
+        for (auto& [id, s] : g_sounds) any |= s->at;
+        if (!any) return;
     }
-    CloseHandle(t);
-    return id;
+    nativeInit(kCamCoord);
+    Vector3 c;
+    memcpy(&c, nativeCall(), 12);
+    std::lock_guard<std::mutex> lock(g_mu);
+    for (auto& [id, s] : g_sounds) {
+        if (!s->at) continue;
+        const float dx = c.x - s->pos.x, dy = c.y - s->pos.y, dz = c.z - s->pos.z;
+        s->heard = s->vol * audioGain(std::sqrt(dx * dx + dy * dy + dz * dz), s->range);
+        if (s->voice) s->voice->SetVolume(s->heard);
+    }
 }
 
-bool stop(int id) {
+void audioDropAll() {
+    std::vector<std::shared_ptr<Sound>> all;
+    {
+        std::lock_guard<std::mutex> lock(g_mu);
+        for (auto& [id, s] : g_sounds) s->cancelled = true, all.push_back(s);
+        g_sounds.clear();
+    }
+    for (auto& s : all)
+        if (s->voice) s->voice->DestroyVoice();
+}
+
+bool audioReady() {
+    std::lock_guard<std::mutex> lock(g_mu);
+    return ready();
+}
+
+VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { return start(path, volume, loop, nullptr, 0); }
+VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop) {
+    return start(path, volume, loop, &pos, range);
+}
+VH_API int audioError(char* out, int cap) {
+    if (out && cap > 0) snprintf(out, static_cast<size_t>(cap), "%s", t_error.c_str());
+    return static_cast<int>(t_error.size());
+}
+VH_API BOOL audioStop(int id) {
     std::shared_ptr<Sound> s;
     {
         std::lock_guard<std::mutex> lock(g_mu);
-        if (!(s = find(id))) return false;
+        if (!(s = find(id))) return FALSE;
         g_sounds.erase(id);
         s->cancelled = true;
     }
     if (s->voice) s->voice->DestroyVoice();  // waits for the engine to let go of it; then its memory can go
-    return true;
+    return TRUE;
 }
-
-bool volume(int id, float v) {
+VH_API BOOL audioVolume(int id, float volume) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto s = find(id);
-    if (!s) return false;
-    s->vol = v;
-    if (s->voice) s->voice->SetVolume(v);
-    return true;
+    if (!s) return FALSE;
+    s->vol = std::clamp(volume, 0.0f, 1.0f);
+    if (!s->at) {  // one at a place: audioTick sets what plays, in this frame
+        s->heard = s->vol;
+        if (s->voice) s->voice->SetVolume(s->heard);
+    }
+    return TRUE;
 }
-
-int playing(int id) {
+VH_API int audioPlaying(int id) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto s = find(id);
     if (!s) return -1;
@@ -232,19 +267,13 @@ int playing(int id) {
     s->voice->GetState(&st, XAUDIO2_VOICE_NOSAMPLESPLAYED);
     return st.BuffersQueued > 0 ? 1 : 0;
 }
-
-bool state(int id, uint64_t* samplesPlayed, float* vol, std::string* error) {
+VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume) {
     std::lock_guard<std::mutex> lock(g_mu);
     auto s = find(id);
-    if (!s) return false;
-    *samplesPlayed = 0, *vol = s->vol, *error = s->error;
-    if (s->voice) {
-        XAUDIO2_VOICE_STATE st;
-        s->voice->GetState(&st, 0);
-        *samplesPlayed = st.SamplesPlayed;
-        s->voice->GetVolume(vol);
-    }
-    return true;
+    if (!s) return FALSE;
+    XAUDIO2_VOICE_STATE st = {};
+    if (s->voice) s->voice->GetState(&st, 0);
+    if (samplesPlayed) *samplesPlayed = st.SamplesPlayed;
+    if (volume) *volume = s->heard;
+    return TRUE;
 }
-
-}  // namespace audio

@@ -382,6 +382,30 @@ VH_API BOOL phoneAppRemove(uint32_t id);
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);
 
+// ---- Sound ----------------------------------------------------------------
+// Sound files through Windows (XAudio2), not the game's own mixer, so the game's volume settings don't change them.
+// Any thread. Since ViceHook 0.14.0 (GetProcAddress for older ones). A reload stops every sound: play again from
+// ScriptMain.
+// Plays the file at PATH (WAV, MP3, and what else Windows reads: AAC, FLAC, WMA; up to about 12 minutes) at VOLUME 0
+// to 1, again and again with LOOP. It plays once it is decoded, a moment for a long file. An id above 0, or 0 when it
+// can't start (audioError says why: no such file, or a Windows without sound; an N edition needs the Media Feature
+// Pack). A file that isn't a sound plays nothing: audioPlaying turns 0 and ViceHook.log says why.
+VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop);
+// The same at POS in the world, heard from the game camera: VOLUME at POS, falling in a straight line to silence RANGE
+// metres away (above 0). ViceHook sets it each frame; it is silent until the first.
+VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop);
+// Why this thread's last audioPlay or audioPlayAt gave 0 (UTF-8 into OUT, cut to CAP bytes; returns the whole length).
+VH_API int audioError(char* out, int cap);
+// Stops it. FALSE when ID isn't a sound.
+VH_API BOOL audioStop(int id);
+// Its volume, 0 to 1 (for audioPlayAt, the volume at POS). FALSE when ID isn't a sound.
+VH_API BOOL audioVolume(int id, float volume);
+// 1 playing or still decoding, 0 done or failed, -1 not a sound (stopped, or never one).
+VH_API int audioPlaying(int id);
+// How many samples it has played and the volume it plays at now (for audioPlayAt, after the distance). FALSE when ID
+// isn't a sound.
+VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume);
+
 // ---- Misc -----------------------------------------------------------------
 // Everything in this part takes any thread, except setHookKey.
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).

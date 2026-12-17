@@ -898,34 +898,35 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
-    // ---- vh.audio (A11): a file from the mod's folder, stop, volume, and play_at quieter with distance
+    // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;
         std::map<int, std::wstring> path;
         std::map<int, bool> loop;
+        std::map<int, std::string> at;
         std::vector<int> stopped;
-        Vector3 cam;
         int next = 1;
-        int soundPlay(const std::wstring& p, float v, bool l, std::string* why) override {
-            if (p.find(L"missing") != std::wstring::npos) return *why = "not a sound file Windows can read", 0;
+        int soundPlay(const std::wstring& p, float v, bool l, const Vector3* pos, float range, std::string* why) override {
+            if (p.find(L"missing") != std::wstring::npos) return *why = "no such file", 0;
+            if (pos) at[next] = std::to_string(int(pos->x)) + " " + std::to_string(int(range));
             return path[next] = p, vol[next] = v, loop[next] = l, next++;
         }
         bool soundStop(int id) override { return stopped.push_back(id), vol.erase(id) > 0; }
         bool soundVolume(int id, float v) override { return vol.count(id) && (vol[id] = v, true); }
         int soundPlaying(int id) override { return vol.count(id) ? 1 : -1; }
-        bool listener(Vector3* out) override { return *out = cam, true; }
     };
     std::wstring auDir = g_root + L"\\audio";
     CreateDirectoryW(auDir.c_str(), nullptr);
     put(L"audio\\a\\main.lua", R"(
 A = vh.audio.play("song.mp3", {volume = 0.5, loop = true})
-B = vh.audio.play_at("horn.wav", {x = 0, y = 0, z = 0}, 20)
+B = vh.audio.play_at("horn.wav", {x = 7, y = 0, z = 0}, 20)
+C = vh.audio.play_at("horn.wav", {x = 3, y = 0, z = 0})
 local miss, why = vh.audio.play("missing.wav")
-vh.notify(string.format("audio %d %d %s %s", A, B, tostring(miss), why))
+vh.notify(string.format("audio %d %d %d %s %s", A, B, C, tostring(miss), why))
 vh.notify("audio errors " .. tostring(pcall(vh.audio.play, "..\\x.wav")) .. " " ..
   tostring(pcall(vh.audio.play_at, "horn.wav", {x = 0, y = 0, z = 0}, 0)))
 vh.hotkey("F7", function() vh.notify("audio volume " .. tostring(vh.audio.volume(A, 2)) .. " " ..
-  tostring(vh.audio.volume(B, 0.5)) .. " " .. tostring(vh.audio.volume(99, 1))) end)
+  tostring(vh.audio.volume(B, 0.25)) .. " " .. tostring(vh.audio.volume(99, 1))) end)
 vh.hotkey("F8", function() vh.notify("audio stop " .. tostring(vh.audio.stop(A)) .. " " .. tostring(vh.audio.stop(A))) end)
 vh.hotkey("F9", function()
   local n, last = 0, nil
@@ -934,35 +935,24 @@ end)
 )");
     {
         AudioGame ag;
-        ag.cam = {0, 0, 0};
         lh::Host ah(ag);
         ah.loadAll(auDir);
-        check("audio: play and play_at give ids; a file that can't be read gives nil and why",
-              ag.noted("audio 1 2 nil not a sound file Windows can read"));
+        check("audio: play and play_at give ids; a file that isn't there gives nil and why", ag.noted("audio 1 2 3 nil no such file"));
         check("audio: the file is the one in the mod's folder, with its volume and loop",
-              ag.path[1] == auDir + L"\\a\\song.mp3" && ag.vol[1] == 0.5f && ag.loop[1] && !ag.loop[2]);
+              ag.path[1] == auDir + L"\\a\\song.mp3" && ag.vol[1] == 0.5f && ag.loop[1] && !ag.loop[2] && !ag.at.count(1));
+        check("audio: play_at hands ViceHook the place and the range (30 m by default)", ag.at[2] == "7 20" && ag.at[3] == "3 30",
+              ag.at[2] + " / " + ag.at[3]);
         check("audio: a path out of the folder and a range of 0 are errors", ag.noted("audio errors false false"));
-        check("audio: play_at at the camera starts at full volume", ag.vol[2] == 1.0f, std::to_string(ag.vol[2]));
-        ag.cam = {10, 0, 0}, ah.frame();
-        const float half = ag.vol[2];
-        ag.cam = {15, 0, 0}, ah.frame();
-        const float quarter = ag.vol[2];
-        ag.cam = {0, 0, 25}, ah.frame();
-        check("audio: play_at gets quieter with distance, silent past its range (10 m, 15 m, 25 m of 20)",
-              half == 0.5f && quarter == 0.25f && ag.vol[2] == 0.0f,
-              std::to_string(half) + " " + std::to_string(quarter) + " " + std::to_string(ag.vol[2]));
-        check("audio: a sound that isn't positioned keeps its volume", ag.vol[1] == 0.5f);
         ah.hotkey(0x76);  // F7
-        ag.cam = {10, 0, 0}, ah.frame();
-        check("audio: volume clamps to 1, sets a play_at sound's own volume, and is false for another id",
-              ag.noted("audio volume true true false") && ag.vol[1] == 1.0f && ag.vol[2] == 0.25f, std::to_string(ag.vol[2]));
+        check("audio: volume clamps to 1, works on a play_at sound, and is false for another id",
+              ag.noted("audio volume true true false") && ag.vol[1] == 1.0f && ag.vol[2] == 0.25f);
         ah.hotkey(0x77);  // F8
         check("audio: stop stops it once", ag.noted("audio stop true false") && ag.stopped == std::vector<int>{1});
         ag.stopped.clear();
         ah.loadAll(auDir);
-        check("audio: a mod's sounds stop when it reloads", ag.stopped == std::vector<int>{2});
+        check("audio: a mod's sounds stop when it reloads", ag.stopped == std::vector<int>{2, 3});
         ag.stopped.clear();
-        ah.hotkey(0x78);  // F9: the mod's 2 sounds and 14 more, then the 17th is an error, which turns the mod off
+        ah.hotkey(0x78);  // F9: the mod's 3 sounds and 13 more, then the 17th is an error, which turns the mod off
         check("audio: at most 16 sounds at once per mod", ag.logged("at most 16 sounds at once") && ag.stopped.size() == 16,
               std::to_string(ag.stopped.size()));
     }

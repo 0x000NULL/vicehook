@@ -203,6 +203,11 @@ void watchersDrop();       // script thread, a reload: forgets every plugin's na
 void mapMarkersDrop();     // script thread, a reload: removes every marker of mapMarkerAdd and mapMarkerAddForEntity
 void mapMarkersTick();     // script thread: moves each marker of mapMarkerAddForEntity to its entity
 void traceTick();          // script thread: ends a count when its time is up
+// audio.cpp: sound for plugins and Lua mods
+void audioTick();          // script thread: audioPlayAt's volumes, from where the game camera is now
+void audioDropAll();       // a reload: stops every sound
+bool audioReady();         // XAudio2 and Media Foundation started (getHookFeature)
+float audioGain(float d, float range);  // audioPlayAt: how loud, of its own volume, D metres from the spot
 
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
 // stop/start, the game's flow jump)

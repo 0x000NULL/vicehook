@@ -76,18 +76,15 @@ struct Game {
     virtual bool giveWeapon(Entity, uint32_t) { return false; }
     virtual bool memRead(uint64_t, void*, size_t) { return false; }
     virtual uint64_t gameBase() { return 0; }
-    // vh.audio (A11): a sound file by its full path, at VOLUME 0..1, LOOP or once. An id > 0, or 0 with WHY. The
+    // vh.audio: ViceHook's audioPlay (AT null) or audioPlayAt (sdk/inc/main.h). An id > 0, or 0 with WHY. The
     // defaults say "no sound here". soundPlaying: 1 playing (or still loading), 0 done, -1 no such sound.
-    virtual int soundPlay(const std::wstring&, float, bool, std::string* why) { return *why = "no sound in this ViceMenu", 0; }
+    virtual int soundPlay(const std::wstring&, float, bool, const Vector3*, float, std::string* why) {
+        return *why = "no sound in this ViceHook", 0;
+    }
     virtual bool soundStop(int) { return false; }
     virtual bool soundVolume(int, float) { return false; }
     virtual int soundPlaying(int) { return -1; }
-    // Where vh.audio.play_at's sounds are heard from: the game camera. False when it can't be read.
-    virtual bool listener(Vector3*) { return false; }
 };
-
-// vh.audio.play_at: how loud a sound D metres away is, of its own volume, when it is heard up to RANGE metres
-float audioGain(float d, float range);
 
 struct Item {
     enum Kind { ACTION, TOGGLE, CHOICE, LINK, INFO } kind = INFO;
@@ -114,8 +111,7 @@ struct Mod {
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
-    struct Sound { int id; float volume; bool at; Vector3 pos; float range; };
-    std::vector<Sound> sounds;              // vh.audio: stopped when the mod closes, reloads or is turned off
+    std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s
@@ -212,7 +208,6 @@ private:
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds
-    void placeSounds();           // vh.audio.play_at's volumes, for where the camera is now
     bool load(Mod& m);
 
     Game& game_;
