@@ -21,7 +21,7 @@ Set-Location (Split-Path $PSScriptRoot)
 $exe = Join-Path $Game 'game_scarlett_master.exe'
 if (-not (Test-Path $exe)) { throw "no game_scarlett_master.exe in $Game" }
 $selftest = 'build\Release\selftest.exe'
-if (-not (Test-Path $selftest)) { throw "no $selftest: build ViceHook first (docs/BUILDING.md)" }
+if (-not (Test-Path $selftest)) { throw "no ${selftest}: build ViceHook first (docs/BUILDING.md)" }
 if (-not $Vicerpf) { $Vicerpf = (Get-Command vicerpf -ErrorAction SilentlyContinue).Source }
 if (-not $Out) { $Out = 'build\newbuild-{0:yyyyMMdd-HHmmss}' -f (Get-Date) }
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -83,7 +83,7 @@ if ($Regenerate) {
 }
 
 $md.Add("## What changed in the repo`n")
-$changed = git status --short
+$changed = @(git diff --name-only) + @(git ls-files --others --exclude-standard | ForEach-Object { "$_ (new)" })  # not status: it lists files only rewritten with other line ends
 $md.Add('```')
 $md.AddRange([string[]]$(if ($changed) { $changed } else { 'nothing' }))
 $md.Add("``````n")
