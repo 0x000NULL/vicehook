@@ -183,8 +183,7 @@ changes** is where an existing export now does something different.
   `mapMarkerMove(id, pos)` moves one and `mapMarkerRemove(id)` takes it off; a plugin reload removes them all.
   `style` picks the look: `VH_MARKER_WAYPOINT` (a pin), `VH_MARKER_FRIENDLY` (a blue dot), `VH_MARKER_OBJECTIVE` (a
   pink dot) and `VH_MARKER_SAFEHOUSE` were seen drawn in game under VODKA (larp) on 2026-12-15. They use
-  `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id), as
-  [VISE](https://github.com/letilav0/VISE) 0.6.0 does; what was tried is in
+  `BLIP_ADD_FOR_COORDS`, `SET_BLIP_COORDS` and `REMOVE_BLIP` (which takes a pointer to the id). What was tried is in
   [docs/research/peds-blips-mission-flag.md](docs/research/peds-blips-mission-flag.md). ViceMenu's self-test has a
   `marker` part for them. `mapMarkerName(id, label)` names one on the map with the text of one of the game's text
   labels. No colour of the plugin's own: the native for it changed nothing.
@@ -370,7 +369,7 @@ changes** is where an existing export now does something different.
   ViceHook at that point, used to run out unseen; so did one sent while the player was in another window, where
   ViceHook's overlay hides. Five show at a time. A toast sent while others still wait queues behind them, up to 16;
   before, a sixth pushed out the oldest even if it had not been shown.
-- **Kerosene's five functions, under the same names.** `getHookKey`, `setHookKey`, `requestPluginReload` and
+- **Five functions Kerosene looks up.** `getHookKey`, `setHookKey`, `requestPluginReload` and
   `setPerfLog` are ported from ACDevkit's `larp-support` branch, with ACDevkit as author. `getHookKey` and `setHookKey`
   read and move ViceHook's own two keys, the console's `` ` `` and the plugin reload's Insert, which stay the defaults
   (`VH_KEY_CONSOLE`, `VH_KEY_RELOAD`; 0 is no key); `requestPluginReload` is `pluginsReload` under Kerosene's name;
@@ -378,10 +377,9 @@ changes** is where an existing export now does something different.
   written here, is TRUE while the game is in front; Kerosene's build also counts the game in plain view behind another
   program, which comes with its overlay changes, not in 0.9.1. Kerosene looks all five up by name at run time.
 - **`ViceHook.ini`** beside `ViceHook.dll` (optional): `[keys] console_key` and `reload_key` take a key name such as
-  `F12` or `Page Up`, `0x2D`, or `none` (`off` and `0` also mean no key, as in Kerosene's build), and
-  `[debug] perf_log=1` turns the timings on. It is the same file and format Kerosene's ViceHook build reads and writes,
-  so keys set there carry over, and a key a plugin moves is written into it (the 0 key as `0x30`, which both builds read
-  as that key). Pick keys you never type: neither of ViceHook's keys can be typed in the console or reaches any plugin,
+  `F12` or `Page Up`, `0x2D`, or `none` (`off` and `0` also mean no key), and
+  `[debug] perf_log=1` turns the timings on. Kerosene reads and writes this file too, so keys set there
+  carry over, and a key a plugin moves is written into it (the 0 key as `0x30`). Pick keys you never type: neither of ViceHook's keys can be typed in the console or reaches any plugin,
   and each press of the reload key reloads every plugin. The log's ready line and the console's help and title name the
   keys as they are set. Windows reads a UTF-8 BOM (Windows PowerShell's `-Encoding UTF8` writes one) as part of the
   file's first line, which hides the section there: `ViceHook.log` warns about one, and a comment line first avoids it.
@@ -394,7 +392,7 @@ changes** is where an existing export now does something different.
   after it loads, outside the loader lock, for work `DllMain` must not do, such as starting a process. On the first
   load it runs on ViceHook's start thread; on a reload it runs on the script thread at the end of a frame. No natives
   in it. A fault in it is caught and logged, and the plugin stays loaded. It isn't called for an `.asi` that the layer
-  or an ASI loader loaded. Same name and timing as Leonida Undead's (Cosatal, ssyst3mfr/leonida-undead#4).
+  or an ASI loader loaded. Thanks to Cosatal for the idea (ssyst3mfr/leonida-undead#4).
 - **`ViceHook.log`: paths in UTF-8.** A path with a character outside ASCII (a Chinese user name in `%LOCALAPPDATA%`,
   say) cut its log line short there, the first line's folder included. Such paths are now written whole.
 - **Release pages give the files' own SHA-256.** Before the shared footer, each release page lists the SHA-256 of
