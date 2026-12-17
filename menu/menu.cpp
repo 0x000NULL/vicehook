@@ -2599,6 +2599,18 @@ bool shot(const char* name, const char* kind = "window", const std::function<voi
     logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
     return false;
 }
+// The menu open on PAGE for an overlay picture (tests/shots/NAME.json), then as it was.
+void stShowPage(const char* name, int page) {
+    const bool wasOpen = g_open;
+    const std::vector<int> stack = g_stack;
+    g_open = true;
+    g_stack = {0, page};
+    WAIT(600);
+    shot(name, "overlay");
+    g_open = wasOpen;
+    g_stack = stack;
+    WAIT(0);
+}
 // The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
 void selftestDone(const char* part = "") {
     char layer[512] = "", build[128] = "", b[1024];
@@ -4571,6 +4583,7 @@ void selftest() {
     snprintf(d, sizeof(d), "%s; Speedometer %s, then %s", row ? row->label.c_str() : "not found", speedWas ? "on" : "off",
              S.showSpeed ? "on" : "off");
     check("search: an option on another page is found and switched from the search page", row && S.showSpeed != speedWas, d);
+    stShowPage("search-page", SEARCH_P);
     if (row) useItem(*row);  // back as it was
     // M2: an option as a favourite, on the Favourites page and in ViceMenu.ini; one whose row is gone is left out
     auto favsWere = g_favItems;
@@ -4585,6 +4598,7 @@ void selftest() {
     snprintf(d, sizeof(d), "%zu rows on Favourites; ViceMenu.ini gives back %zu names", g_pages[FAV_P].items.size(), backAgain.size());
     check("favourites: an option is a favourite, kept in ViceMenu.ini; a gone one is left out",
           favRow && !goneShown && backAgain == g_favItems, d);
+    stShowPage("favourites-page", FAV_P);
     g_favItems = favsWere;
     buildDynamic();
     {   // M5: a file in ViceMenu-lang adds a language without a rebuild
@@ -4592,6 +4606,7 @@ void selftest() {
         CreateDirectoryW(dir.c_str(), nullptr);
         if (FILE* f = _wfopen(file.c_str(), L"wb")) fputs("# language: Test\n# code: xx-test\n# machine-made: no\nPlayer\tPLAYER XX\n", f), fclose(f);
         const int was = g_langChoice;
+        stShowPage("lang-before", MAIN);
         loadLanguages(true);
         int found = -1;
         for (size_t i = 0; i < g_langs.size(); i++)
@@ -4599,11 +4614,13 @@ void selftest() {
         g_langChoice = found;
         pickLanguage();
         const std::string shown = tr("Player");
+        rebuildAll();  // the pages in the test language
+        stShowPage("lang-test", MAIN);
         DeleteFileW(file.c_str());
         RemoveDirectoryW(dir.c_str());  // only when it is empty: a folder of your own stays
         loadLanguages(true);
         g_langChoice = was;
-        pickLanguage();
+        rebuildAll();
         snprintf(d, sizeof(d), "%zu languages; Player shows as \"%s\"", g_langs.size(), shown.c_str());
         check("languages: a file in ViceMenu-lang adds a language without a rebuild", found >= 2 && shown == "PLAYER XX", d);
     }
@@ -4696,10 +4713,12 @@ void selftest() {
         if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
             stInfo("theme: a theme file changes the look without a restart", "not run: you have a ViceMenu.theme");
         } else {
+            stShowPage("theme-before", MAIN);
             if (FILE* f = _wfopen(tp.c_str(), L"wb")) fputs("accent = 0x40C040FF\nlayout = Right\n", f), fclose(f);
             int waited = 0;
             for (; waited < 50 && !(g_theme.accent == 0x40C040FF && X > 0.5f); waited++) WAIT(100), applyTheme();
             const bool changed = g_theme.accent == 0x40C040FF && X > 0.5f;
+            stShowPage("theme-file", MAIN);
             DeleteFileW(tp.c_str());
             for (int i = 0; i < 50 && g_themeFile.have; i++) WAIT(100), applyTheme();
             snprintf(d, sizeof(d), "accent %08X and the Right layout after %d ms; back to Misc's look: %s", g_theme.accent,
