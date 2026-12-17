@@ -33,6 +33,7 @@
 - **ViceMenu: bodyguards.** Spawn > Bodyguards makes or recruits up to 7, with follow, stay, attack and dismiss.
 - **ViceMenu: garage.** Vehicle > Garage keeps every part a car has, for up to 200 cars (was the looks set in
   ViceMenu, for 10).
+- **ViceMenu: vehicle.** Fly, auto drive, and drive me to the waypoint.
 - **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
   back, and checks that could not fail are now INFO lines.
 
