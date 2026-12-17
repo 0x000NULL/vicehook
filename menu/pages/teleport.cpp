@@ -52,8 +52,12 @@ int placesPage() {
     return addPage(std::move(top));
 }
 
-// Interiors: the game's own, walked at run time. An interior's id is (index << 8) | 1 (seen in game 2026-12-16: 2,590 of
-// them under 8,192, each with its position and the name64 of its name); menu/interiornames.h names them.
+// Interiors: the game's own, read from its interior pool at run time, the way the game's own lookup
+// (GET_INTERIOR_LOCATION_AND_NAMEHASH) reads it: header +0 entries, +8 entry size, +0x0C count, +0x28 a word per
+// entry, +0x30 a mask; an entry is in use when every mask bit is set in its word, and its id is
+// (index << 8) | (word >> 24 & 0x7F). Position at entry +0x20, name64 at +0x110 (menu/interiornames.h names them).
+// The native itself is not called here: with an id the pool no longer holds it faults inside the game's native lock
+// and hangs the game (seen twice 2026-12-16). Every read goes through memRead; with no pattern there is no list.
 struct FoundInterior { int id; Vector3 at; uint64_t key; };
 std::vector<FoundInterior> g_interiors;
 const char* interiorName(uint64_t key) {
@@ -63,13 +67,32 @@ const char* interiorName(uint64_t key) {
 }
 void scanInteriors() {
     g_interiors.clear();
-    for (int i = 0; i < 8192; i++) {
-        const int id = (i << 8) | 1;
-        uint64_t pos[4] = {}, h[2] = {};
-        INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH(id, reinterpret_cast<Any>(pos), reinterpret_cast<Any>(h));
-        if (!h[0]) continue;
-        const float* f = reinterpret_cast<const float*>(pos);
-        g_interiors.push_back({id, vec(f[0], f[1], f[2]), h[0]});
+    auto find = hookProc<void*(const char*, int*)>("patternFind");
+    auto read = hookProc<BOOL(const void*, void*, size_t)>("memRead");
+    int n = 0;
+    auto* code = find ? static_cast<uint8_t*>(find("C1 E8 08 4C 8B 0D ? ? ? ? 4D 8B 51 28 45 8B 14 82", &n)) : nullptr;
+    struct { const uint8_t* entries; uint32_t entrySize, count; } head{};
+    const uint8_t* pool = nullptr;
+    const uint32_t* words = nullptr;
+    uint32_t mask = 0;
+    int32_t rel = 0;
+    if (code && n == 1 && read) memcpy(&rel, code + 6, 4);
+    if (!code || n != 1 || !read || !read(code + 10 + rel, &pool, sizeof(pool)) || !pool ||
+        !read(pool, &head, sizeof(head)) || !read(pool + 0x28, &words, sizeof(words)) ||
+        !read(pool + 0x30, &mask, sizeof(mask)) || !head.entries || !words || head.entrySize < 0x118 ||
+        head.count > 65536) {
+        logLine("ViceMenu: the interior pool was not found on this game build: no interiors to list");
+        return;
+    }
+    for (uint32_t i = 0; i < head.count; i++) {
+        uint32_t word = 0;
+        float at[3];
+        uint64_t key = 0;
+        const uint8_t* e = head.entries + static_cast<size_t>(i) * head.entrySize;
+        if (!read(words + i, &word, sizeof(word)) || (~word & mask) || !read(e + 0x20, at, sizeof(at)) ||
+            !read(e + 0x110, &key, sizeof(key)) || !key)
+            continue;
+        g_interiors.push_back({static_cast<int>(i << 8 | (word >> 24 & 0x7F)), vec(at[0], at[1], at[2]), key});
     }
 }
 // Into an interior: held in memory until it is ready (up to 5 s), then at its position, 1 m up.
