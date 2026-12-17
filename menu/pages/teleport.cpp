@@ -6,7 +6,7 @@
 const char* const kPlaceKindTitles[] = {"State", "Counties", "Districts", "Cities and towns", "Neighbourhoods",
                                         "Smaller areas", "Water"};
 Item placeItem(const MapPlace& p) {
-    Item it = named(action(p.name, [&p] { teleportToward(vec(p.x, p.y, 0.f), p.name); }), "");
+    Item it = named(action(p.name, [&p] { teleportToward(vec(p.x, p.y, 0.f), p.name, 20000); }), "");  // far ground streams in slowly
     it.label = p.name;  // the game's own name, not a menu text
     return it;
 }

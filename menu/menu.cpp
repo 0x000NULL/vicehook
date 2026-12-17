@@ -392,13 +392,13 @@ void rememberSpot() {
     if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
 }
 
-void teleportToward(Vector3 dest, const char* label = nullptr) {
+void teleportToward(Vector3 dest, const char* label = nullptr, DWORD waitMs = 8000) {
     rememberSpot();
     g_tp.label = label;
     g_tp.dest = dest;
     g_tp.phase = 1;
     g_tp.landed = false;
-    g_tp.until = GetTickCount64() + 8000;
+    g_tp.until = GetTickCount64() + waitMs;
     teleport(mover(), vec(g_tp.dest.x, g_tp.dest.y, holdZ(dest)));
 }
 
@@ -3772,22 +3772,25 @@ void selftestPlaces() {
         const MapPlace& p = kPlaces[i];
         if (p.kind == 6 || n++ % (land / 50) != 0) continue;
         tried++;
-        teleportToward(vec(p.x, p.y, 0.f), p.name);
-        for (ULONGLONG end = GetTickCount64() + 12000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
+        for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
         if (g_tp.landed) landed++;
         else missed += std::string(missed.empty() ? "" : ", ") + p.name;
     }
     snprintf(d, sizeof(d), "%d of %d found the ground; missed: %s", landed, tried, missed.empty() ? "none" : missed.substr(0, 200).c_str());
     check("places: a sample of 50 lands on solid ground", tried == 50 && landed == 50, d);
-    // Back to where I was: each teleport is remembered; the first one's start is the self-test's start
-    const size_t had = g_undo.size();
-    while (g_undo.size() > had - static_cast<size_t>(tried) + 1) g_undo.pop_back();
+    // Back to where I was: one teleport, then back to where it started
+    teleport(mover(), start);
+    WAIT(500);
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    teleportToward(vec(kPlaces[0].x, kPlaces[0].y, 0.f), kPlaces[0].name, 20000);
+    for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     Item* back = findItem("Back to where I was");
     if (back) back->action();
     WAIT(500);
     const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-    snprintf(d, sizeof(d), "%.1f m from the start", gt::dist(now, start));
-    check("places: back to where I was", back && gt::dist(now, start) < 3.f, d);
+    snprintf(d, sizeof(d), "%.1f m from where the teleport started", gt::dist(now, from));
+    check("places: back to where I was", back && gt::dist(now, from) < 3.f, d);
     // Go to coordinates: typed x y, then the ground
     startNaming(NAME_COORDS, "");
     g_name = std::to_string(static_cast<int>(start.x) + 40) + " " + std::to_string(static_cast<int>(start.y));
@@ -3815,6 +3818,7 @@ void selftestWeather() {
         for (int k = 0; k < 40 && !now; k++, WAIT(100)) now = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME() == joaat(w);
         if (now) ok++;
         else bad += std::string(bad.empty() ? "" : ", ") + w;
+        logLine((std::string("selftest: weather ") + w + (now ? " read back" : " not read back")).c_str());
     }
     snprintf(d, sizeof(d), "%d of %zu read back; not: %s", ok, std::size(kWeatherTypes), bad.empty() ? "none" : bad.substr(0, 400).c_str());
     check("weather: every weather type is set and read back", ok == static_cast<int>(std::size(kWeatherTypes)), d);
@@ -3857,10 +3861,12 @@ void selftestWeather() {
     WAIT(2000);
 }
 
+// "r5" runs every R5 part; "peds", "places" and "weather" one each.
 void selftestR5() {
-    selftestPeds();
-    selftestPlaces();
-    selftestWeather();
+    const bool all = selftestOnly("r5");
+    if (all || selftestOnly("peds")) selftestPeds();
+    if (all || selftestOnly("places")) selftestPlaces();
+    if (all || selftestOnly("weather")) selftestWeather();
 }
 
 
@@ -4051,7 +4057,7 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
-    if (selftestOnly("r5")) {
+    if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather")) {
         selftestR5();
         selftestDone("(part)");
         return;
