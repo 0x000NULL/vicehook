@@ -11,7 +11,7 @@
   build, and the self-test part `drill` checks that everything tied to the known build switches off and says why
   ([docs/NEW-BUILD.md](docs/NEW-BUILD.md)).
 - **Console:** `pad BUTTON [ms]` and `key KEY [ms]` press pad buttons and keys for test scripts, through the control
-  pipe too.
+  pipe too, where they answer at once, also under the pause menu.
 - **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
   native. ViceHook now gives back what that native took.
 - **ViceMenu: places.** Teleport > Places has the map's own 1,144 regions from its map shapes, 96 named from the

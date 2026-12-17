@@ -793,6 +793,12 @@ void pipeTests() {
     expect(first.rfind("{\"ok\":true,\"lines\":[", 0) == 0 && first.find("PLAYER_PED_ID") != std::string::npos,
            "pipe: a console line in, its output as one JSON line out");
     expect(third.rfind("{\"ok\":false", 0) == 0, "pipe: an unknown command answers ok false");
+    // pad and key answer with no tick at all, as when the pause menu holds the scripts
+    got = pipeAsk(name, "key F7 300\npad A 300\nkey NOSUCHKEY\n", 3);
+    const bool held = keyPressedNow(VK_F7) && (padPressedNow() & XINPUT_GAMEPAD_A);
+    printf("  %s", got.c_str());
+    expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
+           "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
 }
 
 void memoryTests() {

@@ -41,6 +41,7 @@ Other commands:
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.
+  Through the control pipe, `pad` and `key` are answered at once, also while the pause menu holds the scripts.
 - `spawn object|vehicle|ped KEY` creates one 3 m in front of you. `KEY` is a 64-bit model key, like one from
   `GET_ENTITY_MODEL veh`.
 - `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
