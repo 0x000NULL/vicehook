@@ -635,3 +635,5 @@ You are the other character now	你现在是另一位角色
 x10	x10
 x2	x2
 x5	x5
+At %s (no ground found: on the water)	在 %s（未找到地面：在水面上）
+No ground found: on the water	未找到地面：在水面上

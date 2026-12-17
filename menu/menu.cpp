@@ -183,6 +183,7 @@ Entity mover() {
 
 void teleport(Entity e, Vector3 p) { ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f); }
 
+namespace water { bool calmWater(Vector3 at, float* h); }
 bool groundZ(Vector3 at, float* z) {
     Vector3 normal;
     float found = 0;
@@ -444,6 +445,10 @@ void tickWaypointTeleport() {
             teleport(e, vec(d.x, d.y, d.z + 1.0f));
             if (g_tp.label) notifyf("At %s (its ground did not load: placed at its height)", g_tp.label);
             else notify("Ground did not load: placed at the waypoint height");
+        } else if (float w; water::calmWater(vec(d.x, d.y, holdZ(d)), &w)) {
+            teleport(e, vec(d.x, d.y, w + 1.0f));
+            if (g_tp.label) notifyf("At %s (no ground found: on the water)", g_tp.label);
+            else notify("No ground found: on the water");
         } else {
             notify("Ground did not load: left above the waypoint");
         }
@@ -3805,10 +3810,18 @@ void selftestPlaces() {
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
         for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
-        if (g_tp.landed) landed++;
-        else missed += std::string(missed.empty() ? "" : ", ") + p.name;
+        if (g_tp.landed) {
+            landed++;
+        } else {  // why: collision around the player, ground under the point, water there
+            float gz = 0, w = 0;
+            const bool col = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE;
+            const bool gr = groundZ(vec(p.x, p.y, 0.f), &gz), wa = water::calmWater(vec(p.x, p.y, 500.f), &w);
+            char why[160];
+            snprintf(why, sizeof(why), "%s (%.0f %.0f: collision %d, ground %d, water %d at %.1f)", p.name, p.x, p.y, col, gr, wa, w);
+            missed += std::string(missed.empty() ? "" : "; ") + why;
+        }
     }
-    snprintf(d, sizeof(d), "%d of %d found the ground; missed: %s", landed, tried, missed.empty() ? "none" : missed.substr(0, 200).c_str());
+    snprintf(d, sizeof(d), "%d of %d found the ground; missed: %s", landed, tried, missed.empty() ? "none" : missed.substr(0, 260).c_str());
     check("places: a sample of 50 lands on solid ground", tried == 50 && landed == 50, d);
     // Back to where I was: one teleport, then back to where it started
     teleport(mover(), start);

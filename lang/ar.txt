@@ -635,3 +635,5 @@ You are the other character now	أنت الآن الشخصية الأخرى
 x10	x10
 x2	x2
 x5	x5
+At %s (no ground found: on the water)	في %s (لم يُعثر على أرض: على الماء)
+No ground found: on the water	لم يُعثر على أرض: على الماء
