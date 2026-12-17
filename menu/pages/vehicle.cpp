@@ -55,6 +55,9 @@ void buildVehiclePage() {
             Vehicle v = myVehicle();
             if (v.valid()) VEHICLE::EXPLODE_VEHICLE(v, TRUE, FALSE, Entity{});
         }),
+        toggle("Fly (W goes where the camera points)", &S.fly),
+        toggle("Auto drive", &S.autoDrive, [](bool on) { if (!autoDrive(on)) S.autoDrive = false; }),
+        action("Drive me to the waypoint", [] { driveToWaypoint(); }),
     }};
 }
 

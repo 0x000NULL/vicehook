@@ -690,3 +690,7 @@ Staying here	Bleiben hier
 The game refused the bodyguard	Das Spiel hat den Leibwächter abgelehnt
 The squad is full (%d)	Der Trupp ist voll (%d)
 Saved %s with %d parts	%s mit %d Teilen gespeichert
+Auto drive	Autopilot
+Drive me to the waypoint	Fahr mich zum Wegpunkt
+Driving to the waypoint	Fährt zum Wegpunkt
+Fly (W goes where the camera points)	Fliegen (W fliegt, wohin die Kamera zeigt)

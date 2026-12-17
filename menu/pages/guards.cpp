@@ -61,8 +61,9 @@ void guardsStay() {
     notify("Staying here");
 }
 // Every guard attacks T (the ped the player aims at, when none is given).
-bool guardsAttack(Ped t = Ped{}) {
+bool guardsAttack(Ped target = Ped{}) {
     dropGone();
+    alignas(16) Ped t = target;  // the game writes through it with aligned stores: see groundZ
     if (!t.valid()) PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&t));
     if (!t.valid() || !ENTITY::IS_ENTITY_A_PED(t)) return notify("Aim at someone first"), false;
     for (Ped g : g_guards) TASK::TASK_COMBAT_PED(g, t, 0, 16, 0, 0);

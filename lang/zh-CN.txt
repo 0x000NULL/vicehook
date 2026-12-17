@@ -690,3 +690,7 @@ Staying here	待在原地
 The game refused the bodyguard	游戏拒绝了保镖
 The squad is full (%d)	小队已满（%d）
 Saved %s with %d parts	已保存 %s（%d 个部件）
+Auto drive	自动驾驶
+Drive me to the waypoint	开车送我到导航点
+Driving to the waypoint	正在开往导航点
+Fly (W goes where the camera points)	飞行（按 W 朝镜头方向前进）

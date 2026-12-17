@@ -690,3 +690,7 @@ Staying here	Zostają tutaj
 The game refused the bodyguard	Gra odrzuciła ochroniarza
 The squad is full (%d)	Oddział jest pełny (%d)
 Saved %s with %d parts	Zapisano %s z %d częściami
+Auto drive	Autojazda
+Drive me to the waypoint	Zawieź mnie do punktu
+Driving to the waypoint	Jazda do punktu
+Fly (W goes where the camera points)	Lot (W leci tam, gdzie patrzy kamera)

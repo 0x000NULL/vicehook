@@ -690,3 +690,7 @@ Staying here	Ficando aqui
 The game refused the bodyguard	O jogo recusou o guarda-costas
 The squad is full (%d)	O esquadrão está cheio (%d)
 Saved %s with %d parts	%s salvo com %d peças
+Auto drive	Direção automática
+Drive me to the waypoint	Me leve ao ponto de rota
+Driving to the waypoint	Dirigindo até o ponto de rota
+Fly (W goes where the camera points)	Voar (W vai para onde a câmera aponta)

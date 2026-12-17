@@ -235,6 +235,7 @@ struct {
     int regen;   // M15: health regeneration, an index into kRegen
     bool walkOnWater;
     int power;   // index into kPower; 0 = normal
+    bool fly, autoDrive;  // M17: the vehicle flies where the camera points; the game drives it
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
     bool enterSpawned = true;
@@ -1135,6 +1136,41 @@ void tick(Ped p, bool on) {
 }
 }  // namespace water
 
+// M17: a flying vehicle. No gravity; W goes the way the camera points (S back), nothing held keeps it where it is.
+Vehicle g_flying;
+void tickFly() {
+    const Vehicle v = myVehicle();
+    if (g_flying.valid() && (!S.fly || !sameEntity(v, g_flying))) {  // off, or out of it: gravity back
+        if (ENTITY::DOES_ENTITY_EXIST(g_flying)) VEHICLE::SET_VEHICLE_GRAVITY(g_flying, TRUE);
+        g_flying = Vehicle{};
+    }
+    if (!S.fly || !v.valid()) return;
+    g_flying = v;
+    VEHICLE::SET_VEHICLE_GRAVITY(v, FALSE);
+    const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
+    const float pitch = r.x * 0.0174533f, yaw = r.z * 0.0174533f;
+    const Vector3 dir = vec(-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch));
+    const float speed = keyDown('W') ? 40.f : keyDown('S') ? -15.f : 0.f;
+    ENTITY::SET_ENTITY_VELOCITY(v, vec(dir.x * speed, dir.y * speed, dir.z * speed));
+}
+
+// M17: the game drives the player's vehicle: around (wander) or to the waypoint.
+bool autoDrive(bool on) {
+    const Vehicle v = myVehicle();
+    if (!on) return TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE), true;
+    if (!v.valid()) return notify("Get in a vehicle first"), false;
+    TASK::TASK_VEHICLE_DRIVE_WANDER(me(), v, 20.f, 0, FALSE);
+    return true;
+}
+bool driveToWaypoint() {
+    const Vehicle v = myVehicle();
+    if (!v.valid()) return notify("Get in a vehicle first"), false;
+    if (!HUD::IS_WAYPOINT_ACTIVE()) return notify("No waypoint set"), false;
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(me(), v, MAP::_GET_WAYPOINT_COORDS(), 25.f, 0, 0, 0, 10.f, -1.f);
+    notify("Driving to the waypoint");
+    return true;
+}
+
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -1163,6 +1199,7 @@ void tickHeld() {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
     }
+    tickFly();
     tickWaypointTeleport();
 
     // Every 500 ms: the game's scripts set these back now and then.
@@ -4165,6 +4202,49 @@ void selftestGuards() {
     check("bodyguards: dismissed, none left", g_guards.empty() && !ENTITY::DOES_ENTITY_EXIST(g), d);
 }
 
+// M17 controls: auto drive moves the car with no one at the keys; a flying car 30 m up stays up, and falls once fly
+// is off. The car is gone afterwards and the player is on foot where it started.
+void selftestVehicles() {
+    char d[300];
+    leaveVehicleForTest();
+    const Vector3 start = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const SpawnModel* m = kVehicles.count && kVehicles.groups[0].count ? &kVehicles.groups[0].models[0] : nullptr;
+    Vehicle car{};
+    if (m) spawnVehicle(m->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), ENTITY::GET_ENTITY_HEADING(me()), &car);
+    if (car.valid()) PED::SET_PED_INTO_VEHICLE(me(), car, -1), WAIT(1500);
+    snprintf(d, sizeof(d), "%s, in it %d", m ? m->name : "no vehicle in the list", car.valid() && sameEntity(myVehicle(), car));
+    check("vehicles: a car is made and the player is in it", car.valid() && sameEntity(myVehicle(), car), d);
+    if (!car.valid() || !sameEntity(myVehicle(), car)) return;
+    // auto drive
+    const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    S.autoDrive = autoDrive(true);
+    WAIT(8000);
+    const float moved = gt::dist(a0, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    S.autoDrive = false;
+    autoDrive(false);
+    snprintf(d, sizeof(d), "moved %.1f m in 8 s", moved);
+    check("vehicles: auto drive drives the car", moved > 10.f, d);
+    // fly
+    const Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    ENTITY::SET_ENTITY_COORDS(car, vec(c.x, c.y, c.z + 30.f), FALSE, FALSE, FALSE, FALSE, -1.f);
+    S.fly = true;
+    WAIT(500);
+    const float z0 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
+    WAIT(3000);
+    const float z1 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
+    S.fly = false;
+    WAIT(3000);
+    const float z2 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
+    snprintf(d, sizeof(d), "flying: %.1f -> %.1f m in 3 s; fly off: %.1f m 3 s later", z0, z1, z2);
+    check("vehicles: a flying car stays up, and falls once fly is off", std::fabs(z1 - z0) < 2.f && z1 - z2 > 5.f, d);
+    // as it was
+    leaveVehicleForTest();
+    Vehicle gone = car;
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&gone));
+    teleport(me(), start);
+    WAIT(500);
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4438,6 +4518,7 @@ void selftestR5() {
     if (all || selftestOnly("weapons")) selftestWeapons();
     if (all || selftestOnly("objects")) selftestObjects();
     if (all || selftestOnly("guards")) selftestGuards();
+    if (all || selftestOnly("vehicles")) selftestVehicles();
 }
 
 
@@ -4728,7 +4809,7 @@ void selftest() {
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
         selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects") ||
-        selftestOnly("guards")) {
+        selftestOnly("guards") || selftestOnly("vehicles")) {
         selftestR5();
         selftestDone("(part)");
         return;

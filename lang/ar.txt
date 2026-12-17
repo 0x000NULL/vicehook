@@ -690,3 +690,7 @@ Staying here	يبقون هنا
 The game refused the bodyguard	رفضت اللعبة الحارس
 The squad is full (%d)	الفرقة ممتلئة (%d)
 Saved %s with %d parts	تم حفظ %s مع %d قطعة
+Auto drive	قيادة تلقائية
+Drive me to the waypoint	خذني إلى نقطة الطريق
+Driving to the waypoint	القيادة إلى نقطة الطريق
+Fly (W goes where the camera points)	طيران (W يتجه حيث تشير الكاميرا)

@@ -690,3 +690,7 @@ Staying here	ここで待機中
 The game refused the bodyguard	ゲームがボディーガードを拒否しました
 The squad is full (%d)	部隊は満員です（%d）
 Saved %s with %d parts	%sを%d個のパーツと一緒に保存しました
+Auto drive	自動運転
+Drive me to the waypoint	ウェイポイントまで運転
+Driving to the waypoint	ウェイポイントへ運転中
+Fly (W goes where the camera points)	飛行（Wでカメラの向きへ進む）

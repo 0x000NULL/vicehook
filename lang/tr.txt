@@ -690,3 +690,7 @@ Staying here	Burada kalıyorlar
 The game refused the bodyguard	Oyun korumayı reddetti
 The squad is full (%d)	Ekip dolu (%d)
 Saved %s with %d parts	%s, %d parçayla kaydedildi
+Auto drive	Otomatik sürüş
+Drive me to the waypoint	Beni işarete götür
+Driving to the waypoint	İşarete gidiliyor
+Fly (W goes where the camera points)	Uç (W, kameranın baktığı yöne gider)

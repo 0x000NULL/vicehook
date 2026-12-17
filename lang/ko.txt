@@ -690,3 +690,7 @@ Staying here	여기서 대기 중
 The game refused the bodyguard	게임이 경호원을 거부했습니다
 The squad is full (%d)	분대가 가득 찼습니다(%d)
 Saved %s with %d parts	%s 저장됨(부품 %d개)
+Auto drive	자동 운전
+Drive me to the waypoint	웨이포인트까지 운전
+Driving to the waypoint	웨이포인트로 운전 중
+Fly (W goes where the camera points)	비행(W: 카메라 방향으로 이동)
