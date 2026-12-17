@@ -24,6 +24,8 @@
 - **ViceMenu: player.** Switch to the other character, health regeneration (Off to x10), fill and unlimited focus,
   refill stamina, wallet and stash, and heat. Armour, training levels, relationship and criminal profile can't be read
   on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.
+- **ViceMenu: animations.** Player > Animations has the game's 1,399 scenarios in 21 categories, named after the
+  anim scenes they play, from the game's scenario files.
 - **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
   back, and checks that could not fail are now INFO lines.
 
