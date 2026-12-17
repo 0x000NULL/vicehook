@@ -59,10 +59,15 @@ SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk)
 std::atomic<WORD> g_press;
 std::atomic<ULONGLONG> g_pressUntil;
 WORD pressedNow() { return GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed) ? g_press.load(std::memory_order_relaxed) : 0; }
+// How often the layer read the pad while a press was down (XInput slot 0, SDL buttons): said once it is over, so a
+// test script can tell a press the game never read from one it read and ignored.
+std::atomic<int> g_pressXinputReads, g_pressSdlReads;
+std::atomic<bool> g_pressToSay;
 
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
     if (const WORD p = slot == 0 && state ? pressedNow() : 0) {
+        g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
         if (r != ERROR_SUCCESS) memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
         state->Gamepad.wButtons |= p;
         state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
@@ -160,9 +165,11 @@ bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b
 
 bool __cdecl hkSdlButton(void* pad, int b) {
     bool down = g_sdlButton(pad, b);
-    if (const WORD p = pressedNow())
+    if (const WORD p = pressedNow()) {
+        g_pressSdlReads.fetch_add(1, std::memory_order_relaxed);
         for (const auto& k : kSdlButtons)
             if (k.sdl == b && (p & k.bit)) down = true;
+    }
     if (b >= 0 && b < 32) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -419,7 +426,16 @@ void keyPress(int vk, DWORD ms) {
 bool keyPressedNow(int vk) { return vk > 0 && vk < 256 && GetTickCount64() < g_keyUntil[vk].load(std::memory_order_relaxed); }
 WORD padPressedNow() { return pressedNow(); }
 
+void padPressSay() {
+    if (!g_pressToSay.load() || GetTickCount64() < g_pressUntil.load() || !g_pressToSay.exchange(false)) return;
+    vhLog("pad press over: the layer read XInput slot 0 %d times and SDL buttons %d times while it was down",
+          g_pressXinputReads.load(), g_pressSdlReads.load());
+}
+
 void padPress(WORD buttons, DWORD ms) {
+    padPressSay();  // the one before, if it wasn't said yet
+    g_pressXinputReads = 0, g_pressSdlReads = 0;
+    g_pressToSay = true;
     g_pressUntil.store(0, std::memory_order_relaxed);
     g_press.store(buttons, std::memory_order_relaxed);
     g_pressUntil.store(GetTickCount64() + ms, std::memory_order_relaxed);

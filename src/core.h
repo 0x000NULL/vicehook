@@ -117,6 +117,7 @@ void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in fo
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
 void padPress(WORD buttons, DWORD ms);
 WORD padPressedNow();               // the buttons padPress holds down now
+void padPressSay();                 // once a press is over: logs how often the layer read the pad meanwhile
 // A key held down for MS for plugins (ViceMenu) as if typed in the game, focus or not: for test scripts (the
 // console's and the pipe's "key"). The game itself doesn't get it.
 void keyPress(int vk, DWORD ms);

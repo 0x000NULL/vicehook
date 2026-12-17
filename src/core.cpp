@@ -467,6 +467,7 @@ void pollKeyboard() {
     // isn't typed into that program. Keyboard keys only with the game in front.
     const bool padOk = focus || overlayGameInView();
     WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
+    padPressSay();
     uint8_t triggers = padOk ? padTriggersRaw() : 0;
     for (int vk = 1; vk < 255; vk++) {
         bool down;

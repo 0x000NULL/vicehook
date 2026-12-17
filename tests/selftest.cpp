@@ -598,6 +598,12 @@ void buildTests() {
                    buttons == (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN) && other == ERROR_DEVICE_NOT_CONNECTED &&
                    after == ERROR_DEVICE_NOT_CONNECTED,
                "pad press: slot 0 reads A and down for 300 ms with no pad there, then nothing; other slots never");
+        padPressSay();
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool readOnce = false;
+        for (auto& l : said) readOnce |= l.second.find("pad press over: the layer read XInput slot 0 1 times and SDL buttons 0 times") != std::string::npos;
+        expect(readOnce, "pad press: once over, the log says how often the layer read the pad meanwhile (once here)");
         keyPress(VK_F4, 200);
         const bool held = keyPressedNow(VK_F4) && !keyPressedNow(VK_F5) && padPressedNow() == 0;
         Sleep(300);
