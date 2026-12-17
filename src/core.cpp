@@ -1620,10 +1620,11 @@ VH_API int getHookFeature(const char* name) {
     if (g_off || g_stoodDown) return 0;
     auto found = [](std::initializer_list<EnginePattern> ps) { return patternNeed(ps).empty(); };
     // The exports that need more than the export: an engine function found by pattern, or the story programs' layout.
-    static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed"};
+    static const char* const kSpawn[] = {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon"};
     static const char* const kStory[] = {"addStoryCash", "flowRun", "getFlowState", "setFlowRunning", "getFlowActiveNodes"};
-    for (const char* s : kSpawn)
-        if (!strcmp(name, s)) return found({P_PIN, P_UNPIN});
+    for (const char* s : kSpawn)  // and the task layout of a known build
+        if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

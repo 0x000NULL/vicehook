@@ -537,10 +537,16 @@ void buildTests() {
     };
     set(P_PIN, true), set(P_UNPIN, true);
     bool spawn = getHookFeature("spawnVehicle") == 1;
+    set(P_NEWOBJ, true), set(P_YOUNG_SPACE, true);
+    const bool phone = getHookFeature("phoneAppAdd") == 1;
     g_build = 1;
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
+    expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&
+               getHookFeature("phoneAppAdd") == 0 && !phoneAppAdd(0x1234, 0),
+           "an unknown build: spawning, giving a weapon and phone tiles are off with every pattern found (their layouts "
+           "were read from 1.0.2.1)");
     for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), false);
     g_self = self;
     g_build = 0;
