@@ -5202,12 +5202,19 @@ void selftestHelpers() {
              worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
     check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
           playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
-    // pickups: the list reads, and each entry is one DOES_PICKUP_EXIST knows
+    // pickups: the ped made above, armed and killed, drops its weapon; the list reads, has more than before, and each
+    // entry is one DOES_PICKUP_EXIST knows
+    const int pickups0 = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
+    if (wp.valid()) {
+        giveItem(wp, 0x63701876, 1);
+        ENTITY::SET_ENTITY_HEALTH(wp, 0, Ped{}, FALSE, FALSE);
+        WAIT(3000);
+    }
     const int pickups = worldGetAll(VH_WORLD_PICKUPS, all, static_cast<int>(std::size(all)));
     int badPickups = 0;
     for (int i = 0; i < pickups && i < static_cast<int>(std::size(all)); i++) badPickups += !OBJECT::DOES_PICKUP_EXIST(all[i]);
-    snprintf(d, sizeof(d), "%d pickups, %d not known to DOES_PICKUP_EXIST", pickups, badPickups);
-    check("B5: worldGetAll lists the pickups, each one the game knows", pickups >= 0 && !badPickups, d);
+    snprintf(d, sizeof(d), "%d pickups before the armed ped died, %d after, %d not known to DOES_PICKUP_EXIST", pickups0, pickups, badPickups);
+    check("B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows", pickups > pickups0 && pickups0 >= 0 && !badPickups, d);
     if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
     if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
