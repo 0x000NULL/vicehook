@@ -45,6 +45,7 @@
 #include "modlist.h"
 #include "perflist.h"
 #include "places.h"
+#include "loadouts.h"
 #include "profiles.h"
 #include "settings.h"
 #include "preview.h"
@@ -249,6 +250,7 @@ const char* kWeathers[] = {"sunny", "am_clear", "highpressure", "am_mixed", "fog
 const char* kWeatherNames[] = {"Sunny", "Clear", "High pressure", "Mixed", "Fog", "Heavy fog", "Heavy rain",
                                "Thunderstorm", "Lightning", "Tropical storm", "Hurricane"};
 
+std::vector<vm::Loadout> g_loadouts;  // Weapons > Loadouts: [loadouts] in ViceMenu.ini, in the order saved
 std::vector<vm::Place> g_places;  // saved positions: [teleports] in ViceMenu.ini, in the order saved
 
 // Props spawned through ViceMenu (Spawn or a loaded set), for the prop editor; g_sel is the one being edited.
@@ -1474,7 +1476,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1494,6 +1496,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 
 #include "pages/model.cpp"
 #include "pages/animations.cpp"
+#include "pages/loadouts.cpp"
 
 #include "pages/places.cpp"
 
@@ -1532,6 +1535,7 @@ void buildDynamic() {
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
     buildGarage();
     buildSavedLooks();
+    buildLoadouts();
     buildNearest();
 }
 
@@ -1689,6 +1693,7 @@ std::string settingsText() {
     if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     vm::writePlaces(ini, g_places);
+    vm::writeLoadouts(ini, g_loadouts);
     g_bind.write(ini);
     ini.set("spawn", "favourites", joinKeys(g_favs));
     if (!g_favItems.empty()) ini.set("favourites", "items", vm::joinNames(g_favItems));
@@ -1751,6 +1756,7 @@ void applySettings(const std::string& text) {
         }
     }
     g_places = vm::readPlaces(ini, &bad);  // [teleports], or a 0.7 ini's [positions] p1..p3
+    g_loadouts = vm::readLoadouts(ini, &bad);
     g_bind.read(ini, &bad);
     for (auto& h : g_bind.hot) h.id = vm::upgradeHotkeyId(h.id);  // 0.7's "Go to position 1" is now Position 1's
     g_favs = vm::keyList(ini.get("spawn", "favourites"), kMaxFavs);
@@ -4002,6 +4008,41 @@ void selftestAnimations() {
     }
 }
 
+// M16: a loadout is saved, then given back to a ped with no weapons (Change model's new ped), and a preset gives its
+// weapons. The game's own HAS_PED_GOT_WEAPON says what each ped holds. The list and the own character as before.
+void selftestWeapons() {
+    char d[300];
+    leaveVehicleForTest();
+    giveWeapon(me(), 0x63701876);  // the Duke 1922: at least one weapon to save
+    WAIT(500);
+    const auto loadoutsWere = g_loadouts;
+    const std::vector<uint32_t> held = heldWeapons();
+    const bool saved = saveLoadout() && g_loadouts.back().weapons == held;
+    const std::string name = saved ? g_loadouts.back().name : "";
+    snprintf(d, sizeof(d), "%zu weapons held, saved as %s; in ViceMenu.ini %d", held.size(), name.c_str(),
+             saved && settingsText().find(" " + name + "\n") != std::string::npos);
+    check("weapons: the weapons held are saved as a loadout", saved && settingsText().find(" " + name) != std::string::npos, d);
+    // a new ped of another model holds nothing: the loadout gives every weapon back
+    const Ped own = me();
+    const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const bool changed = pm && changeModel(*pm);
+    WAIT(1000);
+    const size_t bare = heldWeapons().size();
+    const int got = changed && saved ? giveLoadout(g_loadouts.back().weapons) : 0;
+    snprintf(d, sizeof(d), "the new ped held %zu; after the loadout %d of %zu", bare, got, held.size());
+    check("weapons: a saved loadout gives its weapons back", changed && saved && bare < held.size() && got == static_cast<int>(held.size()), d);
+    // a preset: each of its weapons held afterwards
+    const std::vector<uint32_t> heavy = presetWeapons(kLoadoutPresets[3]);
+    const int heavyGot = giveLoadout(heavy);
+    snprintf(d, sizeof(d), "%s: %d of %zu held", kLoadoutPresets[3].name, heavyGot, heavy.size());
+    check("weapons: a preset gives its weapons", !heavy.empty() && heavyGot == static_cast<int>(heavy.size()), d);
+    if (changed) backToOwn();
+    g_loadouts = loadoutsWere;
+    g_dirtyPages = true;
+    snprintf(d, sizeof(d), "own character %d, %zu loadouts as before", sameEntity(me(), own), g_loadouts.size());
+    check("weapons: put back as it was", sameEntity(me(), own) && heldWeapons().size() >= held.size(), d);
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4266,6 +4307,7 @@ void selftestR5() {
     if (all || selftestOnly("weather")) selftestWeather();
     if (all || selftestOnly("player")) selftestPlayer();
     if (all || selftestOnly("anims")) selftestAnimations();
+    if (all || selftestOnly("weapons")) selftestWeapons();
 }
 
 
@@ -4536,7 +4578,7 @@ void selftest() {
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
-        selftestOnly("anims")) {
+        selftestOnly("anims") || selftestOnly("weapons")) {
         selftestR5();
         selftestDone("(part)");
         return;

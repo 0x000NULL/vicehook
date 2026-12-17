@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	تعمل حركات
 Use an item	استخدام غرض
 With a prop	مع أداة
 With a vehicle	مع مركبة
+Assault	هجوم
+Forget a loadout	نسيان مجموعة أسلحة
+Heavy	ثقيل
+Loadouts	مجموعات الأسلحة
+Loadouts are full (%d): forget one first	المجموعات ممتلئة (%d): احذف واحدة أولاً
+No saved loadouts	لا توجد مجموعات محفوظة
+Preset	جاهز
+Save my weapons as a loadout	حفظ أسلحتي كمجموعة
+Saved %s (%d weapons)	تم حفظ %s (%d أسلحة)
+Sniper	قناص
+Street	الشارع
+You have no weapons to save	ليس لديك أسلحة لحفظها

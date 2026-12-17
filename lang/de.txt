@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	Die Tier-Animatione
 Use an item	Gegenstand benutzen
 With a prop	Mit Requisite
 With a vehicle	Mit Fahrzeug
+Assault	Sturm
+Forget a loadout	Ausrüstung vergessen
+Heavy	Schwer
+Loadouts	Ausrüstungen
+Loadouts are full (%d): forget one first	Ausrüstungen voll (%d): erst eine vergessen
+No saved loadouts	Keine gespeicherten Ausrüstungen
+Preset	Vorgabe
+Save my weapons as a loadout	Meine Waffen als Ausrüstung speichern
+Saved %s (%d weapons)	%s gespeichert (%d Waffen)
+Sniper	Scharfschütze
+Street	Straße
+You have no weapons to save	Du hast keine Waffen zum Speichern

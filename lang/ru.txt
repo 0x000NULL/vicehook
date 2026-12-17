@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	Анимации ж
 Use an item	Использовать предмет
 With a prop	С предметом
 With a vehicle	С транспортом
+Assault	Штурм
+Forget a loadout	Забыть набор
+Heavy	Тяжёлый
+Loadouts	Наборы оружия
+Loadouts are full (%d): forget one first	Наборы заполнены (%d): сначала забудьте один
+No saved loadouts	Нет сохранённых наборов
+Preset	Готовый
+Save my weapons as a loadout	Сохранить моё оружие как набор
+Saved %s (%d weapons)	%s сохранён (%d оружия)
+Sniper	Снайпер
+Street	Улица
+You have no weapons to save	У вас нет оружия для сохранения

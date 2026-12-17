@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	As de animais funci
 Use an item	Usar um item
 With a prop	Com um objeto
 With a vehicle	Com um veículo
+Assault	Assalto
+Forget a loadout	Esquecer um equipamento
+Heavy	Pesado
+Loadouts	Equipamentos
+Loadouts are full (%d): forget one first	Equipamentos cheios (%d): esqueça um primeiro
+No saved loadouts	Nenhum equipamento salvo
+Preset	Predefinido
+Save my weapons as a loadout	Salvar minhas armas como equipamento
+Saved %s (%d weapons)	%s salvo (%d armas)
+Sniper	Atirador
+Street	Rua
+You have no weapons to save	Você não tem armas para salvar

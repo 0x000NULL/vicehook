@@ -4,6 +4,7 @@
 
 #include "../menu/settings.h"
 #include "../menu/places.h"
+#include "../menu/loadouts.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
@@ -517,6 +518,21 @@ int main() {
         int presets = 0;
         for (const TimecycleGroup& g : kTimecycles) presets += g.count;
         check(std::size(kWeatherTypes) == 167 && presets >= 4500, "weather: 167 weather types (HAIL goes to a type the game lacks), 4,500 or more time-cycle presets");
+        // M16: loadouts in ViceMenu.ini read back as written; a bad row is counted, not read; 20 at most
+        {
+            std::vector<vm::Loadout> ls = {{"Street run", {0x63701876u, 0x29EB8AE0u}}, {"Loadout 2", {}}};
+            vm::Ini ini;
+            vm::writeLoadouts(ini, ls);
+            ini.set("loadouts", "3", "zz,12 Broken");
+            int bad = 0;
+            const auto back = vm::readLoadouts(ini, &bad);
+            check(back.size() == 2 && back[0].name == "Street run" && back[0].weapons == ls[0].weapons && back[1].weapons.empty() &&
+                      bad == 1 && vm::nextLoadoutName(ls) == "Loadout 1",
+                  "loadouts: written and read back, a bad row counted");
+            vm::Ini many;
+            for (int i = 1; i <= 25; i++) many.set("loadouts", std::to_string(i), "63701876 L" + std::to_string(i));
+            check(vm::readLoadouts(many, &bad).size() == vm::kMaxLoadouts, "loadouts: 20 at most");
+        }
         // M14: the game's scenarios (tools/scenariolist.py), each with a name and a hash of its own
         int scen = 0;
         bool scenNamed = true;

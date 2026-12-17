@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	動物動作在你�
 Use an item	使用物品
 With a prop	帶道具
 With a vehicle	帶載具
+Assault	突擊
+Forget a loadout	刪除一套裝備
+Heavy	重型
+Loadouts	裝備套裝
+Loadouts are full (%d): forget one first	裝備套裝已滿（%d）：請先刪除一套
+No saved loadouts	沒有儲存的裝備套裝
+Preset	預設
+Save my weapons as a loadout	把我的武器存為一套裝備
+Saved %s (%d weapons)	已儲存 %s（%d 件武器）
+Sniper	狙擊
+Street	街頭
+You have no weapons to save	你沒有可儲存的武器

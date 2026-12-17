@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	Celles des animaux 
 Use an item	Utiliser un objet
 With a prop	Avec un accessoire
 With a vehicle	Avec un véhicule
+Assault	Assaut
+Forget a loadout	Oublier un équipement
+Heavy	Lourd
+Loadouts	Équipements
+Loadouts are full (%d): forget one first	Équipements pleins (%d) : oubliez-en un d'abord
+No saved loadouts	Aucun équipement enregistré
+Preset	Préréglage
+Save my weapons as a loadout	Enregistrer mes armes comme équipement
+Saved %s (%d weapons)	%s enregistré (%d armes)
+Sniper	Sniper
+Street	Rue
+You have no weapons to save	Vous n'avez aucune arme à enregistrer

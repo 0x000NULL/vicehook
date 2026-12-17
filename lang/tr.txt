@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	Hayvan olanlar, o h
 Use an item	Eşya kullan
 With a prop	Bir eşyayla
 With a vehicle	Bir araçla
+Assault	Saldırı
+Forget a loadout	Bir donanımı unut
+Heavy	Ağır
+Loadouts	Donanımlar
+Loadouts are full (%d): forget one first	Donanımlar dolu (%d): önce birini unut
+No saved loadouts	Kayıtlı donanım yok
+Preset	Hazır
+Save my weapons as a loadout	Silahlarımı donanım olarak kaydet
+Saved %s (%d weapons)	%s kaydedildi (%d silah)
+Sniper	Keskin nişancı
+Street	Sokak
+You have no weapons to save	Kaydedecek silahın yok

@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	Zwierzęce działaj
 Use an item	Użycie przedmiotu
 With a prop	Z rekwizytem
 With a vehicle	Z pojazdem
+Assault	Szturm
+Forget a loadout	Zapomnij zestaw
+Heavy	Ciężki
+Loadouts	Zestawy
+Loadouts are full (%d): forget one first	Zestawy pełne (%d): najpierw zapomnij jeden
+No saved loadouts	Brak zapisanych zestawów
+Preset	Gotowy
+Save my weapons as a loadout	Zapisz moją broń jako zestaw
+Saved %s (%d weapons)	Zapisano %s (%d broni)
+Sniper	Snajper
+Street	Ulica
+You have no weapons to save	Nie masz broni do zapisania

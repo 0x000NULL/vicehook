@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	動物のものは�
 Use an item	アイテムを使う
 With a prop	小道具あり
 With a vehicle	乗り物あり
+Assault	アサルト
+Forget a loadout	装備セットを消す
+Heavy	重火器
+Loadouts	装備セット
+Loadouts are full (%d): forget one first	装備セットがいっぱいです（%d）：先に1つ消してください
+No saved loadouts	保存した装備セットはありません
+Preset	プリセット
+Save my weapons as a loadout	今の武器を装備セットとして保存
+Saved %s (%d weapons)	%sを保存しました（武器%d個）
+Sniper	スナイパー
+Street	ストリート
+You have no weapons to save	保存する武器がありません

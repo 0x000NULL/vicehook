@@ -209,6 +209,11 @@ at a time, a whole category, or every weapon at once. Since 0.6.1 that replaces 
 aren't in any game file. Give every weapon gives the 96 on the weapon wheel (pistols to melee). The tools, sports
 items and Other are given one at a time or by category.
 
+Loadouts (since 0.14.0): "Save my weapons as a loadout" keeps the weapons you have as Loadout 1, Loadout 2 and so on,
+up to 20, under `[loadouts]` in ViceMenu.ini. Picking one gives you each of its weapons you don't have. There are
+four presets too: Street (a pistol, an SMG and a melee weapon), Assault, Sniper and Heavy. A loadout doesn't take
+weapons away: the game takes a weapon by its inventory id, not by its key, and that isn't worked out yet.
+
 ### Vehicle
 
 Repair and clean, indestructible, auto repair, engine power (up to x50), speed boost, stop, jump, flip upright, fix

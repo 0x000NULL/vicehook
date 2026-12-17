@@ -661,3 +661,15 @@ The animal ones play when you are that animal (Change model)	동물용은 그 �
 Use an item	아이템 사용
 With a prop	소품과 함께
 With a vehicle	차량과 함께
+Assault	돌격
+Forget a loadout	장비 세트 삭제
+Heavy	중화기
+Loadouts	장비 세트
+Loadouts are full (%d): forget one first	장비 세트가 가득 찼습니다(%d): 먼저 하나를 삭제하세요
+No saved loadouts	저장된 장비 세트 없음
+Preset	프리셋
+Save my weapons as a loadout	내 무기를 장비 세트로 저장
+Saved %s (%d weapons)	%s 저장됨(무기 %d개)
+Sniper	저격
+Street	거리
+You have no weapons to save	저장할 무기가 없습니다
