@@ -5943,15 +5943,144 @@ inline const SpawnModel kM92[] = {
 };
 inline const SpawnGroup kG93[] = {{"Bank", kM63, 45}, {"Bar", kM64, 125}, {"Casino", kM65, 11}, {"Chiller", kM66, 32}, {"Fastfood", kM67, 326}, {"Garage", kM68, 193}, {"Hotel", kM69, 11}, {"Loan", kM70, 16}, {"Luggage", kM71, 26}, {"Menus", kM72, 118}, {"Metro", kM73, 5}, {"Office", kM74, 199}, {"Outdoor market", kM75, 7}, {"Shelving modular", kM76, 54}, {"Shop artisan", kM77, 28}, {"Shop barber", kM78, 61}, {"Shop clothing", kM79, 1219}, {"Shop electrical", kM80, 39}, {"Shop fishing", kM81, 32}, {"Shop fixings", kM82, 302}, {"Shop food", kM83, 68}, {"Shop grocery", kM84, 597}, {"Shop gun", kM85, 185}, {"Shop jewellery", kM86, 127}, {"Shop laundry", kM87, 34}, {"Shop liqour", kM88, 430}, {"Shop pawn", kM89, 26}, {"Shop tattoo", kM90, 46}, {"Shop thrift", kM91, 3}, {"Showroom", kM92, 11}};
 inline const SpawnModel kM94[] = {
+    {"cvar_am_alligator_carcass_flat_01a", 0x344363D0BBC46DC1ull},
+    {"cvar_am_alligator_carcass_hanging_01a", 0x53C53C5BFBAB3E50ull},
+    {"cvar_am_animal_meat_deer_01a", 0xAE62EF195DB3C4ECull},
+    {"cvar_am_arms_hanging_01a", 0x7CD6BD548B8210B0ull},
+    {"cvar_am_barrel_lube_01a", 0x0D64A4FA32FF8302ull},
+    {"cvar_am_bloody_hard_hat_01a", 0x569A596EF06AB187ull},
+    {"cvar_am_bloody_safety_vest_01a", 0x50A1C358EF1399A1ull},
+    {"cvar_am_bottle_lube_01a", 0x993CDAE688243253ull},
+    {"cvar_am_box_toy_adult_01a", 0x34A6154058BE4D0Aull},
+    {"cvar_am_calder_int_splatter_01", 0xED6A11CD809331ACull},
+    {"cvar_am_chastity_cage_gold_01a", 0xEA81A5FF86DD9AA0ull},
+    {"cvar_am_deer_carcass_flat_01a", 0x34019CD3304D3117ull},
+    {"cvar_am_deer_carcass_hanging_01a", 0x39C6719F3BEB81A3ull},
+    {"cvar_am_donnies_foot_01a", 0xCA0697F066076030ull},
+    {"cvar_am_door_clb_evi_01a", 0x0B081B23355686FBull},
+    {"cvar_am_excon_whale_beached_01a", 0x0DD94BFADC3DAF5Dull},
+    {"cvar_am_hand_r_01a", 0x6471CACE4C8C1BC6ull},
+    {"cvar_am_hand_wrist_01a", 0xDE255E0DE7E2F363ull},
+    {"cvar_am_human_thumb_01a", 0x45BBFAB5C74AA9CCull},
+    {"cvar_am_influencerarm_l_01a", 0x0348DA645043083Cull},
+    {"cvar_am_kidney_01a", 0xB15821FC766DBCD0ull},
+    {"cvar_am_pig_carcass_01a", 0x6D749881D76BE936ull},
+    {"cvar_am_pig_carcass_02a", 0x7554BC49179EA9EDull},
+    {"cvar_am_pig_carcass_flat_01a", 0x48F36F7F672D4D2Eull},
+    {"cvar_am_pig_carcass_hanging_01a", 0x8C7BDED4997B820Full},
+    {"cvar_am_protection_adult_01a", 0x14779F07BB6B0EF7ull},
+    {"cvar_am_python_head_01a", 0xC351CA2B1E7F2453ull},
+    {"cvar_am_read_comic_08a", 0x3771B40C92779C39ull},
+    {"cvar_am_read_magazine_peche_01a", 0xA3469C428A971D31ull},
+    {"cvar_am_toy_adult_01a", 0xC5F5FDE5FCA5CEACull},
+    {"cvar_am_toy_adult_02a", 0x77FE4E73AD82AD1Cull},
+    {"cvar_am_toy_adult_03a", 0x0D3A1E700EF0BA69ull},
+    {"cvar_am_toy_adult_04a", 0x970B63649F837845ull},
+    {"cvar_am_toy_adult_05a", 0x6BF6ADBFDE146359ull},
+    {"cvar_am_toy_adult_egg_01a", 0x0A3D9526C44EEBEDull},
+    {"cvar_am_toy_adult_puzzle_01a", 0x86155A00F8BBB724ull},
+    {"cvar_am_toy_adult_puzzle_01b", 0x2C8428A26B65C847ull},
+    {"cvar_am_toy_adult_puzzle_01c", 0xD66DDBBD495E76C9ull},
+    {"cvar_am_toy_adult_puzzle_01d", 0xC42DF46B775BEEFFull},
+    {"cvar_am_toy_adult_puzzle_01e", 0x328FBD98AA982454ull},
+    {"cvar_am_toy_adult_puzzle_01f", 0x60F4898DC68D5077ull},
+    {"cvar_am_toy_adult_puzzle_01g", 0xD53C811BF44418E5ull},
+    {"cvar_am_toy_adult_puzzle_01h", 0xF733AC39CD5EF6C4ull},
+    {"cvar_am_toy_adult_puzzle_01i", 0x7926410151B1D99Dull},
+    {"cvar_am_toy_adult_puzzle_01j", 0x2E29DBFFFA8D585Eull},
+    {"cvar_am_toy_adult_puzzle_01k", 0xA63F5127A13702C5ull},
+    {"cvar_am_toy_adult_puzzle_01l", 0xA0FBB41B5BDD232Bull},
+    {"cvar_am_toy_adult_puzzle_01m", 0x156468F643828850ull},
+    {"cvar_am_toy_adult_puzzle_01n", 0x1F8347DCDB723198ull},
+    {"cvar_am_toy_adult_puzzle_01o", 0xFB64AC15D6F617FAull},
+    {"cvar_am_toy_adult_puzzle_01p", 0x44D26101F1778E98ull},
+    {"cvar_am_toy_adult_puzzle_01q", 0xB7BC20AB143CEE3Bull},
+    {"cvar_am_toy_adult_puzzle_01r", 0x67C2EB1324C30658ull},
+    {"cvar_am_toy_dog_01a", 0xED5FAC6FF01BDA83ull},
+    {"cvar_am_toy_dog_02a", 0xAD4085B627CE4348ull},
+    {"cvar_am_trophy_joh_01a", 0xE4BDC81D41672F85ull},
+    {"cvar_am_victim_junkyard_01a", 0x018DC6E0A7A69D7Eull},
+    {"cvar_am_victim_submerged_01a", 0x1E22DD039E560747ull},
+    {"cvar_am_victim_trailer_01a", 0x1D9F69607463D4EBull},
+    {"cvar_billboard_dn_19_hro_02", 0x35CABA12945DE40Dull},
+    {"cvar_billboard_nb_lel_05_bbd_05a", 0x9CC44634C7E3A841ull},
+    {"cvar_billboard_nm_38_bbd_02a", 0xB7A46DD83138F4CDull},
+    {"cvar_ec_cheaterhouse_after", 0xEA13DBBD1440032Full},
+    {"cvar_ec_cheaterhouse_busted", 0x7271616E3B3C4DE5ull},
+    {"cvar_ec_killerkaren_blood", 0x4E6A480E166EA687ull},
+    {"cvar_ec_wrhdrugcorpses_blood01", 0x0EC74F025477FD7Eull},
+    {"cvar_ec_wrhdrugcorpses_blood02", 0x918E17A2FD900950ull},
+    {"cvar_ec_wrhdrugcorpses_blood03", 0xED9252568471220Cull},
+    {"cvar_int_abd_1_office_decals", 0x12E243F64A2A4CC4ull},
+    {"cvar_int_artwork_trippy_painting_01", 0x234DDFA9252096CFull},
+    {"cvar_int_con_1_gfa_sn_36_blood_1", 0xA8681E7FBE0087ADull},
+    {"cvar_int_con_1_gfa_sn_36_blood_2", 0xB88B7D85084E8780ull},
+    {"cvar_int_con_3_gfa_kitchen_mess_1", 0x98DC2EBE63296A14ull},
+    {"cvar_int_con_3_gfa_living_mess_1", 0xF435EE04D24EE54Dull},
+    {"cvar_int_dn28_off_splat_01a", 0x38441042070B4036ull},
+    {"cvar_int_dn28_off_splat_02a", 0x8ABB4186ED036A49ull},
+    {"cvar_int_fh_shl06_set_1_decal", 0x1BCBF3A2A0036B34ull},
+    {"cvar_int_fh_shl06_set_2_decal", 0xF94F3183510E2E20ull},
+    {"cvar_int_fh_shl06_str_2_decal", 0x863E6111137795EEull},
+    {"cvar_int_generic_poster_erotic_01", 0xB3BE0BC869426210ull},
+    {"cvar_int_generic_poster_erotic_02", 0x003F17AE61B1BC2Dull},
+    {"cvar_int_grg2b_toys_1", 0xAD6A9E2981ED7451ull},
+    {"cvar_int_grg_13_gfa_blood_1", 0x1EE228CE634B2504ull},
+    {"cvar_int_grg_3b_blood_1", 0xBA08B879356828CBull},
+    {"cvar_int_grg_3b_blood_2", 0x9A46053821095991ull},
+    {"cvar_int_grg_5_gfa_bloood_1", 0x8346FBBE59808866ull},
+    {"cvar_int_hsb1b_br_blood001", 0x46DC922515A6B9CAull},
+    {"cvar_int_hsb1b_corridor_blood001", 0xE9DBC149D0AEC821ull},
+    {"cvar_int_hsb1b_deck_blood", 0x32B9CCBE52CE3957ull},
+    {"cvar_int_hsb1b_ensuite_shower_blood001", 0x3637AD87A8B87260ull},
+    {"cvar_int_hsb1b_wall_blood_01a", 0x114AD97E745A8631ull},
+    {"cvar_int_hse_1_blood_01", 0x319E188F31C32AA9ull},
+    {"cvar_int_hse_6_gfa_bth_1_blood_1", 0x922003ADCED9E922ull},
+    {"cvar_int_hse_6_gfa_hall_1_blood_1", 0xA0B7A9FA67BD85FFull},
+    {"cvar_int_hse_6_gfa_kliv_1_blood_1", 0xC68D8429B7BF086Aull},
+    {"cvar_int_hse_7_blood_1", 0x832A624A754BC674ull},
+    {"cvar_int_id23_arm1b_blood_1", 0x82195D471C5F2468ull},
+    {"cvar_int_ky37_whs_1_gfa_carcass", 0x4311F6FE2C7DC7F2ull},
+    {"cvar_int_ky44_trl_1_poster_01", 0xA811AAAACBCAF8FDull},
+    {"cvar_int_ky44_trl_1_poster_02", 0x7DC3066ACC7FBB00ull},
+    {"cvar_int_ky49_psy1b_hanging_throw", 0x14A51C0417066659ull},
+    {"cvar_int_ma_mar03_trl_1_poster_01", 0x2B0B2B6EF76BD206ull},
+    {"cvar_int_ma_mar03_trl_1_poster_02", 0x14701A8D7B8BC775ull},
+    {"cvar_int_ma_mar04_off1b_toys_1", 0x14D006FB9515F926ull},
+    {"cvar_int_ma_sps01_whs_1_gfa_shootout_1", 0x908E3EA28D5E9DFFull},
+    {"cvar_int_nb13b_hot_toys_1", 0xB5BC9635C01FFCA7ull},
+    {"cvar_int_off_1_casinobackroom_blood", 0x5A94F81EED65FBA6ull},
+    {"cvar_int_sb23_mot_1_f1_stains", 0xD837DC189825DEBEull},
+    {"cvar_int_shd_1_blood_decals_01", 0x8F162467DB8C27A3ull},
+    {"cvar_int_toilet_fish", 0xEF33DC39BFC74FC9ull},
+    {"cvar_int_trl_5_gfa_mess_1", 0x72291BD44BDE8EE6ull},
+    {"cvar_int_trl_5_gfa_shootout_mess_1", 0xE98A86DB2A499C71ull},
+    {"cvar_int_tw10_05_trl_1_poster_01", 0x3F3542DE32640C5Aull},
+    {"cvar_int_tw4_10_whs_1_stain_01", 0xABB1B9100640008Dull},
+    {"cvar_int_tw4_10_whs_1_stain_02", 0x0C2805FD7CB42592ull},
+    {"cvar_int_tw7_04_whs_1_mess", 0x01FAAB42641C4961ull},
+    {"cvar_int_utl_2_gfa_carcass", 0x470BD0C87E9F5C7Aull},
+    {"cvar_int_yht_1_art_01", 0x8DAABF7F81FBF28Dull},
+    {"cvar_int_yht_1_art_02", 0xA23FAB423E42C8A4ull},
+    {"cvar_le_screen_b_busstop_08a", 0x275CE59B81755512ull},
+    {"cvar_le_screen_b_busstop_29a", 0xC8F050E106B5E441ull},
+    {"cvar_le_screen_b_dn10_whs_1_16x9_01a", 0x9AD040FE9E2CB53Dull},
+    {"cvar_movie_poster_01a", 0x7B312BC3E5D01ACAull},
+    {"cvar_movie_poster_01b", 0x3CD4BAD521DC3BC1ull},
+    {"cvar_movie_poster_01c", 0x73FBF6F21AEB79DEull},
+    {"cvar_vi08_man1b_panels_01a", 0x97697F5D82A7B742ull},
+};
+inline const SpawnGroup kG95[] = {{"Cvar", kM94, 126}};
+inline const SpawnModel kM96[] = {
     {"des_ahat_balcony_collapse", 0x38B4A1C571153B85ull},
     {"des_ahat_balcony_collapse_end", 0x738F4D2478EA3E52ull},
 };
-inline const SpawnModel kM95[] = {
+inline const SpawnModel kM97[] = {
     {"des_ahat_pallet_drop", 0x29B6916E7D0B0E35ull},
     {"des_ahat_pallet_drop_end", 0x68184F4A1D5FCAE7ull},
     {"des_ahat_pallet_drop_place", 0x0404D5F82D33747Aull},
 };
-inline const SpawnModel kM96[] = {
+inline const SpawnModel kM98[] = {
     {"des_bha_snake_tank_01", 0x4DFDA0D28B590A53ull},
     {"des_bha_snake_tank_02", 0x46C5EFC37FA34F7Bull},
     {"des_bha_snake_tank_03", 0xB67E59C255F9EF85ull},
@@ -5960,7 +6089,7 @@ inline const SpawnModel kM96[] = {
     {"des_bha_snake_tank_06", 0x75F94791EACAE1BDull},
     {"des_bha_snake_tank_end", 0x96BDAD1DD030F37Bull},
 };
-inline const SpawnModel kM97[] = {
+inline const SpawnModel kM99[] = {
     {"des_bhf_lobby_door_01", 0x39780CE47B63DB06ull},
     {"des_bhf_lobby_door_02", 0x750798C150E1D6FBull},
     {"des_bhf_lobby_door_03", 0xDC3DE2ABD250952Full},
@@ -5986,7 +6115,7 @@ inline const SpawnModel kM97[] = {
     {"des_bhf_lobby_door_23", 0xFBC4ACF619C30534ull},
     {"des_bhf_lobby_door_24", 0xE5E661F26F801A08ull},
 };
-inline const SpawnModel kM98[] = {
+inline const SpawnModel kM100[] = {
     {"des_bhf_tower_01_collapse_01", 0x9166D957BD0B616Full},
     {"des_bhf_tower_01_collapse_02", 0x5067208C608680A7ull},
     {"des_bhf_tower_01_collapse_03", 0x6060F72E802B69D2ull},
@@ -6012,7 +6141,7 @@ inline const SpawnModel kM98[] = {
     {"des_bhf_tower_2_collapse_end", 0x29EC783E3DE5B931ull},
     {"des_bhf_tower_3_collapse_end", 0x2C1C53D6B015D825ull},
 };
-inline const SpawnModel kM99[] = {
+inline const SpawnModel kM101[] = {
     {"des_bhf_floor_decals", 0xC297F31A93520935ull},
     {"des_bhf_floor_decals_end", 0x2FE5BDA3D3223321ull},
     {"des_bhf_vault_door_01", 0x8D06F37491CEF0E8ull},
@@ -6027,7 +6156,7 @@ inline const SpawnModel kM99[] = {
     {"des_bhf_vault_door_end_03", 0xD85BB0D851FC79CBull},
     {"des_vaultdoor_001", 0x2F6D2CB2A3DAAC33ull},
 };
-inline const SpawnModel kM100[] = {
+inline const SpawnModel kM102[] = {
     {"des_bhp_safe_pull_01", 0x3BBD4164665C2A60ull},
     {"des_bhp_safe_pull_02", 0x212D0C23018D4814ull},
     {"des_bhp_safe_pull_03", 0x8EBA48BB5708C479ull},
@@ -6039,10 +6168,10 @@ inline const SpawnModel kM100[] = {
     {"des_bhp_safe_pull_decals", 0x4E2B2E17DEFD4EDFull},
     {"des_bhp_safe_pull_end", 0xF24F6E5675957E7Eull},
 };
-inline const SpawnModel kM101[] = {
+inline const SpawnModel kM103[] = {
     {"des_bil_pa_swat_van_barrier_crash_01", 0x4732339A37C57694ull},
 };
-inline const SpawnModel kM102[] = {
+inline const SpawnModel kM104[] = {
     {"des_bil_pent_balconies_large_01", 0x61829EECC3EEFD54ull},
     {"des_bil_pent_balconies_large_01_end", 0xD9CF284AE7836033ull},
     {"des_bil_pent_balconies_large_02", 0xFF8250D23BCDEA0Dull},
@@ -6084,21 +6213,21 @@ inline const SpawnModel kM102[] = {
     {"des_bil_pent_balconies_large_16", 0xF8B575CE67C4DAB9ull},
     {"des_bil_pent_balconies_large_16_end", 0xA471B826B84B5DCAull},
 };
-inline const SpawnModel kM103[] = {
+inline const SpawnModel kM105[] = {
     {"des_bil_pent_balcony_front_temp", 0xB94F07976BD17082ull},
 };
-inline const SpawnModel kM104[] = {
+inline const SpawnModel kM106[] = {
     {"des_balcony_rear_01", 0xA6ED2AFA786E1422ull},
     {"des_balcony_rear_02", 0x9090E2B80307E7AEull},
     {"des_balcony_rear_03", 0x77538EDCC9990C07ull},
 };
-inline const SpawnModel kM105[] = {
+inline const SpawnModel kM107[] = {
     {"des_balcony_side_01", 0x3AE61897D23F7A50ull},
     {"des_balcony_side_02", 0xCA6CF39F72D90E99ull},
     {"des_balcony_side_03", 0x4009B77215A8DDC8ull},
     {"des_balcony_side_end", 0x4F6669DCEF42401Eull},
 };
-inline const SpawnModel kM106[] = {
+inline const SpawnModel kM108[] = {
     {"des_bil_pent_crane_smash_01", 0x8297736D79932A05ull},
     {"des_bil_pent_crane_smash_02", 0x8285975C7063296Bull},
     {"des_bil_pent_crane_smash_03", 0x2E2CF8329D0416FFull},
@@ -6111,7 +6240,7 @@ inline const SpawnModel kM106[] = {
     {"des_bil_pent_crane_smash_10", 0x5829A2CF352E3538ull},
     {"des_bil_pent_crane_smash_11", 0x1C38C0ADD8DC9C96ull},
 };
-inline const SpawnModel kM107[] = {
+inline const SpawnModel kM109[] = {
     {"des_coa_container_exp_place", 0xD1829BB09F2395F2ull},
     {"des_coa_container_exp_place_00", 0x3402DEFB5B9702C0ull},
     {"des_coa_container_exp_place_01", 0x5438F9ED3B6FD65Cull},
@@ -6121,7 +6250,7 @@ inline const SpawnModel kM107[] = {
     {"des_coa_container_exp_place_05", 0xDACAFF803287F0FDull},
     {"des_coa_container_exp_place_endstate", 0x4A8F4546590AE6DDull},
 };
-inline const SpawnModel kM108[] = {
+inline const SpawnModel kM110[] = {
     {"des_csc_frack_site_sim1_drill_bit_01", 0x01B70D323F6AAA21ull},
     {"des_csc_frack_site_sim1_drill_housing_01", 0x1E8C866B322D7F20ull},
     {"des_csc_frack_site_sim1_pipes_01", 0xF8FA35D8188227A3ull},
@@ -6149,14 +6278,14 @@ inline const SpawnModel kM108[] = {
     {"des_csc_frack_site_sim2_tower_05", 0xE91687B220133AE4ull},
     {"des_csc_frack_site_sim2_tower_06", 0xA22282A50C514452ull},
 };
-inline const SpawnModel kM109[] = {
+inline const SpawnModel kM111[] = {
     {"des_ctb_ceiling_collapse_01", 0x6652712509096D31ull},
     {"des_ctb_ceiling_collapse_end", 0xA152DBF9C2B26ACBull},
 };
-inline const SpawnModel kM110[] = {
+inline const SpawnModel kM112[] = {
     {"des_ctb_lobby_door_exp_01", 0x2CEBC2FE3197B3C1ull},
 };
-inline const SpawnModel kM111[] = {
+inline const SpawnModel kM113[] = {
     {"des_dis_bml_whale_exp_01", 0xB7CBF6CC31BAC6B0ull},
     {"des_dis_bml_whale_exp_02", 0xACC906FDAD428E2Bull},
     {"des_dis_bml_whale_exp_03", 0xE0C89C9C0B4C23D3ull},
@@ -6167,7 +6296,7 @@ inline const SpawnModel kM111[] = {
     {"des_dis_bml_whale_exp_a", 0xBAE397F8123707C0ull},
     {"des_dis_bml_whale_exp_b", 0x4C3105F9C52A7D67ull},
 };
-inline const SpawnModel kM112[] = {
+inline const SpawnModel kM114[] = {
     {"des_kth_dp_cargo_con_place", 0x85C525C5C0B98E18ull},
     {"des_kth_dp_cargo_con_place_barge_00", 0x98FFD2D8F07977E6ull},
     {"des_kth_dp_cargo_con_place_container_00", 0x1D55E36F1A0D9F50ull},
@@ -6209,16 +6338,16 @@ inline const SpawnModel kM112[] = {
     {"des_kth_dp_cargo_con_place_container_36", 0xB822B41563A80BDAull},
     {"des_kth_dp_cargo_con_place_crane_00", 0x8CC233BEA3A109A5ull},
 };
-inline const SpawnModel kM113[] = {
+inline const SpawnModel kM115[] = {
     {"des_mkt_tr1_table_smash_01", 0x3E416F64DF8FD37Eull},
 };
-inline const SpawnModel kM114[] = {
+inline const SpawnModel kM116[] = {
     {"des_mph_elevator_cable_snap", 0x9B0949F6AE139A1Cull},
     {"des_mph_elevator_cable_snap_a", 0x84274D26C85B24C1ull},
     {"des_mph_elevator_cable_snap_b", 0xE0953D33E328AC66ull},
     {"des_mph_elevator_cable_snap_c", 0x19D59C2E659D471Eull},
 };
-inline const SpawnModel kM115[] = {
+inline const SpawnModel kM117[] = {
     {"des_mtl_dtt_haybale_01", 0xE0EFAF4D36E4EA01ull},
     {"des_mtl_dtt_haybale_02", 0xE00E35EEBBDF16DBull},
     {"des_mtl_dtt_haybale_03", 0xB48C833A83B54ABDull},
@@ -6230,7 +6359,7 @@ inline const SpawnModel kM115[] = {
     {"des_mtl_dtt_haybale_end4", 0x12239D8A8D0FE3B0ull},
     {"des_mtl_dtt_haybale_end5", 0xEEE361C5ACC2B7F3ull},
 };
-inline const SpawnModel kM116[] = {
+inline const SpawnModel kM118[] = {
     {"des_ky35_hse_coffee_table_01", 0x68E36E9DC83A2BF4ull},
     {"des_ky35_hse_coffee_table_02", 0xB62E70488C796BD5ull},
     {"des_ky35_hse_coffee_table_03", 0x08C42BE1F8241768ull},
@@ -6240,8 +6369,8 @@ inline const SpawnModel kM116[] = {
     {"des_ky35_hse_coffee_table_end", 0x0D8B3934C15D970Cull},
     {"des_ky35_hse_coffee_table_start", 0x67BA1661C30123DBull},
 };
-inline const SpawnGroup kG117[] = {{"Des ahat balcony collapse", kM94, 2}, {"Des ahat pallet drop", kM95, 3}, {"Des bha snake tank", kM96, 7}, {"Des bhf lobby door", kM97, 24}, {"Des bhf tower collapse", kM98, 24}, {"Des bhf vault door", kM99, 13}, {"Des bhp safe pull", kM100, 10}, {"Des bil pa swat van barrier crash", kM101, 1}, {"Des bil pent balconies", kM102, 40}, {"Des bil pent balcony front", kM103, 1}, {"Des bil pent balcony rear", kM104, 3}, {"Des bil pent balcony side", kM105, 4}, {"Des bil pent crane smash", kM106, 11}, {"Des coa container explosions", kM107, 8}, {"Des csc eco frack site", kM108, 26}, {"Des ctb ceiling collapse", kM109, 2}, {"Des ctb lobby door exp", kM110, 1}, {"Des dis bml whale exp", kM111, 9}, {"Des kth dp cargo containers", kM112, 40}, {"Des mkt", kM113, 1}, {"Des mph elevator cable snap", kM114, 4}, {"Des mtl dtt haybales", kM115, 10}, {"Des rha table smash", kM116, 8}};
-inline const SpawnModel kM118[] = {
+inline const SpawnGroup kG119[] = {{"Des ahat balcony collapse", kM96, 2}, {"Des ahat pallet drop", kM97, 3}, {"Des bha snake tank", kM98, 7}, {"Des bhf lobby door", kM99, 24}, {"Des bhf tower collapse", kM100, 24}, {"Des bhf vault door", kM101, 13}, {"Des bhp safe pull", kM102, 10}, {"Des bil pa swat van barrier crash", kM103, 1}, {"Des bil pent balconies", kM104, 40}, {"Des bil pent balcony front", kM105, 1}, {"Des bil pent balcony rear", kM106, 3}, {"Des bil pent balcony side", kM107, 4}, {"Des bil pent crane smash", kM108, 11}, {"Des coa container explosions", kM109, 8}, {"Des csc eco frack site", kM110, 26}, {"Des ctb ceiling collapse", kM111, 2}, {"Des ctb lobby door exp", kM112, 1}, {"Des dis bml whale exp", kM113, 9}, {"Des kth dp cargo containers", kM114, 40}, {"Des mkt", kM115, 1}, {"Des mph elevator cable snap", kM116, 4}, {"Des mtl dtt haybales", kM117, 10}, {"Des rha table smash", kM118, 8}};
+inline const SpawnModel kM120[] = {
     {"prop_am_door_defenderlock_01a", 0xF50C47A4EEE81E30ull},
     {"prop_am_door_gar_03a_3m5x3m5x4m5", 0x1D71702BD9220696ull},
     {"prop_am_door_gar_03a_3m5x3mx4m5", 0xFD2E8DF08889DD3Dull},
@@ -6285,7 +6414,7 @@ inline const SpawnModel kM118[] = {
     {"prop_am_door_tr_mari_hangar_02a_l", 0x24C6D1CFA3E572F3ull},
     {"prop_am_door_tr_mari_hangar_02a_r", 0x39531470AB9EF03Bull},
 };
-inline const SpawnModel kM119[] = {
+inline const SpawnModel kM121[] = {
     {"mint_door_roller_02a_10mx6m5xm5", 0x319DA114BC996737ull},
     {"mint_door_roller_02a_2mx2m7xm5", 0x79FE8C454715126Dull},
     {"mint_door_roller_02a_3m5x3m5xm5", 0xDDEF8CB7B6BE570Bull},
@@ -6339,7 +6468,7 @@ inline const SpawnModel kM119[] = {
     {"prop_am_door_roller_4m5x3mxm5", 0x803D5B643AC96557ull},
     {"prop_am_door_rollerswitch_01a", 0x776E58FB11B76E15ull},
 };
-inline const SpawnModel kM120[] = {
+inline const SpawnModel kM122[] = {
     {"prefab_am_blast_door_sliding_01", 0xD81A01848A0589DCull},
     {"prop_am_bk04_highrise_liftcage_door_01a", 0x8B59D4F952A02238ull},
     {"prop_am_door_39a_2m_cu_b", 0xC2FAE19A1397A726ull},
@@ -6389,7 +6518,7 @@ inline const SpawnModel kM120[] = {
     {"prop_am_door_vi08_gym_01a_l", 0xD02FEFFF08BC89A1ull},
     {"prop_am_door_vi08_gym_01a_r", 0xF0C70EBFD820ECCDull},
 };
-inline const SpawnModel kM121[] = {
+inline const SpawnModel kM123[] = {
     {"mint_door_vault_damaged_2m5_r", 0x5129DAB94742EE17ull},
     {"mint_yacht_door_01a", 0xF17D325880106D80ull},
     {"mint_yacht_door_01a_l", 0xAC049E7FBFF429C4ull},
@@ -6699,8 +6828,8 @@ inline const SpawnModel kM121[] = {
     {"prop_am_shopfront_01d_door_r", 0xFC886AAC7F088923ull},
     {"prop_am_wall_fridge_combo_04a_door", 0xCDEF0204D641AD4Bull},
 };
-inline const SpawnGroup kG122[] = {{"Door garage", kM118, 42}, {"Door roller", kM119, 52}, {"Door sliding", kM120, 48}, {"Door standard", kM121, 308}};
-inline const SpawnModel kM123[] = {
+inline const SpawnGroup kG124[] = {{"Door garage", kM120, 42}, {"Door roller", kM121, 52}, {"Door sliding", kM122, 48}, {"Door standard", kM123, 308}};
+inline const SpawnModel kM125[] = {
     {"ec_sea_monster_rc_blockout", 0x43CB05069CCE6EACull},
     {"mint_am_switchgear_01a", 0xCBCC74A308980656ull},
     {"mint_he_apart_control_01", 0xA636611C3A1FDE59ull},
@@ -6924,8 +7053,8 @@ inline const SpawnModel kM123[] = {
     {"prop_am_voltmeter_01a", 0x2D2713F2233F645Bull},
     {"prop_am_walkie_talkie_01a", 0x811A343152CA7CAFull},
 };
-inline const SpawnGroup kG124[] = {{"Electronics", kM123, 222}};
-inline const SpawnModel kM125[] = {
+inline const SpawnGroup kG126[] = {{"Electronics", kM125, 222}};
+inline const SpawnModel kM127[] = {
     {"mint_2d_crazy_pass_flamingo_01a", 0x8532F17103945E69ull},
     {"mint_2d_crazy_pass_gator_01a", 0x1455208224AEC8AAull},
     {"mint_2d_crazy_pass_gator_01b", 0x1C90CFF0A01EAE7Eull},
@@ -7388,7 +7517,7 @@ inline const SpawnModel kM125[] = {
     {"prop_am_picture_frame_sfh_fltpk_01a", 0xAE922D18B8D49CBDull},
     {"prop_am_statue_wrapped_02a", 0xB64C0E114C525BA2ull},
 };
-inline const SpawnModel kM126[] = {
+inline const SpawnModel kM128[] = {
     {"mint_2d_bk04_apt_1_photo_01a", 0xBF987AEDEF5A6B8Dull},
     {"mint_2d_dn10_law_1_photo_01a", 0xCC79235E875331D7ull},
     {"mint_2d_dn10_law_1_photo_01b", 0x729431C0955C1572ull},
@@ -7440,7 +7569,7 @@ inline const SpawnModel kM126[] = {
     {"mint_frame_photo_tw10_03_har_1_01a", 0x80D26F0C84DF4DD0ull},
     {"mint_int_hse_14_frame_photo_01", 0x3DA0E6F016EEDEB7ull},
 };
-inline const SpawnModel kM127[] = {
+inline const SpawnModel kM129[] = {
     {"mint_ferry_lounge_seating_01", 0x26D7D89CEC704CBAull},
     {"mint_lounge_ball_chair_01a_1s", 0xD065FF9362B300C0ull},
     {"prefab_am_stad_seats_old_01", 0x23887D6B2A1E256Eull},
@@ -7729,7 +7858,7 @@ inline const SpawnModel kM127[] = {
     {"prop_am_lounger_31e", 0xF4D0305DE8452715ull},
     {"prop_am_lounger_32a", 0x10E0236F2099BE28ull},
 };
-inline const SpawnModel kM128[] = {
+inline const SpawnModel kM130[] = {
     {"mint_bath_01a", 0x4E67FB29FA9C3C5Full},
     {"mint_bath_01b", 0xAAB9C53020D0BFAFull},
     {"mint_bath_cabinet_01a", 0x8E06CE0595C2FB35ull},
@@ -7927,7 +8056,7 @@ inline const SpawnModel kM128[] = {
     {"prop_am_towel_pile_6h_01a", 0xDEC67C39107735D9ull},
     {"prop_am_wiper_floor_01a", 0xAE3E12ACE6672494ull},
 };
-inline const SpawnModel kM129[] = {
+inline const SpawnModel kM131[] = {
     {"int_dn02b_clb_1_mirror_01", 0x19116EE0D02D9689ull},
     {"mint_bed_love_hotel_01a", 0x2D5CE44439F3EA15ull},
     {"mint_pillowfluffy_01a", 0xC2966A89ADD39CEAull},
@@ -8004,7 +8133,7 @@ inline const SpawnModel kM129[] = {
     {"prop_am_table_makeup_stool_01a", 0xAD45304FDB687CF6ull},
     {"prop_am_wardrobe_01a", 0xD2C5EA1B67598BF0ull},
 };
-inline const SpawnModel kM130[] = {
+inline const SpawnModel kM132[] = {
     {"prop_am_cabinet_drinks_01a", 0xF942958D0D3DF118ull},
     {"prop_am_maitre_stand_01a", 0x4CB79E0859D70A19ull},
     {"prop_am_maitre_stand_02a", 0xFF50BAD2EA475BBBull},
@@ -8012,7 +8141,7 @@ inline const SpawnModel kM130[] = {
     {"prop_am_waiter_station_02a", 0x0492621C2756C715ull},
     {"prop_am_waiter_tray_stand_01a", 0xE9AB8BDFC477A403ull},
 };
-inline const SpawnModel kM131[] = {
+inline const SpawnModel kM133[] = {
     {"mint_coathooks_01a", 0x9AE31CE8DC6AC74Eull},
     {"mint_key_holder_01a", 0x926A092BDCD4EAFEull},
     {"mint_lobby_bench_int_01a", 0xB6AA09835A8F83EEull},
@@ -8022,7 +8151,7 @@ inline const SpawnModel kM131[] = {
     {"prop_am_lectern_01a", 0x9A2ACC32971C91D4ull},
     {"prop_am_window_blinds_ma_sfm14", 0x3E3BABEDAE310EA5ull},
 };
-inline const SpawnModel kM132[] = {
+inline const SpawnModel kM134[] = {
     {"mint_bin_01", 0x0E1CF5B223F6875Dull},
     {"mint_bk04_fridge_coldroom_01", 0x2935C6016C0CE074ull},
     {"mint_butchers_block_01a", 0x48A6CD4666CE4D0Full},
@@ -8106,7 +8235,7 @@ inline const SpawnModel kM132[] = {
     {"prop_am_washing_machine_02a", 0x1A80A219CDC43D92ull},
     {"prop_am_winerack_01a", 0x7E4E4DB3D223B754ull},
 };
-inline const SpawnModel kM133[] = {
+inline const SpawnModel kM135[] = {
     {"mint_cabinet_display_01a", 0xB8A4C6722A601452ull},
     {"mint_footstool_01a", 0xCC575525A7910420ull},
     {"mint_partition_cloth_01a", 0x2C6FE069789373FFull},
@@ -8215,7 +8344,7 @@ inline const SpawnModel kM133[] = {
     {"prop_am_tray_wood_01a", 0x2F2CDD685E8FAF94ull},
     {"prop_am_tv_stand_01a", 0x5511E205A7F268ECull},
 };
-inline const SpawnModel kM134[] = {
+inline const SpawnModel kM136[] = {
     {"mint_bottle_opener_wall_01a", 0x03DF1F7A8B008150ull},
     {"prop_am_bottle_soap_dishes_01a", 0x3FD27B0F2E133633ull},
     {"prop_am_bottle_spray_01a", 0xEABEED6958EBEDB1ull},
@@ -8384,7 +8513,7 @@ inline const SpawnModel kM134[] = {
     {"prop_am_utensils_tongs_02a", 0x10F596F58441A7E1ull},
     {"prop_am_vacuum_bottle_leonida_01a", 0xE2FC551DE7976A14ull},
 };
-inline const SpawnModel kM135[] = {
+inline const SpawnModel kM137[] = {
     {"mint_am_mirror_deco_01a", 0x35AFEEFF1B4F2634ull},
     {"mint_am_mirror_framed_01a", 0xE0FC5860AC907503ull},
     {"mint_am_mirror_framed_03a", 0xD5ED30BF0C1437EFull},
@@ -8659,7 +8788,7 @@ inline const SpawnModel kM135[] = {
     {"prop_am_wind_chimes_05a", 0xB29D1FDD774ACAC0ull},
     {"prop_am_wooden_alligator_01a", 0x70907D5D920822E1ull},
 };
-inline const SpawnModel kM136[] = {
+inline const SpawnModel kM138[] = {
     {"mint_modular_couches_01a", 0x3CE4E7D98AFC4D00ull},
     {"mint_modular_couches_01b", 0x282210CAE6B6A4F4ull},
     {"mint_modular_couches_01c", 0x176888D310474B46ull},
@@ -8739,7 +8868,7 @@ inline const SpawnModel kM136[] = {
     {"prop_am_sofa_ratan_01a_2s", 0xB9B6828A802CBD8Cull},
     {"prop_am_sofa_ratan_corner_01a", 0xF146C130DE1FE9CCull},
 };
-inline const SpawnModel kM137[] = {
+inline const SpawnModel kM139[] = {
     {"mint_interrogation_table_01a", 0x80FF6A9B04ECDFB1ull},
     {"mint_table_display_01a", 0x030469F89AA21674ull},
     {"mint_table_heist_planning_01a", 0x1DD969FE8B49405Full},
@@ -8970,8 +9099,8 @@ inline const SpawnModel kM137[] = {
     {"prop_am_workbench_wood_03a", 0x8E9558CF128A4FD3ull},
     {"prop_am_workbench_wood_04a", 0xE07077A52E38DAA0ull},
 };
-inline const SpawnGroup kG138[] = {{"Artwork", kM125, 461}, {"Artwork bespoke", kM126, 50}, {"Chairs", kM127, 287}, {"Furniture bathroom", kM128, 196}, {"Furniture bedroom", kM129, 75}, {"Furniture dining", kM130, 6}, {"Furniture hall", kM131, 8}, {"Furniture kitchen", kM132, 82}, {"Furniture lounge", kM133, 107}, {"Kitchen utensils", kM134, 167}, {"Ornaments", kM135, 273}, {"Sofas", kM136, 78}, {"Tables", kM137, 229}};
-inline const SpawnModel kM139[] = {
+inline const SpawnGroup kG140[] = {{"Artwork", kM127, 461}, {"Artwork bespoke", kM128, 50}, {"Chairs", kM129, 287}, {"Furniture bathroom", kM130, 196}, {"Furniture bedroom", kM131, 75}, {"Furniture dining", kM132, 6}, {"Furniture hall", kM133, 8}, {"Furniture kitchen", kM134, 82}, {"Furniture lounge", kM135, 107}, {"Kitchen utensils", kM136, 167}, {"Ornaments", kM137, 273}, {"Sofas", kM138, 78}, {"Tables", kM139, 229}};
+inline const SpawnModel kM141[] = {
     {"prefab_am_garden_hottub_01a", 0xFD56E6B6E3AF6658ull},
     {"prefab_am_garden_hottub_01b", 0x57ADD59D7F2544A3ull},
     {"prefab_am_garden_hottub_02a", 0x1A445A7A2EA57BC6ull},
@@ -9159,8 +9288,8 @@ inline const SpawnModel kM139[] = {
     {"prop_am_wateringcan_01a", 0x58BF09045EEF364Eull},
     {"prop_am_weedwacker_01a", 0x541BA149FFB1FA5Full},
 };
-inline const SpawnGroup kG140[] = {{"Garden", kM139, 186}};
-inline const SpawnModel kM141[] = {
+inline const SpawnGroup kG142[] = {{"Garden", kM141, 186}};
+inline const SpawnModel kM143[] = {
     {"mint_airport_barrier_01a", 0xE78108875C129FAEull},
     {"mint_airport_barrier_pole_01a", 0xCC39CB2166056542ull},
     {"mint_airport_checkin_desk_01a", 0xFFF66C0A75848E71ull},
@@ -9296,7 +9425,7 @@ inline const SpawnModel kM141[] = {
     {"prop_am_windsock_01a", 0xC19C951C4335B40Eull},
     {"prop_barrier_windsock_01a", 0x62709451E88B87D0ull},
 };
-inline const SpawnModel kM142[] = {
+inline const SpawnModel kM144[] = {
     {"prefab_am_bridge_crane_trolley_01", 0xD1115CE769C2190Cull},
     {"prefab_am_crane_01a_truck_1", 0x0E9450CC18AA146Cull},
     {"prefab_am_crane_01a_truck_2", 0xD434AF83AA8A1E5Eull},
@@ -9339,7 +9468,7 @@ inline const SpawnModel kM142[] = {
     {"prop_am_crane_tower_section_mission_01a", 0xC93E928E7E9B46D4ull},
     {"prop_am_crane_tower_section_mission_01b", 0x6912BE351566B71Dull},
 };
-inline const SpawnModel kM143[] = {
+inline const SpawnModel kM145[] = {
     {"mint_steel_gravity_conveyor_01", 0x4D0D91D52B48D458ull},
     {"prefab_am_boatwinch_01a", 0xCF7AC881DD9F2A5Aull},
     {"prefab_am_chains_pallet_02a", 0x538087AA88DDABC7ull},
@@ -9505,7 +9634,7 @@ inline const SpawnModel kM143[] = {
     {"prop_am_sign_water_slowspeed_02a", 0x193C11E2FBB84C5Cull},
     {"prop_am_sign_water_slowspeed_03a", 0xD18236E7B5D81AB0ull},
 };
-inline const SpawnModel kM144[] = {
+inline const SpawnModel kM146[] = {
     {"mint_filterbag_pipe_01a", 0x71400351091C79F4ull},
     {"mint_filterbag_valve_01a", 0xFC20D433D064CC94ull},
     {"mint_filterbag_valve_02a", 0x0A037E2E497D3596ull},
@@ -9538,7 +9667,7 @@ inline const SpawnModel kM144[] = {
     {"prop_am_machinery_arm_03a", 0x0FF16291DCB0D43Dull},
     {"prop_am_pipe_valve_wheel_01a", 0x4E77E80D142CA577ull},
 };
-inline const SpawnModel kM145[] = {
+inline const SpawnModel kM147[] = {
     {"mint_stairs_panel_01", 0x9F4C07879091633Aull},
     {"prefab_miltary_style_shelter_001", 0x6B3D69BEA8B16337ull},
     {"prefab_miltary_style_shelter_001a", 0x9D7F2F6609946239ull},
@@ -9577,7 +9706,7 @@ inline const SpawnModel kM145[] = {
     {"prop_am_military_ordnance_03a", 0x868B2C163F9AADD6ull},
     {"prop_am_military_ordnance_04a", 0x9221B5F617FE4A4Cull},
 };
-inline const SpawnModel kM146[] = {
+inline const SpawnModel kM148[] = {
     {"mint_rail_track_01a", 0x2E88DE12A94E8854ull},
     {"mint_rail_track_02a", 0x942518102D384E5Full},
     {"mint_rail_track_03a", 0xD879873B16357867ull},
@@ -9613,7 +9742,7 @@ inline const SpawnModel kM146[] = {
     {"prop_am_rail_stack_05a", 0x5B4516C509355EB8ull},
     {"prop_am_rail_wheel_01a", 0x5FB1C7BD8A896A2Cull},
 };
-inline const SpawnModel kM147[] = {
+inline const SpawnModel kM149[] = {
     {"prefab_am_subs_arrester_01", 0x67E093B8FF41AC9Eull},
     {"prefab_am_subs_arrester_02a", 0x37E21E69C7FC1622ull},
     {"prefab_am_subs_arrester_02b", 0xF5D7C33A5F000B50ull},
@@ -9688,7 +9817,7 @@ inline const SpawnModel kM147[] = {
     {"prefab_am_subs_voltbreaker_04a", 0xD213CFA7F2BC0268ull},
     {"prefab_am_subs_voltbreaker_05a", 0x544B475D1C292550ull},
 };
-inline const SpawnModel kM148[] = {
+inline const SpawnModel kM150[] = {
     {"prefab_am_pylon_01a", 0xFFAA5134B9781574ull},
     {"prefab_am_pylon_01a_coils_middle", 0x800B8B8C7CE125C8ull},
     {"prefab_am_pylon_01a_coils_sides", 0x9D8164397A1E2877ull},
@@ -9710,8 +9839,8 @@ inline const SpawnModel kM148[] = {
     {"prop_am_pylon_aviationball_01a", 0xACFC78B59E68F540ull},
     {"prop_am_windmill_ma_mar_03_01a", 0xAC032AE82B64E6D8ull},
 };
-inline const SpawnGroup kG149[] = {{"Airport", kM141, 134}, {"Crane", kM142, 41}, {"Harbour", kM143, 164}, {"Machinery", kM144, 31}, {"Military", kM145, 37}, {"Rail", kM146, 34}, {"Substation", kM147, 73}, {"Towers", kM148, 20}};
-inline const SpawnModel kM150[] = {
+inline const SpawnGroup kG151[] = {{"Airport", kM143, 134}, {"Crane", kM144, 41}, {"Harbour", kM145, 164}, {"Machinery", kM146, 31}, {"Military", kM147, 37}, {"Rail", kM148, 34}, {"Substation", kM149, 73}, {"Towers", kM150, 20}};
+inline const SpawnModel kM152[] = {
     {"mint_construction_debris_micro_01a", 0x37CB733151AC2175ull},
     {"mint_construction_debris_micro_02a", 0xCA6609ADCD7608E2ull},
     {"mint_construction_debris_micro_03a", 0xF18B131C474C39FEull},
@@ -9954,7 +10083,7 @@ inline const SpawnModel kM150[] = {
     {"prop_am_tissue_box_06a", 0x1CE2FC7E80F2F8E1ull},
     {"prop_am_trinket_box_01a", 0x44B89276763B5BB5ull},
 };
-inline const SpawnModel kM151[] = {
+inline const SpawnModel kM153[] = {
     {"glass_frag_bk04_apt_0m3_1m", 0x84E2E6BDAFF627B5ull},
     {"glass_frag_bk04_apt_0m3_2m95", 0x6FCD5F11A8845344ull},
     {"glass_frag_bk04_apt_0m3_3m3", 0x085D8F5902B996CDull},
@@ -10085,7 +10214,7 @@ inline const SpawnModel kM151[] = {
     {"mint_prefab_cabin_window_02a", 0x271438E9EBA4CE01ull},
     {"mint_tellerdesk_glass_01", 0x137EA464B08724BEull},
 };
-inline const SpawnModel kM152[] = {
+inline const SpawnModel kM154[] = {
     {"mint_2d_poster_health_01a", 0x49E37A412A591871ull},
     {"mint_2d_poster_health_01b", 0x2ED401848DFC355Aull},
     {"mint_2d_poster_health_01c", 0xBD19A16015277CABull},
@@ -10249,7 +10378,7 @@ inline const SpawnModel kM152[] = {
     {"prop_am_wheelchair_folded_01a", 0x8015F102CCD47040ull},
     {"prop_am_xraybox_01a", 0x667C8E21C6DC1C18ull},
 };
-inline const SpawnModel kM153[] = {
+inline const SpawnModel kM155[] = {
     {"mint_dn02b_clb1b_mirror_toilet_01a", 0xF6DA386B0AD55858ull},
     {"mint_dn20_jwl_1_mirror_01a", 0xD46B823279E2566Eull},
     {"mint_dn28_off1b_mirror_01a", 0x5D5B9D06D1FBB8FBull},
@@ -10312,7 +10441,7 @@ inline const SpawnModel kM153[] = {
     {"mint_tw2_20_pol1b_mirror_lineup", 0x94963007B1ED72DBull},
     {"mint_vi08_man1b_mirror_gym_01a", 0xAC04C4CED8ACEFC6ull},
 };
-inline const SpawnModel kM154[] = {
+inline const SpawnModel kM156[] = {
     {"mint_bed_prison_01a", 0x3981C7FC8CD0975Bull},
     {"mint_bed_prison_01b", 0xC20710CE4976BC7Eull},
     {"mint_bed_prison_01c", 0x0F29DF6637801918ull},
@@ -10351,12 +10480,12 @@ inline const SpawnModel kM154[] = {
     {"prop_am_ps_cabinet_display_01b", 0xFFDB516A1F0245ECull},
     {"prop_am_ps_desk_office_01a", 0xDA808813ACD85FEAull},
 };
-inline const SpawnModel kM155[] = {
+inline const SpawnModel kM157[] = {
     {"mint_bk04_apt_1_door_cold_room", 0xC932F3BF5F935B43ull},
     {"mint_bk04_door_wine_wall", 0xBF4E7B172BC58AA5ull},
     {"mint_door_50a_1m1", 0x319DD9837240A38Cull},
 };
-inline const SpawnModel kM156[] = {
+inline const SpawnModel kM158[] = {
     {"mint_2d_poster_stripclub_01a", 0x52173E217B277CBAull},
     {"mint_2d_poster_stripclub_02a", 0x60E17D1F3C40A2D0ull},
     {"mint_2d_poster_stripclub_03a", 0x53F26DA58F559F47ull},
@@ -10487,7 +10616,7 @@ inline const SpawnModel kM156[] = {
     {"mint_wall_wood_plaque_sign_08a", 0x02E348091C756390ull},
     {"prop_am_sign_neon_shop_01a", 0xD2BBA126353D9978ull},
 };
-inline const SpawnModel kM157[] = {
+inline const SpawnModel kM159[] = {
     {"mint_architraveframe_1m1_01a", 0x4FD99AD76C14158Aull},
     {"mint_bk04_penthouse_doorframe_01a", 0x851AF65B9BE40F5Eull},
     {"mint_bk04_penthouse_doorframe_01b", 0xC800E50F7BAB854Eull},
@@ -10531,7 +10660,7 @@ inline const SpawnModel kM157[] = {
     {"mint_doorframe_ship_01a", 0xE5495ACCA7272179ull},
     {"mint_frame_bunker_1m1_xx_b", 0xD59DBB6E8F4D6B1Bull},
 };
-inline const SpawnModel kM158[] = {
+inline const SpawnModel kM160[] = {
     {"mint_bk04_penthouse_door_01a", 0xC7622FDB86FFBDC3ull},
     {"mint_bk04_penthouse_door_01b", 0x3AE3DF048C22DA83ull},
     {"mint_bk04_penthouse_door_01c", 0x8C97446F174B0232ull},
@@ -10823,7 +10952,7 @@ inline const SpawnModel kM158[] = {
     {"mint_rt_ent_5m1_security_gate_01a", 0x2DB87193E92B09EAull},
     {"mint_rt_ent_5m1_security_gate_01a_r", 0xD1493D9E346E97FDull},
 };
-inline const SpawnModel kM159[] = {
+inline const SpawnModel kM161[] = {
     {"mint_2d_calendar_animal_01a", 0xA0366DCF0A6BF0BEull},
     {"mint_2d_calendar_animal_02a", 0xBE74E21618FB6B06ull},
     {"mint_2d_calendar_animal_03a", 0xB5739BF367650604ull},
@@ -11254,7 +11383,7 @@ inline const SpawnModel kM159[] = {
     {"prop_am_barrier_rope_01a_sign", 0x456F1FEAFB2C87A0ull},
     {"prop_am_crate_mail_gopostal_02a", 0x9B78E42BC6995167ull},
 };
-inline const SpawnModel kM160[] = {
+inline const SpawnModel kM162[] = {
     {"mint_dcl_shredpaper_line_01a", 0xEC2FC4A91196F1B3ull},
     {"mint_dcl_shredpaper_line_01b", 0x1F0463D3C001BF9Cull},
     {"mint_decal_artisan_02a", 0x8D44369BDDA2AFFBull},
@@ -11360,7 +11489,7 @@ inline const SpawnModel kM160[] = {
     {"mint_decal_wh_tape_line_01a", 0xBEEB72F8C70F35DAull},
     {"mint_sn16_tft_1_gf_mural_01a", 0x4898C7F5D854DCC8ull},
 };
-inline const SpawnModel kM161[] = {
+inline const SpawnModel kM163[] = {
     {"mint_door_refrigeration_01a_1m1_xx", 0x7A451A6FAAA4EFD0ull},
     {"mint_door_refrigeration_01a_1m65_xx", 0x643DE940C56CFC1Cull},
     {"mint_door_refrigeration_02a_1m1_xx", 0x85999C16B0FCDBD3ull},
@@ -11377,7 +11506,7 @@ inline const SpawnModel kM161[] = {
     {"mint_door_vault_03b_r", 0xEBCC816B989EA5C7ull},
     {"mint_door_vault_04a", 0x8A9CFB3F9C0EA775ull},
 };
-inline const SpawnModel kM162[] = {
+inline const SpawnModel kM164[] = {
     {"ky41_fen1b_shasa_supports_01a", 0x4D4ABB4C9218BE38ull},
     {"mint_coffee_bar_01a", 0x05F1413DC637B2A4ull},
     {"mint_elevator_shaft_door_01a", 0x49824D5D63346F05ull},
@@ -11429,14 +11558,14 @@ inline const SpawnModel kM162[] = {
     {"mint_wh_lg_pillar_01a", 0x0A4D2D7C96CD2498ull},
     {"mint_wh_md_pillar_01a", 0xA5C34F65A4BD695Bull},
 };
-inline const SpawnModel kM163[] = {
+inline const SpawnModel kM165[] = {
     {"mint_win_mdnhc_1m9_1m4_01a", 0x59D33032C4D09EF0ull},
     {"mint_win_mdnlc_2m4_1m4_01a", 0x91AD0AFD0D53327Aull},
     {"mint_win_secglass_1m9_1m1_01a", 0x4A598667DD333BF6ull},
     {"mint_win_woodpanel_1m5_1m3_01a", 0xE3E2DA872E083F9Bull},
 };
-inline const SpawnGroup kG164[] = {{"Clutter", kM150, 241}, {"Glass interiors", kM151, 129}, {"Medical", kM152, 162}, {"Mirrors", kM153, 61}, {"Police", kM154, 37}, {"Int doors", kM155, 3}, {"Modular branding props", kM156, 129}, {"Modular doorframes", kM157, 42}, {"Modular doors", kM158, 290}, {"Modular dressing", kM159, 429}, {"Modular overlays", kM160, 104}, {"Modular snapprops", kM161, 15}, {"Modular structures", kM162, 50}, {"Modular windows", kM163, 4}};
-inline const SpawnModel kM165[] = {
+inline const SpawnGroup kG166[] = {{"Clutter", kM152, 241}, {"Glass interiors", kM153, 129}, {"Medical", kM154, 162}, {"Mirrors", kM155, 61}, {"Police", kM156, 37}, {"Int doors", kM157, 3}, {"Modular branding props", kM158, 129}, {"Modular doorframes", kM159, 42}, {"Modular doors", kM160, 290}, {"Modular dressing", kM161, 429}, {"Modular overlays", kM162, 104}, {"Modular snapprops", kM163, 15}, {"Modular structures", kM164, 50}, {"Modular windows", kM165, 4}};
+inline const SpawnModel kM167[] = {
     {"ec_missing_tourist_corpse_temp", 0x511C2D572305682Full},
     {"prop_am_card_by_wrestl_bonez_reg_01a", 0xFDA800FAA727E4DAull},
     {"prop_am_card_by_wrestl_deangelo_reg_01a", 0x97ECC94F1E2E4DFDull},
@@ -11942,7 +12071,7 @@ inline const SpawnModel kM165[] = {
     {"veg_crop_cannabis_med_01_single", 0xB30A2025D36619A2ull},
     {"veg_pot_cannabis_sml_01", 0x290FE13D5D3A90A4ull},
 };
-inline const SpawnModel kM166[] = {
+inline const SpawnModel kM168[] = {
     {"prop_am_box_cardboard_sahara_02a_carry", 0x60338674346D1BE4ull},
     {"prop_am_box_sahara_02a_carry_firework", 0xA6B842049FCDD461ull},
     {"prop_am_com_bearerbonds_01a", 0xC7C9683ED955DFAEull},
@@ -12019,7 +12148,7 @@ inline const SpawnModel kM166[] = {
     {"prop_am_com_jewelrybag_01a", 0xEDE127ABF12E9D32ull},
     {"prop_am_crate_beer_pisswasser_01b_carry", 0x637D36431DDFAEA8ull},
 };
-inline const SpawnModel kM167[] = {
+inline const SpawnModel kM169[] = {
     {"prop_am_bag_player_arcade_01a", 0x80782E9733C5A4F8ull},
     {"prop_am_bag_player_briefcase_01a", 0x8CF931304F7CC9B1ull},
     {"prop_am_bag_player_duffle_gym_02a", 0xEA4BEE3A1CE77FE8ull},
@@ -12074,7 +12203,7 @@ inline const SpawnModel kM167[] = {
     {"prop_am_pc_weaponwallspawn_01a", 0xCFD749D4BA2C2EA3ull},
     {"prop_am_player_parachute_ram_bag_01a", 0xC5A1B1AAD79B45B7ull},
 };
-inline const SpawnModel kM168[] = {
+inline const SpawnModel kM170[] = {
     {"prefab_am_cs_skull_female_01", 0x529573AAD4F5B8CBull},
     {"prefab_am_cs_skull_male_01", 0xD7CF291631D5AC8Bull},
     {"prop_am_breakable_window_nrb_01a", 0xD293E9F6412886C4ull},
@@ -12327,7 +12456,7 @@ inline const SpawnModel kM168[] = {
     {"prop_am_tv_partition_door_01a", 0xB87EAFCB43D6EED7ull},
     {"prop_am_tv_policeshield_01a", 0x98C137FE35176D5Aull},
 };
-inline const SpawnModel kM169[] = {
+inline const SpawnModel kM171[] = {
     {"ec_bridge_with_swing_temp", 0xA00E7B1F3F35B13Bull},
     {"ec_dead_bungee_jump_corpsetemp", 0x5C7A493CFF691AECull},
     {"ec_forestfigure_bike_temp", 0xD3156FE49608B0B1ull},
@@ -12557,11 +12686,11 @@ inline const SpawnModel kM169[] = {
     {"prop_am_sc_discovisd_sb_48_drain_01a", 0x39DD1C0448D801AAull},
     {"prop_excon_bag_hanging_doublecross_01a", 0xE44F7C71DBCB7449ull},
 };
-inline const SpawnModel kM170[] = {
+inline const SpawnModel kM172[] = {
     {"prop_am_disguise_club_staff_01a", 0xB5CB6A44AB0A4AD4ull},
     {"prop_am_disguise_pizzathis_01a", 0x892AC083F105EA47ull},
 };
-inline const SpawnModel kM171[] = {
+inline const SpawnModel kM173[] = {
     {"mint_meth_door_hatch_01", 0x03252EECDC4710FBull},
     {"prop_am_door_bunker_01a_r", 0xA4D0AE69B1AADB32ull},
     {"prop_am_door_ds13_bank_01a", 0x31109D0DEFFCA8B9ull},
@@ -12577,7 +12706,7 @@ inline const SpawnModel kM171[] = {
     {"prop_am_ld_door_reinforced_01a_r", 0x47DD3CEA8D7213D5ull},
     {"prop_am_lo_afm_02_mmfarm_barn_doorbashed", 0xA4F5043CA52A08D9ull},
 };
-inline const SpawnModel kM172[] = {
+inline const SpawnModel kM174[] = {
     {"prop_am_barrel_gang_kolt_01a", 0x656BFB2EE8231A98ull},
     {"prop_am_barrel_gang_kolt_01b", 0xDA69062FE1A5034Aull},
     {"prop_am_barrel_gang_kolt_01d", 0x4D7F6501B958C7DDull},
@@ -12734,7 +12863,7 @@ inline const SpawnModel kM172[] = {
     {"prop_am_weed_pipe_01a", 0x8B5B47AC596E9D4Bull},
     {"prop_am_weed_pipe_01b", 0xAD2B7B53C26F258Full},
 };
-inline const SpawnModel kM173[] = {
+inline const SpawnModel kM175[] = {
     {"prop_am_drinkable_barrac_bottle_01a_open", 0xB33E2A482FA2FE9Cull},
     {"prop_am_drinkable_barracho_bottle_01a", 0x1450EA743A5583A9ull},
     {"prop_am_drinkable_barracho_can_01b", 0x1D92276BEC898945ull},
@@ -12931,7 +13060,7 @@ inline const SpawnModel kM173[] = {
     {"prop_am_tqla_cazafortunas_01a_small", 0xF21A79FC6A8D17CCull},
     {"prop_am_tqla_cazafortunas_01a_sparkler", 0xD372A4C7C7CE4258ull},
 };
-inline const SpawnModel kM174[] = {
+inline const SpawnModel kM176[] = {
     {"prop_am_ic_cr_arrow_1", 0xCD9410AF4AF8A0C9ull},
     {"prop_am_ic_cr_camera_1", 0x61637A1A0146C44Aull},
     {"prop_am_ic_cr_checkerboard_1", 0x04A8C29CF5ACA3CEull},
@@ -12945,7 +13074,7 @@ inline const SpawnModel kM174[] = {
     {"prop_am_ic_cr_sphere_1", 0x40FECEB2F7DFE1AEull},
     {"prop_am_ic_cr_spotlight_1", 0xF2C23E1CBE48DF9Eull},
 };
-inline const SpawnModel kM175[] = {
+inline const SpawnModel kM177[] = {
     {"mint_bk04_curtain_destroyed_01", 0xF0943A15CD0A0C21ull},
     {"mint_bk04_curtain_destroyed_02", 0xDF245948976086F9ull},
     {"mint_bk04_curtain_destroyed_03", 0x32E515681AA8E800ull},
@@ -13557,7 +13686,7 @@ inline const SpawnModel kM175[] = {
     {"prop_ld_animal_transport_cage_01a", 0x8154BC1A052ED532ull},
     {"props_am_ld_puzzsubstn01_swgr_01a", 0x9FACFD2EA6AD3421ull},
 };
-inline const SpawnModel kM176[] = {
+inline const SpawnModel kM178[] = {
     {"prop_am_carport_01a", 0x6D373CD1BB420E0Dull},
     {"prop_am_front_porch_01a", 0x0DC070257D272A77ull},
     {"prop_am_metal_canopy_01a", 0x7A99703FB7F1C7CBull},
@@ -13567,7 +13696,7 @@ inline const SpawnModel kM176[] = {
     {"prop_am_mission_tool_table_01a", 0x806B0B04E015529Cull},
     {"prop_am_tw2_11_carport_01a", 0x866072825CCAE91Eull},
 };
-inline const SpawnModel kM177[] = {
+inline const SpawnModel kM179[] = {
     {"prop_am_25cent_01a", 0x79532A4026CAEB83ull},
     {"prop_am_airhorn_01a", 0x14B834B56CD548FAull},
     {"prop_am_bag_clutch_01a", 0xFF6490E111C58072ull},
@@ -13836,7 +13965,7 @@ inline const SpawnModel kM177[] = {
     {"prop_am_watchface_sports_m_000_01a", 0x43CEC552A3E5AFE0ull},
     {"prop_am_watchface_sports_m_001_01a", 0xB0AB6534CD8D2AA4ull},
 };
-inline const SpawnModel kM178[] = {
+inline const SpawnModel kM180[] = {
     {"prop_am_basketball_01a", 0x0DEC53ACCA6F7770ull},
     {"prop_am_chrono_shard_01a", 0x003EF9B2FEB9FA08ull},
     {"prop_am_chrono_shard_02a", 0x729E8EABDB377B9Dull},
@@ -13882,7 +14011,7 @@ inline const SpawnModel kM178[] = {
     {"prop_am_tool_nailgun_01a", 0x1F1599620B2F77E9ull},
     {"w_root_01", 0xD590A881A41CA372ull},
 };
-inline const SpawnModel kM179[] = {
+inline const SpawnModel kM181[] = {
     {"prop_am_rob_alarm_silent_01a", 0x27BFB245D173436Eull},
     {"prop_am_rob_drawers_secure_01a", 0x929462B02E2B6545ull},
     {"prop_am_rob_drawers_secure_01b", 0xE9599BADF4685266ull},
@@ -13912,7 +14041,7 @@ inline const SpawnModel kM179[] = {
     {"prop_am_rob_vault_trolley_01a", 0x3717F96B0A40173Cull},
     {"prop_am_rob_veh_sedan_panel_01a", 0x827AB1F519FE3ABCull},
 };
-inline const SpawnModel kM180[] = {
+inline const SpawnModel kM182[] = {
     {"prop_am_range_griffin_plank_01a", 0xF4E5B95005B16000ull},
     {"prop_am_range_sandbag_01a", 0x09C4DD486A69E5EAull},
     {"prop_am_range_sandbag_02a", 0xCFC5127AB9AFFC25ull},
@@ -13988,14 +14117,14 @@ inline const SpawnModel kM180[] = {
     {"prop_am_target_zombie_07a", 0x08F9ACD80F21A727ull},
     {"prop_am_target_zombie_07b", 0x5255B276EDFEC3CEull},
 };
-inline const SpawnModel kM181[] = {
+inline const SpawnModel kM183[] = {
     {"prop_am_vehdis_acid_boat_01a", 0xD60414A19D4F8450ull},
     {"prop_am_vehdis_drugsub_01a", 0xBF4AC35963D6ACE0ull},
     {"prop_am_vehdis_mt_devanity_01a", 0xCFB92CF87E612FE1ull},
     {"prop_am_vehdis_mt_licenseplate_01a", 0x1754F17659CEC84Aull},
 };
-inline const SpawnGroup kG182[] = {{"Ld collectables", kM165, 504}, {"Ld commodities", kM166, 75}, {"Ld containers", kM167, 53}, {"Ld cutscene", kM168, 251}, {"Ld discoverbles", kM169, 228}, {"Ld disguises", kM170, 2}, {"Ld doors", kM171, 14}, {"Ld drugs", kM172, 155}, {"Ld edibles", kM173, 195}, {"Ld icons", kM174, 12}, {"Ld mission", kM175, 610}, {"Ld mission frag", kM176, 8}, {"Ld ped", kM177, 267}, {"Ld pickups", kM178, 44}, {"Ld robbery", kM179, 28}, {"Ld shootingranges", kM180, 74}, {"Ld vehicle discoverables", kM181, 4}};
-inline const SpawnModel kM183[] = {
+inline const SpawnGroup kG184[] = {{"Ld collectables", kM167, 504}, {"Ld commodities", kM168, 75}, {"Ld containers", kM169, 53}, {"Ld cutscene", kM170, 251}, {"Ld discoverbles", kM171, 228}, {"Ld disguises", kM172, 2}, {"Ld doors", kM173, 14}, {"Ld drugs", kM174, 155}, {"Ld edibles", kM175, 195}, {"Ld icons", kM176, 12}, {"Ld mission", kM177, 610}, {"Ld mission frag", kM178, 8}, {"Ld ped", kM179, 267}, {"Ld pickups", kM180, 44}, {"Ld robbery", kM181, 28}, {"Ld shootingranges", kM182, 74}, {"Ld vehicle discoverables", kM183, 4}};
+inline const SpawnModel kM185[] = {
     {"le_adverts_busstop_dix", 0xEAC5D470FB270FB2ull},
     {"le_b_bottlechand_01a", 0x021C571DB7CE76FDull},
     {"le_b_fh_shl_01_house_fairydome", 0x4CB5231229E300D4ull},
@@ -15067,7 +15196,7 @@ inline const SpawnModel kM183[] = {
     {"le_z_sb01_stairs_06", 0x5E208F84F4B3E5B2ull},
     {"le_z_sb01_wall_led_panel_01", 0x123D0CF0E7A3B2ADull},
 };
-inline const SpawnModel kM184[] = {
+inline const SpawnModel kM186[] = {
     {"prop_am_ceilinglight_01a", 0x29B861ED22AA97C7ull},
     {"prop_am_ceilinglight_01b", 0x6D171BD3487A39FBull},
     {"prop_am_ceilinglight_02a", 0xFDB9AB424CE73C99ull},
@@ -15113,7 +15242,7 @@ inline const SpawnModel kM184[] = {
     {"prop_am_light_lantern_01b", 0x1C5F8C99FFF91473ull},
     {"prop_am_light_tunnel_01a", 0x767249531984B8C2ull},
 };
-inline const SpawnModel kM185[] = {
+inline const SpawnModel kM187[] = {
     {"prop_am_floorlight_01a", 0x5EA4E1A659FCB27Aull},
     {"prop_am_floorlight_01b", 0x7F9AD85540D6A4ABull},
     {"prop_am_floorlight_02a", 0x5DED22CBA147212Full},
@@ -15143,7 +15272,7 @@ inline const SpawnModel kM185[] = {
     {"prop_am_light_strip_01b", 0xB9C9CC7DA61EA2BAull},
     {"prop_am_light_strip_01c", 0xB343B01ED328DB59ull},
 };
-inline const SpawnModel kM186[] = {
+inline const SpawnModel kM188[] = {
     {"prop_am_pathlight_01a", 0xCD27BEC762B206E8ull},
     {"prop_am_pathlight_02a", 0xEA4FC1EA95D2EE19ull},
     {"prop_am_pathlight_03a", 0xEF011C9CA2DEFBF6ull},
@@ -15163,7 +15292,7 @@ inline const SpawnModel kM186[] = {
     {"prop_am_pathlight_15b", 0xD74EC0536D17B83Eull},
     {"prop_am_pathlight_16a", 0x5A6279AC681A613Full},
 };
-inline const SpawnModel kM187[] = {
+inline const SpawnModel kM189[] = {
     {"prop_am_exitlight_01a", 0xE2441FA00B12736Bull},
     {"prop_am_exitlight_02a", 0xFDF0883AF0B853F6ull},
     {"prop_am_exitlight_04a", 0xE66AD441D5ED6E5Eull},
@@ -15278,7 +15407,7 @@ inline const SpawnModel kM187[] = {
     {"prop_am_walllight_58b", 0x085760E272D29A2Full},
     {"prop_am_walllight_showcase_01a", 0x1B94DF467D6ACD62ull},
 };
-inline const SpawnModel kM188[] = {
+inline const SpawnModel kM190[] = {
     {"light_int_furn_pendant_11a", 0xEDDCE4334267E5ADull},
     {"mint_dn10_law_pendant_light_01", 0xCC875890DF50C2B5ull},
     {"mint_light_hangingbulb_01a", 0xA1F8869FC03C69D2ull},
@@ -15493,14 +15622,14 @@ inline const SpawnModel kM188[] = {
     {"prop_am_pooltable_light_keysbar_01a", 0x02378E0E12D438E9ull},
     {"prop_am_sb17_del1b_light_hanging_01a", 0xC0FD025CC1E00B97ull},
 };
-inline const SpawnModel kM189[] = {
+inline const SpawnModel kM191[] = {
     {"prop_am_light_floor_01a", 0x1A082651503D37CAull},
     {"prop_am_light_floor_02a", 0x9545FF3F8EAF7A42ull},
     {"prop_am_light_garden_01a", 0xE8F06EE41F3B5DAEull},
     {"prop_am_light_studio_01a", 0xB53647402D887B9Eull},
     {"prop_am_light_studio_softbox_01a", 0xA717D14357068406ull},
 };
-inline const SpawnModel kM190[] = {
+inline const SpawnModel kM192[] = {
     {"mint_light_floor_mod_tube_01a", 0x271472058CB62443ull},
     {"prop_am_lamp_salt_01a", 0x8E6CA30D6A61F690ull},
     {"prop_am_lamp_salt_01b", 0x41434648A30CCB9Dull},
@@ -15573,7 +15702,7 @@ inline const SpawnModel kM190[] = {
     {"prop_am_light_table_urn_09a", 0xC211892BDD1C7818ull},
     {"prop_am_light_table_vanity_01a", 0x9297B9C8766F2A83ull},
 };
-inline const SpawnModel kM191[] = {
+inline const SpawnModel kM193[] = {
     {"prop_am_light_emergency_01a", 0x46B2CBBE3353F37Cull},
     {"prop_am_light_flush_round_01a", 0x42EEB76834393066ull},
     {"prop_am_light_flush_round_03a", 0x6531BBF19F92CAC8ull},
@@ -15628,7 +15757,7 @@ inline const SpawnModel kM191[] = {
     {"prop_am_light_wall_utility_01a", 0xB404A202EE61DCF9ull},
     {"prop_am_light_wall_utility_02a", 0x300D3A9EA7E9718Cull},
 };
-inline const SpawnModel kM192[] = {
+inline const SpawnModel kM194[] = {
     {"borescope_camera_lp", 0x60B3074AA96C6BBCull},
     {"borescope_lp", 0x6471B4FD34C7FBA6ull},
     {"dummy_lightrig_01", 0x380DD2D2393456BAull},
@@ -15663,7 +15792,7 @@ inline const SpawnModel kM192[] = {
     {"ufo_planets_proxy", 0x078D037567B41235ull},
     {"ufo_ship_mission_proxy", 0x1A467930F5EBCBA0ull},
 };
-inline const SpawnModel kM193[] = {
+inline const SpawnModel kM195[] = {
     {"ped_light_proxy", 0x1EFBA495C78C2FF2ull},
     {"veh_proxy_auxlight", 0x0167DE27505AA538ull},
     {"veh_proxy_blade500", 0x697B22CF76029756ull},
@@ -15720,7 +15849,7 @@ inline const SpawnModel kM193[] = {
     {"wpn_proxy_player_torch", 0xA3BB8A4467831BE5ull},
     {"wpn_proxy_thrown_bomb", 0xB080AFA45763363Bull},
 };
-inline const SpawnModel kM194[] = {
+inline const SpawnModel kM196[] = {
     {"prop_am_club_ceiling_01a", 0x07662AEE43C2AC6Dull},
     {"prop_am_club_ceiling_02a", 0x00519D60608E550Aull},
     {"prop_am_club_pillar_01a", 0x15BEDFC0EF611420ull},
@@ -15734,8 +15863,254 @@ inline const SpawnModel kM194[] = {
     {"prop_am_stage_light_02b", 0x128DF824539BA254ull},
     {"prop_am_stage_light_array_01a", 0x4AC1A9DBC6A5AA14ull},
 };
-inline const SpawnGroup kG195[] = {{"Lights emitters", kM183, 1070}, {"Lights ext ceiling", kM184, 44}, {"Lights ext floor", kM185, 28}, {"Lights ext path", kM186, 18}, {"Lights ext wall", kM187, 113}, {"Lights int ceiling", kM188, 213}, {"Lights int floor", kM189, 5}, {"Lights int furniture", kM190, 71}, {"Lights int wall", kM191, 53}, {"Lights misc", kM192, 33}, {"Lights proxy", kM193, 55}, {"Lights systems", kM194, 12}};
-inline const SpawnModel kM196[] = {
+inline const SpawnGroup kG197[] = {{"Lights emitters", kM185, 1070}, {"Lights ext ceiling", kM186, 44}, {"Lights ext floor", kM187, 28}, {"Lights ext path", kM188, 18}, {"Lights ext wall", kM189, 113}, {"Lights int ceiling", kM190, 213}, {"Lights int floor", kM191, 5}, {"Lights int furniture", kM192, 71}, {"Lights int wall", kM193, 53}, {"Lights misc", kM194, 33}, {"Lights proxy", kM195, 55}, {"Lights systems", kM196, 12}};
+inline const SpawnModel kM198[] = {
+    {"a_td_dcdoor_double_frame", 0xD408B77E33350E00ull},
+    {"a_td_dcdoor_double_l", 0x839C5E4644FFAAB3ull},
+    {"a_td_dcdoor_double_r", 0xFCBBFE469C47CFA8ull},
+    {"a_td_dcdoor_single_l", 0x4E69F2A2D640B0C0ull},
+    {"a_td_dcdoor_single_r", 0x665F89A5BB51A981ull},
+    {"a_td_resdoor_double_closed", 0x7A4F92DDD413F819ull},
+    {"a_td_resdoor_double_frame", 0x42E3417EB4EF9A7Dull},
+    {"a_td_resdoor_double_l", 0x30F1FDBB076EACF9ull},
+    {"a_td_resdoor_double_r", 0xA4736B9DA2C2C505ull},
+    {"a_td_resi_wall_fan_2", 0xB61B7002398CCE66ull},
+    {"sscr_1_exit_neon", 0x766F501B32EB94F4ull},
+    {"sscr_1_start_neon", 0x6CBD87A491485510ull},
+    {"sscr_construction_lift", 0x6E2320525F8DF474ull},
+    {"td_artifact_01", 0xA67FFED2FDE4342Cull},
+    {"td_boss_pillar_01", 0x894808026866CFB9ull},
+    {"td_boss_pillar_02", 0x9A7E283B54B9E8C6ull},
+    {"td_branded_billboard_01", 0x5C5E9D23141FD25Full},
+    {"td_branded_billboard_03", 0x27C27B3FC607AA81ull},
+    {"td_branded_billboard_04", 0xF9B641F7B02CD14Cull},
+    {"td_branded_billboard_05", 0x9DFD82B9C99143C8ull},
+    {"td_branded_floormat_01", 0x23BEBAE1F346C9A7ull},
+    {"td_branded_graffiti_01", 0xD78F59B162EBCDC1ull},
+    {"td_branded_graffiti_02", 0x5B865DB7A14D46A0ull},
+    {"td_branded_graffiti_03", 0xD5F852DC4D37DD9Full},
+    {"td_branded_graffiti_04", 0x884A90A7D806AF2Aull},
+    {"td_branded_graffiti_05", 0x59E408718772CACEull},
+    {"td_branded_graffiti_06", 0x59DD43A304F85DA6ull},
+    {"td_branded_hologram_01", 0x55253BAF466DF241ull},
+    {"td_branded_hologram_02", 0x0EC0B3B3B9755D41ull},
+    {"td_branded_hologram_03", 0xB85C5F7A5664DE4Cull},
+    {"td_branded_hologram_04", 0x620195E49BDC8563ull},
+    {"td_branded_hologram_05", 0xE453B859702FA543ull},
+    {"td_branded_hologram_06", 0x54A972973124FC9Aull},
+    {"td_branded_hologram_07", 0x2F610416A80382DCull},
+    {"td_branded_hologram_08", 0x2DAD5641B881AA10ull},
+    {"td_branded_sign_01", 0x094FA8C11A2196CBull},
+    {"td_branded_sign_02", 0x849D9A56B849EF25ull},
+    {"td_branded_sign_03", 0x473B77C9EB634DB7ull},
+    {"td_branded_sign_04", 0xB50A5B64965C4C71ull},
+    {"td_branded_sign_05", 0xF419C31D06630520ull},
+    {"td_branded_sign_06", 0x15E16AE5530D903Eull},
+    {"td_branded_sign_07", 0x4B1442EC0472C1E5ull},
+    {"td_branded_sign_08", 0x9AD86B7715D4D9A4ull},
+    {"td_branded_sign_09", 0x16B5CB7B01AF0062ull},
+    {"td_branded_sign_10", 0x119A63120931804Bull},
+    {"td_branded_sign_11", 0x79E5A2669D87E6E3ull},
+    {"td_branded_sign_12", 0x888A4500C1C75732ull},
+    {"td_branded_sign_13", 0x6855EAC5D708E8E5ull},
+    {"td_branded_sign_14", 0x1E1E9152F6B9F206ull},
+    {"td_branded_sign_15", 0xE6DD81B3A1A5E029ull},
+    {"td_branded_sign_16", 0x240D28FC8C218376ull},
+    {"td_branded_sign_17", 0x9C6B84F76C5CB708ull},
+    {"td_branded_sign_18", 0x48B4A6E64BA2DE3Full},
+    {"td_branded_sign_19", 0x97FF0970D9CBF127ull},
+    {"td_branded_sign_20", 0x36A34E11077F3EE5ull},
+    {"td_branded_sign_interior_01", 0x1C1859DF7DEB9F6Full},
+    {"td_branded_sign_interior_02", 0x62F225DC06DFE9A2ull},
+    {"td_branded_sign_interior_03", 0xDF988166F7108D28ull},
+    {"td_branded_sign_interior_04", 0x5097677787ECC7C8ull},
+    {"td_branded_sign_interior_05", 0x712DA3BB60E8CD85ull},
+    {"td_branded_sign_interior_06", 0x19CD9EE2B7651631ull},
+    {"td_branded_sign_interior_07", 0xD690B3AD7143A627ull},
+    {"td_branded_sign_interior_08", 0xFB5AB68822BB8B02ull},
+    {"td_branded_sign_interior_09", 0x8D7EB03336C6D8ACull},
+    {"td_branded_sign_interior_10", 0x6ED3DF7EDC09AD35ull},
+    {"td_branded_sign_interior_11", 0x0E6EF9360BE0D211ull},
+    {"td_branded_sign_neon_01", 0xE89C1893737DDD70ull},
+    {"td_branded_sign_neon_01_a", 0xADC6B586D8B78F5Bull},
+    {"td_branded_sign_neon_02", 0xBE1422743103BFC7ull},
+    {"td_branded_sign_neon_02_a", 0x099EE6F1E36418DCull},
+    {"td_branded_sign_neon_04", 0x836D51AFB565A3EBull},
+    {"td_branded_sign_neon_04_a", 0xFF437AB8B4777BC3ull},
+    {"td_branded_sign_neon_05", 0xB3507DD4F2DF3D9Dull},
+    {"td_branded_sign_neon_06", 0xE80214831B0737AEull},
+    {"td_branded_sign_neon_wash", 0x237B3F97C0A04C5Bull},
+    {"td_branded_sign_neon_wash_a", 0xE6B893697F047AE6ull},
+    {"td_branded_sign_neon_wash_b", 0xF4563ECFB6C3A833ull},
+    {"td_crane_01", 0xE49B91712E3DAC98ull},
+    {"td_dominicorp_sign_01", 0x44BC53552EB95325ull},
+    {"td_dominicorp_sign_02", 0xBA05031FA17531BEull},
+    {"td_door_2_closed", 0xF2BAC77CAF13ACE5ull},
+    {"td_door_double_closed", 0x740AA84167944C89ull},
+    {"td_door_double_open", 0x176E1D887A62DA32ull},
+    {"td_door_double_sliding_l", 0x9748A099EB40B96Eull},
+    {"td_door_double_sliding_r", 0xF539E79280DA47C2ull},
+    {"td_door_single_closed", 0xAB5561E6426DEB9Dull},
+    {"td_door_single_frame", 0xBCACF46FC173005Eull},
+    {"td_door_single_l", 0x715AB3B0412DCF6Bull},
+    {"td_door_single_open", 0x53C9C1B419C6756Cull},
+    {"td_door_single_r", 0x1580A239B1F0A4D9ull},
+    {"td_exit_sign", 0x77ED13DF3C697A41ull},
+    {"td_industrial_fan_01", 0xE56ADC710E49AD1Full},
+    {"td_industrial_fan_02", 0xD8D75024710AEEB6ull},
+    {"td_pipe_window_01", 0x18019F9CDE1E438Aull},
+    {"td_resdoor_double_closed", 0xA62E1AD7717477FBull},
+    {"td_resdoor_double_open", 0x9966718A926671CEull},
+    {"td_resi_balcony_cage", 0x240780B9820EB950ull},
+    {"td_resi_drainpipe_01", 0xE67498F2DE0DD7C7ull},
+    {"td_resi_drainpipe_02", 0xCF5FEEB8F32FA56Aull},
+    {"td_resi_drainpipe_03", 0x45DF4439CBE8FE14ull},
+    {"td_resi_graffiti_01", 0x15898BD554F6B619ull},
+    {"td_resi_graffiti_02", 0xE9ADF549DE764EC7ull},
+    {"td_resi_int_wall_a_1", 0x98D7E60065D292C5ull},
+    {"td_resi_wall_aircon_1", 0x766AD6CF5C1D7D40ull},
+    {"td_resi_wall_aircon_2", 0x61B424D31005CBAAull},
+    {"td_resi_wall_canopy_01", 0x042E549C17C9E17Aull},
+    {"td_resi_wall_canopy_02", 0xBE78C4E4A330887Bull},
+    {"td_resi_wall_clothesline_b_1", 0xCEBC550F894BF592ull},
+    {"td_resi_wall_fan_0", 0xFE7AACB3A84A362Bull},
+    {"td_resi_wall_fan_1", 0x0FC7C7C1F81BAB5Bull},
+    {"td_resi_wall_fan_3", 0x0BE87E4F6AD45AB7ull},
+    {"td_resi_wall_posters_1", 0x9F00D3B6951F6AC7ull},
+    {"td_resi_wall_rollerdoor_01", 0x22E0EDCB518B186Bull},
+    {"td_resi_wall_shoproller_01", 0x6B5CB98784381CE9ull},
+    {"td_resi_wall_shoproller_01b", 0x7A011EC4498619F1ull},
+    {"td_resi_wall_shoproller_02", 0xF7ACAF18EF9929DEull},
+    {"td_resi_wall_shoproller_02_open", 0xFEE217BB61C61F03ull},
+    {"td_resi_wall_shoproller_03", 0xAA8BF224BB1CFE58ull},
+    {"td_resi_wall_shoproller_04", 0x0F8155B76417A003ull},
+    {"td_resi_wall_stairwell", 0xBF85EA4D21900035ull},
+    {"td_resi_wall_windows_a_0", 0xB8B99BA7917A6C2Bull},
+    {"td_resi_wall_windows_a_0f", 0xE30193E4A25B8662ull},
+    {"td_resi_wall_windows_a_1", 0x4DD4CCC4CD7953B3ull},
+    {"td_resi_wall_windows_a_2", 0xA13B2FAC152EF14Bull},
+    {"td_resi_wall_windows_a_3", 0x2964567E0485FE3Full},
+    {"td_resi_wall_windows_b_1", 0x372734C99BEA6F04ull},
+    {"td_resi_wall_windows_b_1f", 0x287ACAA65BFCE0E5ull},
+    {"td_resi_wall_windows_b_2", 0x3D0E666CF403329Bull},
+    {"td_resi_wall_windows_b_2f", 0xE43DCFFC8ED4E6D3ull},
+    {"td_resi_wall_windows_b_3", 0x0C29797F2887E518ull},
+    {"td_resi_wall_windows_b_3f", 0xB8A2AFAF89742622ull},
+    {"td_resi_wall_windows_c_2", 0x3A978BC865C05284ull},
+    {"td_resi_wall_windows_c_3", 0x208BCF8862B3C370ull},
+    {"td_resi_wall_windows_c_3f", 0xBAB189C5EC30E73Full},
+    {"td_sec_barrier_01", 0x9DABF96CA6D9E207ull},
+    {"td_uplink_screen", 0xA7D04A85368BC396ull},
+    {"td_uplink_screen_b", 0x5F71DE3A632D940Cull},
+    {"td_uplinkcables_anim_01", 0x996783D628C0EF1Cull},
+    {"td_uplinkcables_anim_02", 0x2EC5A230F0A48265ull},
+    {"td_uplinkcables_anim_03", 0xDEE74060539698A0ull},
+    {"td_uplinkcables_anim_04", 0x38FD700412917E2Eull},
+    {"td_uplinkcables_anim_05", 0x215C6F859399388Dull},
+    {"td_uplinkcables_anim_main", 0xED97137FDC38CD75ull},
+};
+inline const SpawnModel kM199[] = {
+    {"prop_am_tl_puzzleboard_01", 0x0EA426D76DAA2618ull},
+    {"prop_am_tl_puzzlepiece_01", 0x65A77182C45D71B5ull},
+    {"prop_am_tl_puzzlepiece_02", 0x7BDF326196BF4EF4ull},
+    {"prop_am_tl_puzzlepiece_03", 0x1ED9800FDCEE16E4ull},
+    {"prop_am_tl_puzzlepiece_cursor", 0xD4148F3E77D70E41ull},
+    {"tl_bunker_anomaly_wall_sign_01", 0x5E54EA1D1359D4BBull},
+    {"tl_bunker_calendar_01", 0xFCB58C263F56EA9Aull},
+    {"tl_bunker_calendar_02", 0x52906D22592D6F23ull},
+    {"tl_bunker_calendar_03", 0x56E5979D3DF5C087ull},
+    {"tl_bunker_calendar_04", 0x0BFA28644888346Dull},
+    {"tl_bunker_calendar_05", 0x58B3B3F574722314ull},
+    {"tl_bunker_calendar_06", 0xD5D3B2950C1F0AD9ull},
+    {"tl_bunker_calendar_07", 0x49CB48814B259088ull},
+    {"tl_bunker_calendar_08", 0xA985CF0ED4B6534Cull},
+    {"tl_bunker_calendar_09", 0xB3F0EF4CBAB83D01ull},
+    {"tl_bunker_clock_01", 0xC863AC518BB924ADull},
+    {"tl_bunker_clock_02", 0xB0598E1D8BDD05D4ull},
+    {"tl_bunker_clock_03", 0x862FF2FB1E1F2613ull},
+    {"tl_bunker_clock_04", 0x3F95E88FE13461C4ull},
+    {"tl_bunker_clock_05", 0x013AC884A6CAEABAull},
+    {"tl_bunker_clock_06", 0xDF8F6E5170364185ull},
+    {"tl_bunker_clock_07", 0xB40CAC3F80B8B6A3ull},
+    {"tl_bunker_clock_08", 0xB1EFAFD14D6A8E3Eull},
+    {"tl_bunker_clock_09", 0xA846CB7280D8C9F7ull},
+    {"tl_bunker_clock_10", 0x7F05370944962C32ull},
+    {"tl_bunker_clock_11", 0xC5E40E6354CBDCC4ull},
+    {"tl_bunker_clock_12", 0x8B721FE8F9F065D1ull},
+    {"tl_bunker_clockbook_01", 0x4C8EC7022C7F3F64ull},
+    {"tl_bunker_clue_page_08_01", 0xB2A10E00DA44C292ull},
+    {"tl_bunker_clue_page_08_02", 0x10CFB140AEF9BE59ull},
+    {"tl_bunker_clue_page_08_03", 0x5FE87EA22C1655F5ull},
+    {"tl_bunker_clue_page_08_04", 0x47403AD1E6FBB30Aull},
+    {"tl_bunker_clue_page_08_05", 0xAE5518950792B426ull},
+    {"tl_bunker_clue_page_08_06", 0x3005961D7FAAFF82ull},
+    {"tl_bunker_clue_page_08_07", 0xCC01ADED6D210703ull},
+    {"tl_bunker_clue_page_08_08", 0x2F675B1652A70BA8ull},
+    {"tl_bunker_clue_page_08_09", 0x46E581DFC5E5D70Bull},
+    {"tl_bunker_clue_page_08_09_new", 0x732F58D652CCF1A9ull},
+    {"tl_bunker_clutter_01", 0x9CBA725959D5F415ull},
+    {"tl_bunker_clutter_02", 0xCA70BD22C1B22873ull},
+    {"tl_bunker_clutter_03", 0x3B5CF083EAF93A2Bull},
+    {"tl_bunker_clutter_04", 0x43F95C4E2FDE959Eull},
+    {"tl_bunker_clutter_05", 0x7C8EBC4B3FAA8190ull},
+    {"tl_bunker_clutter_06", 0x2BFC129BE594B19Bull},
+    {"tl_bunker_dossier_01", 0xF76DF529346CCBA1ull},
+    {"tl_bunker_dossier_02", 0x4F8F7BCD74D7626Bull},
+    {"tl_bunker_morsecode_01", 0x083008F92A0AC45Dull},
+    {"tl_bunker_painting_01", 0xBF0C833A79573096ull},
+    {"tl_bunker_painting_02", 0xC3ABD4F1CEDD5C29ull},
+    {"tl_bunker_picture_01", 0x160CD80662E7C8BAull},
+    {"tl_bunker_picture_02", 0xE3F5923F3F4179DFull},
+    {"tl_bunker_vinyl_01", 0xBE1B08E5C0CADCEBull},
+    {"tl_bunker_vinyl_02", 0x6B7A220BE0F43DB8ull},
+    {"tl_bunker_vinyl_03", 0x352E071A4D1186A9ull},
+    {"tl_bunker_watcherpage_01", 0xD802D65750BDFFF5ull},
+    {"tl_dais_01", 0xB951663C3EC5844Dull},
+    {"tl_dais_02", 0xE514DD7FFEAA27FBull},
+    {"tl_dev_log_note_01", 0xB661F4D5D2331591ull},
+    {"tl_disrepboat_base_02", 0x1E53DDA1989153D1ull},
+    {"tl_moon_face_01", 0xFE9A1CCD83D7A3D9ull},
+    {"tl_notebook_page_01", 0x7471E0B917DBE82Dull},
+    {"tl_notebook_page_02", 0x3A1342832CD83453ull},
+    {"tl_notebook_page_03", 0xBB7D91B391EAC173ull},
+    {"tl_notebook_page_04", 0x212E30FC8DB69CEBull},
+    {"tl_notebook_page_05", 0x9F933390F9D146CAull},
+    {"tl_notebook_page_06", 0xCAD41AC1FD6F5C51ull},
+    {"tl_notebook_page_07", 0x03389013AD028A6Dull},
+    {"tl_notebook_page_08", 0x0AA200E56A51322Eull},
+    {"tl_notebook_page_09", 0x4A5F6E435F363068ull},
+    {"tl_notebook_page_10", 0x6D40EA2CCC3E5E8Dull},
+    {"tl_notebook_page_11", 0x9187461D99A67F76ull},
+    {"tl_order_sign_01", 0xD8AFDF000DC16874ull},
+    {"tl_phonebox_01", 0xFBA78CEE930B9B60ull},
+    {"tl_phonebox_02", 0x7DE7CE20FD5372C9ull},
+    {"tl_rock_poem_01", 0x28D16F6098135D8Cull},
+    {"tl_rock_poem_02", 0x05BC3384BF340EFDull},
+    {"tl_rock_poem_03", 0x6C024ACC5A4360B2ull},
+    {"tl_rock_poem_04", 0x0E77F3D690C726C1ull},
+    {"tl_rock_poem_05", 0x131205DDE04100CCull},
+    {"tl_rock_poem_06", 0x6F546268529A2042ull},
+    {"tl_rock_poem_07", 0x7A2DE2A419DB07E5ull},
+    {"tl_rubbish_concrete_debris_02", 0x4A681BC1352ABAABull},
+    {"tl_shield_01", 0x4EF65F1221344DE7ull},
+    {"tl_shield_02", 0x04AC708EABCE4B66ull},
+    {"tl_shield_03", 0xF483F1CE4232AFA9ull},
+    {"tl_shield_04", 0x1C4303F673FD6345ull},
+    {"tl_shield_05", 0xFC368E3A4E5FB393ull},
+    {"tl_shield_06", 0x4F2008778999D0BCull},
+    {"tl_shield_07", 0xBB5BFF2E5E3582A2ull},
+    {"tl_soil_01", 0x922F99B93C7ED50Aull},
+    {"tl_sun_dial_01", 0x13ED2D6F4EBC7D43ull},
+    {"tl_symbol_01", 0xBD2225E4ABDA6741ull},
+    {"tl_symbol_02", 0x845FFF471A9DE38Cull},
+    {"tl_symbol_03", 0x512E3EA29B2E2E78ull},
+    {"tl_symbol_04", 0x49C76697A36339FBull},
+    {"tl_symbol_05", 0x293205A47F6C164Cull},
+    {"tl_symbol_06", 0x1D511C23667F1D0Eull},
+    {"tl_symbol_07", 0x5CE489DF5D3DF5BDull},
+};
+inline const SpawnGroup kG200[] = {{"Td", kM198, 143}, {"Tl", kM199, 98}};
+inline const SpawnModel kM201[] = {
     {"prefab_am_raceway_tent_01", 0xC3EF3C7A5FDF9F74ull},
     {"prefab_am_raceway_tent_02", 0x0C5DF17406E38DB5ull},
     {"prefab_am_raceway_tent_03", 0x2E617C8CC913C9A1ull},
@@ -15868,8 +16243,8 @@ inline const SpawnModel kM196[] = {
     {"prop_am_tyrewall_straight_5m_01a", 0xE0835C1988AF5EACull},
     {"prop_am_tyrewall_straight_5m_02a", 0x14C7A7C99289EA89ull},
 };
-inline const SpawnGroup kG197[] = {{"Motorsport", kM196, 131}};
-inline const SpawnModel kM198[] = {
+inline const SpawnGroup kG202[] = {{"Motorsport", kM201, 131}};
+inline const SpawnModel kM203[] = {
     {"prefab_am_beach_hut_02a", 0xCBB87AA67DB6CC18ull},
     {"prop_am_beach_bag_01a", 0x54D3A6BA1BF1A5F2ull},
     {"prop_am_beach_bag_01b", 0x582DE0579B6FE70Cull},
@@ -15947,14 +16322,14 @@ inline const SpawnModel kM198[] = {
     {"prop_am_towel_roll_03a", 0x37F2855DBA947CECull},
     {"prop_am_towel_roll_04a", 0x6B6529851F2942C7ull},
 };
-inline const SpawnModel kM199[] = {
+inline const SpawnModel kM204[] = {
     {"prop_am_camping_packed_tent_01a", 0xA2190ACB315C1FF2ull},
     {"prop_am_camping_stove_01a", 0x96FA964E5EB477BEull},
     {"prop_am_camping_tent_l_01b", 0x2EEE3F908334ECABull},
     {"prop_am_camping_tent_s_01a", 0x8EF83E9EE18038F0ull},
     {"prop_am_deflated_tent_s_01a", 0x11D671C7EEAAA72Bull},
 };
-inline const SpawnModel kM200[] = {
+inline const SpawnModel kM205[] = {
     {"prop_am_bar_clamps_01a", 0x8DB8AEE96DFC4186ull},
     {"prop_am_barbell_01a", 0x55EF95680A502AB8ull},
     {"prop_am_barbell_01b", 0xA957F272BB5A6CABull},
@@ -16053,7 +16428,7 @@ inline const SpawnModel kM200[] = {
     {"prop_am_weight_rack_01a", 0x0C3ED2EABCC58123ull},
     {"prop_am_weight_squat_01a", 0x35860B8C19FA9AEBull},
 };
-inline const SpawnModel kM201[] = {
+inline const SpawnModel kM206[] = {
     {"prop_am_analoguemixer_01a", 0x3F5357C43C359065ull},
     {"prop_am_analoguemixer_01b", 0x44E964191582EA6Full},
     {"prop_am_drum_conga_01a", 0x4F1E001B9AA86CF8ull},
@@ -16097,7 +16472,7 @@ inline const SpawnModel kM201[] = {
     {"prop_am_turntable_box_01b", 0xC59917E1A728F927ull},
     {"prop_am_turntable_box_01c", 0xC768C4F94A97771Aull},
 };
-inline const SpawnModel kM202[] = {
+inline const SpawnModel kM207[] = {
     {"prefab_am_canopy_01", 0xA828CBF8B1290479ull},
     {"prefab_am_canopy_02", 0x544AE7D8F94897CBull},
     {"prefab_am_canopy_03", 0x3944822FAECF5CB2ull},
@@ -16186,7 +16561,7 @@ inline const SpawnModel kM202[] = {
     {"prop_am_parasol_xhotel_01a", 0x2AA8E45313799F7Dull},
     {"prop_am_parasol_zoomburger_01a", 0xAE118A35A25F4E25ull},
 };
-inline const SpawnModel kM203[] = {
+inline const SpawnModel kM208[] = {
     {"mint_poolcue_shelf_01a", 0x9D63114B190F62F1ull},
     {"mint_yogamat_unrolled_01a", 0x0A9216AC770FF277ull},
     {"prefab_am_bridle_01", 0x2C19A24D359347C0ull},
@@ -16323,7 +16698,7 @@ inline const SpawnModel kM203[] = {
     {"prop_am_wetsuit_rack_02b", 0x80AD5AD1EDD0DE2Aull},
     {"prop_am_yogamat_01a", 0xE6055791DC8DC162ull},
 };
-inline const SpawnModel kM204[] = {
+inline const SpawnModel kM209[] = {
     {"mint_pigeon_cage_01a", 0x052BEE13724009ACull},
     {"prop_am_animal_release_cage_dog_01", 0x8540A363EF6EF4E0ull},
     {"prop_am_animal_release_cage_l_01", 0x83F0161D314769A7ull},
@@ -16368,8 +16743,8 @@ inline const SpawnModel kM204[] = {
     {"prop_am_terrarium_reptile_02a", 0x3DE1EDD54089976Full},
     {"prop_am_terrarium_reptile_02b", 0x6B6D426EAAABFAA7ull},
 };
-inline const SpawnGroup kG205[] = {{"Beach", kM198, 76}, {"Camping", kM199, 5}, {"Gym", kM200, 97}, {"Instruments", kM201, 42}, {"Parasols", kM202, 87}, {"Sport", kM203, 135}, {"Zoo", kM204, 43}};
-inline const SpawnModel kM206[] = {
+inline const SpawnGroup kG210[] = {{"Beach", kM203, 76}, {"Camping", kM204, 5}, {"Gym", kM205, 97}, {"Instruments", kM206, 42}, {"Parasols", kM207, 87}, {"Sport", kM208, 135}, {"Zoo", kM209, 43}};
+inline const SpawnModel kM211[] = {
     {"prefab_sea_bridge_01", 0x2EDD4AE1C55729E9ull},
     {"prefab_sea_bridge_02", 0x649A7FB133E9EBF5ull},
     {"prefab_sea_bridge_03", 0xEDE7B4F1DA912AF4ull},
@@ -16455,7 +16830,7 @@ inline const SpawnModel kM206[] = {
     {"prop_am_nb_lel_02_barrier_short_01a", 0x4669CBD1EF94C071ull},
     {"prop_am_toll_payment_01a", 0x33C8C1CFD8386DCBull},
 };
-inline const SpawnModel kM207[] = {
+inline const SpawnModel kM212[] = {
     {"prop_am_bench_01a", 0x4492D5E6432E8193ull},
     {"prop_am_bench_01b", 0xB4586F04B4DAA923ull},
     {"prop_am_bench_01c", 0x57BC924CA1B69041ull},
@@ -16500,7 +16875,7 @@ inline const SpawnModel kM207[] = {
     {"prop_am_bench_nm_30_01a", 0xD81A0235D2AF7298ull},
     {"prop_am_bench_nm_30_01b", 0x44DA43CB798BEDBDull},
 };
-inline const SpawnModel kM208[] = {
+inline const SpawnModel kM213[] = {
     {"prefab_am_billboard_base_01a", 0xD9E756E6FD3C43C3ull},
     {"prefab_am_billboard_l_01a", 0xDD0D8AD3DB31ADC4ull},
     {"prefab_am_billboard_l_02a", 0x8C4B4FE953B279B9ull},
@@ -16535,7 +16910,7 @@ inline const SpawnModel kM208[] = {
     {"prop_am_inflatable_billboard_04a", 0xE9541B67D0DC5F8Bull},
     {"prop_am_inflatable_billboard_05a", 0x686205E9D5EA0EB1ull},
 };
-inline const SpawnModel kM209[] = {
+inline const SpawnModel kM214[] = {
     {"prop_am_bin_01a", 0xBEED577281BB1788ull},
     {"prop_am_bin_01b", 0x2347015E979BB7B8ull},
     {"prop_am_bin_01c", 0x408B2DB1D50CEDE5ull},
@@ -16671,7 +17046,7 @@ inline const SpawnModel kM209[] = {
     {"prop_am_dumpster_scrap_02a", 0x176E613B78D8495Eull},
     {"prop_am_dumpster_scrap_02b", 0x44D5C5D8539D0FDEull},
 };
-inline const SpawnModel kM210[] = {
+inline const SpawnModel kM215[] = {
     {"prop_am_bollard_01a", 0x14436A59F2733459ull},
     {"prop_am_bollard_02a", 0x7399E538D4565BBCull},
     {"prop_am_bollard_02b", 0x34FF244A3B8B51CBull},
@@ -16717,7 +17092,7 @@ inline const SpawnModel kM210[] = {
     {"prop_am_bollard_wood_02a", 0x313F61B57714FA04ull},
     {"prop_am_bollard_wood_03a", 0xCEF9FBE60073BF48ull},
 };
-inline const SpawnModel kM211[] = {
+inline const SpawnModel kM216[] = {
     {"prefab_am_bridge_01a_hd", 0x4C5102C6A3C398C3ull},
     {"prefab_am_bridge_01b_hd", 0x30F364E222BAE0D9ull},
     {"prefab_am_bridge_02_hd", 0xEB68F3EB2E5EE87Full},
@@ -16748,7 +17123,7 @@ inline const SpawnModel kM211[] = {
     {"prefab_am_bridge_21_hd", 0x721B05DFE869195Bull},
     {"prefab_am_ferris_wheel_hd", 0x6A5E98DBB91B9EE8ull},
 };
-inline const SpawnModel kM212[] = {
+inline const SpawnModel kM217[] = {
     {"prefab_am_cabin_portable_01a", 0x205F856F62D56693ull},
     {"prefab_am_cabin_portable_01b", 0xC2EFADC08DAF3539ull},
     {"prefab_am_cabin_portable_02a", 0x2776860892253221ull},
@@ -17071,7 +17446,7 @@ inline const SpawnModel kM212[] = {
     {"prop_am_woodpile_14b", 0xC05BB0265470C303ull},
     {"prop_am_woodpile_roof_01a", 0x87622B9BFDE31639ull},
 };
-inline const SpawnModel kM213[] = {
+inline const SpawnModel kM218[] = {
     {"prefab_am_electricbox_53a", 0x240C71495ADF3979ull},
     {"prefab_am_electricbox_53b", 0x7B0F67850CE147F4ull},
     {"prefab_am_electricbox_54a", 0xCF6AA05C3299CEB9ull},
@@ -17159,7 +17534,7 @@ inline const SpawnModel kM213[] = {
     {"prop_am_safetyswitch_03a", 0x2BAC99572E5EAB6Full},
     {"prop_am_switch_industrial_01a", 0x71536B3BA08F795Bull},
 };
-inline const SpawnModel kM214[] = {
+inline const SpawnModel kM219[] = {
     {"prefab_am_fence_security_01", 0x72EE57A2A69137E7ull},
     {"prefab_am_fence_security_02", 0x34371386C0652792ull},
     {"prefab_am_fence_tvcb_01", 0x0AE3435BCC0DFC6Eull},
@@ -17230,7 +17605,7 @@ inline const SpawnModel kM214[] = {
     {"prop_am_fence_rails_09b_nc", 0xC4D95C1BDC8FD02Full},
     {"prop_am_fence_rails_09c_nc", 0xA3F9C4E9BA3D38D1ull},
 };
-inline const SpawnModel kM215[] = {
+inline const SpawnModel kM220[] = {
     {"prefab_am_electricfence_attachdown", 0xCBEA0C09E81FDFCCull},
     {"prefab_am_electricfence_attachdown_5", 0xC2F35D0A79B77333ull},
     {"prefab_am_electricfence_attachments_flat", 0xC8CAF2C9D45FAB1Full},
@@ -17448,7 +17823,7 @@ inline const SpawnModel kM215[] = {
     {"prop_am_fence_wire_veg_02a", 0xB77746BCD5FBC81Dull},
     {"prop_am_fence_wire_veg_02b", 0x1E1CB2D7255A2C16ull},
 };
-inline const SpawnModel kM216[] = {
+inline const SpawnModel kM221[] = {
     {"prop_am_fence_bamboo_01a", 0x8783F024A62428B1ull},
     {"prop_am_fence_bamboo_01b", 0x05C673690B7D82E8ull},
     {"prop_am_fence_bamboo_01c", 0x496ED7F5D3251537ull},
@@ -17517,7 +17892,7 @@ inline const SpawnModel kM216[] = {
     {"prop_am_fence_woodlattice_02b", 0x8C43A91D06B45232ull},
     {"prop_am_fence_woodlattice_02c", 0xA5E9618BA6947ED7ull},
 };
-inline const SpawnModel kM217[] = {
+inline const SpawnModel kM222[] = {
     {"prop_am_fencetech_barrier_conc_01_1m", 0xC55CCA7FC52B8FBFull},
     {"prop_am_fencetech_barrier_conc_01_2m", 0xE457607BDB7A8113ull},
     {"prop_am_fencetech_barrier_conc_01_3m", 0x36FDBA2B49072B68ull},
@@ -17594,7 +17969,7 @@ inline const SpawnModel kM217[] = {
     {"prop_am_fencetech_rail_10_3m", 0x5DB7B00966850666ull},
     {"prop_am_fencetech_rail_10_post", 0x018F414B747359BAull},
 };
-inline const SpawnModel kM218[] = {
+inline const SpawnModel kM223[] = {
     {"veg_tree_muscadine_lrg_01", 0x6C39507B51B25852ull},
     {"veg_tree_muscadine_lrg_02", 0x4182BF44C514616Aull},
     {"veg_tree_muscadine_lrg_03", 0x2797D8473865A4E0ull},
@@ -17604,7 +17979,7 @@ inline const SpawnModel kM218[] = {
     {"veg_tree_muscadine_med_02", 0x898CC93FE1EA10D5ull},
     {"veg_tree_muscadine_post_01", 0x5EEF7778C7566AE9ull},
 };
-inline const SpawnModel kM219[] = {
+inline const SpawnModel kM224[] = {
     {"prop_am_fencetech_chainlink_01_0m5", 0x702F9BC73B603D22ull},
     {"prop_am_fencetech_chainlink_01_1m", 0x10A408AE1C50C8B9ull},
     {"prop_am_fencetech_chainlink_01_2m", 0xFCFB3BF5BBE3DD6Full},
@@ -17720,7 +18095,7 @@ inline const SpawnModel kM219[] = {
     {"prop_am_fencetech_wire_tarp_02_post", 0x3E8C64014DC7FAFBull},
     {"prop_am_fencetech_wiresecurity_01_3m_opt", 0x1A69BF4C727D3402ull},
 };
-inline const SpawnModel kM220[] = {
+inline const SpawnModel kM225[] = {
     {"dummy_fencetech_wood", 0xA355019B39DEFEA3ull},
     {"prop_am_fencetech_chicken_wire_01_0m5", 0x23E3246C4FDD4DFCull},
     {"prop_am_fencetech_chicken_wire_01_1m", 0xB5B0D05381781CD5ull},
@@ -17814,7 +18189,7 @@ inline const SpawnModel kM220[] = {
     {"prop_am_fencetech_wood_safari_01_2m_d2", 0x8410DD410C9540DCull},
     {"prop_am_fencetech_wood_safari_01_post", 0xD61B88C14B850430ull},
 };
-inline const SpawnModel kM221[] = {
+inline const SpawnModel kM226[] = {
     {"prefab_am_gantry_aa_base_", 0x379BF000C81B40E4ull},
     {"prefab_am_gantry_aa_centera_", 0xBAF46CFBB2C4E1D1ull},
     {"prefab_am_gantry_aa_centerb_", 0x20F2A1EA8FDA556Eull},
@@ -17904,7 +18279,7 @@ inline const SpawnModel kM221[] = {
     {"prop_am_roadside_digital_gantry_sign_01", 0x29FA9E5E23E21163ull},
     {"temp_scale_7_75_8_m", 0xA9CA35EC3150369Full},
 };
-inline const SpawnModel kM222[] = {
+inline const SpawnModel kM227[] = {
     {"prop_am_chainedpadlock_01a", 0xE898D29DF065AA33ull},
     {"prop_am_fence_rail_gate_02a", 0xC26289B06170A9BBull},
     {"prop_am_fence_rail_gate_02a_frame", 0x6AEC1FA25AB29AF9ull},
@@ -18238,7 +18613,7 @@ inline const SpawnModel kM222[] = {
     {"prop_am_netting_gate_01a_r", 0xA25B567DDAF062BBull},
     {"prop_am_netting_gate_hinge", 0x19E48EBBC34B69BEull},
 };
-inline const SpawnModel kM223[] = {
+inline const SpawnModel kM228[] = {
     {"prefab_am_bricks_rubble_rigrp", 0xD0834D985F5AF624ull},
     {"prefab_am_bricks_rubble_riiue", 0xDA77A3B94F07BB8Eull},
     {"prefab_am_bricks_rubble_rjdrd", 0xBEC61EFD60BA5C76ull},
@@ -18634,7 +19009,7 @@ inline const SpawnModel kM223[] = {
     {"prop_am_sea_carrier_ec_trash_island_01c", 0x5FB2FBEC243EFEE2ull},
     {"prop_am_sea_carrier_ec_trash_island_01d", 0xEA00F5AD2EE363C8ull},
 };
-inline const SpawnModel kM224[] = {
+inline const SpawnModel kM229[] = {
     {"prop_am_floodlight_01a", 0x1C387ED778FCD497ull},
     {"prop_am_floodlight_01b", 0xBEDF9EA39684DA72ull},
     {"prop_am_floodlight_03a", 0x532EC079531B640Eull},
@@ -18716,7 +19091,7 @@ inline const SpawnModel kM224[] = {
     {"prop_am_streetlight_50a", 0x464C18AC29929961ull},
     {"prop_am_streetlight_sn25_01a", 0x6FDB782AFD4E2546ull},
 };
-inline const SpawnModel kM225[] = {
+inline const SpawnModel kM230[] = {
     {"prop_am_pedcrossing_01a", 0x67A0D0F5395E182Full},
     {"prop_am_pedcrossing_02a", 0xE992F2437F3290EFull},
     {"prop_am_speedlimit_01a", 0x60E2799915F6AF39ull},
@@ -18747,7 +19122,7 @@ inline const SpawnModel kM225[] = {
     {"prop_am_trafficlight_15a", 0xF48866AFC4A53DA4ull},
     {"prop_am_trafficsign_01a", 0x2F95EB203FF35182ull},
 };
-inline const SpawnModel kM226[] = {
+inline const SpawnModel kM231[] = {
     {"mint_2d_utilitypole_graffiti_01a", 0x216ADC303F7D2C30ull},
     {"mint_2d_utilitypole_graffiti_01b", 0x97D589892AE1E59Cull},
     {"mint_2d_utilitypole_graffiti_01c", 0x6C63D9DE143CC946ull},
@@ -19012,8 +19387,8 @@ inline const SpawnModel kM226[] = {
     {"prop_am_water_fountain_05a", 0x77447AAFE4F63593ull},
     {"prop_am_water_station_01a", 0xFEE89C02DFC7562Full},
 };
-inline const SpawnGroup kG227[] = {{"Barriers", kM206, 84}, {"Benches", kM207, 43}, {"Billboards", kM208, 33}, {"Bins", kM209, 134}, {"Bollards", kM210, 44}, {"Bridges", kM211, 29}, {"Construction", kM212, 321}, {"Electricbox", kM213, 86}, {"Fence metal", kM214, 69}, {"Fence wire", kM215, 216}, {"Fence wood", kM216, 67}, {"Fencetech metal", kM217, 75}, {"Fencetech veg", kM218, 8}, {"Fencetech wire", kM219, 114}, {"Fencetech wood", kM220, 92}, {"Gantries", kM221, 88}, {"Gates", kM222, 332}, {"Rubbish", kM223, 394}, {"Streetlights", kM224, 80}, {"Trafficlights", kM225, 29}, {"Utilities", kM226, 263}};
-inline const SpawnModel kM228[] = {
+inline const SpawnGroup kG232[] = {{"Barriers", kM211, 84}, {"Benches", kM212, 43}, {"Billboards", kM213, 33}, {"Bins", kM214, 134}, {"Bollards", kM215, 44}, {"Bridges", kM216, 29}, {"Construction", kM217, 321}, {"Electricbox", kM218, 86}, {"Fence metal", kM219, 69}, {"Fence wire", kM220, 216}, {"Fence wood", kM221, 67}, {"Fencetech metal", kM222, 75}, {"Fencetech veg", kM223, 8}, {"Fencetech wire", kM224, 114}, {"Fencetech wood", kM225, 92}, {"Gantries", kM226, 88}, {"Gates", kM227, 332}, {"Rubbish", kM228, 394}, {"Streetlights", kM229, 80}, {"Trafficlights", kM230, 29}, {"Utilities", kM231, 263}};
+inline const SpawnModel kM233[] = {
     {"prefab_am_greenhouse_pots_01", 0x7369A1BD2D437D44ull},
     {"prefab_am_greenhouse_tables_01", 0xC2BF90968D076363ull},
     {"prefab_am_greenhouse_tables_02", 0x212643447B0358FCull},
@@ -19093,8 +19468,8 @@ inline const SpawnModel kM228[] = {
     {"prop_am_wheel_cart_01a", 0x8D0516D42C14D5EEull},
     {"prop_am_windpump_01a", 0xD60687527548038Full},
 };
-inline const SpawnGroup kG229[] = {{"Farm", kM228, 78}};
-inline const SpawnModel kM230[] = {
+inline const SpawnGroup kG234[] = {{"Farm", kM233, 78}};
+inline const SpawnModel kM235[] = {
     {"hairaccs_band_small_002", 0x59F3B90C792716C7ull},
     {"hairaccs_bead_small_000", 0xEE9D7E8E6809B364ull},
     {"hairaccs_bead_small_001", 0x2AFF1CDF935A68BAull},
@@ -19122,8 +19497,8 @@ inline const SpawnModel kM230[] = {
     {"hairaccs_tie_regular_001", 0x2EAD4B4511A47168ull},
     {"prop_am_hairribbons_fr1_full", 0xD9E7AE909EDBC01Full},
 };
-inline const SpawnGroup kG231[] = {{"Ped hair accs", kM230, 26}};
-inline const SpawnModel kM232[] = {
+inline const SpawnGroup kG236[] = {{"Ped hair accs", kM235, 26}};
+inline const SpawnModel kM237[] = {
     {"mint_audacitysculpture_tile_01", 0xF7C2B30AA1B077B4ull},
     {"prop_am_cutout_gator_mar03_01a", 0xAB0D5D78B7AAE0E1ull},
     {"prop_am_cutout_henshaw_01a", 0x2197C6D5EEA6F588ull},
@@ -19536,7 +19911,7 @@ inline const SpawnModel kM232[] = {
     {"prop_am_sign_y_hotel_01a", 0x6F8CD403F38BE833ull},
     {"prop_am_sign_yardsale_01a", 0x9879E89D52BBFBF5ull},
 };
-inline const SpawnModel kM233[] = {
+inline const SpawnModel kM238[] = {
     {"mint_2d_sign_toilet_joke_01a", 0x229DF722E7E9BAC9ull},
     {"mint_2d_sign_toilet_joke_01b", 0xC2C15C2EE14D391Aull},
     {"mint_2d_sign_toilet_joke_01c", 0xBFAC7FE0900535C9ull},
@@ -19667,7 +20042,7 @@ inline const SpawnModel kM233[] = {
     {"prop_am_wall_board_bulletin_01a", 0xF97E7CA055E97291ull},
     {"prop_am_wall_board_gayfish_01a", 0xB7F255F55BD74F21ull},
 };
-inline const SpawnModel kM234[] = {
+inline const SpawnModel kM239[] = {
     {"mint_2d_hanging_sign_01a", 0x76110EE57BE4D20Aull},
     {"mint_2d_hanging_sign_02a", 0x691CB7D1E362B028ull},
     {"mint_2d_hanging_sign_04a", 0xDDBAE37F4B4AAC47ull},
@@ -19777,7 +20152,7 @@ inline const SpawnModel kM234[] = {
     {"prop_am_sign_void_01a", 0x9FDF29C08FFCF99Cull},
     {"prop_am_sign_xero_hanging_01b", 0x6CEE35B24DC5C4ECull},
 };
-inline const SpawnModel kM235[] = {
+inline const SpawnModel kM240[] = {
     {"lo_rtrk_02_sign_13a", 0x3A7F35BBAC8F8821ull},
     {"nb_lel_01_telenovela_interstate_sign_01a", 0x97F8C01CECFFF96Full},
     {"nb_lel_01_telenovela_interstate_sign_02a", 0xA6B1B35863A5020Eull},
@@ -22633,7 +23008,7 @@ inline const SpawnModel kM235[] = {
     {"prefab_sign_speedramp_40_01a", 0xB0B9A920E7CE1367ull},
     {"prop_am_reflector_tunnel_01a", 0xDDC7747AA8F2D3FDull},
 };
-inline const SpawnModel kM236[] = {
+inline const SpawnModel kM241[] = {
     {"intro_motel_sign_01", 0xA7D3210146AF9B0Eull},
     {"prop_am_sign_advisory_01a", 0xC29341819BA6F563ull},
     {"prop_am_sign_airport_ahead_01a", 0x18F5441D0432A5B5ull},
@@ -22956,8 +23331,8 @@ inline const SpawnModel kM236[] = {
     {"prop_am_sign_yield_low_01a", 0x955109C96AB0E465ull},
     {"prop_am_signs_noswim_01a", 0x8FD52F7F288A4D1Full},
 };
-inline const SpawnGroup kG237[] = {{"Signs commercial", kM232, 411}, {"Signs general", kM233, 129}, {"Signs hanging", kM234, 108}, {"Signs highway", kM235, 2854}, {"Signs roadside", kM236, 321}};
-inline const SpawnModel kM238[] = {
+inline const SpawnGroup kG242[] = {{"Signs commercial", kM237, 411}, {"Signs general", kM238, 129}, {"Signs hanging", kM239, 108}, {"Signs highway", kM240, 2854}, {"Signs roadside", kM241, 321}};
+inline const SpawnModel kM243[] = {
     {"mint_am_memoriam_plaque_01a", 0xC59E83AB4C5C8DA5ull},
     {"mint_am_memoriam_plaque_text_01a", 0x6441F7DBE3AC682Cull},
     {"mint_am_memoriam_plaque_text_01b", 0x77432563F77910E2ull},
@@ -23000,7 +23375,7 @@ inline const SpawnModel kM238[] = {
     {"prop_am_slant_02a", 0x832F606E5A0F86D7ull},
     {"prop_am_slant_03a", 0xAFA09B7BA693FC47ull},
 };
-inline const SpawnModel kM239[] = {
+inline const SpawnModel kM244[] = {
     {"mint_head_sculpture_hotel_01a", 0x99F0465849E6E405ull},
     {"prefab_am_anim_water_fountain_ripples_01", 0x2787874F5DF28C3Bull},
     {"prefab_am_sculpture_more_01", 0xF8F885339EA14AB6ull},
@@ -23039,8 +23414,8 @@ inline const SpawnModel kM239[] = {
     {"prop_am_statue_mermaid_02a", 0xC36E56ADBB1BE56Cull},
     {"prop_am_statue_skunkape_01a", 0xC98BD0A14EF153B0ull},
 };
-inline const SpawnGroup kG240[] = {{"Memorials", kM238, 41}, {"Statues", kM239, 37}};
-inline const SpawnModel kM241[] = {
+inline const SpawnGroup kG245[] = {{"Memorials", kM243, 41}, {"Statues", kM244, 37}};
+inline const SpawnModel kM246[] = {
     {"prop_am_barrel_biohazard_01a", 0xA547D832EDF2E103ull},
     {"prop_am_barrel_biohazard_02a", 0x1BEE9B60583FE564ull},
     {"prop_am_barrel_brazier_01a", 0xE07DCBE1EF489259ull},
@@ -23070,7 +23445,7 @@ inline const SpawnModel kM241[] = {
     {"prop_am_barrel_tethered_01a", 0x0606ACAFC491C8C1ull},
     {"prop_am_barrel_wood_01a", 0xB2FE9823B284FCE5ull},
 };
-inline const SpawnModel kM242[] = {
+inline const SpawnModel kM247[] = {
     {"mint_box_cardboard_flat_01a", 0xDB5A62DF8FE989B3ull},
     {"mint_box_cardboard_flat_02a", 0x050D96BA72199ACEull},
     {"prop_am_bighouse_strorage_leaflets_01a", 0x97B7A74683C8FA96ull},
@@ -23136,7 +23511,7 @@ inline const SpawnModel kM242[] = {
     {"prop_am_spraypaint_box_01a", 0x872030DB8B2820EEull},
     {"prop_am_tube_cardboard_01a", 0xA3E9531057A9F248ull},
 };
-inline const SpawnModel kM243[] = {
+inline const SpawnModel kM248[] = {
     {"prop_am_paperroll_01a", 0xA0E319480AD7D8D5ull},
     {"prop_am_paperroll_01b", 0xBFDDD94856A2E6BFull},
     {"prop_am_paperroll_01c", 0xD17A317361559702ull},
@@ -23151,7 +23526,7 @@ inline const SpawnModel kM243[] = {
     {"prop_am_roll_paper_large_03a", 0xA4CF058EF9982B2Dull},
     {"prop_am_roll_paper_large_04a", 0x9F114F247527E184ull},
 };
-inline const SpawnModel kM244[] = {
+inline const SpawnModel kM249[] = {
     {"prefab_am_container_tank_tarpcover_01", 0x31047912608D64F5ull},
     {"prefab_am_container_tank_tarpcover_01b", 0x81D504527CDF0E4Aull},
     {"prefab_am_container_tank_tarpcover_02", 0x41AC3D79FFFB14FBull},
@@ -23243,7 +23618,7 @@ inline const SpawnModel kM244[] = {
     {"prop_am_tub_wallfiller_01a", 0x8669C2C3368AFBEDull},
     {"prop_am_water_container_01a", 0x8B6B5563F81A47F0ull},
 };
-inline const SpawnModel kM245[] = {
+inline const SpawnModel kM250[] = {
     {"prop_am_basket_wicker_01a", 0x98F60DE936E9562Eull},
     {"prop_am_basket_wicker_01b", 0x3104055BB89A4F86ull},
     {"prop_am_basket_wicker_01c", 0x519FBB964B7231C3ull},
@@ -23338,7 +23713,7 @@ inline const SpawnModel kM245[] = {
     {"prop_am_tub_stackable_01d", 0xE3F2F0516DCAD986ull},
     {"prop_am_tub_stackable_01e", 0xBCA6F3277A785AC3ull},
 };
-inline const SpawnModel kM246[] = {
+inline const SpawnModel kM251[] = {
     {"prop_am_pallet_01a", 0xCBC9802859BF888Aull},
     {"prop_am_pallet_02a", 0x0FC815FCDDFBE1ADull},
     {"prop_am_pallet_03a", 0xEBFC8ABF49206944ull},
@@ -23405,7 +23780,7 @@ inline const SpawnModel kM246[] = {
     {"prop_am_pallet_tyres_01a", 0x673F98097787B683ull},
     {"prop_am_pallet_tyres_01b", 0x060ACF9854075D79ull},
 };
-inline const SpawnModel kM247[] = {
+inline const SpawnModel kM252[] = {
     {"mint_am_mushroombag_01", 0x33736B4545AC23ABull},
     {"mint_am_mushroombag_02", 0x5206135A3D227220ull},
     {"mint_am_mushroombag_03", 0xA9D9A037274A4BC8ull},
@@ -23495,7 +23870,7 @@ inline const SpawnModel kM247[] = {
     {"prop_am_produce_stall_l_potato_01a", 0x2C068654C03B63EEull},
     {"prop_am_produce_stall_l_watermelon_01a", 0x72DB5BEE43B56B3Aull},
 };
-inline const SpawnModel kM248[] = {
+inline const SpawnModel kM253[] = {
     {"mint_shelf_cubes_01a", 0x2B7D8C1462FAF122ull},
     {"mint_shelf_metal_wire_02a", 0xBB7FF9F774DD20ABull},
     {"mint_shelf_pipes_01a", 0xCA6A5BCD3BFCD288ull},
@@ -23603,7 +23978,7 @@ inline const SpawnModel kM248[] = {
     {"prop_am_thrift_shelving_03c", 0x225F0ACF6E93C60Eull},
     {"prop_am_thrift_shelving_03d", 0x988E1A6159D85419ull},
 };
-inline const SpawnModel kM249[] = {
+inline const SpawnModel kM254[] = {
     {"prefab_am_tank_fuel_01a", 0xA7954B15EDF09994ull},
     {"prop_am_tank_fuel_03a", 0x46655F4C418B7751ull},
     {"prop_am_tank_fuel_04a", 0x575CC405B0D0359Aull},
@@ -23634,7 +24009,7 @@ inline const SpawnModel kM249[] = {
     {"prop_am_tank_storage_01a", 0x37C88E3509AD2F90ull},
     {"prop_am_tank_welder_oxy_01a", 0xD2A459C8185FBFB9ull},
 };
-inline const SpawnModel kM250[] = {
+inline const SpawnModel kM255[] = {
     {"prop_am_cart_dock_01a", 0xE2A8D548CCA1CD2Aull},
     {"prop_am_cart_dock_02a", 0x0877C7BD7F4D543Bull},
     {"prop_am_cart_mail_01b", 0x8CAE02C92167B9FEull},
@@ -23672,8 +24047,8 @@ inline const SpawnModel kM250[] = {
     {"prop_am_truck_sack_01a", 0x96DAAC16FEAED74Aull},
     {"prop_am_truck_sack_01b", 0x2ADB2A352ADC8B79ull},
 };
-inline const SpawnGroup kG251[] = {{"Barrels", kM241, 28}, {"Cardboard", kM242, 64}, {"Cargo", kM243, 13}, {"Containers", kM244, 90}, {"Crates", kM245, 93}, {"Pallets", kM246, 65}, {"Produce", kM247, 88}, {"Shelves", kM248, 106}, {"Tank", kM249, 29}, {"Trolleys", kM250, 36}};
-inline const SpawnModel kM252[] = {
+inline const SpawnGroup kG256[] = {{"Barrels", kM246, 28}, {"Cardboard", kM247, 64}, {"Cargo", kM248, 13}, {"Containers", kM249, 90}, {"Crates", kM250, 93}, {"Pallets", kM251, 65}, {"Produce", kM252, 88}, {"Shelves", kM253, 106}, {"Tank", kM254, 29}, {"Trolleys", kM255, 36}};
+inline const SpawnModel kM257[] = {
     {"prefab_am_barnacles_01", 0x7B6583417EA4941Cull},
     {"prefab_am_barnacles_02", 0x2533264F01457766ull},
     {"prefab_am_barnacles_03", 0x49F873FF0E510BA6ull},
@@ -23706,8 +24081,8 @@ inline const SpawnModel kM252[] = {
     {"prefab_am_shipwreck_debris_03", 0x60ADA0629A112672ull},
     {"prefab_am_shipwreck_debris_04", 0xC36153B1649CEA5Dull},
 };
-inline const SpawnGroup kG253[] = {{"Coastline", kM252, 31}};
-inline const SpawnModel kM254[] = {
+inline const SpawnGroup kG258[] = {{"Coastline", kM257, 31}};
+inline const SpawnModel kM259[] = {
     {"mint_pegboard_01a", 0x3517F728F5592CF3ull},
     {"prop_am_barnscraper_01a", 0x00948DAB090217FAull},
     {"prop_am_chainsaw_01a", 0xCBDEFCAE0147919Bull},
@@ -23884,8 +24259,8 @@ inline const SpawnModel kM254[] = {
     {"prop_am_worklight_gen_01a", 0x5E93CFD47816C628ull},
     {"prop_am_worklight_static_05a", 0x14A6343E3B500B18ull},
 };
-inline const SpawnGroup kG255[] = {{"Tools", kM254, 175}};
-inline const SpawnModel kM256[] = {
+inline const SpawnGroup kG260[] = {{"Tools", kM259, 175}};
+inline const SpawnModel kM261[] = {
     {"veg_bush_fern_low_01", 0xB5E27C76B74980E8ull},
     {"veg_bush_fern_med_01", 0xDB85D43FE2F96B13ull},
     {"veg_bush_fern_med_02", 0xA333E973C78B7A06ull},
@@ -23900,7 +24275,7 @@ inline const SpawnModel kM256[] = {
     {"veg_bush_fern_wall_02", 0x1C51C96A33B651E8ull},
     {"veg_bush_fern_wall_03", 0x05DE8C67E8CFD36Aull},
 };
-inline const SpawnModel kM257[] = {
+inline const SpawnModel kM262[] = {
     {"veg_bush_agave_lrg_01", 0xBD9F9D0B1FDEEEF4ull},
     {"veg_bush_agave_lrg_01_fm", 0x5EF0C5220B3E97F8ull},
     {"veg_bush_agave_med_01", 0x1F245AB3193068B6ull},
@@ -23983,6 +24358,7 @@ inline const SpawnModel kM257[] = {
     {"veg_bush_oleander_white_lrg_01", 0xAC6F8AB9653CBF75ull},
     {"veg_bush_oleander_white_lrg_01_wind", 0x5334D81C7530C865ull},
     {"veg_bush_oleander_white_sml_01", 0x1184814CE07A59F7ull},
+    {"veg_bush_philodendron_lrg_01", 0xDD87B3CCD6C238B1ull},
     {"veg_bush_plumbago_med_01", 0x5B66967309BA9345ull},
     {"veg_bush_poinsettia_sml_01", 0xA73348D49BBAF039ull},
     {"veg_bush_snakeplant_med_01", 0xACBCAEB48C53ACE4ull},
@@ -24008,7 +24384,7 @@ inline const SpawnModel kM257[] = {
     {"veg_tree_bamboo_med_01", 0xEEFB571FABBB4860ull},
     {"veg_tree_bamboo_med_01_wall", 0x37E25BDA699D69ACull},
 };
-inline const SpawnModel kM258[] = {
+inline const SpawnModel kM263[] = {
     {"veg_bush_bayhop_low_01", 0x013FCA53EE2315A4ull},
     {"veg_bush_bayhop_low_02", 0xD0A54E210D0D9EE5ull},
     {"veg_bush_bram_dead_med_01", 0x3C0FED0DCA0E2ED5ull},
@@ -24066,7 +24442,7 @@ inline const SpawnModel kM258[] = {
     {"veg_bush_wild_cane_lrg_01", 0xFB677742F9DED532ull},
     {"veg_bush_yellow_daisy_low_01", 0x7B353D7B208D714Bull},
 };
-inline const SpawnModel kM259[] = {
+inline const SpawnModel kM264[] = {
     {"veg_hedge_a_1m_filler", 0x13E35F5B176D9CC0ull},
     {"veg_hedge_a_2_5m_filler_layer_tri", 0x0EC80E52C21E01A7ull},
     {"veg_hedge_a_2m_01", 0x692DBDEB9422B7C9ull},
@@ -24196,7 +24572,7 @@ inline const SpawnModel kM259[] = {
     {"veg_hedge_seagrape_3m_01", 0x93EDF7FE36AD54ADull},
     {"veg_hedge_seagrape_5m_01", 0x3C97930AA2A4A762ull},
 };
-inline const SpawnModel kM260[] = {
+inline const SpawnModel kM265[] = {
     {"veg_grass_int_01", 0x64197FF6C3FA0DCEull},
     {"veg_pot_anthurium_int_01", 0x3337C3905F8C7908ull},
     {"veg_pot_areca_int_01", 0xC5BB185D0149B336ull},
@@ -24255,6 +24631,7 @@ inline const SpawnModel kM260[] = {
     {"veg_pot_peacelily_int_01", 0x7850CC92C52960C9ull},
     {"veg_pot_peacelily_int_01_cs", 0x13B5EB8E45A53531ull},
     {"veg_pot_peacelily_int_01_nowind", 0xD37578DEA4B0CE81ull},
+    {"veg_pot_philodendron_int_01", 0xD481E6F70E610442ull},
     {"veg_pot_roses_int_01", 0x4ABCFE08D98CFBE2ull},
     {"veg_pot_roses_int_03", 0x415C0414FDB97843ull},
     {"veg_pot_snakeplant_int_01", 0x756CCF5F813560EFull},
@@ -24276,7 +24653,7 @@ inline const SpawnModel kM260[] = {
     {"veg_weed_hanging_03", 0xB11BF019E96A3E91ull},
     {"veg_weed_hanging_04", 0x62CCC677015F4480ull},
 };
-inline const SpawnModel kM261[] = {
+inline const SpawnModel kM266[] = {
     {"prefab_bush_ivy_01", 0x803FAF93E720AD23ull},
     {"prefab_bush_ivy_01a", 0x0861BD21F2EBDD46ull},
     {"prefab_bush_ivy_02", 0xB13C8068D0BE13E1ull},
@@ -24330,7 +24707,7 @@ inline const SpawnModel kM261[] = {
     {"veg_bush_vine_trumpet_top_01", 0xB8ABA94D8B5D90BAull},
     {"veg_bush_vine_trumpet_wall_01", 0x028B99B4A61A9775ull},
 };
-inline const SpawnModel kM262[] = {
+inline const SpawnModel kM267[] = {
     {"veg_bush_kudzu_bo_dead_att_01", 0x6FB2B7FA3390818Eull},
     {"veg_bush_kudzu_bo_dead_round_btm_01", 0x44DB845CF8AAF33Cull},
     {"veg_bush_kudzu_bo_dead_round_mid_01", 0x506085AC670C55B5ull},
@@ -24360,7 +24737,7 @@ inline const SpawnModel kM262[] = {
     {"veg_kudzu_ground_01", 0xF76E8E536A9C1B3Eull},
     {"veg_kudzu_ground_02", 0x588C677FE85E3B1Eull},
 };
-inline const SpawnModel kM263[] = {
+inline const SpawnModel kM268[] = {
     {"veg_laurel_sapling_lrg_02", 0xB54F9E74D037C332ull},
     {"veg_pot_aglaonema_med_01", 0xCBA6617B49C74474ull},
     {"veg_pot_areca_palm_lrg_01", 0x5A9AE1EB5136CAB7ull},
@@ -24474,6 +24851,8 @@ inline const SpawnModel kM263[] = {
     {"veg_pot_nursery_bag_sml_01", 0x01522F195FB1BECCull},
     {"veg_pot_palm_grp_med_02", 0xECE4D70C3298EBB9ull},
     {"veg_pot_palm_sabal_sml_01", 0xE4AA350BCD6DE07Bull},
+    {"veg_pot_philodendron_sml_01", 0xD002BDF81E7D638Aull},
+    {"veg_pot_philodendron_sml_01_nowind", 0x1E8DCDA57BC752E4ull},
     {"veg_pot_plantmix_lrg_01", 0x68893D0F85A2E0B3ull},
     {"veg_pot_plantmix_lrg_02", 0x2D1ABDBF44D1E8F3ull},
     {"veg_pot_plantmix_lrg_03", 0x15311EA79C8CB76Bull},
@@ -24509,8 +24888,8 @@ inline const SpawnModel kM263[] = {
     {"veg_pot_tyre_weeds_sml_02", 0xE1A90392D2E9BE0Bull},
     {"veg_pot_windmill_palm_marina_01", 0x161B16FBDACC6D17ull},
 };
-inline const SpawnGroup kG264[] = {{"Ferns", kM256, 13}, {"Garden", kM257, 106}, {"Generic bushes", kM258, 56}, {"Hedges", kM259, 128}, {"Interior plants", kM260, 78}, {"Ivy", kM261, 52}, {"Kudzu", kM262, 28}, {"Potted plants", kM263, 147}};
-inline const SpawnModel kM265[] = {
+inline const SpawnGroup kG269[] = {{"Ferns", kM261, 13}, {"Garden", kM262, 107}, {"Generic bushes", kM263, 56}, {"Hedges", kM264, 128}, {"Interior plants", kM265, 79}, {"Ivy", kM266, 52}, {"Kudzu", kM267, 28}, {"Potted plants", kM268, 149}};
+inline const SpawnModel kM270[] = {
     {"veg_crop_cornstalks_debris_01", 0xAAD7A8892D3ED207ull},
     {"veg_crop_cornstalks_debris_02", 0xEA4DAFCD786E8171ull},
     {"veg_crop_cornstalks_lrg_01", 0x43AD84BDBFE3556Cull},
@@ -24521,7 +24900,7 @@ inline const SpawnModel kM265[] = {
     {"veg_crop_cornstlaks_med_02", 0x6540386298FB5D47ull},
     {"veg_crop_cornstlaks_med_03", 0x8D62EDD11CC96BF3ull},
 };
-inline const SpawnModel kM266[] = {
+inline const SpawnModel kM271[] = {
     {"veg_crop_alfalfa_01", 0x63D0A206323864CCull},
     {"veg_crop_alfalfa_02", 0x35CB90146D884D86ull},
     {"veg_crop_alfalfa_03", 0x8AF0429B64681DC4ull},
@@ -24581,17 +24960,17 @@ inline const SpawnModel kM266[] = {
     {"veg_crop_wheat_lrg_01", 0x6A16355FD32035A6ull},
     {"veg_crop_wheat_lrg_01_single", 0x1362E137E6613E08ull},
 };
-inline const SpawnModel kM267[] = {
+inline const SpawnModel kM272[] = {
     {"old_crops", 0x8FEF47FCD14038D9ull},
 };
-inline const SpawnModel kM268[] = {
+inline const SpawnModel kM273[] = {
     {"veg_crop_sugarcane_med_01", 0x532FBF63BA5C285Eull},
     {"veg_crop_sugarcane_med_01_single", 0x506D37A377205421ull},
     {"veg_crop_sugarcane_sap_01", 0x0B7C27C3145B327Dull},
     {"veg_crop_sugarcane_sap_01_single", 0x85F3FE3FF53B2CAFull},
 };
-inline const SpawnGroup kG269[] = {{"Corn", kM265, 9}, {"Generic crops", kM266, 58}, {"Old crops", kM267, 1}, {"Sugar", kM268, 4}};
-inline const SpawnModel kM270[] = {
+inline const SpawnGroup kG274[] = {{"Corn", kM270, 9}, {"Generic crops", kM271, 58}, {"Old crops", kM272, 1}, {"Sugar", kM273, 4}};
+inline const SpawnModel kM275[] = {
     {"veg_flw_blazing_star_lrg_01", 0x1452F8275168EAEBull},
     {"veg_flw_daisy_01", 0xFA47AA733982956Bull},
     {"veg_flw_dandelion_01", 0x217FF40840EDD7F2ull},
@@ -24606,7 +24985,7 @@ inline const SpawnModel kM270[] = {
     {"veg_flw_waterlily_01", 0x7AE1597C948F66ABull},
     {"veg_flw_wildflower_01", 0x177CE2E48E779C58ull},
 };
-inline const SpawnModel kM271[] = {
+inline const SpawnModel kM276[] = {
     {"ip_imposter_template", 0x9F46A27C137499AEull},
     {"veg_grass_arrowfeather_01", 0x4EC8FCC137F85169ull},
     {"veg_grass_arrowfeather_ps_01", 0x69F0B7597F90FE8Full},
@@ -24722,10 +25101,10 @@ inline const SpawnModel kM271[] = {
     {"veg_grass_wiregrass_sml_01", 0x8B8B727D6C88F963ull},
     {"veg_grass_wiregrass_sml_01_ps", 0x09EE2278FFD31692ull},
 };
-inline const SpawnModel kM272[] = {
+inline const SpawnModel kM277[] = {
     {"old_grass", 0x29EEC00F67C40A56ull},
 };
-inline const SpawnModel kM273[] = {
+inline const SpawnModel kM278[] = {
     {"veg_weed_alligator_lush_01", 0x4D7B54810BB73045ull},
     {"veg_weed_alligator_lush_01_water", 0x7B48D1A3EA407A17ull},
     {"veg_weed_alligator_lush_02", 0x754A4C693B58492Eull},
@@ -24793,8 +25172,8 @@ inline const SpawnModel kM273[] = {
     {"veg_weed_strip_flower_mix_03", 0x638A5EACFCA3BC4Dull},
     {"veg_weed_strip_flower_mix_04", 0x414A1EF7089F3561ull},
 };
-inline const SpawnGroup kG274[] = {{"Flowers", kM270, 13}, {"Generic grass", kM271, 114}, {"Old grass", kM272, 1}, {"Weeds", kM273, 66}};
-inline const SpawnModel kM275[] = {
+inline const SpawnGroup kG279[] = {{"Flowers", kM275, 13}, {"Generic grass", kM276, 114}, {"Old grass", kM277, 1}, {"Weeds", kM278, 66}};
+inline const SpawnModel kM280[] = {
     {"veg_tree_palm_areca_grp_lrg_01", 0x8A0DF83E7D72C306ull},
     {"veg_tree_palm_areca_grp_sml_01", 0x769509FC046B0069ull},
     {"veg_tree_palm_areca_grp_sml_02", 0x864A2D1A6219793Full},
@@ -24809,7 +25188,7 @@ inline const SpawnModel kM275[] = {
     {"veg_tree_palm_areca_sap_06", 0xA14EE733A73D1009ull},
     {"veg_tree_palm_areca_sml_01", 0xECEBC3526645284Aull},
 };
-inline const SpawnModel kM276[] = {
+inline const SpawnModel kM281[] = {
     {"veg_bush_palm_coontie_lrg_01", 0xB2D3C4A4CDC130FDull},
     {"veg_bush_palm_sago_sml_01", 0xE2BEBBC22707C21Cull},
     {"veg_bush_palm_sago_sml_02", 0xE693206CB5A55BDEull},
@@ -24915,17 +25294,17 @@ inline const SpawnModel kM276[] = {
     {"veg_tree_yucca_sap_01_dead", 0x04F045B7E38F7B15ull},
     {"veg_tree_yucca_sml_01", 0xC3D909F217966EC6ull},
 };
-inline const SpawnModel kM277[] = {
+inline const SpawnModel kM282[] = {
     {"old_palms", 0x5EDC00AF813860EEull},
 };
-inline const SpawnModel kM278[] = {
+inline const SpawnModel kM283[] = {
     {"veg_bush_saw_palmetto_lrg_01", 0xE30B8EE16908DFF3ull},
     {"veg_bush_saw_palmetto_med_01", 0xEA958A522CDB1659ull},
     {"veg_bush_saw_palmetto_sap_01", 0xB2D9D91F42554C51ull},
     {"veg_bush_saw_palmetto_sap_02", 0x4E3275A69C8E958Bull},
     {"veg_bush_saw_palmetto_sap_03", 0xEFE0E77A5041F47Aull},
 };
-inline const SpawnModel kM279[] = {
+inline const SpawnModel kM284[] = {
     {"veg_tree_palm_royal_lights_bo_sml_01", 0xADDF3E289C5FA26Cull},
     {"veg_tree_palm_royal_lights_bo_sml_02", 0x9313CFC6CE345739ull},
     {"veg_tree_palm_royal_lrg_01", 0x3C99A41F063C4D44ull},
@@ -24950,8 +25329,8 @@ inline const SpawnModel kM279[] = {
     {"veg_tree_palm_royal_sml_05", 0x60C498E7A33E74B7ull},
     {"veg_tree_palm_royal_stump_01", 0x5A2BCAF6A544B13Cull},
 };
-inline const SpawnGroup kG280[] = {{"Areca", kM275, 13}, {"Generic palms", kM276, 104}, {"Old palms", kM277, 1}, {"Palmetto", kM278, 5}, {"Royal", kM279, 23}};
-inline const SpawnModel kM281[] = {
+inline const SpawnGroup kG285[] = {{"Areca", kM280, 13}, {"Generic palms", kM281, 104}, {"Old palms", kM282, 1}, {"Palmetto", kM283, 5}, {"Royal", kM284, 23}};
+inline const SpawnModel kM286[] = {
     {"prop_am_excon_stonestack_lrg", 0xB99790C7B0BD7BE9ull},
     {"prop_am_excon_stonestack_med", 0x7795F744C7EA9EABull},
     {"prop_am_excon_stonestack_sml", 0x1B5C3BB49E81530Bull},
@@ -25080,7 +25459,7 @@ inline const SpawnModel kM281[] = {
     {"rock_stones_asphalt_01", 0x3F9BF0EDE023F2CBull},
     {"rock_stones_asphalt_01_b", 0x60C0F04706E0D99Eull},
 };
-inline const SpawnModel kM282[] = {
+inline const SpawnModel kM287[] = {
     {"rock_granite_eroded_lrg_01", 0xA812D2A45D262E19ull},
     {"rock_granite_eroded_lrg_01_dyn", 0x523AC63A669BBD2Aull},
     {"rock_granite_eroded_lrg_02", 0xFBD635D3C6CDB289ull},
@@ -25142,8 +25521,8 @@ inline const SpawnModel kM282[] = {
     {"rock_granite_smooth_sml_dyn_01", 0x4D11DFB562F5DBEDull},
     {"rock_granite_smooth_xsml_cap_01", 0xD0F818EC41246390ull},
 };
-inline const SpawnGroup kG283[] = {{"Generic rocks", kM281, 127}, {"Granite", kM282, 60}};
-inline const SpawnModel kM284[] = {
+inline const SpawnGroup kG288[] = {{"Generic rocks", kM286, 127}, {"Granite", kM287, 60}};
+inline const SpawnModel kM289[] = {
     {"veg_tree_baldcypress_bo_airplant_01", 0x02F030DC3E0CB476ull},
     {"veg_tree_baldcypress_dead_med_01", 0x7AEC1DA35EA814A3ull},
     {"veg_tree_baldcypress_dead_med_02", 0x08F14789C373BA43ull},
@@ -25174,7 +25553,7 @@ inline const SpawnModel kM284[] = {
     {"veg_tree_baldcypress_sml_01", 0xE7C11C84D6929620ull},
     {"veg_tree_baldcypress_sml_02", 0xFD23A60DE788343Cull},
 };
-inline const SpawnModel kM285[] = {
+inline const SpawnModel kM290[] = {
     {"veg_tree_brazilbeauty_lrg_01", 0xA3AB9DB93C21EB82ull},
     {"veg_tree_brazilbeauty_lrg_01_bo_lamps", 0xEF363F8B4054B4DCull},
     {"veg_tree_brazilbeauty_lrg_01_bo_lights", 0xD1AD29115BBC8BFEull},
@@ -25205,7 +25584,7 @@ inline const SpawnModel kM285[] = {
     {"veg_tree_umbrella_med_01", 0x6B7CD23B8CEB9A2Cull},
     {"veg_tree_umbrella_sml_01", 0xC6E11F0CA0609A31ull},
 };
-inline const SpawnModel kM286[] = {
+inline const SpawnModel kM291[] = {
     {"veg_tree_branch_med_01", 0xAD7FB5AA0DCDC732ull},
     {"veg_tree_branch_pile_01", 0xB4F324AE7F0A89D6ull},
     {"veg_tree_dead_med_01", 0x7C3F276669ADFC79ull},
@@ -25225,7 +25604,7 @@ inline const SpawnModel kM286[] = {
     {"veg_tree_pine_dead_med_01", 0xF64EA0BD43913E8Dull},
     {"veg_tree_pine_dead_med_02", 0x72459E55D45E3F28ull},
 };
-inline const SpawnModel kM287[] = {
+inline const SpawnModel kM292[] = {
     {"veg_debris_apples_01", 0x3988AA045CCE251Dull},
     {"veg_debris_beach_garbage_med_01", 0x81DE99F369062D2Cull},
     {"veg_debris_beach_garbage_med_02", 0xCD33B5A06C7CF992ull},
@@ -25360,17 +25739,17 @@ inline const SpawnModel kM287[] = {
     {"veg_debris_weed_scrub_dry_01", 0x05FD83442163E636ull},
     {"veg_tree_branch_swamp_01", 0x98A365FBF0CE76B2ull},
 };
-inline const SpawnModel kM288[] = {
+inline const SpawnModel kM293[] = {
     {"veg_tree_fallen_pine_01_excon", 0x6911C7A628CCE245ull},
     {"veg_tree_maple_lrg_if_04_excon", 0x6BFC26C449DE4441ull},
     {"veg_tree_pine_slash_lrg_02_excon", 0x543580BC561E54F1ull},
     {"veg_tree_pine_white_lrg_if_01_excon", 0xB6325195A660C6A8ull},
 };
-inline const SpawnModel kM289[] = {
+inline const SpawnModel kM294[] = {
     {"veg_tree_cypress_med_01", 0xB7A0D036A2BBD128ull},
     {"veg_tree_cypress_med_02", 0x63575CFB7361B83Bull},
 };
-inline const SpawnModel kM290[] = {
+inline const SpawnModel kM295[] = {
     {"veg_tree_apple_med_01", 0x7B239364B771A755ull},
     {"veg_tree_apple_single_vfx", 0xAB5E576D90EC219Bull},
     {"veg_tree_avocado_med_01", 0x412E3AD2D955A7CBull},
@@ -25386,7 +25765,7 @@ inline const SpawnModel kM290[] = {
     {"veg_tree_orange_med_01", 0xBA6F00601F34632Bull},
     {"veg_tree_orange_med_02", 0xD7EB51E18EC2E9C1ull},
 };
-inline const SpawnModel kM291[] = {
+inline const SpawnModel kM296[] = {
     {"veg_tree_banyan_lrg_01", 0xB43087C19F10CB11ull},
     {"veg_tree_banyan_med_01", 0x78CB6CC7AF32F728ull},
     {"veg_tree_banyan_sml_01", 0x382C92E304A8A5EEull},
@@ -25436,7 +25815,7 @@ inline const SpawnModel kM291[] = {
     {"veg_tree_slv_buttonwood_sml_01", 0x5A77056BA5FB29BFull},
     {"veg_tree_sycamore_sml_01", 0x6D4256D9224CAA4Eull},
 };
-inline const SpawnModel kM292[] = {
+inline const SpawnModel kM297[] = {
     {"veg_tree_burning_logs_group_01", 0x53550AF13674A60Bull},
     {"veg_tree_log_01", 0x8DC307C80E8F234Cull},
     {"veg_tree_log_03", 0x61ACB02FD78C8BACull},
@@ -25454,7 +25833,7 @@ inline const SpawnModel kM292[] = {
     {"veg_tree_log_up_04", 0xBE397D37456FAC91ull},
     {"veg_tree_log_up_07", 0x2F14011FA3CDCAC9ull},
 };
-inline const SpawnModel kM293[] = {
+inline const SpawnModel kM298[] = {
     {"veg_tree_black_mangrove_lrg_if_01", 0x9718D10680B9C6B1ull},
     {"veg_tree_black_mangrove_lrg_if_01_dead", 0xCD92DE06E9FF9A9Bull},
     {"veg_tree_black_mangrove_lrg_if_02", 0x1A7509C86CED077Eull},
@@ -25477,7 +25856,7 @@ inline const SpawnModel kM293[] = {
     {"veg_tree_red_mangrove_sml_01", 0x0A142C919C83A9C6ull},
     {"veg_tree_red_mangrove_sml_02", 0xC5D4AFDB7A8C21F8ull},
 };
-inline const SpawnModel kM294[] = {
+inline const SpawnModel kM299[] = {
     {"veg_tree_boxelder_maple_sap_01", 0x72C22541607E18A7ull},
     {"veg_tree_boxelder_maple_sap_02", 0xA0A652EF17D2C013ull},
     {"veg_tree_boxelder_maple_sap_03", 0xF9DD9F45F5AC5E42ull},
@@ -25516,7 +25895,7 @@ inline const SpawnModel kM294[] = {
     {"veg_tree_maple_sml_01", 0xCADA419704DC0FF0ull},
     {"veg_tree_maple_thin_01", 0x7FA4356969984CFBull},
 };
-inline const SpawnModel kM295[] = {
+inline const SpawnModel kM300[] = {
     {"colorcheck", 0xDE4731FEE6DEFC8Eull},
     {"veg_tree_eng_oak_if_01_thin", 0x1EDD79D5CC5CC660ull},
     {"veg_tree_eng_oak_if_02_thin", 0xA5908C0C8FD6221Cull},
@@ -25538,12 +25917,12 @@ inline const SpawnModel kM295[] = {
     {"veg_tree_live_oak_sml_ur_01", 0x7E44342798A6220Bull},
     {"veg_tree_myrtle_oak_sml_01", 0x064B6D37E85911D1ull},
 };
-inline const SpawnModel kM296[] = {
+inline const SpawnModel kM301[] = {
     {"moss_stick_cs_anim", 0xF4A4BE36DC869535ull},
     {"old_trees", 0x95103D79673F32C2ull},
     {"veg_debris_branch_med_01_anim", 0xF971EEAD46975F7Full},
 };
-inline const SpawnModel kM297[] = {
+inline const SpawnModel kM302[] = {
     {"veg_tree_pine_australian_bo_lrg_01", 0x7C8845AAE4A011C9ull},
     {"veg_tree_pine_australian_lrg_01", 0x73A2985142B85125ull},
     {"veg_tree_pine_australian_med_01", 0x8C38AFBA4573ED15ull},
@@ -25574,7 +25953,7 @@ inline const SpawnModel kM297[] = {
     {"veg_tree_slash_sap_02", 0xAA174CEB1AD775C3ull},
     {"veg_tree_slash_sap_03", 0x4005C7A5CAF04374ull},
 };
-inline const SpawnModel kM298[] = {
+inline const SpawnModel kM303[] = {
     {"veg_tree_root_insert_01", 0xB9A41F107BFC62B7ull},
     {"veg_tree_root_insert_01_b", 0x1CD6A4E367EA2006ull},
     {"veg_tree_root_insert_01_c", 0xC411F86D25000D56ull},
@@ -25589,8 +25968,8 @@ inline const SpawnModel kM298[] = {
     {"veg_tree_stump_pine_sml_02", 0x6E6396DC8404384Bull},
     {"veg_tree_stump_swamp_med_01", 0x99DD14B304CB07D2ull},
 };
-inline const SpawnGroup kG299[] = {{"Bald cypresses", kM284, 29}, {"City trees", kM285, 29}, {"Dead", kM286, 18}, {"Debris", kM287, 133}, {"Excon trees", kM288, 4}, {"Firs", kM289, 2}, {"Fruit trees", kM290, 14}, {"General", kM291, 48}, {"Logs", kM292, 16}, {"Mangroves", kM293, 21}, {"Maples", kM294, 37}, {"Oaks", kM295, 20}, {"Old trees", kM296, 3}, {"Pines", kM297, 29}, {"Stumps", kM298, 13}};
-inline const SpawnModel kM300[] = {
+inline const SpawnGroup kG304[] = {{"Bald cypresses", kM289, 29}, {"City trees", kM290, 29}, {"Dead", kM291, 18}, {"Debris", kM292, 133}, {"Excon trees", kM293, 4}, {"Firs", kM294, 2}, {"Fruit trees", kM295, 14}, {"General", kM296, 48}, {"Logs", kM297, 16}, {"Mangroves", kM298, 21}, {"Maples", kM299, 37}, {"Oaks", kM300, 20}, {"Old trees", kM301, 3}, {"Pines", kM302, 29}, {"Stumps", kM303, 13}};
+inline const SpawnModel kM305[] = {
     {"prefab_am_seaweed_cluster_large_01", 0xB242F4D096CA9F09ull},
     {"prefab_am_seaweed_cluster_medium_01", 0x00DC125EBB72ADCEull},
     {"prefab_am_seaweed_cluster_small_01", 0x0640E0D91AE3FBBDull},
@@ -25660,17 +26039,17 @@ inline const SpawnModel kM300[] = {
     {"veg_seagrass_manatee_01", 0x27ED4F63BB5EF960ull},
     {"veg_seagrass_manatee_02", 0x49880F726C0160DDull},
 };
-inline const SpawnGroup kG301[] = {{"Generic underwater", kM300, 68}};
-inline const SpawnModel kM302[] = {
+inline const SpawnGroup kG306[] = {{"Generic underwater", kM305, 68}};
+inline const SpawnModel kM307[] = {
     {"mint_airplane_sculpture_01a", 0xB576E4166C29722Dull},
     {"prefab_am_valkyrie_rotor_dmg_01", 0xDAEC41074E09EC6Bull},
     {"prop_am_ac_ejectionseat_01a", 0x362E9A5875A09978ull},
     {"prop_am_heli_swift_01a", 0xBD11E10509D63D8Bull},
 };
-inline const SpawnModel kM303[] = {
+inline const SpawnModel kM308[] = {
     {"prop_am_ac_wreck_216_wheel_01a", 0xBA6B3A7105680DC9ull},
 };
-inline const SpawnModel kM304[] = {
+inline const SpawnModel kM309[] = {
     {"am_cutscene_cruiseship_01", 0xA6507BE62749AEF7ull},
     {"mint_yacht_coffee_table_01a", 0xC88EF0EF080E7BCEull},
     {"mint_yacht_coffee_table_01b", 0x6681DFE66A05F582ull},
@@ -25969,7 +26348,7 @@ inline const SpawnModel kM304[] = {
     {"prop_am_boat_row_04a", 0x2A255216DDF5F5E6ull},
     {"prop_am_boat_row_05a", 0xDC201065156125F2ull},
 };
-inline const SpawnModel kM305[] = {
+inline const SpawnModel kM310[] = {
     {"mint_vehicle_sanchez_01a", 0x6D6AA38546452EF6ull},
     {"prop_am_car_dombugwym_wheel_01a", 0xF5B9B988E80E3E67ull},
     {"prop_am_car_muscle_chino_cub_01a", 0xAFFF3F7674C9AD85ull},
@@ -26004,7 +26383,7 @@ inline const SpawnModel kM305[] = {
     {"prop_am_utility_caddy_covered_02b", 0x91B457293AB661ECull},
     {"proxy_only_stockade", 0xF4F640EED1DFD1E3ull},
 };
-inline const SpawnModel kM306[] = {
+inline const SpawnModel kM311[] = {
     {"prefab_am_const_crane_excav_01a", 0x3E520098B9DAC554ull},
     {"prefab_am_const_crane_excav_01b", 0xDECB06D186611ED9ull},
     {"prefab_am_const_crane_excav_01c", 0x56BC7E996EA8B502ull},
@@ -26014,7 +26393,7 @@ inline const SpawnModel kM306[] = {
     {"prop_am_const_excav_04a", 0xE9FDE73F989A358Full},
     {"prop_am_const_excav_04b", 0xC34CB461F8ABC14Full},
 };
-inline const SpawnModel kM307[] = {
+inline const SpawnModel kM312[] = {
     {"prefab_am_car_crushed_01a", 0x2BEB7172AE64B963ull},
     {"prefab_am_car_crushed_01a_dtl", 0xF4109F66F6CC69D9ull},
     {"prefab_am_car_crushed_stack_01a", 0x473CA5E7B614882Cull},
@@ -26101,7 +26480,7 @@ inline const SpawnModel kM307[] = {
     {"prop_am_wreck_vans_journey_01a", 0x7A2260AD04499EECull},
     {"prop_am_wreck_vans_shifter_01a", 0xF5AAB60147B7F4EBull},
 };
-inline const SpawnModel kM308[] = {
+inline const SpawnModel kM313[] = {
     {"mint_trailer_boat_lure_predator_01", 0xA9AD9B962D5EFA4Dull},
     {"prefab_am_trailer_tower_01a", 0x7F944060BE1486AFull},
     {"prop_am_trailer_boat_03a", 0xE72F5D25D993A84Dull},
@@ -26110,7 +26489,7 @@ inline const SpawnModel kM308[] = {
     {"prop_am_trailer_smallboats_empty_01a", 0x740D51183F317BD5ull},
     {"prop_am_trailer_sub_01a", 0x63E3CD84F6458142ull},
 };
-inline const SpawnModel kM309[] = {
+inline const SpawnModel kM314[] = {
     {"prefab_am_trains_freight_open_02a", 0xF25D32497012337Dull},
     {"prefab_am_trains_freight_open_02b", 0x3C087DD9645314E9ull},
     {"prefab_am_trains_freight_open_03a", 0xE54F6486BD4F78E9ull},
@@ -26138,8 +26517,8 @@ inline const SpawnModel kM309[] = {
     {"prop_am_railcar_well_01c", 0xD1DB8EA665E1B8BDull},
     {"prop_am_trains_freight_open_01a", 0xEF5DE892E2E83506ull},
 };
-inline const SpawnGroup kG310[] = {{"Aircraft", kM302, 4}, {"Aircraft scrap", kM303, 1}, {"Boats", kM304, 297}, {"Cars", kM305, 33}, {"Construction vehicles", kM306, 8}, {"Scrap", kM307, 85}, {"Trailers", kM308, 7}, {"Trains", kM309, 26}};
-inline const SpawnModel kM311[] = {
+inline const SpawnGroup kG315[] = {{"Aircraft", kM307, 4}, {"Aircraft scrap", kM308, 1}, {"Boats", kM309, 297}, {"Cars", kM310, 33}, {"Construction vehicles", kM311, 8}, {"Scrap", kM312, 85}, {"Trailers", kM313, 7}, {"Trains", kM314, 26}};
+inline const SpawnModel kM316[] = {
     {"prop_am_food_cart_01a", 0x3B0D9191351A608Full},
     {"prop_am_gumball_01a", 0xFB423CB54C0D2D27ull},
     {"prop_am_gumball_02a", 0x992858A52F310A8Eull},
@@ -26167,8 +26546,8 @@ inline const SpawnModel kM311[] = {
     {"prop_am_vending_soda_02a", 0x2052FCB3317E1414ull},
     {"prop_am_vending_water_01a", 0x90E8760896188A50ull},
 };
-inline const SpawnGroup kG312[] = {{"Vendor", kM311, 26}};
-inline const SpawnModel kM313[] = {
+inline const SpawnGroup kG317[] = {{"Vendor", kM316, 26}};
+inline const SpawnModel kM318[] = {
     {"vfx_dm_bul_dirt_entry_01", 0xA82AE30145BE432Aull},
     {"vfx_dm_bul_fibreglass_01", 0xE2B01580AD49099Cull},
     {"vfx_dm_bul_metal_entry_01", 0x36AB802D29837B3Bull},
@@ -26189,11 +26568,11 @@ inline const SpawnModel kM313[] = {
     {"vfx_dm_generic_debris_dirt_01", 0x8B51A21B3CCA88CCull},
     {"vfx_dm_stun_barb_01", 0xCA645F8F46805A6Eull},
 };
-inline const SpawnModel kM314[] = {
+inline const SpawnModel kM319[] = {
     {"gore_mesh01", 0x4D082DB1E620CAE0ull},
     {"gore_mesh02", 0x1FEFFF9D3D13E8ECull},
 };
-inline const SpawnModel kM315[] = {
+inline const SpawnModel kM320[] = {
     {"vfx_ip_bees", 0xB018154791CE55D6ull},
     {"vfx_ip_bees2", 0xBBE9AA745C202ECAull},
     {"vfx_ip_butterfly2", 0x312904452385AF49ull},
@@ -26223,7 +26602,7 @@ inline const SpawnModel kM315[] = {
     {"vfx_ip_whirligigs", 0x1EADDA6CAE52202Cull},
     {"vfx_ip_wind_leaves", 0xE2ABC3A9B518C3CFull},
 };
-inline const SpawnModel kM316[] = {
+inline const SpawnModel kM321[] = {
     {"vfx_kit_prop_river_slosh", 0x39205EC6A11C56C4ull},
     {"vfx_kit_prop_river_splash_active", 0x3BBB994071AC75C6ull},
     {"vfx_kit_prop_river_splash_converge", 0x1E90D957748BECC6ull},
@@ -26236,7 +26615,7 @@ inline const SpawnModel kM316[] = {
     {"vfx_kit_props_temp", 0xD71BE1C8F7A3D88Eull},
     {"vfx_kit_props_vehicle_wreck_fire", 0xE48680AC2D5FC1A9ull},
 };
-inline const SpawnModel kM317[] = {
+inline const SpawnModel kM322[] = {
     {"veg_tree_bamboo_med_01_foliage", 0x521B69D3EDC4E8F3ull},
     {"vfx_apple_tint", 0x4155A4D5F4DD9072ull},
     {"vfx_bagel_bunbottom", 0x424856BF925968C5ull},
@@ -26330,9 +26709,9 @@ inline const SpawnModel kM317[] = {
     {"vfx_wood_debris_01", 0xECB7AABAD2DD9AF0ull},
     {"vfx_wood_debris_02", 0x41DDAB889C803AD4ull},
 };
-inline const SpawnGroup kG318[] = {{"Vfx damage models", kM313, 19}, {"Vfx gore meshes", kM314, 2}, {"Vfx ip props", kM315, 28}, {"Vfx kit props", kM316, 11}, {"Vfx props", kM317, 92}};
-inline const SpawnShelf kProps[] = {{"Animation", kG47, 1}, {"Building", kG60, 12}, {"Code", kG62, 1}, {"Commercial", kG93, 30}, {"Destruction", kG117, 23}, {"Doors", kG122, 4}, {"Electronics", kG124, 1}, {"Furniture", kG138, 13}, {"Garden", kG140, 1}, {"Industrial", kG149, 8}, {"Interiors", kG164, 14}, {"Level design", kG182, 17}, {"Lighting", kG195, 12}, {"Motorsport", kG197, 1}, {"Recreational", kG205, 7}, {"Roadside", kG227, 21}, {"Rural", kG229, 1}, {"Secmotion hair", kG231, 1}, {"Signs", kG237, 5}, {"Statues", kG240, 2}, {"Storage", kG251, 10}, {"Structures", kG253, 1}, {"Tools", kG255, 1}, {"Vegetation bushes", kG264, 8}, {"Vegetation crops", kG269, 4}, {"Vegetation grass", kG274, 4}, {"Vegetation palms", kG280, 5}, {"Vegetation rocks", kG283, 2}, {"Vegetation trees", kG299, 15}, {"Vegetation underwater", kG301, 1}, {"Vehicles static", kG310, 8}, {"Vendor", kG312, 1}, {"Vfx", kG318, 5}};
-inline const SpawnModel kM319[] = {
+inline const SpawnGroup kG323[] = {{"Vfx damage models", kM318, 19}, {"Vfx gore meshes", kM319, 2}, {"Vfx ip props", kM320, 28}, {"Vfx kit props", kM321, 11}, {"Vfx props", kM322, 92}};
+inline const SpawnShelf kProps[] = {{"Animation", kG47, 1}, {"Building", kG60, 12}, {"Code", kG62, 1}, {"Commercial", kG93, 30}, {"Cvar", kG95, 1}, {"Destruction", kG119, 23}, {"Doors", kG124, 4}, {"Electronics", kG126, 1}, {"Furniture", kG140, 13}, {"Garden", kG142, 1}, {"Industrial", kG151, 8}, {"Interiors", kG166, 14}, {"Level design", kG184, 17}, {"Lighting", kG197, 12}, {"Minigame", kG200, 2}, {"Motorsport", kG202, 1}, {"Recreational", kG210, 7}, {"Roadside", kG232, 21}, {"Rural", kG234, 1}, {"Secmotion hair", kG236, 1}, {"Signs", kG242, 5}, {"Statues", kG245, 2}, {"Storage", kG256, 10}, {"Structures", kG258, 1}, {"Tools", kG260, 1}, {"Vegetation bushes", kG269, 8}, {"Vegetation crops", kG274, 4}, {"Vegetation grass", kG279, 4}, {"Vegetation palms", kG285, 5}, {"Vegetation rocks", kG288, 2}, {"Vegetation trees", kG304, 15}, {"Vegetation underwater", kG306, 1}, {"Vehicles static", kG315, 8}, {"Vendor", kG317, 1}, {"Vfx", kG323, 5}};
+inline const SpawnModel kM324[] = {
     {"a_f_m_aa_corporate_formal_mixed_high_00", 0x05FE32FB3876D61Dull},
     {"a_f_m_aa_nudist_nude_mixed_mid_00", 0x710955AFAA454943ull},
     {"a_f_m_aa_touristhigh_mixed_mixed_high_00", 0x7CA631FEDD1F9B70ull},
@@ -26529,7 +26908,7 @@ inline const SpawnModel kM319[] = {
     {"a_f_y_aa_touriststreetglamrefined_mixed_mixed_mid_00", 0x5937DFEB3631FAB4ull},
     {"a_f_y_kl_genpop_casual_mixed_mid_00", 0x1004A37EAECC10A3ull},
 };
-inline const SpawnModel kM320[] = {
+inline const SpawnModel kM325[] = {
     {"a_m_m_aa_bigshot_beachpop_mixed_high_00", 0x32EDCFD0174003E8ull},
     {"a_m_m_aa_bigshot_nightlife_mixed_high_00", 0x7059B405E39238C3ull},
     {"a_m_m_aa_bigshot_swim_mixed_high_00", 0xED75B3EE5342637Full},
@@ -26753,7 +27132,7 @@ inline const SpawnModel kM320[] = {
     {"a_m_y_aa_touristsexy_swim_athletic_mid_00", 0x7B8A22FFC29A1CE8ull},
     {"a_m_y_kl_genpop_casual_mixed_mid_00", 0xE4E40736E366D491ull},
 };
-inline const SpawnModel kM321[] = {
+inline const SpawnModel kM326[] = {
     {"s_f_m_dirtycops_00", 0x1790F600F07B321Bull},
     {"s_f_m_prison_guard_00", 0x397ADC12AC14EEE3ull},
     {"s_f_x_aa_airlineattendant_00", 0xFE5E4104BCFACA32ull},
@@ -26976,7 +27355,7 @@ inline const SpawnModel kM321[] = {
     {"s_f_y_di_waitingstaffformal_00", 0xA833D65B3E5588F0ull},
     {"s_f_y_ff_starlet_00", 0x654F7D384F18F08Bull},
 };
-inline const SpawnModel kM322[] = {
+inline const SpawnModel kM327[] = {
     {"s_m_m_aa_bouncerhigh_00", 0xF63449A8E51DB6A3ull},
     {"s_m_m_barstaff_low_00", 0x3BB1FE94AD3DB056ull},
     {"s_m_m_dirtycops_00", 0x38F72C4759165F35ull},
@@ -27290,7 +27669,7 @@ inline const SpawnModel kM322[] = {
     {"s_m_y_aa_attractionsstaff_00", 0xECD2EB6FB9FCABDBull},
     {"s_m_y_ap_flightschool_00", 0xC1DDD3ED8A670316ull},
 };
-inline const SpawnModel kM323[] = {
+inline const SpawnModel kM328[] = {
     {"g_f_m_cashcity_00", 0xBD770653856867A6ull},
     {"g_f_m_fap_02", 0x2565FF1B35C166F7ull},
     {"g_f_m_finalchapter_00", 0x1FBF3726A9B86031ull},
@@ -27354,11 +27733,11 @@ inline const SpawnModel kM323[] = {
     {"g_m_m_san4san_grd_00", 0xB878414F80DF5B42ull},
     {"g_m_m_san4san_ldr_00", 0xAC15C475079DB8C2ull},
 };
-inline const SpawnModel kM324[] = {
+inline const SpawnModel kM329[] = {
     {"player_story000_00", 0x6B13B6B43F959856ull},
     {"player_story000_01", 0xFBF1DAE41545B75Dull},
 };
-inline const SpawnModel kM325[] = {
+inline const SpawnModel kM330[] = {
     {"cs_abe_gonzales", 0x7D5C1964D94F2D9Dull},
     {"cs_abel", 0xF9B2513AFA3DB54Cull},
     {"cs_alex", 0x82C9B1297F82B78Full},
@@ -27754,7 +28133,7 @@ inline const SpawnModel kM325[] = {
     {"cs_zaria_luckett", 0x8382622E13384057ull},
     {"cs_zeek", 0xE83F85303D56C1D2ull},
 };
-inline const SpawnModel kM326[] = {
+inline const SpawnModel kM331[] = {
     {"csc_dig_data_f_00", 0xF46587D7C52EAD08ull},
     {"csc_drt_cnvy_m_00", 0xF7DED7B8C9AE40D8ull},
     {"csc_drt_final_f_00", 0x2CC413865D37E948ull},
@@ -27822,7 +28201,7 @@ inline const SpawnModel kM326[] = {
     {"csc_trh_plane_m_00", 0x4A444EB2BE64B280ull},
     {"csc_trh_plane_m_01", 0xDB52EC288EDA8A69ull},
 };
-inline const SpawnModel kM327[] = {
+inline const SpawnModel kM332[] = {
     {"m_air_beach_f_00", 0xE38B33A0332AC182ull},
     {"m_air_beach_m_00", 0x2DE4E3D1B93C314Eull},
     {"m_air_beach_m_01", 0xB25C3F9991C8314Cull},
@@ -28045,7 +28424,7 @@ inline const SpawnModel kM327[] = {
     {"m_rob_veh_m_02", 0x22C376D030CDF55Eull},
     {"m_rob_veh_m_03", 0x30A6255A6B11BE68ull},
 };
-inline const SpawnModel kM328[] = {
+inline const SpawnModel kM333[] = {
     {"ie_abufo_f_00", 0xCC38AD0C92573775ull},
     {"ie_allam_f_00", 0x0632FBB26B014C15ull},
     {"ie_allam_m_00", 0xA5C6C593A42DAAECull},
@@ -28271,7 +28650,7 @@ inline const SpawnModel kM328[] = {
     {"ie_windw_m_01", 0x8423494B77E3A873ull},
     {"ie_yards_f_00", 0xB50191644B7B9C66ull},
 };
-inline const SpawnModel kM329[] = {
+inline const SpawnModel kM334[] = {
     {"cmp_abcc_f_00", 0x866DFBB27CA03A36ull},
     {"cmp_abcc_m_00", 0x930B25CFE2BD89F4ull},
     {"cmp_boaty_f_00", 0x76E2FF92F25766E0ull},
@@ -28343,7 +28722,7 @@ inline const SpawnModel kM329[] = {
     {"cmp_wrkvn_f_00", 0xF24462A12A408EA6ull},
     {"cmp_wrkvn_m_00", 0xC2A2C04E6113020Aull},
 };
-inline const SpawnModel kM330[] = {
+inline const SpawnModel kM335[] = {
     {"ex_discoasp_bmx_rider_m_00", 0x2F42A2073CFBBEDFull},
     {"ex_discoasp_m_00", 0x0EB362B47A82CC31ull},
     {"ex_discoba_m_00", 0x13BF14B6F32FE3DEull},
@@ -28403,7 +28782,7 @@ inline const SpawnModel kM330[] = {
     {"ex_secrevbcs_f_00", 0xBBA046FDCEC04228ull},
     {"ex_secrevbcs_m_00", 0x53FB6B1ABCE42CD5ull},
 };
-inline const SpawnModel kM331[] = {
+inline const SpawnModel kM336[] = {
     {"cti_deal_blst_m_00", 0xC8301B96CC63E4D4ull},
     {"cti_deal_cctl_m_00", 0x4F76345DFF04B3FEull},
     {"cti_deal_crrl_m_00", 0xCAECD74CE03F838Full},
@@ -28444,7 +28823,7 @@ inline const SpawnModel kM331[] = {
     {"cti_show_esta_m_00", 0x31DF106636AC4A7Eull},
     {"cti_show_wans_m_00", 0x82D6D1736B52AE4Bull},
 };
-inline const SpawnModel kM332[] = {
+inline const SpawnModel kM337[] = {
     {"sws_annped_1_f_00", 0x9DFADFBA8945698Full},
     {"sws_aptbagh_m_00", 0xDE0C6BE83F0B2B30ull},
     {"sws_assdog_f_00", 0xA192D7F0F47C7877ull},
@@ -28477,7 +28856,7 @@ inline const SpawnModel kM332[] = {
     {"sws_tecbro_m_00", 0x6D0291D151416128ull},
     {"sws_vagtsg_m_00", 0xDC04D2BC3416D295ull},
 };
-inline const SpawnModel kM333[] = {
+inline const SpawnModel kM338[] = {
     {"com_cbo_cbint_f_00", 0x5A2113153F27B547ull},
     {"com_cbo_cbint_m_00", 0x94DCECF6F2C39175ull},
     {"com_cbo_cbint_m_01", 0x152B48CFF549F2B4ull},
@@ -28502,7 +28881,7 @@ inline const SpawnModel kM333[] = {
     {"com_show_trailer_m_00", 0x8C762ED00CA880AFull},
     {"com_smglr_rp_m_00", 0x95C725D61DF3F66Eull},
 };
-inline const SpawnModel kM334[] = {
+inline const SpawnModel kM339[] = {
     {"shops_f_mannequin", 0x10B7A9C30AD012B5ull},
     {"shops_f_mannequin_head", 0xE00AB09B542CD384ull},
     {"shops_f_mannequin_upper", 0x3B25FAC19C2803AEull},
@@ -28519,7 +28898,7 @@ inline const SpawnModel kM334[] = {
     {"shops_m_mannequin_upper_nohead_short", 0xAF42F835B1358E45ull},
     {"shops_m_mannequin_upper_short", 0xDD012AF692224E08ull},
 };
-inline const SpawnModel kM335[] = {
+inline const SpawnModel kM340[] = {
     {"crm_armadillo_ninebanded_m_00", 0xB2C77AE94D15791Cull},
     {"crm_bat_brownbig_m_00", 0x8CC3B15E89B87F37ull},
     {"crm_bear_blackamerican_m_00", 0x77DC3510037DCE9Bull},
@@ -28619,7 +28998,7 @@ inline const SpawnModel kM335[] = {
     {"crm_whale_orca_m_01", 0x1F1EF3358EC2F4BCull},
     {"crm_whale_sperm_m_00", 0xDD7F9E77506B9B78ull},
 };
-inline const SpawnModel kM336[] = {
+inline const SpawnModel kM341[] = {
     {"crb_anhinga_anhinga_m_00", 0x20637CADD3E166C4ull},
     {"crb_caracara_crestednorthern_m_00", 0xCB7E79FB88843E3Bull},
     {"crb_cardinal_northern_m_00", 0x79B88D477D9BB0D3ull},
@@ -28693,7 +29072,7 @@ inline const SpawnModel kM336[] = {
     {"crb_woodpecker_cockadedred_m_00", 0x46BD640CDD63D62Dull},
     {"crb_woodpecker_redbellied_m_00", 0x0A7F85B3E3323FAEull},
 };
-inline const SpawnModel kM337[] = {
+inline const SpawnModel kM342[] = {
     {"crf_barracuda_great_m_00", 0x7F9C9A53448B095Eull},
     {"crf_bass_largemouth_m_00", 0x763AEC56FEF02612ull},
     {"crf_bass_searock_m_00", 0x394D5729078711DBull},
@@ -28748,7 +29127,7 @@ inline const SpawnModel kM337[] = {
     {"crf_tuna_bluefinatlantic_m_00", 0x60484B4C8192A3B9ull},
     {"crf_tuna_yellowfin_m_00", 0xE3B9AC6FEE19E020ull},
 };
-inline const SpawnModel kM338[] = {
+inline const SpawnModel kM343[] = {
     {"crr_alligator_american_m_00", 0xD824844D21A18524ull},
     {"crr_alligator_american_m_01", 0x2BAC3FDB15AB81A9ull},
     {"crr_alligator_american_m_02", 0xCC163C23E5B4C53Aull},
@@ -28778,7 +29157,7 @@ inline const SpawnModel kM338[] = {
     {"crr_turtle_snappingflorida_m_00", 0x2FF03F5EA4157F80ull},
     {"crr_turtle_softshellflorida_m_00", 0x5B60C3986164BFBBull},
 };
-inline const SpawnModel kM339[] = {
+inline const SpawnModel kM344[] = {
     {"cra_frog_bullamerican_m_00", 0xE5AC21F019D0FEABull},
     {"cra_frog_bullcssmmghh_m_00", 0xE822A22C68E824A8ull},
     {"cra_frog_leopardsouthern_m_00", 0x238089A714D7AC04ull},
@@ -28786,12 +29165,12 @@ inline const SpawnModel kM339[] = {
     {"cra_toad_cane_m_00", 0x1D114E22446C969Dull},
     {"cra_toad_southern_m_00", 0x368842D42E48262Full},
 };
-inline const SpawnModel kM340[] = {
+inline const SpawnModel kM345[] = {
     {"crc_crab_landcuban_m_00", 0x1BB77C8D529BAC74ull},
     {"crc_crab_secrearo_m_00", 0x134769313A7D4BB8ull},
     {"crc_crab_stoneflorida_m_00", 0xE90F78054BF7F874ull},
 };
-inline const SpawnModel kM341[] = {
+inline const SpawnModel kM346[] = {
     {"aft_keysstash_f_00", 0xBD638A89425A3A0Eull},
     {"aft_keysstash_m_00", 0x8DD19707AD86545Dull},
     {"ag_beu_bosses_f_00", 0xDBE8D701A7331567ull},
@@ -28875,7 +29254,7 @@ inline const SpawnModel kM341[] = {
     {"sfh_taxi_f_00", 0xF8F1E574579FD5C0ull},
     {"sfh_taxi_m_00", 0x672DBB576A4C4FB0ull},
 };
-inline const SpawnModel kM342[] = {
+inline const SpawnModel kM347[] = {
     {"00877b07824e6d74", 0x00877B07824E6D74ull},
     {"0383108d1b993f92", 0x0383108D1B993F92ull},
     {"04c5945fedaf50e7", 0x04C5945FEDAF50E7ull},
@@ -29095,8 +29474,8 @@ inline const SpawnModel kM342[] = {
     {"fe1114ef4c817f7e", 0xFE1114EF4C817F7Eull},
     {"febbc24bd1b76e05", 0xFEBBC24BD1B76E05ull},
 };
-inline const SpawnGroup kG343[] = {{"Ambient women", kM319, 195}, {"Ambient men", kM320, 222}, {"Service women", kM321, 221}, {"Service men", kM322, 312}, {"Gangs", kM323, 62}, {"Leads", kM324, 2}, {"Story characters", kM325, 394}, {"Story scene characters (csc)", kM326, 66}, {"Mission characters (m)", kM327, 221}, {"Encounter characters (ie)", kM328, 224}, {"Characters (cmp)", kM329, 70}, {"Extras (ex)", kM330, 58}, {"Characters (cti)", kM331, 39}, {"Characters (sws)", kM332, 31}, {"Characters (com)", kM333, 23}, {"Mannequins", kM334, 15}, {"Animals: mammals", kM335, 98}, {"Animals: birds", kM336, 72}, {"Animals: fish", kM337, 53}, {"Animals: reptiles", kM338, 28}, {"Animals: frogs and toads", kM339, 6}, {"Animals: crabs", kM340, 3}, {"More characters", kM341, 82}, {"Unnamed (by key)", kM342, 218}};
-inline const SpawnShelf kPeds = {"Peds", kG343, 24};
+inline const SpawnGroup kG348[] = {{"Ambient women", kM324, 195}, {"Ambient men", kM325, 222}, {"Service women", kM326, 221}, {"Service men", kM327, 312}, {"Gangs", kM328, 62}, {"Leads", kM329, 2}, {"Story characters", kM330, 394}, {"Story scene characters (csc)", kM331, 66}, {"Mission characters (m)", kM332, 221}, {"Encounter characters (ie)", kM333, 224}, {"Characters (cmp)", kM334, 70}, {"Extras (ex)", kM335, 58}, {"Characters (cti)", kM336, 39}, {"Characters (sws)", kM337, 31}, {"Characters (com)", kM338, 23}, {"Mannequins", kM339, 15}, {"Animals: mammals", kM340, 98}, {"Animals: birds", kM341, 72}, {"Animals: fish", kM342, 53}, {"Animals: reptiles", kM343, 28}, {"Animals: frogs and toads", kM344, 6}, {"Animals: crabs", kM345, 3}, {"More characters", kM346, 82}, {"Unnamed (by key)", kM347, 218}};
+inline const SpawnShelf kPeds = {"Peds", kG348, 24};
 
 inline const uint32_t kLook6111a819[] = {0x1E999670, 0xBD7415B9, 0x05F909B9, 0x635D3720, 0xAD4290F0, 0x61474F9A, 0xB0682DDC, 0xBFA83E59, 0xF2E0D1BB, 0x157F8FF3, 0xC2526BAE};
 inline const char* const kLookName6111a819[] = {"Harbor Grey", "Mahogany", "Yellow Bird", "Brown (#543713)", "Dark Beige", "Pistachio Green", "Dark Blue", "Met Blue", "Harbor Blue", "Pure Violet", "Pink (#b31b37)"};

@@ -241,7 +241,7 @@ numbered, because no part has a known name. What each one does hasn't been tried
 
 ### Spawn
 
-It has every base vehicle (325, by class), objects (25,394 since 0.14.0, every model under the game's props and vegetation, by category and pack) and peds (2,715 in 24
+It has every base vehicle (325, by class), objects (25,765 since 0.14.0, every model under the game's props and vegetation, by category and pack) and peds (2,715 in 24
 categories: ambient, service, gangs, story and mission characters, the two leads and 260 animals). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 

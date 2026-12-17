@@ -552,10 +552,16 @@ int main() {
         {
             std::set<uint64_t> keys;
             int n = 0;
+            bool pack = false, plant = false;
             for (const SpawnShelf& sh : kProps)
                 for (int g = 0; g < sh.count; g++)
-                    for (int i = 0; i < sh.groups[g].count; i++) n++, keys.insert(sh.groups[g].models[i].key);
-            check(n >= 25000 && static_cast<int>(keys.size()) == n, "objects: 25,000 or more object models, no key twice");
+                    for (int i = 0; i < sh.groups[g].count; i++) {
+                        n++, keys.insert(sh.groups[g].models[i].key);
+                        pack |= !strcmp(sh.groups[g].models[i].name, "cvar_am_barrel_lube_01a");
+                        plant |= !strcmp(sh.groups[g].models[i].name, "veg_pot_philodendron_sml_01");
+                    }
+            check(n >= 25700 && static_cast<int>(keys.size()) == n && pack && plant,
+                  "objects: 25,700 or more object models, no key twice, pack props and philodendron in");
         }
         // M12: the names the game shows for its interiors, with positions (tools/interiorlabels.py)
         {
