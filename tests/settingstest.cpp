@@ -11,6 +11,7 @@
 #include "../menu/placelist.h"
 #include "../menu/interiornames.h"
 #include "../menu/weatherlist.h"
+#include "../menu/scenariolist.h"
 
 #include <set>
 
@@ -516,6 +517,14 @@ int main() {
         int presets = 0;
         for (const TimecycleGroup& g : kTimecycles) presets += g.count;
         check(std::size(kWeatherTypes) == 167 && presets >= 4500, "weather: 167 weather types (HAIL goes to a type the game lacks), 4,500 or more time-cycle presets");
+        // M14: the game's scenarios (tools/scenariolist.py), each with a name and a hash of its own
+        int scen = 0;
+        bool scenNamed = true;
+        std::set<uint32_t> scenHashes;
+        for (const ScenarioGroup& g : kScenarioGroups)
+            for (int i = 0; i < g.count; i++) scen++, scenNamed &= g.items[i].name[0] != 0, scenHashes.insert(g.items[i].hash);
+        check(scen >= 742 && std::size(kScenarioGroups) == 21 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
+              "animations: 742 or more scenarios in 21 categories, each named, no hash twice");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);
