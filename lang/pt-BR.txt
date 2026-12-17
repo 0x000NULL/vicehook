@@ -722,3 +722,6 @@ Show bank (checking and savings)	Ver banco (corrente e poupança)
 Checking $%lld, savings $%lld	Corrente $%lld, poupança $%lld
 Show relationship (Jason and Lucia)	Ver relacionamento (Jason e Lucia)
 Relationship: %d of 4	Relacionamento: %d de 4
+Siren	Sirene
+Lights only	Só luzes
+Lights and sound	Luzes e som

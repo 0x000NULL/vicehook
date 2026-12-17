@@ -722,3 +722,6 @@ Show bank (checking and savings)	Bankayı göster (vadesiz ve birikim)
 Checking $%lld, savings $%lld	Vadesiz $%lld, birikim $%lld
 Show relationship (Jason and Lucia)	İlişkiyi göster (Jason ve Lucia)
 Relationship: %d of 4	İlişki: 4 üzerinden %d
+Siren	Siren
+Lights only	Yalnızca ışıklar
+Lights and sound	Işıklar ve ses

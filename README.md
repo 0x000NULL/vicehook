@@ -63,7 +63,7 @@ What's in it:
   health regeneration, focus, stamina, wallet, stash and bank, switching character, changing your player model, and
   1,212 animations (the game's scenarios)
 - Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
-- Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive
+- Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive, siren stages
 - Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
 - A garage, saved positions, 149 landmarks, the map's 1,088 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer

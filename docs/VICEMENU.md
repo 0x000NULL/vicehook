@@ -227,7 +227,8 @@ weapons away: the game takes a weapon by its inventory id, not by its key, and t
 Repair and clean, indestructible, auto repair, engine power (up to x50), speed boost, stop, jump, flip upright, fix
 tyres, open / close all doors, lock / unlock, lights, engine on, seatbelt, invisible vehicle and explode.
 
-Since 0.14.0 also: Fly, which turns the vehicle's gravity off. W moves it the way the camera points and S backs it
+Since 0.14.0 also: Siren (off, lights only, or lights and sound), for any vehicle with one. Fly, which turns the
+vehicle's gravity off. W moves it the way the camera points and S backs it
 up; with neither held it stays where it is. Auto drive lets the game drive you around, and "Drive me to the waypoint"
 drives you to the map waypoint.
 

@@ -722,3 +722,6 @@ Show bank (checking and savings)	Bank zeigen (Giro und Sparen)
 Checking $%lld, savings $%lld	Giro $%lld, Sparen $%lld
 Show relationship (Jason and Lucia)	Beziehung zeigen (Jason und Lucia)
 Relationship: %d of 4	Beziehung: %d von 4
+Siren	Sirene
+Lights only	Nur Licht
+Lights and sound	Licht und Ton

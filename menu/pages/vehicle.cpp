@@ -46,6 +46,7 @@ void buildVehiclePage() {
             Vehicle v = myVehicle();
             if (v.valid()) VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
         }),
+        choice("Siren", &g_siren, names(kSirenNames, 3), [](int i) { setSiren(i); }),
         toggle("Seatbelt (never fall off)", &S.seatbelt, [](bool on) { if (!on) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(me(), 0); }),
         toggle("Invisible vehicle", &S.vehInvisible, [](bool on) {
             Vehicle v = myVehicle();

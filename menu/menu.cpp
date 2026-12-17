@@ -1208,6 +1208,19 @@ void tickFly() {
 }
 
 // M17: the game drives the player's vehicle: around (wander) or to the waypoint.
+// Siren: off, lights only, or lights and sound. SET_VEHICLE_SIREN has no name in the native list: it is the (vehicle,
+// bool) native 1B9107B9A2DDFF65, found between SET_VEHICLE_SHOOT_AT_TARGET and SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP in
+// the game's handler order, and the one of the five there that turned a car's siren on in game (2026-12-17).
+const char* kSirenNames[] = {"Off", "Lights only", "Lights and sound"};
+int g_siren = 0;
+bool setSiren(int stage) {
+    const Vehicle v = myVehicle();
+    if (!v.valid()) return notify("Get in a vehicle first"), false;
+    VEHICLE::_0x1B9107B9A2DDFF65(v, stage > 0);
+    VEHICLE::SET_VEHICLE_HAS_MUTED_SIRENS(v, stage == 1);
+    return true;
+}
+
 bool autoDrive(bool on) {
     const Vehicle v = myVehicle();
     if (!on) return TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE), true;
@@ -4509,6 +4522,20 @@ void selftestVehicles() {
     snprintf(d, sizeof(d), "%s, in it %d", m ? m->name : "no vehicle in the list", car.valid() && sameEntity(myVehicle(), car));
     check("vehicles: a car is made and the player is in it", car.valid() && sameEntity(myVehicle(), car), d);
     if (!car.valid() || !sameEntity(myVehicle(), car)) return;
+    // siren: each stage read back with the game's own getters
+    {
+        int ok = 0;
+        std::string got;
+        for (int stage : {2, 1, 0}) {
+            setSiren(stage);
+            WAIT(1500);
+            const bool on = VEHICLE::IS_VEHICLE_SIREN_ON(car) != FALSE, audio = VEHICLE::IS_VEHICLE_SIREN_AUDIO_ON(car) != FALSE;
+            ok += on == (stage > 0) && audio == (stage == 2);  // the player drives, so sound plays when not muted
+            got += std::string(got.empty() ? "" : ", ") + kSirenNames[stage] + ": on " + (on ? "1" : "0") + " audio " + (audio ? "1" : "0");
+        }
+        snprintf(d, sizeof(d), "%s", got.c_str());
+        check("vehicles: siren stages (off, lights only, lights and sound)", ok == 3, d);
+    }
     // auto drive
     const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     S.autoDrive = autoDrive(true);

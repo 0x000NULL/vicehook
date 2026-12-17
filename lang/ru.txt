@@ -722,3 +722,6 @@ Show bank (checking and savings)	Показать банк (текущий и с
 Checking $%lld, savings $%lld	Текущий $%lld, сбережения $%lld
 Show relationship (Jason and Lucia)	Показать отношения (Джейсон и Люсия)
 Relationship: %d of 4	Отношения: %d из 4
+Siren	Сирена
+Lights only	Только огни
+Lights and sound	Огни и звук
