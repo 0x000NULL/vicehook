@@ -1101,7 +1101,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -1184,6 +1184,10 @@ DWORD WINAPI start(void*) {
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     loadHookKeys();
     loadDebug();
+    if (GetPrivateProfileIntW(L"overlay", L"in_frame", 0, hookIniPath().c_str())) {
+        vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
+        frameInFrameSetting(true);
+    }
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
     size_t natives = 0;
     for (int i = 0;; i++) {
@@ -1573,7 +1577,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);

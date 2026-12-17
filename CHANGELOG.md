@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Drawing in the game's frame.** With `[overlay] in_frame=1` in `ViceHook.ini` the overlay is drawn into the game's
+  own picture, so a game capture records the menu. Plugins draw there with Direct3D 12 through `presentRegister`,
+  which hands them an open command list each frame.
+
 - **The game's HUD.** `hudObjective` writes the game's own objective line (never over one of the game's), and
   `hudHint` shows the game's hint box with your words, `hudSubtitle` a subtitle line, `hudNotice`
   a tip or a toast, and `hudPrompt` a button prompt with your label.

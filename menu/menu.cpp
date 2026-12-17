@@ -11,6 +11,7 @@
 // kept in ViceMenu.ini beside the .asi.
 #include <windows.h>
 #include <delayimp.h>
+#include <d3d12.h>
 #include <winhttp.h>
 
 #include <algorithm>
@@ -2733,7 +2734,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
 // control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
 // control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits); "hud" the game's own HUD
-// from plugins (B11).
+// from plugins (B11); "frame" drawing in the game's own frame (B10), with ViceHook.ini [overlay] in_frame on or off.
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -5303,6 +5304,59 @@ void selftestHelpers() {
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
 }
 
+// ---- part "frame": B10, drawing in the game's own frame. The run sets ViceHook.ini [overlay] in_frame. On: a present
+// callback clears the top-left corner cyan and the overlay draws a magenta box, and a picture of the game window
+// (PrintWindow, which never holds the overlay's own window) must show both. Off: the swap chain isn't hooked.
+int g_frameCalls;
+void frameCyan(const VhPresent* p, void*) {
+    g_frameCalls++;
+    const float cyan[4] = {0, 1, 1, 1};
+    const D3D12_RECT r{0, 0, p->width / 20, p->height / 20};
+    static_cast<ID3D12GraphicsCommandList*>(p->commandList)
+        ->ClearRenderTargetView(D3D12_CPU_DESCRIPTOR_HANDLE{static_cast<SIZE_T>(p->rtv)}, cyan, 1, &r);
+}
+void selftestFrame() {
+    const bool on = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    stInfo("ViceHook.ini [overlay] in_frame", on ? "1" : "0");
+    const auto magenta = [] {
+        drawRect(0.45f, 0.45f, 0.1f, 0.1f, 0xFF00FFFF);
+        WAIT(0);
+    };
+    if (!on) {
+        for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
+        check("with in_frame off nothing changes: the swap chain isn't hooked", !presentSeen(), "presentSeen FALSE");
+        shot("frame-off", "window", magenta);  // the box is in the overlay's window, not in the game's frame
+        return;
+    }
+    for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
+    check("frames go through the hook", presentSeen() != FALSE, "presentSeen");
+    const int id = presentRegister(frameCyan, nullptr);
+    g_frameCalls = 0;
+    for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end;) magenta();
+    char b[160];
+    snprintf(b, sizeof(b), "id %d, %d calls in 1 s", id, g_frameCalls);
+    check("presentRegister: its callback runs each frame", id > 0 && g_frameCalls >= 10, b);
+    shot("frame-in", "window", magenta);
+    const bool gone = presentUnregister(id) != FALSE;
+    WAIT(200);
+    const int after = g_frameCalls;
+    WAIT(500);
+    snprintf(b, sizeof(b), "%d calls in the 0.5 s after", g_frameCalls - after);
+    check("presentUnregister: the callback stops", gone && g_frameCalls == after, b);
+    const bool wasOpen = g_open;
+    const std::vector<int> stack = g_stack;
+    shot("frame-closed", "window");
+    g_open = true;
+    g_stack = {0};
+    for (ULONGLONG end = GetTickCount64() + 600; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    shot("frame-menu", "window", [] {
+        menuFrame(false);
+        WAIT(0);
+    });
+    g_open = wasOpen;
+    g_stack = stack;
+}
+
 // ---- part "hud": B11, the game's own HUD from plugins (the objective line), read back from the game
 void selftestHud() {
     char d[700];
@@ -5526,6 +5580,11 @@ void selftest() {
     }
     if (selftestOnly("drill")) {
         selftestDrill();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("frame")) {
+        selftestFrame();
         selftestDone("(part)");
         return;
     }

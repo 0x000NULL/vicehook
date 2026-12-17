@@ -1640,6 +1640,7 @@ DWORD WINAPI overlayThread(void*) {
     bool partialOk = true;                        // Windows takes part-window updates
     int drawFails = 0;
     OverlayPerf ovPerf;
+    bool inFrameShown = false;  // the picture went into the game's frame (present.cpp), the window hidden
     vhLog("overlay: ready, covering the game window in front or in plain view (per-monitor DPI %s, %s)",
           perMonitor ? "on" : "off", soft ? "drawn in software" : "Direct2D");
 
@@ -1689,6 +1690,7 @@ DWORD WINAPI overlayThread(void*) {
         if (!want) {
             if (shown) ShowWindow(overlay, SW_HIDE);
             shown = false;
+            framePicture(nullptr, 0, 0, RECT{}, 0, 0);
             // Say why the menu can't be seen, once per reason and window in front. Another program being in front is
             // routine (alt-tab), so that is logged a few times only; anything else a few more.
             HWND fgNow = GetForegroundWindow();
@@ -1755,7 +1757,7 @@ DWORD WINAPI overlayThread(void*) {
         POINT org{0, 0};
         ClientToScreen(paintOn, &org);
         int w = std::min<LONG>(cr.right, 16384), h = std::min<LONG>(cr.bottom, 16384);
-        if (want && scaler && IsWindow(scaler)) {
+        if (want && scaler && IsWindow(scaler) && !frameInFrameNow()) {
             POINT so{};
             int sw2 = 0, sh2 = 0;
             if (scaledPicture(scaler, target, &so, &sw2, &sh2))
@@ -1791,6 +1793,7 @@ DWORD WINAPI overlayThread(void*) {
             if (!softBounds(sw, wic, items, &box)) {
                 if (shown) ShowWindow(overlay, SW_HIDE);
                 shown = false;
+                framePicture(nullptr, 0, 0, RECT{}, 0, 0);
                 continue;
             }
         }
@@ -1879,6 +1882,20 @@ DWORD WINAPI overlayThread(void*) {
 
         if (g_snapAsked.exchange(false)) saveSnapshot(wic, dibBits, bw, bh, POINT{box.left, box.top});
         if (!want) continue;  // painted for the snapshot only: the game can't be seen
+        if (frameInFrameNow()) {  // into the game's frame: the window stays hidden
+            framePicture(static_cast<uint32_t*>(dibBits), bw, bh, box, w, h);
+            if (overlay && IsWindowVisible(overlay)) ShowWindow(overlay, SW_HIDE);
+            shown = inFrameShown = true;  // for repainting: the picture is up
+            lastWhy = Why::Ok;
+            painted = items;
+            paintedBoxes.swap(boxes);
+            continue;
+        }
+        if (inFrameShown) {  // frames stopped: back to the window, shown again below
+            inFrameShown = false;
+            shown = false;
+            framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+        }
 
         POINT src{0, 0};
         POINT dst{org.x + box.left, org.y + box.top};

@@ -498,6 +498,31 @@ VH_API int audioPlaying(int id);
 // isn't a sound.
 VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume);
 
+// ---- The game's frame ------------------------------------------------------
+// Drawing with Direct3D 12 in the game's own frame, before it is presented: what a game capture records. Since
+// ViceHook 0.14.0 (GetProcAddress for older ones). FN is called once a frame on the thread that presents (a layer's
+// render thread, not the script thread), with an open command list whose render target is the back buffer (viewport
+// and scissor set to it). Record into it and return: ViceHook runs it before the game's picture goes out. Don't wait
+// in FN, and don't close or execute the list. INFO is valid during the call only. A callback that faults is removed,
+// and those of a plugin go when it is unloaded. presentSeen tells whether a frame went through the hook in the last
+// 2 s: under a layer whose swap chain isn't dxgi.dll's, none does.
+typedef struct VhPresent {
+    uint32_t size;      // sizeof(VhPresent)
+    void* swapChain;    // IDXGISwapChain3*
+    void* queue;        // ID3D12CommandQueue*, the swap chain's
+    void* device;       // ID3D12Device*
+    void* commandList;  // ID3D12GraphicsCommandList*, open; the back buffer is in D3D12_RESOURCE_STATE_RENDER_TARGET
+    void* backBuffer;   // ID3D12Resource*
+    uint64_t rtv;       // D3D12_CPU_DESCRIPTOR_HANDLE.ptr of a render target view of it (set on the list)
+    int width, height;  // the back buffer's
+    uint32_t format;    // its DXGI_FORMAT
+} VhPresent;
+typedef void (*VhPresentFn)(const VhPresent* info, void* ctx);
+// An id above 0, or 0 when the swap chain's Present can't be hooked here. Any thread.
+VH_API int presentRegister(VhPresentFn fn, void* ctx);
+VH_API BOOL presentUnregister(int id);
+VH_API BOOL presentSeen();
+
 // ---- Misc -----------------------------------------------------------------
 // Everything in this part takes any thread, except setHookKey.
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).

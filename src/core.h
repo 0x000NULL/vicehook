@@ -55,6 +55,12 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 // events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+// present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
+// now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
+void frameInFrameSetting(bool on);
+bool frameInFrameNow();
+void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
+void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
