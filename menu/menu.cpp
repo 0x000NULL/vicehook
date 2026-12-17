@@ -5296,15 +5296,22 @@ void selftestHelpers() {
         WEAPON::SET_ALLOW_ANY_WEAPON_DROP(wp, TRUE);
         WEAPON::SET_PED_DROPS_WEAPONS_WHEN_DEAD(wp, 1, TRUE);
         WAIT(200);
-        Entity dropped = WEAPON::MAKE_PED_DROP_WEAPON(wp, TRUE, 0, FALSE, FALSE);
+        // its third argument is a weapon slot, 0 to 17 (the game refuses an empty one): the first that drops
+        Entity dropped{};
+        int slot = -1;
+        for (int i = 0; i <= 17 && slot < 0; i++) {
+            dropped = WEAPON::MAKE_PED_DROP_WEAPON(wp, TRUE, i, FALSE, FALSE);
+            if (ENTITY::DOES_ENTITY_EXIST(dropped) || OBJECT::DOES_PICKUP_EXIST(dropped)) slot = i;
+        }
         WAIT(1500);
         afterDrop = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
         int objNow = 0;
         const bool exists = ENTITY::DOES_ENTITY_EXIST(dropped) != FALSE;
-        snprintf(d, sizeof(d), "MAKE_PED_DROP_WEAPON gave an entity that exists %d, an object %d, a pickup object %d, "
-                 "in worldGetAll's objects %d; pickups %d -> %d", exists, exists && ENTITY::IS_ENTITY_AN_OBJECT(dropped),
-                 exists && OBJECT::DOES_PICKUP_OBJECT_EXIST(dropped), exists && has(VH_WORLD_OBJECTS, dropped, &objNow),
-                 pickups0, afterDrop);
+        snprintf(d, sizeof(d), "MAKE_PED_DROP_WEAPON dropped from slot %d an entity that exists %d, an object %d, a pickup "
+                 "object %d, a pickup %d, in worldGetAll's objects %d, in its pickups %d; pickups %d -> %d", slot, exists,
+                 exists && ENTITY::IS_ENTITY_AN_OBJECT(dropped), exists && OBJECT::DOES_PICKUP_OBJECT_EXIST(dropped),
+                 OBJECT::DOES_PICKUP_EXIST(dropped), exists && has(VH_WORLD_OBJECTS, dropped, &objNow),
+                 slot >= 0 && has(VH_WORLD_PICKUPS, dropped, &objNow), pickups0, afterDrop);
         stInfo("B5: the dropped weapon", d);
         ENTITY::SET_ENTITY_HEALTH(wp, 0, Ped{}, FALSE, FALSE);
         WAIT(3000);
