@@ -581,7 +581,8 @@ void help() {
              reload.c_str(),
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
-             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not",
+             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
+             "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
              "# text                a note in ViceConsole.log      clear: empty this screen",
@@ -635,6 +636,11 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
             {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}};
         WORD bits = 0;
+        if (t.size() == 2 && upper(t[1]) == "CONNECT") {  // a pad present before the first press: the layer polls it
+            padConnect();
+            *ok = true;
+            return "pad: slot 0 reads as a connected pad from now on";
+        }
         for (size_t i = 1; i < t.size(); i++) {
             const std::string w = upper(t[i]);
             bool known = false;

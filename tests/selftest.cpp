@@ -596,14 +596,19 @@ void buildTests() {
         const DWORD after = inputPadHookForTest(0, &s2, reinterpret_cast<void*>(noneW));
         expect(before == ERROR_DEVICE_NOT_CONNECTED && during == ERROR_SUCCESS &&
                    buttons == (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN) && other == ERROR_DEVICE_NOT_CONNECTED &&
-                   after == ERROR_DEVICE_NOT_CONNECTED,
-               "pad press: slot 0 reads A and down for 300 ms with no pad there, then nothing; other slots never");
+                   after == ERROR_SUCCESS && s2.Gamepad.wButtons == 0,
+               "pad press: slot 0 reads A and down for 300 ms with no pad there, then a pad with nothing pressed (so the "
+               "layer keeps polling it); other slots never");
         padPressSay();
         std::vector<std::pair<uint64_t, std::string>> said;
         logHistory(0, &said);
         bool readOnce = false;
         for (auto& l : said) readOnce |= l.second.find("pad press over: the layer read XInput slot 0 1 times and SDL buttons 0 times") != std::string::npos;
         expect(readOnce, "pad press: once over, the log says how often the layer read the pad meanwhile (once here)");
+        std::string said2;
+        bool ok2 = false;
+        expect(consolePress("pad connect", &said2, &ok2) && ok2 && said2.find("connected pad") != std::string::npos,
+               "pad CONNECT: answered, slot 0 a connected pad from then on");
         keyPress(VK_F4, 200);
         const bool held = keyPressedNow(VK_F4) && !keyPressedNow(VK_F5) && padPressedNow() == 0;
         Sleep(300);

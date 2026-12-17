@@ -63,14 +63,22 @@ WORD pressedNow() { return GetTickCount64() < g_pressUntil.load(std::memory_orde
 // test script can tell a press the game never read from one it read and ignored.
 std::atomic<int> g_pressXinputReads, g_pressSdlReads;
 std::atomic<bool> g_pressToSay;
+// Once a test script has pressed (or said "pad CONNECT"), slot 0 stays a connected pad with nothing pressed: larp
+// polls a slot it sees as empty only now and then (2026-12-17: half the 500 ms presses were never read).
+std::atomic<bool> g_padPresent;
 
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
-    if (const WORD p = slot == 0 && state ? pressedNow() : 0) {
-        g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
-        if (r != ERROR_SUCCESS) memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
-        state->Gamepad.wButtons |= p;
-        state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
+    if (slot == 0 && state) {
+        const WORD p = pressedNow();
+        if (p) g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
+        else padPressSay();
+        if (r != ERROR_SUCCESS && (p || g_padPresent.load(std::memory_order_relaxed)))
+            memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
+        if (p) {
+            state->Gamepad.wButtons |= p;
+            state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
+        }
     }
     if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
     return r;
@@ -169,7 +177,7 @@ bool __cdecl hkSdlButton(void* pad, int b) {
         g_pressSdlReads.fetch_add(1, std::memory_order_relaxed);
         for (const auto& k : kSdlButtons)
             if (k.sdl == b && (p & k.bit)) down = true;
-    }
+    } else padPressSay();
     if (b >= 0 && b < 32) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -432,7 +440,10 @@ void padPressSay() {
           g_pressXinputReads.load(), g_pressSdlReads.load());
 }
 
+void padConnect() { g_padPresent = true; }
+
 void padPress(WORD buttons, DWORD ms) {
+    g_padPresent = true;
     padPressSay();  // the one before, if it wasn't said yet
     g_pressXinputReads = 0, g_pressSdlReads = 0;
     g_pressToSay = true;
