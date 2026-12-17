@@ -9,6 +9,7 @@
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
 #include "../menu/placelist.h"
+#include "../menu/interiornames.h"
 #include "../menu/weatherlist.h"
 
 #include <set>
@@ -504,6 +505,13 @@ int main() {
         }
         check(std::size(kPlaces) == 1144 && hashes.size() >= 1143 && named >= 96 && onMap && kinds[3] == 52 && kinds[4] == 182,
               "places: 1,144 map regions (one name used twice), 96 or more named from the game's text, on the map");
+        // and the interiors' names (tools/interiornames.py): sorted by key, and the one seen in game names right
+        bool sorted = true, seen = false;
+        for (size_t i = 0; i < std::size(kInteriorNames); i++) {
+            if (i) sorted &= kInteriorNames[i - 1].key < kInteriorNames[i].key;
+            seen |= kInteriorNames[i].key == 0x0D6D53BB4FF27AAAull && !strcmp(kInteriorNames[i].name, "nm04_clt_3_gf");
+        }
+        check(std::size(kInteriorNames) >= 961 && sorted && seen, "interiors: names sorted by key, nm04_clt_3_gf as seen in game");
         // M13: the game's weather types and time-cycle presets (tools/weatherlist.py)
         int presets = 0;
         for (const TimecycleGroup& g : kTimecycles) presets += g.count;
