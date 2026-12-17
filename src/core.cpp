@@ -1009,8 +1009,11 @@ size_t loadPlugins() {
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
-        viseLoad(m, name);  // a VISE plugin: its vise_plugin_init, with ViceHook's VISE host table
-        shviLoad(m, name);  // a ScriptHook VI plugin: its shvi_plugin_load, with ViceHook's table for it
+        // One host per plugin: VISE's (vise_plugin_init) first, else ScriptHook VI's (shvi_plugin_load). A plugin that
+        // exports both (Modmee) would otherwise run twice.
+        if (!viseLoad(m, name)) shviLoad(m, name);
+        else if (GetProcAddress(m, "shvi_plugin_load"))
+            vhLog("plugin %s has ScriptHook VI's entry too: started once, on the VISE host", name);
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();

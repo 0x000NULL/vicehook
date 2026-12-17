@@ -162,3 +162,9 @@ extern "C" __declspec(dllexport) const char* vise_stub_report(int* ticks, int* h
     return R.c_str();
 }
 extern "C" __declspec(dllexport) void vise_stub_target(uint64_t rva) { g_target = rva; }
+
+// ScriptHook VI's entry too, as Modmee has both: the host must start the plugin once, on VISE's table only.
+int g_shviCalls;
+extern "C" __declspec(dllexport) int shvi_plugin_load(const void*) { return ++g_shviCalls, 0; }
+extern "C" __declspec(dllexport) void shvi_plugin_unload() { SetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", "1"); }
+extern "C" __declspec(dllexport) int vise_stub_shvi_calls() { return g_shviCalls; }

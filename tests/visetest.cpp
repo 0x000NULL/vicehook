@@ -37,6 +37,8 @@ int wmain(int argc, wchar_t** argv) {
     expect(loadPlugins() == 1 && viseHostOf(g_plugins[0].module), "the stub loads, with a VISE host table of its own");
     const HMODULE m = g_plugins.empty() ? nullptr : g_plugins[0].module;
     if (!m) return 1;
+    auto shviCalls = reinterpret_cast<int (*)()>(GetProcAddress(m, "vise_stub_shvi_calls"));
+    expect(shviCalls && shviCalls() == 0, "a plugin with both entries (VISE and ScriptHook VI) is started once, on the VISE host");
     auto report = reinterpret_cast<const char* (*)(int*, int*, int*, int*)>(GetProcAddress(m, "vise_stub_report"));
     auto target = reinterpret_cast<void (*)(uint64_t)>(GetProcAddress(m, "vise_stub_target"));
     int (*volatile call)(int) = addTen;
@@ -95,6 +97,9 @@ int wmain(int argc, wchar_t** argv) {
     expect(has(r, "read_log=ok") && has(r, "read_log_last_moved=1") && has(r, "log_seen=1"),
            "read_log: the host's log lines, with the plugin's own");
     reloadPlugins();
+    char shviDown[4] = "";
+    GetEnvironmentVariableA("VISE_STUB_SHVI_UNLOAD", shviDown, sizeof(shviDown));
+    expect(!shviDown[0], "a reload doesn't call shvi_plugin_unload on a plugin the VISE host started");
     char down[4] = "";
     GetEnvironmentVariableA("VISE_STUB_SHUTDOWN", down, sizeof(down));
     expect(!strcmp(down, "1") && g_plugins.size() == 1 && viseHostOf(g_plugins[0].module),
