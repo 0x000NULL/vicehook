@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	Tryb broni (co strzał robi z celem)
 Push	Pchnij
 Set on fire	Podpal
 Teleport to	Teleport do celu
+Spawn by name or key (type it)	Przywołaj po nazwie lub kluczu (wpisz)
+Spawned %s as a ped	Przywołano %s jako przechodnia
+Spawned %s as a vehicle	Przywołano %s jako pojazd
+Spawned %s as an object	Przywołano %s jako obiekt
+The game has no model %s (ViceHook.log says why)	Gra nie ma modelu %s (ViceHook.log mówi dlaczego)
+Type a model name or its 16-digit key	Wpisz nazwę modelu lub jego 16-cyfrowy klucz
+Type a model name or its key	Wpisz nazwę modelu lub klucz

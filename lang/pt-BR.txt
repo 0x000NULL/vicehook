@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	Modo de arma (o que um tiro faz ao alv
 Push	Empurrar
 Set on fire	Incendiar
 Teleport to	Teleportar até
+Spawn by name or key (type it)	Gerar por nome ou chave (digite)
+Spawned %s as a ped	%s gerado como pedestre
+Spawned %s as a vehicle	%s gerado como veículo
+Spawned %s as an object	%s gerado como objeto
+The game has no model %s (ViceHook.log says why)	O jogo não tem o modelo %s (o ViceHook.log diz por quê)
+Type a model name or its 16-digit key	Digite um nome de modelo ou sua chave de 16 dígitos
+Type a model name or its key	Digite um nome de modelo ou sua chave

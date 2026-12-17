@@ -245,6 +245,9 @@ It has every base vehicle (325, by class), objects (25,394 since 0.14.0, every m
 categories: ambient, service, gangs, story and mission characters, the two leads and 260 animals). They spawn 5 m in front of you. A spawned vehicle seats
 you in it unless you turn that off.
 
+Spawn by name or key (since 0.14.0): type a model's name (prop_am_barrel_biohazard_01a) or its 16-digit key. A model
+of the lists spawns as what it is; any other one is tried as an object, then a ped, then a vehicle.
+
 Bodyguards (since 0.14.0, on the Spawn page): spawn one (a private security guard with a Kalinga .50) or recruit
 the nearest NPC, up to 7. They join your group, so they follow you and fight whoever fights you. Orders: follow me,
 stay here, attack what I aim at, and dismiss the squad (which deletes them).

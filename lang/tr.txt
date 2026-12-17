@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	Silah modu (atışın hedefe yaptığ�
 Push	İt
 Set on fire	Ateşe ver
 Teleport to	Hedefe ışınlan
+Spawn by name or key (type it)	Ad veya anahtarla çağır (yaz)
+Spawned %s as a ped	%s yaya olarak çağrıldı
+Spawned %s as a vehicle	%s araç olarak çağrıldı
+Spawned %s as an object	%s nesne olarak çağrıldı
+The game has no model %s (ViceHook.log says why)	Oyunda %s modeli yok (ViceHook.log nedenini yazar)
+Type a model name or its 16-digit key	Bir model adı ya da 16 haneli anahtarını yaz
+Type a model name or its key	Bir model adı ya da anahtarı yaz

@@ -47,6 +47,7 @@
 #include "perflist.h"
 #include "places.h"
 #include "loadouts.h"
+#include "hash64.h"
 #include "profiles.h"
 #include "settings.h"
 #include "preview.h"
@@ -4263,6 +4264,17 @@ void selftestObjects() {
             }
         snprintf(d, sizeof(d), "made %s; refused: %s", made.empty() ? "none" : made.c_str(), didnt.empty() ? "none" : didnt.substr(0, 180).c_str());
         check((std::string("objects: ") + s.title + " spawns").c_str(), !made.empty(), d);
+    }
+    // spawn by a typed name and by a typed key: each makes the object (the prop editor's list grows by one)
+    const size_t before = g_props.size();
+    const bool byName = spawnTyped("prop_am_barrel_biohazard_01a") && g_props.size() == before + 1;
+    const bool byKey = spawnTyped("0x" + vm::hex64(vm::name64("prop_am_barrel_biohazard_01a"))) && g_props.size() == before + 2;
+    snprintf(d, sizeof(d), "by name %d, by key %d (%zu -> %zu props)", byName, byKey, before, g_props.size());
+    check("objects: spawn by a typed name and by a typed key", byName && byKey, d);
+    while (g_props.size() > before) {
+        Entity e = g_props.back().e;
+        if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+        g_props.pop_back();
     }
 }
 

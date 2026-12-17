@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	وضع السلاح (ما تفعله �
 Push	دفع
 Set on fire	إشعال النار
 Teleport to	الانتقال إليه
+Spawn by name or key (type it)	استدعاء بالاسم أو المفتاح (اكتبه)
+Spawned %s as a ped	تم استدعاء %s كشخص
+Spawned %s as a vehicle	تم استدعاء %s كمركبة
+Spawned %s as an object	تم استدعاء %s ككائن
+The game has no model %s (ViceHook.log says why)	لا تحتوي اللعبة على النموذج %s (يذكر ViceHook.log السبب)
+Type a model name or its 16-digit key	اكتب اسم نموذج أو مفتاحه المكوّن من 16 رقماً
+Type a model name or its key	اكتب اسم نموذج أو مفتاحه

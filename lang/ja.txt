@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	銃モード（撃った相手に起�
 Push	押す
 Set on fire	火をつける
 Teleport to	そこへテレポート
+Spawn by name or key (type it)	名前かキーで出す（入力）
+Spawned %s as a ped	%sを歩行者として出しました
+Spawned %s as a vehicle	%sを乗り物として出しました
+Spawned %s as an object	%sを物体として出しました
+The game has no model %s (ViceHook.log says why)	ゲームにモデル%sはありません（理由はViceHook.log）
+Type a model name or its 16-digit key	モデル名か16桁のキーを入力
+Type a model name or its key	モデル名かキーを入力

@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	총기 모드(사격이 대상에 하�
 Push	밀기
 Set on fire	불 붙이기
 Teleport to	그곳으로 순간이동
+Spawn by name or key (type it)	이름이나 키로 소환(입력)
+Spawned %s as a ped	%s을(를) 보행자로 소환함
+Spawned %s as a vehicle	%s을(를) 차량으로 소환함
+Spawned %s as an object	%s을(를) 물체로 소환함
+The game has no model %s (ViceHook.log says why)	게임에 %s 모델이 없습니다(이유는 ViceHook.log)
+Type a model name or its 16-digit key	모델 이름이나 16자리 키를 입력하세요
+Type a model name or its key	모델 이름이나 키를 입력하세요

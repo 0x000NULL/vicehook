@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	Mode d'arme (ce qu'un tir fait à la c
 Push	Pousser
 Set on fire	Mettre le feu
 Teleport to	Se téléporter
+Spawn by name or key (type it)	Faire apparaître par nom ou clé (à taper)
+Spawned %s as a ped	%s créé comme piéton
+Spawned %s as a vehicle	%s créé comme véhicule
+Spawned %s as an object	%s créé comme objet
+The game has no model %s (ViceHook.log says why)	Le jeu n'a pas de modèle %s (ViceHook.log dit pourquoi)
+Type a model name or its 16-digit key	Tapez un nom de modèle ou sa clé à 16 chiffres
+Type a model name or its key	Tapez un nom de modèle ou sa clé

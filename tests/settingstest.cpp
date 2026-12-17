@@ -5,6 +5,7 @@
 #include "../menu/settings.h"
 #include "../menu/places.h"
 #include "../menu/loadouts.h"
+#include "../menu/hash64.h"
 #include "../menu/profiles.h"
 #include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
@@ -519,6 +520,19 @@ int main() {
         int presets = 0;
         for (const TimecycleGroup& g : kTimecycles) presets += g.count;
         check(std::size(kWeatherTypes) == 167 && presets >= 4500, "weather: 167 weather types (HAIL goes to a type the game lacks), 4,500 or more time-cycle presets");
+        // M18: spawn by a typed name or key: the name's key is the spawn list's (tools/spawnlist.py's name64)
+        check(vm::name64("prop_am_gurney_01a") == 0x69A90EE1885248A2ull && vm::name64("PROP_AM_GURNEY_01A") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey(" prop_am_gurney_01a ") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey("0x69A90EE1885248A2") == 0x69A90EE1885248A2ull && vm::typedModelKey("69a90ee1885248a2") == 0x69A90EE1885248A2ull &&
+                  vm::typedModelKey("") == 0,
+              "spawn by name or key: name64 as the spawn list, typed keys read");
+        {   // every name of the lists hashes to its key
+            int bad = 0;
+            for (const SpawnShelf& sh : kProps)
+                for (int g = 0; g < sh.count; g++)
+                    for (int i = 0; i < sh.groups[g].count; i++) bad += vm::name64(sh.groups[g].models[i].name) != sh.groups[g].models[i].key;
+            check(bad == 0, "spawn by name: every prop name hashes to its key");
+        }
         // M16: loadouts in ViceMenu.ini read back as written; a bad row is counted, not read; 20 at most
         {
             std::vector<vm::Loadout> ls = {{"Street run", {0x63701876u, 0x29EB8AE0u}}, {"Loadout 2", {}}};

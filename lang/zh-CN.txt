@@ -700,3 +700,10 @@ Gun mode (what a shot does to the target)	枪械模式（射击对目标的效�
 Push	推开
 Set on fire	点燃
 Teleport to	传送过去
+Spawn by name or key (type it)	按名称或键生成（输入）
+Spawned %s as a ped	已将 %s 生成为行人
+Spawned %s as a vehicle	已将 %s 生成为载具
+Spawned %s as an object	已将 %s 生成为物体
+The game has no model %s (ViceHook.log says why)	游戏中没有模型 %s（原因见 ViceHook.log）
+Type a model name or its 16-digit key	输入模型名或其 16 位键
+Type a model name or its key	输入模型名或键
