@@ -694,3 +694,9 @@ Auto drive	自动驾驶
 Drive me to the waypoint	开车送我到导航点
 Driving to the waypoint	正在开往导航点
 Fly (W goes where the camera points)	飞行（按 W 朝镜头方向前进）
+Delete	删除
+Freeze	冻结
+Gun mode (what a shot does to the target)	枪械模式（射击对目标的效果）
+Push	推开
+Set on fire	点燃
+Teleport to	传送过去

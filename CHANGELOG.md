@@ -34,6 +34,7 @@
 - **ViceMenu: garage.** Vehicle > Garage keeps every part a car has, for up to 200 cars (was the looks set in
   ViceMenu, for 10).
 - **ViceMenu: vehicle.** Fly, auto drive, and drive me to the waypoint.
+- **ViceMenu: gun modes.** A shot can delete, push, freeze, set on fire or teleport you to its target.
 - **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
   back, and checks that could not fail are now INFO lines.
 

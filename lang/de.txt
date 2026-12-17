@@ -694,3 +694,9 @@ Auto drive	Autopilot
 Drive me to the waypoint	Fahr mich zum Wegpunkt
 Driving to the waypoint	Fährt zum Wegpunkt
 Fly (W goes where the camera points)	Fliegen (W fliegt, wohin die Kamera zeigt)
+Delete	Löschen
+Freeze	Einfrieren
+Gun mode (what a shot does to the target)	Waffenmodus (was ein Schuss mit dem Ziel macht)
+Push	Stoßen
+Set on fire	In Brand setzen
+Teleport to	Hinteleportieren

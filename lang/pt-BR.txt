@@ -694,3 +694,9 @@ Auto drive	Direção automática
 Drive me to the waypoint	Me leve ao ponto de rota
 Driving to the waypoint	Dirigindo até o ponto de rota
 Fly (W goes where the camera points)	Voar (W vai para onde a câmera aponta)
+Delete	Apagar
+Freeze	Congelar
+Gun mode (what a shot does to the target)	Modo de arma (o que um tiro faz ao alvo)
+Push	Empurrar
+Set on fire	Incendiar
+Teleport to	Teleportar até

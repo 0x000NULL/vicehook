@@ -236,6 +236,7 @@ struct {
     bool walkOnWater;
     int power;   // index into kPower; 0 = normal
     bool fly, autoDrive;  // M17: the vehicle flies where the camera points; the game drives it
+    int gunMode;          // M16: what a shot does to what the player aims at, an index into kGunModes
     bool fleePeds;
     int gravity; // SET_GRAVITY_LEVEL 0..3
     bool enterSpawned = true;
@@ -995,6 +996,35 @@ void tickSuperJump(Ped p) {
 }
 
 // Explosive bullets / one-shot kills: act on what the player aims at while shooting.
+// M16: gun modes, what a shot does to what the player aims at. Never the player itself.
+const char* kGunModes[] = {"Normal", "Delete", "Push", "Freeze", "Set on fire", "Teleport to"};
+bool applyGunMode(int mode, Entity target) {
+    if (!target.valid() || !ENTITY::DOES_ENTITY_EXIST(target) || sameEntity(target, me()) || sameEntity(target, myVehicle())) return false;
+    switch (mode) {
+    case 1: {
+        alignas(16) Entity t = target;
+        ENTITY::SET_ENTITY_AS_MISSION_ENTITY(t, TRUE, TRUE);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&t));
+        return true;
+    }
+    case 2: {
+        const Vector3 r = CAM::GET_GAMEPLAY_CAM_ROT(2);
+        const float pitch = r.x * 0.0174533f, yaw = r.z * 0.0174533f;
+        const Vector3 f = vec(-std::sin(yaw) * std::cos(pitch) * 60.f, std::cos(yaw) * std::cos(pitch) * 60.f, 15.f + std::sin(pitch) * 60.f);
+        ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(target, 1, f, FALSE, FALSE, TRUE, FALSE);
+        return true;
+    }
+    case 3: ENTITY::FREEZE_ENTITY_POSITION(target, TRUE); return true;
+    case 4: FIRE::START_ENTITY_FIRE(target, 1.f, 0, 0); return true;
+    case 5: {
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(target, FALSE);
+        teleport(mover(), vec(at.x, at.y, at.z + 2.f));
+        return true;
+    }
+    }
+    return false;
+}
+
 void tickAimedShots(Ped p) {
     if (!PED::IS_PED_SHOOTING(p)) return;
     alignas(16) Entity target;
@@ -1003,6 +1033,7 @@ void tickAimedShots(Ped p) {
         return;
     if (S.oneShot && ENTITY::IS_ENTITY_A_PED(target)) ENTITY::SET_ENTITY_HEALTH(target, 0, p, FALSE, FALSE);
     if (S.explosiveAmmo) FIRE::ADD_EXPLOSION(ENTITY::GET_ENTITY_COORDS(target, FALSE), 2, 1.0f, TRUE, FALSE, 0.5f);
+    if (S.gunMode) applyGunMode(S.gunMode, target);
 }
 
 // Walk on water: nine invisible 5 x 5 m level-design blocks (prop_am_code_block_5x5) lie in a 3 x 3 grid around the
@@ -1195,7 +1226,7 @@ void tickHeld() {
     if (S.fleePeds) PLAYER::SET_ALL_RANDOM_PEDS_FLEE_THIS_FRAME(p);
     if (S.superJump) tickSuperJump(p);
     water::tick(p, S.walkOnWater);
-    if (S.explosiveAmmo || S.oneShot) tickAimedShots(p);
+    if (S.explosiveAmmo || S.oneShot || S.gunMode) tickAimedShots(p);
     if (S.power) {
         Vehicle v = myVehicle();
         if (v.valid()) VEHICLE::SET_VEHICLE_CHEAT_POWER_INCREASE(v, kPower[S.power]);
@@ -1671,7 +1702,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
     return {
         {"god", &S.god}, {"neverWanted", &S.neverWanted}, {"policeIgnore", &S.policeIgnore},
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
-        {"stamina", &S.stamina}, {"focus", &S.focus}, {"regen", nullptr, &S.regen, int(std::size(kRegen))}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
+        {"stamina", &S.stamina}, {"focus", &S.focus}, {"regen", nullptr, &S.regen, int(std::size(kRegen))}, {"gunMode", nullptr, &S.gunMode, int(std::size(kGunModes))}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
@@ -4138,6 +4169,40 @@ void selftestWeapons() {
     snprintf(d, sizeof(d), "%s: %d of %zu held", kLoadoutPresets[3].name, heavyGot, heavy.size());
     check("weapons: a preset gives its weapons", !heavy.empty() && heavyGot == static_cast<int>(heavy.size()), d);
     if (changed) backToOwn();
+    // gun modes: each one's effect on a target 6 m ahead, applied as a shot at it would
+    const char* why = "applied as a shot at the target would apply it: the self-test doesn't fire the gun";
+    auto target = [] {
+        Entity t{};
+        const SpawnModel* box = findModel("prop_am_barrel_biohazard_01a");
+        if (box) spawnObject(box->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), &t);
+        WAIT(500);
+        return t;
+    };
+    Entity t = target();
+    const bool deleted = applyGunMode(1, t) && (WAIT(300), !ENTITY::DOES_ENTITY_EXIST(t));
+    checkAccepted("weapons: gun mode Delete deletes the target", deleted, deleted ? "gone" : "still there", why);
+    t = target();
+    Vector3 a = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    applyGunMode(2, t);
+    WAIT(1000);
+    const float pushed = t.valid() ? gt::dist(a, ENTITY::GET_ENTITY_COORDS(t, FALSE)) : 0.f;
+    snprintf(d, sizeof(d), "moved %.1f m in 1 s", pushed);
+    checkAccepted("weapons: gun mode Push throws the target", pushed > 1.f, d, why);
+    applyGunMode(3, t);
+    a = ENTITY::GET_ENTITY_COORDS(t, FALSE);
+    ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(t, 1, vec(0, 0, 40.f), FALSE, FALSE, TRUE, FALSE);
+    WAIT(1000);
+    const float frozenMoved = t.valid() ? gt::dist(a, ENTITY::GET_ENTITY_COORDS(t, FALSE)) : 99.f;
+    snprintf(d, sizeof(d), "moved %.2f m under a push once frozen", frozenMoved);
+    checkAccepted("weapons: gun mode Freeze holds the target", t.valid() && frozenMoved < 0.2f, d, why);
+    const Vector3 tAt = ENTITY::GET_ENTITY_COORDS(t, FALSE), meWas = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    applyGunMode(5, t);
+    WAIT(500);
+    const float toTarget = gt::dist(ENTITY::GET_ENTITY_COORDS(me(), FALSE), tAt);
+    snprintf(d, sizeof(d), "%.1f m from the target after", toTarget);
+    checkAccepted("weapons: gun mode Teleport to takes the player to the target", toTarget < 3.f, d, why);
+    teleport(me(), meWas);
+    if (t.valid()) applyGunMode(1, t);
     g_loadouts = loadoutsWere;
     g_dirtyPages = true;
     snprintf(d, sizeof(d), "own character %d, %zu loadouts as before", sameEntity(me(), own), g_loadouts.size());

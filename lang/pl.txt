@@ -694,3 +694,9 @@ Auto drive	Autojazda
 Drive me to the waypoint	Zawieź mnie do punktu
 Driving to the waypoint	Jazda do punktu
 Fly (W goes where the camera points)	Lot (W leci tam, gdzie patrzy kamera)
+Delete	Usuń
+Freeze	Zamroź
+Gun mode (what a shot does to the target)	Tryb broni (co strzał robi z celem)
+Push	Pchnij
+Set on fire	Podpal
+Teleport to	Teleport do celu

@@ -694,3 +694,9 @@ Auto drive	Автовождение
 Drive me to the waypoint	Отвези меня к метке
 Driving to the waypoint	Едем к метке
 Fly (W goes where the camera points)	Полёт (W — туда, куда смотрит камера)
+Delete	Удалить
+Freeze	Заморозить
+Gun mode (what a shot does to the target)	Режим оружия (что выстрел делает с целью)
+Push	Толкнуть
+Set on fire	Поджечь
+Teleport to	Телепорт к цели

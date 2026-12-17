@@ -694,3 +694,9 @@ Auto drive	قيادة تلقائية
 Drive me to the waypoint	خذني إلى نقطة الطريق
 Driving to the waypoint	القيادة إلى نقطة الطريق
 Fly (W goes where the camera points)	طيران (W يتجه حيث تشير الكاميرا)
+Delete	حذف
+Freeze	تجميد
+Gun mode (what a shot does to the target)	وضع السلاح (ما تفعله الطلقة بالهدف)
+Push	دفع
+Set on fire	إشعال النار
+Teleport to	الانتقال إليه

@@ -201,7 +201,8 @@ the pause menu isn't held. So go back before you save there.
 ### Weapons
 
 Explosive bullets and one-shot kills work on the target you're aiming at. There's also infinite ammo with no
-reload.
+reload. Gun mode (since 0.14.0) picks what a shot does to the target: delete it, push it away, freeze it in place,
+set it on fire, or teleport you to it.
 
 Give weapons has 117 weapons by category (pistols to golf clubs), with the names the game uses. They're given the
 same way the game's own weapon cheats give them (`giveWeapon` in [PLUGINS.md](PLUGINS.md#exports)). You can give one

@@ -694,3 +694,9 @@ Auto drive	自動運転
 Drive me to the waypoint	ウェイポイントまで運転
 Driving to the waypoint	ウェイポイントへ運転中
 Fly (W goes where the camera points)	飛行（Wでカメラの向きへ進む）
+Delete	削除
+Freeze	固定
+Gun mode (what a shot does to the target)	銃モード（撃った相手に起きること）
+Push	押す
+Set on fire	火をつける
+Teleport to	そこへテレポート

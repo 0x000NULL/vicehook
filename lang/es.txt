@@ -694,3 +694,9 @@ Auto drive	Conducción automática
 Drive me to the waypoint	Llévame al punto de ruta
 Driving to the waypoint	Conduciendo al punto de ruta
 Fly (W goes where the camera points)	Volar (W va hacia donde apunta la cámara)
+Delete	Borrar
+Freeze	Congelar
+Gun mode (what a shot does to the target)	Modo de arma (lo que un disparo hace al objetivo)
+Push	Empujar
+Set on fire	Prender fuego
+Teleport to	Teletransportarse

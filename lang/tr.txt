@@ -694,3 +694,9 @@ Auto drive	Otomatik sürüş
 Drive me to the waypoint	Beni işarete götür
 Driving to the waypoint	İşarete gidiliyor
 Fly (W goes where the camera points)	Uç (W, kameranın baktığı yöne gider)
+Delete	Sil
+Freeze	Dondur
+Gun mode (what a shot does to the target)	Silah modu (atışın hedefe yaptığı)
+Push	İt
+Set on fire	Ateşe ver
+Teleport to	Hedefe ışınlan
