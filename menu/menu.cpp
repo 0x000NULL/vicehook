@@ -2451,20 +2451,38 @@ bool selftestOnly(const char* word) {
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
 }
 
-int g_stPass, g_stFail;
-void check(const char* what, bool ok, const char* detail) {
-    char b[1200];
-    snprintf(b, sizeof(b), "selftest %s: %s (%s)", ok ? "PASS" : "FAIL", what, detail);
+int g_stPass, g_stFail, g_stAccepted;
+// T1: a check is "strict" (what it shows is what a player gets) or "accepted: WHY" (passed under a looser rule, and why).
+void checkAccepted(const char* what, bool ok, const char* detail, const char* why) {
+    char b[1400];
+    snprintf(b, sizeof(b), "selftest %s [%s%s]: %s (%s)", ok ? "PASS" : "FAIL", why ? "accepted: " : "strict", why ? why : "",
+             what, detail);
     logLine(b);
     (ok ? g_stPass : g_stFail)++;
+    if (ok && why) g_stAccepted++;
+}
+void check(const char* what, bool ok, const char* detail) { checkAccepted(what, ok, detail, nullptr); }
+
+// T1: asks the run script for a picture of the step on screen, "selftest: picture NAME KIND" (KIND overlay: ViceHook's
+// overlay through overlayshot; window: the game's own frame by PrintWindow), and waits for shots\NAME.done beside
+// ViceMenu.asi, which the script writes once the PNG is saved (tools/shotcheck.py compares it). Without the script
+// (no shots\.on) it only logs the line. False when no picture came within 15 s.
+bool shot(const char* name, const char* kind = "window") {
+    logLine((std::string("selftest: picture ") + name + " " + kind).c_str());
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end; WAIT(100))
+        if (DeleteFileW(done.c_str())) return true;
+    logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
+    return false;
 }
 // The last line: what a compatibility report quotes (docs/COMPAT.md). PART names a partial run.
 void selftestDone(const char* part = "") {
     char layer[512] = "", build[128] = "", b[1024];
     getLayerName(layer, sizeof(layer));
     getGameBuildName(build, sizeof(build));
-    snprintf(b, sizeof(b), "selftest: done%s%s: %d PASS, %d FAIL; ViceHook %s; game build %u (%s); layer %s",
-             *part ? " " : "", part, g_stPass, g_stFail, hookBuild().c_str(), getGameVersion(),
+    snprintf(b, sizeof(b), "selftest: done%s%s: %d PASS (%d accepted), %d FAIL; ViceHook %s; game build %u (%s); layer %s",
+             *part ? " " : "", part, g_stPass, g_stAccepted, g_stFail, hookBuild().c_str(), getGameVersion(),
              build[0] ? build : "unknown", layer);
     logLine(b);
 }
@@ -2583,7 +2601,7 @@ void picture(const char* name, Entity e, Vector3 off, int ms) {
     CAM::POINT_CAM_AT_ENTITY(cam, e, vec(0, 0, 0), TRUE);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(1500);
-    logLine((std::string("selftest: picture ") + name).c_str());
+    ::shot(name, "window");
     pump(ms);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
@@ -3371,7 +3389,8 @@ void selftestLua2() {
     onKey(VK_F15, 1, 0, FALSE, FALSE, TRUE, TRUE);
     std::string state = l2Ask("lua2.report", "{}", "lua2.state");
     snprintf(d, sizeof(d), "F15 held in %g frames; a pad %s", l2Num(state, "held"), l2Num(state, "pad") == 1 ? "is there" : "is not there here (vh.pad() nil)");
-    check("A3: a mod reads a key held in the game (vh.key_down)", l2Num(state, "held") >= 5, d);
+    checkAccepted("A3: a mod reads a key held in the game (vh.key_down)", l2Num(state, "held") >= 5, d,
+                  l2Num(state, "pad") == 1 ? nullptr : "no pad is connected, so only the key is read (the owner OKed A3 so)");
 
     // A1: the HUD with its picture, drawn every frame (a picture is taken)
     snprintf(d, sizeof(d), "drew %g frames, the picture %s", l2Num(state, "drew"), l2Num(state, "tex") == 1 ? "loaded" : "NOT loaded");
@@ -3475,9 +3494,10 @@ void selftestLua2() {
     logLine((std::string("selftest: lua2 events: ") + d).c_str());
     std::string expectMissing = "mission_started mission_ended ";
     if (wantedNow == 0) expectMissing = "wanted_changed " + expectMissing;  // the game didn't change it here: no event is right
-    check(wantedNow ? "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test)"
-                    : "A5: the built-in events reach a Lua mod and a plugin (missions are not started by this test; the game kept the wanted level at 0 here)",
-          missing == expectMissing && onlyCpp.empty(), d);
+    checkAccepted("A5: the built-in events reach a Lua mod and a plugin", missing == expectMissing && onlyCpp.empty(), d,
+                  wantedNow ? "missions are not started by this test, so mission_started and mission_ended are not raised"
+                            : "missions are not started by this test, and the game kept the wanted level at 0 here, so "
+                              "wanted_changed is not raised either");
 
     // A6: the store survived the reload; a broken store.json doesn't stop the mod
     snprintf(d, sizeof(d), "loads %g after one reload", l2Num(state, "loads"));
@@ -3835,6 +3855,10 @@ void selftest() {
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     gt::start();
     if (selftestOnly("lua2")) selftestLua2Prepare();  // after gt::start's reload of the Lua mods
+    // T1: every run starts the same: noon and sunny weather, whatever the save left
+    CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
+    setWeather(0);  // sunny
+    logLine("selftest: the start: 12:00, weather sunny");
     gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
