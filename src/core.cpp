@@ -1203,6 +1203,12 @@ DWORD WINAPI start(void*) {
         return 0;
     }
     g_build = ntOf(g_base)->FileHeader.TimeDateStamp;
+    // The unknown-build drill (docs/NEW-BUILD.md): ViceHook.ini [debug] pretend_build=<stamp> takes the game for that
+    // build, so every feature tied to a build's layout must switch itself off and say why
+    if (const UINT pretend = GetPrivateProfileIntW(L"debug", L"pretend_build", 0, hookIniPath().c_str())) {
+        vhLog("debug: the game is taken for build %u, not %u (ViceHook.ini [debug] pretend_build)", pretend, g_build);
+        g_build = pretend;
+    }
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");

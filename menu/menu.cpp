@@ -3697,6 +3697,48 @@ void selftestR5() {
     selftestPeds();
 }
 
+
+// The unknown-build drill (docs/NEW-BUILD.md): run with ViceHook.ini [debug] pretend_build set to a build ViceHook
+// doesn't know. Every feature tied to 1.0.2.1's layout must be off and say why; natives and the menu still work. It
+// also logs what a few network natives answer in story mode, for the online stand-down.
+void selftestDrill() {
+    char d[400], name[64] = "x";
+    const int named = getGameBuildName(name, sizeof(name));
+    snprintf(d, sizeof(d), "build %u, name \"%s\", story layout %s", getGameVersion(), name, gameStoryKnown() ? "known" : "unknown");
+    check("drill: the game is taken for a build ViceHook doesn't know", named == 0 && !gameStoryKnown(), d);
+    std::string off;
+    for (const char* f : {"spawnObject", "spawnVehicle", "spawnPed", "giveWeapon", "phoneAppAdd", "getFlowState",
+                          "setFlowRunning", "getFlowActiveNodes", "addStoryCash", "flowRun"})
+        if (getHookFeature(f) != 0) off += std::string(f) + " ";
+    check("drill: getHookFeature says 0 for every feature tied to the build", off.empty(), off.empty() ? "all 0" : off.c_str());
+    Ped p{};
+    VhFlow fl{};
+    const bool spawned = spawnPed(0x1, ENTITY::GET_ENTITY_COORDS(me(), TRUE), 0, &p), flowed = getFlowState(&fl);
+    char path[MAX_PATH * 3] = "";
+    getLogPath(path, sizeof(path));
+    bool ok = false;
+    std::wstring wpath(path, path + strlen(path));
+    const std::string log = readFileText(wpath, &ok);
+    const bool said = log.find("spawnPed: off: game build") != std::string::npos;
+    snprintf(d, sizeof(d), "spawnPed %s, getFlowState %s, the log %s", spawned ? "RAN" : "refused", flowed ? "READ" : "refused",
+             said ? "says why" : "does NOT say why");
+    check("drill: spawning and the flow refuse, and ViceHook.log says why", !spawned && !flowed && said, d);
+    const Ped self = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(self, TRUE);
+    snprintf(d, sizeof(d), "player at %.1f %.1f %.1f", at.x, at.y, at.z);
+    check("drill: natives still work (PLAYER_PED_ID, GET_ENTITY_COORDS)", ENTITY::DOES_ENTITY_EXIST(self) && (at.x || at.y), d);
+    struct { uint64_t id; const char* name; } net[] = {{0xBD224F14ACBC17C1ull, "IS_PLAYER_ONLINE"},
+                                                       {0x7B86339EA7F31BBCull, "NETWORK_CAN_BAIL"},
+                                                       {0x9616ACA1D6EF9966ull, "NETWORK_GET_THIS_SCRIPT_IS_NETWORK_SCRIPT"},
+                                                       {0x19F9E54A7C32665Eull, "NETWORK_IS_HOST_OF_THIS_SCRIPT"}};
+    for (auto& n : net) {
+        nativeInit(n.id);
+        snprintf(d, sizeof(d), "selftest: drill: in story mode %s answers %llu", n.name,
+                 static_cast<unsigned long long>(nativeCall()[0] & 0xFFFFFFFF));
+        logLine(d);
+    }
+}
+
 void selftestGuard() {
     char d[240];
     leaveVehicleForTest();
@@ -3769,6 +3811,11 @@ void selftest() {
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();
+        return;
+    }
+    if (selftestOnly("drill")) {
+        selftestDrill();
+        selftestDone("(part)");
         return;
     }
     if (selftestOnly("guard")) {
