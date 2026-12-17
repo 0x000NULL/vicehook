@@ -3914,7 +3914,7 @@ void selftestPlaces() {
         for (const FoundInterior& in : g_interiors) n += interiorName(in.key) != nullptr;
         return n;
     }());
-    check("places: the game's interiors are listed (rivals list 565)", g_interiors.size() >= 565, d);
+    check("places: the game's interiors are listed (565 or more)", g_interiors.size() >= 565, d);
     int inside = 0, tried2 = 0;
     std::string out;
     for (size_t i = 0; i < g_interiors.size() && tried2 < 20; i += std::max<size_t>(1, g_interiors.size() / 20), tried2++) {
