@@ -3793,6 +3793,32 @@ void selftestPeds() {
     }
 }
 
+// For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there
+// ("noworld: <hash> <name>"). Word "noworld"; it takes about an hour and checks nothing.
+void selftestNoWorld() {
+    char l[200];
+    int seen = 0, empty = 0;
+    for (const MapPlace& p : kPlaces) {
+        if (p.kind == 6 || !p.in) continue;
+        seen++;
+        const Vector3 d = vec(p.x, p.y, 0.f);
+        float z = 0, w = 0;
+        bool ground = false;
+        for (ULONGLONG end = GetTickCount64() + 8000; !ground && GetTickCount64() < end; WAIT(100)) {
+            teleport(mover(), vec(d.x, d.y, holdZ(d)));
+            STREAMING::REQUEST_COLLISION_AT_COORD(vec(d.x, d.y, holdZ(d)));
+            ground = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && groundZ(d, &z);
+        }
+        if (!ground && !water::calmWater(vec(d.x, d.y, 500.f), &w)) {
+            empty++;
+            snprintf(l, sizeof(l), "noworld: %08X %s", p.hash, p.name);
+            logLine(l);
+        }
+    }
+    snprintf(l, sizeof(l), "noworld: %d of %d land places have no ground and no water", empty, seen);
+    logLine(l);
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -3866,8 +3892,9 @@ void selftestPlaces() {
         if (at == in.id || here == in.id) inside++;
         else {
             const char* n = interiorName(in.key);
-            char s[96];
-            snprintf(s, sizeof(s), "%s%s (%d, here %d)", out.empty() ? "" : ", ", n ? n : "?", in.id, here);
+            char s[160];
+            snprintf(s, sizeof(s), "%s%s (%d at %.0f %.0f %.0f, ready %d, here %d)", out.empty() ? "" : ", ", n ? n : "?", in.id,
+                     in.at.x, in.at.y, in.at.z, INTERIOR::IS_INTERIOR_READY(in.id), here);
             out += s;
         }
     }
@@ -3929,15 +3956,20 @@ void selftestWeather() {
 void selftestPlayer() {
     char d[300];
     Ped p = me();
-    // regeneration: x10 brings a hurt player back up
-    setRegen(4);
+    // regeneration: x10 brings a hurt player back up faster than Off does (with no wanted level, which stops it)
+    clearWanted();
+    WAIT(1500);
     const int max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
-    ENTITY::SET_ENTITY_HEALTH(p, max - 60, Ped{}, FALSE, FALSE);
-    const int hurt = ENTITY::GET_ENTITY_HEALTH(p);
-    WAIT(6000);
-    const int later = ENTITY::GET_ENTITY_HEALTH(p);
-    snprintf(d, sizeof(d), "health %d, 6 s later with x10: %d (max %d)", hurt, later, max);
-    check("player: health regeneration", later > hurt, d);
+    auto gain = [&](int choice) {
+        setRegen(choice);
+        ENTITY::SET_ENTITY_HEALTH(p, max - 60, Ped{}, FALSE, FALSE);
+        const int hurt = ENTITY::GET_ENTITY_HEALTH(p);
+        WAIT(8000);
+        return ENTITY::GET_ENTITY_HEALTH(p) - hurt;
+    };
+    const int off = gain(1), x10 = gain(4);
+    snprintf(d, sizeof(d), "from %d of %d, 8 s: off +%d, x10 +%d, wanted %d", max - 60, max, off, x10, PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
+    check("player: health regeneration", x10 > off, d);
     setRegen(S.regen);
     heal();
     // focus: filled
@@ -3974,8 +4006,13 @@ void selftestPlayer() {
         const bool back = switchCharacter() && me() == own;
         check("player: and back", back, back ? "back" : "not back");
     }
-    logLine("selftest: player: armour: the game keeps no armour value a native reads or sets on 1.0.2.1 (no armour native in the 6,829)");
-    logLine("selftest: player: training levels, relationship and criminal profile: no native of the 6,829 reads them on 1.0.2.1");
+    snprintf(d, sizeof(d), "selftest: player: first person active now: %d", CAM::IS_FIRST_PERSON_CAMERA_ACTIVE(TRUE, TRUE, TRUE));
+    logLine(d);
+    logLine("selftest: player: first person: read only on 1.0.2.1. The game picks it from the active camera's type (0xA2E92989), "
+            "and no native of the 6,829 is known to set it");
+    logLine("selftest: player: armour: not read on 1.0.2.1. No native of the 6,829 is named for armour, and no armour value was found");
+    logLine("selftest: player: training levels, relationship and criminal profile: not read on 1.0.2.1. The STAT_ID natives take a "
+            "stat id, and the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no id is known");
 }
 
 // "r5" runs every R5 part; "peds", "places", "weather" and "player" one each.
@@ -4173,6 +4210,11 @@ void selftest() {
     if (selftestOnly("draw")) {
         selftestDraw();
         selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("noworld")) {
+        selftestNoWorld();
+        selftestDone("(noworld)");
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player")) {
