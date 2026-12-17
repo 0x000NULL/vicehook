@@ -5007,6 +5007,11 @@ void selftest() {
     char stand[160] = "";
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
     check("waypoint teleport found the ground", stands, stand);
+    // back where the step started: the point 300 m off can be a gap against a wall, where the game's camera draws black
+    teleport(m, from);
+    for (ULONGLONG end = GetTickCount64() + 5000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(m) && GetTickCount64() < end; WAIT(100))
+        STREAMING::REQUEST_COLLISION_AT_COORD(from);
+    WAIT(1000);
     snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
     stInfo("cash balance read", d);
     int64_t cash0 = cashBalance();
