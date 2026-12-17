@@ -20,7 +20,7 @@
   game's text and the rest by the region they lie in, plus Nearest places, Back to where I was, Go to coordinates, and
   the game's own interiors (about 2,590), read from the game and named from the game's files.
 - **ViceMenu: weather.** Every weather type the game can set (167), its 4,591 time-cycle presets, a lightning flash,
-  snow, thermal vision and waves. The weather types now take at once (the old ones often didn't).
+  snow, thermal and night vision, and waves. The weather types now take at once (the old ones often didn't).
 - **ViceMenu: player.** Switch to the other character, health regeneration (Off to x10), fill and unlimited focus,
   refill stamina, wallet and stash, and heat. Armour, training levels, relationship and criminal profile can't be read
   on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.

@@ -327,9 +327,10 @@ name is shown by its key. You go in at the interior's position once the game has
   from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
 - Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.14.0 also every weather
   type of the game's weather.xml that it can set (167 of 168: HAIL is sent on to AM_Hail, which the game doesn't
-  have), its 4,591 time-cycle presets by file, a lightning flash, snow, thermal vision and waves. Thermal vision is a
-  native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads. Night vision's
-  setter starts an effect that isn't in this build's data, so it shows nothing and the menu leaves it out. No native sets snow: the weather
+  have), its 4,591 time-cycle presets by file, a lightning flash, snow, thermal vision, night vision and waves. Thermal vision is a
+  native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads. Night vision is the game's own
+  night-vision look, its time-cycle preset EquipmentNightVision (the native that would set it starts an effect this
+  build's data doesn't have). No native sets snow: the weather
   code writes the snow level each frame, and with Snow on the menu writes it after, at the one place a byte pattern
   finds. On a build where the pattern isn't found, Snow says so and stays off.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the
