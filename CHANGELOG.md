@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **VISE plugins:** an `.asi` that exports `vise_plugin_init` now loads with a VISE host table (ABI 1.8): ticks, HUD
+  drawing, natives, events, scripts, keys, hooks and the log. ViceHook's own pages and pause menu rows for them are not
+  there yet. [docs/PLUGINS.md](docs/PLUGINS.md) says what each function does here.
+- **New game builds:** `selftest.exe --report <exe>` and `tools/newbuild.ps1` say what a new build changed.
+  Spawning, giving a weapon and phone tiles stay off on a build ViceHook doesn't know.
+
 ## 0.12.0 (2026-12-16)
 
 From this release on, the plugin SDK's changes come under three headings. **SDK: added** is new exports, macros and

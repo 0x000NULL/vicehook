@@ -117,6 +117,34 @@ exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), th
 last 16 natives plugins called, with which plugin called each. It stays on your PC; ViceHook sends nothing anywhere.
 The layer's own crash handling runs after it.
 
+## VISE plugins
+
+Since the next release, ViceHook runs plugins written for VISE too. A VISE plugin is an `.asi` that exports
+`vise_plugin_init`. Put it in the mods folder like any other plugin. ViceHook gives it a `vise_host_api_v1` table at
+ABI 1.8, built from VISE's MIT header (`sdk/compat/vise/vise.h`, with its licence beside it), and ViceHook.log names
+the plugin, its version and author. Nothing of this runs when no such plugin is there.
+
+What each function does here:
+
+- `log`, `read_log`: ViceHook.log. `read_log` gives the last 512 lines, each as level info.
+- `register_tick`, `register_hud`: each VISE plugin gets a script of its own, which runs its ticks and then its HUD
+  callbacks every frame. A tick may call natives. The HUD's draw table is in pixels of the game window and draws with
+  the overlay. Rounded corners are square, and every text weight draws in the overlay's one font.
+- `invoke_native`, `resolve_native_name`: natives by id on the script thread, up to 32 argument cells and 4 results.
+  A name may have its namespace (`PLAYER::PLAYER_PED_ID`) or not.
+- `subscribe_event`, `unsubscribe_event`, `emit_event`: ViceHook's event bus, shared with C++ plugins and Lua mods.
+  Events are always delivered at the next tick, as `VISE_EVENT_EMIT_DEFERRED` asks. `VISE_EVENT_EMIT_EXCLUDE_SELF`
+  works.
+- `register_script`, `unregister_script`, `script_wait`: ViceHook script fibers, up to 64.
+- `register_key`, `unregister_key`: ViceHook's keyboard handlers.
+- `register_hook`, `unregister_hook`: `hookInstall` on the game image, with the expected bytes checked first.
+- `is_menu_open`: 1 while ViceMenu, or another plugin, holds the keyboard.
+- `target_image`: the game image, its build stamp and ViceHook's name for the build.
+
+Not here yet, and their capability is 0: `register_ui` (VISE's own ImGui tabs) and the pause menu entries. They answer
+`VISE_ERR_NOT_SUPPORTED`. So does `invoke_interface`, which takes VISE's own type ids. A fault in a tick, a HUD, a key
+handler or an event handler drops that callback and counts against the plugin, as for any plugin.
+
 ## The interface list and the conformance plugin
 
 [sdk/abi/exports.txt](../sdk/abi/exports.txt) lists every export, one per line: its name, the first release that had

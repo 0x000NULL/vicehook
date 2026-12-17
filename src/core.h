@@ -9,6 +9,17 @@
 #include <vector>
 
 void vhLog(const char* fmt, ...);
+// The last 512 log lines (each cut to 2048 bytes), numbered from 1: those after AFTER go into OUT. Returns the last number.
+uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out);
+// visehost.cpp: VISE plugins (an .asi exporting vise_plugin_init). viseLoad is false for any other module.
+bool viseLoad(HMODULE module, const char* name);
+void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
+const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
+bool scriptKill(void (*main)());    // the script running MAIN ends at its next wait
+bool eventEmitFrom(const char* name, const char* json, HMODULE skip);  // eventEmit, not delivered to SKIP's subscriptions
+bool inputBlocked(uint32_t what);   // a VH_BLOCK_* is held now (ViceMenu open holds the keyboard)
+bool overlayClientSize(float* w, float* h);  // the game window's client area in pixels; false before it is found
+void overlaySizeForTest(float w, float h);  // tests: overlayClientSize answers this (0: the real window)
 
 // core.cpp
 struct NativeInfo {

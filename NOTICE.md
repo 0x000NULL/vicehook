@@ -27,6 +27,11 @@ GTA VI or other Rockstar Games / Take-Two material or trademarks.
 No code from ScriptHook VI is used. `docs/SPAWNING.md` cites findings from its documentation, marked
 *(SHVI)* there.
 
+## VISE's plugin header (MIT)
+
+`sdk/compat/vise/vise.h` is VISE's public plugin header, from https://github.com/letilav0/VISE (Copyright (c) 2026
+letilav0, MIT: `sdk/compat/vise/LICENSE`). ViceHook's host for VISE plugins (`src/visehost.cpp`) is built from it.
+
 ## MinHook (BSD 2-Clause)
 
 ViceHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at

@@ -276,6 +276,7 @@ If ViceHook is useful to you, a [star](https://github.com/0x000NULL/vicehook/sta
 
 ## Credits
 
+- letilav0: VISE's plugin header, which ViceHook's host for VISE plugins is built from (MIT).
 - ACDevkit: darner support (#3); reading larp's SDL 3 pads and `getPadState` (#6, brought in for 0.6.0);
   `getHookKey`, `setHookKey`, `requestPluginReload`, `setPerfLog` and the `ViceHook.ini` format, ported from
   Kerosene's ViceHook build for 0.9.1; the overlay work from the same build (no owner window, the game in plain view,

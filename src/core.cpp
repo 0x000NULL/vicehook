@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstdarg>
 #include <cstdio>
+#include <deque>
 #include <mutex>
 #include <string>
 #include <unordered_map>
@@ -128,18 +129,36 @@ int cellsOf(const char* type) {
     return *type == 'e' || *type == 'v' ? 2 : 1;
 }
 
+std::deque<std::pair<uint64_t, std::string>> g_logHistory;  // under g_logLock
+uint64_t g_logSeq;
+
 void vhLog(const char* fmt, ...) {
     std::lock_guard<std::mutex> lock(g_logLock);
-    if (!g_log) return;
-    SYSTEMTIME t;
-    GetLocalTime(&t);
-    fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list ap;
     va_start(ap, fmt);
-    vfprintf(g_log, fmt, ap);
+    char line[2048];
+    va_list copy;
+    va_copy(copy, ap);
+    vsnprintf(line, sizeof(line), fmt, copy);
+    va_end(copy);
+    g_logHistory.emplace_back(++g_logSeq, line);
+    if (g_logHistory.size() > 512) g_logHistory.pop_front();
+    if (g_log) {
+        SYSTEMTIME t;
+        GetLocalTime(&t);
+        fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
+        vfprintf(g_log, fmt, ap);
+        fputc('\n', g_log);
+        fflush(g_log);
+    }
     va_end(ap);
-    fputc('\n', g_log);
-    fflush(g_log);
+}
+
+uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out) {
+    std::lock_guard<std::mutex> lock(g_logLock);
+    for (auto& l : g_logHistory)
+        if (l.first > after) out->push_back(l);
+    return g_logSeq;
 }
 
 // A path for the log, in UTF-8: %ls converts by the C locale, which stops the line at the first non-ASCII character.
@@ -487,6 +506,20 @@ void pollKeyboard() {
 
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
+}  // namespace
+bool scriptKill(void (*main)()) {
+    std::lock_guard<std::mutex> lock(g_scriptsLock);
+    bool found = false;
+    for (auto s : g_scripts)
+        if (s->main == main) s->dead = true, found = true;
+    g_pending.erase(std::remove_if(g_pending.begin(), g_pending.end(), [&](Script* s) {
+        if (s->main != main) return false;
+        delete s;
+        return found = true;
+    }), g_pending.end());
+    return found;
+}
+namespace {
 void purgeDead() {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     for (auto it = g_scripts.begin(); it != g_scripts.end();) {
@@ -976,6 +1009,7 @@ size_t loadPlugins() {
         vhLog("plugin %s loaded%s", name, onLoad ? ", calling its ViceHookOnLoad" : "");
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
+        viseLoad(m, name);  // a VISE plugin: its vise_plugin_init, with ViceHook's VISE host table
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -1044,6 +1078,7 @@ void runUnloadHandlers(HMODULE module) {
 void reloadPlugins() {
     size_t before = g_plugins.size();
     for (auto& p : g_plugins) runUnloadHandlers(p.module);
+    for (auto& p : g_plugins) viseUnload(p.module);
     for (auto& p : g_plugins) {
         {
             std::lock_guard<std::mutex> lock(g_scriptsLock);

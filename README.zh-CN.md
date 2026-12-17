@@ -591,6 +591,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
 
 ## 致谢
 
+- letilav0：VISE 的插件头文件，ViceHook 的 VISE 插件宿主据此编写（MIT）。
 - ACDevkit：darner 支持（#3）；读取 larp 的 SDL 3 手柄和 `getPadState`（#6，并入 0.6.0）；从 Kerosene 的 ViceHook
   构建移植的 `getHookKey`、`setHookKey`、`requestPluginReload`、`setPerfLog` 和 `ViceHook.ini` 格式（0.9.1）；可选的 `xinput1_4.dll` 加载器（0.11.0）。
 - Cosatal（Leonida Undead）：`ViceHookOnLoad` 的名称和调用时机（ssyst3mfr/leonida-undead#4，0.9.1）。
