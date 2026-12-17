@@ -2834,6 +2834,20 @@ float dist(Vector3 a, Vector3 b) {
     return std::sqrt(x * x + y * y + z * z);
 }
 // A fixed camera looking at E from OFF (world offset) for MS, for a PrintWindow picture taken when the log says so.
+// A picture with the player's own camera (no scripted one): after any fade, with the world around the player loaded.
+void pictureHere(const char* name) {
+    for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) pump(100);
+    for (ULONGLONG end = GetTickCount64() + 5000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()) && GetTickCount64() < end;)
+        STREAMING::REQUEST_COLLISION_AT_COORD(ENTITY::GET_ENTITY_COORDS(me(), FALSE)), pump(100);
+    pump(1500);
+    char st[220];
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    snprintf(st, sizeof(st), "selftest: picture %s: hour %d, faded in %d, loaded %d, at %.0f %.0f %.0f, gameplay cam %d", name,
+             CLOCK::GET_CLOCK_HOURS(), CAM::IS_SCREEN_FADED_IN(), ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(me()), at.x, at.y, at.z,
+             CAM::IS_GAMEPLAY_CAM_RENDERING());
+    logLine(st);
+    ::shot(name, "window", [] { pump(1); });
+}
 // A camera offset 3 m behind E and 1.2 m up, from E's heading: a fixed world offset could put the camera in a wall.
 Vector3 behind(Entity e) {
     const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(e);
@@ -2859,6 +2873,21 @@ void picture(const char* name, Entity e, Vector3 off, int ms, const std::functio
     // T1: a window picture taken while the screen is faded (a teleport, a model change) is black: wait for it, up to 5 s
     for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) frames(100);
     if (!CAM::IS_SCREEN_FADED_IN()) logLine((std::string("selftest: picture ") + name + ": the screen is still faded").c_str());
+    // the world around E loaded (a spot left unloaded draws black), up to 5 s
+    for (ULONGLONG end = GetTickCount64() + 5000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) && GetTickCount64() < end;) {
+        STREAMING::REQUEST_COLLISION_AT_COORD(c);
+        frames(100);
+    }
+    {   // what the frame should show, for a black picture's cause
+        char st[300];
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+        snprintf(st, sizeof(st), "selftest: picture %s: hour %d, time-cycle %d, thermal %d, faded in %d, loaded %d, at %.0f %.0f %.0f, "
+                 "visible %d, interior %d, script cam %d, gameplay cam %d", name, CLOCK::GET_CLOCK_HOURS(),
+                 GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX(), GRAPHICS::GET_USINGSEETHROUGH(), CAM::IS_SCREEN_FADED_IN(),
+                 ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e), at.x, at.y, at.z, ENTITY::IS_ENTITY_VISIBLE(e),
+                 INTERIOR::GET_INTERIOR_FROM_ENTITY(e), CAM::IS_CAM_RENDERING(cam), CAM::IS_GAMEPLAY_CAM_RENDERING());
+        logLine(st);
+    }
     ::shot(name, "window", [&] { if (each) each(); pump(1); });
     frames(ms);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
@@ -5516,7 +5545,7 @@ void selftest() {
         Ped own = me();
         uint64_t ownKey = modelKey(own);
         const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-        gt::picture("change-model-own", own, gt::behind(own), 300);
+        gt::pictureHere("change-model-own");
         bool changed = pm && changeModel(*pm);
         Ped as = me();
         snprintf(d, sizeof(d), "on foot %d, ped %016llx:%016llx model %016llx (want %016llx), own %016llx parked %d", !car.valid() ||
@@ -5524,7 +5553,7 @@ void selftest() {
                  (unsigned long long)(pm ? pm->key : 0), (unsigned long long)ownKey, sameEntity(g_ownPed, own));
         check("change model: the player is a new ped of the chosen model", changed && !sameEntity(as, own) && pm &&
                   modelKey(as) == pm->key && sameEntity(g_ownPed, own), d);
-        gt::picture("change-model", as, gt::behind(own), 300);
+        gt::pictureHere("change-model");
         for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) tickHeld();
         bool returned = backToOwn();
         WAIT(100);
