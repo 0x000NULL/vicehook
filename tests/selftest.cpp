@@ -5,6 +5,7 @@
 #include "../src/core.cpp"
 
 #include <algorithm>
+#include <map>
 #include <thread>
 
 namespace {
@@ -753,7 +754,141 @@ void memoryTests() {
     VirtualFree(two, 0, MEM_RELEASE);
 }
 
+// What build 1.0.2.1 has, for the exe checks and the report.
+// The engine patterns' addresses before patterns.cpp replaced them.
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680};
+// The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
+const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
+    {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
+     "script_call 0x3DE1F10 starts as in build 1.0.2.1"},
+    {0x7CD470, {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x5C, 0x24, 0x28, 0x48, 0x89, 0xCE, 0x48},
+     "newobj helper 0x7CD470 starts as in build 1.0.2.1"},
+};
+bool fnAsWas(uint32_t rva, const uint8_t* head, size_t size) {
+    return rva + 16 <= size && g_base[rva - 1] == 0xCC && memcmp(g_base + rva, head, 16) == 0;
+}
+// flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's two
+// inc qword [rsi+0x3978].
+bool heapAsWas(size_t size = SIZE_MAX) {
+    const uint8_t heap[] = {0x49, 0x8B, 0x8E, 0x70, 0x14, 0, 0}, count[] = {0x48, 0xFF, 0x86, 0x78, 0x39, 0, 0};
+    return 0x5369279 + 7 <= size && memcmp(g_base + 0x5369279, heap, 7) == 0 && memcmp(g_base + 0x3E1B20D, count, 7) == 0 &&
+           memcmp(g_base + 0x3E1B347, count, 7) == 0;
+}
+
+// selftest.exe --report <exe> [natives.json]: what a game exe has that ViceHook needs, against build 1.0.2.1. It reports
+// and asserts nothing: the first step for a new build (docs/NEW-BUILD.md, tools/newbuild.ps1).
+int report(const wchar_t* exe, const wchar_t* json) {
+    HMODULE m = LoadLibraryExW(exe, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
+    if (!m) { printf("cannot map %ls (error %lu)\n", exe, GetLastError()); return 2; }
+    g_base = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(m) & ~uintptr_t{3});  // an image mapping's handle is base + 2
+    size_t size = 0;
+    if (ntOf(g_base)->Signature == IMAGE_NT_SIGNATURE) size = ntOf(g_base)->OptionalHeader.SizeOfImage;
+    g_build = size ? ntOf(g_base)->FileHeader.TimeDateStamp : 0;
+    printf("# Build report\n\nexe: %ls\n", exe);
+    const BuildInfo* known = knownBuild();
+    printf("build stamp: %u (%s)\n", g_build, known ? known->name : "not a build ViceHook knows");
+    const bool game = size && namesGamePdb(g_base);
+    printf("PDB name: %s\n", game ? "game_scarlett_master.pdb" : "not the game's: ViceHook would not take this module for the game");
+    const size_t n = game ? scanNatives() : 0;
+    printf("natives found: %zu\n", n);
+
+    // Natives against the table of 1.0.2.1: by id, the same handler offset, moved, added or gone.
+    std::map<uint64_t, std::pair<std::string, uint32_t>> was;
+    if (FILE* f = _wfopen(json, L"rb")) {
+        std::string text;
+        char buf[65536];
+        for (size_t got; (got = fread(buf, 1, sizeof(buf), f)) > 0;) text.append(buf, got);
+        fclose(f);
+        const std::string key = "\": {\"rva\": \"";
+        for (size_t at = text.find(key); at != std::string::npos; at = text.find(key, at + 1)) {
+            const size_t open = text.rfind('"', at - 1);
+            const char* p = text.c_str() + at + key.size();
+            char* end;
+            const uint32_t rva = static_cast<uint32_t>(strtoul(p, &end, 16));
+            const char* id = strstr(end, "\"id\": \"");
+            if (open == std::string::npos || !id) break;
+            was[strtoull(id + 7, nullptr, 16)] = {text.substr(open + 1, at - open - 1), rva};
+        }
+    }
+    if (was.empty()) {
+        printf("\nnative table %ls: not read, so no comparison\n", json);
+    } else {
+        std::vector<std::string> moved, added, gone;
+        size_t same = 0;
+        char line[160];
+        for (auto& [id, handler] : g_natives) {
+            const uint32_t rva = static_cast<uint32_t>(static_cast<uint8_t*>(handler) - g_base);
+            auto it = was.find(id);
+            if (it == was.end()) {
+                snprintf(line, sizeof(line), "0x%016llX at +0x%X", static_cast<unsigned long long>(id), rva);
+                added.push_back(line);
+            } else if (it->second.second == rva) {
+                same++;
+            } else {
+                snprintf(line, sizeof(line), "%s 0x%016llX: +0x%X, was +0x%X", it->second.first.c_str(),
+                         static_cast<unsigned long long>(id), rva, it->second.second);
+                moved.push_back(line);
+            }
+        }
+        for (auto& [id, e] : was)
+            if (!g_natives.count(id)) {
+                snprintf(line, sizeof(line), "%s 0x%016llX (was +0x%X)", e.first.c_str(), static_cast<unsigned long long>(id),
+                         e.second);
+                gone.push_back(line);
+            }
+        std::sort(moved.begin(), moved.end()), std::sort(added.begin(), added.end()), std::sort(gone.begin(), gone.end());
+        printf("\n## Natives against build 1.0.2.1 (%zu in its table)\n\nat the same place: %zu\nmoved: %zu\nnew: %zu\n"
+               "not found: %zu\n", was.size(), same, moved.size(), added.size(), gone.size());
+        for (auto* list : {&moved, &added, &gone}) {
+            const char* what = list == &moved ? "moved" : list == &added ? "new" : "not found";
+            for (size_t i = 0; i < list->size() && i < 20; i++) printf("  %s: %s\n", what, (*list)[i].c_str());
+            if (list->size() > 20) printf("  %s: and %zu more\n", what, list->size() - 20);
+        }
+    }
+
+    printf("\n## Engine patterns\n\n");
+    if (game) {
+        patternsResolve(g_base);
+        char pats[256];
+        getPatterns(pats, sizeof(pats));
+        printf("%s\n", pats);
+        for (int i = 0; i < P_COUNT; i++) {
+            const PatternResult& r = pattern(static_cast<EnginePattern>(i));
+            const unsigned long long at = r.at ? static_cast<unsigned long long>(r.at - g_base) : 0;
+            printf("  %s: %d match%s%s", r.name, r.matches, r.matches == 1 ? "" : "es", r.at ? "" : "\n");
+            if (r.at) printf(", +0x%llX (%s)\n", at, at == kPatternWas[i] ? "as in 1.0.2.1" : "moved since 1.0.2.1");
+        }
+    } else {
+        printf("not searched: not the game\n");
+    }
+
+    printf("\n## Fixed offsets (only right for build 1.0.2.1)\n\n");
+    for (auto& fn : kFns)
+        printf("  %s: %s\n", fn.what, game && fnAsWas(fn.rva, fn.head, size) ? "yes" : "NO");
+    printf("  VM heap at TLS +0x1470 and collections at +0x3978 (flow jump): %s\n", game && heapAsWas(size) ? "yes" : "NO");
+    if (game) {
+        VehPartsCode d{};
+        const char* why = "";
+        const bool ok = vehPartsDecode(static_cast<uint8_t*>(nativeHandler(0xF8D9720AB9633C40ull)),
+                                       static_cast<uint8_t*>(nativeHandler(0xBAF45734DD937C4Eull)), &d, &why);
+        printf("  vehicle parts read from the add-a-part native: %s%s\n", ok ? "yes" : "NO: ", ok ? "" : why);
+    }
+    printf("  story tools (flow, cash, tasktypes): %s\n",
+           storyLayoutKnown() ? "on, this build's script layout is known" : "off until this build gets a row in kBuilds");
+
+    printf("\n## Anti-cheat files beside the exe\n\n");
+    std::wstring dir = exe;
+    dir = dir.substr(0, dir.find_last_of(L"\\/") + 1);
+    int found = 0;
+    for (const wchar_t* ac : kAntiCheat)
+        if (GetFileAttributesW((dir + ac).c_str()) != INVALID_FILE_ATTRIBUTES) printf("  %ls: ViceHook stays off when it loads\n", ac), found++;
+    if (!found) printf("none\n");
+    return 0;
+}
+
 int wmain(int argc, wchar_t** argv) {
+    if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
+        return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json");
     buildTests();
     hookIniTests();
     parserTests();
@@ -804,28 +939,20 @@ int wmain(int argc, wchar_t** argv) {
         expect(rva(0xF7049FB4CE6EA969ull) == 0x3CD8A00 && rva(0xB3482A05B38622A2ull) == 0x44643D0 &&
                    rva(0xD247C0815238CA93ull) == 0x4464380,
                "flow pass natives F704 / B348 / D247 bound as in build 1.0.2.1");
-        // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
-        struct { uint32_t rva; uint8_t head[16]; const char* what; } fns[] = {
-            {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
-             "script_call 0x3DE1F10 starts as in build 1.0.2.1"},
-            {0x7CD470, {0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8D, 0x5C, 0x24, 0x28, 0x48, 0x89, 0xCE, 0x48},
-             "newobj helper 0x7CD470 starts as in build 1.0.2.1"},
-        };
-        for (auto& fn : fns)
+        for (auto& fn : kFns)
             expect(g_base[fn.rva - 1] == 0xCC && memcmp(g_base + fn.rva, fn.head, 16) == 0, fn.what);
         // The engine patterns (patterns.cpp): each matches exactly once in this exe, at the address the code called
         // or read before they replaced it.
         ULONGLONG t0 = GetTickCount64();
         patternsResolve(g_base);
         printf("patterns searched in %llu ms\n", GetTickCount64() - t0);
-        const uint32_t was[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680};
         for (int i = 0; i < P_COUNT; i++) {
             const PatternResult& r = pattern(static_cast<EnginePattern>(i));
             unsigned long long at = r.at ? static_cast<unsigned long long>(r.at - g_base) : 0;
             char what[128];
             snprintf(what, sizeof(what), "pattern %s: %d match, game+0x%llX (1.0.2.1 address 0x%X)", r.name, r.matches, at,
-                     was[i]);
-            expect(r.matches == 1 && at == was[i], what);
+                     kPatternWas[i]);
+            expect(r.matches == 1 && at == kPatternWas[i], what);
             printf("  %s\n", what);
         }
         char pats[256];
@@ -858,10 +985,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].
-        const uint8_t heap[] = {0x49, 0x8B, 0x8E, 0x70, 0x14, 0, 0}, count[] = {0x48, 0xFF, 0x86, 0x78, 0x39, 0, 0};
-        expect(memcmp(g_base + 0x5369279, heap, 7) == 0 && memcmp(g_base + 0x3E1B20D, count, 7) == 0 &&
-                   memcmp(g_base + 0x3E1B347, count, 7) == 0,
-               "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
+        expect(heapAsWas(), "VM heap at TLS +0x1470 and its collection count at +0x3978 as in build 1.0.2.1");
     }
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
