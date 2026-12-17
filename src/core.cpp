@@ -108,6 +108,14 @@ const NativeInfo* nativeTable(size_t* count) {
     *count = sizeof(kTable) / sizeof(kTable[0]);
     return kTable;
 }
+size_t applyNativeRemap(const NativeRemap* remap, size_t count) {
+    size_t bound = 0;
+    for (size_t i = 0; i < count; i++) {
+        auto to = g_natives.find(remap[i].to);
+        if (to != g_natives.end() && !g_natives.count(remap[i].from)) g_natives[remap[i].from] = to->second, bound++;
+    }
+    return bound;
+}
 void* nativeHandler(uint64_t id) {
     auto it = g_natives.find(id);
     return it == g_natives.end() ? nullptr : it->second;
@@ -1163,6 +1171,7 @@ DWORD WINAPI start(void*) {
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
     vhLog("natives bound: %zu", natives);
+    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", applyNativeRemap(known->remap, known->remaps), known->remaps);
     patternsResolve(g_base);
     indexTable();
 

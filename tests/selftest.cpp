@@ -550,6 +550,17 @@ void buildTests() {
     for (int p = 0; p < P_COUNT; p++) set(EnginePattern(p), false);
     g_self = self;
     g_build = 0;
+    {  // a made-up remap: an id that moved binds under its old id; one this build still has, or one gone, does not
+        auto saved = g_natives;
+        int a, b, c;
+        g_natives = {{0x20, &a}, {0x30, &b}, {0x40, &c}};
+        const NativeRemap remap[] = {{0x10, 0x20}, {0x30, 0x40}, {0x50, 0x60}};
+        const size_t n = applyNativeRemap(remap, 3);
+        expect(n == 1 && nativeHandler(0x10) == &a && nativeHandler(0x30) == &b && !nativeHandler(0x50) &&
+                   nativeHandler(0x20) == &a,
+               "native remap: a moved id binds under its old id; a kept one keeps its own handler; a gone one stays unbound");
+        g_natives = saved;
+    }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit
     snprintf(want, sizeof(want), "%d.%d.%d dev unknown", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF,
