@@ -618,3 +618,20 @@ Waves	Wellen
 %d interiors	%d Innenräume
 Interiors	Innenräume
 Interiors (the game's own)	Innenräume (die des Spiels)
+Fill focus	Fokus auffüllen
+Focus %.0f	Fokus %.0f
+Go back to your own character first	Geh zuerst zurück zu deiner eigenen Figur
+Health regeneration	Gesundheitsregeneration
+Heat %d	Hitze %d
+Off	Aus
+Refill stamina	Ausdauer auffüllen
+Show heat	Hitze zeigen
+Show wallet and stash	Geldbörse und Versteck zeigen
+Switch to the other character	Zur anderen Figur wechseln
+The game would not switch you	Das Spiel hat dich nicht gewechselt
+Unlimited focus	Unbegrenzter Fokus
+Wallet $%lld, stash $%lld	Geldbörse $%lld, Versteck $%lld
+You are the other character now	Du bist jetzt die andere Figur
+x10	x10
+x2	x2
+x5	x5

@@ -618,3 +618,20 @@ Waves	الأمواج
 %d interiors	%d من الأماكن الداخلية
 Interiors	الأماكن الداخلية
 Interiors (the game's own)	الأماكن الداخلية (من اللعبة)
+Fill focus	املأ التركيز
+Focus %.0f	التركيز %.0f
+Go back to your own character first	عد إلى شخصيتك أولًا
+Health regeneration	تجدد الصحة
+Heat %d	الملاحقة %d
+Off	إيقاف
+Refill stamina	املأ القدرة على التحمل
+Show heat	اعرض الملاحقة
+Show wallet and stash	اعرض المحفظة والمخبأ
+Switch to the other character	بدّل إلى الشخصية الأخرى
+The game would not switch you	لم تسمح اللعبة بالتبديل
+Unlimited focus	تركيز غير محدود
+Wallet $%lld, stash $%lld	المحفظة $%lld، المخبأ $%lld
+You are the other character now	أنت الآن الشخصية الأخرى
+x10	x10
+x2	x2
+x5	x5

@@ -35,6 +35,15 @@ void buildPlayerPage() {
         action("Launch up", [] { launch(me(), 0.f, 25.f); }),
         action("Bring the other character here", [] { bringOtherCharacter(); }),
         link("Change model", g_modelShelf = modelPage()),
+        action("Switch to the other character", [] { switchCharacter(); }),
+        choice("Health regeneration", &S.regen, names(kRegenNames, 5), [](int i) { setRegen(i); }),
+        action("Fill focus", [] { fillFocus(); notifyf("Focus %.0f", focusAmount()); }),
+        toggle("Unlimited focus", &S.focus),
+        action("Refill stamina", [] { PED::_RESTORE_PED_STAMINA(me(), 100.f); }),
+        action("Show wallet and stash", [] {
+            notifyf("Wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
+        }),
+        action("Show heat", [] { notifyf("Heat %d", LAW::GET_WANTED_SCORE(me())); }),
         action("Show cash", [] { notifyf("Cash: $%lld", static_cast<long long>(cashBalance())); }),
         action("Add cash (story cheat, +$250,000)", [] {
             int64_t before = cashBalance();

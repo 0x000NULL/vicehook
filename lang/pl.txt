@@ -618,3 +618,20 @@ Waves	Fale
 %d interiors	%d wnętrz
 Interiors	Wnętrza
 Interiors (the game's own)	Wnętrza (z gry)
+Fill focus	Napełnij skupienie
+Focus %.0f	Skupienie %.0f
+Go back to your own character first	Najpierw wróć do własnej postaci
+Health regeneration	Regeneracja zdrowia
+Heat %d	Zainteresowanie %d
+Off	Wył.
+Refill stamina	Odnów wytrzymałość
+Show heat	Pokaż zainteresowanie
+Show wallet and stash	Pokaż portfel i skrytkę
+Switch to the other character	Przełącz na drugą postać
+The game would not switch you	Gra nie pozwoliła się przełączyć
+Unlimited focus	Nieograniczone skupienie
+Wallet $%lld, stash $%lld	Portfel $%lld, skrytka $%lld
+You are the other character now	Jesteś teraz drugą postacią
+x10	x10
+x2	x2
+x5	x5

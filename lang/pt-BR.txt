@@ -618,3 +618,20 @@ Waves	Ondas
 %d interiors	%d interiores
 Interiors	Interiores
 Interiors (the game's own)	Interiores (os do jogo)
+Fill focus	Encher o foco
+Focus %.0f	Foco %.0f
+Go back to your own character first	Volte primeiro ao seu próprio personagem
+Health regeneration	Regeneração de vida
+Heat %d	Calor %d
+Off	Desligado
+Refill stamina	Recarregar a resistência
+Show heat	Mostrar calor
+Show wallet and stash	Mostrar carteira e esconderijo
+Switch to the other character	Trocar para o outro personagem
+The game would not switch you	O jogo não deixou você trocar
+Unlimited focus	Foco ilimitado
+Wallet $%lld, stash $%lld	Carteira $%lld, esconderijo $%lld
+You are the other character now	Agora você é o outro personagem
+x10	x10
+x2	x2
+x5	x5

@@ -220,6 +220,8 @@ struct {
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
     bool superJump, explosiveAmmo, oneShot;
+    bool focus;  // M15: unlimited focus
+    int regen;   // M15: health regeneration, an index into kRegen
     bool walkOnWater;
     int power;   // index into kPower; 0 = normal
     bool fleePeds;
@@ -319,6 +321,21 @@ void bringOtherCharacter() {
     if (!o.valid()) return notify("The other character is not available");
     teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
     notify("Brought the other character");
+}
+
+// Switch to the other lead, as the game's own lead switch does (CHANGE_PLAYER_PED, switchTo below).
+bool switchTo(Ped p);
+Ped g_ownPedFwd();
+bool switchCharacter() {
+    Ped o = otherCharacter();
+    if (!o.valid() || !ENTITY::DOES_ENTITY_EXIST(o)) return notify("The other character is not available"), false;
+    if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
+    if (g_ownPedFwd().valid()) return notify("Go back to your own character first"), false;
+    Vector3 at = ENTITY::GET_ENTITY_COORDS(o, FALSE);
+    if (at.z < -100.f || at.z > 3000.f) teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
+    if (!switchTo(o)) return notify("The game would not switch you"), false;
+    notify("You are the other character now");
+    return true;
 }
 
 void goToOtherCharacter() {
@@ -543,6 +560,7 @@ void park(Ped p, bool on);
 void deletePed(Ped p);
 Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
 Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
+Ped g_ownPedFwd() { return g_ownPed; }
 
 // Kept in the process environment too, which outlives a plugin reload (Insert): the new ViceMenu reads it back, so
 // Back to my own character still works after one.
@@ -841,7 +859,18 @@ Entity spawnSaved(const GarageCar& c) {
     return e;
 }
 
+// M15. Health regeneration: the game's multiplier for the player (the menu keeps it; Normal is 1).
+const float kRegen[] = {1.f, 0.f, 2.f, 5.f, 10.f};
+const char* kRegenNames[] = {"Normal", "Off", "x2", "x5", "x10"};
+void setRegen(int i) { PLAYER::SET_PLAYER_HEALTH_RECHARGE_MULTIPLIER(PLAYER::GET_PLAYER_INDEX(), kRegen[i]); }
+// Focus: the leads' special ability 0 (read 11 of 100 in game at the start of a save); charged to full.
+void fillFocus() { PLAYER::VI_CHARGE_SPECIAL_ABILITY(me(), 0, 100.f, TRUE, FALSE); }
+float focusAmount() { return PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(me(), 0); }
+
 // Story cash is an inventory item, currency_cash, not a ped value.
+// The house stash holds the same item in inventory 0xC0000002; the wallet is the player's own, 0xC0000003 (the save
+// editor's notes; both read in game 2026-12-16).
+int64_t stashBalance() { return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(static_cast<int>(0xC0000002u), 0x7C407083, TRUE); }
 int64_t cashBalance() {
     int inv = INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(me());
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
@@ -1102,6 +1131,7 @@ void tickHeld() {
     if (S.noRagdoll) PED::SET_PED_CAN_RAGDOLL(p, FALSE);
     if (S.invisible) ENTITY::SET_ENTITY_VISIBLE(p, FALSE);
     if (S.stamina) PED::_RESTORE_PED_STAMINA(p, 100.f);
+    if (S.focus && PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT(p, 0) < 100.f) fillFocus();
     if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
     if (S.infAmmo) WEAPON::SET_PED_INFINITE_AMMO_CLIP(p, TRUE);
     if (S.seatbelt) PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(p, 1);
@@ -1552,7 +1582,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
     return {
         {"god", &S.god}, {"neverWanted", &S.neverWanted}, {"policeIgnore", &S.policeIgnore},
         {"everyoneIgnore", &S.everyoneIgnore}, {"noRagdoll", &S.noRagdoll}, {"invisible", &S.invisible},
-        {"stamina", &S.stamina}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
+        {"stamina", &S.stamina}, {"focus", &S.focus}, {"regen", nullptr, &S.regen, int(std::size(kRegen))}, {"fastRun", &S.fastRun}, {"runRate", nullptr, &S.runRate, int(std::size(kRates))},
         {"superJump", &S.superJump}, {"walkOnWater", &S.walkOnWater}, {"wanted", nullptr, &S.wanted, 6},
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
@@ -3882,12 +3912,66 @@ void selftestWeather() {
     WAIT(2000);
 }
 
-// "r5" runs every R5 part; "peds", "places" and "weather" one each.
+// M15: each player control has a check, or a line saying why this build has nothing to read.
+void selftestPlayer() {
+    char d[300];
+    Ped p = me();
+    // regeneration: x10 brings a hurt player back up
+    setRegen(4);
+    const int max = ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE);
+    ENTITY::SET_ENTITY_HEALTH(p, max - 60, Ped{}, FALSE, FALSE);
+    const int hurt = ENTITY::GET_ENTITY_HEALTH(p);
+    WAIT(6000);
+    const int later = ENTITY::GET_ENTITY_HEALTH(p);
+    snprintf(d, sizeof(d), "health %d, 6 s later with x10: %d (max %d)", hurt, later, max);
+    check("player: health regeneration", later > hurt, d);
+    setRegen(S.regen);
+    heal();
+    // focus: filled
+    const float f0 = focusAmount();
+    fillFocus();
+    WAIT(300);
+    snprintf(d, sizeof(d), "focus %.1f -> %.1f", f0, focusAmount());
+    check("player: fill focus", focusAmount() > f0 || focusAmount() >= 99.f, d);
+    // stamina: used up a little, then refilled
+    PED::_CHANGE_PED_STAMINA(p, -20.f);
+    const float s0 = PED::_GET_PED_STAMINA(p);
+    PED::_RESTORE_PED_STAMINA(p, 100.f);
+    WAIT(100);
+    snprintf(d, sizeof(d), "stamina %.1f -> %.1f of %.1f", s0, PED::_GET_PED_STAMINA(p), PED::_GET_PED_MAX_STAMINA(p));
+    check("player: refill stamina", PED::_GET_PED_STAMINA(p) > s0, d);
+    // wallet and stash read (the wallet is what the cash cheat changes)
+    snprintf(d, sizeof(d), "wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
+    check("player: wallet and stash read", cashBalance() >= 0 && stashBalance() >= 0, d);
+    // heat: the wanted score with two stars
+    setWanted(2);
+    WAIT(1000);
+    const int heat = LAW::GET_WANTED_SCORE(p);
+    snprintf(d, sizeof(d), "wanted %d, heat %d", PLAYER::GET_PLAYER_WANTED_LEVEL(me()), heat);
+    check("player: heat read", heat > 0, d);
+    clearWanted();
+    // the other character: switched to, and back
+    const Ped own = me();
+    const bool there = switchCharacter() && me() != own;
+    snprintf(d, sizeof(d), "player ped %016llx:%016llx, was %016llx:%016llx", (unsigned long long)me().a, (unsigned long long)me().b,
+             (unsigned long long)own.a, (unsigned long long)own.b);
+    check("player: switch to the other character", there, d);
+    if (there) {
+        WAIT(1000);
+        const bool back = switchCharacter() && me() == own;
+        check("player: and back", back, back ? "back" : "not back");
+    }
+    logLine("selftest: player: armour: the game keeps no armour value a native reads or sets on 1.0.2.1 (no armour native in the 6,829)");
+    logLine("selftest: player: training levels, relationship and criminal profile: no native of the 6,829 reads them on 1.0.2.1");
+}
+
+// "r5" runs every R5 part; "peds", "places", "weather" and "player" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
     if (all || selftestOnly("peds")) selftestPeds();
     if (all || selftestOnly("places")) selftestPlaces();
     if (all || selftestOnly("weather")) selftestWeather();
+    if (all || selftestOnly("player")) selftestPlayer();
 }
 
 
@@ -4078,7 +4162,7 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
-    if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather")) {
+    if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player")) {
         selftestR5();
         selftestDone("(part)");
         return;

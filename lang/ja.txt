@@ -618,3 +618,20 @@ Waves	波
 %d interiors	%d か所の屋内
 Interiors	屋内
 Interiors (the game's own)	屋内（ゲーム本来のもの）
+Fill focus	集中力を満タンにする
+Focus %.0f	集中力 %.0f
+Go back to your own character first	先に自分のキャラクターに戻ってください
+Health regeneration	体力回復
+Heat %d	ヒート %d
+Off	オフ
+Refill stamina	スタミナを回復
+Show heat	ヒートを表示
+Show wallet and stash	財布と隠し場所を表示
+Switch to the other character	もう一人のキャラクターに切り替え
+The game would not switch you	ゲームが切り替えを許可しませんでした
+Unlimited focus	集中力無限
+Wallet $%lld, stash $%lld	財布 $%lld、隠し場所 $%lld
+You are the other character now	もう一人のキャラクターになりました
+x10	x10
+x2	x2
+x5	x5

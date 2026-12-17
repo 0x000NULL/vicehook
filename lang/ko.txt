@@ -618,3 +618,20 @@ Waves	파도
 %d interiors	실내 %d곳
 Interiors	실내
 Interiors (the game's own)	실내 (게임 자체)
+Fill focus	집중 채우기
+Focus %.0f	집중 %.0f
+Go back to your own character first	먼저 자신의 캐릭터로 돌아가세요
+Health regeneration	체력 회복
+Heat %d	수배 강도 %d
+Off	끔
+Refill stamina	지구력 채우기
+Show heat	수배 강도 보기
+Show wallet and stash	지갑과 은닉처 보기
+Switch to the other character	다른 캐릭터로 전환
+The game would not switch you	게임이 전환을 허용하지 않았습니다
+Unlimited focus	무한 집중
+Wallet $%lld, stash $%lld	지갑 $%lld, 은닉처 $%lld
+You are the other character now	이제 다른 캐릭터입니다
+x10	x10
+x2	x2
+x5	x5

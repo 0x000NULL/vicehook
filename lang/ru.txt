@@ -618,3 +618,20 @@ Waves	Волны
 %d interiors	Интерьеров: %d
 Interiors	Интерьеры
 Interiors (the game's own)	Интерьеры (из игры)
+Fill focus	Заполнить фокус
+Focus %.0f	Фокус %.0f
+Go back to your own character first	Сначала вернитесь к своему персонажу
+Health regeneration	Восстановление здоровья
+Heat %d	Розыск %d
+Off	Выкл.
+Refill stamina	Восстановить выносливость
+Show heat	Показать розыск
+Show wallet and stash	Показать кошелёк и тайник
+Switch to the other character	Переключиться на другого персонажа
+The game would not switch you	Игра не дала переключиться
+Unlimited focus	Бесконечный фокус
+Wallet $%lld, stash $%lld	Кошелёк $%lld, тайник $%lld
+You are the other character now	Теперь вы другой персонаж
+x10	x10
+x2	x2
+x5	x5

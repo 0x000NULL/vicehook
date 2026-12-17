@@ -618,3 +618,20 @@ Waves	海浪
 %d interiors	%d 个室内场所
 Interiors	室内场所
 Interiors (the game's own)	室内场所（游戏自带）
+Fill focus	充满专注
+Focus %.0f	专注 %.0f
+Go back to your own character first	请先回到你自己的角色
+Health regeneration	生命恢复
+Heat %d	热度 %d
+Off	关
+Refill stamina	补满耐力
+Show heat	显示热度
+Show wallet and stash	显示钱包和藏匿处
+Switch to the other character	切换到另一位角色
+The game would not switch you	游戏不允许你切换
+Unlimited focus	无限专注
+Wallet $%lld, stash $%lld	钱包 $%lld，藏匿处 $%lld
+You are the other character now	你现在是另一位角色
+x10	x10
+x2	x2
+x5	x5
