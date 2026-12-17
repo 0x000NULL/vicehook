@@ -2802,6 +2802,11 @@ float dist(Vector3 a, Vector3 b) {
     return std::sqrt(x * x + y * y + z * z);
 }
 // A fixed camera looking at E from OFF (world offset) for MS, for a PrintWindow picture taken when the log says so.
+// A camera offset 3 m behind E and 1.2 m up, from E's heading: a fixed world offset could put the camera in a wall.
+Vector3 behind(Entity e) {
+    const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(e);
+    return vec(-fw.x * 3.f, -fw.y * 3.f, 1.2f);
+}
 void picture(const char* name, Entity e, Vector3 off, int ms) {
     if (!ENTITY::DOES_ENTITY_EXIST(e)) return;
     Vector3 c = ENTITY::GET_ENTITY_COORDS(e, FALSE);
@@ -3109,14 +3114,14 @@ void selftestModelDeath() {
     Ped own = me();
     uint64_t ownKey = modelKey(own);
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    gt::picture("model-own", own, vec(2.f, 2.f, 0.8f), 300);  // the same camera before and after (tests/shots)
+    gt::picture("model-own", own, gt::behind(own), 300);  // the same camera before and after (tests/shots)
     bool changed = pm && changeModel(*pm);
     Ped as = me();
     snprintf(d, sizeof(d), "ped %016llx:%016llx model %016llx, own %016llx:%016llx", (unsigned long long)as.a,
              (unsigned long long)as.b, (unsigned long long)modelKey(as), (unsigned long long)own.a, (unsigned long long)own.b);
     check("model: changed to an ambient ped", changed && pm && modelKey(as) == pm->key, d);
     if (!changed) return;  // never the own character: only the model's ped dies here
-    gt::picture("model-changed", as, vec(2.f, 2.f, 0.8f), 300);
+    gt::picture("model-changed", as, gt::behind(own), 300);
     WAIT(3000);
     bool god = S.god;
     S.god = false;  // so the death happens
@@ -3140,7 +3145,7 @@ void selftestModelDeath() {
     check("model: own character again after dying as another model", sameEntity(me(), own) && modelKey(me()) == ownKey &&
               !ENTITY::IS_ENTITY_DEAD(me()), d);
     S.god = god;
-    gt::picture("model-back", me(), vec(2.f, 2.f, 0.8f), 300);
+    gt::picture("model-back", me(), gt::behind(me()), 300);
 }
 
 // What the game makes of a changed player: a story autosave while changed (queued as the game's own scripts queue it,
@@ -5407,7 +5412,7 @@ void selftest() {
         Ped own = me();
         uint64_t ownKey = modelKey(own);
         const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-        gt::picture("change-model-own", own, vec(2.f, 2.f, 0.8f), 300);
+        gt::picture("change-model-own", own, gt::behind(own), 300);
         bool changed = pm && changeModel(*pm);
         Ped as = me();
         snprintf(d, sizeof(d), "on foot %d, ped %016llx:%016llx model %016llx (want %016llx), own %016llx parked %d", !car.valid() ||
@@ -5415,7 +5420,7 @@ void selftest() {
                  (unsigned long long)(pm ? pm->key : 0), (unsigned long long)ownKey, sameEntity(g_ownPed, own));
         check("change model: the player is a new ped of the chosen model", changed && !sameEntity(as, own) && pm &&
                   modelKey(as) == pm->key && sameEntity(g_ownPed, own), d);
-        gt::picture("change-model", as, vec(2.f, 2.f, 0.8f), 300);
+        gt::picture("change-model", as, gt::behind(own), 300);
         for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) tickHeld();
         bool returned = backToOwn();
         WAIT(100);
