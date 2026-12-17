@@ -118,6 +118,16 @@ const Pattern kPatterns[P_COUNT] = {
     // 1.0.2.1 game+0x44F2520. Seen in VISE (MIT; core/src/hud_hint.cpp).
     {"hint_builder", "41 56 56 57 53 48 83 EC 28 48 8D 41 08 48 8D 74 24 20 48 89 06 48 8B 39 E8 ? ? ? ? B9 F8 00 00 00 48 89 C3", -1,
      "hudHint"},
+    // subtitle_add: the subtitle renderer's add, u32(data, ms, const char* utf8) -> handle: pushes; sub rsp, 0x20; mov
+    // r14, r8; mov ebp, edx; mov rsi, rcx; mov eax, -2; mov edi, 1; lock xadd [rsi+0xB8], edi (the handle counter).
+    // Build 1.0.2.1 game+0x27F76F0. Seen in VISE (MIT; core/src/subtitle.cpp).
+    {"subtitle_add", "41 56 56 57 55 53 48 83 EC 20 4D 89 C6 89 D5 48 89 CE B8 FE FF FF FF BF 01 00 00 00 F0 0F C1 BE B8 00 00 00", -1, "hudSubtitle"},
+    // subtitle_remove: void(data, u32* handle): mov r8d, [rdx]; test; je; then the command ring's tail and head. Build
+    // 1.0.2.1 game+0x27F7D40.
+    {"subtitle_remove", "44 8B 02 45 85 C0 0F 84 ? ? ? ? 8B 81 C8 00 00 00 44 8B 89 C4 00 00 00", -1, "hudSubtitle"},
+    // subtitle_data: the global pointing at the subtitle renderer's data, read by a thunk that passes it on: mov rcx,
+    // [data]; jmp; then the next function's first bytes. Build 1.0.2.1 game+0xAB83DC8.
+    {"subtitle_data", "48 8B 0D ? ? ? ? E9 ? ? ? ? CC CC CC CC 56 57 48 83 EC 38 4C", 3, "hudSubtitle"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -221,7 +231,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "21 of 21 engine patterns resolved", or "19 of 21 engine patterns resolved; not found: young_space, old_space".
+// "24 of 24 engine patterns resolved", or "22 of 24 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

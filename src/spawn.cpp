@@ -755,6 +755,45 @@ VH_API int hudHint(const char* title, const char* body, float seconds) {
     if (id < 0) vhLog("%s: building the hint faulted", what);
     return id > 0 ? id : 0;
 }
+// The subtitle line: the game's own subtitle renderer (what its speech subtitles go through), add and remove on its
+// data; the data's +0xB8 counts the handles it gave out.
+namespace {
+uint32_t subtitleGuarded(const char* text, uint32_t ms, uint32_t remove, uint32_t* count) {
+    __try {
+        uint8_t* data = *reinterpret_cast<uint8_t**>(pattern(P_SUBTITLE_DATA).at);
+        if (!data) return 0;
+        if (count) *count = *reinterpret_cast<uint32_t*>(data + 0xB8);
+        if (remove) {
+            reinterpret_cast<void (*)(void*, uint32_t*)>(pattern(P_SUBTITLE_REMOVE).at)(data, &remove);
+            return 1;
+        }
+        return text ? reinterpret_cast<uint32_t (*)(void*, uint32_t, const char*)>(pattern(P_SUBTITLE_ADD).at)(data, ms, text) : 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+}  // namespace
+
+VH_API uint32_t hudSubtitle(const char* text, int ms) {
+    const char* what = "hudSubtitle";
+    if (!text || !*text || !textOk(text, 511) || ms < 1 || ms > 30000)
+        return vhLog("%s: a text of 1 to 511 bytes, no control characters, 1 to 30000 ms", what), 0;
+    std::string off = patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
+    if (!off.empty()) return vhLog("%s: subtitles are %s", what, off.c_str()), 0;
+    const uint32_t h = subtitleGuarded(text, static_cast<uint32_t>(ms), 0, nullptr);
+    if (!h) vhLog("%s: the game took no subtitle", what);
+    return h;
+}
+VH_API BOOL hudSubtitleClear(uint32_t handle) {
+    if (!handle || !patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA}).empty()) return FALSE;
+    return subtitleGuarded(nullptr, 0, handle, nullptr) != 0;
+}
+VH_API int hudSubtitleCount() {
+    uint32_t n = 0;
+    if (!patternNeed({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA}).empty() || !subtitleGuarded(nullptr, 0, 0, &n)) return -1;
+    return static_cast<int>(n);
+}
+
 VH_API void hudHintClear(int id) { nativeInit(0x028F05B3DB4CB0FAull), nativePush64(7), nativePush64(static_cast<uint32_t>(id)), nativeCall(); }
 VH_API int hudMessageStatus(int id) {
     nativeInit(0x333B03B7D4BE2E66ull), nativePush64(7), nativePush64(static_cast<uint32_t>(id));

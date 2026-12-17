@@ -5248,6 +5248,16 @@ void selftestHud() {
     const int down = hint ? hudMessageStatus(hint) : -1;
     snprintf(d, sizeof(d), "hudHint id %d; message status 0x%X while up, 0x%X after hudHintClear; picture %d", hint, up, down, hintPic);
     check("B11: hudHint posts a hint the game takes, and its status changes when it is cleared", hint > 0 && up != down, d);
+    // a subtitle: the renderer's handle count goes up by one, and a picture
+    const int subs0 = hudSubtitleCount();
+    const uint32_t sub = hudSubtitle("ViceHook test: a subtitle from a plugin", 6000);
+    const int subs1 = hudSubtitleCount();
+    WAIT(1500);
+    const bool subPic = shot("hud-subtitle", "window", [] { WAIT(0); });
+    const BOOL subGone = sub ? hudSubtitleClear(sub) : FALSE;
+    snprintf(d, sizeof(d), "hudSubtitle handle %u; the renderer's count %d -> %d; cleared %d; picture %d", sub, subs0, subs1, subGone, subPic);
+    check("B11: hudSubtitle shows a subtitle through the game's renderer (its count goes up by one), hudSubtitleClear takes it down",
+          sub && subs0 >= 0 && subs1 == subs0 + 1 && subGone, d);
 }
 
 void selftestOthers() {
@@ -5990,7 +6000,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 21 of 21 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 24 of 24 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

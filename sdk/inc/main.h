@@ -249,6 +249,12 @@ VH_API int hudObjectiveGet(char* out, int cap);
 VH_API int hudHint(const char* title, const char* body, float seconds);
 VH_API void hudHintClear(int id);
 VH_API int hudMessageStatus(int id);
+// A subtitle line through the game's own subtitle renderer: TEXT (UTF-8, up to 511 bytes, no control characters) for
+// MS milliseconds (1 to 30000). Its handle, or 0 when the game took none. hudSubtitleClear takes it down early.
+// hudSubtitleCount: how many subtitles the renderer has given handles to since the game started (-1 can't read).
+VH_API uint32_t hudSubtitle(const char* text, int ms);
+VH_API BOOL hudSubtitleClear(uint32_t handle);
+VH_API int hudSubtitleCount();
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
