@@ -114,6 +114,9 @@ void inputEndFrame();
 LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT));  // selftest: the mouse hook's rules
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+// XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
+void padPress(WORD buttons, DWORD ms);
+DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 

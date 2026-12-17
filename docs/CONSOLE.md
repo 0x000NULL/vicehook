@@ -33,6 +33,9 @@ Other commands:
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
+- `pad A [ms]` holds pad buttons down for a moment (150 ms unless given) on pad slot 0, a pad plugged in or not:
+  `A`, `B`, `X`, `Y`, `START`, `BACK`, `LB`, `RB`, `UP`, `DOWN`, `LEFT`, `RIGHT`, several at once. The game and
+  plugins see them. It's for test scripts sending lines through the control pipe, where no keys file reaches.
   Since 0.6.0 it also works while the game isn't in front. It's there because a capture of the game window doesn't
   show the overlay.
 - `spawn object|vehicle|ped KEY` creates one 3 m in front of you. `KEY` is a 64-bit model key, like one from

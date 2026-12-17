@@ -54,8 +54,19 @@ bool keyBlocked(int vk) {
 
 SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
 
+// padPress (the console's and the pipe's "pad"): buttons held down for a moment, as if on a pad in slot 0. For test
+// scripts that drive the game and ViceMenu by pad where no keys file reaches (larp); never sent by ViceHook itself.
+std::atomic<WORD> g_press;
+std::atomic<ULONGLONG> g_pressUntil;
+WORD pressedNow() { return GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed) ? g_press.load(std::memory_order_relaxed) : 0; }
+
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
+    if (const WORD p = slot == 0 && state ? pressedNow() : 0) {
+        if (r != ERROR_SUCCESS) memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
+        state->Gamepad.wButtons |= p;
+        state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
+    }
     if (r == ERROR_SUCCESS && state && blocked(VH_BLOCK_PAD_NAV)) state->Gamepad.wButtons &= ~kPadNav;
     return r;
 }
@@ -149,6 +160,9 @@ bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b
 
 bool __cdecl hkSdlButton(void* pad, int b) {
     bool down = g_sdlButton(pad, b);
+    if (const WORD p = pressedNow())
+        for (const auto& k : kSdlButtons)
+            if (k.sdl == b && (p & k.bit)) down = true;
     if (b >= 0 && b < 32) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -248,6 +262,11 @@ void pollPads() {
 void pollPadsNow(ULONGLONG now) {
     g_merged = {};
     g_anyPad = false;
+    if (const WORD p = pressedNow()) {  // a padPress reaches plugins (ViceMenu) as well as the game
+        XINPUT_GAMEPAD g{};
+        g.wButtons = p;
+        merge(g);
+    }
     // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
     // apart: they all go empty together, and asked together they cost one frame about 4 ms every 2 s, a hitch on a
     // steady beat for anyone with no Xbox pad (Kerosene issue #119). After that each keeps its own 2 s beat, so no
@@ -392,6 +411,16 @@ VH_API BOOL getMouseState(VhMouse* out) {
 }
 
 bool keyDownRaw(int vk) { return g_key(vk) < 0; }
+
+void padPress(WORD buttons, DWORD ms) {
+    g_pressUntil.store(0, std::memory_order_relaxed);
+    g_press.store(buttons, std::memory_order_relaxed);
+    g_pressUntil.store(GetTickCount64() + ms, std::memory_order_relaxed);
+}
+DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {
+    g_pad = reinterpret_cast<PadFn>(original);
+    return hkPad(slot, static_cast<XINPUT_STATE*>(state));
+}
 
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }

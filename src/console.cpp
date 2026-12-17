@@ -7,6 +7,7 @@
 // path as a plugin's.
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <xinput.h>
 
 #include <algorithm>
 #include <cmath>
@@ -579,6 +580,8 @@ void help() {
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              reload.c_str(),
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
+             "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
+             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);
@@ -638,6 +641,26 @@ void run(const std::string& line) {
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "PAD") {  // for test scripts through the pipe: a pad button pressed where no keys file reaches (larp)
+        static const struct { const char* name; WORD bit; } kButtons[] = {
+            {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
+            {"START", XINPUT_GAMEPAD_START}, {"BACK", XINPUT_GAMEPAD_BACK}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
+            {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
+            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}};
+        WORD bits = 0;
+        uint64_t ms = 150;
+        for (size_t i = 1; i < t.size(); i++) {
+            const std::string w = upper(t[i]);
+            bool known = false;
+            for (const auto& b : kButtons)
+                if (w == b.name) bits |= b.bit, known = true;
+            if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
+                return print("pad A|B|X|Y|START|BACK|LB|RB|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?", kErr);
+        }
+        if (!bits) return print("pad: which button? (A, B, X, Y, START, BACK, LB, RB, UP, DOWN, LEFT, RIGHT)", kErr);
+        padPress(bits, static_cast<DWORD>(ms));
+        return print("pad: pressed for " + std::to_string(ms) + " ms", kOk);
+    }
     if (cmd == "UNTRACE") return print(traceStop(), kOk);
     if (cmd == "TRACE") {
         if (t.size() == 1) return print(traceStatus(), kOk);

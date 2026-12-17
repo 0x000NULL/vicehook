@@ -581,6 +581,24 @@ void buildTests() {
         expect(freed == 2 && free && kept == 2 && left == 1 && other == 0,
                "natives' lock after a fault: this thread's new holds are given back, its earlier one kept, another's never");
     }
+    {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
+        auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };
+        DWORD(WINAPI * noneW)(DWORD, XINPUT_STATE*) = none;
+        XINPUT_STATE s{};
+        const DWORD before = inputPadHookForTest(0, &s, reinterpret_cast<void*>(noneW));
+        padPress(XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN, 300);
+        const DWORD during = inputPadHookForTest(0, &s, reinterpret_cast<void*>(noneW));
+        const WORD buttons = s.Gamepad.wButtons;
+        XINPUT_STATE s1{};
+        const DWORD other = inputPadHookForTest(1, &s1, reinterpret_cast<void*>(noneW));
+        Sleep(400);
+        XINPUT_STATE s2{};
+        const DWORD after = inputPadHookForTest(0, &s2, reinterpret_cast<void*>(noneW));
+        expect(before == ERROR_DEVICE_NOT_CONNECTED && during == ERROR_SUCCESS &&
+                   buttons == (XINPUT_GAMEPAD_A | XINPUT_GAMEPAD_DPAD_DOWN) && other == ERROR_DEVICE_NOT_CONNECTED &&
+                   after == ERROR_DEVICE_NOT_CONNECTED,
+               "pad press: slot 0 reads A and down for 300 ms with no pad there, then nothing; other slots never");
+    }
     expect(!antiCheatLoaded(), "no anti-cheat module in this process");
     char want[64];  // this file's defaults: not a release, no commit
     snprintf(want, sizeof(want), "%d.%d.%d dev unknown", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF,
