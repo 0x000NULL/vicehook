@@ -775,9 +775,10 @@ bool heapAsWas(size_t size = SIZE_MAX) {
            memcmp(g_base + 0x3E1B347, count, 7) == 0;
 }
 
-// selftest.exe --report <exe> [natives.json]: what a game exe has that ViceHook needs, against build 1.0.2.1. It reports
-// and asserts nothing: the first step for a new build (docs/NEW-BUILD.md, tools/newbuild.ps1).
-int report(const wchar_t* exe, const wchar_t* json) {
+// selftest.exe --report <exe> [natives.json] [ids.tsv]: what a game exe has that ViceHook needs, against build 1.0.2.1. It reports
+// and asserts nothing: the first step for a new build (docs/NEW-BUILD.md, tools/newbuild.ps1). ids.tsv gets each native
+// found, "id<TAB>handler offset", for tools/restamp.py.
+int report(const wchar_t* exe, const wchar_t* json, const wchar_t* ids) {
     HMODULE m = LoadLibraryExW(exe, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE);
     if (!m) { printf("cannot map %ls (error %lu)\n", exe, GetLastError()); return 2; }
     g_base = reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(m) & ~uintptr_t{3});  // an image mapping's handle is base + 2
@@ -791,6 +792,13 @@ int report(const wchar_t* exe, const wchar_t* json) {
     printf("PDB name: %s\n", game ? "game_scarlett_master.pdb" : "not the game's: ViceHook would not take this module for the game");
     const size_t n = game ? scanNatives() : 0;
     printf("natives found: %zu\n", n);
+    if (ids)
+        if (FILE* f = _wfopen(ids, L"wb")) {
+            for (auto& [id, handler] : g_natives)
+                fprintf(f, "0x%016llX\t0x%X\n", static_cast<unsigned long long>(id),
+                        static_cast<uint32_t>(static_cast<uint8_t*>(handler) - g_base));
+            fclose(f);
+        }
 
     // Natives against the table of 1.0.2.1: by id, the same handler offset, moved, added or gone.
     std::map<uint64_t, std::pair<std::string, uint32_t>> was;
@@ -888,7 +896,7 @@ int report(const wchar_t* exe, const wchar_t* json) {
 
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
-        return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json");
+        return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
     buildTests();
     hookIniTests();
     parserTests();
