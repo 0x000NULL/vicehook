@@ -3204,6 +3204,8 @@ local drew, held = 0, 0
 local seen = {}
 local loads = (vh.store.get("loads", 0) or 0) + 1
 vh.store.set("loads", loads)
+vh.page("Lua2 test"):info("The self-test's mod")
+local cfg = vh.settings({{key = "loud", label = "Loud", default = false}})
 vh.on("*", function(name) if not name:find("^lua2%.") and not name:find("^gameplug%.") then seen[#seen + 1] = name end end)
 vh.on_frame(function()
   vh.draw.rect(0.02, 0.62, 0.24, 0.07, 0x202020C0)
@@ -3219,7 +3221,7 @@ vh.after(0, function()
 end)
 vh.on("lua2.ping", function(_, v) vh.emit("lua2.pong", {got = v and v.n or -1, version = VERSION}) end)
 vh.on("lua2.report", function()
-  vh.emit("lua2.state", {drew = drew, tex = tex ~= nil, held = held, loads = loads, pad = vh.pad() ~= nil,
+  vh.emit("lua2.state", {drew = drew, tex = tex ~= nil, held = held, loads = loads, pad = vh.pad() ~= nil, loud = cfg.loud,
     seen = "," .. table.concat(seen, ",") .. ",", version = VERSION})
 end)
 vh.on("lua2.water", function(_, v)
@@ -3416,6 +3418,29 @@ void selftestLua2() {
     // A6: the store survived the reload; a broken store.json doesn't stop the mod
     snprintf(d, sizeof(d), "loads %g after one reload", l2Num(state, "loads"));
     check("A6: vh.store keeps a value through a reload", l2Num(state, "loads") >= 2, d);
+
+    // A12: vh.settings' page is listed under the mod; a change made in the menu is kept through a reload
+    {
+        const std::string want = trf("%s: settings", "vh-lua2");
+        int sp = -1;
+        for (const Item& it : g_pages[MODS_P].items)
+            if (it.label == want) sp = it.page;
+        Item* loud = nullptr;
+        if (sp >= 0)
+            for (Item& it : g_pages[sp].items)
+                if (it.label == "Loud") loud = &it;
+        const bool was = l2Num(state, "loud") == 1;
+        if (loud) useItem(*loud);
+        gt::pump(500);
+        const bool changed = l2Num(l2Ask("lua2.report", "{}", "lua2.state"), "loud") == 1;
+        g_lua.loadAll(besideMe(L"scripts"));
+        buildMods();
+        gt::pump(1000);
+        const bool kept = l2Num(l2Ask("lua2.report", "{}", "lua2.state"), "loud") == 1;
+        snprintf(d, sizeof(d), "%s listed: %s, Loud %s, after the switch %s, after a reload %s", want.c_str(), sp >= 0 ? "yes" : "no",
+                 was ? "on" : "off", changed ? "on" : "off", kept ? "on" : "off");
+        check("A12: a Lua mod's settings page is listed under it, and a change in the menu is kept", sp >= 0 && loud && !was && changed && kept, d);
+    }
     if (FILE* f = _wfopen((dir + L"\\store.json").c_str(), L"wb")) fputs("{broken", f), fclose(f);
     g_lua.loadAll(besideMe(L"scripts"));
     buildMods();
