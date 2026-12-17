@@ -592,3 +592,27 @@ Wear the nearest NPC's look	Usar o visual do NPC mais próximo
 You are now the nearest NPC	Agora você é o NPC mais próximo
 Your model could not be read	Não foi possível ler seu modelo
 Too far to bite: get within 3 m	Longe demais para morder: chegue a 3 m
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Voltar para onde eu estava
+Cities and towns	Cidades e vilas
+Counties	Condados
+Districts	Distritos
+Go to coordinates (type x y z)	Ir para coordenadas (digite x y z)
+Nearest places	Lugares mais próximos
+Neighbourhoods	Bairros
+No teleport to undo	Nenhum teleporte para desfazer
+Places (the map's regions)	Lugares (as regiões do mapa)
+Smaller areas	Áreas menores
+State	Estado
+Type two or three numbers: x y [z]	Digite dois ou três números: x y [z]
+Type x y and z (z is optional)	Digite x, y e z (z é opcional)
+Water	Água
+Clear the time-cycle preset	Remover a predefinição de ciclo de tempo
+Every weather type	Todos os tipos de clima
+Lightning flash	Relâmpago
+Night vision	Visão noturna
+Snow	Neve
+Snow can't be set on this game build	A neve não pode ser ligada nesta versão do jogo
+Thermal vision	Visão térmica
+Time-cycle presets	Predefinições de ciclo de tempo
+Waves	Ondas

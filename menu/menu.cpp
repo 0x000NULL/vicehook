@@ -36,6 +36,8 @@
 
 #include "../sdk/inc/natives.h"
 #include "landmarks.h"
+#include "placelist.h"
+#include "weatherlist.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -209,6 +211,7 @@ struct {
     bool noclip;
     int weather;
     bool holdWeather;
+    bool snow, nightVision, thermalVision;
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
@@ -230,7 +233,8 @@ const float kPower[] = {1.0f, 2.0f, 5.0f, 10.0f, 25.0f, 50.0f};
 const char* kGravity[] = {"Normal", "Low", "Very low", "None"};
 const float kRain[] = {0.0f, 0.25f, 0.5f, 1.0f};
 const float kWind[] = {0.0f, 3.0f, 8.0f, 12.0f};
-int g_rain, g_wind;
+const float kWaves[] = {0.0f, 0.5f, 1.0f, 2.0f, 3.0f};
+int g_rain, g_wind, g_waves = 2;
 const char* kWeathers[] = {"sunny", "am_clear", "highpressure", "am_mixed", "fog", "am_fog", "am_heavyrain",
                            "am_thunder_storm", "am_thunder_lightning_au", "am_tropical_storm", "hurricane"};
 const char* kWeatherNames[] = {"Sunny", "Clear", "High pressure", "Mixed", "Fog", "Heavy fog", "Heavy rain",
@@ -381,7 +385,15 @@ struct {
 
 float holdZ(Vector3 d) { return std::max(150.f, d.z + 50.f); }  // above most ground; inside a hill is fine, held
 
+// Where the player was before each teleport of the menu's own (Teleport > Places > Back to where I was), newest last.
+std::vector<Vector3> g_undo;
+void rememberSpot() {
+    g_undo.push_back(ENTITY::GET_ENTITY_COORDS(mover(), FALSE));
+    if (g_undo.size() > 20) g_undo.erase(g_undo.begin());
+}
+
 void teleportToward(Vector3 dest, const char* label = nullptr) {
+    rememberSpot();
     g_tp.label = label;
     g_tp.dest = dest;
     g_tp.phase = 1;
@@ -838,6 +850,36 @@ void setWeather(int i) {
     MISC::SET_WEATHER_TYPE(joaat(kWeathers[i]), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE);
 }
 
+template <class F> F* hookProc(const char* name);  // below
+
+// M13: any of the game's weather types (menu/weatherlist.h), by name.
+void setWeatherName(const char* name) { MISC::SET_WEATHER_TYPE(joaat(name), TRUE, FALSE, TRUE, 0.0f, FALSE, FALSE); }
+
+// Night and thermal vision: natives with no name in the native list, found as the setters of what GET_USINGNIGHTVISION
+// and GET_USINGSEETHROUGH read (game+0x3C248E0 and +0x3C236B0 in 1.0.2.1, each called by one native's handler).
+void setNightVision(bool on) { vh::invoke<void>(0x2F40D851A5AE175Eull, on ? TRUE : FALSE); }
+void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TRUE : FALSE); }
+
+// Snow: no native sets it. The weather code writes the snow level (what GET_SNOW_LEVEL reads) each frame, at the one
+// store this pattern finds; snow on writes 1 there each frame after it. Off, the weather sets it back by itself.
+float* snowLevel() {
+    static float* at = [] {
+        auto find = hookProc<void*(const char*, int*)>("patternFind");
+        int n = 0;
+        auto* code = find ? static_cast<uint8_t*>(find("C5 FA 11 05 ? ? ? ? EB ? 48 6B C9 38 48 8B 44 08 28 C5 FA 10 58 1C EB", &n)) : nullptr;
+        if (!code || n != 1) return static_cast<float*>(nullptr);
+        int32_t rel;
+        memcpy(&rel, code + 4, 4);
+        return reinterpret_cast<float*>(code + 8 + rel);
+    }();
+    return at;
+}
+bool setSnow(float level) {
+    float* at = snowLevel();
+    auto write = hookProc<BOOL(void*, const void*, size_t)>("memWrite");
+    return at && write && write(at, &level, sizeof(level));
+}
+
 // ---------------------------------------------------------------------------
 // Held features: re-applied while on
 // ---------------------------------------------------------------------------
@@ -1074,6 +1116,7 @@ void tickHeld() {
         if (S.vehInvisible) ENTITY::SET_ENTITY_VISIBLE(v, FALSE);
     }
     if (S.holdWeather) setWeather(S.weather);
+    if (S.snow) setSnow(1.f);
     if (S.noCops) PED::SET_CREATE_RANDOM_COPS(FALSE);
     if (S.noTrains) VEHICLE::SET_RANDOM_TRAINS(FALSE);
     if (S.noBoats) VEHICLE::SET_RANDOM_BOATS(FALSE);
@@ -1365,7 +1408,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1393,6 +1436,7 @@ int shelfPage(const SpawnShelf& s, int kind) {
 
 #include "pages/profiles.cpp"
 
+void buildNearest();  // pages/teleport.cpp
 void buildDynamic() {
     buildProfiles();
     buildPlaces();
@@ -1421,6 +1465,7 @@ void buildDynamic() {
     buildKeyPage(RECENT_P, "Recently spawned", g_recent, "Nothing spawned yet");
     buildGarage();
     buildSavedLooks();
+    buildNearest();
 }
 
 #include "pages/mods.cpp"
@@ -1512,7 +1557,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"explosiveAmmo", &S.explosiveAmmo}, {"oneShot", &S.oneShot}, {"infAmmo", &S.infAmmo},
         {"vehGod", &S.vehGod}, {"vehAutoRepair", &S.vehAutoRepair}, {"power", nullptr, &S.power, int(std::size(kPower))},
         {"seatbelt", &S.seatbelt}, {"vehInvisible", &S.vehInvisible}, {"enterSpawned", &S.enterSpawned},
-        {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather},
+        {"weather", nullptr, &S.weather, int(std::size(kWeathers))}, {"holdWeather", &S.holdWeather}, {"snow", &S.snow},
         {"rain", nullptr, &g_rain, int(std::size(kRain))}, {"wind", nullptr, &g_wind, int(std::size(kWind))},
         {"accent", nullptr, &S.accent, vm::kPresetCount}, {"layout", nullptr, &S.layout, vm::kLayoutCount},
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
@@ -3713,8 +3758,109 @@ void selftestPeds() {
     }
 }
 
+// M12: the map's regions as places; 50 of them, spread over the list (water left out), each lands on the ground.
+void selftestPlaces() {
+    char d[300];
+    int land = 0, named = 0;
+    for (const MapPlace& p : kPlaces) land += p.kind != 6, named += p.named;
+    snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
+    check("places: the list holds the map's regions", std::size(kPlaces) > 1000 && named > 90, d);
+    const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    int tried = 0, landed = 0;
+    std::string missed;
+    for (int i = 0, n = 0; i < static_cast<int>(std::size(kPlaces)) && tried < 50; i++) {
+        const MapPlace& p = kPlaces[i];
+        if (p.kind == 6 || n++ % (land / 50) != 0) continue;
+        tried++;
+        teleportToward(vec(p.x, p.y, 0.f), p.name);
+        for (ULONGLONG end = GetTickCount64() + 12000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+        if (g_tp.landed) landed++;
+        else missed += std::string(missed.empty() ? "" : ", ") + p.name;
+    }
+    snprintf(d, sizeof(d), "%d of %d found the ground; missed: %s", landed, tried, missed.empty() ? "none" : missed.substr(0, 200).c_str());
+    check("places: a sample of 50 lands on solid ground", tried == 50 && landed == 50, d);
+    // Back to where I was: each teleport is remembered; the first one's start is the self-test's start
+    const size_t had = g_undo.size();
+    while (g_undo.size() > had - static_cast<size_t>(tried) + 1) g_undo.pop_back();
+    Item* back = findItem("Back to where I was");
+    if (back) back->action();
+    WAIT(500);
+    const Vector3 now = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    snprintf(d, sizeof(d), "%.1f m from the start", gt::dist(now, start));
+    check("places: back to where I was", back && gt::dist(now, start) < 3.f, d);
+    // Go to coordinates: typed x y, then the ground
+    startNaming(NAME_COORDS, "");
+    g_name = std::to_string(static_cast<int>(start.x) + 40) + " " + std::to_string(static_cast<int>(start.y));
+    commitName();
+    for (ULONGLONG end = GetTickCount64() + 12000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    const Vector3 typed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
+    snprintf(d, sizeof(d), "at %.1f %.1f %.1f, landed %d", typed.x, typed.y, typed.z, g_tp.landed);
+    check("places: go to typed coordinates", g_tp.landed && std::fabs(typed.x - (static_cast<int>(start.x) + 40)) < 2.f, d);
+    buildNearest();
+    snprintf(d, sizeof(d), "%zu rows, the first %s", g_pages[PLACES_NEAR_P].items.size(),
+             g_pages[PLACES_NEAR_P].items.empty() ? "none" : g_pages[PLACES_NEAR_P].items[0].label.c_str());
+    check("places: the nearest places", g_pages[PLACES_NEAR_P].items.size() == 20, d);
+    teleport(mover(), start);
+}
+
+// M13: every weather type set and read back (GET_PREV_WEATHER_TYPE_HASH_NAME is the weather now); a time-cycle preset of
+// each group read back by its index; night and thermal vision; snow read back by GET_SNOW_LEVEL.
+void selftestWeather() {
+    char d[600];
+    std::string bad;
+    int ok = 0;
+    for (const char* w : kWeatherTypes) {
+        setWeatherName(w);
+        bool now = false;
+        for (int k = 0; k < 40 && !now; k++, WAIT(100)) now = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME() == joaat(w);
+        if (now) ok++;
+        else bad += std::string(bad.empty() ? "" : ", ") + w;
+    }
+    snprintf(d, sizeof(d), "%d of %zu read back; not: %s", ok, std::size(kWeatherTypes), bad.empty() ? "none" : bad.substr(0, 400).c_str());
+    check("weather: every weather type is set and read back", ok == static_cast<int>(std::size(kWeatherTypes)), d);
+    MISC::CLEAR_WEATHER_TYPE_PERSIST();
+    int tcOk = 0, tcAll = 0;
+    for (const TimecycleGroup& g : kTimecycles) {
+        GRAPHICS::SET_TRANSITION_TIMECYCLE_MODIFIER(static_cast<int>(joaat(g.names[0])), 0.f);
+        WAIT(100);
+        tcAll++, tcOk += GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() >= 0;
+        GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
+    }
+    snprintf(d, sizeof(d), "%d of %d groups' first preset took (an index), %d presets in all", tcOk, tcAll, [] {
+        int n = 0;
+        for (const TimecycleGroup& g : kTimecycles) n += g.count;
+        return n;
+    }());
+    check("weather: time-cycle presets", tcOk == tcAll, d);
+    setThermalVision(true);
+    bool th = false;
+    for (int k = 0; k < 30 && !th; k++, WAIT(100)) th = GRAPHICS::GET_USINGSEETHROUGH() != FALSE;
+    setThermalVision(false);
+    bool thOff = false;
+    for (int k = 0; k < 30 && !thOff; k++, WAIT(100)) thOff = GRAPHICS::GET_USINGSEETHROUGH() == FALSE;
+    snprintf(d, sizeof(d), "on %d, off again %d", th, thOff);
+    check("weather: thermal vision", th && thOff, d);
+    setNightVision(true);
+    bool nv = false;
+    for (int k = 0; k < 30 && !nv; k++, WAIT(100)) nv = GRAPHICS::GET_USINGNIGHTVISION() != FALSE;
+    setNightVision(false);
+    bool nvOff = false;
+    for (int k = 0; k < 30 && !nvOff; k++, WAIT(100)) nvOff = GRAPHICS::GET_USINGNIGHTVISION() == FALSE;
+    snprintf(d, sizeof(d), "on %d, off again %d", nv, nvOff);
+    check("weather: night vision", nv && nvOff, d);
+    const float before = MISC::GET_SNOW_LEVEL();
+    float during = before;
+    for (int k = 0; k < 20; k++, WAIT(0)) setSnow(1.f), during = std::max(during, MISC::GET_SNOW_LEVEL());
+    snprintf(d, sizeof(d), "snow level %.2f, with snow on %.2f; found %d", before, during, snowLevel() != nullptr);
+    check("weather: snow", snowLevel() && during > 0.9f, d);
+    logLine("selftest: picture snow");
+    WAIT(2000);
+}
+
 void selftestR5() {
     selftestPeds();
+    selftestPlaces();
+    selftestWeather();
 }
 
 

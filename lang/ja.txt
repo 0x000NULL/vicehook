@@ -592,3 +592,27 @@ Wear the nearest NPC's look	一番近いNPCの見た目になる
 You are now the nearest NPC	一番近いNPCになりました
 Your model could not be read	モデルを読み取れませんでした
 Too far to bite: get within 3 m	遠すぎて噛めません：3 m 以内に近づいてください
+%s (%.0f m)	%s（%.0f m）
+Back to where I was	元の場所に戻る
+Cities and towns	市と町
+Counties	郡
+Districts	地区
+Go to coordinates (type x y z)	座標へ移動（x y z を入力）
+Nearest places	近くの場所
+Neighbourhoods	地域
+No teleport to undo	元に戻すテレポートはありません
+Places (the map's regions)	場所（マップの地域）
+Smaller areas	小さな地域
+State	州
+Type two or three numbers: x y [z]	2つか3つの数字を入力：x y [z]
+Type x y and z (z is optional)	x、y、z を入力（z は省略可）
+Water	水域
+Clear the time-cycle preset	タイムサイクルのプリセットを解除
+Every weather type	すべての天候
+Lightning flash	稲妻
+Night vision	暗視
+Snow	雪
+Snow can't be set on this game build	このゲームのバージョンでは雪を設定できません
+Thermal vision	サーマルビジョン
+Time-cycle presets	タイムサイクルのプリセット
+Waves	波

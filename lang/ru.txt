@@ -592,3 +592,27 @@ Wear the nearest NPC's look	Принять облик ближайшего NPC
 You are now the nearest NPC	Теперь вы ближайший NPC
 Your model could not be read	Не удалось прочитать вашу модель
 Too far to bite: get within 3 m	Слишком далеко для укуса: подойдите на 3 м
+%s (%.0f m)	%s (%.0f м)
+Back to where I was	Вернуться туда, где был
+Cities and towns	Города и посёлки
+Counties	Округа
+Districts	Районы
+Go to coordinates (type x y z)	К координатам (введите x y z)
+Nearest places	Ближайшие места
+Neighbourhoods	Кварталы
+No teleport to undo	Нечего отменять
+Places (the map's regions)	Места (районы карты)
+Smaller areas	Небольшие районы
+State	Штат
+Type two or three numbers: x y [z]	Введите два или три числа: x y [z]
+Type x y and z (z is optional)	Введите x, y и z (z можно не вводить)
+Water	Вода
+Clear the time-cycle preset	Убрать пресет таймцикла
+Every weather type	Все типы погоды
+Lightning flash	Вспышка молнии
+Night vision	Ночное видение
+Snow	Снег
+Snow can't be set on this game build	В этой версии игры снег включить нельзя
+Thermal vision	Тепловизор
+Time-cycle presets	Пресеты таймцикла
+Waves	Волны

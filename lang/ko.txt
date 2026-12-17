@@ -592,3 +592,27 @@ Wear the nearest NPC's look	가장 가까운 NPC의 외형 입기
 You are now the nearest NPC	이제 가장 가까운 NPC입니다
 Your model could not be read	모델을 읽을 수 없습니다
 Too far to bite: get within 3 m	물기에는 너무 멉니다: 3 m 이내로 다가가세요
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	있던 곳으로 돌아가기
+Cities and towns	도시와 마을
+Counties	카운티
+Districts	지구
+Go to coordinates (type x y z)	좌표로 이동 (x y z 입력)
+Nearest places	가장 가까운 장소
+Neighbourhoods	동네
+No teleport to undo	되돌릴 순간이동이 없습니다
+Places (the map's regions)	장소 (지도의 지역)
+Smaller areas	작은 구역
+State	주
+Type two or three numbers: x y [z]	숫자 두세 개를 입력하세요: x y [z]
+Type x y and z (z is optional)	x, y, z 입력 (z는 생략 가능)
+Water	수역
+Clear the time-cycle preset	타임사이클 프리셋 해제
+Every weather type	모든 날씨 유형
+Lightning flash	번개
+Night vision	야간 투시
+Snow	눈
+Snow can't be set on this game build	이 게임 버전에서는 눈을 설정할 수 없습니다
+Thermal vision	열화상
+Time-cycle presets	타임사이클 프리셋
+Waves	파도

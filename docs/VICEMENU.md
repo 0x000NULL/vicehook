@@ -290,12 +290,25 @@ or forget it. A hotkey can go to one (`Go to <name>`).
 Landmarks: 149 places by name. They're the start points of the story's missions, from the game's script data (build
 1.0.2.1, `tools/landmarks.py`). You get to them the same way as the waypoint.
 
+Places (since 0.13.0): the map's own regions, 1,144 of them, from the game's map shapes (`tools/placelist.py`): the
+state, 5 counties, 2 districts, 52 cities and towns, 182 neighbourhoods, 836 smaller areas and 66 bodies of water.
+A region's name hash is the joaat of `region_` and its name, so 96 of them get their name from the game's own text
+(Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
+they lie in ("Downtown, area 1"). The menu search finds them all. You go to a point inside the region and the menu
+finds the ground, as for the waypoint. Also: Nearest places (the 20 closest), Back to where I was (the last 20
+teleports), and Go to coordinates (type x y and an optional z, in whole metres).
+
 ### Time, Weather, World, Misc
 
 - Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion). Since 0.12.0 this page is a Lua mod built into
   ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
   from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
-- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed.
+- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.13.0 also every weather
+  type of the game's weather.xml (168), its 4,591 time-cycle presets by file, a lightning flash, snow, night
+  vision, thermal vision and waves. Night and thermal vision are two natives with no name in the native list,
+  found as the setters of what GET_USINGNIGHTVISION and GET_USINGSEETHROUGH read. No native sets snow: the weather
+  code writes the snow level each frame, and with Snow on the menu writes it after, at the one place a byte pattern
+  finds. On a build where the pattern isn't found, Snow says so and stays off.
 - World: traffic and pedestrian density, no random police / trains / boats, pedestrians flee, gravity, clear the
   area, explosion ahead.
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language

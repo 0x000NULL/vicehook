@@ -8,6 +8,8 @@
 #include "../menu/modlist.h"
 #include "../menu/weaponlist.h"
 #include "../menu/spawnlist.h"
+#include "../menu/placelist.h"
+#include "../menu/weatherlist.h"
 
 #include <set>
 
@@ -488,6 +490,24 @@ int main() {
         Ini looks = Ini::parse("[looks]\nsaved=" + saved + "\n");
         auto back = keyList(looks.get("looks", "saved"), 200);
         check(back.size() == 200 && back[0] == 0x1000 && back[199] == 0x1000 + 199, "saved looks: read back, at most 200");
+    }
+
+    {   // M12: the map's regions (tools/placelist.py): every kind, names from the game's text, each region once, on the map
+        int named = 0, kinds[7] = {};
+        std::set<uint32_t> hashes;
+        bool onMap = true;
+        for (const MapPlace& p : kPlaces) {
+            named += p.named;
+            kinds[p.kind]++;
+            hashes.insert(p.hash);
+            onMap &= std::fabs(p.x) < 15000 && std::fabs(p.y) < 15000;
+        }
+        check(std::size(kPlaces) == 1144 && hashes.size() >= 1143 && named >= 96 && onMap && kinds[3] == 52 && kinds[4] == 182,
+              "places: 1,144 map regions (one name used twice), 96 or more named from the game's text, on the map");
+        // M13: the game's weather types and time-cycle presets (tools/weatherlist.py)
+        int presets = 0;
+        for (const TimecycleGroup& g : kTimecycles) presets += g.count;
+        check(std::size(kWeatherTypes) == 168 && presets >= 4500, "weather: 168 weather types, 4,500 or more time-cycle presets");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

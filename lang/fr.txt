@@ -592,3 +592,27 @@ Wear the nearest NPC's look	Prendre l'apparence du PNJ le plus proche
 You are now the nearest NPC	Vous êtes maintenant le PNJ le plus proche
 Your model could not be read	Votre modèle n'a pas pu être lu
 Too far to bite: get within 3 m	Trop loin pour mordre : approchez-vous à 3 m
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Revenir où j'étais
+Cities and towns	Villes et villages
+Counties	Comtés
+Districts	Districts
+Go to coordinates (type x y z)	Aller à des coordonnées (tapez x y z)
+Nearest places	Lieux les plus proches
+Neighbourhoods	Quartiers
+No teleport to undo	Aucune téléportation à annuler
+Places (the map's regions)	Lieux (les régions de la carte)
+Smaller areas	Zones plus petites
+State	État
+Type two or three numbers: x y [z]	Tapez deux ou trois nombres : x y [z]
+Type x y and z (z is optional)	Tapez x, y et z (z est facultatif)
+Water	Eau
+Clear the time-cycle preset	Retirer le préréglage de cycle horaire
+Every weather type	Tous les types de météo
+Lightning flash	Éclair
+Night vision	Vision nocturne
+Snow	Neige
+Snow can't be set on this game build	La neige ne peut pas être activée sur cette version du jeu
+Thermal vision	Vision thermique
+Time-cycle presets	Préréglages de cycle horaire
+Waves	Vagues

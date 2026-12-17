@@ -592,3 +592,27 @@ Wear the nearest NPC's look	換上最近NPC的外觀
 You are now the nearest NPC	你現在是最近的NPC
 Your model could not be read	無法讀取你的模型
 Too far to bite: get within 3 m	太遠咬不到：靠近到 3 公尺以內
+%s (%.0f m)	%s（%.0f 公尺）
+Back to where I was	回到原來的位置
+Cities and towns	城市和城鎮
+Counties	郡
+Districts	區
+Go to coordinates (type x y z)	前往座標（輸入 x y z）
+Nearest places	最近的地點
+Neighbourhoods	街區
+No teleport to undo	沒有可撤銷的傳送
+Places (the map's regions)	地點（地圖的區域）
+Smaller areas	較小的區域
+State	州
+Type two or three numbers: x y [z]	輸入兩個或三個數字：x y [z]
+Type x y and z (z is optional)	輸入 x、y 和 z（z 可省略）
+Water	水域
+Clear the time-cycle preset	清除時間循環預設
+Every weather type	所有天氣類型
+Lightning flash	閃電
+Night vision	夜視
+Snow	雪
+Snow can't be set on this game build	此遊戲版本無法設定雪
+Thermal vision	熱成像
+Time-cycle presets	時間循環預設
+Waves	海浪

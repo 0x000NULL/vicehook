@@ -592,3 +592,27 @@ Wear the nearest NPC's look	En yakın NPC'nin görünümünü al
 You are now the nearest NPC	Artık en yakın NPC'sin
 Your model could not be read	Modelin okunamadı
 Too far to bite: get within 3 m	Isırmak için çok uzak: 3 m yaklaş
+%s (%.0f m)	%s (%.0f m)
+Back to where I was	Bulunduğum yere dön
+Cities and towns	Şehirler ve kasabalar
+Counties	İlçeler
+Districts	Bölgeler
+Go to coordinates (type x y z)	Koordinatlara git (x y z yaz)
+Nearest places	En yakın yerler
+Neighbourhoods	Mahalleler
+No teleport to undo	Geri alınacak ışınlanma yok
+Places (the map's regions)	Yerler (haritanın bölgeleri)
+Smaller areas	Daha küçük alanlar
+State	Eyalet
+Type two or three numbers: x y [z]	İki ya da üç sayı yaz: x y [z]
+Type x y and z (z is optional)	x, y ve z yaz (z isteğe bağlı)
+Water	Su
+Clear the time-cycle preset	Zaman döngüsü ön ayarını kaldır
+Every weather type	Tüm hava türleri
+Lightning flash	Şimşek
+Night vision	Gece görüşü
+Snow	Kar
+Snow can't be set on this game build	Bu oyun sürümünde kar açılamaz
+Thermal vision	Termal görüş
+Time-cycle presets	Zaman döngüsü ön ayarları
+Waves	Dalgalar

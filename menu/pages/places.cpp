@@ -27,7 +27,7 @@ void goToPlace(size_t i) {
 }
 
 // A name typed on the Name page, for a position (saved where the player was when the page opened) or a prop set.
-enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE };
+enum { NAME_PLACE, NAME_SET, NAME_LUA, NAME_PROFILE, NAME_COORDS };
 std::vector<vm::Profile> g_profiles;  // Misc > Profiles
 std::map<std::string, std::string> fieldValues();  // below, with ViceMenu.ini
 int g_nameFor;
@@ -169,7 +169,11 @@ void commitName() {
         if (g_stack.back() == NAME_P) g_stack.pop_back();
         return g_lua.answer(n);
     }
-    if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
+    if (g_nameFor == NAME_COORDS) {
+        float x, y, z = 0.f;
+        if (sscanf(g_name.c_str(), "%f %f %f", &x, &y, &z) < 2) return notify("Type two or three numbers: x y [z]");
+        teleportToward(vec(x, y, z));
+    } else if (g_nameFor == NAME_PLACE) savePlace(n.empty() ? vm::nextPlaceName(g_places) : n, g_namePos, g_nameHeading);
     else if (g_nameFor == NAME_PROFILE) {
         const std::string name = n.empty() ? vm::nextProfileName(g_profiles) : n;
         if (!vm::keepProfile(g_profiles, name, fieldValues())) return notify("8 profiles at most: delete one first");

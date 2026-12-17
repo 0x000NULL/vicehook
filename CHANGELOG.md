@@ -13,6 +13,10 @@
 - **Console:** `pad BUTTON [ms]` presses pad buttons for test scripts, through the control pipe too.
 - **Fix:** a native that faulted while holding the game's natives lock left it held, and the game hung on its next
   native. ViceHook now gives back what that native took.
+- **ViceMenu: places.** Teleport > Places has the map's own 1,144 regions from its map shapes, 96 named from the
+  game's text and the rest by the region they lie in, plus Nearest places, Back to where I was and Go to coordinates.
+- **ViceMenu: weather.** Every weather type of the game (168), its 4,591 time-cycle presets, a lightning flash, snow,
+  night vision, thermal vision and waves.
 
 ## 0.13.0 (2026-12-16)
 

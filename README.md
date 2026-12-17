@@ -64,9 +64,9 @@ What's in it:
 - Weapons: 117 weapons by category, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts
 - Spawn: 325 vehicles, about 13,500 props and 2,715 peds (260 animals), with search, favourites and a prop editor
-- A garage, saved positions, and 149 landmarks to teleport to
+- A garage, saved positions, 149 landmarks and the map's 1,144 regions to teleport to
 - Story: pass a mission that's on offer
-- Time, weather and world settings
+- Time, weather (all 168 types, 4,591 time-cycle presets, snow, night and thermal vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
 
 [docs/VICEMENU.md](docs/VICEMENU.md) has all of it: every page, the hotkeys, the settings file and the optional
