@@ -21,7 +21,9 @@ channel. differs: at least min (0.01) of the pixels differ by more than tol (30)
 A region with "accepted": "why" checks less than what a player sees (a window picture only shows the game drew a
 scene, say): its line says "[accepted: why]" and tools/runsummary.py counts it apart from the strict ones.
 A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
-that shows something is compared. Prints one line per region,
+that shows something is compared. NAME.none (the run script took no picture on purpose, its reason inside, e.g. a
+window picture under larp) reports each region of NAME's spec as "[accepted: not taken: REASON]". NAME.missing (asked
+for, never came) fails. Prints one line per region,
 "shot PASS name: region (numbers)" or "shot FAIL ...", and exits with the number of failures.
 """
 import json
@@ -122,16 +124,33 @@ def check(name, spec, shots):
     return out
 
 
+def spec_path(specs, name):
+    path = os.path.join(specs, name + ".json")
+    base, _, num = name.rpartition("-")
+    if not os.path.exists(path) and base and num.isdigit():
+        path = os.path.join(specs, base + ".json")
+    return path
+
+
 def run(shots, specs):
     fails = 0
     for f in sorted(os.listdir(shots)):
+        if f.endswith(".missing"):
+            print(f"shot FAIL {f[:-8]}: the picture was asked for and never came")
+            fails += 1
+            continue
+        if f.endswith(".none"):
+            name = f[:-5]
+            why = open(os.path.join(shots, f), encoding="utf-8", errors="replace").read().strip() or "no reason given"
+            path = spec_path(specs, name)
+            regions = json.load(open(path, encoding="utf-8"))["regions"] if os.path.exists(path) else [{"name": "the picture"}]
+            for r in regions:
+                print(f"shot PASS {name}: [accepted: not taken: {why}] {r.get('name', r.get('expect', 'region'))}")
+            continue
         if not f.endswith(".png"):
             continue
         name = f[:-4]
-        path = os.path.join(specs, name + ".json")
-        base, _, num = name.rpartition("-")
-        if not os.path.exists(path) and base and num.isdigit():
-            path = os.path.join(specs, base + ".json")
+        path = spec_path(specs, name)
         if not os.path.exists(path):
             print(f"shot FAIL {name}: no spec in {specs} (every picture is compared)")
             fails += 1
@@ -156,6 +175,8 @@ def selftest():
                   lambda x, y: (255, 128, 32, 255) if 10 <= x < 40 and 20 <= y < 30 else (0, 0, 0, 0))
         write_png(os.path.join(shots, "blank.png"), 100, 50, lambda x, y: (0, 0, 0, 0))
         write_png(os.path.join(shots, "nospec.png"), 10, 10, lambda x, y: (0, 0, 0, 0))
+        open(os.path.join(shots, "car.none"), "w").write("a window picture under larp ends the game\n")
+        open(os.path.join(shots, "gone.missing"), "w").write("")
         write_png(os.path.join(shots, "hud-07.png"), 100, 50,  # numbered: uses hud.json
                   lambda x, y: (255, 128, 32, 255) if 10 <= x < 40 and 20 <= y < 30 else (0, 0, 0, 0))
         box = [0.1, 0.4, 0.3, 0.2]
@@ -177,13 +198,15 @@ def selftest():
         with contextlib.redirect_stdout(out):
             fails = run(shots, specs)
         # blank's box not drawn, nospec has no spec; hud-07 passes on hud.json
-        ok3 = fails == 2 and "no spec" in out.getvalue() and "shot PASS hud-07: orange" in out.getvalue()
+        ok3 = (fails == 3 and "no spec" in out.getvalue() and "shot PASS hud-07: orange" in out.getvalue() and
+               "shot PASS car: [accepted: not taken: a window picture under larp ends the game] the picture" in out.getvalue() and
+               "shot FAIL gone: the picture was asked for and never came" in out.getvalue())
         w, h, rows = read_png(os.path.join(shots, "hud.png"))
         ok4 = (w, h) == (100, 50) and rows[25][20] == (255, 128, 32, 255) and rows[0][0][3] == 0
     for ok, what in ((ok4, "a PNG written and read back pixel for pixel"),
                      (ok1, "a picture that shows what its spec says passes every region"),
                      (ok2, "an empty overlay fails a region that should be drawn"),
-                     (ok3, "a run counts the failures, a picture with no spec fails, a numbered one uses its base spec")):
+                     (ok3, "a run counts the failures; no spec fails, a numbered picture uses its base spec, not taken is accepted, missing fails")):
         print(("pass " if ok else "FAIL ") + what)
     return 0 if ok1 and ok2 and ok3 and ok4 else 1
 
