@@ -71,6 +71,33 @@ Each evidence file holds every self-test line. It also holds what the logs say a
 the engine patterns, the hooks and each open of `common.rpf`, with local paths replaced. VODKA's also holds the lines
 where it reports the GPU device removed.
 
+## Other projects' mods on ViceHook
+
+Each plugin was run alone beside ViceHook dev build d8b093a on 2026-12-17, under VIctory-NVIDIA c71899d and larp
+3384f9f, with the self-test part others: it checks the plugin loaded on ViceHook's VISE or ScriptHook VI host, runs
+20 s of play with no fault, then presses the plugin's own key and takes a picture of ViceHook's overlay. Each is its
+author's own release, put in by hand. "Ten most starred" is from GitHub's search for VISE mods for GTA VI on that day.
+
+| Mod | Kind | Stars | Runs | What worked |
+|---|---|---|---|---|
+| Modmee Character Editor 0.4.3 | VISE plugin | 174 | 2 per layer | loads on the VISE host (its ABI 1.1), "core loaded", 20 s with no fault in all four. Its F5 menu reads the real keyboard only (GetAsyncKeyState), so the test's key press doesn't open it |
+| nofilter | VISE Luau script | 63 | none | not run: ViceHook runs Lua 5.4 mods, not VISE's Luau (a Luau host is row D3) |
+| Leonida Patrol | VISE Luau script with a small native helper | 17 | none | not run: its release is an installer program only, and the mod itself is Luau |
+| GTA VI Rich Presence | VISE Luau script with a Discord program | 15 | none | not run: Luau |
+| ai-npcs | VISE Luau script with a Python helper | 14 | none | not run: no release, and it needs an outside voice service |
+| VI-Stance 0.8.5-alpha.1 | VISE plugin | 5 | 1 per layer | loads on the VISE host, its Mod Shop backend "verified", 20 s with no fault under both. Its F6 page doesn't draw on ViceHook's overlay |
+| vice-hud-meters | ViceHook plugin (no VISE or ScriptHook VI entry) | 5 | 1 per layer | loads as a ViceHook plugin, 20 s with no fault, and F12 shows its meters on the overlay under both (the part's host check fails: it is not on either host) |
+| Bank Heist Mod 0.9.9 | VISE plugin (bhm-alarm-guard) with a Luau script | 5 | 1 per layer | the plugin loads on the VISE host, "vault alarm hook active", 20 s with no fault; the heist itself is the Luau script, not run |
+| lightbar | VISE Luau script | 4 | none | not run: Luau |
+| Palmshift | VISE Luau phone app | 4 | none | not run: Luau |
+| Chiev VI trainer 0.7.6 | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
+| vi-menu | ScriptHook VI plugin | | 2 per layer | loads on the ScriptHook VI host, 20 s with no fault in all four. Its F4 menu doesn't draw on ViceHook's overlay |
+| gta6-spotify-radio | ScriptHook VI plugin | 9 | 1 per layer | loads on the ScriptHook VI host, 20 s with no fault under both. No Spotify was running, so it played nothing |
+| OpenVault 0.2.0 | VISE plugin | | 2 per layer | loads on the VISE host, reads its ini and waits for the world, 20 s with no fault; one larp boot ended in a GPU reset of larp's own ("host GPU device removed") before the part finished |
+| prone-firing 0.1.0 | VISE plugin | | 2 per layer | loads on the VISE host, 20 s with no fault in all four |
+
+Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt).
+
 ## Beside other projects
 
 Each pair was started once under VIctory-NVIDIA c71899d and once under larp 3384f9f on 2026-12-17, with ViceHook dev
