@@ -71,6 +71,23 @@ Each evidence file holds every self-test line. It also holds what the logs say a
 the engine patterns, the hooks and each open of `common.rpf`, with local paths replaced. VODKA's also holds the lines
 where it reports the GPU device removed.
 
+## Beside other projects
+
+Each pair was started once under VIctory-NVIDIA c71899d and once under larp 3384f9f on 2026-12-17, with ViceHook dev
+build 34a0868 in the mods folder and the self-test part keys, which opens ViceMenu with F4 and drives it by keys.
+The other project's files were put in by hand, never by its installer.
+
+| Beside | How it was put in | ViceMenu | The other project |
+|---|---|---|---|
+| VISE (from vicesouls 1.7.0) | its loader (xinput1_4.dll), vise_core.dll, vise.ini and profiles beside the layer's program | opens, 19 PASS 0 FAIL under both | started under both: its log matched the game image and loaded its native map |
+| Chiev VI's ScriptHook VI fork 0.7.6 | shvi_core.dll in the mods folder, its shvi folder in the game folder | opens, 19 PASS 0 FAIL under both | started under both: its overlay hooked the swap chain |
+| Menyoo DX12 4.3.1, trainer build | MenyooDX12.dll and menyooStuff in the mods folder | opens, 19 PASS 0 FAIL under both | started under both: "overlay ready" in its log |
+| GrandTheftMenu 0.8.6 | GTM_Host.dll and GTM\plugins in the mods folder | opens, 19 PASS 0 FAIL under both | turns itself off beside ViceHook: "Conflicting host or duplicate plugin. GTM disabled." (larp; under VIctory it wrote no log). Its installer also stops when ViceHook.dll is there |
+
+ViceHook's installer never removes or replaces another project's file without asking: tests/installtest.ps1 checks
+it with all of these files in place. Evidence: [VIctory](compat/victory-nvidia-20261217-d10.txt),
+[larp](compat/larp-20261217-d10.txt).
+
 ## The conformance plugin
 
 `ViceHookConformance.asi` checks a ViceHook.dll against [sdk/abi/exports.txt](../sdk/abi/exports.txt), the list of
