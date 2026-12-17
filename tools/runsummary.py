@@ -13,8 +13,21 @@ import os
 import re
 import sys
 
-LINE = re.compile(r"selftest (PASS|FAIL) \[(strict|accepted: [^\]]*)\]: (.*?) \((.*)\)\s*$")
-OLD = re.compile(r"selftest (PASS|FAIL): (.*?) \((.*)\)\s*$")  # before the strict/accepted tag: counted as strict
+LINE = re.compile(r"selftest (PASS|FAIL) \[(strict|accepted: [^\]]*)\]: (.*)$")
+OLD = re.compile(r"selftest (PASS|FAIL): (.*)$")  # before the strict/accepted tag: counted as strict
+
+
+def name_of(rest):
+    """A check line is WHAT (DETAIL), and either can hold brackets: the detail is the last balanced group."""
+    rest = rest.rstrip()
+    if not rest.endswith(")"):
+        return rest
+    depth = 0
+    for i in range(len(rest) - 1, -1, -1):
+        depth += {")": 1, "(": -1}.get(rest[i], 0)
+        if depth == 0:
+            return rest[:i].rstrip() if i > 0 else rest
+    return rest
 SHOT = re.compile(r"shot (PASS|FAIL) (\S+): (?:\[(accepted: [^\]]*)\] )?(.*)$")
 
 
@@ -26,12 +39,12 @@ def read_run(folder):
     for line in text.splitlines():
         m = LINE.search(line)
         if m:
-            ok, rule, what = m.group(1) == "PASS", m.group(2), m.group(3)
+            ok, rule, what = m.group(1) == "PASS", m.group(2), name_of(m.group(3))
         else:
             m = OLD.search(line)
             if not m:
                 continue
-            ok, rule, what = m.group(1) == "PASS", "strict", m.group(2)
+            ok, rule, what = m.group(1) == "PASS", "strict", name_of(m.group(2))
         if what not in out or not ok:
             out[what] = (ok and out.get(what, (True,))[0], rule)
     path = os.path.join(folder, "shotcheck.txt")
@@ -83,7 +96,8 @@ def selftest():
         common = ("[t] selftest PASS [strict]: one (x)\n"
                   "[t] selftest PASS [accepted: no pad here]: two (y)\n"
                   "[t] selftest FAIL [strict]: three (z)\n"
-                  "[t] selftest PASS: old style (w)\n")
+                  "[t] selftest PASS: old style (w)\n"
+                  "[t] selftest FAIL [strict]: row 1 (Player) opens (now Player / God (mode)) (x (y))\n")
         open(os.path.join(a, "ViceHook.log"), "w").write(common + "[t] selftest PASS [strict]: four (v)\n"
                                                           "[t] selftest: done: 4 PASS (1 accepted), 1 FAIL\n")
         open(os.path.join(b, "ViceHook.log"), "w").write(common + "[t] selftest FAIL [strict]: four (v)\n")
@@ -92,7 +106,8 @@ def selftest():
             open(os.path.join(run, "shotcheck.txt"), "a").write("shot PASS car: [accepted: a scene] middle (spread 40)\n")
         lines, bad = summary([a, b])
     text = "\n".join(lines)
-    checks = ((bad == 3, "failed in every run and flaky count against it (three, four, the picture in one run only)"),
+    checks = (("  row 1 (Player) opens" in text, "a name with brackets keeps them; the detail is the last group"),
+              (bad == 4, "failed in every run and flaky count against it (three, row 1, four, the picture in one run only)"),
               ("strict: 2 passed" in text, "strict passes counted, an old untagged line as strict"),
               ("two [accepted: no pad here]" in text and "picture car: middle [accepted: a scene]" in text,
                "an accepted check keeps its reason, a picture's too"),
