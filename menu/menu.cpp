@@ -2533,7 +2533,7 @@ bool selftestOnly(const char* word) {
 
 int g_stPass, g_stFail, g_stAccepted;
 // A value the self-test reports without judging it: not counted as a check.
-void info(const char* what, const char* detail) {
+void stInfo(const char* what, const char* detail) {
     char b[1200];
     snprintf(b, sizeof(b), "selftest INFO: %s (%s)", what, detail);
     logLine(b);
@@ -3729,9 +3729,8 @@ void selftestPeds() {
     const float dMade = npc.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(npc, FALSE)) : 1e9f;
     const float dNear = near_.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(near_, FALSE)) : 1e9f;
     const bool same = near_.valid() && near_ == npc, closer = near_.valid() && near_ != own && dNear <= dMade;
-    snprintf(d, sizeof(d), "%s: made one at %.1f m, found %s at %.1f m", same ? "strict" : closer ? "accepted because a ped walking by was closer" : "wrong ped",
-             dMade, same ? "it" : "another", dNear);
-    check("peds: the nearest NPC is found", same || closer, d);
+    snprintf(d, sizeof(d), "made one at %.1f m, found %s at %.1f m", dMade, same ? "it" : "another", dNear);
+    checkAccepted("peds: the nearest NPC is found", same || closer, d, same || !closer ? nullptr : "a ped walking by was closer");
     const bool played = playAs(npc) && me() == npc && me() == g_modelPed;
     snprintf(d, sizeof(d), "player ped %016llx:%016llx, own %016llx:%016llx", (unsigned long long)me().a, (unsigned long long)me().b,
              (unsigned long long)own.a, (unsigned long long)own.b);
@@ -4046,9 +4045,9 @@ void selftestPlayer() {
     snprintf(d, sizeof(d), "stamina %.1f -> %.1f of %.1f", s0, PED::_GET_PED_STAMINA(p), PED::_GET_PED_MAX_STAMINA(p));
     check("player: refill stamina", PED::_GET_PED_STAMINA(p) > s0, d);
     // wallet and stash read (the wallet is what the cash cheat changes)
-    snprintf(d, sizeof(d), "accepted because the menu has nothing that changes them to compare against: wallet $%lld, stash $%lld",
-             static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
-    check("player: wallet and stash read", cashBalance() > 0 && stashBalance() >= 0, d);  // both test saves carry cash
+    snprintf(d, sizeof(d), "wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
+    checkAccepted("player: wallet and stash read", cashBalance() > 0 && stashBalance() >= 0, d,  // both test saves carry cash
+                  "read only: the menu has nothing that changes them to compare against");
     // heat: the wanted score with two stars
     setWanted(2);
     WAIT(1000);
@@ -4324,9 +4323,9 @@ void selftest() {
     snprintf(d, sizeof(d), "health %d / %d", ENTITY::GET_ENTITY_HEALTH(p), ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE));
     check("heal", ENTITY::GET_ENTITY_HEALTH(p) >= hp, d);
     snprintf(d, sizeof(d), "%d", PLAYER::GET_MAX_WANTED_LEVEL());
-    info("max wanted level read", d);
+    stInfo("max wanted level read", d);
     snprintf(d, sizeof(d), "%s", HUD::IS_WAYPOINT_ACTIVE() ? "set" : "not set");
-    info("waypoint query", d);
+    stInfo("waypoint query", d);
     // The waypoint teleport's ground wait (issue #9), toward a point 300 m away: no native sets a waypoint.
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
@@ -4340,7 +4339,7 @@ void selftest() {
     const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
     check("waypoint teleport found the ground", stands, stand);
     snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
-    info("cash balance read", d);
+    stInfo("cash balance read", d);
     int64_t cash0 = cashBalance();
     BOOL ran = addStoryCash();
     for (int i = 0; ran && i < 40 && cashBalance() == cash0; i++) WAIT(50);  // the transaction lands a few frames later
@@ -4513,7 +4512,7 @@ void selftest() {
     {   // M4: a theme file changes the look while the game runs, and the look comes back without it
         const std::wstring tp = besideMe(L"ViceMenu.theme");
         if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            info("theme: a theme file changes the look without a restart", "not run: you have a ViceMenu.theme");
+            stInfo("theme: a theme file changes the look without a restart", "not run: you have a ViceMenu.theme");
         } else {
             if (FILE* f = _wfopen(tp.c_str(), L"wb")) fputs("accent = 0x40C040FF\nlayout = Right\n", f), fclose(f);
             int waited = 0;
@@ -4688,7 +4687,7 @@ void selftest() {
                   kept.find("Backspace ") != std::string::npos, d);
         snprintf(d, sizeof(d), "NumLock %s (GetKeyState %d), hint %s", g_numLock ? "on" : "off", GetKeyState(VK_NUMLOCK) & 1,
                  numLockHint(g_bind, g_numLock) ? "shown" : "not shown");
-        info("NumLock as the menu sees it", d);
+        stInfo("NumLock as the menu sees it", d);
         // Keys page: Up's second key set to I as the page does it, then written to the ini.
         g_capture = {true, K_UP, 1, "", "Up"};
         captureKey('I');
