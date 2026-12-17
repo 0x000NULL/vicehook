@@ -290,7 +290,7 @@ or forget it. A hotkey can go to one (`Go to <name>`).
 Landmarks: 149 places by name. They're the start points of the story's missions, from the game's script data (build
 1.0.2.1, `tools/landmarks.py`). You get to them the same way as the waypoint.
 
-Places (since 0.13.0): the map's own regions, 1,144 of them, from the game's map shapes (`tools/placelist.py`): the
+Places (since 0.14.0): the map's own regions, 1,144 of them, from the game's map shapes (`tools/placelist.py`): the
 state, 5 counties, 2 districts, 52 cities and towns, 182 neighbourhoods, 836 smaller areas and 66 bodies of water.
 A region's name hash is the joaat of `region_` and its name, so 96 of them get their name from the game's own text
 (Little Cuba, Port Gellhorn, Vice-Dale County). The files give no name for the rest, so they're listed by the region
@@ -300,8 +300,10 @@ teleports), and Go to coordinates (type x y and an optional z, in whole metres).
 lie on the open sea around the map. A place's point is inside its region and, for land, outside every body of water.
 
 Interiors: the game's own, about 2,590 of them on 1.0.2.1, by kind (clothes shops, apartments, warehouses...). The menu
-walks them in the running game the first time you open the page: an interior's id is (index << 8) | 1, and
-GET_INTERIOR_LOCATION_AND_NAMEHASH gives its position and the name64 of its name (nm04_clt_3_gf). The names come from
+reads them from the game's interior pool the first time you open the page, the same fields the game's own
+GET_INTERIOR_LOCATION_AND_NAMEHASH reads: the position and the name64 of the name (nm04_clt_3_gf). It doesn't call
+that native, which hangs the game on an interior the pool no longer holds. A byte pattern finds the pool; on a build
+where it isn't found, the page is empty and the log says so. The names come from
 `tools/interiornames.py` (the interior definitions in the game's files and vicerpf's name list); one with no known
 name is shown by its key. You go in at the interior's position once the game has it loaded.
 
@@ -310,7 +312,7 @@ name is shown by its key. You go in at the interior's position once the game has
 - Time: hour ±1, presets, freeze clock, follow the PC clock, game speed (slow motion). Since 0.12.0 this page is a Lua mod built into
   ViceMenu (Lua mods lists it as Time). It keeps its three settings in `scripts\time\store.json`, and moves them there
   from ViceMenu.ini the first time. A `scripts\time\` folder with your own `main.lua` replaces it.
-- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.13.0 also every weather
+- Weather: eleven weather types, keep the weather, back to normal, rain, wind speed. Since 0.14.0 also every weather
   type of the game's weather.xml that it can set (167 of 168: HAIL is sent on to AM_Hail, which the game doesn't
   have), its 4,591 time-cycle presets by file, a lightning flash, snow, thermal vision and waves. Thermal vision is a
   native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads. Night vision's
