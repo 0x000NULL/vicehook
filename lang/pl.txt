@@ -644,7 +644,6 @@ Kneel	Klęczenie
 Lean	Opieranie się
 Lie down	Leżenie
 Mammals	Ssaki
-Mechanic	Mechanik
 Other animals	Inne zwierzęta
 Reptiles	Gady
 Shared	Wspólne

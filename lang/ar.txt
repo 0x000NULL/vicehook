@@ -644,7 +644,6 @@ Kneel	الركوع
 Lean	الاتكاء
 Lie down	الاستلقاء
 Mammals	الثدييات
-Mechanic	الميكانيكي
 Other animals	حيوانات أخرى
 Reptiles	الزواحف
 Shared	مشتركة

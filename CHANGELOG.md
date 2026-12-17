@@ -26,7 +26,7 @@
   refill stamina, wallet, stash and bank (checking and savings, from the game's own stats), and heat. The game gives no
   health back by itself on this build, so regeneration's x2, x5 and x10 are the menu's own. Armour, training levels, relationship and criminal profile can't be read
   on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.
-- **ViceMenu: animations.** Player > Animations has the game's 1,399 scenarios in 21 categories, named after the
+- **ViceMenu: animations.** Player > Animations has 1,212 of the game's scenarios in 20 categories, named after the
   anim scenes they play, from the game's scenario files.
 - **ViceMenu: loadouts.** Weapons > Loadouts saves the weapons you have (up to 20 loadouts) and gives them back, with
   four presets.

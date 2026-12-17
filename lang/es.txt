@@ -644,7 +644,6 @@ Kneel	Arrodillarse
 Lean	Apoyarse
 Lie down	Tumbarse
 Mammals	Mamíferos
-Mechanic	Mecánico
 Other animals	Otros animales
 Reptiles	Reptiles
 Shared	Compartidas

@@ -156,9 +156,9 @@ stats, the copy it keeps of each amount. The self-test checks each one in game. 
 the stash against its own cash stack, the total against wallet + stash + checking, and heat must go back to 0 once
 the wanted level is cleared.
 
-Animations (since 0.14.0, on the Player page) has the game's own scenarios: 1,399 of them in 21 categories (sit,
+Animations (since 0.14.0, on the Player page) has the game's own scenarios: 1,212 of them in 20 categories (sit,
 stand, lean, lie down, carry, with a prop, use an item and more, plus birds, mammals, reptiles and other animals).
-`tools/scenariolist.py` reads them from the game's scenario files. A scenario has no name in the files, so each one
+`tools/scenariolist.py` reads them from the game's scenario files, and leaves out the 187 that only start at a spot of their own (a self-test tried every one where the player stands), Mechanic among them. A scenario has no name in the files, so each one
 is named after the first anim scene it plays (scenario@sit@chair@drink@male@coreanimscene is "sit chair drink male").
 You play it where you stand, and "Stop the animation" ends it. The animal ones only play when you are that animal
 (Change model). Playing a single animation clip isn't there yet: no native of the 6,829 is known to play one.

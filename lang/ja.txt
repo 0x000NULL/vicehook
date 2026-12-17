@@ -644,7 +644,6 @@ Kneel	ひざまずく
 Lean	寄りかかる
 Lie down	横になる
 Mammals	哺乳類
-Mechanic	整備
 Other animals	その他の動物
 Reptiles	爬虫類
 Shared	共有

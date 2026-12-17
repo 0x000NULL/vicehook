@@ -644,7 +644,6 @@ Kneel	На коленях
 Lean	Опереться
 Lie down	Лечь
 Mammals	Млекопитающие
-Mechanic	Механик
 Other animals	Другие животные
 Reptiles	Рептилии
 Shared	Общие

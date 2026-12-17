@@ -644,7 +644,6 @@ Kneel	Knien
 Lean	Anlehnen
 Lie down	Hinlegen
 Mammals	Säugetiere
-Mechanic	Mechaniker
 Other animals	Andere Tiere
 Reptiles	Reptilien
 Shared	Gemeinsam

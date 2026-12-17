@@ -644,7 +644,6 @@ Kneel	Ajoelhar
 Lean	Encostar
 Lie down	Deitar
 Mammals	Mamíferos
-Mechanic	Mecânico
 Other animals	Outros animais
 Reptiles	Répteis
 Shared	Compartilhadas

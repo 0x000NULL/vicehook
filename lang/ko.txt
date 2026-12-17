@@ -644,7 +644,6 @@ Kneel	무릎 꿇기
 Lean	기대기
 Lie down	눕기
 Mammals	포유류
-Mechanic	정비
 Other animals	기타 동물
 Reptiles	파충류
 Shared	공용

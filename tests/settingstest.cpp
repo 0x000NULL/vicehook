@@ -579,8 +579,8 @@ int main() {
         std::set<uint32_t> scenHashes;
         for (const ScenarioGroup& g : kScenarioGroups)
             for (int i = 0; i < g.count; i++) scen++, scenNamed &= g.items[i].name[0] != 0, scenHashes.insert(g.items[i].hash);
-        check(scen >= 742 && std::size(kScenarioGroups) == 21 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
-              "animations: 742 or more scenarios in 21 categories, each named, no hash twice");
+        check(scen >= 742 && std::size(kScenarioGroups) == 20 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
+              "animations: 742 or more scenarios in 20 categories, each named, no hash twice");
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

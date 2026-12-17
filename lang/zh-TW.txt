@@ -644,7 +644,6 @@ Kneel	下跪
 Lean	倚靠
 Lie down	躺下
 Mammals	哺乳動物
-Mechanic	機修
 Other animals	其他動物
 Reptiles	爬蟲類
 Shared	共用

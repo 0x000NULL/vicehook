@@ -644,7 +644,6 @@ Kneel	Diz çök
 Lean	Yaslan
 Lie down	Uzan
 Mammals	Memeliler
-Mechanic	Tamirci
 Other animals	Diğer hayvanlar
 Reptiles	Sürüngenler
 Shared	Ortak

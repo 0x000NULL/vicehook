@@ -644,7 +644,6 @@ Kneel	S'agenouiller
 Lean	S'appuyer
 Lie down	S'allonger
 Mammals	Mammifères
-Mechanic	Mécanicien
 Other animals	Autres animaux
 Reptiles	Reptiles
 Shared	Partagées

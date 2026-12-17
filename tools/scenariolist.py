@@ -80,13 +80,15 @@ def main(info, names, noplay=None):
             assert '"' not in name
             rows.append((name, h))
         rows.sort(key=lambda r: r[0])
+        print(f"{title}: {len(rows)}")
+        if not rows:  # every one of them starts only at a spot of its own (Mechanic, after the noplay sweep)
+            continue
         var = "kScen_" + key
         out.append(f"inline const Scenario {var}[] = {{")
         out += [f'    {{"{n}", 0x{h:08X}u}},' for n, h in rows]
         out.append("};")
         groups.append(f'{{"{title}", {var}, {len(rows)}, {"true" if key.startswith("animals") else "false"}}}')
         total += len(rows)
-        print(f"{title}: {len(rows)}")
     out += ["", "inline const ScenarioGroup kScenarioGroups[] = {" + ", ".join(groups) + "};", ""]
     open("menu/scenariolist.h", "w", encoding="utf-8", newline="\n").write("\n".join(out))
     print(f"scenarios {total}")
