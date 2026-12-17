@@ -5031,6 +5031,12 @@ void selftestHelpers() {
     snprintf(d, sizeof(d), "giveItem(currency_cash, 100) %d: wallet $%lld -> $%lld", cash, static_cast<long long>(before),
              static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
     stInfo("B18: a give of cash", d);
+    const int64_t was = moneyGet(VH_MONEY_WALLET);
+    const BOOL paid = moneyAdd(VH_MONEY_WALLET, 250);
+    int64_t now = was;
+    for (int i = 0; i < 40 && now == was; i++) WAIT(50), now = moneyGet(VH_MONEY_WALLET);
+    snprintf(d, sizeof(d), "moneyAdd %d: wallet $%lld -> $%lld", paid, static_cast<long long>(was), static_cast<long long>(now));
+    check("B18: moneyAdd pays $250 into the wallet", paid && now == was + 250, d);
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
     const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
@@ -5801,7 +5807,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 8 of 8 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 11 of 11 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

@@ -48,6 +48,7 @@ inline const ExportLine kExports[] = {
     {"timecycleSet", "next"},
     {"timecycleClear", "next"},
     {"moneyGet", "next"},
+    {"moneyAdd", "next"},
     {"getVehicleParts", "0.9.0"},
     {"addVehiclePart", "0.9.0"},
     {"removeVehiclePart", "0.9.0"},

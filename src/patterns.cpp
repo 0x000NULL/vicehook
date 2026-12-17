@@ -64,6 +64,17 @@ const Pattern kPatterns[P_COUNT] = {
     // call; mov ecx, esi; call (the record); test rax, rax; je; cmp byte [rax+0x7B], 1. Seen in VISE (MIT).
     {"outfit_request", "41 56 56 57 53 48 81 EC 98 00 00 00 89 CE 48 8D 0D ? ? ? ? 4D 89 CE 4C 89 C7 89 D3 E8 ? ? ? ? 89 F1 E8 ? ? ? ? 48 85 C0 74 ? 80 78 7B 01", -1,
      "outfitApply, spawnPedOutfit"},
+    // pay_credit: the inventory's pay-in, (query, u32* transaction, item, i64 amount, reason, const u8* flags); its
+    // first bytes send a positive amount on to the real function and else write "no transaction" and return: test r9,
+    // r9; jg; mov eax, [no_transaction]; mov [rdx], eax; ret. Build 1.0.2.1 game+0x11FC930. Seen in VISE (MIT).
+    {"pay_credit", "4D 85 C9 0F 8F ? ? ? ? 8B 05 ? ? ? ? 89 02 C3", -1, "moneyAdd"},
+    // no_transaction: the id a transaction keeps when none was made, from the same bytes; build 1.0.2.1 game+0xAB3CD80.
+    {"no_transaction", "4D 85 C9 0F 8F ? ? ? ? 8B 05 ? ? ? ? 89 02 C3", 11, "moneyAdd"},
+    // local_inventory: the player's own inventory, CInventory*(); mov rax, [player]; test; je; mov ecx, [rax+0x9C];
+    // jmp (by its id); xor eax, eax; ret; then the next function's first bytes, as one other function starts the same
+    // way. Build 1.0.2.1 game+0x2EDE700.
+    {"local_inventory", "48 8B 05 ? ? ? ? 48 85 C0 74 0B 8B 88 9C 00 00 00 E9 ? ? ? ? 31 C0 C3 CC CC CC CC CC CC 41 57 41 56 56 57 53 48 83 EC 20 0F B6 42 30", -1,
+     "moneyAdd"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -167,7 +178,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "8 of 8 engine patterns resolved", or "6 of 8 engine patterns resolved; not found: young_space, old_space".
+// "11 of 11 engine patterns resolved", or "9 of 11 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

@@ -360,6 +360,50 @@ VH_API void timecycleClear() {
     nativeInit(kTimecycleStrength), nativePush64(f32(1.0f)), nativeCall();
 }
 
+namespace {
+constexpr uint32_t kCurrencyCash = 0x7C407083, kPayReason = 0xBC9403C8;
+// The pay-in itself, under a guard: false when it faulted. No C++ objects here (__try).
+bool payGuarded(void* fn, uint64_t query, uint32_t* tx, int64_t amount) {
+    static const uint8_t flags[8] = {};
+    __try {
+        reinterpret_cast<void (*)(uint64_t, uint32_t*, uint32_t, int64_t, uint32_t, const uint8_t*)>(fn)(query, tx, kCurrencyCash, amount, kPayReason, flags);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+uint8_t* localInventoryGuarded(void* fn) {
+    __try {
+        return reinterpret_cast<uint8_t* (*)()>(fn)();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+}  // namespace
+
+// Cash into the wallet as the game pays it in (a transaction of its own, which the HUD and the save see as any other
+// pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
+// passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
+VH_API BOOL moneyAdd(int which, int64_t amount) {
+    const char* what = "moneyAdd";
+    if (which != VH_MONEY_WALLET) return vhLog("%s: only the wallet so far", what), FALSE;
+    if (amount < 1 || amount > 999999999) return vhLog("%s: an amount is 1 to 999,999,999, not %lld", what, static_cast<long long>(amount)), FALSE;
+    if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    std::string off = patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
+    if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;
+    uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
+    uint64_t query = 0;
+    if (!inv || !memRead(inv + 0x198, &query, 8) || query < 0x10000)
+        return vhLog("%s: no inventory for the player yet", what), FALSE;
+    uint32_t none = 0;
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+    uint32_t tx = none;
+    if (!payGuarded(pattern(P_PAY_CREDIT).at, query, &tx, amount)) return vhLog("%s: the pay-in faulted", what), FALSE;
+    if (tx == none) return vhLog("%s: the game made no transaction for $%lld", what, static_cast<long long>(amount)), FALSE;
+    vhLog("%s: $%lld into the wallet, transaction %u", what, static_cast<long long>(amount), tx);
+    return TRUE;
+}
+
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
 // the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
 // character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.
