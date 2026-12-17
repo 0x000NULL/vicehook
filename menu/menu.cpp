@@ -3204,7 +3204,7 @@ local drew, held = 0, 0
 local seen = {}
 local loads = (vh.store.get("loads", 0) or 0) + 1
 vh.store.set("loads", loads)
-vh.page("Lua2 test"):info("The self-test's mod")
+vh.page("Lua2 test")
 local cfg = vh.settings({{key = "loud", label = "Loud", default = false}})
 vh.on("*", function(name) if not name:find("^lua2%.") and not name:find("^gameplug%.") then seen[#seen + 1] = name end end)
 vh.on_frame(function()

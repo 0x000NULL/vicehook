@@ -286,7 +286,7 @@ The cash cheat did not run (ViceHook.log says why)	현금 치트가 실행되지
 The clipboard could not be opened	클립보드를 열 수 없습니다
 The flow did not answer (ViceHook.log says why)	플로우가 응답하지 않았습니다 (이유는 ViceHook.log)
 The game is saving: try again in a moment	게임이 저장 중입니다: 잠시 후 다시 시도하세요
-The game is saving: you are your own character again	게임이 저장 중입니다: 다시 내 캐릭터가 되었습니다
+The game is saving: you are your own character until it's done	게임이 저장 중입니다: 끝날 때까지 내 캐릭터입니다
 The game refused %s (ViceHook.log says why)	게임이 %s을(를) 거부했습니다 (이유는 ViceHook.log)
 The game would not let you be %s	게임이 %s이(가) 되는 것을 허용하지 않았습니다
 The game would not switch you back	게임이 원래대로 전환해 주지 않았습니다
