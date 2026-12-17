@@ -4459,6 +4459,27 @@ void selftestPlaces() {
     for (const MapPlace& p : kPlaces) land += !p.water && p.in, named += p.named;
     snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
     check("places: the list holds the map's regions and activity spots", std::size(kPlaces) >= 2757 && named > 90, d);
+    // a page for each kind, the bigger ones by region; and the menu search finds a place by its name
+    {
+        int kinds = 0, byRegion = 0;
+        for (const char* t : kPlaceKindTitles)
+            for (const Page& pg : g_pages)
+                if (pg.title == tr(t) && !pg.items.empty()) {
+                    kinds++;
+                    const Item& first = pg.items[0];
+                    byRegion += first.page >= 0 && !g_pages[first.page].items.empty();
+                    break;
+                }
+        g_query = "Little Cuba";
+        buildSearch();
+        bool found = false;
+        for (const Item& it : g_pages[SEARCH_P].items) found |= it.label == "Little Cuba";
+        g_query.clear();
+        snprintf(d, sizeof(d), "%d of %zu kinds have a page, %d of them by region; search \"Little Cuba\" found it %d", kinds,
+                 std::size(kPlaceKindTitles), byRegion, found);
+        check("places: a page for each kind, by region, and the search finds a place", kinds == static_cast<int>(std::size(kPlaceKindTitles)) &&
+                  byRegion > 5 && found, d);
+    }
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     int tried = 0, landed = 0;
     std::string missed;
