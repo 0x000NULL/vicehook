@@ -566,6 +566,23 @@ Invoke-Install $r @('-Uninstall')
 Assert-Run 'vicerpf: -Uninstall removes the copy' 0 '^Removed .*ViceHook\\vicerpf$' (-not (Test-Path $home2))
 Remove-Item -LiteralPath "$t\vicerpf" -Recurse -Force
 
+# Other projects in the same layer (D10): VISE and Menyoo DX12 beside the program, GrandTheftMenu and a ScriptHook VI
+# fork in mods\. Installing, checking and uninstalling ViceHook leaves every one of their files as it was.
+$theirs = 'LocalAppData\victory\xinput1_4.dll', 'LocalAppData\victory\vise_core.dll', 'LocalAppData\victory\vise.ini',
+    'LocalAppData\victory\plugins\a.dll', 'LocalAppData\victory\dxgi.dll', 'LocalAppData\victory\MenyooDX12.dll',
+    'LocalAppData\victory\menyooStuff\x.xml', "$mods\GTM_Host.dll", "$mods\GTM\plugins\GTM_PC.asi",
+    "$mods\shvi\shvi_core.dll", "$mods\shvi\plugins\b.asi"
+$put = @{}
+foreach ($f in $theirs) { $put[$f] = $vise }
+$r = New-Tree $put
+$same = { -not @($theirs | Where-Object { -not (Test-Path "$r\$_") -or (Get-Hash "$r\$_") -ne (Get-Hash $vise) }).Count }
+Invoke-Install $r
+Assert-Run 'other projects beside it: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
+Invoke-Install $r @('-Doctor')
+Assert-Run 'other projects beside it: -Doctor changes none of their files' $script:code '.' (& $same)
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'other projects beside it: -Uninstall removes only ViceHook' 0 '^  ViceHook\.dll +removed$' ((& $same) -and -not (Test-Path "$r\$vh"))
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'
