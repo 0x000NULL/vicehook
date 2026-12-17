@@ -50,6 +50,9 @@ changes** is where an existing export now does something different.
 - **ViceMenu: the mouse.** Hover, click, drag through a choice's options, scroll with the wheel, right click to go
   back. Clicks over the menu are kept from the game. For plugins: `getMouseState` and `blockGameInput(VH_BLOCK_MOUSE)`;
   for Lua: `vh.block_input("mouse")`, and a `vh.ui` window keeps clicks over it from the game.
+- **For launchers:** every release has `vicehook-bundle.json`, with the zip's and each file's SHA-256 and where
+  each file goes. The latest one is always at `releases/latest/download/vicehook-bundle.json`.
+  [docs/LAUNCHERS.md](docs/LAUNCHERS.md) says how to use it.
 - **Installer for Linux:** `install.sh` finds the Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
   and installs into the layers' mods folders there. CI runs it against made-up prefixes.
 - **Installer: -Update, -Doctor, -Toggle, -Uninstall.** `-Update` downloads the latest release and checks its

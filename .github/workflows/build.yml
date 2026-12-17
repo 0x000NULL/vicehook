@@ -138,6 +138,9 @@ jobs:
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
       # The interface promise: every export in sdk/abi/exports.txt is still in main.h, unchanged, and in the DLL.
+      # vicehook-bundle.json (tools/release.ps1 writes one for each release): check finds a changed zip or file
+      - name: bundle selftest
+        run: python tools/bundle.py selftest
       - name: abi check
         run: |
           python tools/abi.py selftest

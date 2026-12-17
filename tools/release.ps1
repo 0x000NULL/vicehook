@@ -149,6 +149,10 @@ if (-not ($Publish -or $Finish)) {
         & tools/add-official.ps1 stage/install.ps1 $Version $binHash['ViceHook.dll'] $binHash['ViceMenu.asi']
         Compress-Archive -Path stage\* -DestinationPath $zip -Force
         Write-Sha256 $zip
+        # What a launcher needs (docs/LAUNCHERS.md), written from the zip, then checked against it
+        Run python tools/bundle.py write $Version $zip vicehook-bundle.json
+        Run python tools/bundle.py check vicehook-bundle.json $zip
+        Write-Sha256 vicehook-bundle.json
         $files = "**Files** (SHA-256), to check a ViceHook.dll that another mod ships:"
         foreach ($f in $binHash.Keys) { $files += "`n- bin/${f}: ``$($binHash[$f])``" }
         Write-Host "This build's lines on the release page:`n$files"
@@ -235,6 +239,10 @@ if ($Publish) {
         if ((Get-FileHash $z.FullName -Algorithm SHA256).Hash.ToLower() -ne $want) { throw "$($z.Name) does not match its .sha256" }
         Write-Host "$($z.Name): attested, matches its .sha256"
     }
+    # The launchers' bundle: attested, and it matches the zip the draft holds
+    if (-not (Test-Path "$draft\vicehook-bundle.json")) { throw "the draft has no vicehook-bundle.json" }
+    Run gh attestation verify "$draft\vicehook-bundle.json" -R 0x000NULL/vicehook
+    Run python tools/bundle.py check "$draft\vicehook-bundle.json" "$draft\$zip"
     Write-Host "`n$((Resolve-Path $draft).Path)`ntest these files in the game, then run: tools/release.ps1 $Version -Finish"
     return
 }
