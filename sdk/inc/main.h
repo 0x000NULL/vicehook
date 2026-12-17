@@ -216,6 +216,33 @@ VH_API BOOL mapMarkerName(int id, uint32_t label);
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
 // game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
+// Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
+// script fiber. FALSE when the game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.14.0.
+VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
+// Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
+// the ped was made). Script fiber only. Since ViceHook 0.14.0.
+VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);
+
+// ---- Outfits, time-cycle and money ---------------------------------------
+// Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
+// A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
+VH_API uint32_t outfitSave(Ped ped);
+// Puts a saved outfit on PED (any ped: another's look on the player works). Waits for the game to load it (a few
+// frames, 5 s at most). FALSE when it can't; ViceHook.log says why (getHookFeature("outfitApply") is 0 when this
+// game build lacks the loader ViceHook calls). The outfit stays saved.
+VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
+VH_API void outfitRelease(uint32_t outfit);
+// The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
+// at STRENGTH (1 is full), over the weather, until timecycleClear. FALSE when the game has no modifier of that name.
+VH_API BOOL timecycleSet(uint32_t modifier, float strength);
+VH_API void timecycleClear();
+// Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts
+// (BuckMe checking and Family Savings). -1 when it can't be read (a build ViceHook doesn't know). Build 1.0.2.1.
+#define VH_MONEY_WALLET 0
+#define VH_MONEY_STASH 1
+#define VH_MONEY_CHECKING 2
+#define VH_MONEY_SAVINGS 3
+VH_API int64_t moneyGet(int which);
 
 // ---- Vehicle parts --------------------------------------------------------
 // Every look in this game is a part (paint, rims, tints, neon, liveries, body parts, performance parts), each a

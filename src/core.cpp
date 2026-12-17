@@ -1706,6 +1706,10 @@ VH_API int getHookFeature(const char* name) {
         if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
+    if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
+    if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
     for (const char* s : kStory)
         if (!strcmp(name, s)) return storyLayoutKnown() && found({P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE});
     return 1;

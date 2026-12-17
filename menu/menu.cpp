@@ -2695,7 +2695,7 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
 // weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
 // control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
-// control pipe.
+// control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -5006,6 +5006,66 @@ void selftestKeys() {
 // D1, D4: another project's plugin under ViceHook's VISE or ScriptHook VI host. ViceMenu.selftest holds "others KEY"
 // (the key that opens the plugin's menu; ViceMenu's own open key is moved off it in ViceMenu.ini for the run). Checks
 // that ViceHook.log says it loaded on a host, that it runs 20 s with no fault line, and pictures before and after KEY.
+// ---- part "helpers": B18, ViceHook's helpers for menus (money, give an item, time-cycle, outfits, a ped in an outfit)
+void selftestHelpers() {
+    char d[600];
+    // Money: each read, the wallet against ViceMenu's own read of it
+    const int64_t wallet = moneyGet(VH_MONEY_WALLET), stash = moneyGet(VH_MONEY_STASH), checking = moneyGet(VH_MONEY_CHECKING),
+                  savings = moneyGet(VH_MONEY_SAVINGS);
+    snprintf(d, sizeof(d), "wallet $%lld (ViceMenu reads $%lld), stash $%lld, checking $%lld, savings $%lld", static_cast<long long>(wallet),
+             static_cast<long long>(cashBalance()), static_cast<long long>(stash), static_cast<long long>(checking), static_cast<long long>(savings));
+    check("B18: moneyGet reads the wallet, the stash and both bank accounts", wallet >= 0 && wallet == cashBalance() && stash >= 0 &&
+              checking >= 0 && savings >= 0, d);
+    // Give an item: a weapon the player hasn't got, by its item key, with a count; then currency_cash, to see what a
+    // give of cash does
+    uint32_t key = 0;
+    for (size_t g = 0; g < std::size(kWeapons) && !key; g++)
+        for (int i = 0; i < kWeapons[g].count && !key; i++)
+            if (!WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) key = kWeapons[g].weapons[i].key;
+    const BOOL gave = key ? giveItem(me(), key, 1) : FALSE;
+    snprintf(d, sizeof(d), "item 0x%08X: giveItem %d, HAS_PED_GOT_WEAPON %d", key, gave, key ? WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE) : 0);
+    check("B18: giveItem gives an item by its key", gave && WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE), d);
+    const int64_t before = moneyGet(VH_MONEY_WALLET);
+    const BOOL cash = giveItem(me(), 0x7C407083, 100);
+    WAIT(500);
+    snprintf(d, sizeof(d), "giveItem(currency_cash, 100) %d: wallet $%lld -> $%lld", cash, static_cast<long long>(before),
+             static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
+    stInfo("B18: a give of cash", d);
+    // Time-cycle: a modifier on, at half strength, and off
+    const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
+    const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
+    WAIT(500);
+    timecycleClear();
+    snprintf(d, sizeof(d), "set %d, index on %d, off %d", on, idx, GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX());
+    check("B18: timecycleSet puts a modifier on, timecycleClear takes it off", on && idx >= 0 && GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1, d);
+    // Outfits: the player's look saved and put on a ped spawned in front, the ped's look on the player, then the
+    // player's own back
+    const uint32_t mine = outfitSave(me());
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped other{};
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
+    WAIT(1000);
+    const uint32_t theirs = other.valid() ? outfitSave(other) : 0;
+    const BOOL onOther = other.valid() && mine ? outfitApply(other, mine) : FALSE;
+    const BOOL onMe = theirs ? outfitApply(me(), theirs) : FALSE;
+    WAIT(1000);
+    shot("helpers-outfit", "window", [] { WAIT(0); });
+    const BOOL back = mine ? outfitApply(me(), mine) : FALSE;
+    snprintf(d, sizeof(d), "saved mine 0x%08X, the ped's 0x%08X; mine on the ped %d, theirs on me %d, mine back %d", mine, theirs, onOther, onMe, back);
+    check("B18: outfitSave and outfitApply put one ped's outfit on another and back", mine && theirs && onOther && onMe && back, d);
+    // A ped in an outfit
+    Ped dressed{};
+    const BOOL made = amb ? spawnPedOutfit(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)),
+                                           ENTITY::GET_ENTITY_HEADING(me()) + 180.f, mine, &dressed) : FALSE;
+    snprintf(d, sizeof(d), "spawnPedOutfit %d, ped made %d", made, dressed.valid());
+    check("B18: spawnPedOutfit makes a ped in a saved outfit", made && dressed.valid(), d);
+    WAIT(1000);
+    shot("helpers-dressed", "window", [] { WAIT(0); });
+    outfitRelease(mine), outfitRelease(theirs);
+    for (Ped* p : {&other, &dressed})
+        if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
+}
+
 void selftestOthers() {
     char d[600];
     bool ok = false;
@@ -5168,6 +5228,11 @@ void selftest() {
     }
     if (selftestOnly("drill")) {
         selftestDrill();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("helpers")) {
+        selftestHelpers();
         selftestDone("(part)");
         return;
     }
@@ -5736,7 +5801,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 7 of 7 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 8 of 8 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

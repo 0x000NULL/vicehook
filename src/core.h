@@ -155,7 +155,7 @@ bool consoleArgs(const char* params, const std::vector<std::string>& args, size_
                  std::vector<uint64_t>& cells, std::string& error);
 
 // patterns.cpp: engine functions and globals that are not natives, found by byte pattern (none by fixed address)
-enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_AUTOSAVE_JOB, P_COUNT };
+enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_OLD_SPACE, P_AUTOSAVE_JOB, P_OUTFIT_REQUEST, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

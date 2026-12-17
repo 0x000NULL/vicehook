@@ -59,6 +59,11 @@ const Pattern kPatterns[P_COUNT] = {
     // cmp dword [rcx+8], 1 (1: queued or running); je; ret. The global is build 1.0.2.1 game+0x78B2680.
     {"autosave_job", "80 3D ? ? ? ? 00 74 03 31 C0 C3 48 8B 0D ? ? ? ? B0 01 83 79 08 01 74 EE C3", 15,
      "the save guard's check for an autosave being taken (Change model waits for it)"},
+    // outfit_request: loads an outfit collection's look, bool(collection, owner, onLoaded, onFailed); build 1.0.2.1
+    // game+0x27993D0. Pushes; sub rsp, 0x98; mov esi, ecx; lea rcx, [lock]; mov r14, r9; mov rdi, r8; mov ebx, edx;
+    // call; mov ecx, esi; call (the record); test rax, rax; je; cmp byte [rax+0x7B], 1. Seen in VISE (MIT).
+    {"outfit_request", "41 56 56 57 53 48 81 EC 98 00 00 00 89 CE 48 8D 0D ? ? ? ? 4D 89 CE 4C 89 C7 89 D3 E8 ? ? ? ? 89 F1 E8 ? ? ? ? 48 85 C0 74 ? 80 78 7B 01", -1,
+     "outfitApply, spawnPedOutfit"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -162,7 +167,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "7 of 7 engine patterns resolved", or "5 of 7 engine patterns resolved; not found: young_space, old_space".
+// "8 of 8 engine patterns resolved", or "6 of 8 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

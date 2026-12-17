@@ -257,13 +257,13 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // with the ped (2 cells), a 48-byte request (6 cells), a cancel token (0) and the give task type's token. Request:
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
-    const char* what = "giveWeapon";
-    if (!weaponKey || !ready(what)) return FALSE;
+namespace {
+BOOL give(const char* what, Ped ped, uint32_t key, uint32_t count) {
+    if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
     if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
     uint32_t req[12] = {};
-    req[4] = weaponKey, req[6] = 2, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
+    req[4] = key, req[6] = count, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
     memcpy(&cells[0], &ped, sizeof(Entity));
     memcpy(&cells[2], req, sizeof(req));
@@ -271,8 +271,115 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
     if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
-    vhLog("%s: gave 0x%08X", what, weaponKey);
+    vhLog("%s: gave 0x%08X x%u", what, key, count);
     return TRUE;
+}
+}  // namespace
+
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2); }
+
+// The same request with a count at +0x18 (2 for a weapon is the ped's usual quantity). Since 0.14.0.
+VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
+    if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
+    return give("giveItem", ped, itemKey, static_cast<uint32_t>(count));
+}
+
+// ---- B18: outfits, time-cycle, money, a ped in an outfit (sdk/inc/main.h). The outfit route was seen in VISE
+// (github.com/letilav0/VISE, MIT; docs/luau-cookbook.md and core/src/outfit_collections.cpp): a collection the
+// game fills from a ped, loaded by the engine function behind the game's own script loads (P_OUTFIT_REQUEST), then
+// its appearance request applied to the ped once loaded.
+namespace {
+constexpr uint64_t kRequestCollection = 0xF3C87E2F9F2FF6B1ull, kCopyPedToCollection = 0xB50C7619AE6B8700ull,
+                   kCollectionAppearance = 0xAFA09F8BEEEE7FB7ull, kRequestLoaded = 0xFCB8DFE9665755DBull,
+                   kApplyItemToPed = 0x33E80177B03DA5B6ull, kReleaseCollection = 0x8D7FC24751107432ull,
+                   kTransitionTimecycle = 0x0B7E27F3006D85F6ull, kTimecycleStrength = 0x3AB3C0C80248B363ull,
+                   kClearTimecycle = 0x29CB6E04F1C0B50Dull, kTimecycleIndex = 0x6C1D4C2C58FAC6BDull,
+                   kInventoryOfPed = 0x5C09919CEC2DCB5Dull, kItemCountById = 0x0368842118780FA2ull,
+                   kStatGetInt = 0x37FD10C1898043D5ull, kPlayerPedId = 0x6471F11FF69D8A77ull;
+uint64_t f32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+bool validCollection(uint32_t c) { return c && (c & 0xFFFF) != 0xFFFF; }
+}  // namespace
+
+VH_API uint32_t outfitSave(Ped ped) {
+    nativeInit(kRequestCollection);
+    const uint32_t c = static_cast<uint32_t>(nativeCall()[0]);
+    if (!validCollection(c)) return vhLog("outfitSave: the game gave no outfit collection"), 0;
+    nativeInit(kCopyPedToCollection);
+    for (uint64_t v : {ped.a, ped.b, uint64_t{c}}) nativePush64(v);
+    if (!(nativeCall()[0] & 0xFF)) {
+        nativeInit(kReleaseCollection), nativePush64(c), nativeCall();
+        return vhLog("outfitSave: the game did not copy the ped's outfit"), 0;
+    }
+    return c;
+}
+
+VH_API void outfitRelease(uint32_t outfit) {
+    if (!validCollection(outfit)) return;
+    nativeInit(kReleaseCollection), nativePush64(outfit), nativeCall();
+}
+
+VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
+    const char* what = "outfitApply";
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    if (!validCollection(outfit)) return vhLog("%s: 0x%08X is not an outfit", what, outfit), FALSE;
+    std::string off = patternNeed({P_OUTFIT_REQUEST});
+    if (!off.empty()) return vhLog("%s: outfits are %s", what, off.c_str()), FALSE;
+    // bool request(u32 collection, u8 owner, const void* onLoaded, const void* onFailed): owner 6 as the game's
+    // script-side loads pass it; each callback a 32-byte delegate the game copies, all zero for none
+    alignas(32) static const uint8_t none[32] = {};
+    auto request = reinterpret_cast<bool (*)(uint32_t, uint8_t, const void*, const void*)>(pattern(P_OUTFIT_REQUEST).at);
+    if (!request(outfit, 6, none, none)) return vhLog("%s: the game would not load outfit 0x%08X", what, outfit), FALSE;
+    nativeInit(kCollectionAppearance), nativePush64(outfit);
+    const uint64_t* r = nativeCall();
+    const uint64_t req[2] = {r[0], r[1] & 0xFFFFFFFFull};  // 12 bytes; the game leaves the rest as it was
+    for (int frame = 0;; frame++) {  // loaded in 1 to 4 frames in VISE's tests; 5 s at most
+        nativeInit(kRequestLoaded), nativePush64(req[0]), nativePush64(req[1]);
+        if (nativeCall()[0] & 0xFF) break;
+        if (frame > 300) return vhLog("%s: outfit 0x%08X did not load in 5 s", what, outfit), FALSE;
+        scriptWait(0);
+    }
+    nativeInit(kApplyItemToPed);
+    for (uint64_t v : {ped.a, ped.b, req[0], req[1], uint64_t{0}}) nativePush64(v);
+    return (nativeCall()[0] & 0xFF) ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
+}
+
+VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) {
+    if (!spawnPed(modelKey, pos, heading, out)) return FALSE;
+    return outfitApply(*out, outfit);  // the ped stays when the outfit doesn't take: *out is set either way
+}
+
+VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
+    nativeInit(kTransitionTimecycle), nativePush64(modifier), nativePush64(f32(0.0f)), nativeCall();
+    nativeInit(kTimecycleStrength), nativePush64(f32(strength)), nativeCall();
+    nativeInit(kTimecycleIndex);
+    return static_cast<int32_t>(nativeCall()[0]) >= 0;
+}
+
+VH_API void timecycleClear() {
+    nativeInit(kClearTimecycle), nativeCall();
+    nativeInit(kTimecycleStrength), nativePush64(f32(1.0f)), nativeCall();
+}
+
+// Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash;
+// the stash and the bank accounts are read from the stats the game keeps of them (a stat id is the stat's hash and the
+// character's scope: Jason 25350e5c, Lucia b3634b85), as ViceMenu's player page has read them since M15.
+VH_API int64_t moneyGet(int which) {
+    if (!knownBuild()) return -1;
+    if (which == VH_MONEY_WALLET) {
+        nativeInit(kPlayerPedId);
+        const uint64_t* p = nativeCall();
+        const uint64_t me[2] = {p[0], p[1]};
+        nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+        const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+        nativeInit(kItemCountById), nativePush64(inv), nativePush64(0x7C407083), nativePush64(1);
+        return static_cast<int32_t>(nativeCall()[0]);
+    }
+    static const uint32_t kStat[][2] = {{0, 0}, {0xb2b08393, 0x25350e5c}, {0xf910bc27, 0xb3634b85}, {0x76ec53b8, 0xb3634b85}};
+    if (which < VH_MONEY_STASH || which > VH_MONEY_SAVINGS) return -1;
+    alignas(16) uint64_t id[4] = {kStat[which][0], kStat[which][1]};
+    alignas(16) int64_t got[2] = {};
+    nativeInit(kStatGetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(reinterpret_cast<uint64_t>(got));
+    return (nativeCall()[0] & 0xFF) ? static_cast<int32_t>(got[0]) : -1;
 }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
