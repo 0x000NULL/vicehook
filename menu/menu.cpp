@@ -3931,6 +3931,11 @@ void selftestPlaces() {
     snprintf(d, sizeof(d), "%d of %d inside; not: %s", inside, tried2, out.empty() ? "none" : out.substr(0, 300).c_str());
     check("places: into the game's interiors", tried2 == 20 && inside == 20, d);
     teleport(mover(), start);
+    char standEnd[160];
+    const bool standsEnd = standsOnGround(standEnd, sizeof(standEnd));
+    const float off = gt::dist(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), start);
+    snprintf(d, sizeof(d), "%.1f m from the start; %s", off, standEnd);
+    check("places: put back where the part started", off < 3.f && standsEnd, d);
 }
 
 // M13: every weather type set and read back (GET_PREV_WEATHER_TYPE_HASH_NAME is the weather now); a time-cycle preset of
@@ -3939,6 +3944,7 @@ void selftestWeather() {
     char d[600];
     std::string bad;
     int ok = 0;
+    const Hash weatherWas = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME();  // put back at the end
     for (const WeatherType& wt : kWeatherTypes) {
         const char* w = wt.name;
         setWeatherName(w);
@@ -3987,6 +3993,18 @@ void selftestWeather() {
     check("weather: snow", snowLevel() && during > 0.9f, d);
     logLine("selftest: picture snow");
     WAIT(2000);
+    // as it was: the snow the weather code writes, no time-cycle preset, thermal off, the weather from before
+    setSnow(before);
+    GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
+    setThermalVision(false);
+    MISC::CLEAR_OVERRIDE_WEATHER();
+    MISC::SET_WEATHER_TYPE(weatherWas, TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
+    MISC::CLEAR_WEATHER_TYPE_PERSIST();
+    WAIT(500);
+    snprintf(d, sizeof(d), "weather %08x, was %08x; time-cycle index %d; thermal %d", MISC::GET_PREV_WEATHER_TYPE_HASH_NAME(), weatherWas,
+             GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX(), GRAPHICS::GET_USINGSEETHROUGH());
+    check("weather: put back as it was", (MISC::GET_PREV_WEATHER_TYPE_HASH_NAME() == weatherWas || MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME() == weatherWas) &&
+          GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1 && !GRAPHICS::GET_USINGSEETHROUGH(), d);
 }
 
 // M15: each player control has a check, or a line saying why this build has nothing to read.
@@ -4023,15 +4041,18 @@ void selftestPlayer() {
     snprintf(d, sizeof(d), "stamina %.1f -> %.1f of %.1f", s0, PED::_GET_PED_STAMINA(p), PED::_GET_PED_MAX_STAMINA(p));
     check("player: refill stamina", PED::_GET_PED_STAMINA(p) > s0, d);
     // wallet and stash read (the wallet is what the cash cheat changes)
-    snprintf(d, sizeof(d), "wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
-    check("player: wallet and stash read", cashBalance() >= 0 && stashBalance() >= 0, d);
+    snprintf(d, sizeof(d), "accepted because the menu has nothing that changes them to compare against: wallet $%lld, stash $%lld",
+             static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
+    check("player: wallet and stash read", cashBalance() > 0 && stashBalance() >= 0, d);  // both test saves carry cash
     // heat: the wanted score with two stars
     setWanted(2);
     WAIT(1000);
     const int heat = LAW::GET_WANTED_SCORE(p);
-    snprintf(d, sizeof(d), "wanted %d, heat %d", PLAYER::GET_PLAYER_WANTED_LEVEL(me()), heat);
-    check("player: heat read", heat > 0, d);
     clearWanted();
+    WAIT(1000);
+    const int cool = LAW::GET_WANTED_SCORE(p);
+    snprintf(d, sizeof(d), "wanted 2: heat %d; cleared: heat %d, wanted %d", heat, cool, PLAYER::GET_PLAYER_WANTED_LEVEL(me()));
+    check("player: heat read", heat > 0 && cool == 0 && PLAYER::GET_PLAYER_WANTED_LEVEL(me()) == 0, d);
     // the other character: switched to, and back
     const Ped own = me();
     const bool there = switchCharacter() && me() != own;
