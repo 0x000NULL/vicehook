@@ -2532,6 +2532,12 @@ bool selftestOnly(const char* word) {
 }
 
 int g_stPass, g_stFail, g_stAccepted;
+// A value the self-test reports without judging it: not counted as a check.
+void info(const char* what, const char* detail) {
+    char b[1200];
+    snprintf(b, sizeof(b), "selftest INFO: %s (%s)", what, detail);
+    logLine(b);
+}
 // T1: a check is "strict" (what it shows is what a player gets) or "accepted: WHY" (passed under a looser rule, and why).
 void checkAccepted(const char* what, bool ok, const char* detail, const char* why) {
     char b[1400];
@@ -3718,9 +3724,14 @@ void selftestPeds() {
     Ped own = me(), npc = amb ? stSpawnPed(amb->key, 3.f) : Ped{};
     WAIT(500);
     Ped near_ = nearestPed();
-    snprintf(d, sizeof(d), "made %016llx:%016llx, nearest %016llx:%016llx", (unsigned long long)npc.a, (unsigned long long)npc.b,
-             (unsigned long long)near_.a, (unsigned long long)near_.b);
-    check("peds: the nearest NPC is found", near_.valid() && near_ != own, d);  // ours or one walking by
+    // The one made 3 m ahead, or one measured closer than it (someone walking by)
+    const Vector3 meAt = ENTITY::GET_ENTITY_COORDS(own, FALSE);
+    const float dMade = npc.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(npc, FALSE)) : 1e9f;
+    const float dNear = near_.valid() ? gt::dist(meAt, ENTITY::GET_ENTITY_COORDS(near_, FALSE)) : 1e9f;
+    const bool same = near_.valid() && near_ == npc, closer = near_.valid() && near_ != own && dNear <= dMade;
+    snprintf(d, sizeof(d), "%s: made one at %.1f m, found %s at %.1f m", same ? "strict" : closer ? "accepted because a ped walking by was closer" : "wrong ped",
+             dMade, same ? "it" : "another", dNear);
+    check("peds: the nearest NPC is found", same || closer, d);
     const bool played = playAs(npc) && me() == npc && me() == g_modelPed;
     snprintf(d, sizeof(d), "player ped %016llx:%016llx, own %016llx:%016llx", (unsigned long long)me().a, (unsigned long long)me().b,
              (unsigned long long)own.a, (unsigned long long)own.b);
@@ -3793,6 +3804,19 @@ void selftestPeds() {
     }
 }
 
+// Standing on something, judged apart from the teleport's own ground search: after a second the player is not in
+// the air, not falling, under 3 m above the ground, and its height moved under half a metre in that second.
+bool standsOnGround(char* why, size_t n) {
+    const Entity e = mover();
+    WAIT(1000);
+    const float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
+    WAIT(1000);
+    const float z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z, above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE);
+    const bool air = ENTITY::IS_ENTITY_IN_AIR(e) != FALSE, falling = PED::IS_PED_FALLING(me()) != FALSE;
+    snprintf(why, n, "z %.1f -> %.1f, %.1f m above ground, in air %d, falling %d", z0, z1, above, air, falling);
+    return !air && !falling && above < 3.f && std::fabs(z1 - z0) < 0.5f;
+}
+
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there
 // ("noworld: <hash> <name>"). Word "noworld"; it takes about an hour and checks nothing.
 void selftestNoWorld() {
@@ -3836,8 +3860,12 @@ void selftestPlaces() {
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
         for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
-        if (g_tp.landed) {
+        char stand[160];
+        const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
+        if (stands) {
             landed++;
+        } else if (g_tp.landed) {
+            missed += std::string(missed.empty() ? "" : "; ") + p.name + " (found ground, but " + stand + ")";
         } else {  // why: collision around the player, ground under the point, water there
             float gz = 0, w = 0;
             const bool col = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE;
@@ -3867,8 +3895,10 @@ void selftestPlaces() {
     commitName();
     for (ULONGLONG end = GetTickCount64() + 12000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
     const Vector3 typed = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
-    snprintf(d, sizeof(d), "at %.1f %.1f %.1f, landed %d", typed.x, typed.y, typed.z, g_tp.landed);
-    check("places: go to typed coordinates", g_tp.landed && std::fabs(typed.x - (static_cast<int>(start.x) + 40)) < 2.f, d);
+    char stand[160] = "";
+    const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
+    snprintf(d, sizeof(d), "at %.1f %.1f %.1f, landed %d: %s", typed.x, typed.y, typed.z, g_tp.landed, stand);
+    check("places: go to typed coordinates", stands && std::fabs(typed.x - (static_cast<int>(start.x) + 40)) < 2.f, d);
     buildNearest();
     snprintf(d, sizeof(d), "%zu rows, the first %s", g_pages[PLACES_NEAR_P].items.size(),
              g_pages[PLACES_NEAR_P].items.empty() ? "none" : g_pages[PLACES_NEAR_P].items[0].label.c_str());
@@ -3922,14 +3952,21 @@ void selftestWeather() {
     snprintf(d, sizeof(d), "%d of %zu read back; not: %s", ok, std::size(kWeatherTypes), bad.empty() ? "none" : bad.substr(0, 400).c_str());
     check("weather: every weather type is set and read back", ok == static_cast<int>(std::size(kWeatherTypes)), d);
     MISC::CLEAR_WEATHER_TYPE_PERSIST();
-    int tcOk = 0, tcAll = 0;
+    // Each group's first preset gives an index of its own (two presets on one index would mean the name was not
+    // what the game used), and clearing gives -1 again.
+    int tcOk = 0, tcAll = 0, cleared = 0;
+    std::set<int> seen;
     for (const TimecycleGroup& g : kTimecycles) {
         GRAPHICS::SET_TRANSITION_TIMECYCLE_MODIFIER(static_cast<int>(joaat(g.names[0])), 0.f);
         WAIT(100);
-        tcAll++, tcOk += GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() >= 0;
+        const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
+        tcAll++, tcOk += idx >= 0 && seen.insert(idx).second;
         GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
+        WAIT(100);
+        cleared += GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1;
     }
-    snprintf(d, sizeof(d), "%d of %d groups' first preset took (an index), %d presets in all", tcOk, tcAll, [] {
+    tcOk = cleared == tcAll ? tcOk : 0;
+    snprintf(d, sizeof(d), "%d of %d groups' first preset took an index of its own, %d cleared to -1, %d presets in all", tcOk, tcAll, cleared, [] {
         int n = 0;
         for (const TimecycleGroup& g : kTimecycles) n += g.count;
         return n;
@@ -4261,9 +4298,9 @@ void selftest() {
     snprintf(d, sizeof(d), "health %d / %d", ENTITY::GET_ENTITY_HEALTH(p), ENTITY::GET_ENTITY_MAX_HEALTH(p, FALSE));
     check("heal", ENTITY::GET_ENTITY_HEALTH(p) >= hp, d);
     snprintf(d, sizeof(d), "%d", PLAYER::GET_MAX_WANTED_LEVEL());
-    check("max wanted level read", true, d);
+    info("max wanted level read", d);
     snprintf(d, sizeof(d), "%s", HUD::IS_WAYPOINT_ACTIVE() ? "set" : "not set");
-    check("waypoint query", true, d);
+    info("waypoint query", d);
     // The waypoint teleport's ground wait (issue #9), toward a point 300 m away: no native sets a waypoint.
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
@@ -4273,9 +4310,11 @@ void selftest() {
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
-    check("waypoint teleport found the ground", g_tp.landed, d);
+    char stand[160] = "";
+    const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
+    check("waypoint teleport found the ground", stands, stand);
     snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
-    check("cash balance read", true, d);
+    info("cash balance read", d);
     int64_t cash0 = cashBalance();
     BOOL ran = addStoryCash();
     for (int i = 0; ran && i < 40 && cashBalance() == cash0; i++) WAIT(50);  // the transaction lands a few frames later
@@ -4448,7 +4487,7 @@ void selftest() {
     {   // M4: a theme file changes the look while the game runs, and the look comes back without it
         const std::wstring tp = besideMe(L"ViceMenu.theme");
         if (GetFileAttributesW(tp.c_str()) != INVALID_FILE_ATTRIBUTES) {
-            check("theme: a theme file changes the look without a restart", true, "skipped: you have a ViceMenu.theme");
+            info("theme: a theme file changes the look without a restart", "not run: you have a ViceMenu.theme");
         } else {
             if (FILE* f = _wfopen(tp.c_str(), L"wb")) fputs("accent = 0x40C040FF\nlayout = Right\n", f), fclose(f);
             int waited = 0;
@@ -4623,7 +4662,7 @@ void selftest() {
                   kept.find("Backspace ") != std::string::npos, d);
         snprintf(d, sizeof(d), "NumLock %s (GetKeyState %d), hint %s", g_numLock ? "on" : "off", GetKeyState(VK_NUMLOCK) & 1,
                  numLockHint(g_bind, g_numLock) ? "shown" : "not shown");
-        check("NumLock as the menu sees it", true, d);
+        info("NumLock as the menu sees it", d);
         // Keys page: Up's second key set to I as the page does it, then written to the ini.
         g_capture = {true, K_UP, 1, "", "Up"};
         captureKey('I');
