@@ -6,9 +6,11 @@
 #include <windows.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
+#include <wincodec.h>
 
 #include <cstdarg>
 #include <cstdio>
+#include <string>
 #include <vector>
 
 #include "../sdk/inc/main.h"
@@ -27,6 +29,14 @@ void vhLog(const char* fmt, ...) {
     va_end(a);
 }
 void pluginFaultLater(HMODULE) {}
+const std::wstring& vhDir() {
+    static std::wstring d = [] {
+        wchar_t t[MAX_PATH];
+        GetTempPathW(MAX_PATH, t);
+        return std::wstring(t) + L"vh-presenttest";
+    }();
+    return d;
+}
 
 namespace {
 int g_failed;
@@ -52,6 +62,29 @@ UINT64 g_fenceValue;
 void finish() {
     g_queue->Signal(g_fence, ++g_fenceValue);
     while (g_fence->GetCompletedValue() < g_fenceValue) Sleep(1);
+}
+
+// ViceFrame.png's pixels (BGRA as uint32) once it is written, within 3 s; empty if it never is
+std::vector<uint32_t> readFrameShot(UINT* w, UINT* h) {
+    const std::wstring path = vhDir() + L"\\ViceFrame.png";
+    std::vector<uint32_t> px;
+    IWICImagingFactory* wic = nullptr;
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic));
+    for (int i = 0; i < 60 && px.empty(); i++, Sleep(50)) {
+        IWICBitmapDecoder* dec = nullptr;
+        IWICBitmapFrameDecode* fr = nullptr;
+        if (SUCCEEDED(wic->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+            SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(w, h))) {
+            px.resize(static_cast<size_t>(*w) * *h);
+            if (FAILED(fr->CopyPixels(nullptr, *w * 4, static_cast<UINT>(px.size() * 4), reinterpret_cast<BYTE*>(px.data()))))
+                px.clear();
+        }
+        if (fr) fr->Release();
+        if (dec) dec->Release();
+    }
+    wic->Release();
+    return px;
 }
 
 // The pixels of back buffer I (BGRA as uint32), W x H
@@ -146,12 +179,23 @@ int main() {
            "the overlay's picture is drawn over it where it belongs (green at 16,16, red outside)");
     expect(presentSeen() && frameInFrameNow(), "presentSeen, and the overlay goes in the frame (its window hidden)");
 
+    CreateDirectoryW(vhDir().c_str(), nullptr);
+    DeleteFileW((vhDir() + L"\\ViceFrame.png").c_str());
+    const bool asked = frameShot();
+    sc->Present(0, 0);
+    finish();
+    UINT fw = 0, fh = 0;
+    const auto shotPx = readFrameShot(&fw, &fh);
+    expect(asked && fw == 64 && fh == 64 && shotPx.size() == 64 * 64 && shotPx[16 * 64 + 16] == 0xFF00FF00 &&
+               shotPx[2 * 64 + 2] == 0xFFFF0000,
+           "frameshot: ViceFrame.png is the frame as presented, the overlay in it");
+
     i = sc->GetCurrentBackBufferIndex();
     DXGI_PRESENT_PARAMETERS pp{};
     sc1->Present1(0, 0, &pp);
     finish();
     px = readBack(sc, i, 64, 64);
-    expect(g_calls == 2 && px[16 * 64 + 16] == 0xFF00FF00, "Present1 is drawn on too, once");
+    expect(g_calls == 3 && px[16 * 64 + 16] == 0xFF00FF00, "Present1 is drawn on too, once");
 
     expect(SUCCEEDED(sc->ResizeBuffers(0, 32, 32, DXGI_FORMAT_UNKNOWN, 0)),
            "ResizeBuffers works: ViceHook lets go of the back buffers first");
@@ -172,11 +216,11 @@ int main() {
     const int bad = presentRegister(faults, nullptr);
     sc->Present(0, 0);
     finish();
-    expect(bad > 0 && !presentUnregister(bad) && g_calls == 5, "a callback that faults is removed, the others still run");
+    expect(bad > 0 && !presentUnregister(bad) && g_calls == 6, "a callback that faults is removed, the others still run");
     expect(presentUnregister(id), "presentUnregister");
     sc->Present(0, 0);
     finish();
-    expect(g_calls == 5, "an unregistered callback isn't called");
+    expect(g_calls == 6, "an unregistered callback isn't called");
 
     sc->Release(), sc1->Release(), g_fence->Release(), g_queue->Release(), g_dev->Release(), warp->Release(), f->Release();
     DestroyWindow(w);

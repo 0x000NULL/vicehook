@@ -33,6 +33,7 @@ Other commands:
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
+- `frameshot` saves the next frame the game presents as `ViceFrame.png` next to `ViceHook.dll`. With `[overlay] in_frame=1` the overlay is in it. It works where the game's frames go through `dxgi.dll`'s swap chain.
   Since 0.6.0 it also works while the game isn't in front. It's there because a capture of the game window doesn't
   show the overlay.
 - `pad A [ms]` holds pad buttons down for a moment (150 ms unless given) on pad slot 0, a pad plugged in or not:

@@ -580,6 +580,7 @@ void help() {
              "trace find V1 V2 ...  log every game call that passes or gets back one of these u32 values",
              reload.c_str(),
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
+             "frameshot             save the next frame the game presents (the overlay in it with in_frame) as ViceFrame.png",
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
              "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
@@ -700,6 +701,9 @@ void run(const std::string& line) {
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "FRAMESHOT")
+        return frameShot() ? print("the next frame the game presents goes to ViceFrame.png", kOk)
+                           : print("the swap chain's Present can't be hooked here", kErr);
     if (cmd == "PAD" || cmd == "KEY") {
         bool ok = false;
         const std::string r = pressCommand(t, &ok);

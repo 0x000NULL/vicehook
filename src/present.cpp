@@ -12,10 +12,13 @@
 #include <d3d11on12.h>
 #include <d3d12.h>
 #include <dxgi1_4.h>
+#include <wincodec.h>
 
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <string>
+#include <thread>
 #include <vector>
 
 #include "../sdk/inc/main.h"
@@ -84,6 +87,9 @@ struct Chain {
     int picW = 0, picH = 0;
     uint64_t picSerial = 0;
     bool overlayBroken = false;
+    // frameshot
+    ID3D12CommandAllocator* shotAlloc = nullptr;
+    ID3D12GraphicsCommandList* shotList = nullptr;
 };
 std::mutex g_chainLock;
 Chain g_chain;
@@ -118,6 +124,8 @@ void dropChain(Chain& c) {
     drop(c.c11);
     drop(c.d11);
     drop(c.list);
+    drop(c.shotList);
+    drop(c.shotAlloc);
     for (auto*& a : c.alloc) drop(a);
     drop(c.rtvHeap);
     drop(c.fence);
@@ -327,6 +335,97 @@ void drawOverlay(Chain& c) {
     c.c11->Flush();
 }
 
+// ---- frameshot (the console and the control pipe): the frame as it goes out, the overlay in it, as ViceFrame.png
+std::atomic<bool> g_shotAsked{false};
+
+void writePng(std::vector<uint32_t> px, UINT w, UINT h) {  // on a thread of its own: COM, and the present goes on
+    const std::wstring path = vhDir() + L"\\ViceFrame.png";
+    const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* wic = nullptr;
+    IWICBitmap* bmp = nullptr;
+    IWICStream* st = nullptr;
+    IWICBitmapEncoder* enc = nullptr;
+    IWICBitmapFrameEncode* fr = nullptr;
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat32bppBGRA;
+    const bool ok =
+        SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic))) &&
+        SUCCEEDED(wic->CreateBitmapFromMemory(w, h, GUID_WICPixelFormat32bppBGRA, w * 4, w * h * 4,
+                                              reinterpret_cast<BYTE*>(px.data()), &bmp)) &&
+        SUCCEEDED(wic->CreateStream(&st)) && SUCCEEDED(st->InitializeFromFilename(path.c_str(), GENERIC_WRITE)) &&
+        SUCCEEDED(wic->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc)) &&
+        SUCCEEDED(enc->Initialize(st, WICBitmapEncoderNoCache)) && SUCCEEDED(enc->CreateNewFrame(&fr, nullptr)) &&
+        SUCCEEDED(fr->Initialize(nullptr)) && SUCCEEDED(fr->SetSize(w, h)) && SUCCEEDED(fr->SetPixelFormat(&fmt)) &&
+        SUCCEEDED(fr->WriteSource(bmp, nullptr)) && SUCCEEDED(fr->Commit()) && SUCCEEDED(enc->Commit());
+    drop(fr), drop(enc), drop(st), drop(bmp), drop(wic);
+    if (SUCCEEDED(co)) CoUninitialize();
+    vhLog(ok ? "frame: saved ViceFrame.png, %ux%u" : "frame: ViceFrame.png not saved (%ux%u)", w, h);
+}
+
+// Copies back buffer I as it is now (the overlay drawn) and writes it, opaque, 8 bits a channel
+void saveFrame(Chain& c, UINT i) {
+    const DXGI_FORMAT f = c.format;
+    const bool bgra = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    const bool rgba = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    const bool ten = f == DXGI_FORMAT_R10G10B10A2_UNORM;
+    if (!bgra && !rgba && !ten) return vhLog("frame: ViceFrame.png not saved: back buffer format %d", static_cast<int>(f));
+    if (!c.shotList &&
+        (FAILED(c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.shotAlloc))) ||
+         FAILED(c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.shotAlloc, nullptr, IID_PPV_ARGS(&c.shotList))) ||
+         FAILED(c.shotList->Close()))) {
+        drop(c.shotList);
+        return vhLog("frame: ViceFrame.png not saved: no command list");
+    }
+    ID3D12Resource* bb = nullptr;
+    if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
+    const D3D12_RESOURCE_DESC d = bb->GetDesc();
+    D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
+    UINT64 total = 0;
+    c.dev->GetCopyableFootprints(&d, 0, 1, 0, &fp, nullptr, nullptr, &total);
+    const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_READBACK};
+    const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0},
+                                 D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+    ID3D12Resource* rb = nullptr;
+    if (FAILED(c.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
+                                              IID_PPV_ARGS(&rb))))
+        return drop(bb);
+    waitIdle(c);  // the allocator's last list is done
+    c.shotAlloc->Reset();
+    c.shotList->Reset(c.shotAlloc, nullptr);
+    D3D12_RESOURCE_BARRIER b{};
+    b.Transition = {bb, 0, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE};
+    c.shotList->ResourceBarrier(1, &b);
+    D3D12_TEXTURE_COPY_LOCATION dst{rb, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
+    dst.PlacedFootprint = fp;
+    D3D12_TEXTURE_COPY_LOCATION src{bb, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX};
+    src.SubresourceIndex = 0;
+    c.shotList->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+    c.shotList->ResourceBarrier(1, &b);
+    c.shotList->Close();
+    ID3D12CommandList* l = c.shotList;
+    c.queue->ExecuteCommandLists(1, &l);
+    waitIdle(c);
+    const UINT w = static_cast<UINT>(d.Width), h = d.Height;
+    std::vector<uint32_t> px(static_cast<size_t>(w) * h);
+    uint8_t* m = nullptr;
+    if (SUCCEEDED(rb->Map(0, nullptr, reinterpret_cast<void**>(&m)))) {
+        for (UINT y = 0; y < h; y++) {
+            const auto* row = reinterpret_cast<const uint32_t*>(m + fp.Offset + static_cast<size_t>(y) * fp.Footprint.RowPitch);
+            for (UINT x = 0; x < w; x++) {
+                const uint32_t v = row[x];
+                uint32_t o = v;
+                if (rgba) o = (v & 0xFF00FF00) | ((v >> 16) & 0xFF) | ((v & 0xFF) << 16);
+                if (ten) o = (((v >> 2) & 0xFF) << 16) | (((v >> 12) & 0xFF) << 8) | ((v >> 22) & 0xFF);
+                px[static_cast<size_t>(y) * w + x] = o | 0xFF000000;
+            }
+        }
+        rb->Unmap(0, nullptr);
+        std::thread(writePng, std::move(px), w, h).detach();
+    }
+    drop(rb);
+    drop(bb);
+}
+
 // ---- the hooks
 typedef HRESULT(STDMETHODCALLTYPE* PresentFn)(IDXGISwapChain*, UINT, UINT);
 typedef HRESULT(STDMETHODCALLTYPE* Present1Fn)(IDXGISwapChain1*, UINT, UINT, const DXGI_PRESENT_PARAMETERS*);
@@ -349,8 +448,10 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
     {
         std::lock_guard<std::mutex> lock(g_chainLock);
         if (attach(g_chain, sc3)) {
+            const UINT i = sc3->GetCurrentBackBufferIndex();
             runCallbacks(g_chain);
             if (g_inFrame) drawOverlay(g_chain);
+            if (g_shotAsked.exchange(false)) saveFrame(g_chain, i);
         }
     }
     sc3->Release();
@@ -472,6 +573,11 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch) 
         g_picBox = box, g_picCW = cw, g_picCH = ch;
     }
     g_picSerial++;
+}
+bool frameShot() {
+    std::call_once(g_hookOnce, installHooks);
+    if (g_hooked) g_shotAsked = true;
+    return g_hooked;
 }
 void frameDrop(HMODULE module) {
     std::lock_guard<std::recursive_mutex> lock(g_cbLock);

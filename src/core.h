@@ -60,6 +60,7 @@ void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloa
 void frameInFrameSetting(bool on);
 bool frameInFrameNow();
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
+bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded

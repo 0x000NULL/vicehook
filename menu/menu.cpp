@@ -2759,7 +2759,8 @@ void checkAccepted(const char* what, bool ok, const char* detail, const char* wh
 void check(const char* what, bool ok, const char* detail) { checkAccepted(what, ok, detail, nullptr); }
 
 // T1: asks the run script for a picture of the step on screen, "selftest: picture NAME KIND" (KIND overlay: ViceHook's
-// overlay through overlayshot; window: the game's own frame by PrintWindow), and waits for shots\NAME.done beside
+// overlay through overlayshot; window: the game's own frame by PrintWindow; frame: the frame as presented, through
+// frameshot), and waits for shots\NAME.done beside
 // ViceMenu.asi, which the script writes once the PNG is saved (tools/shotcheck.py compares it). Without the script
 // (no shots\.on) it only logs the line. False when no picture came within 15 s. FRAME, when given, runs each frame
 // meanwhile (it draws what the picture is of, and waits a frame), else the self-test just waits.
@@ -5305,8 +5306,9 @@ void selftestHelpers() {
 }
 
 // ---- part "frame": B10, drawing in the game's own frame. The run sets ViceHook.ini [overlay] in_frame. On: a present
-// callback clears the top-left corner cyan and the overlay draws a magenta box, and a picture of the game window
-// (PrintWindow, which never holds the overlay's own window) must show both. Off: the swap chain isn't hooked.
+// callback clears the top-left corner cyan and the overlay draws a magenta box, and the frame as presented (frameshot
+// through the control pipe: PrintWindow pictures of larp's window come back black) must show both. Off: the swap
+// chain isn't hooked, and the frame has no magenta box (the overlay is in its own window).
 int g_frameCalls;
 void frameCyan(const VhPresent* p, void*) {
     g_frameCalls++;
@@ -5325,7 +5327,7 @@ void selftestFrame() {
     if (!on) {
         for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
         check("with in_frame off nothing changes: the swap chain isn't hooked", !presentSeen(), "presentSeen FALSE");
-        shot("frame-off", "window", magenta);  // the box is in the overlay's window, not in the game's frame
+        shot("frame-off", "frame", magenta);  // frameshot hooks Present now: the box is in the overlay's window, not in the frame
         return;
     }
     for (ULONGLONG end = GetTickCount64() + 2500; GetTickCount64() < end;) magenta();
@@ -5336,7 +5338,7 @@ void selftestFrame() {
     char b[160];
     snprintf(b, sizeof(b), "id %d, %d calls in 1 s", id, g_frameCalls);
     check("presentRegister: its callback runs each frame", id > 0 && g_frameCalls >= 10, b);
-    shot("frame-in", "window", magenta);
+    shot("frame-in", "frame", magenta);
     const bool gone = presentUnregister(id) != FALSE;
     WAIT(200);
     const int after = g_frameCalls;
@@ -5345,11 +5347,11 @@ void selftestFrame() {
     check("presentUnregister: the callback stops", gone && g_frameCalls == after, b);
     const bool wasOpen = g_open;
     const std::vector<int> stack = g_stack;
-    shot("frame-closed", "window");
+    shot("frame-closed", "frame");
     g_open = true;
     g_stack = {0};
     for (ULONGLONG end = GetTickCount64() + 600; GetTickCount64() < end; WAIT(0)) menuFrame(false);
-    shot("frame-menu", "window", [] {
+    shot("frame-menu", "frame", [] {
         menuFrame(false);
         WAIT(0);
     });
