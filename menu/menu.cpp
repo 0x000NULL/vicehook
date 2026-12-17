@@ -627,7 +627,13 @@ bool changeModel(const SpawnModel& m) {
     return true;
 }
 
+uint64_t g_modelAgain;                 // #72: the model a save took the player out of (modelAfterSave)
+Ped g_againOwn;                        // the own ped that Back gave: another one (a load, a mission) cancels it
+ULONGLONG g_againSince, g_quietSince;  // when no save was held any more; when the game last stopped saving
+bool g_againSaw;                       // a save was seen running since none was held
+
 bool backToOwn() {
+    g_modelAgain = 0;  // Back by hand: they stay themselves (guardSaves sets it again after its own Back)
     if (!g_ownPed.valid() || forgetIfReplaced()) return notify("You are already your own character"), false;
     Ped own = g_ownPed, cur = me();
     if (!ENTITY::DOES_ENTITY_EXIST(own)) {
@@ -671,8 +677,48 @@ uint32_t guardSaves() {
     if (!changed || !waiting || waiting == 0xFFFFFFFFu || myVehicle().valid()) return waiting;
     if (gameSaving()) return waiting;  // not while a save is being written, as the game's own lead switch checks
     logLine("ViceMenu: the game asked to save while the player is another model: back to the own character first");
-    if (backToOwn()) notify("The game is saving: you are your own character again");
+    uint64_t key = modelKey(g_modelPed);
+    if (backToOwn()) {
+        notify("The game is saving: you are your own character until it's done");
+        g_modelAgain = key;
+        g_againOwn = me();
+        g_againSince = g_quietSince = 0;
+        g_againSaw = false;
+    }
     return waiting;
+}
+
+// #72: once the save guardSaves went Back for is written, the same model again. Waits until no save is held, then for
+// one seen running to end (2 s quiet), or 15 s with none seen (the game refused it, and ViceHook dropped it).
+// shortcut: forgotten on a plugin reload (Insert) in between; keep it in VICEMENU_CHANGED_MODEL if that matters.
+void modelAfterSave() {
+    if (!g_modelAgain) return;
+    if (g_ownPed.valid() || !sameEntity(me(), g_againOwn)) {  // a model chosen by hand, or the game gave another ped
+        g_modelAgain = 0;
+        return;
+    }
+    // Still ViceMenu's hold (Change model is in use until this ends), so releasing it here takes no plugin's hold.
+    uint32_t held = holdGameSaves(0);
+    ULONGLONG now = GetTickCount64();
+    if (held && held != 0xFFFFFFFFu) {
+        g_againSince = g_quietSince = 0;
+        g_againSaw = false;
+        return;
+    }
+    if (!g_againSince) g_againSince = now;
+    if (gameSaving()) {
+        g_againSaw = true;
+        g_quietSince = 0;
+        return;
+    }
+    if (!g_quietSince) g_quietSince = now;
+    if (!(g_againSaw ? now - g_quietSince >= 2000 : now - g_againSince >= 15000)) return;
+    if (myVehicle().valid() || PED::IS_PED_DEAD_OR_DYING(me(), TRUE)) return;  // Change model wants them on foot
+    int kind = -1;
+    const SpawnModel* m = findByKey(g_modelAgain, &kind);
+    g_modelAgain = 0;
+    logLine("ViceMenu: the save is done: the model again");
+    if (m && kind == SPAWN_PED) changeModel(*m);
 }
 
 void saveVehicle() {
@@ -3469,6 +3515,13 @@ void selftestGuard() {
     check("guard: the game's autosave waited for Back to my own character, then went through",
           (seen & 4) && backAt && sameEntity(me(), own) && character != 0 && left == 0, d);
     logLine("selftest: picture guard-back");
+    ULONGLONG t = GetTickCount64();
+    for (; GetTickCount64() < t + 60000 && !g_ownPed.valid(); WAIT(100)) guardSaves(), modelAfterSave();
+    snprintf(d, sizeof(d), "after %llu s: model %016llx (want %016llx), own parked %d, autosave %d", (GetTickCount64() - t) / 1000,
+             (unsigned long long)modelKey(me()), (unsigned long long)pm->key, sameEntity(g_ownPed, own), autosaveRunning());
+    check("guard: the model again once the save is written (#72)", g_ownPed.valid() && modelKey(me()) == pm->key &&
+              sameEntity(g_ownPed, own), d);
+    backToOwn();
 }
 
 std::atomic<int> g_timerWatched;
@@ -4239,6 +4292,7 @@ void scriptMain() {
         saveSettings(false);
         if (restored) watchSettings();
         guardSaves();
+        modelAfterSave();
         tickMenuEvents();
         WAIT(0);
     }

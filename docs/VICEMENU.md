@@ -163,7 +163,8 @@ out of the model like it normally would.
 
 A save made as a model might load as the other lead. So since 0.9.1 the game's autosave waits while you're a model.
 ViceMenu takes you back to your own character first, and then the game saves. If you're in a vehicle, that happens
-once you get out. A save from the pause menu isn't held. So go back before you save there.
+once you get out. Then you're the model again a couple of seconds after the save is written (#72). A save from
+the pause menu isn't held. So go back before you save there.
 
 ### Weapons
 

@@ -33,6 +33,9 @@ changes** is where an existing export now does something different.
 
 ### Other
 
+- **Change model after an autosave (#72):** the game's autosave still takes you back to your own character first, so
+  the save loads as the right lead. Now ViceMenu puts you back in the model once the save is written. Choosing Back to
+  my own character before then keeps you as yourself.
 - The event bus: a poll that can't read the autosave's state no longer makes ViceHook miss the `save_done` after it,
   and Lua mods get the bus's events from the start, also during ViceMenu's self-test.
 - **Lua: a cookbook.** [docs/cookbook.md](docs/cookbook.md) has 61 short mods, one job each, and 15 new example mods
