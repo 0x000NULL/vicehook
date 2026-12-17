@@ -22,6 +22,11 @@ jobs:
       # The tests that need no game: console parser, tracer and fault cutoff; hot reload; the overlay's drawing.
       - name: selftest
         run: build\Release\selftest.exe
+      # The new-build report on an exe that isn't the game: it says so and exits 0.
+      - name: build report
+        run: |
+          $r = build\Release\selftest.exe --report C:\Windows\System32\notepad.exe data\natives-1794606036.json
+          if ($LASTEXITCODE -ne 0 -or -not ($r -match 'not a build ViceHook knows') -or -not ($r -match 'not found: 6829')) { $r; exit 1 }
       - name: reloadtest
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
       - name: overlaytest
