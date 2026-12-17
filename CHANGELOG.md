@@ -5,6 +5,9 @@
 - **VISE plugins:** an `.asi` that exports `vise_plugin_init` now loads with a VISE host table (ABI 1.8): ticks, HUD
   drawing, natives, events, scripts, keys, hooks and the log. ViceHook's own pages and pause menu rows for them are not
   there yet. [docs/PLUGINS.md](docs/PLUGINS.md) says what each function does here.
+- **ScriptHook VI plugins:** an `.asi` that exports `shvi_plugin_load` now loads with a table at ABI 1.14: scripts,
+  ticks, keys, natives by id or name, notifications, pictures, input blocks, spawning a ped, and finding, calling and
+  hooking game functions. The functions ViceHook has no part for yet say so.
 - **New game builds:** `selftest.exe --report <exe>` and `tools/newbuild.ps1` say what a new build changed.
   Spawning, giving a weapon and phone tiles stay off on a build ViceHook doesn't know.
 

@@ -145,6 +145,26 @@ Not here yet, and their capability is 0: `register_ui` (VISE's own ImGui tabs) a
 `VISE_ERR_NOT_SUPPORTED`. So does `invoke_interface`, which takes VISE's own type ids. A fault in a tick, a HUD, a key
 handler or an event handler drops that callback and counts against the plugin, as for any plugin.
 
+## ScriptHook VI plugins
+
+Since the next release, ViceHook also runs ScriptHook VI plugins: an `.asi` that exports `shvi_plugin_load`. It gets
+a `shvi_api` table at ABI 1.14, from the MIT header VISE wrote for that interface (`sdk/compat/shvi/shvi.h`, with its
+licence beside it).
+
+- Scripts, ticks and keys run as ViceHook's scripts and keyboard handlers. Each module's ticks run in a script of its
+  own, every frame.
+- Natives go by id, or by name as these plugins write them (`0x5649 << 48 | joaat` of the lowercase name), through
+  the names in ViceHook's table.
+- `input_block`, `notify`, `texture_load` and `draw_image` use ViceHook's input block, notifications and overlay.
+  `draw_image` takes the colour's alpha as the opacity.
+- `ped_create` is `spawnPed`. `game_image`, `game_find`, `game_hook` and `game_unhook` are `getGameImage`,
+  `patternFind`, `hookInstall` and `hookRemove`. `game_call` calls a function with up to 12 arguments.
+- `is_blocked` is 1 once an anti-cheat module was seen.
+
+Not here yet: `global_ptr`, `world_get_all`, `entity_ptr`, `static_ptr`, the present callbacks, calls into the game's
+own scripts and their objects, contexts and tasks, and the subtitle and help box. They answer `SHVI_E_UNSUPPORTED`,
+or null for a pointer. So does `game_call` with `SHVI_CALL_SCRIPT_HEAP`.
+
 ## The interface list and the conformance plugin
 
 [sdk/abi/exports.txt](../sdk/abi/exports.txt) lists every export, one per line: its name, the first release that had

@@ -15,6 +15,9 @@ uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>
 bool viseLoad(HMODULE module, const char* name);
 void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
 const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
+// shvihost.cpp: ScriptHook VI plugins (an .asi exporting shvi_plugin_load). shviLoad is false for any other module.
+bool shviLoad(HMODULE module, const char* name);
+void shviUnload(HMODULE module);    // before the module goes: its shvi_plugin_unload, then its callbacks
 bool scriptKill(void (*main)());    // the script running MAIN ends at its next wait
 bool eventEmitFrom(const char* name, const char* json, HMODULE skip);  // eventEmit, not delivered to SKIP's subscriptions
 bool inputBlocked(uint32_t what);   // a VH_BLOCK_* is held now (ViceMenu open holds the keyboard)

@@ -1010,6 +1010,7 @@ size_t loadPlugins() {
         DWORD fault = onLoad ? callOnLoad(onLoad) : 0;
         if (fault) vhLog("plugin %s: its ViceHookOnLoad faulted (0x%08lX)", name, fault);
         viseLoad(m, name);  // a VISE plugin: its vise_plugin_init, with ViceHook's VISE host table
+        shviLoad(m, name);  // a ScriptHook VI plugin: its shvi_plugin_load, with ViceHook's table for it
     } while (FindNextFileW(h, &fd));
     FindClose(h);
     return g_plugins.size();
@@ -1078,7 +1079,7 @@ void runUnloadHandlers(HMODULE module) {
 void reloadPlugins() {
     size_t before = g_plugins.size();
     for (auto& p : g_plugins) runUnloadHandlers(p.module);
-    for (auto& p : g_plugins) viseUnload(p.module);
+    for (auto& p : g_plugins) viseUnload(p.module), shviUnload(p.module);
     for (auto& p : g_plugins) {
         {
             std::lock_guard<std::mutex> lock(g_scriptsLock);
