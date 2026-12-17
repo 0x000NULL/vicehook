@@ -1319,11 +1319,22 @@ void warnOnce(uint64_t id, const char* what) {
     vhLog("native 0x%016llX: %s", static_cast<unsigned long long>(id), what);
 }
 
+// Where the last handler fault was: the instruction, and for an access violation the address read (0) or written (1)
+uintptr_t g_faultAt, g_faultData;
+int g_faultWrite = -1;
+int faultFilter(EXCEPTION_POINTERS* e) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    g_faultAt = reinterpret_cast<uintptr_t>(r->ExceptionAddress);
+    const bool av = r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2;
+    g_faultWrite = av ? static_cast<int>(r->ExceptionInformation[0]) : -1;
+    g_faultData = av ? static_cast<uintptr_t>(r->ExceptionInformation[1]) : 0;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
 int callHandler(void* handler, NativeContext* ctx) {
     __try {
         reinterpret_cast<Handler>(handler)(ctx);
         return 0;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    } __except (faultFilter(GetExceptionInformation())) {
         return static_cast<int>(GetExceptionCode());
     }
 }
@@ -1373,8 +1384,16 @@ uint64_t* callNative(bool counted) {
         // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
         if (const int n = nativeLockReleaseTo(held))
             vhLog("native 0x%016llX: faulted holding the natives' lock: given back (%d)", static_cast<unsigned long long>(g_id), n);
-        char msg[64];
-        snprintf(msg, sizeof(msg), "faulted (0x%08X)", static_cast<unsigned>(code));
+        char msg[200], at[64];
+        const uintptr_t base = reinterpret_cast<uintptr_t>(g_base);
+        if (base && g_faultAt >= base && g_faultAt - base < 0x10000000) snprintf(at, sizeof(at), "game+0x%llX", static_cast<unsigned long long>(g_faultAt - base));
+        else snprintf(at, sizeof(at), "%p", reinterpret_cast<void*>(g_faultAt));
+        // shortcut: an address 0x10000000 or more past the image's start is shown as it is, not as game+
+        char data[48] = "";
+        if (g_faultWrite >= 0)
+            snprintf(data, sizeof(data), ", %s 0x%llX", g_faultWrite == 1 ? "writing" : g_faultWrite == 8 ? "running" : "reading",
+                     static_cast<unsigned long long>(g_faultData));
+        snprintf(msg, sizeof(msg), "faulted (0x%08X) at %s%s", static_cast<unsigned>(code), at, data);
         warnOnce(g_id, msg);
         memset(g_ret, 0, sizeof(g_ret));
         g_lastFault = code;

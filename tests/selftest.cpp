@@ -343,6 +343,14 @@ void cutoffTests() {
     g_faultNow = true;
     call(true), call(true);
     expect(nativeLastFault() == static_cast<int>(EXCEPTION_ACCESS_VIOLATION), "a fault is caught and reported");
+    {
+        std::vector<std::pair<uint64_t, std::string>> said;
+        logHistory(0, &said);
+        bool where = false;
+        for (auto& l : said) where |= l.second.find("native 0x0000000000002222: faulted (0xC0000005) at ") != std::string::npos &&
+                                      l.second.find(", writing 0x0") != std::string::npos;
+        expect(where, "a fault's log line says where it was and the address written");
+    }
     g_faultNow = false;
     expect(call(true) == 7, "a success after two faults: still called");
     g_faultNow = true;
