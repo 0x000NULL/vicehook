@@ -24971,6 +24971,810 @@ inline const SpawnModel kM273[] = {
 };
 inline const SpawnGroup kG274[] = {{"Corn", kM270, 9}, {"Generic crops", kM271, 58}, {"Old crops", kM272, 1}, {"Sugar", kM273, 4}};
 inline const SpawnModel kM275[] = {
+    {"veg_bush_agave_lrg_01_fm_imposter", 0x6053AF52FA94C3E1ull},
+    {"veg_bush_agave_lrg_01_imposter", 0x954A8E2746C807DDull},
+    {"veg_bush_agave_med_01_imposter", 0x268B75ECCAC21555ull},
+    {"veg_bush_aloe_med_01_imposter", 0x7C8C4908A0C6DBF4ull},
+    {"veg_bush_birdofparadise_med_01_imposter", 0x814AA57CE59E286Aull},
+    {"veg_bush_bougainvillea_ceiling_01_imposter", 0xBD3F6BA612E4D0BBull},
+    {"veg_bush_bougainvillea_lrg_01_imposter", 0xEB854D4164A84143ull},
+    {"veg_bush_bougainvillea_lrg_02_imposter", 0x05CDC87E4D0C3D9Full},
+    {"veg_bush_bougainvillea_lrg_03_imposter", 0xECF40DCABD68C64Dull},
+    {"veg_bush_bougainvillea_lrg_04_imposter", 0x9405E392D9594C5Eull},
+    {"veg_bush_bougainvillea_med_01_imposter", 0x3A002049C523FEC5ull},
+    {"veg_bush_bougainvillea_med_02_imposter", 0x2C1A6FDD6FFEB753ull},
+    {"veg_bush_bram_dead_med_01_imposter", 0x9095BD0748B351B1ull},
+    {"veg_bush_bram_dead_med_02_imposter", 0x782AD99D3C97AB21ull},
+    {"veg_bush_bram_dead_plastic_med_01_imposter", 0x876BDA31486E18ACull},
+    {"veg_bush_bram_med_01_imposter", 0x37CE221252B52339ull},
+    {"veg_bush_broad_01_grp_imposter", 0xFBA2F6F295204FC6ull},
+    {"veg_bush_broad_01_imposter", 0x47A69EB652506704ull},
+    {"veg_bush_broad_01_wall_imposter", 0xFF27972304D14C9Full},
+    {"veg_bush_broad_02_imposter", 0xE0493CA4739F9CBCull},
+    {"veg_bush_broad_02_wall_imposter", 0x9B8F8F575F665502ull},
+    {"veg_bush_brush_dead_med_01_imposter", 0xE51624D8EB7D3F34ull},
+    {"veg_bush_brush_green_med_01_imposter", 0x5AEFDBDA2B466259ull},
+    {"veg_bush_buddleia_sml_01_imposter", 0x3C1C1DB6D5CA4E5Eull},
+    {"veg_bush_cactus_cereus_med_01_imposter", 0x5E65EA4F9D1F6233ull},
+    {"veg_bush_cactus_cereus_med_02_imposter", 0x230471B813E478ECull},
+    {"veg_bush_caladium_med_01_imposter", 0x55C144EEA365D24Cull},
+    {"veg_bush_caladium_med_02_imposter", 0x7763B1B2B2F31B70ull},
+    {"veg_bush_cat_tail_med_01_imposter", 0xC95239F61100C712ull},
+    {"veg_bush_cat_tail_sml_01_imposter", 0x9C5F7C7EA4420600ull},
+    {"veg_bush_copperleaf_lrg_01_imposter", 0xAAA224078A3FE03Eull},
+    {"veg_bush_copperleaf_med_01_imposter", 0x1266E602CB0FFA0Eull},
+    {"veg_bush_copperleaf_med_02_imposter", 0x139902C501C8F14Aull},
+    {"veg_bush_cordyline_green_01_imposter", 0x441D3785F04E5E99ull},
+    {"veg_bush_cordyline_green_02_imposter", 0x8239413A1D3525E7ull},
+    {"veg_bush_cordyline_pink_01_imposter", 0x425DFE6DBC684293ull},
+    {"veg_bush_cordyline_red_01_imposter", 0xBD74BB17B54BDAF5ull},
+    {"veg_bush_cordyline_red_02_imposter", 0x520C3AF0C720A2CCull},
+    {"veg_bush_cordyline_red_03_imposter", 0x87AC9AB35658BFADull},
+    {"veg_bush_crepemyrtle_lrg_01_imposter", 0x057E2E7503337EC4ull},
+    {"veg_bush_crepemyrtle_med_01_imposter", 0x9124AB07FBF5743Bull},
+    {"veg_bush_croton_sml_02_grp_imposter", 0x82AC0E92685165DAull},
+    {"veg_bush_cypress_lrg_01_imposter", 0xD810FA5BF74AC9CBull},
+    {"veg_bush_dry_thin_01_imposter", 0x2B34892CEC512698ull},
+    {"veg_bush_ear_med_01_imposter", 0x4EB6092A02DBF1D2ull},
+    {"veg_bush_elephant_grass_lrg_01_imposter", 0x92B4B50EB481C361ull},
+    {"veg_bush_elephant_grass_med_01_imposter", 0xDF41E6917B600D3Bull},
+    {"veg_bush_fern_med_01_imposter", 0xE35E6CE0A13A704Eull},
+    {"veg_bush_fern_med_02_imposter", 0x34A8836E7B23E6CEull},
+    {"veg_bush_fern_med_03_imposter", 0xBE2229C2297FD6F8ull},
+    {"veg_bush_fern_med_04_imposter", 0xF6082DC990C07568ull},
+    {"veg_bush_fern_nest_lrg_01_grp_imposter", 0xB757932A58501F32ull},
+    {"veg_bush_fern_nest_lrg_01_imposter", 0x583972421DEB2F1Dull},
+    {"veg_bush_fern_nest_lrg_02_imposter", 0xD825DAA546D97597ull},
+    {"veg_bush_fern_sml_01_imposter", 0xA565F9DA4EE34DA6ull},
+    {"veg_bush_fern_sml_02_imposter", 0x643454367A930366ull},
+    {"veg_bush_fern_wall_01_imposter", 0xFC0E4E2E5F6189F3ull},
+    {"veg_bush_fern_wall_02_imposter", 0x0247C6D24509BA88ull},
+    {"veg_bush_fern_wall_03_imposter", 0x13F7B4FA707C2763ull},
+    {"veg_bush_flax_orange_lrg_01_imposter", 0x7FA8335DE5C99208ull},
+    {"veg_bush_flax_orange_med_01_cut_imposter", 0xBBB8B7DA85970DDEull},
+    {"veg_bush_flax_orange_med_01_imposter", 0x44C7C89FE01360EDull},
+    {"veg_bush_flax_red_lrg_01_imposter", 0x8F701E25BD19AD23ull},
+    {"veg_bush_flax_red_med_01_imposter", 0x25A6A3E0AD8BA710ull},
+    {"veg_bush_flax_yellow_lrg_01_imposter", 0x77D2A1703A888AF8ull},
+    {"veg_bush_flax_yellow_med_01_imposter", 0xFC78B2A45ED48AE4ull},
+    {"veg_bush_gallberry_med_01_imposter", 0xFAB170D93788D413ull},
+    {"veg_bush_hydrangea_med_01_imposter", 0x865D221AC5C4B5B4ull},
+    {"veg_bush_juniper_sml_01_imposter", 0x34EADB0CAA038D50ull},
+    {"veg_bush_juniper_sml_02_imposter", 0x67527D79D4532F2Full},
+    {"veg_bush_kudzu_mound_lrg_01_imposter", 0x021940C157B71780ull},
+    {"veg_bush_kudzu_mound_lrg_02_imposter", 0xB6A7006B03837D3Dull},
+    {"veg_bush_kudzu_mound_lrg_03_imposter", 0xA1476E37AFE9C7D7ull},
+    {"veg_bush_kudzu_mound_lrg_04_imposter", 0xA69134BE8D4955B8ull},
+    {"veg_bush_kudzu_mound_lrg_05_imposter", 0x8D6EED431F21A170ull},
+    {"veg_bush_kudzu_mound_med_01_imposter", 0xF657CF70425AB238ull},
+    {"veg_bush_kudzu_mound_med_02_imposter", 0xE19C837DC681B072ull},
+    {"veg_bush_kudzu_mound_med_03_imposter", 0xA5B9E07B4FB93037ull},
+    {"veg_bush_kudzu_mound_sml_01_imposter", 0x0F49DE9891A64A8Dull},
+    {"veg_bush_kudzu_mound_sml_02_imposter", 0x21C8C7C256D36098ull},
+    {"veg_bush_leafy_lrg_01_imposter", 0x909A0CCC09B08BB5ull},
+    {"veg_bush_lrg_01_imposter", 0x00B74DFD144DD135ull},
+    {"veg_bush_mangrove_lrg_01_imposter", 0x48CE801FF5D7D3CDull},
+    {"veg_bush_mangrove_lrg_02_imposter", 0x33017C737FAD574Bull},
+    {"veg_bush_mangrove_med_01_imposter", 0x08A44D56586A7F9Bull},
+    {"veg_bush_mangrove_med_dead_01_imposter", 0xF242C39A29CAC38Full},
+    {"veg_bush_mangrove_sml_01_imposter", 0x3C548A00F72E0C14ull},
+    {"veg_bush_monstera_med_01_grp_imposter", 0x5D4ED91C4C4AF6BEull},
+    {"veg_bush_monstera_med_01_imposter", 0x73C7EEF4532B832Aull},
+    {"veg_bush_monstera_med_02_fm_imposter", 0xC87661DBE7EFCD23ull},
+    {"veg_bush_monstera_med_02_imposter", 0xDB200736868E2F53ull},
+    {"veg_bush_naupaka_med_01_imposter", 0xB2462A374290DB31ull},
+    {"veg_bush_neat_med_01_imposter", 0x921937CFA7D8AD30ull},
+    {"veg_bush_neat_med_02_imposter", 0x80033433E554C2F0ull},
+    {"veg_bush_neat_med_03_imposter", 0xDDC7E1713F89CFD2ull},
+    {"veg_bush_neat_med_04_imposter", 0xF11FE55C37354A26ull},
+    {"veg_bush_neat_pink_med_01_imposter", 0x5D090E8848ED80A9ull},
+    {"veg_bush_neat_red_med_01_imposter", 0x3676A91ABF55B0C9ull},
+    {"veg_bush_neat_red_sml_01_imposter", 0x0EBFF378109B93B4ull},
+    {"veg_bush_neat_white_med_01_imposter", 0x7824DBFE1C2903EAull},
+    {"veg_bush_oleander_pink_lrg_01_imposter", 0xDCD862E3CEB65721ull},
+    {"veg_bush_oleander_pink_sml_01_imposter", 0xB1CFF8F1ED94F442ull},
+    {"veg_bush_oleander_white_lrg_01_imposter", 0xF8599F61B8939E34ull},
+    {"veg_bush_oleander_white_sml_01_imposter", 0x4031C3B7A68DE26Full},
+    {"veg_bush_palm_coontie_lrg_01_imposter", 0xB5F3BF19067732E3ull},
+    {"veg_bush_palm_sago_sml_01_imposter", 0x2EF9FAE656D2D29Dull},
+    {"veg_bush_palm_sago_sml_02_imposter", 0xFADE8C1EA9C43152ull},
+    {"veg_bush_palm_sago_sml_03_imposter", 0x4782ADDA890273E6ull},
+    {"veg_bush_philodendron_lrg_01_imposter", 0x245345712611D0DAull},
+    {"veg_bush_plumbago_med_01_imposter", 0x15172D12E00BB6ACull},
+    {"veg_bush_reeds_lrg_02_imposter", 0x835B7EF212269735ull},
+    {"veg_bush_reeds_med_02_imposter", 0x7749D7B1570728B4ull},
+    {"veg_bush_rosemary_lrg_01_imposter", 0xAF16872531BC1320ull},
+    {"veg_bush_rosemary_med_01_dead_imposter", 0x434408C1A8C3062Full},
+    {"veg_bush_rosemary_med_01_imposter", 0xF27E56B4DA22637Aull},
+    {"veg_bush_rosemary_med_02_imposter", 0xC7D988970E98BE94ull},
+    {"veg_bush_saw_palmetto_lrg_01_imposter", 0x08A81FCCCF399596ull},
+    {"veg_bush_saw_palmetto_med_01_imposter", 0x9F3F39D325E5C6A9ull},
+    {"veg_bush_saw_palmetto_sap_01_imposter", 0xC98EE83756B4A350ull},
+    {"veg_bush_saw_palmetto_sap_02_imposter", 0x6985C1D867E5ABBEull},
+    {"veg_bush_saw_palmetto_sap_03_imposter", 0x1A8815613195FF7Bull},
+    {"veg_bush_scrub_med_01_imposter", 0xC47B15289110DFD4ull},
+    {"veg_bush_sea_lavander_lrg_01_imposter", 0xC99D91324FC24DD3ull},
+    {"veg_bush_sea_lavander_med_01_imposter", 0x1E99A3DCC295993Cull},
+    {"veg_bush_sea_lavander_sml_01_imposter", 0xAEE94C5C3FFF1714ull},
+    {"veg_bush_seagrape_low_02_imposter", 0x1D6FF05B6282EB48ull},
+    {"veg_bush_spider_med_01_grp_imposter", 0xEDF3FC1F860B8FDAull},
+    {"veg_bush_spider_med_01_line_imposter", 0xE3940328FA5157D8ull},
+    {"veg_bush_spider_sml_01_imposter", 0x75C3C52550B27A37ull},
+    {"veg_bush_spider_sml_02_imposter", 0x63E2E0DCC2215B19ull},
+    {"veg_bush_topiary_lrg_01_imposter", 0xF189CE095AE43347ull},
+    {"veg_bush_topiary_lrg_02_imposter", 0x73DF7545294C3578ull},
+    {"veg_bush_topiary_lrg_03_imposter", 0x342ED7A9E08A2675ull},
+    {"veg_bush_topiary_lrg_04_fm_imposter", 0x7FD5126F074D3357ull},
+    {"veg_bush_topiary_lrg_04_imposter", 0xA666F67EA292FDC4ull},
+    {"veg_bush_topiary_med_01_imposter", 0x63F8A38F12786084ull},
+    {"veg_bush_topiary_med_02_imposter", 0xBF342D61B486168Eull},
+    {"veg_bush_topiary_med_03_fm_imposter", 0xBB266CA539D24276ull},
+    {"veg_bush_topiary_med_03_imposter", 0x2CD0A63FB809F8B0ull},
+    {"veg_bush_topiary_med_04_imposter", 0xBAF475D35A3F8A08ull},
+    {"veg_bush_topiary_sml_01_fm_imposter", 0x2C417A141BD32970ull},
+    {"veg_bush_topiary_sml_01_imposter", 0x3F4CE7E92E2875C2ull},
+    {"veg_bush_topiary_sml_02_imposter", 0x6B8DDE1F0D92A575ull},
+    {"veg_bush_wax_myrtle_lrg_01_imposter", 0x104D054830111399ull},
+    {"veg_bush_wax_myrtle_med_01_imposter", 0x30222B3557BA1440ull},
+    {"veg_bush_waxweed_lrg_01_imposter", 0xBC9AD7C4DB9E2A46ull},
+    {"veg_bush_wild_cane_lrg_01_imposter", 0xB65CCE4763710D32ull},
+    {"veg_bush_yellow_daisy_low_01_imposter", 0x73B5993933AD969Dull},
+    {"veg_coral_acropora_med_01_imposter", 0xC2B12AA1110489C9ull},
+    {"veg_coral_acropora_sml_01_imposter", 0x4FF5FE02B5DC29BEull},
+    {"veg_coral_boulderstar_01_imposter", 0x2B87B68ACC1EA3AEull},
+    {"veg_coral_boulderstar_pm_01_imposter", 0xD68AE780673EBD6Cull},
+    {"veg_coral_boulderstar_ps_01_imposter", 0x242A99F392C3D570ull},
+    {"veg_coral_elkhorn_01_imposter", 0xBCD37EAA75E1EEC9ull},
+    {"veg_coral_elkhorn_01_ps_imposter", 0x851817B5976ED117ull},
+    {"veg_coral_greatstar_01_imposter", 0x69CF3E53CB203B9Dull},
+    {"veg_coral_mustardhill_01_imposter", 0xC5DE6EB9440AA57Aull},
+    {"veg_coral_pipesponge_01_imposter", 0x1988B5576B7A417Cull},
+    {"veg_coral_pipesponge_01_ps_imposter", 0xA6680DC7180F6571ull},
+    {"veg_coral_pipesponge_single_01_imposter", 0xCB213299C987246Cull},
+    {"veg_coral_purpleseafan_01_imposter", 0xACCC1811D635EE7Aull},
+    {"veg_coral_seaplume_01_imposter", 0x7455D8A0C64251D6ull},
+    {"veg_coral_searod_01_imposter", 0xAD0B961241F3D252ull},
+    {"veg_coral_staghorn_01_imposter", 0xA18A5BA156294966ull},
+    {"veg_crop_blueberry_med_01_imposter", 0x63E29F92B052C40Bull},
+    {"veg_crop_cabbage_med_01_imposter", 0xBE13C185CC60F149ull},
+    {"veg_crop_cabbage_med_02_imposter", 0x5D30ECF3A454C45Full},
+    {"veg_crop_cabbage_med_03_imposter", 0xAE0DC4E39F1EC151ull},
+    {"veg_crop_cabbage_med_04_imposter", 0x5B3EAFED51D8FBDCull},
+    {"veg_crop_caladium_lrg_03_imposter", 0x5DDD623F710768B6ull},
+    {"veg_crop_caladium_lrg_04_imposter", 0x534E769FF4BA92CFull},
+    {"veg_crop_caladium_sml_03_imposter", 0xEDCF8AE966802F03ull},
+    {"veg_crop_caladium_sml_04_imposter", 0x01BC1C810DA89A00ull},
+    {"veg_crop_cannabis_med_01_imposter", 0xDC5442D5E2565221ull},
+    {"veg_crop_collards_med_01_imposter", 0x3FAA51653232BF91ull},
+    {"veg_crop_cornstalks_lrg_01_imposter", 0xFFD88F9AADBE5962ull},
+    {"veg_crop_cornstalks_med_01_imposter", 0xE561993D33C66755ull},
+    {"veg_crop_cornstalks_small_01_imposter", 0x375CCFEC8011A060ull},
+    {"veg_crop_cornstlaks_lrg_03_imposter", 0x16171B78362AE876ull},
+    {"veg_crop_cornstlaks_med_02_imposter", 0x6ECAE66CAF894409ull},
+    {"veg_crop_cornstlaks_med_03_imposter", 0xA161BE4190B70AE4ull},
+    {"veg_crop_hyd_01_endpiece_imposter", 0xC4CA58154D540A58ull},
+    {"veg_crop_lettuce_01_imposter", 0x80E0A153DC013CCCull},
+    {"veg_crop_lettuce_hyd_01_imposter", 0xD3360925CA5C53FBull},
+    {"veg_crop_onion_lrg_01_imposter", 0x63E50BDB1BC077C5ull},
+    {"veg_crop_onion_lrg_01_single_imposter", 0x92DFDCD9C07679B2ull},
+    {"veg_crop_pineapple_lrg_01_imposter", 0xB99EB4F9F686536Eull},
+    {"veg_crop_pineapple_lrg_01_single_imposter", 0x99FADC5283F6D7D6ull},
+    {"veg_crop_potato_med_01_imposter", 0xFF6CAB167F99CCD9ull},
+    {"veg_crop_potato_med_01_single_imposter", 0x828324E722C2876Cull},
+    {"veg_crop_sugarcane_med_01_imposter", 0x26F393AA19A765F6ull},
+    {"veg_crop_sugarcane_med_01_single_imposter", 0x34BA42A00D0D46D6ull},
+    {"veg_crop_sugarcane_sap_01_imposter", 0xD9F535B92EBBC338ull},
+    {"veg_crop_sugarcane_sap_01_single_imposter", 0xC0E1FCF745589B74ull},
+    {"veg_crop_tomato_lrg_01_imposter", 0x0E78CEF40ED51961ull},
+    {"veg_crop_tomato_lrg_04_imposter", 0x9CDFC04AEC51F183ull},
+    {"veg_crop_turnip_lrg_01_imposter", 0xB792E2E6E39D645Cull},
+    {"veg_crop_turnip_lrg_01_single_imposter", 0xF7BEB1AE6789C139ull},
+    {"veg_crop_watermelon_lrg_01_imposter", 0x64FEF7E95BF4DCBEull},
+    {"veg_crop_watermelon_lrg_02_imposter", 0x34901E9B38E86D36ull},
+    {"veg_debris_branch_01_imposter", 0x2A5CB198748982BBull},
+    {"veg_debris_driftwood_lrg_01_imposter", 0xB3BD29B17D72BE21ull},
+    {"veg_debris_driftwood_med_01_imposter", 0xCA61F60B015E72C6ull},
+    {"veg_debris_driftwood_sml_01_imposter", 0x6836C460806D3089ull},
+    {"veg_debris_palm_frond_01_imposter", 0xEEC99B7112F6E0AEull},
+    {"veg_debris_plastic_trash_01_imposter", 0x21854F4811ED6316ull},
+    {"veg_debris_plastic_trash_02_imposter", 0x81E7B7E1330499FAull},
+    {"veg_debris_royal_palm_dead_01_imposter", 0x8047C7C843EE246Aull},
+    {"veg_debris_royal_palm_dead_03_imposter", 0x34D85B9A6CB4E967ull},
+    {"veg_debris_trash_cloth_hanging_01_imposter", 0x9D5D0723C2CD0621ull},
+    {"veg_debris_trash_cloth_hanging_02_imposter", 0x379BA1B95AC15780ull},
+    {"veg_debris_trash_cloth_hanging_03_imposter", 0x3A2C482567829FCEull},
+    {"veg_debris_trash_cloth_hanging_04_imposter", 0x285A91BD77AB4277ull},
+    {"veg_debris_trash_plastic_strips_01_imposter", 0xACA76DEAD5BC81CEull},
+    {"veg_debris_trash_plastic_strips_02_imposter", 0x69E6097A4D3A440Bull},
+    {"veg_debris_trash_plastic_strips_03_imposter", 0x4E3CA1C2119A6A87ull},
+    {"veg_grass_pampas_ur_lrg_01_imposter", 0x1625D635B9CECE03ull},
+    {"veg_grass_pampas_wild_lrg_04_imposter", 0xCEAE25FB7567BDCDull},
+    {"veg_grass_pampas_wild_med_01_imposter", 0x354E5EDDF1D2F828ull},
+    {"veg_grass_sea_oat_lrg_02_imposter", 0x472D777414A9C84Cull},
+    {"veg_grass_sea_oat_lrg_02_pm_imposter", 0x9E08A1157C73AE41ull},
+    {"veg_hedge_a_1m_filler_imposter", 0x264799398B016DDAull},
+    {"veg_hedge_a_2_5m_filler_layer_tri_imposter", 0x2CA38FA33BD26827ull},
+    {"veg_hedge_a_2m_01_imposter", 0xC66DD10FFC5F956Dull},
+    {"veg_hedge_a_2m_02_imposter", 0x5129915EACE7D67Full},
+    {"veg_hedge_a_2m_filler_layer_imposter", 0x30351026FBBAE74Bull},
+    {"veg_hedge_a_3m_01_imposter", 0xD3C21896D7DD463Bull},
+    {"veg_hedge_a_3m_02_imposter", 0xB81D47DF6034D988ull},
+    {"veg_hedge_a_3m_curve_01_imposter", 0x9323A7FA9EC45BB5ull},
+    {"veg_hedge_a_3m_curve_02_imposter", 0xB860D359893600A1ull},
+    {"veg_hedge_a_3m_curve_03_imposter", 0xBAACD71F1409BEF4ull},
+    {"veg_hedge_a_3m_curve_04_imposter", 0x98946E3CABDF399Aull},
+    {"veg_hedge_a_5m_01_imposter", 0xD3C0114DFCBCE000ull},
+    {"veg_hedge_a_5m_02_imposter", 0x764080CF23344131ull},
+    {"veg_hedge_a_5m_5m_filler_imposter", 0xFC0F975BBCFD6EAAull},
+    {"veg_hedge_a_5m_curve_01_imposter", 0xFD6BFDD29F94C64Cull},
+    {"veg_hedge_a_5m_curve_02_imposter", 0x445A3EA3CBEEC764ull},
+    {"veg_hedge_a_5m_curve_03_imposter", 0xE286523004C56B32ull},
+    {"veg_hedge_a_5m_filler_imposter", 0xA05A2A6D1D165D28ull},
+    {"veg_hedge_a_5m_filler_layer_imposter", 0xE53D55B5CED534F4ull},
+    {"veg_hedge_b_2m_01_imposter", 0xB9F4A965D45DED4Aull},
+    {"veg_hedge_b_3m_01_imposter", 0x03236D9426E5C963ull},
+    {"veg_hedge_b_3m_curve_01_imposter", 0xD317DCAC9E18049Eull},
+    {"veg_hedge_b_3m_curve_02_imposter", 0x6B9DBEED5B90BC72ull},
+    {"veg_hedge_b_3m_curve_03_imposter", 0x6AD440DCA757A1F8ull},
+    {"veg_hedge_b_5m_01_imposter", 0xBAFAC7F4F262EFB0ull},
+    {"veg_hedge_b_5m_curve_01_imposter", 0x303D100AFB82279Cull},
+    {"veg_hedge_b_5m_curve_02_imposter", 0x776E161808787F6Cull},
+    {"veg_hedge_b_5m_curve_03_imposter", 0x6D35B484EB21AF87ull},
+    {"veg_hedge_bougainvillea_2m_01_imposter", 0xDA0E5633C7B5ECBAull},
+    {"veg_hedge_bougainvillea_4m_01_imposter", 0xF0FEFB3313BCCCADull},
+    {"veg_hedge_bougainvillea_4m_02_imposter", 0xB701597F36302322ull},
+    {"veg_hedge_buttonwood_1m_filler_imposter", 0xB04D0ACC8A9ABB10ull},
+    {"veg_hedge_buttonwood_2m_01_imposter", 0xEE9F822FE9D9CF4Eull},
+    {"veg_hedge_buttonwood_2m_filler_layer_imposter", 0x5A3B99B288765D10ull},
+    {"veg_hedge_buttonwood_2m_uncut_01_imposter", 0x78B8550255B8AD6Aull},
+    {"veg_hedge_buttonwood_4m_imposter", 0x2DE911CE1959F91Full},
+    {"veg_hedge_buttonwood_5m_filler_layer_imposter", 0xDBCBCD254580DBE6ull},
+    {"veg_hedge_buttonwood_tall_2m_01_imposter", 0x40D0EE7CB0100076ull},
+    {"veg_hedge_buttonwood_tall_5m_01_imposter", 0x829D13AA5DB706E4ull},
+    {"veg_hedge_c_2m_01_imposter", 0x93CD9FBAF71240ECull},
+    {"veg_hedge_c_2m_dry_01_imposter", 0xD48A4155CC6E26D3ull},
+    {"veg_hedge_c_3m_01_imposter", 0x7446A1A1CDB34CAAull},
+    {"veg_hedge_c_3m_curve_01_imposter", 0x59A5B1C4C175A23Cull},
+    {"veg_hedge_c_3m_curve_03_imposter", 0x43326EB24102545Dull},
+    {"veg_hedge_c_3m_dry_01_imposter", 0x5B16DEF8ABCBDE22ull},
+    {"veg_hedge_c_5m_01_imposter", 0xA79FBEB1ED2E63E1ull},
+    {"veg_hedge_c_5m_curve_01_imposter", 0xF7F48408A46DB6ABull},
+    {"veg_hedge_c_5m_curve_03_imposter", 0xF84BAE189B968068ull},
+    {"veg_hedge_c_5m_dry_01_imposter", 0x2EC136C63B672D6Full},
+    {"veg_hedge_c_tall_5m_01_imposter", 0x14A228E575DCE68Eull},
+    {"veg_hedge_c_tall_5m_02_imposter", 0x7D26F61F421B87DEull},
+    {"veg_hedge_c_tall_5m_03_imposter", 0x7B4AD33D1B7100A0ull},
+    {"veg_hedge_copperleaf_2m_01_imposter", 0x0A4D708B94329707ull},
+    {"veg_hedge_copperleaf_3m_curve_01_imposter", 0x41AB561252345B6Cull},
+    {"veg_hedge_copperleaf_3m_curve_02_imposter", 0xDF8C78E9253E7527ull},
+    {"veg_hedge_copperleaf_3m_curve_03_imposter", 0x017D3ABA2C0551A3ull},
+    {"veg_hedge_copperleaf_5m_01_imposter", 0x9CF95101248C6A3Bull},
+    {"veg_hedge_copperleaf_5m_02_imposter", 0x7C7A4689DE4C99EEull},
+    {"veg_hedge_d_2m_01_imposter", 0x7A316CBF79BE9E12ull},
+    {"veg_hedge_d_3m_01_imposter", 0xA58D22A1A7A321F9ull},
+    {"veg_hedge_d_3m_curve_01_imposter", 0x38AD5FCD3779BE36ull},
+    {"veg_hedge_d_3m_curve_02_imposter", 0x3F1B8E5AEECD06F9ull},
+    {"veg_hedge_d_3m_curve_03_imposter", 0x2204EEC213DF05CBull},
+    {"veg_hedge_d_5m_01_imposter", 0x22502E82FB6BD808ull},
+    {"veg_hedge_d_5m_curve_01_imposter", 0xF66743E8E3323841ull},
+    {"veg_hedge_d_5m_curve_02_imposter", 0x3428FD8E68E9B671ull},
+    {"veg_hedge_d_5m_curve_03_imposter", 0x272A0D52C5A262EAull},
+    {"veg_hedge_e_10m_01_imposter", 0x8D77A77EEF4439BCull},
+    {"veg_hedge_e_2m_01_imposter", 0x298433BDA189AB65ull},
+    {"veg_hedge_e_2m_filler_layer_imposter", 0x88C26EBB8BF0DE3Bull},
+    {"veg_hedge_e_3m_01_imposter", 0xA0CB32CBEFD0DB8Bull},
+    {"veg_hedge_e_5m_01_imposter", 0xA3347A7E528D71CBull},
+    {"veg_hedge_e_5m_5m_filler_imposter", 0x42B016ED30865C07ull},
+    {"veg_hedge_e_5m_curve_01_imposter", 0x2E1FEAFBC05E94DCull},
+    {"veg_hedge_e_5m_curve_03_imposter", 0xC278CF81D3406A13ull},
+    {"veg_hedge_e_5m_filler_imposter", 0x7CE91F57EF904B72ull},
+    {"veg_hedge_f_10m_01_imposter", 0x833C59E45130FCC1ull},
+    {"veg_hedge_f_10m_02_imposter", 0x9C1BBF911FE1DDCAull},
+    {"veg_hedge_f_2m_01_imposter", 0xD304763B8C48D31Eull},
+    {"veg_hedge_f_3m_01_imposter", 0xFBBA080116318463ull},
+    {"veg_hedge_f_5m_01_imposter", 0xFB0F114B174D4A90ull},
+    {"veg_hedge_f_5m_curve_01_imposter", 0x283F1AB309A754E3ull},
+    {"veg_hedge_f_5m_curve_03_imposter", 0x7C08067D6D3BDB36ull},
+    {"veg_hedge_ficus_vari_1m_filler_imposter", 0x7F8EFE42E7B0ADE2ull},
+    {"veg_hedge_ficus_vari_2m_01_imposter", 0x306CB340761DA174ull},
+    {"veg_hedge_ficus_vari_2m_filler_layer_imposter", 0xB67063051B1AE0EDull},
+    {"veg_hedge_ficus_vari_3m_01_imposter", 0x9C2562CD4ACB5418ull},
+    {"veg_hedge_ficus_vari_3m_curve_01_imposter", 0x8BBF308B39EAFFDDull},
+    {"veg_hedge_ficus_vari_3m_curve_02_imposter", 0xE19C1B659A9BA5AAull},
+    {"veg_hedge_ficus_vari_3m_curve_03_imposter", 0x554F79DBF6734270ull},
+    {"veg_hedge_ficus_vari_5m_filler_imposter", 0x533F268AE9C7A867ull},
+    {"veg_hedge_ficus_vari_5m_filler_layer_imposter", 0x99EB62BB4458B43Aull},
+    {"veg_hedge_g_2m_01_imposter", 0x7012075C9C2E14BFull},
+    {"veg_hedge_g_3m_01_imposter", 0x4A499CFEB037A812ull},
+    {"veg_hedge_g_5m_01_imposter", 0x31A36B71DF6144DEull},
+    {"veg_hedge_g_5m_curve_01_imposter", 0x7D6BF4F35FDF2C25ull},
+    {"veg_hedge_g_5m_curve_02_imposter", 0xF4471E5D4641F082ull},
+    {"veg_hedge_g_5m_curve_03_imposter", 0xA05B2762A5927076ull},
+    {"veg_hedge_h_5m_01_imposter", 0xC92E66DDE04270D6ull},
+    {"veg_hedge_h_5m_02_imposter", 0xEDB5CFD63579C470ull},
+    {"veg_hedge_i_10m_01_imposter", 0x1BF0A339345290CEull},
+    {"veg_hedge_i_3m_01_imposter", 0x1DA30574C59C2474ull},
+    {"veg_hedge_i_5m_01_imposter", 0xF05E2AD2343E4F7Aull},
+    {"veg_hedge_i_5m_curve_01_imposter", 0x0AE9F4C73076463Bull},
+    {"veg_hedge_i_5m_curve_03_imposter", 0x4E5D9EDCF404B473ull},
+    {"veg_hedge_ixora_2m_01_imposter", 0xB989096654A9C800ull},
+    {"veg_hedge_ixora_2m_02_imposter", 0x40F06F039D9E7470ull},
+    {"veg_hedge_j_10m_01_imposter", 0x8D74633BBB6392B5ull},
+    {"veg_hedge_j_5m_01_imposter", 0x00D3A3363E9F47BFull},
+    {"veg_hedge_k_5m_01_imposter", 0x15624767E15ABEC3ull},
+    {"veg_hedge_l_2m_01_imposter", 0x6366D1CB998D3C61ull},
+    {"veg_hedge_l_3m_01_imposter", 0x5CDCD87FD5C095CEull},
+    {"veg_hedge_l_5m_01_imposter", 0x959A21FA1B9293C3ull},
+    {"veg_hedge_l_corner_01_imposter", 0xA4F6C36B1A352640ull},
+    {"veg_hedge_l_corner_02_imposter", 0x20F763FF98E623A9ull},
+    {"veg_hedge_l_corner_03_imposter", 0xBD6678D34EF39909ull},
+    {"veg_hedge_l_cyl_01_imposter", 0x46317AF290A48B64ull},
+    {"veg_hedge_l_cyl_low_01_imposter", 0x4E3F17D12BED7BA6ull},
+    {"veg_hedge_l_low_2m_01_imposter", 0xA9C5B9D28CD1DF42ull},
+    {"veg_hedge_l_sqr_01_imposter", 0xE0F0A22697708F61ull},
+    {"veg_hedge_sap_2m_imposter", 0xD8FEF5B60BE2AB8Full},
+    {"veg_hedge_sap_5m_01_imposter", 0x6C889699B06FD890ull},
+    {"veg_hedge_sap_single_01_imposter", 0xC95BCAE7346AB86Eull},
+    {"veg_hedge_seagrape_10m_01_imposter", 0xB3948DC876ECB594ull},
+    {"veg_hedge_seagrape_2m_01_imposter", 0xC906DEA02D808765ull},
+    {"veg_hedge_seagrape_3m_01_imposter", 0x3A7E8D62AFA02AB0ull},
+    {"veg_hedge_seagrape_5m_01_imposter", 0xC702B4AF6F74A5F2ull},
+    {"veg_laurel_sapling_lrg_02_imposter", 0x85A7EE2D45B6DC21ull},
+    {"veg_ocean_giant_clam_01_imposter", 0x9599DB1B76533BCDull},
+    {"veg_ocean_kelp_lrg_01_imposter", 0xA6D0D5B9AE92E511ull},
+    {"veg_ocean_kelp_lrg_02_imposter", 0x67B50270317DF493ull},
+    {"veg_ocean_kelp_med_01_imposter", 0x80D5E6CE58BD5CF7ull},
+    {"veg_ocean_kelp_med_02_imposter", 0xB3B5921F399B6E33ull},
+    {"veg_ocean_kelp_sml_01_imposter", 0x5C8342CD2DB63A54ull},
+    {"veg_ocean_tube_worm_01_imposter", 0xBC22B9282DDDCA02ull},
+    {"veg_ocean_tube_worm_02_imposter", 0x026E6D650C8932C3ull},
+    {"veg_ocean_tube_worm_ps_01_imposter", 0xB56C7B966F19209Dull},
+    {"veg_pot_areca_palm_lrg_01_imposter", 0x68D1348E90A679D6ull},
+    {"veg_pot_areca_palm_med_01_imposter", 0x6A50E74056EE0689ull},
+    {"veg_pot_areca_palm_med_02_imposter", 0x3EBE144A6EC3153Cull},
+    {"veg_pot_avocado_sml_01_imposter", 0x4775B65A5EA638C6ull},
+    {"veg_pot_banana_int_01_imposter", 0x97D80AC3B4778C67ull},
+    {"veg_pot_bottle_med_01_imposter", 0x163CC1EA16BF6C64ull},
+    {"veg_pot_bucket_med_01_imposter", 0xDD679DBB9F36CE4Eull},
+    {"veg_pot_coconut_palm_marina_02_imposter", 0x1510E918960352F7ull},
+    {"veg_pot_crepemyrtle_med_01_imposter", 0x33E494CFAF463C2Aull},
+    {"veg_pot_croton_med_01_imposter", 0x87688559D4A67DBBull},
+    {"veg_pot_empty_round_01_imposter", 0x3F29CA4973CEB1E2ull},
+    {"veg_pot_fan_palm_lrg_01_imposter", 0xFCC70BB9BADC3448ull},
+    {"veg_pot_fern_lrg_02_imposter", 0x0FFDC75D133F1931ull},
+    {"veg_pot_fern_lrg_03_imposter", 0x1DCF585EE8120830ull},
+    {"veg_pot_fern_med_02_wall_imposter", 0x210AB25277F20D0Cull},
+    {"veg_pot_floral_lrg_01_imposter", 0x172BF0CD6F10703Bull},
+    {"veg_pot_floral_lrg_01_wall_imposter", 0x3D016B46622D7D6Eull},
+    {"veg_pot_floral_lrg_02_wall_imposter", 0x758771ABF282A8A1ull},
+    {"veg_pot_flwr_arrng_lrg_01_imposter", 0x8D673C7B6DA53DC8ull},
+    {"veg_pot_flwr_arrng_lrg_02_imposter", 0xD54F15BF1CB97C13ull},
+    {"veg_pot_flwr_arrng_med_01_imposter", 0xE5466AEB6C6D9341ull},
+    {"veg_pot_flwr_arrng_med_01_wall_imposter", 0x32BC85B18E726838ull},
+    {"veg_pot_flwr_arrng_med_02_wall_imposter", 0x5ADFC8EF70FBAAD4ull},
+    {"veg_pot_hedge_lrg_01_imposter", 0xE6952E2309FB0803ull},
+    {"veg_pot_laurel_lrg_04_imposter", 0x2169BD1669B81B72ull},
+    {"veg_pot_laurel_med_01_imposter", 0xD54897203933F82Aull},
+    {"veg_pot_monstera_lrg_01_imposter", 0x35DA76DAA0CD260Aull},
+    {"veg_pot_monstera_lrg_01_nowind_imposter", 0xE0E36A0A1AAA7CFDull},
+    {"veg_pot_plantmix_lrg_03_imposter", 0x0BC0BC774B8306B1ull},
+    {"veg_pot_plantmix_med_04_imposter", 0x24244BF840F784B8ull},
+    {"veg_pot_plaster_plantmix_lrg_01_imposter", 0x9625B654413F0B4Eull},
+    {"veg_pot_sago_palm_med_02_fm_imposter", 0xD80E3044E681696Aull},
+    {"veg_pot_sago_palm_med_02_imposter", 0x511EE45A4CBC0BDCull},
+    {"veg_pot_topiary_ball_med_02_imposter", 0x06BB76FFA207BEA8ull},
+    {"veg_pot_topiary_long_med_01_imposter", 0x52BE12B29257E5F9ull},
+    {"veg_pot_topiary_long_sml_01_imposter", 0x97A2452753890C0Cull},
+    {"veg_pot_tree_sap_med_01_imposter", 0xFF091908B1A95353ull},
+    {"veg_pot_windmill_palm_marina_01_imposter", 0xE2A107CEC31B4985ull},
+    {"veg_tree_apple_med_01_imposter", 0x895ABC01FDFCA0E1ull},
+    {"veg_tree_avocado_med_01_imposter", 0xBF066DF269A6C273ull},
+    {"veg_tree_avocado_med_02_imposter", 0xBB1AB41DC88F9993ull},
+    {"veg_tree_baldcypress_bo_airplant_01_imposter", 0x22FAA89D620966A1ull},
+    {"veg_tree_baldcypress_dead_med_01_imposter", 0x9E2F5A6F44D1C4FCull},
+    {"veg_tree_baldcypress_dead_med_02_imposter", 0xA1C35A77F55CFC30ull},
+    {"veg_tree_baldcypress_knees_01_imposter", 0x3CDC5BA1C86B840Dull},
+    {"veg_tree_baldcypress_knees_02_imposter", 0x33D0717E75AEB6F5ull},
+    {"veg_tree_baldcypress_lrg_01_dead_imposter", 0x4DBBBF4EDF0A70A2ull},
+    {"veg_tree_baldcypress_lrg_01_imposter", 0x052E22426891E289ull},
+    {"veg_tree_baldcypress_lrg_02_imposter", 0x3224172D17C04797ull},
+    {"veg_tree_baldcypress_lrg_03_imposter", 0x4909C0250CD09E14ull},
+    {"veg_tree_baldcypress_lrg_bo_airplant_01_imposter", 0x6D5DA73092A3E508ull},
+    {"veg_tree_baldcypress_lrg_bo_airplant_02_imposter", 0xFB128E036516B070ull},
+    {"veg_tree_baldcypress_lrg_if_01_dead_imposter", 0x381F60E99130ED26ull},
+    {"veg_tree_baldcypress_lrg_if_01_imposter", 0x672FCA7B9F45AF5Aull},
+    {"veg_tree_baldcypress_lrg_if_02_dead_imposter", 0x5A7B341062A65320ull},
+    {"veg_tree_baldcypress_lrg_if_02_imposter", 0xD144EEBCCFB04A1Eull},
+    {"veg_tree_baldcypress_med_01_imposter", 0xC1BCBE8010D2E821ull},
+    {"veg_tree_baldcypress_med_02_imposter", 0x053C13AA6A5C2FD4ull},
+    {"veg_tree_baldcypress_med_03_imposter", 0x738F525406568574ull},
+    {"veg_tree_baldcypress_med_04_imposter", 0x236E7CBD833D0C2Full},
+    {"veg_tree_baldcypress_med_bo_airplant_01_imposter", 0x8FF662290A3B92BAull},
+    {"veg_tree_baldcypress_med_bo_airplant_02_imposter", 0x6E2F0AC1A6CD8876ull},
+    {"veg_tree_baldcypress_sap_01_imposter", 0xEB1273DE95B02503ull},
+    {"veg_tree_baldcypress_sap_02_imposter", 0xB4171B72A192A694ull},
+    {"veg_tree_baldcypress_sap_03_imposter", 0x97F2A8A4E1D37237ull},
+    {"veg_tree_baldcypress_sap_04_dead_imposter", 0x664A3C14398A819Full},
+    {"veg_tree_baldcypress_sap_04_imposter", 0xE9676473D630F484ull},
+    {"veg_tree_baldcypress_sap_04_moss_imposter", 0x31DEE100424BBF45ull},
+    {"veg_tree_baldcypress_sml_01_imposter", 0xE100185A7DD7C07Cull},
+    {"veg_tree_baldcypress_sml_02_imposter", 0x7C4C4C6F5E3289D7ull},
+    {"veg_tree_bamboo_med_01_imposter", 0x51FC237A535D1164ull},
+    {"veg_tree_bamboo_med_01_wall_imposter", 0xB8970792D3A21B15ull},
+    {"veg_tree_banana_dead_lrg_01_imposter", 0x1C89C61C74C4DF76ull},
+    {"veg_tree_banana_lrg_01_imposter", 0x7D47C456615FE5F1ull},
+    {"veg_tree_banana_med_02_imposter", 0x4FCC1714F109B9BFull},
+    {"veg_tree_banana_sml_01_imposter", 0x664426BF48ACEE68ull},
+    {"veg_tree_banyan_lrg_01_imposter", 0xACA18075D12DC2F1ull},
+    {"veg_tree_banyan_med_01_imposter", 0xCD759912D767F384ull},
+    {"veg_tree_banyan_sml_01_imposter", 0xC25AD6FA4DF5FFC4ull},
+    {"veg_tree_beech_lrg_if_01_fall_imposter", 0x9C69E74F4B8B0BA7ull},
+    {"veg_tree_beech_lrg_if_01_imposter", 0xAD14975A300897CEull},
+    {"veg_tree_beech_med_01_fall_imposter", 0x10647A9ADA6C26DEull},
+    {"veg_tree_beech_med_01_imposter", 0xD3916E9A9E7D5A21ull},
+    {"veg_tree_beech_med_02_fall_imposter", 0xFD26FF5A0D68FE5Dull},
+    {"veg_tree_beech_med_02_imposter", 0xC4715939901A5F4Aull},
+    {"veg_tree_beech_sap_01_fall_imposter", 0xBCA684EFE6F4ECC2ull},
+    {"veg_tree_beech_sap_01_imposter", 0x0B246C850C158271ull},
+    {"veg_tree_beech_sml_01_imposter", 0x9933452EDE1DCEC6ull},
+    {"veg_tree_black_mangrove_lrg_if_01_dead_imposter", 0x42A8582FD88B4BA7ull},
+    {"veg_tree_black_mangrove_lrg_if_01_imposter", 0xA76FB06E57D1B98Bull},
+    {"veg_tree_black_mangrove_lrg_if_02_imposter", 0xED552923517FBF13ull},
+    {"veg_tree_black_mangrove_med_01_imposter", 0x80B83E0A1C30AD13ull},
+    {"veg_tree_black_mangrove_med_02_imposter", 0x1AF4F27AA1935D70ull},
+    {"veg_tree_black_mangrove_med_if_01_imposter", 0x0B95F757855288E5ull},
+    {"veg_tree_black_mangrove_sap_01_imposter", 0x2F02E96AEA95C8BAull},
+    {"veg_tree_black_mangrove_sml_01_imposter", 0xEF5D563B186C60BAull},
+    {"veg_tree_boxelder_maple_sap_01_imposter", 0x41E18AC04F136B18ull},
+    {"veg_tree_boxelder_maple_sap_02_imposter", 0xE050CE5D2B8C4A40ull},
+    {"veg_tree_boxelder_maple_sap_03_imposter", 0x2E47E955AA766D9Full},
+    {"veg_tree_branch_pile_01_imposter", 0xF3D3AC0A46B5EDB2ull},
+    {"veg_tree_branch_swamp_01_imposter", 0xA2D0B20C4D794E51ull},
+    {"veg_tree_brazilbeauty_lrg_01_bo_lamps_imposter", 0x21DCEF3ACBF591B5ull},
+    {"veg_tree_brazilbeauty_lrg_01_bo_lights_imposter", 0xD208780CBB21816Full},
+    {"veg_tree_brazilbeauty_lrg_01_imposter", 0x21A67D0C1549A2CAull},
+    {"veg_tree_brazilbeauty_med_01_bo_lights_imposter", 0xB8E1E6B4776A2EB5ull},
+    {"veg_tree_brazilbeauty_med_01_imposter", 0xA6ABCDADE4AE8E4Full},
+    {"veg_tree_brazilbeauty_med_02_imposter", 0x4D25FC331B0C6D40ull},
+    {"veg_tree_burning_logs_group_01_imposter", 0xFBE30C3D93DE4BAAull},
+    {"veg_tree_butternut_lrg_01_imposter", 0x04A11262186D6E5Eull},
+    {"veg_tree_butternut_lrg_if_01_imposter", 0x614E552DF093442Dull},
+    {"veg_tree_butternut_med_01_imposter", 0xCCEA4BDD220E9CE8ull},
+    {"veg_tree_butternut_med_02_imposter", 0x64922E549B0DE7DAull},
+    {"veg_tree_butternut_sap_01_imposter", 0x9F9972BE85FF079Cull},
+    {"veg_tree_butternut_sml_01_imposter", 0x9B6C025489A3A993ull},
+    {"veg_tree_button_mangrove_lrg_01_dead_imposter", 0x09A7173E09B9D5F4ull},
+    {"veg_tree_button_mangrove_lrg_01_imposter", 0x2E9559AA1312AA7Cull},
+    {"veg_tree_button_mangrove_med_01_dead_imposter", 0x1E6A9BFB7058CB9Eull},
+    {"veg_tree_button_mangrove_med_01_imposter", 0xFD6F02205DCC2044ull},
+    {"veg_tree_button_mangrove_sml_01_imposter", 0x6369025E6A1D7C5Dull},
+    {"veg_tree_cal_juniper_lrg_02_imposter", 0x282D67EEB567F4CEull},
+    {"veg_tree_cal_juniper_med_01_imposter", 0xC61569ECD3C3BF53ull},
+    {"veg_tree_cornplant_lrg_01_imposter", 0x4A0B0566C742457Full},
+    {"veg_tree_crepemyrtle_med_01_imposter", 0xAA29FE966C996EF7ull},
+    {"veg_tree_crepemyrtle_med_02_imposter", 0xC0CE2B5E11A84E19ull},
+    {"veg_tree_cypress_med_01_imposter", 0x49E57B9CBC5BD39Aull},
+    {"veg_tree_cypress_med_02_imposter", 0x080187F688E16844ull},
+    {"veg_tree_dead_med_01_imposter", 0x53992354C976372Cull},
+    {"veg_tree_dead_med_01_vari_imposter", 0xC54ADB24038D7DAFull},
+    {"veg_tree_dracaena_lrg_01_imposter", 0xA868EF663A17AB2Full},
+    {"veg_tree_dracaena_sml_01_imposter", 0x5D16894D49656E6Eull},
+    {"veg_tree_dragon_fruit_med_01_imposter", 0xAF503B55CECE8F1Full},
+    {"veg_tree_dragon_fruit_med_02_imposter", 0xCF3037DF0693FAFFull},
+    {"veg_tree_eng_oak_if_01_thin_imposter", 0x1624C31DB4DD821Full},
+    {"veg_tree_eng_oak_if_02_thin_imposter", 0x6452AA837241EB7Eull},
+    {"veg_tree_eng_oak_lrg_01_imposter", 0x5AB49C204D0E3913ull},
+    {"veg_tree_eng_oak_med_01_imposter", 0x0BCF3E0A3FB988BFull},
+    {"veg_tree_eng_oak_med_if_01_imposter", 0xA294C9B5D3843E8Cull},
+    {"veg_tree_eng_oak_med_if_01_moss_imposter", 0xB356E122F0EABB7Dull},
+    {"veg_tree_eng_oak_med_if_01_painted_imposter", 0x52036EA2E6E79C36ull},
+    {"veg_tree_eng_oak_sml_01_imposter", 0xF481A2666B517F56ull},
+    {"veg_tree_eucalyptus_dead_if_lrg_01_imposter", 0xC4FA4C8BB37A742Aull},
+    {"veg_tree_eucalyptus_dead_thin_01_imposter", 0xEF965C33ECCA8A61ull},
+    {"veg_tree_eucalyptus_if_lrg_01_imposter", 0x4749A55777528396ull},
+    {"veg_tree_eucalyptus_if_lrg_02_imposter", 0xB927BF428550FE52ull},
+    {"veg_tree_eucalyptus_lrg_01_imposter", 0xC9F8B1B99005E280ull},
+    {"veg_tree_eucalyptus_med_01_imposter", 0xA85158CC052C849Dull},
+    {"veg_tree_eucalyptus_sap_01_imposter", 0xC53D7CA7F3940809ull},
+    {"veg_tree_fallen_pine_01_excon_imposter", 0xF399AA7C88D70093ull},
+    {"veg_tree_fallen_pine_01_imposter", 0x3FFF9145DE0199CCull},
+    {"veg_tree_ficus_multistory_01_imposter", 0x8647979D3AAE6879ull},
+    {"veg_tree_fiddlewood_sml_01_imposter", 0x2BECEC8E7B64DF92ull},
+    {"veg_tree_frangipani_lrg_01_imposter", 0x44081218CCBFB890ull},
+    {"veg_tree_frangipani_med_01_imposter", 0x98C1561C2DB3E53Full},
+    {"veg_tree_gumbolimbo_lrg_if_01_imposter", 0x26EB73005AC552B6ull},
+    {"veg_tree_gumbolimbo_lrg_if_02_imposter", 0xBC940D1E7C7A93E2ull},
+    {"veg_tree_gumbolimbo_med_dead_01_imposter", 0x8305C16D956A2FFCull},
+    {"veg_tree_gumbolimbo_med_ur_01_imposter", 0x536FE71920101664ull},
+    {"veg_tree_gumbolimbo_med_ur_02_imposter", 0x9DC717FE64D900E4ull},
+    {"veg_tree_gumbolimbo_sml_01_imposter", 0x24E4CEF2533CC1A3ull},
+    {"veg_tree_laurel_sml_01_bo_lights_imposter", 0x2C0D11BBE855B7B6ull},
+    {"veg_tree_laurel_sml_01_imposter", 0x9D1FC6940CC51905ull},
+    {"veg_tree_lemon_med_01_imposter", 0x134277DB97D54750ull},
+    {"veg_tree_lime_med_01_imposter", 0x62762E3E3D5AA6DAull},
+    {"veg_tree_live_oak_dead_med_01_imposter", 0xFD46F5D04C64454Dull},
+    {"veg_tree_live_oak_lrg_02_imposter", 0x9977F8786279915Cull},
+    {"veg_tree_live_oak_lrg_02_moss_imposter", 0xF66E6D8C967EA0F6ull},
+    {"veg_tree_live_oak_med_01_imposter", 0x1F3FC9784232936Full},
+    {"veg_tree_live_oak_med_01_moss_imposter", 0xFD674736AD0584DDull},
+    {"veg_tree_live_oak_med_if_01_imposter", 0x8EA95C386CCEA61Full},
+    {"veg_tree_live_oak_med_if_02_imposter", 0xD0D6CEE84700E7A2ull},
+    {"veg_tree_live_oak_med_ur_01_imposter", 0x9A39FDD0A7DF48B2ull},
+    {"veg_tree_live_oak_med_ur_02_imposter", 0x452CDA80E1B74063ull},
+    {"veg_tree_live_oak_sml_01_imposter", 0x51B695FB66529C3Cull},
+    {"veg_tree_live_oak_sml_ur_01_imposter", 0xFBAACA2EB83EED5Full},
+    {"veg_tree_log_01_imposter", 0xF2C48DA7230F4120ull},
+    {"veg_tree_log_03_imposter", 0x7AE585A8695FE505ull},
+    {"veg_tree_log_04_imposter", 0xC0F958068364CE36ull},
+    {"veg_tree_log_05_imposter", 0xE77FD67F1F451D90ull},
+    {"veg_tree_log_06_imposter", 0x4A3BCB5CE594E497ull},
+    {"veg_tree_log_moss_02_imposter", 0x8FA33D31D01DB86Aull},
+    {"veg_tree_log_pile_slash_lrg_01_imposter", 0x169520DE414A1199ull},
+    {"veg_tree_log_pile_slash_lrg_02_imposter", 0x7094CA66CE719367ull},
+    {"veg_tree_log_slash_lrg_01_imposter", 0x87A2123012B48677ull},
+    {"veg_tree_log_swamp_01_imposter", 0x64F0641C795E9110ull},
+    {"veg_tree_log_up_01_imposter", 0x27BB97B09147FB96ull},
+    {"veg_tree_log_up_02_imposter", 0x98C23DEEE2942CB2ull},
+    {"veg_tree_log_up_03_imposter", 0xDFF8FEAB1B1F595Full},
+    {"veg_tree_log_up_04_imposter", 0xF7F411D8B05FF4ADull},
+    {"veg_tree_log_up_07_imposter", 0x3A3CE92D35BBA6CDull},
+    {"veg_tree_lychee_lrg_01_imposter", 0x90E8B4A1810F2ACAull},
+    {"veg_tree_mahogany_lrg_if_01_imposter", 0x69F14FC6C80D039Full},
+    {"veg_tree_mahogany_lrg_ur_01_imposter", 0x4F2088C473264351ull},
+    {"veg_tree_mahogany_sap_01_imposter", 0x2613343349213634ull},
+    {"veg_tree_mahogany_sap_02_imposter", 0x6A8FFC24870348ECull},
+    {"veg_tree_mahogany_sml_01_imposter", 0x85F0DC3A86C089F1ull},
+    {"veg_tree_mahogany_sml_ur_01_imposter", 0x0D8EF0D963DAEC79ull},
+    {"veg_tree_mango_lrg_01_imposter", 0x60DCC688C92263D9ull},
+    {"veg_tree_mango_med_01_imposter", 0xA4091ECBE06739CDull},
+    {"veg_tree_maple_dead_med_01_imposter", 0x7856A18E801DA110ull},
+    {"veg_tree_maple_dead_med_01a_static_imposter", 0xEB0ADAB7228A83AAull},
+    {"veg_tree_maple_lrg_if_01_imposter", 0xE080001A4574C807ull},
+    {"veg_tree_maple_lrg_if_02_imposter", 0x6D5A40154B9E6D8Full},
+    {"veg_tree_maple_lrg_if_03_imposter", 0x0D0A30630DDB4908ull},
+    {"veg_tree_maple_lrg_if_04_excon_imposter", 0xCA4A8BFDAF92285Dull},
+    {"veg_tree_maple_lrg_if_04_imposter", 0x161C6044AD86B710ull},
+    {"veg_tree_maple_lrg_if_05_imposter", 0xD38F66B18FE4D3EDull},
+    {"veg_tree_maple_lrg_riv_01_imposter", 0x8793EF2F29D8B28Eull},
+    {"veg_tree_maple_med_01_fall_imposter", 0xC2DDBF62CCD40444ull},
+    {"veg_tree_maple_med_01_imposter", 0x01EEBA397BD048DCull},
+    {"veg_tree_maple_med_02_fall_imposter", 0xD62B294AD4B294BEull},
+    {"veg_tree_maple_med_02_imposter", 0x2A956AF59FC62886ull},
+    {"veg_tree_maple_med_03_fall_imposter", 0xF4FBC9D05D54BE31ull},
+    {"veg_tree_maple_med_03_imposter", 0xF0E2AF6B98B7D674ull},
+    {"veg_tree_maple_med_04_fall_imposter", 0x7B9813D8FC915278ull},
+    {"veg_tree_maple_med_04_imposter", 0xC308ED0133506E3Bull},
+    {"veg_tree_maple_med_05_fall_imposter", 0xC828844EE5FAC066ull},
+    {"veg_tree_maple_med_05_imposter", 0x3D8D15DB4188978Cull},
+    {"veg_tree_maple_med_06_fall_imposter", 0xD98DB94FC0FCCE6Cull},
+    {"veg_tree_maple_med_06_imposter", 0x6C34A19B1D9D741Dull},
+    {"veg_tree_maple_med_riv_01_imposter", 0x1C95EE717ADA226Full},
+    {"veg_tree_maple_med_riv_01_moss_imposter", 0x09139EA0761B2183ull},
+    {"veg_tree_maple_med_riv_02_imposter", 0xF3D7240C821E85FDull},
+    {"veg_tree_maple_med_riv_02_moss_imposter", 0xE5A7773E2E572861ull},
+    {"veg_tree_maple_med_riv_bo_branch_02_b_imposter", 0xC051BE7B3E5C9FEDull},
+    {"veg_tree_maple_med_riv_bo_branch_02_imposter", 0xA28EE598BAE22CB6ull},
+    {"veg_tree_maple_sap_01_imposter", 0x9D0EBA38A58BFD35ull},
+    {"veg_tree_maple_sap_02_imposter", 0x0D1ACC956F80AEFCull},
+    {"veg_tree_maple_sap_03_imposter", 0xED1F5D6D5D63F6D6ull},
+    {"veg_tree_maple_sap_04_imposter", 0x59C74245B6BCC547ull},
+    {"veg_tree_maple_sap_05_dead_imposter", 0xA92376A86E5EB85Bull},
+    {"veg_tree_maple_sap_05_imposter", 0x709C5F92525A1957ull},
+    {"veg_tree_maple_sap_06_imposter", 0x487CAF5D3FAEDF9Eull},
+    {"veg_tree_maple_sap_07_imposter", 0x6DF1B86BEB65C8F9ull},
+    {"veg_tree_maple_sml_01_imposter", 0xD3D078C23F440A13ull},
+    {"veg_tree_maple_thin_01_imposter", 0x2E5E893D3493DBEAull},
+    {"veg_tree_myrtle_oak_sml_01_imposter", 0x5F0CA35BB59A4E97ull},
+    {"veg_tree_olive_dead_med_01_imposter", 0x9010BC772E66BAD7ull},
+    {"veg_tree_orange_lrg_01_imposter", 0x1840C309953FA847ull},
+    {"veg_tree_orange_med_01_imposter", 0x75C971E7BEB15C4Full},
+    {"veg_tree_orange_med_02_imposter", 0xD02D7E04C87EF962ull},
+    {"veg_tree_palm_areca_grp_lrg_01_imposter", 0xB8F987386EC165E8ull},
+    {"veg_tree_palm_areca_grp_sml_01_imposter", 0xC4B9157B4F0DB402ull},
+    {"veg_tree_palm_areca_grp_sml_02_imposter", 0x654053D6EE2187C9ull},
+    {"veg_tree_palm_areca_grp_sml_03_imposter", 0x42107D31F9D7D6D7ull},
+    {"veg_tree_palm_areca_grp_sml_04_imposter", 0x2C0E6F6B1C60C21Cull},
+    {"veg_tree_palm_areca_lrg_02_imposter", 0x1CFABDCB17BDC635ull},
+    {"veg_tree_palm_areca_sap_01_imposter", 0xC15A4AF01AA34030ull},
+    {"veg_tree_palm_areca_sap_02_imposter", 0x56B380912CF9367Dull},
+    {"veg_tree_palm_areca_sap_03_imposter", 0x406F47C84B053467ull},
+    {"veg_tree_palm_areca_sap_04_imposter", 0x839AB74A8BD07E6Aull},
+    {"veg_tree_palm_areca_sap_05_imposter", 0x4715A246D7D41735ull},
+    {"veg_tree_palm_areca_sap_06_imposter", 0xE22BBCF74D8AF47Eull},
+    {"veg_tree_palm_areca_sml_01_imposter", 0xDB2E0A67BAB1934Eull},
+    {"veg_tree_palm_bismarck_lrg_01_imposter", 0x8032ED27C7618E7Cull},
+    {"veg_tree_palm_bismarck_lrg_02_imposter", 0x024B26B145882B12ull},
+    {"veg_tree_palm_bismarck_med_01_dead_imposter", 0x797120DCD9371503ull},
+    {"veg_tree_palm_bismarck_med_01_imposter", 0xE374DD2B69CD3479ull},
+    {"veg_tree_palm_bottle_lrg_01_imposter", 0xCFB2F7F7F9850E5Eull},
+    {"veg_tree_palm_bottle_med_01_imposter", 0xB8C88CA1ED0038A4ull},
+    {"veg_tree_palm_coconut_bend_lrg_01_imposter", 0xFF61FF082D6096DDull},
+    {"veg_tree_palm_coconut_lrg_01_dead_imposter", 0xEEFC547531F1138Dull},
+    {"veg_tree_palm_coconut_lrg_01_imposter", 0xE20E0F9F0D327679ull},
+    {"veg_tree_palm_coconut_med_01_trimmed_imposter", 0x734DAA5A7883CFE5ull},
+    {"veg_tree_palm_coconut_med_02_imposter", 0xB693E1C82C924B97ull},
+    {"veg_tree_palm_coconut_med_03_imposter", 0xBE2F08DC4774E521ull},
+    {"veg_tree_palm_coconut_med_04_bo_lights_imposter", 0x4E82801038459C14ull},
+    {"veg_tree_palm_coconut_med_04_imposter", 0xBFA50F8C31F07548ull},
+    {"veg_tree_palm_coconut_med_05_bo_lights_imposter", 0xC7614ACDE3A5692Cull},
+    {"veg_tree_palm_coconut_med_05_imposter", 0x6C63634C24088C8Aull},
+    {"veg_tree_palm_coconut_med_bo_led_04_imposter", 0x6E4029F7A1FB3005ull},
+    {"veg_tree_palm_coconut_med_bo_led_05_imposter", 0x53092CD042169DC4ull},
+    {"veg_tree_palm_coconut_sml_01_imposter", 0x86498BEF3363EBA5ull},
+    {"veg_tree_palm_coconut_sml_01_trimmed_imposter", 0x43C83933135DCFCFull},
+    {"veg_tree_palm_coconut_sml_04_bo_lights_imposter", 0xAFAEADBBB70A9F7Dull},
+    {"veg_tree_palm_coconut_sml_04_bo_lights_t_imposter", 0x6A064223535A4E75ull},
+    {"veg_tree_palm_coconut_sml_04_imposter", 0xA6DB68E344C35C9Eull},
+    {"veg_tree_palm_coconut_sml_05_imposter", 0x07A68FEC786D01DCull},
+    {"veg_tree_palm_coconut_sml_06_bo_fairy_imposter", 0x98A34ECA37A8D661ull},
+    {"veg_tree_palm_coconut_sml_06_bo_lights_imposter", 0xFFE59E6253346625ull},
+    {"veg_tree_palm_coconut_sml_06_imposter", 0x8F144A9FCB6BE145ull},
+    {"veg_tree_palm_coconut_sml_07_bo_lights_imposter", 0xA103026C695AF091ull},
+    {"veg_tree_palm_coconut_sml_07_imposter", 0xC8A3A995CE9663A8ull},
+    {"veg_tree_palm_coconut_sml_08_bo_lights_imposter", 0x84907DDDD0695C69ull},
+    {"veg_tree_palm_coconut_sml_08_imposter", 0x83CABA1B431ED4F3ull},
+    {"veg_tree_palm_coconut_sml_09_bo_lights_imposter", 0xE62F910783992CA0ull},
+    {"veg_tree_palm_coconut_sml_09_imposter", 0x4985870B38393DB3ull},
+    {"veg_tree_palm_coconut_sml_bo_led_04_imposter", 0x07F74B9B0144ABD7ull},
+    {"veg_tree_palm_coconut_sml_bo_led_06_imposter", 0x90E653A0F3B29ADBull},
+    {"veg_tree_palm_date_bend_lrg_01_imposter", 0xA958577CED8C1A54ull},
+    {"veg_tree_palm_date_lrg_01_trimmed_imposter", 0xA5C0A834EA631A3Eull},
+    {"veg_tree_palm_date_lrg_02_imposter", 0x125ECAEECF6BB0D3ull},
+    {"veg_tree_palm_date_med_01_imposter", 0xF59C2E5B5CC61ADBull},
+    {"veg_tree_palm_date_med_02_bo_lights_imposter", 0x950C15674B31A1C4ull},
+    {"veg_tree_palm_date_med_02_imposter", 0xCF34AEE5AE66AE84ull},
+    {"veg_tree_palm_date_sml_01_imposter", 0x5DFFAA71A531B1CDull},
+    {"veg_tree_palm_date_sml_02_imposter", 0x8854BE49CC8978A9ull},
+    {"veg_tree_palm_date_sml_03_imposter", 0x44F5382256CD3B93ull},
+    {"veg_tree_palm_date_sml_04_imposter", 0x9A19A1196FF2CC0Full},
+    {"veg_tree_palm_date_sml_05_imposter", 0x3B74AEE7BE6E47B4ull},
+    {"veg_tree_palm_date_sml_trimmed_01_imposter", 0xA16A9DCAE9A74239ull},
+    {"veg_tree_palm_fan_lrg_01_imposter", 0x72A20D818CB1F0ACull},
+    {"veg_tree_palm_fan_med_01_imposter", 0x1BFF973C75C1C4E1ull},
+    {"veg_tree_palm_fan_med_02_imposter", 0x083D63FAC17DAF58ull},
+    {"veg_tree_palm_fan_sap_01_imposter", 0x9C122F99F5630EA9ull},
+    {"veg_tree_palm_fan_sml_01_imposter", 0xCEB77FD884D4492Eull},
+    {"veg_tree_palm_royal_lights_bo_sml_01_imposter", 0xB6495CC8A748E4A6ull},
+    {"veg_tree_palm_royal_lights_bo_sml_02_imposter", 0xB479E95F38C1CCA3ull},
+    {"veg_tree_palm_royal_lrg_01_imposter", 0x2EBDFF0C9983E3D1ull},
+    {"veg_tree_palm_royal_lrg_02_imposter", 0x032A386DFCEBE648ull},
+    {"veg_tree_palm_royal_lrg_03_imposter", 0x7D424DB9600C5EDEull},
+    {"veg_tree_palm_royal_lrg_04_a_wind_imposter", 0xA7F9F3E184FE4E1Cull},
+    {"veg_tree_palm_royal_lrg_04_imposter", 0xDAB60E0A7BA22143ull},
+    {"veg_tree_palm_royal_lrg_04_wind_imposter", 0xF33D51018C790D17ull},
+    {"veg_tree_palm_royal_lrg_05_imposter", 0x8E2B01EADC6F8E04ull},
+    {"veg_tree_palm_royal_med_01_imposter", 0x2D44C0310B64CAE6ull},
+    {"veg_tree_palm_royal_med_02_bo_lights_imposter", 0xCB8725D389A7CBAEull},
+    {"veg_tree_palm_royal_med_02_imposter", 0x1E23178665A6AE0Cull},
+    {"veg_tree_palm_royal_med_03_bo_lights_imposter", 0x8DAE021AC17D5962ull},
+    {"veg_tree_palm_royal_med_03_imposter", 0x9C10979202D688B1ull},
+    {"veg_tree_palm_royal_med_04_bo_lights_imposter", 0xA83F83F4158A6A1Cull},
+    {"veg_tree_palm_royal_med_04_imposter", 0xAFBC4CE8D32155A3ull},
+    {"veg_tree_palm_royal_med_dead_01_imposter", 0xD6B0683EB3509CC4ull},
+    {"veg_tree_palm_royal_sml_01_imposter", 0x5DB12995E35D81DEull},
+    {"veg_tree_palm_royal_sml_02_imposter", 0xA3EF075B8DFA22CCull},
+    {"veg_tree_palm_royal_sml_03_imposter", 0x6D7870FE2988891Aull},
+    {"veg_tree_palm_royal_sml_04_imposter", 0x470A35B072F1E8BAull},
+    {"veg_tree_palm_royal_sml_05_imposter", 0x02519268449F05E2ull},
+    {"veg_tree_palm_royal_stump_01_imposter", 0xAC6B0762432ED451ull},
+    {"veg_tree_palm_sabal_lrg_01_dead_imposter", 0xD17ACBF773E947FCull},
+    {"veg_tree_palm_sabal_lrg_01_imposter", 0xA8D4A1BCE1A05953ull},
+    {"veg_tree_palm_sabal_lrg_01_trimmed_imposter", 0x6D9379BA84D39FE6ull},
+    {"veg_tree_palm_sabal_med_01_dead_imposter", 0x7D54955A04EC1E3Eull},
+    {"veg_tree_palm_sabal_med_01_imposter", 0x0410187E7E2A56F0ull},
+    {"veg_tree_palm_sabal_med_01_trimmed_imposter", 0x8D809613AB23C647ull},
+    {"veg_tree_palm_sabal_med_02_imposter", 0xA6B47ACAED0F3E39ull},
+    {"veg_tree_palm_sabal_med_03_imposter", 0x2331A3C4D18610C0ull},
+    {"veg_tree_palm_sabal_med_bend_01_imposter", 0x19DBC1E3E824FBD2ull},
+    {"veg_tree_palm_sabal_sap_01_imposter", 0xCA8FC6E74F21F6CDull},
+    {"veg_tree_palm_sabal_sml_01_bagged_imposter", 0x0D51BE7C563D1EAFull},
+    {"veg_tree_palm_sabal_sml_01_dead_imposter", 0x3287200D8022E7CDull},
+    {"veg_tree_palm_sabal_sml_01_imposter", 0xE3A722CD9C21403Full},
+    {"veg_tree_palm_sabal_sml_01_trimmed_imposter", 0x6DB9027F644F0F48ull},
+    {"veg_tree_palm_sabal_sml_02_imposter", 0x7AD02EFF86DADAB4ull},
+    {"veg_tree_palm_sylvester_med_01_dead_imposter", 0xD82FD8025927DA7Dull},
+    {"veg_tree_palm_sylvester_sml_01_imposter", 0xF9F1A71C23192C46ull},
+    {"veg_tree_palm_sylvester_sml_02_imposter", 0xA952FEE8C4271EBDull},
+    {"veg_tree_palm_thatch_med_01_imposter", 0x3B4E2367C2645D78ull},
+    {"veg_tree_palm_thatch_med_02_imposter", 0x2A933260C78EFF63ull},
+    {"veg_tree_palm_thatch_sml_01_imposter", 0xFEB23306FF049D34ull},
+    {"veg_tree_palm_thatch_sml_02_imposter", 0x7F737E1D38383D84ull},
+    {"veg_tree_palm_travellers_lrg_01_imposter", 0x42C5908B3923F991ull},
+    {"veg_tree_palm_travellers_lrg_02_imposter", 0x44E96DAA02598539ull},
+    {"veg_tree_palm_travellers_med_01_imposter", 0x87AF9D3B3D9577C0ull},
+    {"veg_tree_palm_windmill_lrg_01_imposter", 0x28ABEB9FDEF0CDCCull},
+    {"veg_tree_palm_windmill_lrg_02_imposter", 0x05439F8F1B799E72ull},
+    {"veg_tree_palm_windmill_lrg_03_imposter", 0x010ED9090DB70D3Aull},
+    {"veg_tree_palm_windmill_med_01_dead_imposter", 0xEF2665DF8C53124Cull},
+    {"veg_tree_palm_windmill_med_01_imposter", 0xBB557F098CC41E16ull},
+    {"veg_tree_palm_windmill_sml_01_imposter", 0x595AA9427CDD1731ull},
+    {"veg_tree_pigeonplum_med_01_imposter", 0x1F15CB8E6BEBE4C4ull},
+    {"veg_tree_pigeonplum_sml_01_imposter", 0x96E09743A9DFF668ull},
+    {"veg_tree_pine_australian_bo_lrg_01_imposter", 0xDA0F0CEF7EFBC2B4ull},
+    {"veg_tree_pine_australian_lrg_01_imposter", 0x59047D1B2522645Cull},
+    {"veg_tree_pine_australian_med_01_imposter", 0x84B86924821F06E7ull},
+    {"veg_tree_pine_australian_sml_01_imposter", 0x8859077A59EF6E50ull},
+    {"veg_tree_pine_bleached_log_med_01_imposter", 0x54F4D53C6540EF29ull},
+    {"veg_tree_pine_bleached_med_01_imposter", 0x0CA2DD9D359EDB4Dull},
+    {"veg_tree_pine_burnt_log_med_01_imposter", 0xC11CB82F222D6A6Cull},
+    {"veg_tree_pine_burnt_med_01_imposter", 0xCCE91A8000C7790Cull},
+    {"veg_tree_pine_dead_med_01_imposter", 0x6F6C14CC201259E2ull},
+    {"veg_tree_pine_dead_med_02_imposter", 0x99D6E75150D96473ull},
+    {"veg_tree_pine_norfolk_lrg_01_imposter", 0x6E17C40B02EAA080ull},
+    {"veg_tree_pine_norfolk_lrg_02_imposter", 0x005FABD492060DDCull},
+    {"veg_tree_pine_sand_lrg_01_imposter", 0x4505F6C362CE9C8Cull},
+    {"veg_tree_pine_sand_med_02_imposter", 0x4D519947FFB2E0AEull},
+    {"veg_tree_pine_sand_med_03_imposter", 0xD58CF3C94ED158DFull},
+    {"veg_tree_pine_sand_sml_01_imposter", 0x1042934EE5EF9368ull},
+    {"veg_tree_pine_sand_sml_02_imposter", 0x4E852BBF142FC12Cull},
+    {"veg_tree_pine_sand_sml_03_imposter", 0x9ED6B0202B93E558ull},
+    {"veg_tree_pine_slash_lrg_01_hur_imposter", 0xBBF878DDF1080115ull},
+    {"veg_tree_pine_slash_lrg_01_imposter", 0xF3BABB1FF1DFD2ABull},
+    {"veg_tree_pine_slash_lrg_02_excon_imposter", 0xD13D02CCCF38678Bull},
+    {"veg_tree_pine_slash_lrg_02_imposter", 0xD6FEBEDB7FE3E119ull},
+    {"veg_tree_pine_slash_lrg_if_01_imposter", 0x4859AD59E4E3C7E2ull},
+    {"veg_tree_pine_slash_lrg_if_02_imposter", 0xD8E3674DF5BD5B83ull},
+    {"veg_tree_pine_slash_sml_01_hur_imposter", 0x88BE38BEC53684F9ull},
+    {"veg_tree_pine_slash_sml_01_imposter", 0x8C76871CFB7C13CFull},
+    {"veg_tree_pine_slash_sml_02_imposter", 0x8361B06F197D0B90ull},
+    {"veg_tree_pine_slash_thin_01_imposter", 0xCDFC27F6828AFD83ull},
+    {"veg_tree_pine_white_lrg_if_01_excon_imposter", 0x8B00D9646AD03A41ull},
+    {"veg_tree_pine_white_lrg_if_01_imposter", 0x8ED82BFA80D2C882ull},
+    {"veg_tree_pine_white_med_if_02_imposter", 0x3C0E35CBCD23372Aull},
+    {"veg_tree_pine_white_sap_02_imposter", 0xDBBAE8B7F9E4B699ull},
+    {"veg_tree_pine_white_sap_03_imposter", 0x0F027867617EF911ull},
+    {"veg_tree_pine_white_sml_if_01_imposter", 0xA322062408CB826Eull},
+    {"veg_tree_poinciana_med_01_imposter", 0x049E0F08FA7755D5ull},
+    {"veg_tree_poinciana_med_02_dead_imposter", 0x46DFEEF23B49EC15ull},
+    {"veg_tree_poinciana_med_02_imposter", 0x6DF3031670710D04ull},
+    {"veg_tree_poinciana_med_03_imposter", 0xF6C06164255B599Aull},
+    {"veg_tree_poinciana_med_05_imposter", 0x9DD11143FABB27E7ull},
+    {"veg_tree_poplar_sap_01_imposter", 0x6BFA278409B24943ull},
+    {"veg_tree_poplar_sap_02_imposter", 0x8434994969B14274ull},
+    {"veg_tree_poplar_sap_03_imposter", 0xFC6499C441C90978ull},
+    {"veg_tree_red_mangrove_lrg_01_imposter", 0x36B5771CE00F95A2ull},
+    {"veg_tree_red_mangrove_lrg_if_01_dead_imposter", 0x33DE0C71BC86F23Aull},
+    {"veg_tree_red_mangrove_lrg_if_01_imposter", 0x3A75F166B73311E8ull},
+    {"veg_tree_red_mangrove_med_01_imposter", 0xAB0828CC144440A7ull},
+    {"veg_tree_red_mangrove_sap_01_imposter", 0x3CA49106E848D1EFull},
+    {"veg_tree_red_mangrove_sml_01_imposter", 0x86ED67110D2A6CA5ull},
+    {"veg_tree_red_mangrove_sml_02_imposter", 0xED29AE4A215B3111ull},
+    {"veg_tree_sapling_ur_01_imposter", 0x13E1FAACC3BD732Cull},
+    {"veg_tree_seagrape_lrg_01_imposter", 0xC5B8C96E05A45B2Cull},
+    {"veg_tree_seagrape_med_01_imposter", 0x37BA4156FF9108BBull},
+    {"veg_tree_seagrape_med_02_imposter", 0x3861465426C165D9ull},
+    {"veg_tree_seagrape_med_03_imposter", 0x7CDF30C4DE563A9Cull},
+    {"veg_tree_seagrape_sml_01_imposter", 0x2C1632BD46C30AB2ull},
+    {"veg_tree_slash_sap_01_imposter", 0x3E721137273C25F6ull},
+    {"veg_tree_slash_sap_02_imposter", 0x2E64960A148B3101ull},
+    {"veg_tree_slash_sap_03_imposter", 0xD8E08C78545D241Cull},
+    {"veg_tree_slv_buttonwood_fm_breakable_imposter", 0x388EB6FFFE22BC20ull},
+    {"veg_tree_slv_buttonwood_med_01_imposter", 0x102ADDDC29DF9BF0ull},
+    {"veg_tree_slv_buttonwood_multistory_01_imposter", 0xF9A07BC74F5E8059ull},
+    {"veg_tree_slv_buttonwood_sml_01_imposter", 0xA0548A886A502DCFull},
+    {"veg_tree_stump_med_01_imposter", 0xB0E884A6457E7B7Aull},
+    {"veg_tree_stump_med_02_imposter", 0xD4641F9E51C63FE8ull},
+    {"veg_tree_stump_med_03_imposter", 0xD0E159E66D2D9CAEull},
+    {"veg_tree_stump_med_04_imposter", 0x48BE742DEEA5F489ull},
+    {"veg_tree_stump_pine_med_01_imposter", 0x7C34557B3929E673ull},
+    {"veg_tree_stump_pine_sml_01_imposter", 0xBE40B0AF9A10E77Dull},
+    {"veg_tree_stump_pine_sml_02_imposter", 0x5E55FF6F3237C68Dull},
+    {"veg_tree_stump_swamp_med_01_imposter", 0xE544D0F25CD6C668ull},
+    {"veg_tree_sycamore_sml_01_imposter", 0x7ABAFD0A6464E8C5ull},
+    {"veg_tree_tabebuia_white_med_01_imposter", 0x026BA719A6F34734ull},
+    {"veg_tree_tabebuia_white_sml_01_imposter", 0x41B34C2CA518B237ull},
+    {"veg_tree_umbrella_med_01_imposter", 0x7EFA06FA34D3A99Aull},
+    {"veg_tree_umbrella_sml_01_imposter", 0xE5C758A03F494E9Dull},
+    {"veg_tree_yucca_lrg_01_imposter", 0x4F023B7F61D243F4ull},
+    {"veg_tree_yucca_med_01_imposter", 0x708757CC686A0C82ull},
+    {"veg_tree_yucca_sap_01_dead_imposter", 0x88BF2FA31E255FD8ull},
+    {"veg_tree_yucca_sap_01_imposter", 0xC864F6812990C995ull},
+    {"veg_tree_yucca_sml_01_imposter", 0x2C8095498AB0A2E6ull},
+    {"veg_weed_fireflag_tall_01_imposter", 0xF6A84852C3C6E7A4ull},
+    {"veg_weed_fireflag_tall_02_imposter", 0x9CAE97C1E7B80927ull},
+};
+inline const SpawnGroup kG276[] = {{"Imposters", kM275, 801}};
+inline const SpawnModel kM277[] = {
     {"veg_flw_blazing_star_lrg_01", 0x1452F8275168EAEBull},
     {"veg_flw_daisy_01", 0xFA47AA733982956Bull},
     {"veg_flw_dandelion_01", 0x217FF40840EDD7F2ull},
@@ -24985,7 +25789,7 @@ inline const SpawnModel kM275[] = {
     {"veg_flw_waterlily_01", 0x7AE1597C948F66ABull},
     {"veg_flw_wildflower_01", 0x177CE2E48E779C58ull},
 };
-inline const SpawnModel kM276[] = {
+inline const SpawnModel kM278[] = {
     {"ip_imposter_template", 0x9F46A27C137499AEull},
     {"veg_grass_arrowfeather_01", 0x4EC8FCC137F85169ull},
     {"veg_grass_arrowfeather_ps_01", 0x69F0B7597F90FE8Full},
@@ -25101,10 +25905,10 @@ inline const SpawnModel kM276[] = {
     {"veg_grass_wiregrass_sml_01", 0x8B8B727D6C88F963ull},
     {"veg_grass_wiregrass_sml_01_ps", 0x09EE2278FFD31692ull},
 };
-inline const SpawnModel kM277[] = {
+inline const SpawnModel kM279[] = {
     {"old_grass", 0x29EEC00F67C40A56ull},
 };
-inline const SpawnModel kM278[] = {
+inline const SpawnModel kM280[] = {
     {"veg_weed_alligator_lush_01", 0x4D7B54810BB73045ull},
     {"veg_weed_alligator_lush_01_water", 0x7B48D1A3EA407A17ull},
     {"veg_weed_alligator_lush_02", 0x754A4C693B58492Eull},
@@ -25172,8 +25976,8 @@ inline const SpawnModel kM278[] = {
     {"veg_weed_strip_flower_mix_03", 0x638A5EACFCA3BC4Dull},
     {"veg_weed_strip_flower_mix_04", 0x414A1EF7089F3561ull},
 };
-inline const SpawnGroup kG279[] = {{"Flowers", kM275, 13}, {"Generic grass", kM276, 114}, {"Old grass", kM277, 1}, {"Weeds", kM278, 66}};
-inline const SpawnModel kM280[] = {
+inline const SpawnGroup kG281[] = {{"Flowers", kM277, 13}, {"Generic grass", kM278, 114}, {"Old grass", kM279, 1}, {"Weeds", kM280, 66}};
+inline const SpawnModel kM282[] = {
     {"veg_tree_palm_areca_grp_lrg_01", 0x8A0DF83E7D72C306ull},
     {"veg_tree_palm_areca_grp_sml_01", 0x769509FC046B0069ull},
     {"veg_tree_palm_areca_grp_sml_02", 0x864A2D1A6219793Full},
@@ -25188,7 +25992,7 @@ inline const SpawnModel kM280[] = {
     {"veg_tree_palm_areca_sap_06", 0xA14EE733A73D1009ull},
     {"veg_tree_palm_areca_sml_01", 0xECEBC3526645284Aull},
 };
-inline const SpawnModel kM281[] = {
+inline const SpawnModel kM283[] = {
     {"veg_bush_palm_coontie_lrg_01", 0xB2D3C4A4CDC130FDull},
     {"veg_bush_palm_sago_sml_01", 0xE2BEBBC22707C21Cull},
     {"veg_bush_palm_sago_sml_02", 0xE693206CB5A55BDEull},
@@ -25294,17 +26098,17 @@ inline const SpawnModel kM281[] = {
     {"veg_tree_yucca_sap_01_dead", 0x04F045B7E38F7B15ull},
     {"veg_tree_yucca_sml_01", 0xC3D909F217966EC6ull},
 };
-inline const SpawnModel kM282[] = {
+inline const SpawnModel kM284[] = {
     {"old_palms", 0x5EDC00AF813860EEull},
 };
-inline const SpawnModel kM283[] = {
+inline const SpawnModel kM285[] = {
     {"veg_bush_saw_palmetto_lrg_01", 0xE30B8EE16908DFF3ull},
     {"veg_bush_saw_palmetto_med_01", 0xEA958A522CDB1659ull},
     {"veg_bush_saw_palmetto_sap_01", 0xB2D9D91F42554C51ull},
     {"veg_bush_saw_palmetto_sap_02", 0x4E3275A69C8E958Bull},
     {"veg_bush_saw_palmetto_sap_03", 0xEFE0E77A5041F47Aull},
 };
-inline const SpawnModel kM284[] = {
+inline const SpawnModel kM286[] = {
     {"veg_tree_palm_royal_lights_bo_sml_01", 0xADDF3E289C5FA26Cull},
     {"veg_tree_palm_royal_lights_bo_sml_02", 0x9313CFC6CE345739ull},
     {"veg_tree_palm_royal_lrg_01", 0x3C99A41F063C4D44ull},
@@ -25329,8 +26133,8 @@ inline const SpawnModel kM284[] = {
     {"veg_tree_palm_royal_sml_05", 0x60C498E7A33E74B7ull},
     {"veg_tree_palm_royal_stump_01", 0x5A2BCAF6A544B13Cull},
 };
-inline const SpawnGroup kG285[] = {{"Areca", kM280, 13}, {"Generic palms", kM281, 104}, {"Old palms", kM282, 1}, {"Palmetto", kM283, 5}, {"Royal", kM284, 23}};
-inline const SpawnModel kM286[] = {
+inline const SpawnGroup kG287[] = {{"Areca", kM282, 13}, {"Generic palms", kM283, 104}, {"Old palms", kM284, 1}, {"Palmetto", kM285, 5}, {"Royal", kM286, 23}};
+inline const SpawnModel kM288[] = {
     {"prop_am_excon_stonestack_lrg", 0xB99790C7B0BD7BE9ull},
     {"prop_am_excon_stonestack_med", 0x7795F744C7EA9EABull},
     {"prop_am_excon_stonestack_sml", 0x1B5C3BB49E81530Bull},
@@ -25459,7 +26263,7 @@ inline const SpawnModel kM286[] = {
     {"rock_stones_asphalt_01", 0x3F9BF0EDE023F2CBull},
     {"rock_stones_asphalt_01_b", 0x60C0F04706E0D99Eull},
 };
-inline const SpawnModel kM287[] = {
+inline const SpawnModel kM289[] = {
     {"rock_granite_eroded_lrg_01", 0xA812D2A45D262E19ull},
     {"rock_granite_eroded_lrg_01_dyn", 0x523AC63A669BBD2Aull},
     {"rock_granite_eroded_lrg_02", 0xFBD635D3C6CDB289ull},
@@ -25521,8 +26325,8 @@ inline const SpawnModel kM287[] = {
     {"rock_granite_smooth_sml_dyn_01", 0x4D11DFB562F5DBEDull},
     {"rock_granite_smooth_xsml_cap_01", 0xD0F818EC41246390ull},
 };
-inline const SpawnGroup kG288[] = {{"Generic rocks", kM286, 127}, {"Granite", kM287, 60}};
-inline const SpawnModel kM289[] = {
+inline const SpawnGroup kG290[] = {{"Generic rocks", kM288, 127}, {"Granite", kM289, 60}};
+inline const SpawnModel kM291[] = {
     {"veg_tree_baldcypress_bo_airplant_01", 0x02F030DC3E0CB476ull},
     {"veg_tree_baldcypress_dead_med_01", 0x7AEC1DA35EA814A3ull},
     {"veg_tree_baldcypress_dead_med_02", 0x08F14789C373BA43ull},
@@ -25553,7 +26357,7 @@ inline const SpawnModel kM289[] = {
     {"veg_tree_baldcypress_sml_01", 0xE7C11C84D6929620ull},
     {"veg_tree_baldcypress_sml_02", 0xFD23A60DE788343Cull},
 };
-inline const SpawnModel kM290[] = {
+inline const SpawnModel kM292[] = {
     {"veg_tree_brazilbeauty_lrg_01", 0xA3AB9DB93C21EB82ull},
     {"veg_tree_brazilbeauty_lrg_01_bo_lamps", 0xEF363F8B4054B4DCull},
     {"veg_tree_brazilbeauty_lrg_01_bo_lights", 0xD1AD29115BBC8BFEull},
@@ -25584,7 +26388,7 @@ inline const SpawnModel kM290[] = {
     {"veg_tree_umbrella_med_01", 0x6B7CD23B8CEB9A2Cull},
     {"veg_tree_umbrella_sml_01", 0xC6E11F0CA0609A31ull},
 };
-inline const SpawnModel kM291[] = {
+inline const SpawnModel kM293[] = {
     {"veg_tree_branch_med_01", 0xAD7FB5AA0DCDC732ull},
     {"veg_tree_branch_pile_01", 0xB4F324AE7F0A89D6ull},
     {"veg_tree_dead_med_01", 0x7C3F276669ADFC79ull},
@@ -25604,7 +26408,7 @@ inline const SpawnModel kM291[] = {
     {"veg_tree_pine_dead_med_01", 0xF64EA0BD43913E8Dull},
     {"veg_tree_pine_dead_med_02", 0x72459E55D45E3F28ull},
 };
-inline const SpawnModel kM292[] = {
+inline const SpawnModel kM294[] = {
     {"veg_debris_apples_01", 0x3988AA045CCE251Dull},
     {"veg_debris_beach_garbage_med_01", 0x81DE99F369062D2Cull},
     {"veg_debris_beach_garbage_med_02", 0xCD33B5A06C7CF992ull},
@@ -25739,17 +26543,17 @@ inline const SpawnModel kM292[] = {
     {"veg_debris_weed_scrub_dry_01", 0x05FD83442163E636ull},
     {"veg_tree_branch_swamp_01", 0x98A365FBF0CE76B2ull},
 };
-inline const SpawnModel kM293[] = {
+inline const SpawnModel kM295[] = {
     {"veg_tree_fallen_pine_01_excon", 0x6911C7A628CCE245ull},
     {"veg_tree_maple_lrg_if_04_excon", 0x6BFC26C449DE4441ull},
     {"veg_tree_pine_slash_lrg_02_excon", 0x543580BC561E54F1ull},
     {"veg_tree_pine_white_lrg_if_01_excon", 0xB6325195A660C6A8ull},
 };
-inline const SpawnModel kM294[] = {
+inline const SpawnModel kM296[] = {
     {"veg_tree_cypress_med_01", 0xB7A0D036A2BBD128ull},
     {"veg_tree_cypress_med_02", 0x63575CFB7361B83Bull},
 };
-inline const SpawnModel kM295[] = {
+inline const SpawnModel kM297[] = {
     {"veg_tree_apple_med_01", 0x7B239364B771A755ull},
     {"veg_tree_apple_single_vfx", 0xAB5E576D90EC219Bull},
     {"veg_tree_avocado_med_01", 0x412E3AD2D955A7CBull},
@@ -25765,7 +26569,7 @@ inline const SpawnModel kM295[] = {
     {"veg_tree_orange_med_01", 0xBA6F00601F34632Bull},
     {"veg_tree_orange_med_02", 0xD7EB51E18EC2E9C1ull},
 };
-inline const SpawnModel kM296[] = {
+inline const SpawnModel kM298[] = {
     {"veg_tree_banyan_lrg_01", 0xB43087C19F10CB11ull},
     {"veg_tree_banyan_med_01", 0x78CB6CC7AF32F728ull},
     {"veg_tree_banyan_sml_01", 0x382C92E304A8A5EEull},
@@ -25815,7 +26619,7 @@ inline const SpawnModel kM296[] = {
     {"veg_tree_slv_buttonwood_sml_01", 0x5A77056BA5FB29BFull},
     {"veg_tree_sycamore_sml_01", 0x6D4256D9224CAA4Eull},
 };
-inline const SpawnModel kM297[] = {
+inline const SpawnModel kM299[] = {
     {"veg_tree_burning_logs_group_01", 0x53550AF13674A60Bull},
     {"veg_tree_log_01", 0x8DC307C80E8F234Cull},
     {"veg_tree_log_03", 0x61ACB02FD78C8BACull},
@@ -25833,7 +26637,7 @@ inline const SpawnModel kM297[] = {
     {"veg_tree_log_up_04", 0xBE397D37456FAC91ull},
     {"veg_tree_log_up_07", 0x2F14011FA3CDCAC9ull},
 };
-inline const SpawnModel kM298[] = {
+inline const SpawnModel kM300[] = {
     {"veg_tree_black_mangrove_lrg_if_01", 0x9718D10680B9C6B1ull},
     {"veg_tree_black_mangrove_lrg_if_01_dead", 0xCD92DE06E9FF9A9Bull},
     {"veg_tree_black_mangrove_lrg_if_02", 0x1A7509C86CED077Eull},
@@ -25856,7 +26660,7 @@ inline const SpawnModel kM298[] = {
     {"veg_tree_red_mangrove_sml_01", 0x0A142C919C83A9C6ull},
     {"veg_tree_red_mangrove_sml_02", 0xC5D4AFDB7A8C21F8ull},
 };
-inline const SpawnModel kM299[] = {
+inline const SpawnModel kM301[] = {
     {"veg_tree_boxelder_maple_sap_01", 0x72C22541607E18A7ull},
     {"veg_tree_boxelder_maple_sap_02", 0xA0A652EF17D2C013ull},
     {"veg_tree_boxelder_maple_sap_03", 0xF9DD9F45F5AC5E42ull},
@@ -25895,7 +26699,7 @@ inline const SpawnModel kM299[] = {
     {"veg_tree_maple_sml_01", 0xCADA419704DC0FF0ull},
     {"veg_tree_maple_thin_01", 0x7FA4356969984CFBull},
 };
-inline const SpawnModel kM300[] = {
+inline const SpawnModel kM302[] = {
     {"colorcheck", 0xDE4731FEE6DEFC8Eull},
     {"veg_tree_eng_oak_if_01_thin", 0x1EDD79D5CC5CC660ull},
     {"veg_tree_eng_oak_if_02_thin", 0xA5908C0C8FD6221Cull},
@@ -25917,12 +26721,12 @@ inline const SpawnModel kM300[] = {
     {"veg_tree_live_oak_sml_ur_01", 0x7E44342798A6220Bull},
     {"veg_tree_myrtle_oak_sml_01", 0x064B6D37E85911D1ull},
 };
-inline const SpawnModel kM301[] = {
+inline const SpawnModel kM303[] = {
     {"moss_stick_cs_anim", 0xF4A4BE36DC869535ull},
     {"old_trees", 0x95103D79673F32C2ull},
     {"veg_debris_branch_med_01_anim", 0xF971EEAD46975F7Full},
 };
-inline const SpawnModel kM302[] = {
+inline const SpawnModel kM304[] = {
     {"veg_tree_pine_australian_bo_lrg_01", 0x7C8845AAE4A011C9ull},
     {"veg_tree_pine_australian_lrg_01", 0x73A2985142B85125ull},
     {"veg_tree_pine_australian_med_01", 0x8C38AFBA4573ED15ull},
@@ -25953,7 +26757,7 @@ inline const SpawnModel kM302[] = {
     {"veg_tree_slash_sap_02", 0xAA174CEB1AD775C3ull},
     {"veg_tree_slash_sap_03", 0x4005C7A5CAF04374ull},
 };
-inline const SpawnModel kM303[] = {
+inline const SpawnModel kM305[] = {
     {"veg_tree_root_insert_01", 0xB9A41F107BFC62B7ull},
     {"veg_tree_root_insert_01_b", 0x1CD6A4E367EA2006ull},
     {"veg_tree_root_insert_01_c", 0xC411F86D25000D56ull},
@@ -25968,8 +26772,8 @@ inline const SpawnModel kM303[] = {
     {"veg_tree_stump_pine_sml_02", 0x6E6396DC8404384Bull},
     {"veg_tree_stump_swamp_med_01", 0x99DD14B304CB07D2ull},
 };
-inline const SpawnGroup kG304[] = {{"Bald cypresses", kM289, 29}, {"City trees", kM290, 29}, {"Dead", kM291, 18}, {"Debris", kM292, 133}, {"Excon trees", kM293, 4}, {"Firs", kM294, 2}, {"Fruit trees", kM295, 14}, {"General", kM296, 48}, {"Logs", kM297, 16}, {"Mangroves", kM298, 21}, {"Maples", kM299, 37}, {"Oaks", kM300, 20}, {"Old trees", kM301, 3}, {"Pines", kM302, 29}, {"Stumps", kM303, 13}};
-inline const SpawnModel kM305[] = {
+inline const SpawnGroup kG306[] = {{"Bald cypresses", kM291, 29}, {"City trees", kM292, 29}, {"Dead", kM293, 18}, {"Debris", kM294, 133}, {"Excon trees", kM295, 4}, {"Firs", kM296, 2}, {"Fruit trees", kM297, 14}, {"General", kM298, 48}, {"Logs", kM299, 16}, {"Mangroves", kM300, 21}, {"Maples", kM301, 37}, {"Oaks", kM302, 20}, {"Old trees", kM303, 3}, {"Pines", kM304, 29}, {"Stumps", kM305, 13}};
+inline const SpawnModel kM307[] = {
     {"prefab_am_seaweed_cluster_large_01", 0xB242F4D096CA9F09ull},
     {"prefab_am_seaweed_cluster_medium_01", 0x00DC125EBB72ADCEull},
     {"prefab_am_seaweed_cluster_small_01", 0x0640E0D91AE3FBBDull},
@@ -26039,17 +26843,17 @@ inline const SpawnModel kM305[] = {
     {"veg_seagrass_manatee_01", 0x27ED4F63BB5EF960ull},
     {"veg_seagrass_manatee_02", 0x49880F726C0160DDull},
 };
-inline const SpawnGroup kG306[] = {{"Generic underwater", kM305, 68}};
-inline const SpawnModel kM307[] = {
+inline const SpawnGroup kG308[] = {{"Generic underwater", kM307, 68}};
+inline const SpawnModel kM309[] = {
     {"mint_airplane_sculpture_01a", 0xB576E4166C29722Dull},
     {"prefab_am_valkyrie_rotor_dmg_01", 0xDAEC41074E09EC6Bull},
     {"prop_am_ac_ejectionseat_01a", 0x362E9A5875A09978ull},
     {"prop_am_heli_swift_01a", 0xBD11E10509D63D8Bull},
 };
-inline const SpawnModel kM308[] = {
+inline const SpawnModel kM310[] = {
     {"prop_am_ac_wreck_216_wheel_01a", 0xBA6B3A7105680DC9ull},
 };
-inline const SpawnModel kM309[] = {
+inline const SpawnModel kM311[] = {
     {"am_cutscene_cruiseship_01", 0xA6507BE62749AEF7ull},
     {"mint_yacht_coffee_table_01a", 0xC88EF0EF080E7BCEull},
     {"mint_yacht_coffee_table_01b", 0x6681DFE66A05F582ull},
@@ -26348,7 +27152,7 @@ inline const SpawnModel kM309[] = {
     {"prop_am_boat_row_04a", 0x2A255216DDF5F5E6ull},
     {"prop_am_boat_row_05a", 0xDC201065156125F2ull},
 };
-inline const SpawnModel kM310[] = {
+inline const SpawnModel kM312[] = {
     {"mint_vehicle_sanchez_01a", 0x6D6AA38546452EF6ull},
     {"prop_am_car_dombugwym_wheel_01a", 0xF5B9B988E80E3E67ull},
     {"prop_am_car_muscle_chino_cub_01a", 0xAFFF3F7674C9AD85ull},
@@ -26383,7 +27187,7 @@ inline const SpawnModel kM310[] = {
     {"prop_am_utility_caddy_covered_02b", 0x91B457293AB661ECull},
     {"proxy_only_stockade", 0xF4F640EED1DFD1E3ull},
 };
-inline const SpawnModel kM311[] = {
+inline const SpawnModel kM313[] = {
     {"prefab_am_const_crane_excav_01a", 0x3E520098B9DAC554ull},
     {"prefab_am_const_crane_excav_01b", 0xDECB06D186611ED9ull},
     {"prefab_am_const_crane_excav_01c", 0x56BC7E996EA8B502ull},
@@ -26393,7 +27197,7 @@ inline const SpawnModel kM311[] = {
     {"prop_am_const_excav_04a", 0xE9FDE73F989A358Full},
     {"prop_am_const_excav_04b", 0xC34CB461F8ABC14Full},
 };
-inline const SpawnModel kM312[] = {
+inline const SpawnModel kM314[] = {
     {"prefab_am_car_crushed_01a", 0x2BEB7172AE64B963ull},
     {"prefab_am_car_crushed_01a_dtl", 0xF4109F66F6CC69D9ull},
     {"prefab_am_car_crushed_stack_01a", 0x473CA5E7B614882Cull},
@@ -26480,7 +27284,7 @@ inline const SpawnModel kM312[] = {
     {"prop_am_wreck_vans_journey_01a", 0x7A2260AD04499EECull},
     {"prop_am_wreck_vans_shifter_01a", 0xF5AAB60147B7F4EBull},
 };
-inline const SpawnModel kM313[] = {
+inline const SpawnModel kM315[] = {
     {"mint_trailer_boat_lure_predator_01", 0xA9AD9B962D5EFA4Dull},
     {"prefab_am_trailer_tower_01a", 0x7F944060BE1486AFull},
     {"prop_am_trailer_boat_03a", 0xE72F5D25D993A84Dull},
@@ -26489,7 +27293,7 @@ inline const SpawnModel kM313[] = {
     {"prop_am_trailer_smallboats_empty_01a", 0x740D51183F317BD5ull},
     {"prop_am_trailer_sub_01a", 0x63E3CD84F6458142ull},
 };
-inline const SpawnModel kM314[] = {
+inline const SpawnModel kM316[] = {
     {"prefab_am_trains_freight_open_02a", 0xF25D32497012337Dull},
     {"prefab_am_trains_freight_open_02b", 0x3C087DD9645314E9ull},
     {"prefab_am_trains_freight_open_03a", 0xE54F6486BD4F78E9ull},
@@ -26517,8 +27321,8 @@ inline const SpawnModel kM314[] = {
     {"prop_am_railcar_well_01c", 0xD1DB8EA665E1B8BDull},
     {"prop_am_trains_freight_open_01a", 0xEF5DE892E2E83506ull},
 };
-inline const SpawnGroup kG315[] = {{"Aircraft", kM307, 4}, {"Aircraft scrap", kM308, 1}, {"Boats", kM309, 297}, {"Cars", kM310, 33}, {"Construction vehicles", kM311, 8}, {"Scrap", kM312, 85}, {"Trailers", kM313, 7}, {"Trains", kM314, 26}};
-inline const SpawnModel kM316[] = {
+inline const SpawnGroup kG317[] = {{"Aircraft", kM309, 4}, {"Aircraft scrap", kM310, 1}, {"Boats", kM311, 297}, {"Cars", kM312, 33}, {"Construction vehicles", kM313, 8}, {"Scrap", kM314, 85}, {"Trailers", kM315, 7}, {"Trains", kM316, 26}};
+inline const SpawnModel kM318[] = {
     {"prop_am_food_cart_01a", 0x3B0D9191351A608Full},
     {"prop_am_gumball_01a", 0xFB423CB54C0D2D27ull},
     {"prop_am_gumball_02a", 0x992858A52F310A8Eull},
@@ -26546,8 +27350,8 @@ inline const SpawnModel kM316[] = {
     {"prop_am_vending_soda_02a", 0x2052FCB3317E1414ull},
     {"prop_am_vending_water_01a", 0x90E8760896188A50ull},
 };
-inline const SpawnGroup kG317[] = {{"Vendor", kM316, 26}};
-inline const SpawnModel kM318[] = {
+inline const SpawnGroup kG319[] = {{"Vendor", kM318, 26}};
+inline const SpawnModel kM320[] = {
     {"vfx_dm_bul_dirt_entry_01", 0xA82AE30145BE432Aull},
     {"vfx_dm_bul_fibreglass_01", 0xE2B01580AD49099Cull},
     {"vfx_dm_bul_metal_entry_01", 0x36AB802D29837B3Bull},
@@ -26568,11 +27372,11 @@ inline const SpawnModel kM318[] = {
     {"vfx_dm_generic_debris_dirt_01", 0x8B51A21B3CCA88CCull},
     {"vfx_dm_stun_barb_01", 0xCA645F8F46805A6Eull},
 };
-inline const SpawnModel kM319[] = {
+inline const SpawnModel kM321[] = {
     {"gore_mesh01", 0x4D082DB1E620CAE0ull},
     {"gore_mesh02", 0x1FEFFF9D3D13E8ECull},
 };
-inline const SpawnModel kM320[] = {
+inline const SpawnModel kM322[] = {
     {"vfx_ip_bees", 0xB018154791CE55D6ull},
     {"vfx_ip_bees2", 0xBBE9AA745C202ECAull},
     {"vfx_ip_butterfly2", 0x312904452385AF49ull},
@@ -26602,7 +27406,7 @@ inline const SpawnModel kM320[] = {
     {"vfx_ip_whirligigs", 0x1EADDA6CAE52202Cull},
     {"vfx_ip_wind_leaves", 0xE2ABC3A9B518C3CFull},
 };
-inline const SpawnModel kM321[] = {
+inline const SpawnModel kM323[] = {
     {"vfx_kit_prop_river_slosh", 0x39205EC6A11C56C4ull},
     {"vfx_kit_prop_river_splash_active", 0x3BBB994071AC75C6ull},
     {"vfx_kit_prop_river_splash_converge", 0x1E90D957748BECC6ull},
@@ -26615,7 +27419,7 @@ inline const SpawnModel kM321[] = {
     {"vfx_kit_props_temp", 0xD71BE1C8F7A3D88Eull},
     {"vfx_kit_props_vehicle_wreck_fire", 0xE48680AC2D5FC1A9ull},
 };
-inline const SpawnModel kM322[] = {
+inline const SpawnModel kM324[] = {
     {"veg_tree_bamboo_med_01_foliage", 0x521B69D3EDC4E8F3ull},
     {"vfx_apple_tint", 0x4155A4D5F4DD9072ull},
     {"vfx_bagel_bunbottom", 0x424856BF925968C5ull},
@@ -26709,9 +27513,9 @@ inline const SpawnModel kM322[] = {
     {"vfx_wood_debris_01", 0xECB7AABAD2DD9AF0ull},
     {"vfx_wood_debris_02", 0x41DDAB889C803AD4ull},
 };
-inline const SpawnGroup kG323[] = {{"Vfx damage models", kM318, 19}, {"Vfx gore meshes", kM319, 2}, {"Vfx ip props", kM320, 28}, {"Vfx kit props", kM321, 11}, {"Vfx props", kM322, 92}};
-inline const SpawnShelf kProps[] = {{"Animation", kG47, 1}, {"Building", kG60, 12}, {"Code", kG62, 1}, {"Commercial", kG93, 30}, {"Cvar", kG95, 1}, {"Destruction", kG119, 23}, {"Doors", kG124, 4}, {"Electronics", kG126, 1}, {"Furniture", kG140, 13}, {"Garden", kG142, 1}, {"Industrial", kG151, 8}, {"Interiors", kG166, 14}, {"Level design", kG184, 17}, {"Lighting", kG197, 12}, {"Minigame", kG200, 2}, {"Motorsport", kG202, 1}, {"Recreational", kG210, 7}, {"Roadside", kG232, 21}, {"Rural", kG234, 1}, {"Secmotion hair", kG236, 1}, {"Signs", kG242, 5}, {"Statues", kG245, 2}, {"Storage", kG256, 10}, {"Structures", kG258, 1}, {"Tools", kG260, 1}, {"Vegetation bushes", kG269, 8}, {"Vegetation crops", kG274, 4}, {"Vegetation grass", kG279, 4}, {"Vegetation palms", kG285, 5}, {"Vegetation rocks", kG288, 2}, {"Vegetation trees", kG304, 15}, {"Vegetation underwater", kG306, 1}, {"Vehicles static", kG315, 8}, {"Vendor", kG317, 1}, {"Vfx", kG323, 5}};
-inline const SpawnModel kM324[] = {
+inline const SpawnGroup kG325[] = {{"Vfx damage models", kM320, 19}, {"Vfx gore meshes", kM321, 2}, {"Vfx ip props", kM322, 28}, {"Vfx kit props", kM323, 11}, {"Vfx props", kM324, 92}};
+inline const SpawnShelf kProps[] = {{"Animation", kG47, 1}, {"Building", kG60, 12}, {"Code", kG62, 1}, {"Commercial", kG93, 30}, {"Cvar", kG95, 1}, {"Destruction", kG119, 23}, {"Doors", kG124, 4}, {"Electronics", kG126, 1}, {"Furniture", kG140, 13}, {"Garden", kG142, 1}, {"Industrial", kG151, 8}, {"Interiors", kG166, 14}, {"Level design", kG184, 17}, {"Lighting", kG197, 12}, {"Minigame", kG200, 2}, {"Motorsport", kG202, 1}, {"Recreational", kG210, 7}, {"Roadside", kG232, 21}, {"Rural", kG234, 1}, {"Secmotion hair", kG236, 1}, {"Signs", kG242, 5}, {"Statues", kG245, 2}, {"Storage", kG256, 10}, {"Structures", kG258, 1}, {"Tools", kG260, 1}, {"Vegetation bushes", kG269, 8}, {"Vegetation crops", kG274, 4}, {"Vegetation far-away cards", kG276, 1}, {"Vegetation grass", kG281, 4}, {"Vegetation palms", kG287, 5}, {"Vegetation rocks", kG290, 2}, {"Vegetation trees", kG306, 15}, {"Vegetation underwater", kG308, 1}, {"Vehicles static", kG317, 8}, {"Vendor", kG319, 1}, {"Vfx", kG325, 5}};
+inline const SpawnModel kM326[] = {
     {"a_f_m_aa_corporate_formal_mixed_high_00", 0x05FE32FB3876D61Dull},
     {"a_f_m_aa_nudist_nude_mixed_mid_00", 0x710955AFAA454943ull},
     {"a_f_m_aa_touristhigh_mixed_mixed_high_00", 0x7CA631FEDD1F9B70ull},
@@ -26908,7 +27712,7 @@ inline const SpawnModel kM324[] = {
     {"a_f_y_aa_touriststreetglamrefined_mixed_mixed_mid_00", 0x5937DFEB3631FAB4ull},
     {"a_f_y_kl_genpop_casual_mixed_mid_00", 0x1004A37EAECC10A3ull},
 };
-inline const SpawnModel kM325[] = {
+inline const SpawnModel kM327[] = {
     {"a_m_m_aa_bigshot_beachpop_mixed_high_00", 0x32EDCFD0174003E8ull},
     {"a_m_m_aa_bigshot_nightlife_mixed_high_00", 0x7059B405E39238C3ull},
     {"a_m_m_aa_bigshot_swim_mixed_high_00", 0xED75B3EE5342637Full},
@@ -27132,7 +27936,7 @@ inline const SpawnModel kM325[] = {
     {"a_m_y_aa_touristsexy_swim_athletic_mid_00", 0x7B8A22FFC29A1CE8ull},
     {"a_m_y_kl_genpop_casual_mixed_mid_00", 0xE4E40736E366D491ull},
 };
-inline const SpawnModel kM326[] = {
+inline const SpawnModel kM328[] = {
     {"s_f_m_dirtycops_00", 0x1790F600F07B321Bull},
     {"s_f_m_prison_guard_00", 0x397ADC12AC14EEE3ull},
     {"s_f_x_aa_airlineattendant_00", 0xFE5E4104BCFACA32ull},
@@ -27355,7 +28159,7 @@ inline const SpawnModel kM326[] = {
     {"s_f_y_di_waitingstaffformal_00", 0xA833D65B3E5588F0ull},
     {"s_f_y_ff_starlet_00", 0x654F7D384F18F08Bull},
 };
-inline const SpawnModel kM327[] = {
+inline const SpawnModel kM329[] = {
     {"s_m_m_aa_bouncerhigh_00", 0xF63449A8E51DB6A3ull},
     {"s_m_m_barstaff_low_00", 0x3BB1FE94AD3DB056ull},
     {"s_m_m_dirtycops_00", 0x38F72C4759165F35ull},
@@ -27669,7 +28473,7 @@ inline const SpawnModel kM327[] = {
     {"s_m_y_aa_attractionsstaff_00", 0xECD2EB6FB9FCABDBull},
     {"s_m_y_ap_flightschool_00", 0xC1DDD3ED8A670316ull},
 };
-inline const SpawnModel kM328[] = {
+inline const SpawnModel kM330[] = {
     {"g_f_m_cashcity_00", 0xBD770653856867A6ull},
     {"g_f_m_fap_02", 0x2565FF1B35C166F7ull},
     {"g_f_m_finalchapter_00", 0x1FBF3726A9B86031ull},
@@ -27733,11 +28537,11 @@ inline const SpawnModel kM328[] = {
     {"g_m_m_san4san_grd_00", 0xB878414F80DF5B42ull},
     {"g_m_m_san4san_ldr_00", 0xAC15C475079DB8C2ull},
 };
-inline const SpawnModel kM329[] = {
+inline const SpawnModel kM331[] = {
     {"player_story000_00", 0x6B13B6B43F959856ull},
     {"player_story000_01", 0xFBF1DAE41545B75Dull},
 };
-inline const SpawnModel kM330[] = {
+inline const SpawnModel kM332[] = {
     {"cs_abe_gonzales", 0x7D5C1964D94F2D9Dull},
     {"cs_abel", 0xF9B2513AFA3DB54Cull},
     {"cs_alex", 0x82C9B1297F82B78Full},
@@ -28133,7 +28937,7 @@ inline const SpawnModel kM330[] = {
     {"cs_zaria_luckett", 0x8382622E13384057ull},
     {"cs_zeek", 0xE83F85303D56C1D2ull},
 };
-inline const SpawnModel kM331[] = {
+inline const SpawnModel kM333[] = {
     {"csc_dig_data_f_00", 0xF46587D7C52EAD08ull},
     {"csc_drt_cnvy_m_00", 0xF7DED7B8C9AE40D8ull},
     {"csc_drt_final_f_00", 0x2CC413865D37E948ull},
@@ -28201,7 +29005,7 @@ inline const SpawnModel kM331[] = {
     {"csc_trh_plane_m_00", 0x4A444EB2BE64B280ull},
     {"csc_trh_plane_m_01", 0xDB52EC288EDA8A69ull},
 };
-inline const SpawnModel kM332[] = {
+inline const SpawnModel kM334[] = {
     {"m_air_beach_f_00", 0xE38B33A0332AC182ull},
     {"m_air_beach_m_00", 0x2DE4E3D1B93C314Eull},
     {"m_air_beach_m_01", 0xB25C3F9991C8314Cull},
@@ -28424,7 +29228,7 @@ inline const SpawnModel kM332[] = {
     {"m_rob_veh_m_02", 0x22C376D030CDF55Eull},
     {"m_rob_veh_m_03", 0x30A6255A6B11BE68ull},
 };
-inline const SpawnModel kM333[] = {
+inline const SpawnModel kM335[] = {
     {"ie_abufo_f_00", 0xCC38AD0C92573775ull},
     {"ie_allam_f_00", 0x0632FBB26B014C15ull},
     {"ie_allam_m_00", 0xA5C6C593A42DAAECull},
@@ -28650,7 +29454,7 @@ inline const SpawnModel kM333[] = {
     {"ie_windw_m_01", 0x8423494B77E3A873ull},
     {"ie_yards_f_00", 0xB50191644B7B9C66ull},
 };
-inline const SpawnModel kM334[] = {
+inline const SpawnModel kM336[] = {
     {"cmp_abcc_f_00", 0x866DFBB27CA03A36ull},
     {"cmp_abcc_m_00", 0x930B25CFE2BD89F4ull},
     {"cmp_boaty_f_00", 0x76E2FF92F25766E0ull},
@@ -28722,7 +29526,7 @@ inline const SpawnModel kM334[] = {
     {"cmp_wrkvn_f_00", 0xF24462A12A408EA6ull},
     {"cmp_wrkvn_m_00", 0xC2A2C04E6113020Aull},
 };
-inline const SpawnModel kM335[] = {
+inline const SpawnModel kM337[] = {
     {"ex_discoasp_bmx_rider_m_00", 0x2F42A2073CFBBEDFull},
     {"ex_discoasp_m_00", 0x0EB362B47A82CC31ull},
     {"ex_discoba_m_00", 0x13BF14B6F32FE3DEull},
@@ -28782,7 +29586,7 @@ inline const SpawnModel kM335[] = {
     {"ex_secrevbcs_f_00", 0xBBA046FDCEC04228ull},
     {"ex_secrevbcs_m_00", 0x53FB6B1ABCE42CD5ull},
 };
-inline const SpawnModel kM336[] = {
+inline const SpawnModel kM338[] = {
     {"cti_deal_blst_m_00", 0xC8301B96CC63E4D4ull},
     {"cti_deal_cctl_m_00", 0x4F76345DFF04B3FEull},
     {"cti_deal_crrl_m_00", 0xCAECD74CE03F838Full},
@@ -28823,7 +29627,7 @@ inline const SpawnModel kM336[] = {
     {"cti_show_esta_m_00", 0x31DF106636AC4A7Eull},
     {"cti_show_wans_m_00", 0x82D6D1736B52AE4Bull},
 };
-inline const SpawnModel kM337[] = {
+inline const SpawnModel kM339[] = {
     {"sws_annped_1_f_00", 0x9DFADFBA8945698Full},
     {"sws_aptbagh_m_00", 0xDE0C6BE83F0B2B30ull},
     {"sws_assdog_f_00", 0xA192D7F0F47C7877ull},
@@ -28856,7 +29660,7 @@ inline const SpawnModel kM337[] = {
     {"sws_tecbro_m_00", 0x6D0291D151416128ull},
     {"sws_vagtsg_m_00", 0xDC04D2BC3416D295ull},
 };
-inline const SpawnModel kM338[] = {
+inline const SpawnModel kM340[] = {
     {"com_cbo_cbint_f_00", 0x5A2113153F27B547ull},
     {"com_cbo_cbint_m_00", 0x94DCECF6F2C39175ull},
     {"com_cbo_cbint_m_01", 0x152B48CFF549F2B4ull},
@@ -28881,7 +29685,7 @@ inline const SpawnModel kM338[] = {
     {"com_show_trailer_m_00", 0x8C762ED00CA880AFull},
     {"com_smglr_rp_m_00", 0x95C725D61DF3F66Eull},
 };
-inline const SpawnModel kM339[] = {
+inline const SpawnModel kM341[] = {
     {"shops_f_mannequin", 0x10B7A9C30AD012B5ull},
     {"shops_f_mannequin_head", 0xE00AB09B542CD384ull},
     {"shops_f_mannequin_upper", 0x3B25FAC19C2803AEull},
@@ -28898,7 +29702,7 @@ inline const SpawnModel kM339[] = {
     {"shops_m_mannequin_upper_nohead_short", 0xAF42F835B1358E45ull},
     {"shops_m_mannequin_upper_short", 0xDD012AF692224E08ull},
 };
-inline const SpawnModel kM340[] = {
+inline const SpawnModel kM342[] = {
     {"crm_armadillo_ninebanded_m_00", 0xB2C77AE94D15791Cull},
     {"crm_bat_brownbig_m_00", 0x8CC3B15E89B87F37ull},
     {"crm_bear_blackamerican_m_00", 0x77DC3510037DCE9Bull},
@@ -28998,7 +29802,7 @@ inline const SpawnModel kM340[] = {
     {"crm_whale_orca_m_01", 0x1F1EF3358EC2F4BCull},
     {"crm_whale_sperm_m_00", 0xDD7F9E77506B9B78ull},
 };
-inline const SpawnModel kM341[] = {
+inline const SpawnModel kM343[] = {
     {"crb_anhinga_anhinga_m_00", 0x20637CADD3E166C4ull},
     {"crb_caracara_crestednorthern_m_00", 0xCB7E79FB88843E3Bull},
     {"crb_cardinal_northern_m_00", 0x79B88D477D9BB0D3ull},
@@ -29072,7 +29876,7 @@ inline const SpawnModel kM341[] = {
     {"crb_woodpecker_cockadedred_m_00", 0x46BD640CDD63D62Dull},
     {"crb_woodpecker_redbellied_m_00", 0x0A7F85B3E3323FAEull},
 };
-inline const SpawnModel kM342[] = {
+inline const SpawnModel kM344[] = {
     {"crf_barracuda_great_m_00", 0x7F9C9A53448B095Eull},
     {"crf_bass_largemouth_m_00", 0x763AEC56FEF02612ull},
     {"crf_bass_searock_m_00", 0x394D5729078711DBull},
@@ -29127,7 +29931,7 @@ inline const SpawnModel kM342[] = {
     {"crf_tuna_bluefinatlantic_m_00", 0x60484B4C8192A3B9ull},
     {"crf_tuna_yellowfin_m_00", 0xE3B9AC6FEE19E020ull},
 };
-inline const SpawnModel kM343[] = {
+inline const SpawnModel kM345[] = {
     {"crr_alligator_american_m_00", 0xD824844D21A18524ull},
     {"crr_alligator_american_m_01", 0x2BAC3FDB15AB81A9ull},
     {"crr_alligator_american_m_02", 0xCC163C23E5B4C53Aull},
@@ -29157,7 +29961,7 @@ inline const SpawnModel kM343[] = {
     {"crr_turtle_snappingflorida_m_00", 0x2FF03F5EA4157F80ull},
     {"crr_turtle_softshellflorida_m_00", 0x5B60C3986164BFBBull},
 };
-inline const SpawnModel kM344[] = {
+inline const SpawnModel kM346[] = {
     {"cra_frog_bullamerican_m_00", 0xE5AC21F019D0FEABull},
     {"cra_frog_bullcssmmghh_m_00", 0xE822A22C68E824A8ull},
     {"cra_frog_leopardsouthern_m_00", 0x238089A714D7AC04ull},
@@ -29165,12 +29969,12 @@ inline const SpawnModel kM344[] = {
     {"cra_toad_cane_m_00", 0x1D114E22446C969Dull},
     {"cra_toad_southern_m_00", 0x368842D42E48262Full},
 };
-inline const SpawnModel kM345[] = {
+inline const SpawnModel kM347[] = {
     {"crc_crab_landcuban_m_00", 0x1BB77C8D529BAC74ull},
     {"crc_crab_secrearo_m_00", 0x134769313A7D4BB8ull},
     {"crc_crab_stoneflorida_m_00", 0xE90F78054BF7F874ull},
 };
-inline const SpawnModel kM346[] = {
+inline const SpawnModel kM348[] = {
     {"aft_keysstash_f_00", 0xBD638A89425A3A0Eull},
     {"aft_keysstash_m_00", 0x8DD19707AD86545Dull},
     {"ag_beu_bosses_f_00", 0xDBE8D701A7331567ull},
@@ -29254,7 +30058,7 @@ inline const SpawnModel kM346[] = {
     {"sfh_taxi_f_00", 0xF8F1E574579FD5C0ull},
     {"sfh_taxi_m_00", 0x672DBB576A4C4FB0ull},
 };
-inline const SpawnModel kM347[] = {
+inline const SpawnModel kM349[] = {
     {"00877b07824e6d74", 0x00877B07824E6D74ull},
     {"0383108d1b993f92", 0x0383108D1B993F92ull},
     {"04c5945fedaf50e7", 0x04C5945FEDAF50E7ull},
@@ -29474,8 +30278,8 @@ inline const SpawnModel kM347[] = {
     {"fe1114ef4c817f7e", 0xFE1114EF4C817F7Eull},
     {"febbc24bd1b76e05", 0xFEBBC24BD1B76E05ull},
 };
-inline const SpawnGroup kG348[] = {{"Ambient women", kM324, 195}, {"Ambient men", kM325, 222}, {"Service women", kM326, 221}, {"Service men", kM327, 312}, {"Gangs", kM328, 62}, {"Leads", kM329, 2}, {"Story characters", kM330, 394}, {"Story scene characters (csc)", kM331, 66}, {"Mission characters (m)", kM332, 221}, {"Encounter characters (ie)", kM333, 224}, {"Characters (cmp)", kM334, 70}, {"Extras (ex)", kM335, 58}, {"Characters (cti)", kM336, 39}, {"Characters (sws)", kM337, 31}, {"Characters (com)", kM338, 23}, {"Mannequins", kM339, 15}, {"Animals: mammals", kM340, 98}, {"Animals: birds", kM341, 72}, {"Animals: fish", kM342, 53}, {"Animals: reptiles", kM343, 28}, {"Animals: frogs and toads", kM344, 6}, {"Animals: crabs", kM345, 3}, {"More characters", kM346, 82}, {"Unnamed (by key)", kM347, 218}};
-inline const SpawnShelf kPeds = {"Peds", kG348, 24};
+inline const SpawnGroup kG350[] = {{"Ambient women", kM326, 195}, {"Ambient men", kM327, 222}, {"Service women", kM328, 221}, {"Service men", kM329, 312}, {"Gangs", kM330, 62}, {"Leads", kM331, 2}, {"Story characters", kM332, 394}, {"Story scene characters (csc)", kM333, 66}, {"Mission characters (m)", kM334, 221}, {"Encounter characters (ie)", kM335, 224}, {"Characters (cmp)", kM336, 70}, {"Extras (ex)", kM337, 58}, {"Characters (cti)", kM338, 39}, {"Characters (sws)", kM339, 31}, {"Characters (com)", kM340, 23}, {"Mannequins", kM341, 15}, {"Animals: mammals", kM342, 98}, {"Animals: birds", kM343, 72}, {"Animals: fish", kM344, 53}, {"Animals: reptiles", kM345, 28}, {"Animals: frogs and toads", kM346, 6}, {"Animals: crabs", kM347, 3}, {"More characters", kM348, 82}, {"Unnamed (by key)", kM349, 218}};
+inline const SpawnShelf kPeds = {"Peds", kG350, 24};
 
 inline const uint32_t kLook6111a819[] = {0x1E999670, 0xBD7415B9, 0x05F909B9, 0x635D3720, 0xAD4290F0, 0x61474F9A, 0xB0682DDC, 0xBFA83E59, 0xF2E0D1BB, 0x157F8FF3, 0xC2526BAE};
 inline const char* const kLookName6111a819[] = {"Harbor Grey", "Mahogany", "Yellow Bird", "Brown (#543713)", "Dark Beige", "Pistachio Green", "Dark Blue", "Met Blue", "Harbor Blue", "Pure Violet", "Pink (#b31b37)"};

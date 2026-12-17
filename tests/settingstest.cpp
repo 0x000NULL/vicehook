@@ -563,8 +563,8 @@ int main() {
                         pack |= !strcmp(sh.groups[g].models[i].name, "cvar_am_barrel_lube_01a");
                         plant |= !strcmp(sh.groups[g].models[i].name, "veg_pot_philodendron_sml_01");
                     }
-            check(n >= 25700 && static_cast<int>(keys.size()) == n && pack && plant,
-                  "objects: 25,700 or more object models, no key twice, pack props and philodendron in");
+            check(n >= 26531 && static_cast<int>(keys.size()) == n && pack && plant,
+                  "objects: 26,531 or more object models, no key twice, pack props and philodendron in");
         }
         // M12: the names the game shows for its interiors, with positions (tools/interiorlabels.py)
         {

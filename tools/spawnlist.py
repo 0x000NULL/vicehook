@@ -73,6 +73,8 @@ VEH = re.compile(r"^levels\.rpf/levels/americas/vehicles/vehicles_((?!mods)[a-z0
 # The two packs the story loads (core_restofworld, shared_minigame000) hold 369 more under the same folders.
 PROP = re.compile(r"^(?:levels\.rpf|pack/[a-z0-9_]+/[a-z0-9_]+\.rpf)/levels/americas/(?:props|(vegetation))/([a-z0-9_]+)/(?:[a-z0-9_/]+/)?([a-z0-9_]+)\.rpf/([a-z0-9_]+)\.(zft|zdr)$")
 # Low-detail copies (_lod, slod_, batchlod, flatlod ...); a word match, so veg_pot_philodendron_01 stays.
+# The flat stand-ins the game draws for plants far away (veg_bush_lrg_01_imposter): models of their own, listed apart.
+CARD = re.compile(r"^levels\.rpf/levels/americas/vegetation/imposters\.rpf/([a-z0-9_]+)\.(zft|zdr)$")
 LOD = re.compile(r"(^|[_/])s?lod|lod(\d+)?(_[a-z0-9]+)?$|batch_?s?lod")
 # Ped models: the game's character kits, one per ped model: spawning one by its key makes that ped. A kit the name
 # list has no name for is listed by its key. The animal skeletons in metaped_fragments with no kit of their own
@@ -112,8 +114,12 @@ def main(index, vehparts, looknames=None):
             if m := VEH.match(path):
                 vehicles[m[1]].add(m[2])
                 continue
+            if (c := CARD.match(path)) and not LOD.search(c[1]) and c[1] not in seen_props:
+                seen_props.add(c[1])
+                props["vegetation far-away cards"]["imposters"].add(c[1])
+                continue
             if (e := every.search(path)) and not PROP.match(path):
-                left_out["far-away plant cards" if "/imposters.rpf/" in path else "other"] += 1
+                left_out["other"] += 1
             elif e and LOD.search(path.rsplit("/", 2)[1] + "/" + e[1]):
                 left_out["low-detail copies"] += 1
             elif e and e[1].startswith("collision_"):

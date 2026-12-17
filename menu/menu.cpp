@@ -4291,7 +4291,7 @@ void selftestObjects() {
     for (const SpawnShelf& s : kProps)
         for (int g = 0; g < s.count; g++) total += s.groups[g].count;
     snprintf(d, sizeof(d), "%d objects in %zu categories", total, std::size(kProps));
-    check("objects: the list holds every object model of the game's files (25,000 or more)", total >= 25000, d);
+    check("objects: the list holds every object model of the game's files (26,531 or more)", total >= 26531, d);
     leaveVehicleForTest();
     for (const SpawnShelf& s : kProps) {
         std::string didnt, made;
