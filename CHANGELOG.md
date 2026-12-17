@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **ViceMenu: every ped.** The Peds list and Change model have every character kit in the game's files: 2,715
+  models in 24 categories, 260 of them animals (was about 1,000). New in Change model: play as the nearest NPC, wear
+  its look, saved looks (200), and abilities for when you are an animal (jump, attack, fly for birds).
 - **VISE plugins:** an `.asi` that exports `vise_plugin_init` now loads with a VISE host table (ABI 1.8): ticks, HUD
   drawing, natives, events, scripts, keys, hooks and the log. ViceHook's own pages and pause menu rows for them are not
   there yet. [docs/PLUGINS.md](docs/PLUGINS.md) says what each function does here.
@@ -47,9 +50,6 @@ changes** is where an existing export now does something different.
 - **Change model after an autosave (#72):** the game's autosave still takes you back to your own character first, so
   the save loads as the right lead. Now ViceMenu puts you back in the model once the save is written. Choosing Back to
   my own character before then keeps you as yourself.
-- **ViceMenu: every ped.** The Peds list and Change model have every character kit in the game's files: 2,715
-  models in 24 categories, 260 of them animals (was about 1,000). New in Change model: play as the nearest NPC, wear
-  its look, saved looks (200), and abilities for when you are an animal (jump, attack, fly for birds).
 - The event bus: a poll that can't read the autosave's state no longer makes ViceHook miss the `save_done` after it,
   and Lua mods get the bus's events from the start, also during ViceMenu's self-test.
 - **Lua: a cookbook.** [docs/cookbook.md](docs/cookbook.md) has 61 short mods, one job each, and 15 new example mods
