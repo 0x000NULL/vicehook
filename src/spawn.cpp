@@ -461,6 +461,8 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
     if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
+    // the game's commit faulted on both bank buckets in game (2026-12-17), maybe half way: not tried until that is known
+    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
