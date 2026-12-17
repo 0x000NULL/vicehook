@@ -191,7 +191,10 @@ namespace water { bool calmWater(Vector3 at, float* h); }
 // height stays NaN, and FAULTED says so. Three faults in a row and ViceHook stops calling it for the session, so the
 // callers stop at two (2026-12-16: it faulted in game at a county's point although collision read as loaded).
 bool groundZ(Vector3 at, float* z, bool* faulted = nullptr) {
-    float normal[4] = {}, found = std::numeric_limits<float>::quiet_NaN();
+    // 16-byte aligned: the game writes through these with aligned stores, and a 4-byte aligned buffer faulted in some
+    // builds and not others, as the stack layout moved (2026-12-16)
+    alignas(16) float normal[4] = {};
+    alignas(16) float found = std::numeric_limits<float>::quiet_NaN();
     at.z = 1000.f;
     // The native writes through plain pointers (float*, vector*).
     const bool ok = MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(at, reinterpret_cast<Any>(&found), reinterpret_cast<Any>(normal)) != FALSE;
@@ -723,7 +726,8 @@ bool backToOwn() {
 
 // The ped the player aims at, else the nearest other ped within 30 m: GET_CLOSEST_PED writes it through its pointer.
 Ped nearestPed() {
-    Ped p = me(), t{};
+    Ped p = me();
+    alignas(16) Ped t{};  // the game writes through these with aligned stores: see groundZ
     if (PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&t)) && t.valid() &&
         ENTITY::IS_ENTITY_A_PED(t) && t != p)
         return t;
@@ -731,7 +735,7 @@ Ped nearestPed() {
     const bool parked = g_ownPed.valid() && g_ownPed != p && ENTITY::DOES_ENTITY_EXIST(g_ownPed);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), ownAt = parked ? ENTITY::GET_ENTITY_COORDS(g_ownPed, FALSE) : at;
     if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, vec(ownAt.x, ownAt.y, ownAt.z - 200.f), FALSE, FALSE, FALSE, 0.f);
-    uint64_t out[2] = {};
+    alignas(16) uint64_t out[2] = {};
     BOOL found = PED::GET_CLOSEST_PED(at, 30.f, TRUE, TRUE, reinterpret_cast<Any>(out), FALSE, FALSE, FALSE, FALSE);
     if (parked) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(g_ownPed, ownAt, FALSE, FALSE, FALSE, 0.f);
     if (!found) return Ped{};
@@ -987,7 +991,7 @@ void tickSuperJump(Ped p) {
 // Explosive bullets / one-shot kills: act on what the player aims at while shooting.
 void tickAimedShots(Ped p) {
     if (!PED::IS_PED_SHOOTING(p)) return;
-    Entity target;
+    alignas(16) Entity target;
     if (!PLAYER::GET_ENTITY_PLAYER_IS_FREE_AIMING_AT(PLAYER::GET_PLAYER_INDEX(), reinterpret_cast<Any>(&target)) ||
         !target.valid())
         return;
@@ -1013,7 +1017,7 @@ ULONGLONG g_retryAt;
 
 // The water height without waves; the native writes a float through its pointer (checked live 2026-12-12).
 bool calmWater(Vector3 at, float* h) {
-    uint64_t buf[2] = {};
+    alignas(16) uint64_t buf[2] = {};  // aligned, as groundZ's buffers
     BOOL found = WATER::GET_WATER_HEIGHT_NO_WAVES(at, reinterpret_cast<Any>(buf));
     *h = *reinterpret_cast<float*>(buf);
     return found != FALSE;
