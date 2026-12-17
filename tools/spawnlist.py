@@ -69,7 +69,8 @@ for n, k in [("player_story000_00", 0x6B13B6B43F959856), ("prop_am_gurney_01a", 
     assert name64(n) == k, (n, hex(name64(n)))
 
 VEH = re.compile(r"^levels\.rpf/levels/americas/vehicles/vehicles_((?!mods)[a-z0-9_-]+)\.rpf/([a-z0-9]+)\.zft$")
-PROP = re.compile(r"^levels\.rpf/levels/americas/props/([a-z0-9_]+)/([a-z0-9_]+)\.rpf/(prop_[a-z0-9_]+)\.(zft|zdr)$")
+# Every model under props/ and vegetation/ (prop_, prefab_, mint_, veg_, rock_ ...): category, archive, name
+PROP = re.compile(r"^levels\.rpf/levels/americas/(?:props|(vegetation))/([a-z0-9_]+)/(?:[a-z0-9_/]+/)?([a-z0-9_]+)\.rpf/([a-z0-9_]+)\.(zft|zdr)$")
 # Ped models: the game's character kits, one per ped model: spawning one by its key makes that ped. A kit the name
 # list has no name for is listed by its key. The animal skeletons in metaped_fragments with no kit of their own
 # (a_c_alligator_01 and 46 more) are not models: the game refused each one tried (in game 2026-12-16).
@@ -98,13 +99,16 @@ def nice(s):
 
 def main(index, vehparts, looknames=None):
     vehicles, props = defaultdict(set), defaultdict(lambda: defaultdict(set))
+    seen_props = set()
     with open(index, encoding="utf-8") as f:
         for line in f:
             path = line.split("\t", 1)[0]
             if m := VEH.match(path):
                 vehicles[m[1]].add(m[2])
-            elif (m := PROP.match(path)) and "lod" not in m[2] + m[3]:
-                props[m[1]][m[2]].add(m[3])
+            elif (m := PROP.match(path)) and "lod" not in m[3] + m[4] and not m[4].endswith("_hi") \
+                    and not m[4].startswith("collision_") and m[4] not in seen_props:
+                seen_props.add(m[4])  # once, in the first archive that holds it
+                props[("vegetation " if m[1] else "") + m[2]][m[3]].add(m[4])
     peds, kits = defaultdict(set), set()
     with open(index, encoding="utf-8") as f:
         for line in f:

@@ -4071,6 +4071,34 @@ void selftestWeapons() {
     check("weapons: put back as it was", sameEntity(me(), own) && heldWeapons().size() >= held.size(), d);
 }
 
+// M18: one object of each category spawns 5 m ahead (up to three tried), then it is deleted. The game says it exists.
+void selftestObjects() {
+    char d[300];
+    int total = 0;
+    for (const SpawnShelf& s : kProps)
+        for (int g = 0; g < s.count; g++) total += s.groups[g].count;
+    snprintf(d, sizeof(d), "%d objects in %zu categories", total, std::size(kProps));
+    check("objects: the list holds every object model of the game's files (25,000 or more)", total >= 25000, d);
+    leaveVehicleForTest();
+    for (const SpawnShelf& s : kProps) {
+        std::string didnt, made;
+        for (int g = 0, tried = 0; g < s.count && made.empty() && tried < 3; g++)
+            for (int i = 0; i < s.groups[g].count && made.empty() && tried < 3; i++, tried++) {
+                const SpawnModel& m = s.groups[g].models[i];
+                const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0));
+                Entity e{};
+                if (spawnObject(m.key, at, &e) && e.valid()) {
+                    WAIT(300);
+                    if (ENTITY::DOES_ENTITY_EXIST(e)) made = m.name;
+                    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+                }
+                if (made.empty()) didnt += std::string(didnt.empty() ? "" : ", ") + m.name;
+            }
+        snprintf(d, sizeof(d), "made %s; refused: %s", made.empty() ? "none" : made.c_str(), didnt.empty() ? "none" : didnt.substr(0, 180).c_str());
+        check((std::string("objects: ") + s.title + " spawns").c_str(), !made.empty(), d);
+    }
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4342,6 +4370,7 @@ void selftestR5() {
     if (all || selftestOnly("player")) selftestPlayer();
     if (all || selftestOnly("anims")) selftestAnimations();
     if (all || selftestOnly("weapons")) selftestWeapons();
+    if (all || selftestOnly("objects")) selftestObjects();
 }
 
 
@@ -4631,7 +4660,7 @@ void selftest() {
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
-        selftestOnly("anims") || selftestOnly("weapons")) {
+        selftestOnly("anims") || selftestOnly("weapons") || selftestOnly("objects")) {
         selftestR5();
         selftestDone("(part)");
         return;

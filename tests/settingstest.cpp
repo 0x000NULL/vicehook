@@ -534,6 +534,15 @@ int main() {
             for (int i = 1; i <= 25; i++) many.set("loadouts", std::to_string(i), "63701876 L" + std::to_string(i));
             check(vm::readLoadouts(many, &bad).size() == vm::kMaxLoadouts, "loadouts: 20 at most");
         }
+        // M18: every object model under the game's props and vegetation (tools/spawnlist.py), each once
+        {
+            std::set<uint64_t> keys;
+            int n = 0;
+            for (const SpawnShelf& sh : kProps)
+                for (int g = 0; g < sh.count; g++)
+                    for (int i = 0; i < sh.groups[g].count; i++) n++, keys.insert(sh.groups[g].models[i].key);
+            check(n >= 25000 && static_cast<int>(keys.size()) == n, "objects: 25,000 or more object models, no key twice");
+        }
         // M12: the names the game shows for its interiors, with positions (tools/interiorlabels.py)
         {
             std::set<std::string> names;

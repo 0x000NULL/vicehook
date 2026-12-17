@@ -28,6 +28,8 @@
   anim scenes they play, from the game's scenario files.
 - **ViceMenu: loadouts.** Weapons > Loadouts saves the weapons you have (up to 20 loadouts) and gives them back, with
   four presets.
+- **ViceMenu: every object.** Spawn > Props has every model under the game's props and vegetation: 25,394 (was about
+  13,500), with prefabs, plants and rocks.
 - **ViceMenu self-test:** landing is judged by a separate height probe, each part puts the weather, heat and position
   back, and checks that could not fail are now INFO lines.
 
