@@ -36,7 +36,7 @@ To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
-To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first.
+To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
 what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists

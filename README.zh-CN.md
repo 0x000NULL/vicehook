@@ -92,7 +92,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 
 卸载时删除这两个文件即可（如果文件夹里还有别的模组要用 `ViceHook.dll`，就保留它）。ViceHook 会在同一文件夹中写出
 `ViceHook.log`：
-如果有什么不正常，先看这个文件。
+如果有什么不正常，先看这个文件。游戏崩溃后，同一文件夹中的 `ViceHook-crash.txt` 会写明崩溃发生在哪个模组中（自 0.12.0 起）。
 
 ### 其他层
 
