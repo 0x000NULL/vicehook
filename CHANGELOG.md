@@ -1,6 +1,9 @@
 # Changelog
 
-## 0.14.1 (2026-12-17)
+## 0.14.2 (2026-12-17)
+
+The same fixes as the 0.14.1 tag, which has no release: its release build stopped on a stale version in the
+plugin template's NOTICE.md.
 
 - **Fixed: the game stuttered with ViceMenu loaded** (since 0.12.0). ViceMenu subscribes to every event for its Lua
   mods, and ViceHook then checked for a mission twice a second by searching the game's script heaps, which takes 100
