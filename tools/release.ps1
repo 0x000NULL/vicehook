@@ -249,6 +249,11 @@ if ($Publish) {
 
 if ($Finish) {
     if ((git rev-parse --abbrev-ref HEAD) -ne 'main') { throw "check out main: -Finish commits bin's two SHA-256 there" }
+    # -Finish commits here and in the template repos as this clone's user: the one who made the tagged commit, not a
+    # global address a fresh clone falls back to
+    if ((git config user.email) -ne (git log -1 --format=%ae "v$Version")) {
+        throw "git config user.email here is not the tagged commit's author ($(git log -1 --format=%ae "v$Version")): set it in this clone first"
+    }
     if (-not (Test-Path "$draft\$zip")) { throw "no $draft\${zip}: run tools/release.ps1 $Version -Publish first" }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId
