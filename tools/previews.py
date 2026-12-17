@@ -4,7 +4,7 @@ VicePreviews/vehicles/<model>.png, the files the menu shows beside a row (docs/V
 downloaded and no art ships with ViceHook: the pictures are drawn on your machine from your copy of the game.
 
     python tools/previews.py GAME_DIR INDEX.tsv OUT [--blender PATH] [--vicerpf PATH] [--kinds props,vehicles]
-                             [--only N] [--redo]
+                             [--only N] [--models NAME,...] [--redo]
     python tools/previews.py selftest
 
 GAME_DIR is the game folder. INDEX.tsv is a vicerpf archive index (%LOCALAPPDATA%/vicerpf/index/*.tsv), for where each
@@ -94,10 +94,14 @@ def main():
     ap.add_argument("--vicerpf", default="vicerpf")
     ap.add_argument("--kinds", default="props,vehicles")
     ap.add_argument("--only", type=int, default=0)
+    ap.add_argument("--models", default="", help="only these models, by name, comma-separated")
     ap.add_argument("--redo", action="store_true")
     a = ap.parse_args()
     out = Path(a.out)
     props, vehicles = menu_models()
+    if a.models:
+        pick = set(a.models.split(","))
+        props, vehicles = props & pick, vehicles & pick
     want = {"props": props, "vehicles": vehicles}
     kinds = [k for k in a.kinds.split(",") if k]
     with open(a.index, encoding="utf-8") as f:
