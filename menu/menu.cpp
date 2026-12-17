@@ -1159,7 +1159,8 @@ bool autoDrive(bool on) {
     const Vehicle v = myVehicle();
     if (!on) return TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE), true;
     if (!v.valid()) return notify("Get in a vehicle first"), false;
-    TASK::TASK_VEHICLE_DRIVE_WANDER(me(), v, 20.f, 0, FALSE);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(me(), v, 20.f, 786603, FALSE);  // GTA V's usual style: obey lights, avoid cars
+    TASK::SET_DRIVE_TASK_CRUISE_SPEED(me(), 20.f);
     return true;
 }
 bool driveToWaypoint() {
@@ -2807,20 +2808,28 @@ Vector3 behind(Entity e) {
     const Vector3 fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(e);
     return vec(-fw.x * 3.f, -fw.y * 3.f, 1.2f);
 }
-void picture(const char* name, Entity e, Vector3 off, int ms) {
+// EACH runs every frame while the picture is set up and taken: what the menu's own frame would do (snow, a flying car),
+// as the menu's frame doesn't run while the self-test waits.
+void picture(const char* name, Entity e, Vector3 off, int ms, const std::function<void()>& each = nullptr) {
     if (!ENTITY::DOES_ENTITY_EXIST(e)) return;
+    auto frames = [&](int n) {
+        for (ULONGLONG end = GetTickCount64() + n; GetTickCount64() < end;) {
+            if (each) each();
+            pump(1);
+        }
+    };
     Vector3 c = ENTITY::GET_ENTITY_COORDS(e, FALSE);
     off.z += 7.f;  // above roofs and trees: a camera inside a wall or a trunk shows black or bark (T1, 2026-12-17)
     int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(c.x + off.x, c.y + off.y, c.z + off.z), vec(0, 0, 0),
                                              50.f, TRUE, 2);
     CAM::POINT_CAM_AT_ENTITY(cam, e, vec(0, 0, 0), TRUE);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
-    pump(1500);
+    frames(1500);
     // T1: a window picture taken while the screen is faded (a teleport, a model change) is black: wait for it, up to 5 s
-    for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) pump(100);
+    for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) frames(100);
     if (!CAM::IS_SCREEN_FADED_IN()) logLine((std::string("selftest: picture ") + name + ": the screen is still faded").c_str());
-    ::shot(name, "window", [] { pump(1); });
-    pump(ms);
+    ::shot(name, "window", [&] { if (each) each(); pump(1); });
+    frames(ms);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
@@ -4233,13 +4242,15 @@ void selftestVehicles() {
     // fly
     const Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     ENTITY::SET_ENTITY_COORDS(car, vec(c.x, c.y, c.z + 30.f), FALSE, FALSE, FALSE, FALSE, -1.f);
+    // the menu's own frame (tickFly) doesn't run while the self-test waits: run it here, as the menu does each frame
+    auto frames = [](int ms) { for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end; WAIT(0)) tickFly(); };
     S.fly = true;
-    WAIT(500);
+    frames(500);
     const float z0 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
-    WAIT(3000);
+    frames(3000);
     const float z1 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
     S.fly = false;
-    WAIT(3000);
+    frames(3000);
     const float z2 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
     snprintf(d, sizeof(d), "flying: %.1f -> %.1f m in 3 s; fly off: %.1f m 3 s later", z0, z1, z2);
     check("vehicles: a flying car stays up, and falls once fly is off", std::fabs(z1 - z0) < 2.f && z1 - z2 > 5.f, d);
@@ -4429,10 +4440,7 @@ void selftestWeather() {
     for (int k = 0; k < 20; k++, WAIT(0)) setSnow(1.f), during = std::max(during, MISC::GET_SNOW_LEVEL());
     snprintf(d, sizeof(d), "snow level %.2f, with snow on %.2f; found %d", before, during, snowLevel() != nullptr);
     check("weather: snow", snowLevel() && during > 0.9f, d);
-    S.snow = true;  // the menu's tick writes it each frame while the picture is taken
-    WAIT(2000);
-    gt::picture("snow-on", me(), camOff, 300);
-    S.snow = false;
+    gt::picture("snow-on", me(), camOff, 300, [] { setSnow(1.f); });  // written each frame, as Snow on does
     // as it was: the snow the weather code writes, no time-cycle preset, thermal off, the weather from before
     setSnow(before);
     GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
