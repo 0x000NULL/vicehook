@@ -39,7 +39,7 @@ function Step([string]$title, [string]$file, [int]$lines, [scriptblock]$run) {
     $md.Add('```')
     $md.AddRange([string[]]($all | Select-Object -First $lines))
     if ($all.Count -gt $lines) { $md.Add("... ($($all.Count - $lines) more lines)") }
-    $md.Add("``````n")
+    $md.Add("```````n")
     return $text
 }
 
@@ -86,7 +86,7 @@ $md.Add("## What changed in the repo`n")
 $changed = @(git diff --name-only) + @(git ls-files --others --exclude-standard | ForEach-Object { "$_ (new)" })  # not status: it lists files only rewritten with other line ends
 $md.Add('```')
 $md.AddRange([string[]]$(if ($changed) { $changed } else { 'nothing' }))
-$md.Add("``````n")
+$md.Add("```````n")
 $md.Add('Next: docs/NEW-BUILD.md, from "Read the report".')
 Set-Content "$Out\report.md" ($md -join "`n") -Encoding utf8
 Write-Host "`n$((Resolve-Path "$Out\report.md").Path)"

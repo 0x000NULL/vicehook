@@ -70,7 +70,8 @@ def main():
         for k, (name, v) in enumerate(items):
             f.write(f"    {json.dumps(name)}: {json.dumps(v, ensure_ascii=False)}{',' if k < len(items) - 1 else ''}\n")
         f.write("  }\n}\n")
-    print(f"{out}: {len(t['natives'])} natives, {moved} moved, {gone} not in this build (kept, rva null), {new} new")
+    kept = "kept as they were" if old["build"]["pe_timestamp"] == int(build) else "kept, rva null"
+    print(f"{out}: {len(t['natives'])} natives, {moved} moved, {gone} not found by the scan ({kept}), {new} new")
     return 0
 
 
