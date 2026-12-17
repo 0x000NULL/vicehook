@@ -157,6 +157,16 @@ int wmain(int argc, wchar_t** argv) {
     j = rpfModUninstall("say \"hi\" \\");  // a quote and a trailing backslash reach vicerpf as they are
     CHECK(wait(j) == VH_RPFMOD_DONE && output(j).find("arg: say \"hi\" \\\n") != std::string::npos);
 
+    // A relative exe= is from ViceHook's folder; VICEHOOK_GAME_DIR stands in for game=; a name can't look like an option
+    ini(L"vicerpf\\vicerpf.exe", L"");
+    SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", game.c_str());
+    j = rpfModUninstall("fake-mod");
+    CHECK(wait(j) == VH_RPFMOD_DONE && output(j).find("arg: " + utf8(game) + "\n") != std::string::npos);
+    SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", nullptr);
+    ini(exe, game);
+    j = rpfModUninstall("--force");
+    CHECK(rpfModJobState(j) == VH_RPFMOD_FAILED && output(j).find("can't start with -") != std::string::npos);
+
     // Unknown jobs, a cut output, the info text
     CHECK(rpfModJobState(999999) == VH_RPFMOD_UNKNOWN && rpfModJobOutput(999999, nullptr, 0) == -1);
     char small[8];

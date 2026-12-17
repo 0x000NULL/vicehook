@@ -71,10 +71,24 @@ bool isFile(const std::wstring& p) {
 }
 bool exists(const std::wstring& p) { return GetFileAttributesW(p.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
+// P as a full path: a relative one (no drive, not starting with \ or /) is from ViceHook's folder.
+std::wstring absolute(const std::wstring& p) {
+    if (p.empty()) return p;
+    const bool rooted = p[0] == L'\\' || p[0] == L'/' || (p.size() > 1 && p[1] == L':');
+    const std::wstring full = rooted ? p : vhDir() + L"\\" + p;
+    DWORD n = GetFullPathNameW(full.c_str(), 0, nullptr, nullptr);
+    if (!n) return full;
+    std::wstring out(n, 0);  // on the heap: a plugin's script fiber has a small stack
+    n = GetFullPathNameW(full.c_str(), n, out.data(), nullptr);
+    if (!n || n >= out.size()) return full;
+    out.resize(n);
+    return out;
+}
+
 std::wstring iniValue(const wchar_t* key) {
     wchar_t buf[1024] = {};
     GetPrivateProfileStringW(L"vicerpf", key, L"", buf, 1024, (vhDir() + L"\\ViceHook.ini").c_str());
-    return buf;
+    return absolute(buf);  // a relative exe= or game= is from ViceHook's folder, as other paths are
 }
 
 std::wstring localAppData() { return gamepic::env(L"LOCALAPPDATA"); }
@@ -115,6 +129,7 @@ bool isGameDir(const std::wstring& d) { return !d.empty() && isFile(d + L"\\game
 
 std::wstring findGame() {
     if (auto d = iniValue(L"game"); !d.empty()) return isGameDir(d) ? d : std::wstring{};
+    if (auto d = gamepic::env(L"VICEHOOK_GAME_DIR"); isGameDir(d)) return d;
     const std::wstring suffix = L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
     std::wstring store = gamepic::storePath(vhDir());
     if (store.size() > suffix.size()) {
@@ -143,7 +158,11 @@ void appendArg(std::wstring& cmd, const std::wstring& a) {
 void say(Job& j, const std::string& s) {
     std::lock_guard<std::mutex> g(j.lock);
     j.output += s;
-    if (j.output.size() > kMaxOutput) j.output.erase(0, j.output.size() - kMaxOutput);
+    if (j.output.size() > kMaxOutput) {
+        size_t cut = j.output.size() - kMaxOutput;
+        while (cut < j.output.size() && (static_cast<unsigned char>(j.output[cut]) & 0xC0) == 0x80) ++cut;  // a whole character
+        j.output.erase(0, cut);
+    }
 }
 
 void fail(Job& j, const std::string& why) {
@@ -163,17 +182,30 @@ int runVicerpf(Job& j, const std::wstring& exe) {
     if (!CreatePipe(&rd, &wr, &sa, 0)) return -1;
     SetHandleInformation(rd, HANDLE_FLAG_INHERIT, 0);
     HANDLE nul = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &sa, OPEN_EXISTING, 0, nullptr);
-    STARTUPINFOW si{};
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = nul;  // vicerpf never waits on a question: it reads NUL and takes the answer as no
-    si.hStdOutput = wr;
-    si.hStdError = wr;
+    // Only the pipe and NUL are inherited, not every inheritable handle the game has: a handle list
+    STARTUPINFOEXW si{};
+    si.StartupInfo.cb = sizeof(si);
+    si.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    si.StartupInfo.hStdInput = nul;  // vicerpf never waits on a question: it reads NUL and takes the answer as no
+    si.StartupInfo.hStdOutput = wr;
+    si.StartupInfo.hStdError = wr;
+    HANDLE inherit[2] = {wr, nul};
+    SIZE_T attrSize = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &attrSize);
+    std::vector<unsigned char> attrs(attrSize);
+    si.lpAttributeList = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attrs.data());
+    const BOOL listMade = InitializeProcThreadAttributeList(si.lpAttributeList, 1, 0, &attrSize);
+    BOOL ok = nul != INVALID_HANDLE_VALUE && listMade &&
+              UpdateProcThreadAttribute(si.lpAttributeList, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, inherit, sizeof(inherit),
+                                        nullptr, nullptr);
     PROCESS_INFORMATION pi{};
     std::wstring dir = exe.substr(0, exe.find_last_of(L"\\/"));
-    BOOL ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT,
-                             nullptr, dir.c_str(), &si, &pi);
+    if (ok)
+        ok = CreateProcessW(exe.c_str(), cmd.data(), nullptr, nullptr, TRUE,
+                            CREATE_NO_WINDOW | CREATE_UNICODE_ENVIRONMENT | EXTENDED_STARTUPINFO_PRESENT, nullptr, dir.c_str(),
+                            &si.StartupInfo, &pi);
     DWORD err = GetLastError();
+    if (listMade) DeleteProcThreadAttributeList(si.lpAttributeList);
     CloseHandle(wr);
     if (nul != INVALID_HANDLE_VALUE) CloseHandle(nul);
     if (!ok) {
@@ -206,9 +238,11 @@ void runJob(Job& j) {
         // The loader from beside vicerpf.exe, as install.bat takes it. The layer loads it at the next start.
         std::wstring from = exe.substr(0, exe.find_last_of(L"\\/")) + L"\\vicerpf_mods.dll";
         if (!isFile(from)) return fail(j, "vicerpf_mods.dll is neither in the mods folder nor beside vicerpf.exe");
-        if (!CopyFileW(from.c_str(), (vhDir() + L"\\vicerpf_mods.dll").c_str(), TRUE) && !isFile(vhDir() + L"\\vicerpf_mods.dll"))
-            return fail(j, "vicerpf_mods.dll could not be copied into the mods folder (Windows error " +
-                               std::to_string(GetLastError()) + ")");
+        if (!CopyFileW(from.c_str(), (vhDir() + L"\\vicerpf_mods.dll").c_str(), TRUE)) {
+            const DWORD err = GetLastError();
+            if (!isFile(vhDir() + L"\\vicerpf_mods.dll"))
+                return fail(j, "vicerpf_mods.dll could not be copied into the mods folder (Windows error " + std::to_string(err) + ")");
+        }
         say(j, "vicerpf_mods.dll added to the mods folder (vicerpf's mod loader)\n");
         vhLog("vicerpf_mods.dll copied into the mods folder from %s", narrow(from).c_str());
     }
@@ -261,13 +295,6 @@ std::shared_ptr<Job> find(int id) {
     return nullptr;
 }
 
-std::wstring absolute(const std::wstring& p) {
-    std::wstring full = p;
-    if (p.size() < 2 || (p[1] != L':' && !(p[0] == L'\\' && p[1] == L'\\'))) full = vhDir() + L"\\" + p;
-    wchar_t buf[32768];
-    DWORD n = GetFullPathNameW(full.c_str(), 32768, buf, nullptr);
-    return n && n < 32768 ? std::wstring(buf, n) : full;
-}
 
 }  // namespace
 
@@ -288,6 +315,7 @@ VH_API int rpfModUninstall(const char* utf8Name) {
     if (name.empty()) return submit({}, false, "rpfModUninstall: no mod name given (or it is not UTF-8)");
     for (wchar_t c : name)
         if (c < 32) return submit({}, false, "rpfModUninstall: the name has a control character");
+    if (name[0] == L'-') return submit({}, false, "rpfModUninstall: a name can't start with - (vicerpf would read it as an option)");
     const std::wstring game = findGame();
     if (game.empty())
         return submit({}, false, "the game folder was not found: name it in ViceHook.ini [vicerpf] game= (the folder with "
