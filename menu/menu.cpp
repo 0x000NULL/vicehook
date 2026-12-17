@@ -4508,7 +4508,7 @@ void selftestPlayer() {
             "stat id, and the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no id is known");
 }
 
-// "r5" runs every R5 part; "peds", "places", "weather" and "player" one each.
+// "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.
 void selftestR5() {
     const bool all = selftestOnly("r5");
     if (all || selftestOnly("peds")) selftestPeds();
