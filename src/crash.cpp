@@ -1,7 +1,8 @@
 // The crash report: when the game dies of an exception nothing handled, ViceHook-crash.txt beside ViceHook.dll names
 // the module the fault was in (with the offset, so a plugin author can find the line), the plugins that were loaded
 // and the last natives plugins called. Written locally; nothing is sent anywhere. The filter that was there before
-// (the layer's) runs after it, so the layer's own report still comes.
+// (the layer's) runs after it, so the layer's own report still comes. The game sets its own filter (Breakpad) after
+// ViceHook starts and doesn't pass crashes on, so the tick takes the place back (crashReportReclaim) and calls it after.
 #include <windows.h>
 
 #include <psapi.h>
@@ -16,6 +17,7 @@ std::wstring g_path;
 std::string (*g_extra)();
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous;
 volatile LONG g_writing;
+thread_local bool t_inside;  // a filter that calls back into this one (each took the other's place) ends here
 
 std::string moduleOf(void* address) {
     HMODULE m = nullptr;
@@ -33,6 +35,8 @@ std::string moduleOf(void* address) {
 }
 
 LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
+    if (t_inside) return EXCEPTION_CONTINUE_SEARCH;
+    t_inside = true;
     if (InterlockedExchange(&g_writing, 1) == 0 && e && e->ExceptionRecord) {
         const EXCEPTION_RECORD& r = *e->ExceptionRecord;
         std::string text = "ViceHook crash report: the game stopped on an exception nothing handled.\n";
@@ -57,13 +61,21 @@ LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
             fclose(f);
         }
     }
-    return g_previous ? g_previous(e) : EXCEPTION_CONTINUE_SEARCH;
+    const LONG r = g_previous ? g_previous(e) : EXCEPTION_CONTINUE_SEARCH;
+    t_inside = false;
+    return r;
 }
 }  // namespace
 
 void crashReportStart(const std::wstring& path, std::string (*extra)()) {
     g_path = path;
     g_extra = extra;
+    crashReportReclaim();
+}
+
+bool crashReportReclaim() {
     LPTOP_LEVEL_EXCEPTION_FILTER prev = SetUnhandledExceptionFilter(onCrash);
-    if (prev != onCrash) g_previous = prev;
+    if (prev == onCrash) return false;
+    g_previous = prev;
+    return prev != nullptr;
 }

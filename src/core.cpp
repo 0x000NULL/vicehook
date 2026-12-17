@@ -685,6 +685,7 @@ void onTick() {
             return;
         }
         warnOtherHooks();
+        if (static bool told; crashReportReclaim() && !std::exchange(told, true)) vhLog("crash report: another exception filter (the game's) took its place; back in front, that one runs after it");
     }
     int64_t frame = callInt(g_frameCount);
     if (frame == g_lastFrame) return;
