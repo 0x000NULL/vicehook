@@ -444,12 +444,52 @@ bool handleGuarded(void* fn, uint64_t entity, Entity* out) {
 }
 }  // namespace
 
+// The pickups: the registry DOES_PICKUP_EXIST looks a handle up in is a list (node +0x08 the entry, +0x10 the next);
+// an entry's vtable +0x08 gives its type (6 a pickup) and +0x28 what its handle is made from (+0x08 of that), by the
+// game's own handle maker (the call at +0x40 of the lookup). Up to CAP into OUT; the count, or -1 when it faulted.
+static int pickupsGuarded(uint8_t* resolve, Entity* out, int cap) {
+    auto target = [](uint8_t* call) { int32_t d; memcpy(&d, call + 1, 4); return call + 5 + d; };
+    __try {
+        if (resolve[8] != 0xE8 || resolve[0x28] != 0xE8) return -1;
+        uint8_t* lookup = target(resolve + 0x28);
+        if (lookup[0x40] != 0xE8) return -1;
+        auto owner = reinterpret_cast<uint8_t* (*)()>(target(resolve + 8));
+        auto makeHandle = reinterpret_cast<void (*)(uint64_t*, const void*)>(target(lookup + 0x40));
+        uint8_t* o = owner();
+        if (!o) return 0;
+        int n = 0;
+        uint8_t* node = *reinterpret_cast<uint8_t**>(o + 0x20);
+        for (int k = 0; node && k < 65536; k++, node = *reinterpret_cast<uint8_t**>(node + 0x10)) {
+            uint8_t* e = *reinterpret_cast<uint8_t**>(node + 8);
+            if (!e) continue;
+            void** vt = *reinterpret_cast<void***>(e);
+            if (reinterpret_cast<uint16_t (*)(void*)>(vt[1])(e) != 6) continue;
+            uint8_t* src = reinterpret_cast<uint8_t* (*)(void*)>(vt[5])(e);
+            if (!src) continue;
+            alignas(16) uint64_t h[4] = {};
+            makeHandle(h, src + 8);
+            if (n < cap) out[n].a = h[0], out[n].b = h[1];
+            n++;
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
 VH_API int worldGetAll(int kind, Entity* out, int cap) {
     const char* what = "worldGetAll";
+    if (kind == VH_WORLD_PICKUPS) {
+        if (cap < 0 || (cap && !out)) return -1;
+        std::string off = patternNeed({P_PICKUP_RESOLVE});
+        if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
+        const int n = pickupsGuarded(pattern(P_PICKUP_RESOLVE).at, out, cap);
+        if (n < 0) vhLog("%s: the pickups' list can't be read", what);
+        return n;
+    }
     static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
     static const uint8_t kType[] = {3, 2, 4};
     static const char* const kName[] = {"peds", "vehicles", "objects"};
-    if (kind == VH_WORLD_PICKUPS) return vhLog("%s: pickups are not found yet", what), -1;
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
     std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
     if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;

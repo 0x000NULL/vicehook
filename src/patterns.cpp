@@ -95,6 +95,11 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0x2A6520. Seen in VISE (MIT).
     {"entity_handle", "41 56 56 57 53 48 83 EC 38 C5 F8 57 C0 48 89 D6 48 89 CF C5 F8 29 44 24 20 41 83 F8 02 74 20 41 83 F8 01 75 1E", -1,
      "worldGetAll"},
+    // pickup_resolve: what DOES_PICKUP_EXIST asks, CPickup*(const handle16*): calls the registry's owner (+0x08), looks
+    // the handle up in its list (+0x28), and takes an entry whose type (vtable +0x08) is 6. worldGetAll walks that list
+    // with the same calls. Build 1.0.2.1 game+0x5897A00.
+    {"pickup_resolve", "56 48 83 EC 30 48 89 CE E8 ? ? ? ? 48 85 C0 74 ? E8 ? ? ? ? C5 F8 10 06 48 8D 54 24 20 C5 F8 29 02 48 8B 48 20 E8 ? ? ? ? 48 85 C0 74 ? 48 89 C6 48 8B 00 48 89 F1 FF 50 08 66 83 F8 06", -1,
+     "worldGetAll (pickups)"},
 };
 
 PatternResult g_found[P_COUNT];
@@ -198,7 +203,7 @@ std::string patternNeed(std::initializer_list<EnginePattern> need) {
     return missing.empty() ? "" : "off: engine pattern " + missing + " not found in this game (see ViceHook.log)";
 }
 
-// "16 of 16 engine patterns resolved", or "14 of 16 engine patterns resolved; not found: young_space, old_space".
+// "17 of 17 engine patterns resolved", or "15 of 17 engine patterns resolved; not found: young_space, old_space".
 VH_API void* patternFind(const char* pattern, int* count) {
     if (count) *count = 0;
     uint8_t* base = gameBase();

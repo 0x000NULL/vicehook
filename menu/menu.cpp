@@ -5178,6 +5178,12 @@ void selftestHelpers() {
              worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
     check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
           playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
+    // pickups: the list reads, and each entry is one DOES_PICKUP_EXIST knows
+    const int pickups = worldGetAll(VH_WORLD_PICKUPS, all, static_cast<int>(std::size(all)));
+    int badPickups = 0;
+    for (int i = 0; i < pickups && i < static_cast<int>(std::size(all)); i++) badPickups += !OBJECT::DOES_PICKUP_EXIST(all[i]);
+    snprintf(d, sizeof(d), "%d pickups, %d not known to DOES_PICKUP_EXIST", pickups, badPickups);
+    check("B5: worldGetAll lists the pickups, each one the game knows", pickups >= 0 && !badPickups, d);
     if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
     if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
@@ -5918,7 +5924,7 @@ void selftest() {
         for (auto& l : about) joined += l + " | ";
         snprintf(d, sizeof(d), "%.240s", joined.c_str());
         check("about page", getNativeCount() > 6000 && joined.find("unknown layer") == std::string::npos &&
-                                  joined.find("Patterns: 16 of 16 engine patterns resolved") != std::string::npos,
+                                  joined.find("Patterns: 17 of 17 engine patterns resolved") != std::string::npos,
               d);
         g_bind = keep;
         g_updateAnswer = answer;

@@ -221,7 +221,8 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
-// needs (getHookFeature("worldGetAll") is 0) or for VH_WORLD_PICKUPS, which is not found yet. Script thread only.
+// needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as
+// DOES_PICKUP_EXIST and REMOVE_PICKUP take them. Script thread only.
 // Since ViceHook 0.14.0.
 #define VH_WORLD_PEDS 0
 #define VH_WORLD_VEHICLES 1
