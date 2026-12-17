@@ -18,6 +18,8 @@ box is x, y, width, height in 0..1 of the picture. drawn: in an overlay picture,
 are not transparent; in a window picture, the region is not one flat colour. empty: an overlay region with no more
 than max (0.005) of its pixels drawn. colour: at least min (0.2) of the pixels within tol (30) of the colour on each
 channel. differs: at least min (0.01) of the pixels differ by more than tol (30) from the same region of shot FROM.
+A region with "accepted": "why" checks less than what a player sees (a window picture only shows the game drew a
+scene, say): its line says "[accepted: why]" and tools/runsummary.py counts it apart from the strict ones.
 A numbered picture, NAME-03, uses NAME.json when it has no spec of its own. A picture with no spec fails: every step
 that shows something is compared. Prints one line per region,
 "shot PASS name: region (numbers)" or "shot FAIL ...", and exits with the number of failures.
@@ -93,6 +95,8 @@ def check(name, spec, shots):
     out = []
     for r in spec["regions"]:
         px, e, what = region(img, r["box"]), r["expect"], r.get("name", r["expect"])
+        if r.get("accepted"):
+            what = f"[accepted: {r['accepted']}] {what}"
         if e in ("drawn", "empty") and overlay:
             share = sum(1 for p in px if p[3] > 8) / len(px)
             ok = share >= r.get("min", 0.02) if e == "drawn" else share <= r.get("max", 0.005)
@@ -159,12 +163,13 @@ def selftest():
             {"name": "box", "box": box, "expect": "drawn"},
             {"name": "top", "box": [0, 0, 1, 0.3], "expect": "empty"},
             {"name": "orange", "box": box, "expect": "colour", "colour": "#FF8020", "min": 0.9},
-            {"name": "changed", "box": box, "expect": "differs", "from": "blank", "min": 0.9}]}
+            {"name": "changed", "box": box, "expect": "differs", "from": "blank", "min": 0.9},
+            {"name": "anything", "box": box, "expect": "drawn", "accepted": "only that something is there"}]}
         json.dump(good, open(os.path.join(specs, "hud.json"), "w"))
         json.dump({"kind": "overlay", "regions": [{"name": "box", "box": box, "expect": "drawn"}]},
                   open(os.path.join(specs, "blank.json"), "w"))
         r = check("hud", good, shots)
-        ok1 = all(ok for ok, _ in r)
+        ok1 = all(ok for ok, _ in r) and r[-1][1].startswith("[accepted: only that something is there] anything")
         ok2 = not check("blank", {"kind": "overlay", "regions": [{"box": box, "expect": "drawn"}]}, shots)[0][0]
         import io
         import contextlib

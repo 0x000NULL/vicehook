@@ -2553,16 +2553,16 @@ void check(const char* what, bool ok, const char* detail) { checkAccepted(what, 
 // T1: asks the run script for a picture of the step on screen, "selftest: picture NAME KIND" (KIND overlay: ViceHook's
 // overlay through overlayshot; window: the game's own frame by PrintWindow), and waits for shots\NAME.done beside
 // ViceMenu.asi, which the script writes once the PNG is saved (tools/shotcheck.py compares it). Without the script
-// (no shots\.on) it only logs the line. False when no picture came within 15 s. MENU: the menu runs its own frames
-// meanwhile (it is in the picture), else the self-test just waits.
+// (no shots\.on) it only logs the line. False when no picture came within 15 s. FRAME, when given, runs each frame
+// meanwhile (it draws what the picture is of, and waits a frame), else the self-test just waits.
 void menuFrame(bool restored);
-bool shot(const char* name, const char* kind = "window", bool menu = false) {
+bool shot(const char* name, const char* kind = "window", const std::function<void()>& frame = nullptr) {
     logLine((std::string("selftest: picture ") + name + " " + kind).c_str());
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
     const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
     for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end;) {
         if (DeleteFileW(done.c_str())) return true;
-        if (menu) menuFrame(false);
+        if (frame) frame();
         else WAIT(100);
     }
     logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
@@ -3487,8 +3487,7 @@ void selftestLua2() {
     // A1: the HUD with its picture, drawn every frame (a picture is taken)
     snprintf(d, sizeof(d), "drew %g frames, the picture %s", l2Num(state, "drew"), l2Num(state, "tex") == 1 ? "loaded" : "NOT loaded");
     check("A1: a Lua mod draws a HUD with a picture from its folder", l2Num(state, "drew") >= 10 && l2Num(state, "tex") == 1, d);
-    logLine("selftest: picture lua2-hud");
-    gt::pump(1500);
+    check("A1: a picture of the HUD", shot("lua2-hud", "overlay", [] { gt::pump(1); }), "lua2-hud");
 
     // B1: ViceMenu (a C++ plugin) and the Lua mod, both ways
     const std::string pong = l2Ask("lua2.ping", "{\"n\":7}", "lua2.pong");
@@ -4203,7 +4202,7 @@ void selftestKeys() {
     bool ok = press("F4");
     snprintf(d, sizeof(d), "the key went through %d; now %s", ok, shownNow().c_str());
     check("keys: F4 opens ViceMenu on the main page, first row", ok && g_open && g_stack.size() == 1 && g_cursor[0] == 0, d);
-    ok = shot("keys-main", "overlay", true);
+    ok = shot("keys-main", "overlay", [] { menuFrame(false); });
     check("keys: a picture of the main page", ok, "keys-main");
     const int rows = static_cast<int>(g_pages[0].items.size());
     for (int i = 0; i < rows && g_open; i++) {
@@ -4219,7 +4218,7 @@ void selftestKeys() {
         const std::string there = shownNow();
         char name[40];
         snprintf(name, sizeof(name), "keys-page-%02d", i);
-        const bool pic = shot(name, "overlay", true);
+        const bool pic = shot(name, "overlay", [] { menuFrame(false); });
         const bool back = press("BACK") && g_open && g_stack.size() == 1 && g_cursor[0] == i;
         snprintf(d, sizeof(d), "Down to the row %d; Enter showed %s %d; picture %s %d; Backspace back on the row %d (now %s)",
                  on, there.c_str(), entered, name, pic, back, shownNow().c_str());
@@ -4629,13 +4628,14 @@ void selftest() {
                  getTextWidth("", 0.03f));
         check("overlay: getTextWidth measures text", one > 0 && std::abs(two - 2 * one) < 0.1f * one && wide > two &&
                                                          wide < 1 && getTextWidth("", 0.03f) == 0, d);
-        logLine("selftest: picture text-width");
-        for (ULONGLONG until = GetTickCount64() + 3000; GetTickCount64() < until;) {
+        auto bar = [&] {
             drawRect(0.3f, 0.3f, wide, 0.09f, 0x0E1118E8);
             drawText(sample, 0.3f, 0.3f, 0.03f, 0xFFFFFFFF, 0);
             drawText(sample, 0.3f + wide, 0.345f, 0.03f, 0x2EE6D6FF, 2);
             WAIT(0);
-        }
+        };
+        for (ULONGLONG until = GetTickCount64() + 1000; GetTickCount64() < until;) bar();
+        check("overlay: a picture of the bar and its two texts", shot("text-width", "overlay", bar), "text-width");
     }
     if (gameStoryKnown()) {
         bool ok = false;

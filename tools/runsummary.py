@@ -15,7 +15,7 @@ import sys
 
 LINE = re.compile(r"selftest (PASS|FAIL) \[(strict|accepted: [^\]]*)\]: (.*?) \((.*)\)\s*$")
 OLD = re.compile(r"selftest (PASS|FAIL): (.*?) \((.*)\)\s*$")  # before the strict/accepted tag: counted as strict
-SHOT = re.compile(r"shot (PASS|FAIL) (\S+): (.*)$")
+SHOT = re.compile(r"shot (PASS|FAIL) (\S+): (?:\[(accepted: [^\]]*)\] )?(.*)$")
 
 
 def read_run(folder):
@@ -38,10 +38,10 @@ def read_run(folder):
     for line in open(path, encoding="utf-8").read().splitlines() if os.path.exists(path) else []:
         m = SHOT.match(line.strip())
         if m:
-            what = f"picture {m.group(2)}: {m.group(3).split(' (')[0]}"
+            what = f"picture {m.group(2)}: {m.group(4).split(' (')[0]}"
             ok = m.group(1) == "PASS"
             if what not in out or not ok:
-                out[what] = (ok, "strict")
+                out[what] = (ok, m.group(3) or "strict")
     done = [l for l in text.splitlines() if "selftest: done" in l]
     return out, done[-1].split("] ", 1)[-1] if done else "no 'selftest: done' line"
 
@@ -88,11 +88,14 @@ def selftest():
                                                           "[t] selftest: done: 4 PASS (1 accepted), 1 FAIL\n")
         open(os.path.join(b, "ViceHook.log"), "w").write(common + "[t] selftest FAIL [strict]: four (v)\n")
         open(os.path.join(a, "shotcheck.txt"), "w").write("shot PASS keys-main: the menu box (40.0% drawn)\n")
+        for run in (a, b):
+            open(os.path.join(run, "shotcheck.txt"), "a").write("shot PASS car: [accepted: a scene] middle (spread 40)\n")
         lines, bad = summary([a, b])
     text = "\n".join(lines)
     checks = ((bad == 3, "failed in every run and flaky count against it (three, four, the picture in one run only)"),
               ("strict: 2 passed" in text, "strict passes counted, an old untagged line as strict"),
-              ("two [accepted: no pad here]" in text, "an accepted check keeps its reason"),
+              ("two [accepted: no pad here]" in text and "picture car: middle [accepted: a scene]" in text,
+               "an accepted check keeps its reason, a picture's too"),
               ("four: pass, FAIL" in text and "picture keys-main: the menu box: ran in 1 of 2" in text,
                "a check that differs between runs is flaky, so is one that ran in only one"),
               ("no 'selftest: done' line" in text, "a run that never finished says so"))
