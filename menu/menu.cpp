@@ -2645,7 +2645,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the control pipe, one path per
 // page (needs the run script); "pointer" the menu's pointer under larp's held cursor; "noplay" and "noworld" sweeps of
 // the scenario and place lists; "hold" no checks, only in the world, for the console and the control pipe. ViceHook's
-// own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest).
+// own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest). "gamepic" the
+// game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -3302,6 +3303,51 @@ void selftestEdge() {
     }
     logLine("selftest: edge watch over");
 }
+
+// ---- part "gamepic" (issue #68): the game's own previews, from its UI texture store (data/ttdb/ui/ttdb_ui.ttpf).
+// Asked as previewTexture asks, but without its VicePreviews fallback, which would hide a store that no longer opens.
+void selftestPreview() {
+    struct Case { std::string what; vm::Preview p; };
+    std::vector<Case> cases;
+    if (const SpawnModel* m = findModel("inflatableflamingo"))
+        cases.push_back({"preview: a vehicle (inflatableflamingo)", {vm::Preview::Vehicle, m->key, m->name}});
+    for (auto& g : kWeapons)  // the first Give weapons row with a picture in the store
+        for (int i = 0; i < g.count && cases.size() < 2; i++)
+            if (vm::native::picture({vm::Preview::Weapon, g.weapons[i].key}))
+                cases.push_back({std::string("preview: a Give weapons icon (") + g.weapons[i].name + ")", {vm::Preview::Weapon, g.weapons[i].key}});
+    for (auto& l : kLooks)  // the first rim with a picture
+        for (int k = 0; l.slot == vm::native::rimSlot && k < l.count && cases.size() < 3; k++)
+            if (vm::native::picture({vm::Preview::Rim, l.ids[k]}))
+                cases.push_back({std::string("preview: a rim (") + (l.names ? l.names[k] : "?") + ")", {vm::Preview::Rim, l.ids[k]}});
+    check("preview: a vehicle, a weapon and a rim with pictures in the store", cases.size() == 3, std::to_string(cases.size()).c_str());
+    vm::native::Requests requests;
+    for (size_t i = 0; i < cases.size(); i++) {
+        int id = -2;
+        const ULONGLONG start = GetTickCount64();
+        while (id == -2 && GetTickCount64() < start + 10000) {  // -2 while the overlay opens the store
+            id = requests.get(cases[i].p, [](const char* path) { return createTexture(path); });
+            if (id == -2) WAIT(0);
+        }
+        char d[96];
+        snprintf(d, sizeof(d), "id %d after %llu ms", id, (unsigned long long)(GetTickCount64() - start));
+        check(cases[i].what.c_str(), id >= 0, d);
+        if (id < 0) continue;
+        bool pictured = false;
+        for (ULONGLONG s0 = GetTickCount64(), now = s0; now < s0 + 2000; now = GetTickCount64()) {
+            drawText(cases[i].what.c_str(), 0.30f, 0.12f, 0.025f, 0xFFFFFFFF, 0);
+            drawImage(id, 0.40f, 0.25f, 0.20f, 0.f, 1.f);
+            if (!pictured && now >= s0 + 1000) {
+                logLine(("selftest: picture preview-" + std::to_string(i + 1)).c_str());
+                pictured = true;
+            }
+            WAIT(0);
+        }
+    }
+    // a key no texture has (0x0123456789abcdef, as picturetest uses) once the store is open
+    const int none = createTexture("game-preview:i/0123456789abcdef");
+    check("preview: a key the store doesn't have gives -1", none == -1, std::to_string(none).c_str());
+}
+
 
 // menu_opened and menu_closed, when the menu opened or closed since the last call
 void tickMenuEvents() {
@@ -4892,6 +4938,11 @@ void selftest() {
         selftestDone("(part)");
         return;
     }
+    if (selftestOnly("gamepic")) {
+        selftestPreview();
+        selftestDone("(part)");
+        return;
+    }
     if (selftestOnly("noplay")) {
         selftestNoPlay();
         selftestDone("(noplay)");
@@ -5549,6 +5600,7 @@ void selftest() {
     refreshPages();
     g_stack = {0};
     g_open = false;
+    selftestPreview();
     selftestKeys();  // it leaves the menu as a player would, closed by F4
     selftestDone();
 }
