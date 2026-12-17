@@ -720,3 +720,5 @@ Gas stations	Заправки
 Properties	Недвижимость
 Show bank (checking and savings)	Показать банк (текущий и сберегательный)
 Checking $%lld, savings $%lld	Текущий $%lld, сбережения $%lld
+Show relationship (Jason and Lucia)	Показать отношения (Джейсон и Люсия)
+Relationship: %d of 4	Отношения: %d из 4

@@ -720,3 +720,5 @@ Gas stations	주유소
 Properties	부동산
 Show bank (checking and savings)	은행 보기 (입출금과 저축)
 Checking $%lld, savings $%lld	입출금 $%lld, 저축 $%lld
+Show relationship (Jason and Lucia)	관계 보기 (제이슨과 루시아)
+Relationship: %d of 4	관계: 4 중 %d

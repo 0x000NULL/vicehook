@@ -720,3 +720,5 @@ Gas stations	加油站
 Properties	房產
 Show bank (checking and savings)	查看銀行（支票和儲蓄）
 Checking $%lld, savings $%lld	支票 $%lld，儲蓄 $%lld
+Show relationship (Jason and Lucia)	查看關係（傑森和露西婭）
+Relationship: %d of 4	關係：%d / 4

@@ -45,6 +45,7 @@ void buildPlayerPage() {
             notifyf("Wallet $%lld, stash $%lld", static_cast<long long>(cashBalance()), static_cast<long long>(stashBalance()));
         }),
         action("Show heat", [] { notifyf("Heat %d", LAW::GET_WANTED_SCORE(me())); }),
+        action("Show relationship (Jason and Lucia)", [] { notifyf("Relationship: %d of 4", relationshipLevel()); }),
         action("Show bank (checking and savings)", [] {
             notifyf("Checking $%lld, savings $%lld", static_cast<long long>(checkingBalance()), static_cast<long long>(savingsBalance()));
         }),

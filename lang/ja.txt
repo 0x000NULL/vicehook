@@ -720,3 +720,5 @@ Gas stations	ガソリンスタンド
 Properties	物件
 Show bank (checking and savings)	銀行を表示（当座と貯蓄）
 Checking $%lld, savings $%lld	当座 $%lld、貯蓄 $%lld
+Show relationship (Jason and Lucia)	関係を表示（ジェイソンとルシア）
+Relationship: %d of 4	関係：4 段階中 %d

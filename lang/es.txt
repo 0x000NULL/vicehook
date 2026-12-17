@@ -720,3 +720,5 @@ Gas stations	Gasolineras
 Properties	Propiedades
 Show bank (checking and savings)	Ver banco (corriente y ahorros)
 Checking $%lld, savings $%lld	Corriente $%lld, ahorros $%lld
+Show relationship (Jason and Lucia)	Ver relación (Jason y Lucia)
+Relationship: %d of 4	Relación: %d de 4

@@ -952,6 +952,9 @@ int64_t statInt(uint32_t stat, uint32_t scope, bool* ok = nullptr) {
 int64_t stashBalance() { return statInt(0xb2b08393, kJason); }     // Jason's home stash
 int64_t checkingBalance() { return statInt(0xf910bc27, kLucia); }  // BuckMe checking
 int64_t savingsBalance() { return statInt(0x76ec53b8, kLucia); }   // Family Savings
+// Jason and Lucia's relationship, the game's "Running on Empty (1/4)" to "Hot Together (4/4)": the native the story
+// reads for it at Protective Custody's deal (the save editor's research/pso/findings/wf2.md)
+int relationshipLevel() { return static_cast<int>(PLAYER::_0x1042FF45EADB37E1()); }
 int64_t cashBalance() {
     int inv = INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED(me());
     return INVENTORY::_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID(inv, 0x7C407083, TRUE);
@@ -4719,15 +4722,14 @@ void selftestPlayer() {
     logLine(d);
     logLine("selftest: player: first person: read only on 1.0.2.1. The game picks it from the active camera's type (0xA2E92989), "
             "and no native of the 6,829 is known to set it");
-    {   // Jason and Lucia's relationship, "Running on Empty (1/4)" to "Hot Together (4/4)": the native the story reads for
-        // it (the save editor's wf2.md); logged to learn what it returns before the menu shows it
-        const uint32_t rel = static_cast<uint32_t>(PLAYER::_0x1042FF45EADB37E1());
-        snprintf(d, sizeof(d), "%u (%08x)", rel, rel);
-        stInfo("player: relationship read (native 1042FF45EADB37E1)", d);
+    {   // Jason and Lucia's relationship: a level of 1 to 4, as the game shows it ("Running on Empty (1/4)")
+        const int rel = relationshipLevel();
+        snprintf(d, sizeof(d), "%d (%08x)", rel, static_cast<uint32_t>(rel));
+        checkAccepted("player: relationship read", rel >= 1 && rel <= 4, d, "read only: nothing in the menu changes it to compare against");
     }
     logLine("selftest: player: armour: not read on 1.0.2.1. No native of the 6,829 is named for armour, and no armour value was found");
-    logLine("selftest: player: training levels, relationship and criminal profile: not read on 1.0.2.1. The STAT_ID natives take a "
-            "stat id, and the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no id is known");
+    logLine("selftest: player: training levels and criminal profile: not read on 1.0.2.1. The STAT_ID natives read a stat by its "
+            "hash and scope, but the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so no hash is known");
 }
 
 // "r5" runs every R5 part; "peds", "places", "weather", "player", "anims", "weapons", "objects", "squad" and "vehicles" one each.

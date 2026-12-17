@@ -720,3 +720,5 @@ Gas stations	محطات وقود
 Properties	عقارات
 Show bank (checking and savings)	عرض البنك (الحساب الجاري والتوفير)
 Checking $%lld, savings $%lld	الحساب الجاري $%lld، التوفير $%lld
+Show relationship (Jason and Lucia)	عرض العلاقة (جيسون ولوسيا)
+Relationship: %d of 4	العلاقة: %d من 4

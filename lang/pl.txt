@@ -720,3 +720,5 @@ Gas stations	Stacje benzynowe
 Properties	Nieruchomości
 Show bank (checking and savings)	Pokaż bank (konto i oszczędności)
 Checking $%lld, savings $%lld	Konto $%lld, oszczędności $%lld
+Show relationship (Jason and Lucia)	Pokaż relację (Jason i Lucia)
+Relationship: %d of 4	Relacja: %d z 4

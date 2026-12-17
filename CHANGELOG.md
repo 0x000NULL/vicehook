@@ -24,7 +24,7 @@
   thermal and night vision, and waves. The weather types now take at once (the old ones often didn't).
 - **ViceMenu: player.** Switch to the other character, health regeneration (Off to x10), fill and unlimited focus,
   refill stamina, wallet, stash and bank (checking and savings, from the game's own stats), and heat. The game gives no
-  health back by itself on this build, so regeneration's x2, x5 and x10 are the menu's own. Armour, training levels, relationship and criminal profile can't be read
+  health back by itself on this build, so regeneration's x2, x5 and x10 are the menu's own. Jason and Lucia's relationship (1 to 4). Armour, training levels and criminal profile can't be read
   on this game build; [docs/VICEMENU.md](docs/VICEMENU.md) says why.
 - **ViceMenu: animations.** Player > Animations has 1,212 of the game's scenarios in 20 categories, named after the
   anim scenes they play, from the game's scenario files.

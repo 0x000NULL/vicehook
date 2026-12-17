@@ -166,8 +166,12 @@ You play it where you stand, and "Stop the animation" ends it. The animal ones o
 Some player values can't be read on 1.0.2.1, so the page leaves them out:
 
 - Armour: no native of the 6,829 is named for armour, and no armour value was found.
-- Training levels, relationship and criminal profile: the STAT_ID natives take a stat id. The game's stats file
-  (metadata_progression_stats) holds only unnamed, empty tables, so there's no id to ask for.
+- Training levels and criminal profile: the STAT_ID natives read a stat by its hash and scope (the bank uses them),
+  but the game's stats file (metadata_progression_stats) holds only unnamed, empty tables, so the hashes for these
+  aren't known.
+
+Show relationship gives Jason and Lucia's relationship as the game counts it, 1 to 4 ("Running on Empty (1/4)" to
+"Hot Together (4/4)"), from the native the story reads for it.
 - First person: it can be read (IS_FIRST_PERSON_CAMERA_ACTIVE). The game picks it from the active camera's type, and
   no known native sets it.
 
