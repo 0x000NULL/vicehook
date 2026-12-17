@@ -4045,15 +4045,22 @@ void selftestPeds() {
 
 // Standing on something, judged apart from the teleport's own ground search: after a second the player is not in
 // the air, not falling, under 3 m above the ground, and its height moved under half a metre in that second.
+// Standing: still for a second, not in the air, near the ground. A player put down on a slope or a step can take a few
+// seconds to come to rest, so it is asked up to five times, a second apart.
 bool standsOnGround(char* why, size_t n) {
     const Entity e = mover();
     WAIT(1000);
-    const float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
-    WAIT(1000);
-    const float z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z, above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE);
-    const bool air = ENTITY::IS_ENTITY_IN_AIR(e) != FALSE, falling = PED::IS_PED_FALLING(me()) != FALSE;
-    snprintf(why, n, "z %.1f -> %.1f, %.1f m above ground, in air %d, falling %d", z0, z1, above, air, falling);
-    return !air && !falling && above < 3.f && std::fabs(z1 - z0) < 0.5f;
+    float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
+    bool ok = false;
+    for (int tries = 0; tries < 5 && !ok; tries++) {
+        WAIT(1000);
+        const float z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z, above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE);
+        const bool air = ENTITY::IS_ENTITY_IN_AIR(e) != FALSE, falling = PED::IS_PED_FALLING(me()) != FALSE;
+        ok = !air && !falling && above < 3.f && std::fabs(z1 - z0) < 0.5f;
+        snprintf(why, n, "z %.1f -> %.1f, %.1f m above ground, in air %d, falling %d, after %d s", z0, z1, above, air, falling, tries + 2);
+        z0 = z1;
+    }
+    return ok;
 }
 
 // For tools/placelist.py: every land place, visited in turn, logged when the game has no ground and no water there
@@ -4063,7 +4070,7 @@ void selftestNoWorld() {
     int seen = 0, empty = 0;
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
     for (const MapPlace& p : kPlaces) {
-        if (p.kind == 6 || !p.in) continue;
+        if (p.water || !p.in) continue;
         seen++;
         const Vector3 d = vec(p.x, p.y, 0.f);
         float z = 0, w = 0;
@@ -4187,6 +4194,8 @@ void selftestWeapons() {
     // a new ped of another model holds nothing: the loadout gives every weapon back
     const Ped own = me();
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    // Change model refuses while the game saves, and a weapon given can start an autosave (M29 run, 2026-12-17)
+    for (ULONGLONG end = GetTickCount64() + 20000; gameSaving() && GetTickCount64() < end; WAIT(250)) {}
     const bool changed = pm && changeModel(*pm);
     WAIT(1000);
     const size_t bare = heldWeapons().size();
@@ -4268,7 +4277,7 @@ void selftestObjects() {
     // spawn by a typed name and by a typed key: each makes the object (the prop editor's list grows by one)
     const size_t before = g_props.size();
     const bool byName = spawnTyped("prop_am_barrel_biohazard_01a") && g_props.size() == before + 1;
-    const bool byKey = spawnTyped("0x" + vm::hex64(vm::name64("prop_am_barrel_biohazard_01a"))) && g_props.size() == before + 2;
+    const bool byKey = spawnTyped(vm::hex64(vm::name64("prop_am_barrel_biohazard_01a"))) && g_props.size() == before + 2;
     snprintf(d, sizeof(d), "by name %d, by key %d (%zu -> %zu props)", byName, byKey, before, g_props.size());
     check("objects: spawn by a typed name and by a typed key", byName && byKey, d);
     while (g_props.size() > before) {
@@ -4399,7 +4408,7 @@ void selftestNoPlay() {
 void selftestPlaces() {
     char d[300];
     int land = 0, named = 0;
-    for (const MapPlace& p : kPlaces) land += p.kind != 6 && p.in, named += p.named;
+    for (const MapPlace& p : kPlaces) land += !p.water && p.in, named += p.named;
     snprintf(d, sizeof(d), "%zu places, %d named in the game's text, %d on land", std::size(kPlaces), named, land);
     check("places: the list holds the map's regions and activity spots", std::size(kPlaces) >= 2757 && named > 90, d);
     const Vector3 start = ENTITY::GET_ENTITY_COORDS(mover(), FALSE);
@@ -4407,7 +4416,7 @@ void selftestPlaces() {
     std::string missed;
     for (int i = 0, n = 0; i < static_cast<int>(std::size(kPlaces)) && tried < 50; i++) {
         const MapPlace& p = kPlaces[i];
-        if (p.kind == 6 || !p.in || n++ % (land / 50) != 0) continue;
+        if (p.water || !p.in || n++ % (land / 50) != 0) continue;
         tried++;
         teleportToward(vec(p.x, p.y, 0.f), p.name, 20000);
         for (ULONGLONG end = GetTickCount64() + 22000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
@@ -4417,6 +4426,7 @@ void selftestPlaces() {
             landed++;
         } else if (g_tp.landed) {
             missed += std::string(missed.empty() ? "" : "; ") + p.name + " (found ground, but " + stand + ")";
+            stInfo((std::string("places: missed ") + p.name).c_str(), (std::string("found ground, but ") + stand).c_str());
         } else {  // why: collision around the player, ground under the point, water there
             float gz = 0, w = 0;
             const bool col = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) != FALSE;
@@ -4424,6 +4434,7 @@ void selftestPlaces() {
             char why[160];
             snprintf(why, sizeof(why), "%s (%.0f %.0f: collision %d, ground %d, water %d at %.1f)", p.name, p.x, p.y, col, gr, wa, w);
             missed += std::string(missed.empty() ? "" : "; ") + why;
+            stInfo("places: missed", why);
         }
     }
     snprintf(d, sizeof(d), "%d of %d found the ground; missed: %s", landed, tried, missed.empty() ? "none" : missed.substr(0, 260).c_str());
@@ -4487,6 +4498,10 @@ void selftestPlaces() {
     }
     snprintf(d, sizeof(d), "%d of %d inside; not: %s", inside, tried2, out.empty() ? "none" : out.substr(0, 300).c_str());
     check("places: into the game's interiors", tried2 == 20 && inside == 20, d);
+    // back out of the last interior: the start's collision streams in first, then the player is put there again
+    teleport(mover(), start);
+    for (ULONGLONG end = GetTickCount64() + 8000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && GetTickCount64() < end; WAIT(100))
+        STREAMING::REQUEST_COLLISION_AT_COORD(start);
     teleport(mover(), start);
     char standEnd[160];
     const bool standsEnd = standsOnGround(standEnd, sizeof(standEnd));
@@ -4643,6 +4658,11 @@ void selftestPlayer() {
         WAIT(1000);
         const bool back = switchCharacter() && me() == own;
         check("player: and back", back, back ? "back" : "not back");
+        // the next part's first picture came out black right after the switch back (M29 runs, 2026-12-17): the game's
+        // own camera settles first
+        for (ULONGLONG end = GetTickCount64() + 10000;
+             (STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS() || !CAM::IS_SCREEN_FADED_IN()) && GetTickCount64() < end; WAIT(100)) {}
+        WAIT(3000);
     }
     snprintf(d, sizeof(d), "selftest: player: first person active now: %d", CAM::IS_FIRST_PERSON_CAMERA_ACTIVE(TRUE, TRUE, TRUE));
     logLine(d);
