@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Writes menu/scenariolist.h: the game's scenarios (sit, lean, smoke, carry ...) by category, for Animations.
 
-    python tools/scenariolist.py INFO NAMES.txt
+    python tools/scenariolist.py INFO NAMES.txt [NOPLAY]
 
 INFO is a folder of the scenario files as XML, as `vicerpf convert <game>/data.rpf/data/scenario/info -o INFO`
 writes them (data/scenario/info/<category>.zmt.xml). NAMES.txt is vicerpf's name list. A scenario is an item of the
 file's list with its hash (joaat of its name, which the files don't hold) and the anim scenes it plays, by the joaat of
 their names (scenario@sit@chair@drink@male@coreanimscene). A scenario is named after its first anim scene found in
-NAMES.txt ("chair drink male"); one with none found is left out, as the menu would have nothing to call it. The
-header is committed, so building ViceHook needs neither.
+NAMES.txt ("chair drink male"); one with none found is left out, as the menu would have nothing to call it. NOPLAY is
+a ViceHook.log from ViceMenu's "noplay" self-test, which plays every people scenario where the player stands: the ones
+it logs ("noplay: <hash> <name>") are left out, as they start only at a spot of their own. The header is committed,
+so building ViceHook needs none of these.
 """
 import glob
 import os
@@ -44,7 +46,7 @@ def label(scene):
     return " ".join(words).replace("_", " ")
 
 
-def main(info, names):
+def main(info, names, noplay=None):
     scenes = {}
     for line in open(names, encoding="utf-8", errors="replace"):
         n = line.strip()
@@ -54,6 +56,10 @@ def main(info, names):
            "#pragma once", "#include <cstdint>", "",
            "struct Scenario { const char* name; uint32_t hash; };",
            "struct ScenarioGroup { const char* title; const Scenario* items; int count; bool animal; };", ""]
+    skip = set()
+    if noplay:
+        skip = {int(h, 16) for h in re.findall(r"noplay: ([0-9A-F]{8}) ", open(noplay, encoding="utf-8", errors="replace").read())}
+        assert skip, f"no noplay lines in {noplay}"
     groups, total = [], 0
     for key, title in CATEGORIES.items():
         hits = glob.glob(os.path.join(info, "**", key + ".zmt.xml"), recursive=True)
@@ -65,7 +71,7 @@ def main(info, names):
             h = int(it.findtext("_0xACEC22BE"), 16)
             found = [scenes[int(v, 16)] for v in re.findall(r"0x[0-9A-Fa-f]{8}", ET.tostring(it, encoding="unicode"))
                      if int(v, 16) in scenes]
-            if not found or h == 0:
+            if not found or h == 0 or h in skip:
                 continue
             name = label(found[0])
             seen[name] = seen.get(name, 0) + 1
@@ -88,4 +94,4 @@ def main(info, names):
 
 if __name__ == "__main__":
     assert joaat("scenario@sit@chair@drink@gangvibe@male@average@coreanimscene") == 0x1320F915
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:4])

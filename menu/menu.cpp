@@ -4262,6 +4262,32 @@ void selftestVehicles() {
     WAIT(500);
 }
 
+// For tools/scenariolist.py: every people scenario, played once where the player stands; the ones the game doesn't
+// start are logged ("noplay: <hash> <name>"). Word "noplay"; it takes about 45 minutes and checks nothing.
+void selftestNoPlay() {
+    char l[200];
+    int tried = 0, didnt = 0;
+    leaveVehicleForTest();
+    for (const ScenarioGroup& g : kScenarioGroups) {
+        if (g.animal) continue;
+        for (int i = 0; i < g.count; i++) {
+            tried++;
+            playScenario(g.items[i].hash);
+            bool on = false;
+            for (int k = 0; k < 30 && !on; k++, WAIT(100)) on = usingScenario(me());
+            stopScenario();
+            WAIT(300);
+            if (!on) {
+                didnt++;
+                snprintf(l, sizeof(l), "noplay: %08X %s", g.items[i].hash, g.items[i].name);
+                logLine(l);
+            }
+        }
+    }
+    snprintf(l, sizeof(l), "noplay: %d of %d people scenarios didn't start where the player stands", didnt, tried);
+    logLine(l);
+}
+
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void selftestPlaces() {
@@ -4814,6 +4840,11 @@ void selftest() {
     if (selftestOnly("draw")) {
         selftestDraw();
         selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("noplay")) {
+        selftestNoPlay();
+        selftestDone("(noplay)");
         return;
     }
     if (selftestOnly("noworld")) {
