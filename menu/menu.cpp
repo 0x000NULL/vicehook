@@ -2556,6 +2556,7 @@ void check(const char* what, bool ok, const char* detail) { checkAccepted(what, 
 // (no shots\.on) it only logs the line. False when no picture came within 15 s. FRAME, when given, runs each frame
 // meanwhile (it draws what the picture is of, and waits a frame), else the self-test just waits.
 void menuFrame(bool restored);
+std::string shownNow();
 bool shot(const char* name, const char* kind = "window", const std::function<void()>& frame = nullptr) {
     logLine((std::string("selftest: picture ") + name + " " + kind).c_str());
     if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
@@ -3524,6 +3525,13 @@ void selftestLua2() {
     const lh::Mod* sm = g_lua.find("vh-lua2slow");
     snprintf(d, sizeof(d), "%.1f ms a frame on average, named %d", sm ? sm->avgMs : -1.0, sm ? sm->slowSaid : 0);
     check("A15: a mod over 5 ms a frame is named", sm && sm->slowSaid, d);
+    if (sm) {  // T1, on screen: the test clears the mod's "named" flag, so the same notice comes again now for a picture
+        const_cast<lh::Mod*>(sm)->slowSaid = false;
+        for (ULONGLONG end = GetTickCount64() + 5000; !sm->slowSaid && GetTickCount64() < end;) gt::pump(1);
+        const bool again = sm->slowSaid;
+        const bool pic = again && shot("lua2-slow", "overlay", [] { gt::pump(1); });
+        check("A15: the slow mod's notice on screen (picture lua2-slow)", pic, again ? "named again" : "not named again within 5 s");
+    }
 
     // A5: ViceHook's and ViceMenu's events, as the mod and ViceMenu see them
     g_open = true, tickMenuEvents(), gt::pump(300);
@@ -3615,6 +3623,13 @@ void selftestLua2() {
         snprintf(d, sizeof(d), "%s listed: %s, Loud %s, after the switch %s, after a reload %s", want.c_str(), sp >= 0 ? "yes" : "no",
                  was ? "on" : "off", changed ? "on" : "off", kept ? "on" : "off");
         check("A12: a Lua mod's settings page is listed under it, and a change in the menu is kept", sp >= 0 && loud && !was && changed && kept, d);
+        if (sp >= 0) {  // T1, on screen: the page as a player opens it from the Mods page
+            g_open = true, g_stack = {0, MODS_P, sp};
+            const bool pic = shot("lua2-settings", "overlay", [] { menuFrame(false); });
+            snprintf(d, sizeof(d), "shown: %s", shownNow().c_str());
+            g_open = false, g_stack = {0};
+            check("A12: the settings page on screen (picture lua2-settings)", pic, d);
+        }
     }
     if (FILE* f = _wfopen((dir + L"\\store.json").c_str(), L"wb")) fputs("{broken", f), fclose(f);
     g_lua.loadAll(besideMe(L"scripts"));
@@ -3668,6 +3683,16 @@ void selftestLua2() {
         bool listed = false;
         for (const Item& it : g_pages[PLUGINS_P].items) listed |= it.label == "My plugin";
         check("B2: the C++ template's page shows under ViceMenu > Plugins", listed, listed ? "My plugin" : "not listed");
+        int mp = -1;
+        for (const Item& it : g_pages[PLUGINS_P].items)
+            if (it.label == "My plugin") mp = it.page;
+        if (mp >= 0) {  // T1, on screen: the plugin's page as a player opens it from Plugins
+            g_open = true, g_stack = {0, PLUGINS_P, mp};
+            const bool pic = shot("b2-plugin-page", "overlay", [] { menuFrame(false); });
+            snprintf(d, sizeof(d), "shown: %s", shownNow().c_str());
+            g_open = false, g_stack = {0};
+            check("B2: the plugin's page on screen (picture b2-plugin-page)", pic, d);
+        }
     }
     if (slowAsi >= 0) {
         float most = 0, avg = getPluginTime(slowAsi, &most);
