@@ -2745,6 +2745,7 @@ float dist(Vector3 a, Vector3 b) {
 void picture(const char* name, Entity e, Vector3 off, int ms) {
     if (!ENTITY::DOES_ENTITY_EXIST(e)) return;
     Vector3 c = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    off.z += 7.f;  // above roofs and trees: a camera inside a wall or a trunk shows black or bark (T1, 2026-12-17)
     int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(c.x + off.x, c.y + off.y, c.z + off.z), vec(0, 0, 0),
                                              50.f, TRUE, 2);
     CAM::POINT_CAM_AT_ENTITY(cam, e, vec(0, 0, 0), TRUE);
@@ -2953,9 +2954,17 @@ void run() {
     auto favParts = g_luaSpawned.size() > spawns ? partsOf(g_luaSpawned.back()) : std::vector<uint32_t>{};
     snprintf(d, sizeof(d), "F11 bound %d, F9 bound %d, spawned %zu, parts match %d", f11, f9, g_luaSpawned.size() - spawns, favParts == mine);
     check("garage: F11 spawns the favourite with its parts", f11 && !f9 && g_luaSpawned.size() == spawns + 1 && favParts == mine, d);
-    // 6. Keep my last car: get out of the favourite and it is the last car, with every part.
-    if (itemIndex(g, 0, "Keep my last car") >= 0 && !*g_lua.mods()[g]->pages[0].items[itemIndex(g, 0, "Keep my last car")].on)
-        use(g, 0, "Keep my last car");
+    // 6. Keep my last car: get out of the favourite and it is the last car, with every part. The toggle is on Garage's
+    // settings page (1.2.0), whichever page that is.
+    {
+        size_t kp = 0;
+        while (kp < g_lua.mods()[g]->pages.size() && itemIndex(g, kp, "Keep my last car") < 0) kp++;
+        if (kp == g_lua.mods()[g]->pages.size()) logLine("selftest: Garage has no \"Keep my last car\" on any page");
+        else if (!*g_lua.mods()[g]->pages[kp].items[itemIndex(g, kp, "Keep my last car")].on) use(g, kp, "Keep my last car");
+        pump(300);
+        logLine(garageText().find("\nkeep_last=1") != std::string::npos ? "selftest: Keep my last car is on (garage.txt)"
+                                                                       : "selftest: Keep my last car is NOT on in garage.txt");
+    }
     Vehicle last = myVehicle();
     pump(600);
     TASK::TASK_LEAVE_VEHICLE(me(), last, 16, Entity{}, 0, 0);
