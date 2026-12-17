@@ -2678,8 +2678,9 @@ void stShowPage(const char* name, int page) {
     const std::vector<int> stack = g_stack;
     g_open = true;
     g_stack = {0, page};
-    WAIT(600);
-    shot(name, "overlay");
+    // the menu draws only when its frame runs: run it while it settles and while the picture is taken
+    for (ULONGLONG end = GetTickCount64() + 600; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    shot(name, "overlay", [] { menuFrame(false); });
     g_open = wasOpen;
     g_stack = stack;
     WAIT(0);
