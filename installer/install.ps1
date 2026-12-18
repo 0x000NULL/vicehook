@@ -330,6 +330,35 @@ function Read-ZipText([string]$zipPath, [string]$entry) {
         try { $r.ReadToEnd() } finally { $r.Dispose() }
     } finally { $zip.Dispose() }
 }
+# A file's SHA-256 read as a stream (a loose file can be a whole archive of gigabytes); $null when it can't be read
+function Get-FileSha256([string]$path) {
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create(); $st = [IO.File]::OpenRead($path)
+        try { [BitConverter]::ToString($sha.ComputeHash($st)).Replace('-', '') } finally { $st.Dispose(); $sha.Dispose() }
+    } catch { $null }
+}
+# The loose files a record lists under DIR\loose\ID, removed when they are still the ones put there (SKIP: paths kept
+# for the update that follows), and the folders left empty. Returns $false when one could not be removed.
+function Remove-LooseFiles([string]$dir, [string]$id, $files, [string[]]$skip = @()) {
+    $root = Join-Path $dir "loose\$id"
+    $ok = $true; $kept = 0; $gone = 0
+    foreach ($f in @($files)) {
+        if ($skip -contains $f.file) { continue }
+        $to = Join-Path $root ($f.file.Replace('/', '\'))
+        if (-not [IO.File]::Exists($to)) { continue }
+        if ((Get-FileSha256 $to) -ne $f.sha256) { $kept++; continue }
+        try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; $gone++ } catch { $ok = $false }
+    }
+    if (-not $DryRun -and (Test-Dir $root)) {
+        foreach ($d in @(Get-ChildItem -LiteralPath $root -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath $root)) {
+            if (-not @(Get-ChildItem -LiteralPath $d.FullName -Force)) { Remove-Item -LiteralPath $d.FullName -Force }
+        }
+        $parent = Join-Path $dir 'loose'
+        if ((Test-Dir $parent) -and -not @(Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force }
+    }
+    if ($kept) { Write-Host ("  loose\{0,-18} {1} changed since the package put them there: kept" -f $id, $kept) }
+    [pscustomobject]@{ Ok = $ok; Removed = $gone }
+}
 function Get-EntryBytes($zip, [string]$name) {
     $ms = New-Object IO.MemoryStream
     $st = $zip.GetEntry($name).Open()
@@ -352,15 +381,22 @@ function Read-Package([string]$path, [string[]]$names) {
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     $scripts = [bool]@($names | Where-Object { $_ -like "scripts/$id/*" })
     if ($scripts -and $names -notcontains "scripts/$id/main.lua") { Write-Host "$path`: scripts/$id/ has no main.lua"; exit 1 }
-    $data = $null
-    if (@($names | Where-Object { $_ -like 'data/*' })) {
-        if ($names -notcontains 'data/vicerpf-mod.json') { Write-Host "$path`: data/ has no vicerpf-mod.json (vicerpf mod init writes it)"; exit 1 }
+    $data = $null; $loose = @()
+    $dataNames = @($names | Where-Object { $_ -like 'data/*' })
+    if ($dataNames -and $names -contains 'data/vicerpf-mod.json') {  # a vicerpf mod folder: rebuilt by vicerpf
         try { $data = (Read-ZipText $path 'data/vicerpf-mod.json' | ConvertFrom-Json).name } catch { }
         if (-not $data) { Write-Host "$path`: data/vicerpf-mod.json has no name"; exit 1 }
+    } elseif ($dataNames) {  # loose files, data/<mount>/<path>: read in place of the game's by vicerpf_mods.dll
+        $notMount = @($dataNames | Where-Object { $_ -notmatch '^data/[A-Za-z][A-Za-z0-9_]{0,14}/.' })
+        if ($notMount) {
+            Write-Host "$path`: $($notMount[0]) is not under data/<mount>/ (common, platform, update or g), and data/ has no vicerpf-mod.json"
+            exit 1
+        }
+        $loose = @($dataNames | ForEach-Object { $_.Substring(5) })
     }
-    if (-not ($asi -or $scripts -or $data)) { Write-Host "$path`: the package has nothing in asi/, scripts/$id/ or data/"; exit 1 }
+    if (-not ($asi -or $scripts -or $data -or $loose)) { Write-Host "$path`: the package has nothing in asi/, scripts/$id/ or data/"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
-                       Scripts = $scripts; Asi = $asi; Data = $data }
+                       Scripts = $scripts; Asi = $asi; Data = $data; Loose = $loose }
 }
 # Other launchers' packages (docs/PACKAGE.md, "Other formats"): Keystone's mod.json and VISE's mods.json. Each becomes
 # a package of .asi files only, read from where they are in the zip. What ViceHook can't run is refused, with why.
@@ -797,7 +833,7 @@ function Install-Package([string]$dir, $m) {
     $parent = [IO.Path]::GetDirectoryName($dir)
     $bak = if ($parent) { Join-Path $parent 'ViceHook-backup' } else { Join-Path $LocalAppData 'ViceHook-backup' }
     Write-Host "  $($m.Name) $($m.Version) ($($m.Id)):"
-    $record = [ordered]@{ id = $m.Id; name = $m.Name; version = $m.Version; asi = @(); scripts = $m.Scripts; data = $m.Data }
+    $record = [ordered]@{ id = $m.Id; name = $m.Name; version = $m.Version; asi = @(); scripts = $m.Scripts; data = $m.Data; loose = @() }
     $zip = [IO.Compression.ZipFile]::OpenRead($m.Path)
     try {
         foreach ($a in $m.Asi) {
@@ -832,6 +868,32 @@ function Install-Package([string]$dir, $m) {
             }
             Write-Host ("  scripts\{0,-18} {1}" -f $m.Id, $(if ($state -like "NOT*") { $state } else { "$would$state" }))
             if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi'))) { Write-Host "  No ViceMenu.asi here: install ViceHook too, or the Lua part won't run" }
+        }
+        if ($m.Loose) {
+            # loose files: copied to loose\<id>\<mount>\<path>; vicerpf_mods.dll reads them in place of the game's, nothing
+            # rebuilt. An update first takes out the last version's files it no longer has.
+            $to = Join-Path $dir "loose\$($m.Id)"
+            $state = if (Test-Dir $to) { 'updated' } else { 'added' }
+            $old = Join-Path $dir "ViceHook-mods\$($m.Id).json"
+            if ([IO.File]::Exists($old)) {
+                try { $prev = @(([IO.File]::ReadAllText($old) | ConvertFrom-Json).loose) } catch { $prev = @() }
+                if ($prev) { $null = Remove-LooseFiles $dir $m.Id $prev $m.Loose }
+            }
+            try {
+                foreach ($f in $m.Loose) {
+                    $out = Join-Path $to ($f.Replace('/', '\'))
+                    if (-not $DryRun) {
+                        New-Item -ItemType Directory -Force -Path (Split-Path $out) | Out-Null
+                        [IO.Compression.ZipFileExtensions]::ExtractToFile($zip.GetEntry("data/$f"), $out, $true)
+                        $record.loose += [ordered]@{ file = $f; sha256 = (Get-FileSha256 $out) }
+                    }
+                }
+            } catch { $state = 'NOT installed (a file in use?)'; $ok = $false }
+            $what = if ($state -like 'NOT*') { $state } else { "$would$state, $($m.Loose.Count) files read in place of the game's" }
+            Write-Host ("  loose\{0,-18} {1}" -f $m.Id, $what)
+            if (-not [IO.File]::Exists((Join-Path $dir 'vicerpf_mods.dll'))) {
+                Write-Host "  No vicerpf_mods.dll here: loose files need vicerpf's mod loader, 0.2.0 or newer (github.com/0x000NULL/vicerpf-modloader)"
+            }
         }
         if ($m.Data) {
             $root = [IO.Path]::GetPathRoot([IO.Path]::GetFullPath($dir))
@@ -890,6 +952,11 @@ function Remove-Package([string]$dir, [string]$id) {
     if ($r.scripts -and (Test-Dir (Join-Path $dir "scripts\$id"))) {
         try { if (-not $DryRun) { Remove-Item -LiteralPath (Join-Path $dir "scripts\$id") -Recurse -Force }; Write-Host ("  scripts\{0,-18} {1}" -f $id, "${would}removed, with what the mod saved there") }
         catch { Write-Host ("  scripts\{0,-18} NOT removed (a file in use?)" -f $id); $ok = $false }
+    }
+    if (@($r.loose)) {
+        $res = Remove-LooseFiles $dir $id $r.loose
+        if (-not $res.Ok) { Write-Host ("  loose\{0,-18} NOT all removed (a file in use?)" -f $id); $ok = $false }
+        else { Write-Host ("  loose\{0,-18} {1}{2} files removed" -f $id, $would, $res.Removed) }
     }
     if ($r.data) {
         if ($DryRun) { Write-Host ($row -f 'data', "would be removed by vicerpf mod uninstall ($($r.data))") }

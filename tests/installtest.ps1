@@ -440,6 +440,53 @@ $bad = New-Zip "$t\carries-vicehook.zip" @{ 'vicemod.json' = $manifest; 'asi/Vic
 Invoke-Install $r (@('-Mod', $bad) + $pkg)
 Assert-Run 'a package carrying ViceHook.dll: refused' 1 'a package never carries ViceHook\.dll' (-not (Test-Path "$r\$mods\ViceHook.dll"))
 
+# The same mod with loose data (data/<mount>/<path>, no vicerpf-mod.json): copied to loose\<id>, where vicerpf_mods.dll
+# reads it in place of the game's files. No vicerpf, no game folder, nothing rebuilt.
+$looseZip = New-Zip "$t\demo-loose.zip" @{
+    'vicemod.json' = $manifest; 'asi/Demo.asi' = 'the demo plugin'
+    'data/common/data/version.txt' = 'changed'; 'data/g/common.rpf' = 'a whole archive'
+}
+$r = New-Tree
+Remove-Item -LiteralPath "$t\vicerpf\calls.txt" -ErrorAction SilentlyContinue
+$env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\WindowsPowerShell\v1.0"  # no vicerpf on it
+try { Invoke-Install $r @('-Mod', $looseZip, '-NoPrompt', '-GameProcess', 'no-such-game') } finally { $env:PATH = $path }
+$rec = if (Test-Path "$r\$mods\ViceHook-mods\demo.json") { [IO.File]::ReadAllText("$r\$mods\ViceHook-mods\demo.json") | ConvertFrom-Json }
+Assert-Run 'the same mod with loose data: into loose\demo, no vicerpf asked, each file recorded' 0 '^  loose\\demo +added, 2 files read in place of the game''s$' `
+    ([IO.File]::ReadAllText("$r\$mods\loose\demo\common\data\version.txt") -eq 'changed' -and
+     [IO.File]::ReadAllText("$r\$mods\loose\demo\g\common.rpf") -eq 'a whole archive' -and (Test-Path "$r\$mods\Demo.asi") -and
+     -not (Test-Path "$t\vicerpf\calls.txt") -and @($rec.loose).Count -eq 2 -and @($rec.loose)[0].sha256 -match '^[0-9A-F]{64}$')
+Assert-Run 'loose data with no vicerpf_mods.dll there: the installer says the loader is needed' 0 'loose files need vicerpf''s mod loader, 0\.2\.0 or newer' $true
+
+$looseV2 = New-Zip "$t\demo-loose-2.zip" @{
+    'vicemod.json' = $manifest.Replace('1.0.0', '2.0.0'); 'data/common/data/version.txt' = 'changed again'
+}
+Invoke-Install $r @('-Mod', $looseV2, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'loose data updated: the new file in, the one the new version dropped taken out' 0 '^  loose\\demo +updated, 1 files read in place of the game''s$' `
+    ([IO.File]::ReadAllText("$r\$mods\loose\demo\common\data\version.txt") -eq 'changed again' -and
+     -not (Test-Path "$r\$mods\loose\demo\g"))
+
+[IO.File]::WriteAllText("$r\$mods\loose\demo\common\data\version.txt", 'edited by the player')
+Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'loose data removed: a file changed since is kept, the record goes' 0 '^  loose\\demo +1 changed since the package put them there: kept$' `
+    ((Test-Path "$r\$mods\loose\demo\common\data\version.txt") -and -not (Test-Path "$r\$mods\ViceHook-mods\demo.json"))
+Remove-Item -LiteralPath "$r\$mods\loose\demo\common\data\version.txt"
+Invoke-Install $r @('-Mod', $looseV2, '-NoPrompt', '-GameProcess', 'no-such-game')
+Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'loose data removed: its files and the empty folders go' 0 '^  loose\\demo +1 files removed$' (-not (Test-Path "$r\$mods\loose"))
+
+$r = New-Tree
+$up = New-Zip "$t\loose-up.zip" @{ 'vicemod.json' = $manifest; 'data/common/../../../evil.txt' = 'out of its folder' }
+Invoke-Install $r @('-Mod', $up, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'a package with .. in a data/ path: refused, nothing written' 1 'has a path that leaves its folder: refused' `
+    (-not (Test-Path "$r\evil.txt") -and -not (Test-Path "$r\$mods\loose"))
+$colon = New-Zip "$t\loose-colon.zip" @{ 'vicemod.json' = $manifest; 'data/common/c:x.txt' = 'a drive in the name' }
+Invoke-Install $r @('-Mod', $colon, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'a package with a colon in a data/ path: refused' 1 'has a path that leaves its folder: refused' (-not (Test-Path "$r\$mods\loose"))
+$noMount = New-Zip "$t\loose-nomount.zip" @{ 'vicemod.json' = $manifest; 'data/version.txt' = 'where to?' }
+Invoke-Install $r @('-Mod', $noMount, '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'loose data not under a mount, no vicerpf-mod.json: refused' 1 'data/version\.txt is not under data/<mount>/ \(common, platform, update or g\), and data/ has no vicerpf-mod\.json' `
+    (-not (Test-Path "$r\$mods\loose"))
+
 # tools\vicemod.ps1 makes a package that install.bat takes
 $src = "$t\packsrc"
 New-Item -ItemType Directory -Force -Path "$src\lua\lib", "$src\data" | Out-Null

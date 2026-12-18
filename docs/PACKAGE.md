@@ -9,7 +9,7 @@ One zip for a mod that has a plugin, a Lua part and changed game data, or any on
 vicemod.json
 asi/            plugins: .asi and .dll files, copied beside ViceHook
 scripts/<id>/   a Lua mod, the same layout as today's Lua zips (main.lua and the rest)
-data/           a vicerpf mod folder (vicerpf-mod.json and the files it lists)
+data/           a vicerpf mod folder (vicerpf-mod.json and the files it lists), or loose files (see below)
 ```
 
 The three folders are optional, but a package has at least one. Nothing else may be in the zip.
@@ -59,6 +59,17 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
    - the game folder: `-GameDir <folder>`, asked once and remembered in `%LOCALAPPDATA%\ViceHook\installer.json`.
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
 5. It writes what it put there to `ViceHook-mods\<id>.json` in the mods folder.
+
+### Loose files
+
+`data/` can also hold plain files instead of a vicerpf mod folder: `data/<mount>/<path>`, with no
+`vicerpf-mod.json`. `data/common/data/version.txt` is read in place of `common:/data/version.txt`. Mount `g` is the game
+folder, so `data/g/common.rpf` is a whole archive in place of the game's `common.rpf`. The installer copies them to
+`loose\<id>\` in the mods folder, and `vicerpf_mods.dll` (vicerpf-modloader 0.2.0 or newer) reads them there. Nothing
+is rebuilt, so this needs no vicerpf, no game folder and no free space for a rebuild. The same mod can ship either way.
+
+`-RemoveMod` takes out the loose files that are still the ones it put there. A file you changed since stays. An update
+takes out the old version's files that the new one doesn't have.
 
 `-RemoveMod <id>` reads that file. It removes the `asi/` files that are still the ones it put there, the
 `scripts\<id>` folder with what the mod saved in it, and the data through `vicerpf mod uninstall`.
