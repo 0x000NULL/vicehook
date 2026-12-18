@@ -8,7 +8,8 @@
 // own frame (ViceHook.ini [overlay] in_frame on or off), "hud" the game's HUD from plugins (B11), "helpers" the helpers
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
-// script), "crash" vh-crash.asi crashing the game for its crash report,
+// script), "loose" loose files through vicerpf_mods.dll (C1, C4, needs the run's loose folder), "crash" vh-crash.asi
+// crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -21,6 +22,7 @@
 #include <functional>
 #include <iterator>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../sdk/inc/natives.h"
@@ -1029,6 +1031,8 @@ void selftestCore() {
     selftestFlow();  // last: the game draws black for a while after the flow restarts
 }
 
+void selftestLoose();
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -1053,7 +1057,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe}};
+                                  {"pipe", selftestPipe},   {"loose", selftestLoose}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1068,6 +1072,71 @@ void selftest() {
     }
     selftestCore();
     selftestDone();
+}
+
+// ---- part "loose": C1 and C4, loose files through vicerpf_mods.dll (loose\<mod>\<mount>\<path> in the mods folder).
+// The run puts loose\c1\common\data\version.txt there with the version 930.048.020-LOOSE-C1; the game reads it at boot
+// in place of the one in common.rpf. Checked in the loader's log (GetDevice gave the loose device) and in the game's
+// memory (the version text is there). The needle is kept one byte up, so this plugin's own copy is never what's found.
+const char kLooseNeedle[] = ":41/159/131.MPPTF.D2";  // "930.048.020-LOOSE-C1", each byte + 1
+bool needleAtBody(const uint8_t* p) {
+    for (size_t i = 0; i + 1 < sizeof(kLooseNeedle); i++)
+        if (p[i] != static_cast<uint8_t>(kLooseNeedle[i] - 1)) return false;
+    return true;
+}
+// How many times the needle is in [P, P + N), guarded: a region can go while it's read.
+int needleCount(const uint8_t* p, size_t n) {
+    int found = 0;
+    const size_t len = sizeof(kLooseNeedle) - 1;
+    const uint8_t first = static_cast<uint8_t>(kLooseNeedle[0] - 1);
+    __try {
+        for (const uint8_t* end = p + n - len; p < end;) {
+            p = static_cast<const uint8_t*>(memchr(p, first, end - p));
+            if (!p) break;
+            if (needleAtBody(p)) found++;
+            p++;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return found;
+}
+std::atomic<int> g_looseFound{-1};  // -1 while the scan runs
+std::atomic<unsigned long long> g_looseScanned{0};
+void scanForNeedle() {
+    int found = 0;
+    MEMORY_BASIC_INFORMATION mi;
+    const DWORD readable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READ | PAGE_EXECUTE_READWRITE;
+    for (uint8_t* at = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(at, &mi, sizeof(mi)) == sizeof(mi);
+         at = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (mi.State == MEM_COMMIT && (mi.Protect & readable) && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+            mi.RegionSize > sizeof(kLooseNeedle)) {
+            found += needleCount(static_cast<const uint8_t*>(mi.BaseAddress), mi.RegionSize);
+            g_looseScanned += mi.RegionSize;
+        }
+        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < at) break;
+    }
+    g_looseFound = found;
+}
+void selftestLoose() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    check("C1: vicerpf_mods.dll found the game's device functions", ok && log.find("loose files: GetDevice 1 found") != std::string::npos &&
+          log.find("fiDeviceRelative vtable: 0000000000000000") == std::string::npos && log.find("GetDevice at ") != std::string::npos,
+          ok ? "vicerpf_mods.log" : "no vicerpf_mods.log beside the plugin");
+    size_t at = log.find("loose common:/data/version.txt -> ");
+    std::string redirect = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
+    check("C1: the game asked for common:/data/version.txt and got the loose file's device", at != std::string::npos, redirect.c_str());
+    std::thread(scanForNeedle).detach();
+    ULONGLONG start = GetTickCount64();
+    while (g_looseFound < 0 && GetTickCount64() - start < 180000) WAIT(250);
+    char d[256];
+    snprintf(d, sizeof(d), "930.048.020-LOOSE-C1 found %d times in %.1f GB of the game's memory, %.1f s", g_looseFound.load(),
+             g_looseScanned / 1e9, (GetTickCount64() - start) / 1000.0);
+    check("C1: the game read the loose version.txt (its version text is in memory)", g_looseFound > 0, d);
+    // C4: with nothing but loose files and stores, the loader leaves the archive signature check on
+    bool on = log.find("signature check left on") != std::string::npos && log.find("archive signature check off") == std::string::npos;
+    check("C4: loose files load with the archive signature check left on", on && g_looseFound > 0,
+          on ? "vicerpf_mods.log: signature check left on" : "vicerpf_mods.log: the check was turned off");
 }
 
 void scriptMain() {
