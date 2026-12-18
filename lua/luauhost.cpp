@@ -1183,6 +1183,29 @@ int returnFalse(lua_State* L) { return lua_pushboolean(L, 0), 1; }
 int returnZero(lua_State* L) { return lua_pushnumber(L, 0), 1; }
 int returnNil(lua_State* L) { return lua_pushnil(L), 1; }
 int returnEmpty(lua_State* L) { return lua_newtable(L), 1; }
+// Text labels (ViceHook's textLabelSet): by hash, or a key made for a text of the script's own
+int textSet(lua_State* L) {
+    Script& s = scriptOf(L);
+    const uint32_t id = static_cast<uint32_t>(check64(L, 1));
+    if (!id || !s.host->game().labelSet(id, luaL_checkstring(L, 2))) return failWith(L, "the label was not set");
+    if (std::find(s.labels.begin(), s.labels.end(), id) == s.labels.end()) s.labels.push_back(id);
+    return lua_pushboolean(L, 1), 1;
+}
+int textClear(lua_State* L) {
+    Script& s = scriptOf(L);
+    const uint32_t id = static_cast<uint32_t>(check64(L, 1));
+    s.host->game().labelClear(id);
+    s.labels.erase(std::remove(s.labels.begin(), s.labels.end(), id), s.labels.end());
+    return lua_pushboolean(L, 1), 1;
+}
+int textKey(lua_State* L) {  // a label hash of our own for TEXT: the script's name and the text, hashed
+    Script& s = scriptOf(L);
+    const char* text = luaL_checkstring(L, 1);
+    const uint32_t id = joaat(("vh_luau_" + s.name + "_" + text).c_str(), false) | 0x80000000u;
+    if (!s.host->game().labelSet(id, text)) return failWith(L, "the label was not set");
+    if (std::find(s.labels.begin(), s.labels.end(), id) == s.labels.end()) s.labels.push_back(id);
+    return lua_pushnumber(L, id), 1;
+}
 int phoneAppAdd(lua_State* L) {
     const uint32_t id = joaat(luaL_checkstring(L, 1), false);
     const uint64_t icon = lua_isnoneornil(L, 3) ? 0 : check64(L, 3);
@@ -1426,8 +1449,8 @@ void openVise(lua_State* L) {
         {"picture_load", notYet}, {"picture_rgba", notYet}, {"picture_release", notYet}, {"picture_bind", notYet},
         {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", notYetNil},
         {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
-        {"phone_contact_remove", notYet}, {"phone_contact_poll", notYet}, {"text_key", notYet}, {"text_key_release", notYet},
-        {"text_set", notYet}, {"text_clear", notYet}, {nullptr, nullptr}};
+        {"phone_contact_remove", notYet}, {"phone_contact_poll", notYet}, {"text_key", textKey}, {"text_key_release", textClear},
+        {"text_set", textSet}, {"text_clear", textClear}, {nullptr, nullptr}};
     for (const luaL_Reg* f = gu; f->name; f++) lua_pushcfunction(L, f->func, f->name), lua_setfield(L, -2, f->name);
     static const luaL_Reg phone[] = {{"app_add", phoneAppAdd}, {"app_remove", phoneAppRemove}, {"app_poll", phoneAppPoll},
         {"home_apps", notYet}, {"unlocked_apps", notYet}, {"home_status", notYet}, {"selected_app", notYet},
@@ -1520,6 +1543,23 @@ void interrupt(lua_State* L, int gc) {
 
 Host::~Host() { close(); }
 
+// VISE::_SET_TEXT_LABEL "u32,str->b", _CLEAR_TEXT_LABEL "u32->b", _GET_TEXT_LABEL "u32->str"
+void Host::builtinDefaults() {
+    builtins_["VISE::_SET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 2 || !c[1]) return *why = "takes a label and a text", false;
+        return r[0] = game_.labelSet(static_cast<uint32_t>(c[0]), reinterpret_cast<const char*>(c[1])), true;
+    };
+    builtins_["VISE::_CLEAR_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 1) return *why = "takes a label", false;
+        return game_.labelClear(static_cast<uint32_t>(c[0])), r[0] = 1, true;
+    };
+    builtins_["VISE::_GET_TEXT_LABEL"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 1) return *why = "takes a label", false;
+        r[0] = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_) ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0;
+        return true;
+    };
+}
+
 Script* Host::find(const std::string& name) {
     for (auto& s : scripts_)
         if (s->name == name) return s.get();
@@ -1545,7 +1585,8 @@ void Host::fail(Script& s, const std::string& why) {
     s.on = false;
     s.error = why;
     for (int id : s.sounds) game_.soundStop(id);
-    s.sounds.clear();
+    for (uint32_t id : s.labels) game_.labelClear(id);
+    s.sounds.clear(), s.labels.clear();
     s.ticks.clear(), s.timers.clear(), s.subs.clear(), s.uiFns.clear();
     for (auto it = exports_.begin(); it != exports_.end();) it = it->second.first == &s ? exports_.erase(it) : std::next(it);
     s.exports.clear();
@@ -1606,7 +1647,8 @@ void Host::unload(Script& s, const char* reason) {
         }
     }
     for (int id : s.sounds) game_.soundStop(id);
-    s.sounds.clear();
+    for (uint32_t id : s.labels) game_.labelClear(id);
+    s.sounds.clear(), s.labels.clear();
     for (auto it = exports_.begin(); it != exports_.end();) it = it->second.first == &s ? exports_.erase(it) : std::next(it);
     s.on = false;
     if (s.L) lua_close(s.L);

@@ -30,15 +30,16 @@ in each other's way.
   `draw_rect_outline`, clip boxes, `canvas_*`, `load_font`, `measure_text`, `viewport_size`), and simple windows
   of rows (`window`, `text`, `button`, `checkbox`, `slider_float`, `slider_int`, `separator`, colours) used with the
   mouse.
-- `vise.gameui`: notices, the HUD message types, prompts, phone tiles, the mission flag.
+- `vise.gameui`: notices, the HUD message types, prompts, phone tiles, the mission flag, text labels (`text_set`,
+  `text_clear`, `text_key`), and the `VISE::_SET_TEXT_LABEL`, `_CLEAR_TEXT_LABEL` and `_GET_TEXT_LABEL` natives.
 - `vise.story` (the flow and the mission list), `vise.subtitle`, and `vise.anim`'s clips by dictionary.
 
 ## What isn't here yet
 
 These are there, so a script loads, but they answer false (or nil) and `"not in ViceHook yet"`: VISE's own menu
-bridge (`vise.menu`), alert pages and choice lists on the HUD, game UI pictures, text labels, phone screens past the
+bridge (`vise.menu`), alert pages and choice lists on the HUD, game UI pictures, phone screens past the
 tiles, pause and settings rows, radio stations, map styles, the wardrobe, the gun shop, spawn rules, AnimGraphs, bone
-poses, custom animations, `native.interface_call`, and VISE's built-in `VISE::_...` natives. Most of them come with
+poses, custom animations, `native.interface_call`, and VISE's other built-in `VISE::_...` natives. Most of them come with
 ViceHook's own features as those land; a script that checks the answer keeps working.
 
 ## Limits

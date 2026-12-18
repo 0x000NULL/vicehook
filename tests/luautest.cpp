@@ -56,6 +56,11 @@ struct FakeGame : lh::Game {
     bool mouse(float*, float*, bool*, int*) override { return false; }
     void block(uint32_t, int) override {}
     int emit(const std::string&, const std::string&) override { return -1; }  // no bus: the host delivers itself
+    std::map<uint32_t, std::string> labels;
+    bool labelSet(uint32_t id, const std::string& text) override { return labels[id] = text, true; }
+    void labelClear(uint32_t id) override { labels.erase(id); }
+    bool labelGet(uint32_t id, std::string* out) override { return labels.count(id) && (*out = labels[id], true); }
+    bool memRead(uint64_t at, void* out, size_t n) override { return memcpy(out, reinterpret_cast<void*>(at), n), true; }
     bool logged(const std::string& s) const {
         for (auto& l : logs)
             if (l.find(s) != std::string::npos) return true;
@@ -104,6 +109,9 @@ vise.log("wait at load " .. tostring(ok))
 local ok2, why2 = vise.gameui.page("t", "b", {"ok"})
 vise.log("page " .. tostring(ok2) .. " " .. tostring(why2))
 local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
+vise.native.call("VISE::_SET_TEXT_LABEL", "u32,str->b", 0x2226FB22, "Ours")
+local key = vise.gameui.text_key("Keyed")
+vise.log("labels " .. vise.native.call("VISE::_GET_TEXT_LABEL", "u32->str", 0x2226FB22) .. " " .. tostring(key > 0))
 vise.log("unknown native " .. tostring(ok3))
 )";
 
@@ -156,6 +164,7 @@ int wmain(int argc, wchar_t** argv) {
     check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
     check("storage: set and get a copy, keys", g.logged("storage 1 1"));
     check("exports: a script's function by name", g.logged("export 5"));
+    check("text labels: VISE::_SET/_GET_TEXT_LABEL and gameui.text_key", g.logged("labels Ours true") && g.labels.size() == 2);
     check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
           g.logged("wait at load false") && g.logged("page false not in ViceHook yet"));
     g.now += 16, h.frame();

@@ -33,6 +33,7 @@ struct Script {
     std::vector<int> uiFns;          // vise.ui.on_hud and on_menu: called each frame
     std::vector<std::string> exports;  // names it provides through vise.exports
     std::vector<int> sounds;
+    std::vector<uint32_t> labels;    // vise.gameui.text_set and text_key: given back when the script closes
     int store = -1;                  // vise.storage: its table in the registry, read from .data\<name>.json on first use
     bool down[256] = {}, pressed[256] = {};  // vise.input, per script: what changed since its last tick
     size_t mem = 0;
@@ -47,7 +48,7 @@ public:
     // Returns false when ViceHook has no such thing (the script gets an error it can pcall).
     using Builtin = std::function<bool(const uint64_t* cells, int n, uint64_t* ret, std::string* why)>;
 
-    explicit Host(lh::Game& game) : game_(game) {}
+    explicit Host(lh::Game& game) : game_(game) { builtinDefaults(); }
     ~Host();
     Host(const Host&) = delete;
     Host& operator=(const Host&) = delete;
@@ -75,6 +76,7 @@ public:
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions
 
 private:
+    void builtinDefaults();  // the VISE:: natives ViceHook has, through the Game
     bool load(Script& s);
     void unload(Script& s, const char* reason);
     bool reload(size_t i);
@@ -89,6 +91,7 @@ private:
     std::vector<std::pair<std::string, std::string>> events_;
     bool down_[256] = {};
     uint64_t lastFrame_ = 0, watchedAt_ = 0;
+    std::string labelOut_;  // VISE::_GET_TEXT_LABEL's text, until the next call
 };
 
 }  // namespace lu
