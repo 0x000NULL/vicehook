@@ -95,10 +95,11 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html) from `data/natives-1794606036.json`. The
   build runs it. The `nativedb_page` target writes `build/natives.html`. It writes it again whenever the data or the
   script changes.
-- `python tools/apidocs.py [OUT]` builds the site's [API reference](https://projects.ethanaldrich.net/vicehook/api/)
-  in `build/api`: a page for each export, made from `sdk/abi/exports.txt` and the comments in `sdk/inc/main.h`, a page
-  for each Lua `vh` function, from `tools/vh.d.lua` and `docs/lua-api.md`, and the cookbook. `apidocs.py check` fails
-  when an export or a `vh` function has no page or nothing says what it does. CI runs it.
+- `python tools/apidocs.py [OUT]` builds the site's
+  [API reference](https://projects.ethanaldrich.net/vicehook/api.html): `api.html` and the pages in `api/`, under
+  `build/site` by default. There is a page for each export, made from `sdk/abi/exports.txt` and the comments in
+  `sdk/inc/main.h`, a page for each Lua `vh` function, from `tools/vh.d.lua` and `docs/lua-api.md`, and the cookbook.
+  `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
 
 ## ViceMenu's self-test
 

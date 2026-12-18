@@ -47,7 +47,7 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
 |---|---|
 | 项目页面、更新日志、带校验和的镜像 | [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/) |
 | 全部 6,829 个原生函数，可按名称或哈希搜索 | [natives.html](https://projects.ethanaldrich.net/vicehook/natives.html)（英文） |
-| 每个插件导出函数和 Lua 函数各一页，另有 Lua 示例集 | [API 参考](https://projects.ethanaldrich.net/vicehook/api/)（英文） |
+| 每个插件导出函数和 Lua 函数各一页，另有 Lua 示例集 | [API 参考](https://projects.ethanaldrich.net/vicehook/api.html)（英文） |
 | GTA VI 脚本虚拟机的工作原理 | [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)（英文） |
 | 带 `vicehook` 主题的模组和工具 | [github.com/topics/vicehook](https://github.com/topics/vicehook)（本项目不做检查；其中有些自带 `ViceHook.dll`） |
 | 基于 ViceHook SDK 制作 | [Kerosene](https://github.com/ACDevkit/Kerosene)（[kerosene.gg](https://kerosene.gg)），故事模式的模组菜单和修改器 |

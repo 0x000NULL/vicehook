@@ -5,7 +5,8 @@ The exports come from sdk/abi/exports.txt (name and first release) and sdk/inc/m
 comment above it). The Lua functions come from tools/vh.d.lua (the signature) and docs/lua-api.md (what each one
 does). Natives keep their own page, natives.html, where natives.html#NAME links to one native.
 
-    python tools/apidocs.py [OUT]      write the pages (default build/api)
+    python tools/apidocs.py [OUT]      write OUT/api.html and OUT/api/ (default build/site); for the site, OUT is
+                                       its vicehook folder
     python tools/apidocs.py check      build into a temp folder and fail when an export or a vh function has no
                                        page or no description
     python tools/apidocs.py selftest   the parser's own checks
@@ -19,7 +20,8 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SITE = "https://projects.ethanaldrich.net"
-BASE = SITE + "/vicehook/api/"
+HOME = SITE + "/vicehook/"
+BASE = HOME + "api/"
 REPO = "https://github.com/0x000NULL/vicehook"
 
 STYLE = """
@@ -50,7 +52,7 @@ PAGE = """<!DOCTYPE html>
 <style>{style}</style>
 </head>
 <body>
-<nav><a href="{up}vicehook/">ViceHook</a> / <a href="{up}vicehook/api/">API reference</a>{crumb}</nav>
+<nav><a href="{up}">ViceHook</a> / <a href="{up}api.html">API reference</a>{crumb}</nav>
 {body}
 <p class="dim">Made from ViceHook's <a href="{repo}">source</a> by tools/apidocs.py.</p>
 </body>
@@ -377,7 +379,10 @@ def lua_file(name):
     return name + ".html"
 
 
-def build(out):
+def build(site):
+    """Writes SITE/api.html (the index) and the pages under SITE/api/. SITE is the site's vicehook folder, or any
+    folder to build into: only SITE/api.html and SITE/api/ are replaced."""
+    out = site / "api"
     exports = read_exports((ROOT / "sdk/abi/exports.txt").read_text(encoding="utf-8"))
     header = read_header((ROOT / "sdk/inc/main.h").read_text(encoding="utf-8"))
     summaries = plugins_rows((ROOT / "docs/PLUGINS.md").read_text(encoding="utf-8"))
@@ -420,9 +425,9 @@ def build(out):
                     '<a href="%s/blob/main/STABILITY.md">STABILITY.md</a></p>' % (REPO, h["line"], h["line"], REPO, REPO))
         desc = first_sentence(summaries.get(name) or text or name)
         (out / "c" / (name + ".html")).write_text(page(
-            name + " - ViceHook plugin API", "%s: %s" % (name, desc), BASE + "c/" + name + ".html", "../../../",
+            name + " - ViceHook plugin API", "%s: %s" % (name, desc), BASE + "c/" + name + ".html", "../../",
             " / <code>%s</code>" % html.escape(name), "\n".join(body)), encoding="utf-8")
-        written.append("c/" + name + ".html")
+        written.append("api/c/" + name + ".html")
 
     # One page per vh function.
     lua_sections = {}
@@ -459,41 +464,41 @@ def build(out):
         else:
             desc = first_sentence(heading or name)
         (out / "lua" / lua_file(name)).write_text(page(
-            name + " - ViceHook Lua API", "%s: %s" % (name, desc), BASE + "lua/" + lua_file(name), "../../../",
+            name + " - ViceHook Lua API", "%s: %s" % (name, desc), BASE + "lua/" + lua_file(name), "../../",
             " / <code>%s</code>" % html.escape(name), "\n".join(body)), encoding="utf-8")
-        written.append("lua/" + lua_file(name))
+        written.append("api/lua/" + lua_file(name))
 
     # The cookbook.
     cook = (ROOT / "docs/cookbook.md").read_text(encoding="utf-8")
     (out / "cookbook.html").write_text(page(
         "ViceHook Lua cookbook: short GTA VI Lua mods, one job each",
         "Short Lua mods for GTA VI on ViceHook, one job each, every one run by a test.", BASE + "cookbook.html",
-        "../../", " / cookbook", markdown(cook)), encoding="utf-8")
-    written.append("cookbook.html")
+        "../", " / cookbook", markdown(cook)), encoding="utf-8")
+    written.append("api/cookbook.html")
 
     # The index.
     body = ["<h1>ViceHook API reference</h1>",
             "<p>Every function ViceHook.dll exports to C and C++ plugins, and every <code>vh</code> function Lua mods "
             "get, each on its own page. Made from the SDK's header and the Lua stubs. %d exports, %d Lua functions."
             "</p>" % (len(exports), len(stubs)),
-            "<p>Also: the <a href=\"cookbook.html\">Lua cookbook</a>, the <a href=\"../natives.html\">native "
+            "<p>Also: the <a href=\"api/cookbook.html\">Lua cookbook</a>, the <a href=\"natives.html\">native "
             "database</a> (<code>natives.html#NAME</code> links to one native), <a href=\"%s/blob/main/docs/"
             "PLUGINS.md\">writing plugins</a>, <a href=\"%s/blob/main/docs/lua-api.md\">the Lua API</a> and "
             "<a href=\"%s/blob/main/STABILITY.md\">what stays the same</a>.</p>" % (REPO, REPO, REPO),
             "<h2>Plugin exports (C and C++)</h2>"]
     for sec, items in by_section.items():
         body.append("<h3>%s</h3><ul class=\"cols\">%s</ul>" % (html.escape(sec), "".join(
-            '<li><a href="c/%s.html"><code>%s</code></a> <span class="dim">%s</span></li>'
+            '<li><a href="api/c/%s.html"><code>%s</code></a> <span class="dim">%s</span></li>'
             % (n, n, "next" if s == "next" else s) for n, s in items)))
     body.append("<h2>Lua functions</h2>")
     for sec, items in lua_sections.items():
         body.append("<h3>%s</h3><ul class=\"cols\">%s</ul>" % (inline(sec), "".join(
-            '<li><a href="lua/%s"><code>%s</code></a></li>' % (lua_file(n), n) for n in items)))
-    (out / "index.html").write_text(page(
+            '<li><a href="api/lua/%s"><code>%s</code></a></li>' % (lua_file(n), n) for n in items)))
+    (site / "api.html").write_text(page(
         "ViceHook API reference: every GTA VI plugin export and Lua function",
         "Every ViceHook plugin export and Lua vh function for GTA VI mods, one page each, with the cookbook.",
-        BASE, "../../", "", "\n".join(body)), encoding="utf-8")
-    written.append("index.html")
+        HOME + "api.html", "./", "", "\n".join(body)), encoding="utf-8")
+    written.append("api.html")
     return exports, stubs, written, problems
 
 
@@ -507,8 +512,8 @@ def inline_header(text):
 
 def check():
     with tempfile.TemporaryDirectory() as tmp:
+        exports, stubs, written, problems = build(pathlib.Path(tmp))
         out = pathlib.Path(tmp) / "api"
-        exports, stubs, written, problems = build(out)
         for name, _, _ in exports:
             if not (out / "c" / (name + ".html")).exists():
                 problems.append("no page for export " + name)
@@ -582,7 +587,7 @@ def main(argv):
         return selftest()
     if argv[:1] == ["check"]:
         return check()
-    out = pathlib.Path(argv[0]) if argv else ROOT / "build" / "api"
+    out = pathlib.Path(argv[0]) if argv else ROOT / "build" / "site"
     exports, stubs, written, problems = build(out)
     for p in problems:
         print("apidocs: " + p)
