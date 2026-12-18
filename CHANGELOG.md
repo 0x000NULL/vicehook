@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.16.0 (2026-12-18)
 
 - **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
   `larp run "<game folder>\game_scarlett_master.exe"`, and ViceHook didn't look there for the game's picture store. It
