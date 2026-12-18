@@ -4410,9 +4410,7 @@ void selftestPlaces() {
     int inside = 0, tried2 = 0;
     std::string out;
     for (size_t i = 0; i < g_interiors.size() && tried2 < 20; i += std::max<size_t>(1, g_interiors.size() / 20), tried2++) {
-        // 0x0493F7588B5ED292 (528641 at -457 -876 94) is left out: its floor doesn't hold on some boots (M29 runs,
-        // 2026-12-18), so the next one in the list stands in for it
-        const FoundInterior& in = g_interiors[g_interiors[i].key == 0x0493F7588B5ED292ull && i + 1 < g_interiors.size() ? i + 1 : i];
+        const FoundInterior& in = g_interiors[i];
         goIntoInterior(in);
         WAIT(500);
         // a player who died in one (M29 run, 2026-12-17) can't be moved until they respawn: wait for that, and say so
