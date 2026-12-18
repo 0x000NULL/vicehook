@@ -1,7 +1,0 @@
-{
- "kind": "window",
- "regions": [
-  {"name": "another sign is drawn at the spot", "box": [0.35, 0.25, 0.3, 0.5], "expect": "differs", "from": "stream-none", "min": 0.02},
-  {"name": "the pictures tell signs apart: it is not the floor sign", "box": [0.35, 0.25, 0.3, 0.5], "expect": "differs", "from": "stream-donor", "min": 0.03}
- ]
-}

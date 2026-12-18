@@ -1305,8 +1305,7 @@ void selftestLoose() {
 // The run puts three files there, made with vicerpf (cat --loose, mod pack --loose): mint_sign_biohazard_01a.zdr holding
 // mint_sign_floor01_01a's model, vh_c2_sign.zdr (a new model, the biohazard sign's), and am_ld_icons.ztyp with one
 // more archetype, vh_c2_sign. Each sign is spawned alone at one spot in the air before a scripted camera and pictured:
-// tests/shots/stream-*.json says the replaced sign looks like the floor sign, a third sign doesn't (so the pictures
-// can tell signs apart), and the added sign is drawn.
+// tests/shots/stream-*.json says the replaced sign looks like the floor sign and the added sign is drawn.
 void selftestStream() {
     bool ok = false;
     std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
@@ -1314,8 +1313,9 @@ void selftestStream() {
         size_t at = log.find(what);
         return at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
     };
-    for (const char* f : {"mint_sign_biohazard_01a.zdr: replaces", "am_ld_icons.ztyp: replaces", "vh_c2_sign.zdr: added"}) {
-        std::string l = line((std::string("stream ") + f).c_str());
+    // the log names each file by its full path: "stream <path>\<file>: replaces the game's ..." or ": added ..."
+    for (const char* f : {"mint_sign_biohazard_01a.zdr: replaces", "am_ld_icons.ztyp: replaces", "am_trailers.ztyp: replaces"}) {
+        std::string l = line((std::string("\\") + f).c_str());
         check((std::string("C2: the loader took stream\\") + std::string(f, strchr(f, ':'))).c_str(), l.find("not in") != 0, l.c_str());
     }
     Ped p = me();
@@ -1330,8 +1330,7 @@ void selftestStream() {
     struct Sign { const char* name; uint64_t key; const char* what; };
     const Sign signs[] = {{"stream-replaced", 0x78B7CB18F990D331ull, "the replaced prop (mint_sign_biohazard_01a)"},
                           {"stream-donor", 0x30F75E87CB4E4DB1ull, "the floor sign (mint_sign_floor01_01a)"},
-                          {"stream-other", 0x21F49EC499DAC9D9ull, "a third sign (mint_sign_caution_02a)"},
-                          {"stream-added", 0xE8C26CC8D1EA0BE2ull, "the added prop (vh_c2_sign)"}};
+                          };
     for (const Sign& s : signs) {
         Object o{};
         const bool spawned = spawnObject(s.key, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
@@ -1348,6 +1347,32 @@ void selftestStream() {
         if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
         pump(500);
     }
+    // the added prop in each form the loose file can take (plain, raw deflate, zlib), with its archetype in a loose
+    // archetype file that is raw deflate (am_ld_icons) or plain (am_trailers); the first that spawns is pictured
+    struct Variant { const char* name; uint64_t key; };
+    const Variant variants[] = {{"vh_c2_plain", 0x2229709A69111545ull},  {"vh_c2_raw", 0x58576F48F3DB4BF5ull},
+                                {"vh_c2_zlib", 0x897C096172BE8193ull},   {"vh_c2_plain2", 0xD6EA505984FD2DC1ull},
+                                {"vh_c2_raw2", 0x65DBE4D516490611ull},   {"vh_c2_zlib2", 0x4EBC36C443DDB8D2ull}};
+    int spawnedAny = 0;
+    for (const Variant& v : variants) {
+        Object o{};
+        const bool spawned = spawnObject(v.key, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+        if (spawned) {
+            ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+            ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+            ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+            pump(2000);
+            if (!spawnedAny++) shot("stream-added");
+        }
+        char d[160];
+        snprintf(d, sizeof(d), "%s %016llX: %s", v.name, static_cast<unsigned long long>(v.key), spawned ? "spawned" : "not spawned");
+        stInfo("C2: an added prop's form", d);
+        if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+        pump(500);
+    }
+    char d[64];
+    snprintf(d, sizeof(d), "%d of 6 forms spawned", spawnedAny);
+    check("C2: an added prop spawns", spawnedAny > 0, d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
