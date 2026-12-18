@@ -5009,14 +5009,18 @@ void selftestLights() {
             for (uint32_t id : saved)
                 if (step == 1 || !std::binary_search(had.begin(), had.end(), id)) addVehiclePart(v, id);
         }
+        // as a player has it: in the driver's seat, the engine on, the lights left to the game (at night they come on)
+        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
         VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
-        VEHICLE::SET_VEHICLE_LIGHTS(v, 2);
-        gt::pump(1500);
+        VEHICLE::SET_VEHICLE_LIGHTS(v, 0);
+        gt::pump(3000);
         const bool same = gt::partsOf(v) == saved;
         snprintf(d, sizeof(d), "%s: %zu parts, the same as the fresh car %d", kName[step], gt::partsOf(v).size(), same);
         stInfo("lights", d);
         const Vector3 ahead = ENTITY::GET_ENTITY_FORWARD_VECTOR(v);  // the camera in front, facing its lights
-        gt::picture(kName[step], v, vec(ahead.x * 7.f, ahead.y * 7.f, 1.5f), 3000);
+        gt::picture(kName[step], v, vec(ahead.x * 6.f, ahead.y * 6.f, 0.8f), 3000);
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);  // out of it before it goes
+        gt::pump(300);
         Vehicle gone = v;
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&gone));
         gt::pump(500);
