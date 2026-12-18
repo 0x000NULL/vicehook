@@ -81,7 +81,7 @@ preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game 
 ## Lua mods
 
 Since 0.9.0 ViceMenu runs Lua 5.4 mods. Most mods don't need a compiler. A mod is a folder `scripts\<mod>\` next to
-`ViceMenu.asi` with a `main.lua` in it. Since 0.15.0 `ViceLua.asi` runs them when ViceMenu isn't there, so they also
+`ViceMenu.asi` with a `main.lua` in it. Since 0.16.0 `ViceLua.asi` runs them when ViceMenu isn't there, so they also
 work with Kerosene or no menu. Their pages only show in ViceMenu ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
 
 A mod can:
@@ -97,7 +97,7 @@ A mod can:
 - read and change vehicle parts
 - draw on the screen: boxes, lines, shapes, text and pictures from its own folder (0.12.0)
 - play sound files from its own folder, also at a place in the world, quieter further away (0.14.0)
-- play the game's animation clips on the player or anyone, and draw with fonts and pictures of its own (0.15.0)
+- play the game's animation clips on the player or anyone, and draw with fonts and pictures of its own (0.16.0)
 
 It's sandboxed. It can't reach files outside its folder. It has no `os.execute`, and `require` only loads modules
 from its own folder or the shared `scripts\lib` (0.12.0). Mods can call each other's functions (0.12.0). If a mod fails,
