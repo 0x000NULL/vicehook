@@ -1248,6 +1248,33 @@ n("imports " .. table.concat(vh.imports().a or {}, ","))
               lg.noted("anim false false false") && lg.noted("anim true true true") && played);
     }
 
+    // A reload from an edit: the old version's vh.on_unload runs before the new main.lua; an edit that doesn't compile
+    // touches nothing
+    {
+        FakeGame og;
+        CreateDirectoryW((g_root + L"\\order").c_str(), nullptr);
+        put(L"order\\b\\main.lua", "vh.on_unload(function(why) vh.notify('b unload ' .. why) end)\nvh.notify('b load 1')\n");
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\order");
+        Sleep(20);
+        put(L"order\\b\\main.lua", "vh.on_unload(function(why) vh.notify('b unload ' .. why) end)\nvh.notify('b load 2')\n");
+        og.now += 600, oh.frame();
+        auto at = [&](const char* s) {
+            for (size_t i = 0; i < og.notes.size(); i++)
+                if (og.notes[i] == s) return static_cast<int>(i);
+            return -1;
+        };
+        check("reload: the old version's vh.on_unload runs before the new main.lua",
+              at("b unload reload") >= 0 && at("b load 2") > at("b unload reload"));
+        Sleep(20);
+        put(L"order\\b\\main.lua", "vh.notify('b load 3'\n");
+        const size_t notes = og.notes.size();
+        og.now += 600, oh.frame();
+        bool unloadedAgain = false;
+        for (size_t i = notes; i < og.notes.size(); i++) unloadedAgain |= og.notes[i] == "b unload reload";
+        check("reload: an edit that doesn't compile leaves the running version as it was", !unloadedAgain && oh.find("b")->on && at("b load 3") < 0);
+    }
+
     // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.
     {
         CreateDirectoryW((g_root + L"\\vl").c_str(), nullptr);

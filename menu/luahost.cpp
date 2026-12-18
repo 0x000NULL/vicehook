@@ -2183,6 +2183,24 @@ bool Host::reloadMod(size_t index) {
     fresh->host = this;
     fresh->stamp = luaStamp(old.dir);
     fresh->trial = old.on;
+    // The old version's vh.on_unload runs before the new main.lua, so what it puts back can't undo what the new one
+    // sets. An edit that doesn't even compile is found first and leaves the old version running untouched.
+    if (old.on && !old.builtin()) {
+        std::string text;
+        lua_State* check = luaL_newstate();
+        const bool parses = readAll(old.dir + L"\\main.lua", &text) &&
+                            luaL_loadbufferx(check, text.data(), text.size(), ("@" + old.folder + "/main.lua").c_str(), "t") == LUA_OK;
+        if (!parses) fresh->error = lua_tostring(check, -1) ? lua_tostring(check, -1) : "main.lua could not be read";
+        lua_close(check);
+        if (!parses) {
+            old.stamp = fresh->stamp;
+            game_.log("Lua mod " + old.folder + ": the edited files did not load, so the last good version keeps running: " +
+                      fresh->error);
+            game_.notify("Lua mod " + old.name + ": the edit did not load, the last good version keeps running: " + fresh->error);
+            return false;
+        }
+        unloading(old, "reload");
+    }
     const bool ok = load(*fresh);
     fresh->trial = false;
     if (!ok && old.on) {
@@ -2194,7 +2212,6 @@ bool Host::reloadMod(size_t index) {
         if (fresh->L) lua_close(fresh->L);
         return false;
     }
-    unloading(old, "reload");
     dropGameThings(old);
     if (old.L) lua_close(old.L);
     mods_[index] = std::move(fresh);
