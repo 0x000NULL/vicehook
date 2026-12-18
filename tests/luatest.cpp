@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../menu/luahost.h"
+#include "../lua/runner.h"
 
 namespace {
 
@@ -1124,6 +1125,43 @@ vh.notify("ui " .. type(vh.ui.window))
         check("settings: a change is told, kept in the values and saved in store.json",
               sg.noted("changed on false") && sg.noted("values false 2 a") && readText(setDir + L"\\cfg\\store.json").find("\"mode\":\"a\"") != std::string::npos,
               readText(setDir + L"\\cfg\\store.json"));
+    }
+
+    // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.
+    {
+        CreateDirectoryW((g_root + L"\\vl").c_str(), nullptr);
+        CreateDirectoryW((g_root + L"\\vl\\scripts").c_str(), nullptr);
+        put(L"vl\\scripts\\one\\main.lua", R"(
+local cfg = vh.settings({{key = "shown", label = "Shown", default = true}})
+vh.on_frame(function() if not said then said = true vh.notify("one frame " .. tostring(cfg.shown)) end end)
+vh.hotkey("F7", function() vh.notify("one hotkey") end)
+vh.on_key(function(k, down) if k == "A" and down then vh.notify("one key A") end end)
+vh.ask_text("Name", "", function(t) vh.notify("asked " .. tostring(t)) end)
+)");
+        put(L"vl\\scripts\\two\\main.lua", "vh.notify('two ran')\n");
+        put(L"vl\\ViceMenu.ini", "[mods]\noff = two\n[lua]\nmemory_mb = 32\n");
+        FakeGame vg;
+        vl::Runner r{vg, g_root + L"\\vl\\"};
+        r.check(false);
+        check("vicelua: runs the mods folder's scripts, minus what ViceMenu.ini switched off",
+              r.host && vg.logged("Lua mods: 1 of 2 running") && !vg.noted("two ran") &&
+                  r.host->memoryCap() == (32u << 20));
+        r.key(0x76, true), r.key(0x76, false), r.key(0x41, true), r.key(0x41, false);
+        r.frame();
+        r.frame();
+        check("vicelua: frames, hotkeys and vh.on_key run with no menu, and a settings page doesn't stop the mod",
+              vg.noted("one frame true") && vg.noted("one hotkey") && vg.noted("one key A"));
+        check("vicelua: vh.ask_text is dropped with no menu to ask", !vg.noted("asked") && [&] { std::string t1, t2; return !r.host->takeAsk(&t1, &t2); }());
+        const size_t logs = vg.logs.size();
+        r.check(true);
+        r.check(true);
+        check("vicelua: stands aside once ViceMenu is loaded, saying so once", !r.host && vg.logs.size() == logs + 1 &&
+              vg.logs.back() == vl::kAside);
+        r.key(0x76, true);
+        r.frame();
+        check("vicelua: nothing runs while it stands aside", r.hot.empty());
+        r.check(false);
+        check("vicelua: starts again when ViceMenu is gone", r.host && vg.logs.back() == "Lua mods: 1 of 2 running");
     }
 
     // Tidy up the temp folder.

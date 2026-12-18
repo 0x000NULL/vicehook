@@ -34,7 +34,7 @@
 #
 # The menu: Kerosene (github.com/ACDevkit/Kerosene) by default, or ViceMenu, or none. A new install asks once (Enter
 # picks Kerosene; -NoPrompt picks it without asking); -Menu Kerosene|ViceMenu|None picks for every folder. Without
-# -Menu a folder that has ViceMenu.asi keeps ViceMenu (Lua mods run only on ViceMenu), and one with Kerosene.asi gets
+# -Menu a folder that has ViceMenu.asi keeps ViceMenu (Lua mods' pages show only there), and one with Kerosene.asi gets
 # the latest Kerosene. Kerosene is the latest full release on GitHub: its zip is checked against the release's
 # SHA256SUMS file, and only Kerosene.asi and the Kerosene folder are copied (never its ViceHook.dll or xinput1_4.dll).
 # Kerosene put in a folder that has ViceMenu.asi turns that off (ViceMenu.asi.off; -Menu ViceMenu turns it back on).
@@ -378,7 +378,7 @@ function Read-Package([string]$path, [string[]]$names) {
     $asi = @($names | Where-Object { $_ -like 'asi/*' } | ForEach-Object { $_.Substring(4) })
     $notAsi = @($asi | Where-Object { [IO.Path]::GetExtension($_) -notin '.asi', '.dll' })
     if ($notAsi) { Write-Host "$path`: asi/$($notAsi[0]) is not an .asi or .dll"; exit 1 }
-    $ours = @($asi | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($asi | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     $scripts = [bool]@($names | Where-Object { $_ -like "scripts/$id/*" })
     if ($scripts -and $names -notcontains "scripts/$id/main.lua") { Write-Host "$path`: scripts/$id/ has no main.lua"; exit 1 }
@@ -439,7 +439,7 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
     if ($rest) { Write-Host "$path`: $($rest[0]) is beside the plugin, and this installer places only the plugin. Not installed."; exit 1 }
     $from = @{}
     foreach ($e in $entries) { $from[$e.Split('/')[-1]] = $e }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
@@ -470,7 +470,7 @@ function Read-Vmod([string]$path, [string[]]$names) {
     }
     $from = @{}
     foreach ($p in $payload) { $from[$p.Split('/')[-1]] = $p }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $m.id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
@@ -868,7 +868,7 @@ function Install-Package([string]$dir, $m) {
                 } catch { $state = 'NOT installed (a file in use?)'; $ok = $false }
             }
             Write-Host ("  scripts\{0,-18} {1}" -f $m.Id, $(if ($state -like "NOT*") { $state } else { "$would$state" }))
-            if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi'))) { Write-Host "  No ViceMenu.asi here: install ViceHook too, or the Lua part won't run" }
+            if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: install ViceHook too, or the Lua part won't run" }
         }
         if ($m.Loose) {
             # loose files: copied to loose\<id>\<mount>\<path>; vicerpf_mods.dll reads them in place of the game's, nothing
@@ -1128,7 +1128,7 @@ foreach ($dir in @($targets.Keys)) {
             } catch { $state = 'NOT installed (a file in use?)'; $failed++ } finally { $zip.Dispose() }
         }
         Write-Host ("  scripts\{0,-18} {1} ({2} files)" -f $m.Id, $state, $m.Count)
-        if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi'))) { Write-Host "  No ViceMenu.asi here: install ViceHook too, or the mod won't run" }
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'ViceMenu.asi')) -and -not (Test-Path -LiteralPath (Join-Path $dir 'ViceLua.asi'))) { Write-Host "  No ViceMenu.asi or ViceLua.asi here: install ViceHook too, or the mod won't run" }
     }
 
     # This folder's menu (-Menu; else the one it has, ViceMenu first, so an update keeps Lua mods running; else the

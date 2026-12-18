@@ -1,6 +1,7 @@
 # ViceMenu Lua API
 
-ViceMenu (0.9.0 and newer) runs Lua mods. Each mod is a folder `scripts\<mod>\` next to `ViceMenu.asi`, with a
+ViceMenu (0.9.0 and newer) runs Lua mods, and since 0.15.0 `ViceLua.asi` runs them without ViceMenu
+([below](#without-vicemenu)). Each mod is a folder `scripts\<mod>\` in the mods folder, next to `ViceMenu.asi`, with a
 `main.lua` and an optional `manifest.ini`. To start one, use the template repo
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). Its README has the steps. Or copy
 `template-lua/` from ViceHook's repo. [cookbook.md](cookbook.md) has 61 short mods to copy from. For a complete mod,
@@ -9,7 +10,7 @@ look at `examples/garage/` in [ViceHook's repo](https://github.com/0x000NULL/vic
 For editors, `tools/vh.d.lua` in the template has the whole `vh` API and every native name as type stubs for the
 Lua language server (LuaLS). ViceHook's `tools/luanatives.py` makes it.
 
-The Lua is 5.4.7. It's built into ViceMenu.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
+The Lua is 5.4.7. It's built into ViceMenu.asi and ViceLua.asi, so there's nothing else to install. I went with Lua 5.4 over LuaJIT
 because model keys and entity references are 64-bit, and Lua 5.4 has 64-bit integers. LuaJIT numbers are doubles,
 and a double can't hold every 64-bit key. Lua 5.4 also builds from its C source with the project's own compiler. A
 menu mod doesn't need the speed.
@@ -36,6 +37,24 @@ The limits:
   `vh.perf() -> avg, most` gives a mod its own: the average in ms per frame over about a second, and the most in one
   frame in the last 2 seconds.
 - A mod can have 100 pages, and a page can have 2,000 items.
+
+## Without ViceMenu
+
+Since 0.15.0 the zip also has `ViceLua.asi`. It runs the same mods from the same `scripts\` folder, with the same Lua
+and the same `vh` functions, when ViceMenu isn't loaded. That's for Kerosene, or for no menu at all. When ViceMenu is
+loaded, ViceLua stands aside and ViceMenu runs the mods, so a mod never runs twice. `ViceHook.log` says which one runs
+them: `ViceLua: Lua mods: 3 of 3 running`, or `ViceLua: ViceMenu is loaded and runs the Lua mods; ViceLua stands
+aside`.
+
+Without ViceMenu some things have nowhere to go:
+
+- Pages (`vh.page`, `vh.settings`) aren't shown. A settings page's values stay at what was saved last, or the
+  defaults.
+- `vh.ask_text` never calls back.
+- `vh.change_model` and `vh.back_to_own` return false. That's ViceMenu's Change model.
+- There's no Reload Lua mods item. A mod still reloads by itself when you save one of its `.lua` files.
+
+Mods you switched off on ViceMenu's Lua mods page stay off, and `[lua] memory_mb` in `ViceMenu.ini` still counts.
 
 ## The sandbox
 
