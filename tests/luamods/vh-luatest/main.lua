@@ -55,6 +55,13 @@ vh.on("vhlua.start", function()
   report("lua: vh.native_id gives an id vh.native calls", id ~= nil and vh.native(id) == me, id)
   font = vh.font("Arial", 700)
   report("lua: vh.font finds Arial in Windows", font ~= nil and font >= 64, font)
+  -- W15 from Lua: the run puts W15's loose clip dictionary in mods\loose\w7\stream and a loader with the list
+  -- (vicerpf_mods.dll 0.2.2 or newer, rt.ps1 -ModLoader)
+  local clips, total = vh.stream_files("clip_dictionary")
+  local dance
+  for _, f in ipairs(clips or {}) do if f.name:find("vh_w7_dance", 1, true) then dance = f end end
+  report("lua: vh.stream_files lists the loose clip dictionary vh_w7_dance, added", dance ~= nil and dance.added and dance.type == 67,
+    clips and string.format("%d clip dictionaries%s", total, dance and (": " .. dance.name .. string.format(" hash %08X", dance.hash)) or "") or "nil: no loader with the list")
   local LABEL = 0x2226FB22  -- "Settings", the label W2's own check uses
   local stock = vh.text_label_get(LABEL)
   local set = vh.text_label(LABEL, "vh-luatest label")

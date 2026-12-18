@@ -335,6 +335,9 @@ function vh.shop_item_add(shop, item, category) end
 function vh.shop_item_remove(shop, item, category) end
 ---@return boolean
 function vh.shop_clear() end
+---@param type? "clip_dictionary"|integer
+---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
+function vh.stream_files(type, from, count) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 function vh.missions() end
 ---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.

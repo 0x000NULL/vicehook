@@ -123,6 +123,8 @@ struct Game {
     virtual int shopItems(uint32_t, std::vector<uint32_t>*) { return -1; }
     virtual bool shopAdd(uint32_t, uint32_t, uint32_t) { return false; }
     virtual bool shopRemove(uint32_t, uint32_t, uint32_t) { return false; }
+    // W15: the loose streamed files the mod loader registered, up to CAP into OUT; how many there are, -1 without it
+    virtual int streamFiles(uint32_t, VhStreamFile*, int) { return -1; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };

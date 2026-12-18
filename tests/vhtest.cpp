@@ -1127,7 +1127,9 @@ void selftestPicture();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 // mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
-// Kerosene.asi. The mod reports each check as a "vhlua.check" event, and draws for one overlay picture.
+// Kerosene.asi, plus W15's loose clip dictionary in loose\w7\stream\vh_w7_dance.zcd and a mod loader with its list
+// (-ModLoader, vicerpf_mods.dll 0.2.2 or newer). The mod reports each check as a "vhlua.check" event, and draws for one
+// overlay picture.
 std::vector<std::pair<std::string, std::string>> g_luaEvents;  // name, the payload as text
 std::string jsonText(const char* json) {  // a JSON string's text ("\"a\\tb\"" -> "a<tab>b"); else as it is
     std::string s = json ? json : "";

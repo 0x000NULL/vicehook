@@ -1079,6 +1079,45 @@ vh.notify(string.format("shop %d %s %s %s %s %s %s %d", before, tostring(vh.shop
               !sg.did.empty() && sg.did[0] == "add 256 512", sg.did.empty() ? "" : sg.did[0]);
     }
 
+    // ---- the loader's loose streamed files (W15): by type, a page at a time, nil without the loader's list
+    struct StreamGame : FakeGame {
+        bool loader = true;
+        int streamFiles(uint32_t type, VhStreamFile* out, int cap) override {
+            if (!loader) return -1;
+            static const VhStreamFile all[] = {{"vh_dance.zcd", 0x11, 67, 0x1111, 0, 2}, {"walk.zcd", 0x22, 67, 0x2222, 1, 1},
+                                               {"car.yft", 0x33, 5, 0x3333, 2, 2}};
+            int n = 0;
+            for (auto& f : all)
+                if (!type || f.type == type) {
+                    if (n < cap) out[n] = f;
+                    n++;
+                }
+            return n;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\stream").c_str(), nullptr);
+    put(L"stream\\s\\main.lua", R"(
+local all, n = vh.stream_files()
+if not all then vh.notify("stream nil " .. tostring(n)) return end
+local clips, cn = vh.stream_files("clip_dictionary")
+local page, pn = vh.stream_files(nil, 2, 1)
+vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #clips, cn, clips[1].name, tostring(clips[1].added),
+  tostring(clips[2].replaced), tostring(clips[2].added), page[1].name, pn, tostring(pcall(vh.stream_files, nil, 1, 257)),
+  tostring(pcall(vh.stream_files, "nope"))))
+)");
+    {
+        StreamGame stg;
+        lh::Host sth(stg);
+        sth.loadAll(g_root + L"\\stream");
+        check("stream files: every type and clip dictionaries, replaced and added, a page of one, count over 256 and a bad type are errors",
+              stg.noted("stream 3 3 2 2 vh_dance.zcd true true false walk.zcd 3|false false"), stg.notes.empty() ? "" : stg.notes[0]);
+        StreamGame none;
+        none.loader = false;
+        lh::Host nh(none);
+        nh.loadAll(g_root + L"\\stream");
+        check("stream files: nil without the loader's list", none.noted("stream nil nil"), none.notes.empty() ? "" : none.notes[0]);
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;

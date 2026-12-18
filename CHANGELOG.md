@@ -6,6 +6,9 @@
   and again when you save one. A script derives from `Script` and gets every native by name, `Ped` and `Vehicle`
   classes, `World.CreateVehicle` and the keys. A compile error names the file and line. It ships in a zip of its own
   (`ViceHook-dotnet-<version>-x64.zip`) and needs the .NET 8 runtime: `docs/csharp.md`.
+- **Lua: the mod loader's loose files.** `vh.stream_files` lists the loose streamed files vicerpf's mod loader
+  registered, a page at a time, and `vh.stream_files("clip_dictionary")` just the custom animations. It needs
+  `vicerpf_mods.dll` 0.2.2 or newer.
 - **gta6-mod-sdk mods run unchanged.** `ViceModSdk.asi` loads the mods in `mods\gta6-mod-sdk\` (the DLLs that
   export `victory_mod_query`) and gives them that SDK's API on ViceHook, with its F5 menu. It stands aside when the
   SDK's own `gta6-mod-sdk.dll` is loaded. What works and what doesn't yet: `docs/porting/from-gta6-mod-sdk.md`.

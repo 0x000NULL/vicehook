@@ -926,6 +926,20 @@ local function api()
     fake.shop_changes = {}
     return any
   end
+  -- fake.stream = {{name =, hash =, type =, key =, index =, replaced =, added =}, ...}: the loader's loose files
+  -- (false: no loader with the list)
+  function vh.stream_files(t, from, count)
+    if t == "clip_dictionary" then t = 67 elseif t ~= nil and math.type(t) ~= "integer" then
+      fail('stream file type "' .. tostring(t) .. '": "clip_dictionary", a number, or nil for every type') end
+    from, count = from or 1, count or 256
+    if from < 1 or count < 1 or count > 256 then fail("vh.stream_files: from 1 up, count 1 to 256") end
+    if not fake.stream then return nil end
+    local all = {}
+    for _, f in ipairs(fake.stream) do if not t or t == 0 or f.type == t then all[#all + 1] = f end end
+    local out = {}
+    for i = from, math.min(#all, from + count - 1) do out[#out + 1] = all[i] end
+    return out, #all
+  end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -1050,6 +1064,7 @@ function fake.restart(noLoad)
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.shops, fake.shop_changes = {}, {}
+  fake.stream = {}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
