@@ -1494,11 +1494,11 @@ void selftestTcVar() {
     check("W6: timecycleVarGet reads two variables and refuses a name the game hasn't", read && strstr(d, "refused"), d);
     shot("tcvar-before");
     const bool ok = timecycleVarSet(exposure, -3.f);
-    pump(500);
+    pump(3000);  // the game eases the exposure toward its target over a second or two (try 2's picture at 0.5 s was barely darker)
     timecycleVarGet(exposure, &set);
     shot("tcvar-set");
     timecycleVarClear(exposure);
-    pump(500);
+    pump(3000);
     timecycleVarGet(exposure, &cleared);
     shot("tcvar-cleared");
     snprintf(d, sizeof(d), "before %.3f, set to -3: %s, read %.3f; cleared, read %.3f", before, ok ? "TRUE" : "FALSE", set, cleared);
