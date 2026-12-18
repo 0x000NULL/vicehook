@@ -72,6 +72,8 @@
   ground there is under water, you now go to the nearest dry ground within 150 m.
 - **Fixed: two places landed you in the sea:** Corsair Key, area 10 and Abismo Key, neighbourhood 1. Their points
   are off the shore, so they're out of Places now.
+- **Fixed: an interior high up could drop you to your death** before its floor loaded. Going into an interior now holds
+  you still until it has, and puts you back where you were if there is still no floor.
 - **Fixed: going into a far interior** sometimes gave up before it loaded. It now waits up to 15 s.
 - **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
   error. `install.bat -Mod a.zip,b.zip` now installs both.
