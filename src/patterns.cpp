@@ -165,10 +165,15 @@ const Pattern kPatterns[P_COUNT] = {
     // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
     // ret. Build 1.0.2.1 game+0x129270.
     {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyAdd (taking out of the stash, the bank)"},
-    // Pause rows (src/pause.cpp; the functions and vtables were seen in VISE, MIT, core/src/game_ui.cpp). The layout
-    // array parser, a layout node's copy, linking it after another, the widget tree attach, a widget's message send,
-    // the input router, the container test (from a caller that reads the child count at +0x16C after it), the text
-    // lookup; the alert page's manager and push (one site calls both), its remove and its button handler.
+    // Pause rows (src/pause.cpp), each read in the 1.0.2.1 exe: ui_parse_array (game+0x4062610) acts on a layout node of
+    // type 9, an array (its +0x1D); ui_copy_element (+0x40786E0) allocates a 0x68-byte node and copies one into it;
+    // ui_insert_after (+0x4FB59E0) links a node after another (parent +0x28, next +0x30, previous +0x38); ui_attach
+    // (+0x57E5AB0) attaches a widget once (its flag at +0x17E); ui_send (+0x591110) calls the widget's own handler
+    // (vtable +0x80), then hands the message to its parent (+0x78); ui_route (+0x22BEE30) hands an input event to two
+    // handler lists in turn; ui_is_panel (+0x593240) is a type test that returns the object or null. The alert page:
+    // alert_manager (+0x53D54B0) returns the global manager; alert_push (+0x23598B0) makes a page's handle from its
+    // label and a hash of its text and adds it; alert_remove (+0x2358900) and alert_button (+0x2358620) lock the
+    // manager (+0x208) and find the page by handle in its table of 0x58-byte entries (+0x18, count +0x14).
     {"ui_parse_array", "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC A8 00 00 00 48 8D AC 24 80 00 00 00 31 C0 48 89 CE 48", -1, "pause rows"},
     {"ui_copy_element", "41 57 41 56 56 57 53 48 83 EC 20 48 89 CF B9 68", -1, "pause rows"},
     {"ui_insert_after", "56 57 48 83 EC 28 48 39 CA 74 38", -1, "pause rows"},
@@ -180,8 +185,9 @@ const Pattern kPatterns[P_COUNT] = {
     {"alert_push", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 29, "pause rows"},
     {"alert_remove", "41 57 41 56 56 57 53 48 83 EC 20 48 8D B1 08", -1, "pause rows"},
     {"alert_button", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 38 48 8D 99 08", -1, "pause rows"},
-    // The vtables pause rows compare with, each from the one place that loads it: the pause list's row widget, the
-    // focus gained and lost messages, the A press event, and the two text widgets
+    // The vtables pause rows compare with, each in .rdata from the one place that loads it: the pause list's row widget,
+    // the focus gained and lost messages (siblings: they share their third entry), the A press event, and the two text
+    // widgets (siblings too: they share their second entry)
     {"vt_ui_row", "56 57 53 48 83 EC 30 48 8D 05 ? ? ? ? 48 8D 15 ? ? ? ? 4C 8D 05 ? ? ? ? 48 89 01 48 89 51 08 48 8D 15 ? ? ? ? 4C 89 41 10 4C 8D 05 ? ? ? ? 48 89 51 18 48 8D 15 ? ? ? ? 4C 89 41 20 48 89 51 28 8B B1 6C 01 00 00", 10, "pause rows"},
     {"vt_focus_in", "48 8D 05 ? ? ? ? 48 89 06 EB 13 E8", 3, "pause rows"},
     {"vt_focus_out", "48 8D 05 ? ? ? ? 48 89 F1 48 89 FA 48 89 07 88", 3, "pause rows"},

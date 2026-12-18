@@ -1,7 +1,8 @@
 // Rows of a plugin's own in the game's pause menu (pauseRowAdd; docs/PLUGINS.md). A row is a copy of the pause list's
 // Settings row, put into the list's layout before the game reads it, given the plugin's label once the list is built,
 // and when the player picks it the game's own alert page opens with the row's label and text, and the plugin's
-// callback runs. The way in was seen in VISE (MIT; core/src/game_ui.cpp); every function and vtable is found by pattern.
+// callback runs. Every function and vtable is found by pattern; patterns.cpp says what each one does, as read in the
+// 1.0.2.1 exe.
 //
 // Four game functions are hooked, only once a plugin adds a row: the layout array parser (puts the copies in), the
 // widget tree attach (relabels them), a widget's message send (which row has the focus) and the input router (A on our
