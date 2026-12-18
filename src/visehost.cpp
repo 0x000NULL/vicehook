@@ -556,6 +556,35 @@ HMODULE WINAPI myGetModuleHandleA(LPCSTR name) {
     return GetModuleHandleA(name);
 }
 void patchModuleLookups(HMODULE module);
+// Some find vise-menu.asi by walking the loaded modules and reading each one's file name (Modmee's core:
+// K32EnumProcessModules, then GetModuleFileNameW): to those, ViceHook's own file is "vise-menu.asi" in its folder
+DWORD fileNameAsMenu(HMODULE m, wchar_t* out, DWORD size) {
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(m, path, MAX_PATH);
+    if (!n || n >= MAX_PATH) return 0;
+    std::wstring s(path, n);
+    s = s.substr(0, s.find_last_of(L"\\/") + 1) + L"vise-menu.asi";
+    if (!size) return SetLastError(ERROR_INSUFFICIENT_BUFFER), 0;
+    const DWORD copied = static_cast<DWORD>(std::min<size_t>(s.size(), size - 1));
+    wmemcpy(out, s.c_str(), copied), out[copied] = 0;
+    if (copied < s.size()) return SetLastError(ERROR_INSUFFICIENT_BUFFER), size;
+    return copied;
+}
+DWORD WINAPI myGetModuleFileNameW(HMODULE m, LPWSTR out, DWORD size) {
+    if (m && m == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) return fileNameAsMenu(m, out, size);
+    return GetModuleFileNameW(m, out, size);
+}
+DWORD WINAPI myGetModuleFileNameA(HMODULE m, LPSTR out, DWORD size) {
+    if (m && m == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) {
+        wchar_t w[MAX_PATH];
+        const DWORD n = fileNameAsMenu(m, w, MAX_PATH);
+        if (!n || !size) return n;
+        const int got = WideCharToMultiByte(CP_ACP, 0, w, static_cast<int>(n), out, static_cast<int>(size - 1), nullptr, nullptr);
+        out[got > 0 ? got : 0] = 0;
+        return got > 0 ? static_cast<DWORD>(got) : 0;
+    }
+    return GetModuleFileNameA(m, out, size);
+}
 // A plugin's own DLLs (Modmee's modmee_core.dll, which modmee.asi loads itself and which asks for vise-menu.asi) get
 // the same lookups: the plugin's LoadLibrary imports point here, and what they load is patched as it loads
 HMODULE WINAPI myLoadLibraryW(LPCWSTR name) {
@@ -579,7 +608,8 @@ HMODULE WINAPI myLoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags) {
     return m;
 }
 // Points MODULE's imports of GetModuleHandleW and GetModuleHandleA (from any DLL) at the two above, and its
-// LoadLibrary imports at the four above. A system DLL is left alone.
+// LoadLibrary imports at the four above, and GetModuleFileName at the two that call ViceHook vise-menu.asi. A system
+// DLL is left alone.
 void patchModuleLookups(HMODULE module) {
     if (module == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) return;  // ViceHook itself: these call its own imports
     wchar_t path[MAX_PATH];
@@ -604,7 +634,9 @@ void patchModuleLookups(HMODULE module) {
                      : !strcmp(fn, "LoadLibraryW") ? reinterpret_cast<void*>(myLoadLibraryW)
                      : !strcmp(fn, "LoadLibraryA") ? reinterpret_cast<void*>(myLoadLibraryA)
                      : !strcmp(fn, "LoadLibraryExW") ? reinterpret_cast<void*>(myLoadLibraryExW)
-                     : !strcmp(fn, "LoadLibraryExA") ? reinterpret_cast<void*>(myLoadLibraryExA) : nullptr;
+                     : !strcmp(fn, "LoadLibraryExA") ? reinterpret_cast<void*>(myLoadLibraryExA)
+                     : !strcmp(fn, "GetModuleFileNameW") ? reinterpret_cast<void*>(myGetModuleFileNameW)
+                     : !strcmp(fn, "GetModuleFileNameA") ? reinterpret_cast<void*>(myGetModuleFileNameA) : nullptr;
             if (!to) continue;
             DWORD old;
             if (VirtualProtect(&slots->u1.Function, 8, PAGE_READWRITE, &old)) {
