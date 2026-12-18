@@ -20,7 +20,8 @@
 - **Any UI picture of the game.** `createTexture("game-picture:<name>")` loads a picture from the game's UI texture
   store by its name (or `game-picture:#<key>` by its key), at its own size and with its transparency. A plugin draws
   it with `drawImage` and frees it with `releaseTexture`. Phone wallpapers, icons and vehicle pictures all work this
-  way, except pictures stored with one compression ViceHook can't read yet.
+  way, except pictures stored with one compression ViceHook can't read yet. In a Lua mod it's
+  `vh.texture("game-picture:<name>")`.
 
 ## 0.16.0 (2026-12-18)
 
