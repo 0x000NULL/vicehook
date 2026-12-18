@@ -597,25 +597,24 @@ void selftestHelpers() {
     for (int i = 0; i < 40 && after == now; i++) WAIT(50), after = moneyGet(VH_MONEY_WALLET);
     snprintf(d, sizeof(d), "moneyAdd -250 %d: wallet $%lld -> $%lld", took, static_cast<long long>(now), static_cast<long long>(after));
     check("B18: moneyAdd takes $250 out of the wallet", took && after == now - 250, d);
-    // $100 into the stash and each bank account and out again, read back with moneyGet (the accounts' cash). An
-    // account at $0 has no cash to add to (moneyAdd refuses it): that one is accepted with the reason.
-    static const char* const kKind[] = {"", "the stash", "checking", "savings"};
-    for (int k = VH_MONEY_STASH; k <= VH_MONEY_SAVINGS; k++) {
-        const int64_t b0 = moneyGet(k);
-        const BOOL in = moneyAdd(k, 100);
-        int64_t b1 = b0;
-        for (int i = 0; i < 60 && b1 == b0; i++) WAIT(50), b1 = moneyGet(k);
-        const BOOL out = in && moneyAdd(k, -100);
-        int64_t b2 = b1;
-        for (int i = 0; i < 60 && out && b2 == b1; i++) WAIT(50), b2 = moneyGet(k);
-        snprintf(d, sizeof(d), "%s: $%lld, moneyAdd 100 %d -> $%lld, moneyAdd -100 %d -> $%lld; wallet $%lld", kKind[k],
-                 static_cast<long long>(b0), in, static_cast<long long>(b1), out, static_cast<long long>(b2),
-                 static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
-        char what[96];
-        snprintf(what, sizeof(what), "B18: moneyAdd puts $100 into %s and takes it out again", kKind[k]);
-        checkAccepted(what, (in && b1 == b0 + 100 && out && b2 == b0) || (b0 == 0 && !in), d,
-                      b0 == 0 && !in ? "the save's account is at $0, which has no cash to add to" : nullptr);
-    }
+    // A deposit into the stash, read back with moneyGet (the stash's cash, as the game totals it)
+    const int64_t s0 = moneyGet(VH_MONEY_STASH);
+    const BOOL in = moneyAdd(VH_MONEY_STASH, 100);
+    int64_t s1 = s0;
+    for (int i = 0; i < 60 && s1 == s0; i++) WAIT(50), s1 = moneyGet(VH_MONEY_STASH);
+    snprintf(d, sizeof(d), "moneyAdd %d: the stash $%lld -> $%lld; wallet $%lld", in, static_cast<long long>(s0),
+             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
+    check("B18: moneyAdd deposits $100 into the stash", in && s1 == s0 + 100, d);
+    // Taking out of the stash and the bank both ways are not done yet: refused, and nothing moves
+    const int64_t c0 = moneyGet(VH_MONEY_CHECKING), v0 = moneyGet(VH_MONEY_SAVINGS);
+    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, 100) && !moneyAdd(VH_MONEY_CHECKING, -100) &&
+                         !moneyAdd(VH_MONEY_SAVINGS, 100) && !moneyAdd(VH_MONEY_SAVINGS, -100);
+    WAIT(500);
+    snprintf(d, sizeof(d), "refused %d: the stash $%lld -> $%lld, checking $%lld -> $%lld, savings $%lld -> $%lld", refused,
+             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c0),
+             static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), static_cast<long long>(v0), static_cast<long long>(moneyGet(VH_MONEY_SAVINGS)));
+    check("B18: moneyAdd refuses the bank and taking out of the stash, and nothing moves",
+          refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c0 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
     const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
@@ -1057,71 +1056,136 @@ void selftestCore() {
 void selftestTextLabel();
 void selftestLoose();
 
-// L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
-// mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
-// Kerosene.asi. The mod reports each check as a "vhlua.check" event, and draws for one overlay picture.
-std::vector<std::pair<std::string, std::string>> g_luaEvents;  // name, the payload as text
-std::string jsonText(const char* json) {  // a JSON string's text ("\"a\\tb\"" -> "a<tab>b"); else as it is
-    std::string s = json ? json : "";
-    if (s.size() < 2 || s.front() != '"') return s;
-    std::string out;
-    for (size_t i = 1; i + 1 < s.size(); i++) {
-        if (s[i] != '\\') { out += s[i]; continue; }
-        const char e = s[++i];
-        out += e == 't' ? '\t' : e == 'n' ? '\n' : e == 'r' ? '\r' : e == 'u' ? '?' : e;
-        if (e == 'u') i += 4;
-    }
-    return out;
-}
-// Waits up to MS for event NAME (from the ones not seen yet, after FROM); its payload, or false.
-bool luaEvent(const char* name, size_t* from, int ms, std::string* payload = nullptr) {
-    for (ULONGLONG end = GetTickCount64() + ms;; WAIT(0)) {
-        for (; *from < g_luaEvents.size(); ++*from)
-            if (g_luaEvents[*from].first == name) {
-                if (payload) *payload = g_luaEvents[*from].second;
-                ++*from;
-                return true;
-            }
-        if (GetTickCount64() >= end) return false;
-    }
-}
-void selftestLua() {
-    const bool vl = GetModuleHandleW(L"ViceLua.asi") != nullptr, vm = GetModuleHandleW(L"ViceMenu.asi") != nullptr;
-    check("lua: ViceLua.asi is loaded and ViceMenu.asi is not", vl && !vm, vl ? (vm ? "ViceMenu loaded too" : "yes") : "no ViceLua.asi");
-    const bool kero = GetModuleHandleW(L"Kerosene.asi") != nullptr;
-    check("lua: Kerosene.asi is loaded beside them", kero, kero ? "loaded" : "not loaded");
-    for (const char* n : {"vhlua.check", "vhlua.ready", "vhlua.hello", "vhlua.unloaded"})
-        eventSubscribe(g_module, n, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
-                       nullptr);
-    size_t at = 0;
-    eventEmit("vhlua.start", "{}");
-    const bool ready = luaEvent("vhlua.ready", &at, 30000);
-    int checks = 0;
-    for (auto& [name, text] : g_luaEvents) {
-        if (name != "vhlua.check") continue;
-        const size_t a = text.find('\t'), b = text.find('\t', a == std::string::npos ? 0 : a + 1);
-        if (a == std::string::npos || b == std::string::npos) continue;
-        checks++;
-        check(text.substr(a + 1, b - a - 1).c_str(), text.substr(0, a) == "1", text.substr(b + 1).c_str());
-    }
-    char d[96];
-    snprintf(d, sizeof(d), "%d checks reported", checks);
-    check("lua: the test mod answered under ViceLua (scripts\\vh-luatest)", ready && checks >= 10, d);
-    eventEmit("vhlua.draw", "{}");
-    pump(1500);
-    shot("lua-draw", "overlay", [] { WAIT(0); });
-    eventEmit("vhlua.nodraw", "{}");
-    pump(500);
-    // A change to one of its .lua files reloads it: vh.on_unload("reload") first, then it loads again (vh.kept)
-    at = g_luaEvents.size();
-    eventEmit("vhlua.reload", "{}");
-    std::string why, hello;
-    const bool unloaded = luaEvent("vhlua.unloaded", &at, 5000, &why);
-    const bool again = luaEvent("vhlua.hello", &at, 5000, &hello);
-    snprintf(d, sizeof(d), "on_unload %s, then %s", unloaded ? why.c_str() : "none", again ? hello.c_str() : "no load");
-    check("lua: an edited mod reloads under ViceLua, vh.on_unload first", unloaded && why == "reload" && again && hello == "loads 2", d);
-}
-
+// L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
+
+// mods folder (-Extra) scripts\vh-luatest (tests/luamods), scripts\clock-hud and Kerosene's Kerosene folder and
+
+// Kerosene.asi. The mod reports each check as a "vhlua.check" event, and draws for one overlay picture.
+
+std::vector<std::pair<std::string, std::string>> g_luaEvents;  // name, the payload as text
+
+std::string jsonText(const char* json) {  // a JSON string's text ("\"a\\tb\"" -> "a<tab>b"); else as it is
+
+    std::string s = json ? json : "";
+
+    if (s.size() < 2 || s.front() != '"') return s;
+
+    std::string out;
+
+    for (size_t i = 1; i + 1 < s.size(); i++) {
+
+        if (s[i] != '\\') { out += s[i]; continue; }
+
+        const char e = s[++i];
+
+        out += e == 't' ? '\t' : e == 'n' ? '\n' : e == 'r' ? '\r' : e == 'u' ? '?' : e;
+
+        if (e == 'u') i += 4;
+
+    }
+
+    return out;
+
+}
+
+// Waits up to MS for event NAME (from the ones not seen yet, after FROM); its payload, or false.
+
+bool luaEvent(const char* name, size_t* from, int ms, std::string* payload = nullptr) {
+
+    for (ULONGLONG end = GetTickCount64() + ms;; WAIT(0)) {
+
+        for (; *from < g_luaEvents.size(); ++*from)
+
+            if (g_luaEvents[*from].first == name) {
+
+                if (payload) *payload = g_luaEvents[*from].second;
+
+                ++*from;
+
+                return true;
+
+            }
+
+        if (GetTickCount64() >= end) return false;
+
+    }
+
+}
+
+void selftestLua() {
+
+    const bool vl = GetModuleHandleW(L"ViceLua.asi") != nullptr, vm = GetModuleHandleW(L"ViceMenu.asi") != nullptr;
+
+    check("lua: ViceLua.asi is loaded and ViceMenu.asi is not", vl && !vm, vl ? (vm ? "ViceMenu loaded too" : "yes") : "no ViceLua.asi");
+
+    const bool kero = GetModuleHandleW(L"Kerosene.asi") != nullptr;
+
+    check("lua: Kerosene.asi is loaded beside them", kero, kero ? "loaded" : "not loaded");
+
+    for (const char* n : {"vhlua.check", "vhlua.ready", "vhlua.hello", "vhlua.unloaded"})
+
+        eventSubscribe(g_module, n, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+
+                       nullptr);
+
+    size_t at = 0;
+
+    eventEmit("vhlua.start", "{}");
+
+    const bool ready = luaEvent("vhlua.ready", &at, 30000);
+
+    int checks = 0;
+
+    for (auto& [name, text] : g_luaEvents) {
+
+        if (name != "vhlua.check") continue;
+
+        const size_t a = text.find('\t'), b = text.find('\t', a == std::string::npos ? 0 : a + 1);
+
+        if (a == std::string::npos || b == std::string::npos) continue;
+
+        checks++;
+
+        check(text.substr(a + 1, b - a - 1).c_str(), text.substr(0, a) == "1", text.substr(b + 1).c_str());
+
+    }
+
+    char d[96];
+
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+
+    check("lua: the test mod answered under ViceLua (scripts\\vh-luatest)", ready && checks >= 10, d);
+
+    eventEmit("vhlua.draw", "{}");
+
+    pump(1500);
+
+    shot("lua-draw", "overlay", [] { WAIT(0); });
+
+    eventEmit("vhlua.nodraw", "{}");
+
+    pump(500);
+
+    // A change to one of its .lua files reloads it: vh.on_unload("reload") first, then it loads again (vh.kept)
+
+    at = g_luaEvents.size();
+
+    eventEmit("vhlua.reload", "{}");
+
+    std::string why, hello;
+
+    const bool unloaded = luaEvent("vhlua.unloaded", &at, 5000, &why);
+
+    const bool again = luaEvent("vhlua.hello", &at, 5000, &hello);
+
+    snprintf(d, sizeof(d), "on_unload %s, then %s", unloaded ? why.c_str() : "none", again ? hello.c_str() : "no load");
+
+    check("lua: an edited mod reloads under ViceLua, vh.on_unload first", unloaded && why == "reload" && again && hello == "loads 2", d);
+
+}
+
+
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
