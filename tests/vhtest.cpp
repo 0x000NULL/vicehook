@@ -27,6 +27,8 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -373,11 +375,19 @@ void selftestMarker() {
         check("B15: mapMarkerSprite changes the marker's sprite, read back from the game", infoAfter && sprite && after.sprite == 0x8A7166BCu, d);
         stInfo("B15: colour and size", d);
         char rows[200] = "";
+        int read = 0, withRow = 0;
+        std::map<uint32_t, uint32_t> rowOf;  // style -> the filter row it shows under
         for (int id : {north, onPed, east, west, south}) {
             VhMarkerInfo i{};
-            if (id && mapMarkerInfo(id, &i)) snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "0x%08X:0x%08X ", i.style, i.category);
+            if (!id || !mapMarkerInfo(id, &i)) continue;
+            read++, withRow += i.category != 0, rowOf[i.style] = i.category;
+            snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "0x%08X:0x%08X ", i.style, i.category);
         }
-        stInfo("B15: each style's filter row (style:row)", rows);
+        std::set<uint32_t> distinct;
+        for (auto& [style, row] : rowOf) distinct.insert(row);
+        snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "(style:row; %d read, %d with a row)", read, withRow);
+        check("B15: each style puts its marker under a filter row of its own on the pause map (read back from the game)",
+              read == 5 && withRow == 5 && rowOf.size() == 4 && distinct.size() == 4, rows);
     }
     // B15: a colour, seen on the minimap: a pin 8 m north before and after VH_MARKER_COLOUR_ORANGE (shots marker-colour-*:
     // the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
