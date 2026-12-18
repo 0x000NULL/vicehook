@@ -143,6 +143,13 @@ const Pattern kPatterns[P_COUNT] = {
     // [r14+0x28] (the slots' flags); mov ecx, ebx; mov rdi, [r14] (the entries); and ecx, 0xFFFFFF. Build 1.0.2.1
     // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
     {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
+    // text_lookup: the game's text label lookup, entry*(table*, u32 label, u8 exact, table* found); build 1.0.2.1
+    // game+0x37580D0. The pause rows showed labels through a hook on it (the entry's layout from VISE, MIT, game_ui.cpp).
+    {"text_lookup", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60 4C 89", -1, "textLabelSet"},
+    // text_of_label: a label's text, const char*(table*, u32 label, u8), under the text lock: push r15/r14/rsi/rdi/rbx;
+    // sub rsp, 0x20; lea r14, [lock]; mov rdi, rcx; mov ebx, r8d; mov esi, edx; mov rcx, r14; call (lock); then the
+    // lookup and the entry's text. Build 1.0.2.1 game+0xB85CF0.
+    {"text_of_label", "41 57 41 56 56 57 53 48 83 EC 20 4C 8D 35 ? ? ? ? 48 89 CF 44 89 C3 89 D6 4C 89 F1 E8 ? ? ? ? 48 89 F9 89 F2 45 31 C0 45 31 FF E8", -1, "textLabelGet"},
 };
 
 PatternResult g_found[P_COUNT];

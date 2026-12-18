@@ -8,7 +8,7 @@
 // own frame (ViceHook.ini [overlay] in_frame on or off), "hud" the game's HUD from plugins (B11), "helpers" the helpers
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
-// script), "crash" vh-crash.asi crashing the game for its crash report,
+// script), "textlabel" text labels from plugins (W2, needs the run script), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1030,6 +1030,8 @@ void selftestCore() {
     selftestFlow();  // last: the game draws black for a while after the flow restarts
 }
 
+void selftestTextLabel();
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -1054,7 +1056,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe}};
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1069,6 +1071,60 @@ void selftest() {
     }
     selftestCore();
     selftestDone();
+}
+
+// ---- part "textlabel": W2, text labels from plugins (textLabelSet, textLabelGet, textLabelClear). The pause list's
+// Settings row gets a long label of ours: the game's own reader gives it back, ViceHook.log says the game looked it up,
+// and a picture of the pause menu shows it (tests/shots/label-set.json). Then the plugins are reloaded, which clears a
+// plugin's labels: the new instance of this plugin (shots\label-reloaded beside it) reads the game's own "Settings"
+// back and pictures the menu again (label-stock.json: no text where ours was). The pause menu holds the scripts, so
+// the run script opens it, takes the picture and closes it ("selftest: pausepic NAME", tools/live.py).
+constexpr uint32_t kSettingsLabel = 0x2226FB22;
+const char kLongLabel[] = "VICEHOOK LABEL TEST VICEHOOK LABEL TEST";
+bool pausePicture(const char* name) {
+    logLine((std::string("selftest: pausepic ") + name).c_str());
+    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end; WAIT(250))
+        if (DeleteFileW(done.c_str())) {
+            pump(2000);  // back in the world
+            return true;
+        }
+    return false;
+}
+void selftestTextLabel() {
+    if (lacks("textLabelSet")) return check("W2: text labels", false, "this ViceHook.dll has no textLabelSet");
+    char text[600], d[800];
+    const std::wstring marker = besideMe(L"shots\\label-reloaded");
+    if (GetFileAttributesW(marker.c_str()) == INVALID_FILE_ATTRIBUTES) {
+        int n = textLabelGet(kSettingsLabel, text, sizeof(text));
+        const std::string stock(text);
+        const bool set = textLabelSet(kSettingsLabel, kLongLabel);
+        textLabelGet(kSettingsLabel, text, sizeof(text));
+        snprintf(d, sizeof(d), "before: '%s' (%d), set %d, the game's reader now: '%s'", stock.c_str(), n, set, text);
+        check("W2: textLabelSet, and the game's own reader gives our text", set && !strcmp(text, kLongLabel), d);
+        const bool shot = pausePicture("label-set");
+        bool ok = false;
+        const std::string log = readFileText(besideMe(L"ViceHook.log"), &ok);
+        const bool asked = log.find("text labels: the game asked for label 2226FB22") != std::string::npos;
+        check("W2: the pause menu showed, and the game asked for our label (picture label-set)", shot && asked,
+              asked ? "ViceHook.log: the game asked for label 2226FB22" : "the game never asked for it");
+        textLabelSet(kSettingsLabel, "VICEHOOK CHANGED");
+        textLabelGet(kSettingsLabel, text, sizeof(text));
+        check("W2: a set label changed again", !strcmp(text, "VICEHOOK CHANGED"), text);
+        textLabelClear(kSettingsLabel);
+        textLabelGet(kSettingsLabel, text, sizeof(text));
+        check("W2: textLabelClear gives the game's text back", !stock.empty() && stock == text, text);
+        textLabelSet(kSettingsLabel, kLongLabel);
+        CloseHandle(CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
+        logLine("selftest: textlabel: the label set again, reloading the plugins");
+        logLine("selftest: pipeask label-reload reload");  // this instance goes; the next one goes on below
+        for (;;) WAIT(1000);
+    }
+    DeleteFileW(marker.c_str());
+    textLabelGet(kSettingsLabel, text, sizeof(text));
+    check("W2: a plugin reload clears its labels (the game's own text is back)", !strcmp(text, "Settings"), text);
+    const bool shot = pausePicture("label-stock");
+    check("W2: the pause menu again (picture label-stock)", shot, shot ? "taken" : "not taken");
 }
 
 void scriptMain() {

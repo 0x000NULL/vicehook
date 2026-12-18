@@ -65,6 +65,11 @@ bool frameShot();  // the next frame presented, the overlay in it, goes to ViceF
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
+// textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
+bool textLabelSetFor(HMODULE owner, uint32_t hash, const char* text);
+void textLabelClearFor(uint32_t hash);
+void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
+uint32_t textLabelAsked(uint32_t hash);  // how many times the game looked up a label set here (0 for one that isn't)
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more
 void pluginFault(HMODULE module, const char* what);  // a plugin's code faulted: the third time it is switched off
 void pluginFaultLater(HMODULE module);  // the same from any thread: counted at the start of the next tick
@@ -173,7 +178,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
-                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_COUNT };
+                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

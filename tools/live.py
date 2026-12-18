@@ -15,6 +15,9 @@ the part asks of a run script, as the boot-per-run script does:
     selftest: picture NAME window          PrintWindow of the game's window (--pid, or the larp or victory process)
     selftest: press NAME KEYS              "key KEYS" through the pipe
     selftest: pipeask NAME LINE            LINE through the pipe, the answer in MODS/shots/NAME.txt
+    selftest: pausepic NAME                the pause menu opened with the pad (START through the pipe, up to 5 tries,
+                                           told open by its list's panel), a window picture, then closed again: the
+                                           pause menu holds the scripts, so a part can't do these steps itself
 
 and then writes MODS/shots/NAME.done. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
@@ -41,6 +44,7 @@ PIPE = "ViceHook"
 ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
+ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 CHECK = re.compile(r"selftest (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
@@ -120,6 +124,40 @@ def write_png(path, w, h, rows):
     with open(path, "wb") as f:
         f.write(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0))
                 + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+
+
+def pause_open(path):
+    """Whether a window picture shows the pause menu: its list's panel, #20202D, fills the left of the picture below
+    the rows (larp, 1.0.2.1)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from shotcheck import read_png
+    w, h, rows = read_png(path)
+    n = near = 0
+    for y in range(int(0.70 * h), int(0.93 * h), 4):
+        for x in range(int(0.05 * w), int(0.25 * w), 4):
+            r, g, b = rows[y][x][:3]
+            n += 1
+            near += abs(r - 0x20) <= 20 and abs(g - 0x20) <= 20 and abs(b - 0x2D) <= 20
+    return n > 0 and near / n >= 0.8
+
+
+def pause_picture(pid, png, pipe=PIPE):
+    """The pause menu open, PNG a window picture of it, then closed. Says how it went."""
+    probe = png + ".probe.png"
+    pipe_send("pad CONNECT", name=pipe)
+    for tries in range(1, 6):
+        pipe_send("pad START 500", name=pipe)
+        time.sleep(3)
+        if window_picture(pid, probe) and pause_open(probe):
+            time.sleep(1.5)  # the list fades in
+            window_picture(pid, png)
+            os.remove(probe)
+            pipe_send("pad START 500", name=pipe)
+            time.sleep(2)
+            return "open after %d presses, picture taken, closed" % tries
+    if os.path.exists(probe):
+        os.remove(probe)
+    return "not open after 5 presses"
 
 
 def game_pid():
@@ -251,6 +289,16 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                     else:
                         open(os.path.join(shots, name + ".missing"), "w").close()
                     continue
+                m = ASK_PAUSE.search(line)
+                if m:
+                    png = os.path.join(shots, m.group(1) + ".png")
+                    a = pause_picture(pid or game_pid(), png, pipe)
+                    res["asks"].append("pausepic %s -> %s" % (m.group(1), a))
+                    if os.path.exists(png):
+                        open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
+                    else:
+                        open(os.path.join(shots, m.group(1) + ".missing"), "w").close()
+                    continue
                 m = ASK_PRESS.search(line)
                 if m:
                     a = pipe_send("key " + m.group(2), name=pipe)
@@ -369,6 +417,14 @@ def selftest():
             fails.append(what)
 
     with tempfile.TemporaryDirectory() as tmp:
+        # pausepic tells the pause menu by its list's panel: a picture with it, and a scene without it
+        w, h = 64, 36
+        panel = bytes([0x21, 0x21, 0x2E, 255]) * (w * h)
+        scene = bytes([150, 120, 90, 255]) * (w * h)
+        write_png(os.path.join(tmp, "panel.png"), w, h, panel)
+        write_png(os.path.join(tmp, "scene.png"), w, h, scene)
+        expect("pausepic: the pause list's panel is told open, a scene is not",
+               pause_open(os.path.join(tmp, "panel.png")) and not pause_open(os.path.join(tmp, "scene.png")))
         mods = os.path.join(tmp, "mods")
         os.makedirs(os.path.join(mods, "shots"))
         name = "ViceHookLiveTest%d" % os.getpid()
