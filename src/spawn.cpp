@@ -1045,7 +1045,11 @@ uint8_t g_routesStarted;  // script thread only
 VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
     if (slot < 1 || slot >= kRouteSlots) return vhLog("hudRoute: a slot is 1 to 3 (0 is the player's waypoint)"), FALSE;
     static const uint64_t type[4] = {0, 0, 0x97EAD593B2EF6F44ull, 0};
-    struct alignas(16) Target { const void* type; uint64_t point[2]; uint64_t entity[2]; } t{};
+    struct Target { const void* type; uint64_t point[2]; uint64_t entity[2]; };
+    // the game loads the point with an aligned 16-byte read (game+0x3C22C57 in 1.0.2.1), so the object sits 8 bytes
+    // past a 16-byte boundary and its point on one
+    alignas(16) uint8_t tbuf[8 + sizeof(Target)] = {};
+    Target& t = *reinterpret_cast<Target*>(tbuf + 8);
     t.type = type;
     memcpy(t.point, &pos, 12);
     t.entity[0] = target.a, t.entity[1] = target.b;

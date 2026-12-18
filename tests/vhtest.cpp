@@ -768,6 +768,8 @@ void spawnedHandler(const char*, const char*, void*) { g_spawnedEvents++; }
 uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }
 void selftestSpawn() {
     char d[400];
+    VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();  // traffic first: at the start spot there was little or none
+    WAIT(3000);
     std::vector<Entity> cars(1024);
     cars.resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars.data(), 1024)));
     std::map<uint64_t, int> traffic;
@@ -779,6 +781,12 @@ void selftestSpawn() {
     }
     std::string popText;
     for (auto& [p, n] : pops) popText += std::to_string(p) + ":" + std::to_string(n) + " ";
+    int movingNow = 0, seat0 = 0;
+    for (const Entity& v : cars) movingNow += ENTITY::GET_ENTITY_SPEED(v) > 2.f, seat0 += VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, 0).valid();
+    const Vector3 here = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    char probe[160];
+    snprintf(probe, sizeof(probe), "; moving %d, someone in seat 0 %d; the player at %.0f %.0f %.0f", movingNow, seat0, here.x, here.y, here.z);
+    popText += probe;
     stInfo("B16: population types of the vehicles (type:count)", popText.c_str());
     uint64_t from = 0;
     int most = 0;
@@ -825,10 +833,12 @@ void selftestSpawn() {
 // step it asks ViceHook for the row's state on the control pipe (PAUSEROW) and writes the lines to shots\NAME.txt.
 int g_pauseCalls;
 void pauseRowCb(int, void*) { g_pauseCalls++; }
+int g_earlyPauseRow;  // added in ViceHookOnLoad, before the game builds its pause list at boot
+int addPauseRow() { return pauseRowAdd("ViceHook test row", "A page from a plugin's row in the pause menu.", pauseRowCb, nullptr); }
 void selftestPause() {
     char d[600];
     g_pauseCalls = 0;
-    const int id = pauseRowAdd("ViceHook test row", "A page from a plugin's row in the pause menu.", pauseRowCb, nullptr);
+    const int id = g_earlyPauseRow ? g_earlyPauseRow : addPauseRow();
     VhPauseRowInfo in{};
     pauseRowInfo(id, &in);
     snprintf(d, sizeof(d), "pauseRowAdd id %d; ready %d", id, in.ready);
@@ -1459,6 +1469,12 @@ void scriptMain() {
 }
 
 }  // namespace
+
+// The pause list's layout is read once, while the game boots: a row has to be in before that, so with the word "pause"
+// the row goes in here, on ViceHook's start thread
+extern "C" __declspec(dllexport) void ViceHookOnLoad() {
+    if (!g_earlyPauseRow && selftestOnly("pause")) g_earlyPauseRow = addPauseRow();
+}
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
