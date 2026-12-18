@@ -52,6 +52,8 @@ jobs:
         run: build\Release\crashtest.exe build\Release\testplugin.asi
       - name: dirtytest
         run: build\Release\dirtytest.exe
+      - name: animtest
+        run: build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf
       - name: settingstest
         run: build\Release\settingstest.exe
       - name: picturetest

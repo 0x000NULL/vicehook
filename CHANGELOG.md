@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Fonts from files, and any installed font.** `createFont` makes a font for `drawTextFont` from a `.ttf`, `.otf` or
+  `.ttc` file, or from a family installed in Windows by its name, at any weight and italic; nothing is installed, and
+  the file's font is the game's alone. `getTextWidthFont` measures text in it. On the software path (Wine) too.
+- **Animated GIFs.** A GIF of several frames plays when drawn, as browsers play it: each frame drawn over the last
+  with the file's delays, disposal and loop count. A new frame repaints only the picture's own box. `getImageInfo`
+  gives a picture's size, frame count and length; `drawImageFrame` draws one frame, for plugins that play it on their
+  own clock. Checked in `overlaytest` on both paint paths, and in the new `animtest`.
 - **Fixed: the mouse did nothing in ViceMenu under larp's keyboard and mouse controls.** larp hides the cursor and
   pins it to the window's centre for its camera. While the menu is open there, the mouse now moves a pointer the menu
   draws, and the camera stops until the menu closes. Plugins get the same with `VH_BLOCK_MOUSE_POINTER`.
