@@ -85,6 +85,8 @@ jobs:
       # Lua mods: the plugin (load, reload, a failing mod, the sandbox), then the template's and Garage's own tests.
       - name: luatest
         run: build\Release\luatest.exe
+      - name: luautest
+        run: build\Release\luautest.exe
       - name: template-lua tests
         working-directory: template-lua
         run: ..\build\Release\lua.exe tools/test.lua

@@ -70,6 +70,7 @@ jobs:
             stage/bin/ViceHook.dll
             stage/bin/ViceMenu.asi
             stage/bin/ViceLua.asi
+            stage/bin/ViceLuau.asi
             build/loader/Release/xinput1_4.dll
             ViceHook-*.zip
             vicehook-bundle.json

@@ -11,6 +11,9 @@
   `install.bat -FromList <id>` installs one. It downloads the author's own GitHub release and refuses it unless its size
   and SHA-256 are the ones the list approved. A plain `.asi` zip goes in by the entry's copy rules, and
   `-RemoveMod <id>` takes it out again. The list links only; it hosts no files.
+- **VISE's Luau scripts run on ViceHook.** The new `ViceLuau.asi` runs the `.luau` scripts written for VISE,
+  unchanged, from `scripts\`: each in its own Luau VM with the `vise` functions, reloaded when you save one. All 51 of
+  VISE 0.8.0's example scripts load. What isn't there yet answers "not in ViceHook yet" ([docs/luau.md](docs/luau.md)).
 
 ## 0.16.0 (2026-12-18)
 

@@ -176,15 +176,39 @@ set_target_properties(ViceLua PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceLua PRIVATE /W4 /bigobj /utf-8)
 target_compile_definitions(ViceLua PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# Luau (luau-lang/luau, MIT) for VISE's Luau scripts (row L3): its VM and compiler, built here, nothing else of it.
+FetchContent_Declare(luau
+  URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
+  URL_HASH SHA256=a9606cd79527923a1c9fb05678e81bee8fa4b3acc7e15085b965ebfbec2bf99c)
+FetchContent_GetProperties(luau)
+if(NOT luau_POPULATED)
+  FetchContent_Populate(luau)
+endif()
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+add_subdirectory(${luau_SOURCE_DIR} ${luau_BINARY_DIR} EXCLUDE_FROM_ALL)
+# ViceLuau.asi: VISE's .luau scripts in scripts\ (lua/luauhost.cpp). Its own DLL: Luau and Lua 5.4 share C names.
+add_library(ViceLuau SHARED lua/viceluau.cpp lua/luauhost.cpp)
+target_link_libraries(ViceLuau PRIVATE ViceHook Luau.VM Luau.Compiler)
+set_target_properties(ViceLuau PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceLuau PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(ViceLuau PRIVATE _CRT_SECURE_NO_WARNINGS)
+# The Luau host without the game: build/Release/luautest.exe [folder of .luau scripts to load]
+add_executable(luautest tests/luautest.cpp lua/luauhost.cpp)
+target_link_libraries(luautest PRIVATE Luau.VM Luau.Compiler)
+target_compile_options(luautest PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(luautest PRIVATE _CRT_SECURE_NO_WARNINGS)
+
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(TARGETS ViceLua RUNTIME DESTINATION bin)
+install(TARGETS ViceLuau RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
-              docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md DESTINATION docs)
+              docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md docs/luau.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
 # The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
 # mods itself must not get it. Last, so it sees everything installed above.

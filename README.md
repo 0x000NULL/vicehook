@@ -121,6 +121,9 @@ stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
 [examples/position-recorder/](examples/position-recorder/) is a small one. It records your position to a file.
 
+Since 0.17.0 `ViceLuau.asi` also runs the `.luau` scripts written for VISE, unchanged: put them in `scripts\` too.
+[docs/luau.md](docs/luau.md) says what works and what doesn't yet.
+
 ## Writing plugins
 
 A C++ plugin is for what Lua can't get to. That's the overlay, raw engine access or your own threads. The SDK is

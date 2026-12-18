@@ -1,0 +1,194 @@
+// VISE's Luau scripts without the game (lua/luauhost.cpp with a stand-in game): build/Release/luautest.exe
+// With no argument: writes test scripts into a temp folder and checks ticks and vise.wait, timers, events, storage,
+// natives with signatures, exports, vise.hot through a reload, require, a failing script and an endless loop.
+// With a folder: loads every .luau in it (modules in its lib\) and says which load and which don't.
+#include <windows.h>
+
+#include <cstdio>
+#include <cstring>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "../lua/luauhost.h"
+
+namespace {
+
+int g_pass, g_fail;
+void check(const char* what, bool ok, const std::string& detail = "") {
+    printf("%s %s%s%s\n", ok ? "pass" : "FAIL", what, ok || detail.empty() ? "" : ": ", ok ? "" : detail.c_str());
+    (ok ? g_pass : g_fail)++;
+}
+
+struct FakeGame : lh::Game {
+    std::vector<std::string> logs, notes;
+    uint64_t now = 1000;
+    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+        if (id == 0x6471F11FF69D8A77ull) return ret[0] = 7, ret[1] = 9, true;  // PLAYER::PLAYER_PED_ID
+        if (id == 0x6C660BB25792A0F9ull && n == 3) {                         // ENTITY::GET_ENTITY_COORDS
+            const float v[4] = {1, 2, 3, 0};
+            return memcpy(ret, v, 16), true;
+        }
+        if (id == 0x1111ull) return *why = "not in this game", false;
+        return ret[0] = 0, true;
+    }
+    void notify(const std::string& t) override { notes.push_back(t); }
+    void log(const std::string& t) override { logs.push_back(t); }
+    bool spawn(lh::ModelKind, uint64_t, Vector3, float, Entity*) override { return false; }
+    bool modelInfo(uint64_t, std::string*, lh::ModelKind*) override { return false; }
+    bool findModel(const std::string&, uint64_t*, lh::ModelKind*) override { return false; }
+    std::vector<uint32_t> parts(Entity, bool* full) override { return *full = false, std::vector<uint32_t>{}; }
+    bool addPart(Entity, uint32_t) override { return false; }
+    bool removePart(Entity, uint32_t) override { return false; }
+    bool changeModel(uint64_t) override { return false; }
+    bool backToOwn() override { return false; }
+    uint64_t session() override { return 1; }
+    uint64_t ticks() override { return now; }
+    uint32_t version() override { return 0x001000; }
+    void drawRect(float, float, float, float, uint32_t) override {}
+    void drawLine(float, float, float, float, float, uint32_t) override {}
+    void drawPoly(const float*, int, uint32_t) override {}
+    void drawText(const std::string&, float, float, float, uint32_t, int, int) override {}
+    void drawImage(int, float, float, float, float, float) override {}
+    float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
+    int texture(const std::wstring&) override { return -1; }
+    bool pad(VhPad*) override { return false; }
+    bool mouse(float*, float*, bool*, int*) override { return false; }
+    void block(uint32_t, int) override {}
+    int emit(const std::string&, const std::string&) override { return -1; }  // no bus: the host delivers itself
+    bool logged(const std::string& s) const {
+        for (auto& l : logs)
+            if (l.find(s) != std::string::npos) return true;
+        return false;
+    }
+};
+
+std::wstring g_root;
+void put(const std::wstring& rel, const std::string& text) {
+    const std::wstring path = g_root + L"\\" + rel;
+    CreateDirectoryW(path.substr(0, path.rfind(L'\\')).c_str(), nullptr);
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+}
+
+const char* kMain = R"(
+local helper = require("helper")
+vise.log("hello " .. helper.name)
+local n = 0
+vise.on_tick(function(dt: number)
+  n += 1
+  if n == 1 then
+    vise.wait(100)
+    vise.log("waited")
+  end
+end)
+vise.timer.after(50, function() vise.log("timer") end)
+vise.events.on("t.ping", function(p) vise.log("ping " .. tostring(p.x)) end)
+vise.events.emit("t.ping", {x = 3})
+vise.storage.set("k", {a = 1})
+vise.log("storage " .. tostring(vise.storage.get("k").a) .. " " .. #vise.storage.keys())
+local me = vise.native.call("PLAYER::PLAYER_PED_ID", "->h")
+vise.log("handle " .. #me .. " " .. tostring(vise.native.handle_valid(me)))
+local x, y, z = vise.native.call("ENTITY::GET_ENTITY_COORDS", "h,b->v3", me, true)
+vise.log(string.format("coords %.1f %.1f %.1f", x, y, z))
+vise.log("hash " .. vise.joaat("banshee") .. " " .. vise.mm3_64("banshee"))
+vise.exports.provide("add", function(a, b) return a + b end)
+vise.log("export " .. vise.exports.call("add", 2, 3))
+local kept = vise.hot.take()
+vise.log("hot " .. tostring(kept and kept.n))
+vise.hot.keep(function() return {n = 7} end)
+vise.on_unload(function(why) vise.log("unload " .. why) end)
+local ok = pcall(vise.wait, 10)
+vise.log("wait at load " .. tostring(ok))
+local ok2, why2 = vise.gameui.page("t", "b", {"ok"})
+vise.log("page " .. tostring(ok2) .. " " .. tostring(why2))
+local ok3, err3 = pcall(vise.native.call, "NO::SUCH", "->")
+vise.log("unknown native " .. tostring(ok3))
+)";
+
+int loadFolder(const wchar_t* dir) {
+    FakeGame g;
+    lu::Host h(g);
+    h.loadAll(dir);
+    int bad = 0;
+    for (auto& s : h.scripts()) {
+        printf("load %s %s%s%s\n", s->on ? "PASS" : "FAIL", s->name.c_str(), s->on ? "" : ": ", s->on ? "" : s->error.substr(0, 200).c_str());
+        bad += !s->on;
+    }
+    for (int i = 0; i < 3; i++) g.now += 16, h.frame();  // a few frames: tick handlers and ui start
+    int after = 0;
+    for (auto& s : h.scripts()) {
+        after += s->on;
+        if (!s->on && !s->error.empty() && s->L == nullptr) continue;
+        if (!s->on) printf("off after frames: %s: %s\n", s->name.c_str(), s->error.substr(0, 300).c_str());
+    }
+    printf("%s: %d of %d load, %d still on after 3 frames\n", bad ? "FAIL" : "PASS", static_cast<int>(h.scripts().size()) - bad,
+           static_cast<int>(h.scripts().size()), after);
+    return bad;
+}
+
+}  // namespace
+
+int wmain(int argc, wchar_t** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);
+    if (argc > 1) return loadFolder(argv[1]);
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    g_root = std::wstring(tmp) + L"vh-luautest-" + std::to_wstring(GetCurrentProcessId());
+    CreateDirectoryW(g_root.c_str(), nullptr);
+    put(L"lib\\helper.luau", "return {name = \"helper\"}\n");
+    put(L"main.luau", kMain);
+    put(L"bad.luau", "local x = 1\nerror(\"boom\")\n");
+    put(L"loop.luau", "vise.on_tick(function() while true do end end)\n");
+    put(L"typo.luau", "local = 2\n");
+
+    FakeGame g;
+    lu::Host h(g);
+    const int running = h.loadAll(g_root);
+    check("load: main and loop run; a script that fails at load and one that doesn't compile don't", running == 2,
+          std::to_string(running));
+    check("load: require finds scripts/lib", g.logged("hello helper"));
+    check("load: the failing script's error names its file and line", g.logged("bad.luau:2: boom"));
+    check("natives: a handle comes back as 16 bytes and is valid", g.logged("handle 16 true"));
+    check("natives: h,b->v3 passes the handle and gives three numbers", g.logged("coords 1.0 2.0 3.0"));
+    check("natives: an unknown name is an error a script can pcall", g.logged("unknown native false"));
+    check("hashes: joaat, and mm3_64 gives the game's model key", g.logged("hash 3253274834 0x4892BE1F9E76DE37"));
+    check("storage: set and get a copy, keys", g.logged("storage 1 1"));
+    check("exports: a script's function by name", g.logged("export 5"));
+    check("vise.wait at load is an error; ViceHook's missing parts answer false and why",
+          g.logged("wait at load false") && g.logged("page false not in ViceHook yet"));
+    g.now += 16, h.frame();
+    check("events: emitted at load, heard in the next frame", g.logged("ping 3"));
+    check("loop: an endless tick handler turns its script off alone", g.logged("Luau script loop turned off") &&
+          h.find("main")->on);
+    g.now += 60, h.frame();
+    check("timers: vise.timer.after runs when due", g.logged("timer"));
+    check("ticks: vise.wait parks the handler", !g.logged("waited"));
+    g.now += 100, h.frame();
+    check("ticks: and it goes on when the time is up", g.logged("waited"));
+    // An edit: on_unload("reload") and vise.hot.keep's value reach the new version
+    Sleep(20);
+    put(L"main.luau", std::string(kMain) + "\n-- edited\n");
+    g.now += 600, h.frame();
+    check("reload: an edited script reloads, vise.on_unload first", g.logged("unload reload") && g.logged("Luau script main reloaded"));
+    check("reload: vise.hot.keep's value comes back through vise.hot.take", g.logged("hot 7"));
+    std::string text;
+    {
+        FILE* f = _wfopen((g_root + L"\\.data\\main.json").c_str(), L"rb");
+        char b[256] = "";
+        if (f) fread(b, 1, sizeof(b) - 1, f), fclose(f);
+        text = b;
+    }
+    check("storage: kept in .data\\<script>.json", text.find("\"k\":{\"a\":1}") != std::string::npos, text);
+
+    std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
+    STARTUPINFOW si{sizeof(si)};
+    PROCESS_INFORMATION pi;
+    if (CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &si, &pi)) {
+        WaitForSingleObject(pi.hProcess, 10000);
+        CloseHandle(pi.hProcess), CloseHandle(pi.hThread);
+    }
+    printf("%s: %d passed, %d failed\n", g_fail ? "FAIL" : "PASS", g_pass, g_fail);
+    return g_fail ? 1 : 0;
+}

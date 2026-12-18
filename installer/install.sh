@@ -4,7 +4,7 @@
 #   sh install.sh             install into every mods folder it finds
 #   sh install.sh --dry-run   only say what it would do
 #
-# It copies bin/ViceHook.dll, bin/ViceMenu.asi and bin/ViceLua.asi into each mods folder. Nothing else there is touched: ViceMenu.ini
+# It copies bin/ViceHook.dll, bin/ViceMenu.asi, bin/ViceLua.asi and bin/ViceLuau.asi into each mods folder. Nothing else there is touched: ViceMenu.ini
 # (your settings), scripts/ and other mods stay. A file there that isn't one of these two releases' is copied to
 # ViceHook-backup beside the mods folder first.
 #
@@ -42,7 +42,7 @@ $1" ;;
     esac
     shift
 done
-for f in ViceHook.dll ViceMenu.asi ViceLua.asi; do
+for f in ViceHook.dll ViceMenu.asi ViceLua.asi ViceLuau.asi; do
     [ -f "$bin/$f" ] || { echo "No $f in $bin: run this from the unzipped ViceHook release."; exit 1; }
 done
 
@@ -97,7 +97,7 @@ while IFS="$(printf '\t')" read -r layer dir; do
     echo ""
     echo "$layer: $dir"
     [ $dry -eq 1 ] || mkdir -p "$dir"
-    for f in ViceHook.dll ViceMenu.asi ViceLua.asi; do
+    for f in ViceHook.dll ViceMenu.asi ViceLua.asi ViceLuau.asi; do
         to="$dir/$f"
         want=$(sha "$bin/$f")
         if [ -e "$to.off" ] || [ -e "$to.disabled" ]; then

@@ -10,6 +10,7 @@ mkdir -p "$bin"
 printf 'stand-in ViceHook.dll 1' > "$bin/ViceHook.dll"
 printf 'stand-in ViceMenu.asi 1' > "$bin/ViceMenu.asi"
 printf 'stand-in ViceLua.asi 1' > "$bin/ViceLua.asi"
+printf 'stand-in ViceLuau.asi 1' > "$bin/ViceLuau.asi"
 H="$t/home"
 
 check() {  # check <what> <condition as a shell test string>
