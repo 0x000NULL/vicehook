@@ -8,6 +8,9 @@
 - **Lua: clothing and awards.** `vh.item_count` reads how many of an inventory item a ped has, and `vh.item_award`
   grants one of the game's awards, the way the game gives its clothing. An award stays with the save, and a reload or
   uninstall doesn't take it back.
+- **Money into BuckMe checking.** `moneyAdd(VH_MONEY_CHECKING, amount)` puts money into checking the way the game
+  deposits it, read back with `moneyGet`. It needs a save where the account is open (from Buck Me, in chapter 1);
+  before that it says no and nothing moves. Family Savings and taking money out of the bank aren't done yet.
 - **Clothing that stays with the save.** `itemAwardGrant` grants one of the game's awards into the player's
   inventory the way its own scripts do, and an award is how the game gives clothing: 0xA7328FCC gives a set of 14
   pieces. `itemCount` reads how many of an item a ped has, so a piece in the wardrobe counts 1.
