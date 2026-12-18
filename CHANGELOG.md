@@ -17,6 +17,9 @@
 - **Single time-cycle variables.** `timecycleVarGet` reads one variable's value this frame (by the joaat of its name,
   `postfx_exposure` or `light_dir_mult` for example), and `timecycleVarSet` holds one at a value until
   `timecycleVarClear` or a reload. It goes through the game's own modifier list, so nothing else of the look changes.
+- **Porting guides.** `docs/porting/` says how to move a VISE plugin or Luau script, a ScriptHook VI plugin or a
+  Menyoo DX12 plugin to ViceHook's own API, in English and Chinese. Each has a worked port in `examples/ports/`, and CI
+  builds them and runs the Lua port's test.
 
 ## 0.17.0 (2026-12-18)
 

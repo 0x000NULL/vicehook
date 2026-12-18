@@ -158,6 +158,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`. [docs/PLUGINS.md](docs/PLUGINS.md) has every
 SDK function. It also covers how GTA VI's script VM is different from GTA V's.
 
+Coming from VISE, ScriptHook VI or Menyoo DX12? [docs/porting/](docs/porting/) has a guide for each, with a worked
+port that CI builds: [from VISE](docs/porting/from-vise.md) (C and Luau),
+[from ScriptHook VI](docs/porting/from-scripthook-vi.md) and [from a Menyoo plugin](docs/porting/from-menyoo.md).
+
 Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
 removed or changed, and CI checks that. `main.h` is plain C too, so Rust, Zig or C# bindings can read it.
 `getHookFeature(name)` says whether an export works in the running game, not only whether it is there. The conformance plugin checks any ViceHook.dll against that list in the game

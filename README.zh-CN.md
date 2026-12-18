@@ -501,6 +501,9 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `main.h` 也是纯 C 头文件，Rust、Zig 或 C# 绑定可以直接读取。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
   而不只是它是否存在。
   一致性插件（[sdk/conformance/README.md](sdk/conformance/README.md)）在游戏中按这个列表检查任何 ViceHook.dll。
+- 从 VISE、ScriptHook VI 或 Menyoo DX12 迁移：[docs/porting/](docs/porting/) 每种各有一篇指南，附带一个由 CI 构建的完整移植示例：
+  [从 VISE](docs/porting/from-vise.zh-CN.md)（C 和 Luau）、[从 ScriptHook VI](docs/porting/from-scripthook-vi.zh-CN.md)、
+  [从 Menyoo 插件](docs/porting/from-menyoo.zh-CN.md)。
 - [Writing plugins](docs/PLUGINS.md)：大多数模组用 Lua 模组就够了，而且不需要编译器（见上文“Lua 模组”）。
   C++ 插件用于 Lua 做不到的事（覆盖层、直接访问引擎、你自己的线程）。SDK 是 `sdk/inc` 加上 `ViceHook.lib`（都在发布
   zip 的 `SDK/` 下）。要开始写插件，复制 [template/](template/)（GitHub 模板仓库

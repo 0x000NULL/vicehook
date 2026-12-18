@@ -176,6 +176,16 @@ jobs:
         run: |
           cmake -S . -B build -G "Visual Studio 17 2022" -A x64
           cmake --build build --config Release
+      # The porting guides' worked ports (docs/porting): the VISE and ScriptHook VI plugins as written and their
+      # ViceHook ports build, and the Luau script's Lua port passes its test.
+      - name: porting examples build
+        working-directory: examples/ports
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64
+          cmake --build build --config Release
+      - name: porting example tests
+        working-directory: examples/ports
+        run: ..\..\build\Release\lua.exe test.lua
       - name: zh-CN table covers every menu text
         run: python tools/langcheck.py
       # The interface promise: every export in sdk/abi/exports.txt is still in main.h, unchanged, and in the DLL.
