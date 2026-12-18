@@ -220,6 +220,11 @@ Explosive bullets and one-shot kills work on the target you're aiming at. There'
 reload. Gun mode (since 0.14.0) picks what a shot does to the target: delete it, push it away, freeze it in place,
 set it on fire, or teleport you to it.
 
+Rounds for the weapon in hand picks its ammo: standard, or the game's other kind for the same guns: rubber rounds for
+pistols and assault rifles, non-lethal rounds for sniper rifles. You get 30 of them if you have fewer. A weapon with
+one kind of round says so. These are the ammo kinds of the game's item list, set the way the story scripts set the
+Laird 350 to non-lethal rounds.
+
 Give weapons has 117 weapons by category (pistols to golf clubs), with the names the game uses. They're given the
 same way the game's own weapon cheats give them (`giveWeapon` in [PLUGINS.md](PLUGINS.md#exports)). You can give one
 at a time, a whole category, or every weapon at once. Since 0.6.1 that replaces the cheat weapon sets, whose names

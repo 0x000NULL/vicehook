@@ -4575,6 +4575,22 @@ void selftestWeapons() {
     g_dirtyPages = true;
     snprintf(d, sizeof(d), "own character %d, %zu loadouts as before", sameEntity(me(), own), g_loadouts.size());
     check("weapons: put back as it was", sameEntity(me(), own) && heldWeapons().size() >= held.size(), d);
+    // Rounds (M16): the Laird 350 to non-lethal rounds and back, as the story scripts do it; the Duke 1922 to rubber
+    {
+        const uint32_t laird = 0x13A8DC79u, duke = 0x63701876u;
+        giveWeapon(me(), laird);
+        WAIT(500);
+        const uint32_t was = WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(me(), laird);
+        const uint32_t other = setRounds(me(), laird, true);
+        WAIT(300);
+        const uint32_t back = setRounds(me(), laird, false);
+        snprintf(d, sizeof(d), "Laird 350: %08x, non-lethal %08x, back %08x", was, other, back);
+        check("weapons: a sniper rifle's rounds switch to non-lethal and back", was == 0x4C98087Bu && other == 0x8328416Bu && back == was, d);
+        const uint32_t rubber = setRounds(me(), duke, true);
+        const uint32_t dukeBack = setRounds(me(), duke, false);
+        snprintf(d, sizeof(d), "Duke 1922: rubber %08x, back %08x", rubber, dukeBack);
+        stInfo("weapons: a pistol's rubber rounds", d);
+    }
 }
 
 // M18: one object of each category spawns 5 m ahead (up to three tried), then it is deleted. The game says it exists.

@@ -731,3 +731,7 @@ Who plays it	Quién la hace
 You	Tú
 The nearest person	La persona más cercana
 No one near you	No hay nadie cerca
+Rounds for the weapon in hand	Munición del arma en la mano
+Standard	Estándar
+Rubber or non-lethal	De goma o no letal
+This weapon has one kind of round	Esta arma tiene un solo tipo de munición

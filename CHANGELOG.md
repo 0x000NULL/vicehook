@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).
 - **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
   (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them. "Who plays it" gives a clip or
   a scenario to the nearest person instead of you.

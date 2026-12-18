@@ -731,3 +731,7 @@ Who plays it	Kto ją gra
 You	Ty
 The nearest person	Najbliższa osoba
 No one near you	Nikogo w pobliżu
+Rounds for the weapon in hand	Amunicja broni w ręce
+Standard	Standardowa
+Rubber or non-lethal	Gumowa lub nieśmiercionośna
+This weapon has one kind of round	Ta broń ma jeden rodzaj amunicji
