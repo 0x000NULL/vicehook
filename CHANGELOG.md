@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0 (2026-12-18)
 
 - **Kerosene is the default menu in the installer.** `install.bat` asks: Kerosene (Enter), ViceMenu or none.
   `-Menu Kerosene|ViceMenu|None` picks without asking. Kerosene comes from its latest release on GitHub, checked
