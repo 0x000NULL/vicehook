@@ -555,8 +555,39 @@ HMODULE WINAPI myGetModuleHandleA(LPCSTR name) {
     if (name && (!_stricmp(name, "vise-menu.asi") || !_stricmp(name, "vise-menu"))) return callerOf(const_cast<MenuExtV1*>(&g_menuExt));
     return GetModuleHandleA(name);
 }
-// Points MODULE's imports of GetModuleHandleW and GetModuleHandleA (from any DLL) at the two above
+void patchModuleLookups(HMODULE module);
+// A plugin's own DLLs (Modmee's modmee_core.dll, which modmee.asi loads itself and which asks for vise-menu.asi) get
+// the same lookups: the plugin's LoadLibrary imports point here, and what they load is patched as it loads
+HMODULE WINAPI myLoadLibraryW(LPCWSTR name) {
+    HMODULE m = LoadLibraryW(name);
+    if (m) patchModuleLookups(m);
+    return m;
+}
+HMODULE WINAPI myLoadLibraryA(LPCSTR name) {
+    HMODULE m = LoadLibraryA(name);
+    if (m) patchModuleLookups(m);
+    return m;
+}
+HMODULE WINAPI myLoadLibraryExW(LPCWSTR name, HANDLE file, DWORD flags) {
+    HMODULE m = LoadLibraryExW(name, file, flags);
+    if (m && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE))) patchModuleLookups(m);
+    return m;
+}
+HMODULE WINAPI myLoadLibraryExA(LPCSTR name, HANDLE file, DWORD flags) {
+    HMODULE m = LoadLibraryExA(name, file, flags);
+    if (m && !(flags & (LOAD_LIBRARY_AS_DATAFILE | LOAD_LIBRARY_AS_DATAFILE_EXCLUSIVE | LOAD_LIBRARY_AS_IMAGE_RESOURCE))) patchModuleLookups(m);
+    return m;
+}
+// Points MODULE's imports of GetModuleHandleW and GetModuleHandleA (from any DLL) at the two above, and its
+// LoadLibrary imports at the four above. A system DLL is left alone.
 void patchModuleLookups(HMODULE module) {
+    if (module == callerOf(const_cast<MenuExtV1*>(&g_menuExt))) return;  // ViceHook itself: these call its own imports
+    wchar_t path[MAX_PATH];
+    if (GetModuleFileNameW(module, path, MAX_PATH)) {
+        wchar_t sys[MAX_PATH];
+        const UINT n = GetSystemDirectoryW(sys, MAX_PATH);
+        if (n && !_wcsnicmp(path, sys, n)) return;
+    }
     auto* base = reinterpret_cast<uint8_t*>(module);
     auto* nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
     const IMAGE_DATA_DIRECTORY& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
@@ -569,7 +600,11 @@ void patchModuleLookups(HMODULE module) {
             if (IMAGE_SNAP_BY_ORDINAL64(names->u1.Ordinal)) continue;
             const char* fn = reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names->u1.AddressOfData)->Name;
             void* to = !strcmp(fn, "GetModuleHandleW") ? reinterpret_cast<void*>(myGetModuleHandleW)
-                     : !strcmp(fn, "GetModuleHandleA") ? reinterpret_cast<void*>(myGetModuleHandleA) : nullptr;
+                     : !strcmp(fn, "GetModuleHandleA") ? reinterpret_cast<void*>(myGetModuleHandleA)
+                     : !strcmp(fn, "LoadLibraryW") ? reinterpret_cast<void*>(myLoadLibraryW)
+                     : !strcmp(fn, "LoadLibraryA") ? reinterpret_cast<void*>(myLoadLibraryA)
+                     : !strcmp(fn, "LoadLibraryExW") ? reinterpret_cast<void*>(myLoadLibraryExW)
+                     : !strcmp(fn, "LoadLibraryExA") ? reinterpret_cast<void*>(myLoadLibraryExA) : nullptr;
             if (!to) continue;
             DWORD old;
             if (VirtualProtect(&slots->u1.Function, 8, PAGE_READWRITE, &old)) {
