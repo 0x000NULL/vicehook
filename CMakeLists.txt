@@ -251,6 +251,10 @@ target_compile_options(overlaytest PRIVATE /EHa)
 # The overlay's changed-part logic on its own (src/overlay_dirty.h), on random draw lists: build/Release/dirtytest.exe
 add_executable(dirtytest tests/dirtytest.cpp)
 
+# Animated GIFs' frames and timing (src/overlay_anim.h) and font files' names (src/fontfile.h) on their own:
+# build/Release/animtest.exe [font files]
+add_executable(animtest tests/animtest.cpp)
+
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe
 add_executable(fakevicerpf tests/fakevicerpf.cpp)
