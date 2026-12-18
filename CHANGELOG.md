@@ -28,10 +28,8 @@
   `natives.html#ENTITY::GET_ENTITY_COORDS` now shows just that native.
 - **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
   and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
-- **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).
 - **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
-  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them. "Who plays it" gives a clip or
-  a scenario to the nearest person instead of you.
+  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them.
 - **Fixed: no PlayStation pad under larp builds without SDL.** LarpCity's larp reads the DualSense through Windows' HID
   driver, so ViceHook, which listened to XInput and SDL only, saw no pad there: ViceMenu didn't open with RB + d-pad
   right and Lua widgets got no pad. ViceHook now also reads DualSense, DualSense Edge and DualShock 4 pads from their HID
