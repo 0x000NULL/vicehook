@@ -34,6 +34,11 @@ struct Script {
     std::vector<std::string> exports;  // names it provides through vise.exports
     std::vector<int> sounds;
     std::vector<uint32_t> labels;    // vise.gameui.text_set and text_key: given back when the script closes
+    std::vector<int> prompts;        // vise.gameui.prompt: hidden when the script closes
+    // vise.gameui.group, and a notice with answers: a prompt per choice on A, B, X and Y. ID is the group's own id, or
+    // the notice's id for answers (NOTICE then holds the notice's kind for cancel).
+    struct Choice { int id; std::vector<int> prompts; bool notice; };
+    std::vector<Choice> choices;
     int store = -1;                  // vise.storage: its table in the registry, read from .data\<name>.json on first use
     bool down[256] = {}, pressed[256] = {};  // vise.input, per script: what changed since its last tick
     size_t mem = 0;
@@ -72,6 +77,7 @@ public:
     // For the bindings (luauhost.cpp).
     bool run(Script& s, lua_State* L, int nargs);  // calls the function under its args; turns the script off on error
     void fail(Script& s, const std::string& why);
+    void dropGameThings(Script& s);  // sounds, labels, prompts and choices go back to the game
     static constexpr size_t kMemCap = 16u << 20;    // per script VM
     static constexpr int64_t kBudget = 50000000;    // VM interrupts per call, about instructions
 

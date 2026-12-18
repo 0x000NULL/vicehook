@@ -57,6 +57,19 @@ struct FakeGame : lh::Game {
     void block(uint32_t, int) override {}
     int emit(const std::string&, const std::string&) override { return -1; }  // no bus: the host delivers itself
     std::map<uint32_t, std::string> labels;
+    std::map<int, std::string> prompts;  // hudPromptFor and prompt handles, until cleared
+    int nextHud = 1, pressed = 0;
+    int hudShow(int kind, const std::string&, const std::string& text, float) override {
+        if (kind == 200) prompts[nextHud] = text;
+        return nextHud++;
+    }
+    void hudClear(int kind, int id) override { if (kind == 200) prompts.erase(id); }
+    bool hudPromptPressed(int id) override { return id == pressed; }
+    int promptFor(const std::string& text, uint32_t) override { return prompts[nextHud] = text, nextHud++; }
+    int promptId(const std::string& text) const {
+        for (auto& p : prompts) if (p.second == text) return p.first;
+        return -1;
+    }
     bool labelSet(uint32_t id, const std::string& text) override { return labels[id] = text, true; }
     void labelClear(uint32_t id) override { labels.erase(id); }
     bool labelGet(uint32_t id, std::string* out) override { return labels.count(id) && (*out = labels[id], true); }
@@ -190,6 +203,34 @@ int wmain(int argc, wchar_t** argv) {
         text = b;
     }
     check("storage: kept in .data\\<script>.json", text.find("\"k\":{\"a\":1}") != std::string::npos, text);
+
+    // vise.gameui.group and a HUD message with answers: a prompt per choice, a poll that gives the one pressed
+    {
+        put(L"hud\\hud.luau", R"x(
+local g = vise.gameui
+local gid = g.group("Pick", {"Yes", "No"})
+local nid = g.hud(7, "T", "Q?", nil, 30, {"A1", "A2", "A3"})
+g.prompt("plain")
+vise.on_tick(function() vise.log("poll " .. tostring(g.group_poll(gid)) .. " " .. tostring(g.hud_poll(nid))) end)
+)x");
+        FakeGame hg;
+        {
+            lu::Host hh(hg);
+            hh.loadAll(g_root + L"\\hud");
+            check("gameui.group: a prompt per choice, the heading before each", hg.promptId("Pick Yes") > 0 && hg.promptId("Pick No") > 0 &&
+                  hg.promptId("A3") > 0 && hg.prompts.size() == 6, std::to_string(hg.prompts.size()));
+            hg.now += 16, hh.frame();
+            check("gameui.group_poll and hud_poll: 0 while nothing is pressed", hg.logged("poll 0 0"));
+            hg.pressed = hg.promptId("Pick No");
+            hg.now += 16, hh.frame();
+            check("gameui.group_poll: the choice pressed, 1-based, and the group's prompts go", hg.logged("poll 2 0") &&
+                  hg.promptId("Pick Yes") < 0 && hg.promptId("Pick No") < 0);
+            hg.pressed = hg.promptId("A3");
+            hg.now += 16, hh.frame();
+            check("gameui.hud_poll: the answer pressed; a closed group polls false", hg.logged("poll false 3") && hg.promptId("A1") < 0);
+        }
+        check("gameui: a script's prompts go when it closes", hg.prompts.empty(), std::to_string(hg.prompts.size()));
+    }
 
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
     STARTUPINFOW si{sizeof(si)};

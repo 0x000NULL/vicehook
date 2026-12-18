@@ -594,7 +594,7 @@ int nativeHandleValid(lua_State* L) {
     for (size_t i = 0; h && n == 16 && i < 16; i++) any |= h[i] != 0;
     return lua_pushboolean(L, any), 1;
 }
-int nativeInterface(lua_State* L) { return LERR(L, "vise.native.interface_call: %s", kNotYet); }
+int nativeInterface(lua_State* L) { return LERR(L, "vise.native.interface_call: not in ViceHook (a wrong slot crashes the game; plugins can do it in C)"); }
 
 // ---- memory ------------------------------------------------------------------------------------------------------
 
@@ -1151,27 +1151,94 @@ int noticeKind(lua_State* L, int i) {
     const std::string k = luaL_checkstring(L, i);
     return k == "toast" ? 11 : 4;  // tip, and the rest as a tip
 }
-int gameuiNotice(lua_State* L) {
-    const int kind = noticeKind(L, 1);
-    const char* body = luaL_optstring(L, 3, "");
-    const int id = gameOf(L).hudShow(kind == 11 ? 11 : 4, luaL_optstring(L, 2, ""), body, static_cast<float>(luaL_optnumber(L, 5, 5)));
-    if (!id) return failWith(L, "the game took no notice");
-    return lua_pushnumber(L, id), 1;
+// Choices: a prompt per choice on A, B, X and Y (hudPromptFor), at most four. PREFIX goes before each text.
+constexpr uint32_t kChoiceButtons[] = {0x5181713D, 0x3B24C470, 0xE3BF959B, 0xD51B784F};  // INPUT_CONTEXT_A, _B, _X, _Y
+bool makeChoices(lua_State* L, int list, const std::string& prefix, std::vector<int>* prompts) {
+    const int n = lua_objlen(L, list);
+    for (int i = 1; i <= n && i <= 4; i++) {
+        lua_rawgeti(L, list, i);
+        const std::string t = prefix + (lua_isstring(L, -1) ? lua_tostring(L, -1) : "");
+        lua_pop(L, 1);
+        const int id = gameOf(L).promptFor(t, kChoiceButtons[i - 1]);
+        if (!id) {
+            for (int p : *prompts) gameOf(L).hudClear(200, p);
+            return prompts->clear(), false;
+        }
+        prompts->push_back(id);
+    }
+    return n > 0;
 }
-int gameuiHud(lua_State* L) {
-    const int kind = luaL_checkinteger(L, 1);
+void dropChoice(lua_State* L, int id, bool notice) {
+    auto& all = scriptOf(L).choices;
+    for (auto it = all.begin(); it != all.end(); ++it)
+        if (it->id == id && it->notice == notice) {
+            for (int p : it->prompts) gameOf(L).hudClear(200, p);
+            all.erase(it);
+            return;
+        }
+}
+// The choice pressed (1-based) closes the choices; 0 while none is; -1 when there are none by that id.
+int pollChoice(lua_State* L, int id, bool notice) {
+    for (auto& c : scriptOf(L).choices)
+        if (c.id == id && c.notice == notice) {
+            for (size_t i = 0; i < c.prompts.size(); i++)
+                if (gameOf(L).hudPromptPressed(c.prompts[i])) return dropChoice(L, id, notice), static_cast<int>(i + 1);
+            return 0;
+        }
+    return -1;
+}
+// A notice or HUD message; with ANSWERS (argument 6), a prompt per answer that hud_poll reads.
+int showWithAnswers(lua_State* L, int kind, const char* none) {
     const int id = gameOf(L).hudShow(kind, luaL_optstring(L, 2, ""), luaL_optstring(L, 3, ""), static_cast<float>(luaL_optnumber(L, 5, 5)));
-    if (!id) return failWith(L, "the game took no message");
+    if (!id) return failWith(L, none);
+    if (lua_istable(L, 6)) {
+        Script::Choice c{id, {}, true};
+        if (makeChoices(L, 6, "", &c.prompts)) scriptOf(L).choices.push_back(c);
+    }
     return lua_pushnumber(L, id), 1;
 }
-int gameuiCancel(lua_State* L) { gameOf(L).hudClear(4, luaL_checkinteger(L, 1)); return lua_pushboolean(L, 1), 1; }
+int gameuiNotice(lua_State* L) { return showWithAnswers(L, noticeKind(L, 1) == 11 ? 11 : 4, "the game took no notice"); }
+int gameuiHud(lua_State* L) { return showWithAnswers(L, luaL_checkinteger(L, 1), "the game took no message"); }
+int gameuiHudPoll(lua_State* L) {
+    const int r = pollChoice(L, luaL_checkinteger(L, 1), true);
+    return lua_pushnumber(L, r < 0 ? 0 : r), 1;  // a notice with no answers never has one
+}
+int gameuiCancel(lua_State* L) {
+    const int id = luaL_checkinteger(L, 1);
+    gameOf(L).hudClear(4, id);
+    dropChoice(L, id, true);
+    return lua_pushboolean(L, 1), 1;
+}
+int gameuiGroup(lua_State* L) {
+    const std::string heading = luaL_optstring(L, 1, "");
+    luaL_checktype(L, 2, LUA_TTABLE);
+    if (lua_objlen(L, 2) > 4) return failWith(L, "at most 4 choices (A, B, X and Y)");
+    Script& s = scriptOf(L);
+    Script::Choice c{s.nextId++, {}, false};
+    if (!makeChoices(L, 2, heading.empty() ? heading : heading + " ", &c.prompts)) return failWith(L, "the game took no prompt");
+    s.choices.push_back(c);
+    return lua_pushnumber(L, c.id), 1;
+}
+int gameuiGroupPoll(lua_State* L) {
+    const int r = pollChoice(L, luaL_checkinteger(L, 1), false);
+    if (r < 0) return failWith(L, "no group by that id");
+    return lua_pushnumber(L, r), 1;
+}
+int gameuiGroupClose(lua_State* L) { dropChoice(L, luaL_checkinteger(L, 1), false); return lua_pushboolean(L, 1), 1; }
 int gameuiPrompt(lua_State* L) {
     const int id = gameOf(L).hudShow(200, "", luaL_checkstring(L, 1), 0);
     if (!id) return failWith(L, "the game took no prompt");
+    scriptOf(L).prompts.push_back(id);
     return lua_pushnumber(L, id), 1;
 }
 int gameuiPromptPressed(lua_State* L) { return lua_pushboolean(L, gameOf(L).hudPromptPressed(luaL_checkinteger(L, 1))), 1; }
-int gameuiPromptHide(lua_State* L) { gameOf(L).hudClear(200, luaL_checkinteger(L, 1)); return lua_pushboolean(L, 1), 1; }
+int gameuiPromptHide(lua_State* L) {
+    const int id = luaL_checkinteger(L, 1);
+    gameOf(L).hudClear(200, id);
+    auto& mine = scriptOf(L).prompts;
+    mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
+    return lua_pushboolean(L, 1), 1;
+}
 int gameuiMissionFlag(lua_State* L) {
     VhFlow f{};
     if (!gameOf(L).flowState(&f)) return nilWith(L, "the story flow can't be read");
@@ -1443,9 +1510,9 @@ void openVise(lua_State* L) {
     // vise.gameui: the HUD parts ViceHook has; the rest answer false and "not in ViceHook yet"
     lua_newtable(L);
     static const luaL_Reg gu[] = {{"generation", gameuiGeneration}, {"available", uiAvailable}, {"status", gameuiStatus},
-        {"notice", gameuiNotice}, {"cancel", gameuiCancel}, {"hud", gameuiHud}, {"hud_poll", notYet}, {"prompt", gameuiPrompt},
-        {"prompt_pressed", gameuiPromptPressed}, {"prompt_hide", gameuiPromptHide}, {"group", notYet}, {"group_poll", notYet},
-        {"group_close", notYet}, {"page", notYet}, {"page_update", notYet}, {"page_poll", notYet}, {"page_close", notYet},
+        {"notice", gameuiNotice}, {"cancel", gameuiCancel}, {"hud", gameuiHud}, {"hud_poll", gameuiHudPoll}, {"prompt", gameuiPrompt},
+        {"prompt_pressed", gameuiPromptPressed}, {"prompt_hide", gameuiPromptHide}, {"group", gameuiGroup}, {"group_poll", gameuiGroupPoll},
+        {"group_close", gameuiGroupClose}, {"page", notYet}, {"page_update", notYet}, {"page_poll", notYet}, {"page_close", notYet},
         {"picture_load", notYet}, {"picture_rgba", notYet}, {"picture_release", notYet}, {"picture_bind", notYet},
         {"mission_flag", gameuiMissionFlag}, {"save_get", notYet}, {"save_set", notYet}, {"game_atlas", notYetNil},
         {"texture_set", notYetNil}, {"texture_set_release", notYet}, {"phone_contact_add", notYet},
@@ -1580,13 +1647,20 @@ bool Host::run(Script& s, lua_State* L, int nargs) {
     return true;
 }
 
+void Host::dropGameThings(Script& s) {
+    for (int id : s.sounds) game_.soundStop(id);
+    for (uint32_t id : s.labels) game_.labelClear(id);
+    for (int id : s.prompts) game_.hudClear(200, id);
+    for (auto& c : s.choices)
+        for (int p : c.prompts) game_.hudClear(200, p);
+    s.sounds.clear(), s.labels.clear(), s.prompts.clear(), s.choices.clear();
+}
+
 void Host::fail(Script& s, const std::string& why) {
     if (!s.on) return;
     s.on = false;
     s.error = why;
-    for (int id : s.sounds) game_.soundStop(id);
-    for (uint32_t id : s.labels) game_.labelClear(id);
-    s.sounds.clear(), s.labels.clear();
+    dropGameThings(s);
     s.ticks.clear(), s.timers.clear(), s.subs.clear(), s.uiFns.clear();
     for (auto it = exports_.begin(); it != exports_.end();) it = it->second.first == &s ? exports_.erase(it) : std::next(it);
     s.exports.clear();
@@ -1646,9 +1720,7 @@ void Host::unload(Script& s, const char* reason) {
             lua_settop(s.L, 0);
         }
     }
-    for (int id : s.sounds) game_.soundStop(id);
-    for (uint32_t id : s.labels) game_.labelClear(id);
-    s.sounds.clear(), s.labels.clear();
+    dropGameThings(s);
     for (auto it = exports_.begin(); it != exports_.end();) it = it->second.first == &s ? exports_.erase(it) : std::next(it);
     s.on = false;
     if (s.L) lua_close(s.L);
