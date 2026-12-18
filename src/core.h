@@ -155,9 +155,9 @@ std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& 
 // A "pad" or "key" line run at once on the calling thread (any): false for any other line. TEXT the answer, OK false
 // for an error. The pipe uses it so those two answer while scripts are held (the pause menu).
 bool consolePress(const std::string& line, std::string* text, bool* ok);
-// pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeTick runs the lines that wait (the tick).
+// pipe.cpp: the control pipe ([pipe] on = 1 in ViceHook.ini). pipeRun runs the lines that wait (the console's script).
 void pipeStart(const std::wstring& name);
-void pipeTick();
+void pipeRun();
 // Cells as the types say (a parameter letter string, or a return type); raw hex when the cells don't fit.
 std::string formatCells(const char* types, const uint64_t* cells, int count);
 std::vector<std::string> consoleTokens(const std::string& line);

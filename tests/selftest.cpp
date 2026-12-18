@@ -859,7 +859,7 @@ void pipeTests() {
     pipeStart(name);
     std::string got;
     std::thread client([&] { got = pipeAsk(name, "find PLAYER_PED_ID\nfind NO_SUCH_NATIVE_X\nnosuchcommand 1\n", 3); });
-    for (int i = 0; i < 300 && got.empty(); i++) pipeTick(), Sleep(10);
+    for (int i = 0; i < 300 && got.empty(); i++) pipeRun(), Sleep(10);
     client.join();
     printf("  %s", got.c_str());
     const size_t a = got.find('\n'), b = got.find('\n', a + 1);

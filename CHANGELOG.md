@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: native calls through the control pipe** were refused ("called outside a script fiber"). The pipe's lines now
+  run in the console's script, the console open or closed, so `GET_ENTITY_COORDS me false` sent through the pipe
+  answers with the coordinates.
 - **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
   and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
 - **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).

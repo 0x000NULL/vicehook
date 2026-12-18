@@ -175,8 +175,9 @@ Then `\\.\pipe\ViceHook` takes console lines, one per line, and answers each wit
 {"ok":true,"lines":["PLAYER_PED_ID() -> entity  [verified-medium]","1 found"]}
 ```
 
-`ok` is false when a line the command printed was an error. Each line runs on the script thread, as if typed into
-the console, so `reload`, native calls and `flow` all work. Only programs of your own Windows user on this PC can
+`ok` is false when a line the command printed was an error. Each line runs in the console's own script, as if typed
+into the console, the console open or closed, so `reload`, native calls and `flow` all work. Before 0.15.0 the lines
+ran outside any script, and native calls through the pipe were refused. Only programs of your own Windows user on this PC can
 connect; the pipe refuses other users and other computers. From PowerShell:
 
 ```powershell

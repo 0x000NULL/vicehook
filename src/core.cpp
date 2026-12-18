@@ -740,7 +740,6 @@ void onTick() {
     const double t0 = perf ? perfMs() : 0;
     overlayBeginFrame();
     pollKeyboard();
-    pipeTick();
     pluginFaultsDrain();
     eventsTick(true);
     const double t1 = perf ? perfMs() : 0;

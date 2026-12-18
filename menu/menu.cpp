@@ -2796,7 +2796,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // markers of mapMarkerAdd, which stay 20 s for the tester to look at; "draw" the drawing calls of 0.11.0, each 2 s;
 // "lua2" the 0.12.0 Lua API and plugin features with a test mod and the test plugins (tests/gameplug.cpp), and with
 // "crash" after it, vh-crash.asi crashing the game for its crash report; "r5" the ViceMenu 2 rows of R5 (peds, places,
-// weather, animations, player, weapons, vehicles, spawner, pictures); "keys" the menu driven by keys through the
+// weather, animations, player, weapons, vehicles, spawner, pictures); "pipe" natives through the control pipe (K1,
+// needs the run script); "keys" the menu driven by keys through the
 // control pipe, one path per page (needs the run script); "hold" no checks, only in the world, for the console and the
 // control pipe; "helpers" ViceHook's helpers for menus (B18: money, give an item, time-cycle, outfits); "hud" the game's own HUD
 // from plugins (B11); "frame" drawing in the game's own frame (B10), with ViceHook.ini [overlay] in_frame on or off.
@@ -5566,6 +5567,36 @@ void selftestFrame() {
 }
 
 // ---- part "hud": B11, the game's own HUD from plugins (the objective line), read back from the game
+// ---- part "pipe": K1, natives through the control pipe. The run script sends GET_ENTITY_COORDS me false through the
+// pipe (selftest: pipeask), with the console closed, and writes the JSON answer to shots\NAME.txt; the coordinates in it
+// must be where the player is.
+void selftestPipe() {
+    char d[600];
+    const Vector3 here = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    logLine("selftest: pipeask pipeask-1 GET_ENTITY_COORDS me false");
+    const std::wstring dir = besideMe(L"shots\\");
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((dir + L"pipeask-1.done").c_str()) != 0;
+    bool ok = false;
+    const std::string reply = answered ? readFileText(dir + L"pipeask-1.txt", &ok) : "";
+    float v[3] = {};
+    int got = 0;
+    for (size_t i = 0; i < reply.size() && got < 3;) {  // the first three numbers after the reply's "lines"
+        const size_t at = reply.find_first_of("-0123456789", i == 0 ? reply.find("lines") : i);
+        if (at == std::string::npos) break;
+        char* endp = nullptr;
+        v[got++] = strtof(reply.c_str() + at, &endp);
+        i = static_cast<size_t>(endp - reply.c_str()) + 1;
+    }
+    const float dx = v[0] - here.x, dy = v[1] - here.y, dz = v[2] - here.z;
+    const bool atPlayer = got == 3 && dx * dx + dy * dy + dz * dz < 4.f;
+    snprintf(d, sizeof(d), "the console closed; the pipe answered %d: %s; the player at %.1f %.1f %.1f", answered,
+             reply.substr(0, 400).c_str(), here.x, here.y, here.z);
+    check("K1: GET_ENTITY_COORDS me false through the pipe returns the player's coordinates", answered &&
+          reply.rfind("{\"ok\":true", 0) == 0 && atPlayer, d);
+}
+
 void selftestHud() {
     char d[700];
     char was[300] = "";
@@ -5808,6 +5839,11 @@ void selftest() {
     }
     if (selftestOnly("others")) {
         selftestOthers();
+        selftestDone("(part)");
+        return;
+    }
+    if (selftestOnly("pipe")) {
+        selftestPipe();
         selftestDone("(part)");
         return;
     }
