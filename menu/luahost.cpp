@@ -1184,6 +1184,41 @@ int vhMarkerName(lua_State* L) {
     const uint32_t label = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
     return lua_pushboolean(L, gameOf(L).markerName(static_cast<int>(luaL_checkinteger(L, 1)), label)), 1;
 }
+int vhMarkerSprite(lua_State* L) {  // a sprite hash, or its name ("BLIP_..."), hashed
+    const uint32_t sprite = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    return lua_pushboolean(L, gameOf(L).markerSprite(static_cast<int>(luaL_checkinteger(L, 1)), sprite)), 1;
+}
+int vhMarkerColour(lua_State* L) {  // a VH_MARKER_COLOUR_* by name, any blip modifier hash, or nil/0 for the style's own
+    static const struct { const char* name; uint32_t mod; } kColours[] = {
+        {"red", 0x4A03AC42u},  {"green", 0x0493C56Cu},  {"light_blue", 0xBAA4FFB4u}, {"yellow", 0x020EAFA0u},
+        {"gold", 0x1AD05544u}, {"orange", 0x5496DDC0u}, {"purple", 0x3B249995u},     {"pink", 0x550E9B04u},
+        {"white", 0x3E772F40u}, {"grey", 0x4BDC0561u}};
+    uint32_t colour = 0;
+    if (lua_isinteger(L, 2)) colour = static_cast<uint32_t>(lua_tointeger(L, 2));
+    else if (!lua_isnoneornil(L, 2)) {
+        const char* s = luaL_checkstring(L, 2);
+        bool found = false;
+        for (auto& k : kColours)
+            if (!strcmp(s, k.name)) colour = k.mod, found = true;
+        if (!found)
+            luaL_error(L, "marker colour \"%s\": red, green, light_blue, yellow, gold, orange, purple, pink, white, grey, "
+                          "a blip modifier hash, or nil", s);
+    }
+    return lua_pushboolean(L, gameOf(L).markerColour(static_cast<int>(luaL_checkinteger(L, 1)), colour)), 1;
+}
+int vhMarkerScale(lua_State* L) {
+    const float scale = static_cast<float>(luaL_checknumber(L, 2));
+    return lua_pushboolean(L, gameOf(L).markerScale(static_cast<int>(luaL_checkinteger(L, 1)), scale)), 1;
+}
+int vhMarkerInfo(lua_State* L) {
+    VhMarkerInfo i{};
+    if (!gameOf(L).markerInfo(static_cast<int>(luaL_checkinteger(L, 1)), &i)) return lua_pushnil(L), 1;
+    lua_createtable(L, 0, 4);
+    lua_pushinteger(L, i.style), lua_setfield(L, -2, "style");
+    lua_pushinteger(L, i.sprite), lua_setfield(L, -2, "sprite");
+    lua_pushinteger(L, i.category), lua_setfield(L, -2, "category");
+    return setNum(L, "scale", i.scale), 1;
+}
 int vhPhoneAdd(lua_State* L) {
     const uint32_t id = static_cast<uint32_t>(luaL_checkinteger(L, 1));
     const bool ok = gameOf(L).phoneAdd(id, static_cast<uint64_t>(luaL_checkinteger(L, 2)));
@@ -1924,7 +1959,8 @@ void openApi(lua_State* L, Mod& m) {
         {"joaat", vhJoaat},           {"model_hash", vhJoaat},
         {"keep", vhKeep},             {"kept", vhKept},
         {"marker_add", vhMarkerAdd},  {"marker_add_for", vhMarkerAddFor}, {"marker_move", vhMarkerMove},
-        {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName},
+        {"marker_remove", vhMarkerRemove}, {"marker_name", vhMarkerName}, {"marker_sprite", vhMarkerSprite},
+        {"marker_colour", vhMarkerColour}, {"marker_scale", vhMarkerScale}, {"marker_info", vhMarkerInfo},
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},

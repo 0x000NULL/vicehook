@@ -917,6 +917,42 @@ vh.notify("feature errors " .. tostring(pcall(vh.marker_add, {x = 0, y = 0, z = 
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- marker sprite, colour, size and what the game holds (B15's exports): false for an id the game doesn't know
+    struct MarkerGame : FakeGame {
+        std::vector<std::string> did;
+        int markerAdd(Vector3, uint32_t) override { return 21; }
+        bool markerSprite(int id, uint32_t s) override { return did.push_back("sprite " + std::to_string(id) + " " + std::to_string(s)), id == 21; }
+        bool markerColour(int id, uint32_t c) override { return did.push_back("colour " + std::to_string(id) + " " + std::to_string(c)), id == 21; }
+        bool markerScale(int id, float s) override { return did.push_back("scale " + std::to_string(id) + " " + std::to_string(int(s * 100))), id == 21; }
+        bool markerInfo(int id, VhMarkerInfo* i) override { return id == 21 && (*i = VhMarkerInfo{1, 2, 3, 1.5f}, true); }
+    };
+    CreateDirectoryW((g_root + L"\\markers").c_str(), nullptr);
+    put(L"markers\\m\\main.lua", R"(
+local a = vh.marker_add({x = 0, y = 0, z = 0})
+local i = vh.marker_info(a)
+vh.notify(string.format("marker %s %s %s %s %s %s %s|%d %d %d %.1f|%s", tostring(vh.marker_sprite(a, 0x8A7166BC)),
+  tostring(vh.marker_sprite(a, "BLIP_BANK")), tostring(vh.marker_colour(a, "red")), tostring(vh.marker_colour(a)),
+  tostring(vh.marker_colour(a, 0x1234)), tostring(vh.marker_scale(a, 1.5)), tostring(vh.marker_sprite(99, 1)),
+  i.style, i.sprite, i.category, i.scale, tostring(vh.marker_info(99))))
+vh.notify("marker errors " .. tostring(pcall(vh.marker_colour, a, "teal")) .. " " .. tostring(pcall(vh.marker_scale, a)))
+vh.notify("bank " .. vh.joaat("BLIP_BANK"))
+)");
+    {
+        MarkerGame mg;
+        lh::Host mh(mg);
+        mh.loadAll(g_root + L"\\markers");
+        std::string bank;
+        for (auto& n : mg.notes)
+            if (n.rfind("bank ", 0) == 0) bank = n.substr(5);
+        check("markers: sprite, colour by name, by hash and back to the style's own, size, info; false and nil for id 99",
+              mg.noted("marker true true true true true true false|1 2 3 1.5|nil"));
+        const std::vector<std::string> want = {"sprite 21 2322687676", "sprite 21 " + bank, "colour 21 1241754690",
+                                               "colour 21 0", "colour 21 4660", "scale 21 150", "sprite 99 1"};
+        check("markers: what reaches the game (a sprite name hashed, red is its blip modifier)", mg.did == want,
+              mg.did.empty() ? "" : mg.did[0]);
+        check("markers: an unknown colour and a missing size are errors", mg.noted("marker errors false false"));
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;

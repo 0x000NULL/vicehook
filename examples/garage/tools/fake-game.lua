@@ -592,6 +592,18 @@ local function api()
   function vh.marker_move(id, pos) checkVector(pos, "marker position") local m = fake.markers[id] if m then m.pos = copy(pos) end return m ~= nil end
   function vh.marker_remove(id) local m = fake.markers[id] fake.markers[id] = nil return m ~= nil end
   function vh.marker_name(id, label) local m = fake.markers[id] if m then m.name = label end return m ~= nil end
+  local COLOURS = {red = 0x4A03AC42, green = 0x0493C56C, light_blue = 0xBAA4FFB4, yellow = 0x020EAFA0, gold = 0x1AD05544,
+    orange = 0x5496DDC0, purple = 0x3B249995, pink = 0x550E9B04, white = 0x3E772F40, grey = 0x4BDC0561}
+  function vh.marker_sprite(id, s) local m = fake.markers[id] if m then m.sprite = type(s) == "string" and vh.joaat(s) or s end return m ~= nil end
+  function vh.marker_colour(id, c)
+    if type(c) == "string" then c = COLOURS[c] or fail('marker colour "' .. c .. '": red, green, light_blue, yellow, gold, orange, purple, pink, white, grey, a blip modifier hash, or nil') end
+    local m = fake.markers[id] if m then m.colour = c or 0 end return m ~= nil
+  end
+  function vh.marker_scale(id, s) local m = fake.markers[id] if m then m.scale = s end return m ~= nil end
+  function vh.marker_info(id)
+    local m = fake.markers[id]
+    return m and {style = m.style, sprite = m.sprite or 0, category = 0, scale = m.scale or 1} or nil
+  end
   function vh.phone_app_add(id, icon) fake.phone[id] = {icon = icon, shown = 0} return true end
   function vh.phone_app_remove(id) local p = fake.phone[id] fake.phone[id] = nil return p ~= nil end
   function vh.phone_app_shown(id) return fake.phone[id] and fake.phone[id].shown or nil end

@@ -68,6 +68,10 @@ struct Game {
     virtual bool markerMove(int, Vector3) { return false; }
     virtual bool markerRemove(int) { return false; }
     virtual bool markerName(int, uint32_t) { return false; }
+    virtual bool markerSprite(int, uint32_t) { return false; }
+    virtual bool markerColour(int, uint32_t) { return false; }
+    virtual bool markerScale(int, float) { return false; }
+    virtual bool markerInfo(int, VhMarkerInfo*) { return false; }
     virtual bool phoneAdd(uint32_t, uint64_t) { return false; }
     virtual bool phoneRemove(uint32_t) { return false; }
     virtual int phoneShown(uint32_t) { return -1; }

@@ -156,6 +156,16 @@ function vh.marker_move(id, pos) end
 function vh.marker_remove(id) end
 ---@return boolean
 function vh.marker_name(id, label) end
+---@param sprite integer|string
+---@return boolean
+function vh.marker_sprite(id, sprite) end
+---@param colour? integer|"red"|"green"|"light_blue"|"yellow"|"gold"|"orange"|"purple"|"pink"|"white"|"grey"
+---@return boolean
+function vh.marker_colour(id, colour) end
+---@return boolean
+function vh.marker_scale(id, scale) end
+---@return {style: integer, sprite: integer, category: integer, scale: number}?
+function vh.marker_info(id) end
 ---@return boolean
 function vh.phone_app_add(id, icon) end
 ---@return boolean

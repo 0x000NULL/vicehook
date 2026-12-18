@@ -133,6 +133,10 @@ struct HookGame : lh::Game {
     bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
     bool markerRemove(int id) override { return mapMarkerRemove(id) != FALSE; }
     bool markerName(int id, uint32_t label) override { return mapMarkerName(id, label) != FALSE; }
+    bool markerSprite(int id, uint32_t s) override { return mapMarkerSprite(id, s) != FALSE; }
+    bool markerColour(int id, uint32_t c) override { return mapMarkerColour(id, c) != FALSE; }
+    bool markerScale(int id, float s) override { return mapMarkerScale(id, s) != FALSE; }
+    bool markerInfo(int id, VhMarkerInfo* out) override { return mapMarkerInfo(id, out) != FALSE; }
     bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
     bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
     int phoneShown(uint32_t id) override { return phoneAppShown(id); }
