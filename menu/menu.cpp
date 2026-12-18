@@ -4451,13 +4451,16 @@ void selftestPlaces() {
 
 // M13: every weather type set and read back (GET_PREV_WEATHER_TYPE_HASH_NAME is the weather now); a time-cycle preset of
 // each group read back by its index; night and thermal vision.
-void selftestWeather() {
+// FIRST: the sky pictures and every weather type read back; SECOND: time-cycle presets, thermal and night vision with
+// their pictures. "weather" runs both; "weather1" and "weather2" one each, so each fits in a minute in a live game.
+void selftestWeather(bool first = true, bool second = true) {
     char d[600];
     std::string bad;
     int ok = 0;
     const Hash weatherWas = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME();  // put back at the end
     // On screen (tests/shots): one fixed camera on the player, sunny, then fog
     const Vector3 camOff = vec(4.f, 4.f, 2.f);
+    if (first) {
     setWeatherName("SUNNY");
     WAIT(3000);
     gt::picture("weather-sunny", me(), camOff, 300);
@@ -4477,6 +4480,8 @@ void selftestWeather() {
     snprintf(d, sizeof(d), "%d of %zu read back; not: %s", ok, std::size(kWeatherTypes), bad.empty() ? "none" : bad.substr(0, 400).c_str());
     check("weather: every weather type is set and read back", ok == static_cast<int>(std::size(kWeatherTypes)), d);
     MISC::CLEAR_WEATHER_TYPE_PERSIST();
+    }
+    if (second) {
     // Each group's first preset gives an index of its own (two presets on one index would mean the name was not
     // what the game used), and clearing gives -1 again.
     int tcOk = 0, tcAll = 0, cleared = 0;
@@ -4521,6 +4526,7 @@ void selftestWeather() {
     WAIT(300);
     snprintf(d, sizeof(d), "time-cycle index on %d, off %d", nvIdx, GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX());
     check("weather: night vision", nvIdx >= 0 && GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX() == -1, d);
+    }
     // as it was: no time-cycle preset, thermal off, the weather from before
     GRAPHICS::CLEAR_TIMECYCLE_MODIFIER();
     setThermalVision(false);
@@ -4697,7 +4703,9 @@ void selftestR5() {
     }
     if (all || selftestOnly("peds")) selftestPeds();
     if (all || selftestOnly("places")) selftestPlaces();
-    if (all || selftestOnly("weather")) selftestWeather();
+    if (selftestOnly("weather1")) selftestWeather(true, false);
+    else if (selftestOnly("weather2")) selftestWeather(false, true);
+    else if (all || selftestOnly("weather")) selftestWeather();
     if (all || selftestOnly("player")) selftestPlayer();
     if (all || selftestOnly("anims")) selftestAnimations();
     if (all || selftestOnly("weapons")) selftestWeapons();
@@ -4836,11 +4844,25 @@ void selftestGuard() {
 
 void selftest() {
     logLine("selftest: waiting for the player ped");
+    const bool reload = me().valid();  // loaded into a running world: a reload in a live game
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    logLine("selftest: player ped found, checking in 15 s");
+    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but garage
+    // (Garage may bring the last car back meanwhile), guard and edge (the game's own autosave) keep 15 s. "settle N" in
+    // the word file asks for N seconds.
+    int settle = reload && !selftestOnly("garage") && !selftestOnly("guard") && !selftestOnly("edge") ? 1 : 15;
+    {
+        bool ok = false;
+        const std::string word = readFileText(besideMe(L"ViceMenu.selftest"), &ok);
+        const size_t at = word.find("settle ");
+        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+    }
+    char said[160];
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
+             reload ? "loaded into a running world" : "a fresh start");
+    logLine(said);
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     gt::start();
     if (selftestOnly("lua2")) selftestLua2Prepare();  // after gt::start's reload of the Lua mods
@@ -4848,7 +4870,7 @@ void selftest() {
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     setWeather(0);  // sunny
     logLine("selftest: the start: 12:00, weather sunny");
-    gt::pump(15000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
+    gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
     if (selftestOnly("edge")) {
         selftestEdge();

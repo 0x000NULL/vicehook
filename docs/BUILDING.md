@@ -159,3 +159,8 @@ A word in the file runs only part of it:
 
 - `garage`: only the Garage mod's menu items
 - `model`: only Change model, and what dying as the other model does
+- `weather`: every weather type, time-cycle presets, thermal and night vision, with pictures; `weather1` is the
+  first half (the sky pictures and every weather type), `weather2` the second (presets, thermal, night vision)
+
+It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and
+`edge`, which keep 15 s; `settle N` in the file sets it, and the "checking in N s" line says which.
