@@ -4398,9 +4398,10 @@ void selftestClipResearch() {
     bool loaded = false;
     for (int k = 0; k < 50 && !(loaded = STREAMING::HAS_ANIM_DICT_LOADED(dict) != FALSE); k++) WAIT(100);
     alignas(16) uint8_t b[0x100] = {};
-    auto put32 = [&](int at, uint32_t v) { memcpy(b + at, &v, 4); };
-    auto putF = [&](int at, float v) { memcpy(b + at, &v, 4); };
-    auto put64 = [&](int at, uint64_t v) { memcpy(b + at, &v, 8); };
+    // a script struct has an 8-byte header: the native's code reads the fields from the pointer + 8 (0x44F2930 in 1.0.2.1)
+    auto put32 = [&](int at, uint32_t v) { memcpy(b + 8 + at, &v, 4); };
+    auto putF = [&](int at, float v) { memcpy(b + 8 + at, &v, 4); };
+    auto put64 = [&](int at, uint64_t v) { memcpy(b + 8 + at, &v, 8); };
     put32(0, static_cast<uint32_t>(dict)), put32(4, static_cast<uint32_t>(clip));
     putF(12, 1.f), putF(16, 1.f), putF(24, 0.125f), putF(28, 0.125f), put32(32, 0xFFFFFFFFu), putF(72, -1.f);
     put64(48, 1), put64(56, 1), put64(64, 0x8000);
