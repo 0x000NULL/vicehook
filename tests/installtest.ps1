@@ -472,7 +472,8 @@ Assert-Run 'loose data removed: a file changed since is kept, the record goes' 0
 Remove-Item -LiteralPath "$r\$mods\loose\demo\common\data\version.txt"
 Invoke-Install $r @('-Mod', $looseV2, '-NoPrompt', '-GameProcess', 'no-such-game')
 Invoke-Install $r @('-RemoveMod', 'demo', '-NoPrompt', '-GameProcess', 'no-such-game')
-Assert-Run 'loose data removed: its files and the empty folders go' 0 '^  loose\\demo +1 files removed$' (-not (Test-Path "$r\$mods\loose"))
+Assert-Run 'loose data removed: its files and empty folders go, the loose folder stays' 0 '^  loose\\demo +1 files removed$' `
+    (-not (Test-Path "$r\$mods\loose\demo") -and (Test-Path "$r\$mods\loose"))
 
 $r = New-Tree
 $up = New-Zip "$t\loose-up.zip" @{ 'vicemod.json' = $manifest; 'data/common/../../../evil.txt' = 'out of its folder' }

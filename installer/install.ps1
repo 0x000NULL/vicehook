@@ -338,7 +338,8 @@ function Get-FileSha256([string]$path) {
     } catch { $null }
 }
 # The loose files a record lists under DIR\loose\ID, removed when they are still the ones put there (SKIP: paths kept
-# for the update that follows), and the folders left empty. Returns $false when one could not be removed.
+# for the update that follows), and the folders left empty. The loose folder itself stays: vicerpf_mods.dll watches it
+# while the game runs. Returns $false when one could not be removed.
 function Remove-LooseFiles([string]$dir, [string]$id, $files, [string[]]$skip = @()) {
     $root = Join-Path $dir "loose\$id"
     $ok = $true; $kept = 0; $gone = 0
@@ -353,8 +354,6 @@ function Remove-LooseFiles([string]$dir, [string]$id, $files, [string[]]$skip = 
         foreach ($d in @(Get-ChildItem -LiteralPath $root -Recurse -Directory | Sort-Object { $_.FullName.Length } -Descending) + @(Get-Item -LiteralPath $root)) {
             if (-not @(Get-ChildItem -LiteralPath $d.FullName -Force)) { Remove-Item -LiteralPath $d.FullName -Force }
         }
-        $parent = Join-Path $dir 'loose'
-        if ((Test-Dir $parent) -and -not @(Get-ChildItem -LiteralPath $parent -Force)) { Remove-Item -LiteralPath $parent -Force }
     }
     if ($kept) { Write-Host ("  loose\{0,-18} {1} changed since the package put them there: kept" -f $id, $kept) }
     [pscustomobject]@{ Ok = $ok; Removed = $gone }
