@@ -4,6 +4,23 @@
 
 - **`moneyAdd` puts money into BuckMe checking**, with the game's own grant of cash, so the account needs no money
   in it first. Family Savings, and taking out of the stash or the bank, are still not done.
+- **ViceHook.log is written on a thread of its own.** A plugin or Lua mod that logs a lot no longer holds up the
+  game's frame while the disk catches up. A crash report still writes out every line that was waiting.
+- **Fixed: `giveItem` with a count other than 2 sent the game a request it doesn't take.** The count now goes where
+  the game reads it, with "exactly this amount".
+- **The mod list:** `install.bat -ListMods` shows the mods on
+  [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/), and
+  `install.bat -FromList <id>` installs one. It downloads the author's own GitHub release and refuses it unless its size
+  and SHA-256 are the ones the list approved. A plain `.asi` zip goes in by the entry's copy rules, and
+  `-RemoveMod <id>` takes it out again. The list links only; it hosts no files.
+
+- **`itemCount`** reads how many of an inventory item a ped has, by the joaat of its item id: the cash in the wallet,
+  or a clothing piece the player owns (one in the wardrobe counts 1).
+
+## 0.16.0 (2026-12-18)
+
+- **ViceMenu answers `vicehook.menu.tree`** with its pages, their items and values, and the page open now, so a
+  tool on the control pipe can show the whole menu.
 - **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
   `larp run "<game folder>\game_scarlett_master.exe"`, and ViceHook didn't look there for the game's picture store. It
   now checks the folders named on the layer's command line too.

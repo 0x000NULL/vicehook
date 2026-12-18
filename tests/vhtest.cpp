@@ -11,6 +11,10 @@
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
 // files), "crash" vh-crash.asi crashing the game for its crash report,
+// (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
+// "picture" UI pictures of the game by name and key (W3, needs the run script), "wardrobe" the item database around a
+// clothing piece, read only (W5), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files),
+// "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1064,6 +1068,9 @@ void selftestCore() {
 
 void selftestTextLabel();
 void selftestLoose();
+void selftestWardrobe();
+void selftestStream();
+void selftestPicture();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 
@@ -1236,6 +1243,9 @@ void selftest() {
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua}};
+                                  {"loose", selftestLoose},   {"lua", selftestLua},
+                                  {"picture", selftestPicture}, {"stream", selftestStream},
+                                  {"wardrobe", selftestWardrobe}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1369,6 +1379,148 @@ void selftestLoose() {
     bool on = log.find("signature check left on") != std::string::npos && log.find("archive signature check off") == std::string::npos;
     check("C4: loose files load with the archive signature check left on", on && g_looseFound > 0,
           on ? "vicerpf_mods.log: signature check left on" : "vicerpf_mods.log: the check was turned off");
+}
+
+// ---- part "picture": W3, single UI pictures. A vehicle picture by its name (GRID_SML_L_VEH_FLAMINGO) and a 512x1024
+// phone picture by its key, from the game's UI store, drawn on the overlay for an overlay picture
+// (tests/shots/picture.json), then released.
+void selftestPicture() {
+    int byName = -2, byKey = -2;
+    for (ULONGLONG end = GetTickCount64() + 15000; (byName == -2 || byKey == -2) && GetTickCount64() < end; WAIT(100)) {
+        if (byName == -2) byName = createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO");
+        if (byKey == -2) byKey = createTexture("game-picture:#0132d0f02d2ee1ee");
+    }
+    char d[96];
+    snprintf(d, sizeof(d), "createTexture gave %d", byName);
+    check("W3: a UI picture loads by its name (game-picture:GRID_SML_L_VEH_FLAMINGO)", byName >= 0, d);
+    snprintf(d, sizeof(d), "createTexture gave %d", byKey);
+    check("W3: a UI picture loads by its key (game-picture:#0132d0f02d2ee1ee, 512x1024)", byKey >= 0, d);
+    int w = 0, h = 0, frames = 0, ms = 0;
+    for (ULONGLONG end = GetTickCount64() + 5000; byKey >= 0 && !getImageInfo(byKey, &w, &h, &frames, &ms) && GetTickCount64() < end;) {
+        drawImage(byKey, 0.6f, 0.1f, 0.15f, 0, 1.f);  // drawn once, it is decoded
+        WAIT(0);
+    }
+    snprintf(d, sizeof(d), "getImageInfo: %d x %d", w, h);
+    check("W3: the picture keeps its own size", w == 512 && h == 1024, d);
+    shot("picture", "overlay", [&] {
+        drawImage(byName, 0.05f, 0.1f, 0.3f, 0, 1.f);
+        drawImage(byKey, 0.6f, 0.1f, 0.15f, 0, 1.f);
+        WAIT(0);
+    });
+    if (byName >= 0) releaseTexture(byName);
+    if (byKey >= 0) releaseTexture(byKey);
+}
+
+// ---- part "stream": C2, loose streamed files through vicerpf_mods.dll (loose\<mod>\stream\<file> in the mods folder).
+// The run puts three files there, made with vicerpf (mod pack --loose, cat --loose): mint_sign_biohazard_01a.zdr, the
+// biohazard sign made three times its size (its .glb with every vertex scaled), vh_c2_sign.zdr (a new model: the
+// stock biohazard sign under a new name) and am_ld_icons.ztyp with one more archetype, vh_c2_sign. Each is spawned
+// alone at one spot in the air before a scripted camera and pictured: tests/shots/stream-*.json says the replaced sign
+// is drawn and isn't the stock one (the added sign, the same model at its own size), and the added sign is drawn.
+void selftestStream() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    auto line = [&](const char* what) {
+        size_t at = log.find(what);
+        return at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
+    };
+    // the log names each file by its full path: "stream <path>\<file>: replaces the game's ..." or ": added ..."
+    for (const char* f : {"mint_sign_biohazard_01a.zdr: replaces", "am_ld_icons.ztyp: replaces", "vh_c2_sign.zdr: added"}) {
+        std::string l = line((std::string("\\") + f).c_str());
+        check((std::string("C2: the loader took stream\\") + std::string(f, strchr(f, ':'))).c_str(), l.find("not in") != 0, l.c_str());
+    }
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    const float h = ENTITY::GET_ENTITY_HEADING(p);
+    const Vector3 spot = vec(at.x + fw.x * 3.f, at.y + fw.y * 3.f, at.z + 1.5f);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(spot.x - fw.x, spot.y - fw.y, spot.z), vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, spot);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    shot("stream-none");
+    struct Sign { const char* name; uint64_t key; const char* what; };
+    const Sign signs[] = {{"stream-replaced", 0x78B7CB18F990D331ull, "the replaced prop (mint_sign_biohazard_01a)"},
+                          };
+    for (const Sign& s : signs) {
+        Object o{};
+        const bool spawned = spawnObject(s.key, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+        if (spawned) {
+            ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+            ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+            ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+            pump(2000);
+            shot(s.name);
+        }
+        char d[160];
+        snprintf(d, sizeof(d), "spawnObject %016llX: %s", static_cast<unsigned long long>(s.key), spawned ? "spawned" : "not spawned");
+        check((std::string("C2: ") + s.what + " spawns").c_str(), spawned, d);
+        if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+        pump(500);
+    }
+    // the added prop: a model the game doesn't have, vh_c2_sign (the biohazard sign's), its archetype in the loose
+    // am_ld_icons.ztyp
+    Object o{};
+    const bool spawned = spawnObject(0xE8C26CC8D1EA0BE2ull, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+    if (spawned) {
+        ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+        ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+        pump(2000);
+        shot("stream-added");
+    }
+    check("C2: the added prop (vh_c2_sign) spawns", spawned, spawned ? "spawnObject E8C26CC8D1EA0BE2: spawned" : "spawnObject E8C26CC8D1EA0BE2: not spawned");
+    if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "wardrobe": W5, read only. Before trying to buy a clothing piece, what the game's item database says about
+// one the test save doesn't own (0xF3189102, sold in two shops, unlocked by award 0xA7328FCC) and one it owns
+// (0x28B9713F): is the id valid, the info record (its buyable award), the award's checks and acquire costs, and the
+// piece's unlock flags. Argument orders aren't all known, so both are tried where it matters; everything is logged.
+uint64_t callRaw(uint64_t id, std::initializer_list<uint64_t> cells) {
+    nativeInit(id);
+    for (uint64_t c : cells) nativePush64(c);
+    return nativeCall()[0];
+}
+void selftestWardrobe() {
+    const uint32_t kNew = 0xF3189102, kOwned = 0x28B9713F, kLabel = 0x279FB9DF;
+    char d[900];
+    const int countNew = itemCount(me(), kNew), countOwned = itemCount(me(), kOwned);
+    snprintf(d, sizeof(d), "itemCount %08X %d, %08X %d", kNew, countNew, kOwned, countOwned);
+    check("W5: itemCount reads an owned piece (1 or more) and one not owned (0)", countOwned >= 1 && countNew == 0, d);
+    const uint64_t kKeyValid = 0x77CCC02E92A2AE4Eull, kInfo = 0x4023EC4D016F5443ull, kBuyable = 0xC05BDDEBB318ACDFull,
+                   kPriority = 0xB3F7481910DAB0E5ull, kCostCount = 0x6D2FBEBBFE02252Cull, kUnlocked = 0x49FBF18A3B499F38ull,
+                   kVisible = 0x8A50F6947A775EB4ull, kPurchasable = 0xF79734D90E203BC7ull;
+    snprintf(d, sizeof(d), "IS_KEY_VALID: new %d, owned %d, the label key %d", (int)(callRaw(kKeyValid, {kNew, 0}) & 0xFF),
+             (int)(callRaw(kKeyValid, {kOwned, 0}) & 0xFF), (int)(callRaw(kKeyValid, {kLabel, 0}) & 0xFF));
+    stInfo("W5 probe: item ids", d);
+    for (uint32_t item : {kNew, kOwned}) {
+        alignas(16) uint64_t info[64] = {};
+        const int ok = (int)(callRaw(kInfo, {item, reinterpret_cast<uint64_t>(info), 0}) & 0xFF);
+        std::string cells;
+        for (int i = 0; i < 40; i++) {
+            char c[24];
+            snprintf(c, sizeof(c), "%s%llX", i ? " " : "", static_cast<unsigned long long>(info[i]));
+            cells += c;
+        }
+        snprintf(d, sizeof(d), "%08X: FILLOUT_ITEM_INFO %d; cells 0-39: %s", item, ok, cells.c_str());
+        stInfo("W5 probe: item info", d);
+        // the buyable award: cell 28, or the u32 at byte 28; each tried both ways the award natives may take it
+        const uint32_t awards[2] = {static_cast<uint32_t>(info[28]), reinterpret_cast<const uint32_t*>(info)[7]};
+        for (uint32_t a : awards) {
+            if (!a) continue;
+            snprintf(d, sizeof(d), "%08X award %08X: BUYABLE_VALID (a,0) %d (0,a) %d; PRIORITY (a,0) %d (0,a) %d; "
+                     "COSTS_COUNT (a,0) %d (0,a) %d", item, a, (int)(callRaw(kBuyable, {a, 0}) & 0xFF),
+                     (int)(callRaw(kBuyable, {0, a}) & 0xFF), (int)(callRaw(kPriority, {a, 0}) & 0xFF),
+                     (int)(callRaw(kPriority, {0, a}) & 0xFF), (int)callRaw(kCostCount, {a, 0}), (int)callRaw(kCostCount, {0, a}));
+            stInfo("W5 probe: buyable award", d);
+        }
+        snprintf(d, sizeof(d), "%08X: UNLOCK_IS_UNLOCKED %d, UNLOCK_IS_VISIBLE %d, purchasable %d", item,
+                 (int)(callRaw(kUnlocked, {item, 0}) & 0xFF), (int)(callRaw(kVisible, {item, 0}) & 0xFF),
+                 (int)(callRaw(kPurchasable, {item, 0}) & 0xFF));
+        stInfo("W5 probe: unlock flags", d);
+    }
 }
 
 void scriptMain() {

@@ -1052,6 +1052,16 @@ VH_API int64_t moneyGet(int which) {
     return (nativeCall()[0] & 0xFF) ? static_cast<int32_t>(got[0]) : -1;
 }
 
+// How many of an item the ped's inventory holds, as moneyGet reads the wallet: the inventory of the ped, then the
+// count of the item by the joaat of its name. A clothing piece the player owns (in the wardrobe) counts 1 or more.
+VH_API int itemCount(Ped ped, uint32_t itemKey) {
+    if (!knownBuild() || !itemKey || !ped.valid()) return -1;
+    nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);
+    return static_cast<int32_t>(nativeCall()[0]);
+}
+
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
 // (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where
 // _BLIP_ADD_FOR_STYLE and SET_BLIP_COORDS alone draw nothing (docs/research/peds-blips-mission-flag.md), and
