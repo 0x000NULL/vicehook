@@ -541,10 +541,28 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     // Changing an account's cash stacks directly left the game's stash and bank stats out of step with them (in game
     // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17): neither is done until that is known
     if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
-    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
+    // Savings has only awards of fixed amounts (research 2026-12-18), so it stays refused
+    if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    // Into BuckMe checking: the game's own grant, award 0x42B5AA6A with the amount (flow.cpp grantCash)
+    if (which == VH_MONEY_CHECKING) {
+        if (!onScriptThread()) return vhLog("%s: refused off the script thread", what), FALSE;
+        if (!pattern(P_NO_TRANSACTION).at) return vhLog("%s: money is %s", what, patternNeed({P_NO_TRANSACTION}).c_str()), FALSE;
+        uint32_t none = 0;
+        memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
+        nativeInit(kPlayerPedId);
+        const uint64_t* p = nativeCall();
+        const uint64_t me[2] = {p[0], p[1]};
+        nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+        const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
+        std::string why;
+        const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
+        if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;
+        if (tx == none) return vhLog("%s: the game made no transaction for $%lld into checking", what, static_cast<long long>(amount)), FALSE;
+        return TRUE;
+    }
     std::string off = amount > 0 ? patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY})
                                  : patternNeed({P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;

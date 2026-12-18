@@ -178,7 +178,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
-                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY, P_COUNT };
+                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY, P_NEW_ARRAY, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -236,6 +236,7 @@ float audioGain(float d, float range);  // audioPlayAt: how loud, of its own vol
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
+uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::string& why);  // script fiber: the game's own cash grant; its transaction id, or 0 and why
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

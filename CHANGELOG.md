@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **`moneyAdd` puts money into BuckMe checking**, with the game's own grant of cash, so the account needs no money
+  in it first. Family Savings, and taking out of the stash or the bank, are still not done.
 - **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
   `larp run "<game folder>\game_scarlett_master.exe"`, and ViceHook didn't look there for the game's picture store. It
   now checks the folders named on the layer's command line too.

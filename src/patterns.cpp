@@ -165,6 +165,10 @@ const Pattern kPatterns[P_COUNT] = {
     // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
     // ret. Build 1.0.2.1 game+0x129270.
     {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyGet (the stash and the bank as the game totals them)"},
+    // new_array: the VM's array helper, array*(u32 length, u32 room, element type record), as the interpreter's case
+    // 379 (a new array of a type) calls it: push rsi; sub rsp, 0x20; test edx, edx; mov esi, ecx; cmove edx, ecx;
+    // mov rcx, r8; call (allocate); mov [rax+8], esi. Build 1.0.2.1 game+0xAEB590.
+    {"new_array", "56 48 83 EC 20 85 D2 89 CE 0F 44 D1 4C 89 C1 E8 ? ? ? ? 89 70 08 48 83 C4 20 5E C3", -1, "moneyAdd (into BuckMe checking)"},
 };
 
 PatternResult g_found[P_COUNT];

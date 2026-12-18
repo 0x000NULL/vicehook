@@ -354,7 +354,8 @@ VH_API void timecycleClear();
 VH_API int64_t moneyGet(int which);
 // Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
 // negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Into the stash it is a
-// deposit as the game makes one (positive amounts only). The bank accounts are not done yet (FALSE).
+// deposit as the game makes one (positive amounts only). Into BuckMe checking it is the game's own grant of cash
+// (positive amounts only, script fiber only). Family Savings is not done yet (FALSE).
 // FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
 VH_API BOOL moneyAdd(int which, int64_t amount);
 
