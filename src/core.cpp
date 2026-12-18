@@ -1735,6 +1735,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
+    if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});

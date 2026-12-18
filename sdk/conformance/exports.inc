@@ -152,4 +152,5 @@ inline const ExportLine kExports[] = {
     {"textLabelGet", "0.16.0"},
     {"audioMove", "0.16.0"},
     {"hudPromptFor", "0.16.0"},
+    {"itemCount", "next"},
 };

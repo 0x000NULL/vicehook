@@ -586,6 +586,8 @@ void buildTests() {
            "getHookFeature: 1 for an export that needs nothing more, -1 for a name that is not an export");
     expect(getHookFeature("spawnPed") == 0 && getHookFeature("addStoryCash") == 0,
            "getHookFeature: 0 for spawning and story cash while their engine functions are not found");
+    expect(getHookFeature("itemCount") == 1 && itemCount(Ped{}, 0x279FB9DF) == -1,
+           "itemCount: there on a known build; -1 for no ped, with no native called");
     auto set = [&](EnginePattern p, bool on) {  // patterns.cpp's results are read-only outside it
         const_cast<PatternResult&>(pattern(p)).at = on ? reinterpret_cast<uint8_t*>(&self) : nullptr;
     };
@@ -595,6 +597,7 @@ void buildTests() {
     const bool phone = getHookFeature("phoneAppAdd") == 1;
     g_build = 1;
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
+    expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
     expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&

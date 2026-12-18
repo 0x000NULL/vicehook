@@ -12,6 +12,9 @@
   and SHA-256 are the ones the list approved. A plain `.asi` zip goes in by the entry's copy rules, and
   `-RemoveMod <id>` takes it out again. The list links only; it hosts no files.
 
+- **`itemCount`** reads how many of an inventory item a ped has, by the joaat of its item id: the cash in the wallet,
+  or a clothing piece the player owns (one in the wardrobe counts 1).
+
 ## 0.16.0 (2026-12-18)
 
 - **ViceMenu answers `vicehook.menu.tree`** with its pages, their items and values, and the page open now, so a

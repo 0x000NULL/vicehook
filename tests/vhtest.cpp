@@ -10,8 +10,9 @@
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
-// "picture" UI pictures of the game by name and key (W3, needs the run script), "lua" Lua mods under ViceLua.asi with
-// no ViceMenu (L1, L2; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
+// "picture" UI pictures of the game by name and key (W3, needs the run script), "wardrobe" the item database around a
+// clothing piece, read only (W5), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files),
+// "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1056,6 +1057,7 @@ void selftestCore() {
 
 void selftestTextLabel();
 void selftestLoose();
+void selftestWardrobe();
 void selftestStream();
 void selftestPicture();
 
@@ -1230,7 +1232,8 @@ void selftest() {
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
-                                  {"picture", selftestPicture}, {"stream", selftestStream}};
+                                  {"picture", selftestPicture}, {"stream", selftestStream},
+                                  {"wardrobe", selftestWardrobe}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1457,6 +1460,55 @@ void selftestStream() {
     if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "wardrobe": W5, read only. Before trying to buy a clothing piece, what the game's item database says about
+// one the test save doesn't own (0xF3189102, sold in two shops, unlocked by award 0xA7328FCC) and one it owns
+// (0x28B9713F): is the id valid, the info record (its buyable award), the award's checks and acquire costs, and the
+// piece's unlock flags. Argument orders aren't all known, so both are tried where it matters; everything is logged.
+uint64_t callRaw(uint64_t id, std::initializer_list<uint64_t> cells) {
+    nativeInit(id);
+    for (uint64_t c : cells) nativePush64(c);
+    return nativeCall()[0];
+}
+void selftestWardrobe() {
+    const uint32_t kNew = 0xF3189102, kOwned = 0x28B9713F, kLabel = 0x279FB9DF;
+    char d[900];
+    const int countNew = itemCount(me(), kNew), countOwned = itemCount(me(), kOwned);
+    snprintf(d, sizeof(d), "itemCount %08X %d, %08X %d", kNew, countNew, kOwned, countOwned);
+    check("W5: itemCount reads an owned piece (1 or more) and one not owned (0)", countOwned >= 1 && countNew == 0, d);
+    const uint64_t kKeyValid = 0x77CCC02E92A2AE4Eull, kInfo = 0x4023EC4D016F5443ull, kBuyable = 0xC05BDDEBB318ACDFull,
+                   kPriority = 0xB3F7481910DAB0E5ull, kCostCount = 0x6D2FBEBBFE02252Cull, kUnlocked = 0x49FBF18A3B499F38ull,
+                   kVisible = 0x8A50F6947A775EB4ull, kPurchasable = 0xF79734D90E203BC7ull;
+    snprintf(d, sizeof(d), "IS_KEY_VALID: new %d, owned %d, the label key %d", (int)(callRaw(kKeyValid, {kNew, 0}) & 0xFF),
+             (int)(callRaw(kKeyValid, {kOwned, 0}) & 0xFF), (int)(callRaw(kKeyValid, {kLabel, 0}) & 0xFF));
+    stInfo("W5 probe: item ids", d);
+    for (uint32_t item : {kNew, kOwned}) {
+        alignas(16) uint64_t info[64] = {};
+        const int ok = (int)(callRaw(kInfo, {item, reinterpret_cast<uint64_t>(info), 0}) & 0xFF);
+        std::string cells;
+        for (int i = 0; i < 40; i++) {
+            char c[24];
+            snprintf(c, sizeof(c), "%s%llX", i ? " " : "", static_cast<unsigned long long>(info[i]));
+            cells += c;
+        }
+        snprintf(d, sizeof(d), "%08X: FILLOUT_ITEM_INFO %d; cells 0-39: %s", item, ok, cells.c_str());
+        stInfo("W5 probe: item info", d);
+        // the buyable award: cell 28, or the u32 at byte 28; each tried both ways the award natives may take it
+        const uint32_t awards[2] = {static_cast<uint32_t>(info[28]), reinterpret_cast<const uint32_t*>(info)[7]};
+        for (uint32_t a : awards) {
+            if (!a) continue;
+            snprintf(d, sizeof(d), "%08X award %08X: BUYABLE_VALID (a,0) %d (0,a) %d; PRIORITY (a,0) %d (0,a) %d; "
+                     "COSTS_COUNT (a,0) %d (0,a) %d", item, a, (int)(callRaw(kBuyable, {a, 0}) & 0xFF),
+                     (int)(callRaw(kBuyable, {0, a}) & 0xFF), (int)(callRaw(kPriority, {a, 0}) & 0xFF),
+                     (int)(callRaw(kPriority, {0, a}) & 0xFF), (int)callRaw(kCostCount, {a, 0}), (int)callRaw(kCostCount, {0, a}));
+            stInfo("W5 probe: buyable award", d);
+        }
+        snprintf(d, sizeof(d), "%08X: UNLOCK_IS_UNLOCKED %d, UNLOCK_IS_VISIBLE %d, purchasable %d", item,
+                 (int)(callRaw(kUnlocked, {item, 0}) & 0xFF), (int)(callRaw(kVisible, {item, 0}) & 0xFF),
+                 (int)(callRaw(kPurchasable, {item, 0}) & 0xFF));
+        stInfo("W5 probe: unlock flags", d);
+    }
 }
 
 void scriptMain() {
