@@ -7,8 +7,8 @@
 3. Unzip the release and double-click `install.bat`. It has been in the release since 0.7.0.
 4. Start the game like normal and press F4.
 
-The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and `ViceMenu.asi` there,
-over any older ViceHook. It keeps `ViceMenu.ini`, which holds your settings, and every other mod. It skips layers
+The installer finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and a menu there, over any
+older ViceHook. It keeps `ViceMenu.ini`, which holds your settings, and every other mod. It skips layers
 that aren't installed. It lists the folders it changed.
 
 Where it looks:
@@ -27,6 +27,23 @@ larp and VODKA run the first `ViceHook.dll` they find in their folders. So out o
 installer only updates the ones that already have ViceHook in them. A `ViceMenu.ini` counts too. A new copy in a
 folder that loads earlier would run instead, and you'd be without your settings and mods. If none of the folders
 have it yet, a new install goes to the first folder larp loads. For VODKA it goes next to `vodka.exe`.
+
+### The menu
+
+Since 0.15.0 the installer asks which menu you want: `Menu: Kerosene (default) / ViceMenu / none`. Enter picks
+Kerosene. `-NoPrompt` picks it too, without asking. `install.bat -Menu Kerosene`, `-Menu ViceMenu` or `-Menu None`
+picks for every folder.
+
+- Kerosene is [ACDevkit's menu](https://github.com/ACDevkit/Kerosene). The installer takes its latest full release
+  from GitHub and checks the zip against the release's `SHA256SUMS` file. Only `Kerosene.asi` and the `Kerosene`
+  folder go into the mods folder. Kerosene's own `ViceHook.dll` and `xinput1_4.dll` never do.
+- If Kerosene can't be downloaded or the check fails, the installer says so and installs ViceMenu instead.
+- Kerosene doesn't run Lua mods. Pick ViceMenu if you want those.
+- A folder that already has `ViceMenu.asi` keeps ViceMenu on a plain update, so you don't lose your Lua mods.
+  A folder with `Kerosene.asi` gets the latest Kerosene.
+- `-Menu Kerosene` in a folder with ViceMenu turns ViceMenu off. It becomes `ViceMenu.asi.off`. `ViceMenu.ini` and
+  your Lua mods stay. `-Menu ViceMenu` turns it back on.
+- `-Uninstall` removes the Kerosene files the installer put there. Files Kerosene saved there stay.
 
 ### Options
 
@@ -67,6 +84,9 @@ each official release by its SHA-256.
 - A folder is left alone when its `ViceHook.dll` isn't ViceHook at all. That's another mod with the same file name.
 - A folder is also left alone when Leonida Undead's `ZombieMode.asi` is next to another project's `ViceHook.dll`.
   ZombieMode needs that one, and ViceMenu can't run on it.
+- A folder is left alone when its `ViceHook.dll` is VISE's own. VISE runs its plugins on it. When VISE is installed
+  next to a layer's program, the installer says so and leaves its files alone. Only one ViceHook runs in a layer, so
+  if VISE's plugins or ViceHook's stop loading, keep one of the two.
 - A file that's turned off in VODKA's launcher stays off. While `ViceHook.dll` is off there, `ViceMenu.asi` doesn't
   get updated either.
 

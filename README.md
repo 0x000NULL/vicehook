@@ -27,16 +27,20 @@ what to do after that.
 
 1. Run the game under your layer once, then close it.
 2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest) and unzip it.
-3. Run `install.bat`. It finds the mods folder for each layer on the PC. It copies `ViceHook.dll` and `ViceMenu.asi`
-   there.
-4. Start the game and press F4 to open ViceMenu. On a pad it's RB + d-pad right.
+3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
+   which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
+   [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
+4. Start the game and press F4 to open the menu.
+
+Kerosene doesn't run Lua mods. If you want Lua mods, pick ViceMenu (`install.bat -Menu ViceMenu`). An update of a
+folder that already has ViceMenu keeps ViceMenu.
 
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
 `%LOCALAPPDATA%\victory\mods`. Make the folder if it isn't there.
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
-To uninstall, delete those two files. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
+To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
 what the installer does when another mod already put a `ViceHook.dll` there. [docs/COMPAT.md](docs/COMPAT.md) lists

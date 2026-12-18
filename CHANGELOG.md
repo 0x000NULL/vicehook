@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Kerosene is the default menu in the installer.** `install.bat` asks: Kerosene (Enter), ViceMenu or none.
+  `-Menu Kerosene|ViceMenu|None` picks without asking. Kerosene comes from its latest release on GitHub, checked
+  against the release's SHA256SUMS file. Only `Kerosene.asi` and the `Kerosene` folder are copied. If the download
+  or the check fails, ViceMenu is installed instead. A folder that has ViceMenu keeps it on an update. Kerosene
+  doesn't run Lua mods, so pick ViceMenu for those.
+- **The installer leaves VISE's own ViceHook.dll alone.** A mods folder with VISE's `ViceHook.dll` is kept as it is
+  unless you give `-Replace`. VISE installed next to a layer's program is named and left as it is.
 - **ViceHook's self-test runs without ViceMenu.** Its checks of ViceHook's own exports moved out of ViceMenu into a
   test plugin, `ViceHookTest.asi`, built with the repo and never in the zip. ViceMenu's self-test keeps its own checks
   (Lua mods, Garage, pages, keys). See docs/BUILDING.md.

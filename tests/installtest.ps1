@@ -46,6 +46,8 @@ function New-Tree([hashtable]$put = @{}) {
 function Invoke-Install([string]$r, [string[]]$more = @(), [string]$ps1 = "$repo\installer\install.ps1", [string]$larpModsDir, [string]$victoryHome) {
     if (-not $larpModsDir) { $larpModsDir = "$r\none" }
     if (-not $victoryHome) { $victoryHome = "$r\none" }
+    # Kerosene, the default menu, from no release unless a run gives one: never from GitHub, so ViceMenu as its fallback
+    if ($more -notcontains '-Menu' -and $more -notcontains '-KeroseneUrl') { $more += '-KeroseneUrl', ([Uri]"$t\no-kerosene.json").AbsoluteUri }
     # -Loader and -RemoveLoader refuse the options that find folders, so those runs give only -LocalAppData
     if ($more -contains '-Loader' -or $more -contains '-RemoveLoader') {
         $script:out = @(& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $ps1 -LocalAppData "$r\LocalAppData" @more)
@@ -173,9 +175,12 @@ $r = New-Tree @{ $vh = "$t\fork035.dll" }
 Invoke-Install $r
 Assert-Run "the fork's 0.3.5: named as the fork" 0 "^  ViceHook\.dll +replaced: it was a build of ACDevkit's fork \(ViceHook 0\.3\.5\)"
 
+# VISE's own ViceHook.dll is left as it is (surpass.md: "When VISE is already installed"), unless -Replace
 $r = New-Tree @{ $vh = $vise }  # 0.6.0, a version ViceHook was released as: VISE's exports come first
 Invoke-Install $r
-Assert-Run "VISE's shim: replaced" 0 "^  ViceHook\.dll +replaced: it was VISE's compatibility shim, left by a mod you removed\?; backup: "
+Assert-Run "VISE's ViceHook.dll: kept as it is" 1 "^  Kept as it is: the ViceHook\.dll here is VISE's own" ((Get-Hash "$r\$vh") -eq (Get-Hash $vise))
+Invoke-Install $r @('-Replace')
+Assert-Run "VISE's ViceHook.dll: -Replace replaces it" 0 "^  ViceHook\.dll +replaced: it was VISE's own ViceHook, left by a mod you removed\?; backup: "
 
 $r = New-Tree @{ $vh = $lean; "$mods\ZombieMode.asi" = $dummy }
 Invoke-Install $r
@@ -578,6 +583,7 @@ $r = New-Tree $put
 $same = { -not @($theirs | Where-Object { -not (Test-Path "$r\$_") -or (Get-Hash "$r\$_") -ne (Get-Hash $vise) }).Count }
 Invoke-Install $r
 Assert-Run 'other projects beside it: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
+Assert-Run 'other projects beside it: VISE is named and left as it is' 0 '^VISE is installed in .*: left as it is\.'
 Invoke-Install $r @('-Doctor')
 Assert-Run 'other projects beside it: -Doctor changes none of their files' $script:code '.' (& $same)
 Invoke-Install $r @('-Uninstall')
@@ -590,6 +596,59 @@ $two = New-Zip "$t\two.zip" @{ 'scripts/two/main.lua' = 'vh.log("two")' }
 Invoke-Install $r @('-Mod', "$one,$two", '-NoPrompt', '-GameProcess', 'no-such-game')
 Assert-Run 'two Lua mods in one run (-Mod a.zip,b.zip through install.bat): both installed' 0 '.' `
     ((Test-Path "$r\$mods\scripts\one\main.lua") -and (Test-Path "$r\$mods\scripts\two\main.lua"))
+
+# K3: Kerosene, the default menu. Fake releases as GitHub's API gives them (here as files): the larp and
+# victory-darner zips with Ashton's ViceHook.dll, loader and SDL3 beside Kerosene's files, and a SHA256SUMS file.
+function New-KeroRelease([string]$name, [hashtable]$extra = @{}, [string]$zipName = 'Kerosene-9.9.9-victory-darner.zip', [switch]$BadHash) {
+    $d = "$t\kero-$name"
+    New-Item -ItemType Directory -Force -Path $d | Out-Null
+    $entries = @{ 'mods/Kerosene.asi' = 'kerosene plugin'; 'mods/Kerosene/items.txt' = 'items'; 'mods/Kerosene/themes/a.ini' = 'theme'
+                  'mods/ViceHook.dll' = "Ashton's ViceHook"; 'bin/xinput1_4.dll' = 'his loader'; 'sdl3/SDL3.dll' = 'sdl'; 'install.bat' = 'x' }
+    foreach ($k in $extra.Keys) { $entries[$k] = $extra[$k] }
+    $zip = New-Zip "$d\$zipName" $entries
+    $sum = if ($BadHash) { '0' * 64 } else { (Get-Hash $zip).Replace('-', '').ToLower() }
+    [IO.File]::WriteAllText("$d\Kerosene-9.9.9-SHA256SUMS.txt", "$sum  $zipName`n")
+    $rel = @{ tag_name = 'v9.9.9'; prerelease = $false; draft = $false; assets = @(
+        @{ name = $zipName; browser_download_url = ([Uri]$zip).AbsoluteUri },
+        @{ name = 'Kerosene-9.9.9-SHA256SUMS.txt'; browser_download_url = ([Uri]"$d\Kerosene-9.9.9-SHA256SUMS.txt").AbsoluteUri }) }
+    [IO.File]::WriteAllText("$d\release.json", ($rel | ConvertTo-Json -Depth 4))
+    ([Uri]"$d\release.json").AbsoluteUri
+}
+$kOnly = { param($r) (Test-Path "$r\$mods\Kerosene.asi") -and (Test-Path "$r\$mods\Kerosene\themes\a.ini") -and (Get-Hash "$r\$vh") -eq $mine -and
+    -not (Test-Path "$r\$vm") -and -not (Test-Path "$r\$mods\xinput1_4.dll") -and -not (Test-Path "$r\$mods\SDL3.dll") -and -not (Test-Path "$r\$mods\sdl3") }
+$noK = { param($r) (Test-Path "$r\$vm") -and -not (Test-Path "$r\$mods\Kerosene.asi") -and -not (Test-Path "$r\$mods\Kerosene") }
+$good = New-KeroRelease 'good'
+$r = New-Tree
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+Assert-Run 'Kerosene: the default, checked, only Kerosene.asi and its folder copied' 0 '^Kerosene v9\.9\.9 from github\.com/ACDevkit/Kerosene \(Kerosene-9\.9\.9-victory-darner\.zip, SHA-256 checked\)$' (& $kOnly $r)
+Assert-Run 'Kerosene: recorded for -Uninstall' 0 '.' ((Get-Content -Raw "$r\$mods\ViceHook-installed.json") -match '"kerosene":\s+"9\.9\.9"')
+Invoke-Install $r @('-KeroseneUrl', $good, '-Doctor')
+Assert-Run 'Kerosene: -Doctor names it' 0 '^  ok +Kerosene\.asi +Kerosene v9\.9\.9 \(install\.bat put it here\)$'
+Invoke-Install $r @('-Uninstall')
+Assert-Run 'Kerosene: -Uninstall removes it and its folder' 0 '^  Kerosene\.asi +removed$' (-not (Test-Path "$r\$mods\Kerosene.asi") -and -not (Test-Path "$r\$mods\Kerosene"))
+$fallbacks = [ordered]@{
+    'bad hash' = New-KeroRelease 'bad' -BadHash
+    'wrong name' = New-KeroRelease 'name' -zipName 'Kerosene-9.9.9-windows.zip'
+    'a path that leaves its folder' = New-KeroRelease 'trav' @{ 'mods/Kerosene/../../evil.asi' = 'evil' }
+    'offline' = ([Uri]"$t\kero-none\release.json").AbsoluteUri
+}
+foreach ($c in $fallbacks.Keys) {
+    $r = New-Tree
+    Invoke-Install $r @('-KeroseneUrl', $fallbacks[$c], '-NoPrompt')
+    Assert-Run "Kerosene, $c`: ViceMenu installed instead" 0 '^Kerosene was not installed: .*\. ViceMenu is installed instead\.$' `
+        ((& $noK $r) -and -not @(Get-ChildItem -Recurse -LiteralPath $r -Filter evil.asi).Count)
+}
+# A plain update keeps ViceMenu (and Lua mods); -Menu Kerosene turns it off, -Menu ViceMenu back on
+$r = New-Tree @{ $vh = "$bin\ViceHook.dll"; $vm = "$bin\ViceMenu.asi"; "$mods\ViceMenu.ini" = $dummy }
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+Assert-Run 'Kerosene: an update of a folder with ViceMenu keeps ViceMenu' 0 '^  ViceMenu\.asi +already this version$' (& $noK $r)
+Invoke-Install $r @('-KeroseneUrl', $good, '-Menu', 'Kerosene')
+Assert-Run 'Kerosene: -Menu Kerosene turns ViceMenu off, settings kept' 0 '^  ViceMenu\.asi +turned off \(ViceMenu\.asi\.off\)$' `
+    ((& $kOnly $r) -and (Test-Path "$r\$vm.off") -and (Test-Path "$r\$mods\ViceMenu.ini"))
+Invoke-Install $r @('-KeroseneUrl', $good, '-NoPrompt')
+Assert-Run 'Kerosene: an update of a folder with Kerosene keeps Kerosene' 0 '^  Kerosene +v9\.9\.9, already this version$' (& $kOnly $r)
+Invoke-Install $r @('-Menu', 'ViceMenu')
+Assert-Run 'Kerosene: -Menu ViceMenu turns ViceMenu back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
 
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
