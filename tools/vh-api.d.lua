@@ -286,6 +286,13 @@ function vh.pixels(data, w, h, texture) end
 ---The game window's size in pixels.
 ---@return integer? w, integer? h
 function vh.screen() end
+---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
+---@return boolean
+function vh.text_label(label, text) end
+function vh.text_label_clear(label) end
+---What the game would show for a label now (yours or its own); nil when it has no such label.
+---@return string?
+function vh.text_label_get(label) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 function vh.missions() end
 ---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.

@@ -236,6 +236,20 @@ struct HookGame : lh::Game {
         if (alpha && begin) begin(alpha, w, h);
         else if (!alpha && end) end();
     }
+    bool labelSet(uint32_t label, const std::string& text) override {
+        static auto fn = hookProc<decltype(::textLabelSet)>("textLabelSet");
+        return fn && fn(label, text.c_str()) != FALSE;
+    }
+    void labelClear(uint32_t label) override {
+        static auto fn = hookProc<decltype(::textLabelClear)>("textLabelClear");
+        if (fn) fn(label);
+    }
+    bool labelGet(uint32_t label, std::string* out) override {
+        static auto fn = hookProc<decltype(::textLabelGet)>("textLabelGet");
+        char b[512] = "";
+        if (!fn || fn(label, b, sizeof(b)) <= 0) return false;
+        return *out = b, true;
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

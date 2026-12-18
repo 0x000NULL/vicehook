@@ -814,7 +814,16 @@ local function api()
     fake.pictures[texture - 999] = {w = w, h = h, bytes = bytes:sub(1, w * h * 4)}
     return texture
   end
-  function vh.screen() return fake.screen[1], fake.screen[2] end
+  function vh.screen() return fake.screen[1], fake.screen[2] end
+  -- fake.game_text[hash]: the game's own texts for labels; what a mod sets goes in fake.text_set
+  local function labelKey(l) return math.type(l) == "integer" and l or vh.joaat(l) end
+  function vh.text_label(l, text)
+    if type(text) ~= "string" or #text >= 512 then fail("vh.text_label: a text of up to 511 bytes") end
+    fake.text_set[labelKey(l)] = text
+    return true
+  end
+  function vh.text_label_clear(l) fake.text_set[labelKey(l)] = nil end
+  function vh.text_label_get(l) return fake.text_set[labelKey(l)] or fake.game_text[labelKey(l)] end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -934,6 +943,7 @@ function fake.restart(noLoad)
   fake.hud, fake.objective, fake.pressed_prompt = {}, "", nil
   fake.unloadFns, fake.platform, fake.native_ids, fake.fonts, fake.pictures = {}, "windows", {}, {}, {}
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
+  fake.game_text, fake.text_set = {}, {}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
@@ -945,6 +955,7 @@ end
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
+  fake.text_set = {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}

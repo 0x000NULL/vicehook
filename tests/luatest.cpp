@@ -1156,6 +1156,14 @@ vh.notify("ui " .. type(vh.ui.window))
                 did.push_back("mask " + std::to_string(w) + " " + std::to_string(on));
             }
             std::vector<Mission> missions() override { return {{0x8584206E, "Gone Fishing", "int_chase", "Story", 1, 2, true}}; }
+            std::map<uint32_t, std::string> labels{{0x1234u, "Settings"}};
+            std::map<uint32_t, std::string> set;
+            bool labelSet(uint32_t id, const std::string& text) override { return set[id] = text, true; }
+            void labelClear(uint32_t id) override { set.erase(id); }
+            bool labelGet(uint32_t id, std::string* out) override {
+                auto it = set.count(id) ? set.find(id) : labels.find(id);
+                return it != labels.end() && (*out = it->second, true);
+            }
             bool memRead(uint64_t at, void* out, size_t n) override {
                 static const char text[] = "hello\0rest";
                 if (at < 0x2000 || at >= 0x2000 + sizeof(text)) return false;
@@ -1204,6 +1212,11 @@ vh.anim.request("dict@a")
 n("anim " .. tostring(vh.anim.loaded("dict@a")) .. " " .. tostring((vh.anim.play(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip", {loop = true}))) ..
   " " .. tostring(vh.anim.playing(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip")))
 n("imports " .. table.concat(vh.imports().a or {}, ","))
+n("label " .. tostring(vh.text_label(0x1234, "Mine")) .. " " .. tostring(vh.text_label_get(0x1234)) .. " " ..
+  tostring(vh.text_label("PM_SETTINGS", "Two")) .. " " .. tostring(vh.text_label_get(0x999)) .. " " ..
+  tostring(pcall(vh.text_label, 1, string.rep("x", 512))))
+vh.text_label_clear(0x1234)
+n("label cleared " .. tostring(vh.text_label_get(0x1234)))
 )");
         L2Game lg;
         lg.hasPad = true;
@@ -1231,8 +1244,11 @@ n("imports " .. table.concat(vh.imports().a or {}, ","))
               std::find(lg.did.begin(), lg.did.end(), "unmask") != lg.did.end());
         check("l2: vh.missions", lg.noted("missions 1 Gone Fishing int_chase 2 true"));
         check("l2: vh.imports names each mod's exports", lg.noted("imports hello"));
+        check("w2: vh.text_label sets, reads back and clears a label; a text of 512 bytes is an error",
+              lg.noted("label true Mine true nil false") && lg.noted("label cleared Settings"));
         lg.results[0xFF64BF35D8009017ull] = {1};  // HAS_ANIM_DICT_LOADED
         lg.results[0x593B6EB7211B62A3ull] = {1};  // IS_ENTITY_PLAYING_ANIM
+        check("w2: a mod's labels stay until it closes", lg.set.size() == 1);
         lh2.loadAll(g_root + L"\\l2");  // "reload": on_unload newest first, then the mod again
         check("l2: vh.on_unload runs newest first on a reload", [&] {
             size_t a = lg.notes.size(), b = a;
