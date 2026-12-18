@@ -4986,6 +4986,42 @@ void selftestGuard() {
     backToOwn();
 }
 
+// #73 (headlights dead on a car Garage brought back): a futo at 23:00 with its lights forced on, pictured from in front,
+// three times: fresh from the spawn list, after Garage's restore as it was (its saved parts added again, the ones it
+// already has too), and after adding only the parts it lacks. Pictures lights-fresh, lights-readd, lights-missing.
+void selftestLights() {
+    char d[200];
+    const uint64_t futo = 0x4C4015FEB328AF2Cull;
+    const int h0 = CLOCK::GET_CLOCK_HOURS();
+    CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
+    std::vector<uint32_t> saved;
+    for (int step = 0; step < 3; step++) {
+        static const char* const kName[] = {"lights-fresh", "lights-readd", "lights-missing"};
+        Vehicle v{};
+        const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 8, 0));
+        if (!spawnVehicle(futo, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &v)) return check("lights: a futo is made", false, "refused");
+        gt::pump(1000);
+        if (step == 0) saved = gt::partsOf(v);
+        else {
+            const std::vector<uint32_t> had = gt::partsOf(v);
+            for (uint32_t id : saved)
+                if (step == 1 || !std::binary_search(had.begin(), had.end(), id)) addVehiclePart(v, id);
+        }
+        VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
+        VEHICLE::SET_VEHICLE_LIGHTS(v, 2);
+        gt::pump(1500);
+        const bool same = gt::partsOf(v) == saved;
+        snprintf(d, sizeof(d), "%s: %zu parts, the same as the fresh car %d", kName[step], gt::partsOf(v).size(), same);
+        stInfo("lights", d);
+        gt::picture(kName[step], v, vec(0, 7, 1.5f), 3000);
+        Vehicle gone = v;
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&gone));
+        gt::pump(500);
+    }
+    CLOCK::SET_CLOCK_TIME(h0, 0, 0, FALSE);
+    logLine("selftest: lights: compare the three pictures (lights-fresh, lights-readd, lights-missing)");
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     for (int i = 0; !me().valid(); i++) {
@@ -5029,6 +5065,11 @@ void selftest() {
     if (selftestOnly("noworld")) {
         selftestNoWorld();
         selftestDone("(noworld)");
+        return;
+    }
+    if (selftestOnly("lights")) {
+        selftestLights();
+        selftestDone("(lights)");
         return;
     }
     if (selftestOnly("pointer")) {
