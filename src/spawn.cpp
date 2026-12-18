@@ -1309,3 +1309,93 @@ void mapMarkersDrop() {
     if (kept) vhLog("map markers: the game kept %d of %zu on the reload", kept, g_markers.size());
     g_markers.clear();
 }
+
+// Shops' item lists (docs/PLUGINS.md). The item database keeps catalog_shop_sp loaded behind P_SHOP_CATALOG: at +0x20 a
+// sorted array of 24-byte records, one per shop (u32 shop key at +0, a list of 8-byte (item, category) pairs at +8, its
+// u16 count at +0x10), the count of records a u16 at +0x28; whether a shop offers an item is read from that list
+// (_0xD790C2F4B1F419C5). A changed shop gets a list of ViceHook's own; the game's own stays untouched, and goes back on
+// reload.
+namespace {
+// committed, readable memory for N bytes at P (the catalogue is the game's heap; a wrong pointer is not followed)
+bool shopReadable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi;
+    for (const uint8_t* q = static_cast<const uint8_t*>(p); p && q < static_cast<const uint8_t*>(p) + n; q = static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize)
+        if (!VirtualQuery(q, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) return false;
+    return p != nullptr;
+}
+struct ShopList { uint8_t* record; uint32_t* gameList; uint16_t gameCount; std::vector<uint32_t> pairs; };
+std::vector<ShopList> g_shops;
+uint8_t* shopRecord(uint32_t shop) {
+    if (!pattern(P_SHOP_CATALOG).at) return nullptr;
+    uint8_t* mgr = *reinterpret_cast<uint8_t**>(pattern(P_SHOP_CATALOG).at);
+    if (!mgr || !shopReadable(mgr + 0x20, 0x10)) return nullptr;
+    uint8_t* recs = *reinterpret_cast<uint8_t**>(mgr + 0x20);
+    const int n = *reinterpret_cast<uint16_t*>(mgr + 0x28);
+    if (!recs || !shopReadable(recs, n * 24ull)) return nullptr;
+    for (int i = 0; i < n; i++)
+        if (*reinterpret_cast<uint32_t*>(recs + i * 24) == shop) return recs + i * 24;
+    return nullptr;
+}
+// The shop's list as ViceHook keeps it: made from the game's on the first change.
+ShopList* shopList(uint32_t shop, const char* what) {
+    uint8_t* rec = shopRecord(shop);
+    if (!rec) return vhLog("%s: no shop 0x%08X in the item database (%s)", what, shop, pattern(P_SHOP_CATALOG).at ? "not loaded yet, or another key" : patternNeed({P_SHOP_CATALOG}).c_str()), nullptr;
+    for (ShopList& s : g_shops)
+        if (s.record == rec) return &s;
+    uint32_t* list = *reinterpret_cast<uint32_t**>(rec + 8);
+    const uint16_t count = *reinterpret_cast<uint16_t*>(rec + 0x10);
+    if (count && !shopReadable(list, count * 8ull)) return vhLog("%s: shop 0x%08X's list is not readable", what, shop), nullptr;
+    g_shops.push_back({rec, list, count, std::vector<uint32_t>(list, list + count * 2)});
+    return &g_shops.back();
+}
+void shopPublish(ShopList& s) {
+    *reinterpret_cast<uint32_t**>(s.record + 8) = s.pairs.data();
+    *reinterpret_cast<uint16_t*>(s.record + 0x10) = static_cast<uint16_t>(s.pairs.size() / 2);
+}
+}  // namespace
+
+VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) {
+    if (!onScriptThread()) return vhLog("shopItemAdd: refused off the script thread"), FALSE;
+    if (!item || !category) return vhLog("shopItemAdd: no item or category"), FALSE;
+    ShopList* s = shopList(shop, "shopItemAdd");
+    if (!s) return FALSE;
+    for (size_t i = 0; i < s->pairs.size(); i += 2)
+        if (s->pairs[i] == item && s->pairs[i + 1] == category) return TRUE;
+    if (s->pairs.size() / 2 >= 0xFFFF) return vhLog("shopItemAdd: shop 0x%08X is full", shop), FALSE;
+    s->pairs.push_back(item), s->pairs.push_back(category);
+    shopPublish(*s);
+    return TRUE;
+}
+
+VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) {
+    if (!onScriptThread()) return vhLog("shopItemRemove: refused off the script thread"), FALSE;
+    ShopList* s = shopList(shop, "shopItemRemove");
+    if (!s) return FALSE;
+    bool found = false;
+    for (size_t i = 0; i < s->pairs.size();)
+        if (s->pairs[i] == item && (!category || s->pairs[i + 1] == category))
+            s->pairs.erase(s->pairs.begin() + i, s->pairs.begin() + i + 2), found = true;
+        else
+            i += 2;
+    if (found) shopPublish(*s);
+    return found ? TRUE : FALSE;
+}
+
+VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) {
+    if (!onScriptThread()) return vhLog("shopItems: refused off the script thread"), -1;
+    const uint8_t* rec = shopRecord(shop);
+    if (!rec) return -1;
+    const uint32_t* list = *reinterpret_cast<uint32_t* const*>(rec + 8);
+    const int n = *reinterpret_cast<const uint16_t*>(rec + 0x10);
+    if (n && !shopReadable(list, n * 8ull)) return -1;
+    for (int i = 0; out && i < n && i < cap; i++) out[i * 2] = list[i * 2], out[i * 2 + 1] = list[i * 2 + 1];
+    return n;
+}
+
+void shopItemsDrop() {
+    for (ShopList& s : g_shops) {
+        *reinterpret_cast<uint32_t**>(s.record + 8) = s.gameList;
+        *reinterpret_cast<uint16_t*>(s.record + 0x10) = s.gameCount;
+    }
+    g_shops.clear();
+}

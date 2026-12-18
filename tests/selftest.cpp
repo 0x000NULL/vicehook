@@ -592,6 +592,36 @@ void buildTests() {
         const_cast<PatternResult&>(pattern(p)).at = on ? reinterpret_cast<uint8_t*>(&self) : nullptr;
     };
     {
+        // shops' item lists against a made-up catalogue: two shop records, the gun counter's with two pairs
+        static uint32_t gunList[4] = {0x01B42DD9, 0x5E35092A, 0x3FD1CE52, 0x11A918CA}, otherList[2] = {0x8788AFD2, 0x1234};
+        static uint8_t recs[48] = {}, mgr[0x40] = {}, *mgrPtr = mgr;
+        auto put = [](uint8_t* at, auto v) { memcpy(at, &v, sizeof(v)); };
+        put(recs, 0x10u), put(recs + 8, otherList), put(recs + 0x10, uint16_t{1});
+        put(recs + 24, 0x15812A9Bu), put(recs + 32, gunList), put(recs + 40, uint16_t{2});
+        put(mgr + 0x20, recs), put(mgr + 0x28, uint16_t{2});
+        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = reinterpret_cast<uint8_t*>(&mgrPtr);
+        expect(shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) == FALSE && shopItems(0x15812A9B, nullptr, 0) == -1,
+               "shopItemAdd, shopItems: refused off the script thread");
+        OnScriptThread on;
+        uint32_t got[8] = {};
+        const int before = shopItems(0x15812A9B, got, 4);
+        expect(before == 2 && got[0] == 0x01B42DD9 && got[3] == 0x11A918CA && shopItems(0xBAD, got, 4) == -1,
+               "shopItems: a shop's (item, category) pairs; -1 for a shop the catalogue hasn't");
+        const bool added = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA) && shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+        const int after = shopItems(0x15812A9B, got, 4);
+        uint32_t* now = nullptr;
+        memcpy(&now, recs + 32, 8);
+        expect(added && after == 3 && got[4] == 0xF591E1D5 && got[5] == 0x11A918CA && now != gunList && gunList[2] == 0x3FD1CE52,
+               "shopItemAdd: the pair is in the list once (added twice), in a list of ViceHook's own; the game's untouched");
+        expect(shopItemRemove(0x15812A9B, 0x01B42DD9, 0) && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x3FD1CE52 &&
+                   !shopItemRemove(0x15812A9B, 0x01B42DD9, 0) && !shopItemAdd(0xBAD, 1, 2),
+               "shopItemRemove: under any category with 0; FALSE when it isn't there, or for no such shop");
+        shopItemsDrop();
+        memcpy(&now, recs + 32, 8);
+        expect(now == gunList && shopItems(0x15812A9B, got, 4) == 2 && got[0] == 0x01B42DD9, "shopItemsDrop (a reload): the game's list back");
+        const_cast<PatternResult&>(pattern(P_SHOP_CATALOG)).at = nullptr;
+    }
+    {
         // single time-cycle variables against a made-up table (3 rows), manager and push function
         static uint8_t rows[24 * 3] = {}, manager[0x2480 + 16] = {}, *table = rows;
         static std::vector<std::vector<float>> pushed;  // each push: place, value, second value of each row
@@ -992,7 +1022,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590};
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890, 0xAEB590, 0xABB8E50};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1208,7 +1238,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 38 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 39 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1292,7 +1322,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "38 of 38 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "39 of 39 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

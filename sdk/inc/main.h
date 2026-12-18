@@ -291,6 +291,14 @@ VH_API int itemCount(Ped ped, uint32_t itemKey);
 // (an award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it (given already, closed) or
 // this build can't (getHookFeature); ViceHook.log says why. Script fiber only. Newer than 0.18.0.
 VH_API uint32_t itemAwardGrant(uint32_t award);
+// A shop's item list, as the game answers whether a shop offers an item: SHOP is the joaat key of a shop in
+// catalog_shop_sp (the gun counter 0x15812A9B), ITEM a catalogue item key, CATEGORY the key of the shop category it is
+// listed under. shopItemAdd puts an item in the list, shopItemRemove takes it out (CATEGORY 0: under any), until the
+// plugins reload, when the list goes back to the game's. shopItems copies the list into OUT as (item, category) pairs,
+// CAP pairs at most, and returns how many the list holds (-1 for no such shop). Script thread. Newer than 0.18.0.
+VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
+VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
+VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
 // needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as

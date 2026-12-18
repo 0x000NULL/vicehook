@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Shop item lists.** `shopItemAdd` and `shopItemRemove` change which items a shop offers, the gun counter
+  included, until the plugins reload. `shopItems` reads a shop's list. Each item goes under one of the shop's
+  categories, as in the game's own catalogue.
 - **Clothing that stays with the save.** `itemAwardGrant` grants one of the game's awards into the player's
   inventory the way its own scripts do, and an award is how the game gives clothing: 0xA7328FCC gives a set of 14
   pieces. `itemCount` reads how many of an item a ped has, so a piece in the wardrobe counts 1.

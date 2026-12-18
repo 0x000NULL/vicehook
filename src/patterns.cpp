@@ -188,6 +188,12 @@ const Pattern kPatterns[P_COUNT] = {
     // 379 (a new array of a type) calls it: push rsi; sub rsp, 0x20; test edx, edx; mov esi, ecx; cmove edx, ecx;
     // mov rcx, r8; call (allocate); mov [rax+8], esi. Build 1.0.2.1 game+0xAEB590.
     {"new_array", "56 48 83 EC 20 85 D2 89 CE 0F 44 D1 4C 89 C1 E8 ? ? ? ? 89 70 08 48 83 C4 20 5E C3", -1, "itemAwardGrant"},
+    // shop_catalog: the global pointing at the item database's loaded shop catalogue, read where the game answers
+    // whether a shop offers an item (_0xD790C2F4B1F419C5's body, build 1.0.2.1 game+0x3E9B220: pushes; sub rsp, 0x20;
+    // mov r14, [catalogue]; test; je; ...; movzx edx, word [r14+0x28]; mov esi, ecx; mov rcx, [r14+0x20]: the shops'
+    // records and their count, which the pattern holds). The global is build 1.0.2.1 game+0xABB8E50.
+    {"shop_catalog", "41 56 56 57 55 53 48 83 EC 20 4C 8B 35 ? ? ? ? 4D 85 F6 0F 84 ? ? ? ? 44 89 C5 41 89 D0 41 0F B7 56 28 89 CE 49 8B 4E 20", 13,
+     "shopItemAdd, shopItemRemove, shopItems"},
 };
 
 PatternResult g_found[P_COUNT];
