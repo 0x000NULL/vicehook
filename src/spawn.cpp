@@ -582,18 +582,27 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         };
         vhLog("%s: probe before: wallet $%lld, checking stat $%lld, Jason's total $%lld", what, static_cast<long long>(moneyGet(VH_MONEY_WALLET)),
               static_cast<long long>(stat(0xF910BC27, 0xB3634B85)), static_cast<long long>(stat(0xFAC57990, 0x25350E5C)));
-        // try 5: checking is Lucia's account; the inventories near Jason's, and the checking grant into each ready one
-        for (uint32_t id = 0xC0000000; id < 0xC0000010; id++) {
-            const uint32_t ok = ask(0x966C9177B27F5C85ull, {id});
-            nativeInit(kItemCountById), nativePush64(id), nativePush64(0x7C407083), nativePush64(1);
-            const int32_t cash = static_cast<int32_t>(nativeCall()[0]);
-            std::string e;
-            const uint32_t t = ok && id != inventory ? grantCash(id, 0x42B5AA6A, amount, e) : 0;
-            vhLog("%s: probe: inventory 0x%08X ready %u, cash %d%s, checking grant transaction 0x%08X %s", what, id, ok, cash,
-                  id == inventory ? " (the player's)" : "", t, e.c_str());
-        }
+        // try 6 (vh-reach, from the save editor's money research): checking is four cash stacks in inventory 0xC0000002,
+        // whoever plays, and the stat is a copy that lags. The cash count native read there with several last arguments
+        // (which one the scripts use for an account isn't known), before and right after; the test reads it again later.
+        constexpr uint32_t kBankInventory = 0xC0000002;
+        auto counts = [&](const char* when) {
+            int32_t c[4] = {};
+            const uint64_t args[4] = {0, 1, 2, 0x545AA73A};
+            for (int i = 0; i < 4; i++) {
+                nativeInit(kItemCountById), nativePush64(kBankInventory), nativePush64(0x7C407083), nativePush64(args[i]);
+                c[i] = static_cast<int32_t>(nativeCall()[0]);
+            }
+            vhLog("%s: try 6 %s: 0xC0000002 cash by last argument 0: %d, 1: %d, 2: %d, 0x545AA73A: %d; checking stat $%lld", what, when,
+                  c[0], c[1], c[2], c[3], static_cast<long long>(stat(0xF910BC27, 0xB3634B85)));
+        };
+        counts("before");
+        vhLog("%s: try 6: 0xC0000002 ready %u, already given %u", what, ask(0x966C9177B27F5C85ull, {kBankInventory}),
+              ask(0x97EF00AE2929FDB1ull, {kBankInventory, kCheckingAward}));
         std::string why;
-        const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
+        const uint32_t tx = grantCash(kBankInventory, kCheckingAward, amount, why);
+        vhLog("%s: try 6: grant into 0xC0000002: transaction 0x%08X %s", what, tx, why.c_str());
+        counts("right after");
         if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;
         if (tx == none) return vhLog("%s: the game made no transaction for $%lld into checking", what, static_cast<long long>(amount)), FALSE;
         return TRUE;

@@ -623,6 +623,10 @@ void selftestHelpers() {
         snprintf(d, sizeof(d), "wallet $%lld, checking $%lld, checking stat $%lld, Jason's total $%lld", static_cast<long long>(moneyGet(VH_MONEY_WALLET)),
                  static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), stat(0xF910BC27, 0xB3634B85), stat(0xFAC57990, 0x25350E5C));
         stInfo("B18: after the grants", d);
+        // try 6: the cash count native on inventory 0xC0000002, the same four last arguments as moneyAdd logged
+        auto bank = [](uint64_t a) { return vh::invoke<int>(0x0368842118780FA2ull, 0xC0000002ull, 0x7C407083ull, a); };
+        snprintf(d, sizeof(d), "0xC0000002 cash by last argument 0: %d, 1: %d, 2: %d, 0x545AA73A: %d", bank(0), bank(1), bank(2), bank(0x545AA73A));
+        stInfo("B18: after the grants", d);
     }
     // Taking out of the stash and the bank, and Family Savings, are not done yet: refused, and nothing moves
     const int64_t v0 = moneyGet(VH_MONEY_SAVINGS);
