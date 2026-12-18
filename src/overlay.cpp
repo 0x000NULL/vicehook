@@ -2835,7 +2835,7 @@ VH_API float getTextWidth(const char* utf8, float size) {
 
 VH_API int createTexture(const char* utf8Path) {
     if (!utf8Path) return -1;
-    if (!std::strncmp(utf8Path, gamepic::prefix, sizeof(gamepic::prefix) - 1)) {
+    if (gamepic::isRequest(utf8Path)) {
         gamepic::Request r;
         if (!gamepic::parse(utf8Path, r)) return -1;
         auto state = g_gameStore.load();

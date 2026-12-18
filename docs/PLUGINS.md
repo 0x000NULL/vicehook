@@ -121,6 +121,12 @@ or `game-preview:i/<key>` for an icon. Use the texture key from `menu/nativepict
 without `0x`. A return value of `-2` means the store is opening. Retry on a later frame. Treat `-1` as unavailable
 and cache only nonnegative ids, including zero. Ordinary file paths never return `-2`.
 
+Any other picture of the game's UI store (`data\ttdb\ui\ttdb_ui.ttpf`: phone wallpapers, icons, vehicle pictures)
+loads as it is with `game-picture:<name>`, the texture's name as the game names it (`game-picture:GRID_SML_L_VEH_FLAMINGO`),
+or `game-picture:#<key>` with its 16-digit name64 key. It keeps its own size and transparency, halved while a side is
+over 2048, and stays loaded until `releaseTexture`. Draw it with `drawImage`. The same `-2` and `-1` rules apply.
+A picture stored with chunk codec 4 isn't read yet and gives `-1` when drawn. Newer than 0.15.0.
+
 ## When a plugin crashes
 
 Since 0.12.0 a fault in a plugin's code stops only that piece: a script that faults ends, a keyboard handler, event

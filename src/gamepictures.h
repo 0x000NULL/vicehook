@@ -13,9 +13,37 @@ namespace gamepic {
 struct Request {
     uint64_t key = 0;
     bool icon = false;
+    bool raw = false;  // game-picture: the picture as it is, its own size and alpha
 };
 inline constexpr char prefix[] = "game-preview:";
+// game-picture:NAME (a UI texture by its name, as the game names it) or game-picture:#KEY (its name64, 16 hex digits)
+inline constexpr char picturePrefix[] = "game-picture:";
+inline bool isRequest(const char* name) {
+    return name && (!std::strncmp(name, prefix, sizeof(prefix) - 1) || !std::strncmp(name, picturePrefix, sizeof(picturePrefix) - 1));
+}
+inline bool parsePicture(const char* p, Request& r) {
+    const size_t n = std::strlen(p);
+    if (!n || n > 200) return false;
+    for (size_t i = 0; i < n; ++i)
+        if (static_cast<unsigned char>(p[i]) <= 0x20 || static_cast<unsigned char>(p[i]) >= 0x7F) return false;
+    uint64_t key = 0;
+    if (p[0] == '#') {
+        if (n != 17) return false;
+        for (int i = 1; i < 17; ++i) {
+            const unsigned char c = p[i] | 0x20;
+            if (c >= '0' && c <= '9') key = (key << 4) | (c - '0');
+            else if (c >= 'a' && c <= 'f') key = (key << 4) | (c - 'a' + 10);
+            else return false;
+        }
+    } else {
+        key = ttpf::name64(p);
+    }
+    if (!key) return false;
+    r = {key, false, true};
+    return true;
+}
 inline bool parse(const char* name, Request& r) {
+    if (name && !std::strncmp(name, picturePrefix, sizeof(picturePrefix) - 1)) return parsePicture(name + sizeof(picturePrefix) - 1, r);
     if (!name || std::strncmp(name, prefix, sizeof(prefix) - 1)) return false;
     const char* p = name + sizeof(prefix) - 1;
     if ((*p != 'i' && *p != 'v') || p[1] != '/') return false;
@@ -104,6 +132,19 @@ inline std::wstring storePath(const std::wstring& mods) {
 // Inventory art has straight alpha. Centre it without distortion on a
 // dark, opaque 2:1 card. Vehicle pictures already fill the card.
 inline bool decode(Request r, ttpf::Picture& pic, std::string& why) {
+    if (r.raw) {  // as it is: halved while a side is over 2048, alpha premultiplied for the overlay
+        if (!ttpf::decode(r.key, &pic, 1, &why)) return false;
+        if (pic.width > 2048 || pic.height > 2048) {
+            if (!ttpf::decode(r.key, &pic, pic.width > 4096 || pic.height > 4096 ? 4 : 2, &why)) return false;
+        }
+        if (pic.width <= 0 || pic.height <= 0 || pic.width > 2048 || pic.height > 2048) return why = "picture over 8192 pixels a side", false;
+        for (auto& c : pic.bgra) {
+            const uint32_t a = c >> 24;
+            const auto mul = [&](int shift) { return (((c >> shift & 255) * a + 127) / 255) << shift; };
+            c = (a << 24) | mul(0) | mul(8) | mul(16);
+        }
+        return true;
+    }
     if (!ttpf::decode(r.key, &pic, 1, &why)) return false;
     if (pic.width <= 0 || pic.height <= 0 || pic.width > 512 || pic.height > 256) {
         why = "unexpected preview dimensions";

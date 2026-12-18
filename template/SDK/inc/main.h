@@ -147,6 +147,8 @@ VH_API float getTextWidth(const char* utf8, float size);
 // For these requests only, -2 means the store is opening. Retry on a later frame,
 // never spin or pass a negative id to drawImage. -1 means unavailable.
 // ViceHook 0.11.0 and earlier only accept file paths.
+// Newer than ViceHook 0.15.0: game-picture:<name> loads any picture of the game's UI store as it is (its own size
+// and alpha) by the texture's name, game-picture:#<key> by its name64 key; the same -2 and -1 apply.
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1. Newer than ViceHook 0.14.2: a GIF of several frames plays, as
 // browsers play it, and drawImageAdd plays it too (getImageInfo, drawImageFrame below).
