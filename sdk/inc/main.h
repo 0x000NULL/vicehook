@@ -322,7 +322,7 @@ VH_API void hudPromptDelete(int handle);
 // the text is too long, 256 labels are set already, or this game build's text lookup wasn't found (getHookFeature).
 // textLabelClear gives the game's own text back. A plugin's labels are cleared when it is reloaded. textLabelGet copies
 // the text the game would show for LABEL now (a plugin's or the game's own) into OUT, and returns its length, 0 for a
-// label the game doesn't have. Any thread; newer than 0.14.2 (look them up with GetProcAddress).
+// label the game doesn't have. Any thread; newer than 0.15.0 (look them up with GetProcAddress).
 VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);

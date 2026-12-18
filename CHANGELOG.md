@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
+  with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
+  `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.
+
 ## 0.15.0 (2026-12-18)
 
 - **Kerosene is the default menu in the installer.** `install.bat` asks: Kerosene (Enter), ViceMenu or none.
@@ -9,9 +15,6 @@
   doesn't run Lua mods, so pick ViceMenu for those.
 - **The installer leaves VISE's own ViceHook.dll alone.** A mods folder with VISE's `ViceHook.dll` is kept as it is
   unless you give `-Replace`. VISE installed next to a layer's program is named and left as it is.
-- **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
-  with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
-  `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.
 - **ViceHook's self-test runs without ViceMenu.** Its checks of ViceHook's own exports moved out of ViceMenu into a
   test plugin, `ViceHookTest.asi`, built with the repo and never in the zip. ViceMenu's self-test keeps its own checks
   (Lua mods, Garage, pages, keys). See docs/BUILDING.md.
