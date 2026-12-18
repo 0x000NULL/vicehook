@@ -943,6 +943,29 @@ void selftestFlow() {
 }
 
 
+// ---- part "money": B18's question, which record of the stash the game goes by. $100 out of its cash stacks directly,
+// $100 in through the game's own transaction, then $1 out directly only to log the stacks again. moneyAdd's log line
+// gives the stacks and the stat each time; the INFO lines give the stat after each step. If the stat ends $100 above
+// the stacks it is a record of its own; if it follows the stacks, the stacks are what the game counts.
+void selftestMoney() {
+    char d[200];
+    const int64_t s0 = moneyGet(VH_MONEY_STASH);
+    const BOOL out = moneyAdd(VH_MONEY_STASH, -100);
+    WAIT(1000);
+    const int64_t s1 = moneyGet(VH_MONEY_STASH);
+    const BOOL in = moneyAdd(VH_MONEY_STASH, 100);
+    int64_t s2 = s1;
+    for (int i = 0; i < 60 && s2 == s1; i++) WAIT(50), s2 = moneyGet(VH_MONEY_STASH);
+    WAIT(1000);
+    const BOOL look = moneyAdd(VH_MONEY_STASH, -1);
+    WAIT(1000);
+    const int64_t s3 = moneyGet(VH_MONEY_STASH);
+    snprintf(d, sizeof(d), "stat $%lld; -100 direct %d: stat $%lld; +100 transaction %d: stat $%lld; -1 direct %d: stat $%lld",
+             static_cast<long long>(s0), out, static_cast<long long>(s1), in, static_cast<long long>(s2), look,
+             static_cast<long long>(s3));
+    stInfo("money: the stash's stat through a direct change and a transaction (moneyAdd lines give the stacks)", d);
+}
+
 // ---- the test plugins: B3 a hook by pattern, and the plugins of tests/gameplug.cpp when the run put them beside this
 // one (B9 vh-slow.asi timed, B6 vh-fault.asi switched off after three faults)
 std::atomic<int> g_hooked;
@@ -1062,7 +1085,8 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}};
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
+                                  {"money", selftestMoney}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
