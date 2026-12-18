@@ -3571,6 +3571,15 @@ void selftestLua2() {
     const std::string pong = l2Ask("lua2.ping", "{\"n\":7}", "lua2.pong");
     snprintf(d, sizeof(d), "pong %s", pong.c_str());
     check("B1: a C++ plugin and a Lua mod exchange events (eventEmit, vh.on, vh.emit, eventSubscribe)", l2Num(pong, "got") == 7, d);
+    // W11: the menu tree, as ViceHook's console line "menu" asks for it
+    {
+        const std::string tree = l2Ask("vicehook.menu.tree", "{\"id\":42}", "vicehook.menu.tree.result");
+        snprintf(d, sizeof(d), "%zu bytes, id %g, starts \"%.80s\"", tree.size(), l2Num(tree, "id"), tree.c_str());
+        check("W11: ViceMenu answers vicehook.menu.tree with its pages",
+              l2Num(tree, "id") == 42 && tree.find("\"pages\":[{\"title\":") != std::string::npos &&
+                  tree.find("\"kind\":\"page\"") != std::string::npos && tree.size() <= 32768,
+              d);
+    }
 
     // A8: a native that fills a pointer, read from Lua, against ViceMenu's own call: the water height at a point of
     // water near the player (calmWater, walk on water's call, read through its pointer in game on 2026-12-12)
@@ -5685,6 +5694,54 @@ void menuFrame(bool restored) {
     WAIT(0);
 }
 
+// The menu tree for ViceHook's console line "menu" and its MCP tool (W11): "vicehook.menu.tree" {"id":N} is answered
+// with "vicehook.menu.tree.result" {"id","pages":[{"title","items":[{"label","kind","value"}]}],"open"}. kind is
+// action, toggle, choice, step, page or info; value is what the menu shows beside it, else "". An event holds up to
+// 32 KiB, so pages are listed in order until about 30,000 bytes, and "more" says how many pages were left out.
+void jsonText(std::string& out, const std::string& s) {
+    out += '"';
+    for (unsigned char c : s) {
+        if (c == '"' || c == '\\') out += '\\', out += static_cast<char>(c);
+        else if (c < 0x20) {
+            char b[8];
+            snprintf(b, sizeof(b), "\\u%04x", c);
+            out += b;
+        } else out += static_cast<char>(c);
+    }
+    out += '"';
+}
+std::string menuTreeJson(double id) {
+    char head[48];
+    snprintf(head, sizeof(head), "{\"id\":%.0f,\"pages\":[", id);
+    std::string out = head;
+    size_t listed = 0;
+    for (; listed < g_pages.size(); listed++) {
+        const Page& pg = g_pages[listed];
+        std::string one = listed ? ",{\"title\":" : "{\"title\":";
+        jsonText(one, pg.title);
+        one += ",\"items\":[";
+        for (size_t i = 0; i < pg.items.size(); i++) {
+            const Item& it = pg.items[i];
+            const char* kind = it.page >= 0 ? "page" : it.flag ? "toggle" : it.value && !it.options.empty() ? "choice"
+                             : it.onStep ? "step" : it.action ? "action" : "info";
+            std::string value = it.flag ? (*it.flag ? "on" : "off")
+                              : it.value && *it.value >= 0 && *it.value < static_cast<int>(it.options.size()) ? it.options[*it.value] : "";
+            one += i ? ",{\"label\":" : "{\"label\":";
+            jsonText(one, it.label);
+            one += std::string(",\"kind\":\"") + kind + "\",\"value\":";
+            jsonText(one, value);
+            one += "}";
+        }
+        one += "]}";
+        if (out.size() + one.size() > 30000) break;
+        out += one;
+    }
+    out += "],\"open\":";
+    jsonText(out, g_open && !g_stack.empty() && g_stack.back() < static_cast<int>(g_pages.size()) ? g_pages[g_stack.back()].title : "");
+    out += ",\"more\":" + std::to_string(g_pages.size() - listed) + "}";
+    return out;
+}
+
 void scriptMain() {
     g_numLock = (GetKeyState(VK_NUMLOCK) & 1) != 0;
     recallPeds();
@@ -5699,6 +5756,13 @@ void scriptMain() {
     // the self-test, whose Lua mods use the bus too.
     if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
         sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
+    if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe")) {
+        sub(g_module, "vicehook.menu.tree", [](const char*, const char* json, void*) {
+            static auto emit = hookProc<decltype(::eventEmit)>("eventEmit");
+            const double id = json ? l2Num(json, "id") : NAN;
+            if (emit) emit("vicehook.menu.tree.result", menuTreeJson(std::isnan(id) ? 0 : id).c_str());
+        }, nullptr);
+    }
     if (selftestAsked()) selftest();
     uint32_t v = getHookVersion();
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
