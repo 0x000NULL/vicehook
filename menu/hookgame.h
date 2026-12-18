@@ -271,6 +271,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::timecycleVarClear)>("timecycleVarClear");
         if (fn) fn(var);
     }
+    int itemCount(Entity ped, uint32_t item) override {
+        static auto fn = hookProc<decltype(::itemCount)>("itemCount");
+        return fn ? fn(ped, item) : -1;
+    }
+    uint32_t itemAward(uint32_t award) override {
+        static auto fn = hookProc<decltype(::itemAwardGrant)>("itemAwardGrant");
+        return fn ? fn(award) : 0;
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

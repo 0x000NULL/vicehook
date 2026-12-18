@@ -866,6 +866,21 @@ local function api()
     fake.timecycle_set[v] = nil
     return mine
   end
+  -- fake.items[item hash] = count: the player's inventory; fake.awards[award hash] = {item hashes}: what each award gives
+  local function itemKey(k) return math.type(k) == "integer" and k or vh.joaat(k) end
+  function vh.item_count(ped, item)
+    if ped ~= fake.player then return nil end
+    return fake.items[itemKey(item)] or 0
+  end
+  function vh.item_award(award)
+    award = itemKey(award)
+    local gives = fake.awards[award]
+    if not gives or fake.awarded[award] then return nil end
+    fake.awarded[award] = true
+    for _, k in ipairs(gives) do fake.items[k] = (fake.items[k] or 0) + 1 end
+    fake.next_award = (fake.next_award or 0x1000) + 1
+    return fake.next_award
+  end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -988,6 +1003,7 @@ function fake.restart(noLoad)
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
+  fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})

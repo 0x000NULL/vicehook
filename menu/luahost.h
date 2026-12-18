@@ -116,6 +116,9 @@ struct Game {
     virtual bool timecycleVarGet(uint32_t, float*) { return false; }
     virtual bool timecycleVarSet(uint32_t, float) { return false; }
     virtual void timecycleVarClear(uint32_t) {}
+    // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
+    virtual int itemCount(Entity, uint32_t) { return -1; }
+    virtual uint32_t itemAward(uint32_t) { return 0; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };

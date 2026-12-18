@@ -353,6 +353,12 @@ function vh.timecycle_var_set(var, value) end
 ---@param var? string|integer
 ---@return boolean
 function vh.timecycle_var_clear(var) end
+---@param item string|integer
+---@return integer?
+function vh.item_count(ped, item) end
+---@param award string|integer
+---@return integer?
+function vh.item_award(award) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 
 function vh.missions() end
