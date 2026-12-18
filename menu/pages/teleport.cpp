@@ -114,8 +114,17 @@ bool goIntoInterior(const FoundInterior& in) {
     // a far interior can take more than 5 s to stream in (int_con_1_gfa in an M29 run, 2026-12-17)
     for (ULONGLONG end = GetTickCount64() + 15000; !INTERIOR::IS_INTERIOR_READY(in.id) && GetTickCount64() < end;) WAIT(0);
     teleport(mover(), at);
-    for (ULONGLONG end = GetTickCount64() + 10000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover()) && GetTickCount64() < end; WAIT(0))
+    // Right after a hop the collision check still speaks for the old spot: the floor of the interior before let the
+    // player go 4 m above no floor (528641 and 528897, each right after 495617, M29 runs 2026-12-18). So a second goes
+    // by first, and the collision must then read loaded for 500 ms in a row.
+    ULONGLONG loadedAt = 0;
+    for (ULONGLONG start = GetTickCount64(), end = start + 10000; GetTickCount64() < end; WAIT(0)) {
         STREAMING::REQUEST_COLLISION_AT_COORD(at);
+        if (GetTickCount64() < start + 1000) continue;
+        if (!ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(mover())) loadedAt = 0;
+        else if (!loadedAt) loadedAt = GetTickCount64();
+        else if (GetTickCount64() >= loadedAt + 500) break;
+    }
     INTERIOR::UNPIN_INTERIOR(in.id);
     ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
     // Only a real drop counts: the player starts 1 m up, and that short drop alone read as falling (interior 528641
