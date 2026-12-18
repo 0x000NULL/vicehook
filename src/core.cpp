@@ -1100,7 +1100,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -1576,7 +1576,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);
@@ -1711,6 +1711,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strcmp(name, "outfitApply")) return found({P_OUTFIT_REQUEST});
+    if (!strncmp(name, "textLabel", 9)) return found({P_TEXT_LOOKUP, P_TEXT_OF_LABEL});
     if (!strcmp(name, "spawnPedOutfit")) return knownBuild() && found({P_PIN, P_UNPIN, P_OUTFIT_REQUEST});
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
