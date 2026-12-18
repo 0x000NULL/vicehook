@@ -1486,73 +1486,60 @@ void selftestPictureLua() {
           r.substr(0, 300).c_str());
 }
 
-// ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). The run puts there
-// bk_04_bk_04_fin_int_ph_shell.zmap, the penthouse the test save starts in, made with vicerpf mod pack --loose with one
-// change: a bar stool (prop_am_chair_stool_44a, at -5.60 -938.03 192.93, by the player) moved 2 m along y.
-// Pictures of the new and the old spot from where the player stands; then a line probe down through each spot: with
-// the file taken, it stops on the stool's seat at the new spot and on the floor at the old one (try 3 raised a cooler
-// straight up, so both spots had the same x/y and the probes could not tell them apart). The player's height after
-// being put above each spot is logged too.
+// ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). Try 5: the change vicerpf's
+// V11 saw take in the game through a rebuilt levels.rpf, here loose: ky_40_hd_8_60_90.zmap with billboard
+// prefab_am_billboard_l_10a (at -2328.35 -5819.51 1.24, in the Keys) raised 30 m. Tries 1 to 4 changed the penthouse
+// the save starts in, and its props stayed where they were. The player is taken to the billboard; a line probe down
+// through its old and its new place (raw results logged), checked: it stops high at the new place and low at the old
+// one; pictures of both.
 uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }  // GET_ENTITY_MODEL: a 64-bit key here
-float dropOnto(Vector3 spot, std::string* path) {
-    Ped p = me();
-    ENTITY::SET_ENTITY_COORDS(p, vec(spot.x, spot.y, spot.z + 0.9f), FALSE, FALSE, FALSE, FALSE, 0.f);
-    float z = 0;
-    char b[32];
-    for (int i = 0; i < 20; i++) {  // 5 s, a height each 0.25 s
-        WAIT(250);
-        z = ENTITY::GET_ENTITY_COORDS(p, FALSE).z;
-        snprintf(b, sizeof(b), "%s%.2f", i ? " " : "", z);
-        *path += b;
-    }
-    return z;
-}
-std::string probeDown(Vector3 spot, float* endZ) {
-    alignas(16) uint64_t hit[4] = {}, end[4] = {}, normal[4] = {}, ent[4] = {};
-    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(vec(spot.x, spot.y, spot.z + 2.f), vec(spot.x, spot.y, spot.z - 1.f), -1,
-                                                                    Entity{}, 7);
-    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(h, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
+std::string probeDown(Vector3 top, float down, float* endZ, bool* hit) {
+    alignas(16) uint64_t h8[4] = {}, end[4] = {}, normal[4] = {}, ent[4] = {};
+    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(top, vec(top.x, top.y, top.z - down), -1, Entity{}, 7);
+    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(h, reinterpret_cast<Any>(h8), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
                                              reinterpret_cast<Any>(ent), FALSE);
     const float* e = reinterpret_cast<const float*>(end);
-    *endZ = e[2];
+    *endZ = e[2], *hit = (h8[0] & 0xFF) != 0;
     char b[200];
-    snprintf(b, sizeof(b), "handle %d, result %u, hit %llu, end %.2f %.2f %.2f", h, r, static_cast<unsigned long long>(hit[0] & 0xFF), e[0], e[1], e[2]);
+    snprintf(b, sizeof(b), "handle %d, result %u, hit %llu, end %.2f %.2f %.2f", h, r, static_cast<unsigned long long>(h8[0] & 0xFF), e[0], e[1], e[2]);
     return b;
 }
 void selftestMap() {
     bool ok = false;
     std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
-    size_t at = log.find("\\bk_04_bk_04_fin_int_ph_shell.zmap: replaces");  // after the file's full path
+    size_t at = log.find("\\ky_40_hd_8_60_90.zmap: replaces");  // after the file's full path
     std::string l = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
     check("W10: the loader took the loose map file", at != std::string::npos, l.c_str());
-    const Vector3 was = vec(-5.604003f, -938.03235f, 192.93182f), now = vec(was.x, was.y + 2.f, was.z);
+    const Vector3 was = vec(-2328.3533f, -5819.5137f, 1.24108f), now = vec(was.x, was.y, was.z + 30.f);
     Ped p = me();
     const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    // the two spots from where the player stands, at head height (tests/shots/map-moved.json, map-old.json)
+    // 30 m off, frozen in the air, while the area streams in
+    ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
+    ENTITY::SET_ENTITY_COORDS(p, vec(was.x + 30.f, was.y + 30.f, was.z + 12.f), FALSE, FALSE, FALSE, FALSE, 0.f);
+    STREAMING::REQUEST_COLLISION_AT_COORD(was);
+    pump(15000);
+    char d[600];
+    float zNew = 0, zOld = 0;
+    bool hNew = false, hOld = false;
+    const std::string pNew = probeDown(vec(now.x, now.y, now.z + 20.f), 25.f, &zNew, &hNew);
+    const std::string pOld = probeDown(vec(was.x, was.y, was.z + 25.f), 28.f, &zOld, &hOld);
+    snprintf(d, sizeof(d), "new place (z %.2f, probe from +20 m): %s; old place (z %.2f, probe from +25 m): %s", now.z, pNew.c_str(), was.z, pOld.c_str());
+    stInfo("W10: a line probe down through each place", d);
     for (const auto& [name, spot] : {std::pair<const char*, Vector3>{"map-moved", now}, std::pair<const char*, Vector3>{"map-old", was}}) {
-        int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(back.x, back.y, back.z + 0.7f), vec(0, 0, 0), 50.f, TRUE, 2);
-        CAM::POINT_CAM_AT_COORD(cam, spot);
+        int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(was.x + 30.f, was.y + 30.f, was.z + 14.f), vec(0, 0, 0), 60.f, TRUE, 2);
+        CAM::POINT_CAM_AT_COORD(cam, vec(spot.x, spot.y, spot.z + 4.f));
         CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
         pump(4000);  // the first scripted camera of a session shows black for a while (T1)
         shot(name);
         CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
         CAM::DESTROY_CAM(cam, FALSE);
     }
-    char d[600];
-    float endNew = 0, endOld = 0;
-    const std::string pNew = probeDown(now, &endNew), pOld = probeDown(was, &endOld);
-    snprintf(d, sizeof(d), "player at %.2f %.2f %.2f; new spot: %s; old spot: %s", back.x, back.y, back.z, pNew.c_str(), pOld.c_str());
-    stInfo("W10: a line probe down through each spot", d);
-    snprintf(d, sizeof(d), "probe stops %.2f m above the floor at the new spot, %.2f m at the old spot", endNew - now.z, endOld - was.z);
-    check("W10: the moved stool's collision is at its new place (a probe stops on its seat there, on the floor at the old spot)",
-          endNew - now.z > 0.3f && endOld - was.z < 0.2f, d);
-    std::string atNew, atOld;
-    const float zNew = dropOnto(now, &atNew), zOld = dropOnto(was, &atOld);
     ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
-    WAIT(1000);
-    snprintf(d, sizeof(d), "over the new spot (floor %.2f): %s, rest %.2f; over the old spot: %s, rest %.2f", now.z, atNew.c_str(), zNew,
-             atOld.c_str(), zOld);
-    stInfo("W10: the player's height after being put 0.9 m above each spot", d);
+    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+    snprintf(d, sizeof(d), "new place: %s at %.2f; old place: %s at %.2f (the billboard's base at %.2f)", hNew ? "hit" : "no hit", zNew,
+             hOld ? "hit" : "no hit", zOld, was.z);
+    check("W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place)",
+          hNew && zNew > now.z - 1.f && zOld < was.z + 3.f, d);
 }
 
 void scriptMain() {
