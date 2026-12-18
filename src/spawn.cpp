@@ -556,7 +556,13 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         const uint64_t* p = nativeCall();
         const uint64_t me[2] = {p[0], p[1]};
         nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
-        const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
+        const uint32_t pedInventory = static_cast<uint32_t>(nativeCall()[0]);
+        // The bank is in the player's local inventory, whose id is at +0x0C (inventory_ready reads it there). The ped's
+        // inventory id took the grant (a transaction id came back) but checking didn't move (b18g, 2026-12-18).
+        uint8_t* local = pattern(P_LOCAL_INVENTORY).at ? localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at) : nullptr;
+        uint32_t inventory = 0;
+        if (!local || !memRead(local + 0x0C, &inventory, 4) || !inventory) return vhLog("%s: no inventory for the player yet", what), FALSE;
+        vhLog("%s: into checking: the local inventory's id %u (the ped's is %u)", what, inventory, pedInventory);
         std::string why;
         const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
         if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;

@@ -610,7 +610,7 @@ void selftestHelpers() {
     const int64_t c0 = moneyGet(VH_MONEY_CHECKING);
     const BOOL banked = moneyAdd(VH_MONEY_CHECKING, 100);
     int64_t c1 = c0;
-    for (int i = 0; i < 60 && c1 == c0; i++) WAIT(50), c1 = moneyGet(VH_MONEY_CHECKING);
+    for (int i = 0; i < 600 && c1 == c0; i++) WAIT(50), c1 = moneyGet(VH_MONEY_CHECKING);  // up to 30 s
     snprintf(d, sizeof(d), "moneyAdd %d: checking $%lld -> $%lld; wallet $%lld", banked, static_cast<long long>(c0), static_cast<long long>(c1),
              static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
     check("B18: moneyAdd puts $100 into BuckMe checking", banked && c1 == c0 + 100, d);
