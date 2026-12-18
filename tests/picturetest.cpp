@@ -111,6 +111,9 @@ int wmain(int argc, wchar_t** argv) {
         const int asIs = createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO");
         CHECK(asIs >= 0 && asIs != request(flamingo) && createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO") == asIs);
         CHECK(createTexture("game-picture:NO_SUCH_UI_PICTURE_AT_ALL") == -1);
+        const int tall = createTexture("game-picture:#0132d0f02d2ee1ee");
+        int iw = 0, ih = 0, frames = 0, ms = -1;
+        CHECK(tall >= 0 && getImageInfo(tall, &iw, &ih, &frames, &ms) && iw == 512 && ih == 1024 && frames == 1 && ms == 0);
         ttpf::Picture pic;
         std::string why;
         gamepic::Request portrait;

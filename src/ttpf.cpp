@@ -1968,6 +1968,13 @@ uint64_t name64(const std::string& name) {
 
 bool has(uint64_t key) { return isOpen() && findTex(key) != nullptr; }
 
+bool size(uint64_t key, int* width, int* height) {
+    const TexDesc* td = isOpen() ? findTex(key) : nullptr;
+    if (!td) return false;
+    *width = static_cast<int>((td->d0 & 0x3FFF) + 1), *height = static_cast<int>(((td->d0 >> 14) & 0x3FFF) + 1);
+    return true;
+}
+
 bool decode(uint64_t key, Picture* out, int downscale, std::string* why) {
     if (!out) return fail(why, "no output picture"), false;
     if (!isOpen()) return fail(why, "texture store not open"), false;

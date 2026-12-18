@@ -34,6 +34,9 @@ uint64_t name64(const std::string& name);
 // True if the open store has a texture with this key.
 bool has(uint64_t key);
 
+// Level 0's size from the store's index, without decoding. False if the store has no texture with this key.
+bool size(uint64_t key, int* width, int* height);
+
 // Level 0 of one texture, decoded, optionally box-filtered down by an integer factor (1 = full size, 2 = half each
 // way, ...). Thread-safe: may run on a worker thread while other threads call has() or decode().
 bool decode(uint64_t key, Picture* out, int downscale, std::string* why);

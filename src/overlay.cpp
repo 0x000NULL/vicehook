@@ -2924,6 +2924,15 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
         if (texture < 0 || texture >= static_cast<int>(g_textures.size())) return FALSE;
         const Texture& t = g_textures[texture];
         info = t.info;
+        int w = 0, h = 0;
+        if (!info && t.game.raw && !t.failed && ttpf::size(t.game.key, &w, &h)) {  // game-picture: its size from the index
+            while (w > 2048 || h > 2048) w /= 2, h /= 2;  // as gamepic::decode halves it
+            if (width) *width = w;
+            if (height) *height = h;
+            if (frames) *frames = 1;
+            if (durationMs) *durationMs = 0;
+            return TRUE;
+        }
         if (!info && (t.failed || t.game.key)) return FALSE;  // a game picture: known once drawn
         path = t.path;
     }
