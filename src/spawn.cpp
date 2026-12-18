@@ -1099,6 +1099,10 @@ VH_API int64_t moneyGet(int which) {
 VH_API uint32_t itemAwardGrant(uint32_t award) {
     if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
     if (!award) return vhLog("itemAwardGrant: no award"), 0;
+    if (!knownBuild()) return vhLog("itemAwardGrant: off on a game build ViceHook doesn't know"), 0;
+    if (!pattern(P_NO_TRANSACTION).at) return vhLog("itemAwardGrant: %s", patternNeed({P_NO_TRANSACTION}).c_str()), 0;
+    uint32_t none = 0;  // the game's "no transaction" value: a refused grant can come back as that, not 0
+    memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
     nativeInit(kPlayerPedId);
     const uint64_t* p = nativeCall();
     const uint64_t me[2] = {p[0], p[1]};
@@ -1117,12 +1121,13 @@ VH_API uint32_t itemAwardGrant(uint32_t award) {
                      "already given %u)", award, inventory, ready, gate, priority, closed, given), 0;
     std::string why;
     const uint32_t tx = grantAward(inventory, award, nullptr, 0, why);
-    if (!tx) vhLog("itemAwardGrant: award 0x%08X: %s", award, why.c_str());
+    if (!tx) return vhLog("itemAwardGrant: award 0x%08X: %s", award, why.c_str()), 0;
+    if (tx == none) return vhLog("itemAwardGrant: the game made no transaction for award 0x%08X", award), 0;
     return tx;
 }
 
 VH_API int itemCount(Ped ped, uint32_t itemKey) {
-    if (!knownBuild() || !itemKey || !ped.valid()) return -1;
+    if (!knownBuild() || !itemKey || !ped.valid() || !onScriptThread()) return -1;
     nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
     const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
     nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);

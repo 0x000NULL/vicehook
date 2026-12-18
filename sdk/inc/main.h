@@ -284,7 +284,7 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // How many of an inventory item a ped has, by the 32-bit joaat of its item id (not its text label's), as giveItem takes
 // it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
-// shows, counts 1 or more. Script thread. Newer than ViceHook 0.16.0.
+// shows, counts 1 or more. Script thread (-1 off it). Newer than 0.18.0.
 VH_API int itemCount(Ped ped, uint32_t itemKey);
 // Grants AWARD (joaat of its name) into the player's inventory, as the game's scripts grant one: whatever its item list
 // holds comes into the inventory, its unlocks open, and it stays with the save. The game's own clothing goes this way
