@@ -103,7 +103,8 @@ only that mod gets turned off. Its file and line are in `ViceHook.log`.
 
 To install one, run `install.bat -Mod <mod.zip>` or unzip it into the mods folder. ViceMenu > Lua mods lists them.
 A mod with a plugin or changed game data too can come as one package zip, which `install.bat -Mod` also takes and
-`install.bat -RemoveMod <id>` removes. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
+`install.bat -RemoveMod <id>` removes. The changed game data can also be loose files, which vicerpf's mod loader reads in
+place of the game's, with nothing rebuilt. [docs/PACKAGE.md](docs/PACKAGE.md) says how to make one.
 Reload Lua mods loads them all again without restarting the game. Since 0.12.0 a mod also reloads by itself when you
 save one of its `.lua` files, and an edit with a mistake leaves the old version running.
 
