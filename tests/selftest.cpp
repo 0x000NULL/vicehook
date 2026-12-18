@@ -589,6 +589,41 @@ void buildTests() {
     auto set = [&](EnginePattern p, bool on) {  // patterns.cpp's results are read-only outside it
         const_cast<PatternResult&>(pattern(p)).at = on ? reinterpret_cast<uint8_t*>(&self) : nullptr;
     };
+    {
+        // single time-cycle variables against a made-up table (3 rows), manager and push function
+        static uint8_t rows[24 * 3] = {}, manager[0x2480 + 16] = {}, *table = rows;
+        static std::vector<std::vector<float>> pushed;  // each push: place, value, second value of each row
+        static int prio = 0;
+        for (int i = 0; i < 3; i++) memcpy(rows + i * 24, &i, 4);
+        const uint32_t names[] = {0x87B26548, 0xE23A8279, 0x8843F21C};  // light_dir_mult, postfx_exposure, sky_moon_col_r
+        for (int i = 0; i < 3; i++) memcpy(rows + i * 24 + 4, &names[i], 4);
+        reinterpret_cast<float*>(manager + 0x2480)[1] = 0.25f;
+        struct Push { static void call(void* mod, float strength, int p) {
+            const int n = *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(mod) + 4);
+            const float* r = *reinterpret_cast<float**>(static_cast<uint8_t*>(mod) + 8);
+            std::vector<float> v;
+            for (int k = 0; k < n * 3; k++) v.push_back(k % 3 ? r[k] : static_cast<float>(reinterpret_cast<const int32_t*>(r)[k]));
+            v.push_back(strength), pushed.push_back(v), prio = p;
+        } };
+        auto at = [](EnginePattern p, void* where) { const_cast<PatternResult&>(pattern(p)).at = static_cast<uint8_t*>(where); };
+        float got = -1;
+        expect(!timecycleVarGet(names[1], &got) && !timecycleVarSet(names[1], 1.f), "timecycleVar: FALSE while the patterns are missing");
+        at(P_TC_VARS, &table), at(P_TC_MANAGER, manager), at(P_TC_PUSH, reinterpret_cast<void*>(&Push::call));
+        expect(timecycleVarGet(names[1], &got) && got == 0.25f && !timecycleVarGet(0x12345678u, &got),
+               "timecycleVarGet: this frame's value by the variable's place; FALSE for a name the table hasn't");
+        timecycleTick();
+        expect(pushed.empty(), "timecycleTick: nothing listed while nothing is set");
+        expect(timecycleVarSet(names[1], -3.f) && timecycleVarSet(names[2], 0.5f) && timecycleVarSet(names[1], -2.f) &&
+                   !timecycleVarSet(0x12345678u, 1.f), "timecycleVarSet: TRUE for known names, a second set replaces the first");
+        timecycleTick();
+        expect(pushed.size() == 1 && pushed[0] == std::vector<float>{1, -2.f, -2.f, 2, 0.5f, 0.5f, 1.f} && prio == -1,
+               "timecycleTick: one modifier, a row per set variable (place, the value twice), strength 1");
+        timecycleVarClear(names[1]), timecycleTick();
+        expect(pushed.size() == 2 && pushed[1] == std::vector<float>{2, 0.5f, 0.5f, 1.f}, "timecycleVarClear: that variable only");
+        timecycleVarsDrop(), timecycleTick();
+        expect(pushed.size() == 2, "timecycleVarsDrop (a reload): none listed after");
+        for (EnginePattern p : {P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}) at(p, nullptr);
+    }
     set(P_PIN, true), set(P_UNPIN, true);
     bool spawn = getHookFeature("spawnVehicle") == 1;
     set(P_NEWOBJ, true), set(P_YOUNG_SPACE, true);
@@ -953,7 +988,7 @@ void memoryTests() {
 
 // What build 1.0.2.1 has, for the exe checks and the report.
 // The engine patterns' addresses before patterns.cpp replaced them.
-const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270};
+const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470, 0xABCE178, 0xABCE1E8, 0x78B2680, 0x27993D0, 0x11FC930, 0xAB3CD80, 0x2EDE700, 0x11FC840, 0xABB6918, 0xABBE8C8, 0xABBE2E8, 0x2A6520, 0x5897A00, 0x3338D40, 0x44CD584, 0x44BC7A0, 0x44F2520, 0x27F76F0, 0x27F7D40, 0xAB83DC8, 0x237EA50, 0x5A7A130, 0x29E8D30, 0x508D30, 0x7BC6828, 0x37580D0, 0xB85CF0, 0x2EB7360, 0x2EB6CA0, 0x129270, 0xAB7ED20, 0xAB468C0, 0x52A9890};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1169,7 +1204,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 34 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 37 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1253,7 +1288,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "34 of 34 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "37 of 37 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

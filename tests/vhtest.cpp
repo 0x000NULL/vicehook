@@ -1102,6 +1102,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestCube();
+void selftestTcVar();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1244,7 +1245,8 @@ void selftest() {
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
-                                  {"anim", selftestAnim}, {"cube", selftestCube}};
+                                  {"anim", selftestAnim}, {"cube", selftestCube},
+                                  {"tcvar", selftestTcVar}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1557,6 +1559,42 @@ void selftestCube() {
     snprintf(d, sizeof(d), "spawnObject A33107EE3BBFB912 at %.2f %.2f %.2f: %s", spot.x, spot.y, spot.z, spawned ? "spawned" : "not spawned");
     check("C5: the new prop vh_c5_cube spawns", spawned, d);
     if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "tcvar": W6, single time-cycle variables through ViceHook's exports. postfx_exposure is read, held at -3
+// with timecycleVarSet, read back, then cleared and read again; three pictures from one camera on the player (before,
+// set, cleared: tests/shots/tcvar-*.json compare them).
+void selftestTcVar() {
+    const uint32_t exposure = joaat("postfx_exposure");
+    char d[300];
+    check("W6: getHookFeature has timecycleVarGet and timecycleVarSet", getHookFeature("timecycleVarGet") == 1 && getHookFeature("timecycleVarSet") == 1,
+          "getHookFeature");
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 3.f, at.y + fw.y * 3.f, at.z + 0.5f), vec(0, 0, 0),
+                                             50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, at);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    float before = -99, set = -99, cleared = -99, light = -99;
+    const bool read = timecycleVarGet(exposure, &before) && timecycleVarGet(joaat("light_dir_mult"), &light);
+    snprintf(d, sizeof(d), "postfx_exposure %.3f, light_dir_mult %.3f; no_such_var %s", before, light,
+             timecycleVarGet(joaat("no_such_var"), &set) ? "read" : "refused");
+    check("W6: timecycleVarGet reads two variables and refuses a name the game hasn't", read && strstr(d, "refused"), d);
+    shot("tcvar-before");
+    const bool ok = timecycleVarSet(exposure, -3.f);
+    pump(3000);  // the game eases the exposure toward its target over a second or two (try 2's picture at 0.5 s was barely darker)
+    timecycleVarGet(exposure, &set);
+    shot("tcvar-set");
+    timecycleVarClear(exposure);
+    pump(3000);
+    timecycleVarGet(exposure, &cleared);
+    shot("tcvar-cleared");
+    snprintf(d, sizeof(d), "before %.3f, set to -3: %s, read %.3f; cleared, read %.3f", before, ok ? "TRUE" : "FALSE", set, cleared);
+    check("W6: a set variable reads back while set, and the game's value comes back once cleared",
+          ok && fabsf(set + 3.f) < 0.001f && fabsf(cleared - before) < 0.05f, d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }

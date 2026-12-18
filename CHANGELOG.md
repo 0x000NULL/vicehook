@@ -12,6 +12,9 @@
   the picture check ran after it. Now it checks the pictures before the verdict, so a failed picture fails the part.
 - **`selftest: fixedpic NAME` for before and after pictures.** `tools/live.py` takes them from one fixed camera, with
   a pad press first so the HUD stays up and a wait for the change to show.
+- **Single time-cycle variables.** `timecycleVarGet` reads one variable's value this frame (by the joaat of its name,
+  `postfx_exposure` or `light_dir_mult` for example), and `timecycleVarSet` holds one at a value until
+  `timecycleVarClear` or a reload. It goes through the game's own modifier list, so nothing else of the look changes.
 
 ## 0.17.0 (2026-12-18)
 

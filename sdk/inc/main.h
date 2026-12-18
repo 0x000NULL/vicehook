@@ -365,6 +365,13 @@ VH_API void outfitRelease(uint32_t outfit);
 // it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.
 VH_API BOOL timecycleSet(uint32_t modifier, float strength);
 VH_API void timecycleClear();
+// One time-cycle variable (joaat of its name, as in GTA V's timecycle files: "postfx_exposure", "light_dir_mult"):
+// timecycleVarGet reads this frame's value; timecycleVarSet holds a variable at VALUE every frame, over the weather and
+// the modifiers, until timecycleVarClear (0 clears them all) or a reload of the plugins. FALSE for a name this game
+// doesn't have, or a build where ViceHook can't find the time cycle (getHookFeature). Newer than 0.17.0.
+VH_API BOOL timecycleVarGet(uint32_t var, float* value);
+VH_API BOOL timecycleVarSet(uint32_t var, float value);
+VH_API void timecycleVarClear(uint32_t var);
 // Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts
 // (BuckMe checking and Family Savings), as the game totals them. -1 when it can't be read (a build ViceHook doesn't
 // know). Build 1.0.2.1.

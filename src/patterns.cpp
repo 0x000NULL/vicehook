@@ -25,6 +25,12 @@ namespace {
 constexpr char kGcCheck[] =
     "48 8B 05 ? ? ? ? 48 89 1E 48 8D 88 FF FF 1F 00 48 39 D8 0F 96 C0 48 39 D9 0F 93 C1 20 C1 80 F9 01 75 ? 48 2B 35 ? ? ? ?";
 
+// Where the game applies a modifier's rows to this frame's time-cycle values: both the variables' table and the manager
+// come from this one match (tc_vars, tc_manager).
+constexpr char kTcApply[] =
+    "56 85 C9 0F 8E ? ? ? ? C5 FA 10 05 ? ? ? ? 48 8B 05 ? ? ? ? 89 C9 45 31 C0 4C 8D 0D ? ? ? ? 4C 8D 15 ? ? ? ? C5 F0 57 C9 "
+    "48 C1 E1 02 48 8D 0C 49 C5 FA 5C C2 EB 26 C5 E2 59 DA C5 DA 59 E0 C5 DA 5F DB 0F 1F 80 00 00 00 00 C4 81 7A 11 9C 99 80 24 00 00";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -165,6 +171,19 @@ const Pattern kPatterns[P_COUNT] = {
     // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
     // ret. Build 1.0.2.1 game+0x129270.
     {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyGet (the stash and the bank as the game totals them)"},
+    // tc_vars: the global pointing at the time-cycle variables' table (24-byte rows: place, joaat name, default, ..., blend
+    // kind at +0x14), read where the game applies a modifier's rows to this frame's values (build 1.0.2.1 game+0x52A9C70:
+    // test ecx, ecx; jle; vmovss; mov rax, [table]; ...; lea r9, [manager]; ...; vmovss [r9 + r11*4 + 0x2480]: the
+    // frame's values sit at manager + 0x2480, which the pattern holds). The global is build 1.0.2.1 game+0xAB7ED20.
+    {"tc_vars", kTcApply, 20, "timecycleVarGet, timecycleVarSet"},
+    // tc_manager: the time-cycle manager, from the same match; build 1.0.2.1 game+0xAB468C0.
+    {"tc_manager", kTcApply, 32, "timecycleVarGet, timecycleVarSet"},
+    // tc_push: lists a modifier for this frame, void(modifier, float strength, int priority or -1 for the modifier's
+    // own); the game empties the list once it has applied it (build 1.0.2.1 game+0x52A9890): push rsi/rdi; sub rsp,
+    // 0x38; vmovaps; vxorps; vucomiss; ja; mov eax, [rcx+0x48]; test al, 0x40 (off); jne; cmp r8d, -1; jne;
+    // mov r8d, [rcx+0x50].
+    {"tc_push", "56 57 48 83 EC 38 C5 F8 29 74 24 20 C5 F8 57 C0 C5 F8 2E C1 77 61 8B 41 48 A8 40 75 5A 41 83 F8 FF 75 04 44 8B 41 50", -1,
+     "timecycleVarSet"},
 };
 
 PatternResult g_found[P_COUNT];
