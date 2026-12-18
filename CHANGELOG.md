@@ -11,6 +11,9 @@
 - **Shop item lists.** `shopItemAdd` and `shopItemRemove` change which items a shop offers, the gun counter
   included, until the plugins reload. `shopItems` reads a shop's list. Each item goes under one of the shop's
   categories, as in the game's own catalogue.
+- **The loose files a mod streamed.** `streamFiles` lists the models, map files and clip dictionaries the game
+  registered through vicerpf's mod loader (0.2.2 or newer), each with whether it replaced a game file or was added.
+  `VH_STREAM_CLIP_DICTIONARY` lists only the custom clip dictionaries.
 - **Lua: clothing and awards.** `vh.item_count` reads how many of an inventory item a ped has, and `vh.item_award`
   grants one of the game's awards, the way the game gives its clothing. An award stays with the save, and a reload or
   uninstall doesn't take it back.

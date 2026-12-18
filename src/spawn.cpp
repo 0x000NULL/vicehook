@@ -1423,3 +1423,25 @@ void shopItemsDrop() {
     }
     g_shops.clear();
 }
+
+// The loose streamed files the game registered through vicerpf_mods.dll (vicerpf-modloader 0.2.2 or newer: its export
+// vicerpf_stream_files, README "For plugins"), its records copied as VhStreamFile, which has the loader's layout.
+static_assert(sizeof(VhStreamFile) == 280, "VhStreamFile must have vicerpf_mods.dll's 280-byte layout");
+VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) {
+    HMODULE loader = GetModuleHandleW(L"vicerpf_mods.dll");
+    using List = uint32_t (*)(VhStreamFile*, uint32_t);
+    auto list = loader ? reinterpret_cast<List>(GetProcAddress(loader, "vicerpf_stream_files")) : nullptr;
+    if (!list) return -1;  // no loader, or one older than the export
+    const uint32_t n = list(nullptr, 0);
+    if (!n) return 0;
+    std::vector<VhStreamFile> all(n + 16);  // room for files registered meanwhile
+    const uint32_t got = std::min<uint32_t>(list(all.data(), static_cast<uint32_t>(all.size())), static_cast<uint32_t>(all.size()));
+    int found = 0;
+    for (uint32_t i = 0; i < got; i++) {
+        if (type && all[i].type != type) continue;
+        all[i].name[255] = 0;
+        if (out && found < cap) out[found] = all[i];
+        found++;
+    }
+    return found;
+}

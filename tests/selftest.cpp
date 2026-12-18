@@ -664,6 +664,7 @@ void buildTests() {
     for (EnginePattern p : {P_SCRIPT_CALL, P_YOUNG_SPACE, P_OLD_SPACE}) set(p, true);
     expect(getHookFeature("itemCount") == 0 && itemCount(Ped{1, 1}, 0x279FB9DF) == -1, "itemCount: 0 and -1 on an unknown build");
     expect(getHookFeature("itemAwardGrant") == 0 && itemAwardGrant(0xA7328FCC) == 0, "itemAwardGrant: off on an unknown build, and 0 off the script thread");
+    expect(streamFiles(0, nullptr, 0) == -1 && streamFiles(VH_STREAM_CLIP_DICTIONARY, nullptr, 0) == -1, "streamFiles: -1 without vicerpf_mods.dll");
     expect(spawn && getHookFeature("getFlowState") == 0,
            "getHookFeature: spawning once pin and unpin are found; the flow not on a build whose programs are unknown");
     expect(phone && getHookFeature("spawnVehicle") == 0 && getHookFeature("giveWeapon") == 0 &&

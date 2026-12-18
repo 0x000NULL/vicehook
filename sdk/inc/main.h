@@ -299,6 +299,19 @@ VH_API uint32_t itemAwardGrant(uint32_t award);
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
+// The loose streamed files the game registered through vicerpf's mod loader (vicerpf_mods.dll, vicerpf-modloader 0.2.2
+// or newer): models, map files, archetype files, clip dictionaries (TYPE 67), each with its name (no folder or
+// extension), the game's hashes, the streaming index it reads it by, and FLAGS (1 it replaced a game file of its name,
+// 2 it was added). TYPE 0 lists every type. Fills up to CAP into OUT and returns how many there are (0 before the game
+// has registered them), or -1 without that loader. Any thread. Newer than 0.18.0.
+#define VH_STREAM_CLIP_DICTIONARY 67
+typedef struct VhStreamFile {
+    char name[256];
+    uint32_t hash, type;
+    uint64_t key;
+    uint32_t index, flags;
+} VhStreamFile;
+VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
 // needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as
