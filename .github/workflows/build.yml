@@ -47,6 +47,11 @@ jobs:
         run: python tools/previews.py selftest
       - name: cliplist selftest
         run: python tools/cliplist.py selftest
+      # The site's API reference: every export and every vh function has a page with a description.
+      - name: apidocs
+        run: |
+          python tools/apidocs.py selftest
+          python tools/apidocs.py check
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.

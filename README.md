@@ -253,6 +253,8 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 - Where it's going: [ROADMAP.md](ROADMAP.md)
 - All 6,829 natives, searchable by name or hash:
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
+- Every plugin export and Lua function, one page each, and the Lua cookbook:
+  [API reference](https://projects.ethanaldrich.net/vicehook/api/)
 - How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
 - Mods and tools tagged `vicehook`: [github.com/topics/vicehook](https://github.com/topics/vicehook). I don't check
   these. Some of them ship their own `ViceHook.dll`.
