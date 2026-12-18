@@ -3926,12 +3926,16 @@ bool standsOnGround(char* why, size_t n) {
     WAIT(1000);
     float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
     bool ok = false;
-    for (int tries = 0; tries < 5 && !ok; tries++) {
+    // Up to 10 s: in a live street the player can be knocked over by a car after the landing and roll a few metres
+    // (0.17.0's release pass: z 5.0 -> 3.1 in the 6th second), so a still second can come later.
+    for (int tries = 0; tries < 10 && !ok; tries++) {
         WAIT(1000);
         const float z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z, above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE);
         const bool air = ENTITY::IS_ENTITY_IN_AIR(e) != FALSE, falling = PED::IS_PED_FALLING(me()) != FALSE;
-        ok = !air && !falling && above < 3.f && std::fabs(z1 - z0) < 0.5f;
-        snprintf(why, n, "z %.1f -> %.1f, %.1f m above ground, in air %d, falling %d, after %d s", z0, z1, above, air, falling, tries + 2);
+        const bool ragdoll = PED::IS_PED_RAGDOLL(me()) != FALSE;
+        ok = !air && !falling && !ragdoll && above < 3.f && std::fabs(z1 - z0) < 0.5f;
+        snprintf(why, n, "z %.1f -> %.1f, %.1f m above ground, in air %d, falling %d, ragdoll %d, after %d s", z0, z1, above,
+                 air, falling, ragdoll, tries + 2);
         z0 = z1;
     }
     return ok;
