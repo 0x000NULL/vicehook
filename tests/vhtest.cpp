@@ -1472,7 +1472,9 @@ uint64_t callRaw(uint64_t id, std::initializer_list<uint64_t> cells) {
     return nativeCall()[0];
 }
 void selftestWardrobe() {
-    const uint32_t kNew = 0xF3189102, kOwned = 0x28B9713F, kLabel = 0x279FB9DF;
+    // try 4: 0xF3189102 (tries 1 to 3) is an unlock entry with no item (vh-reach); 0x84E508BA and 0xE3C07CEB are real
+    // catalog items of the owned 0x5A9A00A4's shop category, not owned by the test save
+    const uint32_t kNew = 0x84E508BA, kNew2 = 0xE3C07CEB, kOwned = 0x28B9713F, kLabel = 0x279FB9DF;
     char d[900];
     const int countNew = itemCount(me(), kNew), countOwned = itemCount(me(), kOwned);
     snprintf(d, sizeof(d), "itemCount %08X %d, %08X %d", kNew, countNew, kOwned, countOwned);
@@ -1483,7 +1485,7 @@ void selftestWardrobe() {
     snprintf(d, sizeof(d), "IS_KEY_VALID: new %d, owned %d, the label key %d", (int)(callRaw(kKeyValid, {kNew, 0}) & 0xFF),
              (int)(callRaw(kKeyValid, {kOwned, 0}) & 0xFF), (int)(callRaw(kKeyValid, {kLabel, 0}) & 0xFF));
     stInfo("W5 probe: item ids", d);
-    for (uint32_t item : {kNew, kOwned}) {
+    for (uint32_t item : {kNew, kNew2, kOwned}) {
         alignas(16) uint64_t info[64] = {};
         const int ok = (int)(callRaw(kInfo, {item, reinterpret_cast<uint64_t>(info), 0}) & 0xFF);
         std::string cells;
@@ -1494,8 +1496,9 @@ void selftestWardrobe() {
         }
         snprintf(d, sizeof(d), "%08X: FILLOUT_ITEM_INFO %d; cells 0-39: %s", item, ok, cells.c_str());
         stInfo("W5 probe: item info", d);
-        // the buyable award: cell 28, or the u32 at byte 28; each tried both ways the award natives may take it
-        const uint32_t awards[2] = {static_cast<uint32_t>(info[28]), reinterpret_cast<const uint32_t*>(info)[7]};
+        // the buyable award: the high half of cell 3, as the shop script reads it (f_827b19: the 32 bits at byte +28 of the
+        // first 5 cells); cell 28 too, as try 3 looked
+        const uint32_t awards[2] = {static_cast<uint32_t>(info[3] >> 32), static_cast<uint32_t>(info[28])};
         for (uint32_t a : awards) {
             if (!a) continue;
             snprintf(d, sizeof(d), "%08X award %08X: BUYABLE_VALID (a,0) %d (0,a) %d; PRIORITY (a,0) %d (0,a) %d; "
