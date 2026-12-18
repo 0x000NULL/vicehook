@@ -1107,6 +1107,8 @@ void selftestCube();
 void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
+void selftestWardrobeSave();
+void selftestWardrobeAfter();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1297,7 +1299,8 @@ void selftest() {
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
-                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}};
+                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"wardrobesave", selftestWardrobeSave},
+                                  {"wardrobeafter", selftestWardrobeAfter}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1670,6 +1673,41 @@ void selftestWardrobe() {
     snprintf(d, sizeof(d), "award %08X: transaction %08X; %08X after 3 s: %s", kAward, tx, kPiece, state(kPiece).c_str());
     check("W5: itemAwardGrant puts the locked piece in the wardrobe (count 0 to 1, unlocked)",
           tx != 0 && before == 0 && itemCount(me(), kPiece) >= 1 && (vh::invoke<int>(kUnlocked, kPiece, 0u) & 0xFF), d);
+}
+
+// ---- parts "wardrobesave" and "wardrobeafter": W5's done test over two boots. Boot 1 runs part wardrobe (the grant),
+// then makes the game save the way its own scripts queue a save (_QUEUE_SAVEGAME_OPERATION: the current character's save
+// job, the one the autosave uses) and waits until the job is done; boot 2, started from that save, reads the piece.
+void selftestWardrobeSave() {
+    selftestWardrobe();
+    constexpr uint64_t kQueue = 0x25B9A814D864F969ull, kStatus = 0x086AC7EAE4F9A5D4ull;
+    char d[400];
+    std::string seen;
+    const int queued = vh::invoke<int>(kQueue, 0u) & 0xFF;
+    int status = -1, last = -2;
+    ULONGLONG busySince = 0, end = GetTickCount64() + 60000;
+    bool done = false;
+    while (GetTickCount64() < end) {
+        status = vh::invoke<int>(kStatus, 0u);
+        if (status != last) {
+            snprintf(d, sizeof(d), "%s%d", seen.empty() ? "" : " ", status);
+            seen += d, last = status;
+        }
+        // 1 while the job is queued or running; done once it has been something else for 2 s after running
+        if (status == 1) busySince = GetTickCount64();
+        else if (busySince && GetTickCount64() - busySince > 2000) { done = true; break; }
+        WAIT(100);
+    }
+    snprintf(d, sizeof(d), "_QUEUE_SAVEGAME_OPERATION %d; status as it went: %s; autosaveRunning %d", queued, seen.c_str(), autosaveRunning());
+    check("W5: the game saved after the grant (its save job ran and finished)", queued && done, d);
+}
+
+void selftestWardrobeAfter() {
+    constexpr uint32_t kPiece = 0xE3C07CEB;
+    char d[200];
+    const int count = itemCount(me(), kPiece), unlocked = vh::invoke<int>(0x49FBF18A3B499F38ull, kPiece, 0u) & 0xFF;
+    snprintf(d, sizeof(d), "%08X after a fresh boot from the saved game: count %d, unlocked %d", kPiece, count, unlocked);
+    check("W5: the granted piece is still in the wardrobe after a save and a fresh boot", count >= 1 && unlocked, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
