@@ -1031,30 +1031,33 @@ VH_API int hudObjectiveGet(char* out, int cap) {
     return objectiveReadGuarded(f, out, cap);
 }
 
-// The GPS route to a place or an entity in a slot of the game's (0 is the player's waypoint), with the game's natives:
-// a 0x40-byte request the first native fills, then the slot, colour and target written in, and the second starts it.
-// The target is the game's "point or entity" (type 0x97EAD593B2EF6F44 at the descriptor's +0x10): the point at the
-// target's +0x08 and the entity at +0x18; the game copies it while starting. Seen in VISE (MIT; core/src/gps_route.cpp).
-// The game has four slots (1.0.2.1 allocates 4 x 0x2FB90 bytes and keeps them in a byte mask): the natives don't check
-// the slot, so a slot past 3 reads and writes past the array. Its stop flips the slot's bit in that mask, so stopping a
-// slot with no route marks it in use: hudRouteStop only stops a route hudRoute started.
+// The GPS route to a place or an entity in a slot of the game's (0 is the player's waypoint), with the game's natives,
+// as read in build 1.0.2.1's handlers. Both take a pointer to a cell that holds the request's address (the handlers
+// load [arg] and skip a null). The first fills the 0x40-byte request with defaults (slot 0 at +0x08, colour 0x333FC632
+// at +0x1C); the second reads the slot as a byte at +0x08, the colour at +0x1C and a target object at +0x30, whose
+// type (at its first pointer's +0x10) 0x97EAD593B2EF6F44 means a point at +0x08 (16 bytes) or, when the entity at
+// +0x18 isn't empty, that entity. The game has four slots (1.0.2.1 allocates 4 x 0x2FB90 bytes and keeps them in a
+// byte mask): the natives don't check the slot, so a slot past 3 reads and writes past the array. Its stop flips the
+// slot's bit in that mask, so stopping a slot with no route marks it in use: hudRouteStop only stops a route hudRoute
+// started.
 constexpr int kRouteSlots = 4;
 uint8_t g_routesStarted;  // script thread only
 VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
     if (slot < 1 || slot >= kRouteSlots) return vhLog("hudRoute: a slot is 1 to 3 (0 is the player's waypoint)"), FALSE;
-    static const uint64_t descriptor[4] = {0, 0, 0x97EAD593B2EF6F44ull, 0};
-    struct alignas(16) Target { uint64_t pad; const void* type; uint64_t point[2]; uint64_t entity[2]; } t{};
-    t.type = descriptor;
+    static const uint64_t type[4] = {0, 0, 0x97EAD593B2EF6F44ull, 0};
+    struct alignas(16) Target { const void* type; uint64_t point[2]; uint64_t entity[2]; } t{};
+    t.type = type;
     memcpy(t.point, &pos, 12);
     t.entity[0] = target.a, t.entity[1] = target.b;
-    alignas(16) uint8_t params[0x40] = {};
-    nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    alignas(16) uint8_t request[0x40] = {};
+    void* cell = request;
+    nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(&cell)), nativeCall();
     const uint32_t s = static_cast<uint32_t>(slot);
-    memcpy(params + 0x08, &s, 4);
-    memcpy(params + 0x1C, &colour, 4);
-    const void* typeAt = &t.type;
-    memcpy(params + 0x30, &typeAt, 8);
-    nativeInit(kStartRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    memcpy(request + 0x08, &s, 4);
+    if (colour) memcpy(request + 0x1C, &colour, 4);  // else the game's own, from the first native
+    const void* targetAt = &t;
+    memcpy(request + 0x30, &targetAt, 8);
+    nativeInit(kStartRoute), nativePush64(reinterpret_cast<uint64_t>(&cell)), nativeCall();
     g_routesStarted |= 1 << slot;
     return TRUE;
 }
