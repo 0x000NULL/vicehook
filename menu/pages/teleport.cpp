@@ -118,12 +118,14 @@ bool goIntoInterior(const FoundInterior& in) {
         STREAMING::REQUEST_COLLISION_AT_COORD(at);
     INTERIOR::UNPIN_INTERIOR(in.id);
     ENTITY::FREEZE_ENTITY_POSITION(mover(), FALSE);
-    bool falls = false;
-    for (ULONGLONG end = GetTickCount64() + 1000; !falls && GetTickCount64() < end; WAIT(0))
-        falls = PED::IS_PED_FALLING(me()) || ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z < at.z - 4.f;
-    if (falls) {
-        char l[160];
-        snprintf(l, sizeof(l), "ViceMenu: no floor under interior %d at %.0f %.0f %.0f: back where the player was", in.id, at.x, at.y, at.z);
+    // Only a real drop counts: the player starts 1 m up, and that short drop alone read as falling (interior 528641
+    // sent back from its floor in two M29 boots, 2026-12-18). With no floor, 1.5 s of falling is about 11 m.
+    float z = at.z;
+    for (ULONGLONG end = GetTickCount64() + 1500; z >= at.z - 4.f && GetTickCount64() < end; WAIT(0))
+        z = ENTITY::GET_ENTITY_COORDS(mover(), FALSE).z;
+    if (z < at.z - 4.f) {
+        char l[180];
+        snprintf(l, sizeof(l), "ViceMenu: no floor under interior %d at %.0f %.0f %.0f (fell to z %.0f): back where the player was", in.id, at.x, at.y, at.z, z);
         logLine(l);
         teleport(mover(), from);
         return false;
