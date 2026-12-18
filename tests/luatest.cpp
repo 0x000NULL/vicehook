@@ -1011,7 +1011,7 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end
@@ -1125,6 +1125,127 @@ vh.notify("ui " .. type(vh.ui.window))
         check("settings: a change is told, kept in the values and saved in store.json",
               sg.noted("changed on false") && sg.noted("values false 2 a") && readText(setDir + L"\\cfg\\store.json").find("\"mode\":\"a\"") != std::string::npos,
               readText(setDir + L"\\cfg\\store.json"));
+    }
+
+    // ---- toward VISE's Luau (L2, work/lua-gap.md): what L2 added
+    {
+        struct L2Game : FakeGame {
+            std::map<int, Vector3> sounds;  // id -> place (x 0: a plain one)
+            std::vector<std::string> did;
+            int soundPlay(const std::wstring&, float, bool, const Vector3* pos, float, std::string*) override {
+                const int id = static_cast<int>(sounds.size()) + 1;
+                return sounds[id] = pos ? *pos : Vector3{}, id;
+            }
+            int soundPlaying(int id) override { return sounds.count(id) ? 1 : -1; }
+            bool soundMove(int id, Vector3 at) override { return sounds.count(id) && sounds[id].x != 0 && (sounds[id] = at, true); }
+            int padKind() override { return 2; }
+            int font(const std::string& what, int weight, bool italic) override {
+                return did.push_back("font " + what.substr(what.find_last_of('\\') + 1) + " " + std::to_string(weight) + " " +
+                                     (italic ? "i" : "-")), what == "No Such Font" ? -1 : 64;
+            }
+            int pixels(int tex, const uint32_t* px, int w, int h) override {
+                char b[96];
+                snprintf(b, sizeof(b), "pixels %d %dx%d %08X", tex, w, h, px[0]);
+                return did.push_back(b), tex < 0 ? 77 : tex;
+            }
+            bool screen(int* w, int* h) override { return *w = 1280, *h = 720, true; }
+            void mask(const uint8_t* a, int w, int h) override {
+                if (!a) return did.push_back("unmask");
+                int on = 0;
+                for (int i = 0; i < w * h; i++) on += a[i] == 255;
+                did.push_back("mask " + std::to_string(w) + " " + std::to_string(on));
+            }
+            std::vector<Mission> missions() override { return {{0x8584206E, "Gone Fishing", "int_chase", "Story", 1, 2, true}}; }
+            bool memRead(uint64_t at, void* out, size_t n) override {
+                static const char text[] = "hello\0rest";
+                if (at < 0x2000 || at >= 0x2000 + sizeof(text)) return false;
+                memset(out, 'x', n);
+                memcpy(out, text + (at - 0x2000), std::min(n, sizeof(text) - static_cast<size_t>(at - 0x2000)));
+                return true;
+            }
+        };
+        CreateDirectoryW((g_root + L"\\l2").c_str(), nullptr);
+        put(L"l2\\a\\main.lua", R"(
+local n = vh.notify
+vh.exports.hello = function() return 1 end
+vh.on_unload(function(why) vh.notify("unload first " .. why) end)
+vh.on_unload(function(why) vh.notify("unload last " .. why) end)
+n("platform " .. vh.platform())
+local s = vh.stats()
+n(string.format("stats %d %d %s", s.mods, s.running, tostring(s.memory > 0 and s.memory_cap > 0)))
+n("joaat " .. tostring(vh.joaat("ABC", true) ~= vh.joaat("ABC")) .. " " .. tostring(vh.joaat("abc", true) == vh.joaat("ABC")))
+n("native_id " .. tostring(vh.native_id("PLAYER::PLAYER_PED_ID") ~= nil) .. " " .. tostring(vh.native_id("NO::SUCH")))
+n("mem_string " .. tostring(vh.mem_string(0x2000)) .. " " .. tostring(vh.mem_string(0x10)))
+local t1 = vh.after(1000, function() end)
+vh.every(500, function() end)
+n("cancel_all " .. vh.cancel_all() .. " " .. tostring(vh.cancel(t1)))
+vh.store.set("b", 1) vh.store.set("a", 2)
+local k = vh.store.keys()
+vh.store.clear()
+n("store " .. table.concat(k, ",") .. " " .. tostring(vh.store.get("a")) .. " " .. #vh.store.keys())
+local plain, at = vh.audio.play("x.wav"), vh.audio.play_at("x.wav", {x = 5, y = 0, z = 0})
+n("audio " .. tostring(vh.audio.playing(at)) .. " " .. tostring(vh.audio.move(at, {x = 9, y = 1, z = 2})) .. " " ..
+  tostring(vh.audio.move(plain, {x = 1, y = 1, z = 1})) .. " " .. tostring(vh.audio.playing(99)))
+n("pad " .. tostring(vh.pad() and vh.pad().kind))
+n("font " .. tostring(vh.font("Arial Black", 700, true)) .. " " .. tostring(vh.font("No Such Font")) .. " " ..
+  tostring(pcall(vh.font, "..\\x.ttf")) .. " " .. tostring(pcall(vh.font, "x", 1000)))
+vh.draw.text("hi", 0.1, 0.1, 0.03, 0xFFFFFFFF, 0, 64)
+n("font arg " .. tostring(pcall(vh.draw.text, "hi", 0.1, 0.1, 0.03, 0xFFFFFFFF, 0, 10)))
+local tex = vh.pixels(string.rep("\255\0\0\255", 4), 2, 2)
+n("pixels " .. tostring(tex) .. " " .. tostring(vh.pixels(string.rep("\0", 4), 1, 1, tex)) .. " " ..
+  tostring(pcall(vh.pixels, "abc", 2, 2)))
+local w, h = vh.screen()
+n("screen " .. w .. " " .. h)
+vh.draw.clip(0, 0, 0.5, 0.5)
+vh.draw.clip()
+local m = vh.missions()[1]
+n(string.format("missions %d %s %s %d %s", #vh.missions(), m.title, m.id, m.order, tostring(m.self_start)))
+vh.anim.request("dict@a")
+n("anim " .. tostring(vh.anim.loaded("dict@a")) .. " " .. tostring((vh.anim.play(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip", {loop = true}))) ..
+  " " .. tostring(vh.anim.playing(vh.native("PLAYER::PLAYER_PED_ID"), "dict@a", "clip")))
+n("imports " .. table.concat(vh.imports().a or {}, ","))
+)");
+        L2Game lg;
+        lg.hasPad = true;
+        lh::Host lh2(lg);
+        lh2.loadAll(g_root + L"\\l2");
+        const uint32_t dict = 0;
+        (void)dict;
+        check("l2: vh.platform, vh.stats, vh.joaat(text, true), vh.native_id",
+              lg.noted("platform windows") && lg.noted("stats 1 1 true") && lg.noted("joaat true true") &&
+                  lg.noted("native_id true nil"), lg.notes.empty() ? "" : lg.notes.back());
+        check("l2: vh.mem_string stops at the 0 byte; nil where it can't read",
+              lg.noted("mem_string hello nil"));
+        check("l2: vh.cancel_all stops every timer", lg.noted("cancel_all 2 false"));
+        check("l2: vh.store.keys (sorted) and vh.store.clear", lg.noted("store a,b nil 0"));
+        check("l2: vh.audio.playing, and vh.audio.move moves a sound at a place only",
+              lg.noted("audio true true false false") && lg.sounds[2].x == 9);
+        check("l2: vh.pad().kind", lg.noted("pad playstation"));
+        check("l2: vh.font by family or file, nil when there is none, its number in vh.draw.text",
+              lg.noted("font 64 nil false false") && lg.noted("font arg false") && lg.drew("text hi 0.10 0.10 0.03 FFFFFFFF 0 64"));
+        check("l2: vh.pixels makes a picture, gives it new pixels, and checks the size",
+              lg.noted("pixels 77 77 false") && lg.did.size() > 3);
+        bool masked = false;
+        for (auto& d : lg.did) masked |= d == "mask 512 65536";  // a quarter of the 512 x 512 grid
+        check("l2: vh.screen, and vh.draw.clip masks a box then ends", lg.noted("screen 1280 720") && masked &&
+              std::find(lg.did.begin(), lg.did.end(), "unmask") != lg.did.end());
+        check("l2: vh.missions", lg.noted("missions 1 Gone Fishing int_chase 2 true"));
+        check("l2: vh.imports names each mod's exports", lg.noted("imports hello"));
+        lg.results[0xFF64BF35D8009017ull] = {1};  // HAS_ANIM_DICT_LOADED
+        lg.results[0x593B6EB7211B62A3ull] = {1};  // IS_ENTITY_PLAYING_ANIM
+        lh2.loadAll(g_root + L"\\l2");  // "reload": on_unload newest first, then the mod again
+        check("l2: vh.on_unload runs newest first on a reload", [&] {
+            size_t a = lg.notes.size(), b = a;
+            for (size_t i = 0; i < lg.notes.size(); i++) {
+                if (lg.notes[i] == "unload last reload" && a == lg.notes.size()) a = i;
+                if (lg.notes[i] == "unload first reload") b = i;
+            }
+            return a < b && b < lg.notes.size();
+        }());
+        bool played = false;
+        for (auto& c : lg.calls) played |= c.first == 0xB818030E885E113Aull;  // PLAY_ENTITY_SCRIPTED_ANIM
+        check("l2: vh.anim asks for the dictionary, plays the clip once it has loaded, and sees it playing",
+              lg.noted("anim false false false") && lg.noted("anim true true true") && played);
     }
 
     // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.

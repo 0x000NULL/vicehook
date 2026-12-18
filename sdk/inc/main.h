@@ -543,6 +543,9 @@ VH_API int audioPlaying(int id);
 // How many samples it has played and the volume it plays at now (for audioPlayAt, after the distance). FALSE when ID
 // isn't a sound.
 VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume);
+// Moves a sound from audioPlayAt to POS, heard from there from the next frame. FALSE when ID isn't a sound or is
+// one from audioPlay. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
+VH_API BOOL audioMove(int id, Vector3 pos);
 
 // ---- The game's frame ------------------------------------------------------
 // Drawing with Direct3D 12 in the game's own frame, before it is presented: what a game capture records. Since

@@ -38,6 +38,9 @@
 --   fake.memory[address] = "bytes", fake.game_base
 --   fake.hud[id] = {kind =, title =, text =, seconds =}   what vh.hud shows;  fake.objective: the objective line;
 --                                       fake.pressed_prompt = id: vh.hud.pressed(id) is true
+--   fake.platform ("windows"), fake.screen ({1280, 720}), fake.missions ({{node =, title =, ...}}), fake.fonts,
+--   fake.pictures (vh.pixels' pictures, {w =, h =, bytes =}), fake.anims[vh.joaat(dict)] = true (a loaded animation
+--                                       dictionary), fake.playing[ped] = {dict =, clip =, loop =}
 --   fake.sounds[id] = {file =, volume =, loop =, pos =, range =}   what vh.audio plays (a file in fake.files or the
 --                                       mod's folder);  fake.camera = {x =, y =, z =};  fake.heard(id): its volume now
 --   vh.ui                               the widgets, as in ViceMenu: drive them with fake.key, fake.mouse_state and
@@ -336,7 +339,7 @@ local function api()
     nums("text", x, y, size) rgba(c, "text")
     align, font = align or 0, font or 0
     if math.type(align) ~= "integer" or align < 0 or align > 2 then fail("align is 0 (left), 1 (centre) or 2 (right)") end
-    if math.type(font) ~= "integer" or font < 0 or font > 5 then fail("font is 0 to 5") end
+    if math.type(font) ~= "integer" or font < 0 or (font > 5 and font < 64) then fail("font is 0 to 5, or a number vh.font gave") end
     drew({kind = "text", text = tostring(text), x = x, y = y, size = size, color = c, align = align, font = font})
   end
   function vh.draw.image(id, x, y, w, h, opacity)
@@ -671,7 +674,7 @@ local function api()
     return b and b:sub(1, n) or nil
   end
   function vh.game_base() return fake.game_base end
-  function vh.perf() return fake.perf_ms or 0, fake.perf_ms or 0 end
+  function vh.perf(reset) if reset == "reset" then fake.perf_ms = 0 return end return fake.perf_ms or 0, fake.perf_ms or 0 end
   vh.api = 2
   function vh.has(path)
     local t = vh
@@ -681,10 +684,10 @@ local function api()
     end
     return t ~= nil and path ~= ""
   end
-  function vh.joaat(s)
+  function vh.joaat(s, exact)
     if type(s) ~= "string" then fail("vh.joaat takes a string") end
     local h = 0
-    for c in s:lower():gmatch(".") do
+    for c in (exact and s or s:lower()):gmatch(".") do
       h = (h + c:byte()) & 0xFFFFFFFF
       h = (h + (h << 10)) & 0xFFFFFFFF
       h = h ~ (h >> 6)
@@ -742,6 +745,101 @@ local function api()
     return true
   end
 
+  -- Since 0.15.0 (docs/lua-api.md): what the rest of VISE's Luau has, the way ViceHook does it.
+  function vh.on_unload(f) fake.unloadFns[#fake.unloadFns + 1] = fn(f) end
+  function vh.platform() return fake.platform end
+  function vh.stats()
+    return {mods = 1, running = 1, frame_fns = #fake.frameFns, timers = #fake.timers, handlers = #fake.eventSubs,
+            memory = math.floor(collectgarbage("count") * 1024), memory_cap = 64 << 20}
+  end
+  function vh.imports()
+    local out = {}
+    for folder, t in pairs(fake.imports) do
+      local names = {}
+      for k in pairs(t) do names[#names + 1] = k end
+      table.sort(names)
+      out[folder] = names
+    end
+    return out
+  end
+  -- natives.lua has names only: a made-up id here (fake.native_ids[name] to choose one)
+  function vh.native_id(name) return signatures[name] and (fake.native_ids[name] or vh.joaat(name)) or nil end
+  function vh.mem_string(at)
+    local b = fake.memory[at]
+    return b and b:sub(1, 4096):match("^[^%z]*") or nil
+  end
+  function vh.cancel_all() local n = #fake.timers fake.timers = {} return n end
+  function vh.store.keys()
+    local out = {}
+    for k in pairs(store()) do out[#out + 1] = k end
+    table.sort(out)
+    return out
+  end
+  function vh.store.clear() fake.storeTable = {} save() end
+  function vh.audio.playing(id) return fake.sounds[id] ~= nil end
+  function vh.audio.move(id, pos)
+    checkVector(pos, "sound position")
+    local s = fake.sounds[id]
+    if s and s.pos then s.pos = copy(pos) end
+    return s ~= nil and s.pos ~= nil
+  end
+  function vh.font(what, weight, italic)
+    if type(what) ~= "string" then fail("vh.font takes a file name or a font family") end
+    weight = weight or 0
+    if math.type(weight) ~= "integer" or weight < 0 or weight > 999 then fail("the weight is 0 (the font's own) or 1 to 999") end
+    local ext = what:match("%.(%w+)$")
+    if ext and ({ttf = 1, otf = 1, ttc = 1})[ext:lower()] then
+      checkName(what)
+      if fake.files[what] == nil and not readFile((fake.dir or ".") .. "/" .. what) then return nil end
+    end
+    local key = what .. "\0" .. weight .. "\0" .. tostring(italic and true or false)
+    if not fake.fonts[key] then
+      local n = 64
+      for _ in pairs(fake.fonts) do n = n + 1 end
+      fake.fonts[key] = n
+    end
+    return fake.fonts[key]
+  end
+  function vh.pixels(data, w, h, texture)
+    if math.type(w) ~= "integer" or math.type(h) ~= "integer" or w < 1 or h < 1 or w > 8192 or h > 8192 then
+      fail("a picture is 1 to 8192 pixels each way")
+    end
+    local bytes = type(data) == "table" and data.bytes or data
+    if type(bytes) ~= "string" then fail("vh.pixels: a string or a vh.buffer of pixels") end
+    if #bytes < w * h * 4 then fail(w .. "x" .. h .. " pixels need " .. w * h * 4 .. " bytes, not " .. #bytes) end
+    if texture == nil then
+      texture = 1000 + #fake.pictures
+      fake.pictures[#fake.pictures + 1] = {}
+    elseif not fake.pictures[texture - 999] then return nil end
+    fake.pictures[texture - 999] = {w = w, h = h, bytes = bytes:sub(1, w * h * 4)}
+    return texture
+  end
+  function vh.screen() return fake.screen[1], fake.screen[2] end
+  function vh.missions() return fake.missions end
+  function vh.draw.clip(x, y, w, h)
+    if x == nil then drew({kind = "clip"}) return end
+    nums("clip", x, y, w, h)
+    drew({kind = "clip", x = x, y = y, w = w, h = h})
+  end
+  -- vh.anim: fake.anims[dict] = true makes a dictionary known and loaded; fake.playing[ped] = {dict =, clip =, loop =}
+  vh.anim = {}
+  local function animKey(v) return math.type(v) == "integer" and v or vh.joaat(v) end
+  function vh.anim.exists(d) return fake.anims[animKey(d)] ~= nil end
+  function vh.anim.request(d) return fake.anims[animKey(d)] == true end
+  function vh.anim.loaded(d) return fake.anims[animKey(d)] == true end
+  function vh.anim.release(d) return true end
+  function vh.anim.play(ped, d, c, opts)
+    if ped == nil then fail("vh.anim.play: a ped") end
+    if fake.anims[animKey(d)] ~= true then return false, "loading" end
+    fake.playing[ped] = {dict = animKey(d), clip = animKey(c), loop = opts and opts.loop and true or false}
+    return true
+  end
+  function vh.anim.stop(ped) fake.playing[ped] = nil return true end
+  function vh.anim.playing(ped, d, c)
+    local p = fake.playing[ped]
+    return p ~= nil and p.dict == animKey(d) and p.clip == animKey(c)
+  end
+
   function vh.text_width(text, size)
     nums("text_width", size)
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
@@ -834,6 +932,8 @@ function fake.restart(noLoad)
   fake.flow, fake.autosave, fake.saves_held = nil, false, nil
   fake.sounds, fake.camera = {}, {x = 0, y = 0, z = 0}
   fake.hud, fake.objective, fake.pressed_prompt = {}, "", nil
+  fake.unloadFns, fake.platform, fake.native_ids, fake.fonts, fake.pictures = {}, "windows", {}, {}, {}
+  fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
@@ -844,6 +944,8 @@ end
 
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
+  for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
+  fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
   fake.load(assert(fake.dir, "no mod loaded"))

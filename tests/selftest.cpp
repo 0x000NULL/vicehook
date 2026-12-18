@@ -1044,7 +1044,7 @@ void audioTests() {
     audioError(why, sizeof(why));
     expect(none == 0 && !strcmp(why, "no such file"), "audio: a file that isn't there gives 0, and audioError says why");
     expect(audioPlay(nullptr, 1, FALSE) == 0 && audioStop(12345) == FALSE && audioVolume(12345, 1) == FALSE &&
-               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE,
+               audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE && audioMove(12345, Vector3{}) == FALSE,
            "audio: no path, and an id that isn't a sound, are refused");
     wchar_t tmp[MAX_PATH];
     GetTempPathW(MAX_PATH, tmp);
@@ -1078,6 +1078,7 @@ void audioTests() {
     float atVol = -1;
     audioState(at, nullptr, &atVol);
     expect(at > 0 && atVol == 0, "audio: audioPlayAt is silent until the frame places it");
+    expect(audioMove(at, Vector3{1, 2, 3}) && !audioMove(id, there), "audio: audioMove moves a sound at a place, not another");
     expect(audioStop(at) && audioPlaying(at) == -1 && audioStop(id), "audio: audioStop stops it");
     DeleteFileW(wav.c_str());
 }
