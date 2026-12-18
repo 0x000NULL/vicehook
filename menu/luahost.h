@@ -119,6 +119,10 @@ struct Game {
     // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
     virtual int itemCount(Entity, uint32_t) { return -1; }
     virtual uint32_t itemAward(uint32_t) { return 0; }
+    // W4: a shop's list of (item, category) pairs; -1 for no such shop. Script thread.
+    virtual int shopItems(uint32_t, std::vector<uint32_t>*) { return -1; }
+    virtual bool shopAdd(uint32_t, uint32_t, uint32_t) { return false; }
+    virtual bool shopRemove(uint32_t, uint32_t, uint32_t) { return false; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -152,6 +156,8 @@ struct Mod {
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
     std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
+    struct ShopChange { uint32_t shop, item, category; bool added; };
+    std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;

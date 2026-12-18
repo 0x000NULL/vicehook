@@ -93,6 +93,24 @@ vh.on("vhlua.start", function()
     report("lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it",
       owned and owned >= 1 and locked == 0 and tx ~= nil and after and after >= 1,
       string.format("owned %s, locked %s; award id %s; locked after 3 s %s", tostring(owned), tostring(locked), tostring(tx), tostring(after)))
+    -- W4 from Lua, with W4's own pairs, checked with the game's own answer to "does the gun counter offer it"
+    local G, NEW, NEWCAT, OLD, OLDCAT = 0x15812A9B, 0xF591E1D5, 0x11A918CA, 0x01B42DD9, 0x5E35092A
+    local function offered(item, cat)
+      local r = vh.native("_UNNAMED::_0xD790C2F4B1F419C5", item, G, 0, cat, 0)
+      return r == true or (type(r) == "number" and r & 0xFF ~= 0)
+    end
+    local list = vh.shop_items(G)
+    local nb, ob = offered(NEW, NEWCAT), offered(OLD, OLDCAT)
+    local add, rem = vh.shop_item_add(G, NEW, NEWCAT), vh.shop_item_remove(G, OLD, OLDCAT)
+    vh.wait(100)
+    local na, oa = offered(NEW, NEWCAT), offered(OLD, OLDCAT)
+    local cleared = vh.shop_clear()
+    vh.wait(100)
+    local nc, oc = offered(NEW, NEWCAT), offered(OLD, OLDCAT)
+    report("lua: vh.shop_item_add and remove change what the gun counter offers, and vh.shop_clear undoes them",
+      list and #list > 0 and not nb and ob and add and rem and na and not oa and cleared and not nc and oc,
+      string.format("%s pairs; new %s>%s>%s, old %s>%s>%s; add %s remove %s clear %s", list and #list or "nil", tostring(nb), tostring(na),
+        tostring(nc), tostring(ob), tostring(oa), tostring(oc), tostring(add), tostring(rem), tostring(cleared)))
     local ok, why = false, nil
     for _ = 1, 50 do
       ok, why = vh.anim.play(me, DICT, "base", {loop = true})

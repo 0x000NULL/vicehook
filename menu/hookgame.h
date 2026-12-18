@@ -279,6 +279,24 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::itemAwardGrant)>("itemAwardGrant");
         return fn ? fn(award) : 0;
     }
+    int shopItems(uint32_t shop, std::vector<uint32_t>* out) override {
+        static auto fn = hookProc<decltype(::shopItems)>("shopItems");
+        if (!fn) return -1;
+        const int n = fn(shop, nullptr, 0);
+        if (n <= 0) return out->clear(), n;
+        out->assign(static_cast<size_t>(n) * 2, 0);
+        const int got = fn(shop, out->data(), n);
+        out->resize(static_cast<size_t>(got < n ? (got < 0 ? 0 : got) : n) * 2);
+        return got < 0 ? -1 : static_cast<int>(out->size() / 2);
+    }
+    bool shopAdd(uint32_t shop, uint32_t item, uint32_t category) override {
+        static auto fn = hookProc<decltype(::shopItemAdd)>("shopItemAdd");
+        return fn && fn(shop, item, category) != FALSE;
+    }
+    bool shopRemove(uint32_t shop, uint32_t item, uint32_t category) override {
+        static auto fn = hookProc<decltype(::shopItemRemove)>("shopItemRemove");
+        return fn && fn(shop, item, category) != FALSE;
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

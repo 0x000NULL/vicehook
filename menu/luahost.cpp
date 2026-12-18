@@ -1874,6 +1874,77 @@ int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on
     return tx ? (lua_pushinteger(L, tx), 1) : (lua_pushnil(L), 1);
 }
 
+// vh.shop_* (W4): a shop's (item, category) pairs. A mod records only the pairs it really changed, and undoing puts back
+// only those that are still as it left them, so a pair another mod changed since is left alone.
+uint32_t hashArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+bool shopHas(const std::vector<uint32_t>& list, uint32_t item, uint32_t category) {
+    for (size_t i = 0; i + 1 < list.size(); i += 2)
+        if (list[i] == item && (!category || list[i + 1] == category)) return true;
+    return false;
+}
+bool undoShop(Game& g, Mod& m) {
+    const bool any = !m.shopChanges.empty();
+    std::vector<uint32_t> list;
+    for (auto it = m.shopChanges.rbegin(); it != m.shopChanges.rend(); ++it) {
+        if (g.shopItems(it->shop, &list) < 0) continue;
+        const bool there = shopHas(list, it->item, it->category);
+        if (it->added && there) g.shopRemove(it->shop, it->item, it->category);
+        else if (!it->added && !there) g.shopAdd(it->shop, it->item, it->category);
+    }
+    m.shopChanges.clear();
+    return any;
+}
+int vhShopItems(lua_State* L) {
+    std::vector<uint32_t> list;
+    if (gameOf(L).shopItems(hashArg(L, 1), &list) < 0) return lua_pushnil(L), 1;
+    lua_createtable(L, static_cast<int>(list.size() / 2), 0);
+    for (size_t i = 0; i + 1 < list.size(); i += 2) {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, list[i]), lua_setfield(L, -2, "item");
+        lua_pushinteger(L, list[i + 1]), lua_setfield(L, -2, "category");
+        lua_rawseti(L, -2, static_cast<int>(i / 2 + 1));
+    }
+    return 1;
+}
+int vhShopItemAdd(lua_State* L) {
+    const uint32_t shop = hashArg(L, 1), item = hashArg(L, 2), category = hashArg(L, 3);
+    Game& g = gameOf(L);
+    Mod& m = modOf(L);
+    std::vector<uint32_t> list;
+    if (g.shopItems(shop, &list) < 0) return lua_pushboolean(L, false), 1;
+    if (shopHas(list, item, category)) return lua_pushboolean(L, true), 1;  // there already: nothing of ours to undo
+    if (!g.shopAdd(shop, item, category)) return lua_pushboolean(L, false), 1;
+    auto& ch = m.shopChanges;
+    const auto mine = std::find_if(ch.begin(), ch.end(), [&](const Mod::ShopChange& c) {
+        return !c.added && c.shop == shop && c.item == item && c.category == category;
+    });
+    if (mine != ch.end()) ch.erase(mine);  // this mod had taken it out: back as it was
+    else ch.push_back({shop, item, category, true});
+    return lua_pushboolean(L, true), 1;
+}
+int vhShopItemRemove(lua_State* L) {
+    const uint32_t shop = hashArg(L, 1), item = hashArg(L, 2), category = lua_isnoneornil(L, 3) ? 0 : hashArg(L, 3);
+    Game& g = gameOf(L);
+    Mod& m = modOf(L);
+    std::vector<uint32_t> list;
+    if (g.shopItems(shop, &list) < 0 || !shopHas(list, item, category)) return lua_pushboolean(L, false), 1;
+    if (!g.shopRemove(shop, item, category)) return lua_pushboolean(L, false), 1;
+    auto& ch = m.shopChanges;
+    for (size_t i = 0; i + 1 < list.size(); i += 2) {
+        if (list[i] != item || (category && list[i + 1] != category)) continue;
+        const uint32_t cat = list[i + 1];
+        const auto mine = std::find_if(ch.begin(), ch.end(), [&](const Mod::ShopChange& c) {
+            return c.added && c.shop == shop && c.item == item && c.category == cat;
+        });
+        if (mine != ch.end()) ch.erase(mine);  // one this mod added: gone, nothing to undo
+        else ch.push_back({shop, item, cat, false});
+    }
+    return lua_pushboolean(L, true), 1;
+}
+int vhShopClear(lua_State* L) { return lua_pushboolean(L, undoShop(gameOf(L), modOf(L))), 1; }
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2018,6 +2089,8 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
+        {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
+        {"shop_clear", vhShopClear},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -2269,6 +2342,7 @@ void Host::dropGameThings(Mod& m) {
     m.choices.clear();
     for (uint32_t id : m.labels) game_.labelClear(id);
     for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
+    undoShop(game_, m);
     m.prompts.clear();
     m.labels.clear();
     m.timecycleVars.clear();

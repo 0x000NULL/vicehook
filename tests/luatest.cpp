@@ -1026,6 +1026,59 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 
+    // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
+    struct ShopGame : FakeGame {
+        std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs
+        std::vector<std::string> did;
+        int shopItems(uint32_t shop, std::vector<uint32_t>* out) override { return shop == 0x15812A9Bu ? (*out = gun, int(gun.size() / 2)) : -1; }
+        bool shopAdd(uint32_t shop, uint32_t item, uint32_t cat) override {
+            if (shop != 0x15812A9Bu) return false;
+            did.push_back("add " + std::to_string(item) + " " + std::to_string(cat));
+            return gun.push_back(item), gun.push_back(cat), true;
+        }
+        bool shopRemove(uint32_t shop, uint32_t item, uint32_t cat) override {
+            if (shop != 0x15812A9Bu) return false;
+            did.push_back("remove " + std::to_string(item) + " " + std::to_string(cat));
+            bool any = false;
+            for (size_t i = 0; i + 1 < gun.size();)
+                if (gun[i] == item && (!cat || gun[i + 1] == cat)) gun.erase(gun.begin() + i, gun.begin() + i + 2), any = true;
+                else i += 2;
+            return any;
+        }
+        bool has(uint32_t item, uint32_t cat) const {
+            for (size_t i = 0; i + 1 < gun.size(); i += 2)
+                if (gun[i] == item && gun[i + 1] == cat) return true;
+            return false;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\shops").c_str(), nullptr);
+    put(L"shops\\s\\main.lua", R"(
+local G = 0x15812A9B
+local before = #vh.shop_items(G)
+vh.notify(string.format("shop %d %s %s %s %s %s %s %d", before, tostring(vh.shop_item_add(G, 0x100, 0x200)),
+  tostring(vh.shop_item_add(G, 0x10, 0x200)), tostring(vh.shop_item_remove(G, 0x10)), tostring(vh.shop_item_remove(G, 0x999)),
+  tostring(vh.shop_items(1)), tostring(vh.shop_item_add(1, 1, 1)), #vh.shop_items(G)))
+)");
+    {
+        ShopGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\shops");
+        check("shops: read a list, add (one already there says true), remove under any category, false for one not there, nil for no such shop",
+              sg.noted("shop 2 true true true false nil false 2"), sg.notes.empty() ? "" : sg.notes[0]);
+        check("shops: the adds and removes reach the game (no add for a pair already there; a remove with no category is 0)",
+              sg.did == std::vector<std::string>{"add 256 512", "remove 16 0"} && sg.has(0x100, 0x200) && !sg.has(0x10, 0x200),
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.loadAll(g_root + L"\\shops");  // reload: undo first, then the mod runs again
+        check("shops: a reload undoes the mod's own changes, newest first (its removal put back, its add removed)",
+              sg.did.size() >= 2 && sg.did[0] == "add 16 512" && sg.did[1] == "remove 256 512", sg.did.empty() ? "" : sg.did[0]);
+        sg.gun = {0x11, 0x200, 0x10, 0x200};  // another mod puts back the pair this one took out, and takes out the one it added
+        sg.did.clear();
+        sh.loadAll(g_root + L"\\shops");
+        check("shops: a pair another mod changed since is left alone on reload",
+              !sg.did.empty() && sg.did[0] == "add 256 512", sg.did.empty() ? "" : sg.did[0]);
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;
