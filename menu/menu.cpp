@@ -2857,6 +2857,46 @@ bool shot(const char* name, const char* kind = "window", const std::function<voi
     logLine((std::string("selftest: picture ") + name + ": none came within 15 s").c_str());
     return false;
 }
+// M3 under larp's keyboard and mouse (word "pointer", larp runs with LARP_CONTROLS=mnk): one click message posted to
+// the game's window, as a player's first click, makes larp pin and hide the cursor for its camera (owner's OK,
+// 2026-12-17: a window message, no real input). The open menu must then take the held cursor and draw its pointer at
+// the window's centre. The pointer's steps from real moves are checked offline (selftest.exe).
+void selftestPointer() {
+    struct Find { HWND best = nullptr; long area = 0; } f;
+    EnumWindows([](HWND w, LPARAM l) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(w, &pid);
+        char cls[64] = "";
+        GetClassNameA(w, cls, sizeof(cls));
+        RECT r{};
+        auto* f = reinterpret_cast<Find*>(l);
+        if (pid == GetCurrentProcessId() && IsWindowVisible(w) && strcmp(cls, "ViceHookOverlay") && strcmp(cls, "ConsoleWindowClass") &&
+            GetClientRect(w, &r) && r.right * r.bottom > f->area)
+            f->best = w, f->area = r.right * r.bottom;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&f));
+    char d[300];
+    if (!f.best) return check("mouse: the open menu takes larp's held cursor and draws its pointer", false, "no game window found");
+    RECT r{};
+    GetClientRect(f.best, &r);
+    g_open = true;
+    g_stack = {0};
+    for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    const LPARAM at = MAKELPARAM(r.right / 2, r.bottom / 2);
+    PostMessageW(f.best, WM_LBUTTONDOWN, MK_LBUTTON, at);
+    PostMessageW(f.best, WM_LBUTTONUP, 0, at);
+    for (ULONGLONG end = GetTickCount64() + 3000; GetTickCount64() < end; WAIT(0)) menuFrame(false);
+    RECT clip{};
+    GetClipCursor(&clip);
+    CURSORINFO ci{sizeof(ci)};
+    GetCursorInfo(&ci);
+    snprintf(d, sizeof(d), "clip %ld %ld to %ld %ld, cursor shown %d; the menu's pointer %d at %.3f %.3f", clip.left, clip.top, clip.right,
+             clip.bottom, (ci.flags & CURSOR_SHOWING) != 0, g_mm.pointer, g_mm.x, g_mm.y);
+    check("mouse: the open menu takes larp's held cursor and draws its pointer", g_mm.pointer, d);
+    shot("pointer-shown", "overlay", [] { menuFrame(false); });
+    g_open = false;
+    for (int i = 0; i < 10; i++) menuFrame(false), WAIT(0);
+}
 // The menu open on PAGE for an overlay picture (tests/shots/NAME.json), then as it was.
 void stShowPage(const char* name, int page) {
     const bool wasOpen = g_open;
@@ -5789,6 +5829,11 @@ void selftest() {
     if (selftestOnly("noworld")) {
         selftestNoWorld();
         selftestDone("(noworld)");
+        return;
+    }
+    if (selftestOnly("pointer")) {
+        selftestPointer();
+        selftestDone("(pointer)");
         return;
     }
     if (selftestOnly("clipprobe")) {  // M14 research on its own: a wrong settings block could take the game down
