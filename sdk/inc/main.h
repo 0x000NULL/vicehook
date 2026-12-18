@@ -314,6 +314,10 @@ VH_API void hudNoticeClear(int kind, int id);
 // characters), shown wherever the player is until hudPromptDelete. Its handle, or 0. hudPromptPressed: pressed since the
 // game's last prompt update (poll each frame); hudPromptShown: the game still has it.
 VH_API int hudPrompt(const char* text);
+// The same on another button: CONTROLACTION is the action's hash, as joaat("INPUT_CONTEXT_B") (also _X, _Y; _A is
+// hudPrompt's). Several at once, each on its own button, make a choice the player answers with one press. Newer than
+// ViceHook 0.15.0 (GetProcAddress for older ones).
+VH_API int hudPromptFor(const char* text, uint32_t controlAction);
 VH_API BOOL hudPromptPressed(int handle);
 VH_API BOOL hudPromptShown(int handle);
 VH_API void hudPromptDelete(int handle);

@@ -62,6 +62,11 @@ vh.on("vhlua.start", function()
   vh.text_label_clear(LABEL)
   report("lua: vh.text_label sets a label the game reads back, and gives it back",
     set and now == "vh-luatest label" and vh.text_label_get(LABEL) == stock, tostring(stock) .. " / " .. tostring(now))
+  local cid = vh.hud.choices({"Yes", "No", "Later", "Never"}, "vh-luatest choices")
+  local picked = cid and vh.hud.chosen(cid)
+  if cid then vh.hud.clear(cid, "choices") end
+  report("lua: vh.hud.choices gets a game prompt on each of A, B, X and Y (no picture of the HUD; presses can't reach the game)",
+    cid ~= nil and picked == nil, tostring(cid))
   tex = vh.pixels(string.pack("<I4", 0xFFFF0000):rep(64 * 64), 64, 64)
   report("lua: vh.pixels makes a picture", tex ~= nil, tex)
   vh.write_file("t.wav", wav())

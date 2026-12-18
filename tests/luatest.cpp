@@ -1004,6 +1004,37 @@ vh.notify("hud errors " .. tostring(pcall(vh.hud.tip, "")) .. " " .. tostring(pc
         check("hud: a mod's prompts are deleted when it reloads", !hg2.cleared.empty() && hg2.cleared[0] == std::make_pair(200, 3));
     }
 
+    // vh.hud.choices: up to 4 prompts on A, B, X and Y (hudPromptFor), the one pressed, and clear
+    {
+        struct ChoiceGame : HudGame {
+            std::vector<std::pair<std::string, uint32_t>> prompts;
+            int promptFor(const std::string& text, uint32_t action) override {
+                prompts.push_back({text, action});
+                return 10 + static_cast<int>(prompts.size());
+            }
+            bool hudPromptPressed(int id) override { return id == 12; }
+        };
+        CreateDirectoryW((g_root + L"\\choice").c_str(), nullptr);
+        put(L"choice\\c\\main.lua", R"(
+local id = vh.hud.choices({"Yes", "No", "Later"}, "Take the job?")
+vh.notify("chosen " .. tostring(vh.hud.chosen(id)) .. " " .. tostring(vh.hud.chosen(99)))
+vh.notify("too many " .. tostring(pcall(vh.hud.choices, {"a", "b", "c", "d", "e"})))
+vh.hud.clear(id, "choices")
+vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
+)");
+        ChoiceGame cg2;
+        lh::Host ch2(cg2);
+        ch2.loadAll(g_root + L"\\choice");
+        check("choices: one prompt per choice, on A, B and X, and the title as a hint",
+              cg2.prompts.size() == 3 && cg2.prompts[0] == std::make_pair(std::string("Yes"), 0x5181713Du) &&
+                  cg2.prompts[1].second == 0x3B24C470u && cg2.prompts[2].second == 0xE3BF959Bu && cg2.shown.size() == 1 &&
+                  cg2.shown[0] == "7||Take the job?|600");
+        check("choices: chosen gives the place of the one pressed; five is an error", cg2.noted("chosen 2 nil") && cg2.noted("too many false"));
+        int gone = 0;
+        for (auto& c : cg2.cleared) gone += (c.first == 200 && c.second >= 11 && c.second <= 13) || c.first == 7;
+        check("choices: clear takes its prompts and title down", gone == 4 && cg2.noted("after clear nil"));
+    }
+
     // ---- tools/vh.d.lua (editor stubs) names every vh function the host has, and nothing it hasn't
     std::wstring apiList = g_root + L"\\apilist";
     CreateDirectoryW(apiList.c_str(), nullptr);

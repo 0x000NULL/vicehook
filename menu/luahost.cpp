@@ -1286,13 +1286,59 @@ int hudPromptL(lua_State* L) {
     if (id) modOf(L).prompts.push_back(id);
     return hudPushId(L, id);
 }
+// vh.hud.choices({texts}, title): up to 4 prompts at once, on A, B, X and Y, and TITLE above them as a hint.
+// vh.hud.chosen(id): the one pressed, by its place in the list, or nil.
+constexpr uint32_t kChoiceButtons[] = {0x5181713D, 0x3B24C470, 0xE3BF959B, 0xD51B784F};  // INPUT_CONTEXT_A, _B, _X, _Y
+int hudChoicesL(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    const int n = static_cast<int>(luaL_len(L, 1));
+    if (n < 1 || n > 4) return luaL_error(L, "vh.hud.choices: 1 to 4 choices");
+    Mod& m = modOf(L);
+    Mod::Choice c{m.nextChoice++, {}, 0};
+    for (int i = 1; i <= n; i++) {
+        lua_geti(L, 1, i);
+        const std::string t = hudText(L, -1, 255);
+        lua_pop(L, 1);
+        const int id = gameOf(L).promptFor(t, kChoiceButtons[i - 1]);
+        if (!id) {
+            for (int p : c.prompts) gameOf(L).hudClear(200, p);
+            return lua_pushnil(L), 1;
+        }
+        c.prompts.push_back(id), m.prompts.push_back(id);
+    }
+    if (!lua_isnoneornil(L, 2)) c.hint = gameOf(L).hudShow(7, "", hudText(L, 2, 255), 60);
+    m.choices.push_back(c);
+    return lua_pushinteger(L, c.id), 1;
+}
+int hudChosenL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    for (auto& c : modOf(L).choices)
+        if (c.id == id)
+            for (size_t i = 0; i < c.prompts.size(); i++)
+                if (gameOf(L).hudPromptPressed(c.prompts[i])) return lua_pushinteger(L, static_cast<lua_Integer>(i + 1)), 1;
+    return lua_pushnil(L), 1;
+}
 int hudPressedL(lua_State* L) { return lua_pushboolean(L, gameOf(L).hudPromptPressed(static_cast<int>(luaL_checkinteger(L, 1)))), 1; }
 // vh.hud.clear(id, kind): KIND "hint", "subtitle", "tip", "toast" or "prompt"
 int hudClearL(lua_State* L) {
-    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", nullptr};
-    static const int kKinds[] = {7, 100, 4, 11, 200};
+    static const char* const kNames[] = {"hint", "subtitle", "tip", "toast", "prompt", "choices", nullptr};
+    static const int kKinds[] = {7, 100, 4, 11, 200, -1};
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     const int kind = kKinds[luaL_checkoption(L, 2, nullptr, kNames)];
+    if (kind < 0) {  // a vh.hud.choices: its prompts and its title
+        Mod& m = modOf(L);
+        for (auto it = m.choices.begin(); it != m.choices.end(); ++it)
+            if (it->id == id) {
+                for (int p : it->prompts) {
+                    gameOf(L).hudClear(200, p);
+                    m.prompts.erase(std::remove(m.prompts.begin(), m.prompts.end(), p), m.prompts.end());
+                }
+                if (it->hint) gameOf(L).hudClear(7, it->hint);
+                m.choices.erase(it);
+                break;
+            }
+        return 0;
+    }
     if (kind == 200) {
         auto& mine = modOf(L).prompts;
         mine.erase(std::remove(mine.begin(), mine.end(), id), mine.end());
@@ -1900,7 +1946,8 @@ void openApi(lua_State* L, Mod& m) {
     lua_setfield(L, -2, "audio");
     static const luaL_Reg hud[] = {{"objective", hudObjectiveL}, {"objective_clear", hudObjectiveClearL}, {"objective_text", hudObjectiveTextL},
                                    {"hint", hudHintL}, {"subtitle", hudSubtitleL}, {"tip", hudTipL}, {"toast", hudToastL},
-                                   {"prompt", hudPromptL}, {"pressed", hudPressedL}, {"clear", hudClearL}, {nullptr, nullptr}};
+                                   {"prompt", hudPromptL}, {"pressed", hudPressedL}, {"clear", hudClearL},
+                                   {"choices", hudChoicesL}, {"chosen", hudChosenL}, {nullptr, nullptr}};
     luaL_newlib(L, hud);
     lua_setfield(L, -2, "hud");
     static const luaL_Reg anim[] = {{"exists", animExists}, {"request", animRequest}, {"loaded", animLoaded},
@@ -2125,6 +2172,9 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
+    for (auto& c : m.choices)
+        if (c.hint) game_.hudClear(7, c.hint);
+    m.choices.clear();
     for (uint32_t id : m.labels) game_.labelClear(id);
     m.prompts.clear();
     m.labels.clear();

@@ -505,7 +505,8 @@ Since 0.14.0. The game's own HUD with your words: ViceHook's `hud*` functions (d
 | `vh.hud.subtitle(text, seconds) -> id or nil` | A subtitle line, up to 511 bytes. 4 s by default. |
 | `vh.hud.tip(text, seconds)`, `vh.hud.toast(text, seconds) -> id or nil` | A tip (7.5 s) or a toast (5 s). |
 | `vh.hud.prompt(text) -> id or nil`, `vh.hud.pressed(id) -> bool` | A button prompt (A, or E on the keyboard) with your label, and whether it was pressed this frame. |
-| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"` or `"prompt"`. |
+| `vh.hud.choices(choices, title) -> id or nil`, `vh.hud.chosen(id) -> n or nil` | Since 0.16.0. Up to 4 prompts at once, the first on A (E on the keyboard), then B, X and Y, with `title` above them as a hint if you give one. `chosen` gives the place in the list of the one pressed this frame. |
+| `vh.hud.clear(id, kind)` | Takes one down: `kind` is `"hint"`, `"subtitle"`, `"tip"`, `"toast"`, `"prompt"` or `"choices"`. |
 
 - Texts are UTF-8, 1 to 255 bytes (subtitles 511), with no control characters; times are above 0 and up to 60 s.
   Anything else is an error.

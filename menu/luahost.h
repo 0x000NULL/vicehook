@@ -90,6 +90,8 @@ struct Game {
     virtual void hudClear(int kind, int id) {}
     virtual bool hudPromptPressed(int) { return false; }
     virtual std::string hudObjectiveText() { return ""; }
+    // hudPromptFor: a prompt on the button whose action hash is ACTION; its handle, or 0. Cleared as a prompt (200).
+    virtual int promptFor(const std::string&, uint32_t) { return 0; }
     // L2 (work/lua-gap.md), each as ViceHook's export of the same name: audioMove, getPadKind (VH_PAD_*), createFont
     // (a font number from 64, or -1), createTextureFromPixels with TEXTURE -1 or else setTexturePixels (the texture,
     // or -1), the game window's size in pixels, beginMask (null: endMask), and the story's missions.
@@ -135,6 +137,9 @@ struct Mod {
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
+    struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
+    std::vector<Choice> choices;
+    int nextChoice = 1;
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s

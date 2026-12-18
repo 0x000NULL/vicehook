@@ -37,7 +37,8 @@
 --   fake.saves_held (ms of the last vh.hold_saves), fake.autosave (true/false/nil), fake.weapons ({ped =, key =}),
 --   fake.memory[address] = "bytes", fake.game_base
 --   fake.hud[id] = {kind =, title =, text =, seconds =}   what vh.hud shows;  fake.objective: the objective line;
---                                       fake.pressed_prompt = id: vh.hud.pressed(id) is true
+--                                       fake.pressed_prompt = id: vh.hud.pressed(id) is true;
+--                                       fake.choices[id] (vh.hud.choices), fake.chosen[id] = n: the one picked
 --   fake.platform ("windows"), fake.screen ({1280, 720}), fake.missions ({{node =, title =, ...}}), fake.fonts,
 --   fake.pictures (vh.pixels' pictures, {w =, h =, bytes =}), fake.anims[vh.joaat(dict)] = true (a loaded animation
 --                                       dictionary), fake.playing[ped] = {dict =, clip =, loop =}
@@ -655,9 +656,21 @@ local function api()
   function vh.hud.prompt(text) return shown("prompt", nil, hudText(text, 255), 0) end
   function vh.hud.pressed(id) return fake.pressed_prompt == id end
   function vh.hud.clear(id, kind)
-    if kind ~= "hint" and kind ~= "subtitle" and kind ~= "tip" and kind ~= "toast" and kind ~= "prompt" then fail("vh.hud.clear: hint, subtitle, tip, toast or prompt") end
-    fake.hud[id] = nil
+    if kind ~= "hint" and kind ~= "subtitle" and kind ~= "tip" and kind ~= "toast" and kind ~= "prompt" and kind ~= "choices" then
+      fail("vh.hud.clear: hint, subtitle, tip, toast, prompt or choices")
+    end
+    if kind == "choices" then fake.choices[id] = nil else fake.hud[id] = nil end
   end
+  -- fake.choices[id] = {texts =, title =}; fake.chosen[id] = n: vh.hud.chosen(id) gives n
+  function vh.hud.choices(list, title)
+    if type(list) ~= "table" or #list < 1 or #list > 4 then fail("vh.hud.choices: 1 to 4 choices") end
+    local texts = {}
+    for i, t in ipairs(list) do texts[i] = hudText(t, 255) end
+    fake.nextTimer = fake.nextTimer + 1
+    fake.choices[fake.nextTimer] = {texts = texts, title = title and hudText(title, 255)}
+    return fake.nextTimer
+  end
+  function vh.hud.chosen(id) return fake.choices[id] and fake.chosen[id] or nil end
   function vh.hold_saves(ms)
     if math.type(ms) ~= "integer" or ms < 0 or ms > 600000 then fail("vh.hold_saves: 0 to 600000 ms") end
     fake.saves_held = ms
@@ -941,6 +954,7 @@ function fake.restart(noLoad)
   fake.flow, fake.autosave, fake.saves_held = nil, false, nil
   fake.sounds, fake.camera = {}, {x = 0, y = 0, z = 0}
   fake.hud, fake.objective, fake.pressed_prompt = {}, "", nil
+  fake.choices, fake.chosen = {}, {}
   fake.unloadFns, fake.platform, fake.native_ids, fake.fonts, fake.pictures = {}, "windows", {}, {}, {}
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}

@@ -977,8 +977,9 @@ bool promptTextGuarded(const ObjectiveFns& o, int32_t handle, const char* text) 
 }
 }  // namespace
 
-VH_API int hudPrompt(const char* text) {
-    const char* what = "hudPrompt";
+VH_API int hudPromptFor(const char* text, uint32_t controlAction) {
+    const char* what = "hudPromptFor";
+    if (!controlAction) return vhLog("%s: a control action's hash, not 0", what), 0;
     if (!text || !*text || !textOk(text, 255)) return vhLog("%s: a text of 1 to 255 bytes, no control characters", what), 0;
     ObjectiveFns o;
     if (!objectiveReady(&o, what)) return 0;
@@ -987,12 +988,13 @@ VH_API int hudPrompt(const char* text) {
     const int32_t h = static_cast<int32_t>(callNative(kPromptBegin, {}));
     if (!h) return vhLog("%s: the game gave no prompt", what), 0;
     callNative(kPromptType, {static_cast<uint32_t>(h), 7}), callNative(kPromptType, {static_cast<uint32_t>(h), 17});
-    callNative(kPromptAction, {static_cast<uint32_t>(h), 0x5181713D});  // INPUT_CONTEXT_A
+    callNative(kPromptAction, {static_cast<uint32_t>(h), controlAction});
     callNative(kPromptMode, {static_cast<uint32_t>(h), 0});
     if (!promptTextGuarded(o, h, text)) vhLog("%s: the label could not be set", what);
     callNative(kPromptEnd, {static_cast<uint32_t>(h)});
     return h;
 }
+VH_API int hudPrompt(const char* text) { return hudPromptFor(text, 0x5181713D); }  // INPUT_CONTEXT_A
 VH_API BOOL hudPromptPressed(int handle) { return (callNative(kPromptPressed, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
 VH_API BOOL hudPromptShown(int handle) { return (callNative(kPromptValid, {static_cast<uint32_t>(handle)}) & 0xFF) ? TRUE : FALSE; }
 VH_API void hudPromptDelete(int handle) { callNative(kPromptDelete, {static_cast<uint32_t>(handle)}); }

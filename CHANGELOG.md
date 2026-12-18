@@ -20,7 +20,8 @@
   switched off in ViceMenu stay off ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
 - **More for Lua mods:** clips from the game's animation dictionaries (`vh.anim`), fonts from files or Windows
   (`vh.font`), pictures from pixels (`vh.pixels`), a clip box for drawing (`vh.draw.clip`) and box outlines, the
-  game's text labels (`vh.text_label`), `vh.on_unload` before a reload, moving a sound placed in the world
+  game's text labels (`vh.text_label`), a choice of up to four buttons on the HUD (`vh.hud.choices`, and
+  `hudPromptFor` for plugins), `vh.on_unload` before a reload, moving a sound placed in the world
   (`vh.audio.move`, and `audioMove` for plugins), the story's missions (`vh.missions`), the pad's kind, the window's
   size, and a few smaller ones: `vh.store.keys` and `clear`, `vh.cancel_all`, `vh.mem_string`, `vh.native_id`,
   `vh.imports`, `vh.platform`, `vh.stats`. Widgets get a separator, two on a row, and colours of your own. All in

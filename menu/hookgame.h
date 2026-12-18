@@ -236,6 +236,10 @@ struct HookGame : lh::Game {
         if (alpha && begin) begin(alpha, w, h);
         else if (!alpha && end) end();
     }
+    int promptFor(const std::string& text, uint32_t action) override {
+        static auto fn = hookProc<decltype(::hudPromptFor)>("hudPromptFor");
+        return fn ? fn(text.c_str(), action) : 0;
+    }
     bool labelSet(uint32_t label, const std::string& text) override {
         static auto fn = hookProc<decltype(::textLabelSet)>("textLabelSet");
         return fn && fn(label, text.c_str()) != FALSE;

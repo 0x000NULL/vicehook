@@ -251,7 +251,15 @@ function vh.hud.toast(text, seconds) end
 function vh.hud.prompt(text) end
 ---@return boolean
 function vh.hud.pressed(id) end
----@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"
+---Up to 4 prompts at once (A, B, X, Y) and a title as a hint, until vh.hud.clear(id, "choices").
+---@param choices string[]
+---@param title string?
+---@return integer?
+function vh.hud.choices(choices, title) end
+---The place in the list of the choice pressed this frame, or nil.
+---@return integer?
+function vh.hud.chosen(id) end
+---@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"|"choices"
 function vh.hud.clear(id, kind) end
 
 ---Runs FN(reason) before the mod closes for a reload ("reload"), or when ViceLua stands aside ("shutdown"). Newest first.

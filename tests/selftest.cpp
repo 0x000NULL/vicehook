@@ -1112,6 +1112,12 @@ void audioTests() {
     DeleteFileW(wav.c_str());
 }
 
+// hudPromptFor: a bad text or no button is refused before anything reaches the game (no game here)
+void promptTests() {
+    expect(hudPromptFor("Yes", 0) == 0 && hudPromptFor(nullptr, 0x3B24C470) == 0 && hudPromptFor("", 0x3B24C470) == 0,
+           "hudPromptFor: no button, or no text, is refused");
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1127,6 +1133,7 @@ int wmain(int argc, wchar_t** argv) {
     pipeTests();
     consoleLineTests();
     audioTests();
+    promptTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",
