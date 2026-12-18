@@ -226,7 +226,8 @@ game=D:\Games\GTA VI
 ```
 
 The game folder is the one with `game_scarlett_master.exe`. Without `game=`, ViceHook uses `VICEHOOK_GAME_DIR`, then
-the folder its game pictures come from, then the one install.bat asked for.
+the folder its game pictures come from (beside the game's executable, VODKA's launcher settings, or `LARP_GAME_DIR`,
+which VODKA's Linux launcher sets), then the one install.bat asked for.
 
 Limits:
 - Replacing a file the game already has open fails. That happens when a mod changes an archive another mod already
