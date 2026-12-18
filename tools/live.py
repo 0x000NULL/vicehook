@@ -3,6 +3,7 @@
 
     python tools/live.py pipe LINE
     python tools/live.py run MODS PART [--plugin ViceHookTest] [--asi FILE ...] [--out DIR] [--minutes 10] [--pid PID]
+                             [--specs DIR]
     python tools/live.py selftest
 
 The game runs with ViceHook.ini [pipe] on = 1 and a test plugin (ViceHookTest.asi, or ViceMenu.asi) whose word file
@@ -15,11 +16,19 @@ the part asks of a run script, as the boot-per-run script does:
     selftest: picture NAME window          PrintWindow of the game's window (--pid, or the larp or victory process)
     selftest: press NAME KEYS              "key KEYS" through the pipe
     selftest: pipeask NAME LINE            LINE through the pipe, the answer in MODS/shots/NAME.txt
+    selftest: fixedpic NAME [KIND] [S]     a picture (KIND window, the default, or frame or overlay) from one fixed
+                                           camera: the part's first fixedpic makes a scripted camera 3 m behind the
+                                           player and 8 m up, looking at where the player stood, and the part's end
+                                           takes it away, so "before" and "after" show the same view. Before each
+                                           picture a pad press (LB) keeps the HUD up, then it waits S seconds (2
+                                           unless given) for the change to show: exposure eases in over 1 to 2 s
     selftest: pausepic NAME                the pause menu opened with the pad (START through the pipe, up to 5 tries,
                                            told open by its list's panel), a window picture, then closed again: the
                                            pause menu holds the scripts, so a part can't do these steps itself
 
-and then writes MODS/shots/NAME.done. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
+and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
+specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
+fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
 the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
 
@@ -28,7 +37,9 @@ prints the PASS and FAIL lines and one summary line, and exits 0 only when the p
 `selftest` runs `run` against a stand-in for the game (a pipe server and a log written by this script).
 """
 import argparse
+import contextlib
 import ctypes
+import io
 import json
 import os
 import re
@@ -46,10 +57,27 @@ ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
-CHECK = re.compile(r"(?:selftest|live) (PASS|FAIL)\b")
+ASK_FIXED = re.compile(r"selftest: fixedpic (\S+)(?: (window|frame|overlay))?(?: (\d+(?:\.\d+)?))?\s*$")
+CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
 RELOADED = re.compile(r"plugins unloaded|Plugins reloaded")
+SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "tests", "shots")
+
+
+def shot_lines(shots, specs):
+    """tools/shotcheck.py's lines for the pictures in SHOTS, one "shot PASS|FAIL" line per region."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import shotcheck
+    except ImportError:
+        return ["live FAIL [strict]: shot check: tools/shotcheck.py is not beside live.py"]
+    if not os.path.isdir(specs):
+        return ["live FAIL [strict]: shot check: no specs folder %s" % specs]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shotcheck.run(shots, specs)
+    return buf.getvalue().splitlines()
 
 
 def pipe_send(line, timeout=120.0, name=PIPE):
@@ -243,9 +271,73 @@ def window_picture(pid, path):
 
 
 # ---- run a part
-def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print):
-    """Reloads the plugins with PART in the plugin's word file and answers its asks. Returns a dict: verdict (PASS,
-    FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds, out."""
+class FixedCamera:
+    """The one scripted camera of a part's fixedpic pictures, through console lines on the pipe."""
+    FIRST_WAIT = 4.0  # the session's first scripted camera still showed black after 1.5 s (T1, 2026-12-17)
+
+    def __init__(self, pipe):
+        self.pipe, self.cam = pipe, None
+
+    def line(self, text):
+        a = pipe_send(text, name=self.pipe)
+        if '"ok":true' not in a:
+            raise RuntimeError("%s -> %s" % (text, a))
+        m = re.search(r'"\$\d+ = ([^"]*)"', a)
+        return m.group(1) if m else ""
+
+    def vector(self, text):
+        v = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", self.line(text))]
+        if len(v) != 3:
+            raise RuntimeError("%s gave no vector" % text)
+        return v
+
+    def up(self):
+        """Makes the camera at the part's first fixedpic; later ones keep it. Says what it did."""
+        if self.cam:
+            return "the camera kept"
+        self.line("pad CONNECT")
+        at, fw = self.vector("GET_ENTITY_COORDS me false"), self.vector("GET_ENTITY_FORWARD_VECTOR me")
+        # 3 m behind, as ViceMenu's pictures, and above roofs and trees: in a wall or a trunk it shows black or bark
+        pos = (at[0] - fw[0] * 3, at[1] - fw[1] * 3, at[2] + 8.2)
+        cam = self.line('CREATE_CAMERA_WITH_PARAMS "DEFAULT_SCRIPTED_CAMERA" %.2f %.2f %.2f 0 0 0 50 true 2' % pos)
+        if not re.fullmatch(r"\d+|0x[0-9A-Fa-f]+", cam) or cam in ("0", "-1"):
+            raise RuntimeError("no camera: CREATE_CAMERA_WITH_PARAMS gave %r" % cam)
+        self.cam = cam
+        self.line("POINT_CAM_AT_COORD %s %.2f %.2f %.2f" % (cam, at[0], at[1], at[2]))
+        self.line("RENDER_SCRIPT_CAMS true false 0 true false 0")
+        time.sleep(self.FIRST_WAIT)
+        return "camera %s made at %.1f %.1f %.1f" % ((cam,) + pos)
+
+    def down(self):
+        if self.cam:
+            cam, self.cam = self.cam, None
+            self.line("RENDER_SCRIPT_CAMS false false 0 true false 0")
+            self.line("DESTROY_CAM %s false" % cam)
+
+
+def take_picture(kind, png, mods, pid, pipe):
+    """A window picture (PrintWindow) or ViceHook's frame or overlay picture moved to PNG. Says how it went."""
+    if kind == "window":
+        return "taken" if window_picture(pid or game_pid(), png) else "no window"
+    src = os.path.join(mods, "ViceFrame.png" if kind == "frame" else "ViceOverlay.png")
+    if os.path.exists(src):
+        os.remove(src)
+    a = pipe_send("frameshot" if kind == "frame" else "overlayshot", name=pipe)
+    for _ in range(50):
+        if os.path.exists(src):
+            break
+        time.sleep(0.1)
+    time.sleep(0.3)  # written in full
+    if os.path.exists(src):
+        shutil.move(src, png)
+    return a
+
+
+def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
+             specs=SPECS):
+    """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds,
+    out."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
     shots = os.path.join(out, "shots")
@@ -260,6 +352,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     tail = LogTail(os.path.join(mods, "ViceHook.log"))
     word = os.path.join(mods, plugin + ".selftest")
     res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out}
+    camera = FixedCamera(pipe)
     with open(word, "w") as f:
         f.write(part)
     try:
@@ -286,23 +379,25 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 if m:
                     name, kind = m.groups()
                     png = os.path.join(shots, name + ".png")
-                    if kind == "window":
-                        ok = window_picture(pid or game_pid(), png)
-                        res["asks"].append("picture %s window -> %s" % (name, "taken" if ok else "no window"))
-                    else:
-                        src = os.path.join(mods, "ViceFrame.png" if kind == "frame" else "ViceOverlay.png")
-                        if os.path.exists(src):
-                            os.remove(src)
-                        a = pipe_send("frameshot" if kind == "frame" else "overlayshot", name=pipe)
-                        for _ in range(50):
-                            if os.path.exists(src):
-                                break
-                            time.sleep(0.1)
-                        time.sleep(0.3)  # written in full
-                        if os.path.exists(src):
-                            shutil.move(src, png)
-                        res["asks"].append("picture %s %s -> %s" % (name, kind, a))
+                    res["asks"].append("picture %s %s -> %s" % (name, kind, take_picture(kind, png, mods, pid, pipe)))
                     if os.path.exists(png):  # only a picture that came is answered: the check then fails by itself
+                        open(os.path.join(asks_dir, name + ".done"), "w").close()
+                    else:
+                        open(os.path.join(shots, name + ".missing"), "w").close()
+                    continue
+                m = ASK_FIXED.search(line)
+                if m:
+                    name, kind, wait = m.group(1), m.group(2) or "window", float(m.group(3) or 2)
+                    png = os.path.join(shots, name + ".png")
+                    try:
+                        how = camera.up()
+                        camera.line("pad LB 100")  # the game's idle camera hides the HUD once the player stands still
+                        time.sleep(wait)
+                        how += "; " + take_picture(kind, png, mods, pid, pipe)
+                    except (RuntimeError, OSError) as e:
+                        how = "failed: %s" % e
+                    res["asks"].append("fixedpic %s %s -> %s" % (name, kind, how))
+                    if os.path.exists(png):
                         open(os.path.join(asks_dir, name + ".done"), "w").close()
                     else:
                         open(os.path.join(shots, name + ".missing"), "w").close()
@@ -347,6 +442,11 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
             if fresh:
                 shutil.copy2(report, out)
             done = True
+        if os.listdir(shots):  # the pictures count as checks: a part whose pictures fail is not a pass
+            shot = shot_lines(shots, specs)
+            res["lines"] += shot
+            with open(os.path.join(out, "shotcheck.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(shot + [""]))
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
         res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
@@ -354,6 +454,10 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
         res["ended"] = ended
         return res
     finally:
+        try:
+            camera.down()  # the player's own camera back, whatever happened
+        except (RuntimeError, OSError) as e:
+            res["asks"].append("fixedpic camera not taken away: %s" % e)
         with open(word, "w") as f:  # a later reload runs nothing
             f.write("hold")
         res["seconds"] = time.time() - t0
@@ -412,6 +516,12 @@ class FakeGame:
             threading.Thread(target=self.play, daemon=True).start()
         elif line == "overlayshot":
             write_png(os.path.join(self.mods, "ViceOverlay.png"), 2, 2, b"\xff\x00\x00\xff" * 4)
+        elif line == "GET_ENTITY_COORDS me false":
+            return '{"ok":true,"lines":["$1 = (100.00, -200.00, 10.00)"]}'
+        elif line == "GET_ENTITY_FORWARD_VECTOR me":
+            return '{"ok":true,"lines":["$2 = (0.00, 1.00, 0.00)"]}'
+        elif line.startswith("CREATE_CAMERA_WITH_PARAMS"):
+            return '{"ok":true,"lines":["$3 = 77"]}'
         return '{"ok":true,"lines":["%s"]}' % line
 
     def serve(self):
@@ -459,6 +569,11 @@ def selftest():
                pause_open(os.path.join(tmp, "panel.png")) and not pause_open(os.path.join(tmp, "scene.png")))
         mods = os.path.join(tmp, "mods")
         os.makedirs(os.path.join(mods, "shots"))
+        specs = os.path.join(tmp, "specs")
+        os.makedirs(specs)
+        for shot, expect_ in (("box", "drawn"), ("dark", "empty"), ("cam-before", "drawn"), ("cam-after", "drawn")):
+            with open(os.path.join(specs, shot + ".json"), "w") as f:
+                json.dump({"kind": "overlay", "regions": [{"box": [0, 0, 1, 1], "expect": expect_}]}, f)
         name = "ViceHookLiveTest%d" % os.getpid()
         script = [
             "selftest: player ped found, checking in 15 s",
@@ -475,16 +590,40 @@ def selftest():
         with open(plugin_file, "wb") as f:
             f.write(b"new build")
         res = run_part(mods, "box", plugin="MyTest", asi=[plugin_file], out=os.path.join(tmp, "r1"), minutes=0.5,
-                       pipe=name)
+                       pipe=name, specs=specs)
         expect("a part runs to its done line", res["verdict"] == "PASS", summary(res, "box"))
-        expect("only the part's own checks count", res["passes"] == 2 and res["fails"] == 0)
+        expect("only the part's own checks count, and its picture's", res["passes"] == 3 and res["fails"] == 0,
+               summary(res, "box"))
         expect("the pipe got reload, overlayshot, the key and the asked line",
                game.got == ["reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
         expect("the overlay picture is in the results", os.path.exists(os.path.join(tmp, "r1", "shots", "box.png")))
         with open(os.path.join(mods, "shots", "coords.txt")) as f:
-            expect("the pipe ask's answer is written for the part", "GET_ENTITY_COORDS" in f.read())
+            expect("the pipe ask's answer is written for the part", "$1 = (100.00, -200.00, 10.00)" in f.read())
         expect("the plugin under test was copied in", open(os.path.join(mods, "MyTest.asi"), "rb").read() == b"new build")
         expect("the word file says hold afterwards", open(os.path.join(mods, "MyTest.selftest")).read() == "hold")
+
+        # the part's own checks pass but its picture fails the spec (drawn where it should be empty): not a pass
+        game.script = [("picture", "dark overlay"), "selftest PASS [strict]: dark",
+                       "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"]
+        res = run_part(mods, "dark", plugin="MyTest", out=os.path.join(tmp, "r7"), minutes=0.5, pipe=name, specs=specs)
+        expect("a picture that fails its spec fails the part", res["verdict"] == "FAIL" and res["fails"] == 1 and
+               os.path.exists(os.path.join(tmp, "r7", "shotcheck.txt")), summary(res, "dark"))
+
+        # fixedpic: one camera for before and after, a pad press before each, the camera gone at the end
+        FixedCamera.FIRST_WAIT = 0
+        game.script = [("fixedpic", "cam-before overlay 0.1"), "selftest PASS [strict]: changed",
+                       ("fixedpic", "cam-after overlay 0"), "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"]
+        game.got = []
+        res = run_part(mods, "cam", plugin="MyTest", out=os.path.join(tmp, "r8"), minutes=0.5, pipe=name, specs=specs)
+        want = ["reload", "pad CONNECT", "GET_ENTITY_COORDS me false", "GET_ENTITY_FORWARD_VECTOR me",
+                'CREATE_CAMERA_WITH_PARAMS "DEFAULT_SCRIPTED_CAMERA" 100.00 -203.00 18.20 0 0 0 50 true 2',
+                "POINT_CAM_AT_COORD 77 100.00 -200.00 10.00", "RENDER_SCRIPT_CAMS true false 0 true false 0",
+                "pad LB 100", "overlayshot", "pad LB 100", "overlayshot",
+                "RENDER_SCRIPT_CAMS false false 0 true false 0", "DESTROY_CAM 77 false"]
+        expect("fixedpic: one camera behind and above the player for both pictures, a pad press before each, taken away "
+               "at the end", game.got == want, repr(game.got))
+        expect("fixedpic: both pictures checked, the part passes", res["verdict"] == "PASS" and res["passes"] == 3,
+               summary(res, "cam"))
 
         game.script = ["selftest FAIL [strict]: three (it broke)", "selftest: done (part): 0 PASS, 1 FAIL"]
         game.got = []
@@ -537,6 +676,7 @@ def main():
     r.add_argument("--out")
     r.add_argument("--minutes", type=float, default=10)
     r.add_argument("--pid", type=int, default=0)
+    r.add_argument("--specs", default=SPECS)
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "selftest":
@@ -544,9 +684,9 @@ def main():
     if a.cmd == "pipe":
         print(pipe_send(" ".join(a.line)))
         return 0
-    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid)
+    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, specs=a.specs)
     for line in res["lines"]:
-        m = re.search(r"(?:selftest|live) (PASS|FAIL).*|selftest: done.*", line)
+        m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest: done.*", line)
         if m and (CHECK.search(line) or "done" in m.group(0)):
             print(m.group(0))
     print(summary(res, a.part))
