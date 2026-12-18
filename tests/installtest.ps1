@@ -737,6 +737,7 @@ function Get-FileSha([string]$p) { (Get-Hash $p).Replace('-', '').ToLower() }
 $luaZip = New-Zip "$ld\clock.zip" @{ 'scripts/clock/main.lua' = 'vh.log("clock")' }
 $wheelZip = New-Zip "$ld\wheel.zip" @{ 'README.md' = 'read me'; 'mods/Wheel.asi' = 'the wheel plugin'; 'mods/Wheel/config.ini' = 'size=1'; 'mods/Wheel/art/a.png' = 'png' }
 $badZip = New-Zip "$ld\hook.zip" @{ 'mods/Hook.asi' = 'a plugin'; 'mods/ViceHook.dll' = 'a ViceHook of its own' }
+$slashZip = New-Zip "$ld\morph.zip" @{ 'mods\Morph.asi' = 'a plugin zipped with \ between folders'; 'mods\Morph.png' = 'png' }
 function New-ListEntry([string]$id, [string]$file, $copy = $null, [string]$url = '', [string]$sha = '', [long]$size = 0) {
     $e = [ordered]@{ id = $id; name = "The $id mod"; author = 'someone'; repo = "someone/$id"; version = '1.0.0'; summary = "what $id does"
                      url = $(if ($url) { $url } else { Split-Path $file -Leaf }); size = $(if ($size) { $size } else { (Get-Item $file).Length })
@@ -749,7 +750,8 @@ $listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
     (New-ListEntry 'wheel' $wheelZip @(@{ from = 'mods/Wheel.asi'; to = 'Wheel.asi' }, @{ from = 'mods/Wheel/'; to = 'Wheel/' })),
     (New-ListEntry 'badhash' $luaZip -sha ('0' * 64)),
     (New-ListEntry 'faraway' $luaZip -url 'https://example.com/clock.zip'),
-    (New-ListEntry 'hook' $badZip @(@{ from = 'mods/'; to = '' }))) }
+    (New-ListEntry 'hook' $badZip @(@{ from = 'mods/'; to = '' })),
+    (New-ListEntry 'morph' $slashZip @(@{ from = 'mods/Morph.asi'; to = 'Morph.asi' }, @{ from = 'mods/Morph.png'; to = 'Morph.png' }))) }
 $listFile = "$ld\list.json"
 [IO.File]::WriteAllText($listFile, ($listDoc | ConvertTo-Json -Depth 5))
 $lst = @('-ListUrl', $listFile, '-NoPrompt', '-GameProcess', 'no-such-game')
@@ -757,7 +759,7 @@ $lst = @('-ListUrl', $listFile, '-NoPrompt', '-GameProcess', 'no-such-game')
 $r = New-Tree
 Invoke-Install $r (@('-ListMods') + $lst)
 Assert-Run 'mod list: -ListMods shows every entry and changes nothing' 0 '^  wheel +The wheel mod 1\.0\.0 by someone: what wheel does$' `
-    (@($script:out -match '^  (clock|wheel|badhash|faraway|hook) ').Count -eq 5 -and -not (Test-Path "$r\$vh"))
+    (@($script:out -match '^  (clock|wheel|badhash|faraway|hook|morph) ').Count -eq 6 -and -not (Test-Path "$r\$vh"))
 Invoke-Install $r (@('-FromList', 'clock') + $lst)
 Assert-Run 'mod list: a Lua mod zip from the list goes in as -Mod would, size and SHA-256 checked' 0 '^The clock mod 1\.0\.0 by someone, from the mod list: clock\.zip \(size and SHA-256 checked' `
     ((Test-Path "$r\$mods\scripts\clock\main.lua") -and -not (Test-Path "$r\$vh"))
@@ -769,6 +771,10 @@ Assert-Run 'mod list: a plain .asi zip by its copy rules, the config folder besi
 Invoke-Install $r @('-RemoveMod', 'wheel', '-NoPrompt', '-GameProcess', 'no-such-game')
 Assert-Run 'mod list: -RemoveMod takes the .asi and its files out, keeps a changed file' 0 '^  Wheel +1 file removed, 1 kept \(changed since\)$' `
     (-not (Test-Path "$r\$mods\Wheel.asi") -and -not (Test-Path "$r\$mods\Wheel\art") -and (Test-Path "$r\$mods\Wheel\config.ini"))
+$r = New-Tree
+Invoke-Install $r (@('-FromList', 'morph') + $lst)
+Assert-Run 'mod list: a zip that has \ between folders (made on Windows) matches its copy rules' 0 '^  Morph\.asi +added' `
+    ((Test-Path "$r\$mods\Morph.asi") -and (Test-Path "$r\$mods\Morph.png"))
 foreach ($c in @(
     @{ id = 'badhash'; what = 'a download that is not the approved file'; pat = '^badhash: the download is not the file the list approved' },
     @{ id = 'faraway'; what = 'a download that is not a GitHub release file'; pat = '^faraway: its download is not a GitHub release file' },

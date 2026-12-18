@@ -489,6 +489,7 @@ function Read-Vmod([string]$path, [string[]]$names) {
 # install.bat starts this script with -File, which hands -Mod a.zip,b.zip over as one string
 $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $FromList = @($FromList | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+$RemoveMod = @($RemoveMod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
 # The mod list (docs/PACKAGE.md, "From the mod list"): link-only entries, each its author's own release with the size
 # and SHA-256 approved. -ListMods shows it; -FromList <ids> downloads each entry, checks it and installs it as -Mod
@@ -539,7 +540,11 @@ if ($ListMods -or $FromList) {
         # Copy rules, as the list gives them: a file to a name, or a folder (from ending in /) to a folder
         if ($id -notmatch '^[A-Za-z0-9_-]{1,64}$') { Write-Host "$id is not a package id. Nothing was changed."; exit 1 }
         $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
-        try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+        # some zips made on Windows store \ between folders: matched as /, read by their own name
+        $byName = [ordered]@{}
+        try { foreach ($x in @($zip.Entries | Where-Object { $_.Name })) { $byName[$x.FullName.Replace('\', '/')] = $x.FullName } } finally { $zip.Dispose() }
+        $names = @($byName.Keys)
+        if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|:|^/' }).Count) { Write-Host "$id`: its zip has a path that leaves its folder. Nothing was changed."; exit 1 }
         $files = [ordered]@{}  # path in the mods folder -> entry
         foreach ($c in @($e.copy)) {
             $from, $to = "$($c.from)", "$($c.to)"
@@ -550,7 +555,7 @@ if ($ListMods -or $FromList) {
                 $t2 = $h.t.Replace('/', '\')
                 if (-not $t2 -or $t2 -match '(^|\\)\.\.(\\|$)|:|^\\' -or $t2.EndsWith('\')) { Write-Host "$id`: $($h.t) leaves the mods folder. Nothing was changed."; exit 1 }
                 if ($t2.Split('\')[-1] -in $never) { Write-Host "$id`: it would put $($t2.Split('\')[-1]) in the mods folder, which comes from its own release. Nothing was changed."; exit 1 }
-                $files[$t2] = $h.e
+                $files[$t2] = $byName[$h.e]
             }
         }
         $asi = [ordered]@{}; $other = [ordered]@{}
