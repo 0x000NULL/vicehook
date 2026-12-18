@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the pause menu with the plugin row below Settings",
+   "box": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

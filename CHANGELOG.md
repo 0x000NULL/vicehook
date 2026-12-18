@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **GPS routes:** `hudRoute` draws a GPS route on the map and minimap to a place or an entity, in one of the game's
+  route slots 1 to 3. `hudRouteStop` ends it and `hudRouteShown` asks the game whether a slot has a route.
+- **Pause menu rows:** `pauseRowAdd` puts a row of a plugin's own in the game's pause menu, below Settings. Picking it
+  opens the game's own alert page with the plugin's text and runs its callback.
+- **Spawn rules:** `spawnRuleAdd` swaps a traffic vehicle's or an ambient ped's model for another as it appears, or
+  blocks it. New events `ped_spawned` and `vehicle_spawned`.
 - **The bank in `moneyAdd`, and taking out of the stash.** `moneyAdd` now puts money into BuckMe checking and Family
   Savings and takes it out of them and the stash, by changing the account's cash. An account at $0 has nothing to
   change. `moneyGet` reads the stash and the bank the way the game totals them, so it shows those changes.

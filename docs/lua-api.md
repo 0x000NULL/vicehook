@@ -387,6 +387,7 @@ The game's events, from ViceHook:
 | `entered_vehicle`, `left_vehicle` | the player gets in or out of a vehicle | `{}` |
 | `wanted_changed` | the wanted level changes | `{level = 2, was = 0}` |
 | `mission_started`, `mission_ended` | a story mission starts or ends (the story flow is held while one runs). Game build 1.0.2.1 only | `{}` |
+| `ped_spawned`, `vehicle_spawned` | a ped or vehicle new in the world, seen about four times a second; raised only while something subscribes to it by name. Since 0.16.0 | `{entity = {"0x..", "0x.."}, model = "0x.."}` |
 | `save_started`, `save_done` | the free-roam autosave is written. A save from the pause menu is not seen | `{}` |
 | `menu_opened`, `menu_closed` | ViceMenu opens or closes | `{}` |
 | `mod_loaded` | a Lua mod loaded | `{mod = "<folder>"}` |

@@ -55,6 +55,10 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 // events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+bool eventsNamed(const char* name);  // someone subscribes to NAME by name (not "*")
+void spawnRulesStart();             // spawnrules.cpp: ViceHook's script for spawn rules and the spawned events
+void spawnRulesDrop(HMODULE module); // a plugin's spawn rules go with it
+int spawnRulesLastPopulation();      // the population type of the last entity a rule matched (-1: none yet)
 bool eventsWantMission();          // someone subscribes to mission_started or mission_ended by name (not "*")
 // present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
@@ -63,6 +67,9 @@ bool frameInFrameNow();
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
+void pauseDrop(HMODULE module);  // pause.cpp: a plugin's pause rows go with it
+void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
+std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 // textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
@@ -178,7 +185,11 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE, P_ITEM_DEFINITION,
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
-                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY, P_COUNT };
+                     P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH,
+                     P_ITEM_LOOKUP, P_INVENTORY_READY, P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER,
+                     P_UI_ATTACH, P_UI_SEND, P_UI_ROUTE, P_UI_IS_PANEL, P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE,
+                     P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT, P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2,
+                     P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

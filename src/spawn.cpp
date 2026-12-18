@@ -854,6 +854,8 @@ bool textOk(const char* t, size_t max) {
         if (*p < 0x20 || *p == 0x7F) return false;
     return true;
 }
+constexpr uint64_t kInitRoute = 0x899A7A8AEDA43CE7ull, kStartRoute = 0x4099BB3CF947ADCEull, kStopRoute = 0xFD65655FBAC675BEull,
+                   kHasRoute = 0xA62271C0366ECBA9ull;
 }  // namespace
 
 VH_API int hudHint(const char* title, const char* body, float seconds) {
@@ -1027,6 +1029,44 @@ VH_API int hudObjectiveGet(char* out, int cap) {
     ObjectiveFns f;
     if (!objectiveReady(&f, "hudObjectiveGet")) return -1;
     return objectiveReadGuarded(f, out, cap);
+}
+
+// The GPS route to a place or an entity in a slot of the game's (0 is the player's waypoint), with the game's natives:
+// a 0x40-byte request the first native fills, then the slot, colour and target written in, and the second starts it.
+// The target is the game's "point or entity" (type 0x97EAD593B2EF6F44 at the descriptor's +0x10): the point at the
+// target's +0x08 and the entity at +0x18; the game copies it while starting. Seen in VISE (MIT; core/src/gps_route.cpp).
+// The game has four slots (1.0.2.1 allocates 4 x 0x2FB90 bytes and keeps them in a byte mask): the natives don't check
+// the slot, so a slot past 3 reads and writes past the array. Its stop flips the slot's bit in that mask, so stopping a
+// slot with no route marks it in use: hudRouteStop only stops a route hudRoute started.
+constexpr int kRouteSlots = 4;
+uint8_t g_routesStarted;  // script thread only
+VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
+    if (slot < 1 || slot >= kRouteSlots) return vhLog("hudRoute: a slot is 1 to 3 (0 is the player's waypoint)"), FALSE;
+    static const uint64_t descriptor[4] = {0, 0, 0x97EAD593B2EF6F44ull, 0};
+    struct alignas(16) Target { uint64_t pad; const void* type; uint64_t point[2]; uint64_t entity[2]; } t{};
+    t.type = descriptor;
+    memcpy(t.point, &pos, 12);
+    t.entity[0] = target.a, t.entity[1] = target.b;
+    alignas(16) uint8_t params[0x40] = {};
+    nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    const uint32_t s = static_cast<uint32_t>(slot);
+    memcpy(params + 0x08, &s, 4);
+    memcpy(params + 0x1C, &colour, 4);
+    const void* typeAt = &t.type;
+    memcpy(params + 0x30, &typeAt, 8);
+    nativeInit(kStartRoute), nativePush64(reinterpret_cast<uint64_t>(params)), nativeCall();
+    g_routesStarted |= 1 << slot;
+    return TRUE;
+}
+VH_API void hudRouteStop(int slot) {
+    if (slot < 1 || slot >= kRouteSlots || !(g_routesStarted & (1 << slot))) return;
+    g_routesStarted &= ~(1 << slot);
+    nativeInit(kStopRoute), nativePush64(static_cast<uint32_t>(slot)), nativeCall();
+}
+VH_API int hudRouteShown(int slot) {
+    if (slot < 0 || slot >= kRouteSlots) return 0;
+    nativeInit(kHasRoute), nativePush64(static_cast<uint32_t>(slot));
+    return (nativeCall()[0] & 0xFF) ? 1 : 0;
 }
 
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash; the

@@ -909,6 +909,11 @@ void consoleToggle() {
 }
 bool consolePress(const std::string& line, std::string* text, bool* ok) {
     const std::vector<std::string> t = consoleTokens(line);
+    if (!t.empty() && upper(t[0]) == "PAUSEROW") {  // a pause row's state: no natives, so also while the pause menu holds the scripts
+        *text = pauseRowLine(t.size() > 1 ? atoi(t[1].c_str()) : 1);
+        *ok = true;
+        return true;
+    }
     if (t.empty() || (upper(t[0]) != "PAD" && upper(t[0]) != "KEY")) return false;
     *text = pressCommand(t, ok);
     return true;

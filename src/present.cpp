@@ -294,7 +294,10 @@ bool overlayTargets(Chain& c) {
     return true;
 }
 
+int g_drawnNow;          // the overlay was drawn into this frame (1) or not (0): said with a frameshot
+uint64_t g_drawnSerial;  // the overlay picture it drew
 void drawOverlay(Chain& c) {
+    g_drawnNow = 0;
     if (c.overlayBroken) return;
     RECT box;
     int cw, ch;
@@ -319,6 +322,14 @@ void drawOverlay(Chain& c) {
                 c.pic->CopyFromMemory(nullptr, g_pic.data(), w * 4);
             }
             c.picSerial = g_picSerial;
+            static int said;
+            if (said < 12 || said % 200 == 0) {  // what reaches the frame: its size, where, and how much of it is drawn
+                size_t ink = 0;
+                for (size_t k = 0; k < g_pic.size(); k += 97) ink += (g_pic[k] >> 24) != 0;
+                vhLog("frame: overlay picture %u: %dx%d (%zu px) at %ld,%ld in a %dx%d client; %zu%% drawn", static_cast<unsigned>(g_picSerial),
+                      w, h, g_pic.size(), box.left, box.top, cw, ch, g_pic.empty() ? 0 : ink * 97 * 100 / g_pic.size());
+            }
+            said++;
         }
     }
     const UINT i = c.sc->GetCurrentBackBufferIndex();
@@ -329,10 +340,12 @@ void drawOverlay(Chain& c) {
     c.dc->BeginDraw();
     c.dc->DrawBitmap(c.pic, D2D1::RectF(box.left * sx, box.top * sy, box.right * sx, box.bottom * sy), 1.0f,
                      D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-    c.dc->EndDraw();
+    const HRESULT ended = c.dc->EndDraw();
     c.dc->SetTarget(nullptr);
     c.on12->ReleaseWrappedResources(&c.wrapped[i], 1);
     c.c11->Flush();
+    g_drawnNow = SUCCEEDED(ended) ? 1 : -static_cast<int>(ended & 0xFFFF);
+    g_drawnSerial = c.picSerial;
 }
 
 // ---- frameshot (the console and the control pipe): the frame as it goes out, the overlay in it, as ViceFrame.png
@@ -451,7 +464,12 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
             const UINT i = sc3->GetCurrentBackBufferIndex();
             runCallbacks(g_chain);
             if (g_inFrame) drawOverlay(g_chain);
-            if (g_shotAsked.exchange(false)) saveFrame(g_chain, i);
+            if (g_shotAsked.exchange(false)) {
+                vhLog("frame: frameshot of back buffer %u: the overlay %s (picture %llu, %dx%d)", i,
+                      !g_inFrame ? "isn't drawn in the frame (in_frame=0)" : g_drawnNow == 1 ? "was drawn into it" : g_drawnNow == 0 ? "wasn't drawn into it" : "failed to draw",
+                      static_cast<unsigned long long>(g_drawnSerial), g_chain.picW, g_chain.picH);
+                saveFrame(g_chain, i);
+            }
         }
     }
     sc3->Release();

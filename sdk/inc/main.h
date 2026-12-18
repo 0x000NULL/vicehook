@@ -68,7 +68,7 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // VH_BLOCK_MOUSE (since ViceHook 0.12.0): mouse clicks and wheel turns over the game's window. A release whose press
 // the game got still reaches it. getMouseState still sees them.
 #define VH_BLOCK_MOUSE 4
-// VH_BLOCK_MOUSE_POINTER (since ViceHook 1.0.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
+// VH_BLOCK_MOUSE_POINTER (since ViceHook 0.15.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
 // (GetClipCursor gives a box of a few pixels at most: larp's keyboard-and-mouse mode hides the cursor and pins it to the
 // window's centre) mouse moves are kept from the game too, and getMouseState's x and y follow the mouse from the
 // window's centre: draw a pointer of your own there. Without such a layer it is VH_BLOCK_MOUSE.
@@ -326,6 +326,38 @@ VH_API void hudPromptDelete(int handle);
 VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
+// A GPS route on the map and minimap to POS, or to TARGET while it exists (pass an empty Entity for a place), in SLOT
+// (1 to 3: the game has four route slots and 0 is the player's waypoint, never touched), in COLOUR (a HUD colour hash;
+// 0 the game's own). hudRouteStop ends a route hudRoute started in SLOT and nothing else. hudRouteShown: 1 while the
+// game has a route in SLOT, else 0 (also 0 for a slot out of range). Script thread only; newer than 0.15.0 (GetProcAddress).
+VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour);
+VH_API void hudRouteStop(int slot);
+VH_API int hudRouteShown(int slot);
+
+// A row of the plugin's own in the game's pause menu, below Settings (up to 4 rows from all plugins). LABEL (UTF-8, 1 to
+// 127 bytes) is what the row says; when the player picks it, the game's own alert page opens with LABEL as its heading,
+// TEXT (up to 511 bytes, or null) as its body and a Back button, and FN(id, ctx) runs, on the game's UI thread: keep it
+// short. Both texts: no control characters. The row shows from the next time the pause menu opens. Its id, or 0
+// (ViceHook.log says why). pauseRowRemove takes it out; a plugin's rows go when it is unloaded. pauseRowInfo: whether
+// pause rows are ready, the row is in the list the game built last, has the focus, how often it was picked, and whether
+// its page is open. Newer than 0.15.0 (GetProcAddress).
+typedef void (*VhPauseRowFn)(int id, void* ctx);
+typedef struct VhPauseRowInfo {
+    int ready, inList, focused, opened, pageOpen;
+} VhPauseRowInfo;
+VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx);
+VH_API BOOL pauseRowRemove(int id);
+VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
+
+// Spawn rules: a new traffic vehicle or ambient ped of model FROM (VH_WORLD_VEHICLES or VH_WORLD_PEDS; 64-bit model
+// keys) is swapped for model TO where it stands, a vehicle with its driver, speed and a drive-around task; TO 0 blocks
+// FROM (for vehicles the game's own suppression too, and ones that still come are deleted). Mission and script
+// entities are left alone. ViceHook's own script checks about four times a second, so a swapped one can show for a
+// moment. One rule per model. Its id, or 0; spawnRuleRemove takes it off; spawnRuleCount: how many it swapped or
+// blocked (-1 for an unknown id). A plugin's rules go when it is unloaded. Newer than 0.15.0 (GetProcAddress).
+VH_API int spawnRuleAdd(int kind, uint64_t fromModel, uint64_t toModel);
+VH_API BOOL spawnRuleRemove(int id);
+VH_API int spawnRuleCount(int id);
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
@@ -419,6 +451,8 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
 // free-roam autosave; not a save from the pause menu). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+// Newer than 0.15.0 also ped_spawned and vehicle_spawned ({"entity":["0x..","0x.."],"model":"0x.."}: a ped or vehicle new in
+// the world, seen about four times a second), raised only while something subscribes to them by name.
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
 VH_API BOOL eventUnsubscribe(int id);

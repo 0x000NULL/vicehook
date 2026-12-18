@@ -165,6 +165,29 @@ const Pattern kPatterns[P_COUNT] = {
     // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
     // ret. Build 1.0.2.1 game+0x129270.
     {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyAdd (taking out of the stash, the bank)"},
+    // Pause rows (src/pause.cpp; the functions and vtables were seen in VISE, MIT, core/src/game_ui.cpp). The layout
+    // array parser, a layout node's copy, linking it after another, the widget tree attach, a widget's message send,
+    // the input router, the container test (from a caller that reads the child count at +0x16C after it), the text
+    // lookup; the alert page's manager and push (one site calls both), its remove and its button handler.
+    {"ui_parse_array", "55 41 57 41 56 41 55 41 54 56 57 53 48 81 EC A8 00 00 00 48 8D AC 24 80 00 00 00 31 C0 48 89 CE 48", -1, "pause rows"},
+    {"ui_copy_element", "41 57 41 56 56 57 53 48 83 EC 20 48 89 CF B9 68", -1, "pause rows"},
+    {"ui_insert_after", "56 57 48 83 EC 28 48 39 CA 74 38", -1, "pause rows"},
+    {"ui_attach", "41 57 41 56 56 57 53 48 83 EC 50 80 B9 7E", -1, "pause rows"},
+    {"ui_send", "56 57 48 83 EC 28 48 8B 01 48 89 D6 48 89 CF FF 90 80", -1, "pause rows"},
+    {"ui_route", "56 57 53 48 83 EC 30 48 89 CF 48 89 D6 8B 49 1C", -1, "pause rows"},
+    {"ui_is_panel", "41 56 56 57 53 48 83 EC 28 48 89 D6 E8 ? ? ? ? 48 85 C0 74 09 83 B8 6C 01 00 00 00 75 0A", 13, "pause rows"},
+    {"alert_manager", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 1, "pause rows"},
+    {"alert_push", "E8 ? ? ? ? 8B 4B 34 89 FA 49 89 F0 4D 89 F1 C6 44 24 20 00 89 4C 24 28 48 89 C1 E8 ? ? ? ?", 29, "pause rows"},
+    {"alert_remove", "41 57 41 56 56 57 53 48 83 EC 20 48 8D B1 08", -1, "pause rows"},
+    {"alert_button", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 38 48 8D 99 08", -1, "pause rows"},
+    // The vtables pause rows compare with, each from the one place that loads it: the pause list's row widget, the
+    // focus gained and lost messages, the A press event, and the two text widgets
+    {"vt_ui_row", "56 57 53 48 83 EC 30 48 8D 05 ? ? ? ? 48 8D 15 ? ? ? ? 4C 8D 05 ? ? ? ? 48 89 01 48 89 51 08 48 8D 15 ? ? ? ? 4C 89 41 10 4C 8D 05 ? ? ? ? 48 89 51 18 48 8D 15 ? ? ? ? 4C 89 41 20 48 89 51 28 8B B1 6C 01 00 00", 10, "pause rows"},
+    {"vt_focus_in", "48 8D 05 ? ? ? ? 48 89 06 EB 13 E8", 3, "pause rows"},
+    {"vt_focus_out", "48 8D 05 ? ? ? ? 48 89 F1 48 89 FA 48 89 07 88", 3, "pause rows"},
+    {"vt_accept", "48 8D 0D ? ? ? ? 48 89 08 48 83 C4 28 C3 CC CC CC CC CC CC CC CC CC 41 56 56 57 53 48 83 EC 28 4C", 3, "pause rows"},
+    {"vt_text1", "48 8D 05 ? ? ? ? 48 8D 8E 70 01 00 00 31", 3, "pause rows"},
+    {"vt_text2", "48 8D 05 ? ? ? ? 48 B9 00 00 00 00 01 00 00 00 C5 F8 57 C0 48 89 06 48 8D", 3, "pause rows"},
 };
 
 PatternResult g_found[P_COUNT];
