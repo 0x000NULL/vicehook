@@ -1000,8 +1000,9 @@ void selftestCore() {
         const SpawnModel* sm = findModel(n);
         const int kind = n[0] == 'p' ? SPAWN_OBJECT : n[0] == 'a' ? SPAWN_PED : SPAWN_VEHICLE;
         Entity e = spawnModel(kind, *sm);
-        WAIT(1000);  // a vehicle reads not visible the moment it is made and visible seconds later
-        const BOOL seen = e.valid() && ENTITY::IS_ENTITY_VISIBLE(e);
+        // a vehicle reads not visible the moment it is made and visible seconds later (not yet after 1 s in a K2 run)
+        BOOL seen = FALSE;
+        for (ULONGLONG end = GetTickCount64() + 5000; e.valid() && !(seen = ENTITY::IS_ENTITY_VISIBLE(e)) && GetTickCount64() < end;) WAIT(100);
         snprintf(d, sizeof(d), "%s %016llx:%016llx visible %d", n, (unsigned long long)e.a, (unsigned long long)e.b, seen);
         check(kind == SPAWN_OBJECT ? "spawnObject: a prop" : kind == SPAWN_PED ? "spawnPed: a person" : "spawnVehicle: a car",
               e.valid() && seen, d);

@@ -6,6 +6,7 @@ The evidence files in docs/compat point to this list.
 
 | Date | Check | What failed | What changed, and why |
 |------|-------|-------------|-----------------------|
+| 2026-12-18 | spawnVehicle: a car (ViceHookTest.asi) | K2 run at ed3364b (larp, -NoMenu): the banshee read visible 0 one second after it was made | The check is unchanged (made and visible). It now waits up to 5 s for the car to read visible, checked every 100 ms: a vehicle reads not visible the moment it is made and visible seconds later, as ViceMenu's spawn check already notes. |
 | 2026-12-17 | vehicles: auto drive drives the car | M29 VIctory run at f7384b0 on the second PC (9 to 12 fps), one of two boots: moved 0.0 m in 8 s | The car has up to 15 s, checked every 250 ms, to move more than 10 m. More than 10 m is unchanged. |
 | 2026-12-17 | bodyguards: the bodyguard follows | M29 VIctory runs at f7384b0 on the second PC, both boots: 17.1 m after the move, 10.5 and 14.5 m after 20 s | The check is unchanged (within 6 m in 20 s). The menu now sends a guard more than 8 m behind running back (tickGuards, each menu frame); the self-test's wait runs that frame work, as it does for fly and regeneration. |
 | 2026-12-17 | places: a sample of 50 lands on solid ground | M29 VIctory runs at f7384b0 on the second PC, both boots: Corsair Key, area 10 in the water, 4.3 and 4.9 m above the sea floor | The check is unchanged. The teleport's dry-ground search reaches 150 m, not 30 m (the region's point is off the key's shore). |
