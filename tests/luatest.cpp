@@ -81,6 +81,11 @@ struct FakeGame : lh::Game {
     void drawImage(int id, float x, float y, float w, float h, float o) override { put("image %d %.2f %.2f %.2f %.2f %.2f", id, x, y, w, h, o); }
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
     int texture(const std::wstring& path) override { return GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES ? -1 : 3; }
+    // the game's UI store: one picture by name, one by key, one name pending while the store opens
+    int gameTexture(const std::string& name) override {
+        return name == "game-picture:GRID_SML_L_VEH_FLAMINGO" ? 7 : name == "game-picture:#0132d0f02d2ee1ee" ? 8
+               : name == "game-picture:SLOW" ? -2 : -1;
+    }
     bool hasPad = false;
     VhPad padState{};
     bool pad(VhPad* out) override { return hasPad && (*out = padState, true); }
@@ -360,6 +365,10 @@ try("colour not an integer", function() vh.draw.rect(0, 0, 1, 1, 0.5) end)
 try("texture outside the folder", function() vh.texture("../icon.png") end)
 try("texture in a subfolder", function() vh.texture("sub\\icon.png") end)
 vh.notify("drawing " .. table.concat(r, " "))
+local function both(a, b) return tostring(a) .. "/" .. tostring(b) end
+vh.notify("game pictures " .. both(vh.texture("game-picture:GRID_SML_L_VEH_FLAMINGO")) .. " " ..
+  both(vh.texture("game-picture:#0132d0f02d2ee1ee")) .. " " .. both(vh.texture("game-picture:SLOW")) .. " " ..
+  both(vh.texture("game-picture:NONE")))
 )");
     {
         FakeGame dg;
@@ -382,6 +391,8 @@ vh.notify("drawing " .. table.concat(r, " "))
                                 "font 6", "colour not an integer", "texture outside the folder", "texture in a subfolder"})
             check((std::string("draw: refused: ") + bad).c_str(), res.find(std::string(bad) + "=blocked") != std::string::npos, res);
         check("draw: the mod is still on after its refused calls", dh.mods().size() == 1 && dh.mods()[0]->on);
+        check("draw: vh.texture takes a game picture by name or key, says pending while the store opens, nil without one",
+              dg.noted("game pictures 7/nil 8/nil nil/pending nil/no such picture"));
     }
 
     // ---- input: vh.key_down, key_pressed, on_key, pad, mouse, block_input

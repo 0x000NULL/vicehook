@@ -117,6 +117,7 @@ struct HookGame : lh::Game {
         WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, u.data(), static_cast<int>(u.size()), nullptr, nullptr);
         return createTexture(u.c_str());
     }
+    int gameTexture(const std::string& name) override { return createTexture(name.c_str()); }
     bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
     // The cursor over the game's window, while it is in front.
     bool mouse(float* x, float* y, bool* inside, int* buttons) override {

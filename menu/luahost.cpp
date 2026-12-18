@@ -626,6 +626,15 @@ int vhTextWidth(lua_State* L) {
     return 1;
 }
 int vhTexture(lua_State* L) {
+    // a picture of the game's own UI store, by its name or key: nil and "pending" while the store opens
+    const char* name = lua_type(L, 1) == LUA_TSTRING ? lua_tostring(L, 1) : nullptr;
+    if (name && !strncmp(name, "game-picture:", 13)) {
+        const int id = gameOf(L).gameTexture(name);
+        if (id >= 0) return lua_pushinteger(L, id), 1;
+        lua_pushnil(L);
+        lua_pushstring(L, id == -2 ? "pending" : "no such picture");
+        return 2;
+    }
     const int id = gameOf(L).texture(fileIn(L, 1));
     if (id < 0) return lua_pushnil(L), 1;
     lua_pushinteger(L, id);

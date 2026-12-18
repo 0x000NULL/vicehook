@@ -49,6 +49,9 @@ struct Game {
     virtual float textWidth(const std::string& text, float size) = 0;
     // A picture file (PNG, JPEG, BMP, GIF) by its full path: a texture id for drawImage, or -1.
     virtual int texture(const std::wstring& path) = 0;
+    // A picture of the game's UI store, "game-picture:<name>" or "game-picture:#<key>", as createTexture takes it: an id,
+    // -2 while the store is opening (ask again on a later frame), -1 when there is none.
+    virtual int gameTexture(const std::string&) { return -1; }
     // vh.pad, vh.mouse, vh.block_input. PAD: getPadState's layout; false without a pad. MOUSE: the cursor in 0..1 of
     // the game window (false when there is none), BUTTONS bit 0 left, 1 right, 2 middle. BLOCK: blockGameInput's
     // WHAT (VH_BLOCK_*), or with WHAT 0 the one key VK, for this frame.
