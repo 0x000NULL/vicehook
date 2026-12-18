@@ -389,10 +389,12 @@ void selftestMarker() {
         check("B15: each style puts its marker under a filter row of its own on the pause map (read back from the game)",
               read == 5 && withRow == 5 && rowOf.size() == 4 && distinct.size() == 4, rows);
     }
-    // B15: a colour, seen on the minimap: a pin 8 m north before and after VH_MARKER_COLOUR_ORANGE (shots marker-colour-*:
-    // the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
+    // B15: a colour, seen on the minimap: a pin 5 m ahead of the camera (the minimap turns with it and shows more ahead
+    // than behind, so a pin 8 m north could fall off its edge) before and after VH_MARKER_COLOUR_ORANGE (shots
+    // marker-colour-*: the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
     {
-        const int pin = mapMarkerAdd(at(0, 8), VH_MARKER_WAYPOINT);
+        const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z * 3.14159265f / 180.f;
+        const int pin = mapMarkerAdd(at(-sinf(yaw) * 5.f, cosf(yaw) * 5.f), VH_MARKER_WAYPOINT);
         // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press
         // through the run script (selftest: pipeask) ends it
         if (CAM::IS_CINEMATIC_IDLE_CAM_RENDERING()) {
