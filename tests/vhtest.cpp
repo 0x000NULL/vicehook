@@ -9,9 +9,9 @@
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
-// (C1, C4, needs the run's loose folder), "picture" UI pictures of the game by name and key (W3, needs the run
-// script), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
-// files), "crash" vh-crash.asi crashing the game for its crash report,
+// (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
+// "picture" UI pictures of the game by name and key (W3, needs the run script), "lua" Lua mods under ViceLua.asi with
+// no ViceMenu (L1, L2; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1056,6 +1056,7 @@ void selftestCore() {
 
 void selftestTextLabel();
 void selftestLoose();
+void selftestStream();
 void selftestPicture();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
@@ -1229,7 +1230,7 @@ void selftest() {
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
-                                  {"picture", selftestPicture}};
+                                  {"picture", selftestPicture}, {"stream", selftestStream}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1393,6 +1394,69 @@ void selftestPicture() {
     });
     if (byName >= 0) releaseTexture(byName);
     if (byKey >= 0) releaseTexture(byKey);
+}
+
+// ---- part "stream": C2, loose streamed files through vicerpf_mods.dll (loose\<mod>\stream\<file> in the mods folder).
+// The run puts three files there, made with vicerpf (mod pack --loose, cat --loose): mint_sign_biohazard_01a.zdr, the
+// biohazard sign made three times its size (its .glb with every vertex scaled), vh_c2_sign.zdr (a new model: the
+// stock biohazard sign under a new name) and am_ld_icons.ztyp with one more archetype, vh_c2_sign. Each is spawned
+// alone at one spot in the air before a scripted camera and pictured: tests/shots/stream-*.json says the replaced sign
+// is drawn and isn't the stock one (the added sign, the same model at its own size), and the added sign is drawn.
+void selftestStream() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    auto line = [&](const char* what) {
+        size_t at = log.find(what);
+        return at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
+    };
+    // the log names each file by its full path: "stream <path>\<file>: replaces the game's ..." or ": added ..."
+    for (const char* f : {"mint_sign_biohazard_01a.zdr: replaces", "am_ld_icons.ztyp: replaces", "vh_c2_sign.zdr: added"}) {
+        std::string l = line((std::string("\\") + f).c_str());
+        check((std::string("C2: the loader took stream\\") + std::string(f, strchr(f, ':'))).c_str(), l.find("not in") != 0, l.c_str());
+    }
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    const float h = ENTITY::GET_ENTITY_HEADING(p);
+    const Vector3 spot = vec(at.x + fw.x * 3.f, at.y + fw.y * 3.f, at.z + 1.5f);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(spot.x - fw.x, spot.y - fw.y, spot.z), vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, spot);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    shot("stream-none");
+    struct Sign { const char* name; uint64_t key; const char* what; };
+    const Sign signs[] = {{"stream-replaced", 0x78B7CB18F990D331ull, "the replaced prop (mint_sign_biohazard_01a)"},
+                          };
+    for (const Sign& s : signs) {
+        Object o{};
+        const bool spawned = spawnObject(s.key, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+        if (spawned) {
+            ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+            ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+            ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+            pump(2000);
+            shot(s.name);
+        }
+        char d[160];
+        snprintf(d, sizeof(d), "spawnObject %016llX: %s", static_cast<unsigned long long>(s.key), spawned ? "spawned" : "not spawned");
+        check((std::string("C2: ") + s.what + " spawns").c_str(), spawned, d);
+        if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+        pump(500);
+    }
+    // the added prop: a model the game doesn't have, vh_c2_sign (the biohazard sign's), its archetype in the loose
+    // am_ld_icons.ztyp
+    Object o{};
+    const bool spawned = spawnObject(0xE8C26CC8D1EA0BE2ull, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+    if (spawned) {
+        ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+        ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_HEADING(o, h + 180.f);
+        pump(2000);
+        shot("stream-added");
+    }
+    check("C2: the added prop (vh_c2_sign) spawns", spawned, spawned ? "spawnObject E8C26CC8D1EA0BE2: spawned" : "spawnObject E8C26CC8D1EA0BE2: not spawned");
+    if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
 }
 
 void scriptMain() {
