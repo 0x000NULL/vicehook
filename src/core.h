@@ -135,6 +135,10 @@ bool keyPressedNow(int vk);
 bool keyPressedPoll(int vk);        // the key poll's view: also down once more if no poll saw the press yet
 DWORD inputPadHookForTest(DWORD slot, void* xinputState, void* originalGetState);  // tests: hkPad over ORIGINAL
 void copyUtf8(char* out, int cap, const char* s);  // S into OUT (CAP bytes with the 0), cut at a whole UTF-8 character
+struct _XINPUT_STATE;
+using PadSourceForTest = DWORD(WINAPI*)(DWORD, _XINPUT_STATE*);
+PadSourceForTest inputPadSourceForTest(PadSourceForTest fn);  // tests only: stands in for XInputGetState, returns the old one
+void inputPadPollForTest(ULONGLONG now);                       // tests only: one frame of pad polling at time now
 void saveGiveUpForTest(DWORD ms);  // tests only: how long a refused held save is retried (trace.cpp)
 
 int nativeLastFault();             // the exception code of the last nativeCall, 0 when it returned
