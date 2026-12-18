@@ -55,6 +55,13 @@ vh.on("vhlua.start", function()
   report("lua: vh.native_id gives an id vh.native calls", id ~= nil and vh.native(id) == me, id)
   font = vh.font("Arial", 700)
   report("lua: vh.font finds Arial in Windows", font ~= nil and font >= 64, font)
+  local LABEL = 0x2226FB22  -- "Settings", the label W2's own check uses
+  local stock = vh.text_label_get(LABEL)
+  local set = vh.text_label(LABEL, "vh-luatest label")
+  local now = vh.text_label_get(LABEL)
+  vh.text_label_clear(LABEL)
+  report("lua: vh.text_label sets a label the game reads back, and gives it back",
+    set and now == "vh-luatest label" and vh.text_label_get(LABEL) == stock, tostring(stock) .. " / " .. tostring(now))
   tex = vh.pixels(string.pack("<I4", 0xFFFF0000):rep(64 * 64), 64, 64)
   report("lua: vh.pixels makes a picture", tex ~= nil, tex)
   vh.write_file("t.wav", wav())
