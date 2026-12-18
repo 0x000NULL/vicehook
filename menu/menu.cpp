@@ -45,6 +45,7 @@
 #include "scenariolist.h"
 #include "cliplist.h"
 #include "luahost.h"
+#include "hookgame.h"
 #include "modlist.h"
 #include "perflist.h"
 #include "places.h"
@@ -992,8 +993,6 @@ int64_t cashBalance() {
 void setWeatherName(const char* name) { MISC::SET_WEATHER_TYPE(joaat(name), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE); }
 void setWeather(int i) { setWeatherName(kWeathers[i]); }
 
-template <class F> F* hookProc(const char* name);  // below
-
 
 // Thermal vision: a native with no name in the native list, found as the setter of what GET_USINGSEETHROUGH reads
 // (game+0x3C236B0 in 1.0.2.1, called by one native's handler). Night vision's setter (0x2F40D851A5AE175E) starts an
@@ -1337,44 +1336,15 @@ void tickHeld() {
 // ---------------------------------------------------------------------------
 // Lua mods (menu/luahost.h, docs/lua-api.md): what they reach of the game
 // ---------------------------------------------------------------------------
-lh::ModelKind kindOf(int spawnKind) {
-    return spawnKind == SPAWN_VEHICLE ? lh::VEHICLE : spawnKind == SPAWN_PED ? lh::PED : lh::OBJECT;
-}
-
 std::vector<Entity> g_luaSpawned;  // what Lua mods spawned, in order (the self-test's Garage checks)
 std::string narrow(const std::wstring& w);
 
-// An export newer than ViceHook 0.10.0, from the ViceHook.dll ViceMenu bound to, or null. Imported, one a
-// ViceHook.dll lacks would turn the whole menu off (DllMain).
-template <class F>
-F* hookProc(const char* name) {
-    HMODULE host = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
-    return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
-}
-
-struct MenuGame : lh::Game {
-    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
-        if (!nativeExists(id)) return *why = "not in this game", false;
-        nativeInit(id);
-        for (int i = 0; i < n; i++) nativePush64(cells[i]);
-        memcpy(ret, nativeCall(), 4 * sizeof(uint64_t));
-        return true;
-    }
+struct MenuGame : HookGame {
+    MenuGame() : HookGame("ViceMenu") {}
     void notify(const std::string& t) override { notifyText(t, t); }
-    void log(const std::string& t) override { logLine(("ViceMenu: " + t).c_str()); }
     bool spawn(lh::ModelKind k, uint64_t model, Vector3 at, float h, Entity* out) override {
-        BOOL ok = k == lh::VEHICLE ? spawnVehicle(model, at, h, out) : k == lh::PED ? spawnPed(model, at, h, out)
-                                                                                     : spawnObject(model, at, out);
-        if (ok) g_luaSpawned.push_back(*out);
-        return ok != FALSE;
-    }
-    bool modelInfo(uint64_t key, std::string* name, lh::ModelKind* kind) override {
-        int k = -1;
-        const SpawnModel* m = findByKey(key, &k);
-        if (!m) return false;
-        *name = m->name, *kind = kindOf(k);
+        if (!HookGame::spawn(k, model, at, h, out)) return false;
+        g_luaSpawned.push_back(*out);
         return true;
     }
     bool changeModel(uint64_t key) override {
@@ -1383,22 +1353,10 @@ struct MenuGame : lh::Game {
         return m && k == SPAWN_PED && ::changeModel(*m);
     }
     bool backToOwn() override { return ::backToOwn(); }
-    bool findModel(const std::string& name, uint64_t* key, lh::ModelKind* kind) override {
-        bool found = false;
-        forEachModel([&](const SpawnModel& m, int k) {
-            if (!found && name == m.name) found = true, *key = m.key, *kind = kindOf(k);
-        });
-        return found;
-    }
-    // Every part the vehicle has, read from the game (getVehicleParts); else the ones set through ViceMenu.
+    // Every part the vehicle has, read from the game; else the ones set through ViceMenu.
     std::vector<uint32_t> parts(Entity v, bool* full) override {
-        std::vector<uint32_t> ids(512);
-        int n = v.valid() ? getVehicleParts(v, ids.data(), static_cast<int>(ids.size())) : -1;
-        if (n > static_cast<int>(ids.size())) ids.resize(n), n = getVehicleParts(v, ids.data(), n);
-        if (n >= 0 && n <= static_cast<int>(ids.size())) return *full = true, ids.resize(n), ids;
-        *full = false;
-        ids.clear();
-        if (!v.valid() || !sameEntity(v, g_lookVeh)) return ids;
+        std::vector<uint32_t> ids = HookGame::parts(v, full);
+        if (*full || !v.valid() || !sameEntity(v, g_lookVeh)) return ids;
         for (int i = 0; i < kLookSlots; i++)
             if (g_lookSet[i] >= 0) ids.push_back(kLooks[i].ids[g_lookSet[i]]);
         for (size_t i = 0; i < std::size(kPerf); i++)
@@ -1437,8 +1395,7 @@ struct MenuGame : lh::Game {
         return false;
     }
     bool removePart(Entity v, uint32_t id) override {
-        if (!v.valid() || !id) return false;
-        if (!removeVehiclePart(v, id)) _UNNAMED::_0xBAF45734DD937C4E(v, static_cast<int>(id));
+        if (!HookGame::removePart(v, id)) return false;
         if (sameEntity(v, g_lookVeh)) {
             for (int i = 0; i < kLookSlots; i++)
                 if (g_lookSet[i] >= 0 && kLooks[i].ids[g_lookSet[i]] == id) g_lookSet[i] = -1;
@@ -1446,115 +1403,6 @@ struct MenuGame : lh::Game {
                 if (g_perfSet[i] >= 0 && kPerf[i].ids[g_perfSet[i]] == id) g_perfSet[i] = -1;
         }
         return true;
-    }
-    // When the game process started: one value per run of the game.
-    uint64_t session() override {
-        FILETIME made, ended, kernel, user;
-        if (!GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) return GetCurrentProcessId();
-        return (static_cast<uint64_t>(made.dwHighDateTime) << 32 | made.dwLowDateTime) ^ GetCurrentProcessId();
-    }
-    uint64_t ticks() override { return GetTickCount64(); }
-    uint32_t version() override { return getHookVersion(); }
-    // vh.draw. Line, polygon and fonts are ViceHook 0.11.0's: under an older ViceHook.dll they draw nothing.
-    void drawRect(float x, float y, float w, float h, uint32_t rgba) override { ::drawRect(x, y, w, h, rgba); }
-    void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) override {
-        static auto fn = hookProc<decltype(::drawLine)>("drawLine");
-        if (fn) fn(x1, y1, x2, y2, width, rgba);
-    }
-    void drawPoly(const float* xy, int n, uint32_t rgba) override {
-        static auto fn = hookProc<decltype(::drawPoly)>("drawPoly");
-        if (fn) fn(xy, n, rgba);
-    }
-    void drawText(const std::string& s, float x, float y, float size, uint32_t rgba, int align, int font) override {
-        static auto fn = hookProc<decltype(::drawTextFont)>("drawTextFont");
-        if (font == 0) ::drawText(s.c_str(), x, y, size, rgba, align);
-        else if (fn) fn(s.c_str(), x, y, size, rgba, align, font);
-    }
-    void drawImage(int id, float x, float y, float w, float h, float opacity) override {
-        ::drawImage(id, x, y, w, h, opacity);
-    }
-    float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
-    int texture(const std::wstring& path) override {
-        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
-        return createTexture(narrow(path).c_str());
-    }
-    bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
-    // The cursor over the game's window, while it is in front.
-    bool mouse(float* x, float* y, bool* inside, int* buttons) override {
-        VhMouse m{};
-        m.size = sizeof(m);
-        if (!getMouseState(&m)) return false;  // its buttons count clicks kept from the game too
-        *x = m.x, *y = m.y, *inside = m.inside != FALSE, *buttons = static_cast<int>(m.buttons);
-        return true;
-    }
-    void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
-    int markerAdd(Vector3 p, uint32_t s) override { return mapMarkerAdd(p, s); }
-    int markerAddFor(Entity e, uint32_t s) override { return mapMarkerAddForEntity(e, s); }
-    bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
-    bool markerRemove(int id) override { return mapMarkerRemove(id) != FALSE; }
-    bool markerName(int id, uint32_t label) override { return mapMarkerName(id, label) != FALSE; }
-    bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
-    bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
-    int phoneShown(uint32_t id) override { return phoneAppShown(id); }
-    bool flowState(VhFlow* f) override { return getFlowState(f) != FALSE; }
-    int flowActive(std::vector<uint32_t>* ids) override {
-        ids->resize(512);
-        const int n = getFlowActiveNodes(ids->data(), 512);
-        ids->resize(static_cast<size_t>(std::clamp(n, 0, 512)));
-        return n;
-    }
-    int flowRun(const std::string& line, std::string* out) override {
-        std::string buf(8192, '\0');
-        const int ok = ::flowRun(line.c_str(), buf.data(), static_cast<int>(buf.size()));
-        buf.resize(strlen(buf.c_str()));
-        *out = buf;
-        return ok;
-    }
-    uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
-    int autosaveRunning() override { return ::autosaveRunning(); }
-    bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
-    bool memRead(uint64_t at, void* out, size_t n) override {
-        static auto fn = hookProc<decltype(::memRead)>("memRead");
-        return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
-    }
-    uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
-    int soundPlay(const std::wstring& path, float v, bool loop, const Vector3* at, float range, std::string* why) override {
-        const int id = at ? audioPlayAt(path.c_str(), *at, range, v, loop) : audioPlay(path.c_str(), v, loop);
-        if (!id) {
-            char b[256];
-            audioError(b, sizeof(b));
-            *why = b;
-        }
-        return id;
-    }
-    bool soundStop(int id) override { return audioStop(id) != FALSE; }
-    bool soundVolume(int id, float v) override { return audioVolume(id, v) != FALSE; }
-    int soundPlaying(int id) override { return audioPlaying(id); }
-    int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
-        switch (kind) {
-        case 0: return hudObjective(text.c_str(), static_cast<int>(s * 1000)) ? 1 : 0;
-        case 7: return ::hudHint(title.empty() ? nullptr : title.c_str(), text.c_str(), s);
-        case 100: return static_cast<int>(::hudSubtitle(text.c_str(), static_cast<int>(s * 1000)));
-        case 200: return ::hudPrompt(text.c_str());
-        default: return hudNotice(kind, text.c_str(), s);
-        }
-    }
-    void hudClear(int kind, int id) override {
-        if (kind == 0) hudObjectiveClear();
-        else if (kind == 7) hudHintClear(id);
-        else if (kind == 100) hudSubtitleClear(static_cast<uint32_t>(id));
-        else if (kind == 200) hudPromptDelete(id);
-        else hudNoticeClear(kind, id);
-    }
-    bool hudPromptPressed(int id) override { return ::hudPromptPressed(id) != FALSE; }
-    std::string hudObjectiveText() override {
-        char b[300] = "";
-        hudObjectiveGet(b, sizeof(b));
-        return b;
-    }
-    int emit(const std::string& name, const std::string& json) override {
-        static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
-        return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
     }
 } g_luaGame;
 lh::Host g_lua(g_luaGame);

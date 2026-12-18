@@ -26,6 +26,10 @@
 - **An API reference on the site:** a page for each export and each Lua `vh` function, made from the SDK's header and
   the Lua stubs by `tools/apidocs.py`, and the Lua cookbook as a page. CI fails when one has no page. A link such as
   `natives.html#ENTITY::GET_ENTITY_COORDS` now shows just that native.
+- **Lua mods without ViceMenu.** The zip has a new `ViceLua.asi` that runs the Lua mods in `scripts\` on its own, so
+  they work with Kerosene or with no menu at all. When ViceMenu is loaded it stands aside and ViceMenu runs them as
+  before, so a mod never runs twice. Without ViceMenu a mod's pages and `vh.ask_text` don't show, and the mods you
+  switched off in ViceMenu stay off ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
 - **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
   and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
 - **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).

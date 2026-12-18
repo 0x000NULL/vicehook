@@ -1,0 +1,200 @@
+// What a Lua mod reaches of the game through ViceHook's exports alone (menu/luahost.h's Game). ViceMenu's MenuGame
+// builds on it with what only the menu has; ViceLua.asi (lua/vicelua.cpp) runs mods with it as it is.
+#pragma once
+#include <windows.h>
+
+#include <algorithm>
+#include <cstring>
+#include <string>
+#include <vector>
+
+#include "../sdk/inc/natives.h"
+#include "luahost.h"
+#include "spawnlist.h"
+
+// An export newer than ViceHook 0.10.0, from the ViceHook.dll this module bound to, or null. Imported, one a
+// ViceHook.dll lacks would turn the whole module off (DllMain).
+template <class F>
+F* hookProc(const char* name) {
+    HMODULE host = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&scriptRegister), &host);
+    return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
+}
+
+struct HookGame : lh::Game {
+    explicit HookGame(const char* who) : who_(who) {}
+
+    // Every model of the spawn lists (menu/spawnlist.h), with the kind it spawns as.
+    template <typename F> static void eachModel(F f) {
+        auto shelf = [&](const SpawnShelf& s, lh::ModelKind kind) {
+            for (int g = 0; g < s.count; g++)
+                for (int i = 0; i < s.groups[g].count; i++) f(s.groups[g].models[i], kind);
+        };
+        shelf(kVehicles, lh::VEHICLE);
+        shelf(kPeds, lh::PED);
+        for (auto& s : kProps) shelf(s, lh::OBJECT);
+    }
+
+    bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+        if (!nativeExists(id)) return *why = "not in this game", false;
+        nativeInit(id);
+        for (int i = 0; i < n; i++) nativePush64(cells[i]);
+        memcpy(ret, nativeCall(), 4 * sizeof(uint64_t));
+        return true;
+    }
+    void notify(const std::string& t) override {
+        showNotification(t.c_str());
+        log(t);
+    }
+    void log(const std::string& t) override { logLine((who_ + ": " + t).c_str()); }
+    bool spawn(lh::ModelKind k, uint64_t model, Vector3 at, float h, Entity* out) override {
+        return (k == lh::VEHICLE ? spawnVehicle(model, at, h, out) : k == lh::PED ? spawnPed(model, at, h, out)
+                                                                                   : spawnObject(model, at, out)) != FALSE;
+    }
+    bool modelInfo(uint64_t key, std::string* name, lh::ModelKind* kind) override {
+        bool found = false;
+        eachModel([&](const SpawnModel& m, lh::ModelKind k) {
+            if (!found && m.key == key) found = true, *name = m.name, *kind = k;
+        });
+        return found;
+    }
+    bool findModel(const std::string& name, uint64_t* key, lh::ModelKind* kind) override {
+        bool found = false;
+        eachModel([&](const SpawnModel& m, lh::ModelKind k) {
+            if (!found && name == m.name) found = true, *key = m.key, *kind = k;
+        });
+        return found;
+    }
+    bool changeModel(uint64_t) override { return false; }  // ViceMenu's Change model only
+    bool backToOwn() override { return false; }
+    // Every part the vehicle has, read from the game (getVehicleParts).
+    std::vector<uint32_t> parts(Entity v, bool* full) override {
+        std::vector<uint32_t> ids(512);
+        int n = v.valid() ? getVehicleParts(v, ids.data(), static_cast<int>(ids.size())) : -1;
+        if (n > static_cast<int>(ids.size())) ids.resize(n), n = getVehicleParts(v, ids.data(), n);
+        if (n >= 0 && n <= static_cast<int>(ids.size())) return *full = true, ids.resize(n), ids;
+        *full = false;
+        return {};
+    }
+    bool addPart(Entity v, uint32_t id) override { return v.valid() && addVehiclePart(v, id); }
+    bool removePart(Entity v, uint32_t id) override {
+        if (!v.valid() || !id) return false;
+        if (!removeVehiclePart(v, id)) _UNNAMED::_0xBAF45734DD937C4E(v, static_cast<int>(id));
+        return true;
+    }
+    // When the game process started: one value per run of the game.
+    uint64_t session() override {
+        FILETIME made, ended, kernel, user;
+        if (!GetProcessTimes(GetCurrentProcess(), &made, &ended, &kernel, &user)) return GetCurrentProcessId();
+        return (static_cast<uint64_t>(made.dwHighDateTime) << 32 | made.dwLowDateTime) ^ GetCurrentProcessId();
+    }
+    uint64_t ticks() override { return GetTickCount64(); }
+    uint32_t version() override { return getHookVersion(); }
+    // vh.draw. Line, polygon and fonts are ViceHook 0.11.0's: under an older ViceHook.dll they draw nothing.
+    void drawRect(float x, float y, float w, float h, uint32_t rgba) override { ::drawRect(x, y, w, h, rgba); }
+    void drawLine(float x1, float y1, float x2, float y2, float width, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawLine)>("drawLine");
+        if (fn) fn(x1, y1, x2, y2, width, rgba);
+    }
+    void drawPoly(const float* xy, int n, uint32_t rgba) override {
+        static auto fn = hookProc<decltype(::drawPoly)>("drawPoly");
+        if (fn) fn(xy, n, rgba);
+    }
+    void drawText(const std::string& s, float x, float y, float size, uint32_t rgba, int align, int font) override {
+        static auto fn = hookProc<decltype(::drawTextFont)>("drawTextFont");
+        if (font == 0) ::drawText(s.c_str(), x, y, size, rgba, align);
+        else if (fn) fn(s.c_str(), x, y, size, rgba, align, font);
+    }
+    void drawImage(int id, float x, float y, float w, float h, float opacity) override {
+        ::drawImage(id, x, y, w, h, opacity);
+    }
+    float textWidth(const std::string& s, float size) override { return getTextWidth(s.c_str(), size); }
+    int texture(const std::wstring& path) override {
+        if (GetFileAttributesW(path.c_str()) == INVALID_FILE_ATTRIBUTES) return -1;  // createTexture logs a missing file
+        std::string u(WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, nullptr, 0, nullptr, nullptr), '\0');
+        WideCharToMultiByte(CP_UTF8, 0, path.c_str(), -1, u.data(), static_cast<int>(u.size()), nullptr, nullptr);
+        return createTexture(u.c_str());
+    }
+    bool pad(VhPad* out) override { return getPadState(out) != FALSE; }
+    // The cursor over the game's window, while it is in front.
+    bool mouse(float* x, float* y, bool* inside, int* buttons) override {
+        VhMouse m{};
+        m.size = sizeof(m);
+        if (!getMouseState(&m)) return false;  // its buttons count clicks kept from the game too
+        *x = m.x, *y = m.y, *inside = m.inside != FALSE, *buttons = static_cast<int>(m.buttons);
+        return true;
+    }
+    void block(uint32_t what, int vk) override { what ? blockGameInput(what) : blockGameKey(vk); }
+    int markerAdd(Vector3 p, uint32_t s) override { return mapMarkerAdd(p, s); }
+    int markerAddFor(Entity e, uint32_t s) override { return mapMarkerAddForEntity(e, s); }
+    bool markerMove(int id, Vector3 p) override { return mapMarkerMove(id, p) != FALSE; }
+    bool markerRemove(int id) override { return mapMarkerRemove(id) != FALSE; }
+    bool markerName(int id, uint32_t label) override { return mapMarkerName(id, label) != FALSE; }
+    bool phoneAdd(uint32_t id, uint64_t icon) override { return phoneAppAdd(id, icon) != FALSE; }
+    bool phoneRemove(uint32_t id) override { return phoneAppRemove(id) != FALSE; }
+    int phoneShown(uint32_t id) override { return phoneAppShown(id); }
+    bool flowState(VhFlow* f) override { return getFlowState(f) != FALSE; }
+    int flowActive(std::vector<uint32_t>* ids) override {
+        ids->resize(512);
+        const int n = getFlowActiveNodes(ids->data(), 512);
+        ids->resize(static_cast<size_t>(std::clamp(n, 0, 512)));
+        return n;
+    }
+    int flowRun(const std::string& line, std::string* out) override {
+        std::string buf(8192, '\0');
+        const int ok = ::flowRun(line.c_str(), buf.data(), static_cast<int>(buf.size()));
+        buf.resize(strlen(buf.c_str()));
+        *out = buf;
+        return ok;
+    }
+    uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
+    int autosaveRunning() override { return ::autosaveRunning(); }
+    bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
+    bool memRead(uint64_t at, void* out, size_t n) override {
+        static auto fn = hookProc<decltype(::memRead)>("memRead");
+        return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;
+    }
+    uint64_t gameBase() override { return reinterpret_cast<uint64_t>(getGameBase()); }
+    int soundPlay(const std::wstring& path, float v, bool loop, const Vector3* at, float range, std::string* why) override {
+        const int id = at ? audioPlayAt(path.c_str(), *at, range, v, loop) : audioPlay(path.c_str(), v, loop);
+        if (!id) {
+            char b[256];
+            audioError(b, sizeof(b));
+            *why = b;
+        }
+        return id;
+    }
+    bool soundStop(int id) override { return audioStop(id) != FALSE; }
+    bool soundVolume(int id, float v) override { return audioVolume(id, v) != FALSE; }
+    int soundPlaying(int id) override { return audioPlaying(id); }
+    int hudShow(int kind, const std::string& title, const std::string& text, float s) override {
+        switch (kind) {
+        case 0: return hudObjective(text.c_str(), static_cast<int>(s * 1000)) ? 1 : 0;
+        case 7: return ::hudHint(title.empty() ? nullptr : title.c_str(), text.c_str(), s);
+        case 100: return static_cast<int>(::hudSubtitle(text.c_str(), static_cast<int>(s * 1000)));
+        case 200: return ::hudPrompt(text.c_str());
+        default: return hudNotice(kind, text.c_str(), s);
+        }
+    }
+    void hudClear(int kind, int id) override {
+        if (kind == 0) hudObjectiveClear();
+        else if (kind == 7) hudHintClear(id);
+        else if (kind == 100) hudSubtitleClear(static_cast<uint32_t>(id));
+        else if (kind == 200) hudPromptDelete(id);
+        else hudNoticeClear(kind, id);
+    }
+    bool hudPromptPressed(int id) override { return ::hudPromptPressed(id) != FALSE; }
+    std::string hudObjectiveText() override {
+        char b[300] = "";
+        hudObjectiveGet(b, sizeof(b));
+        return b;
+    }
+    int emit(const std::string& name, const std::string& json) override {
+        static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
+        return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
+    }
+
+private:
+    std::string who_;  // the log lines' prefix
+};

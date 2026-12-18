@@ -167,9 +167,19 @@ set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# ViceLua.asi: Lua mods without ViceMenu (lua/vicelua.cpp), with ViceMenu's host; it stands aside when ViceMenu.asi
+# is loaded. A plain import: beside a ViceHook.dll that lacks an export it needs, Windows doesn't load it at all.
+add_library(ViceLua SHARED lua/vicelua.cpp menu/luahost.cpp)
+target_include_directories(ViceLua PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
+target_link_libraries(ViceLua PRIVATE ViceHook lua54)
+set_target_properties(ViceLua PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceLua PRIVATE /W4 /bigobj /utf-8)
+target_compile_definitions(ViceLua PRIVATE _CRT_SECURE_NO_WARNINGS)
+
 # Release zip layout: bin/ (drop-in files) and SDK/ (headers + import library)
 install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
+install(TARGETS ViceLua RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths

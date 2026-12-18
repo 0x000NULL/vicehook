@@ -32,7 +32,7 @@ what to do after that.
    [its latest release](https://github.com/ACDevkit/Kerosene/releases/latest) and checked first.
 4. Start the game and press F4 to open the menu.
 
-Kerosene doesn't run Lua mods. If you want Lua mods, pick ViceMenu (`install.bat -Menu ViceMenu`). An update of a
+Lua mods run with Kerosene too, through `ViceLua.asi`, but their pages only show in ViceMenu. An update of a
 folder that already has ViceMenu keeps ViceMenu.
 
 To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods folder. For VIctory that's
@@ -81,7 +81,8 @@ preview pictures. [docs/TEST-LOG.md](docs/TEST-LOG.md) has what was run in game 
 ## Lua mods
 
 Since 0.9.0 ViceMenu runs Lua 5.4 mods. Most mods don't need a compiler. A mod is a folder `scripts\<mod>\` next to
-`ViceMenu.asi` with a `main.lua` in it.
+`ViceMenu.asi` with a `main.lua` in it. Since 0.15.0 `ViceLua.asi` runs them when ViceMenu isn't there, so they also
+work with Kerosene or no menu. Their pages only show in ViceMenu ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
 
 A mod can:
 

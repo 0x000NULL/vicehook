@@ -27,7 +27,8 @@ GTA VI 的 Script Hook V：插件、Lua 模组和完整的模组菜单 ViceMenu�
   Xbox 手柄，提供英文和简体中文。
 - **Lua 模组：**把一个文件夹放进 `scripts\`，ViceMenu 就会在沙盒中运行它，并在菜单里显示它自己的页面，
   还能在屏幕上画方框、线条、图形、文字和自己文件夹里的图片，读取按键、手柄和鼠标，使用定时器，并通过事件响应游戏（玩家死亡、上车、通缉等级、任务开始）和与其他模组及插件通信（0.12.0）
-  （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。
+  （[docs/lua-api.md](docs/lua-api.md)，英文）。发布页上的 Garage 就是一个例子。0.15.0 起，没有 ViceMenu 时由
+  `ViceLua.asi` 运行这些模组，所以配合 Kerosene 或不装菜单也能用；模组的页面只在 ViceMenu 里显示。
 - **插件：**用 C++ 编写的 `.asi` 文件，思路与 Script Hook V 相同：注册脚本，用 `WAIT` 循环，调用游戏的原生函数；0.12.0 起还有与 Lua 模组共用的事件总线（`eventSubscribe`、`eventEmit`）。
   可从 [插件模板](https://github.com/0x000NULL/vicehook-plugin-template) 或 [Lua 模板](https://github.com/0x000NULL/vicehook-lua-template) 开始。
 - **面向研究者：**游戏内的原生函数控制台、追踪游戏自身原生函数调用的追踪器，以及热重载。
