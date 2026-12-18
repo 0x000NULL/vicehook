@@ -68,6 +68,13 @@ folder, so `data/g/common.rpf` is a whole archive in place of the game's `common
 `loose\<id>\` in the mods folder, and `vicerpf_mods.dll` (vicerpf-modloader 0.2.0 or newer) reads them there. Nothing
 is rebuilt, so this needs no vicerpf, no game folder and no free space for a rebuild. The same mod can ship either way.
 
+Streamed files (models, map files, clip dictionaries, archetype files) go in `data/stream/<name>`, as
+`vicerpf mod pack --loose` writes them; they need vicerpf-modloader 0.2.1 or newer. A file with the name of one of the
+game's replaces it, and a new name is added. Seen in the game: a replaced prop, a new prop with its archetype, a map
+file that moves a billboard, and a walk clip made with vicerpf's clip import playing in place of the game's. A clip
+dictionary under a new name loads, but its clips don't play yet, so for now a clip has to replace one of the game's
+dictionaries.
+
 `-RemoveMod` takes out the loose files that are still the ones it put there. A file you changed since stays. An update
 takes out the old version's files that the new one doesn't have.
 

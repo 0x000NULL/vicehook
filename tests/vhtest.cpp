@@ -1102,6 +1102,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestStream();
+void selftestAnim();
 void selftestPicture();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
@@ -1241,7 +1242,8 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
+                                  {"anim", selftestAnim}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1466,6 +1468,58 @@ void selftestStream() {
     }
     check("C2: the added prop (vh_c2_sign) spawns", spawned, spawned ? "spawnObject E8C26CC8D1EA0BE2: spawned" : "spawnObject E8C26CC8D1EA0BE2: not spawned");
     if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "anim": W7, a clip made by vicerpf's clip import (V12: the female high-heel walk's move clip with the left
+// upper arm turned 1.2 rad, from its glTF animation), loose as stream\<its dictionary>.zcd, which replaces the game's
+// dictionary of that name. It is played on the player. Tries 1 to 3 added a dictionary under a new name: the game
+// loaded it but never played its clip. The settings block is the one ViceMenu's playClip fills (menu/pages/animations.cpp).
+bool playAnim(Ped p, int dict, int clip, char* d, size_t n) {
+    STREAMING::REQUEST_ANIM_DICT(dict);
+    int waited = 0;
+    for (; waited < 100 && !STREAMING::HAS_ANIM_DICT_LOADED(dict); waited++) pump(100);
+    const bool loaded = STREAMING::HAS_ANIM_DICT_LOADED(dict);
+    bool playing = false;
+    if (loaded) {
+        alignas(16) uint8_t b[0x100] = {};
+        auto put = [&](int at, const void* v, size_t len) { memcpy(b + 8 + at, v, len); };
+        const uint32_t ids[] = {static_cast<uint32_t>(dict), static_cast<uint32_t>(clip)};
+        const float one = 1.f, blend = 0.125f, minusOne = -1.f;
+        const int32_t forever = -1;
+        const uint64_t flags[] = {1, 1, 0x8000};
+        put(0, ids, 8), put(12, &one, 4), put(16, &one, 4), put(24, &blend, 4), put(28, &blend, 4), put(32, &forever, 4);
+        put(48, flags, 24), put(72, &minusOne, 4);
+        TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+        TASK::PLAY_ENTITY_SCRIPTED_ANIM(p, reinterpret_cast<Any>(b));
+        for (int k = 0; k < 30 && !playing; k++) pump(100), playing = ENTITY::IS_ENTITY_PLAYING_ANIM(p, dict, clip, 3);
+    }
+    snprintf(d, n, "dictionary %08X: %s after %d ms, clip %08X %s", static_cast<unsigned>(dict), loaded ? "loaded" : "not loaded",
+             waited * 100, static_cast<unsigned>(clip), playing ? "playing" : "not playing");
+    return playing;
+}
+void selftestAnim() {
+    const char* dict = "gameplay@locomotion@female_generic@normal@standing@high_heel@var_01@walk@stance_neutral";
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    size_t at = log.find(std::string("\\") + dict + ".zcd: replaces");
+    std::string l = at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
+    check("W7: the loader took the loose clip dictionary in place of the game's", at != std::string::npos, l.c_str());
+    Ped p = me();
+    const Vector3 me3 = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(me3.x + fw.x * 3.f, me3.y + fw.y * 3.f, me3.z + 0.5f),
+                                             vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, me3);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    shot("w7-before");
+    char d[200];
+    const bool played = playAnim(p, static_cast<int>(joaat(dict)), static_cast<int>(joaat("move")), d, sizeof(d));
+    check("W7: the clip made by vicerpf (the walk with its left arm turned) plays on the player", played, d);
+    pump(3000);
+    shot("w7-walk");
+    TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
