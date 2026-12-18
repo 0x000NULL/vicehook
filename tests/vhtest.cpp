@@ -10,7 +10,8 @@
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
-// "picture" UI pictures of the game by name and key (W3, needs the run script), "lua" Lua mods under ViceLua.asi with
+// "picture" UI pictures of the game by name and key (W3, needs the run script), "debuglink" the debug link over the
+// control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"), "lua" Lua mods under ViceLua.asi with
 // no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under ViceLuau.asi (L3; needs the run's
 // files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1061,6 +1062,7 @@ void selftestCore() {
 
 void selftestTextLabel();
 void selftestLoose();
+void selftestDebugLink();
 void selftestStream();
 void selftestPicture();
 
@@ -1200,7 +1202,8 @@ void selftest() {
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
-                                  {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream}};
+                                  {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
+                                  {"debuglink", selftestDebugLink}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1427,6 +1430,36 @@ void selftestStream() {
     if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
+// (the live game's garage mod), the menu tree with ViceMenu's own pages, the log's tail and a picture of the game's
+// frame. Each line goes out through the run script's pipe (selftest: pipeask) and its JSON answer comes back in a file.
+std::string pipeAsk(const char* name, const char* line) {
+    logLine((std::string("selftest: pipeask ") + name + " " + line).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), base(name, name + strlen(name));
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((dir + base + L".done").c_str()) != 0;
+    bool ok = false;
+    return answered ? readFileText(dir + base + L".txt", &ok) : std::string("no answer within 30 s");
+}
+void selftestDebugLink() {
+    std::string r = pipeAsk("w11-lua", "lua @garage return 40 + 2");
+    check("W11: lua @garage runs in the running mod and its result comes back", r.rfind("{\"ok\":true", 0) == 0 &&
+          r.find("\"42\"") != std::string::npos, r.substr(0, 300).c_str());
+    r = pipeAsk("w11-lua-none", "lua @no_such_mod return 1");
+    check("W11: lua @MOD for a mod that isn't running says so", r.find("\"ok\":false") != std::string::npos &&
+          r.find("no Lua mod no_such_mod is running") != std::string::npos, r.substr(0, 300).c_str());
+    r = pipeAsk("w11-menu", "menu");
+    char d[400];
+    snprintf(d, sizeof(d), "%zu bytes: %s", r.size(), r.substr(0, 300).c_str());
+    check("W11: menu gives the menu tree, ViceMenu's pages included", r.rfind("{\"ok\":true", 0) == 0 &&
+          r.find("\\\"pages\\\"") != std::string::npos, d);
+    r = pipeAsk("w11-log", "log 5 selftest");
+    check("W11: log gives the log's tail", r.rfind("{\"ok\":true", 0) == 0 && r.find("selftest") != std::string::npos,
+          r.substr(0, 300).c_str());
+    shot("w11-frame", "frame");
 }
 
 void scriptMain() {
