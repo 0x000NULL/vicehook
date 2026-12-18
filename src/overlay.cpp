@@ -124,6 +124,11 @@ struct Texture {
     bool additive = false;
     bool loading = false;  // queued for the preload worker
     bool drop = false;     // releaseTexture: the overlay thread frees it at the top of its next pass
+    // createTextureFromPixels / setTexturePixels: the pixels themselves (premultiplied BGRA), no file. version counts
+    // setTexturePixels: a bitmap made from older pixels is let go and made again.
+    std::shared_ptr<const std::vector<uint32_t>> pixels;
+    int pw = 0, ph = 0;
+    uint32_t version = 0, made = 0;
 };
 std::mutex g_texLock;
 std::vector<Texture> g_textures;
@@ -272,20 +277,34 @@ ID2D1Bitmap* texture(ID2D1RenderTarget* rt, IWICImagingFactory* wic, int id) {
     gamepic::Request game;
     std::shared_ptr<const std::vector<uint32_t>> cpu;
     int cw = 0, ch = 0;
+    std::shared_ptr<const std::vector<uint32_t>> pixels;
+    int pw = 0, ph = 0;
     {
         std::lock_guard<std::mutex> lock(g_texLock);
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
         auto& t = g_textures[id];
         t.used = g_texFrame;
+        if (t.made != t.version) {  // new pixels: the bitmap of the old ones goes
+            if (t.bitmap) t.bitmap->Release();
+            t.bitmap = nullptr;
+            t.failed = false;
+            t.made = t.version;
+        }
         if (t.bitmap || t.failed) return t.bitmap;
         path = t.path;
+        pixels = t.pixels;
+        pw = t.pw, ph = t.ph;
         game = t.game;
         cpu = t.cpu;
         cw = t.cw;
         ch = t.ch;
     }
     ID2D1Bitmap* bmp = nullptr;
-    if (cpu || game.key) {
+    if (pixels) {  // createTextureFromPixels / setTexturePixels
+        const D2D1_BITMAP_PROPERTIES props =
+            D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        if (FAILED(rt->CreateBitmap(D2D1::SizeU(pw, ph), pixels->data(), static_cast<UINT32>(pw) * 4, props, &bmp))) bmp = nullptr;
+    } else if (cpu || game.key) {
         // Prefer the preloaded pixels. Normal file textures keep their direct WIC path.
         std::vector<uint32_t> px;
         if (cpu || decodePixels(wic, path, game, px, cw, ch)) {
@@ -316,6 +335,11 @@ std::shared_ptr<const std::vector<uint32_t>> texturePixels(IWICImagingFactory* w
         auto& t = g_textures[id];
         t.used = g_texFrame;
         t.additive = true;
+        if (t.pixels) {  // createTextureFromPixels / setTexturePixels: the pixels themselves, no file to decode
+            *w = t.pw;
+            *h = t.ph;
+            return t.pixels;
+        }
         if (t.cpu) {
             *w = t.cw;
             *h = t.ch;
@@ -829,6 +853,7 @@ struct Soft {
         std::vector<uint32_t> px;
         bool failed = false;
         uint64_t used = 0;  // as Texture::used, and as few kept (kDecodedMax)
+        uint32_t version = 0;  // Texture::version it was made from
     };
     std::map<int, Image> images;
 };
@@ -957,8 +982,16 @@ void softText(Soft& s, const Item& it) {
 Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
     auto found = s.images.find(id);
     if (found != s.images.end()) {
-        found->second.used = g_texFrame;
-        return found->second.failed ? nullptr : &found->second;
+        uint32_t version = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            if (id >= 0 && id < static_cast<int>(g_textures.size())) version = g_textures[id].version;
+        }
+        if (found->second.version == version) {
+            found->second.used = g_texFrame;
+            return found->second.failed ? nullptr : &found->second;
+        }
+        s.images.erase(found);  // new pixels (setTexturePixels)
     }
     while (s.images.size() >= kDecodedMax) {
         auto oldest = s.images.end();
@@ -979,6 +1012,14 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
         if (id < 0 || id >= static_cast<int>(g_textures.size())) return nullptr;
         Texture& t = g_textures[id];
         path = t.path;
+        img.version = t.version;
+        if (const auto& p = t.pixels) {  // pixels given in memory (createTextureFromPixels)
+            img.px = *p;
+            img.w = t.pw;
+            img.h = t.ph;
+            img.failed = false;
+            return &img;
+        }
         game = t.game;
         cpu.swap(t.cpu);  // preloaded: taken over, so it isn't kept twice
         img.w = t.cw;
@@ -2160,6 +2201,32 @@ VH_API int createTexture(const char* utf8Path) {
     if (auto it = g_texIds.find(p); it != g_texIds.end()) return it->second;
     g_textures.push_back({p});
     return g_texIds[p] = static_cast<int>(g_textures.size() - 1);
+}
+
+// Pixels from memory (premultiplied BGRA, 0xAARRGGBB as a uint32, row after row): a picture a plugin made or read
+// itself, with no file written. Copied; the same rules as createTexture after that.
+VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) {
+    if (!bgra || width <= 0 || height <= 0 || width > 8192 || height > 8192) return -1;
+    auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
+    std::lock_guard<std::mutex> lock(g_texLock);
+    Texture t;
+    t.pixels = std::move(px);
+    t.pw = width, t.ph = height;
+    g_textures.push_back(std::move(t));
+    return static_cast<int>(g_textures.size() - 1);
+}
+// New pixels for a texture createTextureFromPixels made (any size): drawn from the next frame on. FALSE for an id
+// that isn't one of those.
+VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height) {
+    if (!bgra || width <= 0 || height <= 0 || width > 8192 || height > 8192) return FALSE;
+    auto px = std::make_shared<const std::vector<uint32_t>>(bgra, bgra + static_cast<size_t>(width) * height);
+    std::lock_guard<std::mutex> lock(g_texLock);
+    if (texture < 0 || texture >= static_cast<int>(g_textures.size()) || !g_textures[texture].pixels) return FALSE;
+    Texture& t = g_textures[texture];
+    t.pixels = std::move(px);
+    t.pw = width, t.ph = height;
+    ++t.version;
+    return TRUE;
 }
 
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity) {
