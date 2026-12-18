@@ -1712,6 +1712,33 @@ int vhMissions(lua_State* L) {
     return 1;
 }
 
+// vh.text_label (W2): the text the game shows for a label (a hash, or its name), given back when the mod closes
+uint32_t labelArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhTextLabel(lua_State* L) {
+    const uint32_t id = labelArg(L, 1);
+    size_t n = 0;
+    const char* text = luaL_checklstring(L, 2, &n);
+    if (n >= 512) return luaL_error(L, "vh.text_label: up to 511 bytes");
+    Mod& m = modOf(L);
+    const bool ok = id && gameOf(L).labelSet(id, std::string(text, n));
+    if (ok && std::find(m.labels.begin(), m.labels.end(), id) == m.labels.end()) m.labels.push_back(id);
+    return lua_pushboolean(L, ok), 1;
+}
+int vhTextLabelClear(lua_State* L) {
+    const uint32_t id = labelArg(L, 1);
+    Mod& m = modOf(L);
+    gameOf(L).labelClear(id);
+    m.labels.erase(std::remove(m.labels.begin(), m.labels.end(), id), m.labels.end());
+    return 0;
+}
+int vhTextLabelGet(lua_State* L) {
+    std::string text;
+    if (!gameOf(L).labelGet(labelArg(L, 1), &text)) return lua_pushnil(L), 1;
+    return lua_pushlstring(L, text.data(), text.size()), 1;
+}
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -1852,6 +1879,7 @@ void openApi(lua_State* L, Mod& m) {
         {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},
         {"cancel_all", vhCancelAll},  {"font", vhFont},           {"pixels", vhPixels},
         {"screen", vhScreen},         {"missions", vhMissions},
+        {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -2097,7 +2125,9 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
+    for (uint32_t id : m.labels) game_.labelClear(id);
     m.prompts.clear();
+    m.labels.clear();
     m.markers.clear();
     m.phoneApps.clear();
     m.sounds.clear();

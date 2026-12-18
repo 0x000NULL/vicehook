@@ -99,6 +99,10 @@ struct Game {
     virtual int pixels(int, const uint32_t*, int, int) { return -1; }
     virtual bool screen(int*, int*) { return false; }
     virtual void mask(const uint8_t*, int, int) {}
+    // W2: textLabelSet, textLabelClear and textLabelGet (the text the game would show now).
+    virtual bool labelSet(uint32_t, const std::string&) { return false; }
+    virtual void labelClear(uint32_t) {}
+    virtual bool labelGet(uint32_t, std::string*) { return false; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -130,6 +134,7 @@ struct Mod {
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
+    std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
     double avgMs = 0, maxMs = 0;            // per frame: an average over about a second, the most in the last 2 s

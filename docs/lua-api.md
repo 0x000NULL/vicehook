@@ -450,6 +450,8 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.autosave_running() -> bool or nil` | The free-roam autosave is being written. nil when ViceHook can't tell. |
 | `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
+| `vh.text_label(label, text) -> bool` | Since 0.16.0. The text the game shows for a label, given by its hash or name (`vh.joaat`'d), up to 511 bytes. The game's own labels too, and it changes while it shows. Given back when the mod closes or reloads. |
+| `vh.text_label_clear(label)`, `vh.text_label_get(label) -> text or nil` | Since 0.16.0. Gives the game's text back; reads what the game would show now (yours or its own), nil when it has no such label. |
 | `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
 
