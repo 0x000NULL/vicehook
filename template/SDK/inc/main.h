@@ -68,6 +68,11 @@ VH_API void keyboardHandlerUnregister(KeyboardHandler handler);
 // VH_BLOCK_MOUSE (since ViceHook 0.12.0): mouse clicks and wheel turns over the game's window. A release whose press
 // the game got still reaches it. getMouseState still sees them.
 #define VH_BLOCK_MOUSE 4
+// VH_BLOCK_MOUSE_POINTER (since ViceHook 1.0.0): VH_BLOCK_MOUSE, and while a layer holds the cursor for its camera
+// (GetClipCursor gives a box of a few pixels at most: larp's keyboard-and-mouse mode hides the cursor and pins it to the
+// window's centre) mouse moves are kept from the game too, and getMouseState's x and y follow the mouse from the
+// window's centre: draw a pointer of your own there. Without such a layer it is VH_BLOCK_MOUSE.
+#define VH_BLOCK_MOUSE_POINTER 8
 VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).

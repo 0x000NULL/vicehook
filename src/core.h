@@ -119,7 +119,8 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
-LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT));  // selftest: the mouse hook's rules
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*) = nullptr);  // selftest: the mouse hook's rules
+bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseState's own pointer (selftest)
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins

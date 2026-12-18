@@ -424,6 +424,25 @@ void inputTests() {
         inputEndFrame(), inputEndFrame();
         expect(mouseHookForTest(WM_LBUTTONDOWN, &m, over) == 0, "mouse: the block lapses the next frame");
         mouseHookForTest(WM_LBUTTONUP, &m, over);
+        // VH_BLOCK_MOUSE_POINTER: under a layer holding the cursor at 640 360, a move to 650 355 is kept from the game and
+        // moves getMouseState's own pointer 10 right and 5 up from the centre; not held, moves reach the game
+        auto held = +[](POINT* c) { return c->x = 640, c->y = 360, true; };
+        auto free = +[](POINT* c) { return c->x = 640, c->y = 360, false; };
+        float px = 0, py = 0;
+        pointerStep(false, 1000, 500, &px, &py);
+        blockGameInput(VH_BLOCK_MOUSE_POINTER);
+        inputEndFrame();
+        m.pt = {650, 355};
+        const bool moveEaten = mouseHookForTest(WM_MOUSEMOVE, &m, over, held) == 1;
+        const bool freeThrough = mouseHookForTest(WM_MOUSEMOVE, &m, over, free) == 0;
+        const bool clickEaten = mouseHookForTest(WM_LBUTTONDOWN, &m, over, held) == 1;
+        mouseHookForTest(WM_LBUTTONUP, &m, over, held);
+        const bool stepped = pointerStep(true, 1000, 500, &px, &py) && std::fabs(px - 0.51f) < 1e-4f && std::fabs(py - 0.49f) < 1e-4f;
+        const bool offDrops = !pointerStep(false, 1000, 500, &px, &py);
+        inputEndFrame(), inputEndFrame();
+        const bool lapsed = mouseHookForTest(WM_MOUSEMOVE, &m, over, held) == 0;
+        expect(moveEaten && freeThrough && clickEaten && stepped && offDrops && lapsed,
+               "mouse: VH_BLOCK_MOUSE_POINTER keeps moves of a held cursor from the game and moves the pointer by them; a free cursor's moves reach the game");
     }
     {
         const int kind = getPadKind();  // 0 on a machine with no pad, else the kind seen last

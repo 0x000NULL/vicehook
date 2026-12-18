@@ -13,6 +13,7 @@
 #include <windows.h>
 #include <xinput.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -347,6 +348,14 @@ bool overGameWindow(POINT pt) {
     return pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
 }
 bool (*g_overGame)(POINT) = overGameWindow;  // a test puts its own here
+// A layer holds the cursor for its camera: pinned to a box of a few pixels (larp's keyboard-and-mouse mode: 1x1 at the
+// window's centre, put back every 50 ms). AT: where the cursor is.
+bool cursorHeldNow(POINT* at) {
+    RECT c{};
+    return GetClipCursor(&c) && c.right - c.left <= 4 && c.bottom - c.top <= 4 && GetCursorPos(at);
+}
+bool (*g_held)(POINT*) = cursorHeldNow;  // a test puts its own here
+std::atomic<int32_t> g_ptrDx, g_ptrDy;  // VH_BLOCK_MOUSE_POINTER: mouse moves kept from the game, in pixels, not yet applied
 LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
     if (code != HC_ACTION) return CallNextHookEx(nullptr, code, msg, l);
     const auto* m = reinterpret_cast<const MSLLHOOKSTRUCT*>(l);
@@ -362,8 +371,13 @@ LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
     }
     if (bit) down ? g_mouseButtons.fetch_or(bit) : g_mouseButtons.fetch_and(~bit);
     if (msg == WM_MOUSEWHEEL) g_mouseWheel += static_cast<short>(HIWORD(m->mouseData));
+    // A held cursor doesn't move: a move's point is where it would have gone, so the step is from where it is
+    if (POINT c{}; msg == WM_MOUSEMOVE && blocked(VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_held(&c) && g_overGame(c)) {
+        g_ptrDx += m->pt.x - c.x, g_ptrDy += m->pt.y - c.y;
+        return 1;
+    }
     if (!bit && msg != WM_MOUSEWHEEL) return CallNextHookEx(nullptr, code, msg, l);
-    const bool eat = blocked(VH_BLOCK_MOUSE) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
+    const bool eat = blocked(VH_BLOCK_MOUSE | VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_overGame(m->pt) && !(bit && !down && (g_gameSaw & bit));
     if (eat) return 1;
     if (bit) g_gameSaw = down ? g_gameSaw | bit : g_gameSaw & ~bit;
     return CallNextHookEx(nullptr, code, msg, l);
@@ -379,12 +393,27 @@ DWORD WINAPI mouseThread(void*) {
 }  // namespace
 
 // For selftest: the hook's message handling without a real mouse, and where the game's window is
-LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT)) {
+LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*)) {
     auto was = g_overGame;
+    auto wasHeld = g_held;
     g_overGame = over;
+    if (held) g_held = held;
     LRESULT r = mouseProc(HC_ACTION, msg, reinterpret_cast<LPARAM>(m));
-    g_overGame = was;
+    g_overGame = was, g_held = wasHeld;
     return r;
+}
+// VH_BLOCK_MOUSE_POINTER under a layer holding the cursor (ACTIVE): a pointer the kept moves move, from the centre of a
+// W by H client area, into X and Y (0 to 1). False, the kept moves dropped, when not active.
+// shortcut: the pointer's place is kept without a lock, so one thread at a time should ask (ViceMenu's tick does)
+bool pointerStep(bool active, LONG w, LONG h, float* x, float* y) {
+    static bool on = false;
+    static float px = 0.5f, py = 0.5f;
+    if (!active || w <= 0 || h <= 0) return on = false, g_ptrDx = 0, g_ptrDy = 0, false;
+    if (!on) on = true, px = py = 0.5f;
+    px = std::clamp(px + static_cast<float>(g_ptrDx.exchange(0)) / w, 0.f, 1.f);
+    py = std::clamp(py + static_cast<float>(g_ptrDy.exchange(0)) / h, 0.f, 1.f);
+    *x = px, *y = py;
+    return true;
 }
 
 void inputStart() {
@@ -422,6 +451,9 @@ VH_API BOOL getMouseState(VhMouse* out) {
         return FALSE;
     out->x = static_cast<float>(p.x) / cr.right, out->y = static_cast<float>(p.y) / cr.bottom;
     out->inside = p.x >= 0 && p.y >= 0 && p.x < cr.right && p.y < cr.bottom;
+    POINT c{};
+    if (pointerStep(blocked(VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_held(&c), cr.right, cr.bottom, &out->x, &out->y))
+        out->inside = TRUE;
     return TRUE;
 }
 

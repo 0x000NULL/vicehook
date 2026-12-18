@@ -187,7 +187,21 @@ Entity mover() {
     return v.valid() ? v : me();
 }
 
-void teleport(Entity e, Vector3 p) { ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f); }
+// A teleport that left E where it was is tried once more, unfrozen (an M29 run, 2026-12-17: after one interior every
+// teleport left the player in place), and the log says so.
+void teleport(Entity e, Vector3 p) {
+    ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    if ((at.x - p.x) * (at.x - p.x) + (at.y - p.y) * (at.y - p.y) < 25.f) return;
+    const bool frozen = ENTITY::_IS_ENTITY_FROZEN(e) != FALSE;
+    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
+    ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
+    const Vector3 again = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    char l[200];
+    snprintf(l, sizeof(l), "ViceMenu: a teleport to %.0f %.0f left it at %.0f %.0f (frozen %d); unfrozen and tried again: at %.0f %.0f",
+             p.x, p.y, at.x, at.y, frozen, again.x, again.y);
+    logLine(l);
+}
 
 namespace water { bool calmWater(Vector3 at, float* h); }
 // The ground under AT. The native writes the height on every return it makes; when it faults (ViceHook catches it) the
@@ -469,18 +483,21 @@ void tickWaypointTeleport() {
         logLine(l);
     }
     if (got) {
-        // Ground under water (a point at a key's edge, Corsair Key, area 10, in an M29 run): the nearest dry ground within
-        // 30 m instead, if there is any
+        // Ground under water (a region's point off a key's shore, Corsair Key, area 10, in M29 runs): the nearest dry
+        // ground within 150 m instead, if there is any. A probe that faults ends the search (ViceHook stops the native
+        // after three in a row).
         float w = 0;
         if (water::calmWater(vec(d.x, d.y, 500.f), &w) && w > z + 0.5f) {
-            bool dry = false;
-            for (float r : {5.f, 10.f, 20.f, 30.f})
-                for (int a = 0; a < 8 && !dry; a++) {
-                    const float t = a * 0.785398f;
+            bool dry = false, fault = false;
+            for (float r : {5.f, 10.f, 20.f, 30.f, 50.f, 75.f, 100.f, 150.f}) {
+                const int steps = r > 30.f ? 16 : 8;
+                for (int a = 0; a < steps && !dry && !fault; a++) {
+                    const float t = a * 6.283185f / steps;
                     const Vector3 p = vec(d.x + r * std::cos(t), d.y + r * std::sin(t), 0.f);
                     float gz = 0;
-                    if (groundZ(p, &gz) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
+                    if (groundZ(p, &gz, &fault) && gz > w + 0.2f) d.x = p.x, d.y = p.y, z = gz, dry = true;
                 }
+            }
         }
         teleport(e, vec(d.x, d.y, z + 1.0f));
         g_tp.phase = 0;
@@ -1249,6 +1266,7 @@ bool driveToWaypoint() {
     return true;
 }
 
+void tickGuards();  // pages/guards.cpp
 void tickHeld() {
     Ped p = me();
     if (!p.valid()) return;
@@ -1280,6 +1298,7 @@ void tickHeld() {
     }
     tickFly();
     tickWaypointTeleport();
+    tickGuards();
 
     // Every 500 ms: the game's scripts set these back now and then.
     if (now - g_lastSlow < 500) return;
@@ -2512,12 +2531,19 @@ struct MouseMenu {
     float x = -1, y = -1, dragX = 0;
     int dragRow = -1, dragPage = -1;
     bool dragged = false;
+    bool pointer = false;  // a layer holds the cursor (larp's keyboard and mouse): the menu draws ViceHook's pointer
 } g_mm;
 void mouseMenu() {
     applyTheme();
+    // Under a layer that pins the hidden cursor for its camera, the open menu takes the mouse: ViceHook keeps its moves
+    // from the game (the camera stops) and moves a pointer of the menu's own (owner's choice, 2026-12-17)
+    RECT clip{};
+    const bool held = GetClipCursor(&clip) && clip.right - clip.left <= 4 && clip.bottom - clip.top <= 4;
+    if (held) blockGameInput(VH_BLOCK_MOUSE_POINTER);
     VhMouse m{};
     m.size = sizeof(m);
     const bool have = getMouseState(&m) != FALSE;
+    g_mm.pointer = held && have;
     const uint32_t pressed = m.buttons & ~g_mm.buttons, released = g_mm.buttons & ~m.buttons;
     const int notches = (m.wheel - g_mm.wheel) / WHEEL_DELTA;
     g_mm.wheel += notches * WHEEL_DELTA;  // a part of a notch waits for the rest
@@ -2545,7 +2571,7 @@ void mouseMenu() {
     if ((pressed & 1) && row >= 0) {
         g_firstRow[pg] = first, cur = row;
         Item& it = page.items[row];
-        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false};
+        if (it.value || it.onStep) g_mm = {g_mm.buttons, g_mm.wheel, g_mm.x, g_mm.y, m.x, row, pg, false, g_mm.pointer};
         else useItem(it);
         return;
     }
@@ -2709,6 +2735,14 @@ void draw() {
     view.notes = std::move(note), view.hints = std::move(foot);
     vm::drawMenu(g_theme, vm::kLayouts[std::clamp(g_themeFile.have && g_themeFile.layout >= 0 ? g_themeFile.layout : S.layout, 0, vm::kLayoutCount - 1)],
                  g_banner, view);
+    // The menu's own pointer while a layer holds the cursor (mouseMenu): an arrow, white on a dark edge
+    static auto poly = hookProc<decltype(::drawPoly)>("drawPoly");
+    if (g_mm.pointer && poly) {
+        const float x = g_mm.x, y = g_mm.y;
+        const float edge[] = {x - 0.002f, y - 0.004f, x - 0.002f, y + 0.034f, x + 0.019f, y + 0.024f};
+        const float fill[] = {x, y, x, y + 0.028f, x + 0.015f, y + 0.021f};
+        poly(edge, 3, 0x000000E0), poly(fill, 3, 0xFFFFFFFF);
+    }
 }
 
 void drawHud() {
@@ -4504,7 +4538,7 @@ void selftestGuards() {
     teleport(me(), there);
     const float d0 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
     float d1 = d0;
-    for (int k = 0; k < 200 && d1 > 6.f; k++, WAIT(100)) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+    for (int k = 0; k < 200 && d1 > 6.f; k++, WAIT(100), tickGuards()) d1 = gt::dist(ENTITY::GET_ENTITY_COORDS(g, FALSE), ENTITY::GET_ENTITY_COORDS(me(), FALSE));
     snprintf(d, sizeof(d), "%.1f m away after the player moved, %.1f m after up to 20 s", d0, d1);
     check("bodyguards: the bodyguard follows", d0 > 10.f && d1 <= 6.f, d);
     // fight: a ped 10 m ahead, the guard sent at it
@@ -4575,11 +4609,13 @@ void selftestVehicles() {
     // auto drive
     const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     S.autoDrive = autoDrive(true);
-    WAIT(8000);
-    const float moved = gt::dist(a0, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    // up to 15 s: at 9 fps on the second PC the driver once hadn't started after 8 s (M29 run, 2026-12-17)
+    float moved = 0;
+    ULONGLONG t0 = GetTickCount64();
+    for (; GetTickCount64() - t0 < 15000 && moved <= 10.f; WAIT(250)) moved = gt::dist(a0, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     S.autoDrive = false;
     autoDrive(false);
-    snprintf(d, sizeof(d), "moved %.1f m in 8 s", moved);
+    snprintf(d, sizeof(d), "moved %.1f m in %.1f s", moved, (GetTickCount64() - t0) / 1000.f);
     check("vehicles: auto drive drives the car", moved > 10.f, d);
     // fly
     const Vector3 c = ENTITY::GET_ENTITY_COORDS(car, FALSE);

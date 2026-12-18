@@ -2,10 +2,14 @@
 
 ## Unreleased
 
+- **Fixed: the mouse did nothing in ViceMenu under larp's keyboard and mouse controls.** larp hides the cursor and
+  pins it to the window's centre for its camera. While the menu is open there, the mouse now moves a pointer the menu
+  draws, and the camera stops until the menu closes. Plugins get the same with `VH_BLOCK_MOUSE_POINTER`.
+- **Fixed: a bodyguard that fell behind** only walked back, and late. More than 8 m behind, it now runs to you.
 - **Fixed: the mouse wheel did nothing on short pages** in ViceMenu. It only scrolled a page longer than the menu.
   On a page that fits, the wheel now moves the selection a row a notch.
 - **Fixed: a place teleport could leave you in the water** where a place's point lies at the water's edge. When the
-  ground there is under water, you now go to the nearest dry ground within 30 m.
+  ground there is under water, you now go to the nearest dry ground within 150 m.
 - **Fixed: going into a far interior** sometimes gave up before it loaded. It now waits up to 15 s.
 - **Fixed: `install.bat -Mod` with two mods.** The installer's help showed `-Mod a.zip -Mod b.zip`, which stops with an
   error. `install.bat -Mod a.zip,b.zip` now installs both.
