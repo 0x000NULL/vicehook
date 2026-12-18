@@ -599,8 +599,17 @@ void selftestHelpers() {
     check("B18: moneyAdd takes $250 out of the wallet", took && after == now - 250, d);
     // $100 into the stash and each bank account and out again, read back with moneyGet (the accounts' cash). An
     // account at $0 has no cash to add to (moneyAdd refuses it): that one is accepted with the reason.
+    // The game's own records must end where they started too: each account's stat and Jason's total (a direct write
+    // once left both $100 high, live run 2026-12-18).
     static const char* const kKind[] = {"", "the stash", "checking", "savings"};
+    static const uint32_t kStat[][2] = {{0, 0}, {0xB2B08393, 0x25350E5C}, {0xF910BC27, 0xB3634B85}, {0x76EC53B8, 0xB3634B85}};
+    auto stat = [](uint32_t name, uint32_t character) {
+        alignas(16) uint64_t id[4] = {name, character};
+        alignas(16) int64_t v[2] = {};
+        return STATS::STAT_ID_GET_INT(reinterpret_cast<Any>(id), reinterpret_cast<Any>(v)) ? static_cast<int64_t>(static_cast<int32_t>(v[0])) : -1;
+    };
     for (int k = VH_MONEY_STASH; k <= VH_MONEY_SAVINGS; k++) {
+        const int64_t s0 = stat(kStat[k][0], kStat[k][1]), t0 = stat(0xFAC57990, 0x25350E5C);
         const int64_t b0 = moneyGet(k);
         const BOOL in = moneyAdd(k, 100);
         int64_t b1 = b0;
@@ -608,12 +617,15 @@ void selftestHelpers() {
         const BOOL out = in && moneyAdd(k, -100);
         int64_t b2 = b1;
         for (int i = 0; i < 60 && out && b2 == b1; i++) WAIT(50), b2 = moneyGet(k);
-        snprintf(d, sizeof(d), "%s: $%lld, moneyAdd 100 %d -> $%lld, moneyAdd -100 %d -> $%lld; wallet $%lld", kKind[k],
-                 static_cast<long long>(b0), in, static_cast<long long>(b1), out, static_cast<long long>(b2),
-                 static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
+        WAIT(500);  // a deposit's transaction moves the stats a little later
+        const int64_t s2 = stat(kStat[k][0], kStat[k][1]), t2 = stat(0xFAC57990, 0x25350E5C);
+        snprintf(d, sizeof(d), "%s: $%lld, moneyAdd 100 %d -> $%lld, moneyAdd -100 %d -> $%lld; wallet $%lld; stat $%lld -> $%lld, Jason's total $%lld -> $%lld",
+                 kKind[k], static_cast<long long>(b0), in, static_cast<long long>(b1), out, static_cast<long long>(b2),
+                 static_cast<long long>(moneyGet(VH_MONEY_WALLET)), static_cast<long long>(s0), static_cast<long long>(s2),
+                 static_cast<long long>(t0), static_cast<long long>(t2));
         char what[96];
         snprintf(what, sizeof(what), "B18: moneyAdd puts $100 into %s and takes it out again", kKind[k]);
-        checkAccepted(what, (in && b1 == b0 + 100 && out && b2 == b0) || (b0 == 0 && !in), d,
+        checkAccepted(what, (in && b1 == b0 + 100 && out && b2 == b0 && s2 == s0 && t2 == t0) || (b0 == 0 && !in), d,
                       b0 == 0 && !in ? "the save's account is at $0, which has no cash to add to" : nullptr);
     }
     // Time-cycle: a modifier on, at half strength, and off

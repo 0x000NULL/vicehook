@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Fixed: taking money out of the stash left the game's stash and total records $100 high.** `moneyAdd` changes
+  the cash itself there, and now moves those records with it, as the game's own deposit does.
 - **The bank in `moneyAdd`, and taking out of the stash.** `moneyAdd` now puts money into BuckMe checking and Family
   Savings and takes it out of them and the stash, by changing the account's cash. An account at $0 has nothing to
   change. `moneyGet` reads the stash and the bank the way the game totals them, so it shows those changes.

@@ -530,6 +530,27 @@ static const void* definitionGuarded(void* fn, uint32_t pathset) {
 
 // The buckets of the player's inventory that hold the stash and the bank accounts (VH_MONEY_STASH, _CHECKING, _SAVINGS).
 static const uint32_t kMoneyPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};
+
+// The game's own records of each bucket: a stat {name, character}, and Jason's total (wallet + stash + checking, as
+// the save editor found it in every save). A deposit's transaction moves them; a direct write to the stacks does not,
+// so it moves them itself (a $100 put in and taken out left the stash stat and the total $100 high: live run
+// 2026-12-18). shortcut: stat names read from saves of build 1.0.2.1, same as kMoneyPathset.
+struct MoneyStat { uint32_t stat, character; bool inTotal; };
+static const MoneyStat kMoneyStat[] = {{0, 0, false}, {0xB2B08393, 0x25350E5C, true}, {0xF910BC27, 0xB3634B85, true},
+                                       {0x76EC53B8, 0xB3634B85, false}};
+constexpr uint64_t kStatIdGetInt = 0x37FD10C1898043D5ull, kStatIdSetInt = 0x6A19A1115B220A20ull;
+constexpr uint32_t kJasonTotal = 0xFAC57990, kJason = 0x25350E5C;
+
+// Adds DELTA to a stat the game has; nothing when it can't read it. Script thread only.
+static bool statMove(uint32_t stat, uint32_t character, int64_t delta) {
+    alignas(16) uint64_t id[4] = {stat, character};
+    alignas(16) int64_t got[2] = {};
+    nativeInit(kStatIdGetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(reinterpret_cast<uint64_t>(got));
+    if (!(nativeCall()[0] & 0xFF)) return false;
+    const int64_t now = static_cast<int32_t>(got[0]) + delta;
+    nativeInit(kStatIdSetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(static_cast<uint64_t>(now));
+    return (nativeCall()[0] & 0xFF) != 0;
+}
 // The cash the game holds in one of those buckets, summed over its stacks the way the game's own totals sum them (the
 // stash total game+0xB7C990, the bank total game+0xB7C940, both through game+0xB1EF00); 0 for a bucket with no stack,
 // -1 when it can't be read (a pattern not found, no inventory yet, or not ready).
@@ -590,8 +611,12 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
                              static_cast<long long>(-amount)), FALSE;
             const int64_t after = stacksAddGuarded(c.items, c.count, amount, 0);
             if (after < 0) return vhLog("%s: writing bucket 0x%08X's cash faulted", what, kPathset[which]), FALSE;
-            vhLog("%s: bucket 0x%08X's %u cash stack(s) (%s) $%lld -> $%lld", what, kPathset[which], c.count, each.c_str(),
-                  static_cast<long long>(before), static_cast<long long>(after));
+            const MoneyStat& st = kMoneyStat[which];
+            const bool moved = onScriptThread() && statMove(st.stat, st.character, after - before) &&
+                               (!st.inTotal || statMove(kJasonTotal, kJason, after - before));
+            vhLog("%s: bucket 0x%08X's %u cash stack(s) (%s) $%lld -> $%lld; its stat%s %s", what, kPathset[which], c.count,
+                  each.c_str(), static_cast<long long>(before), static_cast<long long>(after), st.inTotal ? " and Jason's total" : "",
+                  moved ? "moved with it" : "not moved (off the script thread, or not readable)");
             return TRUE;
         }
         tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
