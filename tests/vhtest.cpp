@@ -1513,17 +1513,19 @@ void selftestMap() {
     const Vector3 was = vec(-2328.3533f, -5819.5137f, 1.24108f), now = vec(was.x, was.y, was.z + 30.f);
     Ped p = me();
     const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    // 30 m off, frozen in the air, while the area streams in
-    ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
-    ENTITY::SET_ENTITY_COORDS(p, vec(was.x + 30.f, was.y + 30.f, was.z + 12.f), FALSE, FALSE, FALSE, FALSE, 0.f);
+    // try 6: on the ground at the billboard's old place, not frozen, so the area's collision loads around the player
+    // (try 5 froze the player 30 m off in the air, and the probes hit nothing, not even the ground)
+    ENTITY::SET_ENTITY_COORDS(p, vec(was.x, was.y, was.z + 1.5f), FALSE, FALSE, FALSE, FALSE, 0.f);
     STREAMING::REQUEST_COLLISION_AT_COORD(was);
     pump(15000);
+    const Vector3 stood = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     char d[600];
     float zNew = 0, zOld = 0;
     bool hNew = false, hOld = false;
     const std::string pNew = probeDown(vec(now.x, now.y, now.z + 20.f), 25.f, &zNew, &hNew);
     const std::string pOld = probeDown(vec(was.x, was.y, was.z + 25.f), 28.f, &zOld, &hOld);
-    snprintf(d, sizeof(d), "new place (z %.2f, probe from +20 m): %s; old place (z %.2f, probe from +25 m): %s", now.z, pNew.c_str(), was.z, pOld.c_str());
+    snprintf(d, sizeof(d), "the player settled at %.2f %.2f %.2f; new place (z %.2f, probe from +20 m): %s; old place (z %.2f, probe from +25 m): %s",
+             stood.x, stood.y, stood.z, now.z, pNew.c_str(), was.z, pOld.c_str());
     stInfo("W10: a line probe down through each place", d);
     for (const auto& [name, spot] : {std::pair<const char*, Vector3>{"map-moved", now}, std::pair<const char*, Vector3>{"map-old", was}}) {
         int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(was.x + 30.f, was.y + 30.f, was.z + 14.f), vec(0, 0, 0), 60.f, TRUE, 2);
@@ -1535,11 +1537,10 @@ void selftestMap() {
         CAM::DESTROY_CAM(cam, FALSE);
     }
     ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
-    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
     snprintf(d, sizeof(d), "new place: %s at %.2f; old place: %s at %.2f (the billboard's base at %.2f)", hNew ? "hit" : "no hit", zNew,
              hOld ? "hit" : "no hit", zOld, was.z);
     check("W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place)",
-          hNew && zNew > now.z - 1.f && zOld < was.z + 3.f, d);
+          hNew && zNew > now.z - 1.f && hOld && zOld < was.z + 3.f, d);
 }
 
 void scriptMain() {
