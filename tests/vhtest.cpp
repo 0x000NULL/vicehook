@@ -11,9 +11,9 @@
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
 // "picture" UI pictures of the game by name and key (W3, needs the run script), "debuglink" the debug link over the
-// control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"), "lua" Lua mods under ViceLua.asi with
-// no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under ViceLuau.asi (L3; needs the run's
-// files), "crash" vh-crash.asi crashing the game for its crash report,
+// control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"), "lua" Lua
+// mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
+// ViceLuau.asi (L3; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
