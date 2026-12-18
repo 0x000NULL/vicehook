@@ -258,12 +258,12 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
 namespace {
-BOOL give(const char* what, Ped ped, uint32_t key, uint32_t count) {
+BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amount) {
     if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
     if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
     uint32_t req[12] = {};
-    req[4] = key, req[6] = count, req[7] = 0xFFFFFFFF, req[9] = 0xE4DF46D5;
+    req[4] = key, req[6] = mode, req[7] = amount, req[9] = 0xE4DF46D5;
     uint64_t cells[10] = {};
     memcpy(&cells[0], &ped, sizeof(Entity));
     memcpy(&cells[2], req, sizeof(req));
@@ -271,17 +271,17 @@ BOOL give(const char* what, Ped ped, uint32_t key, uint32_t count) {
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
     if (!finish(nativeCall()[0], nullptr, what)) return FALSE;
-    vhLog("%s: gave 0x%08X x%u", what, key, count);
+    vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
     return TRUE;
 }
 }  // namespace
 
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2); }
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2, 0xFFFFFFFF); }
 
-// The same request with a count at +0x18 (2 for a weapon is the ped's usual quantity). Since 0.14.0.
+// The same request with mode 1 (exactly this amount) at +0x18 and the count at +0x1C. Since 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
     if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
-    return give("giveItem", ped, itemKey, static_cast<uint32_t>(count));
+    return give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count));
 }
 
 // ---- B18: outfits, time-cycle, money, a ped in an outfit (sdk/inc/main.h). The outfit route was seen in VISE
