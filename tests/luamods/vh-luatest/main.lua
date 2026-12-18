@@ -1,0 +1,88 @@
+-- ViceHookTest's "lua" part (tests/vhtest.cpp) drives this mod through events and logs what it reports. It runs
+-- under ViceLua.asi with no ViceMenu (L1) and checks, in the game, the functions L2 added. Each check goes out as a
+-- "vhlua.check" event: "1" or "0", a tab, what, a tab, detail.
+local function report(what, ok, detail)
+  vh.emit("vhlua.check", (ok and "1" or "0") .. "\t" .. what .. "\t" .. tostring(detail or ""))
+end
+
+vh.on_unload(function(why) vh.emit("vhlua.unloaded", why) end)
+local loads = (vh.kept("loads") or 0) + 1
+vh.keep("loads", loads)
+vh.emit("vhlua.hello", "loads " .. loads)
+
+local drawing, tex, font, frames = false, nil, nil, 0
+vh.on_frame(function()
+  frames = frames + 1
+  if not drawing then return end
+  vh.draw.clip(0.05, 0.20, 0.10, 0.10)
+  vh.draw.rect(0, 0, 1, 1, 0x00FF00FF)  -- green, shown only inside the clip box
+  vh.draw.clip()
+  vh.draw.outline(0.20, 0.20, 0.10, 0.10, 0.01, 0xFFFF00FF)
+  if tex then vh.draw.image(tex, 0.35, 0.20, 0.10, 0) end
+  if font then vh.draw.text("FONT", 0.50, 0.20, 0.06, 0xFFFFFFFF, 0, font) end
+  vh.ui.window("vh-luatest", 0.05, 0.55, 0.25, function()
+    vh.ui.push_color("dim", 0xFF00FFFF)
+    vh.ui.label("magenta")
+    vh.ui.pop_color()
+    vh.ui.separator()
+    vh.ui.button("left")
+    vh.ui.same_line()
+    vh.ui.button("right")
+  end)
+end)
+
+-- A short silent WAV: 16-bit mono at 22,050 Hz, 0.5 s
+local function wav()
+  local n = 11025
+  local data = string.rep("\0\0", n)
+  return "RIFF" .. string.pack("<I4", 36 + #data) .. "WAVEfmt " ..
+    string.pack("<I4I2I2I4I4I2I2", 16, 1, 1, 22050, 44100, 2, 16) .. "data" .. string.pack("<I4", #data) .. data
+end
+
+local DICT = "ambient@scenarios@lean@bar@front@dance@rock@med@female_a@average@base"
+
+vh.on("vhlua.start", function()
+  report("lua: the mod runs under ViceLua, frames come", frames > 0, "frames " .. frames)
+  report("lua: vh.platform", vh.platform() == "windows" or vh.platform() == "linux", vh.platform())
+  local w, h = vh.screen()
+  report("lua: vh.screen gives the game window's size", w and w >= 640 and h >= 360, tostring(w) .. "x" .. tostring(h))
+  local m = vh.missions()
+  report("lua: vh.missions lists the story's missions", #m >= 100 and m[1].node > 0, #m .. " missions")
+  local mz = vh.mem_string(vh.game_base())
+  report("lua: vh.mem_string reads the game's image", mz ~= nil and mz:sub(1, 2) == "MZ", mz and #mz)
+  local id = vh.native_id("PLAYER::PLAYER_PED_ID")
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  report("lua: vh.native_id gives an id vh.native calls", id ~= nil and vh.native(id) == me, id)
+  font = vh.font("Arial", 700)
+  report("lua: vh.font finds Arial in Windows", font ~= nil and font >= 64, font)
+  tex = vh.pixels(string.pack("<I4", 0xFFFF0000):rep(64 * 64), 64, 64)
+  report("lua: vh.pixels makes a picture", tex ~= nil, tex)
+  vh.write_file("t.wav", wav())
+  local at = vh.native("ENTITY::GET_ENTITY_COORDS", me, true)
+  local s = vh.audio.play_at("t.wav", at, 30, {loop = true})
+  local moved = s and vh.audio.move(s, {x = at.x + 5, y = at.y, z = at.z})
+  report("lua: vh.audio.play_at, move and playing", s ~= nil and moved and vh.audio.playing(s), tostring(s))
+  if s then vh.audio.stop(s) end
+  vh.after(0, function()
+    local ok, why = false, nil
+    for _ = 1, 50 do
+      ok, why = vh.anim.play(me, DICT, "base", {loop = true})
+      if ok or why ~= "loading" then break end
+      vh.wait(100)
+    end
+    local on = false
+    for _ = 1, 30 do
+      on = vh.anim.playing(me, DICT, "base")
+      if on then break end
+      vh.wait(100)
+    end
+    report("lua: vh.anim plays a clip on the player and sees it", ok and on, tostring(why) .. ", playing " .. tostring(on))
+    vh.anim.stop(me, DICT, "base")
+    vh.anim.release(DICT)
+    vh.emit("vhlua.ready", "done")
+  end)
+end)
+vh.on("vhlua.draw", function() drawing = true end)
+vh.on("vhlua.nodraw", function() drawing = false vh.ui.focus(nil) end)
+-- A .lua file of its own changing reloads the mod: vh.on_unload runs first, then it loads again
+vh.on("vhlua.reload", function() vh.write_file("touched.lua", "-- " .. vh.ticks()) end)

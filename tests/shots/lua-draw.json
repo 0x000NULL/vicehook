@@ -1,0 +1,11 @@
+{"kind": "overlay", "regions": [
+  {"name": "vh.draw.clip: green inside the box", "box": [0.06, 0.21, 0.08, 0.08], "expect": "colour", "colour": "#00FF00", "min": 0.8},
+  {"name": "vh.draw.clip: nothing left of the box", "box": [0.0, 0.21, 0.04, 0.08], "expect": "empty"},
+  {"name": "vh.draw.clip: nothing under the box", "box": [0.06, 0.32, 0.08, 0.05], "expect": "empty"},
+  {"name": "vh.draw.outline: the top edge", "box": [0.21, 0.20, 0.08, 0.01], "expect": "colour", "colour": "#FFFF00", "min": 0.5},
+  {"name": "vh.draw.outline: empty inside", "box": [0.22, 0.23, 0.06, 0.04], "expect": "empty"},
+  {"name": "vh.pixels: the red picture", "box": [0.36, 0.21, 0.08, 0.08], "expect": "colour", "colour": "#FF0000", "min": 0.8},
+  {"name": "vh.font: text in Arial", "box": [0.50, 0.20, 0.15, 0.06], "expect": "drawn"},
+  {"name": "vh.ui.push_color: the magenta label", "box": [0.05, 0.582, 0.25, 0.032], "expect": "colour", "colour": "#FF00FF", "min": 0.01},
+  {"name": "vh.ui.same_line: the right button beside the left", "box": [0.18, 0.646, 0.10, 0.032], "expect": "drawn"},
+  {"name": "clock-hud's clock, top right", "box": [0.80, 0.0, 0.20, 0.08], "expect": "drawn"}]}
