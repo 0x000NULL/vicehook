@@ -241,3 +241,12 @@ mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
 presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload) and `run_part` (one part
 of a test plugin's self-test, as `tools/live.py` runs it). `python tools/mcp.py selftest` checks it against a stand-in
 for the game.
+
+vicerpf has an MCP server too, for the game's archives. Add both and one client can read a file out of an archive,
+pack a mod, and check it in the running game:
+
+```
+claude mcp add vicerpf -- C:\path\to\vicerpf.exe mcp C:\path\to\game --out C:\path\to\work
+```
+
+vicerpf's `pack` and `patch` write only below `--out`, never into the game folder.

@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Both MCP servers side by side.** `docs/CONSOLE.md` shows how to add vicerpf's server (0.6.0 and later) next to
+  `tools/mcp.py`, so one client can read an archive, pack a mod and check it in the running game.
 - **Fixed: Modmee's menu pages didn't show in ViceMenu.** Its menu code is in a second DLL, which looks for
   vise-menu.asi by walking the loaded modules. DLLs that a VISE plugin loads itself now find ViceHook's menu table
   too, so Modmee's "Look" and "Become someone" pages show under Plugins.
