@@ -122,13 +122,13 @@ def alive(pid):
         return True
     k = ctypes.windll.kernel32
     k.OpenProcess.restype = ctypes.c_void_p
-    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    h = k.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
     if not h:
         return False
-    code = ctypes.c_ulong()
-    k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+    # Signalled once it ended. Not GetExitCodeProcess: a process can end with code 259, which reads as STILL_ACTIVE
+    ended = k.WaitForSingleObject(ctypes.c_void_p(h), 0) == 0
     k.CloseHandle(ctypes.c_void_p(h))
-    return code.value == 259  # STILL_ACTIVE
+    return not ended
 
 
 # ---- window pictures (PrintWindow; never a screen capture)
@@ -508,7 +508,8 @@ def selftest():
         res = run_part(mods, "crash", plugin="MyTest", out=os.path.join(tmp, "r5"), minutes=0.5, pid=child.pid, pipe=name)
         expect("crash passes when the game ends and its report names vh-crash.asi",
                res["verdict"] == "PASS" and res["ended"] and res["passes"] == 1, summary(res, "crash"))
-        child2 = sp.Popen([sys.executable, "-c", "pass"])
+        # it ends with 259, the value of STILL_ACTIVE, as a crashed game can: still an end (Popen keeps its handle open)
+        child2 = sp.Popen([sys.executable, "-c", "import sys; sys.exit(259)"])
         child2.wait()
         game.script = ["selftest PASS [strict]: five"]
         res = run_part(mods, "five", plugin="MyTest", out=os.path.join(tmp, "r6"), minutes=0.5, pid=child2.pid, pipe=name)
