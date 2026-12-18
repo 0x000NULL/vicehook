@@ -5,8 +5,10 @@
 #define VICEHOOK_BUILDING
 #include <windows.h>
 #include <intrin.h>
+#include <psapi.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -1428,10 +1430,19 @@ void shopItemsDrop() {
 // vicerpf_stream_files, README "For plugins"), its records copied as VhStreamFile, which has the loader's layout.
 static_assert(sizeof(VhStreamFile) == 280, "VhStreamFile must have vicerpf_mods.dll's 280-byte layout");
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) {
-    HMODULE loader = GetModuleHandleW(L"vicerpf_mods.dll");
+    // the loader by its export, whatever its file is named (a renamed copy, a test kit's vicerpf_mods-<commit>.dll)
     using List = uint32_t (*)(VhStreamFile*, uint32_t);
-    auto list = loader ? reinterpret_cast<List>(GetProcAddress(loader, "vicerpf_stream_files")) : nullptr;
-    if (!list) return -1;  // no loader, or one older than the export
+    static std::atomic<List> s_list{nullptr};
+    List list = s_list.load();
+    if (!list) {
+        std::vector<HMODULE> mods(1024);
+        DWORD need = 0;
+        if (EnumProcessModules(GetCurrentProcess(), mods.data(), 1024 * sizeof(HMODULE), &need))
+            for (DWORD i = 0; i < std::min<DWORD>(need / sizeof(HMODULE), 1024) && !list; i++)
+                list = reinterpret_cast<List>(GetProcAddress(mods[i], "vicerpf_stream_files"));
+        if (!list) return -1;  // no loader, or one older than the export
+        s_list = list;
+    }
     const uint32_t n = list(nullptr, 0);
     if (!n) return 0;
     std::vector<VhStreamFile> all(n + 16);  // room for files registered meanwhile
