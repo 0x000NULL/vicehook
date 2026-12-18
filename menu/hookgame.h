@@ -11,6 +11,7 @@
 #include "../sdk/inc/natives.h"
 #include "luahost.h"
 #include "spawnlist.h"
+#include "storylist.h"
 
 // An export newer than ViceHook 0.10.0, from the ViceHook.dll this module bound to, or null. Imported, one a
 // ViceHook.dll lacks would turn the whole module off (DllMain).
@@ -193,6 +194,52 @@ struct HookGame : lh::Game {
     int emit(const std::string& name, const std::string& json) override {
         static auto fn = hookProc<decltype(::eventEmit)>("eventEmit");
         return fn ? fn(name.c_str(), json.c_str()) != FALSE : -1;
+    }
+    bool soundMove(int id, Vector3 at) override {
+        static auto fn = hookProc<decltype(::audioMove)>("audioMove");
+        return fn && fn(id, at) != FALSE;
+    }
+    int padKind() override {
+        static auto fn = hookProc<decltype(::getPadKind)>("getPadKind");
+        return fn ? fn() : 0;
+    }
+    int font(const std::string& what, int weight, bool italic) override {
+        static auto fn = hookProc<decltype(::createFont)>("createFont");
+        return fn ? fn(what.c_str(), weight, italic) : -1;
+    }
+    int pixels(int texture, const uint32_t* bgra, int w, int h) override {
+        static auto make = hookProc<decltype(::createTextureFromPixels)>("createTextureFromPixels");
+        static auto set = hookProc<decltype(::setTexturePixels)>("setTexturePixels");
+        if (texture < 0) return make ? make(bgra, w, h) : -1;
+        return set && set(texture, bgra, w, h) ? texture : -1;
+    }
+    // The game's window: this process's biggest visible top-level window (the layer's).
+    bool screen(int* w, int* h) override {
+        struct Best { HWND hwnd = nullptr; long area = 0; } best;
+        EnumWindows([](HWND hw, LPARAM p) -> BOOL {
+            DWORD pid = 0;
+            GetWindowThreadProcessId(hw, &pid);
+            RECT r;
+            if (pid != GetCurrentProcessId() || !IsWindowVisible(hw) || GetWindow(hw, GW_OWNER) || !GetClientRect(hw, &r))
+                return TRUE;
+            auto& b = *reinterpret_cast<Best*>(p);
+            if (r.right * r.bottom > b.area) b.area = r.right * r.bottom, b.hwnd = hw;
+            return TRUE;
+        }, reinterpret_cast<LPARAM>(&best));
+        RECT r;
+        if (!best.hwnd || !GetClientRect(best.hwnd, &r)) return false;
+        return *w = r.right, *h = r.bottom, true;
+    }
+    void mask(const uint8_t* alpha, int w, int h) override {
+        static auto begin = hookProc<decltype(::beginMask)>("beginMask");
+        static auto end = hookProc<decltype(::endMask)>("endMask");
+        if (alpha && begin) begin(alpha, w, h);
+        else if (!alpha && end) end();
+    }
+    std::vector<Mission> missions() override {
+        std::vector<Mission> out;
+        for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});
+        return out;
     }
 
 private:

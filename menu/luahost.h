@@ -90,6 +90,17 @@ struct Game {
     virtual void hudClear(int kind, int id) {}
     virtual bool hudPromptPressed(int) { return false; }
     virtual std::string hudObjectiveText() { return ""; }
+    // L2 (work/lua-gap.md), each as ViceHook's export of the same name: audioMove, getPadKind (VH_PAD_*), createFont
+    // (a font number from 64, or -1), createTextureFromPixels with TEXTURE -1 or else setTexturePixels (the texture,
+    // or -1), the game window's size in pixels, beginMask (null: endMask), and the story's missions.
+    virtual bool soundMove(int, Vector3) { return false; }
+    virtual int padKind() { return 0; }
+    virtual int font(const std::string&, int, bool) { return -1; }
+    virtual int pixels(int, const uint32_t*, int, int) { return -1; }
+    virtual bool screen(int*, int*) { return false; }
+    virtual void mask(const uint8_t*, int, int) {}
+    struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
+    virtual std::vector<Mission> missions() { return {}; }
 };
 
 struct Item {
@@ -137,6 +148,8 @@ struct Mod {
     std::vector<int> frameFns;
     std::vector<std::pair<int, int>> keys;  // virtual-key code, function
     std::vector<int> keyFns;                // vh.on_key
+    std::vector<int> unloadFns;             // vh.on_unload: run newest first before the mod closes for a reload
+    int pixelTextures = 0;                  // made with vh.pixels (each a texture for good: at most 64)
     struct Timer { int id; uint64_t due, every; int fn; };  // vh.after (every 0), vh.every
     std::vector<Timer> timers;
     int nextTimer = 1;
@@ -211,9 +224,11 @@ public:
     void requestOpen(Mod& m, size_t page);
     void requestBack() { back_ = true; }
     void requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
+    // Closes every mod. REASON: their vh.on_unload functions get it first ("reload", "shutdown"); null runs none.
+    void close(const char* reason = nullptr);
 
 private:
-    void close();
+    void unloading(Mod& m, const char* reason);
     void fail(Mod& m, const std::string& why);
     void resume(Mod& m, lua_State* co, int ref);
     void dropGameThings(Mod& m);  // its map markers, phone tiles and sounds

@@ -30,6 +30,12 @@
   they work with Kerosene or with no menu at all. When ViceMenu is loaded it stands aside and ViceMenu runs them as
   before, so a mod never runs twice. Without ViceMenu a mod's pages and `vh.ask_text` don't show, and the mods you
   switched off in ViceMenu stay off ([docs/lua-api.md](docs/lua-api.md#without-vicemenu)).
+- **More for Lua mods:** clips from the game's animation dictionaries (`vh.anim`), fonts from files or Windows
+  (`vh.font`), pictures from pixels (`vh.pixels`), a clip box for drawing (`vh.draw.clip`) and box outlines,
+  `vh.on_unload` before a reload, moving a sound placed in the world (`vh.audio.move`, and `audioMove` for plugins),
+  the story's missions (`vh.missions`), the pad's kind, the window's size, and a few smaller ones: `vh.store.keys`
+  and `clear`, `vh.cancel_all`, `vh.mem_string`, `vh.native_id`, `vh.imports`, `vh.platform`, `vh.stats`. Widgets
+  get a separator, two on a row, and colours of your own. All in [docs/lua-api.md](docs/lua-api.md).
 - **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
   and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
 - **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).

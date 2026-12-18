@@ -39,7 +39,8 @@ struct Runner {
     // MENU: ViceMenu.asi is loaded. Asked once a second, so a plugin reload that adds or drops ViceMenu is seen.
     void check(bool menu) {
         if (menu && host) {
-            host.reset();  // closes every mod: their markers, phone tiles and sounds go too
+            host->close("shutdown");  // vh.on_unload first; their markers, phone tiles and sounds go too
+            host.reset();
             hot.clear();
             game.log(kAside);
         } else if (menu && !aside) {
