@@ -12,7 +12,8 @@
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
 // "picture" UI pictures of the game by name and key (W3, needs the run script), "debuglink" the debug link over the
 // control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"),
-// "picturelua" a UI picture from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
+// "map" a loose map file moving an object (W10, needs the run's loose folder and script), "picturelua" a UI picture
+// from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1065,6 +1066,7 @@ void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
+void selftestMap();
 void selftestStream();
 void selftestPicture();
 
@@ -1205,7 +1207,8 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
+                                  {"map", selftestMap}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1481,6 +1484,70 @@ void selftestPictureLua() {
     r = pipeAsk("w3-lua-none", "lua @garage local id, why = vh.texture('game-picture:NO_SUCH_UI_PICTURE') return tostring(id) .. ' ' .. tostring(why)");
     check("W3: vh.texture says no such picture for a name the store hasn't", r.find("nil no such picture") != std::string::npos,
           r.substr(0, 300).c_str());
+}
+
+// ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). The run puts there
+// bk_04_bk_04_fin_int_ph_shell.zmap, the penthouse the test save starts in, made with vicerpf mod pack --loose with one
+// change: its ice cooler (prop_am_ice_cooler_01a, at -7.30 -939.05 193.42, 2 m from the player) raised by 1.5 m.
+// Pictures of the new and the old spot from where the player stands; then the player put 0.9 m above each spot, its
+// height logged as it falls: over the new spot it must stop on the raised cooler, over the old one go lower. A line
+// probe down through each spot is logged too (its native's arguments aren't known for sure).
+uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }  // GET_ENTITY_MODEL: a 64-bit key here
+float dropOnto(Vector3 spot, std::string* path) {
+    Ped p = me();
+    ENTITY::SET_ENTITY_COORDS(p, vec(spot.x, spot.y, spot.z + 0.9f), FALSE, FALSE, FALSE, FALSE, 0.f);
+    float z = 0;
+    char b[32];
+    for (int i = 0; i < 20; i++) {  // 5 s, a height each 0.25 s
+        WAIT(250);
+        z = ENTITY::GET_ENTITY_COORDS(p, FALSE).z;
+        snprintf(b, sizeof(b), "%s%.2f", i ? " " : "", z);
+        *path += b;
+    }
+    return z;
+}
+std::string probeDown(Vector3 spot) {
+    alignas(16) uint64_t hit[4] = {}, end[4] = {}, normal[4] = {}, ent[4] = {};
+    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(vec(spot.x, spot.y, spot.z + 2.f), vec(spot.x, spot.y, spot.z - 3.f), -1,
+                                                                    Entity{}, 7);
+    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(h, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
+                                             reinterpret_cast<Any>(ent), FALSE);
+    const float* e = reinterpret_cast<const float*>(end);
+    char b[200];
+    snprintf(b, sizeof(b), "handle %d, result %u, hit %llu, end %.2f %.2f %.2f", h, r, static_cast<unsigned long long>(hit[0] & 0xFF), e[0], e[1], e[2]);
+    return b;
+}
+void selftestMap() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    size_t at = log.find("\\bk_04_bk_04_fin_int_ph_shell.zmap: replaces");  // after the file's full path
+    std::string l = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
+    check("W10: the loader took the loose map file", at != std::string::npos, l.c_str());
+    const Vector3 was = vec(-7.298131f, -939.05304f, 193.41667f), now = vec(was.x, was.y, was.z + 1.5f);
+    Ped p = me();
+    const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    // the two spots from where the player stands, at head height (tests/shots/map-moved.json, map-old.json)
+    for (const auto& [name, spot] : {std::pair<const char*, Vector3>{"map-moved", now}, std::pair<const char*, Vector3>{"map-old", was}}) {
+        int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(back.x, back.y, back.z + 0.7f), vec(0, 0, 0), 50.f, TRUE, 2);
+        CAM::POINT_CAM_AT_COORD(cam, spot);
+        CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+        pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+        shot(name);
+        CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+        CAM::DESTROY_CAM(cam, FALSE);
+    }
+    char d[600];
+    snprintf(d, sizeof(d), "new spot: %s; old spot: %s", probeDown(now).c_str(), probeDown(was).c_str());
+    stInfo("W10: a line probe down through each spot", d);
+    std::string atNew, atOld;
+    const float zNew = dropOnto(now, &atNew), zOld = dropOnto(was, &atOld);
+    ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(1000);
+    snprintf(d, sizeof(d), "over the new spot (cooler middle %.2f): %s; over the old spot (%.2f): %s", now.z, atNew.c_str(), was.z, atOld.c_str());
+    stInfo("W10: the player's height after being put 0.9 m above each spot", d);
+    snprintf(d, sizeof(d), "rest over the new spot %.2f, over the old spot %.2f", zNew, zOld);
+    check("W10: the moved cooler's collision is at its new place (the player stops on it, higher than at the old spot)",
+          zNew > now.z && zNew < now.z + 1.8f && zOld < zNew - 0.6f, d);
 }
 
 void scriptMain() {

@@ -1,0 +1,6 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the old spot, from where the player stands", "box": [0.3, 0.25, 0.4, 0.5], "expect": "drawn", "accepted": "only that the scene is drawn there; the drop heights are the strict check"}
+ ]
+}

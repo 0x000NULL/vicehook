@@ -1,0 +1,6 @@
+{
+ "kind": "window",
+ "regions": [
+  {"name": "the raised cooler in the middle of the picture", "box": [0.35, 0.3, 0.3, 0.4], "expect": "drawn", "accepted": "only that the scene is drawn there; the barrel's rest height is the strict check"}
+ ]
+}
