@@ -1221,15 +1221,26 @@ DWORD WINAPI start(void*) {
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
+    // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
+    // the tick's among them (#75): scan again for up to 30 s before giving up
+    auto tickNatives = [] { return g_natives.count(kPlayerPedId) && g_natives.count(kGetFrameCount) && g_natives.count(kThisThread); };
+    for (int i = 0; !tickNatives() && i < 60; i++) {
+        if (!i) vhLog("natives bound: %zu, without PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD: scanning again for up to 30 s", natives);
+        Sleep(500);
+        g_natives.clear();
+        natives = scanNatives();
+        if (known && known->remaps) remapped = applyNativeRemap(known->remap, known->remaps);
+    }
     vhLog("natives bound: %zu", natives);
-    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", applyNativeRemap(known->remap, known->remaps), known->remaps);
+    if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", remapped, known->remaps);
     patternsResolve(g_base);
     indexTable();
 
     auto ped = g_natives.find(kPlayerPedId), frames = g_natives.find(kGetFrameCount),
          thread = g_natives.find(kThisThread);
     if (ped == g_natives.end() || frames == g_natives.end() || thread == g_natives.end()) {
-        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing: ViceHook stays off");
+        vhLog("PLAYER_PED_ID, GET_FRAME_COUNT or GET_ID_OF_THIS_THREAD missing after 30 s: ViceHook stays off");
         return 0;
     }
     g_frameCount = reinterpret_cast<Handler>(frames->second);

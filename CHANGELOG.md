@@ -5,6 +5,9 @@
 - **The bank in `moneyAdd`, and taking out of the stash.** `moneyAdd` now puts money into BuckMe checking and Family
   Savings and takes it out of them and the stash, by changing the account's cash. An account at $0 has nothing to
   change. `moneyGet` reads the stash and the bank the way the game totals them, so it shows those changes.
+- **Fixed: ViceHook sometimes stayed off under larp-more-better** with "PLAYER_PED_ID, GET_FRAME_COUNT or
+  GET_ID_OF_THIS_THREAD missing". The layer can finish a few native handlers after the game is mapped. ViceHook now
+  scans again for up to 30 s before it gives up (#75).
 - **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
   with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
   `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.
