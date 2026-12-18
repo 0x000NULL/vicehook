@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
+  `larp run "<game folder>\game_scarlett_master.exe"`, and ViceHook didn't look there for the game's picture store. It
+  now checks the folders named on the layer's command line too.
 - **Fixed: Mods > Install from a zip did nothing under Wine and Proton.** It used Windows' `tar.exe`, which they don't
   have. ViceMenu now reads the zip itself (stored or deflated, each file's CRC-32 checked), and uses `tar.exe` only for
   a zip it can't read (#78).

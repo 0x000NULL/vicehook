@@ -76,6 +76,9 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(files.texture(rows.back(), miss) == -1 && calls == 1);
 
     CHECK(createTexture("game-preview:v/bad") == -1);
+    // the game's folder on a layer's command line (larp run "<game>\\game_scarlett_master.exe")
+    const auto args = gamepic::argsAfterProgram(L"\"C:\\x\\larp.exe\" run \"D:\\My Games\\GTA6\\game_scarlett_master.exe\" --console series-x");
+    CHECK(args.size() == 4 && args[0] == L"run" && args[1] == L"D:\\My Games\\GTA6\\game_scarlett_master.exe" && args[3] == L"series-x");
     const bool live = argc > 1;
     vm::native::Requests requests;
     auto request = [&](const Preview& row) { return requests.get(row, [](const char* file) { return createTexture(file); }); };

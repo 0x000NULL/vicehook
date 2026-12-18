@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 // ViceMenu passes a game texture key through createTexture. The overlay
 // thread finds the store, reads the requested bytes and decodes the art.
@@ -82,6 +83,25 @@ inline std::wstring under(std::wstring dir) {
     return {};
 }
 
+// The arguments of a command line after the program, split as Windows splits them for the simple cases: spaces between,
+// quotes around a path with spaces. Enough for paths, which is all storePath looks for.
+inline std::vector<std::wstring> argsAfterProgram(const std::wstring& line) {
+    std::vector<std::wstring> out;
+    std::wstring cur;
+    bool quoted = false, any = false;
+    for (wchar_t c : line + L" ") {
+        if (c == L'"') { quoted = !quoted, any = true; continue; }
+        if ((c == L' ' || c == L'\t') && !quoted) {
+            if (any) out.push_back(cur);
+            cur.clear(), any = false;
+            continue;
+        }
+        cur += c, any = true;
+    }
+    if (!out.empty()) out.erase(out.begin());  // the program itself
+    return out;
+}
+
 inline std::wstring storePath(const std::wstring& mods) {
     const auto overrideDir = env(L"VICEHOOK_GAME_DIR");
     if (!overrideDir.empty()) return under(overrideDir);
@@ -97,6 +117,14 @@ inline std::wstring storePath(const std::wstring& mods) {
     }
     // VODKA's Linux launcher (linux/run.sh) has no launcher-config.json; it gives the game folder in LARP_GAME_DIR
     if (auto p = under(env(L"LARP_GAME_DIR")); !p.empty()) return p;
+    // larp run "<game folder>\game_scarlett_master.exe": the game is on the layer's own command line, wherever larp.exe is
+    for (const std::wstring& a : argsAfterProgram(GetCommandLineW())) {
+        if (a.find_first_of(L"\\/") == std::wstring::npos) continue;
+        const DWORD attr = GetFileAttributesW(a.c_str());
+        if (attr == INVALID_FILE_ATTRIBUTES) continue;
+        const std::wstring dir = (attr & FILE_ATTRIBUTE_DIRECTORY) ? a : a.substr(0, a.find_last_of(L"\\/"));
+        if (auto p = under(dir); !p.empty()) return p;
+    }
     n = GetCurrentDirectoryW(4096, buf);
     return n && n < 4096 ? under(buf) : std::wstring{};
 }
