@@ -74,3 +74,41 @@ waits, set a flag and do it in `scriptMain`.
 
 ViceHook has no plugin description or menu header of its own. ViceMenu lists the page under Plugins by its title.
 Any other menu that reads ViceHook's page registry shows it too. [PLUGINS.md](../PLUGINS.md) has the full menu API.
+
+## Menyoo's `.ms` scripts
+
+Menyoo DX12 also runs plain-text macros (`menyooStuff\scripts\*.ms`) from Main Menu > Scripts & Macros. ViceHook has
+no `.ms` runner. A macro becomes a small Lua mod (`mods\scripts\<name>\main.lua`), one or two lines a command, and
+`wait` works inside `vh.after`:
+
+| `.ms` command | Lua |
+|---|---|
+| `notify <title> \| <text>` | `vh.notify(text)` |
+| `wait <ms>` | `vh.wait(ms)` |
+| `repeat <n>` ... `end` | `for i = 1, n do` ... `end` |
+| `god_mode on` | `vh.native("ENTITY::SET_ENTITY_INVINCIBLE", me, true)`, every frame in `vh.on_frame` |
+| `never_wanted on` | `vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)` and `PLAYER::CLEAR_PLAYER_WANTED_LEVEL`, every frame |
+| `set_time <h> <m>` | `vh.native("CLOCK::SET_CLOCK_TIME", h, m, 0, false)` |
+| `set_weather <id>` | `MISC::SET_WEATHER_TYPE` |
+| `set_time_scale <x>` | `MISC::SET_TIME_SCALE`, every frame: the game resets it |
+| `teleport <x> <y> <z>` | `ENTITY::SET_ENTITY_COORDS` |
+| `spawn_vehicle <hash>`, `spawn_ped <hash>` | `vh.spawn_vehicle(model, at, heading)`, `vh.spawn_ped(...)` |
+| `give_item <hash>` | `vh.give_weapon(me, hash)` for a weapon, `vh.item_award` for clothing |
+| `equip_item <hash>` | `WEAPON::SET_CURRENT_PED_WEAPON` |
+| `rainbomizer_traffic`, `rainbomizer_peds` | none: they drive Menyoo's own feature |
+
+Menyoo's `god_cruise.ms` (God Mode, Never Wanted, 18:30) as a mod that runs once at start:
+
+```lua
+vh.after(0, function()
+  vh.notify("God Cruise: God Mode, Never Wanted and golden hour")
+  vh.native("CLOCK::SET_CLOCK_TIME", 18, 30, 0, false)
+end)
+vh.on_frame(function()
+  vh.native("ENTITY::SET_ENTITY_INVINCIBLE", vh.native("PLAYER::PLAYER_PED_ID"), true)
+  vh.native("PLAYER::SET_MAX_WANTED_LEVEL", 0)
+end)
+```
+
+Menyoo's Lua (`docs/LUA_SCRIPTING.md`) is for its multiplayer server only. ViceHook is story mode only, so there is
+nothing to move there.

@@ -158,6 +158,9 @@ jobs:
       - name: exports example tests
         working-directory: examples/exports
         run: ..\..\build\Release\lua.exe test.lua
+      # ViceModSdk.asi (gta6-mod-sdk's mods) on a stand-in ViceHook.dll: the ABI, the F5 panel, a faulting mod, a reload.
+      - name: modsdktest
+        run: build\Release\modsdktest.exe
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe

@@ -180,6 +180,14 @@ set_target_properties(ViceLua PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceLua PRIVATE /W4 /bigobj /utf-8)
 target_compile_definitions(ViceLua PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# ViceModSdk.asi: mods built on gta6-mod-sdk's C ABI (KillianG/gta6-mod-sdk, MIT; sdk/compat/victory), from
+# mods\gta6-mod-sdk\ (modsdk/modsdk.cpp). It stands aside when gta6-mod-sdk.dll is loaded.
+add_library(ViceModSdk SHARED modsdk/modsdk.cpp)
+target_link_libraries(ViceModSdk PRIVATE ViceHook)
+set_target_properties(ViceModSdk PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceModSdk PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceModSdk PRIVATE _CRT_SECURE_NO_WARNINGS)
+
 # Luau (luau-lang/luau, MIT) for VISE's Luau scripts (row L3): its VM and compiler, built here, nothing else of it.
 FetchContent_Declare(luau
   URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
@@ -208,6 +216,7 @@ install(TARGETS ViceHook RUNTIME DESTINATION bin ARCHIVE DESTINATION SDK/lib)
 install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(TARGETS ViceLua RUNTIME DESTINATION bin)
 install(TARGETS ViceLuau RUNTIME DESTINATION bin)
+install(TARGETS ViceModSdk RUNTIME DESTINATION bin)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
@@ -327,6 +336,15 @@ add_library(oldhostvh SHARED tests/oldhostvh.cpp)
 add_library(oldhostvh_nolog SHARED tests/oldhostvh.cpp)
 target_compile_definitions(oldhostvh_nolog PRIVATE OLDHOST_NO_LOGLINE)
 add_executable(oldhost tests/oldhost.cpp)
+# ViceModSdk.asi without the game, on a stand-in ViceHook.dll (copied in under that name, as oldhost does), with a
+# test mod and one that faults: build/Release/modsdktest.exe
+add_library(modsdkvh SHARED tests/modsdkvh.cpp)
+add_library(modsdkmod SHARED tests/modsdkmod.cpp)
+add_library(modsdkbad SHARED tests/modsdkmod.cpp)
+target_compile_definitions(modsdkbad PRIVATE MODSDK_BAD)
+add_library(modsdkgame SHARED tests/modsdkgame.cpp)  # the in-game check: put it in mods\gta6-mod-sdk\
+add_executable(modsdktest tests/modsdktest.cpp)
+add_dependencies(modsdktest modsdkvh modsdkmod modsdkbad ViceModSdk)
 # The reverse: plugins built against 0.1.0's and 0.6.0's SDK (tests/oldsdk, copied from those tags) on the ViceHook.dll
 # built here: build/Release/oldpluginhost.exe
 foreach(old 0_1_0 0_6_0)

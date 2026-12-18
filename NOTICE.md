@@ -34,6 +34,12 @@ wrote for the ScriptHook VI interface, from https://github.com/letilav0/VISE (Co
 `sdk/compat/vise/LICENSE`, `sdk/compat/shvi/LICENSE`). ViceHook's hosts for those plugins (`src/visehost.cpp`,
 `src/shvihost.cpp`) are built from them.
 
+## gta6-mod-sdk's header (MIT)
+
+`sdk/compat/victory/victory_mod_sdk.h` is the C ABI header of https://github.com/KillianG/gta6-mod-sdk (Copyright (c)
+2026 KillianG, MIT: `sdk/compat/victory/LICENSE`). `ViceModSdk.asi` (`modsdk/modsdk.cpp`), the host for its mods, is
+built from it. None of that SDK's own host code is used.
+
 ## MinHook (BSD 2-Clause)
 
 ViceHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at

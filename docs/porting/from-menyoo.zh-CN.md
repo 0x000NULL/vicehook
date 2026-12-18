@@ -73,3 +73,11 @@ speed.value = 100, speed.min = 25, speed.max = 100, speed.step = 25;
 
 ViceHook 没有插件描述，也没有自己的菜单标题图。ViceMenu 在 Plugins 下按标题列出页面。读取 ViceHook 页面注册表的其他
 菜单也会显示它。完整的菜单 API 见 [PLUGINS.md](../PLUGINS.md)（英文）。
+
+## Menyoo 的 `.ms` 脚本
+
+Menyoo DX12 还能在 Main Menu > Scripts & Macros 中运行纯文本宏（`menyooStuff\scripts\*.ms`）。ViceHook 没有 `.ms`
+运行器。一个宏改写成一个小的 Lua 模组（`mods\scripts\<名称>\main.lua`），每条命令一两行；`wait` 在 `vh.after` 中可用。
+命令与 Lua 的对应关系见[英文版](from-menyoo.md#menyoos-ms-scripts)的表格和 `god_cruise.ms` 的移植示例。
+
+Menyoo 的 Lua（`docs/LUA_SCRIPTING.md`）只用于它的多人服务器。ViceHook 只支持故事模式，所以这部分没有需要移植的内容。

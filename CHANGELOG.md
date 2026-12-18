@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **gta6-mod-sdk mods run unchanged.** `ViceModSdk.asi` loads the mods in `mods\gta6-mod-sdk\` (the DLLs that
+  export `victory_mod_query`) and gives them that SDK's API on ViceHook, with its F5 menu. It stands aside when the
+  SDK's own `gta6-mod-sdk.dll` is loaded. What works and what doesn't yet: `docs/porting/from-gta6-mod-sdk.md`.
 - **Lua: shop lists.** `vh.shop_items` reads a shop's list, `vh.shop_item_add` and `vh.shop_item_remove` change
   what it offers, the gun counter included, and `vh.shop_clear` undoes a mod's changes. They're undone when the mod
   reloads too, and a change another mod made since is left alone.

@@ -23,5 +23,33 @@ fake.press("PAGEUP")
 fake.frame()
 check("again: 3 m more", fake.player.pos.z == 18)
 
+-- The gta6master port (after/quick-actions-lua): F5 shows the window, its buttons and slider call the natives.
+fake.restart()
+fake.load("after/quick-actions-lua")
+local function drawn(text)
+  for _, d in ipairs(fake.draws) do if d.text == text then return true end end
+  return false
+end
+local function step(key)
+  fake.key(key, true); fake.frame(); fake.key(key, false); fake.frame()
+end
+fake.frame(2)
+check("hidden until F5", not drawn("Quick actions"))
+fake.press("F5")
+fake.frame()
+check("F5 shows the window with its buttons", drawn("Quick actions") and drawn("Enable invincibility") and drawn("Clear wanted level"))
+step("RETURN")
+local inv = fake.called("ENTITY::SET_ENTITY_INVINCIBLE")
+check("Enter on the first button makes the player invincible", #inv == 1 and inv[1].args[2] == true)
+step("DOWN"); step("DOWN"); step("DOWN"); step("RETURN")
+check("Down three times and Enter clears the wanted level", #fake.called("PLAYER::CLEAR_PLAYER_WANTED_LEVEL") == 1)
+step("DOWN"); step("LEFT")
+local max = fake.called("PLAYER::SET_MAX_WANTED_LEVEL")
+check("Left on the slider sets the maximum wanted level to 4", #max == 1 and max[1].args[1] == 4)
+fake.press("F5")
+fake.draws = {}
+fake.frame()
+check("F5 again hides it", not drawn("Quick actions"))
+
 print(failed == 0 and ("PASS: " .. passed .. " checks") or ("FAIL: " .. failed .. " of " .. (passed + failed)))
 os.exit(failed == 0 and 0 or 1)
