@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **ViceHook.log is written on a thread of its own.** A plugin or Lua mod that logs a lot no longer holds up the
+  game's frame while the disk catches up. A crash report still writes out every line that was waiting.
+- **Fixed: `giveItem` with a count other than 2 sent the game a request it doesn't take.** The count now goes where
+  the game reads it, with "exactly this amount".
+
 ## 0.16.0 (2026-12-18)
 
 - **Fixed: no game pictures under a larp started away from the game's folder.** larp is started as
