@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Debugging a running mod.** The console line `lua @MOD CODE` runs code inside a running Lua mod, and `menu` prints
+  the menu tree, both through the control pipe. The MCP server in `tools/mcp.py` gets a `menu` tool and a `mod`
+  argument for `lua`.
 - **ViceHook.log is written on a thread of its own.** A plugin or Lua mod that logs a lot no longer holds up the
   game's frame while the disk catches up. A crash report still writes out every line that was waiting.
 - **Fixed: `giveItem` with a count other than 2 sent the game a request it doesn't take.** The count now goes where

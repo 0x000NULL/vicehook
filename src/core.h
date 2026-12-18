@@ -157,6 +157,8 @@ void consoleKey(int vk);   // a key went down while the console is open
 void consolePrint(const std::string& line);
 // Runs LINE as if typed into the console (script thread): the lines it printed, each with true for an error.
 std::vector<std::pair<std::string, bool>> consoleRunCaptured(const std::string& line);
+std::string consoleLuaPayload(const std::string& line, int id, std::string* mod, std::string* err);
+std::vector<std::string> consoleMenuLines();
 // A "pad" or "key" line run at once on the calling thread (any): false for any other line. TEXT the answer, OK false
 // for an error. The pipe uses it so those two answer while scripts are held (the pause menu).
 bool consolePress(const std::string& line, std::string* text, bool* ok);

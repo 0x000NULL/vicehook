@@ -899,6 +899,34 @@ void consoleLineTests() {
     expect(text("log 5 apple") == "[2] an apple|[4] apple pie|", "console log 5 apple: only the lines with apple");
     expect(text("log apple pie") == "[4] apple pie|", "console log TEXT: the text may hold spaces, N defaults to 20");
     expect(text("log 0").rfind("!log [N", 0) == 0, "console log 0: refused, with what it takes");
+    // lua [@MOD] CODE: the payload the Lua host gets (the host itself is checked in game)
+    std::string mod, err;
+    expect(consoleLuaPayload("lua return 1", 7, &mod, &err) == "{\"id\":7,\"code\":\"return 1\"}" && mod.empty(),
+           "console lua CODE: the code as it is, no mod");
+    expect(consoleLuaPayload("lua @clock-hud print(x)", 8, &mod, &err) == "{\"id\":8,\"code\":\"print(x)\",\"mod\":\"clock-hud\"}" &&
+               mod == "clock-hud",
+           "console lua @MOD CODE: the mod's name goes with it");
+    expect(consoleLuaPayload("lua @a.b_c b64:cmV0dXJuIDE=", 9, &mod, &err) == "{\"id\":9,\"code\":\"return 1\",\"mod\":\"a.b_c\"}",
+           "console lua @MOD b64:...: @MOD comes before the base64");
+    expect(consoleLuaPayload("lua @my mod x", 1, &mod, &err).empty() == false && mod == "my",
+           "console lua @MOD: the name ends at the first space");
+    expect(consoleLuaPayload("lua @bad/name x", 1, &mod, &err).empty() && err.find("MOD is a mod's folder name") != std::string::npos &&
+               consoleLuaPayload("lua @", 1, &mod, &err).empty() && consoleLuaPayload("lua @ok", 1, &mod, &err).empty() &&
+               err.rfind("lua [@MOD] CODE", 0) == 0,
+           "console lua @MOD: a bad name, no name and no code are refused, with why");
+    expect(consoleLuaPayload("lua " + std::string(33 * 1024, 'x'), 1, &mod, &err).empty() && err.find("32 KiB") != std::string::npos,
+           "console lua: code over 32 KiB is refused");
+    // menu: the plugin menu pages as JSON, a page a line
+    const int page = menuPageAdd(GetModuleHandleW(nullptr), "Console \"test\"");
+    VhMenuItem tog{sizeof(VhMenuItem), VH_ITEM_TOGGLE, "God mode", nullptr, 1}, ch{sizeof(VhMenuItem), VH_ITEM_CHOICE, "Weather", "Sunny\nRain", 1};
+    VhMenuItem sl{sizeof(VhMenuItem), VH_ITEM_SLIDER, "Speed", nullptr, 3, 0, 10, 1};
+    menuItemAdd(page, &tog), menuItemAdd(page, &ch), menuItemAdd(page, &sl);
+    const std::vector<std::string> pages = consoleMenuLines();
+    const std::string want = "{\"page\":" + std::to_string(page) + ",\"title\":\"Console \\\"test\\\"\",\"items\":[" +
+                             "{\"label\":\"God mode\",\"kind\":\"toggle\",\"value\":1}," +
+                             "{\"label\":\"Weather\",\"kind\":\"choice\",\"value\":1,\"options\":\"Sunny\\nRain\"}," +
+                             "{\"label\":\"Speed\",\"kind\":\"slider\",\"value\":3,\"min\":0,\"max\":10,\"step\":1}]}";
+    expect(page > 0 && !pages.empty() && pages.back() == want, "console menu: a page and its items as one JSON line");
     DeleteFileW((g_dir + L"\\ViceHook.log").c_str());
     RemoveDirectoryW(g_dir.c_str());
     g_dir = was;

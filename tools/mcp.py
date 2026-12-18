@@ -24,6 +24,7 @@ Nothing here talks to the network. It uses only Python's standard library.
 import base64
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -49,14 +50,22 @@ TOOLS = [
          "name": {"type": "string", "description": "e.g. GET_ENTITY_COORDS or ENTITY::GET_ENTITY_COORDS"},
          "args": {"type": "string", "description": "e.g. 'me false'", "default": ""}}, "required": ["name"]}},
     {"name": "lua",
-     "description": "Run Lua code in the game's Lua host, in a fresh sandbox with the vh API a mod gets. Returns "
-                    "what it printed and returned. Needs ViceLua.asi, or ViceMenu.asi with Lua mods on.",
-     "inputSchema": {"type": "object", "properties": {"code": {"type": "string"}}, "required": ["code"]}},
+     "description": "Run Lua code in the game's Lua host, in a fresh sandbox with the vh API a mod gets, or with mod "
+                    "in that running mod's own Lua state (its globals and state). Returns what it printed and "
+                    "returned. Needs ViceLua.asi, or ViceMenu.asi with Lua mods on.",
+     "inputSchema": {"type": "object", "properties": {
+         "code": {"type": "string"},
+         "mod": {"type": "string", "description": "a running Lua mod's folder name (letters, digits, _ - .)"}},
+         "required": ["code"]}},
     {"name": "log",
      "description": "The last lines of ViceHook.log (game build, natives, plugins, faults, self-test lines).",
      "inputSchema": {"type": "object", "properties": {
          "lines": {"type": "integer", "minimum": 1, "maximum": 500, "default": 40},
          "contains": {"type": "string", "description": "only lines with this text", "default": ""}}}},
+    {"name": "menu",
+     "description": "The menu tree: each plugin menu page (menuPageAdd) as one JSON line with its items, then "
+                    "ViceMenu's own pages and the one shown now, when ViceMenu answers.",
+     "inputSchema": {"type": "object", "properties": {}}},
     {"name": "picture",
      "description": "A picture of the running game as a PNG: 'overlay' is what ViceHook and plugins draw "
                     "(transparent elsewhere), 'frame' the frame the game presents (needs [overlay] in_frame), "
@@ -121,7 +130,12 @@ def call(name, a):
         if len(a["code"].encode("utf-8")) > 30000:
             raise ToolError("the code is too long: the event bus takes 32 KiB with its wrapping")
         code = base64.b64encode(a["code"].encode("utf-8")).decode("ascii")  # one pipe line, any code
-        return text("\n".join(ask("lua b64:" + code, timeout=30)))
+        mod = a.get("mod") or ""
+        if mod and not re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", mod):
+            raise ToolError("mod is a Lua mod's folder name: letters, digits, _ - and ., up to 64")
+        return text("\n".join(ask("lua " + ("@" + mod + " " if mod else "") + "b64:" + code, timeout=30)))
+    if name == "menu":
+        return text("\n".join(ask("menu", timeout=15)))
     if name == "log":
         n = int(a.get("lines", 40))
         line = "log %d %s" % (n, a.get("contains", ""))
@@ -245,8 +259,12 @@ def selftest():
                     return j(True, ["mods folder: " + mods, "log: " + self.log])
                 if line.startswith("log "):
                     return j(True, ["[00:00:01.000] ViceHook started"])
+                if line.startswith("lua @nomod "):
+                    return j(False, ["no Lua mod nomod is running"])
                 if line.startswith("lua "):
                     return j(True, ["3"])
+                if line == "menu":
+                    return j(True, ['{"page":1,"title":"Test","items":[]}', '{"id":2,"pages":[],"open":"Main"}'])
                 if line.startswith("NOPE"):
                     return j(False, ["no native NOPE"])
                 if line == "GET_ENTITY_COORDS me false":
@@ -280,8 +298,8 @@ def selftest():
                r["result"]["serverInfo"]["name"] == "vicehook" and "tools" in r["result"]["capabilities"])
         rpc("notifications/initialized", notify=True)
         names = [t["name"] for t in rpc("tools/list")["result"]["tools"]]
-        expect("tools/list has the seven tools",
-               names == ["console", "native", "lua", "log", "picture", "reload", "run_part"], repr(names))
+        expect("tools/list has the eight tools",
+               names == ["console", "native", "lua", "log", "menu", "picture", "reload", "run_part"], repr(names))
 
         def tool(name_, args):
             return rpc("tools/call", {"name": name_, "arguments": args})["result"]
@@ -294,6 +312,18 @@ def selftest():
         r = tool("lua", {"code": "return 1 + 2\n"})
         expect("lua sends the code as one line and returns what came back", r["content"][0]["text"] == "3" and
                base64.b64decode(game.got[-1][len("lua b64:"):]) == b"return 1 + 2\n", game.got[-1])
+        r = tool("lua", {"code": "return x", "mod": "clock-hud"})
+        expect("lua with mod sends @MOD before the base64", game.got[-1].startswith("lua @clock-hud b64:") and
+               base64.b64decode(game.got[-1][len("lua @clock-hud b64:"):]) == b"return x", game.got[-1])
+        r = tool("lua", {"code": "return x", "mod": "nomod"})
+        expect("lua in a mod that isn't running is an error with the host's words",
+               r.get("isError") and "no Lua mod nomod is running" in r["content"][0]["text"])
+        r = tool("lua", {"code": "x", "mod": "a b"})
+        expect("a mod name with a space is refused before it reaches the game", r.get("isError") and not
+               game.got[-1].startswith("lua @a"), game.got[-1])
+        r = tool("menu", {})
+        expect("menu returns the pages as JSON lines", game.got[-1] == "menu" and
+               r["content"][0]["text"].splitlines()[0].startswith('{"page":1'))
         r = tool("log", {"lines": 5, "contains": "started"})
         expect("log asks for N lines with the text", game.got[-1] == "log 5 started" and "started" in r["content"][0]["text"])
         r = tool("picture", {"kind": "overlay"})

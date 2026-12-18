@@ -588,8 +588,10 @@ void help() {
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
              "where                 the mods folder and ViceHook.log's path",
              "log [N] [TEXT]        the last N (20) lines of ViceHook.log, only those with TEXT when given",
-             "lua CODE              run CODE in the Lua host (ViceLua.asi, or ViceMenu with Lua mods): what it",
-             "   prints and returns comes back, within 5 s (lua b64:BASE64 for code of several lines)",
+             "lua [@MOD] CODE       run CODE in the Lua host (ViceLua.asi, or ViceMenu with Lua mods), in a fresh",
+             "   sandbox or in loaded mod MOD's environment: what it prints and returns comes back, within 5 s",
+             "   (lua [@MOD] b64:BASE64 for code of several lines)",
+             "menu                  the plugin menu pages as JSON, a page a line, then ViceMenu's own tree if it answers",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);
@@ -727,12 +729,13 @@ void logTail(const std::vector<std::string>& t, const std::string& line) {
     for (auto i = picked.rbegin(); i != picked.rend(); ++i) print(*i, kText);
 }
 
-// lua CODE: the code goes out on the event bus as "vicehook.lua.run" {"id","code"}; the Lua host (ViceLua.asi, or
-// ViceMenu with its Lua mods) runs it as a chunk in a fresh sandbox and answers "vicehook.lua.result" {"id","ok","out"}.
-// This waits up to 5 s for that answer, in the console's script, and prints its lines.
+// lua [@MOD] CODE: the code goes out on the event bus as "vicehook.lua.run" {"id","code"} (with "mod" for @MOD); the
+// Lua host (ViceLua.asi, or ViceMenu with its Lua mods) runs it as a chunk in a fresh sandbox, or in the loaded mod
+// MOD's environment, and answers "vicehook.lua.result" {"id","ok","out"} (with "mod" when it ran in one). This waits
+// up to 5 s for that answer, in the console's script, and prints its lines.
 struct LuaAnswer {
     int id = 0;
-    bool got = false, ok = false;
+    bool got = false, ok = false, inMod = false;
     std::vector<std::string> out;
 };
 LuaAnswer g_lua;
@@ -779,6 +782,7 @@ void luaResult(const char*, const char* json, void*) {
     const size_t idAt = j.find("\"id\"");
     if (idAt == std::string::npos || atoi(j.c_str() + j.find(':', idAt) + 1) != g_lua.id) return;  // another caller's
     g_lua.ok = j.find("\"ok\":true") != std::string::npos || j.find("\"ok\": true") != std::string::npos;
+    g_lua.inMod = j.find("\"mod\"") != std::string::npos;
     g_lua.out.clear();
     const size_t outAt = j.find("\"out\"");
     if (outAt != std::string::npos) {
@@ -793,9 +797,23 @@ void luaResult(const char*, const char* json, void*) {
     g_lua.got = true;
 }
 
-void luaRun(const std::string& line) {
-    const size_t at = line.find_first_not_of(' ', line.find_first_of(" \t") == std::string::npos ? line.size() : line.find_first_of(" \t"));
-    if (at == std::string::npos) return print("lua CODE: runs CODE in the game's Lua host and prints what it printed and returned", kErr);
+}  // namespace
+
+// The payload of a lua line ("lua [@MOD] CODE", CODE as text or b64:BASE64) for request ID, or "" and why in *ERR.
+// MOD is a loaded mod's folder name: letters, digits, '_', '-' and '.', 1 to 64 of them.
+std::string consoleLuaPayload(const std::string& line, int id, std::string* mod, std::string* err) {
+    mod->clear();
+    size_t at = line.find_first_not_of(" \t", line.find_first_of(" \t") == std::string::npos ? line.size() : line.find_first_of(" \t"));
+    if (at != std::string::npos && line[at] == '@') {
+        const size_t end = line.find_first_of(" \t", at);
+        *mod = line.substr(at + 1, end == std::string::npos ? std::string::npos : end - at - 1);
+        const bool named = !mod->empty() && mod->size() <= 64 &&
+                           mod->find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-.") == std::string::npos;
+        if (!named) return *err = "lua @MOD CODE: MOD is a mod's folder name (letters, digits, _ - and ., up to 64)", "";
+        at = end == std::string::npos ? end : line.find_first_not_of(" \t", end);
+    }
+    if (at == std::string::npos)
+        return *err = "lua [@MOD] CODE: runs CODE in the game's Lua host (in mod MOD's environment) and prints what it printed and returned", "";
     std::string code = line.substr(at);
     if (code.rfind("b64:", 0) == 0) {  // code of several lines, from a program: base64, as a pipe line is one line
         std::string raw;
@@ -805,21 +823,86 @@ void luaRun(const std::string& line) {
             const char* tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
             const char* p = c ? strchr(tab, c) : nullptr;
             if (c == '=') break;
-            if (!p) return print("lua b64:...: that isn't base64", kErr);
+            if (!p) return *err = "lua b64:...: that isn't base64", "";
             acc = (acc << 6) | static_cast<int>(p - tab), bits += 6;
             if (bits >= 8) bits -= 8, raw += static_cast<char>((acc >> bits) & 0xFF);
         }
         code = raw;
     }
+    std::string json = "{\"id\":" + std::to_string(id) + ",\"code\":" + jsonText(code);
+    if (!mod->empty()) json += ",\"mod\":" + jsonText(*mod);
+    json += "}";
+    if (json.size() > 32 * 1024) return *err = "lua: the code is too long (the event bus takes 32 KiB)", "";
+    return json;
+}
+
+// The plugin menu registry (menuPageAdd's pages) as one JSON object a page: {"page","title","items":[{"label",
+// "kind","value"[, "options"][, "min","max","step"][, "link"]}]}, for the menu console line and the MCP server.
+std::vector<std::string> consoleMenuLines() {
+    static const char* kKinds[] = {"action", "toggle", "choice", "slider", "link", "info"};
+    std::vector<std::string> out;
+    int ids[256];
+    const int n = (std::min)(menuPageList(ids, 256), 256);
+    for (int i = 0; i < n; i++) {
+        char title[256] = {};
+        const int count = menuPageInfo(ids[i], title, sizeof(title));
+        std::string j = "{\"page\":" + std::to_string(ids[i]) + ",\"title\":" + jsonText(title) + ",\"items\":[";
+        for (int k = 0; k < count; k++) {
+            VhMenuItem it{};
+            it.size = sizeof(it);
+            char label[256] = {}, options[2048] = {};
+            if (menuItemInfo(ids[i], k, &it, label, sizeof(label), options, sizeof(options)) < 0) continue;
+            if (j.back() != '[') j += ",";
+            j += "{\"label\":" + jsonText(label) + ",\"kind\":\"" + (it.kind >= 0 && it.kind <= 5 ? kKinds[it.kind] : "?") +
+                 "\",\"value\":" + std::to_string(it.value);
+            if (it.kind == VH_ITEM_CHOICE) j += ",\"options\":" + jsonText(options);
+            if (it.kind == VH_ITEM_SLIDER) j += ",\"min\":" + std::to_string(it.min) + ",\"max\":" + std::to_string(it.max) + ",\"step\":" + std::to_string(it.step);
+            if (it.kind == VH_ITEM_LINK) j += ",\"link\":" + std::to_string(it.link);
+            j += "}";
+        }
+        out.push_back(j + "]}");
+    }
+    return out;
+}
+
+namespace {
+
+// menu: the registry's pages, then ViceMenu's own tree when it answers "vicehook.menu.tree" {"id"} with
+// "vicehook.menu.tree.result" {"id",...} within 1 s (its JSON printed as it came).
+std::string g_menuAnswer;
+int g_menuId = 0, g_menuSub = 0;
+void menuResult(const char*, const char* json, void*) {
+    const std::string j = json ? json : "";
+    const size_t idAt = j.find("\"id\"");
+    if (idAt != std::string::npos && atoi(j.c_str() + j.find(':', idAt) + 1) == g_menuId) g_menuAnswer = j;
+}
+void menuRun() {
+    const std::vector<std::string> pages = consoleMenuLines();
+    if (pages.empty()) print("no plugin menu pages", kDim);
+    for (const std::string& p : pages) print(p, kOk);
+    g_menuAnswer.clear();
+    g_menuId = g_luaNext++;
+    if (!g_menuSub) g_menuSub = eventSubscribe(reinterpret_cast<HMODULE>(&__ImageBase), "vicehook.menu.tree.result", menuResult, nullptr);
+    if (!g_menuSub || !eventEmit("vicehook.menu.tree", ("{\"id\":" + std::to_string(g_menuId) + "}").c_str())) return;
+    for (ULONGLONG until = GetTickCount64() + 1000; g_menuAnswer.empty() && GetTickCount64() < until;) WAIT(0);
+    if (g_menuAnswer.empty()) return print("ViceMenu didn't answer within 1 s: its own pages aren't listed", kDim);
+    print(g_menuAnswer, kOk);
+}
+
+void luaRun(const std::string& line) {
     g_lua = LuaAnswer{};
     g_lua.id = g_luaNext++;
-    const std::string json = "{\"id\":" + std::to_string(g_lua.id) + ",\"code\":" + jsonText(code) + "}";
-    if (json.size() > 32 * 1024) return print("lua: the code is too long (the event bus takes 32 KiB)", kErr);
+    std::string mod, err;
+    const std::string json = consoleLuaPayload(line, g_lua.id, &mod, &err);
+    if (json.empty()) return print(err, kErr);
     if (!g_luaSub) g_luaSub = eventSubscribe(reinterpret_cast<HMODULE>(&__ImageBase), "vicehook.lua.result", luaResult, nullptr);
     if (!g_luaSub || !eventEmit("vicehook.lua.run", json.c_str())) return print("lua: the event bus refused it", kErr);
     for (ULONGLONG until = GetTickCount64() + 5000; !g_lua.got && GetTickCount64() < until;) WAIT(0);
     if (!g_lua.got)
         return print("lua: no Lua host answered within 5 s (ViceLua.asi, or ViceMenu.asi with Lua mods on)", kErr);
+    // a host that doesn't know "mod" runs the code in a fresh sandbox and says nothing of a mod: not what was asked
+    if (!mod.empty() && g_lua.ok && !g_lua.inMod)
+        return print("lua @" + mod + ": this Lua host doesn't run code in a mod; its answer came from a fresh sandbox", kErr);
     if (g_lua.out.empty()) print(g_lua.ok ? "ok" : "failed", g_lua.ok ? kOk : kErr);
     for (const std::string& l : g_lua.out) print(l, g_lua.ok ? kOk : kErr);
 }
@@ -848,6 +931,7 @@ void run(const std::string& line) {
     }
     if (cmd == "LOG") return logTail(t, line);
     if (cmd == "LUA") return luaRun(line);
+    if (cmd == "MENU") return menuRun();
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "FRAMESHOT")

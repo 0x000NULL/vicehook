@@ -204,9 +204,9 @@ game runs. A changed `ViceHook.dll` still needs a restart.
 
 `python tools/live.py pipe GET_ENTITY_COORDS me false` sends one line and prints the answer.
 
-### For programs: where, log, lua
+### For programs: where, log, lua, menu
 
-Three console lines are there mostly for programs on the pipe, and work typed too:
+These console lines are there mostly for programs on the pipe, and work typed too:
 
 - `where` prints the mods folder and the path of `ViceHook.log`.
 - `log [N] [TEXT]` prints the last N lines of `ViceHook.log` (20 when N is left out, up to 500), only those holding
@@ -214,6 +214,11 @@ Three console lines are there mostly for programs on the pipe, and work typed to
 - `lua CODE` runs CODE in the game's Lua host (`ViceLua.asi`, or ViceMenu with its Lua mods on) in a fresh sandbox,
   with the `vh` API a mod gets, and prints what it printed and returned. It waits up to 5 s. A program sends code of
   several lines as `lua b64:` and the code in base64, since a pipe line is one line.
+- `lua @MOD CODE` runs CODE inside the running Lua mod MOD instead (its folder name: letters, digits, `_`, `-` and
+  `.`), so it sees and can change that mod's globals: `lua @clock-hud return shown`. With base64 it's
+  `lua @MOD b64:...`. A Lua host older than this answers from a fresh sandbox, and the line says so.
+- `menu` prints the menu tree: each plugin menu page (`menuPageAdd`) as one JSON line with its items, then ViceMenu's
+  own pages and the page it shows now, as one JSON line, when ViceMenu answers within 1 s.
 
 ### MCP server
 
@@ -224,7 +229,8 @@ running game. It needs Python 3 and nothing else. In Claude Code:
 claude mcp add vicehook -- python C:\path\to\vicehook\tools\mcp.py
 ```
 
-Its tools: `console` (any console line), `native` (one native by name), `lua`, `log`, `picture` (the overlay, the
+Its tools: `console` (any console line), `native` (one native by name), `lua` (with `mod`, inside a running Lua
+mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
 presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload) and `run_part` (one part
 of a test plugin's self-test, as `tools/live.py` runs it). `python tools/mcp.py selftest` checks it against a stand-in
 for the game.
