@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Fixed: Mods > Install from a zip did nothing under Wine and Proton.** It used Windows' `tar.exe`, which they don't
+  have. ViceMenu now reads the zip itself (stored or deflated, each file's CRC-32 checked), and uses `tar.exe` only for
+  a zip it can't read (#78).
+- **Fixed: the self-test's cash check failed on a wallet already at $20,000,** the most the cash cheat tops it up to.
+  It now takes the wallet down to $10,000 first (#78).
+- **The bank in `moneyAdd`, and taking out of the stash.** `moneyAdd` now puts money into BuckMe checking and Family
+  Savings and takes it out of them and the stash, by changing the account's cash. An account at $0 has nothing to
+  change. `moneyGet` reads the stash and the bank the way the game totals them, so it shows those changes.
 - **`moneyGet` reads the stash and the bank the way the game totals them**, from the accounts' cash, not the stats
   the game keeps of them. Those stats often lag behind.
 - **Fixed: ViceHook sometimes stayed off under larp-more-better** with "PLAYER_PED_ID, GET_FRAME_COUNT or

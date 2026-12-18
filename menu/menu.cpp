@@ -47,6 +47,7 @@
 #include "luahost.h"
 #include "hookgame.h"
 #include "modlist.h"
+#include "zipread.h"
 #include "perflist.h"
 #include "places.h"
 #include "loadouts.h"
@@ -4974,6 +4975,10 @@ void selftest() {
     snprintf(d, sizeof(d), "$%lld", static_cast<long long>(cashBalance()));
     stInfo("cash balance read", d);
     int64_t cash0 = cashBalance();
+    if (cash0 >= 20000 && moneyAdd(VH_MONEY_WALLET, 10000 - cash0)) {  // the cheat tops the wallet up to $20,000 (#78)
+        for (int i = 0; i < 40 && cashBalance() == cash0; i++) WAIT(50);
+        cash0 = cashBalance();
+    }
     BOOL ran = addStoryCash();
     for (int i = 0; ran && i < 40 && cashBalance() == cash0; i++) WAIT(50);  // the transaction lands a few frames later
     snprintf(d, sizeof(d), "ran %d, $%lld -> $%lld", ran, static_cast<long long>(cash0), static_cast<long long>(cashBalance()));
@@ -5078,12 +5083,10 @@ void selftest() {
         const std::wstring work = besideMe(L"ViceHook-selftest-zip"), zip = besideMe(L"vh-selftest-mod.zip");
         const std::wstring mod = besideMe(L"scripts\\vh-selftest-mod");
         toRecycleBin(work, false), toRecycleBin(mod, false), DeleteFileW(zip.c_str());
-        CreateDirectoryW(work.c_str(), nullptr);
-        CreateDirectoryW((work + L"\\scripts").c_str(), nullptr);
-        CreateDirectoryW((work + L"\\scripts\\vh-selftest-mod").c_str(), nullptr);
-        if (FILE* f = _wfopen((work + L"\\scripts\\vh-selftest-mod\\main.lua").c_str(), L"wb"))
-            fputs("vh.page('Selftest mod'):action('Hi', function() end)\n", f), fclose(f);
-        const bool zipped = runTar(L"-a -cf \"" + zip + L"\" -C \"" + work + L"\" scripts", nullptr);
+        // made by ViceMenu's own zip writer: Windows' tar.exe isn't there under Wine or Proton (#78)
+        const std::string bytes = vm::zipStore({{"scripts/vh-selftest-mod/main.lua", "vh.page('Selftest mod'):action('Hi', function() end)\n"}});
+        bool zipped = false;
+        if (FILE* f = _wfopen(zip.c_str(), L"wb")) zipped = fwrite(bytes.data(), 1, bytes.size(), f) == bytes.size(), zipped = fclose(f) == 0 && zipped;
         const bool installed = zipped && installZip(zip);
         tickModJobs();
         g_lua.loadAll(besideMe(L"scripts"));

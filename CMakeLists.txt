@@ -161,7 +161,7 @@ add_library(ViceMenu SHARED menu/menu.cpp menu/luahost.cpp menu/version.rc)
 target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 # ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
 # what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.
-target_link_libraries(ViceMenu PRIVATE ViceHook lua54 delayimp)
+target_link_libraries(ViceMenu PRIVATE ViceHook lua54 gamepictures delayimp)  # gamepictures: the zip reader's inflate
 target_link_options(ViceMenu PRIVATE /DELAYLOAD:ViceHook.dll)
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
@@ -257,6 +257,7 @@ set_target_properties(SpawnLab PROPERTIES SUFFIX ".asi")
 # ViceMenu's ini, key names and search (menu/settings.h): build/Release/settingstest.exe
 add_executable(settingstest tests/settingstest.cpp)
 target_compile_options(settingstest PRIVATE /W4)
+target_link_libraries(settingstest PRIVATE gamepictures)  # the zip reader's inflate (menu/zipread.h)
 
 # Renders a sample draw list (rects, text, an image, notifications) to overlaytest.png
 add_executable(overlaytest tests/overlaytest.cpp menu/luahost.cpp)

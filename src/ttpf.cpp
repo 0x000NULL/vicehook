@@ -1830,6 +1830,15 @@ const TexDesc* findTex(uint64_t key) {
 
 }  // namespace
 
+// The zlib inflate above behind a zlib header of our own (0x78 0x01): it reads the header and never checks the
+// checksum after the data, so a raw stream goes through it as it is
+bool inflateRaw(const uint8_t* src, size_t n, uint8_t* out, size_t cap, std::string* why) {
+    std::vector<uint8_t> z(n + 2);
+    z[0] = 0x78, z[1] = 0x01;
+    if (n) std::memcpy(z.data() + 2, src, n);
+    return inflateZlib(z.data(), z.size(), out, cap, why);
+}
+
 // =====================================================================================================================
 // API
 // =====================================================================================================================
