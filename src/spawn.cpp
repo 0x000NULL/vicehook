@@ -593,12 +593,13 @@ static const uint32_t kMoneyPathset[] = {0, 0xA1768710, 0x545AA73A, 0x3CC9BCDC};
 // The cash the game holds in one of those buckets, summed over its stacks the way the game's own totals sum them (the
 // stash total game+0xB7C990, the bank total game+0xB7C940, both through game+0xB1EF00); 0 for a bucket with no stack,
 // -1 when it can't be read (a pattern not found, no inventory yet, or not ready).
-static int64_t bucketCash(int which) {
+static int64_t bucketCash(int which, uint32_t* stacks = nullptr) {
     if (!patternNeed({P_LOCAL_INVENTORY, P_ITEM_DEFINITION, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY}).empty()) return -1;
     uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
     const void* def = inv ? definitionGuarded(pattern(P_ITEM_DEFINITION).at, kMoneyPathset[which]) : nullptr;
     CashStacks c{pattern(P_ITEM_LOOKUP).at};
     if (!def || !cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c)) return -1;
+    if (stacks) *stacks = c.count;
     return stacksSumGuarded(c.items, c.count);
 }
 
@@ -606,16 +607,35 @@ static int64_t bucketCash(int which) {
 // pay): the player's inventory's transaction query at +0x198, the pay-in with currency_cash and the reason VISE
 // passes; taken when the game gave it a transaction id. Seen in VISE (github.com/letilav0/VISE, MIT; core/src/cash.cpp).
 // A negative amount takes cash out through the pay-out, as the game does when it uses up an item.
+static uint32_t awardInto(const char* what, uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n);
+
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
     // Changing an account's cash stacks directly left the game's stash and bank stats out of step with them (in game
     // 2026-12-18), and the game's own commit faulted on both bank buckets (2026-12-17): neither is done until that is known
     if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
-    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
+    // Savings has only awards of fixed amounts (research 2026-12-18)
+    if (which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into Family Savings are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
+    // Into BuckMe checking: the game's own deposit, the checking award 0x42B5AA6A with the amount, into inventory
+    // 0xC0000002, which holds checking whoever plays (vh-reach, from the save files). In game 2026-12-18 on a copy of
+    // our save Recalibration: checking $2300 -> $2400. A save where the account isn't open yet has no checking stack:
+    // the grant then makes a transaction but nothing lands, so that is refused here.
+    if (which == VH_MONEY_CHECKING) {
+        if (!onScriptThread()) return vhLog("%s: checking is refused off the script thread", what), FALSE;
+        if (amount > 16777216) return vhLog("%s: the game's grant carries the amount as a float: up to $16,777,216 into checking at once", what), FALSE;
+        uint32_t stacks = 0;
+        if (bucketCash(VH_MONEY_CHECKING, &stacks) < 0) return vhLog("%s: BuckMe checking can't be read now", what), FALSE;
+        if (!stacks) return vhLog("%s: BuckMe checking isn't open in this save yet (the game opens it at Buck Me, chapter 1)", what), FALSE;
+        const GrantAttr cash{0x5A4BCFC9, static_cast<float>(amount)};
+        const uint32_t tx = awardInto(what, 0xC0000002, 0x42B5AA6A, &cash, 1);
+        if (!tx) return FALSE;
+        vhLog("%s: $%lld into BuckMe checking, transaction %u", what, static_cast<long long>(amount), tx);
+        return TRUE;
+    }
     std::string off = amount > 0 ? patternNeed({P_PAY_CREDIT, P_NO_TRANSACTION, P_LOCAL_INVENTORY})
                                  : patternNeed({P_PAY_OUT, P_NO_TRANSACTION, P_LOCAL_INVENTORY});
     if (!off.empty()) return vhLog("%s: money is %s", what, off.c_str()), FALSE;
@@ -1092,22 +1112,13 @@ VH_API int64_t moneyGet(int which) {
 
 // How many of an item the ped's inventory holds, as moneyGet reads the wallet: the inventory of the ped, then the
 // count of the item by the joaat of its name. A clothing piece the player owns (in the wardrobe) counts 1 or more.
-// An award into the player's inventory, granted the way the game's scripts grant one (flow.cpp grantAward), after the
-// checks their grant method runs first, each of which makes it give up (08d17348 f_695540): the inventory is ready,
-// the award is open to it, and not given already. An award's item list is how the game gives clothing (vh-reach):
-// 0xA7328FCC gives 14 pieces, among them 0xE3C07CEB (in game 2026-12-18).
-VH_API uint32_t itemAwardGrant(uint32_t award) {
-    if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
-    if (!award) return vhLog("itemAwardGrant: no award"), 0;
-    if (!knownBuild()) return vhLog("itemAwardGrant: off on a game build ViceHook doesn't know"), 0;
-    if (!pattern(P_NO_TRANSACTION).at) return vhLog("itemAwardGrant: %s", patternNeed({P_NO_TRANSACTION}).c_str()), 0;
+// AWARD into INVENTORY through the game's own grant (flow.cpp grantAward), after the checks the scripts' grant method
+// runs first, each of which makes it give up (08d17348 f_695540): the inventory is ready, the award is open to it, and
+// not given already. Its transaction id, or 0 with the reason in the log under WHAT. Script thread, a known build.
+static uint32_t awardInto(const char* what, uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n) {
+    if (!pattern(P_NO_TRANSACTION).at) return vhLog("%s: %s", what, patternNeed({P_NO_TRANSACTION}).c_str()), 0;
     uint32_t none = 0;  // the game's "no transaction" value: a refused grant can come back as that, not 0
     memcpy(&none, pattern(P_NO_TRANSACTION).at, 4);
-    nativeInit(kPlayerPedId);
-    const uint64_t* p = nativeCall();
-    const uint64_t me[2] = {p[0], p[1]};
-    nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
-    const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
     auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
         nativeInit(native);
         for (uint64_t a : args) nativePush64(a);
@@ -1117,13 +1128,26 @@ VH_API uint32_t itemAwardGrant(uint32_t award) {
                    priority = gate ? ask(0xB3F7481910DAB0E5ull, {award, 0}) : 1, closed = ask(0x3E2BAA92DAD86190ull, {award, 0}),
                    given = ask(0x97EF00AE2929FDB1ull, {inventory, award});
     if (!ready || !priority || closed || given)
-        return vhLog("itemAwardGrant: the game's own checks refuse award 0x%08X now (inventory %u ready %u, gate %u priority %u, closed %u, "
-                     "already given %u)", award, inventory, ready, gate, priority, closed, given), 0;
+        return vhLog("%s: the game's own checks refuse award 0x%08X now (inventory %u ready %u, gate %u priority %u, closed %u, "
+                     "already given %u)", what, award, inventory, ready, gate, priority, closed, given), 0;
     std::string why;
-    const uint32_t tx = grantAward(inventory, award, nullptr, 0, why);
-    if (!tx) return vhLog("itemAwardGrant: award 0x%08X: %s", award, why.c_str()), 0;
-    if (tx == none) return vhLog("itemAwardGrant: the game made no transaction for award 0x%08X", award), 0;
+    const uint32_t tx = grantAward(inventory, award, attrs, n, why);
+    if (!tx) return vhLog("%s: award 0x%08X: %s", what, award, why.c_str()), 0;
+    if (tx == none) return vhLog("%s: the game made no transaction for award 0x%08X", what, award), 0;
     return tx;
+}
+
+// An award into the player's inventory (awardInto). An award's item list is how the game gives clothing (vh-reach):
+// 0xA7328FCC gives 14 pieces, among them 0xE3C07CEB (in game 2026-12-18).
+VH_API uint32_t itemAwardGrant(uint32_t award) {
+    if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
+    if (!award) return vhLog("itemAwardGrant: no award"), 0;
+    if (!knownBuild()) return vhLog("itemAwardGrant: off on a game build ViceHook doesn't know"), 0;
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    const uint64_t me[2] = {p[0], p[1]};
+    nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+    return awardInto("itemAwardGrant", static_cast<uint32_t>(nativeCall()[0]), award, nullptr, 0);
 }
 
 VH_API int itemCount(Ped ped, uint32_t itemKey) {

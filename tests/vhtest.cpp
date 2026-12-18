@@ -651,16 +651,25 @@ void selftestHelpers() {
     snprintf(d, sizeof(d), "moneyAdd %d: the stash $%lld -> $%lld; wallet $%lld", in, static_cast<long long>(s0),
              static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
     check("B18: moneyAdd deposits $100 into the stash", in && s1 == s0 + 100, d);
-    // Taking out of the stash and the bank both ways are not done yet: refused, and nothing moves
-    const int64_t c0 = moneyGet(VH_MONEY_CHECKING), v0 = moneyGet(VH_MONEY_SAVINGS);
-    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, 100) && !moneyAdd(VH_MONEY_CHECKING, -100) &&
-                         !moneyAdd(VH_MONEY_SAVINGS, 100) && !moneyAdd(VH_MONEY_SAVINGS, -100);
+    // $100 into BuckMe checking by the game's own deposit (the checking award), read back with moneyGet. rt.ps1's save
+    // hasn't opened the account yet (no checking stack): then moneyAdd refuses and nothing moves, accepted for that.
+    const int64_t c0 = moneyGet(VH_MONEY_CHECKING);
+    const BOOL banked = moneyAdd(VH_MONEY_CHECKING, 100);
+    int64_t c1 = c0;
+    for (int i = 0; banked && i < 100 && c1 == c0; i++) WAIT(50), c1 = moneyGet(VH_MONEY_CHECKING);
+    snprintf(d, sizeof(d), "moneyAdd %d: checking $%lld -> $%lld", banked, static_cast<long long>(c0), static_cast<long long>(c1));
+    checkAccepted("B18: moneyAdd puts $100 into BuckMe checking", banked ? c1 == c0 + 100 : c1 == c0 && c0 == 0, d,
+                  banked ? nullptr : "refused: this save's checking account isn't open yet (ViceHook.log says so), and nothing moved");
+    // Taking out of the stash and the bank, and Family Savings, are not done yet: refused, and nothing moves
+    const int64_t v0 = moneyGet(VH_MONEY_SAVINGS);
+    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, -100) && !moneyAdd(VH_MONEY_SAVINGS, 100) &&
+                         !moneyAdd(VH_MONEY_SAVINGS, -100);
     WAIT(500);
     snprintf(d, sizeof(d), "refused %d: the stash $%lld -> $%lld, checking $%lld -> $%lld, savings $%lld -> $%lld", refused,
-             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c0),
+             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c1),
              static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), static_cast<long long>(v0), static_cast<long long>(moneyGet(VH_MONEY_SAVINGS)));
-    check("B18: moneyAdd refuses the bank and taking out of the stash, and nothing moves",
-          refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c0 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
+    check("B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves",
+          refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c1 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
     const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
