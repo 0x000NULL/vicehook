@@ -95,11 +95,29 @@ int g_labelled;  // layouts of the pause list's shape that also hold the Setting
 // The layout keeps the row's text key as text (<Text>PM_INDX_SET</Text>, whose joaat is kSettingsLabel): only two
 // layouts hold it, pause_menu_main and the options_root_index prefab (vh-reach's reading of data.rpf)
 constexpr char kSettingsKey[] = "PM_INDX_SET";
+// The row's Name (<Name>PREFAB_List_Item_Settings</Name>), held as text or as its joaat (as written or lower case)
+constexpr char kSettingsName[] = "PREFAB_List_Item_Settings";
+constexpr uint32_t joaat(const char* t, bool lower) {
+    uint32_t h = 0;
+    for (; *t; t++) {
+        h += static_cast<uint8_t>(lower && *t >= 'A' && *t <= 'Z' ? *t + 32 : *t);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    return h + (h << 15);
+}
+constexpr uint32_t kNameHash = joaat(kSettingsName, false), kNameHashLower = joaat(kSettingsName, true);
 bool holds(const uint8_t* p, size_t n) {
-    for (size_t o = 0; o + 4 <= n; o += 4)
-        if (*reinterpret_cast<const uint32_t*>(p + o) == kSettingsLabel) return true;
+    for (size_t o = 0; o + 4 <= n; o += 4) {
+        const uint32_t v = *reinterpret_cast<const uint32_t*>(p + o);
+        if (v == kSettingsLabel || v == kNameHash || v == kNameHashLower) return true;
+    }
     for (size_t o = 0; o + sizeof(kSettingsKey) <= n; o++)
         if (!memcmp(p + o, kSettingsKey, sizeof(kSettingsKey))) return true;  // with its NUL: not a longer key
+    for (size_t o = 0; o + sizeof(kSettingsName) - 1 <= n; o++)
+        if (!memcmp(p + o, kSettingsName, sizeof(kSettingsName) - 1)) return true;
     return false;
 }
 bool hasSettingsLabel(void* node, int depth, int* budget) {
@@ -123,8 +141,10 @@ bool probeAndInsert(void* element, int wanted) {
         int n = 0;
         for (void* c = firstChild(element); c && n < 10; c = at<void*>(c, kNextSibling)) kids[n++] = c;
         g_probes[n > 9 ? 9 : n]++;
-        if (n != 7 || !wanted) return false;
-        for (int i = 0; i < 7; i++)
+        // 7 children: the game's own list. 8 under larp, whose boot patch puts its LARP settings row after Settings
+        // (larp-hle settings/pause/resources.rs). Settings is the 6th either way.
+        if ((n != 7 && n != 8) || !wanted) return false;
+        for (int i = 0; i < 6; i++)
             if (!firstChild(kids[i])) return false;
         int budget = 200;
         if (!hasSettingsLabel(kids[5], 4, &budget)) return false;
