@@ -25,6 +25,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -140,9 +141,12 @@ Entity spawnModel(int kind, const SpawnModel& m) {
 }
 
 // ---- the log lines rt.ps1 reads (the same as ViceMenu's)
-bool selftestOnly(const char* word) {
+bool selftestOnly(const char* word) {  // a whole word of the file: "luau" isn't "lua", "lua2" isn't "lua"
     bool ok = false;
-    return readFileText(besideMe(kWordFile), &ok).find(word) != std::string::npos;
+    std::istringstream in(readFileText(besideMe(kWordFile), &ok));
+    for (std::string w; in >> w;)
+        if (w == word) return true;
+    return false;
 }
 int g_stPass, g_stFail, g_stAccepted;
 void stInfo(const char* what, const char* detail) {
