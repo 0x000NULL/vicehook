@@ -5582,8 +5582,9 @@ void selftestPipe() {
     const std::string reply = answered ? readFileText(dir + L"pipeask-1.txt", &ok) : "";
     float v[3] = {};
     int got = 0;
-    for (size_t i = 0; i < reply.size() && got < 3;) {  // the first three numbers after the reply's "lines"
-        const size_t at = reply.find_first_of("-0123456789", i == 0 ? reply.find("lines") : i);
+    const size_t open = reply.find('(', reply.find("lines"));  // the answer is "$1 = (x, y, z)": the numbers after "("
+    for (size_t i = open == std::string::npos ? reply.size() : open; i < reply.size() && got < 3;) {
+        const size_t at = reply.find_first_of("-0123456789", i);
         if (at == std::string::npos) break;
         char* endp = nullptr;
         v[got++] = strtof(reply.c_str() + at, &endp);
