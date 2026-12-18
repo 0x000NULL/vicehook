@@ -582,9 +582,16 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         };
         vhLog("%s: probe before: wallet $%lld, checking stat $%lld, Jason's total $%lld", what, static_cast<long long>(moneyGet(VH_MONEY_WALLET)),
               static_cast<long long>(stat(0xF910BC27, 0xB3634B85)), static_cast<long long>(stat(0xFAC57990, 0x25350E5C)));
-        std::string control;
-        const uint32_t ctx = grantCash(inventory, 0xFE3D7BB4, 7, control);
-        vhLog("%s: probe: $7 with the wallet award: transaction 0x%08X %s", what, ctx, control.c_str());
+        // try 5: checking is Lucia's account; the inventories near Jason's, and the checking grant into each ready one
+        for (uint32_t id = 0xC0000000; id < 0xC0000010; id++) {
+            const uint32_t ok = ask(0x966C9177B27F5C85ull, {id});
+            nativeInit(kItemCountById), nativePush64(id), nativePush64(0x7C407083), nativePush64(1);
+            const int32_t cash = static_cast<int32_t>(nativeCall()[0]);
+            std::string e;
+            const uint32_t t = ok && id != inventory ? grantCash(id, 0x42B5AA6A, amount, e) : 0;
+            vhLog("%s: probe: inventory 0x%08X ready %u, cash %d%s, checking grant transaction 0x%08X %s", what, id, ok, cash,
+                  id == inventory ? " (the player's)" : "", t, e.c_str());
+        }
         std::string why;
         const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
         if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;
