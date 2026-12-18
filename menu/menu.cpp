@@ -4992,7 +4992,12 @@ void selftestGuard() {
 void goToTestStart();  // below
 void selftestLights() {
     char d[200];
-    goToTestStart();  // outdoors: a save that starts inside put the first try's pictures on an interior's floor
+    // On the road where Garage's test parks the last car, and its pictures show it: the self-test's start, a back yard,
+    // hid the car behind bushes in every picture (vm73-b0d91fd)
+    teleportToward(vec(655.7f, 369.6f, 0.f), "the lights test's road", 30000);
+    for (ULONGLONG end = GetTickCount64() + 32000; g_tp.phase == 1 && GetTickCount64() < end; WAIT(0)) tickWaypointTeleport();
+    ENTITY::SET_ENTITY_HEADING(me(), 36.f);
+    WAIT(2000);
     const uint64_t futo = 0x4C4015FEB328AF2Cull;
     const int h0 = CLOCK::GET_CLOCK_HOURS();
     CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
@@ -5013,6 +5018,7 @@ void selftestLights() {
         PED::SET_PED_INTO_VEHICLE(me(), v, -1);
         VEHICLE::SET_VEHICLE_ENGINE_ON(v, TRUE, TRUE, FALSE);
         VEHICLE::SET_VEHICLE_LIGHTS(v, 0);
+        VEHICLE::SET_VEHICLE_HANDBRAKE(v, TRUE);  // the car moved between pictures last time
         gt::pump(3000);
         const bool same = gt::partsOf(v) == saved;
         snprintf(d, sizeof(d), "%s: %zu parts, the same as the fresh car %d", kName[step], gt::partsOf(v).size(), same);
