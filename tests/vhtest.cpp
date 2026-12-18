@@ -1513,12 +1513,25 @@ void selftestMap() {
     const Vector3 was = vec(-2328.3533f, -5819.5137f, 1.24108f), now = vec(was.x, was.y, was.z + 30.f);
     Ped p = me();
     const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    // try 6: on the ground at the billboard's old place, not frozen, so the area's collision loads around the player
-    // (try 5 froze the player 30 m off in the air, and the probes hit nothing, not even the ground)
-    ENTITY::SET_ENTITY_COORDS(p, vec(was.x, was.y, was.z + 1.5f), FALSE, FALSE, FALSE, FALSE, 0.f);
+    // On the ground at the billboard's old place, so the area's collision loads around the player. Try 6's plain
+    // SET_ENTITY_COORDS left the player on the penthouse stool, so first whatever holds it is let go, as ViceMenu's
+    // teleport does (tasks cleared at once, detached, load scene and focus stopped, the room cleared).
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+    STREAMING::NEW_LOAD_SCENE_STOP();
+    STREAMING::CLEAR_FOCUS();
+    INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(was.x, was.y, was.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
     STREAMING::REQUEST_COLLISION_AT_COORD(was);
-    pump(15000);
+    int waited = 0;
+    for (; waited < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); waited++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(was);
+    pump(3000);  // settled on the ground
     const Vector3 stood = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    char moved[200];
+    snprintf(moved, sizeof(moved), "at %.2f %.2f %.2f, collision loaded %s after %d ms", stood.x, stood.y, stood.z,
+             ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p) ? "yes" : "no", waited * 100);
+    check("W10: the player is at the billboard's old place", fabsf(stood.x - was.x) < 5.f && fabsf(stood.y - was.y) < 5.f, moved);
     char d[600];
     float zNew = 0, zOld = 0;
     bool hNew = false, hOld = false;
