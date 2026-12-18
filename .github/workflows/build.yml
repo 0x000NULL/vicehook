@@ -29,6 +29,8 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or -not ($r -match 'not a build ViceHook knows') -or -not ($r -match 'not found: 6829')) { $r; exit 1 }
       - name: reloadtest
         run: build\Release\reloadtest.exe build\Release\testplugin.asi
+      - name: kelvaroqtest
+        run: build\Release\kelvaroqtest.exe build\Release\ViceHookKelvaroq.dll build\Release\ViceHook.dll
       - name: visetest
         run: build\Release\visetest.exe build\Release\visestub.asi
       - name: shvitest

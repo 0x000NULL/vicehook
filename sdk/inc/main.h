@@ -345,6 +345,12 @@ VH_API void hudPromptDelete(int handle);
 VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
+
+// For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
+// executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
+// first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the
+// game image was already found (ViceHook.log says which). Any thread; newer than 0.16.0 (GetProcAddress).
+VH_API BOOL gameImageSet(void* base, uint64_t size);
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
