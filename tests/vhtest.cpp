@@ -1302,10 +1302,11 @@ void selftestLoose() {
 }
 
 // ---- part "stream": C2, loose streamed files through vicerpf_mods.dll (loose\<mod>\stream\<file> in the mods folder).
-// The run puts three files there, made with vicerpf (cat --loose, mod pack --loose): mint_sign_biohazard_01a.zdr holding
-// mint_sign_floor01_01a's model, vh_c2_sign.zdr (a new model, the biohazard sign's), and am_ld_icons.ztyp with one
-// more archetype, vh_c2_sign. Each sign is spawned alone at one spot in the air before a scripted camera and pictured:
-// tests/shots/stream-*.json says the replaced sign looks like the floor sign and the added sign is drawn.
+// The run puts three files there, made with vicerpf (mod pack --loose, cat --loose): mint_sign_biohazard_01a.zdr, the
+// biohazard sign made three times its size (its .glb with every vertex scaled), vh_c2_sign.zdr (a new model: the
+// stock biohazard sign under a new name) and am_ld_icons.ztyp with one more archetype, vh_c2_sign. Each is spawned
+// alone at one spot in the air before a scripted camera and pictured: tests/shots/stream-*.json says the replaced sign
+// is drawn and isn't the stock one (the added sign, the same model at its own size), and the added sign is drawn.
 void selftestStream() {
     bool ok = false;
     std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
@@ -1329,7 +1330,6 @@ void selftestStream() {
     shot("stream-none");
     struct Sign { const char* name; uint64_t key; const char* what; };
     const Sign signs[] = {{"stream-replaced", 0x78B7CB18F990D331ull, "the replaced prop (mint_sign_biohazard_01a)"},
-                          {"stream-donor", 0x30F75E87CB4E4DB1ull, "the floor sign (mint_sign_floor01_01a)"},
                           };
     for (const Sign& s : signs) {
         Object o{};
