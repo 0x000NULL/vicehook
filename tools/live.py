@@ -19,7 +19,8 @@ the part asks of a run script, as the boot-per-run script does:
                                            told open by its list's panel), a window picture, then closed again: the
                                            pause menu holds the scripts, so a part can't do these steps itself
 
-and then writes MODS/shots/NAME.done. Afterwards the word file says "hold" again, so a later reload runs nothing. It
+and then writes MODS/shots/NAME.done. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
+the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
 
 `pipe` sends one console line and prints the JSON answer, {"ok":true,"lines":[...]}.
@@ -45,7 +46,7 @@ ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
-CHECK = re.compile(r"selftest (PASS|FAIL)\b")
+CHECK = re.compile(r"(?:selftest|live) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
 RELOADED = re.compile(r"plugins unloaded|Plugins reloaded")
@@ -113,6 +114,21 @@ class LogTail:
             return []
         self.pos += cut + 1
         return data[:cut].decode("utf-8", "replace").splitlines()
+
+
+def alive(pid):
+    """False once process PID has ended (or never was); True when it runs or PID is 0 (not watched)."""
+    if not pid:
+        return True
+    k = ctypes.windll.kernel32
+    k.OpenProcess.restype = ctypes.c_void_p
+    h = k.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+    if not h:
+        return False
+    code = ctypes.c_ulong()
+    k.GetExitCodeProcess(ctypes.c_void_p(h), ctypes.byref(code))
+    k.CloseHandle(ctypes.c_void_p(h))
+    return code.value == 259  # STILL_ACTIVE
 
 
 # ---- window pictures (PrintWindow; never a screen capture)
@@ -252,10 +268,12 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
             res["verdict"] = "RELOAD FAILED"
             res["asks"].append("reload -> " + ans)
             return res
-        loaded = done = False
+        loaded = done = ended = False
         log = open(os.path.join(out, "log.txt"), "w", encoding="utf-8")
-        while not done and time.time() - t0 < minutes * 60:
+        while not done and not ended and time.time() - t0 < minutes * 60:
             time.sleep(0.1)
+            if not alive(pid):
+                ended = True  # the lines it wrote last are still read below
             for line in tail.lines():
                 log.write(line + "\n")
                 if RELOADED.search(line):
@@ -317,9 +335,23 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                 if DONE.search(line) or (part == "hold" and HOLD.search(line)):
                     done = True
         log.close()
+        if part.split()[0:1] == ["crash"]:
+            # The crash part ends the game on purpose (vh-crash.asi): the check is the crash report it leaves
+            report = os.path.join(mods, "ViceHook-crash.txt")
+            fresh = os.path.exists(report) and os.path.getmtime(report) >= t0 - 1
+            text = open(report, encoding="utf-8", errors="replace").read() if fresh else ""
+            ok = ended and "vh-crash.asi" in text
+            res["lines"].append("live %s [strict]: crash: the game ended and ViceHook-crash.txt names vh-crash.asi (%s)" % (
+                "PASS" if ok else "FAIL", "game ended, report written" if ok else
+                "game %s, report %s" % ("ended" if ended else "still running", "written" if fresh else "missing")))
+            if fresh:
+                shutil.copy2(report, out)
+            done = True
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
-        res["verdict"] = "NO DONE LINE" if not done else "FAIL" if res["fails"] else "PASS"
+        res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
+                          "FAIL" if res["fails"] else "PASS")
+        res["ended"] = ended
         return res
     finally:
         with open(word, "w") as f:  # a later reload runs nothing
@@ -463,6 +495,26 @@ def selftest():
         res = run_part(mods, "four", plugin="MyTest", out=os.path.join(tmp, "r3"), minutes=0.05, pipe=name)
         expect("a part with no done line is not a pass", res["verdict"] == "NO DONE LINE", summary(res, "four"))
 
+        # crash: the game (a child process here) ends and leaves a report naming vh-crash.asi
+        import subprocess as sp
+        child = sp.Popen([sys.executable, "-c", "import time; time.sleep(1.5)"])
+        game.script = ["selftest: crash: asking vh-crash.asi to crash the game"]
+
+        def crash_later():
+            time.sleep(1)
+            with open(os.path.join(mods, "ViceHook-crash.txt"), "w") as f:
+                f.write("ViceHook crash report\nfault in vh-crash.asi+0x1000\n")
+        threading.Thread(target=crash_later, daemon=True).start()
+        res = run_part(mods, "crash", plugin="MyTest", out=os.path.join(tmp, "r5"), minutes=0.5, pid=child.pid, pipe=name)
+        expect("crash passes when the game ends and its report names vh-crash.asi",
+               res["verdict"] == "PASS" and res["ended"] and res["passes"] == 1, summary(res, "crash"))
+        child2 = sp.Popen([sys.executable, "-c", "pass"])
+        child2.wait()
+        game.script = ["selftest PASS [strict]: five"]
+        res = run_part(mods, "five", plugin="MyTest", out=os.path.join(tmp, "r6"), minutes=0.5, pid=child2.pid, pipe=name)
+        expect("a game that ends before the done line says so", res["verdict"] == "GAME ENDED", summary(res, "five"))
+        child.wait()
+
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
         game.stop = True
@@ -493,7 +545,7 @@ def main():
         return 0
     res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid)
     for line in res["lines"]:
-        m = re.search(r"selftest (PASS|FAIL).*|selftest: done.*", line)
+        m = re.search(r"(?:selftest|live) (PASS|FAIL).*|selftest: done.*", line)
         if m and (CHECK.search(line) or "done" in m.group(0)):
             print(m.group(0))
     print(summary(res, a.part))

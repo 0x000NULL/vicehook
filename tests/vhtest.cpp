@@ -16,6 +16,7 @@
 #include <windows.h>
 #include <d3d12.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -64,6 +65,24 @@ std::string readFileText(const std::wstring& path, bool* ok) {
         *ok = true;
     }
     return text;
+}
+// ViceHook.log since the plugins were last loaded: from the last "plugins unloaded" line (a reload, as in a live game,
+// tools/live.py), else all of it (a fresh boot). A check that looks for a line in the log reads only this, so a line an
+// earlier run left can't pass it. Read from the end: a live game's log can pass readFileText's 1 MB.
+std::string logSinceLoad() {
+    char path[MAX_PATH * 3] = "";
+    getLogPath(path, sizeof(path));
+    std::string text;
+    if (FILE* f = fopen(path, "rb")) {
+        _fseeki64(f, 0, SEEK_END);
+        const long long size = _ftelli64(f), from = size > (8ll << 20) ? size - (8ll << 20) : 0;
+        _fseeki64(f, from, SEEK_SET);
+        text.resize(static_cast<size_t>(size - from));
+        text.resize(fread(text.data(), 1, text.size(), f));
+        fclose(f);
+    }
+    const size_t at = text.rfind("plugins unloaded");
+    return at == std::string::npos ? text : text.substr(at);
 }
 std::string narrow(const std::wstring& w) {
     int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
@@ -221,14 +240,18 @@ void phonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
 // the game's own controls (INPUT_* names from its UI files), and the phone script's events say what happened. The
 // id is no app's and the icon is the game's placeholder (APP_ICON_DEFAULT). Selecting the tile opens nothing without
 // a UI mod (examples/phone-app); what is checked is that the game reports the select on our id and carries on.
+// Set by selftest(): the plugin was loaded into a running world (a reload in a live game, tools/live.py)
+bool g_live;
+
 void selftestPhone() {
+    const int fpsMs = g_live ? 5000 : 20000;  // the frame rate over 20 s on a fresh start, 5 s in a live game
     const uint32_t id = 0x56485401;  // "VHT" 1
     const uint32_t launch = 0xE15DE0A1;  // the home screen's select parameter, LaunchFocusedApp
     const Hash phone = joaat("INPUT_PHONE");
     char d[400];
     if (lacks("phoneAppAdd") || lacks("phoneAppShown") || lacks("nativeWatch"))
         return check("phone: this ViceHook has phoneAppAdd", false, "an older ViceHook.dll");
-    double before = framesPerSecond(20000);
+    double before = framesPerSecond(fpsMs);
     bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
     check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
     if (!added || !watching) {
@@ -236,7 +259,7 @@ void selftestPhone() {
         return;
     }
     setPerfLog(TRUE);  // the watcher's own cost goes to the log every 10 s while a tile is there (off again at the end)
-    double closed = framesPerSecond(20000);
+    double closed = framesPerSecond(fpsMs);
     int pad = 0;
     auto press = [&](const char* control) {
         BOOL took = FALSE;
@@ -254,9 +277,9 @@ void selftestPhone() {
     int shown = phoneAppShown(id);
     snprintf(d, sizeof(d), "shown %d times; INPUT_PHONE %08X set on pad %d (try %d), the native said %d", shown, phone, pad, tries, took);
     check("phone: the tile is in the list once the phone is open", shown >= 1, d);
-    double open = shown >= 1 ? framesPerSecond(20000) : 0;
-    snprintf(d, sizeof(d), "selftest: phone: frames a second over 20 s: %.1f without a tile, %.1f with one (phone closed), %.1f with the phone open",
-             before, closed, open);
+    double open = shown >= 1 ? framesPerSecond(fpsMs) : 0;
+    snprintf(d, sizeof(d), "selftest: phone: frames a second over %d s: %.1f without a tile, %.1f with one (phone closed), %.1f with the phone open",
+             fpsMs / 1000, before, closed, open);
     logLine(d);
     if (shown >= 1) {
         // Ours is the last tile, four to a row: down to the last row, then right; then right again in case the rows differ.
@@ -490,11 +513,7 @@ void selftestDrill() {
     Ped p{};
     VhFlow fl{};
     const bool spawned = spawnPed(0x1, ENTITY::GET_ENTITY_COORDS(me(), TRUE), 0, &p), flowed = getFlowState(&fl);
-    char path[MAX_PATH * 3] = "";
-    getLogPath(path, sizeof(path));
-    bool ok = false;
-    std::wstring wpath(path, path + strlen(path));
-    const std::string log = readFileText(wpath, &ok);
+    const std::string log = logSinceLoad();
     const bool said = log.find("spawnPed: off: game build") != std::string::npos;
     snprintf(d, sizeof(d), "spawnPed %s, getFlowState %s, the log %s", spawned ? "RAN" : "refused", flowed ? "READ" : "refused",
              said ? "says why" : "does NOT say why");
@@ -519,7 +538,7 @@ void selftestDrill() {
 // first writes 16 bytes to the position it was given. Given an address nothing is mapped at, that write faults under the
 // lock. ViceHook gives the lock back, so the game keeps running and the next natives answer.
 void selftestLock() {
-    char d[300], path[MAX_PATH * 3] = "";
+    char d[300];
     alignas(16) uint64_t out[4] = {};  // out[2]: the name hash, a real address
     nativeInit(0xC3D4FD797BAE1782ull);  // INTERIOR::GET_INTERIOR_LOCATION_AND_NAMEHASH
     nativePush64(0);
@@ -529,9 +548,7 @@ void selftestLock() {
     const int frame0 = MISC::GET_FRAME_COUNT();
     scriptWait(2000);
     const int frames = MISC::GET_FRAME_COUNT() - frame0;
-    getLogPath(path, sizeof(path));
-    bool ok = false;
-    const std::string log = readFileText(std::wstring(path, path + strlen(path)), &ok);
+    const std::string log = logSinceLoad();
     const bool faulted = log.find("native 0xC3D4FD797BAE1782: faulted") != std::string::npos;
     const bool given = log.find("native 0xC3D4FD797BAE1782: faulted holding the natives' lock: given back") != std::string::npos;
     snprintf(d, sizeof(d), "the native %s; the lock %s; %d frames in the 2 s after", faulted ? "faulted" : "did NOT fault",
@@ -860,9 +877,7 @@ void selftestOthers() {
     std::string key = at == std::string::npos ? "" : word.substr(at + 6);
     key.erase(0, key.find_first_not_of(" \t\r\n"));
     key = key.substr(0, key.find_first_of(" \t\r\n"));
-    char path[MAX_PATH * 3] = "";
-    getLogPath(path, sizeof(path));
-    auto logText = [&] { bool r = false; return readFileText(std::wstring(path, path + strlen(path)), &r); };
+    auto logText = [] { return logSinceLoad(); };
     std::string hosted;
     for (const char* host : {"VISE plugin ", "ScriptHook VI plugin "}) {
         const std::string log = logText();
@@ -1116,17 +1131,32 @@ void selftest() {
         check("unload handler: natives work before the reload unloads ViceHookTest", me().valid() && (at.x != 0 || at.y != 0), d);
     });
     logLine("selftest: waiting for the player ped");
+    // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
+    // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
+    // file asks for N seconds.
+    const bool reload = me().valid();
+    g_live = reload;
     for (int i = 0; !me().valid(); i++) {
         if (i % 20 == 0) logLine("selftest: no player ped yet");
         WAIT(500);
     }
-    logLine("selftest: player ped found, checking in 15 s");
+    int settle = reload && !selftestOnly("hud") && !selftestOnly("phone") ? 1 : 15;
+    {
+        bool ok = false;
+        const std::string word = readFileText(besideMe(kWordFile), &ok);
+        const size_t at = word.find("settle ");
+        if (at != std::string::npos) settle = std::clamp(atoi(word.c_str() + at + 7), 0, 120);
+    }
+    char said[160];
+    snprintf(said, sizeof(said), "selftest: player ped found, checking in %d s (%s)", settle,
+             reload ? "loaded into a running world" : "a fresh start");
+    logLine(said);
     if (selftestOnly("hold")) return logLine("selftest: hold: in the world, no checks (for the console and the pipe)");
     // T1: every run starts the same: noon and sunny weather, whatever the save left
     CLOCK::SET_CLOCK_TIME(12, 0, 0, FALSE);
     MISC::SET_WEATHER_TYPE(joaat("sunny"), TRUE, TRUE, TRUE, 0.0f, TRUE, FALSE);
     logLine("selftest: the start: 12:00, weather sunny");
-    pump(15000);
+    pump(settle * 1000);
     struct Part { const char* word; void (*run)(); };
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},

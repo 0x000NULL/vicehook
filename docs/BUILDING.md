@@ -128,6 +128,12 @@ A word in the file runs only part of it:
 - `crash`: `vh-crash.asi` crashes the game, for its crash report
 - `hold`: no checks, only in the world, for the console and the pipe
 
+It waits 15 s after reaching the world before it checks anything. Loaded into a world that is already running, by a
+reload in a live game (`tools/live.py`), it waits 1 s, except `hud` and `phone`, which keep 15 s. `settle N` in the
+file sets the wait to N seconds. The line `selftest: player ped found, checking in N s (...)` says which. Checks that
+look for a line in `ViceHook.log` read only what was logged since the plugins were last loaded, so a line from an
+earlier run in the same game can't pass them. `phone` measures frame rates over 5 s each in a live game, not 20 s.
+
 ## ViceMenu's self-test
 
 A file named `ViceMenu.selftest` next to `ViceMenu.asi` makes the menu test itself once you're in the world. It logs
