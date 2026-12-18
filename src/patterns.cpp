@@ -143,6 +143,20 @@ const Pattern kPatterns[P_COUNT] = {
     // [r14+0x28] (the slots' flags); mov ecx, ebx; mov rdi, [r14] (the entries); and ecx, 0xFFFFFF. Build 1.0.2.1
     // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
     {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
+    // inventory_for_each: calls a closure for each entry of an inventory bucket, void(inventory, definition, closure),
+    // as the game's own quantity-in-a-bucket sum (1.0.2.1 game+0xB1EF00) uses it: pushes; sub rsp, 0xF8; mov eax,
+    // [global]; mov r14, rcx; mov rbx, r8; mov rsi, rdx; ... Build 1.0.2.1 game+0x2EB7360.
+    {"inventory_for_each", "41 56 56 57 53 48 81 EC F8 00 00 00 8B 05 ? ? ? ? 49 89 CE 4C 89 C3 48 89 D6 4C 8D 44 24 2C 48 8D 4C 24 30 45 31 C9 4C 89 F2 41 89 00 E8", -1,
+     "moneyAdd (taking out of the stash, the bank)"},
+    // item_lookup: an entry's item of one name and variant, item*(list, u16 count, name, variant), as that sum's
+    // closure calls it: push rsi; push rdi; test dx, dx; je; movzx edx, dx; shl edx, 3; cmp r9d, 0xA1212100. Build
+    // 1.0.2.1 game+0x2EB6CA0.
+    {"item_lookup", "56 57 66 85 D2 74 6D 0F B7 D2 C1 E2 03 41 81 F9 00 21 21 A1 75 2D 4C 8D 0D ? ? ? ? 45 31 D2", -1,
+     "moneyAdd (taking out of the stash, the bank)"},
+    // inventory_ready: whether an inventory can be read, int(id, storage), which the same sum asks first with the
+    // inventory's +0x0C and +0x10: mov rax, rdx; test rdx, rdx; je; mov edx, ecx; mov rcx, rax; jmp; xor eax, eax;
+    // ret. Build 1.0.2.1 game+0x129270.
+    {"inventory_ready", "48 89 D0 48 85 D2 74 0A 89 CA 48 89 C1 E9 ? ? ? ? 31 C0 C3", -1, "moneyAdd (taking out of the stash, the bank)"},
 };
 
 PatternResult g_found[P_COUNT];

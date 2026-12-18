@@ -388,12 +388,87 @@ uint8_t* localInventoryGuarded(void* fn) {
 }
 }  // namespace
 
-// A deposit into the stash or a bank account: the pay-in's own steps (its body, where the pay-in's first bytes jump),
+// A deposit into the stash (the bank's faulted in the commit step, in game 2026-12-17): the pay-in's own steps (its body, where the pay-in's first bytes jump),
 // with that bucket's definition where the pay-in passes none, as VISE's menu does for the bank (MIT; credited there to
 // ACDevkit/Kerosene). Each step is the call at its place in the body (build 1.0.2.1 game+0x2EC47E0): +0x37 open a
 // transaction, +0x80 find the slots, +0x109 make a change, +0x118 add it, +0x120 free it, +0x152 commit, +0x1B1 free
 // a grown list; the "no item" id is read at +0xD2. Returns the transaction id, NONE when none was made, or 0 when the
 // body is not as expected or a step faulted.
+// The cash stacks of one bucket of the player's inventory (the stash, BuckMe checking, Family Savings), read the way
+// the game's own quantity-in-a-bucket sum reads them (1.0.2.1 game+0xB1EF00): it asks inventory_ready(inventory+0x0C,
+// inventory+0x10), takes the bucket's definition, and gives inventory_for_each a 0x70-byte closure: its payload at +0x00
+// (16-byte aligned), the call at +0x50, copy at +0x58 (the game's copies the payload's 16 bytes) and destroy at +0x60
+// (the game's does nothing). The game's call (game+0x2ECB9F0) gets (payload, entry, variant), passes item_lookup the
+// entry's list (+0x08) and u16 count (+0x10), and adds the item's quantity (+0x18). Here the call keeps the items
+// instead, so their quantities can be changed. A bucket at $0 has no stack.
+namespace {
+struct CashStacks {
+    void* lookup;
+    uint8_t* items[8];
+    uint32_t count;
+};
+uint32_t collectCash(void* payload, const void* element, uint32_t variant) {
+    CashStacks* c = nullptr;
+    memcpy(&c, payload, sizeof(c));
+    const void* list = nullptr;
+    uint16_t n = 0;
+    memcpy(&list, static_cast<const uint8_t*>(element) + 8, sizeof(list));
+    memcpy(&n, static_cast<const uint8_t*>(element) + 0x10, sizeof(n));
+    uint8_t* it = reinterpret_cast<uint8_t* (*)(const void*, uint16_t, uint32_t, uint32_t)>(c->lookup)(list, n, 0x7C407083, variant);
+    if (it && c->count < 8 && std::find(c->items, c->items + c->count, it) == c->items + c->count) c->items[c->count++] = it;
+    return 1;
+}
+void copyClosure(void* to, const void* from) {
+    if (to) memcpy(to, from, 16);
+}
+void destroyClosure() {}
+struct alignas(16) Closure {
+    void* payload;
+    uint8_t pad[0x48];
+    void* call;
+    void* copy;
+    void* destroy;
+    uint64_t tail;
+};
+static_assert(sizeof(Closure) == 0x70, "the game's closure is 0x70 bytes");
+bool cashStacksGuarded(void* ready, void* forEach, uint8_t* inventory, const void* def, CashStacks* c) {
+    Closure k{};
+    k.payload = c, k.call = reinterpret_cast<void*>(&collectCash), k.copy = reinterpret_cast<void*>(&copyClosure);
+    k.destroy = reinterpret_cast<void*>(&destroyClosure);
+    __try {
+        uint32_t id;
+        uint64_t storage;
+        memcpy(&id, inventory + 0x0C, 4), memcpy(&storage, inventory + 0x10, 8);
+        if (!reinterpret_cast<int (*)(uint32_t, uint64_t)>(ready)(id, storage)) return false;
+        reinterpret_cast<void (*)(void*, const void*, void*)>(forEach)(inventory, def, &k);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+// The stacks' sum, after adding DELTA to stack ADDTO (a deposit) or taking -DELTA from the last stack down (taking
+// out); -1 when it faulted. Each stack stays 0 to 999,999,999.
+int64_t stacksAddGuarded(uint8_t* const* items, uint32_t n, int64_t delta, uint32_t addTo) {
+    __try {
+        int64_t remaining = delta < 0 ? -delta : 0;
+        if (delta > 0) {
+            int64_t& q = *reinterpret_cast<int64_t*>(items[addTo] + 0x18);
+            q = std::min<int64_t>(999999999, q + delta);
+        }
+        for (int i = static_cast<int>(n) - 1; i >= 0 && remaining > 0; i--) {
+            int64_t& q = *reinterpret_cast<int64_t*>(items[i] + 0x18);
+            const int64_t take = std::min(q, remaining);
+            q -= take, remaining -= take;
+        }
+        int64_t sum = 0;
+        for (uint32_t i = 0; i < n; i++) sum += *reinterpret_cast<const int64_t*>(items[i] + 0x18);
+        return sum;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+}  // namespace
+
 static int g_depositStep;  // the step a deposit was at, for the log when it fails
 static uint32_t depositGuarded(uint8_t* thunk, const void* def, uint64_t query, int64_t amount, uint32_t none) {
     g_depositStep = 0;
@@ -460,9 +535,6 @@ static const void* definitionGuarded(void* fn, uint32_t pathset) {
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     const char* what = "moneyAdd";
     if (which < VH_MONEY_WALLET || which > VH_MONEY_SAVINGS) return vhLog("%s: no money kind %d", what, which), FALSE;
-    if (which != VH_MONEY_WALLET && amount < 0) return vhLog("%s: taking out of the stash or a bank account is not done yet", what), FALSE;
-    // the game's commit faulted on both bank buckets in game (2026-12-17), maybe half way: not tried until that is known
-    if (which == VH_MONEY_CHECKING || which == VH_MONEY_SAVINGS) return vhLog("%s: deposits into the bank are not done yet", what), FALSE;
     if (amount == 0 || amount < -999999999 || amount > 999999999)
         return vhLog("%s: an amount is -999,999,999 to 999,999,999 and not 0, not %lld", what, static_cast<long long>(amount)), FALSE;
     if (!knownBuild()) return vhLog("%s: off: game build %u is not one ViceHook knows", what, getGameVersion()), FALSE;
@@ -481,6 +553,33 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         if (!pattern(P_ITEM_DEFINITION).at) return vhLog("%s: the stash and bank are %s", what, patternNeed({P_ITEM_DEFINITION}).c_str()), FALSE;
         const void* def = definitionGuarded(pattern(P_ITEM_DEFINITION).at, kPathset[which]);
         if (!def) return vhLog("%s: no bucket 0x%08X in this game", what, kPathset[which]), FALSE;
+        // The bank both ways, and taking out of the stash: the bucket's cash stacks themselves. The game's own deposit
+        // into the bank faulted in its commit step (in game 2026-12-17). A deposit goes into the first stack; taking
+        // empties the last stack first. Every stack is logged, to see how the game keeps an account.
+        if (which != VH_MONEY_STASH || amount < 0) {
+            const std::string need = patternNeed({P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY});
+            if (!need.empty()) return vhLog("%s: the bank, and taking out of the stash, are %s", what, need.c_str()), FALSE;
+            CashStacks c{pattern(P_ITEM_LOOKUP).at};
+            if (!cashStacksGuarded(pattern(P_INVENTORY_READY).at, pattern(P_INVENTORY_FOR_EACH).at, inv, def, &c))
+                return vhLog("%s: bucket 0x%08X's cash can't be read now (not ready, or it faulted)", what, kPathset[which]), FALSE;
+            std::string each;
+            for (uint32_t i = 0; i < c.count; i++) {
+                int64_t q = -1;
+                memRead(c.items[i] + 0x18, &q, 8);
+                each += (i ? ", $" : "$") + std::to_string(q);
+            }
+            if (!c.count) return vhLog("%s: bucket 0x%08X has no cash stack ($0): nothing to add to or take from", what, kPathset[which]), FALSE;
+            const int64_t before = stacksAddGuarded(c.items, c.count, 0, 0), stat = moneyGet(which);
+            if (amount < 0 && before < -amount)
+                return vhLog("%s: bucket 0x%08X has $%lld, less than $%lld", what, kPathset[which], static_cast<long long>(before),
+                             static_cast<long long>(-amount)), FALSE;
+            const int64_t after = stacksAddGuarded(c.items, c.count, amount, 0);
+            if (after < 0) return vhLog("%s: writing bucket 0x%08X's cash faulted", what, kPathset[which]), FALSE;
+            vhLog("%s: bucket 0x%08X's %u cash stack(s) (%s) $%lld -> $%lld (its stat read $%lld, now $%lld)", what, kPathset[which],
+                  c.count, each.c_str(), static_cast<long long>(before), static_cast<long long>(after), static_cast<long long>(stat),
+                  static_cast<long long>(moneyGet(which)));
+            return TRUE;
+        }
         tx = depositGuarded(pattern(P_PAY_CREDIT).at, def, query, amount, none);
         if (!tx) {
             static const char* const kStep[] = {"its body is not as expected", "opening the transaction faulted", "finding the slots faulted",
