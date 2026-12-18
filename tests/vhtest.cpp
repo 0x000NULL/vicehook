@@ -1653,11 +1653,35 @@ void selftestShopCat() {
     }
     snprintf(d, sizeof(d), "gun counter 0x15812A9B: %s, %d pairs: %s", rec ? "found" : "not found", count, pairs.c_str());
     check("W4: the gun counter's record is in the loaded catalogue, with its items", rec && count > 0, d);
+    // try 2: the record's pairs are (item, category) and the native's 4th argument is the category (try 1 passed 0, so
+    // only the first pair was compared). Asked for a listed pair, then a pair of the second gun list (0xE7D23526) the
+    // counter doesn't sell: 0xF591E1D5 in category 0x11A918CA (a category the counter has). Then the counter's list is
+    // swapped for a copy with that pair added, asked again, and put back.
     const uint64_t kInShop = 0xD790C2F4B1F419C5ull;
-    const int gun = vh::invoke<int>(kInShop, 0x3FD1CE52u, 0x15812A9Bu, 0u, 0u, 0u) & 0xFF,
-              clothes = vh::invoke<int>(kInShop, 0x8788AFD2u, 0x15812A9Bu, 0u, 0u, 0u) & 0xFF;
-    snprintf(d, sizeof(d), "_0xD790C2F4B1F419C5: gun counter item 3FD1CE52 %d, a clothes shop's item 8788AFD2 %d", gun, clothes);
-    stInfo("W4 probe: the native", d);
+    auto inShop = [&](uint32_t item, uint32_t cat) { return vh::invoke<int>(kInShop, item, 0x15812A9Bu, 0u, cat, 0u) & 0xFF; };
+    const int listed = inShop(0x01B42DD9, 0x5E35092A), firstCat0 = vh::invoke<int>(kInShop, 0x01B42DD9u, 0x15812A9Bu, 0u, 0u, 0u) & 0xFF,
+              newBefore = inShop(0xF591E1D5, 0x11A918CA);
+    snprintf(d, sizeof(d), "_0xD790C2F4B1F419C5: listed 01B42DD9 in 5E35092A %d (category 0: %d); not listed F591E1D5 in 11A918CA %d", listed,
+             firstCat0, newBefore);
+    check("W4: the native says yes for a listed (item, category) and no for an item the counter doesn't sell", listed == 1 && newBefore == 0, d);
+    if (!rec || count <= 0 || count > 1000) return;
+    uint8_t* r = const_cast<uint8_t*>(rec);
+    uint32_t* const old = *reinterpret_cast<uint32_t**>(r + 8);
+    const uint16_t oldCount = *reinterpret_cast<uint16_t*>(r + 0x10), oldRoom = *reinterpret_cast<uint16_t*>(r + 0x12);
+    static uint32_t mine[2 * 1024];
+    memcpy(mine, old, oldCount * 8u);
+    mine[oldCount * 2] = 0xF591E1D5, mine[oldCount * 2 + 1] = 0x11A918CA;
+    *reinterpret_cast<uint32_t**>(r + 8) = mine;
+    *reinterpret_cast<uint16_t*>(r + 0x10) = static_cast<uint16_t>(oldCount + 1);
+    WAIT(0);
+    const int added = inShop(0xF591E1D5, 0x11A918CA), stillListed = inShop(0x01B42DD9, 0x5E35092A);
+    *reinterpret_cast<uint16_t*>(r + 0x10) = oldCount;
+    *reinterpret_cast<uint32_t**>(r + 8) = old;
+    WAIT(0);
+    const int removed = inShop(0xF591E1D5, 0x11A918CA);
+    snprintf(d, sizeof(d), "the record's count %u, the u16 after it %u; with the pair added: F591E1D5 %d, 01B42DD9 %d; put back: F591E1D5 %d",
+             oldCount, oldRoom, added, stillListed, removed);
+    check("W4: a pair added to the gun counter's list is offered, and gone when the list is put back", added == 1 && stillListed == 1 && removed == 0, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
