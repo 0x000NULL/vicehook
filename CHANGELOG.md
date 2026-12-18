@@ -15,6 +15,8 @@
 - **Fixed: ViceHook sometimes stayed off under larp-more-better** with "PLAYER_PED_ID, GET_FRAME_COUNT or
   GET_ID_OF_THIS_THREAD missing". The layer can finish a few native handlers after the game is mapped. ViceHook now
   scans again for up to 30 s before it gives up (#75).
+- **Teleports to the waypoint and to landmarks hold you on the ground until it loads.** In one test the player
+  was put on the ground and then fell through it, 138 m down.
 - **Removed from ViceMenu: rounds for the weapon in hand, and "Who plays it" on Animations.** Neither worked in the
   game: the ammo kind never changed, and a clip didn't start on the nearest person. Clips play on you.
 - **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
