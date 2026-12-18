@@ -1945,6 +1945,40 @@ int vhShopItemRemove(lua_State* L) {
 }
 int vhShopClear(lua_State* L) { return lua_pushboolean(L, undoShop(gameOf(L), modOf(L))), 1; }
 
+// vh.stream_files (W15): a page of the loose streamed files the mod loader registered, at most 256 a call
+int vhStreamFiles(lua_State* L) {
+    uint32_t type = 0;
+    if (lua_isinteger(L, 1)) type = static_cast<uint32_t>(lua_tointeger(L, 1));
+    else if (!lua_isnoneornil(L, 1)) {
+        const char* t = luaL_checkstring(L, 1);
+        if (strcmp(t, "clip_dictionary")) luaL_error(L, "stream file type \"%s\": \"clip_dictionary\", a number, or nil for every type", t);
+        type = VH_STREAM_CLIP_DICTIONARY;
+    }
+    const lua_Integer from = luaL_optinteger(L, 2, 1), count = luaL_optinteger(L, 3, 256);
+    if (from < 1 || count < 1 || count > 256) luaL_error(L, "vh.stream_files: from 1 up, count 1 to 256");
+    Game& g = gameOf(L);
+    const int total = g.streamFiles(type, nullptr, 0);
+    if (total < 0) return lua_pushnil(L), 1;
+    const lua_Integer last = std::min<lua_Integer>(total, from + count - 1);
+    std::vector<VhStreamFile> files(last >= from ? static_cast<size_t>(last) : 0);
+    const int got = files.empty() ? 0 : g.streamFiles(type, files.data(), static_cast<int>(files.size()));
+    lua_createtable(L, 0, 0);
+    for (lua_Integer i = from; i <= last && i <= got; i++) {
+        const VhStreamFile& f = files[static_cast<size_t>(i - 1)];
+        lua_createtable(L, 0, 7);
+        lua_pushlstring(L, f.name, strnlen(f.name, sizeof(f.name))), lua_setfield(L, -2, "name");
+        lua_pushinteger(L, f.hash), lua_setfield(L, -2, "hash");
+        lua_pushinteger(L, f.type), lua_setfield(L, -2, "type");
+        lua_pushinteger(L, static_cast<lua_Integer>(f.key)), lua_setfield(L, -2, "key");
+        lua_pushinteger(L, f.index), lua_setfield(L, -2, "index");
+        lua_pushboolean(L, f.flags & 1), lua_setfield(L, -2, "replaced");
+        lua_pushboolean(L, (f.flags & 2) != 0), lua_setfield(L, -2, "added");
+        lua_rawseti(L, -2, static_cast<int>(i - from + 1));
+    }
+    lua_pushinteger(L, total);
+    return 2;
+}
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2090,7 +2124,7 @@ void openApi(lua_State* L, Mod& m) {
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
-        {"shop_clear", vhShopClear},
+        {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},

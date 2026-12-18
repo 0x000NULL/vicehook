@@ -297,6 +297,10 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::shopItemRemove)>("shopItemRemove");
         return fn && fn(shop, item, category) != FALSE;
     }
+    int streamFiles(uint32_t type, VhStreamFile* out, int cap) override {
+        static auto fn = hookProc<decltype(::streamFiles)>("streamFiles");
+        return fn ? fn(type, out, cap) : -1;
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});
