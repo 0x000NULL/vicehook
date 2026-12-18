@@ -1105,6 +1105,7 @@ void selftestPictureLua();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
+void selftestShopCat();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1248,7 +1249,8 @@ void selftest() {
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
-                                  {"tcvar", selftestTcVar}, {"map", selftestMap}};
+                                  {"tcvar", selftestTcVar}, {"map", selftestMap},
+                                  {"shopcat", selftestShopCat}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1599,6 +1601,63 @@ void selftestTcVar() {
           ok && fabsf(set + 3.f) < 0.001f && fabsf(cleared - before) < 0.05f, d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "shopcat": W4 probe, read only. The item database's loaded shop catalogue as _0xD790C2F4B1F419C5 (item,
+// shop, ...) reads it (build 1794606036, work/w4-notes.md): a manager pointer at game+0xABB8E50; at its +0x20 a sorted
+// array of 24-byte records (u32 key at +0, a list of 8-byte (item, variant) pairs at +8, its u16 count at +0x10), the
+// count of records a u16 at +0x28. Dumps the records, the gun counter's (0x15812A9B, 147 items in catalog_shop_sp),
+// and asks the native about one of its items and one of a clothes shop's.
+bool readOk(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    return p && VirtualQuery(p, &mi, sizeof(mi)) && mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) &&
+           static_cast<const uint8_t*>(p) + n <= static_cast<const uint8_t*>(mi.BaseAddress) + mi.RegionSize;
+}
+void selftestShopCat() {
+    size_t size = 0;
+    uint8_t* base = static_cast<uint8_t*>(getGameImage(&size));
+    char d[900];
+    uint8_t* mgr = base && readOk(base + 0xABB8E50, 8) ? *reinterpret_cast<uint8_t**>(base + 0xABB8E50) : nullptr;
+    const bool haveMgr = readOk(mgr, 0x40);
+    snprintf(d, sizeof(d), "manager %p", static_cast<void*>(mgr));
+    check("W4: the shop catalogue's manager is there", haveMgr, d);
+    if (!haveMgr) return;
+    for (int t = 0; t < 2; t++) {
+        const uint8_t* arr = *reinterpret_cast<uint8_t**>(mgr + 0x20 + t * 0x10);
+        const int n = *reinterpret_cast<uint16_t*>(mgr + 0x28 + t * 0x10);
+        std::string keys;
+        for (int i = 0; i < n && readOk(arr + i * 24, 24); i++) {
+            snprintf(d, sizeof(d), "%s%08X/%u", i ? " " : "", *reinterpret_cast<const uint32_t*>(arr + i * 24),
+                     *reinterpret_cast<const uint16_t*>(arr + i * 24 + 0x10));
+            keys += d;
+            if (keys.size() > 700) { keys += " ..."; break; }
+        }
+        snprintf(d, sizeof(d), "table %d at %p: %d records (key/list count): %s", t + 1, static_cast<const void*>(arr), n, keys.c_str());
+        stInfo("W4 probe: the manager's tables", d);
+    }
+    const uint8_t* arr = *reinterpret_cast<uint8_t**>(mgr + 0x20);
+    const int n = *reinterpret_cast<uint16_t*>(mgr + 0x28);
+    const uint8_t* rec = nullptr;
+    for (int i = 0; i < n && readOk(arr + i * 24, 24); i++)
+        if (*reinterpret_cast<const uint32_t*>(arr + i * 24) == 0x15812A9B) rec = arr + i * 24;
+    int count = 0;
+    std::string pairs;
+    if (rec) {
+        const uint32_t* list = *reinterpret_cast<uint32_t* const*>(rec + 8);
+        count = *reinterpret_cast<const uint16_t*>(rec + 0x10);
+        for (int i = 0; i < count && readOk(list + i * 2, 8); i++) {
+            snprintf(d, sizeof(d), "%s%08X:%X", i ? " " : "", list[i * 2], list[i * 2 + 1]);
+            pairs += d;
+            if (pairs.size() > 700) { pairs += " ..."; break; }
+        }
+    }
+    snprintf(d, sizeof(d), "gun counter 0x15812A9B: %s, %d pairs: %s", rec ? "found" : "not found", count, pairs.c_str());
+    check("W4: the gun counter's record is in the loaded catalogue, with its items", rec && count > 0, d);
+    const uint64_t kInShop = 0xD790C2F4B1F419C5ull;
+    const int gun = vh::invoke<int>(kInShop, 0x3FD1CE52u, 0x15812A9Bu, 0u, 0u, 0u) & 0xFF,
+              clothes = vh::invoke<int>(kInShop, 0x8788AFD2u, 0x15812A9Bu, 0u, 0u, 0u) & 0xFF;
+    snprintf(d, sizeof(d), "_0xD790C2F4B1F419C5: gun counter item 3FD1CE52 %d, a clothes shop's item 8788AFD2 %d", gun, clothes);
+    stInfo("W4 probe: the native", d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
