@@ -25,6 +25,11 @@
   size, and a few smaller ones: `vh.store.keys` and `clear`, `vh.cancel_all`, `vh.mem_string`, `vh.native_id`,
   `vh.imports`, `vh.platform`, `vh.stats`. Widgets get a separator, two on a row, and colours of your own. All in
   [docs/lua-api.md](docs/lua-api.md).
+- **An MCP server for the running game:** `tools/mcp.py` lets an MCP client (Claude Code, an editor) run console lines,
+  natives and Lua, read `ViceHook.log`, take pictures, reload plugins and run self-test parts, all through the
+  control pipe. See docs/CONSOLE.md.
+- **New console lines** `where` (the mods folder and the log's path), `log [N] [TEXT]` (the log's last lines) and
+  `lua CODE` (run Lua in the game's Lua host).
 
 ## 0.15.0 (2026-12-18)
 

@@ -875,6 +875,35 @@ void pipeTests() {
            "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
 }
 
+// where and log, the console lines tools/mcp.py uses (lua needs the game's Lua host: checked in game)
+void consoleLineTests() {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring was = g_dir;
+    g_dir = std::wstring(tmp) + L"vh-logtest";
+    CreateDirectoryW(g_dir.c_str(), nullptr);
+    if (FILE* f = _wfopen((g_dir + L"\\ViceHook.log").c_str(), L"wb")) {
+        fputs("[1] ViceHook started\r\n[2] an apple\r\n[3] a pear\r\n[4] apple pie\r\n[5] the end\r\n", f);
+        fclose(f);
+    }
+    auto text = [](const std::string& line) {
+        std::string all;
+        for (auto& l : consoleRunCaptured(line)) all += (l.second ? "!" : "") + l.first + "|";
+        return all;
+    };
+    const std::string where = text("where");
+    expect(where.find("mods folder: ") == 0 && where.find("vh-logtest|log: ") != std::string::npos &&
+               where.find("vh-logtest\\ViceHook.log|") != std::string::npos,
+           "console where: the mods folder and the log's path");
+    expect(text("log 2") == "[4] apple pie|[5] the end|", "console log 2: the last two lines, oldest first");
+    expect(text("log 5 apple") == "[2] an apple|[4] apple pie|", "console log 5 apple: only the lines with apple");
+    expect(text("log apple pie") == "[4] apple pie|", "console log TEXT: the text may hold spaces, N defaults to 20");
+    expect(text("log 0").rfind("!log [N", 0) == 0, "console log 0: refused, with what it takes");
+    DeleteFileW((g_dir + L"\\ViceHook.log").c_str());
+    RemoveDirectoryW(g_dir.c_str());
+    g_dir = was;
+}
+
 void memoryTests() {
     int value = 1234, got = 0;
     expect(memRead(&value, &got, sizeof(got)) && got == 1234, "memory: memRead reads a valid address");
@@ -1096,6 +1125,7 @@ int wmain(int argc, wchar_t** argv) {
     eventTests();
     memoryTests();
     pipeTests();
+    consoleLineTests();
     audioTests();
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.

@@ -586,6 +586,10 @@ void help() {
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
+             "where                 the mods folder and ViceHook.log's path",
+             "log [N] [TEXT]        the last N (20) lines of ViceHook.log, only those with TEXT when given",
+             "lua CODE              run CODE in the Lua host (ViceLua.asi, or ViceMenu with Lua mods): what it",
+             "   prints and returns comes back, within 5 s (lua b64:BASE64 for code of several lines)",
              "# text                a note in ViceConsole.log      clear: empty this screen",
          })
         print(s, kDim);
@@ -681,6 +685,145 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
     return "key: pressed for " + std::to_string(ms) + " ms";
 }
 
+// ---- where, log, lua: for programs on the control pipe (tools/mcp.py), and handy typed too
+std::string utf8(const std::wstring& w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.data(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+// The last N lines of ViceHook.log, only those holding TEXT when it is given: read from the end, at most 4 MiB back.
+void logTail(const std::vector<std::string>& t, const std::string& line) {
+    uint64_t n = 20;
+    size_t textAt = 1;
+    if (t.size() > 1 && parseInt(t[1], n)) textAt = 2;
+    if (n < 1 || n > 500) return print("log [N, 1 to 500] [TEXT]: the last N lines of ViceHook.log, with TEXT in them", kErr);
+    std::string text;
+    if (t.size() > textAt) {  // the rest of the line as typed, spaces and all
+        size_t at = 0;
+        for (size_t i = 0; i < textAt; i++) at = line.find(t[i], at) + t[i].size();
+        text = line.substr(line.find_first_not_of(' ', at));
+    }
+    std::string data;
+    if (FILE* f = _wfopen((vhDir() + L"\\ViceHook.log").c_str(), L"rb")) {
+        _fseeki64(f, 0, SEEK_END);
+        const long long size = _ftelli64(f), from = size > (4ll << 20) ? size - (4ll << 20) : 0;
+        _fseeki64(f, from, SEEK_SET);
+        data.resize(static_cast<size_t>(size - from));
+        data.resize(fread(data.data(), 1, data.size(), f));
+        fclose(f);
+    }
+    std::vector<std::string> picked;
+    for (size_t end = data.size(); end > 0 && picked.size() < n;) {
+        size_t start = data.rfind('\n', end - 1);
+        start = start == std::string::npos ? 0 : start + 1;
+        std::string l = data.substr(start, end - start);
+        while (!l.empty() && (l.back() == '\r' || l.back() == '\n')) l.pop_back();
+        if (!l.empty() && l.rfind("> log", 0) != 0 && (text.empty() || l.find(text) != std::string::npos)) picked.push_back(l);
+        end = start > 0 ? start - 1 : 0;
+    }
+    if (picked.empty()) return print(text.empty() ? "ViceHook.log is empty" : "no line has " + text, kDim);
+    for (auto i = picked.rbegin(); i != picked.rend(); ++i) print(*i, kText);
+}
+
+// lua CODE: the code goes out on the event bus as "vicehook.lua.run" {"id","code"}; the Lua host (ViceLua.asi, or
+// ViceMenu with its Lua mods) runs it as a chunk in a fresh sandbox and answers "vicehook.lua.result" {"id","ok","out"}.
+// This waits up to 5 s for that answer, in the console's script, and prints its lines.
+struct LuaAnswer {
+    int id = 0;
+    bool got = false, ok = false;
+    std::vector<std::string> out;
+};
+LuaAnswer g_lua;
+int g_luaNext = 1, g_luaSub = 0;
+
+std::string jsonText(const std::string& s) {
+    std::string o = "\"";
+    for (unsigned char c : s) {
+        if (c == '"' || c == '\\') o += '\\', o += static_cast<char>(c);
+        else if (c == '\n') o += "\\n";
+        else if (c == '\r') o += "\\r";
+        else if (c == '\t') o += "\\t";
+        else if (c < 0x20) {
+            char b[8];
+            snprintf(b, sizeof(b), "\\u%04x", c);
+            o += b;
+        } else o += static_cast<char>(c);
+    }
+    return o + "\"";
+}
+
+// A JSON string starting at s[i] (the opening quote): its text, and i past the closing quote. \uXXXX below 0x80 only;
+// others become '?'. Enough for the Lua host's answer, which this side asked for.
+std::string jsonString(const std::string& s, size_t& i) {
+    std::string o;
+    for (i++; i < s.size() && s[i] != '"'; i++) {
+        if (s[i] != '\\' || i + 1 >= s.size()) { o += s[i]; continue; }
+        const char e = s[++i];
+        if (e == 'n') o += '\n';
+        else if (e == 't') o += '\t';
+        else if (e == 'r') o += '\r';
+        else if (e == 'u' && i + 4 < s.size()) {
+            const int c = static_cast<int>(strtol(s.substr(i + 1, 4).c_str(), nullptr, 16));
+            o += c > 0 && c < 0x80 ? static_cast<char>(c) : '?';
+            i += 4;
+        } else o += e;
+    }
+    i++;
+    return o;
+}
+
+void luaResult(const char*, const char* json, void*) {
+    const std::string j = json ? json : "";
+    const size_t idAt = j.find("\"id\"");
+    if (idAt == std::string::npos || atoi(j.c_str() + j.find(':', idAt) + 1) != g_lua.id) return;  // another caller's
+    g_lua.ok = j.find("\"ok\":true") != std::string::npos || j.find("\"ok\": true") != std::string::npos;
+    g_lua.out.clear();
+    const size_t outAt = j.find("\"out\"");
+    if (outAt != std::string::npos) {
+        size_t i = j.find('[', outAt);
+        while (i != std::string::npos && i < j.size()) {
+            i = j.find_first_of("\"]", i + 1);
+            if (i == std::string::npos || j[i] == ']') break;
+            g_lua.out.push_back(jsonString(j, i));
+            i--;  // find_first_of starts after it
+        }
+    }
+    g_lua.got = true;
+}
+
+void luaRun(const std::string& line) {
+    const size_t at = line.find_first_not_of(' ', line.find_first_of(" \t") == std::string::npos ? line.size() : line.find_first_of(" \t"));
+    if (at == std::string::npos) return print("lua CODE: runs CODE in the game's Lua host and prints what it printed and returned", kErr);
+    std::string code = line.substr(at);
+    if (code.rfind("b64:", 0) == 0) {  // code of several lines, from a program: base64, as a pipe line is one line
+        std::string raw;
+        int bits = 0, acc = 0;
+        for (size_t i = 4; i < code.size(); i++) {
+            const char c = code[i];
+            const char* tab = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+            const char* p = c ? strchr(tab, c) : nullptr;
+            if (c == '=') break;
+            if (!p) return print("lua b64:...: that isn't base64", kErr);
+            acc = (acc << 6) | static_cast<int>(p - tab), bits += 6;
+            if (bits >= 8) bits -= 8, raw += static_cast<char>((acc >> bits) & 0xFF);
+        }
+        code = raw;
+    }
+    g_lua = LuaAnswer{};
+    g_lua.id = g_luaNext++;
+    const std::string json = "{\"id\":" + std::to_string(g_lua.id) + ",\"code\":" + jsonText(code) + "}";
+    if (json.size() > 32 * 1024) return print("lua: the code is too long (the event bus takes 32 KiB)", kErr);
+    if (!g_luaSub) g_luaSub = eventSubscribe(reinterpret_cast<HMODULE>(&__ImageBase), "vicehook.lua.result", luaResult, nullptr);
+    if (!g_luaSub || !eventEmit("vicehook.lua.run", json.c_str())) return print("lua: the event bus refused it", kErr);
+    for (ULONGLONG until = GetTickCount64() + 5000; !g_lua.got && GetTickCount64() < until;) WAIT(0);
+    if (!g_lua.got)
+        return print("lua: no Lua host answered within 5 s (ViceLua.asi, or ViceMenu.asi with Lua mods on)", kErr);
+    if (g_lua.out.empty()) print(g_lua.ok ? "ok" : "failed", g_lua.ok ? kOk : kErr);
+    for (const std::string& l : g_lua.out) print(l, g_lua.ok ? kOk : kErr);
+}
+
 void run(const std::string& line) {
     print("> " + line, kDim);
     if (line[0] == '#') return print("noted in ViceConsole.log", kDim);
@@ -699,6 +842,12 @@ void run(const std::string& line) {
         return;
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
+    if (cmd == "WHERE") {
+        print("mods folder: " + utf8(vhDir()), kOk);
+        return print("log: " + utf8(vhDir() + L"\\ViceHook.log"), kOk);
+    }
+    if (cmd == "LOG") return logTail(t, line);
+    if (cmd == "LUA") return luaRun(line);
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "FRAMESHOT")
