@@ -144,7 +144,8 @@ const Pattern kPatterns[P_COUNT] = {
     // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
     {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
     // text_lookup: the game's text label lookup, entry*(table*, u32 label, u8 exact, table* found); build 1.0.2.1
-    // game+0x37580D0. The pause rows showed labels through a hook on it (the entry's layout from VISE, MIT, game_ui.cpp).
+    // game+0x37580D0. Its callers (text_of_label below) ask the entry for its text through vtable slot 1, (entry, 0,
+    // record), and read the text pointer at record+0x18; textlabel.cpp's entries answer the same way.
     {"text_lookup", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 78 C5 F9 7F 74 24 60 4C 89", -1, "textLabelSet"},
     // text_of_label: a label's text, const char*(table*, u32 label, u8), under the text lock: push r15/r14/rsi/rdi/rbx;
     // sub rsp, 0x20; lea r14, [lock]; mov rdi, rcx; mov ebx, r8d; mov esi, edx; mov rcx, r14; call (lock); then the
