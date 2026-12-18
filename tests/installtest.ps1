@@ -728,6 +728,57 @@ Assert-Run 'Kerosene: an update of a folder with Kerosene keeps Kerosene' 0 '^  
 Invoke-Install $r @('-Menu', 'ViceMenu')
 Assert-Run 'Kerosene: -Menu ViceMenu turns ViceMenu back on' 0 '^  ViceMenu\.asi +turned on$' ((Test-Path "$r\$vm") -and -not (Test-Path "$r\$vm.off"))
 
+# The mod list (-ListMods, -FromList): a made-up list on this PC naming zips beside it. A Lua mod zip goes in as -Mod
+# would; a plain .asi zip by its entry's copy rules, recorded so -RemoveMod takes it out. A wrong size or SHA-256, a
+# download that isn't a GitHub release file, a copy rule onto ViceHook.dll and an unknown id change nothing.
+$ld = "$t\list"
+New-Item -ItemType Directory -Force -Path $ld | Out-Null
+function Get-FileSha([string]$p) { (Get-Hash $p).Replace('-', '').ToLower() }
+$luaZip = New-Zip "$ld\clock.zip" @{ 'scripts/clock/main.lua' = 'vh.log("clock")' }
+$wheelZip = New-Zip "$ld\wheel.zip" @{ 'README.md' = 'read me'; 'mods/Wheel.asi' = 'the wheel plugin'; 'mods/Wheel/config.ini' = 'size=1'; 'mods/Wheel/art/a.png' = 'png' }
+$badZip = New-Zip "$ld\hook.zip" @{ 'mods/Hook.asi' = 'a plugin'; 'mods/ViceHook.dll' = 'a ViceHook of its own' }
+function New-ListEntry([string]$id, [string]$file, $copy = $null, [string]$url = '', [string]$sha = '', [long]$size = 0) {
+    $e = [ordered]@{ id = $id; name = "The $id mod"; author = 'someone'; repo = "someone/$id"; version = '1.0.0'; summary = "what $id does"
+                     url = $(if ($url) { $url } else { Split-Path $file -Leaf }); size = $(if ($size) { $size } else { (Get-Item $file).Length })
+                     sha256 = $(if ($sha) { $sha } else { Get-FileSha $file }) }
+    if ($copy) { $e.copy = $copy }
+    $e
+}
+$listDoc = [ordered]@{ schema = 1; updated = '2026-12-18'; mods = @(
+    (New-ListEntry 'clock' $luaZip),
+    (New-ListEntry 'wheel' $wheelZip @(@{ from = 'mods/Wheel.asi'; to = 'Wheel.asi' }, @{ from = 'mods/Wheel/'; to = 'Wheel/' })),
+    (New-ListEntry 'badhash' $luaZip -sha ('0' * 64)),
+    (New-ListEntry 'faraway' $luaZip -url 'https://example.com/clock.zip'),
+    (New-ListEntry 'hook' $badZip @(@{ from = 'mods/'; to = '' }))) }
+$listFile = "$ld\list.json"
+[IO.File]::WriteAllText($listFile, ($listDoc | ConvertTo-Json -Depth 5))
+$lst = @('-ListUrl', $listFile, '-NoPrompt', '-GameProcess', 'no-such-game')
+
+$r = New-Tree
+Invoke-Install $r (@('-ListMods') + $lst)
+Assert-Run 'mod list: -ListMods shows every entry and changes nothing' 0 '^  wheel +The wheel mod 1\.0\.0 by someone: what wheel does$' `
+    (@($script:out -match '^  (clock|wheel|badhash|faraway|hook) ').Count -eq 5 -and -not (Test-Path "$r\$vh"))
+Invoke-Install $r (@('-FromList', 'clock') + $lst)
+Assert-Run 'mod list: a Lua mod zip from the list goes in as -Mod would, size and SHA-256 checked' 0 '^The clock mod 1\.0\.0 by someone, from the mod list: clock\.zip \(size and SHA-256 checked' `
+    ((Test-Path "$r\$mods\scripts\clock\main.lua") -and -not (Test-Path "$r\$vh"))
+Invoke-Install $r (@('-FromList', 'wheel') + $lst)
+Assert-Run 'mod list: a plain .asi zip by its copy rules, the config folder beside it, a record' 0 '^  Wheel\.asi +added \(not checked by ViceHook' `
+    ((Test-Path "$r\$mods\Wheel.asi") -and (Test-Path "$r\$mods\Wheel\config.ini") -and (Test-Path "$r\$mods\Wheel\art\a.png") -and
+     -not (Test-Path "$r\$mods\README.md") -and ([IO.File]::ReadAllText("$r\$mods\ViceHook-mods\wheel.json") -match 'config\.ini'))
+[IO.File]::WriteAllText("$r\$mods\Wheel\config.ini", 'size=2')  # the player's own change: kept
+Invoke-Install $r @('-RemoveMod', 'wheel', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'mod list: -RemoveMod takes the .asi and its files out, keeps a changed file' 0 '^  Wheel +1 file removed, 1 kept \(changed since\)$' `
+    (-not (Test-Path "$r\$mods\Wheel.asi") -and -not (Test-Path "$r\$mods\Wheel\art") -and (Test-Path "$r\$mods\Wheel\config.ini"))
+foreach ($c in @(
+    @{ id = 'badhash'; what = 'a download that is not the approved file'; pat = '^badhash: the download is not the file the list approved' },
+    @{ id = 'faraway'; what = 'a download that is not a GitHub release file'; pat = '^faraway: its download is not a GitHub release file' },
+    @{ id = 'hook'; what = 'a copy rule that would put ViceHook.dll in the mods folder'; pat = '^hook: it would put ViceHook\.dll in the mods folder' },
+    @{ id = 'nothere'; what = 'an id the list does not have'; pat = '^nothere is not in the mod list' })) {
+    $r = New-Tree
+    Invoke-Install $r (@('-FromList', $c.id) + $lst)
+    Assert-Run "mod list: $($c.what) is refused, nothing changed" 1 $c.pat (-not (Test-Path "$r\$mods\ViceHook-mods") -and -not (Test-Path "$r\$vh"))
+}
+
 if ($fails) { Write-Host "FAIL: $fails (the trees are in $t)"; exit 1 }
 Remove-Item -LiteralPath $t -Recurse -Force
 Write-Host 'PASS'

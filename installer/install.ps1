@@ -67,7 +67,13 @@
 #   -Toggle <files>          turn these files off in each folder (<file>.off, as VODKA's launcher does), or back on
 #   -Menu <name>             Kerosene, ViceMenu or None, for every folder (see above)
 #   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook (VISE's .vmod too)
-#   -RemoveMod <ids>         remove these mod packages instead
+#   -RemoveMod <ids>         remove these mod packages instead (a mod from the list too)
+#   -ListMods                show the mod list (projects.ethanaldrich.net/vicehook/mods/): links to each author's own
+#                            release, each entry approved, not checked by ViceHook
+#   -FromList <ids>          install these mods from the list: each author's release is downloaded and must have the
+#                            size and SHA-256 the list approved, then it goes in as -Mod would, or by the entry's copy
+#                            rules; -RemoveMod <id> takes it out again
+#   -ListUrl <list>          another list (a web address, a path or file://; a list on this PC may name files beside it)
 #   -Vicerpf <exe>, -GameDir <folder>, -MinFreeGB <n>   for a package's data\ (see above)
 #   -GetVicerpf              download the pinned vicerpf without asking; -NoPrompt never asks (refuses instead)
 #   -DryRun                  only say what it would do: the same lines and exit code as a real run, unless a copy
@@ -89,6 +95,9 @@
 [CmdletBinding()]
 param(
     [string[]]$Mod = @(),
+    [string[]]$FromList = @(),
+    [switch]$ListMods,
+    [string]$ListUrl = 'https://projects.ethanaldrich.net/vicehook/mods/list.json',
     [switch]$DryRun,
     [switch]$Update,
     [string]$UpdateUrl,
@@ -479,7 +488,78 @@ function Read-Vmod([string]$path, [string[]]$names) {
 }
 # install.bat starts this script with -File, which hands -Mod a.zip,b.zip over as one string
 $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
-$mods = @()
+$FromList = @($FromList | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
+
+# The mod list (docs/PACKAGE.md, "From the mod list"): link-only entries, each its author's own release with the size
+# and SHA-256 approved. -ListMods shows it; -FromList <ids> downloads each entry, checks it and installs it as -Mod
+# would. A list on this PC (a path or file:// address) may name files on this PC too; one from the web, only GitHub
+# release downloads.
+$listEntries = @()
+if ($ListMods -or $FromList) {
+    $local = $ListUrl -notmatch '^https?://'
+    try {
+        if ($local) {
+            $listPath = if ($ListUrl -match '^file:') { ([Uri]$ListUrl).LocalPath } else { (Resolve-Path -LiteralPath $ListUrl).Path }
+            $listText = [IO.File]::ReadAllText($listPath)
+        } else {
+            $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'ViceHook'; $wc.Encoding = [Text.Encoding]::UTF8
+            $listText = $wc.DownloadString($ListUrl)
+        }
+        $list = $listText | ConvertFrom-Json
+    } catch { Write-Host "The mod list could not be read from $ListUrl ($($_.Exception.Message)). Nothing was changed."; exit 1 }
+    if ($list.schema -ne 1 -or $null -eq $list.mods) { Write-Host "$ListUrl is not a mod list (schema 1). Nothing was changed."; exit 1 }
+    $listDir = if ($local) { Split-Path $listPath } else { $null }
+    if ($ListMods) {
+        Write-Host "Mod list ($ListUrl): links to each author's own release, not checked by ViceHook."
+        foreach ($e in @($list.mods)) { Write-Host ("  {0,-24} {1} {2} by {3}: {4}" -f $e.id, $e.name, $e.version, $e.author, $e.summary) }
+        if (-not $FromList) { exit 0 }
+    }
+    $never = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'Kerosene.asi'
+    foreach ($id in $FromList) {
+        $e = @($list.mods | Where-Object { $_.id -eq $id })[0]
+        if (-not $e) { Write-Host "$id is not in the mod list. Nothing was changed. (-ListMods shows it.)"; exit 1 }
+        $url = "$($e.url)"
+        $okUrl = $url -match '^https://github\.com/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/releases/download/[^/?#]+/[^/?#]+$'
+        if (-not $okUrl -and $local -and $url -notmatch '^[a-z]+://' -and $url -notmatch '\.\.') { $okUrl = $true; $url = Join-Path $listDir $url }
+        if (-not $okUrl) { Write-Host "$id`: its download is not a GitHub release file ($($e.url)). Nothing was changed."; exit 1 }
+        if ("$($e.sha256)" -notmatch '^[0-9a-f]{64}$' -or [long]$e.size -lt 1) { Write-Host "$id`: the list gives no size and SHA-256 for it. Nothing was changed."; exit 1 }
+        try {
+            $bytes = if ($url -match '^https://') { $wc = New-Object Net.WebClient; $wc.Headers['User-Agent'] = 'ViceHook'; $wc.DownloadData($url) } else { [IO.File]::ReadAllBytes($url) }
+        } catch { Write-Host "$id`: $($e.url) could not be downloaded ($($_.Exception.Message)). Nothing was changed."; exit 1 }
+        $got = (Get-Sha256 $bytes).ToLower()
+        if ($bytes.Length -ne [long]$e.size -or $got -ne $e.sha256) {
+            Write-Host "$id`: the download is not the file the list approved ($($bytes.Length) bytes, SHA-256 $got; the list has $($e.size) and $($e.sha256)). Nothing was changed."; exit 1
+        }
+        $tmpDir = Join-Path ([IO.Path]::GetTempPath()) "ViceHook-list-$PID"
+        New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+        $zipPath = Join-Path $tmpDir "$id.zip"
+        [IO.File]::WriteAllBytes($zipPath, $bytes)
+        Write-Host "$($e.name) $($e.version) by $($e.author), from the mod list: $($e.url) (size and SHA-256 checked; not checked by ViceHook)"
+        if (-not @($e.copy)) { $Mod += $zipPath; continue }  # a Lua mod zip or a mod package: -Mod reads it
+        # Copy rules, as the list gives them: a file to a name, or a folder (from ending in /) to a folder
+        if ($id -notmatch '^[A-Za-z0-9_-]{1,64}$') { Write-Host "$id is not a package id. Nothing was changed."; exit 1 }
+        $zip = [IO.Compression.ZipFile]::OpenRead($zipPath)
+        try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+        $files = [ordered]@{}  # path in the mods folder -> entry
+        foreach ($c in @($e.copy)) {
+            $from, $to = "$($c.from)", "$($c.to)"
+            $hits = if ($from.EndsWith('/')) { @($names | Where-Object { $_.StartsWith($from) } | ForEach-Object { @{ e = $_; t = $to + $_.Substring($from.Length) } }) }
+                    elseif ($names -contains $from) { @(@{ e = $from; t = $to }) } else { @() }
+            if (-not $hits) { Write-Host "$id`: $from is not in its zip. Nothing was changed."; exit 1 }
+            foreach ($h in $hits) {
+                $t2 = $h.t.Replace('/', '\')
+                if (-not $t2 -or $t2 -match '(^|\\)\.\.(\\|$)|:|^\\' -or $t2.EndsWith('\')) { Write-Host "$id`: $($h.t) leaves the mods folder. Nothing was changed."; exit 1 }
+                if ($t2.Split('\')[-1] -in $never) { Write-Host "$id`: it would put $($t2.Split('\')[-1]) in the mods folder, which comes from its own release. Nothing was changed."; exit 1 }
+                $files[$t2] = $h.e
+            }
+        }
+        $asi = [ordered]@{}; $other = [ordered]@{}
+        foreach ($k in $files.Keys) { if ($k -notmatch '\\' -and $k -match '\.(asi|dll)$') { $asi[$k] = $files[$k] } else { $other[$k] = $files[$k] } }
+        $listEntries += [pscustomobject]@{ Path = $zipPath; Id = $id; Name = "$($e.name)"; Version = "$($e.version)"; Count = $names.Count; Package = $true
+                                        Scripts = $false; Asi = @($asi.Keys); AsiFrom = $asi; Files = $other; Data = $null }
+    }
+}
+$mods = @($listEntries)
 foreach ($z in $Mod) {
     if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
     $full = (Resolve-Path -LiteralPath $z).Path
@@ -500,8 +580,8 @@ foreach ($z in $Mod) {
     $mods += [pscustomobject]@{ Path = $full; Id = $ids[0]; Count = $names.Count; Package = $false; Scripts = $true; Asi = @(); Data = $null }
 }
 
-if ($Mod -and $RemoveMod) { Write-Host 'Give -Mod or -RemoveMod, not both.'; exit 1 }
-$modes = @(@{ Mod = [bool]$Mod; RemoveMod = [bool]$RemoveMod; Update = [bool]($Update -or $UpdateUrl); Uninstall = [bool]$Uninstall
+if (($Mod -or $FromList) -and $RemoveMod) { Write-Host 'Give -Mod or -RemoveMod, not both.'; exit 1 }
+$modes = @(@{ Mod = [bool]($Mod -or $FromList); RemoveMod = [bool]$RemoveMod; Update = [bool]($Update -or $UpdateUrl); Uninstall = [bool]$Uninstall
               Doctor = [bool]$Doctor; Toggle = [bool]$Toggle }.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "-$($_.Key)" })
 if ($modes.Count -gt 1) { Write-Host "Give one of $($modes -join ', '), not more."; exit 1 }
 foreach ($n in $Toggle) {
@@ -857,6 +937,28 @@ function Install-Package([string]$dir, $m) {
             } catch { $state = 'NOT installed (in use? no access?)'; $ok = $false }
             Write-Host ($row -f $a, "$state (not checked by ViceHook; SHA-256 $h)")
         }
+        if ($m.Files -and $m.Files.Count) {
+            # a mod-list entry's other files (its config folder beside the plugin), each recorded so -RemoveMod takes it out
+            $record.files = @()
+            $n = 0; $changedFiles = 0
+            foreach ($f in $m.Files.Keys) {
+                $to = Join-Path $dir $f
+                $b = Get-EntryBytes $zip $m.Files[$f]
+                $h = Get-Sha256 $b
+                $old = Read-Bytes $to
+                try {
+                    if ($null -eq $old -or (Get-Sha256 $old) -ne $h) {
+                        if ($null -ne $old) { $null = Backup-File $bak $f.Replace('\', '_') $old }
+                        if (-not $DryRun) { New-Item -ItemType Directory -Force -Path (Split-Path $to) | Out-Null; [IO.File]::WriteAllBytes($to, $b) }
+                        $changedFiles++
+                    }
+                    $record.files += [ordered]@{ file = $f; sha256 = $h }
+                    $n++
+                } catch { Write-Host ($row -f $f, 'NOT installed (in use? no access?)'); $ok = $false }
+            }
+            $top = @($m.Files.Keys | ForEach-Object { $_.Split('\')[0] } | Sort-Object -Unique) -join ', '
+            Write-Host ($row -f $top, "$would$changedFiles of $n $(if ($n -eq 1) { 'file' } else { 'files' }) written$(if ($changedFiles -lt $n) { ' (the rest already these files)' })")
+        }
         if ($m.Scripts) {
             $to = Join-Path $dir "scripts\$($m.Id)"
             $state = if (Test-Dir $to) { 'updated (its saved files kept)' } else { 'added' }
@@ -951,6 +1053,23 @@ function Remove-Package([string]$dir, [string]$id) {
         if ((Get-Sha256 $b) -ne $a.sha256) { Write-Host ($row -f $a.file, 'kept: it changed since the package put it there'); continue }
         try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; Write-Host ($row -f $a.file, "${would}removed") }
         catch { Write-Host ($row -f $a.file, 'NOT removed (in use?)'); $ok = $false }
+    }
+    if (@($r.files)) {
+        $gone = 0; $kept = 0
+        foreach ($f in @($r.files)) {
+            $to = Join-Path $dir $f.file
+            $b = Read-Bytes $to
+            if ($null -eq $b) { continue }
+            if ((Get-Sha256 $b) -ne $f.sha256) { $kept++; continue }  # changed since: the player's own edit
+            try { if (-not $DryRun) { Remove-Item -LiteralPath $to -Force }; $gone++ } catch { $ok = $false }
+        }
+        if (-not $DryRun) {  # folders the files left empty
+            foreach ($d in @($r.files | ForEach-Object { Split-Path (Join-Path $dir $_.file) } | Sort-Object -Unique -Descending { $_.Length })) {
+                while ($d.Length -gt $dir.Length -and (Test-Dir $d) -and -not (Get-ChildItem -LiteralPath $d -Force)) { Remove-Item -LiteralPath $d -Force; $d = Split-Path $d }
+            }
+        }
+        $top = @($r.files | ForEach-Object { $_.file.Split('\')[0] } | Sort-Object -Unique) -join ', '
+        Write-Host ($row -f $top, "$would$gone $(if ($gone -eq 1) { 'file' } else { 'files' }) removed$(if ($kept) { ", $kept kept (changed since)" })")
     }
     if ($r.scripts -and (Test-Dir (Join-Path $dir "scripts\$id"))) {
         try { if (-not $DryRun) { Remove-Item -LiteralPath (Join-Path $dir "scripts\$id") -Recurse -Force }; Write-Host ("  scripts\{0,-18} {1}" -f $id, "${would}removed, with what the mod saved there") }

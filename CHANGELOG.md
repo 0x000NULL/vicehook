@@ -6,6 +6,11 @@
   game's frame while the disk catches up. A crash report still writes out every line that was waiting.
 - **Fixed: `giveItem` with a count other than 2 sent the game a request it doesn't take.** The count now goes where
   the game reads it, with "exactly this amount".
+- **The mod list:** `install.bat -ListMods` shows the mods on
+  [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/), and
+  `install.bat -FromList <id>` installs one. It downloads the author's own GitHub release and refuses it unless its size
+  and SHA-256 are the ones the list approved. A plain `.asi` zip goes in by the entry's copy rules, and
+  `-RemoveMod <id>` takes it out again. The list links only; it hosts no files.
 
 ## 0.16.0 (2026-12-18)
 

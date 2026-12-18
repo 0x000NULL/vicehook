@@ -53,6 +53,8 @@ Run these from a command prompt:
 - `install.bat -ModsFolder D:\x\mods` adds a folder
 - `install.bat -Mod my-mod.zip` installs a Lua mod or a mod package (`-Mod a.zip,b.zip` installs two), and
   `install.bat -RemoveMod <id>` removes a package ([PACKAGE.md](PACKAGE.md))
+- `install.bat -ListMods` shows the mod list, and `install.bat -FromList <id>` installs a mod from it: the author's own
+  release, checked against the size and SHA-256 the list approved ([PACKAGE.md](PACKAGE.md#from-the-mod-list))
 - `-SearchRoot D:\Games` looks there instead
 - `-Depth 7` looks deeper
 - `install.bat -Replace` installs over the cases below that it normally leaves alone, and over a newer ViceHook

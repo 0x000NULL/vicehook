@@ -76,6 +76,44 @@ takes out the old version's files that the new one doesn't have.
 
 `-DryRun` says what either would do, and changes nothing.
 
+## From the mod list
+
+The mod list at [projects.ethanaldrich.net/vicehook/mods/](https://projects.ethanaldrich.net/vicehook/mods/) links to
+mods made for ViceHook. It holds no files: each entry is its author's own GitHub release, with the size and SHA-256 of
+the file when the entry was approved. Every entry is looked at by hand before it goes on the list, but the mods
+themselves are not checked by ViceHook.
+
+- `install.bat -ListMods` shows the list.
+- `install.bat -FromList <id>` downloads that entry's file and installs it. `-FromList a,b` installs two.
+- The download has to be a GitHub release file and match the list's size and SHA-256, or nothing changes.
+- A Lua mod zip or a mod package goes in as `-Mod` would install it.
+- Most mods are a plain zip with an `.asi`. For those, the entry has copy rules, and only the files they name go into
+  the mods folder. A rule never puts `ViceHook.dll`, `ViceMenu.asi`, `xinput1_4.dll`, `vicerpf_mods.dll` or
+  `Kerosene.asi` there.
+- `install.bat -RemoveMod <id>` takes it out again. A file you changed since is kept.
+
+`list.json`, schema 1:
+
+```json
+{
+  "schema": 1,
+  "updated": "2026-12-18",
+  "mods": [
+    {
+      "id": "radio-wheel", "name": "Radio Wheel", "author": "someone", "repo": "someone/radio-wheel",
+      "version": "0.11.0", "summary": "One line on what it does",
+      "url": "https://github.com/someone/radio-wheel/releases/download/v0.11.0/RadioWheel-v0.11.0.zip",
+      "size": 123456, "sha256": "...",
+      "copy": [{"from": "mods/RadioWheel.asi", "to": "RadioWheel.asi"}, {"from": "mods/RadioWheel/", "to": "RadioWheel/"}]
+    }
+  ]
+}
+```
+
+A `from` ending in `/` copies that folder of the zip, and `to` is a path in the mods folder. A new release of a mod is
+a new entry, approved again, since its hash changes. `-ListUrl` reads another list: a list on your PC can name zips
+beside it.
+
 ## Limits
 
 - The installer doesn't check `needs` or `game_build` yet.

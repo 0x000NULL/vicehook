@@ -410,6 +410,8 @@ GTA VI 通过返回任务对象的异步原生函数创建实体。这是如何�
 - **完整 API：**[docs/lua-api.md](docs/lua-api.md)（英文；在发布 zip 中位于根目录：`lua-api.md`）。
 
 安装模组：运行 `install.bat -Mod <模组.zip>`，或者直接把 zip 解压到 mods 文件夹（zip 里已经带有 `scripts\<模组>\` 文件夹）。
+`install.bat -ListMods` 显示[模组列表](https://projects.ethanaldrich.net/vicehook/mods/)，`install.bat -FromList <id>`
+从作者自己的发布下载并安装其中一个模组，先核对 SHA-256。
 同时带有插件或修改过的游戏数据的模组可以打成一个包（zip），`install.bat -Mod` 同样可以安装，`install.bat -RemoveMod <id>`
 可以移除。修改过的游戏数据也可以是散装文件，由 vicerpf 的模组加载器代替游戏自带的文件读取，无需重建归档。
 制作方法见 [docs/PACKAGE.md](docs/PACKAGE.md)（英文）。
