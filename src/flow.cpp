@@ -1040,6 +1040,13 @@ uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::stri
     if (!wr(req + 8, &reason, 4) || !wr(req + 16, &zero, 4) || !wr(req + 20, &award, 4) || !wr(req + 24, &arr, 8) ||
         !wr(arr + 0x28, &amountAttr, 4) || !wr(arr + 0x2C, &value, 4) || !wr(arr + 0x30, &flag, 1))
         return why = "writing the request failed", 0;
+    uint8_t raw[0x40] = {}, rawArr[0x34] = {};
+    rd(req, raw, sizeof(raw)), rd(arr, rawArr, sizeof(rawArr));
+    std::string bytes;
+    for (uint8_t b : raw) bytes += "0123456789abcdef"[b >> 4], bytes += "0123456789abcdef"[b & 15];
+    bytes += " | ";
+    for (uint8_t b : rawArr) bytes += "0123456789abcdef"[b >> 4], bytes += "0123456789abcdef"[b & 15];
+    vhLog("cash grant: request %s", bytes.c_str());  // shortcut: B18 probe (try 4), out before a merge
     uint64_t args[2] = {inventory, req}, ret[4] = {};
     NativeContext c{args, ret, 2, 4};
     if (DWORD x = runHandler(h, &c)) return why = "the grant native faulted " + hex(x), 0;

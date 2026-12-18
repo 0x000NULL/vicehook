@@ -572,6 +572,19 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         vhLog("%s: into checking: inventory %u ready %u, gate %u priority %u, award closed %u, already given %u", what, inventory, ready,
               gate, priority, closed, given);
         if (!ready || !priority || closed || given) return vhLog("%s: the game's own checks refuse the grant now", what), FALSE;
+        // shortcut: B18 probe (try 4), out before a merge: a $7 grant with the wallet award first, as a control the
+        // wallet read sees, and the checking stat and Jason's total, logged here and by the test 30 s later
+        auto stat = [](uint32_t hash, uint32_t who) {
+            alignas(16) uint64_t id[4] = {hash, who};
+            alignas(16) int64_t got[2] = {};
+            nativeInit(kStatGetInt), nativePush64(reinterpret_cast<uint64_t>(id)), nativePush64(reinterpret_cast<uint64_t>(got));
+            return (nativeCall()[0] & 0xFF) ? static_cast<int64_t>(static_cast<int32_t>(got[0])) : -1;
+        };
+        vhLog("%s: probe before: wallet $%lld, checking stat $%lld, Jason's total $%lld", what, static_cast<long long>(moneyGet(VH_MONEY_WALLET)),
+              static_cast<long long>(stat(0xF910BC27, 0xB3634B85)), static_cast<long long>(stat(0xFAC57990, 0x25350E5C)));
+        std::string control;
+        const uint32_t ctx = grantCash(inventory, 0xFE3D7BB4, 7, control);
+        vhLog("%s: probe: $7 with the wallet award: transaction 0x%08X %s", what, ctx, control.c_str());
         std::string why;
         const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
         if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;

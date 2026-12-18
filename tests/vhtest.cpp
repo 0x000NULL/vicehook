@@ -614,6 +614,16 @@ void selftestHelpers() {
     snprintf(d, sizeof(d), "moneyAdd %d: checking $%lld -> $%lld; wallet $%lld", banked, static_cast<long long>(c0), static_cast<long long>(c1),
              static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
     check("B18: moneyAdd puts $100 into BuckMe checking", banked && c1 == c0 + 100, d);
+    {  // shortcut: B18 probe (try 4), out before a merge: the stats 30 s after the grant
+        auto stat = [](uint32_t hash, uint32_t who) {
+            alignas(16) uint64_t id[4] = {hash, who};
+            alignas(16) int64_t got[2] = {};
+            return vh::invoke<BOOL>(0x37FD10C1898043D5ull, id, got) ? static_cast<long long>(static_cast<int32_t>(got[0])) : -1LL;
+        };
+        snprintf(d, sizeof(d), "wallet $%lld, checking $%lld, checking stat $%lld, Jason's total $%lld", static_cast<long long>(moneyGet(VH_MONEY_WALLET)),
+                 static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), stat(0xF910BC27, 0xB3634B85), stat(0xFAC57990, 0x25350E5C));
+        stInfo("B18: after the grants", d);
+    }
     // Taking out of the stash and the bank, and Family Savings, are not done yet: refused, and nothing moves
     const int64_t v0 = moneyGet(VH_MONEY_SAVINGS);
     const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, -100) && !moneyAdd(VH_MONEY_SAVINGS, 100) &&
