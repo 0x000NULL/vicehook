@@ -35,6 +35,8 @@ jobs:
         run: build\Release\shvitest.exe build\Release\shvistub.asi
       - name: presenttest
         run: build\Release\presenttest.exe
+      - name: hidpadtest
+        run: build\Release\hidpadtest.exe
       - name: loadergen selftest
         run: python tools/loadergen.py selftest
       - name: shotcheck selftest

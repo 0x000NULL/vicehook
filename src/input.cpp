@@ -14,6 +14,8 @@
 #include <xinput.h>
 
 #include <algorithm>
+#include "hidpad.h"
+
 #include <atomic>
 #include <cstdlib>
 #include <cstring>
@@ -330,6 +332,12 @@ void pollPadsNow(ULONGLONG now) {
         }
         if (bits || !g_padKind) g_padKind = g_sdlKind[i];
     }
+    // PlayStation pads from their HID reports (src/hidpad.cpp): larp builds that read them without SDL
+    XINPUT_GAMEPAD hid[4];
+    for (int i = 0, n = hidPadsRead(hid, 4); i < n; i++) {
+        merge(hid[i]);
+        if (hid[i].wButtons || !g_padKind) g_padKind = VH_PAD_PLAYSTATION;
+    }
 }
 
 
@@ -447,6 +455,7 @@ void inputStart() {
         vhLog("input: XInputGetState %s", get ? "not hooked, pads cannot be blocked" : "missing, no XInput pads");
     }
     sdlFind(GetTickCount64());
+    hidPadsStart();
     if (HANDLE t = CreateThread(nullptr, 0, mouseThread, nullptr, 0, nullptr)) CloseHandle(t);
 }
 

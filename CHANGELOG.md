@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: no PlayStation pad under larp builds without SDL.** LarpCity's larp reads the DualSense through Windows' HID
+  driver, so ViceHook, which listened to XInput and SDL only, saw no pad there: ViceMenu didn't open with RB + d-pad
+  right and Lua widgets got no pad. ViceHook now also reads DualSense, DualSense Edge and DualShock 4 pads from their HID
+  reports, over USB or Bluetooth.
 - **Fixed: the mouse did nothing in ViceMenu under larp's keyboard and mouse controls.** larp hides the cursor and
   pins it to the window's centre for its camera. While the menu is open there, the mouse now moves a pointer the menu
   draws, and the camera stops until the menu closes. Plugins get the same with `VH_BLOCK_MOUSE_POINTER`.
