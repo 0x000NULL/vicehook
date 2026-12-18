@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **ViceHook's self-test runs without ViceMenu.** Its checks of ViceHook's own exports moved out of ViceMenu into a
+  test plugin, `ViceHookTest.asi`, built with the repo and never in the zip. ViceMenu's self-test keeps its own checks
+  (Lua mods, Garage, pages, keys). See docs/BUILDING.md.
 - **Fixed: native calls through the control pipe** were refused ("called outside a script fiber"). The pipe's lines now
   run in the console's script, the console open or closed, so `GET_ENTITY_COORDS me false` sent through the pipe
   answers with the coordinates.
