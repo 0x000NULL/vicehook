@@ -4482,6 +4482,12 @@ void selftestPlaces() {
         const FoundInterior& in = g_interiors[i];
         goIntoInterior(in);
         WAIT(500);
+        // a player who died in one (M29 run, 2026-12-17) can't be moved until they respawn: wait for that, and say so
+        if (ENTITY::IS_ENTITY_DEAD(me())) {
+            for (ULONGLONG end = GetTickCount64() + 30000; (ENTITY::IS_ENTITY_DEAD(me()) || CAM::IS_SCREEN_FADED_OUT()) && GetTickCount64() < end;) WAIT(250);
+            snprintf(d, sizeof(d), "selftest: interior %d: the player died there; respawned %d", tried2 + 1, !ENTITY::IS_ENTITY_DEAD(me()));
+            logLine(d);
+        }
         const int at = INTERIOR::GET_INTERIOR_FROM_ENTITY(me());
         const int here = INTERIOR::GET_INTERIOR_AT_COORDS(ENTITY::GET_ENTITY_COORDS(me(), FALSE));
         const char* inName = interiorName(in.key);

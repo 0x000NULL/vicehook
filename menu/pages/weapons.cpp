@@ -21,6 +21,10 @@ uint32_t setRounds(Ped ped, uint32_t weapon, bool other) {
             const uint32_t want = other ? r.other : r.standard;
             if (WEAPON::GET_PED_AMMO_BY_TYPE(ped, want) < 30) WEAPON::SET_PED_AMMO_BY_TYPE(ped, want, 30, kAmmoGiven);
             WEAPON::_SET_AMMO_TYPE_FOR_PED_WEAPON(ped, weapon, want);
+            // then the weapon in hand, as the story scripts do it right after (the "hash" here is the first cell of
+            // the game's 4-cell weapon struct: weapon, 0, 0, 1; then 1 and 4, as they push them)
+            WEAPON::SET_CURRENT_PED_WEAPON(ped, weapon, FALSE, 0, TRUE, TRUE, 4);
+            WAIT(0);
             return WEAPON::GET_PED_AMMO_TYPE_FROM_WEAPON(ped, weapon);
         }
     return 0;
