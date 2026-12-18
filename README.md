@@ -250,6 +250,7 @@ my blog: [How a GTA VI script hook works](https://ethanaldrich.org/blog/vicehook
 
 - Project page, changelog and a mirror with checksums:
   [projects.ethanaldrich.net/vicehook](https://projects.ethanaldrich.net/vicehook/)
+- Where it's going: [ROADMAP.md](ROADMAP.md)
 - All 6,829 natives, searchable by name or hash:
   [natives page](https://projects.ethanaldrich.net/vicehook/natives.html)
 - How the GTA VI script VM works: [NATIVES.txt](https://projects.ethanaldrich.net/vicehook/NATIVES.txt.html)
