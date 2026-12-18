@@ -1,6 +1,7 @@
 #pragma once
 #include "ttpf.h"
 #include <windows.h>
+#include <shellapi.h>
 #include <algorithm>
 #include <cstdio>
 #include <cstring>
@@ -100,9 +101,12 @@ inline std::wstring vodkaFolder() {
 
 inline std::wstring under(std::wstring dir) {
     for (int i = 0; i < 5 && !dir.empty(); ++i) {
-        auto p = dir + L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
-        DWORD attr = GetFileAttributesW(p.c_str());
-        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return p;
+        // the store as the game folder has it, or as the full package lays it out (pack\core_restofworld\...)
+        for (const wchar_t* at : {L"\\data\\ttdb\\ui\\ttdb_ui.ttpf", L"\\pack\\core_restofworld\\data\\ttdb\\ui\\ttdb_ui.ttpf"}) {
+            auto p = dir + at;
+            DWORD attr = GetFileAttributesW(p.c_str());
+            if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return p;
+        }
         auto at = dir.find_last_of(L"/\\");
         if (at == std::wstring::npos) break;
         dir.resize(at);
@@ -122,6 +126,18 @@ inline std::wstring storePath(const std::wstring& mods) {
         if (exe.size() >= 9 && !_wcsicmp(exe.c_str() + exe.size() - 9, L"vodka.exe")) {
             if (auto p = under(vodkaFolder()); !p.empty()) return p;
         }
+    }
+    // the layers take the game folder on their command line (larp run "<game>", victory play "<game>"): mods beside
+    // larp.exe are nowhere near it
+    int argc = 0;
+    if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
+        std::wstring found;
+        for (int i = 1; i < argc && found.empty(); ++i) {
+            const DWORD attr = GetFileAttributesW(argv[i]);
+            if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) found = under(argv[i]);
+        }
+        LocalFree(argv);
+        if (!found.empty()) return found;
     }
     // VODKA's Linux launcher (linux/run.sh) has no launcher-config.json; it gives the game folder in LARP_GAME_DIR
     if (auto p = under(env(L"LARP_GAME_DIR")); !p.empty()) return p;
