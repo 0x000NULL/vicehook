@@ -1,4 +1,4 @@
-// A stand-in ViceHook.dll for modsdktest.exe: the exports ViceModSdk.asi imports. Natives return 0 (no player), the
+// A stand-in ViceHook.dll for modsdktest.exe (and, built as netvh.dll with STANDIN_NATIVES, for nettest.exe): the exports ViceModSdk.asi imports. Natives return 0 (no player), the
 // wallet holds $500, and the calls the test checks write a line to ViceHook.log beside this DLL: logLine's lines,
 // "text: " and each drawText, "toast: ", "pattern: ", "hook", "unhook", "money" and "weapon". Test hooks:
 // modsdkRun runs the registered script up to its next scriptWait, modsdkKey presses a key, modsdkUnload runs the
@@ -25,7 +25,15 @@ static void note(const std::string& line) {
 VH_API void scriptRegister(HMODULE, void (*main)()) { g_main = main; }
 VH_API void scriptUnregister(HMODULE) {}
 VH_API void scriptWait(DWORD) { SwitchToFiber(g_test); }
+#ifdef STANDIN_NATIVES  // nettest: each native's id in the log
+VH_API void nativeInit(uint64_t id) {
+    char b[40];
+    snprintf(b, sizeof(b), "native 0x%016llX", static_cast<unsigned long long>(id));
+    note(b);
+}
+#else
 VH_API void nativeInit(uint64_t) {}
+#endif
 VH_API void nativePush64(uint64_t) {}
 VH_API uint64_t* nativeCall() {
     static uint64_t cells[16];
@@ -62,6 +70,13 @@ VH_API BOOL memWrite(void*, const void*, size_t) { return FALSE; }
 VH_API int64_t moneyGet(int which) { return which == VH_MONEY_WALLET ? 500 : 0; }
 VH_API BOOL moneyAdd(int which, int64_t amount) {
     note("money " + std::to_string(which) + " " + std::to_string(amount));
+    return TRUE;
+}
+VH_API BOOL spawnVehicle(uint64_t key, Vector3, float, Vehicle* out) {
+    char b[48];
+    snprintf(b, sizeof(b), "spawnVehicle 0x%016llX", static_cast<unsigned long long>(key));
+    note(b);
+    out->a = 1, out->b = 2;
     return TRUE;
 }
 VH_API BOOL giveWeapon(Ped, uint32_t key) {

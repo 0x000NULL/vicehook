@@ -188,6 +188,22 @@ set_target_properties(ViceModSdk PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceModSdk PRIVATE /W4 /utf-8)
 target_compile_definitions(ViceModSdk PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# ViceHook.NET.asi: C# scripts on .NET 8 (dotnet/host.cpp), with its managed half dotnet/ViceHook.NET published into
+# build/Release/dotnet. The .NET SDK's static nethost finds the installed runtime.
+file(GLOB VH_NETHOST_DIRS "$ENV{ProgramFiles}/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/8.*/runtimes/win-x64/native")
+list(GET VH_NETHOST_DIRS 0 VH_NETHOST_DIR)
+add_library(ViceHookNET SHARED dotnet/host.cpp)
+target_include_directories(ViceHookNET PRIVATE ${VH_NETHOST_DIR})
+target_compile_definitions(ViceHookNET PRIVATE NETHOST_USE_AS_STATIC _CRT_SECURE_NO_WARNINGS)
+target_link_libraries(ViceHookNET PRIVATE ViceHook ${VH_NETHOST_DIR}/libnethost.lib)
+set_target_properties(ViceHookNET PROPERTIES OUTPUT_NAME "ViceHook.NET" SUFFIX ".asi")
+target_compile_options(ViceHookNET PRIVATE /W4 /utf-8)
+add_custom_target(ViceHookNETManaged ALL
+  COMMAND dotnet publish ${CMAKE_SOURCE_DIR}/dotnet/ViceHook.NET/ViceHook.NET.csproj -c Release --nologo -v q
+          "-p:PublishDir=${CMAKE_BINARY_DIR}/Release/dotnet/"
+  WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}/dotnet/ViceHook.NET)
+add_dependencies(ViceHookNET ViceHookNETManaged)
+
 # Luau (luau-lang/luau, MIT) for VISE's Luau scripts (row L3): its VM and compiler, built here, nothing else of it.
 FetchContent_Declare(luau
   URL https://github.com/luau-lang/luau/archive/refs/tags/0.750.tar.gz
@@ -344,6 +360,11 @@ add_library(modsdkbad SHARED tests/modsdkmod.cpp)
 target_compile_definitions(modsdkbad PRIVATE MODSDK_BAD)
 add_library(modsdkgame SHARED tests/modsdkgame.cpp)  # the in-game check: put it in mods\gta6-mod-sdk\
 add_executable(modsdktest tests/modsdktest.cpp)
+# ViceHook.NET.asi without the game, on the same stand-in with each native logged: build/Release/nettest.exe
+add_library(netvh SHARED tests/modsdkvh.cpp)
+target_compile_definitions(netvh PRIVATE STANDIN_NATIVES)
+add_executable(nettest tests/nettest.cpp)
+add_dependencies(nettest netvh ViceHookNET)
 add_dependencies(modsdktest modsdkvh modsdkmod modsdkbad ViceModSdk)
 # The reverse: plugins built against 0.1.0's and 0.6.0's SDK (tests/oldsdk, copied from those tags) on the ViceHook.dll
 # built here: build/Release/oldpluginhost.exe
