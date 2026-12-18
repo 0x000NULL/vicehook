@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-18)
 
 - **ViceHook runs under Kelvaroq.** Kelvaroq maps the game itself and loads only "script hooks", so it gets an adapter,
   `ViceHookKelvaroq.dll`: put it beside `ViceHook.dll` and add it on Kelvaroq's Mods page with **Add a script hook…**

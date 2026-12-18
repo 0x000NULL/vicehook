@@ -241,6 +241,18 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
 #define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
 #define VH_MARKER_OBJECTIVE 0x1857A152u  // BLIP_STYLE_OBJECTIVE: a pink dot
 #define VH_MARKER_SAFEHOUSE 0xFA79D23Fu  // BLIP_STYLE_SAFEHOUSE: the safehouse icon, named "Safehouse" on the map
+// mapMarkerColour's colours: each is the game's blip modifier that sets that colour and nothing else (its UI colour
+// table's RGB in the comment). Newer than 0.16.0.
+#define VH_MARKER_COLOUR_RED 0x4A03AC42u        // 216, 48, 58
+#define VH_MARKER_COLOUR_GREEN 0x0493C56Cu      // 73, 172, 89
+#define VH_MARKER_COLOUR_LIGHT_BLUE 0xBAA4FFB4u // 93, 213, 240
+#define VH_MARKER_COLOUR_YELLOW 0x020EAFA0u     // 255, 212, 100
+#define VH_MARKER_COLOUR_GOLD 0x1AD05544u       // 250, 183, 8
+#define VH_MARKER_COLOUR_ORANGE 0x5496DDC0u     // 171, 82, 21
+#define VH_MARKER_COLOUR_PURPLE 0x3B249995u     // 170, 129, 222
+#define VH_MARKER_COLOUR_PINK 0x550E9B04u       // 255, 116, 166
+#define VH_MARKER_COLOUR_WHITE 0x3E772F40u      // 255, 255, 255
+#define VH_MARKER_COLOUR_GREY 0x4BDC0561u       // 136, 136, 136
 VH_API int mapMarkerAdd(Vector3 pos, uint32_t style);
 VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style);
 VH_API BOOL mapMarkerMove(int id, Vector3 pos);
@@ -249,7 +261,8 @@ VH_API BOOL mapMarkerRemove(int id);
 // text is one the game has. FALSE for an id mapMarkerAdd did not give. The game has no return value for it.
 VH_API BOOL mapMarkerName(int id, uint32_t label);
 // Since ViceHook 0.14.0: a marker's sprite (the icon: a sprite hash; the map then names it after the sprite), its
-// colour (the joaat of a COLOR_* name such as COLOR_RED; 0 back to the style's own), and its size (above 0, up to 10).
+// colour (a VH_MARKER_COLOUR_*, or any of the game's blip modifiers; 0 back to the style's own: newer than 0.16.0,
+// before that it took a COLOR_* hash and changed nothing), and its size (above 0, up to 10).
 // The pause map's filter row a marker shows under comes with its style (VH_MARKER_SAFEHOUSE shows under
 // Safehouses). mapMarkerInfo reads what the game holds for a marker now: FALSE when it can't (an id it no longer has,
 // or getHookFeature("mapMarkerInfo") is 0).
@@ -332,6 +345,12 @@ VH_API void hudPromptDelete(int handle);
 VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
+
+// For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
+// executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
+// first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the
+// game image was already found (ViceHook.log says which). Any thread; newer than 0.16.0 (GetProcAddress).
+VH_API BOOL gameImageSet(void* base, uint64_t size);
 // ---- Outfits, time-cycle and money ---------------------------------------
 // Since ViceHook 0.14.0 (GetProcAddress for older ones). Script thread only: from a script fiber.
 // A copy of what PED wears now, kept by the game until outfitRelease: an outfit id, or 0 when the game gave none.
