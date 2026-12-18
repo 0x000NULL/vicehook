@@ -1108,6 +1108,8 @@ void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
 void selftestShop();
+void selftestStreamList();
+void selftestStreamGone();
 void selftestShopKeep();
 void selftestShopReload();
 void selftestStream();
@@ -1301,7 +1303,8 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}};
+                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload},
+                                  {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1718,6 +1721,38 @@ void selftestShopReload() {
              counterOffers(0x01B42DD9, 0x5E35092A), shopItems(0x15812A9B, nullptr, 0));
     check("W4: after a reload the added item is gone from the gun counter, and its own items are there",
           counterOffers(0xF591E1D5, 0x11A918CA) == 0 && counterOffers(0x01B42DD9, 0x5E35092A) == 1, d);
+}
+
+// ---- parts "streamlist" and "streamgone": W15, the custom clip dictionaries the loose-file loader registered, through
+// streamFiles. Boot 1 has stream\vh_w7_dance.zcd loose (a clip dictionary the game doesn't ship, added): it must be in
+// the list as a clip dictionary added. Boot 2 has no loose files: it must be gone, with the loader still answering.
+std::string streamListText(int* n, bool* found) {
+    VhStreamFile files[64];
+    *n = streamFiles(VH_STREAM_CLIP_DICTIONARY, files, 64);
+    *found = false;
+    std::string t;
+    char d[300];
+    for (int i = 0; i < *n && i < 64; i++) {
+        snprintf(d, sizeof(d), "%s%s type %u hash %08X index %08X flags %u", i ? "; " : "", files[i].name, files[i].type, files[i].hash, files[i].index,
+                 files[i].flags);
+        t += d;
+        *found |= !strcmp(files[i].name, "vh_w7_dance") && files[i].type == VH_STREAM_CLIP_DICTIONARY && files[i].hash == 0x101ED28F && (files[i].flags & 2);
+    }
+    VhStreamFile all[64];
+    snprintf(d, sizeof(d), "; every type: %d", streamFiles(0, all, 64));
+    return t + d;
+}
+void selftestStreamList() {
+    int n = 0;
+    bool found = false;
+    const std::string t = streamListText(&n, &found);
+    check("W15: the loose clip dictionary vh_w7_dance is listed as one the loader added", n >= 1 && found, (std::to_string(n) + ": " + t).c_str());
+}
+void selftestStreamGone() {
+    int n = 0;
+    bool found = false;
+    const std::string t = streamListText(&n, &found);
+    check("W15: with the file removed and the game restarted, vh_w7_dance is gone from the list", n >= 0 && !found, (std::to_string(n) + ": " + t).c_str());
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod

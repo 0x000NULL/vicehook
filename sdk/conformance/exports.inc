@@ -161,4 +161,5 @@ inline const ExportLine kExports[] = {
     {"shopItemAdd", "next"},
     {"shopItemRemove", "next"},
     {"shopItems", "next"},
+    {"streamFiles", "next"},
 };
