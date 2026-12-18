@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Streamed files in a mod package.** `data/stream/<name>` holds models, map files, clip dictionaries and archetype
+  files as `vicerpf mod pack --loose` writes them, read by vicerpf-modloader 0.2.1 or newer. A file with one of the
+  game's names replaces it, a new name is added. A clip dictionary under a new name doesn't play yet (docs/PACKAGE.md).
 - **Fixed: `tools/live.py` passed a part whose pictures failed.** It printed PASS from the part's own checks, and
   the picture check ran after it. Now it checks the pictures before the verdict, so a failed picture fails the part.
 - **`selftest: fixedpic NAME` for before and after pictures.** `tools/live.py` takes them from one fixed camera, with

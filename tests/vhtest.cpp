@@ -1101,6 +1101,7 @@ void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
+void selftestCube();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1243,7 +1244,7 @@ void selftest() {
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
-                                  {"anim", selftestAnim}};
+                                  {"anim", selftestAnim}, {"cube", selftestCube}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1520,6 +1521,42 @@ void selftestAnim() {
     pump(3000);
     shot("w7-walk");
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "cube": C5, a new prop made from a cube with vicerpf fit (a donor prop's .glb with its vertices moved to
+// draw the cube), loose as stream\vh_c5_cube.zdr with its archetype in a loose am_ld_icons.ztyp. It is spawned 3 m in
+// front of the player, standing on the floor, with pictures before and after.
+void selftestCube() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    for (const char* f : {"vh_c5_cube.zdr: added", "am_ld_icons.ztyp: replaces"}) {
+        size_t at = log.find(std::string("\\") + f);
+        std::string l = at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
+        check((std::string("C5: the loader took stream\\") + std::string(f, strchr(f, ':'))).c_str(), at != std::string::npos, l.c_str());
+    }
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    const Vector3 spot = vec(at.x + fw.x * 3.f, at.y + fw.y * 3.f, at.z - 0.95f);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 1.2f, at.y + fw.y * 1.2f, at.z + 0.6f), vec(0, 0, 0), 50.f,
+                                             TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, vec(spot.x, spot.y, spot.z + 0.3f));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    shot("cube-none");
+    Object o{};
+    const bool spawned = spawnObject(0xA33107EE3BBFB912ull, spot, &o) && ENTITY::DOES_ENTITY_EXIST(o);
+    if (spawned) {
+        ENTITY::FREEZE_ENTITY_POSITION(o, TRUE);
+        ENTITY::SET_ENTITY_COORDS(o, spot, FALSE, FALSE, FALSE, FALSE, 0.f);
+        pump(2000);
+        shot("cube-added");
+    }
+    char d[160];
+    snprintf(d, sizeof(d), "spawnObject A33107EE3BBFB912 at %.2f %.2f %.2f: %s", spot.x, spot.y, spot.z, spawned ? "spawned" : "not spawned");
+    check("C5: the new prop vh_c5_cube spawns", spawned, d);
+    if (o.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&o));
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
