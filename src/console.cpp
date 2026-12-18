@@ -1006,6 +1006,10 @@ void run(const std::string& line) {
         for (auto& l : flowCommand(t)) print(l.first, l.second ? kOk : kErr);
         return;
     }
+    if (cmd == "VMTHREADS") {  // shortcut: B19 probe
+        for (auto& l : vmThreadsProbe()) print(l);
+        return;
+    }
     if (cmd == "CASH") {
         std::string e = storyCash();
         return print(e.empty() ? "the playercash cheat ran: +$250,000, as far as the carried cash has room" : e, e.empty() ? kOk : kErr);

@@ -1355,3 +1355,48 @@ int phoneListCount(uint64_t list, uint32_t* lastId) {
     if (lastId) *lastId = s.lastId;
     return static_cast<int>(s.count);
 }
+
+// shortcut: B19 probe (console "vmthreads"), out before a merge. The VM thread ViceHook's fiber runs in (scriptThread:
+// its static block +0x18, root program +0x20), then each running script's thread wrapper (the iterator natives and
+// IS_THREAD_ACTIVE's lookup, game+0x20F2E30) searched for those values, to learn where a wrapper keeps its VM thread
+// or static block.
+std::vector<std::string> vmThreadsProbe() {
+    std::vector<std::string> out;
+    char b[300];
+    const uint64_t th = scriptThread(), statics = th ? q64(th + 0x18) : 0, root = th ? q64(th + 0x20) : 0;
+    snprintf(b, sizeof(b), "VM thread %llx: +0x18 %llx, +0x20 %llx (hash 0x%08x), +0x10 %llx, +0x28 %llx", (unsigned long long)th,
+             (unsigned long long)statics, (unsigned long long)root, root ? q32(root + 0x10) : 0, (unsigned long long)q64(th + 0x10),
+             (unsigned long long)q64(th + 0x28));
+    out.push_back(b);
+    int n = 0;
+    const uint8_t* f = static_cast<const uint8_t*>(patternFind(
+        "56 53 48 83 EC 28 48 8D 74 24 24 89 D3 89 CA 48 89 F1 E8 ? ? ? ? 8B 0E 85 C9 74 ? E8 ? ? ? ? 48 85 C0 74 ? 8A 80 44 03 00 00 3C 07", &n));
+    if (!f) return out.push_back("the lookup's pattern not found"), out;
+    auto idToHandle = reinterpret_cast<void (*)(uint32_t*, uint32_t)>(f + 23 + *reinterpret_cast<const int32_t*>(f + 19));
+    auto handleToThread = reinterpret_cast<uint64_t (*)(uint32_t)>(f + 34 + *reinterpret_cast<const int32_t*>(f + 30));
+    nativeInit(0x232797B2C6C7D147ull), nativeCall();
+    for (int k = 0; k < 64; k++) {
+        nativeInit(0x817C8283C31C04E9ull);
+        const uint32_t id = static_cast<uint32_t>(nativeCall()[0]);
+        if (!id) break;
+        nativeInit(0xCA4D7C2F8DB34762ull), nativePush64(id);
+        const uint32_t hash = static_cast<uint32_t>(nativeCall()[0]);
+        uint32_t handle = 0;
+        idToHandle(&handle, id);
+        const uint64_t w = handle ? handleToThread(handle) : 0;
+        std::string hits;
+        for (uint32_t o = 0; w && o < 0x1000; o += 8) {
+            const uint64_t v = q64(w + o);
+            if (!v) continue;
+            if (v == th) hits += " +" + hex(o) + "=thread";
+            if (v == statics) hits += " +" + hex(o) + "=statics";
+            if (v == w) hits += " +" + hex(o) + "=self";
+            if (v > 0x10000 && !(v >> 47) && !(v & 7) && readable(v + 0x20, 8) && q64(v + 0x20) > 0x10000 && !(q64(v + 0x20) >> 47) &&
+                readable(q64(v + 0x20) + 0x10, 4) && q32(q64(v + 0x20) + 0x10) == hash)
+                hits += " +" + hex(o) + "=vm(" + hex(v) + " statics " + hex(q64(v + 0x18)) + ")";
+        }
+        snprintf(b, sizeof(b), "thread %u hash 0x%08x wrapper %llx:%s", id, hash, (unsigned long long)w, hits.empty() ? " nothing" : hits.c_str());
+        out.push_back(b);
+    }
+    return out;
+}

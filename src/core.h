@@ -246,6 +246,7 @@ float audioGain(float d, float range);  // audioPlayAt: how loud, of its own vol
 // flow.cpp: the console's "flow" command (story flow runner and controller: status, nodes, post a node event,
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
+std::vector<std::string> vmThreadsProbe();  // shortcut: B19 probe
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
