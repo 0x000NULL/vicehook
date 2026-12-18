@@ -31,6 +31,10 @@
 - **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
   with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
   `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.
+- **Any UI picture of the game.** `createTexture("game-picture:<name>")` loads a picture from the game's UI texture
+  store by its name (or `game-picture:#<key>` by its key), at its own size and with its transparency. A plugin draws
+  it with `drawImage` and frees it with `releaseTexture`. Phone wallpapers, icons and vehicle pictures all work this
+  way, except pictures stored with one compression ViceHook can't read yet.
 - **Mod packages with loose files.** A package's `data/` can be plain files in `data/<mount>/<path>`, with no
   `vicerpf-mod.json`. `install.bat -Mod` copies them to `loose\<id>` in the mods folder, where vicerpf's mod loader
   reads them in place of the game's, and `-RemoveMod` takes them out again. Nothing is rebuilt.

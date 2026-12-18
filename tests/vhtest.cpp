@@ -9,7 +9,8 @@
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
-// (C1, C4, needs the run's loose folder), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
+// (C1, C4, needs the run's loose folder), "picture" UI pictures of the game by name and key (W3, needs the run
+// script), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
 // files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
@@ -1055,6 +1056,7 @@ void selftestCore() {
 
 void selftestTextLabel();
 void selftestLoose();
+void selftestPicture();
 
 // L1 and L2: Lua mods under ViceLua.asi, with no ViceMenu. Run with -NoMenu, ViceLua.asi beside (-Asi), and in the
 
@@ -1226,7 +1228,8 @@ void selftest() {
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
-                                  {"loose", selftestLoose},   {"lua", selftestLua}};
+                                  {"loose", selftestLoose},   {"lua", selftestLua},
+                                  {"picture", selftestPicture}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1360,6 +1363,36 @@ void selftestLoose() {
     bool on = log.find("signature check left on") != std::string::npos && log.find("archive signature check off") == std::string::npos;
     check("C4: loose files load with the archive signature check left on", on && g_looseFound > 0,
           on ? "vicerpf_mods.log: signature check left on" : "vicerpf_mods.log: the check was turned off");
+}
+
+// ---- part "picture": W3, single UI pictures. A vehicle picture by its name (GRID_SML_L_VEH_FLAMINGO) and a 512x1024
+// phone picture by its key, from the game's UI store, drawn on the overlay for an overlay picture
+// (tests/shots/picture.json), then released.
+void selftestPicture() {
+    int byName = -2, byKey = -2;
+    for (ULONGLONG end = GetTickCount64() + 15000; (byName == -2 || byKey == -2) && GetTickCount64() < end; WAIT(100)) {
+        if (byName == -2) byName = createTexture("game-picture:GRID_SML_L_VEH_FLAMINGO");
+        if (byKey == -2) byKey = createTexture("game-picture:#0132d0f02d2ee1ee");
+    }
+    char d[96];
+    snprintf(d, sizeof(d), "createTexture gave %d", byName);
+    check("W3: a UI picture loads by its name (game-picture:GRID_SML_L_VEH_FLAMINGO)", byName >= 0, d);
+    snprintf(d, sizeof(d), "createTexture gave %d", byKey);
+    check("W3: a UI picture loads by its key (game-picture:#0132d0f02d2ee1ee, 512x1024)", byKey >= 0, d);
+    int w = 0, h = 0, frames = 0, ms = 0;
+    for (ULONGLONG end = GetTickCount64() + 5000; byKey >= 0 && !getImageInfo(byKey, &w, &h, &frames, &ms) && GetTickCount64() < end;) {
+        drawImage(byKey, 0.6f, 0.1f, 0.15f, 0, 1.f);  // drawn once, it is decoded
+        WAIT(0);
+    }
+    snprintf(d, sizeof(d), "getImageInfo: %d x %d", w, h);
+    check("W3: the picture keeps its own size", w == 512 && h == 1024, d);
+    shot("picture", "overlay", [&] {
+        drawImage(byName, 0.05f, 0.1f, 0.3f, 0, 1.f);
+        drawImage(byKey, 0.6f, 0.1f, 0.15f, 0, 1.f);
+        WAIT(0);
+    });
+    if (byName >= 0) releaseTexture(byName);
+    if (byKey >= 0) releaseTexture(byKey);
 }
 
 void scriptMain() {
