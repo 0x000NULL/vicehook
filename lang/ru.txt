@@ -727,3 +727,7 @@ Lights only	Только огни
 Lights and sound	Огни и звук
 Clips	Клипы
 The game didn't load that animation	Игра не загрузила эту анимацию
+Who plays it	Кто играет
+You	Вы
+The nearest person	Ближайший человек
+No one near you	Рядом никого нет

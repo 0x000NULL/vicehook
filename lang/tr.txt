@@ -727,3 +727,7 @@ Lights only	Yalnızca ışıklar
 Lights and sound	Işıklar ve ses
 Clips	Klipler
 The game didn't load that animation	Oyun bu animasyonu yüklemedi
+Who plays it	Kim yapsın
+You	Sen
+The nearest person	En yakın kişi
+No one near you	Yakınında kimse yok

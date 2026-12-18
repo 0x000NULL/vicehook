@@ -1,15 +1,32 @@
 // ViceMenu's Animations page: the game's scenarios by category (menu/scenariolist.h). Included by menu.cpp before
 // build(), and built as part of it: it uses the menu's state and helpers above that point.
 
-// The player plays a scenario where it stands, facing the way it faces. Stop ends it.
+// Who plays what the page starts: you (0), or the nearest person (1: the one you aim at, else the nearest within 30 m)
+int g_animWho = 0;
+Ped g_animPed;  // the last one given an animation, for Stop
+Ped animTarget() {
+    if (g_animWho == 0) {
+        if (myVehicle().valid()) return notify("Get out of the vehicle first"), Ped{};
+        return me();
+    }
+    const Ped p = nearestPed();
+    if (!p.valid()) notify("No one near you");
+    return p;
+}
+
+// A scenario where the ped stands, facing the way it faces. Stop ends it.
 bool playScenario(uint32_t hash) {
-    if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
-    const Ped p = me();
+    const Ped p = animTarget();
+    if (!p.valid()) return false;
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
     TASK::TASK_START_SCENARIO_IN_PLACE_HASH(p, hash, -1, TRUE, 0, ENTITY::GET_ENTITY_HEADING(p), FALSE);
+    g_animPed = p;
     return true;
 }
-void stopScenario() { TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE); }
+void stopScenario() {
+    TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE);
+    if (g_animPed.valid() && !sameEntity(g_animPed, me()) && ENTITY::DOES_ENTITY_EXIST(g_animPed)) TASK::CLEAR_PED_TASKS(g_animPed, TRUE, FALSE);
+}
 
 // One clip of DICT on PED with PLAY_ENTITY_SCRIPTED_ANIM, as the game's scripts call it: the ped and a settings block
 // a script helper fills (dictionary +0, clip +4, 1.0 at +12 and +16, blend in +24 and out +28, duration +32, -1.0 at
@@ -36,6 +53,17 @@ bool playClip(Ped ped, const char* dict, const char* clip, bool loop) {
 // Animations > Clips: a group's dictionaries, and one shared page that holds the clips of the dictionary picked
 int g_clipsPage = -1;
 std::pair<const char*, const char*> g_clipPlaying;  // the dictionary and clip Stop ends
+// A clip row: CLIP of DICT on whoever "Who plays it" names. False, with a note, when no one or the game said no.
+bool playPicked(const char* dict, const std::string& clip) {
+    const Ped who = animTarget();
+    if (!who.valid()) return false;
+    if (!playClip(who, dict, clip.c_str(), true)) return notify("The game didn't load that animation"), false;
+    static std::string keep;
+    keep = clip;
+    g_clipPlaying = {dict, keep.c_str()};
+    g_animPed = who;
+    return true;
+}
 void showClips(const ClipDict* cd) {
     Page& p = g_pages[g_clipsPage];
     p.title = cd->dict;
@@ -44,13 +72,7 @@ void showClips(const ClipDict* cd) {
     for (size_t at = 0; at <= all.size();) {
         const size_t bar = std::min(all.find('|', at), all.size());
         auto name = std::make_shared<std::string>(all.substr(at, bar - at));
-        p.items.push_back(named(action(*name, [cd, name] {
-            if (myVehicle().valid()) return notify("Get out of the vehicle first");
-            if (!playClip(me(), cd->dict, name->c_str(), true)) return notify("The game didn't load that animation");
-            static std::string keep;
-            keep = *name;
-            g_clipPlaying = {cd->dict, keep.c_str()};
-        }), ""));
+        p.items.push_back(named(action(*name, [cd, name] { playPicked(cd->dict, *name); }), ""));
         at = bar + 1;
     }
     g_stack.push_back(g_clipsPage);
@@ -58,13 +80,15 @@ void showClips(const ClipDict* cd) {
 }
 void stopClip() {
     if (!g_clipPlaying.first) return;
-    TASK::STOP_ANIM_TASK(me(), static_cast<int>(vm::joaat(g_clipPlaying.first)), static_cast<int>(vm::joaat(g_clipPlaying.second)), 1.f);
+    const Ped who = g_animPed.valid() && ENTITY::DOES_ENTITY_EXIST(g_animPed) ? g_animPed : me();
+    TASK::STOP_ANIM_TASK(who, static_cast<int>(vm::joaat(g_clipPlaying.first)), static_cast<int>(vm::joaat(g_clipPlaying.second)), 1.f);
     g_clipPlaying = {};
 }
 
 // No hotkey ids and no favourites for the 1,212 rows: the names are the game's, not ours to keep.
 int animationsPage() {
     Page top{tr("Animations"), {
+        choice("Who plays it", &g_animWho, {tr("You"), tr("The nearest person")}),
         action("Stop the animation", [] { stopClip(), stopScenario(); }),
         info("The animal ones play when you are that animal (Change model)"),
     }};

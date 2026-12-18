@@ -727,3 +727,7 @@ Lights only	Lumières seules
 Lights and sound	Lumières et son
 Clips	Clips
 The game didn't load that animation	Le jeu n'a pas chargé cette animation
+Who plays it	Qui la joue
+You	Toi
+The nearest person	La personne la plus proche
+No one near you	Personne près de toi

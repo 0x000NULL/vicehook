@@ -727,3 +727,7 @@ Lights only	Tylko światła
 Lights and sound	Światła i dźwięk
 Clips	Klipy
 The game didn't load that animation	Gra nie wczytała tej animacji
+Who plays it	Kto ją gra
+You	Ty
+The nearest person	Najbliższa osoba
+No one near you	Nikogo w pobliżu

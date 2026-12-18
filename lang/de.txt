@@ -727,3 +727,7 @@ Lights only	Nur Licht
 Lights and sound	Licht und Ton
 Clips	Clips
 The game didn't load that animation	Das Spiel hat diese Animation nicht geladen
+Who plays it	Wer spielt sie
+You	Du
+The nearest person	Die nächste Person
+No one near you	Niemand in deiner Nähe

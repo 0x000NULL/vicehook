@@ -727,3 +727,7 @@ Lights only	Só luzes
 Lights and sound	Luzes e som
 Clips	Clipes
 The game didn't load that animation	O jogo não carregou essa animação
+Who plays it	Quem faz
+You	Você
+The nearest person	A pessoa mais próxima
+No one near you	Ninguém perto de você

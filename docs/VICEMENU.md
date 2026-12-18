@@ -167,7 +167,8 @@ You play it where you stand, and "Stop the animation" ends it. The animal ones o
 
 Clips (on the Animations page) plays the game's animations one by one: 37,525 clips from 6,959 animation
 dictionaries, in six groups (dances, gestures, faces, club, sports, and the loops of the scenarios). Pick a group, then
-a dictionary, then a clip: it plays on you, again and again, until "Stop the animation". `tools/cliplist.py` reads
+a dictionary, then a clip: it plays again and again until "Stop the animation". "Who plays it" picks you or the
+nearest person (the one you aim at, else the nearest within 30 m), for the scenarios too. `tools/cliplist.py` reads
 the names from the game's clip files (anim.rpf), where each clip is named as pack:/<clip>.clip. It plays through
 PLAY_ENTITY_SCRIPTED_ANIM, with the settings block the game's own scripts fill in for it.
 

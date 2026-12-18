@@ -727,3 +727,7 @@ Lights only	仅灯光
 Lights and sound	灯光和声音
 Clips	片段
 The game didn't load that animation	游戏没有载入该动画
+Who plays it	由谁来做
+You	你
+The nearest person	最近的人
+No one near you	附近没有人

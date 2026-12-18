@@ -727,3 +727,7 @@ Lights only	الأضواء فقط
 Lights and sound	الأضواء والصوت
 Clips	مقاطع
 The game didn't load that animation	لم تحمّل اللعبة تلك الحركة
+Who plays it	من يؤديها
+You	أنت
+The nearest person	أقرب شخص
+No one near you	لا أحد بالقرب منك

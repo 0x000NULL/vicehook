@@ -727,3 +727,7 @@ Lights only	경광등만
 Lights and sound	경광등과 소리
 Clips	클립
 The game didn't load that animation	게임이 그 애니메이션을 불러오지 않았습니다
+Who plays it	누가 할지
+You	나
+The nearest person	가장 가까운 사람
+No one near you	근처에 아무도 없습니다

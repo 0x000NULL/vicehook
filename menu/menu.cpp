@@ -4479,6 +4479,27 @@ void selftestAnimations() {
     TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE);
     snprintf(d, sizeof(d), "%d of %zu: %s", groups, std::size(kClipGroups), got.substr(0, 250).c_str());
     check("animations: a clip of each group plays on the player", groups == static_cast<int>(std::size(kClipGroups)), d);
+    // ... and on a person: "Who plays it" on the nearest person, a ped made 1.5 m ahead, the first gesture clip
+    {
+        Ped p{};
+        const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 1.5f, 0));
+        const bool made = m && spawnPed(m->key, at, ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &p) && p.valid();
+        WAIT(1000);
+        const ClipDict& cd = kClipGroups[1].dicts[0];
+        const std::string all = cd.clips, clip = all.substr(0, all.find('|'));
+        g_animWho = 1;
+        const bool started = made && playPicked(cd.dict, clip);
+        const bool onThem = started && sameEntity(g_animPed, p);
+        bool on = false;
+        for (int k = 0; k < 30 && onThem && !on; k++, WAIT(100))
+            on = ENTITY::IS_ENTITY_PLAYING_ANIM(p, static_cast<int>(vm::joaat(cd.dict)), static_cast<int>(vm::joaat(clip.c_str())), 3) != FALSE;
+        stopClip();
+        g_animWho = 0;
+        snprintf(d, sizeof(d), "made %d, started %d, on the ped made %d, plays %d (%s %s)", made, started, onThem, on, cd.dict, clip.c_str());
+        check("animations: a clip plays on the nearest person", on, d);
+        if (p.valid()) deletePed(p);
+    }
 }
 
 // M16: a loadout is saved, then given back to a ped with no weapons (Change model's new ped), and a preset gives its
