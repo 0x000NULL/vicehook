@@ -1477,12 +1477,12 @@ void selftestAnim() {
     CAM::POINT_CAM_AT_COORD(cam, me3);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(4000);  // the first scripted camera of a session shows black for a while (T1)
-    shot("anim-before");
+    shot("w7-before");
     char d[200];
     const bool played = playAnim(p, static_cast<int>(joaat(dict)), static_cast<int>(joaat("move")), d, sizeof(d));
     check("W7: the clip made by vicerpf (the walk with its left arm turned) plays on the player", played, d);
     pump(3000);
-    shot("anim-playing");
+    shot("w7-walk");
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
