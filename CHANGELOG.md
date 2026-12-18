@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Single time-cycle variables.** `timecycleVarGet` reads one variable's value this frame (by the joaat of its name,
+  `postfx_exposure` or `light_dir_mult` for example), and `timecycleVarSet` holds one at a value until
+  `timecycleVarClear` or a reload. It goes through the game's own modifier list, so nothing else of the look changes.
+
 ## 0.17.0 (2026-12-18)
 
 - **ViceHook runs under Kelvaroq.** Kelvaroq maps the game itself and loads only "script hooks", so it gets an adapter,

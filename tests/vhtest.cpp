@@ -1472,75 +1472,42 @@ void selftestStream() {
     CAM::DESTROY_CAM(cam, FALSE);
 }
 
-// ---- part "tcvar": W6 probe, read only plus one modifier of our own. The time-cycle manager (0xAB468C0 in build
-// 1794606036) keeps this frame's value of each variable as a float at +0x2480, by the variable's place in the table
-// whose pointer is at 0xAB7ED20 (24-byte rows: place, name hash, default, ...). The game lists the modifiers it applies
-// this frame through 0x52A9890 (modifier, strength, -1); a modifier holds its variables at +8 (12-byte rows: place,
-// value, second value) and their count at +4. Logs the values, then lists a copy of a game modifier holding one
-// variable (postfx_exposure at -3) each frame for 3 s and logs the value again, with pictures before and during.
-constexpr uintptr_t kTcManager = 0xAB468C0, kTcVars = 0xAB7ED20, kTcPush = 0x52A9890, kTcFrame = 0x2480;
-int tcVarPlace(uint8_t* base, uint32_t hash) {
-    const uint8_t* rows = *reinterpret_cast<uint8_t**>(base + kTcVars);
-    for (int i = 0; rows && i < 4000; i++) {
-        if (*reinterpret_cast<const int32_t*>(rows + i * 24) != i) break;
-        if (*reinterpret_cast<const uint32_t*>(rows + i * 24 + 4) == hash) return i;
-    }
-    return -1;
-}
-void selftestTcVar() {
-    size_t size = 0;
-    uint8_t* base = static_cast<uint8_t*>(getGameImage(&size));
-    char d[600];
-    if (!base || size < kTcVars + 8) return check("W6: the game image", false, "getGameImage gave nothing");
-    uint8_t* mgr = base + kTcManager;
-    const float* frame = reinterpret_cast<const float*>(mgr + kTcFrame);
-    const uint32_t names[] = {joaat("light_dir_mult"), joaat("postfx_exposure"), joaat("postfx_desaturation"), joaat("sky_moon_col_r")};
-    int place[4];
-    std::string vals;
-    for (int k = 0; k < 4; k++) place[k] = tcVarPlace(base, names[k]);
-    for (int f = 0; f < 3; f++, pump(500))
-        for (int k = 0; k < 4; k++) {
-            snprintf(d, sizeof(d), "%s%08X@%d=%.3f", vals.empty() ? "" : " ", names[k], place[k], place[k] >= 0 ? frame[place[k]] : -999.f);
-            vals += d;
-        }
-    check("W6: the variable table names light_dir_mult and postfx_exposure", place[0] == 3 && place[1] == 794, vals.c_str());
-    // a game modifier to copy: the first in the manager's list (+0x70, count +0x78)
-    void** mods = *reinterpret_cast<void***>(mgr + 0x70);
-    const uint16_t nMods = *reinterpret_cast<uint16_t*>(mgr + 0x78);
-    if (!mods || !nMods || place[1] < 0) return check("W6: a modifier to copy", false, "none");
-    alignas(16) static uint8_t mod[0x100];
-    memcpy(mod, mods[0], 0x60);
-    snprintf(d, sizeof(d), "%u modifiers; the first: +0 %08X +4 %d +0x20 %d +0x30 %u +0x48 %08X +0x50 %d +0x54 %d +0x58 %.3f", nMods,
-             *reinterpret_cast<uint32_t*>(mod), *reinterpret_cast<int32_t*>(mod + 4), *reinterpret_cast<int32_t*>(mod + 0x20),
-             *reinterpret_cast<uint16_t*>(mod + 0x30), *reinterpret_cast<uint32_t*>(mod + 0x48), *reinterpret_cast<int32_t*>(mod + 0x50),
-             *reinterpret_cast<int32_t*>(mod + 0x54), *reinterpret_cast<float*>(mod + 0x58));
-    stInfo("W6: the modifiers", d);
-    struct Row { int32_t place; float v1, v2; };
-    alignas(16) static Row rows[1];
-    rows[0] = {place[1], -3.f, -3.f};
-    *reinterpret_cast<int32_t*>(mod + 4) = 1;
-    *reinterpret_cast<Row**>(mod + 8) = rows;
-    *reinterpret_cast<void**>(mod + 0x28) = nullptr;
-    *reinterpret_cast<uint16_t*>(mod + 0x30) = 0;
-    *reinterpret_cast<int32_t*>(mod + 0x20) = 0;
-    *reinterpret_cast<uint32_t*>(mod + 0x48) &= ~0x2C0u;  // not off (0x40), not the second list (0x80), not 0x200
-    *reinterpret_cast<int32_t*>(mod + 0x54) = -1;
-    *reinterpret_cast<float*>(mod + 0x58) = 1.f;
-    const float before = frame[place[1]];
-    shot("tcvar-before");
-    auto push = reinterpret_cast<void (*)(void*, float, int)>(base + kTcPush);
-    std::string during;
-    for (int f = 0; f < 180; f++) {  // 3 s, listed again each frame: the game empties the list after it applies it
-        push(mod, 1.f, -1);
-        WAIT(0);
-        if (f % 30 == 29) snprintf(d, sizeof(d), "%s%.3f", during.empty() ? "" : " ", frame[place[1]]), during += d;
-        if (f == 120) shot("tcvar-during", "window", [&] { push(mod, 1.f, -1); WAIT(0); });  // listed each frame meanwhile
-    }
-    pump(1000);
-    snprintf(d, sizeof(d), "postfx_exposure before %.3f, while listed %s, after %.3f", before, during.c_str(), frame[place[1]]);
-    check("W6: our modifier sets postfx_exposure to -3 while listed", during.find("-3.000") != std::string::npos, d);
-}
-
+// ---- part "tcvar": W6, single time-cycle variables through ViceHook's exports. postfx_exposure is read, held at -3
+// with timecycleVarSet, read back, then cleared and read again; three pictures from one camera on the player (before,
+// set, cleared: tests/shots/tcvar-*.json compare them).
+void selftestTcVar() {
+    const uint32_t exposure = joaat("postfx_exposure");
+    char d[300];
+    check("W6: getHookFeature has timecycleVarGet and timecycleVarSet", getHookFeature("timecycleVarGet") == 1 && getHookFeature("timecycleVarSet") == 1,
+          "getHookFeature");
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 3.f, at.y + fw.y * 3.f, at.z + 0.5f), vec(0, 0, 0),
+                                             50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, at);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    float before = -99, set = -99, cleared = -99, light = -99;
+    const bool read = timecycleVarGet(exposure, &before) && timecycleVarGet(joaat("light_dir_mult"), &light);
+    snprintf(d, sizeof(d), "postfx_exposure %.3f, light_dir_mult %.3f; no_such_var %s", before, light,
+             timecycleVarGet(joaat("no_such_var"), &set) ? "read" : "refused");
+    check("W6: timecycleVarGet reads two variables and refuses a name the game hasn't", read && strstr(d, "refused"), d);
+    shot("tcvar-before");
+    const bool ok = timecycleVarSet(exposure, -3.f);
+    pump(500);
+    timecycleVarGet(exposure, &set);
+    shot("tcvar-set");
+    timecycleVarClear(exposure);
+    pump(500);
+    timecycleVarGet(exposure, &cleared);
+    shot("tcvar-cleared");
+    snprintf(d, sizeof(d), "before %.3f, set to -3: %s, read %.3f; cleared, read %.3f", before, ok ? "TRUE" : "FALSE", set, cleared);
+    check("W6: a set variable reads back while set, and the game's value comes back once cleared",
+          ok && fabsf(set + 3.f) < 0.001f && fabsf(cleared - before) < 0.05f, d);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
 // (the live game's garage mod), the menu tree with ViceMenu's own pages, the log's tail and a picture of the game's
 // frame. Each line goes out through the run script's pipe (selftest: pipeask) and its JSON answer comes back in a file.

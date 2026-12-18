@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <mutex>
 #include <vector>
 
 #include "core.h"
@@ -365,6 +366,76 @@ VH_API BOOL timecycleSet(uint32_t modifier, float strength) {
 VH_API void timecycleClear() {
     nativeInit(kClearTimecycle), nativeCall();
     nativeInit(kTimecycleStrength), nativePush64(f32(1.0f)), nativeCall();
+}
+
+// Single time-cycle variables (docs/PLUGINS.md). The manager (P_TC_MANAGER) keeps this frame's value of each variable
+// at +0x2480, a float by the variable's place in the table (P_TC_VARS). A set variable goes in a modifier of ViceHook's
+// own, listed for the game every frame (P_TC_PUSH) at strength 1 with both values the set one, so the game's own blend
+// gives that value (each kind ViceHook has seen: lerp, lerp by the second value, max, take, clamp; max only for values
+// of 0 and up). Its fields are those of the game's modifiers: +4 count and +8 rows (12 bytes: place, value, second
+// value), +0x48 flags, +0x50 priority, +0x54 -1 (no strength curve), +0x58 1.0.
+namespace {
+struct TcRow { int32_t place; float v1, v2; };
+constexpr int kTcMaxRows = 256;
+std::mutex g_tcLock;
+std::vector<std::pair<uint32_t, float>> g_tcSet;  // the set variables, by joaat name
+alignas(16) TcRow g_tcRows[kTcMaxRows];
+alignas(16) uint8_t g_tcMod[0x60];
+
+// The variable's place in the table, or -1. The table is read once, after the game has filled it.
+int tcPlace(uint32_t name) {
+    static std::vector<uint32_t> names;
+    if (names.empty()) {
+        const uint8_t* rows = *reinterpret_cast<uint8_t* const*>(pattern(P_TC_VARS).at);
+        for (int i = 0; rows && i < 4096 && *reinterpret_cast<const int32_t*>(rows + i * 24) == i; i++)
+            names.push_back(*reinterpret_cast<const uint32_t*>(rows + i * 24 + 4));
+    }
+    auto it = std::find(names.begin(), names.end(), name);
+    return it == names.end() ? -1 : static_cast<int>(it - names.begin());
+}
+}  // namespace
+
+VH_API BOOL timecycleVarGet(uint32_t var, float* value) {
+    if (!value) return FALSE;
+    if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER}); !off.empty()) return vhLog("timecycleVarGet: %s", off.c_str()), FALSE;
+    const int place = tcPlace(var);
+    if (place < 0) return vhLog("timecycleVarGet: no time-cycle variable 0x%08X in this game", var), FALSE;
+    *value = reinterpret_cast<const float*>(pattern(P_TC_MANAGER).at + 0x2480)[place];
+    return TRUE;
+}
+
+VH_API BOOL timecycleVarSet(uint32_t var, float value) {
+    if (std::string off = patternNeed({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH}); !off.empty()) return vhLog("timecycleVarSet: %s", off.c_str()), FALSE;
+    if (tcPlace(var) < 0) return vhLog("timecycleVarSet: no time-cycle variable 0x%08X in this game", var), FALSE;
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    auto it = std::find_if(g_tcSet.begin(), g_tcSet.end(), [&](auto& v) { return v.first == var; });
+    if (it != g_tcSet.end()) return it->second = value, TRUE;
+    if (g_tcSet.size() >= kTcMaxRows) return vhLog("timecycleVarSet: %d variables are set already, the most", kTcMaxRows), FALSE;
+    g_tcSet.emplace_back(var, value);
+    return TRUE;
+}
+
+VH_API void timecycleVarClear(uint32_t var) {
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    if (!var) return g_tcSet.clear();
+    g_tcSet.erase(std::remove_if(g_tcSet.begin(), g_tcSet.end(), [&](auto& v) { return v.first == var; }), g_tcSet.end());
+}
+
+void timecycleVarsDrop() { timecycleVarClear(0); }
+
+// Each frame on the game's thread: the set variables listed for the game. The rows and the modifier stay where they
+// are (the game reads them later in the frame); only their values change here.
+void timecycleTick() {
+    std::lock_guard<std::mutex> lock(g_tcLock);
+    if (g_tcSet.empty() || !pattern(P_TC_PUSH).at) return;
+    int n = 0;
+    for (auto& [var, value] : g_tcSet)
+        if (int place = tcPlace(var); place >= 0) g_tcRows[n++] = {place, value, value};
+    memset(g_tcMod, 0, sizeof(g_tcMod));
+    auto put = [&](int at, auto v) { memcpy(g_tcMod + at, &v, sizeof(v)); };
+    put(0, int32_t{1}), put(4, int32_t{n}), put(8, static_cast<TcRow*>(g_tcRows)), put(0x48, uint32_t{4}), put(0x50, int32_t{13100});
+    put(0x54, int32_t{-1}), put(0x58, 1.0f);
+    reinterpret_cast<void (*)(void*, float, int)>(pattern(P_TC_PUSH).at)(g_tcMod, 1.0f, -1);
 }
 
 namespace {
