@@ -92,9 +92,14 @@ int g_probes[10];  // layouts the parser read, by child count (9: 9 or more): sa
 // pointer in its first 0x60 bytes points at (a value array's data). Shape alone matched 166 layouts at boot, so the
 // copies went into menus that aren't the pause list.
 int g_labelled;  // layouts of the pause list's shape that also hold the Settings label
+// The layout keeps the row's text key as text (<Text>PM_INDX_SET</Text>, whose joaat is kSettingsLabel): only two
+// layouts hold it, pause_menu_main and the options_root_index prefab (vh-reach's reading of data.rpf)
+constexpr char kSettingsKey[] = "PM_INDX_SET";
 bool holds(const uint8_t* p, size_t n) {
     for (size_t o = 0; o + 4 <= n; o += 4)
         if (*reinterpret_cast<const uint32_t*>(p + o) == kSettingsLabel) return true;
+    for (size_t o = 0; o + sizeof(kSettingsKey) <= n; o++)
+        if (!memcmp(p + o, kSettingsKey, sizeof(kSettingsKey))) return true;  // with its NUL: not a longer key
     return false;
 }
 bool hasSettingsLabel(void* node, int depth, int* budget) {
