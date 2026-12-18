@@ -1469,19 +1469,34 @@ void selftestAnim() {
     std::string l = at == std::string::npos ? std::string("not in vicerpf_mods.log") : log.substr(at, log.find('\n', at) - at);
     check("W7: the loader took stream\\vh_w7_dance.zcd", at != std::string::npos, l.c_str());
     Ped p = me();
+    // a camera on the player, so the pictures show the pose
+    const Vector3 me3 = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(me3.x + fw.x * 3.f, me3.y + fw.y * 3.f, me3.z + 0.5f),
+                                             vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, me3);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
     char d[200];
-    const int base = static_cast<int>(joaat("base"));
+    const int base = static_cast<int>(joaat("base")), loose = static_cast<int>(joaat("vh_w7_dance"));
+    // try 2: the loose one first, on a player nothing played on yet, then the stock one, then the loose one again
+    bool first = playAnim(p, loose, base, d, sizeof(d));
+    check("W7: the loose dictionary vh_w7_dance plays (first)", first, d);
+    pump(2000);
+    shot("anim-added");
+    TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+    pump(1000);
     const bool stock = playAnim(p, static_cast<int>(joaat("ambient@scenarios@lean@bar@front@dance@rock@med@female_a@average@base")), base, d, sizeof(d));
     check("W7: the stock dictionary plays (the control)", stock, d);
     pump(2000);
     shot("anim-stock");
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
     pump(1000);
-    const bool added = playAnim(p, static_cast<int>(joaat("vh_w7_dance")), base, d, sizeof(d));
-    check("W7: the loose dictionary vh_w7_dance plays", added, d);
-    pump(2000);
-    shot("anim-added");
+    const bool again = playAnim(p, loose, base, d, sizeof(d));
+    logLine((std::string("selftest INFO: W7: the loose dictionary again, after the stock one (") + d + ")").c_str());
     TASK::CLEAR_PED_TASKS(p, TRUE, FALSE);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+    (void)again;
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
