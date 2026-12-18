@@ -8,6 +8,8 @@
 - **Fixed: ViceHook sometimes stayed off under larp-more-better** with "PLAYER_PED_ID, GET_FRAME_COUNT or
   GET_ID_OF_THIS_THREAD missing". The layer can finish a few native handlers after the game is mapped. ViceHook now
   scans again for up to 30 s before it gives up (#75).
+- **Removed from ViceMenu: rounds for the weapon in hand, and "Who plays it" on Animations.** Neither worked in the
+  game: the ammo kind never changed, and a clip didn't start on the nearest person. Clips play on you.
 - **Text labels from plugins.** `textLabelSet` changes the text the game shows for a label, its own labels included,
   with no file rebuilt, and can change it again while it shows. `textLabelClear` gives the game's text back and
   `textLabelGet` reads what the game would show. A plugin's labels go when it reloads.

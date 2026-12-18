@@ -167,8 +167,7 @@ You play it where you stand, and "Stop the animation" ends it. The animal ones o
 
 Clips (on the Animations page) plays the game's animations one by one: 37,525 clips from 6,959 animation
 dictionaries, in six groups (dances, gestures, faces, club, sports, and the loops of the scenarios). Pick a group, then
-a dictionary, then a clip: it plays again and again until "Stop the animation". "Who plays it" picks you or the
-nearest person (the one you aim at, else the nearest within 30 m), for the scenarios too. `tools/cliplist.py` reads
+a dictionary, then a clip: it plays on you again and again until "Stop the animation". `tools/cliplist.py` reads
 the names from the game's clip files (anim.rpf), where each clip is named as pack:/<clip>.clip. It plays through
 PLAY_ENTITY_SCRIPTED_ANIM, with the settings block the game's own scripts fill in for it.
 
@@ -219,11 +218,6 @@ the pause menu isn't held. So go back before you save there.
 Explosive bullets and one-shot kills work on the target you're aiming at. There's also infinite ammo with no
 reload. Gun mode (since 0.14.0) picks what a shot does to the target: delete it, push it away, freeze it in place,
 set it on fire, or teleport you to it.
-
-Rounds for the weapon in hand picks its ammo: standard, or the game's other kind for the same guns: rubber rounds for
-pistols and assault rifles, non-lethal rounds for sniper rifles. You get 30 of them if you have fewer. A weapon with
-one kind of round says so. These are the ammo kinds of the game's item list, set the way the story scripts set the
-Laird 350 to non-lethal rounds.
 
 Give weapons has 117 weapons by category (pistols to golf clubs), with the names the game uses. They're given the
 same way the game's own weapon cheats give them (`giveWeapon` in [PLUGINS.md](PLUGINS.md#exports)). You can give one
