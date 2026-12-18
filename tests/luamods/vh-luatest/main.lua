@@ -76,6 +76,15 @@ vh.on("vhlua.start", function()
   report("lua: vh.audio.play_at, move and playing", s ~= nil and moved and vh.audio.playing(s), tostring(s))
   if s then vh.audio.stop(s) end
   vh.after(0, function()
+    -- B15's exports from Lua: the game's blip pool reads back the sprite; size doesn't read back in 1.0.2.1 (B15's run)
+    local mk = vh.marker_add({x = at.x + 60, y = at.y, z = at.z})
+    local set = mk and vh.marker_sprite(mk, 0x8A7166BC) and vh.marker_colour(mk, "purple") and vh.marker_scale(mk, 1.5)
+    vh.wait(200)
+    local i = mk and vh.marker_info(mk)
+    report("lua: vh.marker_sprite, colour and scale take, and vh.marker_info reads the sprite back from the game",
+      set and i and i.sprite == 0x8A7166BC and i.style == 0x85C4987B and i.category ~= 0 and not vh.marker_sprite(123456789, 1),
+      i and string.format("id %s; style 0x%08X sprite 0x%08X row 0x%08X size %.2f", mk, i.style, i.sprite, i.category, i.scale) or tostring(mk))
+    if mk then vh.marker_remove(mk) end
     local ok, why = false, nil
     for _ = 1, 50 do
       ok, why = vh.anim.play(me, DICT, "base", {loop = true})
