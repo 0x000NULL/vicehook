@@ -116,8 +116,9 @@ int wmain(int argc, wchar_t** argv) {
                has(r, "menu_unregister=not_supported"),
            "vise_menu_ext_v1: found through GetModuleHandle(\"vise-menu.asi\"); submenu, action and toggle register, "
            "an empty label is invalid_arg, unregister is not_supported");
-    expect(has(r, "core_loaded=1") && has(r, "core_menu_ext=1"),
-           "vise_menu_ext_v1: a DLL the plugin loads itself (as Modmee's core) finds it through GetModuleHandle too");
+    expect(has(r, "core_loaded=1") && has(r, "core_menu_ext=1") && has(r, "core_walk_menu_ext=1"),
+           "vise_menu_ext_v1: a DLL the plugin loads itself (as Modmee's core) finds it through GetModuleHandle, and by "
+           "walking the modules' file names");
     {
         auto stubMenu = reinterpret_cast<int (*)(int*)>(GetProcAddress(m, "vise_stub_menu"));
         int page = 0, toggle = -1;

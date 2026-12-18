@@ -52,6 +52,8 @@ void coreFindsMenu() {
     auto finds = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "stub_core_finds_menu")) : nullptr;
     note("core_loaded", core != nullptr);
     note("core_menu_ext", finds && finds());
+    auto walks = core ? reinterpret_cast<int (*)()>(GetProcAddress(core, "stub_core_walk_finds_menu")) : nullptr;
+    note("core_walk_menu_ext", walks && walks());
 }
 void menuExt() {  // found the way a VISE plugin finds it
     coreFindsMenu();
