@@ -1304,13 +1304,13 @@ void selftestLoose() {
 // ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). The run puts there
 // bk_04_bk_04_fin_int_ph_shell.zmap, the penthouse the test save starts in, made with vicerpf mod pack --loose with one
 // change: its ice cooler (prop_am_ice_cooler_01a, at -7.30 -939.05 193.42, 2 m from the player) raised by 1.5 m. The
-// cooler is looked for among the game's objects at both heights, and a barrel dropped from above the new spot must come
-// to rest on it: that is its collision, moved with it. A picture shows the spot.
+// cooler is looked for among the game's objects at both heights, and the player put above the new spot must come to
+// rest on it: that is its collision, moved with it. A picture shows the spot.
 uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }  // GET_ENTITY_MODEL: a 64-bit key here
 void selftestMap() {
     bool ok = false;
     std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
-    size_t at = log.find("bk_04_bk_04_fin_int_ph_shell.zmap: replaces");
+    size_t at = log.find("\\bk_04_bk_04_fin_int_ph_shell.zmap: replaces");  // after the file's full path
     std::string l = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
     check("W10: the loader took the loose map file", at != std::string::npos, l.c_str());
     const uint64_t kCooler = 0xEE6D92F1365975D9ull;  // name64 of prop_am_ice_cooler_01a
@@ -1327,19 +1327,19 @@ void selftestMap() {
     char d[240];
     snprintf(d, sizeof(d), "%d objects; the nearest cooler is %.2f m from the new spot, %.2f m from the old one", n, bestNow, bestWas);
     stInfo("W10: coolers among the game's objects", d);
-    const SpawnModel* barrel = findModel("prop_am_barrel_biohazard_01a");
-    Object b{};
-    const bool spawned = barrel && spawnObject(barrel->key, vec(now.x, now.y, now.z + 2.5f), &b) && ENTITY::DOES_ENTITY_EXIST(b);
+    // the player put 2 m above the new spot lands on what is there: the raised cooler's top, or the floor
+    Ped p = me();
+    const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    ENTITY::SET_ENTITY_COORDS(p, vec(now.x, now.y, now.z + 2.f), FALSE, FALSE, FALSE, FALSE, 0.f);
     float restZ = 0;
-    if (spawned) {
-        for (int i = 0; i < 40; i++) WAIT(100);  // 4 s to fall and settle
-        restZ = ENTITY::GET_ENTITY_COORDS(b, FALSE).z;
-    }
-    snprintf(d, sizeof(d), "barrel %s; dropped from %.2f, came to rest at %.2f (the raised cooler's middle is at %.2f, the old one's %.2f)",
-             spawned ? "spawned" : "NOT spawned", now.z + 2.5f, restZ, now.z, was.z);
-    check("W10: the moved cooler's collision is at its new place (a barrel dropped on it rests above the old height)",
-          spawned && restZ > now.z - 0.3f && restZ < now.z + 2.4f, d);
-    if (b.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+    for (int i = 0; i < 30; i++) WAIT(100);  // 3 s to fall and land
+    restZ = ENTITY::GET_ENTITY_COORDS(p, FALSE).z;
+    snprintf(d, sizeof(d), "the player, put at %.2f, came to rest at %.2f (feet about 1 m below that); the raised cooler's middle is at %.2f, "
+             "the old one's %.2f", now.z + 2.f, restZ, now.z, was.z);
+    check("W10: the moved cooler's collision is at its new place (the player lands on it, above the old height)",
+          restZ > now.z + 0.5f && restZ < now.z + 1.95f, d);
+    ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(1000);
     // what the spot looks like, from 2.5 m away at the same height (tests/shots/map-moved.json)
     const Vector3 me_ = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     const float dx = me_.x - now.x, dy = me_.y - now.y, len = (std::max)(0.1f, sqrtf(dx * dx + dy * dy));
