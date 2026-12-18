@@ -4318,6 +4318,40 @@ void selftestNoWorld() {
 // M14: each scenario category plays a sample: the player's on the player, an animal one on an animal of the species
 // its name gives (bird chicken: a chicken), made 4 m ahead. The game's own scenario state says it took.
 bool usingScenario(Ped p) { return PED::IS_PED_USING_ANY_SCENARIO(p, FALSE) || TASK::PED_HAS_USE_SCENARIO_TASK(p); }
+// M14 research, logged only: one clip played with PLAY_ENTITY_SCRIPTED_ANIM, which the game's scripts call with the
+// player (2 cells) and a settings block they fill in a helper (story scripts, 2026-12-17). The block's layout is read
+// from that helper: dict +0, clip +4, 1.0 at +12 and +16, blend in +24, blend out +28, duration +32, the helper's other
+// values at +8, +20, +44, +48, +56, +64, +129, +130, -1.0 at +72. Whether the game says the clip plays goes in the log.
+void selftestClipResearch() {
+    auto joaat = [](const char* t) {
+        uint32_t h = 0;
+        for (; *t; t++) h += static_cast<uint8_t>(tolower(*t)), h += h << 10, h ^= h >> 6;
+        h += h << 3, h ^= h >> 11;
+        return h + (h << 15);
+    };
+    const int dict = static_cast<int>(joaat("ambient@scenarios@kneel@inspect@ground@male_a@average@base"));
+    const int clip = static_cast<int>(joaat("base"));
+    STREAMING::REQUEST_ANIM_DICT(dict);
+    bool loaded = false;
+    for (int k = 0; k < 50 && !(loaded = STREAMING::HAS_ANIM_DICT_LOADED(dict) != FALSE); k++) WAIT(100);
+    alignas(16) uint8_t b[0x100] = {};
+    auto put32 = [&](int at, uint32_t v) { memcpy(b + at, &v, 4); };
+    auto putF = [&](int at, float v) { memcpy(b + at, &v, 4); };
+    auto put64 = [&](int at, uint64_t v) { memcpy(b + at, &v, 8); };
+    put32(0, static_cast<uint32_t>(dict)), put32(4, static_cast<uint32_t>(clip));
+    putF(12, 1.f), putF(16, 1.f), putF(24, 0.125f), putF(28, 0.125f), put32(32, 0xFFFFFFFFu), putF(72, -1.f);
+    put64(48, 1), put64(56, 1), put64(64, 0x8000);
+    bool playing = false;
+    if (loaded) {
+        TASK::PLAY_ENTITY_SCRIPTED_ANIM(me(), reinterpret_cast<Any>(b));
+        for (int k = 0; k < 30 && !playing; k++, WAIT(100)) playing = ENTITY::IS_ENTITY_PLAYING_ANIM(me(), dict, clip, 3) != FALSE;
+        TASK::STOP_ANIM_TASK(me(), dict, clip, 1.f);
+    }
+    char d[160];
+    snprintf(d, sizeof(d), "kneel inspect base: dict loaded %d, the game says it plays %d", loaded, playing);
+    stInfo("animations: research: a clip through PLAY_ENTITY_SCRIPTED_ANIM", d);
+    STREAMING::REMOVE_ANIM_DICT(dict);
+}
 void selftestAnimations() {
     char d[300];
     int total = 0;
@@ -5732,6 +5766,11 @@ void selftest() {
     if (selftestOnly("noworld")) {
         selftestNoWorld();
         selftestDone("(noworld)");
+        return;
+    }
+    if (selftestOnly("clipprobe")) {  // M14 research on its own: a wrong settings block could take the game down
+        selftestClipResearch();
+        selftestDone("(clipprobe)");
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||
