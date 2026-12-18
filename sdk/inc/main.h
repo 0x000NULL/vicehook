@@ -341,7 +341,8 @@ VH_API void outfitRelease(uint32_t outfit);
 VH_API BOOL timecycleSet(uint32_t modifier, float strength);
 VH_API void timecycleClear();
 // Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts
-// (BuckMe checking and Family Savings). -1 when it can't be read (a build ViceHook doesn't know). Build 1.0.2.1.
+// (BuckMe checking and Family Savings), as the game totals them. -1 when it can't be read (a build ViceHook doesn't
+// know). Build 1.0.2.1.
 #define VH_MONEY_WALLET 0
 #define VH_MONEY_STASH 1
 #define VH_MONEY_CHECKING 2
@@ -349,7 +350,8 @@ VH_API void timecycleClear();
 VH_API int64_t moneyGet(int which);
 // Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
 // negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Into the stash it is a
-// deposit as the game makes one (positive amounts only). The bank accounts are not done yet (FALSE).
+// deposit as the game makes one. The bank accounts both ways, and taking out of the stash, change the account's cash
+// directly (FALSE when it has less, or is at $0: an empty account has nothing to add to).
 // FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
 VH_API BOOL moneyAdd(int which, int64_t amount);
 

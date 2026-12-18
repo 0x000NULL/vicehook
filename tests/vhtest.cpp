@@ -579,18 +579,24 @@ void selftestHelpers() {
     for (int i = 0; i < 40 && after == now; i++) WAIT(50), after = moneyGet(VH_MONEY_WALLET);
     snprintf(d, sizeof(d), "moneyAdd -250 %d: wallet $%lld -> $%lld", took, static_cast<long long>(now), static_cast<long long>(after));
     check("B18: moneyAdd takes $250 out of the wallet", took && after == now - 250, d);
-    // a deposit into the stash, read back from the stat the game keeps of it
+    // $100 into the stash and each bank account and out again, read back with moneyGet (the accounts' cash). An
+    // account at $0 has no cash to add to (moneyAdd refuses it): that one is accepted with the reason.
     static const char* const kKind[] = {"", "the stash", "checking", "savings"};
-    for (int k = VH_MONEY_STASH; k <= VH_MONEY_STASH; k++) {  // the bank: not done yet (moneyAdd refuses it)
+    for (int k = VH_MONEY_STASH; k <= VH_MONEY_SAVINGS; k++) {
         const int64_t b0 = moneyGet(k);
         const BOOL in = moneyAdd(k, 100);
         int64_t b1 = b0;
         for (int i = 0; i < 60 && b1 == b0; i++) WAIT(50), b1 = moneyGet(k);
-        snprintf(d, sizeof(d), "moneyAdd %d: %s $%lld -> $%lld; wallet $%lld", in, kKind[k], static_cast<long long>(b0),
-                 static_cast<long long>(b1), static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
+        const BOOL out = in && moneyAdd(k, -100);
+        int64_t b2 = b1;
+        for (int i = 0; i < 60 && out && b2 == b1; i++) WAIT(50), b2 = moneyGet(k);
+        snprintf(d, sizeof(d), "%s: $%lld, moneyAdd 100 %d -> $%lld, moneyAdd -100 %d -> $%lld; wallet $%lld", kKind[k],
+                 static_cast<long long>(b0), in, static_cast<long long>(b1), out, static_cast<long long>(b2),
+                 static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
         char what[96];
-        snprintf(what, sizeof(what), "B18: moneyAdd deposits $100 into %s", kKind[k]);
-        check(what, in && b1 == b0 + 100, d);
+        snprintf(what, sizeof(what), "B18: moneyAdd puts $100 into %s and takes it out again", kKind[k]);
+        checkAccepted(what, (in && b1 == b0 + 100 && out && b2 == b0) || (b0 == 0 && !in), d,
+                      b0 == 0 && !in ? "the save's account is at $0, which has no cash to add to" : nullptr);
     }
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
