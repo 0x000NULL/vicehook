@@ -72,6 +72,7 @@ jobs:
             stage/bin/ViceLua.asi
             stage/bin/ViceLuau.asi
             build/loader/Release/xinput1_4.dll
+            build/Release/ViceHookKelvaroq.dll
             ViceHook-*.zip
             vicehook-bundle.json
             examples/garage/dist/*.zip

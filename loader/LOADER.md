@@ -30,7 +30,8 @@ keep working. With no `.next.dll` they go to the system's DLL. The source is `lo
 Kelvaroq maps the game itself and loads a script hook only through its `kelvaroq_on_title_mapped` export, so it gets
 an adapter instead of a proxy: `ViceHookKelvaroq.dll`.
 
-1. Put `ViceHookKelvaroq.dll` in the folder that holds `ViceHook.dll` and your plugins.
+1. Put `ViceHookKelvaroq.dll` (in the loader zip's `kelvaroq` folder) in the folder that holds `ViceHook.dll` and your
+   plugins.
 2. In Kelvaroq, open the Mods page and pick **Add a script hook…**, then pick `ViceHookKelvaroq.dll`.
 3. Start the game. Kelvaroq's journal says `loaded` for it, and `ViceHookKelvaroq.log` beside it says what it did.
 

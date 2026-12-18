@@ -1702,6 +1702,7 @@ VH_API int getLayerName(char* out, int cap) {
     base = base ? base + 1 : exe;
     const wchar_t* layer = L"unknown layer";
     if (_wcsnicmp(base, L"vodka", 5) == 0) layer = L"VODKA";
+    else if (_wcsnicmp(base, L"kelvaroq", 8) == 0) layer = L"Kelvaroq";
     else if (_wcsnicmp(base, L"larp", 4) == 0 || _wcsnicmp(g_imageName, L"larp-image-", 11) == 0) layer = L"larp";
     else if (_wcsnicmp(g_imageName, L"darner-image-", 13) == 0) layer = L"darner";
     else if (_wcsnicmp(g_imageName, L"victory-image-", 14) == 0) layer = L"VIctory (or a fork)";

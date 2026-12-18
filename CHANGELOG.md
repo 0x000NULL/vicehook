@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **ViceHook runs under Kelvaroq.** Kelvaroq maps the game itself and loads only "script hooks", so it gets an adapter,
+  `ViceHookKelvaroq.dll`: put it beside `ViceHook.dll` and add it on Kelvaroq's Mods page with **Add a script hook…**
+  (loader/LOADER.md). For a launcher of its own kind, `gameImageSet` tells ViceHook where the game is mapped.
 - **Fixed: `mapMarkerColour` changed nothing.** The game's colour native only colours blips that have another object
   behind them, and a marker has none. It now puts on one of the game's blip modifiers that sets a colour:
   `VH_MARKER_COLOUR_RED`, `_GREEN`, `_LIGHT_BLUE`, `_YELLOW`, `_GOLD`, `_ORANGE`, `_PURPLE`, `_PINK`, `_WHITE` and

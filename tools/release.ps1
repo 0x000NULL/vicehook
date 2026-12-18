@@ -203,6 +203,10 @@ if (-not ($Publish -or $Finish)) {
             New-Item -ItemType Directory -Force "$stage\other-names" | Out-Null
             Copy-Item $loaderFiles $stage
             Copy-Item (Get-ChildItem build\loader\Release\*.dll | Where-Object Name -ne 'xinput1_4.dll').FullName "$stage\other-names"
+            # Kelvaroq's adapter (loader\kelvaroq.cpp): Kelvaroq takes a script hook, not a proxy DLL (loader\LOADER.md)
+            if (-not (Test-Path build\Release\ViceHookKelvaroq.dll)) { throw 'the loader zip needs build\Release\ViceHookKelvaroq.dll' }
+            New-Item -ItemType Directory -Force "$stage\kelvaroq" | Out-Null
+            Copy-Item build\Release\ViceHookKelvaroq.dll "$stage\kelvaroq"
             Compress-Archive -Path "$stage\*" -DestinationPath $loaderZip -Force
             Write-Sha256 $loaderZip
         }
