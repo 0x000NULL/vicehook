@@ -1488,10 +1488,11 @@ void selftestPictureLua() {
 
 // ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). The run puts there
 // bk_04_bk_04_fin_int_ph_shell.zmap, the penthouse the test save starts in, made with vicerpf mod pack --loose with one
-// change: its ice cooler (prop_am_ice_cooler_01a, at -7.30 -939.05 193.42, 2 m from the player) raised by 1.5 m.
-// Pictures of the new and the old spot from where the player stands; then the player put 0.9 m above each spot, its
-// height logged as it falls: over the new spot it must stop on the raised cooler, over the old one go lower. A line
-// probe down through each spot is logged too (its native's arguments aren't known for sure).
+// change: a bar stool (prop_am_chair_stool_44a, at -5.60 -938.03 192.93, by the player) moved 2 m along y.
+// Pictures of the new and the old spot from where the player stands; then a line probe down through each spot: with
+// the file taken, it stops on the stool's seat at the new spot and on the floor at the old one (try 3 raised a cooler
+// straight up, so both spots had the same x/y and the probes could not tell them apart). The player's height after
+// being put above each spot is logged too.
 uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }  // GET_ENTITY_MODEL: a 64-bit key here
 float dropOnto(Vector3 spot, std::string* path) {
     Ped p = me();
@@ -1506,13 +1507,14 @@ float dropOnto(Vector3 spot, std::string* path) {
     }
     return z;
 }
-std::string probeDown(Vector3 spot) {
+std::string probeDown(Vector3 spot, float* endZ) {
     alignas(16) uint64_t hit[4] = {}, end[4] = {}, normal[4] = {}, ent[4] = {};
-    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(vec(spot.x, spot.y, spot.z + 2.f), vec(spot.x, spot.y, spot.z - 3.f), -1,
+    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(vec(spot.x, spot.y, spot.z + 2.f), vec(spot.x, spot.y, spot.z - 1.f), -1,
                                                                     Entity{}, 7);
     const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(h, reinterpret_cast<Any>(hit), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
                                              reinterpret_cast<Any>(ent), FALSE);
     const float* e = reinterpret_cast<const float*>(end);
+    *endZ = e[2];
     char b[200];
     snprintf(b, sizeof(b), "handle %d, result %u, hit %llu, end %.2f %.2f %.2f", h, r, static_cast<unsigned long long>(hit[0] & 0xFF), e[0], e[1], e[2]);
     return b;
@@ -1523,7 +1525,7 @@ void selftestMap() {
     size_t at = log.find("\\bk_04_bk_04_fin_int_ph_shell.zmap: replaces");  // after the file's full path
     std::string l = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
     check("W10: the loader took the loose map file", at != std::string::npos, l.c_str());
-    const Vector3 was = vec(-7.298131f, -939.05304f, 193.41667f), now = vec(was.x, was.y, was.z + 1.5f);
+    const Vector3 was = vec(-5.604003f, -938.03235f, 192.93182f), now = vec(was.x, was.y + 2.f, was.z);
     Ped p = me();
     const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     // the two spots from where the player stands, at head height (tests/shots/map-moved.json, map-old.json)
@@ -1537,17 +1539,20 @@ void selftestMap() {
         CAM::DESTROY_CAM(cam, FALSE);
     }
     char d[600];
-    snprintf(d, sizeof(d), "new spot: %s; old spot: %s", probeDown(now).c_str(), probeDown(was).c_str());
+    float endNew = 0, endOld = 0;
+    const std::string pNew = probeDown(now, &endNew), pOld = probeDown(was, &endOld);
+    snprintf(d, sizeof(d), "player at %.2f %.2f %.2f; new spot: %s; old spot: %s", back.x, back.y, back.z, pNew.c_str(), pOld.c_str());
     stInfo("W10: a line probe down through each spot", d);
+    snprintf(d, sizeof(d), "probe stops %.2f m above the floor at the new spot, %.2f m at the old spot", endNew - now.z, endOld - was.z);
+    check("W10: the moved stool's collision is at its new place (a probe stops on its seat there, on the floor at the old spot)",
+          endNew - now.z > 0.3f && endOld - was.z < 0.2f, d);
     std::string atNew, atOld;
     const float zNew = dropOnto(now, &atNew), zOld = dropOnto(was, &atOld);
     ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
     WAIT(1000);
-    snprintf(d, sizeof(d), "over the new spot (cooler middle %.2f): %s; over the old spot (%.2f): %s", now.z, atNew.c_str(), was.z, atOld.c_str());
+    snprintf(d, sizeof(d), "over the new spot (floor %.2f): %s, rest %.2f; over the old spot: %s, rest %.2f", now.z, atNew.c_str(), zNew,
+             atOld.c_str(), zOld);
     stInfo("W10: the player's height after being put 0.9 m above each spot", d);
-    snprintf(d, sizeof(d), "rest over the new spot %.2f, over the old spot %.2f", zNew, zOld);
-    check("W10: the moved cooler's collision is at its new place (the player stops on it, higher than at the old spot)",
-          zNew > now.z && zNew < now.z + 1.8f && zOld < zNew - 0.6f, d);
 }
 
 void scriptMain() {
