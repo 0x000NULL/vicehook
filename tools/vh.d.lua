@@ -344,6 +344,14 @@ function vh.text_label_clear(label) end
 ---What the game would show for a label now (yours or its own); nil when it has no such label.
 ---@return string?
 function vh.text_label_get(label) end
+---@param var string|integer
+---@return number?
+function vh.timecycle_var(var) end
+---@param var string|integer
+---@return boolean
+function vh.timecycle_var_set(var, value) end
+---@param var? string|integer
+function vh.timecycle_var_clear(var) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 
 function vh.missions() end

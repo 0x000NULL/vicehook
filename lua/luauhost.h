@@ -6,6 +6,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -98,6 +99,7 @@ private:
     bool down_[256] = {};
     uint64_t lastFrame_ = 0, watchedAt_ = 0;
     std::string labelOut_;  // VISE::_GET_TEXT_LABEL's text, until the next call
+    std::set<uint32_t> held_;  // VISE::_SET_TIMECYCLE_VAR_OVERRIDE's variables: kept across one script's reload, as in VISE
 };
 
 }  // namespace lu

@@ -953,6 +953,46 @@ vh.notify("bank " .. vh.joaat("BLIP_BANK"))
         check("markers: an unknown colour and a missing size are errors", mg.noted("marker errors false false"));
     }
 
+    // ---- time-cycle variables (W6): by name or hash, nil/false for one the game doesn't have, a mod's own given back
+    struct CycleGame : FakeGame {
+        std::map<uint32_t, float> held;
+        std::vector<uint32_t> cleared;
+        uint32_t known = 0;
+        bool timecycleVarGet(uint32_t v, float* out) override {
+            if (v != known) return false;
+            return *out = held.count(v) ? held[v] : 0.25f, true;
+        }
+        bool timecycleVarSet(uint32_t v, float x) override { return v == known && (held[v] = x, true); }
+        void timecycleVarClear(uint32_t v) override { cleared.push_back(v), held.erase(v); }
+    };
+    CreateDirectoryW((g_root + L"\\cycle").c_str(), nullptr);
+    put(L"cycle\\c\\main.lua", R"(
+vh.notify("cycle key " .. vh.joaat("postfx_exposure"))
+local before = vh.timecycle_var("postfx_exposure")
+local set = vh.timecycle_var_set("postfx_exposure", -3)
+local now = vh.timecycle_var(vh.joaat("postfx_exposure"))
+vh.notify(string.format("cycle %.2f %s %.2f %s %s|%s", before, tostring(set), now, tostring(vh.timecycle_var("no_such_var")),
+  tostring(vh.timecycle_var_set("no_such_var", 1)), tostring(pcall(vh.timecycle_var_set, "postfx_exposure"))))
+)");
+    {
+        CycleGame cg;
+        lh::Host ch(cg);
+        {  // the game knows postfx_exposure: learn its hash the way the mod makes it
+            FakeGame probe;
+            lh::Host ph(probe);
+            ph.loadAll(g_root + L"\\cycle");
+            for (auto& n : probe.notes)
+                if (n.rfind("cycle key ", 0) == 0) cg.known = static_cast<uint32_t>(std::stoul(n.substr(10)));
+        }
+        ch.loadAll(g_root + L"\\cycle");
+        check("timecycle: vh.timecycle_var reads, _set holds (read back), nil and false for a name the game hasn't, a missing value is an error",
+              cg.noted("cycle 0.25 true -3.00 nil false|false"), cg.notes.empty() ? std::to_string(cg.known) : cg.notes[0]);
+        cg.cleared.clear();
+        ch.loadAll(g_root + L"\\cycle");
+        check("timecycle: a mod's held variable is given back when it reloads, and only that one",
+              cg.cleared.size() == 1 && cg.cleared[0] == cg.known && cg.known != 0);
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;

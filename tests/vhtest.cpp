@@ -15,7 +15,8 @@
 // "map" a loose map file moving an object (W10, needs the run's loose folder and script), "picturelua" a UI picture
 // from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
-// ViceLuau.asi (L3; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
+// ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
+// values (L3 on W6; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1204,6 +1205,52 @@ void selftestLuau() {
     pump(500);
 }
 
+// The player's nofilter.luau (keiranross/nofilter, not in this repo) in ViceLuau's scripts\, as the run puts it there:
+// by default it holds the vignette's 11 time-cycle values and the colour filter's 2 at their neutral values, through
+// VISE::_SET_TIMECYCLE_VAR_OVERRIDE on timecycleVarSet. Read back from the game with timecycleVarGet: no picture.
+void selftestNofilter() {
+    const bool vu = GetModuleHandleW(L"ViceLuau.asi") != nullptr;
+    check("nofilter: ViceLuau.asi is loaded", vu, vu ? "yes" : "no ViceLuau.asi");
+    if (lacks("timecycleVarGet")) return check("nofilter: this ViceHook has timecycleVarGet", false, "an older ViceHook.dll");
+    const char* kSaid[] = {"Luau nofilter: nofilter: vignette off: 11 of 11 values held",
+                           "Luau nofilter: nofilter: colour_filter off: 2 of 2 values held"};
+    std::string log;
+    for (int i = 0; i < 40; i++, pump(500)) {
+        log = logSinceLoad();
+        if (log.find(kSaid[0]) != std::string::npos && log.find(kSaid[1]) != std::string::npos) break;
+    }
+    const bool said = log.find(kSaid[0]) != std::string::npos && log.find(kSaid[1]) != std::string::npos;
+    const size_t at = log.find("Luau nofilter:");
+    check("nofilter: it runs and says it holds the vignette's 11 values and the colour filter's 2", said,
+          at == std::string::npos ? "no line from nofilter" : log.substr(at, log.find('\n', at) - at).c_str());
+    static const struct { const char* name; float value; } kHeld[] = {
+        {"postfx_vignette_intensity", 0},       {"postfx_grad_top_col_mult", 1},        {"postfx_grad_middle_col_mult", 1},
+        {"postfx_grad_bottom_col_mult", 1},     {"postfx_grad_top_dynamic_mult", 0},    {"postfx_grad_middle_dynamic_mult", 0},
+        {"postfx_grad_bot_dynamic_mult", 0},    {"postfx_grad_left_dynamic_mult", 0},   {"postfx_grad_center_dynamic_mult", 0},
+        {"postfx_grad_right_dynamic_mult", 0},  {"postfx_grad_dynamic_contrast_heuristic_enable", 0},
+        {"color_temperature_target", 0},        {"color_temperature_tint", 0}};
+    pump(1000);  // a frame with the values held
+    int same = 0;
+    std::string d;
+    for (auto& h : kHeld) {
+        float v = NAN;
+        const BOOL ok = timecycleVarGet(joaat(h.name), &v);
+        if (ok && fabsf(v - h.value) < 0.001f) {
+            same++;
+            continue;
+        }
+        char b[96];
+        snprintf(b, sizeof(b), "%s%s %s", d.empty() ? "" : ", ", h.name, ok ? std::to_string(v).c_str() : "unread");
+        d += b;
+    }
+    char sum[64];
+    snprintf(sum, sizeof(sum), "%d of 13 at the neutral value", same);
+    check("nofilter: each value it holds reads back from the game at its neutral value", same == 13, d.empty() ? sum : d.c_str());
+    log = logSinceLoad();  // its report comes 2 s after it starts
+    const size_t had = log.find("Luau nofilter: nofilter: the game had: ");
+    if (had != std::string::npos) stInfo("nofilter: its report", log.substr(had, log.find('\n', had) - had).c_str());
+}
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -1248,7 +1295,8 @@ void selftest() {
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
-                                  {"tcvar", selftestTcVar}, {"map", selftestMap}};
+                                  {"tcvar", selftestTcVar}, {"map", selftestMap},
+                                  {"nofilter", selftestNofilter}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();

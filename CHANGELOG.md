@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Lua: time-cycle values.** `vh.timecycle_var` reads one of the game's time-cycle values by name, such as
+  `"postfx_exposure"`. `vh.timecycle_var_set` holds one over the weather and the game's modifiers, and
+  `vh.timecycle_var_clear` gives it back. A mod's held values go back when it reloads.
+- **ViceLuau runs nofilter.** VISE's `_SET_TIMECYCLE_VAR_OVERRIDE`, `_CLEAR_TIMECYCLE_VAR_OVERRIDE` and
+  `_GET_TIMECYCLE_VAR` now work in `.luau` scripts. One difference: while a value is held, `_GET_TIMECYCLE_VAR`
+  reads the held value, not the game's own from under it.
+
 ## 0.18.0 (2026-12-18)
 
 - **Both MCP servers side by side.** `docs/CONSOLE.md` shows how to add vicerpf's server (0.6.0 and later) next to

@@ -453,6 +453,8 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
 | `vh.text_label(label, text) -> bool` | Since 0.16.0. The text the game shows for a label, given by its hash or name (`vh.joaat`'d), up to 511 bytes. The game's own labels too, and it changes while it shows. Given back when the mod closes or reloads. |
+| `vh.timecycle_var(var) -> number or nil` | Newer than 0.17.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`, as in the game's timecycle files) or its hash. nil for a name the game doesn't have. While the mod holds it, this reads the held value. |
+| `vh.timecycle_var_set(var, value) -> bool`, `vh.timecycle_var_clear(var)` | Newer than 0.17.0. Holds a time-cycle value every frame, over the weather and the game's modifiers, until you clear it. `false` for a name the game doesn't have. `vh.timecycle_var_clear()` with no name gives back all of the mod's own. Given back when the mod closes or reloads. The game eases exposure in over 1 to 2 s. |
 | `vh.text_label_clear(label)`, `vh.text_label_get(label) -> text or nil` | Since 0.16.0. Gives the game's text back; reads what the game would show now (yours or its own), nil when it has no such label. |
 | `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |

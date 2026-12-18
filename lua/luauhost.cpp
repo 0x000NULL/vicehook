@@ -1625,6 +1625,32 @@ void Host::builtinDefaults() {
         r[0] = game_.labelGet(static_cast<uint32_t>(c[0]), &labelOut_) ? reinterpret_cast<uint64_t>(labelOut_.c_str()) : 0;
         return true;
     };
+    // Time-cycle variables (ViceHook's timecycleVarSet/Clear/Get, W6). _GET gives this frame's value, so while a
+    // variable is held it reads the held value, where VISE gives the game's own from under it.
+    builtins_["VISE::_SET_TIMECYCLE_VAR_OVERRIDE"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 2) return *why = "takes a variable and a value", false;
+        float v;
+        memcpy(&v, &c[1], 4);
+        const uint32_t var = static_cast<uint32_t>(c[0]);
+        r[0] = var && game_.timecycleVarSet(var, v);
+        if (r[0]) held_.insert(var);
+        return true;
+    };
+    builtins_["VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 1) return *why = "takes a variable", false;
+        const uint32_t var = static_cast<uint32_t>(c[0]);
+        r[0] = var && held_.erase(var) > 0;  // 0 would clear every variable, other mods' too
+        if (r[0]) game_.timecycleVarClear(var);
+        return true;
+    };
+    builtins_["VISE::_GET_TIMECYCLE_VAR"] = [this](const uint64_t* c, int n, uint64_t* r, std::string* why) {
+        if (n != 1) return *why = "takes a variable", false;
+        float v = NAN;
+        if (!game_.timecycleVarGet(static_cast<uint32_t>(c[0]), &v)) v = NAN;
+        uint64_t x = 0;
+        memcpy(&x, &v, 4);
+        return r[0] = x, true;
+    };
 }
 
 Script* Host::find(const std::string& name) {
@@ -1730,6 +1756,8 @@ void Host::unload(Script& s, const char* reason) {
 void Host::close(const char* reason) {
     for (auto& s : scripts_) unload(*s, reason);
     scripts_.clear();
+    for (uint32_t var : held_) game_.timecycleVarClear(var);
+    held_.clear();
 }
 
 int Host::loadAll(const std::wstring& dir) {

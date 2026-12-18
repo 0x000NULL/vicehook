@@ -112,6 +112,10 @@ struct Game {
     virtual bool labelSet(uint32_t, const std::string&) { return false; }
     virtual void labelClear(uint32_t) {}
     virtual bool labelGet(uint32_t, std::string*) { return false; }
+    // W6: timecycleVarGet (this frame's value), timecycleVarSet (held every frame) and timecycleVarClear.
+    virtual bool timecycleVarGet(uint32_t, float*) { return false; }
+    virtual bool timecycleVarSet(uint32_t, float) { return false; }
+    virtual void timecycleVarClear(uint32_t) {}
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -144,6 +148,7 @@ struct Mod {
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
+    std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;

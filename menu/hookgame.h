@@ -259,6 +259,18 @@ struct HookGame : lh::Game {
         if (!fn || fn(label, b, sizeof(b)) <= 0) return false;
         return *out = b, true;
     }
+    bool timecycleVarGet(uint32_t var, float* v) override {
+        static auto fn = hookProc<decltype(::timecycleVarGet)>("timecycleVarGet");
+        return fn && fn(var, v) != FALSE;
+    }
+    bool timecycleVarSet(uint32_t var, float v) override {
+        static auto fn = hookProc<decltype(::timecycleVarSet)>("timecycleVarSet");
+        return fn && fn(var, v) != FALSE;
+    }
+    void timecycleVarClear(uint32_t var) override {
+        static auto fn = hookProc<decltype(::timecycleVarClear)>("timecycleVarClear");
+        if (fn) fn(var);
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

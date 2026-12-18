@@ -1829,6 +1829,35 @@ int vhTextLabelGet(lua_State* L) {
     return lua_pushlstring(L, text.data(), text.size()), 1;
 }
 
+// vh.timecycle_var (W6): one time-cycle variable by name ("postfx_exposure") or its hash
+uint32_t timecycleArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhTimecycleVar(lua_State* L) {
+    float v = 0;
+    if (!gameOf(L).timecycleVarGet(timecycleArg(L, 1), &v)) return lua_pushnil(L), 1;
+    return lua_pushnumber(L, v), 1;
+}
+int vhTimecycleVarSet(lua_State* L) {
+    const uint32_t var = timecycleArg(L, 1);
+    const float v = static_cast<float>(luaL_checknumber(L, 2));
+    auto& mine = modOf(L).timecycleVars;
+    const bool ok = var && gameOf(L).timecycleVarSet(var, v);
+    if (ok && std::find(mine.begin(), mine.end(), var) == mine.end()) mine.push_back(var);
+    return lua_pushboolean(L, ok), 1;
+}
+int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no name all of them (never another mod's)
+    auto& mine = modOf(L).timecycleVars;
+    if (lua_isnoneornil(L, 1)) {
+        for (uint32_t var : mine) gameOf(L).timecycleVarClear(var);
+        return mine.clear(), 0;
+    }
+    const uint32_t var = timecycleArg(L, 1);
+    if (var) gameOf(L).timecycleVarClear(var);
+    mine.erase(std::remove(mine.begin(), mine.end(), var), mine.end());
+    return 0;
+}
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -1971,6 +2000,7 @@ void openApi(lua_State* L, Mod& m) {
         {"cancel_all", vhCancelAll},  {"font", vhFont},           {"pixels", vhPixels},
         {"screen", vhScreen},         {"missions", vhMissions},
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
+        {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -2221,8 +2251,10 @@ void Host::dropGameThings(Mod& m) {
         if (c.hint) game_.hudClear(7, c.hint);
     m.choices.clear();
     for (uint32_t id : m.labels) game_.labelClear(id);
+    for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
     m.prompts.clear();
     m.labels.clear();
+    m.timecycleVars.clear();
     m.markers.clear();
     m.phoneApps.clear();
     m.sounds.clear();

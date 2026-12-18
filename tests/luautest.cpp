@@ -74,6 +74,11 @@ struct FakeGame : lh::Game {
     bool labelSet(uint32_t id, const std::string& text) override { return labels[id] = text, true; }
     void labelClear(uint32_t id) override { labels.erase(id); }
     bool labelGet(uint32_t id, std::string* out) override { return labels.count(id) && (*out = labels[id], true); }
+    std::map<uint32_t, float> held;  // time-cycle variables; the game has only 0x1234
+    std::vector<uint32_t> cleared;
+    bool timecycleVarGet(uint32_t v, float* out) override { return v == 0x1234 && (*out = held.count(v) ? held[v] : 0.5f, true); }
+    bool timecycleVarSet(uint32_t v, float x) override { return v == 0x1234 && (held[v] = x, true); }
+    void timecycleVarClear(uint32_t v) override { cleared.push_back(v), held.erase(v); }
     bool memRead(uint64_t at, void* out, size_t n) override { return memcpy(out, reinterpret_cast<void*>(at), n), true; }
     bool logged(const std::string& s) const {
         for (auto& l : logs)
@@ -231,6 +236,32 @@ vise.on_tick(function() vise.log("poll " .. tostring(g.group_poll(gid)) .. " " .
             check("gameui.hud_poll: the answer pressed; a closed group polls false", hg.logged("poll false 3") && hg.promptId("A1") < 0);
         }
         check("gameui: a script's prompts go when it closes", hg.prompts.empty(), std::to_string(hg.prompts.size()));
+    }
+
+    // VISE::_SET/_CLEAR_TIMECYCLE_VAR_OVERRIDE and _GET_TIMECYCLE_VAR on W6's exports; held ones go when the host closes
+    {
+        put(L"cycle\\cycle.luau", R"x(
+local SET, CLEAR, GET = "VISE::_SET_TIMECYCLE_VAR_OVERRIDE", "VISE::_CLEAR_TIMECYCLE_VAR_OVERRIDE", "VISE::_GET_TIMECYCLE_VAR"
+local before = vise.native.call(GET, "u32->f32", 0x1234)
+local set = vise.native.call(SET, "u32,f32->b", 0x1234, -3)
+local now = vise.native.call(GET, "u32->f32", 0x1234)
+local none = vise.native.call(GET, "u32->f32", 0x9999)
+local c1 = vise.native.call(CLEAR, "u32->b", 0x1234)
+local c2 = vise.native.call(CLEAR, "u32->b", 0x1234)
+local unknown = vise.native.call(SET, "u32,f32->b", 0x9999, 1)
+vise.native.call(SET, "u32,f32->b", 0x1234, 2)
+vise.log(string.format("timecycle %.1f %s %.1f %s %s %s %s", before, tostring(set), now, tostring(none ~= none), tostring(c1),
+  tostring(c2), tostring(unknown)))
+)x");
+        FakeGame cg;
+        {
+            lu::Host ch(cg);
+            ch.loadAll(g_root + L"\\cycle");
+            check("timecycle: VISE::_GET/_SET/_CLEAR on W6: read, held and read back, NaN and false for an unknown one, a second clear false",
+                  cg.logged("timecycle 0.5 true -3.0 true true false false"));
+            check("timecycle: _CLEAR gives back only the variable named", cg.cleared.size() == 1 && cg.cleared[0] == 0x1234);
+        }
+        check("timecycle: a variable still held goes back when the host closes", cg.cleared.size() == 2 && cg.held.empty());
     }
 
     // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in

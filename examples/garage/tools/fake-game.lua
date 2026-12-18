@@ -849,6 +849,19 @@ local function api()
   end
   function vh.text_label_clear(l) fake.text_set[labelKey(l)] = nil end
   function vh.text_label_get(l) return fake.text_set[labelKey(l)] or fake.game_text[labelKey(l)] end
+  -- fake.game_timecycle[hash]: the game's own time-cycle values (a name not there isn't in the game); the mod's
+  -- held ones go in fake.timecycle_set
+  function vh.timecycle_var(v) v = labelKey(v) return fake.timecycle_set[v] or fake.game_timecycle[v] end
+  function vh.timecycle_var_set(v, value)
+    v = labelKey(v)
+    if type(value) ~= "number" then fail("vh.timecycle_var_set: a number") end
+    if fake.game_timecycle[v] == nil then return false end
+    fake.timecycle_set[v] = value
+    return true
+  end
+  function vh.timecycle_var_clear(v)
+    if v == nil then fake.timecycle_set = {} else fake.timecycle_set[labelKey(v)] = nil end
+  end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -970,6 +983,7 @@ function fake.restart(noLoad)
   fake.unloadFns, fake.platform, fake.native_ids, fake.fonts, fake.pictures = {}, "windows", {}, {}, {}
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}
+  fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})
@@ -981,7 +995,7 @@ end
 -- "Reload Lua mods": the mod starts again from its files; the world, the player and the game session stay.
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
-  fake.text_set = {}
+  fake.text_set, fake.timecycle_set = {}, {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
