@@ -217,7 +217,8 @@ Calls `fn()` every frame, after the menu's input. Keep it short. For work that n
 ### `vh.on_unload(fn)`
 
 Since 0.16.0. Calls `fn(reason)` just before the mod closes: `"reload"` when its files changed or Reload Lua mods
-runs, `"shutdown"` when ViceLua stands aside for ViceMenu. Natives work in it. Several run newest first. Use it to
+runs, `"shutdown"` when ViceLua stands aside for ViceMenu. On an edit it runs before the new `main.lua` does, unless
+the edit has a syntax mistake: then nothing changes. Natives work in it. Several run newest first. Use it to
 put back what the mod changed in the game, like a weather it set. Nothing runs when the game itself closes.
 
 ## Drawing
