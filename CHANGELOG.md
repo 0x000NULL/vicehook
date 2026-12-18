@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: Modmee's menu pages didn't show in ViceMenu.** Its menu code is in a second DLL, which looks for
+  vise-menu.asi by walking the loaded modules. DLLs that a VISE plugin loads itself now find ViceHook's menu table
+  too, so Modmee's "Look" and "Become someone" pages show under Plugins.
 - **Streamed files in a mod package.** `data/stream/<name>` holds models, map files, clip dictionaries and archetype
   files as `vicerpf mod pack --loose` writes them, read by vicerpf-modloader 0.2.1 or newer. A file with one of the
   game's names replaces it, a new name is added. A clip dictionary under a new name doesn't play yet (docs/PACKAGE.md).
