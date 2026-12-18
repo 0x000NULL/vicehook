@@ -362,6 +362,20 @@ int main() {
               menuFirstRow(5, 10, 40, 14) == 5 && menuFirstRow(5, 30, 40, 14) == 23 && menuFirstRow(30, 35, 40, 14) == 26 &&
               menuFirstRow(3, 5, 10, 14) == 0,
           "mouse: the first row shown: centred on the cursor, where the wheel put it while the cursor is in view, never past the end");
+    {   // The wheel: a long page scrolls 3 rows a notch with the cursor kept in view; a page that fits moves the cursor
+        int f = 10, c = 12;
+        menuWheel(-1, f, c, 40, 14);
+        int f2 = 0, c2 = 3;
+        menuWheel(-2, f2, c2, 40, 14);
+        int f3 = 0, c3 = 2;
+        menuWheel(1, f3, c3, 8, 14);
+        int f4 = 0, c4 = 7;
+        menuWheel(-3, f4, c4, 8, 14);
+        int f5 = 0, c5 = 0;
+        menuWheel(2, f5, c5, 8, 14);
+        check(f == 13 && c == 13 && f2 == 6 && c2 == 6 && c3 == 1 && f3 == 0 && c4 == 7 && c5 == 0,
+              "mouse: the wheel scrolls a long page 3 rows a notch, and moves the cursor on a page that fits");
+    }
     // Favourite options (M2): the names round trip; empty names, repeats and more than the cap are dropped
     std::vector<std::string> favNames = splitNames(" God mode |Speedometer||God mode|Freeze clock", 10);
     check(favNames == std::vector<std::string>{"God mode", "Speedometer", "Freeze clock"} &&

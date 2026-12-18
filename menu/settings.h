@@ -521,6 +521,14 @@ inline int menuFirstRow(int wanted, int cur, int n, int rows) {
     int first = wanted >= 0 && cur >= wanted && cur < wanted + rows ? wanted : cur - rows / 2;
     return std::max(0, std::min(first, n - rows));
 }
+// The wheel over the rows, NOTCHES turned (up is more than 0): a long page scrolls 3 rows a notch and the cursor stays
+// in view; a page that fits moves the cursor a row a notch, as it has nothing to scroll. FIRST is the row shown first.
+inline void menuWheel(int notches, int& first, int& cur, int n, int rows) {
+    if (n <= 0 || !notches) return;
+    if (n <= rows) return void(cur = std::max(0, std::min(cur - notches, n - 1)));
+    first = std::max(0, std::min(first - notches * 3, n - rows));
+    cur = std::max(first, std::min(cur, first + rows - 1));
+}
 // A language file (lang/<code>.txt, or ViceMenu-lang\<code>.txt beside ViceMenu.asi): "# key: value" header lines
 // (language, code, machine-made), then the English text, a tab and the translation on each line. False without a
 // language name and a code; BAD counts lines without exactly one tab.

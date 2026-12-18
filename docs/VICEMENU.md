@@ -60,9 +60,9 @@ doesn't know, or a bad value, is skipped and counted in ViceHook.log.
 ## The mouse
 
 With the menu open, the mouse works on it too. The row under the cursor is highlighted, and a click uses it. On a
-choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls, and a
-right click goes back. Clicks and the wheel over the menu don't reach the game. The search page and the name page
-take typing from the keyboard as before.
+choice a click moves to the next option, and dragging left or right moves through them. The wheel scrolls a long page
+(on a short one it moves the selection), and a right click goes back. Clicks and the wheel over the menu don't reach
+the game. The search page and the name page take typing from the keyboard as before.
 
 ## Keys page
 

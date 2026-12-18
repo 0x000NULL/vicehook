@@ -2504,7 +2504,7 @@ void applyTheme() {
 }
 
 // The mouse on the open menu: the row under it is highlighted, a click uses it (on a choice or stepper: the next option,
-// or drag left and right through them), the wheel scrolls, a right click goes back. Clicks and the wheel over the menu
+// or drag left and right through them), the wheel scrolls (on a page that fits, it moves the cursor), a right click goes back. Clicks and the wheel over the menu
 // are kept from the game.
 struct MouseMenu {
     uint32_t buttons = 0;
@@ -2535,9 +2535,9 @@ void mouseMenu() {
     const bool over = m.x >= X && m.x <= X + W && m.y >= Y && m.y < top + ROW * shown;
     if (over || g_mm.dragRow >= 0) blockGameInput(VH_BLOCK_MOUSE);
     if (over && notches) {
-        const int f = std::max(0, std::min(first - notches * 3, std::max(0, n - kRows)));
+        int f = first;
+        vm::menuWheel(notches, f, cur, n, kRows);
         g_firstRow[pg] = f;
-        cur = std::max(f, std::min(cur, f + kRows - 1));  // the cursor stays in view
         return;
     }
     const int row = over ? vm::menuRowAt(m.y, top, ROW, first, shown) : -1;
