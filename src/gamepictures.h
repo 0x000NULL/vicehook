@@ -127,14 +127,17 @@ inline std::wstring storePath(const std::wstring& mods) {
             if (auto p = under(vodkaFolder()); !p.empty()) return p;
         }
     }
-    // the layers take the game folder on their command line (larp run "<game>", victory play "<game>"): mods beside
-    // larp.exe are nowhere near it
+    // the layers take the game on their command line, its folder or its exe (larp run "<game>\game_scarlett_master.exe",
+    // victory play "<game>"): mods beside larp.exe are nowhere near it
     int argc = 0;
     if (LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
         std::wstring found;
         for (int i = 1; i < argc && found.empty(); ++i) {
             const DWORD attr = GetFileAttributesW(argv[i]);
-            if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) found = under(argv[i]);
+            if (attr == INVALID_FILE_ATTRIBUTES) continue;
+            std::wstring dir = argv[i];
+            if (!(attr & FILE_ATTRIBUTE_DIRECTORY)) dir = dir.substr(0, dir.find_last_of(L"/\\") == std::wstring::npos ? 0 : dir.find_last_of(L"/\\"));
+            if (!dir.empty()) found = under(dir);
         }
         LocalFree(argv);
         if (!found.empty()) return found;
