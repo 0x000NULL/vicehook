@@ -10,7 +10,8 @@
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
-// files), "crash" vh-crash.asi crashing the game for its crash report,
+// files), "spawn" spawn rules swapping a traffic model (B16), "pause" a plugin's row in the pause menu (B12, needs the
+// run script's pausedrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -22,6 +23,7 @@
 #include <cstring>
 #include <functional>
 #include <iterator>
+#include <map>
 #include <string>
 #include <thread>
 #include <vector>
@@ -757,6 +759,105 @@ void selftestFrame() {
     shot("frame-closed", "frame");  // ViceMenu's own frame picture (frame-menu) stays with ViceMenu
 }
 
+// ---- part "spawn": B16, a spawn rule swaps a traffic model for another. The rule takes the model of a traffic vehicle
+// near the player (the most common one) and swaps it for the catalogue's first car; the game fills its traffic again,
+// and the part waits until the rule has swapped one, then checks a car of the new model has a driver and moves.
+// vehicle_spawned is counted along the way.
+int g_spawnedEvents;
+void spawnedHandler(const char*, const char*, void*) { g_spawnedEvents++; }
+uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }
+void selftestSpawn() {
+    char d[400];
+    std::vector<Entity> cars(1024);
+    cars.resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars.data(), 1024)));
+    std::map<uint64_t, int> traffic;
+    std::map<int, int> pops;  // the game's population types, for the log: this build's numbers are not GTA V's
+    for (const Entity& v : cars) {
+        pops[static_cast<int>(ENTITY::GET_ENTITY_POPULATION_TYPE(v)) & 0xFF]++;
+        const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
+        if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) traffic[modelOf(v)]++;  // driven, no script's
+    }
+    std::string popText;
+    for (auto& [p, n] : pops) popText += std::to_string(p) + ":" + std::to_string(n) + " ";
+    stInfo("B16: population types of the vehicles (type:count)", popText.c_str());
+    uint64_t from = 0;
+    int most = 0;
+    for (auto& [m, n] : traffic)
+        if (n > most) most = n, from = m;
+    const uint64_t to = 0x4892BE1F9E76DE37ull;  // banshee, as the spawn checks use
+    snprintf(d, sizeof(d), "%zu vehicles, %zu traffic models; the most common 0x%llX (%d)", cars.size(), traffic.size(),
+             static_cast<unsigned long long>(from), most);
+    check("B16: there is traffic to make a rule for", from && from != to, d);
+    if (!from || from == to) return;
+    g_spawnedEvents = 0;
+    const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnedHandler, nullptr);
+    const int rule = spawnRuleAdd(VH_WORLD_VEHICLES, from, to);
+    int swaps = 0;
+    for (ULONGLONG end = GetTickCount64() + 90000; GetTickCount64() < end && swaps < 1;) {
+        VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
+        WAIT(2000);
+        swaps = spawnRuleCount(rule);
+    }
+    WAIT(3000);
+    cars.assign(1024, Entity{});
+    cars.resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars.data(), 1024)));
+    int ofTo = 0, driven = 0, moving = 0, ofFrom = 0;
+    for (const Entity& v : cars) {
+        const uint64_t m = modelOf(v);
+        if (m == from) ofFrom++;
+        if (m != to) continue;
+        ofTo++;
+        const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
+        if (driver.valid() && driver != me()) driven++, moving += ENTITY::GET_ENTITY_SPEED(v) > 1.f;
+    }
+    const bool pic = shot("spawn-swap", "frame");
+    snprintf(d, sizeof(d), "rule %d swapped %d; cars of the new model %d (with a driver %d, moving %d), of the old %d; "
+             "vehicle_spawned events %d; picture %d", rule, swaps, ofTo, driven, moving, ofFrom, g_spawnedEvents, pic);
+    check("B16: a spawn rule swaps a traffic model for another, and the new car has a driver and drives", rule > 0 && swaps > 0 && driven > 0 && moving > 0, d);
+    check("B16: vehicle_spawned is raised for new vehicles", g_spawnedEvents > 0, d);
+    check("B16: spawnRuleRemove takes the rule off", spawnRuleRemove(rule) && spawnRuleCount(rule) == -1, "removed");
+    eventUnsubscribe(sub);
+}
+
+// ---- part "pause": B12, a row of a plugin's own in the game's pause menu. The pause menu holds the scripts, so the run
+// script drives it (selftest: pausedrive): pad Start opens it, Down until the game gives the row the focus, A opens the
+// row's page (the game's alert page) and runs its callback, A on Back closes it, B and Start close the menu. After each
+// step it asks ViceHook for the row's state on the control pipe (PAUSEROW) and writes the lines to shots\NAME.txt.
+int g_pauseCalls;
+void pauseRowCb(int, void*) { g_pauseCalls++; }
+void selftestPause() {
+    char d[600];
+    g_pauseCalls = 0;
+    const int id = pauseRowAdd("ViceHook test row", "A page from a plugin's row in the pause menu.", pauseRowCb, nullptr);
+    VhPauseRowInfo in{};
+    pauseRowInfo(id, &in);
+    snprintf(d, sizeof(d), "pauseRowAdd id %d; ready %d", id, in.ready);
+    check("B12: pauseRowAdd takes a row and its hooks are ready", id > 0 && in.ready, d);
+    if (!id || !in.ready) return;
+    const std::string name = "pausedrive-1";
+    logLine(("selftest: pausedrive " + name + " " + std::to_string(id)).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), done = dir + L"pausedrive-1.done", txt = dir + L"pausedrive-1.txt";
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && !answered;) WAIT(200), answered = DeleteFileW(done.c_str()) != 0;
+    bool ok = false;
+    const std::string lines = answered ? readFileText(txt, &ok) : "";
+    auto stepHas = [&](const char* step, const char* want) {
+        const size_t at = lines.find(std::string(step) + " ->");
+        if (at == std::string::npos) return false;
+        const size_t eol = lines.find('\n', at);
+        return lines.substr(at, eol == std::string::npos ? std::string::npos : eol - at).find(want) != std::string::npos;
+    };
+    std::string flat = lines;
+    for (char& c : flat) if (c == '\r' || c == '\n') c = ' ';
+    snprintf(d, sizeof(d), "%s", answered ? flat.substr(0, 560).c_str() : "the run script never answered (no pausedrive in it?)");
+    check("B12: the row is in the pause menu's list the game built", stepHas("START", "list 1"), d);
+    check("B12: Down reaches the row (the game tells it it has the focus)", lines.find("focus 1") != std::string::npos, d);
+    snprintf(d + strlen(d), sizeof(d) - strlen(d), "; callback ran %d time(s)", g_pauseCalls);
+    check("B12: A on the row opens its page and runs its callback", stepHas("A on the row", "opened 1 page 1") && g_pauseCalls == 1, d);
+    check("B12: A on Back closes the page", stepHas("A on Back", "page 0"), d);
+    check("B12: pauseRowRemove takes the row out", pauseRowRemove(id) && !pauseRowInfo(id, &in), "removed");
+}
+
 // ---- part "pipe": K1, natives through the control pipe. The run script sends GET_ENTITY_COORDS me false through the
 // pipe (selftest: pipeask), with the console closed, and writes the JSON answer to shots\NAME.txt; the coordinates in it
 // must be where the player is.
@@ -1215,7 +1316,8 @@ void selftest() {
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
-                                  {"loose", selftestLoose},   {"lua", selftestLua}};
+                                  {"loose", selftestLoose},   {"lua", selftestLua},
+                                  {"spawn", selftestSpawn}, {"pause", selftestPause}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
