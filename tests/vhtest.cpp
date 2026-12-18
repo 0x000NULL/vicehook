@@ -383,6 +383,14 @@ void selftestMarker() {
     // the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
     {
         const int pin = mapMarkerAdd(at(0, 8), VH_MARKER_WAYPOINT);
+        // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press
+        // through the run script (selftest: pipeask) ends it
+        if (CAM::IS_CINEMATIC_IDLE_CAM_RENDERING()) {
+            logLine("selftest: pipeask idle-cam pad LB 100");
+            const std::wstring done = besideMe(L"shots\\idle-cam.done");
+            for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(100);
+            WAIT(1500);
+        }
         WAIT(500);
         const bool before = shot("marker-colour-before", "frame");
         const BOOL coloured = mapMarkerColour(pin, VH_MARKER_COLOUR_ORANGE);
