@@ -351,6 +351,7 @@ function vh.timecycle_var(var) end
 ---@return boolean
 function vh.timecycle_var_set(var, value) end
 ---@param var? string|integer
+---@return boolean
 function vh.timecycle_var_clear(var) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 

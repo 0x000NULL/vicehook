@@ -860,7 +860,11 @@ local function api()
     return true
   end
   function vh.timecycle_var_clear(v)
-    if v == nil then fake.timecycle_set = {} else fake.timecycle_set[labelKey(v)] = nil end
+    if v == nil then local any = next(fake.timecycle_set) ~= nil fake.timecycle_set = {} return any end
+    v = labelKey(v)
+    local mine = fake.timecycle_set[v] ~= nil
+    fake.timecycle_set[v] = nil
+    return mine
   end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)

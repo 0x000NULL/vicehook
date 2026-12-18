@@ -1850,12 +1850,15 @@ int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no nam
     auto& mine = modOf(L).timecycleVars;
     if (lua_isnoneornil(L, 1)) {
         for (uint32_t var : mine) gameOf(L).timecycleVarClear(var);
-        return mine.clear(), 0;
+        lua_pushboolean(L, !mine.empty());
+        return mine.clear(), 1;
     }
     const uint32_t var = timecycleArg(L, 1);
-    if (var) gameOf(L).timecycleVarClear(var);
-    mine.erase(std::remove(mine.begin(), mine.end(), var), mine.end());
-    return 0;
+    const auto it = std::find(mine.begin(), mine.end(), var);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // not this mod's: another mod may hold it
+    mine.erase(it);
+    gameOf(L).timecycleVarClear(var);
+    return lua_pushboolean(L, true), 1;
 }
 
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.

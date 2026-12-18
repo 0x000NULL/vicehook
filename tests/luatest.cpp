@@ -973,6 +973,7 @@ local set = vh.timecycle_var_set("postfx_exposure", -3)
 local now = vh.timecycle_var(vh.joaat("postfx_exposure"))
 vh.notify(string.format("cycle %.2f %s %.2f %s %s|%s", before, tostring(set), now, tostring(vh.timecycle_var("no_such_var")),
   tostring(vh.timecycle_var_set("no_such_var", 1)), tostring(pcall(vh.timecycle_var_set, "postfx_exposure"))))
+vh.notify("cycle not mine " .. tostring(vh.timecycle_var_clear("color_temperature_tint")))
 )");
     {
         CycleGame cg;
@@ -987,6 +988,8 @@ vh.notify(string.format("cycle %.2f %s %.2f %s %s|%s", before, tostring(set), no
         ch.loadAll(g_root + L"\\cycle");
         check("timecycle: vh.timecycle_var reads, _set holds (read back), nil and false for a name the game hasn't, a missing value is an error",
               cg.noted("cycle 0.25 true -3.00 nil false|false"), cg.notes.empty() ? std::to_string(cg.known) : cg.notes[0]);
+        check("timecycle: clearing a value the mod doesn't hold says false and leaves the game alone (another mod's)",
+              cg.noted("cycle not mine false") && cg.cleared.empty());
         cg.cleared.clear();
         ch.loadAll(g_root + L"\\cycle");
         check("timecycle: a mod's held variable is given back when it reloads, and only that one",
