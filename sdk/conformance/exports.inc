@@ -74,6 +74,7 @@ inline const ExportLine kExports[] = {
     {"pauseRowAdd", "next"},
     {"pauseRowRemove", "next"},
     {"pauseRowInfo", "next"},
+    {"gameImageSet", "next"},
     {"spawnRuleAdd", "next"},
     {"spawnRuleRemove", "next"},
     {"spawnRuleCount", "next"},

@@ -139,6 +139,10 @@ target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/ge
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>)
 target_compile_options(ViceHookLoader PRIVATE /W4)
+# The Kelvaroq adapter (loader/kelvaroq.cpp): a script hook Kelvaroq calls, which loads ViceHook.dll beside it
+add_library(ViceHookKelvaroq SHARED loader/kelvaroq.cpp)
+target_compile_options(ViceHookKelvaroq PRIVATE /W4)
+add_executable(kelvaroqtest tests/kelvaroqtest.cpp)
 # The proxy loaders (loader/proxy.cpp): the same, under the names other programs import. loader/gen is written by
 # tools/loadergen.py.
 foreach(proxy version winmm dinput8 dxgi)

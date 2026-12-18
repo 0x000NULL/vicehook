@@ -231,7 +231,34 @@ bool namesGamePdb(uint8_t* base) {
     return false;
 }
 
+// A launcher that maps the game itself (Kelvaroq: kelvaroq/adapter.cpp) says where through gameImageSet
+std::atomic<uint8_t*> g_givenBase;
+constexpr char kGivenRule[] = "a launcher's gameImageSet";
+bool looksLikeImage(uint8_t* base, uint64_t size) {
+    __try {
+        auto nt = ntOf(base);
+        return reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_magic == IMAGE_DOS_SIGNATURE && nt->Signature == IMAGE_NT_SIGNATURE &&
+               nt->OptionalHeader.SizeOfImage == size;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+VH_API BOOL gameImageSet(void* base, uint64_t size) {
+    auto b = static_cast<uint8_t*>(base);
+    if (!b || size < (64u << 20) || !looksLikeImage(b, size))
+        return vhLog("gameImageSet: %p (%llu bytes) is not a mapped image of 64 MB or more", base, size), FALSE;
+    if (g_base) return vhLog("gameImageSet: the game image is already found"), FALSE;
+    g_givenBase = b;
+    vhLog("gameImageSet: the game image given at %p (%llu bytes)", base, size);
+    return TRUE;
+}
+
 uint8_t* findGameImage() {
+    if (uint8_t* given = g_givenBase.load()) {
+        g_imageRule = kGivenRule;
+        wcscpy_s(g_imageName, L"(mapped by the launcher)");
+        return given;
+    }
     HMODULE mods[1024];
     DWORD need = 0;
     if (!EnumProcessModules(GetCurrentProcess(), mods, sizeof(mods), &need)) return nullptr;

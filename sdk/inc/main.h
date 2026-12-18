@@ -337,7 +337,8 @@ VH_API int hudRouteShown(int slot);
 // A row of the plugin's own in the game's pause menu, below Settings (up to 4 rows from all plugins). LABEL (UTF-8, 1 to
 // 127 bytes) is what the row says; when the player picks it, the game's own alert page opens with LABEL as its heading,
 // TEXT (up to 511 bytes, or null) as its body and a Back button, and FN(id, ctx) runs, on the game's UI thread: keep it
-// short. Both texts: no control characters. The row shows from the next time the pause menu opens. Its id, or 0
+// short. Both texts: no control characters. The game reads its pause list's layout once, while it boots, so a row
+// shows only when it was added before that: add it from ViceHookOnLoad. Its id, or 0
 // (ViceHook.log says why). pauseRowRemove takes it out; a plugin's rows go when it is unloaded. pauseRowInfo: whether
 // pause rows are ready, the row is in the list the game built last, has the focus, how often it was picked, and whether
 // its page is open. Newer than 0.15.0 (GetProcAddress).
@@ -348,6 +349,12 @@ typedef struct VhPauseRowInfo {
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx);
 VH_API BOOL pauseRowRemove(int id);
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
+
+// For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
+// executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
+// first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the
+// game image was already found (ViceHook.log says which). Any thread; newer than 0.15.0 (GetProcAddress).
+VH_API BOOL gameImageSet(void* base, uint64_t size);
 
 // Spawn rules: a new traffic vehicle or ambient ped of model FROM (VH_WORLD_VEHICLES or VH_WORLD_PEDS; 64-bit model
 // keys) is swapped for model TO where it stands, a vehicle with its driver, speed and a drive-around task; TO 0 blocks
