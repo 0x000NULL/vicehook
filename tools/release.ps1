@@ -95,6 +95,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\crashtest.exe build\Release\testplugin.asi
         Run build\Release\oldhost.exe
         Run build\Release\oldpluginhost.exe
+        Run build\Release\nettest.exe
         Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
@@ -215,6 +216,18 @@ if (-not ($Publish -or $Finish)) {
         $confZip = "ViceHook-conformance-$Version-x64.zip"
         Compress-Archive -Path build\Release\ViceHookConformance.asi, sdk\conformance\README.md -DestinationPath $confZip -Force
         Write-Sha256 $confZip
+
+        # C# scripts: ViceHook.NET.asi and its managed half (dotnet\), for players with the .NET 8 runtime. A zip of its
+        # own, as the installer copies only bin's top-level files and most players have no .NET 8.
+        $netZip = "ViceHook-dotnet-$Version-x64.zip"
+        $stage = 'build\dotnet-stage'
+        if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+        New-Item -ItemType Directory -Force "$stage\dotnet\scripts", "$stage\examples" | Out-Null
+        Copy-Item build\Release\ViceHook.NET.asi, docs\csharp.md $stage
+        Copy-Item build\Release\dotnet\* "$stage\dotnet" -Exclude *.pdb
+        Copy-Item examples\csharp\*.cs "$stage\examples"
+        Compress-Archive -Path "$stage\*" -DestinationPath $netZip -Force
+        Write-Sha256 $netZip
 
         # Every release page ends with the same links, kept once in footer.md: change them there, not in each
         # release's notes. The release workflow posts this page.

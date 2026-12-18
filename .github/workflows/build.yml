@@ -161,6 +161,10 @@ jobs:
       # ViceModSdk.asi (gta6-mod-sdk's mods) on a stand-in ViceHook.dll: the ABI, the F5 panel, a faulting mod, a reload.
       - name: modsdktest
         run: build\Release\modsdktest.exe
+      # ViceHook.NET.asi on the same stand-in, with the runner's .NET 8: scripts compile, tick and call natives, a compile
+      # error names its file and line, a changed file starts again.
+      - name: nettest
+        run: build\Release\nettest.exe
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe
