@@ -777,7 +777,9 @@ void selftestSpawn() {
     for (const Entity& v : cars) {
         pops[static_cast<int>(ENTITY::GET_ENTITY_POPULATION_TYPE(v)) & 0xFF]++;
         const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
-        if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) traffic[modelOf(v)]++;  // driven, no script's
+        // driven or moving (traffic out of sight has no ped in it), no script's
+        if ((driver.valid() || ENTITY::GET_ENTITY_SPEED(v) > 2.f) && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v))
+            traffic[modelOf(v)]++;
     }
     std::string popText;
     for (auto& [p, n] : pops) popText += std::to_string(p) + ":" + std::to_string(n) + " ";

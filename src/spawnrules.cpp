@@ -111,7 +111,19 @@ bool swapVehicle(Entity old, uint64_t to) {
     Vehicle fresh;
     if (!spawnVehicle(to, above, heading, &fresh)) return false;
     if (!exists(old)) return letGo(fresh), true;  // went while the new one was made
-    const bool withDriver = driver.valid() && exists(driver);
+    bool withDriver = driver.valid() && exists(driver);
+    // Traffic out of the player's sight moves with no ped in it (larp's start, 190 m up: 38 cars moving, none with a ped
+    // in seat -1 or 0), so a moving car gets a driver of a model the game has loaded: a ped that's near already
+    if (!withDriver && speed > 2.f) {
+        Ped peds[64], me;
+        nativeInit(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID: never the player's model
+        memcpy(&me, nativeCall(), sizeof(me));
+        const int n = worldGetAll(VH_WORLD_PEDS, peds, 64);
+        for (int i = 0; i < n && !withDriver; i++) {
+            if (peds[i] == me || !ambient(peds[i])) continue;
+            withDriver = spawnPed(cell(kGetEntityModel, peds[i]), above, heading, &driver) != FALSE;
+        }
+    }
     if (withDriver) {  // held as a mission entity while it moves, so the old vehicle's deletion doesn't take it along
         nativeInit(kSetMission);
         pushEntity(driver), nativePush64(1), nativePush64(1);

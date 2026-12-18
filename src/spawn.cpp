@@ -1058,6 +1058,11 @@ VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
     nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(&cell)), nativeCall();
     const uint32_t s = static_cast<uint32_t>(slot);
     memcpy(request + 0x08, &s, 4);
+    // The story scripts' own calls (program 6a3d594f689754af f_7bd9, f_7d05: script field +4 and +24, the request's
+    // +0x0C and +0x20) always set this byte to 1 and this value to 19; the first native leaves both at 0
+    request[0x0C] = 1;
+    const uint32_t kind = 19;
+    memcpy(request + 0x20, &kind, 4);
     if (colour) memcpy(request + 0x1C, &colour, 4);  // else the game's own, from the first native
     const void* targetAt = &t;
     memcpy(request + 0x30, &targetAt, 8);

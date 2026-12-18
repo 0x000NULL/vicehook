@@ -88,6 +88,30 @@ void* firstChild(void* el) { return isArray(el) ? nullptr : at<void*>(el, kFirst
 // ---- the layout: the pause list's source has 7 children: 6 rows (each with children), Settings the 6th, and a
 // panel last. The copies of Settings go in after it.
 int g_probes[10];  // layouts the parser read, by child count (9: 9 or more): said in the log at an attach
+// Whether the Settings row's label hash is in a node of this subtree: in a node's own bytes, or in the 64 bytes a
+// pointer in its first 0x60 bytes points at (a value array's data). Shape alone matched 166 layouts at boot, so the
+// copies went into menus that aren't the pause list.
+int g_labelled;  // layouts of the pause list's shape that also hold the Settings label
+bool holds(const uint8_t* p, size_t n) {
+    for (size_t o = 0; o + 4 <= n; o += 4)
+        if (*reinterpret_cast<const uint32_t*>(p + o) == kSettingsLabel) return true;
+    return false;
+}
+bool hasSettingsLabel(void* node, int depth, int* budget) {
+    for (void* c = node; c && --*budget > 0; c = at<void*>(c, kNextSibling)) {
+        auto b = static_cast<const uint8_t*>(c);
+        if (holds(b, 0x60)) return true;
+        for (size_t o = 0; o < 0x60; o += 8) {
+            const uintptr_t q = *reinterpret_cast<const uintptr_t*>(b + o);
+            if (q > 0x10000 && q < 0x7FFFFFFFFFFF && !IsBadReadPtr(reinterpret_cast<void*>(q), 64) &&
+                holds(reinterpret_cast<const uint8_t*>(q), 64))
+                return true;
+        }
+        if (depth > 0 && firstChild(c) && hasSettingsLabel(firstChild(c), depth - 1, budget)) return true;
+        if (depth == 4) break;  // the row itself, not its siblings
+    }
+    return false;
+}
 bool probeAndInsert(void* element, int wanted) {
     __try {
         void* kids[10];
@@ -97,6 +121,9 @@ bool probeAndInsert(void* element, int wanted) {
         if (n != 7 || !wanted) return false;
         for (int i = 0; i < 7; i++)
             if (!firstChild(kids[i])) return false;
+        int budget = 200;
+        if (!hasSettingsLabel(kids[5], 4, &budget)) return false;
+        g_labelled++;
         void* prev = kids[5];
         for (int i = 0; i < wanted; i++) {
             void* copy = g_copy(kids[5]);
@@ -184,8 +211,8 @@ void hkAttach(void* node, void* root, uint8_t first) {
     g_attaches++;
     if ((g_active.load() || g_probe) && GetTickCount64() - saidAt > 2000) {
         saidAt = GetTickCount64();
-        vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; rows went into %d",
-              g_parses.load(), g_attaches.load(), g_probes[6], g_probes[7], g_probes[8], g_inserted);
+        vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; with the Settings label %d; rows went into %d",
+              g_parses.load(), g_attaches.load(), g_probes[6], g_probes[7], g_probes[8], g_labelled, g_inserted);
     }
     if (g_inserted && !g_off && root) {
         std::lock_guard<std::recursive_mutex> lock(g_lock);
