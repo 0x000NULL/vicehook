@@ -1101,6 +1101,7 @@ void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
+void selftestRadio();
 void selftestStream();
 void selftestPicture();
 
@@ -1241,7 +1242,7 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}, {"radio", selftestRadio}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1517,6 +1518,134 @@ void selftestPictureLua() {
     r = pipeAsk("w3-lua-none", "lua @garage local id, why = vh.texture('game-picture:NO_SUCH_UI_PICTURE') return tostring(id) .. ' ' .. tostring(why)");
     check("W3: vh.texture says no such picture for a name the store hasn't", r.find("nil no such picture") != std::string::npos,
           r.substr(0, 300).c_str());
+}
+
+// ---- part "radio": B13 probe (shortcut: research only, out before a merge). Adds a radio station at run time, the
+// way the game builds its own (game+0x1984310: a 0x660-byte object per station record, put in the radio manager's
+// array at +0x40), as a copy of Symphony FM's record under a hash of our own, with its own entry in the wheel's name
+// and icon list (manager+0x08) and its name through textLabelSet. Then the player sits in a car and the wheel is
+// opened with the pad, with pictures, to see whether the game shows and tunes to it.
+void radioPad(const char* name, const char* buttons) {
+    logLine((std::string("selftest: pipeask ") + name + " pad " + buttons).c_str());
+    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(50);
+}
+void radioHex(const char* what, const uint8_t* p, size_t n) {
+    uint8_t buf[0x700];
+    n = std::min(n, sizeof(buf));
+    if (!memRead(p, buf, n)) {
+        char b[96];
+        snprintf(b, sizeof(b), "radio: %s %p unreadable", what, p);
+        return logLine(b);
+    }
+    for (size_t o = 0; o < n; o += 32) {
+        char line[200];
+        int k = snprintf(line, sizeof(line), "radio: %s +%03zx:", what, o);
+        for (size_t i = o; i < o + 32 && i < n; i++) k += snprintf(line + k, sizeof(line) - k, " %02x", buf[i]);
+        logLine(line);
+    }
+}
+void radioState(const char* when, uint8_t* mgr) {
+    char d[400];
+    const int idx = AUDIO::GET_PLAYER_RADIO_STATION_INDEX();
+    snprintf(d, sizeof(d), "radio: %s: unlocked %d (+964 %u, +840 %d), player station index %d hash 0x%08x, retuning %d, veh radio %d",
+             when, AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS(), *reinterpret_cast<uint32_t*>(mgr + 0x964),
+             *reinterpret_cast<int32_t*>(mgr + 0x840), idx, idx >= 0 && idx < 255 ? (uint32_t)AUDIO::GET_RADIO_STATION_NAME(idx) : 0,
+             AUDIO::IS_RADIO_RETUNING(), AUDIO::DOES_PLAYER_VEH_HAVE_RADIO());
+    logLine(d);
+}
+void selftestRadio() {
+    char d[600];
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    const uint8_t* load = static_cast<const uint8_t*>(
+        patternFind("B9 60 06 00 00 E8 ? ? ? ? 49 89 C4 48 85 C0 74 ? 4C 89 E1 4C 89 FA E8 ? ? ? ? 48 63 87 40 08 00 00", &n));
+    if (!impl || !load) return check("B13: the radio's patterns", false, "not found");
+    uint8_t* mgr = *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3));
+    using Alloc = void* (*)(size_t);
+    using Ctor = void (*)(void*, const void*);
+    auto alloc = reinterpret_cast<Alloc>(load + 10 + *reinterpret_cast<const int32_t*>(load + 6));
+    auto ctor = reinterpret_cast<Ctor>(load + 29 + *reinterpret_cast<const int32_t*>(load + 25));
+    radioState("before", mgr);
+    int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
+    uint8_t** stations = reinterpret_cast<uint8_t**>(mgr + 0x40);
+    const uint8_t* symphony = nullptr;
+    uint8_t* symObj = nullptr;
+    for (int i = 0; i < count && i < 256; i++) {
+        const uint8_t* rec = *reinterpret_cast<const uint8_t* const*>(stations[i] + 0x360);
+        uint32_t hash = 0, flags = 0;
+        memRead(rec + 8, &hash, 4), memRead(rec + 1, &flags, 4);
+        snprintf(d, sizeof(d), "radio: station[%d] %p record %p hash 0x%08x flags 0x%08x", i, stations[i], rec, hash, flags);
+        logLine(d);
+        if (hash == 0x52D5C2C4) symphony = rec, symObj = stations[i];
+    }
+    if (!symphony || count >= 256) return check("B13: Symphony FM's station found", false, "no");
+    radioHex("symphony record", symphony, 0x200);
+    radioHex("symphony object", symObj, 0x660);
+    // our record: Symphony's, copied, under our own hash
+    const uint32_t ours = joaat("radio_vicehook_test");
+    static uint8_t* copy = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    size_t took = 0x2000;
+    while (took > 0x100 && !memRead(symphony, copy, took)) took /= 2;
+    memcpy(copy + 8, &ours, 4);
+    textLabelSet(ours, "ViceHook Test FM");
+    // the wheel's name and icon list: 24 entries of 0x18 {hash, label, icon name64, 0}, plus ours with Symphony's icon
+    uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
+    const uint16_t listN = *reinterpret_cast<uint16_t*>(mgr + 0x10);
+    static uint8_t* list2 = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x18 * 64, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    memcpy(list2, list, 0x18 * listN);
+    uint64_t icon = 0;
+    for (int i = 0; i < listN; i++)
+        if (*reinterpret_cast<uint32_t*>(list + i * 0x18) == 0x52D5C2C4) icon = *reinterpret_cast<uint64_t*>(list + i * 0x18 + 8);
+    uint8_t* e = list2 + 0x18 * listN;
+    memcpy(e, &ours, 4), memcpy(e + 4, &ours, 4), memcpy(e + 8, &icon, 8);
+    *reinterpret_cast<uint8_t**>(mgr + 0x08) = list2;
+    *reinterpret_cast<uint16_t*>(mgr + 0x10) = listN + 1;
+    *reinterpret_cast<uint16_t*>(mgr + 0x12) = listN + 1;
+    void* obj = alloc(0x660);
+    if (obj) ctor(obj, copy);
+    stations[count] = static_cast<uint8_t*>(obj);
+    *reinterpret_cast<int32_t*>(mgr + 0x840) = count + 1;
+    *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the update counts and sorts the stations again
+    snprintf(d, sizeof(d), "radio: added %p (record copy %zu bytes, hash 0x%08x, icon 0x%016llx), list %u -> %u", obj, took,
+             ours, (unsigned long long)icon, listN, listN + 1u);
+    logLine(d);
+    WAIT(2000);
+    radioState("added", mgr);
+    for (int i = 0; i < 26; i++) {
+        snprintf(d, sizeof(d), "radio: GET_RADIO_STATION_NAME(%d) = 0x%08x", i, AUDIO::GET_RADIO_STATION_NAME(i));
+        logLine(d);
+    }
+    const bool counted = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == 23;
+    check("B13 probe: the added station is counted (23 unlocked)", counted, "see radio: added");
+    // in a car, the wheel
+    Vehicle v;
+    if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                     ENTITY::GET_ENTITY_HEADING(me()), &v))
+        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+    WAIT(3000);
+    radioState("in the car", mgr);
+    shot("radio-car", "frame");
+    // a press replaces the one before, so each one holds LB for its whole length: the wheel open, a picture in it,
+    // then what the game picked once LB is let go
+    const char* const presses[][2] = {{"radio-lb", "LB 3000"}, {"radio-rb", "LB RB 3000"}, {"radio-down", "LB DOWN 3000"},
+                                      {"radio-up", "LB UP 3000"}, {"radio-right", "LB RIGHT 3000"}};
+    for (const auto& p : presses) {
+        radioPad(p[0], p[1]);
+        WAIT(1500);
+        shot((std::string(p[0]) + "-open").c_str(), "frame");
+        radioState((std::string(p[0]) + " open").c_str(), mgr);
+        WAIT(2500);
+        radioState((std::string(p[0]) + " let go").c_str(), mgr);
+    }
+    WAIT(4000);
+    radioState("wheel closed", mgr);
+    shot("radio-after", "frame");
+    radioHex("our object", static_cast<uint8_t*>(obj), 0x660);
+    // the station the player hears now, and ours, a while later
+    WAIT(8000);
+    radioState("8 s later", mgr);
+    radioHex("our object later", static_cast<uint8_t*>(obj), 0x660);
 }
 
 void scriptMain() {
