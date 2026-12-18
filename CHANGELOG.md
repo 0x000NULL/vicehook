@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **C# scripts.** `ViceHook.NET.asi` runs `.cs` files from `mods\dotnet\scripts\` on .NET 8, compiled when the game starts
+  and again when you save one. A script derives from `Script` and gets every native by name, `Ped` and `Vehicle`
+  classes, `World.CreateVehicle` and the keys. A compile error names the file and line. It ships in a zip of its own
+  (`ViceHook-dotnet-<version>-x64.zip`) and needs the .NET 8 runtime: `docs/csharp.md`.
 - **gta6-mod-sdk mods run unchanged.** `ViceModSdk.asi` loads the mods in `mods\gta6-mod-sdk\` (the DLLs that
   export `victory_mod_query`) and gives them that SDK's API on ViceHook, with its F5 menu. It stands aside when the
   SDK's own `gta6-mod-sdk.dll` is loaded. What works and what doesn't yet: `docs/porting/from-gta6-mod-sdk.md`.

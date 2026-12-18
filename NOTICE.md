@@ -40,6 +40,12 @@ wrote for the ScriptHook VI interface, from https://github.com/letilav0/VISE (Co
 2026 KillianG, MIT: `sdk/compat/victory/LICENSE`). `ViceModSdk.asi` (`modsdk/modsdk.cpp`), the host for its mods, is
 built from it. None of that SDK's own host code is used.
 
+## Roslyn (MIT)
+
+The .NET zip ships `Microsoft.CodeAnalysis.dll` and `Microsoft.CodeAnalysis.CSharp.dll` from
+[Roslyn](https://github.com/dotnet/roslyn) (Copyright (c) .NET Foundation and Contributors, MIT), unchanged, as NuGet
+gives them. `ViceHook.NET.dll` compiles the C# scripts with them.
+
 ## MinHook (BSD 2-Clause)
 
 ViceHook links [MinHook](https://github.com/TsudaKageyu/minhook) v1.3.3 by Tsuda Kageyu, fetched at
