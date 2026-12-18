@@ -4,6 +4,8 @@
 
 - **Fixed: `tools/live.py` passed a part whose pictures failed.** It printed PASS from the part's own checks, and
   the picture check ran after it. Now it checks the pictures before the verdict, so a failed picture fails the part.
+- **`selftest: fixedpic NAME` for before and after pictures.** `tools/live.py` takes them from one fixed camera, with
+  a pad press first so the HUD stays up and a wait for the change to show.
 
 ## 0.17.0 (2026-12-18)
 

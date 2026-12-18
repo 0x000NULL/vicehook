@@ -199,6 +199,11 @@ python tools/live.py run <mods folder> pipe --asi build\Release\ViceHookTest.asi
 It copies the plugin in, writes the part's word to the word file, sends `reload`, and reads the part's `selftest`
 lines from `ViceHook.log` until it says done. It answers what the part asks for on the way: overlay and frame
 pictures through the pipe, window pictures with PrintWindow, key presses and pipe lines. Then it puts `hold` back.
+A part whose feature is something drawn asks for `selftest: fixedpic NAME [window|frame|overlay] [SECONDS]`
+before and after its change. The first one puts a scripted camera 3 m behind the player and 8 m up, looking at
+where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture
+it presses LB on the pad, so the game's idle camera doesn't hide the HUD, then waits SECONDS (2 unless given) for the
+change to show.
 Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
 picks another folder). A picture that fails its spec, never came or has no spec fails the part.
 It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the
