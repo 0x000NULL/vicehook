@@ -3,6 +3,7 @@
 
     python tools/live.py pipe LINE
     python tools/live.py run MODS PART [--plugin ViceHookTest] [--asi FILE ...] [--out DIR] [--minutes 10] [--pid PID]
+                             [--specs DIR]
     python tools/live.py selftest
 
 The game runs with ViceHook.ini [pipe] on = 1 and a test plugin (ViceHookTest.asi, or ViceMenu.asi) whose word file
@@ -19,7 +20,9 @@ the part asks of a run script, as the boot-per-run script does:
                                            told open by its list's panel), a window picture, then closed again: the
                                            pause menu holds the scripts, so a part can't do these steps itself
 
-and then writes MODS/shots/NAME.done. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
+and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
+specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
+fails its spec, never came or has no spec fails the part. With --pid it stops when the game ends ("GAME ENDED"). The part "crash" ends
 the game on purpose: it passes when the game ended and a new MODS/ViceHook-crash.txt names vh-crash.asi. Afterwards the word file says "hold" again, so a later reload runs nothing. It
 prints the PASS and FAIL lines and one summary line, and exits 0 only when the part said done with no FAIL.
 
@@ -28,7 +31,9 @@ prints the PASS and FAIL lines and one summary line, and exits 0 only when the p
 `selftest` runs `run` against a stand-in for the game (a pipe server and a log written by this script).
 """
 import argparse
+import contextlib
 import ctypes
+import io
 import json
 import os
 import re
@@ -46,10 +51,26 @@ ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
-CHECK = re.compile(r"(?:selftest|live) (PASS|FAIL)\b")
+CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
 HOLD = re.compile(r"selftest: hold: in the world")
 RELOADED = re.compile(r"plugins unloaded|Plugins reloaded")
+SPECS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir, "tests", "shots")
+
+
+def shot_lines(shots, specs):
+    """tools/shotcheck.py's lines for the pictures in SHOTS, one "shot PASS|FAIL" line per region."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import shotcheck
+    except ImportError:
+        return ["live FAIL [strict]: shot check: tools/shotcheck.py is not beside live.py"]
+    if not os.path.isdir(specs):
+        return ["live FAIL [strict]: shot check: no specs folder %s" % specs]
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        shotcheck.run(shots, specs)
+    return buf.getvalue().splitlines()
 
 
 def pipe_send(line, timeout=120.0, name=PIPE):
@@ -243,9 +264,11 @@ def window_picture(pid, path):
 
 
 # ---- run a part
-def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print):
-    """Reloads the plugins with PART in the plugin's word file and answers its asks. Returns a dict: verdict (PASS,
-    FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds, out."""
+def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, pid=0, pipe=PIPE, say=print,
+             specs=SPECS):
+    """Reloads the plugins with PART in the plugin's word file and answers its asks, then checks the pictures against
+    SPECS. Returns a dict: verdict (PASS, FAIL, NO DONE LINE or RELOAD FAILED), passes, fails, lines, asks, seconds,
+    out."""
     t0 = time.time()
     out = out or os.path.join(mods, "live-results", time.strftime("%Y%m%d-%H%M%S-") + re.sub(r"[^\w-]", "_", part))
     shots = os.path.join(out, "shots")
@@ -347,6 +370,11 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
             if fresh:
                 shutil.copy2(report, out)
             done = True
+        if os.listdir(shots):  # the pictures count as checks: a part whose pictures fail is not a pass
+            shot = shot_lines(shots, specs)
+            res["lines"] += shot
+            with open(os.path.join(out, "shotcheck.txt"), "w", encoding="utf-8") as f:
+                f.write("\n".join(shot + [""]))
         res["passes"] = sum(1 for l in res["lines"] if CHECK.search(l) and "PASS" in CHECK.search(l).group(0))
         res["fails"] = sum(1 for l in res["lines"] if CHECK.search(l) and "FAIL" in CHECK.search(l).group(0))
         res["verdict"] = ("GAME ENDED" if ended and not done else "NO DONE LINE" if not done else
@@ -459,6 +487,11 @@ def selftest():
                pause_open(os.path.join(tmp, "panel.png")) and not pause_open(os.path.join(tmp, "scene.png")))
         mods = os.path.join(tmp, "mods")
         os.makedirs(os.path.join(mods, "shots"))
+        specs = os.path.join(tmp, "specs")
+        os.makedirs(specs)
+        for shot, expect_ in (("box", "drawn"), ("dark", "empty")):
+            with open(os.path.join(specs, shot + ".json"), "w") as f:
+                json.dump({"kind": "overlay", "regions": [{"box": [0, 0, 1, 1], "expect": expect_}]}, f)
         name = "ViceHookLiveTest%d" % os.getpid()
         script = [
             "selftest: player ped found, checking in 15 s",
@@ -475,9 +508,10 @@ def selftest():
         with open(plugin_file, "wb") as f:
             f.write(b"new build")
         res = run_part(mods, "box", plugin="MyTest", asi=[plugin_file], out=os.path.join(tmp, "r1"), minutes=0.5,
-                       pipe=name)
+                       pipe=name, specs=specs)
         expect("a part runs to its done line", res["verdict"] == "PASS", summary(res, "box"))
-        expect("only the part's own checks count", res["passes"] == 2 and res["fails"] == 0)
+        expect("only the part's own checks count, and its picture's", res["passes"] == 3 and res["fails"] == 0,
+               summary(res, "box"))
         expect("the pipe got reload, overlayshot, the key and the asked line",
                game.got == ["reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
         expect("the overlay picture is in the results", os.path.exists(os.path.join(tmp, "r1", "shots", "box.png")))
@@ -485,6 +519,13 @@ def selftest():
             expect("the pipe ask's answer is written for the part", "GET_ENTITY_COORDS" in f.read())
         expect("the plugin under test was copied in", open(os.path.join(mods, "MyTest.asi"), "rb").read() == b"new build")
         expect("the word file says hold afterwards", open(os.path.join(mods, "MyTest.selftest")).read() == "hold")
+
+        # the part's own checks pass but its picture fails the spec (drawn where it should be empty): not a pass
+        game.script = [("picture", "dark overlay"), "selftest PASS [strict]: dark",
+                       "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"]
+        res = run_part(mods, "dark", plugin="MyTest", out=os.path.join(tmp, "r7"), minutes=0.5, pipe=name, specs=specs)
+        expect("a picture that fails its spec fails the part", res["verdict"] == "FAIL" and res["fails"] == 1 and
+               os.path.exists(os.path.join(tmp, "r7", "shotcheck.txt")), summary(res, "dark"))
 
         game.script = ["selftest FAIL [strict]: three (it broke)", "selftest: done (part): 0 PASS, 1 FAIL"]
         game.got = []
@@ -537,6 +578,7 @@ def main():
     r.add_argument("--out")
     r.add_argument("--minutes", type=float, default=10)
     r.add_argument("--pid", type=int, default=0)
+    r.add_argument("--specs", default=SPECS)
     sub.add_parser("selftest")
     a = ap.parse_args()
     if a.cmd == "selftest":
@@ -544,9 +586,9 @@ def main():
     if a.cmd == "pipe":
         print(pipe_send(" ".join(a.line)))
         return 0
-    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid)
+    res = run_part(a.mods, a.part, a.plugin, a.asi, a.out, a.minutes, a.pid, specs=a.specs)
     for line in res["lines"]:
-        m = re.search(r"(?:selftest|live) (PASS|FAIL).*|selftest: done.*", line)
+        m = re.search(r"(?:selftest|live|shot) (PASS|FAIL).*|selftest: done.*", line)
         if m and (CHECK.search(line) or "done" in m.group(0)):
             print(m.group(0))
     print(summary(res, a.part))

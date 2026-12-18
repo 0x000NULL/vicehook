@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: `tools/live.py` passed a part whose pictures failed.** It printed PASS from the part's own checks, and
+  the picture check ran after it. Now it checks the pictures before the verdict, so a failed picture fails the part.
+
 ## 0.17.0 (2026-12-18)
 
 - **ViceHook runs under Kelvaroq.** Kelvaroq maps the game itself and loads only "script hooks", so it gets an adapter,
