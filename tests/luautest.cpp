@@ -55,7 +55,8 @@ struct FakeGame : lh::Game {
     bool pad(VhPad*) override { return false; }
     bool mouse(float*, float*, bool*, int*) override { return false; }
     void block(uint32_t, int) override {}
-    int emit(const std::string&, const std::string&) override { return -1; }  // no bus: the host delivers itself
+    std::vector<std::string> emitted;  // name, a space, the payload as JSON
+    int emit(const std::string& n, const std::string& j) override { return emitted.push_back(n + " " + j), -1; }  // no bus: the host delivers itself
     std::map<uint32_t, std::string> labels;
     std::map<int, std::string> prompts;  // hudPromptFor and prompt handles, until cleared
     int nextHud = 1, pressed = 0;
@@ -230,6 +231,32 @@ vise.on_tick(function() vise.log("poll " .. tostring(g.group_poll(gid)) .. " " .
             check("gameui.hud_poll: the answer pressed; a closed group polls false", hg.logged("poll false 3") && hg.promptId("A1") < 0);
         }
         check("gameui: a script's prompts go when it closes", hg.prompts.empty(), std::to_string(hg.prompts.size()));
+    }
+
+    // tests/luaumods/vh-luautest.luau, the script the self-test's "luau" part drives in the game, on the stand-in
+    {
+        std::string text;
+        if (FILE* f = fopen("tests/luaumods/vh-luautest.luau", "rb")) {
+            char b[4096];
+            for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, n);
+            fclose(f);
+        }
+        put(L"part\\vh-luautest.luau", text);
+        FakeGame pg;
+        lu::Host ph(pg);
+        ph.loadAll(g_root + L"\\part");
+        for (int i = 0; i < 3; i++) pg.now += 200, ph.frame();
+        ph.event("vhluau.start", "{}");
+        for (int i = 0; i < 3; i++) pg.now += 100, ph.frame();
+        int ok = 0;
+        bool ready = false;
+        std::string bad;
+        for (auto& e : pg.emitted) {
+            ready |= e.rfind("vhluau.ready ", 0) == 0;
+            if (e.rfind("vhluau.check \"", 0) == 0) e[14] == '1' ? ok++ : (bad += e + "; ", 0);
+        }
+        check("luau part: tests/luaumods/vh-luautest.luau reports 9 checks, all pass, then ready (run from the repo's root)",
+              ready && ok == 9 && bad.empty(), std::to_string(ok) + " pass; " + bad);
     }
 
     std::wstring cmd = L"cmd /c rmdir /s /q \"" + g_root + L"\"";
