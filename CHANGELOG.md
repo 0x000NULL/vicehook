@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Lua: shop lists.** `vh.shop_items` reads a shop's list, `vh.shop_item_add` and `vh.shop_item_remove` change
+  what it offers, the gun counter included, and `vh.shop_clear` undoes a mod's changes. They're undone when the mod
+  reloads too, and a change another mod made since is left alone.
 - **Shop item lists.** `shopItemAdd` and `shopItemRemove` change which items a shop offers, the gun counter
   included, until the plugins reload. `shopItems` reads a shop's list. Each item goes under one of the shop's
   categories, as in the game's own catalogue.

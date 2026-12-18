@@ -326,6 +326,15 @@ function vh.item_count(ped, item) end
 ---@param award string|integer
 ---@return integer?
 function vh.item_award(award) end
+---@param shop string|integer
+---@return {item: integer, category: integer}[]?
+function vh.shop_items(shop) end
+---@return boolean
+function vh.shop_item_add(shop, item, category) end
+---@return boolean
+function vh.shop_item_remove(shop, item, category) end
+---@return boolean
+function vh.shop_clear() end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 function vh.missions() end
 ---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.
