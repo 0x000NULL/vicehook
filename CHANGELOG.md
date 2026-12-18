@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Checks in a running game:** `tools/live.py` reloads a test plugin through the control pipe and runs one of its
+  parts, so a changed plugin is checked in the game in seconds, with no restart between checks. See docs/CONSOLE.md.
 - **Fixed: native calls through the control pipe** were refused ("called outside a script fiber"). The pipe's lines now
   run in the console's script, the console open or closed, so `GET_ENTITY_COORDS me false` sent through the pipe
   answers with the coordinates.
