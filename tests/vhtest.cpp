@@ -1108,6 +1108,8 @@ void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
 void selftestShop();
+void selftestShopKeep();
+void selftestShopReload();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1298,7 +1300,8 @@ void selftest() {
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
-                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop}};
+                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
+                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1696,6 +1699,25 @@ void selftestShop() {
     WAIT(0);
     snprintf(d, sizeof(d), "undone: F591E1D5 %d, 01B42DD9 %d, %d pairs", offered(kNew, kNewCat), offered(kOld, kOldCat), shopItems(kCounter, nullptr, 0));
     check("W4: undone, the counter offers what it did before", offered(kNew, kNewCat) == 0 && offered(kOld, kOldCat) == 1, d);
+}
+
+// ---- parts "shopkeep" and "shopreload": W4's "gone after a reload", in game. shopkeep adds 0xF591E1D5 to the gun counter
+// and leaves it; the run script reloads the plugins before the next part, and shopreload checks the counter no longer
+// offers it (ViceHook gave the game's list back on the reload).
+int counterOffers(uint32_t item, uint32_t cat) { return vh::invoke<int>(0xD790C2F4B1F419C5ull, item, 0x15812A9Bu, 0u, cat, 0u) & 0xFF; }
+void selftestShopKeep() {
+    char d[200];
+    const BOOL add = shopItemAdd(0x15812A9B, 0xF591E1D5, 0x11A918CA);
+    WAIT(0);
+    snprintf(d, sizeof(d), "add %d; offered %d; %d pairs", add, counterOffers(0xF591E1D5, 0x11A918CA), shopItems(0x15812A9B, nullptr, 0));
+    check("W4: the added item is offered at the gun counter (left there for the reload)", add && counterOffers(0xF591E1D5, 0x11A918CA) == 1, d);
+}
+void selftestShopReload() {
+    char d[200];
+    snprintf(d, sizeof(d), "after the reload: F591E1D5 offered %d, 01B42DD9 %d; %d pairs", counterOffers(0xF591E1D5, 0x11A918CA),
+             counterOffers(0x01B42DD9, 0x5E35092A), shopItems(0x15812A9B, nullptr, 0));
+    check("W4: after a reload the added item is gone from the gun counter, and its own items are there",
+          counterOffers(0xF591E1D5, 0x11A918CA) == 0 && counterOffers(0x01B42DD9, 0x5E35092A) == 1, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
