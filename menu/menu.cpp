@@ -4989,8 +4989,10 @@ void selftestGuard() {
 // #73 (headlights dead on a car Garage brought back): a futo at 23:00 with its lights forced on, pictured from in front,
 // three times: fresh from the spawn list, after Garage's restore as it was (its saved parts added again, the ones it
 // already has too), and after adding only the parts it lacks. Pictures lights-fresh, lights-readd, lights-missing.
+void goToTestStart();  // below
 void selftestLights() {
     char d[200];
+    goToTestStart();  // outdoors: a save that starts inside put the first try's pictures on an interior's floor
     const uint64_t futo = 0x4C4015FEB328AF2Cull;
     const int h0 = CLOCK::GET_CLOCK_HOURS();
     CLOCK::SET_CLOCK_TIME(23, 0, 0, FALSE);
@@ -5013,7 +5015,8 @@ void selftestLights() {
         const bool same = gt::partsOf(v) == saved;
         snprintf(d, sizeof(d), "%s: %zu parts, the same as the fresh car %d", kName[step], gt::partsOf(v).size(), same);
         stInfo("lights", d);
-        gt::picture(kName[step], v, vec(0, 7, 1.5f), 3000);
+        const Vector3 ahead = ENTITY::GET_ENTITY_FORWARD_VECTOR(v);  // the camera in front, facing its lights
+        gt::picture(kName[step], v, vec(ahead.x * 7.f, ahead.y * 7.f, 1.5f), 3000);
         Vehicle gone = v;
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&gone));
         gt::pump(500);
