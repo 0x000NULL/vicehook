@@ -1120,6 +1120,32 @@ int wmain(int argc, wchar_t** argv) {
                "text labels: off until text_lookup and text_of_label are found");
         expect(!textLabelSet(0, "x") && !textLabelSet(0x2226FB22, nullptr), "text labels: no label 0, no null text");
     }
+    {  // B21: ViceHook.log's writer thread: lines come out in order and soon, and handing one over doesn't wait for the disk
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring path = std::wstring(tmp) + L"vh-selftest-logwriter.log";
+        FILE* f = _wfsopen(path.c_str(), L"w", _SH_DENYNO);
+        static LogWriter w;  // its thread outlives this block
+        w.start(f);
+        const ULONGLONG t0 = GetTickCount64();
+        for (int i = 0; i < 20000; i++) w.add("line " + std::to_string(i));
+        const ULONGLONG handed = GetTickCount64() - t0;
+        std::string text;
+        for (int k = 0; k < 100 && std::count(text.begin(), text.end(), '\n') < 20000; k++) {
+            Sleep(20);
+            text.clear();
+            if (FILE* r = _wfsopen(path.c_str(), L"r", _SH_DENYNO)) {
+                char b[4096];
+                for (size_t n; (n = fread(b, 1, sizeof(b), r)) > 0;) text.append(b, n);
+                fclose(r);
+            }
+        }
+        const bool inOrder = text.rfind("line 0\nline 1\n", 0) == 0 && text.find("line 19999\n") != std::string::npos &&
+                             text.find("line 9999\nline 10000\n") != std::string::npos;
+        char d[160];
+        snprintf(d, sizeof(d), "log writer: 20000 lines handed over in %llu ms, all in the file in order within 2 s", handed);
+        expect(inOrder && w.waiting() == 0, d);
+    }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }

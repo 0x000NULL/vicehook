@@ -21,6 +21,7 @@
 
 #include "MinHook.h"
 #include "core.h"
+#include "logwriter.h"
 #include "crash.h"
 #include "../sdk/inc/main.h"
 
@@ -132,26 +133,34 @@ int cellsOf(const char* type) {
 std::deque<std::pair<uint64_t, std::string>> g_logHistory;  // under g_logLock
 uint64_t g_logSeq;
 
+LogWriter g_logWriter;  // writes ViceHook.log on its own thread (src/logwriter.h)
+
 void vhLog(const char* fmt, ...) {
-    std::lock_guard<std::mutex> lock(g_logLock);
     va_list ap;
     va_start(ap, fmt);
-    char line[2048];
+    std::string line(15, '\0');  // "[hh:mm:ss.mmm] " then the text
+    SYSTEMTIME t;
+    GetLocalTime(&t);
+    snprintf(&line[0], 16, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
     va_list copy;
     va_copy(copy, ap);
-    vsnprintf(line, sizeof(line), fmt, copy);
+    const int n = vsnprintf(nullptr, 0, fmt, copy);
     va_end(copy);
-    g_logHistory.emplace_back(++g_logSeq, line);
-    if (g_logHistory.size() > 512) g_logHistory.pop_front();
-    if (g_log) {
-        SYSTEMTIME t;
-        GetLocalTime(&t);
-        fprintf(g_log, "[%02d:%02d:%02d.%03d] ", t.wHour, t.wMinute, t.wSecond, t.wMilliseconds);
-        vfprintf(g_log, fmt, ap);
-        fputc('\n', g_log);
-        fflush(g_log);
+    if (n > 0) {
+        line.resize(15 + n + 1);
+        vsnprintf(&line[15], n + 1, fmt, ap);
+        line.resize(15 + n);
     }
     va_end(ap);
+    {
+        std::lock_guard<std::mutex> lock(g_logLock);
+        g_logHistory.emplace_back(++g_logSeq, line.substr(15, 2047));
+        if (g_logHistory.size() > 512) g_logHistory.pop_front();
+    }
+    if (!g_log) return;
+    if (g_logWriter.on()) return g_logWriter.add(std::move(line));
+    std::lock_guard<std::mutex> lock(g_logLock);  // no writer yet: written here, as before B21
+    fwrite(line.data(), 1, line.size(), g_log), fputc('\n', g_log), fflush(g_log);
 }
 
 uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>>* out) {
@@ -1531,6 +1540,7 @@ void pluginTimesTick() {
 
 // The crash report's own lines. It runs as the game dies: no waiting on a lock another thread may hold.
 std::string crashExtra() {
+    g_logWriter.flushNow();  // the log's last lines, before the game is gone
     std::string s = "ViceHook: " + std::to_string(kHookVersion >> 16) + "." + std::to_string((kHookVersion >> 8) & 0xFF) +
                     "." + std::to_string(kHookVersion & 0xFF) + "; game build " + std::to_string(g_build) + "\nPlugins loaded:";
     if (g_pluginListLock.try_lock()) {
@@ -1768,6 +1778,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
         log = g_dir + L"\\" + (_wcsicmp(stem.c_str(), L"ViceHook") ? stem : name) + L".log";
     }
     g_log = _wfsopen(log.c_str(), L"w", _SH_DENYNO);  // readable while the game runs
+    if (g_log) g_logWriter.start(g_log);
     vhLog("ViceHook %d.%d.%d (%s %s) in %s", kHookVersion >> 16, (kHookVersion >> 8) & 0xFF, kHookVersion & 0xFF,
           VH_RELEASE ? "release" : "dev", VH_COMMIT, utf8(g_dir).c_str());
     if (g_off) {
