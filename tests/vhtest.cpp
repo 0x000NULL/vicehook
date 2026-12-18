@@ -1112,6 +1112,7 @@ void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
+void selftestScripts();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1310,7 +1311,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}};
+                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1846,6 +1847,62 @@ void selftestMap() {
              hOld ? "hit" : "no hit", zOld, was.z);
     check("W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place)",
           hNew && zNew > now.z - 1.f && hOld && zOld < was.z + 3.f, d);
+}
+
+// ---- part "scripts": B19 probe (shortcut: research only, out before a merge). The running script threads through the
+// game's own iterator natives, each looked up to its thread object the way IS_THREAD_ACTIVE does (game+0x20F2E30:
+// game+0x54BFED0(&handle, id), then game+0x4F61F30(handle)), to check the VM's layout on it: +0x18 the static block,
+// +0x20 the root program (its name hash at +0x10), +0x344 the state.
+void selftestScripts() {
+    char d[400];
+    int n = 0;
+    const uint8_t* f = static_cast<const uint8_t*>(patternFind(
+        "56 53 48 83 EC 28 48 8D 74 24 24 89 D3 89 CA 48 89 F1 E8 ? ? ? ? 8B 0E 85 C9 74 ? E8 ? ? ? ? 48 85 C0 74 ? 8A 80 44 03 00 00 3C 07", &n));
+    if (!f) return check("B19: the thread lookup's pattern", false, "not found");
+    auto idToHandle = reinterpret_cast<void (*)(uint32_t*, uint32_t)>(f + 23 + *reinterpret_cast<const int32_t*>(f + 19));
+    auto handleToThread = reinterpret_cast<uint8_t* (*)(uint32_t)>(f + 34 + *reinterpret_cast<const int32_t*>(f + 30));
+    const uint32_t me = vh::invoke<uint32_t>(0x9410969FAAADA3CBull), myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+    snprintf(d, sizeof(d), "scripts: lookup copies %d; this thread id %u, script hash 0x%08x", n, me, myHash);
+    logLine(d);
+    vh::invoke<void>(0x232797B2C6C7D147ull);
+    int count = 0, matched = 0;
+    for (uint32_t id; (id = vh::invoke<uint32_t>(0x817C8283C31C04E9ull)) != 0 && count < 200; count++) {
+        const uint32_t hash = vh::invoke<uint32_t>(0xCA4D7C2F8DB34762ull, id);
+        uint32_t handle = 0;
+        idToHandle(&handle, id);
+        uint8_t* th = handle ? handleToThread(handle) : nullptr;
+        uint64_t statics = 0, prog = 0;
+        uint32_t progHash = 0;
+        uint8_t state = 0;
+        if (th) memRead(th + 0x18, &statics, 8), memRead(th + 0x20, &prog, 8), memRead(th + 0x344, &state, 1);
+        if (prog) memRead(reinterpret_cast<void*>(prog + 0x10), &progHash, 4);
+        // the VM thread or the program, somewhere in the wrapper: a pointer p with [[p+0x20]+0x10] == hash (a VM
+        // thread) or [p+0x10] == hash (the program itself)
+        for (int o = 0; th && o < 0x400; o += 8) {
+            uint64_t q = 0, q20 = 0;
+            uint32_t h1 = 0, h2 = 0;
+            if (!memRead(th + o, &q, 8) || q < 0x10000 || (q & 7) || (q >> 47)) continue;
+            if (memRead(reinterpret_cast<void*>(q + 0x10), &h1, 4) && h1 == hash) {
+                snprintf(d, sizeof(d), "scripts:   +0x%03x -> %llx: the program (hash at +0x10)", o, (unsigned long long)q);
+                logLine(d);
+            }
+            if (memRead(reinterpret_cast<void*>(q + 0x20), &q20, 8) && q20 > 0x10000 && !(q20 >> 47) &&
+                memRead(reinterpret_cast<void*>(q20 + 0x10), &h2, 4) && h2 == hash) {
+                uint64_t st = 0;
+                memRead(reinterpret_cast<void*>(q + 0x18), &st, 8);
+                snprintf(d, sizeof(d), "scripts:   +0x%03x -> %llx: a VM thread? (+0x18 %llx, +0x20 the program)", o, (unsigned long long)q,
+                         (unsigned long long)st);
+                logLine(d);
+                progHash = h2;
+            }
+        }
+        matched += progHash == hash;
+        snprintf(d, sizeof(d), "scripts: thread %u hash 0x%08x -> %p (+18 %llx, +20 %llx: program hash 0x%08x, state %u)%s", id, hash, th,
+                 (unsigned long long)statics, (unsigned long long)prog, progHash, state, id == me ? " (this one)" : "");
+        logLine(d);
+    }
+    snprintf(d, sizeof(d), "%d threads, %d whose +0x20 program carries the thread's script hash", count, matched);
+    check("B19 probe: the running scripts listed, and the thread object's +0x20 is its program", count > 0 && matched == count, d);
 }
 
 void scriptMain() {
