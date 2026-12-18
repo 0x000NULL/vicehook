@@ -1767,6 +1767,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "moneyGet")) return knownBuild() != nullptr;
     if (!strcmp(name, "timecycleVarGet")) return found({P_TC_VARS, P_TC_MANAGER});
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
+    if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
+    if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});

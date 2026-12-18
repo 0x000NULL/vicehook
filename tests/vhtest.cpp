@@ -1106,6 +1106,7 @@ void selftestPictureLua();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
+void selftestWardrobe();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1296,7 +1297,7 @@ void selftest() {
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
-                                  {"nofilter", selftestNofilter}};
+                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1647,6 +1648,28 @@ void selftestTcVar() {
           ok && fabsf(set + 3.f) < 0.001f && fabsf(cleared - before) < 0.05f, d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
+}
+
+// ---- part "wardrobe": W5, clothing that stays with the save. The locked piece 0xE3C07CEB is read (not owned, locked),
+// award 0xA7328FCC (the smallest of the game's awards that gives it, vh-reach) is granted with itemAwardGrant, and the
+// piece is read again: in the wardrobe (count 1) and unlocked. The owned starting piece 0x28B9713F is the control.
+void selftestWardrobe() {
+    const uint32_t kPiece = 0xE3C07CEB, kOwned = 0x28B9713F, kAward = 0xA7328FCC;
+    const uint64_t kUnlocked = 0x49FBF18A3B499F38ull;
+    auto state = [&](uint32_t item) {
+        char f[96];
+        snprintf(f, sizeof(f), "count %d, unlocked %d", itemCount(me(), item), vh::invoke<int>(kUnlocked, item, 0u) & 0xFF);
+        return std::string(f);
+    };
+    char d[400];
+    const int before = itemCount(me(), kPiece);
+    snprintf(d, sizeof(d), "%08X %s; the owned %08X %s", kPiece, state(kPiece).c_str(), kOwned, state(kOwned).c_str());
+    check("W5: itemCount reads the owned piece (1 or more) and the locked one (0)", itemCount(me(), kOwned) >= 1 && before == 0, d);
+    const uint32_t tx = itemAwardGrant(kAward);
+    pump(3000);
+    snprintf(d, sizeof(d), "award %08X: transaction %08X; %08X after 3 s: %s", kAward, tx, kPiece, state(kPiece).c_str());
+    check("W5: itemAwardGrant puts the locked piece in the wardrobe (count 0 to 1, unlocked)",
+          tx != 0 && before == 0 && itemCount(me(), kPiece) >= 1 && (vh::invoke<int>(kUnlocked, kPiece, 0u) & 0xFF), d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod

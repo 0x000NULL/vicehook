@@ -92,6 +92,11 @@ struct BuildInfo {
 // Binds each FROM to TO's handler, for a FROM this build has no handler of its own. Returns how many it bound.
 size_t applyNativeRemap(const NativeRemap* remap, size_t count);
 const BuildInfo* knownBuild();     // this game's row, or nullptr for a build ViceHook does not know
+// flow.cpp: the game's own grant of an award into an inventory, as the scripts make it (_0xD164F9540BA81328 with a
+// request object); ATTRS are the award's attributes (0x5A4BCFC9 the amount, for a cash award), none for one that gives
+// items. Script fiber only. Its transaction id, or 0 and WHY.
+struct GrantAttr { uint32_t attribute; float value; };
+uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why);
 bool storyLayoutKnown();           // flow, cash and tasktypes know this build's script programs
 
 // Timings: with ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog(TRUE), the game thread's share (keys and
@@ -181,7 +186,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_SUBTITLE_ADD, P_SUBTITLE_REMOVE,
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
-                     P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_COUNT };
+                     P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

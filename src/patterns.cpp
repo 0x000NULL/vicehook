@@ -184,6 +184,10 @@ const Pattern kPatterns[P_COUNT] = {
     // mov r8d, [rcx+0x50].
     {"tc_push", "56 57 48 83 EC 38 C5 F8 29 74 24 20 C5 F8 57 C0 C5 F8 2E C1 77 61 8B 41 48 A8 40 75 5A 41 83 F8 FF 75 04 44 8B 41 50", -1,
      "timecycleVarSet"},
+    // new_array: the VM's array helper, array*(u32 length, u32 room, element type record), as the interpreter's case
+    // 379 (a new array of a type) calls it: push rsi; sub rsp, 0x20; test edx, edx; mov esi, ecx; cmove edx, ecx;
+    // mov rcx, r8; call (allocate); mov [rax+8], esi. Build 1.0.2.1 game+0xAEB590.
+    {"new_array", "56 48 83 EC 20 85 D2 89 CE 0F 44 D1 4C 89 C1 E8 ? ? ? ? 89 70 08 48 83 C4 20 5E C3", -1, "itemAwardGrant"},
 };
 
 PatternResult g_found[P_COUNT];

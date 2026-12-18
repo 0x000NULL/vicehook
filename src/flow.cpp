@@ -989,6 +989,66 @@ std::string storyCash() {
     return call(thread, cheat, kCashBody, {obj, 1}, &ret, 1);
 }
 
+// A new VM array of LENGTH elements of type ELEM, made by the VM's own array helper; 0 if it faulted (the heap may be
+// half-updated then, so every later VM call is refused).
+uint64_t newArrayGuarded(uint32_t length, uint64_t elem) {
+    __try {
+        return reinterpret_cast<uint64_t (*)(uint32_t, uint32_t, uint64_t)>(pattern(P_NEW_ARRAY).at)(length, length, elem);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_vmSuspect = true;
+        vhLog("award grant: new_array faulted 0x%08X: the script thread is suspect, every later flow call is refused", GetExceptionCode());
+        return 0;
+    }
+}
+
+// An award the way the game's scripts give one (research 2026-12-18, vicemenu-lane's B18 and vh-reach): its one grant
+// native, _0xD164F9540BA81328(inventory id, request). The request is a VM object of 48391b87:T3079, which the native's
+// worker (game+0x3EABFC0) takes only with that type's identity hash, filled as 08d17348 f_57101a fills it: VM +0 the
+// reason (0x43B7248B, the one it puts for none), +8 a value (0), +12 the award, +16 an array of T1626 {attribute,
+// value as float bits, u8 0}, +24 none. A cash award reads its amount from attribute 0x5A4BCFC9 (0xFE3D7BB4 the
+// wallet); an award that gives items (clothing: vh-reach) takes none. Its transaction id, or 0 and WHY.
+uint32_t grantAward(uint32_t inventory, uint32_t award, const GrantAttr* attrs, int n, std::string& why) {
+    constexpr uint32_t kProgram = 0x48391B87, kRequestType = 3079, kAttrType = 1626;
+    constexpr uint64_t kRequestHash = 0xC2C570759322BA5Bull, kAttrHash = 0x66ACC9FF61642ACBull, kGrant = 0xD164F9540BA81328ull;
+    const uint32_t reason = 0x43B7248B, zero = 0;
+    if (n < 0 || n > 16 || (n && !attrs)) return why = "bad attributes", 0;
+    if (!storyLayoutKnown()) return why = "this game build's programs are not known", 0;
+    if (std::string off = patternNeed({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE}); !off.empty()) return why = off, 0;
+    if (g_vmSuspect) return why = "an earlier script call faulted, the script thread is suspect", 0;
+    const uint64_t thread = scriptThread(), lib = thread ? libProgram(thread, true) : 0;
+    const uint64_t prog = lib ? importOf(lib, kProgram) : 0;
+    if (!prog) return why = "program 48391B87 not found through the script thread's imports", 0;
+    const uint64_t rec = typeRecord(prog, kRequestType), elem = typeRecord(prog, kAttrType);
+    if (q64(rec + kRecHash) != kRequestHash || q64(elem + kRecHash) != kAttrHash) return why = "the grant request's types are not as expected", 0;
+    void* h = nativeHandler(kGrant);
+    if (!h) return why = "the grant native is not in this build", 0;
+    // The request and its array are held only here: a collection would move or free them, so nothing is sent when
+    // the heap's collection count changed while they were made (as the phone tiles do).
+    const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
+    if (!block || !readable(collections, 8)) return why = "the VM heap's collection count is not readable", 0;
+    const uint64_t gc0 = q64(collections), req = newObj(rec), arr = req ? newArrayGuarded(static_cast<uint32_t>(n), elem) : 0;
+    const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
+    auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };
+    if (!req || !arr) return why = "making the request failed", 0;
+    if (q64(collections) != gc0) return why = "a garbage collection ran while the request was made", 0;
+    // plain stores are right only while both are young (an old object would need the VM's card mark)
+    if (!is(req, rec) || !isYoung(req) || !isYoung(arr) || q32(arr + 8) != static_cast<uint32_t>(n) || q32(arr + 0x10) != 12)
+        return why = "the request or its array is not as expected (array length " + std::to_string(q32(arr + 8)) + ", element size " +
+                     std::to_string(q32(arr + 0x10)) + ")", 0;
+    if (!wr(req + 8, &reason, 4) || !wr(req + 16, &zero, 4) || !wr(req + 20, &award, 4) || !wr(req + 24, &arr, 8))
+        return why = "writing the request failed", 0;
+    const uint8_t flag = 0;
+    for (int i = 0; i < n; i++)
+        if (!wr(arr + 0x28 + i * 12, &attrs[i].attribute, 4) || !wr(arr + 0x2C + i * 12, &attrs[i].value, 4) || !wr(arr + 0x30 + i * 12, &flag, 1))
+            return why = "writing the request failed", 0;
+    uint64_t args[2] = {inventory, req}, ret[4] = {};
+    NativeContext c{args, ret, 2, 4};
+    if (DWORD x = runHandler(h, &c)) return why = "the grant native faulted " + hex(x), 0;
+    vhLog("award grant: award 0x%08X (%d attributes) into inventory %u: transaction 0x%08X", award, n, inventory, static_cast<uint32_t>(ret[0]));
+    if (!static_cast<uint32_t>(ret[0])) why = "the game made no transaction (0)";
+    return static_cast<uint32_t>(ret[0]);
+}
+
 // The story exports run the game's script VM and share this file's statics with the tick: script thread only.
 VH_API BOOL addStoryCash() {
     if (!onScriptThread()) return vhLog("addStoryCash: refused off the script thread"), FALSE;

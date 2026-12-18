@@ -282,6 +282,15 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 // Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
 // script fiber. FALSE when the game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
+// How many of an inventory item a ped has, by the 32-bit joaat of its item id (not its text label's), as giveItem takes
+// it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
+// shows, counts 1 or more. Script thread. Newer than ViceHook 0.16.0.
+VH_API int itemCount(Ped ped, uint32_t itemKey);
+// Grants AWARD (joaat of its name) into the player's inventory, as the game's scripts grant one: whatever its item list
+// holds comes into the inventory, its unlocks open, and it stays with the save. The game's own clothing goes this way
+// (an award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it (given already, closed) or
+// this build can't (getHookFeature); ViceHook.log says why. Script fiber only. Newer than 0.18.0.
+VH_API uint32_t itemAwardGrant(uint32_t award);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
 // needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as

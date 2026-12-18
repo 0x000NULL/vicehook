@@ -1090,6 +1090,45 @@ VH_API int64_t moneyGet(int which) {
     return (nativeCall()[0] & 0xFF) ? static_cast<int32_t>(got[0]) : -1;
 }
 
+// How many of an item the ped's inventory holds, as moneyGet reads the wallet: the inventory of the ped, then the
+// count of the item by the joaat of its name. A clothing piece the player owns (in the wardrobe) counts 1 or more.
+// An award into the player's inventory, granted the way the game's scripts grant one (flow.cpp grantAward), after the
+// checks their grant method runs first, each of which makes it give up (08d17348 f_695540): the inventory is ready,
+// the award is open to it, and not given already. An award's item list is how the game gives clothing (vh-reach):
+// 0xA7328FCC gives 14 pieces, among them 0xE3C07CEB (in game 2026-12-18).
+VH_API uint32_t itemAwardGrant(uint32_t award) {
+    if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
+    if (!award) return vhLog("itemAwardGrant: no award"), 0;
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    const uint64_t me[2] = {p[0], p[1]};
+    nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+    const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
+    auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
+        nativeInit(native);
+        for (uint64_t a : args) nativePush64(a);
+        return static_cast<uint32_t>(nativeCall()[0]) & 0xFF;
+    };
+    const uint32_t ready = ask(0x966C9177B27F5C85ull, {inventory}), gate = ask(0xDFD713058BEEB473ull, {inventory}),
+                   priority = gate ? ask(0xB3F7481910DAB0E5ull, {award, 0}) : 1, closed = ask(0x3E2BAA92DAD86190ull, {award, 0}),
+                   given = ask(0x97EF00AE2929FDB1ull, {inventory, award});
+    if (!ready || !priority || closed || given)
+        return vhLog("itemAwardGrant: the game's own checks refuse award 0x%08X now (inventory %u ready %u, gate %u priority %u, closed %u, "
+                     "already given %u)", award, inventory, ready, gate, priority, closed, given), 0;
+    std::string why;
+    const uint32_t tx = grantAward(inventory, award, nullptr, 0, why);
+    if (!tx) vhLog("itemAwardGrant: award 0x%08X: %s", award, why.c_str());
+    return tx;
+}
+
+VH_API int itemCount(Ped ped, uint32_t itemKey) {
+    if (!knownBuild() || !itemKey || !ped.valid()) return -1;
+    nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    nativeInit(kItemCountById), nativePush64(inv), nativePush64(itemKey), nativePush64(1);
+    return static_cast<int32_t>(nativeCall()[0]);
+}
+
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
 // (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where
 // _BLIP_ADD_FOR_STYLE and SET_BLIP_COORDS alone draw nothing (docs/research/peds-blips-mission-flag.md), and

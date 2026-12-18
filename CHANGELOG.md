@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Clothing that stays with the save.** `itemAwardGrant` grants one of the game's awards into the player's
+  inventory the way its own scripts do, and an award is how the game gives clothing: 0xA7328FCC gives a set of 14
+  pieces. `itemCount` reads how many of an item a ped has, so a piece in the wardrobe counts 1.
 - **Lua: time-cycle values.** `vh.timecycle_var` reads one of the game's time-cycle values by name, such as
   `"postfx_exposure"`. `vh.timecycle_var_set` holds one over the weather and the game's modifiers, and
   `vh.timecycle_var_clear` gives it back. A mod's held values go back when it reloads.
