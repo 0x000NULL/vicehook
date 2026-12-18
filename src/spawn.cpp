@@ -1032,7 +1032,8 @@ constexpr uint64_t kBlipAddForCoords = 0x09692FFDAAB262ACull, kSetBlipCoords = 0
 constexpr uint32_t kStyleWaypoint = VH_MARKER_WAYPOINT;
 struct Marker {
     int id;
-    Entity on;  // valid: the marker follows this entity
+    Entity on;          // valid: the marker follows this entity
+    uint32_t modifier;  // the colour's blip modifier mapMarkerColour put on, 0 for none
 };
 std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
 
@@ -1121,11 +1122,24 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
     nativeCall();
     return TRUE;
 }
+// The colour goes on as one of the game's blip modifiers (blip_data.zmt: each VH_MARKER_COLOUR_* only sets a colour
+// from the UI colour table). BLIP_ADD_MODIFIER finds the blip by its id in the game's own blip list, as
+// SET_BLIP_SPRITE does; the colour native the game also has (0xB8122E322D15FD34) looks the id up among the calling
+// script's resources and colours only a blip that has another object behind it, which a marker hasn't.
 VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
-    if (!scriptCanCall() || markerFind(id) == g_markers.end()) return FALSE;
-    nativeInit(0xB8122E322D15FD34ull);  // _BLIP_OVERRIDE_COLOUR: id, on, the COLOR_* name's joaat
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(colour ? 1 : 0), nativePush64(colour);
-    return (nativeCall()[0] & 0xFF) ? TRUE : FALSE;
+    if (!scriptCanCall()) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    auto modifier = [id](uint64_t native, uint32_t hash) {  // BLIP_ADD_MODIFIER / BLIP_REMOVE_MODIFIER: id, modifier
+        nativeInit(native);
+        nativePush64(static_cast<uint32_t>(id)), nativePush64(hash);
+        return (nativeCall()[0] & 0xFF) != 0;
+    };
+    if (it->modifier) modifier(0xC2873E904FA62842ull, it->modifier), it->modifier = 0;
+    if (!colour) return TRUE;
+    if (!modifier(0x40E921D099D2C9B5ull, colour)) return vhLog("mapMarkerColour: the game took no modifier 0x%08X", colour), FALSE;
+    it->modifier = colour;
+    return TRUE;
 }
 VH_API BOOL mapMarkerScale(int id, float scale) {
     if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;

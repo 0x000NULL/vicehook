@@ -365,7 +365,7 @@ void selftestMarker() {
     {
         VhMarkerInfo before{}, after{};
         const BOOL infoBefore = mapMarkerInfo(north, &before);
-        const BOOL sprite = mapMarkerSprite(north, 0x8A7166BC), colour = mapMarkerColour(north, 0x333FC632), scale = mapMarkerScale(north, 1.5f);
+        const BOOL sprite = mapMarkerSprite(north, 0x8A7166BC), colour = mapMarkerColour(north, VH_MARKER_COLOUR_PURPLE), scale = mapMarkerScale(north, 1.5f);
         WAIT(200);
         const BOOL infoAfter = mapMarkerInfo(north, &after);
         snprintf(d, sizeof(d), "info %d/%d; style 0x%08X; sprite 0x%08X -> 0x%08X (set %d); colour set %d; size %.2f -> %.2f (set %d); row 0x%08X",
@@ -378,6 +378,22 @@ void selftestMarker() {
             if (id && mapMarkerInfo(id, &i)) snprintf(rows + strlen(rows), sizeof(rows) - strlen(rows), "0x%08X:0x%08X ", i.style, i.category);
         }
         stInfo("B15: each style's filter row (style:row)", rows);
+    }
+    // B15: a colour, seen on the minimap: a pin 8 m north before and after VH_MARKER_COLOUR_ORANGE (shots marker-colour-*:
+    // the frames the game presents, the minimap's corner compared by tools/shotcheck.py)
+    {
+        const int pin = mapMarkerAdd(at(0, 8), VH_MARKER_WAYPOINT);
+        WAIT(500);
+        const bool before = shot("marker-colour-before", "frame");
+        const BOOL coloured = mapMarkerColour(pin, VH_MARKER_COLOUR_ORANGE);
+        WAIT(500);
+        const bool after = shot("marker-colour-orange", "frame");
+        const BOOL back = mapMarkerColour(pin, 0), unknown = mapMarkerColour(123456789, VH_MARKER_COLOUR_RED);
+        snprintf(d, sizeof(d), "pin %d; orange %d, back to its own %d, an id not given %d; pictures %d %d", pin, coloured, back, unknown,
+                 before, after);
+        check("B15: mapMarkerColour colours a marker (the minimap's pin turns orange) and takes it off again",
+              pin && coloured && back && !unknown && before && after, d);
+        mapMarkerRemove(pin);
     }
     showNotification("Self-test: five markers are on the map for 20 s");
     WAIT(20000);

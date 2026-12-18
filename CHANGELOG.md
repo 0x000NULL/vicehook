@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: `mapMarkerColour` changed nothing.** The game's colour native only colours blips that have another object
+  behind them, and a marker has none. It now puts on one of the game's blip modifiers that sets a colour:
+  `VH_MARKER_COLOUR_RED`, `_GREEN`, `_LIGHT_BLUE`, `_YELLOW`, `_GOLD`, `_ORANGE`, `_PURPLE`, `_PINK`, `_WHITE` and
+  `_GREY`, and 0 takes it off again.
 - **Debugging a running mod.** The console line `lua @MOD CODE` runs code inside a running Lua mod, and `menu` prints
   the menu tree, both through the control pipe. The MCP server in `tools/mcp.py` gets a `menu` tool and a `mod`
   argument for `lua`.
