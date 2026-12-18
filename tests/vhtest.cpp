@@ -12,7 +12,8 @@
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
 // "picture" UI pictures of the game by name and key (W3, needs the run script), "debuglink" the debug link over the
 // control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"),
-// "picturelua" a UI picture from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
+// "map" a loose map file moving an object (W10, needs the run's loose folder and script), "picturelua" a UI picture
+// from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1103,6 +1104,7 @@ void selftestDebugLink();
 void selftestPictureLua();
 void selftestCube();
 void selftestTcVar();
+void selftestMap();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1246,7 +1248,7 @@ void selftest() {
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
-                                  {"tcvar", selftestTcVar}};
+                                  {"tcvar", selftestTcVar}, {"map", selftestMap}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1646,6 +1648,76 @@ void selftestPictureLua() {
     r = pipeAsk("w3-lua-none", "lua @garage local id, why = vh.texture('game-picture:NO_SUCH_UI_PICTURE') return tostring(id) .. ' ' .. tostring(why)");
     check("W3: vh.texture says no such picture for a name the store hasn't", r.find("nil no such picture") != std::string::npos,
           r.substr(0, 300).c_str());
+}
+
+// ---- part "map": W10, a map file through vicerpf_mods.dll (loose\<mod>\stream\<file>). Try 5: the change vicerpf's
+// V11 saw take in the game through a rebuilt levels.rpf, here loose: ky_40_hd_8_60_90.zmap with billboard
+// prefab_am_billboard_l_10a (at -2328.35 -5819.51 1.24, in the Keys) raised 30 m. Tries 1 to 4 changed the penthouse
+// the save starts in, and its props stayed where they were. The player is taken to the billboard; a line probe down
+// through its old and its new place (raw results logged), checked: it stops high at the new place and low at the old
+// one; pictures of both.
+uint64_t modelOf(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }  // GET_ENTITY_MODEL: a 64-bit key here
+std::string probeDown(Vector3 top, float down, float* endZ, bool* hit) {
+    alignas(16) uint64_t h8[4] = {}, end[4] = {}, normal[4] = {}, ent[4] = {};
+    const int h = SHAPETEST::START_EXPENSIVE_SYNCHRONOUS_SHAPE_TEST_LOS_PROBE(top, vec(top.x, top.y, top.z - down), -1, Entity{}, 7);
+    const uint32_t r = SHAPETEST::GET_SHAPE_TEST_RESULT(h, reinterpret_cast<Any>(h8), reinterpret_cast<Any>(end), reinterpret_cast<Any>(normal),
+                                             reinterpret_cast<Any>(ent), FALSE);
+    const float* e = reinterpret_cast<const float*>(end);
+    *endZ = e[2], *hit = (h8[0] & 0xFF) != 0;
+    char b[200];
+    snprintf(b, sizeof(b), "handle %d, result %u, hit %llu, end %.2f %.2f %.2f", h, r, static_cast<unsigned long long>(h8[0] & 0xFF), e[0], e[1], e[2]);
+    return b;
+}
+void selftestMap() {
+    bool ok = false;
+    std::string log = readFileText(besideMe(L"vicerpf_mods.log"), &ok);
+    size_t at = log.find("\\ky_40_hd_8_60_90.zmap: replaces");  // after the file's full path
+    std::string l = at == std::string::npos ? "not in vicerpf_mods.log" : log.substr(at, log.find('\n', at) - at);
+    check("W10: the loader took the loose map file", at != std::string::npos, l.c_str());
+    const Vector3 was = vec(-2328.3533f, -5819.5137f, 1.24108f), now = vec(was.x, was.y, was.z + 30.f);
+    Ped p = me();
+    const Vector3 back = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    // On the ground at the billboard's old place, so the area's collision loads around the player. Try 6's plain
+    // SET_ENTITY_COORDS left the player on the penthouse stool, so first whatever holds it is let go, as ViceMenu's
+    // teleport does (tasks cleared at once, detached, load scene and focus stopped, the room cleared).
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+    STREAMING::NEW_LOAD_SCENE_STOP();
+    STREAMING::CLEAR_FOCUS();
+    INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(was.x, was.y, was.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+    STREAMING::REQUEST_COLLISION_AT_COORD(was);
+    int waited = 0;
+    for (; waited < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); waited++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(was);
+    pump(3000);  // settled on the ground
+    const Vector3 stood = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    char moved[200];
+    snprintf(moved, sizeof(moved), "at %.2f %.2f %.2f, collision loaded %s after %d ms", stood.x, stood.y, stood.z,
+             ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p) ? "yes" : "no", waited * 100);
+    check("W10: the player is at the billboard's old place", fabsf(stood.x - was.x) < 5.f && fabsf(stood.y - was.y) < 5.f, moved);
+    char d[600];
+    float zNew = 0, zOld = 0;
+    bool hNew = false, hOld = false;
+    const std::string pNew = probeDown(vec(now.x, now.y, now.z + 20.f), 25.f, &zNew, &hNew);
+    const std::string pOld = probeDown(vec(was.x, was.y, was.z + 25.f), 28.f, &zOld, &hOld);
+    snprintf(d, sizeof(d), "the player settled at %.2f %.2f %.2f; new place (z %.2f, probe from +20 m): %s; old place (z %.2f, probe from +25 m): %s",
+             stood.x, stood.y, stood.z, now.z, pNew.c_str(), was.z, pOld.c_str());
+    stInfo("W10: a line probe down through each place", d);
+    for (const auto& [name, spot] : {std::pair<const char*, Vector3>{"map-moved", now}, std::pair<const char*, Vector3>{"map-old", was}}) {
+        int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(was.x + 30.f, was.y + 30.f, was.z + 14.f), vec(0, 0, 0), 60.f, TRUE, 2);
+        CAM::POINT_CAM_AT_COORD(cam, vec(spot.x, spot.y, spot.z + 4.f));
+        CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+        pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+        shot(name);
+        CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+        CAM::DESTROY_CAM(cam, FALSE);
+    }
+    ENTITY::SET_ENTITY_COORDS(p, back, FALSE, FALSE, FALSE, FALSE, 0.f);
+    snprintf(d, sizeof(d), "new place: %s at %.2f; old place: %s at %.2f (the billboard's base at %.2f)", hNew ? "hit" : "no hit", zNew,
+             hOld ? "hit" : "no hit", zOld, was.z);
+    check("W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place)",
+          hNew && zNew > now.z - 1.f && hOld && zOld < was.z + 3.f, d);
 }
 
 void scriptMain() {
