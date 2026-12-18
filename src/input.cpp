@@ -350,9 +350,14 @@ bool overGameWindow(POINT pt) {
 bool (*g_overGame)(POINT) = overGameWindow;  // a test puts its own here
 // A layer holds the cursor for its camera: pinned to a box of a few pixels (larp's keyboard-and-mouse mode: 1x1 at the
 // window's centre, put back every 50 ms). AT: where the cursor is.
+// A hidden cursor counts too: larp puts its clip back only while its own window is in front, so with another window
+// of the game's in front (ViceHook's overlay) the cursor is free but still hidden (M3 under larp, 2026-12-17).
 bool cursorHeldNow(POINT* at) {
     RECT c{};
-    return GetClipCursor(&c) && c.right - c.left <= 4 && c.bottom - c.top <= 4 && GetCursorPos(at);
+    CURSORINFO ci{sizeof(ci)};
+    const bool pinned = GetClipCursor(&c) && c.right - c.left <= 4 && c.bottom - c.top <= 4;
+    const bool hidden = GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING);
+    return (pinned || hidden) && GetCursorPos(at);
 }
 bool (*g_held)(POINT*) = cursorHeldNow;  // a test puts its own here
 std::atomic<int32_t> g_ptrDx, g_ptrDy;  // VH_BLOCK_MOUSE_POINTER: mouse moves kept from the game, in pixels, not yet applied
@@ -372,6 +377,20 @@ LRESULT CALLBACK mouseProc(int code, WPARAM msg, LPARAM l) {
     if (bit) down ? g_mouseButtons.fetch_or(bit) : g_mouseButtons.fetch_and(~bit);
     if (msg == WM_MOUSEWHEEL) g_mouseWheel += static_cast<short>(HIWORD(m->mouseData));
     // A held cursor doesn't move: a move's point is where it would have gone, so the step is from where it is
+    if (msg == WM_MOUSEMOVE && blocked(VH_BLOCK_MOUSE_POINTER) && g_held == cursorHeldNow) {  // the log, not under a test
+        static ULONGLONG said = 0;
+        if (GetTickCount64() - said > 5000) {
+            said = GetTickCount64();
+            RECT r{};
+            POINT c{};
+            GetClipCursor(&r), GetCursorPos(&c);
+            CURSORINFO ci{sizeof(ci)};
+            GetCursorInfo(&ci);
+            vhLog("input: pointer: a move to %ld %ld; cursor at %ld %ld (shown %d), clip %ld %ld to %ld %ld; held %d, over the game %d",
+                  m->pt.x, m->pt.y, c.x, c.y, (ci.flags & CURSOR_SHOWING) != 0, r.left, r.top, r.right, r.bottom, cursorHeldNow(&c),
+                  g_overGame(c));
+        }
+    }
     if (POINT c{}; msg == WM_MOUSEMOVE && blocked(VH_BLOCK_MOUSE_POINTER) && !stoodDown() && g_held(&c) && g_overGame(c)) {
         g_ptrDx += m->pt.x - c.x, g_ptrDy += m->pt.y - c.y;
         return 1;

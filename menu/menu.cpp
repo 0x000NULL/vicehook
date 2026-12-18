@@ -2537,13 +2537,36 @@ void mouseMenu() {
     applyTheme();
     // Under a layer that pins the hidden cursor for its camera, the open menu takes the mouse: ViceHook keeps its moves
     // from the game (the camera stops) and moves a pointer of the menu's own (owner's choice, 2026-12-17)
+    // held: pinned to a box of a few pixels, or hidden (with another window of the game in front, larp's clip lapses
+    // but the cursor stays hidden), as ViceHook's hook judges it
     RECT clip{};
-    const bool held = GetClipCursor(&clip) && clip.right - clip.left <= 4 && clip.bottom - clip.top <= 4;
+    CURSORINFO ci{sizeof(ci)};
+    const bool hidden = GetCursorInfo(&ci) && !(ci.flags & CURSOR_SHOWING);
+    const bool held = (GetClipCursor(&clip) && clip.right - clip.left <= 4 && clip.bottom - clip.top <= 4) || hidden;
     if (held) blockGameInput(VH_BLOCK_MOUSE_POINTER);
     VhMouse m{};
     m.size = sizeof(m);
     const bool have = getMouseState(&m) != FALSE;
     g_mm.pointer = held && have;
+    {   // the log: what the mouse looks like to the open menu, on a change and every 10 s (M3 under larp, 2026-12-17)
+        static int said = -1;
+        static ULONGLONG at = 0;
+        const int now = held | have << 1 | (m.inside ? 4 : 0);
+        if (now != said || GetTickCount64() - at > 10000) {
+            said = now, at = GetTickCount64();
+            HWND fg = GetForegroundWindow();
+            DWORD pid = 0;
+            GetWindowThreadProcessId(fg, &pid);
+            char cls[64] = "";
+            GetClassNameA(fg, cls, sizeof(cls));
+            POINT c{};
+            GetCursorPos(&c);
+            char l[300];
+            snprintf(l, sizeof(l), "ViceMenu: mouse: clip %ld %ld to %ld %ld, cursor %ld %ld (hidden %d), held %d; state %d at %.3f %.3f, inside %d; in front: %s (ours %d)",
+                     clip.left, clip.top, clip.right, clip.bottom, c.x, c.y, hidden, held, have, m.x, m.y, m.inside, cls, pid == GetCurrentProcessId());
+            logLine(l);
+        }
+    }
     const uint32_t pressed = m.buttons & ~g_mm.buttons, released = g_mm.buttons & ~m.buttons;
     const int notches = (m.wheel - g_mm.wheel) / WHEEL_DELTA;
     g_mm.wheel += notches * WHEEL_DELTA;  // a part of a notch waits for the rest
