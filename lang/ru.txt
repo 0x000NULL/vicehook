@@ -725,3 +725,5 @@ Relationship: %d of 4	Отношения: %d из 4
 Siren	Сирена
 Lights only	Только огни
 Lights and sound	Огни и звук
+Clips	Клипы
+The game didn't load that animation	Игра не загрузила эту анимацию

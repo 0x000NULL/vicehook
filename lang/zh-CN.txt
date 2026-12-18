@@ -725,3 +725,5 @@ Relationship: %d of 4	关系：%d / 4
 Siren	警笛
 Lights only	仅灯光
 Lights and sound	灯光和声音
+Clips	片段
+The game didn't load that animation	游戏没有载入该动画

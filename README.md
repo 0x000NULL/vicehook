@@ -61,7 +61,7 @@ What's in it:
 
 - Player: god mode, heal, wanted level, heat, no ragdoll, invisible, fast run, super jump, walk on water, add cash,
   health regeneration, focus, stamina, wallet, stash and bank, switching character, changing your player model, and
-  1,212 animations (the game's scenarios)
+  1,212 animations (the game's scenarios) and 37,525 animation clips
 - Weapons: 117 weapons by category, saved loadouts and presets, infinite ammo, explosive bullets
 - Vehicle: paint, window tint, neon, wheels and 475 rim styles, repair, engine power and performance parts, flying, auto drive, siren stages
 - Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards

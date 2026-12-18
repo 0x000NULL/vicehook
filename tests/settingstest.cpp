@@ -14,6 +14,7 @@
 #include "../menu/interiornames.h"
 #include "../menu/weatherlist.h"
 #include "../menu/scenariolist.h"
+#include "../menu/cliplist.h"
 #include "../menu/interiorlabels.h"
 
 #include <set>
@@ -354,6 +355,10 @@ int main() {
         check(!parseLanguage("Player\tSpieler\n", none) && !parseLanguage("# language: X\n", none),
               "languages: a file without a language name or a code is not a language");
     }
+    // Animation names as the game's scripts push them (M14): the kneel dictionary's clip "base"
+    check(joaat("base") == 0x44E21C90u && joaat("BASE") == 0x44E21C90u &&
+              joaat("gameplay@creatures@land@reptile@alligator@melee@attack@land") == 0x3BF978D0u,
+          "animations: names hash as the game's scripts give them");
     // The menu's rows under the mouse (M3): rows start at 0.2, 0.05 high; 14 shown from row 10
     check(menuRowAt(0.19f, 0.2f, 0.05f, 10, 14) == -1 && menuRowAt(0.2f, 0.2f, 0.05f, 10, 14) == 10 &&
               menuRowAt(0.26f, 0.2f, 0.05f, 10, 14) == 11 && menuRowAt(0.2f + 14 * 0.05f + 0.001f, 0.2f, 0.05f, 10, 14) == -1,
@@ -608,6 +613,18 @@ int main() {
             for (int i = 0; i < g.count; i++) scen++, scenNamed &= g.items[i].name[0] != 0, scenHashes.insert(g.items[i].hash);
         check(scen >= 742 && std::size(kScenarioGroups) == 20 && scenNamed && static_cast<int>(scenHashes.size()) == scen,
               "animations: 742 or more scenarios in 20 categories, each named, no hash twice");
+    {   // Clips (M14): the game's own, by group; every dictionary has a clip and none is named twice
+        int clips = 0, dicts = 0, bad = 0;
+        std::set<std::string> seen;
+        for (const ClipGroup& g : kClipGroups)
+            for (int i = 0; i < g.count; i++, dicts++) {
+                const std::string all = g.dicts[i].clips;
+                bad += all.empty() || !seen.insert(g.dicts[i].dict).second;
+                clips += 1 + static_cast<int>(std::count(all.begin(), all.end(), '|'));
+            }
+        check(clips >= 1424 && dicts >= 6000 && std::size(kClipGroups) == 6 && bad == 0,
+              "animations: 1,424 or more clips in 6 groups, every dictionary once with a clip");
+    }
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

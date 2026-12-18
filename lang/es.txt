@@ -725,3 +725,5 @@ Relationship: %d of 4	Relación: %d de 4
 Siren	Sirena
 Lights only	Solo luces
 Lights and sound	Luces y sonido
+Clips	Clips
+The game didn't load that animation	El juego no cargó esa animación

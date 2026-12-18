@@ -508,6 +508,16 @@ inline std::string joinNames(const std::vector<std::string>& names) {
     for (auto& n : names) s += (s.empty() ? "" : "|") + n;
     return s;
 }
+// The game's 32-bit name hash (joaat) of TEXT, lowercase: how scripts name an animation dictionary and a clip.
+inline uint32_t joaat(const char* text) {
+    uint32_t h = 0;
+    for (; *text; text++) {
+        const char c = *text >= 'A' && *text <= 'Z' ? *text + 32 : *text;
+        h += static_cast<uint8_t>(c), h += h << 10, h ^= h >> 6;
+    }
+    h += h << 3, h ^= h >> 11;
+    return h + (h << 15);
+}
 // The menu's rows on screen. menuRowAt: the row under height Y (rows start at TOP, ROW high, FIRST shown first, SHOWN of
 // them), -1 for none. menuFirstRow: the row shown first, WANTED by the mouse's scrolling (-1: none, the cursor centred);
 // a cursor the keys moved out of view centres it again.

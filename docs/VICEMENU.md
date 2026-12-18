@@ -163,7 +163,13 @@ stand, lean, lie down, carry, with a prop, use an item and more, plus birds, mam
 `tools/scenariolist.py` reads them from the game's scenario files, and leaves out the 187 that only start at a spot of their own (a self-test tried every one where the player stands), Mechanic among them. A scenario has no name in the files, so each one
 is named after the first anim scene it plays (scenario@sit@chair@drink@male@coreanimscene is "sit chair drink male").
 You play it where you stand, and "Stop the animation" ends it. The animal ones only play when you are that animal
-(Change model). Playing a single animation clip isn't there yet: no native of the 6,829 is known to play one.
+(Change model).
+
+Clips (on the Animations page) plays the game's animations one by one: 37,525 clips from 6,959 animation
+dictionaries, in six groups (dances, gestures, faces, club, sports, and the loops of the scenarios). Pick a group, then
+a dictionary, then a clip: it plays on you, again and again, until "Stop the animation". `tools/cliplist.py` reads
+the names from the game's clip files (anim.rpf), where each clip is named as pack:/<clip>.clip. It plays through
+PLAY_ENTITY_SCRIPTED_ANIM, with the settings block the game's own scripts fill in for it.
 
 Some player values can't be read on 1.0.2.1, so the page leaves them out:
 

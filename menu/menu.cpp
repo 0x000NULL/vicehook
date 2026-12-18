@@ -43,6 +43,7 @@
 #include "interiorlabels.h"
 #include "weatherlist.h"
 #include "scenariolist.h"
+#include "cliplist.h"
 #include "luahost.h"
 #include "modlist.h"
 #include "perflist.h"
@@ -2548,12 +2549,11 @@ void mouseMenu() {
     m.size = sizeof(m);
     const bool have = getMouseState(&m) != FALSE;
     g_mm.pointer = held && have;
-    {   // the log: what the mouse looks like to the open menu, on a change and every 10 s (M3 under larp, 2026-12-17)
+    {   // the log: what the mouse looks like to the open menu, when that changes (M3 under larp, 2026-12-17)
         static int said = -1;
-        static ULONGLONG at = 0;
         const int now = held | have << 1 | (m.inside ? 4 : 0);
-        if (now != said || GetTickCount64() - at > 10000) {
-            said = now, at = GetTickCount64();
+        if (now != said) {
+            said = now;
             HWND fg = GetForegroundWindow();
             DWORD pid = 0;
             GetWindowThreadProcessId(fg, &pid);
@@ -4381,41 +4381,6 @@ void selftestNoWorld() {
 // M14: each scenario category plays a sample: the player's on the player, an animal one on an animal of the species
 // its name gives (bird chicken: a chicken), made 4 m ahead. The game's own scenario state says it took.
 bool usingScenario(Ped p) { return PED::IS_PED_USING_ANY_SCENARIO(p, FALSE) || TASK::PED_HAS_USE_SCENARIO_TASK(p); }
-// M14 research, logged only: one clip played with PLAY_ENTITY_SCRIPTED_ANIM, which the game's scripts call with the
-// player (2 cells) and a settings block they fill in a helper (story scripts, 2026-12-17). The block's layout is read
-// from that helper: dict +0, clip +4, 1.0 at +12 and +16, blend in +24, blend out +28, duration +32, the helper's other
-// values at +8, +20, +44, +48, +56, +64, +129, +130, -1.0 at +72. Whether the game says the clip plays goes in the log.
-void selftestClipResearch() {
-    auto joaat = [](const char* t) {
-        uint32_t h = 0;
-        for (; *t; t++) h += static_cast<uint8_t>(tolower(*t)), h += h << 10, h ^= h >> 6;
-        h += h << 3, h ^= h >> 11;
-        return h + (h << 15);
-    };
-    const int dict = static_cast<int>(joaat("ambient@scenarios@kneel@inspect@ground@male_a@average@base"));
-    const int clip = static_cast<int>(joaat("base"));
-    STREAMING::REQUEST_ANIM_DICT(dict);
-    bool loaded = false;
-    for (int k = 0; k < 50 && !(loaded = STREAMING::HAS_ANIM_DICT_LOADED(dict) != FALSE); k++) WAIT(100);
-    alignas(16) uint8_t b[0x100] = {};
-    // a script struct has an 8-byte header: the native's code reads the fields from the pointer + 8 (0x44F2930 in 1.0.2.1)
-    auto put32 = [&](int at, uint32_t v) { memcpy(b + 8 + at, &v, 4); };
-    auto putF = [&](int at, float v) { memcpy(b + 8 + at, &v, 4); };
-    auto put64 = [&](int at, uint64_t v) { memcpy(b + 8 + at, &v, 8); };
-    put32(0, static_cast<uint32_t>(dict)), put32(4, static_cast<uint32_t>(clip));
-    putF(12, 1.f), putF(16, 1.f), putF(24, 0.125f), putF(28, 0.125f), put32(32, 0xFFFFFFFFu), putF(72, -1.f);
-    put64(48, 1), put64(56, 1), put64(64, 0x8000);
-    bool playing = false;
-    if (loaded) {
-        TASK::PLAY_ENTITY_SCRIPTED_ANIM(me(), reinterpret_cast<Any>(b));
-        for (int k = 0; k < 30 && !playing; k++, WAIT(100)) playing = ENTITY::IS_ENTITY_PLAYING_ANIM(me(), dict, clip, 3) != FALSE;
-        TASK::STOP_ANIM_TASK(me(), dict, clip, 1.f);
-    }
-    char d[160];
-    snprintf(d, sizeof(d), "kneel inspect base: dict loaded %d, the game says it plays %d", loaded, playing);
-    stInfo("animations: research: a clip through PLAY_ENTITY_SCRIPTED_ANIM", d);
-    STREAMING::REMOVE_ANIM_DICT(dict);
-}
 void selftestAnimations() {
     char d[300];
     int total = 0;
@@ -4492,6 +4457,28 @@ void selftestAnimations() {
                  didnt.empty() ? "none" : didnt.substr(0, 150).c_str());
         check(what.c_str(), on, tries ? d : "no animal model of a species these scenarios name");
     }
+    // Clips (M14): one of each group, from the first dictionaries, on the player; the game says it plays
+    int groups = 0;
+    std::string got;
+    for (const ClipGroup& g : kClipGroups) {
+        bool on = false;
+        std::string which;
+        for (int i = 0; i < g.count && i < 3 && !on; i++) {
+            const std::string all = g.dicts[i].clips;
+            const std::string clip = all.substr(0, all.find('|'));
+            const int dh = static_cast<int>(vm::joaat(g.dicts[i].dict)), ch = static_cast<int>(vm::joaat(clip.c_str()));
+            if (!playClip(me(), g.dicts[i].dict, clip.c_str(), true)) continue;
+            for (int k = 0; k < 30 && !on; k++, WAIT(100)) on = ENTITY::IS_ENTITY_PLAYING_ANIM(me(), dh, ch, 3) != FALSE;
+            TASK::STOP_ANIM_TASK(me(), dh, ch, 1.f);
+            which = std::string(g.dicts[i].dict) + " " + clip;
+            WAIT(300);
+        }
+        groups += on;
+        got += std::string(got.empty() ? "" : "; ") + g.title + (on ? ": plays (" : ": no (") + which.substr(0, 60) + ")";
+    }
+    TASK::CLEAR_PED_TASKS(me(), TRUE, FALSE);
+    snprintf(d, sizeof(d), "%d of %zu: %s", groups, std::size(kClipGroups), got.substr(0, 250).c_str());
+    check("animations: a clip of each group plays on the player", groups == static_cast<int>(std::size(kClipGroups)), d);
 }
 
 // M16: a loadout is saved, then given back to a ped with no weapons (Change model's new ped), and a preset gives its
@@ -5835,11 +5822,6 @@ void selftest() {
     if (selftestOnly("pointer")) {
         selftestPointer();
         selftestDone("(pointer)");
-        return;
-    }
-    if (selftestOnly("clipprobe")) {  // M14 research on its own: a wrong settings block could take the game down
-        selftestClipResearch();
-        selftestDone("(clipprobe)");
         return;
     }
     if (selftestOnly("r5") || selftestOnly("peds") || selftestOnly("places") || selftestOnly("weather") || selftestOnly("player") ||

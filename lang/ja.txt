@@ -725,3 +725,5 @@ Relationship: %d of 4	関係：4 段階中 %d
 Siren	サイレン
 Lights only	ライトのみ
 Lights and sound	ライトと音
+Clips	クリップ
+The game didn't load that animation	ゲームがそのアニメーションを読み込みませんでした

@@ -725,3 +725,5 @@ Relationship: %d of 4	관계: 4 중 %d
 Siren	사이렌
 Lights only	경광등만
 Lights and sound	경광등과 소리
+Clips	클립
+The game didn't load that animation	게임이 그 애니메이션을 불러오지 않았습니다

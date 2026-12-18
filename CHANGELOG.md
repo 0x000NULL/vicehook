@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
+  (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them.
 - **Fixed: no PlayStation pad under larp builds without SDL.** LarpCity's larp reads the DualSense through Windows' HID
   driver, so ViceHook, which listened to XInput and SDL only, saw no pad there: ViceMenu didn't open with RB + d-pad
   right and Lua widgets got no pad. ViceHook now also reads DualSense, DualSense Edge and DualShock 4 pads from their HID
