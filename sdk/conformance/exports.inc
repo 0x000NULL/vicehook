@@ -153,7 +153,7 @@ inline const ExportLine kExports[] = {
     {"gameImageSet", "0.17.0"},
     {"audioMove", "0.16.0"},
     {"hudPromptFor", "0.16.0"},
-    {"timecycleVarGet", "next"},
-    {"timecycleVarSet", "next"},
-    {"timecycleVarClear", "next"},
+    {"timecycleVarGet", "0.18.0"},
+    {"timecycleVarSet", "0.18.0"},
+    {"timecycleVarClear", "0.18.0"},
 };
