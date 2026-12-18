@@ -85,6 +85,14 @@ vh.on("vhlua.start", function()
       set and i and i.sprite == 0x8A7166BC and i.style == 0x85C4987B and i.category ~= 0 and not vh.marker_sprite(123456789, 1),
       i and string.format("id %s; style 0x%08X sprite 0x%08X row 0x%08X size %.2f", mk, i.style, i.sprite, i.category, i.scale) or tostring(mk))
     if mk then vh.marker_remove(mk) end
+    -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
+    local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
+    local tx = vh.item_award(0xA7328FCC)
+    vh.wait(3000)
+    local after = vh.item_count(me, 0xE3C07CEB)
+    report("lua: vh.item_count reads the wardrobe and vh.item_award puts the locked piece in it",
+      owned and owned >= 1 and locked == 0 and tx ~= nil and after and after >= 1,
+      string.format("owned %s, locked %s; award id %s; locked after 3 s %s", tostring(owned), tostring(locked), tostring(tx), tostring(after)))
     local ok, why = false, nil
     for _ = 1, 50 do
       ok, why = vh.anim.play(me, DICT, "base", {loop = true})

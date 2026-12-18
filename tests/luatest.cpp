@@ -996,6 +996,36 @@ vh.notify("cycle not mine " .. tostring(vh.timecycle_var_clear("color_temperatur
               cg.cleared.size() == 1 && cg.cleared[0] == cg.known && cg.known != 0);
     }
 
+    // ---- items and awards (W5): a count by name or hash, nil when unreadable; an award's id, nil when refused
+    struct ItemGame : FakeGame {
+        std::vector<std::string> did;
+        int itemCount(Entity e, uint32_t item) override {
+            return did.push_back("count " + std::to_string(e.a) + " " + std::to_string(item)), item == 0x28B9713Fu ? 1 : item == 7 ? -1 : 0;
+        }
+        uint32_t itemAward(uint32_t award) override { return did.push_back("award " + std::to_string(award)), award == 0xA7328FCCu ? 0x55u : 0; }
+    };
+    CreateDirectoryW((g_root + L"\\items").c_str(), nullptr);
+    put(L"items\\i\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+vh.notify(string.format("items %s %s %s %s %s|%s", tostring(vh.item_count(me, 0x28B9713F)), tostring(vh.item_count(me, 0xE3C07CEB)),
+  tostring(vh.item_count(me, 7)), tostring(vh.item_award(0xA7328FCC)), tostring(vh.item_award("no_such_award")),
+  tostring(pcall(vh.item_count, me))))
+vh.notify("items key " .. vh.joaat("no_such_award"))
+)");
+    {
+        ItemGame ig;
+        ig.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ih(ig);
+        ih.loadAll(g_root + L"\\items");
+        std::string key;
+        for (auto& n : ig.notes)
+            if (n.rfind("items key ", 0) == 0) key = n.substr(10);
+        check("items: vh.item_count gives a count (nil when unreadable), vh.item_award the game's id (nil when refused), a missing item is an error",
+              ig.noted("items 1 0 nil 85 nil|false"), ig.notes.empty() ? "" : ig.notes[0]);
+        const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key};
+        check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
+    }
+
     // ---- vh.audio (A11): a file from the mod's folder through ViceHook's audioPlay and audioPlayAt, stop, volume
     struct AudioGame : FakeGame {
         std::map<int, float> vol;

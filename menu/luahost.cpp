@@ -1861,6 +1861,19 @@ int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no nam
     return lua_pushboolean(L, true), 1;
 }
 
+// vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
+uint32_t itemArg(lua_State* L, int i) {
+    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+}
+int vhItemCount(lua_State* L) {
+    const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
+    return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
+}
+int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on reload
+    const uint32_t tx = gameOf(L).itemAward(itemArg(L, 1));
+    return tx ? (lua_pushinteger(L, tx), 1) : (lua_pushnil(L), 1);
+}
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2004,6 +2017,7 @@ void openApi(lua_State* L, Mod& m) {
         {"screen", vhScreen},         {"missions", vhMissions},
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
+        {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
