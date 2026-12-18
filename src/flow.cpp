@@ -1045,6 +1045,7 @@ uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::stri
     if (DWORD x = runHandler(h, &c)) return why = "the grant native faulted " + hex(x), 0;
     vhLog("cash grant: award 0x%08X, $%lld into inventory %u: transaction 0x%08X", award, static_cast<long long>(amount), inventory,
           static_cast<uint32_t>(ret[0]));
+    if (!static_cast<uint32_t>(ret[0])) why = "the game made no transaction (0)";
     return static_cast<uint32_t>(ret[0]);
 }
 

@@ -556,13 +556,22 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
         const uint64_t* p = nativeCall();
         const uint64_t me[2] = {p[0], p[1]};
         nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
-        const uint32_t pedInventory = static_cast<uint32_t>(nativeCall()[0]);
-        // The bank is in the player's local inventory, whose id is at +0x0C (inventory_ready reads it there). The ped's
-        // inventory id took the grant (a transaction id came back) but checking didn't move (b18g, 2026-12-18).
-        uint8_t* local = pattern(P_LOCAL_INVENTORY).at ? localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at) : nullptr;
-        uint32_t inventory = 0;
-        if (!local || !memRead(local + 0x0C, &inventory, 4) || !inventory) return vhLog("%s: no inventory for the player yet", what), FALSE;
-        vhLog("%s: into checking: the local inventory's id %u (the ped's is %u)", what, inventory, pedInventory);
+        const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
+        // The ped's inventory id: the native knows it (a transaction came back, b18g), not the local inventory's own
+        // +0x0C id (transaction 0, b18h). The checks the scripts' grant method (08d17348 f_695540) runs first, each of
+        // which makes it give up: the inventory is ready (2), the award is open to it, and not already given.
+        auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
+            nativeInit(native);
+            for (uint64_t a : args) nativePush64(a);
+            return static_cast<uint32_t>(nativeCall()[0]) & 0xFF;
+        };
+        constexpr uint32_t kCheckingAward = 0x42B5AA6A;
+        const uint32_t ready = ask(0x966C9177B27F5C85ull, {inventory}), gate = ask(0xDFD713058BEEB473ull, {inventory}),
+                       priority = gate ? ask(0xB3F7481910DAB0E5ull, {kCheckingAward, 0}) : 1,
+                       closed = ask(0x3E2BAA92DAD86190ull, {kCheckingAward, 0}), given = ask(0x97EF00AE2929FDB1ull, {inventory, kCheckingAward});
+        vhLog("%s: into checking: inventory %u ready %u, gate %u priority %u, award closed %u, already given %u", what, inventory, ready,
+              gate, priority, closed, given);
+        if (!ready || !priority || closed || given) return vhLog("%s: the game's own checks refuse the grant now", what), FALSE;
         std::string why;
         const uint32_t tx = grantCash(inventory, 0x42B5AA6A, amount, why);
         if (!tx) return vhLog("%s: into checking: %s", what, why.c_str()), FALSE;
