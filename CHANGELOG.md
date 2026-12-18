@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Pictures from memory:** `createTextureFromPixels` makes a texture from pixels a plugin has in memory, with no file,
+  and `setTexturePixels` gives it new ones, drawn from the next frame. By ACDevkit (#79).
 - **Rounds for the weapon in hand:** standard, rubber (pistols, assault rifles) or non-lethal (sniper rifles).
 - **Animation clips:** Animations > Clips plays 37,525 of the game's animations one by one, in six groups
   (dances, gestures, faces, club, sports, scenario loops). They loop until you stop them. "Who plays it" gives a clip or

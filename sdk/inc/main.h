@@ -150,6 +150,13 @@ VH_API float getTextWidth(const char* utf8, float size);
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1.
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
+// A picture from memory, no file: premultiplied BGRA pixels (0xAARRGGBB as a uint32), width * height of them, row
+// after row. Copied; drawn with drawImage like a file's. setTexturePixels gives such a texture new pixels (any size),
+// drawn from the next frame on (FALSE for an id that createTextureFromPixels didn't make). -1 for no pixels, a
+// width or height of 0 or below, or over 8192. Each call makes a new texture: make one and give it new pixels with
+// setTexturePixels. Any thread. Newer than ViceHook 0.14.2 (GetProcAddress for older ones).
+VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height);
+VH_API BOOL setTexturePixels(int texture, const uint32_t* bgra, int width, int height);
 // A message in the corner of the screen for a few seconds; up to five stack.
 // Any thread.
 VH_API void showNotification(const char* utf8);

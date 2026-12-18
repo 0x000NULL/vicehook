@@ -639,6 +639,26 @@ int texturesCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
     tendTextures(nullptr);
     expect(!tex(idb).cpu && !tex(idb).bitmap, "a texture released while it preloads ends up released");
 
+    // Pictures from memory: createTextureFromPixels draws the pixels it was given; setTexturePixels replaces them from
+    // the next draw (any size); bad input and ids it didn't make are refused.
+    auto red = [](uint32_t p) { return ((p >> 16) & 0xFF) > 200 && ((p >> 8) & 0xFF) < 60 && (p & 0xFF) < 60; };
+    auto blue = [](uint32_t p) { return (p & 0xFF) > 200 && ((p >> 16) & 0xFF) < 60 && ((p >> 8) & 0xFF) < 60; };
+    const std::vector<uint32_t> reds(64 * 32, 0xFFFF0000u), blues(16 * 8, 0xFF0000FFu);
+    const int idp = createTextureFromPixels(reds.data(), 64, 32);
+    const auto drawnRed = paintImage(idp);
+    expect(idp >= 0 && !drawnRed.empty() && red(drawnRed[16 * 64 + 32]), "createTextureFromPixels: drawn from the pixels given");
+    const bool swapped = setTexturePixels(idp, blues.data(), 16, 8) == TRUE;
+    const auto drawnBlue = paintImage(idp);
+    expect(swapped && !drawnBlue.empty() && blue(drawnBlue[16 * 64 + 32]), "setTexturePixels: new pixels (another size) from the next draw");
+    int gw = 0, gh = 0;
+    const auto glow = texturePixels(wic, idp, &gw, &gh);
+    expect(glow && gw == 16 && gh == 8 && blue((*glow)[0]) && !tex(idp).failed,
+           "drawImageAdd (a glow) of a texture from pixels uses its pixels, the newest");
+    expect(createTextureFromPixels(nullptr, 4, 4) == -1 && createTextureFromPixels(reds.data(), 0, 4) == -1 &&
+               createTextureFromPixels(reds.data(), 4, 9000) == -1 && setTexturePixels(ida, reds.data(), 64, 32) == FALSE &&
+               setTexturePixels(-1, reds.data(), 64, 32) == FALSE && setTexturePixels(bad, reds.data(), 64, 32) == FALSE,
+           "bad pixels and sizes are refused, and setTexturePixels only takes a texture made from pixels");
+
     // A cap on the work queued, and preloaded pixels count against kDecodedMax: past it, tendTextures lets them go.
     std::vector<std::wstring> copies;
     std::vector<int> ids;
