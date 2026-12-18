@@ -188,6 +188,7 @@ int wmain(int argc, wchar_t** argv) {
             D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
         CHECK(SUCCEEDED(factory->CreateDCRenderTarget(&props, &rt)));
         for (int i = 0; i < int(g_textures.size()); ++i) {
+            if (g_textures[i].game.raw) continue;  // game-picture: its own size
             ++g_texFrame;
             ID2D1Bitmap* bmp = texture(rt, nullptr, i);
             CHECK(bmp && bmp->GetPixelSize().width == 512 && bmp->GetPixelSize().height == 256);
