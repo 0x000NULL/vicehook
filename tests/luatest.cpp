@@ -1328,6 +1328,7 @@ n("label cleared " .. tostring(vh.text_label_get(0x1234)))
         cg.bus = true;
         lh::Host ch(cg);
         CreateDirectoryW((g_root + L"\\f3").c_str(), nullptr);
+        put(L"f3\\named\\main.lua", "count = 5\nlocal mine = print\nvh.on_frame(function() same = print == mine end)\n");
         ch.loadAll(g_root + L"\\f3");
         auto run = [&](const char* json) {
             cg.emitted.clear();
@@ -1348,6 +1349,15 @@ n("label cleared " .. tostring(vh.text_label_get(0x1234)))
         check("f3: an endless loop is stopped and said", r.rfind(R"x({"id":6,"ok":false)x", 0) == 0 && r.find("too long") != std::string::npos, r);
         r = run(R"x({"id":7,"code":"return os.execute ~= nil, io ~= nil"})x");
         check("f3: the code gets a mod's sandbox", r == R"x({"id":7,"ok":true,"out":["false","false"]})x", r);
+        r = run(R"x({"id":8,"mod":"named","code":"count = count + 1 print('in', count)"})x");
+        check("w11: with a mod named, the line runs in that mod and sees its globals", r == R"x({"id":8,"ok":true,"out":["in\t6"],"mod":"named"})x", r);
+        r = run(R"x({"id":9,"mod":"named","code":"return same, count"})x");
+        check("w11: the mod keeps its own print and the change after the line, and the answer names the mod", r == R"x({"id":9,"ok":true,"out":["true","6"],"mod":"named"})x", r);
+        r = run(R"x({"id":10,"mod":"named","code":"error('nope')"})x");
+        check("w11: an error in a named mod comes back and the mod keeps running",
+              r.rfind(R"x({"id":10,"ok":false)x", 0) == 0 && r.find("nope") != std::string::npos && r.find(R"x(,"mod":"named"})x") != std::string::npos && ch.find("named")->on, r);
+        r = run(R"x({"id":11,"mod":"nobody","code":"1"})x");
+        check("w11: a mod that isn't running is said, with ok false", r == R"x({"id":11,"ok":false,"out":["no Lua mod nobody is running"]})x", r);
     }
 
     // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.

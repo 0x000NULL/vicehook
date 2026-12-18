@@ -2479,6 +2479,8 @@ void Host::cancelAsk() {
 // F3: the console's "lua" line (src/console.cpp) sends {"id":N,"code":"..."} as "vicehook.lua.run". The code runs as a
 // chunk in a fresh state with the vh API and sandbox a mod gets (folder scripts\.console), as an expression first
 // ("1+2"), else as statements. What it prints and returns goes back on "vicehook.lua.result", {"id","ok","out"}.
+// W11: with "mod":"NAME" it runs in that running mod's own state instead, seeing its globals, and the answer carries
+// "mod":"NAME" too; no such mod is ok false.
 int consolePrint(lua_State* L) {
     auto* out = static_cast<std::vector<std::string>*>(lua_touserdata(L, lua_upvalueindex(1)));
     std::string line;
@@ -2490,6 +2492,33 @@ int consolePrint(lua_State* L) {
     if (out->size() < 200) out->push_back(line);
     return 0;
 }
+// Runs one console line on L: an expression gives its value, statements run; print is caught into out.
+static bool consoleExec(lua_State* L, const std::string& code, std::vector<std::string>* out) {
+    const int top = lua_gettop(L);
+    lua_getglobal(L, "print");  // a named mod keeps its own print afterwards
+    lua_pushlightuserdata(L, out);
+    lua_pushcclosure(L, consolePrint, 1);
+    lua_setglobal(L, "print");
+    lua_pushcfunction(L, traceback);
+    const std::string expr = "return " + code;
+    bool ok = false;
+    if (code.empty()) out->push_back("lua: no code");
+    else if (luaL_loadbufferx(L, expr.data(), expr.size(), "=lua", "t") != LUA_OK &&
+             (lua_pop(L, 1), luaL_loadbufferx(L, code.data(), code.size(), "=lua", "t") != LUA_OK)) {
+        out->push_back(lua_tostring(L, -1));
+    } else if (lua_pcall(L, 0, LUA_MULTRET, top + 2) == LUA_OK) {
+        ok = true;
+        for (int i = top + 3, n = lua_gettop(L); i <= n; i++) {
+            out->push_back(luaL_tolstring(L, i, nullptr));
+            lua_pop(L, 1);
+        }
+    } else out->push_back(lua_tostring(L, -1) ? lua_tostring(L, -1) : "error");
+    lua_pushvalue(L, top + 1);
+    lua_setglobal(L, "print");
+    lua_settop(L, top);
+    return ok;
+}
+
 void Host::consoleRun(const std::string& json) {
     Mod m;
     m.folder = m.name = ".console";
@@ -2505,29 +2534,31 @@ void Host::consoleRun(const std::string& json) {
     lua_sethook(m.L, countHook, LUA_MASKCOUNT, kHookEvery);
     m.budget = kBudget;
     openApi(m.L, m);
-    lua_pushlightuserdata(m.L, &out);
-    lua_pushcclosure(m.L, consolePrint, 1);
-    lua_setglobal(m.L, "print");
-    std::string why, code;
+    std::string why, code, modName;
+    bool inMod = false;
     if (jsonDecode(m.L, json.data(), json.size(), &why) && lua_istable(m.L, -1)) {
         lua_getfield(m.L, -1, "id"), id = lua_tonumber(m.L, -1), lua_pop(m.L, 1);
         if (lua_getfield(m.L, -1, "code") == LUA_TSTRING) code = lua_tostring(m.L, -1);
         lua_pop(m.L, 1);
+        if (lua_getfield(m.L, -1, "mod") == LUA_TSTRING) modName = lua_tostring(m.L, -1);
+        lua_pop(m.L, 1);
     }
     lua_settop(m.L, 0);
-    lua_pushcfunction(m.L, traceback);
-    const std::string expr = "return " + code;
-    if (code.empty()) out.push_back("lua: no code");
-    else if (luaL_loadbufferx(m.L, expr.data(), expr.size(), "=lua", "t") != LUA_OK &&
-             (lua_pop(m.L, 1), luaL_loadbufferx(m.L, code.data(), code.size(), "=lua", "t") != LUA_OK)) {
-        out.push_back(lua_tostring(m.L, -1));
-    } else if (lua_pcall(m.L, 0, LUA_MULTRET, 1) == LUA_OK) {
-        ok = true;
-        for (int i = 2, n = lua_gettop(m.L); i <= n; i++) {
-            out.push_back(luaL_tolstring(m.L, i, nullptr));
-            lua_pop(m.L, 1);
+    if (modName.empty()) {
+        ok = consoleExec(m.L, code, &out);
+    } else {  // W11: in a running mod's own state, so the line sees its globals
+        Mod* target = nullptr;
+        for (auto& mp : mods_)
+            if (mp->on && mp->L && (mp->folder == modName || mp->name == modName)) target = mp.get();
+        if (!target) out.push_back("no Lua mod " + modName + " is running");
+        else {
+            const int64_t budget = target->budget;
+            target->budget = kBudget;
+            ok = consoleExec(target->L, code, &out);
+            target->budget = budget;
+            inMod = true;
         }
-    } else out.push_back(lua_tostring(m.L, -1) ? lua_tostring(m.L, -1) : "error");
+    }
     dropGameThings(m);
     lua_close(m.L);
     m.L = nullptr;
@@ -2538,7 +2569,9 @@ void Host::consoleRun(const std::string& json) {
         if (i) r += ',';
         jsonString(r, out[i].data(), std::min<size_t>(out[i].size(), 4000));
     }
-    r += "]}";
+    r += "]";
+    if (inMod) r += ",\"mod\":", jsonString(r, modName.data(), modName.size());  // tells a new host from an old one
+    r += "}";
     if (game_.emit("vicehook.lua.result", r) < 0) event("vicehook.lua.result", r);
 }
 
