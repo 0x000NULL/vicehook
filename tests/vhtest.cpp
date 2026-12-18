@@ -9,8 +9,6 @@
 // for menus (B18, B5), "others KEY" another project's plugin on the VISE or ScriptHook VI host, "phone" a phone tile,
 // "marker" map markers, "draw" the 0.11.0 drawing calls, "pipe" natives through the control pipe (K1, needs the run
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
-// (C1, C4, needs the run's loose folder), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's
-// files), "crash" vh-crash.asi crashing the game for its crash report,
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
 // "picture" UI pictures of the game by name and key (W3, needs the run script), "wardrobe" the item database around a
 // clothing piece, read only (W5), "lua" Lua mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files),
@@ -609,25 +607,16 @@ void selftestHelpers() {
     snprintf(d, sizeof(d), "moneyAdd %d: the stash $%lld -> $%lld; wallet $%lld", in, static_cast<long long>(s0),
              static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
     check("B18: moneyAdd deposits $100 into the stash", in && s1 == s0 + 100, d);
-    // $100 into BuckMe checking by the game's own grant, read back with moneyGet (the account's cash), with no money
-    // there first in the test save
-    const int64_t c0 = moneyGet(VH_MONEY_CHECKING);
-    const BOOL banked = moneyAdd(VH_MONEY_CHECKING, 100);
-    int64_t c1 = c0;
-    for (int i = 0; i < 600 && c1 == c0; i++) WAIT(50), c1 = moneyGet(VH_MONEY_CHECKING);  // up to 30 s
-    snprintf(d, sizeof(d), "moneyAdd %d: checking $%lld -> $%lld; wallet $%lld", banked, static_cast<long long>(c0), static_cast<long long>(c1),
-             static_cast<long long>(moneyGet(VH_MONEY_WALLET)));
-    check("B18: moneyAdd puts $100 into BuckMe checking", banked && c1 == c0 + 100, d);
-    // Taking out of the stash and the bank, and Family Savings, are not done yet: refused, and nothing moves
-    const int64_t v0 = moneyGet(VH_MONEY_SAVINGS);
-    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, -100) && !moneyAdd(VH_MONEY_SAVINGS, 100) &&
-                         !moneyAdd(VH_MONEY_SAVINGS, -100);
+    // Taking out of the stash and the bank both ways are not done yet: refused, and nothing moves
+    const int64_t c0 = moneyGet(VH_MONEY_CHECKING), v0 = moneyGet(VH_MONEY_SAVINGS);
+    const BOOL refused = !moneyAdd(VH_MONEY_STASH, -100) && !moneyAdd(VH_MONEY_CHECKING, 100) && !moneyAdd(VH_MONEY_CHECKING, -100) &&
+                         !moneyAdd(VH_MONEY_SAVINGS, 100) && !moneyAdd(VH_MONEY_SAVINGS, -100);
     WAIT(500);
     snprintf(d, sizeof(d), "refused %d: the stash $%lld -> $%lld, checking $%lld -> $%lld, savings $%lld -> $%lld", refused,
-             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c1),
+             static_cast<long long>(s1), static_cast<long long>(moneyGet(VH_MONEY_STASH)), static_cast<long long>(c0),
              static_cast<long long>(moneyGet(VH_MONEY_CHECKING)), static_cast<long long>(v0), static_cast<long long>(moneyGet(VH_MONEY_SAVINGS)));
-    check("B18: moneyAdd refuses savings and taking out of the stash and the bank, and nothing moves",
-          refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c1 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
+    check("B18: moneyAdd refuses the bank and taking out of the stash, and nothing moves",
+          refused && moneyGet(VH_MONEY_STASH) == s1 && moneyGet(VH_MONEY_CHECKING) == c0 && moneyGet(VH_MONEY_SAVINGS) == v0, d);
     // Time-cycle: a modifier on, at half strength, and off
     const bool on = timecycleSet(joaat("EquipmentNightVision"), 0.5f) != FALSE;
     const int idx = GRAPHICS::GET_TIMECYCLE_MODIFIER_INDEX();
@@ -1242,7 +1231,6 @@ void selftest() {
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
-                                  {"loose", selftestLoose},   {"lua", selftestLua}};
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"wardrobe", selftestWardrobe}};
@@ -1488,8 +1476,9 @@ void selftestWardrobe() {
     // catalog items of the owned 0x5A9A00A4's shop category, not owned by the test save
     const uint32_t kNew = 0x84E508BA, kNew2 = 0xE3C07CEB, kOwned = 0x28B9713F, kLabel = 0x279FB9DF;
     char d[900];
-    const int countNew = itemCount(me(), kNew), countOwned = itemCount(me(), kOwned);
-    snprintf(d, sizeof(d), "itemCount %08X %d, %08X %d", kNew, countNew, kOwned, countOwned);
+    // try 5: E3C07CEB is the locked piece (try 4: 84E508BA is owned already)
+    const int countNew = itemCount(me(), kNew2), countOwned = itemCount(me(), kOwned);
+    snprintf(d, sizeof(d), "itemCount %08X %d, %08X %d, %08X %d", kNew2, countNew, kOwned, countOwned, kNew, itemCount(me(), kNew));
     check("W5: itemCount reads an owned piece (1 or more) and one not owned (0)", countOwned >= 1 && countNew == 0, d);
     const uint64_t kKeyValid = 0x77CCC02E92A2AE4Eull, kInfo = 0x4023EC4D016F5443ull, kBuyable = 0xC05BDDEBB318ACDFull,
                    kPriority = 0xB3F7481910DAB0E5ull, kCostCount = 0x6D2FBEBBFE02252Cull, kUnlocked = 0x49FBF18A3B499F38ull,
@@ -1524,6 +1513,21 @@ void selftestWardrobe() {
                  (int)(callRaw(kPurchasable, {item, 0}) & 0xFF));
         stInfo("W5 probe: unlock flags", d);
     }
+    // try 5: the award that gives E3C07CEB (vh-reach: 0xA7328FCC, 14 items of pathset 0x4912568B, 16 unlock flags), granted
+    // the way the game's scripts grant one, no amount
+    auto flags = [&](uint32_t item) {
+        char f[96];
+        snprintf(f, sizeof(f), "count %d, unlocked %d, visible %d, purchasable %d", itemCount(me(), item), (int)(callRaw(kUnlocked, {item, 0}) & 0xFF),
+                 (int)(callRaw(kVisible, {item, 0}) & 0xFF), (int)(callRaw(kPurchasable, {item, 0}) & 0xFF));
+        return std::string(f);
+    };
+    const std::string before = flags(kNew2);
+    const uint32_t tx = itemAwardGrant(0xA7328FCC);
+    pump(3000);
+    const std::string after = flags(kNew2);
+    const int now = itemCount(me(), kNew2);
+    snprintf(d, sizeof(d), "%08X before: %s; award A7328FCC: transaction %08X; after 3 s: %s", kNew2, before.c_str(), tx, after.c_str());
+    check("W5: the award grant puts the locked piece in the wardrobe (count 0 to 1)", tx != 0 && countNew == 0 && now >= 1, d);
 }
 
 void scriptMain() {

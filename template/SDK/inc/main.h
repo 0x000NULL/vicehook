@@ -271,6 +271,8 @@ VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
 // shows, counts 1 or more. Script thread. Newer than ViceHook 0.16.0.
 VH_API int itemCount(Ped ped, uint32_t itemKey);
+// W5 probe (not in a release): the game's own grant of an award that gives items, into the player's inventory.
+VH_API uint32_t itemAwardGrant(uint32_t award);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
 // needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as

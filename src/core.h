@@ -236,7 +236,7 @@ float audioGain(float d, float range);  // audioPlayAt: how loud, of its own vol
 // stop/start, the game's flow jump)
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t);
 std::string storyCash();   // script fiber: runs the "playercash" story cheat; "" or why not
-uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::string& why);  // script fiber: the game's own cash grant; its transaction id, or 0 and why
+uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::string& why, bool withAmount = true);  // script fiber: the game's own cash grant; its transaction id, or 0 and why
 void phoneAppsDrop();      // script thread, a reload: forgets every plugin's phoneAppAdd tile
 int phoneListCount(uint64_t list, uint32_t* lastId);  // selftest: the app list's shape check
 void flowTick();           // script thread: reports a flow jump's outcome when the controller is no longer busy

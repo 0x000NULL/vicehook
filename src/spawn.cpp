@@ -1054,6 +1054,32 @@ VH_API int64_t moneyGet(int which) {
 
 // How many of an item the ped's inventory holds, as moneyGet reads the wallet: the inventory of the ped, then the
 // count of the item by the joaat of its name. A clothing piece the player owns (in the wardrobe) counts 1 or more.
+// shortcut: W5 probe, not for main as it is: the game's own grant of AWARD (an award whose item list gives clothing, as
+// vh-reach found) into the player ped's inventory, after the checks the scripts' grant method runs. Its transaction
+// id, or 0 (the log says why). Script fiber only.
+VH_API uint32_t itemAwardGrant(uint32_t award) {
+    if (!onScriptThread()) return vhLog("itemAwardGrant: refused off the script thread"), 0;
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    const uint64_t me[2] = {p[0], p[1]};
+    nativeInit(kInventoryOfPed), nativePush64(me[0]), nativePush64(me[1]);
+    const uint32_t inventory = static_cast<uint32_t>(nativeCall()[0]);
+    auto ask = [](uint64_t native, std::initializer_list<uint64_t> args) {
+        nativeInit(native);
+        for (uint64_t a : args) nativePush64(a);
+        return static_cast<uint32_t>(nativeCall()[0]) & 0xFF;
+    };
+    const uint32_t ready = ask(0x966C9177B27F5C85ull, {inventory}), gate = ask(0xDFD713058BEEB473ull, {inventory}),
+                   priority = gate ? ask(0xB3F7481910DAB0E5ull, {award, 0}) : 1, closed = ask(0x3E2BAA92DAD86190ull, {award, 0}),
+                   given = ask(0x97EF00AE2929FDB1ull, {inventory, award});
+    vhLog("itemAwardGrant: award 0x%08X into inventory %u: ready %u, gate %u priority %u, award closed %u, already given %u", award,
+          inventory, ready, gate, priority, closed, given);
+    std::string why;
+    const uint32_t tx = grantCash(inventory, award, 0, why, false);
+    vhLog("itemAwardGrant: award 0x%08X: transaction 0x%08X %s", award, tx, why.c_str());
+    return tx;
+}
+
 VH_API int itemCount(Ped ped, uint32_t itemKey) {
     if (!knownBuild() || !itemKey || !ped.valid()) return -1;
     nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);

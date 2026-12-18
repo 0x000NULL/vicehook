@@ -1008,7 +1008,9 @@ uint64_t newArrayGuarded(uint32_t length, uint64_t elem) {
 // identity hash, filled as 08d17348 f_57101a fills it: VM +0 the reason (0x43B7248B, the one it puts for none), +8 a
 // value (0 from the cheat), +12 the award, +16 an array of T1626 {attribute, value as float bits, u8 0}, +24 none.
 // Its transaction id, or 0 and WHY.
-uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::string& why) {
+// shortcut: W5 probe (on vh-world's branch off b18-grant): WITHAMOUNT false sends no attribute, for an award that
+// gives items (vicemenu-lane splits this into grantAward on main)
+uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::string& why, bool withAmount) {
     constexpr uint32_t kProgram = 0x48391B87, kRequestType = 3079, kAttrType = 1626;
     constexpr uint64_t kRequestHash = 0xC2C570759322BA5Bull, kAttrHash = 0x66ACC9FF61642ACBull, kGrant = 0xD164F9540BA81328ull;
     const uint32_t amountAttr = 0x5A4BCFC9, reason = 0x43B7248B, zero = 0;
@@ -1026,19 +1028,19 @@ uint32_t grantCash(uint32_t inventory, uint32_t award, int64_t amount, std::stri
     // the heap's collection count changed while they were made (as the phone tiles do).
     const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
     if (!block || !readable(collections, 8)) return why = "the VM heap's collection count is not readable", 0;
-    const uint64_t gc0 = q64(collections), req = newObj(rec), arr = req ? newArrayGuarded(1, elem) : 0;
+    const uint64_t gc0 = q64(collections), req = newObj(rec), arr = req ? newArrayGuarded(withAmount ? 1 : 0, elem) : 0;
     const uint64_t young = q64(reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at));
     auto isYoung = [&](uint64_t p) { return p >= young && p - young < kYoungSize; };
     if (!req || !arr) return why = "making the request failed", 0;
     if (q64(collections) != gc0) return why = "a garbage collection ran while the request was made", 0;
     // plain stores are right only while both are young (an old object would need the VM's card mark)
-    if (!is(req, rec) || !isYoung(req) || !isYoung(arr) || q32(arr + 8) != 1 || q32(arr + 0x10) != 12)
+    if (!is(req, rec) || !isYoung(req) || !isYoung(arr) || q32(arr + 8) != (withAmount ? 1u : 0u) || q32(arr + 0x10) != 12)
         return why = "the request or its array is not as expected (array length " + std::to_string(q32(arr + 8)) + ", element size " +
                      std::to_string(q32(arr + 0x10)) + ")", 0;
     const float value = static_cast<float>(amount);
     const uint8_t flag = 0;
     if (!wr(req + 8, &reason, 4) || !wr(req + 16, &zero, 4) || !wr(req + 20, &award, 4) || !wr(req + 24, &arr, 8) ||
-        !wr(arr + 0x28, &amountAttr, 4) || !wr(arr + 0x2C, &value, 4) || !wr(arr + 0x30, &flag, 1))
+        (withAmount && (!wr(arr + 0x28, &amountAttr, 4) || !wr(arr + 0x2C, &value, 4) || !wr(arr + 0x30, &flag, 1))))
         return why = "writing the request failed", 0;
     uint64_t args[2] = {inventory, req}, ret[4] = {};
     NativeContext c{args, ret, 2, 4};

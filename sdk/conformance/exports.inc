@@ -158,4 +158,5 @@ inline const ExportLine kExports[] = {
     {"audioMove", "0.16.0"},
     {"hudPromptFor", "0.16.0"},
     {"itemCount", "next"},
+    {"itemAwardGrant", "next"},
 };
