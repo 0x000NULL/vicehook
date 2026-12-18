@@ -1105,6 +1105,7 @@ void selftestPictureLua();
 void selftestRadio();
 void selftestRadioTune();
 void selftestRadioWatch();
+void selftestRadioMute();
 void selftestStream();
 void selftestPicture();
 
@@ -1245,7 +1246,7 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}, {"radio", selftestRadio}, {"radiotune", selftestRadioTune}, {"radiowatch", selftestRadioWatch}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}, {"radio", selftestRadio}, {"radiotune", selftestRadioTune}, {"radiowatch", selftestRadioWatch}, {"radiomute", selftestRadioMute}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1790,6 +1791,55 @@ void selftestRadioWatch() {
                  (unsigned long long)g_rwRegs[i][2], (unsigned long long)g_rwRegs[i][3]);
         logLine(d);
     }
+}
+
+// ---- part "radiomute": B13 probe (shortcut: research only, out before a merge). Our station's record is a copy of
+// Symphony FM's: its references (+0x14..+0x33, and the 6 entries {ref, -1, n} from +0x34) set to none (0xFFFFFFFF, as
+// the game's own records do for an empty one) and its counts to 0, then the car's radio tuned to it as in radiotune.
+// The station must keep running with no crash; its object's state is logged against a stock one.
+void selftestRadioMute() {
+    char d[400];
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto emitterOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(
+        patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    if (!impl || !emitterOf) return check("B13: radiomute patterns", false, "not found");
+    uint8_t* mgr = *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3));
+    uint8_t* obj = nullptr;
+    for (int i = 0; i < *reinterpret_cast<int32_t*>(mgr + 0x840) && i < 256; i++) {
+        uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
+        if (*reinterpret_cast<uint32_t*>(*reinterpret_cast<uint8_t**>(s + 0x360) + 8) == joaat("radio_vicehook_test")) obj = s;
+    }
+    uint8_t* e = emitterOf(mgr);
+    if (!e || !obj) return logLine("radio: mute: no radio or no station of ours");
+    uint8_t* rec = *reinterpret_cast<uint8_t**>(obj + 0x360);
+    radioHex("record before", rec, 0x80);
+    for (int o = 0x14; o < 0x34; o += 4)
+        if (*reinterpret_cast<uint32_t*>(rec + o)) *reinterpret_cast<uint32_t*>(rec + o) = 0xFFFFFFFF;
+    for (int k = 0; k < 6; k++) {
+        uint8_t* en = rec + 0x34 + k * 12;
+        *reinterpret_cast<uint32_t*>(en) = 0xFFFFFFFF, *reinterpret_cast<uint32_t*>(en + 8) = 0;
+    }
+    radioHex("record after", rec, 0x80);
+    static uint8_t req[0x20];
+    memcpy(req, e + 0x1D0, 0x18);
+    *reinterpret_cast<uint8_t**>(req) = obj;
+    const uint32_t oldN = *reinterpret_cast<uint32_t*>(e + 0x294);
+    uint8_t* const oldP = *reinterpret_cast<uint8_t**>(e + 0x298);
+    *reinterpret_cast<uint8_t**>(e + 0x298) = req;
+    *reinterpret_cast<uint32_t*>(e + 0x294) = 1;
+    for (int s : {2, 10}) {
+        WAIT(s == 2 ? 2000 : 8000);
+        const int idx = AUDIO::GET_PLAYER_RADIO_STATION_INDEX();
+        snprintf(d, sizeof(d), "radio: mute %d s: native index %d hash 0x%08x, retuning %d", s, idx,
+                 idx >= 0 && idx < 255 ? (uint32_t)AUDIO::GET_RADIO_STATION_NAME(idx) : 0, AUDIO::IS_RADIO_RETUNING());
+        logLine(d);
+        radioHex("muted object +3c0", obj + 0x3C0, 0x60);
+        radioHex("muted object +600", obj + 0x600, 0x60);
+    }
+    *reinterpret_cast<uint32_t*>(e + 0x294) = oldN;
+    *reinterpret_cast<uint8_t**>(e + 0x298) = oldP;
+    check("B13 probe: a station with its references emptied is tuned and keeps running", AUDIO::GET_PLAYER_RADIO_STATION_INDEX() >= 0, "see radio: mute");
 }
 
 void scriptMain() {
