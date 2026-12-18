@@ -19,6 +19,7 @@
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
+#include <tlhelp32.h>
 
 #include <algorithm>
 #include <atomic>
@@ -1102,6 +1103,8 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestRadio();
+void selftestRadioTune();
+void selftestRadioWatch();
 void selftestStream();
 void selftestPicture();
 
@@ -1242,7 +1245,7 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}, {"radio", selftestRadio}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}, {"radio", selftestRadio}, {"radiotune", selftestRadioTune}, {"radiowatch", selftestRadioWatch}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1620,6 +1623,7 @@ void selftestRadio() {
     check("B13 probe: the added station is counted (23 unlocked)", counted, "see radio: added");
     // in a car, the wheel. Outdoors first: the save starts in the penthouse, where a car can't stand (try 1). 655.6
     // 369.7 is where ViceMenu's garage check parks a car on the ground.
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);  // a seated player isn't moved (try 2)
     ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
     WAIT(5000);
     Vehicle v;
@@ -1632,18 +1636,6 @@ void selftestRadio() {
     logLine(d);
     radioState("in the car", mgr);
     shot("radio-car", "frame");
-    // a press replaces the one before, so each one holds LB for its whole length: the wheel open, a picture in it,
-    // then what the game picked once LB is let go
-    const char* const presses[][2] = {{"radio-lb", "LB 3000"}, {"radio-rb", "LB RB 3000"}, {"radio-down", "LB DOWN 3000"},
-                                      {"radio-up", "LB UP 3000"}, {"radio-right", "LB RIGHT 3000"}};
-    for (const auto& p : presses) {
-        radioPad(p[0], p[1]);
-        WAIT(1500);
-        shot((std::string(p[0]) + "-open").c_str(), "frame");
-        radioState((std::string(p[0]) + " open").c_str(), mgr);
-        WAIT(2500);
-        radioState((std::string(p[0]) + " let go").c_str(), mgr);
-    }
     WAIT(4000);
     radioState("wheel closed", mgr);
     shot("radio-after", "frame");
@@ -1652,6 +1644,152 @@ void selftestRadio() {
     WAIT(8000);
     radioState("8 s later", mgr);
     radioHex("our object later", static_cast<uint8_t*>(obj), 0x660);
+}
+
+// ---- part "radiotune": B13 probe (shortcut: research only, out before a merge). After part "radio" added our station
+// and seated the player in a car: the player's radio (game+0x4FD4560 on the radio manager) holds the station it plays
+// at +0x1C0; put ours there and read what the game says it plays.
+void selftestRadioTune() {
+    char d[400];
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto emitterOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(
+        patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    if (!impl || !emitterOf) return check("B13: radiotune patterns", false, "not found");
+    uint8_t* mgr = *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3));
+    const uint32_t ours = joaat("radio_vicehook_test");
+    uint8_t* obj = nullptr;
+    const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
+    for (int i = 0; i < count && i < 256; i++) {
+        uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
+        if (*reinterpret_cast<uint32_t*>(*reinterpret_cast<uint8_t**>(s + 0x360) + 8) == ours) obj = s;
+    }
+    uint8_t* e = emitterOf(mgr);
+    auto say = [&](const char* when) {
+        uint8_t* cur = e ? *reinterpret_cast<uint8_t**>(e + 0x1C0) : nullptr;
+        const uint32_t h = cur ? *reinterpret_cast<uint32_t*>(*reinterpret_cast<uint8_t**>(cur + 0x360) + 8) : 0;
+        const int idx = AUDIO::GET_PLAYER_RADIO_STATION_INDEX();
+        snprintf(d, sizeof(d), "radio: tune %s: emitter %p station %p (hash 0x%08x, asked %p, ours %p); native index %d hash 0x%08x, retuning %d", when, e,
+                 cur, h, e ? *reinterpret_cast<uint8_t**>(e + 0x1D0) : nullptr, obj, idx, idx >= 0 && idx < 255 ? (uint32_t)AUDIO::GET_RADIO_STATION_NAME(idx) : 0, AUDIO::IS_RADIO_RETUNING());
+        logLine(d);
+    };
+    say("before");
+    if (!e || !obj) return check("B13 probe: our station and the player's radio found", false, d);
+    // The radio asks for the request of highest priority (+0x10) of its default and three slots, +0x428, +0x4F0 and
+    // +0x580 (game+0x5259E40), copies it to +0x1D0 (game+0x5258F70) and retunes to its station. Ours goes in +0x4F0,
+    // above every priority seen.
+    int32_t top = *reinterpret_cast<int32_t*>(e + 0x1E0);
+    for (int off : {0x428, 0x4F0, 0x580}) {
+        uint8_t* s = e + off;
+        snprintf(d, sizeof(d), "radio: slot +0x%X: station %p, +8 0x%08x, +0xC 0x%08x, priority %d", off, *reinterpret_cast<uint8_t**>(s),
+                 *reinterpret_cast<uint32_t*>(s + 8), *reinterpret_cast<uint32_t*>(s + 12), *reinterpret_cast<int32_t*>(s + 0x10));
+        logLine(d);
+        top = std::max(top, *reinterpret_cast<int32_t*>(s + 0x10));
+    }
+    snprintf(d, sizeof(d), "radio: asked +0x1D0: station %p, +8 0x%08x, +0xC 0x%08x, priority %d", *reinterpret_cast<uint8_t**>(e + 0x1D0),
+             *reinterpret_cast<uint32_t*>(e + 0x1D8), *reinterpret_cast<uint32_t*>(e + 0x1DC), *reinterpret_cast<int32_t*>(e + 0x1E0));
+    logLine(d);
+    // A car's radio (vtable +0x170 = game+0x4174B0) takes the first of its request list (+0x294 count, +0x298 data)
+    // when there is one, else its default: ours as the only request, the asked one copied with our station (try 4).
+    static uint8_t req[0x20];
+    memcpy(req, e + 0x1D0, 0x18);
+    *reinterpret_cast<uint8_t**>(req) = obj;
+    const uint32_t oldN = *reinterpret_cast<uint32_t*>(e + 0x294);
+    uint8_t* const oldP = *reinterpret_cast<uint8_t**>(e + 0x298);
+    snprintf(d, sizeof(d), "radio: request list before: count %u data %p (+0x290 0x%08x)", oldN, oldP, *reinterpret_cast<uint32_t*>(e + 0x290));
+    logLine(d);
+    (void)top;
+    *reinterpret_cast<uint8_t**>(e + 0x298) = req;
+    *reinterpret_cast<uint32_t*>(e + 0x294) = 1;
+    for (int s : {1, 3, 10}) {
+        WAIT(s == 1 ? 1000 : s == 3 ? 2000 : 7000);
+        char w[16];
+        snprintf(w, sizeof(w), "%d s", s);
+        say(w);
+    }
+    radioHex("our object tuned", obj, 0x660);
+    *reinterpret_cast<uint32_t*>(e + 0x294) = oldN;  // the game's own list back: it may free its data
+    *reinterpret_cast<uint8_t**>(e + 0x298) = oldP;
+    WAIT(2000);
+    say("list back");
+}
+
+// ---- part "radiowatch": B13 probe (shortcut: research only, out before a merge). A write watch (debug register 0) on
+// the player's radio's asked-for station (+0x1D0) on every game thread but this one, for 3 s after putting ours there:
+// the code that writes it back, as RVAs, so we know where the radio takes its station from.
+std::atomic<int> g_rwHits;
+std::atomic<uint64_t> g_rwRip[16];
+std::atomic<uint64_t> g_rwRegs[16][4];
+uint8_t* g_rwAt;
+LONG CALLBACK radioWatchVeh(EXCEPTION_POINTERS* x) {
+    if (x->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP || !(x->ContextRecord->Dr6 & 1)) return EXCEPTION_CONTINUE_SEARCH;
+    const int i = g_rwHits.fetch_add(1);
+    if (i < 16) {
+        g_rwRip[i] = x->ContextRecord->Rip;
+        g_rwRegs[i][0] = x->ContextRecord->Rcx, g_rwRegs[i][1] = x->ContextRecord->Rdx;
+        g_rwRegs[i][2] = x->ContextRecord->Rsi, g_rwRegs[i][3] = *reinterpret_cast<uint64_t*>(g_rwAt);
+    }
+    x->ContextRecord->Dr6 = 0;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+int radioWatchSet(uint8_t* at) {
+    int n = 0;
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    THREADENTRY32 te{sizeof(te)};
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+        if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == GetCurrentThreadId()) continue;
+        HANDLE h = OpenThread(THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
+        if (!h) continue;
+        if (SuspendThread(h) != static_cast<DWORD>(-1)) {
+            CONTEXT c{};
+            c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+            if (GetThreadContext(h, &c)) {
+                c.Dr0 = reinterpret_cast<DWORD64>(at);
+                c.Dr7 = at ? (c.Dr7 & ~0xF0003ull) | 1ull | (1ull << 16) | (3ull << 18) : c.Dr7 & ~0xF0003ull;  // write, 8 bytes
+                c.Dr6 = 0;
+                if (SetThreadContext(h, &c)) n++;
+            }
+            ResumeThread(h);
+        }
+        CloseHandle(h);
+    }
+    CloseHandle(snap);
+    return n;
+}
+void selftestRadioWatch() {
+    char d[400];
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto emitterOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(
+        patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    if (!impl || !emitterOf) return check("B13: radiowatch patterns", false, "not found");
+    uint8_t* mgr = *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3));
+    const uint32_t ours = joaat("radio_vicehook_test");
+    uint8_t* obj = nullptr;
+    for (int i = 0; i < *reinterpret_cast<int32_t*>(mgr + 0x840) && i < 256; i++) {
+        uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
+        if (*reinterpret_cast<uint32_t*>(*reinterpret_cast<uint8_t**>(s + 0x360) + 8) == ours) obj = s;
+    }
+    uint8_t* e = emitterOf(mgr);
+    if (!e || !obj) return logLine("radio: watch: no radio or no station of ours");
+    g_rwAt = e + 0x1D0;
+    void* veh = AddVectoredExceptionHandler(1, radioWatchVeh);
+    const int threads = radioWatchSet(g_rwAt);
+    *reinterpret_cast<uint8_t**>(g_rwAt) = obj;
+    WAIT(3000);
+    radioWatchSet(nullptr);
+    WAIT(100);
+    (void)veh;  // never removed: a hit after the registers were cleared on a thread still needs it (try 3)
+    const uint64_t base = reinterpret_cast<uint64_t>(getGameBase());
+    snprintf(d, sizeof(d), "radio: watch: %d threads watched, %d writes to the radio's +0x1D0 in 3 s (base %llx)", threads, g_rwHits.load(),
+             (unsigned long long)base);
+    logLine(d);
+    for (int i = 0; i < std::min(16, g_rwHits.load()); i++) {
+        snprintf(d, sizeof(d), "radio: watch: write %d after game+0x%llx (rcx %llx rdx %llx rsi %llx; now %llx)", i,
+                 (unsigned long long)(g_rwRip[i] - base), (unsigned long long)g_rwRegs[i][0], (unsigned long long)g_rwRegs[i][1],
+                 (unsigned long long)g_rwRegs[i][2], (unsigned long long)g_rwRegs[i][3]);
+        logLine(d);
+    }
 }
 
 void scriptMain() {
