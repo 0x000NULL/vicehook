@@ -65,6 +65,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -2844,7 +2845,15 @@ VH_API int createTexture(const char* utf8Path) {
             return -2;  // pending: ViceMenu asks again on its next draw
         }
         if (state == StoreState::Requested) return -2;
-        if (state != StoreState::Ready || !ttpf::has(r.key)) return -1;
+        if (state != StoreState::Ready || !ttpf::has(r.key)) {
+            if (r.raw) {  // said once a name: a plugin may ask every frame
+                static std::set<std::string> told;
+                std::lock_guard<std::mutex> lock(g_texLock);
+                if (told.insert(utf8Path).second)
+                    vhLog("createTexture: %s: %s", utf8Path, state != StoreState::Ready ? "the game's UI store isn't open (see the previews line)" : "no picture of that name in the game's UI store");
+            }
+            return -1;
+        }
         const auto name = wide(utf8Path);
         std::lock_guard<std::mutex> lock(g_texLock);
         if (auto it = g_texIds.find(name); it != g_texIds.end())
