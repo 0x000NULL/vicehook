@@ -1959,6 +1959,7 @@ int vhStreamFiles(lua_State* L) {
     Game& g = gameOf(L);
     const int total = g.streamFiles(type, nullptr, 0);
     if (total < 0) return lua_pushnil(L), 1;
+    // shortcut: streamFiles has no offset, so a late page copies every entry before it; use one if the export gets it
     const lua_Integer last = std::min<lua_Integer>(total, from + count - 1);
     std::vector<VhStreamFile> files(last >= from ? static_cast<size_t>(last) : 0);
     const int got = files.empty() ? 0 : g.streamFiles(type, files.data(), static_cast<int>(files.size()));
