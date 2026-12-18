@@ -11,7 +11,8 @@
 // script), "textlabel" text labels from plugins (W2, needs the run script), "loose" loose files through vicerpf_mods.dll
 // (C1, C4, needs the run's loose folder), "stream" loose streamed props (C2, needs the run's loose folder and script),
 // "picture" UI pictures of the game by name and key (W3, needs the run script), "debuglink" the debug link over the
-// control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"), "lua" Lua
+// control pipe (W11: lua @MOD, menu, log, a frame picture; needs the run script and the Lua mod "garage"),
+// "picturelua" a UI picture from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1063,6 +1064,7 @@ void selftestCore() {
 void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
+void selftestPictureLua();
 void selftestStream();
 void selftestPicture();
 
@@ -1203,7 +1205,7 @@ void selftest() {
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
-                                  {"debuglink", selftestDebugLink}};
+                                  {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1460,6 +1462,25 @@ void selftestDebugLink() {
     check("W11: log gives the log's tail", r.rfind("{\"ok\":true", 0) == 0 && r.find("selftest") != std::string::npos,
           r.substr(0, 300).c_str());
     shot("w11-frame", "frame");
+}
+
+// ---- part "picturelua": W3 from Lua. vh.texture("game-picture:...") run inside the live game's garage mod through
+// the pipe (lua @garage), asked again while the store is still opening.
+void selftestPictureLua() {
+    std::string r;
+    for (int i = 0; i < 10; i++) {
+        r = pipeAsk(("w3-lua-" + std::to_string(i)).c_str(),
+                    "lua @garage local id, why = vh.texture('game-picture:GRID_SML_L_VEH_FLAMINGO') return tostring(id) .. ' ' .. tostring(why)");
+        if (r.find("pending") == std::string::npos) break;
+        WAIT(500);
+    }
+    // the answer's line is "<id> nil": a number, then nil for the reason
+    const size_t at = r.find("\"lines\":[\"");
+    const bool number = at != std::string::npos && isdigit(static_cast<unsigned char>(r[at + 10])) && r.find(" nil\"", at) != std::string::npos;
+    check("W3: vh.texture loads a game picture by name in a Lua mod", r.rfind("{\"ok\":true", 0) == 0 && number, r.substr(0, 300).c_str());
+    r = pipeAsk("w3-lua-none", "lua @garage local id, why = vh.texture('game-picture:NO_SUCH_UI_PICTURE') return tostring(id) .. ' ' .. tostring(why)");
+    check("W3: vh.texture says no such picture for a name the store hasn't", r.find("nil no such picture") != std::string::npos,
+          r.substr(0, 300).c_str());
 }
 
 void scriptMain() {
