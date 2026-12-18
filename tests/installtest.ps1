@@ -497,6 +497,36 @@ $r = New-Tree
 Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau.zip" @{ 'mods.json' = $viseJson.Replace('"plugin"', '"luau"').Replace('plugins/CarShop.asi', 'scripts/shop.luau'); 'scripts/shop.luau' = 'x' })) + $pkg)
 Assert-Run "VISE mods.json: a Luau mod is refused (it needs VISE's Luau runtime)" 1 "is a Luau mod, which needs VISE's Luau runtime" (-not (Test-Path "$r\$mods\scripts"))
 
+# VISE's .vmod (vise.vmod.v1): a made-up package. Its plugins/ goes in once every file's SHA-256 is the listed one; a
+# Luau script, a wrong hash, and Nerr's .vmod (same name, no vmod.json of VISE's) are refused
+function Get-TextSha([string]$text) { [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-', '').ToLower() }
+function New-Vmod([string]$path, [hashtable]$payload, [hashtable]$hashes = @{}) {
+    $files = [ordered]@{}
+    foreach ($k in $payload.Keys) { $files[$k] = if ($hashes[$k]) { $hashes[$k] } else { Get-TextSha $payload[$k] } }
+    $doc = [ordered]@{ schema = 'vise.vmod.v1'; id = 'night-taxi'; name = 'Night Taxi'; version = '1.2.0'; author = 'someone'; min_vise_version = '0.8.0'; depends = @(); files = $files }
+    $entries = @{ 'vmod.json' = ($doc | ConvertTo-Json -Depth 3) }
+    foreach ($k in $payload.Keys) { $entries[$k] = $payload[$k] }
+    New-Zip $path $entries
+}
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Vmod "$t\taxi.vmod" @{ 'plugins/NightTaxi.asi' = 'the taxi plugin' })) + $pkg)
+Assert-Run "VISE .vmod: its plugin goes into the mods folder" 0 '^  NightTaxi\.asi +added' `
+    ((Test-Path "$r\$mods\NightTaxi.asi") -and (Test-Path "$r\$mods\ViceHook-mods\night-taxi.json"))
+Invoke-Install $r @('-RemoveMod', 'night-taxi', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run "VISE .vmod: -RemoveMod takes it out" 0 '^  NightTaxi\.asi +removed' (-not (Test-Path "$r\$mods\NightTaxi.asi"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Vmod "$t\taxi-hash.vmod" @{ 'plugins/NightTaxi.asi' = 'the taxi plugin' } @{ 'plugins/NightTaxi.asi' = '0' * 64 })) + $pkg)
+Assert-Run "VISE .vmod: a file whose SHA-256 isn't the listed one is refused" 1 "NightTaxi\.asi's SHA-256 is not the one vmod\.json gives" (-not (Test-Path "$r\$mods\NightTaxi.asi"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Vmod "$t\taxi-luau.vmod" @{ 'plugins/NightTaxi.asi' = 'x'; 'scripts/night-taxi/main.luau' = 'print(1)' })) + $pkg)
+Assert-Run "VISE .vmod: a Luau script is refused, with why" 1 "is a Luau script, which needs VISE's Luau runtime" (-not (Test-Path "$r\$mods\NightTaxi.asi"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\nerr.vmod" @{ 'manifest.json' = '{"name": "Nerr mod"}'; 'mod.asi' = 'x' })) + $pkg)
+Assert-Run "Nerr's .vmod (no VISE vmod.json): refused" 1 "is a \.vmod that isn't VISE's" (-not (Test-Path "$r\$mods\mod.asi"))
+[IO.File]::WriteAllText("$t\nerr2.vmod", 'not a zip at all')
+Invoke-Install $r (@('-Mod', "$t\nerr2.vmod") + $pkg)
+Assert-Run "Nerr's .vmod that isn't a zip: refused" 1 "is a \.vmod that isn't VISE's"
+
 # G1: what an install placed is recorded; -Doctor, -Toggle, -Uninstall read it; a failed step puts the others back;
 # -Update checks the download's SHA-256 first.
 $rec = "$mods\ViceHook-installed.json"

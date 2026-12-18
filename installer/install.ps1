@@ -66,7 +66,7 @@
 #                            from another release, a second ViceHook, the loader in a mods folder, files turned off
 #   -Toggle <files>          turn these files off in each folder (<file>.off, as VODKA's launcher does), or back on
 #   -Menu <name>             Kerosene, ViceMenu or None, for every folder (see above)
-#   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook
+#   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook (VISE's .vmod too)
 #   -RemoveMod <ids>         remove these mod packages instead
 #   -Vicerpf <exe>, -GameDir <folder>, -MinFreeGB <n>   for a package's data\ (see above)
 #   -GetVicerpf              download the pinned vicerpf without asking; -NoPrompt never asks (refuses instead)
@@ -330,6 +330,12 @@ function Read-ZipText([string]$zipPath, [string]$entry) {
         try { $r.ReadToEnd() } finally { $r.Dispose() }
     } finally { $zip.Dispose() }
 }
+function Get-EntryBytes($zip, [string]$name) {
+    $ms = New-Object IO.MemoryStream
+    $st = $zip.GetEntry($name).Open()
+    try { $st.CopyTo($ms) } finally { $st.Dispose() }
+    , $ms.ToArray()
+}
 # A mod package (docs/PACKAGE.md): vicemod.json, then asi/, scripts/<id>/ and data/, each optional. Exits on a bad one.
 function Read-Package([string]$path, [string[]]$names) {
     try { $m = Read-ZipText $path 'vicemod.json' | ConvertFrom-Json } catch { Write-Host "$path`: vicemod.json is not valid JSON"; exit 1 }
@@ -401,16 +407,53 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
 }
+# VISE's .vmod (schema vise.vmod.v1, letilav0/VISE scripts/vise-manage.py): a zip with vmod.json on top, whose files
+# list gives every other file's SHA-256. Only plugins\<file>.asi or .dll become a package here; the rest needs VISE.
+function Read-Vmod([string]$path, [string[]]$names) {
+    try { $m = Read-ZipText $path 'vmod.json' | ConvertFrom-Json } catch { Write-Host "$path`: vmod.json is not valid JSON"; exit 1 }
+    if ($m.schema -ne 'vise.vmod.v1') { return $null }
+    if ($m.id -notmatch '^[a-z0-9]+(-[a-z0-9]+)*$' -or $m.id.Length -gt 64 -or -not $m.name -or -not $m.version -or -not $m.files) {
+        Write-Host "$path`: vmod.json needs an id (lowercase letters, digits and -), a name, a version and its files"; exit 1
+    }
+    $payload = @($names | Where-Object { $_ -ne 'vmod.json' })
+    $listed = @($m.files.PSObject.Properties | ForEach-Object Name)
+    $odd = @($payload | Where-Object { $_ -notin $listed }) + @($listed | Where-Object { $_ -notin $payload })
+    if ($odd) { Write-Host "$path`: $($odd[0]) is in the zip or in vmod.json's files, not both. Not installed."; exit 1 }
+    $zip = [IO.Compression.ZipFile]::OpenRead($path)
+    try { $bad = @($payload | Where-Object { (Get-Sha256 (Get-EntryBytes $zip $_)) -ne $m.files.$_ }) } finally { $zip.Dispose() }
+    if ($bad) { Write-Host "$path`: $($bad[0])'s SHA-256 is not the one vmod.json gives. Not installed."; exit 1 }
+    $deps = @($m.depends | Where-Object { $_ })
+    if ($deps) { Write-Host "$path`: $($m.id) needs $($deps -join ', ') first, which this installer can't check. Not installed."; exit 1 }
+    foreach ($p in $payload) {
+        $why = if ($p -like 'scripts/*') { "a Luau script, which needs VISE's Luau runtime" }
+               elseif ($p -like 'mods/stream/*') { "a file for VISE's file overlay (vise-vfs)" }
+               elseif ($p -like 'plugins/locales/*') { "a VISE menu translation" }
+               elseif ($p -notmatch '^plugins/[^/]+\.(asi|dll)$') { 'not a plugin' }
+        if ($why) { Write-Host "$path`: $p is $why. Not installed."; exit 1 }
+    }
+    $from = @{}
+    foreach ($p in $payload) { $from[$p.Split('/')[-1]] = $p }
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
+    if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
+    [pscustomobject]@{ Path = $path; Id = $m.id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
+                       Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
+}
 # install.bat starts this script with -File, which hands -Mod a.zip,b.zip over as one string
 $Mod = @($Mod | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 $mods = @()
 foreach ($z in $Mod) {
     if (-not (Test-Path -LiteralPath $z -PathType Leaf)) { Write-Host "No file $z"; exit 1 }
     $full = (Resolve-Path -LiteralPath $z).Path
-    $zip = [IO.Compression.ZipFile]::OpenRead($full)
-    try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+    # Nerr's .vmod has the same name as VISE's but no published format: only VISE's is read
+    $nerr = "$z is a .vmod that isn't VISE's (no vmod.json with schema vise.vmod.v1), as Nerr's are. Those can't be installed yet."
+    try {
+        $zip = [IO.Compression.ZipFile]::OpenRead($full)
+        try { $names = @($zip.Entries | Where-Object { $_.Name } | ForEach-Object { $_.FullName }) } finally { $zip.Dispose() }
+    } catch { Write-Host $(if ($z -like '*.vmod') { $nerr } else { "$z is not a zip" }); exit 1 }
     if (@($names | Where-Object { $_ -match '(^|/)\.\.(/|$)|\\|:' }).Count) { Write-Host "$z has a path that leaves its folder: refused"; exit 1 }
     if ($names -contains 'vicemod.json') { $mods += Read-Package $full $names; continue }
+    if ($names -contains 'vmod.json' -and ($o = Read-Vmod $full $names)) { $mods += $o; continue }
+    if ($z -like '*.vmod') { Write-Host $nerr; exit 1 }
     if ($o = Read-OtherPackage $full $names) { $mods += $o; continue }
     $ids = @($names | ForEach-Object { if ($_ -match '^scripts/([A-Za-z0-9_-]+)/[^:\\]+$') { $Matches[1] } else { '' } } | Sort-Object -Unique)
     $bad = $ids.Count -ne 1 -or -not $ids[0] -or ($names -notcontains "scripts/$($ids[0])/main.lua")
@@ -671,12 +714,6 @@ if (-not $targets.Count) {
 }
 
 $row = '  {0,-16} {1}'
-function Get-EntryBytes($zip, [string]$name) {
-    $ms = New-Object IO.MemoryStream
-    $st = $zip.GetEntry($name).Open()
-    try { $st.CopyTo($ms) } finally { $st.Dispose() }
-    , $ms.ToArray()
-}
 # The latest full release of Kerosene: its zip, checked against the release's SHA256SUMS, read into memory once.
 # Returns the version and the files a mods folder gets (Kerosene.asi and Kerosene\...), or $null after saying why.
 $kerosene = $null
