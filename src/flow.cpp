@@ -781,7 +781,7 @@ constexpr uint64_t kFieldChanged = 0x635B9DBEC306DF1Dull;
 constexpr uint32_t kSettingsApp = 0xA4FEB6F7;  // joaat("settings")
 constexpr int kMaxPhoneApps = 6;
 constexpr uint32_t kPhoneQuiet = 20000;  // notices with a tile added and no list seen before the log says so
-struct PhoneApp { uint32_t id; uint64_t icon; int shown; };
+struct PhoneApp { uint32_t id; uint64_t icon; int shown; uint32_t label; };
 // A watcher runs on the game thread whose script made the call, beside the script thread: g_phoneMx holds all of the
 // below but the two atomics. The watcher only tries the lock (a second notice meanwhile is let pass).
 std::mutex g_phoneMx;
@@ -889,7 +889,8 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
             phoneSay("the app list was not as expected after allocating, nothing added");
             break;
         }
-        const uint64_t id = g_phoneApps[a].id, counted = (((t.countCell >> 32) + 1) << 32) | (t.count + 1);
+        // the tile's label (+12, beside the id) names it for the pill (phoneAppLabel); 0 when the plugin gave none
+        const uint64_t id = g_phoneApps[a].id | static_cast<uint64_t>(g_phoneApps[a].label) << 32, counted = (((t.countCell >> 32) + 1) << 32) | (t.count + 1);
         if (!wr(tile + 8, &id, 8) || !wr(tile + 16, &g_phoneApps[a].icon, 8) || !wr(tile + 24, &last[3], 8) ||
             !wr(box + 8, &tile, 8) || !wr(t.data + 0x28 + 8ull * t.count, &box, 8) || !wr(t.list + 16, &counted, 8)) {
             phoneSay("writing a tile failed");
@@ -1263,9 +1264,16 @@ VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) {
     for (int a = 0; a < g_phoneAppN; a++)
         if (g_phoneApps[a].id == id) return g_phoneApps[a].icon = icon, TRUE;
     if (g_phoneAppN == kMaxPhoneApps || !nativeWatch(kFieldChanged, &phoneWatch)) return FALSE;
-    g_phoneApps[g_phoneAppN] = {id, icon, 0};
+    g_phoneApps[g_phoneAppN] = {id, icon, 0, 0};
     g_phoneAppN++;
     return TRUE;
+}
+
+VH_API BOOL phoneAppLabel(uint32_t id, uint32_t label) {
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int a = 0; a < g_phoneAppN; a++)
+        if (g_phoneApps[a].id == id) return g_phoneApps[a].label = label, TRUE;
+    return FALSE;
 }
 
 VH_API BOOL phoneAppRemove(uint32_t id) {

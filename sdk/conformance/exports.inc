@@ -156,4 +156,5 @@ inline const ExportLine kExports[] = {
     {"timecycleVarGet", "next"},
     {"timecycleVarSet", "next"},
     {"timecycleVarClear", "next"},
+    {"phoneAppLabel", "next"},
 };

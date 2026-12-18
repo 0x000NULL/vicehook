@@ -545,6 +545,9 @@ VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
 // and phoneAppShown any thread. Since ViceHook
 // 0.10.0 (all three; GetProcAddress for older ones).
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon);
+// The text label (32-bit hash) the tile ID carries, for the name the phone shows under it: set its text with
+// textLabelSet. From the next time the phone opens; FALSE when ID was not added. Newer than 0.17.0.
+VH_API BOOL phoneAppLabel(uint32_t id, uint32_t label);
 // Takes the tile off again (from the next time the phone opens). FALSE when ID was not added.
 VH_API BOOL phoneAppRemove(uint32_t id);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when

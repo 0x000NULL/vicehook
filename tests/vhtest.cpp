@@ -265,6 +265,12 @@ void selftestPhone() {
     double before = framesPerSecond(fpsMs);
     bool added = phoneAppAdd(id, 0x7F76BAFA77B67264ull), watching = nativeWatch(0x0D8086C86FDC8EFCull, &phonePeek);
     check("phone: phoneAppAdd takes a tile", added && watching && phoneAppShown(id) == 0, added ? "added, shown 0 times" : "FALSE");
+    // shortcut: B14 try 1 probe, out before a merge: a label of our own on the tile, and pictures of the pill and of
+    // what selecting it shows
+    const uint32_t label = joaat("vh_test_phone_app");
+    const BOOL labelled = textLabelSet(label, "VH TEST APP") && phoneAppLabel(id, label);
+    snprintf(d, sizeof(d), "selftest: phone: label 0x%08x set %d", label, labelled);
+    logLine(d);
     if (!added || !watching) {
         if (added) phoneAppRemove(id);
         return;
@@ -306,9 +312,13 @@ void selftestPhone() {
         }
         snprintf(d, sizeof(d), "focus %08X after:%s", g_stPhoneFocus.load(), path.c_str());
         check("phone: the tile takes focus, and ITEM_FOCUSED carries its id", g_stPhoneFocus == id, d);
+        WAIT(1500);
+        shot("phone-pill", "frame");
         if (g_stPhoneFocus == id) {
             g_stPhoneSelect = 0;
             press("INPUT_GAME_MENU_ACCEPT");
+            WAIT(1000);
+            shot("phone-selected", "frame");
             snprintf(d, sizeof(d), "ITEM_SELECTED %08X while %08X had focus", g_stPhoneSelect.load(), g_stPhoneSelectOn.load());
             check("phone: selecting the tile is reported on its id", g_stPhoneSelect == launch && g_stPhoneSelectOn == id, d);
             press("INPUT_GAME_MENU_LEFT");
