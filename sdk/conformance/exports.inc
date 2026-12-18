@@ -158,4 +158,7 @@ inline const ExportLine kExports[] = {
     {"timecycleVarClear", "0.18.0"},
     {"itemCount", "next"},
     {"itemAwardGrant", "next"},
+    {"shopItemAdd", "next"},
+    {"shopItemRemove", "next"},
+    {"shopItems", "next"},
 };

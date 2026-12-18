@@ -1107,6 +1107,7 @@ void selftestCube();
 void selftestTcVar();
 void selftestMap();
 void selftestWardrobe();
+void selftestShop();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1297,7 +1298,7 @@ void selftest() {
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
-                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}};
+                                  {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1670,6 +1671,31 @@ void selftestWardrobe() {
     snprintf(d, sizeof(d), "award %08X: transaction %08X; %08X after 3 s: %s", kAward, tx, kPiece, state(kPiece).c_str());
     check("W5: itemAwardGrant puts the locked piece in the wardrobe (count 0 to 1, unlocked)",
           tx != 0 && before == 0 && itemCount(me(), kPiece) >= 1 && (vh::invoke<int>(kUnlocked, kPiece, 0u) & 0xFF), d);
+}
+
+// ---- part "shop": W4, a shop's item list through shopItems, shopItemAdd and shopItemRemove, checked with the game's own
+// answer to whether a shop offers an item (_0xD790C2F4B1F419C5: item, shop, 0, category, 0). The gun counter 0x15812A9B
+// gets 0xF591E1D5 (sold by the second gun list 0xE7D23526, not by the counter) in its category 0x11A918CA, and loses
+// 0x01B42DD9 (category 0x5E35092A); both are undone after.
+void selftestShop() {
+    constexpr uint32_t kCounter = 0x15812A9B, kNew = 0xF591E1D5, kNewCat = 0x11A918CA, kOld = 0x01B42DD9, kOldCat = 0x5E35092A;
+    auto offered = [&](uint32_t item, uint32_t cat) { return vh::invoke<int>(0xD790C2F4B1F419C5ull, item, kCounter, 0u, cat, 0u) & 0xFF; };
+    char d[300];
+    const int n = shopItems(kCounter, nullptr, 0);
+    snprintf(d, sizeof(d), "the gun counter's list: %d pairs; getHookFeature %d", n, getHookFeature("shopItemAdd"));
+    check("W4: shopItems reads the gun counter's list", n > 0 && getHookFeature("shopItemAdd") == 1, d);
+    const int newBefore = offered(kNew, kNewCat), oldBefore = offered(kOld, kOldCat);
+    const BOOL add = shopItemAdd(kCounter, kNew, kNewCat), remove = shopItemRemove(kCounter, kOld, kOldCat);
+    WAIT(0);
+    const int newAfter = offered(kNew, kNewCat), oldAfter = offered(kOld, kOldCat), nAfter = shopItems(kCounter, nullptr, 0);
+    snprintf(d, sizeof(d), "before: F591E1D5 %d, 01B42DD9 %d; add %d, remove %d; after: F591E1D5 %d, 01B42DD9 %d, %d pairs", newBefore, oldBefore,
+             add, remove, newAfter, oldAfter, nAfter);
+    check("W4: an added item is offered at the gun counter and a removed one is not", newBefore == 0 && oldBefore == 1 && add && remove &&
+          newAfter == 1 && oldAfter == 0 && nAfter == n, d);
+    shopItemRemove(kCounter, kNew, kNewCat), shopItemAdd(kCounter, kOld, kOldCat);
+    WAIT(0);
+    snprintf(d, sizeof(d), "undone: F591E1D5 %d, 01B42DD9 %d, %d pairs", offered(kNew, kNewCat), offered(kOld, kOldCat), shopItems(kCounter, nullptr, 0));
+    check("W4: undone, the counter offers what it did before", offered(kNew, kNewCat) == 0 && offered(kOld, kOldCat) == 1, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
