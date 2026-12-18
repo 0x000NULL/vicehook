@@ -99,6 +99,17 @@ author's own release, put in by hand. "Ten most starred" is from GitHub's search
 Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt). The Luau mods ran
 later, on 2026-12-18, on ViceLuau under larp, with VISE v0.8.0's Luau modules beside them: [larp](compat/larp-20261218-d9.txt).
 
+### Other mod platforms
+
+What each one needs to run on ViceHook, as of 2026-12-18:
+
+| Platform | Licence | On ViceHook |
+|---|---|---|
+| [gta6-mod-sdk](https://github.com/KillianG/gta6-mod-sdk) mods | MIT (its C ABI 1) | They run unchanged on `ViceModSdk.asi`, from `mods\gta6-mod-sdk\`. The SDK's own example and a check mod ran under larp: the F5 panel, god mode, the clock, the wallet and a weapon, 13 checks passed ([larp](compat/larp-20261218-d8.txt)). The weapon list, vehicles and jam guns aren't there yet: [from-gta6-mod-sdk.md](porting/from-gta6-mod-sdk.md) |
+| Menyoo DX12 plugins and `.ms` macros | MIT | A port: [from-menyoo.md](porting/from-menyoo.md), with a worked port of a plugin and a table for the macros. Its Lua is for its multiplayer server, so nothing moves there |
+| gta6master Lua scripts | MIT | A port: most of a script drives gta6master's own trainer by name. [from-gta6master.md](porting/from-gta6master.md), with its quick-actions example ported and tested |
+| VIper mods | GPL-3.0 | A port, written from what the mod does: [from-viper.md](porting/from-viper.md) |
+
 ## Beside other projects
 
 Each pair was started once under VIctory-NVIDIA c71899d and once under larp 3384f9f on 2026-12-17, with ViceHook dev

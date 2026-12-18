@@ -79,7 +79,7 @@ int main() {
                has("text: Cash +100") && has("text: Info line"),
            "F5 opens the panel: title, info line, rows and a row's value");
     expect(has(t + "god 4"), "Enter runs the selected row (god mode: no player in the stand-in)");
-    expect(has("money 0 100") && has(t + "cash 0 500 500"), "Down and Enter: add_cash pays into the wallet");
+    expect(has("money 0 100") && has(t + "cash 0 500 600"), "Down and Enter: add_cash pays into the wallet");
     expect(has(t + "adjust 1 0"), "Right adjusts the selected row");
     expect(hasPrefix("[gta6-mod-sdk] Bad Mod: its on_frame faulted (0xC0000005): turned off"), "a faulting mod is turned off");
     expect(hasPrefix("[gta6-mod-sdk] notamod.dll: no victory_mod_query: not loaded"), "a DLL that is no mod is left out");

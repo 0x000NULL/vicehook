@@ -181,7 +181,8 @@ victory_game_result VICTORY_MOD_CALL gAddCash(int64_t amount, int64_t* before, i
     if (before) *before = was;
     if (amount == 0 || amount > 999999999 || amount < -999999999) return VICTORY_GAME_INVALID_ARGUMENT;
     if (!moneyAdd(VH_MONEY_WALLET, amount)) return amount < 0 && was < -amount ? VICTORY_GAME_AT_LIMIT : VICTORY_GAME_FAILED;
-    if (after) *after = moneyGet(VH_MONEY_WALLET);
+    // The game applies its transaction a moment later, so a read now would still show the old amount.
+    if (after) *after = was + amount;
     return VICTORY_GAME_OK;
 }
 victory_game_result VICTORY_MOD_CALL gSetGod(int on) {

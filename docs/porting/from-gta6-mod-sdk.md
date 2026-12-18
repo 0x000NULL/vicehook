@@ -40,5 +40,6 @@ keeps working without them.
 
 - A mod that faults in a call is turned off and named in the log. The other mods keep running.
 - Mods load once, at start. A ViceHook reload (`reload` in the console) unloads them with `ViceModSdk.asi` and loads
-  them again.
+  them again. Windows keeps a loaded mod's DLL in use, so to put in a new build of a mod, close the game first, or
+  rename the old DLL (Windows allows that) and reload.
 - The SDK's external-window mode (`external-window.txt`) is not used: everything draws on ViceHook's overlay.
