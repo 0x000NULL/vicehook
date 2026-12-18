@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **ViceHook's self-test runs without ViceMenu.** Its checks of ViceHook's own exports moved out of ViceMenu into a
+  test plugin, `ViceHookTest.asi`, built with the repo and never in the zip. ViceMenu's self-test keeps its own checks
+  (Lua mods, Garage, pages, keys). See docs/BUILDING.md.
 - **Checks in a running game:** `tools/live.py` reloads a test plugin through the control pipe and runs one of its
   parts, so a changed plugin is checked in the game in seconds, with no restart between checks. See docs/CONSOLE.md.
 - **Fixed: native calls through the control pipe** were refused ("called outside a script fiber"). The pipe's lines now

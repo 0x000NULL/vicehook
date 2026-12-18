@@ -205,6 +205,12 @@ foreach(kind slow fault crash)
   target_link_libraries(vh-${kind} PRIVATE ViceHook)
   set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
 endforeach()
+# ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
+add_library(ViceHookTest SHARED tests/vhtest.cpp)
+target_link_libraries(ViceHookTest PRIVATE ViceHook)
+set_target_properties(ViceHookTest PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceHookTest PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceHookTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
