@@ -1618,12 +1618,18 @@ void selftestRadio() {
     }
     const bool counted = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == 23;
     check("B13 probe: the added station is counted (23 unlocked)", counted, "see radio: added");
-    // in a car, the wheel
+    // in a car, the wheel. Outdoors first: the save starts in the penthouse, where a car can't stand (try 1). 655.6
+    // 369.7 is where ViceMenu's garage check parks a car on the ground.
+    ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+    WAIT(5000);
     Vehicle v;
     if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
                      ENTITY::GET_ENTITY_HEADING(me()), &v))
         PED::SET_PED_INTO_VEHICLE(me(), v, -1);
     WAIT(3000);
+    snprintf(d, sizeof(d), "radio: in a car %d, at %.1f %.1f %.1f", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE),
+             ENTITY::GET_ENTITY_COORDS(me(), FALSE).x, ENTITY::GET_ENTITY_COORDS(me(), FALSE).y, ENTITY::GET_ENTITY_COORDS(me(), FALSE).z);
+    logLine(d);
     radioState("in the car", mgr);
     shot("radio-car", "frame");
     // a press replaces the one before, so each one holds LB for its whole length: the wheel open, a picture in it,
