@@ -200,9 +200,30 @@ void teleport(Entity e, Vector3 p) {
     ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
     ENTITY::SET_ENTITY_COORDS(e, p, FALSE, FALSE, FALSE, FALSE, -1.0f);
     const Vector3 again = ENTITY::GET_ENTITY_COORDS(e, FALSE);
-    char l[200];
+    char l[400];
     snprintf(l, sizeof(l), "ViceMenu: a teleport to %.0f %.0f left it at %.0f %.0f (frozen %d); unfrozen and tried again: at %.0f %.0f",
              p.x, p.y, at.x, at.y, frozen, again.x, again.y);
+    logLine(l);
+    if ((again.x - p.x) * (again.x - p.x) + (again.y - p.y) * (again.y - p.y) < 25.f) return;
+    // Still held (M29 runs, 2026-12-17: after one interior every teleport left the player at -458 -877, not frozen). What
+    // the game says about the player, then whatever could hold it let go, and once more without the offset.
+    const Ped self = me();
+    snprintf(l, sizeof(l), "ViceMenu: held at %.0f %.0f: attached %d, ragdoll %d, dead %d, in a vehicle %d, interior %d, load scene %d, "
+             "switch %d, faded out %d, in water %d",
+             again.x, again.y, ENTITY::IS_ENTITY_ATTACHED(e), PED::IS_PED_RAGDOLL(self), ENTITY::IS_ENTITY_DEAD(self),
+             PED::IS_PED_IN_ANY_VEHICLE(self, FALSE, FALSE, FALSE), INTERIOR::GET_INTERIOR_FROM_ENTITY(e),
+             STREAMING::IS_LOAD_SCENE_ACTIVE(), STREAMING::IS_PLAYER_SWITCH_IN_PROGRESS(), CAM::IS_SCREEN_FADED_OUT(),
+             ENTITY::IS_ENTITY_IN_WATER(e));
+    logLine(l);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(self, FALSE, FALSE);
+    if (ENTITY::IS_ENTITY_ATTACHED(e)) ENTITY::DETACH_ENTITY(e, TRUE, TRUE);
+    STREAMING::NEW_LOAD_SCENE_STOP();
+    STREAMING::CLEAR_FOCUS();
+    INTERIOR::CLEAR_ROOM_FOR_ENTITY(e);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(e, p, FALSE, FALSE, FALSE, 0.f);
+    const Vector3 freed = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+    snprintf(l, sizeof(l), "ViceMenu: let go (tasks cleared, detached, load scene stopped, focus and room cleared), then: at %.0f %.0f",
+             freed.x, freed.y);
     logLine(l);
 }
 
@@ -4463,6 +4484,10 @@ void selftestPlaces() {
         WAIT(500);
         const int at = INTERIOR::GET_INTERIOR_FROM_ENTITY(me());
         const int here = INTERIOR::GET_INTERIOR_AT_COORDS(ENTITY::GET_ENTITY_COORDS(me(), FALSE));
+        const char* inName = interiorName(in.key);
+        snprintf(d, sizeof(d), "selftest: interior %d: %s (%d at %.0f %.0f %.0f): inside %d", tried2 + 1, inName ? inName : vm::hex64(in.key).c_str(),
+                 in.id, in.at.x, in.at.y, in.at.z, at == in.id || here == in.id);
+        logLine(d);
         if (at == in.id || here == in.id) inside++;
         else {
             const char* n = interiorName(in.key);
