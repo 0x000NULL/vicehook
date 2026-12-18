@@ -2265,7 +2265,8 @@ void Host::frame() {
     }
     std::vector<std::pair<std::string, std::string>> events;
     events.swap(eventQueue_);
-    for (auto& ev : events)
+    for (auto& ev : events) {
+        if (ev.first == "vicehook.lua.run") consoleRun(ev.second);
         for (auto& mp : mods_) {
             Mod& m = *mp;
             for (auto s : std::vector<Mod::EventSub>(m.eventSubs)) {
@@ -2280,6 +2281,7 @@ void Host::frame() {
                 run(m, 2);
             }
         }
+    }
     std::vector<std::pair<int, bool>> keys;
     keys.swap(keyQueue_);
     for (auto& mp : mods_) {
@@ -2421,6 +2423,73 @@ void Host::cancelAsk() {
     if (askMod_ >= 0 && askMod_ < static_cast<long>(mods_.size()) && mods_[askMod_]->L)
         luaL_unref(mods_[askMod_]->L, LUA_REGISTRYINDEX, askFn_);
     askMod_ = -1, askFn_ = LUA_NOREF, askNew_ = false;
+}
+
+
+// F3: the console's "lua" line (src/console.cpp) sends {"id":N,"code":"..."} as "vicehook.lua.run". The code runs as a
+// chunk in a fresh state with the vh API and sandbox a mod gets (folder scripts\.console), as an expression first
+// ("1+2"), else as statements. What it prints and returns goes back on "vicehook.lua.result", {"id","ok","out"}.
+int consolePrint(lua_State* L) {
+    auto* out = static_cast<std::vector<std::string>*>(lua_touserdata(L, lua_upvalueindex(1)));
+    std::string line;
+    for (int i = 1, n = lua_gettop(L); i <= n; i++) {
+        if (i > 1) line += '\t';
+        line += luaL_tolstring(L, i, nullptr);
+        lua_pop(L, 1);
+    }
+    if (out->size() < 200) out->push_back(line);
+    return 0;
+}
+void Host::consoleRun(const std::string& json) {
+    Mod m;
+    m.folder = m.name = ".console";
+    m.dir = libDir_.size() > 4 ? libDir_.substr(0, libDir_.size() - 3) + L".console" : std::wstring(L".console");
+    m.host = this;
+    std::vector<std::string> out;
+    double id = 0;
+    bool ok = false;
+    m.L = lua_newstate(alloc, &m);
+    if (!m.L) return;
+    *static_cast<Mod**>(lua_getextraspace(m.L)) = &m;
+    m.on = true;
+    lua_sethook(m.L, countHook, LUA_MASKCOUNT, kHookEvery);
+    m.budget = kBudget;
+    openApi(m.L, m);
+    lua_pushlightuserdata(m.L, &out);
+    lua_pushcclosure(m.L, consolePrint, 1);
+    lua_setglobal(m.L, "print");
+    std::string why, code;
+    if (jsonDecode(m.L, json.data(), json.size(), &why) && lua_istable(m.L, -1)) {
+        lua_getfield(m.L, -1, "id"), id = lua_tonumber(m.L, -1), lua_pop(m.L, 1);
+        if (lua_getfield(m.L, -1, "code") == LUA_TSTRING) code = lua_tostring(m.L, -1);
+        lua_pop(m.L, 1);
+    }
+    lua_settop(m.L, 0);
+    lua_pushcfunction(m.L, traceback);
+    const std::string expr = "return " + code;
+    if (code.empty()) out.push_back("lua: no code");
+    else if (luaL_loadbufferx(m.L, expr.data(), expr.size(), "=lua", "t") != LUA_OK &&
+             (lua_pop(m.L, 1), luaL_loadbufferx(m.L, code.data(), code.size(), "=lua", "t") != LUA_OK)) {
+        out.push_back(lua_tostring(m.L, -1));
+    } else if (lua_pcall(m.L, 0, LUA_MULTRET, 1) == LUA_OK) {
+        ok = true;
+        for (int i = 2, n = lua_gettop(m.L); i <= n; i++) {
+            out.push_back(luaL_tolstring(m.L, i, nullptr));
+            lua_pop(m.L, 1);
+        }
+    } else out.push_back(lua_tostring(m.L, -1) ? lua_tostring(m.L, -1) : "error");
+    dropGameThings(m);
+    lua_close(m.L);
+    m.L = nullptr;
+    char b[32];
+    snprintf(b, sizeof(b), "%.0f", id);
+    std::string r = std::string("{\"id\":") + b + ",\"ok\":" + (ok ? "true" : "false") + ",\"out\":[";
+    for (size_t i = 0; i < out.size(); i++) {
+        if (i) r += ',';
+        jsonString(r, out[i].data(), std::min<size_t>(out[i].size(), 4000));
+    }
+    r += "]}";
+    if (game_.emit("vicehook.lua.result", r) < 0) event("vicehook.lua.result", r);
 }
 
 }  // namespace lh

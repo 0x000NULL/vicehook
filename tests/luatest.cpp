@@ -1291,6 +1291,34 @@ n("label cleared " .. tostring(vh.text_label_get(0x1234)))
         check("reload: an edit that doesn't compile leaves the running version as it was", !unloadedAgain && oh.find("b")->on && at("b load 3") < 0);
     }
 
+    // F3: the console's "lua" line, through the event bus: vicehook.lua.run in, vicehook.lua.result out
+    {
+        FakeGame cg;
+        cg.bus = true;
+        lh::Host ch(cg);
+        CreateDirectoryW((g_root + L"\\f3").c_str(), nullptr);
+        ch.loadAll(g_root + L"\\f3");
+        auto run = [&](const char* json) {
+            cg.emitted.clear();
+            ch.event("vicehook.lua.run", json);
+            ch.frame();
+            for (auto& e : cg.emitted)
+                if (e.rfind("vicehook.lua.result ", 0) == 0) return e.substr(20);
+            return std::string("(no answer)");
+        };
+        std::string r = run(R"x({"id":3,"code":"print('hi', 2) return 1 + 2, vh.version()"})x");
+        check("f3: statements run, print and the return values come back", r == R"x({"id":3,"ok":true,"out":["hi\t2","3","0.9.0"]})x", r);
+        r = run(R"x({"id":4,"code":"1 + 2"})x");
+        check("f3: an expression gives its value", r == R"x({"id":4,"ok":true,"out":["3"]})x", r);
+        r = run(R"x({"id":5,"code":"error('nope')"})x");
+        check("f3: an error comes back with ok false and the message", r.rfind(R"x({"id":5,"ok":false,"out":[")x", 0) == 0 &&
+              r.find("nope") != std::string::npos, r);
+        r = run(R"x({"id":6,"code":"while true do end"})x");
+        check("f3: an endless loop is stopped and said", r.rfind(R"x({"id":6,"ok":false)x", 0) == 0 && r.find("too long") != std::string::npos, r);
+        r = run(R"x({"id":7,"code":"return os.execute ~= nil, io ~= nil"})x");
+        check("f3: the code gets a mod's sandbox", r == R"x({"id":7,"ok":true,"out":["false","false"]})x", r);
+    }
+
     // ViceLua.asi's runner (lua/runner.h): the same host on a mods folder, standing aside while ViceMenu is loaded.
     {
         CreateDirectoryW((g_root + L"\\vl").c_str(), nullptr);

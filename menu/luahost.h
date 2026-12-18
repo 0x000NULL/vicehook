@@ -231,6 +231,8 @@ public:
     void requestAsk(Mod& m, const std::string& title, const std::string& start, int fn);
     // Closes every mod. REASON: their vh.on_unload functions get it first ("reload", "shutdown"); null runs none.
     void close(const char* reason = nullptr);
+    // The console's "lua" line (F3): runs vicehook.lua.run's code, answers on vicehook.lua.result. Called by frame().
+    void consoleRun(const std::string& json);
 
 private:
     void unloading(Mod& m, const char* reason);
