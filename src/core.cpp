@@ -1815,8 +1815,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
-    if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE});
-    if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE});
+    if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
+    if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strcmp(name, "itemAwardGrant")) return knownBuild() && found({P_NEWOBJ, P_NEW_ARRAY, P_YOUNG_SPACE, P_NO_TRANSACTION});
     if (!strncmp(name, "hudObjective", 12)) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR});
     if (!strncmp(name, "hudSubtitle", 11)) return found({P_SUBTITLE_ADD, P_SUBTITLE_REMOVE, P_SUBTITLE_DATA});

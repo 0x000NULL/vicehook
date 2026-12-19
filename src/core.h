@@ -190,7 +190,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
-                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_COUNT };
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

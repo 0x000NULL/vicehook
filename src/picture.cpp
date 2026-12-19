@@ -41,6 +41,26 @@ std::set<uint64_t> g_requested;         // dictionaries asked for: held until th
 bool g_hooked = false;
 ULONGLONG g_hookTried = 0;
 
+// A sprite of the mod's own needs a record, as the map draws a marker's icon from its sprite's record (P_SPRITE_RECORD,
+// game+0x1CC3750: the dictionary's name64 and the texture's joaat, a size and a background): an unknown sprite gets the
+// default record, a bare shape. mapSpriteAdd makes one, a copy of blip_location_bank's with its dictionary and texture
+// swapped for the mod's, and the lookup answers the new sprite with it. Records are kept for good: the map may hold
+// one after a reload, which only takes them out of the lookup.
+constexpr uint32_t kBankSprite = 0x8A7166BC;              // joaat("blip_location_bank"), its texture's too
+constexpr uint64_t kBlipsDictionary = 0x6D1CC0F2D54799BBull; // name64("blips")
+constexpr size_t kRecordSize = 0x70;
+std::map<uint32_t, void*> g_records;  // a sprite of mapSpriteAdd -> its record (guarded by g_lock)
+using SpriteRecordFn = void*(__fastcall*)(uint32_t sprite);
+SpriteRecordFn g_spriteRecord = nullptr;
+
+void* __fastcall hkSpriteRecord(uint32_t sprite) {
+    {
+        std::shared_lock<std::shared_mutex> lock(g_lock);
+        if (auto it = g_records.find(sprite); it != g_records.end()) return it->second;
+    }
+    return g_spriteRecord(sprite);
+}
+
 using TxdImageFn = void*(__fastcall*)(void* provider, uint32_t use, uint64_t dictionary, uint32_t texture, const void* rect);
 using StoreImageFn = void*(__fastcall*)(void* self, const uint8_t* args, uint64_t key, const void* rect);
 TxdImageFn g_txdImage = nullptr;
@@ -68,19 +88,23 @@ void* __fastcall hkStoreImage(void* self, const uint8_t* args, uint64_t key, con
 
 bool ensureHooks() {
     if (g_hooked) return true;
-    if (!patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE}).empty() || stoodDown()) return false;
+    if (!patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD}).empty() || stoodDown()) return false;
     const ULONGLONG now = GetTickCount64();
     if (g_hookTried && now - g_hookTried < 5000) return false;  // MinHook may not run yet: tried again later
     g_hookTried = now;
     void* a = pattern(P_TXD_IMAGE).at;
     void* b = pattern(P_UI_STORE_IMAGE).at;
+    void* c = pattern(P_SPRITE_RECORD).at;
     MH_STATUS s = MH_CreateHook(a, reinterpret_cast<void*>(&hkTxdImage), reinterpret_cast<void**>(&g_txdImage));
     if (s == MH_OK) s = MH_CreateHook(b, reinterpret_cast<void*>(&hkStoreImage), reinterpret_cast<void**>(&g_storeImage));
+    if (s == MH_OK) s = MH_CreateHook(c, reinterpret_cast<void*>(&hkSpriteRecord), reinterpret_cast<void**>(&g_spriteRecord));
     if (s == MH_OK) s = MH_EnableHook(a);
     if (s == MH_OK) s = MH_EnableHook(b);
+    if (s == MH_OK) s = MH_EnableHook(c);
     if (s != MH_OK) {
         MH_RemoveHook(a);
         MH_RemoveHook(b);
+        MH_RemoveHook(c);
         vhLog("pictures: hooking the picture lookups failed (%s)", MH_StatusToString(s));
         return false;
     }
@@ -116,7 +140,7 @@ int load(const char* name) {
 // The mod's texture, its dictionary loaded and the hooks in; false (with the reason in the log) otherwise.
 bool target(const char* what, const char* dictionary, const char* texture, Target* t) {
     if (!onScriptThread()) return false;
-    if (std::string off = patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE}); !off.empty()) return vhLog("%s: %s", what, off.c_str()), false;
+    if (std::string off = patternNeed({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD}); !off.empty()) return vhLog("%s: %s", what, off.c_str()), false;
     if (!texture || !*texture) return false;
     const int state = load(dictionary);
     if (state < 0) return vhLog("%s: no texture dictionary %s in the game (is its loose .ztd in the mods folder?)", what, dictionary ? dictionary : "(none)"), false;
@@ -133,6 +157,7 @@ void picturesDrop() {  // script thread, a reload: every answer gone and the dic
         std::unique_lock<std::shared_mutex> lock(g_lock);
         g_sprites.clear();
         g_pictures.clear();
+        g_records.clear();
     }
     for (uint64_t key : g_requested) call1(kTxdRelease, key);
     g_requested.clear();
@@ -148,7 +173,23 @@ VH_API uint32_t mapSpriteAdd(const char* dictionary, const char* texture) {
     if (!target("mapSpriteAdd", dictionary, texture, &t)) return 0;
     // its own name, so it meets no game sprite: "vh:<dictionary>/<texture>"
     const uint32_t sprite = joaatOf(std::string("vh:") + dictionary + "/" + texture);
+    // its record: blip_location_bank's, with the mod's dictionary and texture where that one has "blips" and its own
+    const auto* bank = static_cast<const uint8_t*>(g_spriteRecord(kBankSprite));
+    if (!bank) return vhLog("mapSpriteAdd: the game has no record for blip_location_bank to copy"), 0;
+    auto* record = static_cast<uint8_t*>(_aligned_malloc(kRecordSize, 16));
+    memcpy(record, bank, kRecordSize);
+    int dict = 0, tex = 0;
+    for (size_t at = 8; at + 8 <= kRecordSize; at += 8)  // after the vtable
+        if (*reinterpret_cast<uint64_t*>(record + at) == kBlipsDictionary) *reinterpret_cast<uint64_t*>(record + at) = t.dictionary, dict++;
+    for (size_t at = 8; at + 4 <= kRecordSize; at += 4)
+        if (*reinterpret_cast<uint32_t*>(record + at) == kBankSprite) *reinterpret_cast<uint32_t*>(record + at) = t.texture, tex++;
+    if (dict != 1 || tex != 1) {
+        _aligned_free(record);
+        return vhLog("mapSpriteAdd: blip_location_bank's record isn't laid out as expected (dictionary %d, texture %d)", dict, tex), 0;
+    }
     std::unique_lock<std::shared_mutex> lock(g_lock);
+    if (auto it = g_records.find(sprite); it != g_records.end()) _aligned_free(record), record = static_cast<uint8_t*>(it->second);
+    g_records[sprite] = record;  // not freed when the plugins reload: the map may hold it still
     g_sprites[sprite] = t;
     return sprite;
 }

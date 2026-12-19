@@ -204,6 +204,13 @@ const Pattern kPatterns[P_COUNT] = {
     // test; je; movzx eax, word [rax+6]; mov rcx, [table]; shl eax, 4. Build 1.0.2.1 game+0x4037A10.
     {"ui_store_image", "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1 4D 89 CE 4C 89 C6 48 89 D3 E8 ? ? ? ? 48 85 C0 74 60 0F B7 40 06 48 8B 0D ? ? ? ? C1 E0 04", -1,
      "uiPictureSwap"},
+    // sprite_record: a map sprite's record by its joaat, record*(u32), a binary search of the blip data's sorted sprite
+    // list (blip_data.zmt's first list: a record holds the texture dictionary's name64 and the texture's joaat). Found
+    // through the call in its caller that keeps the record for a marker's icon (build 1.0.2.1 game+0x13017A0: push rsi/
+    // rdi/rbx; sub rsp, 0x30; vbroadcastss; mov rsi, rcx; vmovlps [rcx+0x28]; mov [rcx+0x40], edx; mov ecx, edx; call).
+    // The function is build 1.0.2.1 game+0x1CC3750 (vh-reach's research).
+    {"sprite_record", "56 57 53 48 83 EC 30 C4 E2 79 18 05 ? ? ? ? 48 89 CE C5 F8 13 41 28 89 51 40 89 D1 E8 ? ? ? ? 48 89 46 20 48 85", 30,
+     "mapSpriteAdd"},
 };
 
 PatternResult g_found[P_COUNT];
