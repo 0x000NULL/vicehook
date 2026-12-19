@@ -1126,6 +1126,7 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestSprite();
 void selftestAtlas();
 void selftestStream();
 void selftestAnim();
@@ -1323,7 +1324,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}};
+                                  {"atlas", selftestAtlas}, {"sprite", selftestSprite}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2016,6 +2017,86 @@ void selftestAtlas() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("atlas-drawn", "overlay", draw);
+}
+
+
+// ---- part "sprite": W12, a mod's pictures where the game shows its own. Run with loose\stream\vh_w12.ztd in the mods
+// folder (one 64x64 texture "trophy": a magenta disc with a green square, the C2 kit's -Loose) and vicerpf's mod
+// loader. The dictionary is loaded; a marker 15 m from the player gets a sprite of the mod's own (mapSpriteAdd), and
+// the stock phone icon app_icon_default is answered with the same picture (uiPictureSwap) on a phone tile that shows
+// it. Pictures: the minimap with the marker, the phone open (tests/shots/sprite-*.json look for the magenta). Then the
+// part reloads the plugins itself and, run again (sprite-reloaded.txt beside the plugin says so), makes the same
+// marker sprite and tile again: both must show the game's own now, not the magenta.
+constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
+bool spritePhoneOpen(uint32_t id) {
+    auto press = [](int pad, const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        pump(500);
+    };
+    for (int tries = 0; phoneAppShown(id) < 1 && tries < 6; tries++) {
+        press(tries % 3, "INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); phoneAppShown(id) < 1 && GetTickCount64() < t + 5000;) WAIT(100);
+    }
+    pump(1500);  // the icons come in after the list
+    return phoneAppShown(id) >= 1;
+}
+void spritePhoneClose() {
+    for (int pad = 0; pad < 3; pad++)
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    pump(1500);
+}
+void selftestSprite() {
+    char d[300];
+    const std::wstring flag = besideMe(L"sprite-reloaded.txt");
+    const bool after = GetFileAttributesW(flag.c_str()) != INVALID_FILE_ATTRIBUTES;
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const uint32_t tile = 0x56485402;  // "VHT" 2
+    if (!after) {
+        check("W12: getHookFeature has mapSpriteAdd and uiPictureSwap", getHookFeature("mapSpriteAdd") == 1 && getHookFeature("uiPictureSwap") == 1,
+              "getHookFeature");
+        int state = 0;
+        for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
+        snprintf(d, sizeof(d), "pictureDictionaryLoad(vh_w12) %d; a dictionary the game hasn't: %d", state, pictureDictionaryLoad("vh_w12_none"));
+        check("W12: the loose dictionary loads, and one the game hasn't is refused", state == 1 && strstr(d, "hasn't: -1"), d);
+        const uint32_t sprite = mapSpriteAdd("vh_w12", "trophy");
+        const int marker = mapMarkerAdd(vec(p.x + 15.f, p.y, p.z), VH_MARKER_FRIENDLY);
+        const BOOL on = sprite && marker && mapMarkerSprite(marker, sprite);
+        VhMarkerInfo info{};
+        mapMarkerInfo(marker, &info);
+        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X", sprite, marker, on, info.sprite);
+        check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
+        FILE* f = nullptr;
+        if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
+        pump(2000);
+        shot("sprite-marker");
+        mapMarkerRemove(marker);
+        const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "trophy");
+        const bool added = phoneAppAdd(tile, kAppIconDefault);
+        const bool open = added && spritePhoneOpen(tile);
+        snprintf(d, sizeof(d), "uiPictureSwap %d, tile added %d, phone open (the tile shown) %d", swapped, added, open);
+        check("W12: the stock phone icon is answered with the mod's picture, on a tile in the open phone", swapped && open, d);
+        shot("sprite-phone");
+        spritePhoneClose();
+        logLine("selftest: sprite: reloading the plugins (the part goes on after the reload)");
+        pluginsReload();
+        for (;;) WAIT(1000);
+    }
+    // after the reload: the same sprite and icon, now with nothing answering them
+    uint32_t sprite = 0;
+    FILE* f = nullptr;
+    if (!_wfopen_s(&f, flag.c_str(), L"r") && f) fscanf_s(f, "%u", &sprite), fclose(f);
+    DeleteFileW(flag.c_str());
+    const int marker = mapMarkerAdd(vec(p.x + 15.f, p.y, p.z), VH_MARKER_FRIENDLY);
+    if (marker && sprite) mapMarkerSprite(marker, sprite);
+    pump(2000);
+    shot("sprite-marker-gone");
+    mapMarkerRemove(marker);
+    const bool added = phoneAppAdd(tile, kAppIconDefault), open = added && spritePhoneOpen(tile);
+    snprintf(d, sizeof(d), "after the reload: sprite %08X on a new marker %d; tile added %d, phone open %d", sprite, marker, added, open);
+    check("W12: after the reload the marker and the tile are made again (their pictures are checked)", sprite && marker && open, d);
+    shot("sprite-phone-gone");
+    spritePhoneClose();
+    phoneAppRemove(tile);
 }
 
 }  // namespace

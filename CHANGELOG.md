@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A mod's pictures where the game shows its own.** `mapSpriteAdd` gives a map marker a sprite of the mod's own,
+  `mapSpriteSwap` shows a mod's picture in place of one of the game's sprites, and `uiPictureSwap` does the same for a
+  picture of the game's UI, such as a stock phone icon. The pictures come from a texture dictionary the mod ships as a
+  loose file for vicerpf's mod loader. A plugin reload puts the game's own back.
 - **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
   17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
   draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`

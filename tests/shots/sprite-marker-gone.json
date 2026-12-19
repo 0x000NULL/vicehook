@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "no magenta on the minimap after the reload",
+   "box": [
+    0.03,
+    0.885,
+    0.17,
+    0.11
+   ],
+   "expect": "colour",
+   "colour": "#FF00FF",
+   "tol": 40,
+   "max": 0.0001
+  }
+ ]
+}
