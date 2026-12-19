@@ -3219,7 +3219,8 @@ void selftestSirenDbg2() {
 // SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON by turns, four rounds. Logged per round: for each lead car its lowest speed and
 // furthest move sideways while the banshee is within 30 m of it, and the game's siren list count. Try 2: the game's
 // own make-way tests counted per round (sirenDbg), and the banshee held to 12 m/s so it doesn't ram the last car. Try 3:
-// each car the pair test said yes for is followed for 5 s (speed and move to the side).
+// each car the pair test said yes for is followed for 5 s (speed and move to the side). Try 4: six rounds, and in every
+// round the moving cars just ahead of the banshee are followed the same way, so plain rounds give a baseline.
 void selftestSirenDbg3() {
     using namespace drive;
     char d[2400];
@@ -3243,7 +3244,7 @@ void selftestSirenDbg3() {
     if (dbg) dbg(1, tests, sizeof(tests));
     stInfo("sirendbg3: hooks", tests);
     g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0] * 3.14159265f / 180.f), g_dy = cosf(heading[0] * 3.14159265f / 180.f);
-    for (int round = 0; round < 4; round++) {
+    for (int round = 0; round < 6; round++) {
         const bool flagged = round & 1;
         Entity lead[3]{}, drv[3]{};
         for (int k = 0; k < 3; k++) {
@@ -3280,7 +3281,7 @@ void selftestSirenDbg3() {
         // try 3: the cars the game's pair test said yes for, followed: speed and heading at the first yes, then the lowest
         // speed and the furthest move to the side of that heading in the next 5 s
         struct Yes { Entity e; uint8_t* obj; Vector3 at; float speed, heading, low, side; int t0; };
-        std::vector<Yes> yes;
+        std::vector<Yes> yes, ahead;  // try 4: ahead = moving cars just in front of the banshee, plain rounds too
         using LookupFn = uint8_t* (*)(const Entity*);
         const auto lookup = reinterpret_cast<LookupFn>(game + 0xD35050);
         static Entity world[512];
@@ -3311,6 +3312,27 @@ void selftestSirenDbg3() {
                         y.side = std::max(y.side, fabsf((a.x - y.at.x) * cosf(y.heading) + (a.y - y.at.y) * sinf(y.heading)));
                     }
             }
+            if (t % 1000 == 0) {  // cars 3 to 25 m in front of the banshee, within 4 m of its line, moving: followed 5 s
+                const Vector3 c = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+                const float ch = ENTITY::GET_ENTITY_HEADING(chase) * 3.14159265f / 180.f, fx = -sinf(ch), fy = cosf(ch);
+                const int all = std::min(worldGetAll(VH_WORLD_VEHICLES, world, 512), 512);
+                for (int w = 0; w < all && ahead.size() < 24; w++) {
+                    if (world[w] == chase) continue;
+                    const Vector3 a = ENTITY::GET_ENTITY_COORDS(world[w], FALSE);
+                    const float fwd = (a.x - c.x) * fx + (a.y - c.y) * fy, lat = (a.x - c.x) * fy - (a.y - c.y) * fx;
+                    const float sp = ENTITY::GET_ENTITY_SPEED(world[w]);
+                    if (fwd < 3.f || fwd > 25.f || fabsf(lat) > 4.f || sp < 2.f || !VEHICLE::GET_PED_IN_VEHICLE_SEAT(world[w], -1).valid()) continue;
+                    bool known = false;
+                    for (auto& y : ahead) known |= y.e == world[w];
+                    if (!known) ahead.push_back({world[w], nullptr, a, sp, ENTITY::GET_ENTITY_HEADING(world[w]) * 3.14159265f / 180.f, sp, 0.f, t});
+                }
+            }
+            for (auto& y : ahead)
+                if (t - y.t0 <= 5000 && ENTITY::DOES_ENTITY_EXIST(y.e)) {
+                    const Vector3 a = ENTITY::GET_ENTITY_COORDS(y.e, FALSE);
+                    y.low = std::min(y.low, ENTITY::GET_ENTITY_SPEED(y.e));
+                    y.side = std::max(y.side, fabsf((a.x - y.at.x) * cosf(y.heading) + (a.y - y.at.y) * sinf(y.heading)));
+                }
             if (t % 1000 == 0 && ENTITY::DOES_ENTITY_EXIST(lead[2]))
                 TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(lead[2], FALSE), 12.f, 0, 0, 0x40000, 12.f, -1.f);
             pump(250);
@@ -3336,6 +3358,10 @@ void selftestSirenDbg3() {
             if (n < (int)sizeof(d) - 120)
                 n += snprintf(d + n, sizeof(d) - n, " yes car %s: %.1f m/s at the first yes, lowest %.1f in 5 s, %.1f m to the side;",
                               y.e == lead[0] || y.e == lead[1] || y.e == lead[2] ? "(ours)" : "(ambient)", y.speed, y.low, y.side);
+        int pulled = 0;
+        for (auto& y : ahead) pulled += y.low < 1.f && y.side > 1.5f;
+        if (n < (int)sizeof(d) - 120)
+            n += snprintf(d + n, sizeof(d) - n, " cars just ahead of the banshee: %zu followed, %d stopped and moved over 1.5 m to the side;", ahead.size(), pulled);
         stInfo("sirendbg3: a round", d);
         if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
         for (Entity* e : {&chaseDrv, &chase})
