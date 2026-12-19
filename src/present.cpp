@@ -89,6 +89,9 @@ struct Chain {
     bool overlayBroken = false;
     // frameshot
     ID3D12CommandAllocator* shotAlloc = nullptr;
+    ID3D12CommandAllocator* markAlloc = nullptr;  // shortcut: B31 probe's marker
+    ID3D12GraphicsCommandList* markList = nullptr;
+    ID3D12DescriptorHeap* markHeap = nullptr;
     ID3D12GraphicsCommandList* shotList = nullptr;
 };
 std::mutex g_chainLock;
@@ -126,6 +129,9 @@ void dropChain(Chain& c) {
     drop(c.list);
     drop(c.shotList);
     drop(c.shotAlloc);
+    drop(c.markList);
+    drop(c.markAlloc);
+    drop(c.markHeap);
     for (auto*& a : c.alloc) drop(a);
     drop(c.rtvHeap);
     drop(c.fence);
@@ -480,6 +486,7 @@ struct ThreadCalls {
 };
 ThreadCalls g_tc[8];
 std::atomic<int> g_probeCall{-1};
+std::atomic<bool> g_probeMark{false};
 std::atomic<DWORD> g_probeThread{0};
 thread_local bool t_inProbe;
 thread_local ThreadCalls* t_tc;
@@ -515,9 +522,56 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
 // shortcut: probe for B31's clean frame, out before a merge. Where in a frame the game draws its HUD: the console's `probe`
 // says how many ExecuteCommandLists calls the presenting thread made on the direct queue last frame, `probe K` takes the
 // next frameshot right after call K of a frame (the back buffer assumed in the render target state).
+// Clears the back buffer to magenta before the game's first list of the frame, so a picture taken after call K shows
+// only what the calls up to K drew (the buffer holds an old frame otherwise). The buffer is assumed in the present state.
+void markBackBuffer(Chain& c) {
+    const UINT i = c.sc->GetCurrentBackBufferIndex();
+    if (!c.markList &&
+        (FAILED(c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.markAlloc))) ||
+         FAILED(c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.markAlloc, nullptr, IID_PPV_ARGS(&c.markList))) ||
+         FAILED(c.markList->Close()))) {
+        drop(c.markList), drop(c.markAlloc);
+        return;
+    }
+    if (!c.markHeap) {
+        const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_NONE, 0};
+        if (FAILED(c.dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&c.markHeap)))) return;
+    }
+    ID3D12Resource* bb = nullptr;
+    if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
+    const D3D12_CPU_DESCRIPTOR_HANDLE rtv = c.markHeap->GetCPUDescriptorHandleForHeapStart();
+    c.dev->CreateRenderTargetView(bb, nullptr, rtv);
+    waitIdle(c);
+    c.markAlloc->Reset();
+    c.markList->Reset(c.markAlloc, nullptr);
+    D3D12_RESOURCE_BARRIER b{};
+    b.Type = D3D12_RESOURCE_BARRIER_TYPE_TRANSITION;
+    b.Transition = {bb, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_RENDER_TARGET};
+    c.markList->ResourceBarrier(1, &b);
+    const float magenta[4] = {1, 0, 1, 1};
+    c.markList->ClearRenderTargetView(rtv, magenta, 0, nullptr);
+    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+    c.markList->ResourceBarrier(1, &b);
+    c.markList->Close();
+    ID3D12CommandList* l = c.markList;
+    c.queue->ExecuteCommandLists(1, &l);
+    waitIdle(c);
+    drop(bb);
+}
 void STDMETHODCALLTYPE hkExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {
     const bool direct = q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT;
     if (direct) t_lastQueue = q, g_lastQueue = q;
+    if (direct && !t_inProbe && g_probeMark.load() && g_probeCall.load() >= 0) {  // the frame's first call on the probed thread
+        ThreadCalls* tc0 = callsOfThisThread();
+        if (tc0 && tc0->now.load() == 0 && tc0->tid.load() == g_probeThread.load()) {
+            std::unique_lock<std::mutex> lock(g_chainLock, std::try_to_lock);
+            if (lock.owns_lock() && g_chain.sc) {
+                t_inProbe = true;
+                markBackBuffer(g_chain);
+                t_inProbe = false;
+            }
+        }
+    }
     g_execute(q, n, lists);
     if (!direct || t_inProbe) return;
     ThreadCalls* tc = callsOfThisThread();
@@ -699,7 +753,7 @@ std::string probeFrame(int k) {
         s += " thread " + std::to_string(t.tid.load()) + ": " + std::to_string(t.last.load()) + " calls;";
         if (!best || t.last.load() > best->last.load()) best = &t;
     }
-    if (k >= 0 && best) g_probeThread = best->tid.load(), g_probeCall = k;
+    if (k >= 0 && best) g_probeThread = best->tid.load(), g_probeCall = k, g_probeMark = true;
     return s.empty() ? " no direct-queue ExecuteCommandLists seen" : s;
 }
 void frameDrop(HMODULE module) {
