@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Game font text that stays sharp at any size.** `gameAtlasSdf` gives the game's fonts as one distance field picture,
+  and `drawImagePartSdf` draws from it at any size and colour without the edges going soft. ViceHook draws the field
+  from the fonts' outlines itself, and the overlay turns it into sharp text on the CPU, so it works where the overlay
+  draws in software too.
 - **The game's fonts at any size.** `gameAtlasAt` makes the font atlas at the size you ask for, of every font or one
   alone, so big text stays sharp: pricedown alone at 180 px is one picture of about 2000 x 1600.
 - **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,

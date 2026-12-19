@@ -253,6 +253,18 @@ VH_API int gameAtlasAt(const char* font, float em, int* texture, int* width, int
 VH_API int gameAtlasAtError(const char* font, float em, char* out, int cap);
 VH_API BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out);
 VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out);
+// Newer than ViceHook 0.19.0. The game's fonts as one signed distance field picture, sharp at any size drawn with
+// drawImagePartSdf (W17): gameAtlasSdf is every font at 32 px to the em with a 4 px reach (FONT null or "") or one
+// font alone at 48 with 6, no icons; the same states as gameAtlas, SPREAD the reach for drawImagePartSdf.
+// gameAtlasSdfGlyph names the atlas (ATLASFONT) and then the glyph (FONT, CODE); its place includes the reach on every
+// side, and its pen point and advance are at the atlas' size, as the other atlases' are. Any thread.
+VH_API int gameAtlasSdf(const char* font, int* texture, int* width, int* height, float* em, float* spread);
+VH_API int gameAtlasSdfError(const char* font, char* out, int cap);
+VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t code, VhAtlasPlace* out);
+// Part of a distance field picture drawn sharp at x, y, w, h (w and h over 0), in RGBA (0xRRGGBBAA): SPREAD is the
+// field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
+// drawing the same text at the same size each frame costs no more than drawImage. Any thread. Newer than 0.19.0.
+VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow

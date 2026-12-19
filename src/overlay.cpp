@@ -63,6 +63,7 @@
 #include <deque>
 #include <iterator>
 #include <map>
+#include <tuple>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -2925,6 +2926,98 @@ VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, f
     it.font = playingFrame(texture);
     it.pts = {sx, sy, sw, sh};
     build(std::move(it));
+}
+
+// drawImagePartSdf (W17): part of a distance field picture (gameAtlasSdf's), made sharp at the size it is drawn. The
+// overlay turns the field into coverage on the CPU, once per part, size and colour: each pixel samples the field
+// bilinearly and takes a smooth step one pixel wide around its middle (0.5), tinted with RGBA. The result is an ordinary
+// picture drawn as drawImage draws one, so the Direct2D and the software path both draw it. Kept for reuse, the least
+// used ones let go past 32 MiB or 512 parts (their texture ids taken again).
+namespace {
+struct SdfKey {
+    int texture;
+    float sx, sy, sw, sh;
+    int pw, ph;
+    uint32_t rgba;
+    float spread;
+    bool operator<(const SdfKey& o) const {
+        return std::tie(texture, sx, sy, sw, sh, pw, ph, rgba, spread) < std::tie(o.texture, o.sx, o.sy, o.sw, o.sh, o.pw, o.ph, o.rgba, o.spread);
+    }
+};
+struct SdfMade { int texture; size_t bytes; uint64_t used; };
+std::mutex g_sdfLock;
+std::map<SdfKey, SdfMade> g_sdfMade;
+std::vector<int> g_sdfFree;  // texture ids of parts let go, to be filled again
+size_t g_sdfBytes = 0;
+uint64_t g_sdfTick = 0;
+constexpr size_t kSdfMaxBytes = size_t(32) << 20, kSdfMaxParts = 512;
+
+std::vector<uint32_t> sdfCoverage(const std::vector<uint32_t>& src, int tw, int th, const SdfKey& k) {
+    std::vector<uint32_t> out(static_cast<size_t>(k.pw) * k.ph, 0);
+    const float ux = k.sw / k.pw, uy = k.sh / k.ph;
+    // one output pixel spans U source pixels, and the field changes by 1 / (2 spread) a source pixel
+    const float step = std::max(ux, uy) / (2.f * k.spread);
+    const float r = float(k.rgba >> 24), g = float((k.rgba >> 16) & 255), b = float((k.rgba >> 8) & 255), a = float(k.rgba & 255) / 255.f;
+    const float x0 = std::max(0.f, k.sx), y0 = std::max(0.f, k.sy);
+    const float x1 = std::min(float(tw - 1), k.sx + k.sw - 1), y1 = std::min(float(th - 1), k.sy + k.sh - 1);
+    auto field = [&](int x, int y) { return float(src[static_cast<size_t>(y) * tw + x] >> 24) / 255.f; };
+    for (int j = 0; j < k.ph; j++)
+        for (int i = 0; i < k.pw; i++) {
+            const float fx = std::clamp(k.sx + (i + 0.5f) * ux - 0.5f, x0, x1), fy = std::clamp(k.sy + (j + 0.5f) * uy - 0.5f, y0, y1);
+            const int ix = static_cast<int>(fx), iy = static_cast<int>(fy);
+            const int ix1 = std::min(ix + 1, tw - 1), iy1 = std::min(iy + 1, th - 1);
+            const float tx = fx - ix, ty = fy - iy;
+            const float f = (field(ix, iy) * (1 - tx) + field(ix1, iy) * tx) * (1 - ty) + (field(ix, iy1) * (1 - tx) + field(ix1, iy1) * tx) * ty;
+            float c = std::clamp((f - 0.5f) / step + 0.5f, 0.f, 1.f);
+            c = c * c * (3 - 2 * c);
+            const float al = c * a;
+            if (al <= 0) continue;
+            auto ch = [&](float v) { return static_cast<uint32_t>(std::lround(v * al)) & 255; };
+            out[static_cast<size_t>(j) * k.pw + i] = ch(255.f) << 24 | ch(r) << 16 | ch(g) << 8 | ch(b);
+        }
+    return out;
+}
+}  // namespace
+
+VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread) {
+    if (texture < 0 || !(rgba & 255) || !allFinite({sx, sy, sw, sh, x, y, w, h, spread}) || !(sw > 0 && sh > 0 && w > 0 && h > 0 && spread > 0)) return;
+    float W = 0, H = 0;
+    if (!overlayClientSize(&W, &H)) return;
+    SdfKey k{texture, sx, sy, sw, sh, std::clamp(static_cast<int>(std::lround(w * W)), 1, 2048),
+             std::clamp(static_cast<int>(std::lround(h * H)), 1, 2048), rgba, spread};
+    int made = -1;
+    {
+        std::lock_guard<std::mutex> lock(g_sdfLock);
+        if (auto it = g_sdfMade.find(k); it != g_sdfMade.end()) it->second.used = ++g_sdfTick, made = it->second.texture;
+    }
+    if (made < 0) {
+        std::shared_ptr<const std::vector<uint32_t>> src;
+        int tw = 0, th = 0;
+        {
+            std::lock_guard<std::mutex> lock(g_texLock);
+            if (texture >= static_cast<int>(g_textures.size()) || !g_textures[texture].pixels) return;  // a picture from pixels only
+            src = g_textures[texture].pixels, tw = g_textures[texture].pw, th = g_textures[texture].ph;
+        }
+        const std::vector<uint32_t> px = sdfCoverage(*src, tw, th, k);
+        const size_t bytes = px.size() * 4;
+        int reuse = -1;
+        {
+            std::lock_guard<std::mutex> lock(g_sdfLock);
+            while (!g_sdfMade.empty() && (g_sdfBytes + bytes > kSdfMaxBytes || g_sdfMade.size() >= kSdfMaxParts)) {
+                auto oldest = std::min_element(g_sdfMade.begin(), g_sdfMade.end(), [](auto& a, auto& b) { return a.second.used < b.second.used; });
+                g_sdfBytes -= oldest->second.bytes;
+                g_sdfFree.push_back(oldest->second.texture);
+                g_sdfMade.erase(oldest);
+            }
+            if (!g_sdfFree.empty()) reuse = g_sdfFree.back(), g_sdfFree.pop_back();
+        }
+        made = reuse >= 0 && setTexturePixels(reuse, px.data(), k.pw, k.ph) ? reuse : createTextureFromPixels(px.data(), k.pw, k.ph);
+        if (made < 0) return;
+        std::lock_guard<std::mutex> lock(g_sdfLock);
+        g_sdfMade[k] = {made, bytes, ++g_sdfTick};
+        g_sdfBytes += bytes;
+    }
+    drawImage(made, x, y, w, h, 1.f);
 }
 
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity) {
