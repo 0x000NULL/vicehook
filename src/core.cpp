@@ -1451,6 +1451,10 @@ VH_API void nativePush64(uint64_t cell) {
     if (GetCurrentThreadId() == g_tickThread && g_argc < 32) g_args[g_argc++] = cell;
 }
 
+uint64_t peek64(uint64_t p) {  // shortcut: for the B23 probe, out before a merge
+    __try { return *reinterpret_cast<const uint64_t*>(p); } __except (EXCEPTION_EXECUTE_HANDLER) { return 0; }
+}
+
 uint64_t* callNative(bool counted) {
     if (GetCurrentThreadId() != g_tickThread) {
         thread_local uint64_t none[16];
@@ -1479,6 +1483,19 @@ uint64_t* callNative(bool counted) {
     NativeContext ctx{g_args, g_ret, g_argc, 4};
     const uint32_t held = nativeLockHeld();
     int code = callHandler(it->second, &ctx);
+    if (g_id == 0xC22A05A7045F73AFull) {  // shortcut: B23 probe of CREATE_PICKUP's callers, out before a merge
+        const uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock());
+        uint64_t th = 0, w = 0;
+        if (block) th = peek64(block + 0x1478);
+        if (th) w = peek64(th + 8);
+        char m[MAX_PATH] = "";
+        GetModuleFileNameA(g_current->module, m, MAX_PATH);
+        const char* base = strrchr(m, '\\');
+        vhLog("B23 probe: CREATE_PICKUP from %s (fiber %p, sp %p): %d cells %llX %llX %llX %llX %llX %llX %llX %llX %llX %llX %llX %llX; "
+              "VM thread %llX wrapper %llX; result %llX:%llX, fault %d", base ? base + 1 : m, GetCurrentFiber(), &block, g_argc,
+              g_args[0], g_args[1], g_args[2], g_args[3], g_args[4], g_args[5], g_args[6], g_args[7], g_args[8], g_args[9], g_args[10],
+              g_args[11], th, w, g_ret[0], g_ret[1], code);
+    }
     if (code) {
         // A handler that faulted after taking the natives' lock left it held: the game's next native would hang
         if (const int n = nativeLockReleaseTo(held))

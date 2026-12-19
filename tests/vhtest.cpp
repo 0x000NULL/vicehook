@@ -1115,6 +1115,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestPickup();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1320,7 +1321,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pickup", selftestPickup}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}};
@@ -1963,6 +1964,36 @@ void selftestScripts() {
           ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
     const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
+}
+
+// ---- part "pickup": B23, CREATE_PICKUP from a plugin. shortcut: a probe for now; becomes the real check once it works.
+// First thing in the part: the plugin's own call, then the console's (pipeask), then the plugin's again.
+void selftestPickup() {
+    char d[600];
+    auto make = [](BOOL own) {
+        return OBJECT::CREATE_PICKUP(0xD2A6A9CBu, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(1, 2, 0)), 0x2200000u, -1,
+                                     own, 0, 0, 0.f, Entity{}, 0);
+    };
+    const Entity a = make(TRUE), b = make(FALSE);
+    const BOOL ea = OBJECT::DOES_PICKUP_EXIST(a), eb = OBJECT::DOES_PICKUP_EXIST(b);
+    const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-1, 2, 0));
+    char line[200];
+    snprintf(line, sizeof(line), "selftest: pipeask pickup-2 CREATE_PICKUP -762564661 %.2f %.2f %.2f 35651712 -1 true 0 0 0 0 0", at.x, at.y, at.z);
+    logLine(line);
+    const std::wstring dir = besideMe(L"shots\\");
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((dir + L"pickup-2.done").c_str()) != 0;
+    bool ok = false;
+    const std::string reply = answered ? readFileText(dir + L"pickup-2.txt", &ok) : "";
+    const Entity c = make(TRUE), e = make(FALSE);
+    const BOOL ec = OBJECT::DOES_PICKUP_EXIST(c), ee = OBJECT::DOES_PICKUP_EXIST(e);
+    snprintf(d, sizeof(d), "plugin first: TRUE %d (%llx:%llx), FALSE %d; the console's: %s; plugin after: TRUE %d, FALSE %d; pickups now %d",
+             ea, (unsigned long long)a.a, (unsigned long long)a.b, eb, reply.substr(0, 200).c_str(), ec, ee,
+             worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
+    stInfo("B23: CREATE_PICKUP from the plugin and the console", d);
+    for (Entity x : {a, b, c, e}) if (OBJECT::DOES_PICKUP_EXIST(x)) OBJECT::REMOVE_PICKUP(x);
+    check("B23: the pickup probe ran", true, "");
 }
 
 void scriptMain() {
