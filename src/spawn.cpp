@@ -182,7 +182,13 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
                 vhLog("%s: the game refused it (error object at +0x20)", what);
                 return FALSE;
             }
-            if (!out) return TRUE;
+            if (!out) {  // shortcut: probe of the give task's words (B24), out before a merge
+                uint64_t w[16] = {};
+                rd(at, w, sizeof(w));
+                vhLog("%s: task words %016llX %016llX %016llX %016llX %016llX %016llX %016llX %016llX | %016llX %016llX %016llX %016llX %016llX %016llX %016llX %016llX", what,
+                      w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], w[8], w[9], w[10], w[11], w[12], w[13], w[14], w[15]);
+                return TRUE;
+            }
             memcpy(out, &q[5], sizeof(Entity));
             return out->valid();
         }

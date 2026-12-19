@@ -1115,6 +1115,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestGive();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1320,7 +1321,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"give", selftestGive}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}};
@@ -1963,6 +1964,34 @@ void selftestScripts() {
           ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
     const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
+}
+
+// ---- part "give": shortcut: B24 probe, out before a merge. Gives weapons and logs what changed for each.
+void selftestGive() {
+    char d[600];
+    const struct { const char* name; uint32_t key; } items[] = {
+        {"Duke 1922", 0x63701876}, {"Fairview Kalinga .50", 0x29EB8AE0}, {"Girardi ES9", 0x362C337E},
+        {"Gorse 425", 0x73C0E6BD}, {"Baseball Bat", 0x29E48687}, {"Duke 1922 again", 0x63701876}};
+    for (const auto& it : items) {
+        const int c0 = itemCount(me(), it.key);
+        const BOOL h0 = WEAPON::HAS_PED_GOT_WEAPON(me(), it.key, 0, FALSE);
+        const BOOL gave = giveItem(me(), it.key, 1);
+        const int c1 = itemCount(me(), it.key);
+        const BOOL h1 = WEAPON::HAS_PED_GOT_WEAPON(me(), it.key, 0, FALSE);
+        WAIT(500);
+        const int c2 = itemCount(me(), it.key);
+        const BOOL h2 = WEAPON::HAS_PED_GOT_WEAPON(me(), it.key, 0, FALSE);
+        snprintf(d, sizeof(d), "%s 0x%08X: count %d -> %d -> %d (500 ms), has %d -> %d -> %d, giveItem %d", it.name, it.key, c0, c1, c2,
+                 h0, h1, h2, gave);
+        stInfo("B24: give", d);
+    }
+    const uint32_t k = 0x29EB8AE0;
+    const int c0 = itemCount(me(), k);
+    const BOOL w = giveWeapon(me(), k);
+    WAIT(500);
+    snprintf(d, sizeof(d), "giveWeapon Kalinga %d: count %d -> %d, has %d", w, c0, itemCount(me(), k), WEAPON::HAS_PED_GOT_WEAPON(me(), k, 0, FALSE));
+    stInfo("B24: giveWeapon", d);
+    check("B24: the give probe ran", true, "");
 }
 
 void scriptMain() {
