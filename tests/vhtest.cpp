@@ -2045,10 +2045,18 @@ void selftestRowDbg() {
     logLine("selftest: pausemappic rowdbg-list");
     // the run script writes the .done once the menu is closed again (not shot(): its own "picture" line would be
     // answered at once with a plain window picture)
-    const std::wstring done = besideMe(L"shots\\rowdbg-list.done");
-    bool came = false;
-    for (ULONGLONG end = GetTickCount64() + 120000; !came && GetTickCount64() < end; WAIT(200)) came = DeleteFileW(done.c_str()) != 0;
-    stInfo("rowdbg: the map picture", came ? "taken" : "none within 120 s");
+    const std::wstring done = besideMe(L"shots\\rowdbg-list.done"), none = besideMe(L"shots\\rowdbg-list.none");
+    std::string said = "none within 120 s";
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end; WAIT(200)) {
+        if (DeleteFileW(done.c_str())) { said = "taken"; break; }
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool ok = false;
+            said = "not taken: " + readFileText(none, &ok);
+            DeleteFileW(none.c_str());
+            break;
+        }
+    }
+    stInfo("rowdbg: the map picture", said.c_str());
     VhMarkerInfo a3{};
     mapMarkerInfo(ours, &a3);
     snprintf(d, sizeof(d), "after the map: ours reads %08X", a3.category);
