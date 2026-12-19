@@ -94,35 +94,38 @@ void __stdcall hkEnqueue(void* queue, const Request* r) {
     g_enqueue(queue, swapped(r, &copy));  // the runner copies the request before it returns
 }
 
-// DStorageGetFactory, as the game imports it: through its import table, or, where the runner emptied that once it
-// was filled (larp), through the slot the game's file names for it.
+// DStorageGetFactory, as the game imports it, from the slot its import names. larp points the import directory at the
+// table's last (empty) entry once it has filled the slots, so the entries before it are walked back to first: each
+// must name a DLL inside the image and have its slots in the image's IAT.
 void* factoryGetter() {
     uint8_t* base = gameBase();
     if (!base) return nullptr;
-    auto slotIn = [](uint8_t* image, uint8_t* slots) -> void* {
-        __try {
-            auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(image + reinterpret_cast<IMAGE_DOS_HEADER*>(image)->e_lfanew);
-            auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-            for (auto d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(image + dir.VirtualAddress); dir.VirtualAddress && d->Name; d++) {
-                if (_stricmp(reinterpret_cast<char*>(image + d->Name), "XCRDAPI.dll") != 0) continue;
-                auto names = reinterpret_cast<IMAGE_THUNK_DATA64*>(image + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
-                for (int i = 0; names[i].u1.AddressOfData; i++)
-                    if (!IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal) &&
-                        !strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(image + names[i].u1.AddressOfData)->Name, "DStorageGetFactory"))
-                        return *reinterpret_cast<void**>(slots + d->FirstThunk + 8 * i);
-            }
-        } __except (EXCEPTION_EXECUTE_HANDLER) {
+    __try {
+        auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+        const DWORD size = nt->OptionalHeader.SizeOfImage;
+        const auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+        const auto& iat = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IAT];
+        if (!dir.VirtualAddress) return nullptr;
+        auto valid = [&](const IMAGE_IMPORT_DESCRIPTOR* d) {
+            if (!d->Name || d->Name >= size || !d->FirstThunk) return false;
+            if (iat.VirtualAddress && (d->FirstThunk < iat.VirtualAddress || d->FirstThunk >= iat.VirtualAddress + iat.Size)) return false;
+            const char* n = reinterpret_cast<const char*>(base + d->Name);
+            size_t len = strnlen(n, 64);
+            return len > 4 && len < 64 && !_stricmp(n + len - 4, ".dll");
+        };
+        auto first = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress);
+        for (int back = 0; back < 4096 && valid(first - 1); back++) first--;
+        for (auto d = first; d->Name; d++) {
+            if (_stricmp(reinterpret_cast<char*>(base + d->Name), "XCRDAPI.dll") != 0) continue;
+            auto names = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+            for (int i = 0; names[i].u1.AddressOfData; i++)
+                if (!IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal) && names[i].u1.AddressOfData < size &&
+                    !strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names[i].u1.AddressOfData)->Name, "DStorageGetFactory"))
+                    return *reinterpret_cast<void**>(base + d->FirstThunk + 8 * i);
         }
-        return nullptr;
-    };
-    if (void* f = slotIn(base, base)) return f;
-    wchar_t path[MAX_PATH];
-    if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(base), path, MAX_PATH)) return nullptr;
-    HMODULE file = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
-    if (!file) return nullptr;
-    void* f = slotIn(reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(file) & ~uintptr_t(3)), base);
-    FreeLibrary(file);
-    return f;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return nullptr;
 }
 
 // The queue's EnqueueRequest: the factory makes a queue of ours to show its table, then it is closed. Null when the
