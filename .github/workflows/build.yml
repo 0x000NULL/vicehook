@@ -84,6 +84,9 @@ jobs:
         run: build\Release\rpfmodtest.exe build\Release\fakevicerpf.exe
       - name: catalogtest
         run: build\Release\catalogtest.exe build\Release\fakevicerpf.exe
+      # glbthumb (thumbGet's drawing) on a .glb made in the test: tests/thumbtest.cpp
+      - name: thumbtest
+        run: build\Release\thumbtest.exe
       # The installer as install.bat runs it (Windows PowerShell 5.1), on made-up mods folders with stand-in DLLs.
       - name: installtest
         run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release

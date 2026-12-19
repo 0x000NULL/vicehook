@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
+  on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
+  needs a vicerpf newer than 0.7.0. Peds and clothing come later.
 - **Fixed: `OBJECT::GET_CLOSEST_OBJECT_OF_TYPE` takes a position.** Its first argument was typed as an entity. The
   game reads it as x, y and z, like GTA V's, so it is now a `Vector3` in natives.h, the Lua and JavaScript types, the
   Rust crate and the console.
