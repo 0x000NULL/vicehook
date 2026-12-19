@@ -217,6 +217,21 @@ game runs. A changed `ViceHook.dll` still needs a restart.
 
 `python tools/live.py pipe GET_ENTITY_COORDS me false` sends one line and prints the answer.
 
+### Jobs for a second PC
+
+We run long in-game checks on a second PC from job files (a JSON file with `from`, `repo`, `commit`, `run`, `layers`
+and `boots`, dropped in its jobs folder). Before you queue one, run:
+
+```
+python tools/jobcheck.py my-job.json --home \\SECOND-PC\GTA6
+```
+
+It catches the setup faults that cost whole runs: a job name already used, a commit that isn't pushed, a part word the
+build doesn't have, `live.ps1` lines whose `-HookIni` differ between `start` and `run`, a part that needs
+`[vicerpf] exe=` and `game=` without them, a path the second PC doesn't have, and a `-Loose` folder with files at its
+top instead of one folder per mod (`loose\<mod>\stream\...`). It exits 1 on an error. To stop a job that has started,
+drop `NAME.cancel` beside its file; never remove or rename the file.
+
 ### For programs: where, log, lua, menu
 
 These console lines are there mostly for programs on the pipe, and work typed too:

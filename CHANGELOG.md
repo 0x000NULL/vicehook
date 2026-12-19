@@ -6,6 +6,8 @@
   `mapSpriteSwap` shows a mod's picture in place of one of the game's sprites, and `uiPictureSwap` does the same for a
   picture of the game's UI, such as a stock phone icon. The pictures come from a texture dictionary the mod ships as a
   loose file for vicerpf's mod loader. A plugin reload puts the game's own back.
+- **`tools/jobcheck.py`** checks a job file for the second PC before it's queued, for the setup faults that
+  cost whole runs (see docs/CONSOLE.md, "Jobs for a second PC").
 - **Game font text that stays sharp at any size.** `gameAtlasSdf` gives the game's fonts as one distance field picture,
   and `drawImagePartSdf` draws from it at any size and colour without the edges going soft. ViceHook draws the field
   from the fonts' outlines itself, and the overlay turns it into sharp text on the CPU, so it works where the overlay
