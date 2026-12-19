@@ -552,11 +552,20 @@ thread_local int t_inPresent;  // Present1 may call Present inside dxgi: the fra
 // shortcut: B14 probe (phoneinject), below
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};
 std::atomic<bool> g_phoneInject{false};
-std::atomic<int> g_phoneRtSeen{0}, g_phoneEnds{0}, g_phoneInjected{0}, g_phoneSplitInList{0}, g_barrierCalls{0}, g_phoneBarriers{0}, g_phoneRtvCalls{0};
+std::atomic<int> g_phoneRtSeen{0}, g_phoneEnds{0}, g_phoneInjected{0}, g_phoneSplitInList{0}, g_barrierCalls{0}, g_phoneBarriers{0}, g_phoneRtvCalls{0}, g_barrier7Calls{0}, g_phoneBarriers7{0};
 std::atomic<int> g_phoneAfter{D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE};
+std::atomic<uint32_t> g_phoneSync{0x1200}, g_phoneAccess{0x880}, g_phoneLayout{1};  // what the game's enhanced barrier leaves the target in
 std::mutex g_phoneMx;
-ID3D12CommandList* g_phoneEnd[8];  // the lists that took the phone's target out of RENDER_TARGET since the last Present
+struct PhoneMark { ID3D12CommandList* l; unsigned frame; };
+PhoneMark g_phoneEnd[64];  // the lists that took the phone's target out of RENDER_TARGET, not yet submitted: the engine records a frame or more ahead
 int g_phoneEndN = 0;
+std::atomic<unsigned> g_phoneFrame{0};  // Presents seen; a mark is dropped after 8 of them
+void markPhoneEnd(ID3D12CommandList* l) {
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int k = 0; k < g_phoneEndN; k++)
+        if (g_phoneEnd[k].l == l) return void(g_phoneEnd[k].frame = g_phoneFrame.load());
+    if (g_phoneEndN < 64) g_phoneEnd[g_phoneEndN++] = {l, g_phoneFrame.load()};
+}
 void beforePresent(IDXGISwapChain* sc, UINT flags) {
     if (t_inPresent++ || (flags & DXGI_PRESENT_TEST)) return;
     g_lastPresent = GetTickCount64();
@@ -573,7 +582,10 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
             if (takeShot(true, &shot)) saveFrame(g_chain, i, shot);
             if (g_phoneInject) {  // shortcut: B14 probe: a list not submitted this frame is not kept for the next
                 std::lock_guard<std::mutex> lock(g_phoneMx);
-                g_phoneEndN = 0;
+                const unsigned now = ++g_phoneFrame;
+                for (int k = 0; k < g_phoneEndN;)
+                    if (now - g_phoneEnd[k].frame > 8) g_phoneEnd[k] = g_phoneEnd[--g_phoneEndN];
+                    else k++;
             }
         }
     }
@@ -587,8 +599,10 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
 // draw, if it is in a later list, samples the square. The game's lists are never touched.
 typedef void(STDMETHODCALLTYPE* CreateRtvFn)(ID3D12Device*, ID3D12Resource*, const D3D12_RENDER_TARGET_VIEW_DESC*, D3D12_CPU_DESCRIPTOR_HANDLE);
 typedef void(STDMETHODCALLTYPE* BarrierFn)(ID3D12GraphicsCommandList*, UINT, const D3D12_RESOURCE_BARRIER*);
+typedef void(STDMETHODCALLTYPE* Barrier7Fn)(ID3D12GraphicsCommandList7*, UINT32, const D3D12_BARRIER_GROUP*);
 CreateRtvFn g_createRtv;
 BarrierFn g_barrier;
+Barrier7Fn g_barrier7;
 void STDMETHODCALLTYPE hkCreateRtv(ID3D12Device* d, ID3D12Resource* r, const D3D12_RENDER_TARGET_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
     if (g_phoneInject.load(std::memory_order_relaxed) && r) {
         if (r == g_phoneRt.load(std::memory_order_relaxed)) g_phoneRtvCalls++;
@@ -614,15 +628,33 @@ void STDMETHODCALLTYPE hkBarrier(ID3D12GraphicsCommandList* l, UINT n, const D3D
             if (b[i].Type == D3D12_RESOURCE_BARRIER_TYPE_TRANSITION && b[i].Transition.pResource == rt &&
                 b[i].Transition.StateBefore == D3D12_RESOURCE_STATE_RENDER_TARGET &&
                 b[i].Transition.StateAfter != D3D12_RESOURCE_STATE_RENDER_TARGET) {
-                std::lock_guard<std::mutex> lock(g_phoneMx);
-                bool have = false;
-                for (int k = 0; k < g_phoneEndN; k++) have |= g_phoneEnd[k] == l;
-                if (!have && g_phoneEndN < 8) g_phoneEnd[g_phoneEndN++] = l;
+                markPhoneEnd(l);
                 g_phoneAfter = b[i].Transition.StateAfter;
                 if (++g_phoneEnds <= 3) vhLog("frame: phoneinject: list %p takes the phone's target out of RENDER_TARGET (to state %d)", l, b[i].Transition.StateAfter);
             }
         }
     g_barrier(l, n, b);
+}
+void STDMETHODCALLTYPE hkBarrier7(ID3D12GraphicsCommandList7* l, UINT32 n, const D3D12_BARRIER_GROUP* g) {
+    if (g_phoneInject.load(std::memory_order_relaxed)) {
+        g_barrier7Calls++;
+        ID3D12Resource* rt = g_phoneRt.load(std::memory_order_relaxed);
+        for (UINT32 i = 0; rt && i < n; i++)
+            if (g[i].Type == D3D12_BARRIER_TYPE_TEXTURE)
+                for (UINT32 j = 0; j < g[i].NumBarriers; j++) {
+                    const D3D12_TEXTURE_BARRIER& t = g[i].pTextureBarriers[j];
+                    if (t.pResource != rt) continue;
+                    if (++g_phoneBarriers7 <= 4)
+                        vhLog("frame: phoneinject: enhanced barrier on the phone's target: list %p sync %x -> %x access %x -> %x layout %d -> %d flags %d",
+                              l, t.SyncBefore, t.SyncAfter, t.AccessBefore, t.AccessAfter, t.LayoutBefore, t.LayoutAfter, t.Flags);
+                    if (t.LayoutBefore == D3D12_BARRIER_LAYOUT_RENDER_TARGET && t.LayoutAfter != D3D12_BARRIER_LAYOUT_RENDER_TARGET) {
+                        markPhoneEnd(l);
+                        g_phoneSync = t.SyncAfter, g_phoneAccess = t.AccessAfter, g_phoneLayout = t.LayoutAfter;
+                        if (++g_phoneEnds <= 3) vhLog("frame: phoneinject: list %p takes the phone's target out of the render target layout (to %d)", l, t.LayoutAfter);
+                    }
+                }
+    }
+    g_barrier7(l, n, g);
 }
 // Our list: the square, between two barriers that bring the target to RENDER_TARGET and back to the state the game left it in
 void injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
@@ -648,14 +680,23 @@ void injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
     drop(d);
     a->Reset();
     list->Reset(a, nullptr);
-    D3D12_RESOURCE_BARRIER b{};
-    b.Transition = {rt, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, static_cast<D3D12_RESOURCE_STATES>(g_phoneAfter.load()), D3D12_RESOURCE_STATE_RENDER_TARGET};
-    list->ResourceBarrier(1, &b);
+    ID3D12GraphicsCommandList7* l7 = nullptr;
+    if (FAILED(list->QueryInterface(IID_PPV_ARGS(&l7)))) return list->Close(), void();
+    D3D12_TEXTURE_BARRIER tb{};  // the target goes from the layout the game left it in to the render target and back
+    tb.SyncBefore = static_cast<D3D12_BARRIER_SYNC>(g_phoneSync.load()), tb.SyncAfter = D3D12_BARRIER_SYNC_RENDER_TARGET;
+    tb.AccessBefore = static_cast<D3D12_BARRIER_ACCESS>(g_phoneAccess.load()), tb.AccessAfter = D3D12_BARRIER_ACCESS_RENDER_TARGET;
+    tb.LayoutBefore = static_cast<D3D12_BARRIER_LAYOUT>(g_phoneLayout.load()), tb.LayoutAfter = D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+    tb.pResource = rt;
+    tb.Subresources.IndexOrFirstMipLevel = 0xFFFFFFFF;  // every subresource
+    D3D12_BARRIER_GROUP bg{};
+    bg.Type = D3D12_BARRIER_TYPE_TEXTURE, bg.NumBarriers = 1, bg.pTextureBarriers = &tb;
+    l7->Barrier(1, &bg);
     const float magenta[4] = {1, 0, 1, 1};
     const D3D12_RECT r{0, 0, 100, 100};
-    list->ClearRenderTargetView(h, magenta, 1, &r);
-    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
-    list->ResourceBarrier(1, &b);
+    l7->ClearRenderTargetView(h, magenta, 1, &r);
+    std::swap(tb.SyncBefore, tb.SyncAfter), std::swap(tb.AccessBefore, tb.AccessAfter), std::swap(tb.LayoutBefore, tb.LayoutAfter);
+    l7->Barrier(1, &bg);
+    drop(l7);
     list->Close();
     ID3D12CommandList* l = list;
     g_execute(q, 1, &l);
@@ -671,7 +712,7 @@ void STDMETHODCALLTYPE hkExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandLis
             std::lock_guard<std::mutex> lock(g_phoneMx);
             for (UINT i = 0; i < n && rt; i++)
                 for (int k = 0; k < g_phoneEndN; k++)
-                    if (g_phoneEnd[k] == lists[i]) at = static_cast<int>(i), g_phoneEnd[k] = g_phoneEnd[--g_phoneEndN], k = -1;
+                    if (g_phoneEnd[k].l == lists[i]) at = static_cast<int>(i), g_phoneEnd[k] = g_phoneEnd[--g_phoneEndN], k = -1;
         }
         if (at >= 0) {  // the lists up to and including the one that ended the phone's UI pass, then ours, then the rest
             g_execute(q, at + 1, lists);
@@ -762,6 +803,16 @@ bool hookPhoneProbe() {
     if (ok)
         ok = hookAt((*reinterpret_cast<void***>(d))[20], reinterpret_cast<void*>(&hkCreateRtv), reinterpret_cast<void**>(&g_createRtv)) &&
              hookAt((*reinterpret_cast<void***>(l))[26], reinterpret_cast<void*>(&hkBarrier), reinterpret_cast<void**>(&g_barrier));
+    if (ok) {  // a list that has the enhanced Barrier (ID3D12GraphicsCommandList7): its slot is the last, 80
+        ID3D12GraphicsCommandList7* l7 = nullptr;
+        if (SUCCEEDED(l->QueryInterface(IID_PPV_ARGS(&l7)))) {
+            if (!hookAt((*reinterpret_cast<void***>(l7))[80], reinterpret_cast<void*>(&hkBarrier7), reinterpret_cast<void**>(&g_barrier7)))
+                vhLog("frame: phoneinject: the enhanced Barrier is not hooked");
+            drop(l7);
+        } else {
+            vhLog("frame: phoneinject: no ID3D12GraphicsCommandList7 here");
+        }
+    }
     drop(l);
     drop(a);
     drop(d);
@@ -823,12 +874,19 @@ bool ensureHooks() {
 
 // ---- for overlay.cpp
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
+std::string phoneInjectStatus() {  // shortcut: B14 probe
+    char b[300];
+    snprintf(b, sizeof(b), "phoneinject %s: %d phone targets seen (%d view calls on it), %d barrier calls (%d on it), %d enhanced barrier calls (%d on it), %d list ends seen, %d injections",
+             g_phoneInject.load() ? "on" : "off", g_phoneRtSeen.load(), g_phoneRtvCalls.load(), g_barrierCalls.load(), g_phoneBarriers.load(),
+             g_barrier7Calls.load(), g_phoneBarriers7.load(),
+             g_phoneEnds.load(), g_phoneInjected.load());
+    return b;
+}
 bool phoneInject(bool on) {  // shortcut: B14 probe
     if (!ensureHooks() || !hookPhoneProbe()) return false;
     g_phoneInject = on;
     if (!on)
-        vhLog("frame: phoneinject off: %d phone targets seen (%d view calls on it), %d barrier calls (%d on it), %d list ends seen, %d injections",
-              g_phoneRtSeen.load(), g_phoneRtvCalls.load(), g_barrierCalls.load(), g_phoneBarriers.load(), g_phoneEnds.load(), g_phoneInjected.load());
+        vhLog("frame: %s", phoneInjectStatus().c_str());
     return true;
 }
 bool frameInFrameNow() {

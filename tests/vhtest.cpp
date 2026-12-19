@@ -2841,27 +2841,27 @@ void selftestVehMods() {
 // model. The log says how often the list end was seen (ViceHook.log, "phoneinject:" lines). The pictures are looked at by
 // hand: the square is 100 x 100 of the texture's 512 x 1024, in the screen's top left corner.
 void selftestPhoneInject() {
-    // the probe goes on before the phone opens: the game makes the phone's target view when the phone opens
+    // the probe goes on before the phone opens; the phone key is pressed until the probe has seen the phone's target
     const std::string on = pipeAsk("phoneinject-on", "phoneinject");
-    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_PHONE"), 1.0f);
-    WAIT(2500);
-    // a scripted camera in front of the player and a little above, looking at the phone in the hand
-    Ped p = me();
-    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
-    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 0.9f, at.y + fw.y * 0.9f, at.z + 0.55f),
-                                             vec(0, 0, 0), 40.f, TRUE, 2);
-    CAM::POINT_CAM_AT_COORD(cam, vec(at.x + fw.x * 0.2f, at.y + fw.y * 0.2f, at.z + 0.2f));
-    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
-    WAIT(4000);  // the first scripted camera of a session shows black for a while (T1)
+    std::string status;
+    pipeAsk("phoneinject-pad", "pad CONNECT");  // as tools/live.py does before it makes a camera
+    for (int tryN = 1; tryN <= 6; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME((tryN - 1) % 3, joaat("INPUT_PHONE"), 1.0f);
+        WAIT(3000);
+        status = pipeAsk(("phoneinject-status-" + std::to_string(tryN)).c_str(), "phoneinject status");
+        if (status.find(": 0 phone targets seen") == std::string::npos) break;
+    }
+    WAIT(1500);
     shot("phoneinject-on", "frame");
+    const std::string mid = pipeAsk("phoneinject-status", "phoneinject status");
     const std::string off = pipeAsk("phoneinject-off", "phoneinject off");
     WAIT(1500);
     shot("phoneinject-off", "frame");
-    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
-    CAM::DESTROY_CAM(cam, FALSE);
     for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    logLine(("phoneinject: " + status.substr(0, 300)).c_str());
+    logLine(("phoneinject: " + mid.substr(0, 300)).c_str());
     check("B14 probe: phoneinject ran (the pictures and ViceHook.log say what it did)", on.find("phoneinject on") != std::string::npos,
-          (on.substr(0, 120) + " | " + off.substr(0, 120)).c_str());
+          (on.substr(0, 80) + " | " + mid.substr(0, 200)).c_str());
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

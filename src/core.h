@@ -72,6 +72,7 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 struct OverlayBlur { float x, y, w, h, strength; };
 void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
+std::string phoneInjectStatus();
 bool phoneInject(bool on);  // shortcut: B14 probe: a magenta square cleared into the phone's screen inside the frame
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
