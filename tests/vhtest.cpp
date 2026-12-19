@@ -3237,18 +3237,62 @@ std::vector<uintptr_t> entryPlaces(uint32_t hash, uint32_t argb) {
     return out;
 }
 
+// Run 7: run 6 wrote green into 2 places and its pictures showed no car. Here every readable place that holds the entry (the
+// hash 4 or 12 bytes before its ARGB) is listed with its page type and protection, the writable ones turn green, and the
+// car is pictured from the fixed camera (selftest: fixedpic) before, after, after a repaint and after the colour is put back.
+struct EntryPlace { uintptr_t at; DWORD type, prot; int hashBefore; };
+std::vector<EntryPlace> entryPlaces2(uint32_t hash, uint32_t argb, const void* skipFrom, size_t skipLen) {
+    static std::vector<uint8_t> buf(1 << 20);
+    std::vector<EntryPlace> out;
+    int reads = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        const DWORD prot = mbi.Protect & 0xFF;
+        const bool readable = prot == PAGE_READONLY || prot == PAGE_READWRITE || prot == PAGE_WRITECOPY || prot == PAGE_EXECUTE_READ || prot == PAGE_EXECUTE_READWRITE;
+        if (mbi.State != MEM_COMMIT || !readable || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE))) continue;
+        for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), (size_t)std::min<uintptr_t>(buf.size(), e - p), &got)) continue;
+            if (++reads % 8 == 0) WAIT(0);
+            for (size_t o = 12; o + 4 <= got; o += 4) {
+                if (*(uint32_t*)(buf.data() + o) != argb) continue;
+                const int hb = *(uint32_t*)(buf.data() + o - 4) == hash ? 4 : *(uint32_t*)(buf.data() + o - 12) == hash ? 12 : 0;
+                const uintptr_t where = p + o;
+                if (!hb || (where >= (uintptr_t)skipFrom && where < (uintptr_t)skipFrom + skipLen) || (where >= (uintptr_t)buf.data() && where < (uintptr_t)buf.data() + buf.size()) || out.size() >= 32) continue;
+                out.push_back({where, mbi.Type, prot, hb});
+            }
+        }
+    }
+    return out;
+}
+// A picture from the run script's one fixed camera: "selftest: fixedpic NAME KIND S", then wait for shots\NAME.done (or .none)
+bool fixedShot(const char* name, const char* kind, int secs) {
+    char b[120];
+    snprintf(b, sizeof(b), "selftest: fixedpic %s %s %d", name, kind, secs);
+    logLine(b);
+    if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) == INVALID_FILE_ATTRIBUTES) return true;
+    const std::wstring base = besideMe(L"shots\\") + std::wstring(name, name + strlen(name));
+    for (int i = 0; i < 400; i++) {
+        if (GetFileAttributesW((base + L".done").c_str()) != INVALID_FILE_ATTRIBUTES || GetFileAttributesW((base + L".none").c_str()) != INVALID_FILE_ATTRIBUTES) return true;
+        pump(50);
+    }
+    logLine((std::string("selftest: fixedpic ") + name + ": none came within 20 s").c_str());
+    return false;
+}
+
 void selftestPaintDbg() {
     using namespace drive;
-    char d[1200];
+    char d[1500];
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
     pump(2000);
     Ped p = me();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z * 3.14159265f / 180.f;
+    const float yaw = ENTITY::GET_ENTITY_HEADING(p) * 3.14159265f / 180.f;
     Entity car{};
-    spawnVehicle(kCar, vec(at.x - sinf(yaw) * 7.f, at.y + cosf(yaw) * 7.f, at.z + 0.5f), CAM::GET_GAMEPLAY_CAM_ROT(2).z + 90.f, &car);
+    // 3 m ahead of the player: the fixed camera is 3 m behind the player and 8 m up, looking at where the player stood
+    spawnVehicle(kCar, vec(at.x - sinf(yaw) * 3.f, at.y + cosf(yaw) * 3.f, at.z + 0.5f), ENTITY::GET_ENTITY_HEADING(p) + 90.f, &car);
     snprintf(d, sizeof(d), "fixture %s; banshee %d", ready ? "took" : why.c_str(), car.valid());
     stInfo("paintdbg: setup", d);
     if (!car.valid()) return check("paintdbg: a banshee", false, d);
@@ -3256,31 +3300,35 @@ void selftestPaintDbg() {
     const uint32_t kPaint = 0x0062CA27u, kOther = 0xABB22305u, kHash = 0x71CAEC60u, kArgb = 0xFF371BB3u, kGreen = 0xFF00FF00u;
     addVehiclePart(car, kPaint);
     pump(2500);
-    shot("paint-1", "frame");
-    const std::vector<uintptr_t> places = entryPlaces(kHash, kArgb);
+    fixedShot("w22-paint-1", "frame", 3);
+    const std::vector<EntryPlace> places = entryPlaces2(kHash, kArgb, nullptr, 0);
     std::string list;
-    for (uintptr_t a : places) {
-        char b[40];
-        snprintf(b, sizeof(b), " %p", (void*)a);
+    std::vector<uintptr_t> writable;
+    for (const EntryPlace& pl : places) {
+        const bool w = pl.prot == PAGE_READWRITE || pl.prot == PAGE_EXECUTE_READWRITE;
+        char b[140];
+        snprintf(b, sizeof(b), " [%p %s prot %02lX hash %d before%s]", (void*)pl.at, pl.type == MEM_PRIVATE ? "private" : pl.type == MEM_MAPPED ? "mapped" : "image", pl.prot, pl.hashBefore,
+                 w ? ", written" : ", read only");
         list += b;
+        if (w) writable.push_back(pl.at);
     }
-    for (uintptr_t a : places) *(volatile uint32_t*)a = kGreen;
+    for (uintptr_t a : writable) *(volatile uint32_t*)a = kGreen;
     pump(1500);
-    shot("paint-1-green", "frame");
+    fixedShot("w22-paint-green", "frame", 3);
     addVehiclePart(car, kOther);
     pump(2500);
     addVehiclePart(car, kPaint);
     pump(2500);
-    shot("paint-1-green-repainted", "frame");
-    for (uintptr_t a : places)
+    fixedShot("w22-paint-green-repainted", "frame", 3);
+    for (uintptr_t a : writable)
         if (*(volatile uint32_t*)a == kGreen) *(volatile uint32_t*)a = kArgb;
     addVehiclePart(car, kOther);
     pump(2500);
     addVehiclePart(car, kPaint);
     pump(2500);
-    shot("paint-1-back", "frame");
-    snprintf(d, sizeof(d), "entry %08X: green written at %zu places:%s; pictures paint-1, paint-1-green, paint-1-green-repainted, paint-1-back", kHash, places.size(),
-             list.c_str());
+    fixedShot("w22-paint-back", "frame", 3);
+    snprintf(d, sizeof(d), "entry %08X: %zu places, green written at %zu:%s; pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kHash, places.size(),
+             writable.size(), list.c_str());
     stInfo("paintdbg: a palette entry turned green", d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("paintdbg: ran to the end (see the INFO lines)", true, "");
