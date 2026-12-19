@@ -563,6 +563,27 @@ VH_API int autosaveRunning();
 typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
 
+// ---- Script access -------------------------------------------------------
+// The game's running scripts (story mode), from a script fiber; build 1.0.2.1. Newer than 0.18.0.
+// scriptList: the running script threads' ids and their scripts' 32-bit name hashes (HASHES may be null), up to CAP;
+// returns how many are running (more than CAP when some didn't fit), -1 off a script fiber or on a build ViceHook
+// doesn't know.
+VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap);
+// Where a running script's statics are: those of MODULE (a program's 32-bit name hash) as the thread THREADID sees
+// them, or with MODULE 0 those of the thread's own script. NULL when the thread isn't running or doesn't use MODULE.
+// The memory is the game's and changes as the script runs: read it on a script fiber. Any thread.
+VH_API void* scriptStatics(uint32_t threadId, uint32_t module);
+// Calls the script function at OFFSET (its code offset) in PROGRAM (a program's 32-bit name hash, which the script
+// ViceHook runs in must import) with ARGC argument cells, and copies RETC result cells (up to 16) to RET. FALSE when it
+// can't, or the function faulted or didn't return; after that ViceHook refuses every later script call (the game's
+// script thread may be left mid-call: reload the game). Script fiber only.
+VH_API BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t* args, int argc, uint64_t* ret, int retc);
+// Runs one native as if the script thread THREADID called it (natives that ask "which script is this", such as
+// GET_HASH_OF_THIS_SCRIPT_NAME and GET_ID_OF_THIS_THREAD, answer for that thread), with ARGC argument cells (up to 32)
+// and RETC result cells (up to 4). FALSE when the thread isn't running, the native isn't in this build, or it faulted.
+// Script fiber only.
+VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc);
+
 // ---- The in-game phone ------------------------------------------------------
 // A tile of the plugin's own on the phone's home screen, after the game's, each time the phone is opened from now
 // on (a phone that is open shows it the next time). ID is the app id the tile carries: the game sends it on the

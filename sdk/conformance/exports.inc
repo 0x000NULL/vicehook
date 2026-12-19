@@ -162,4 +162,8 @@ inline const ExportLine kExports[] = {
     {"shopItemRemove", "next"},
     {"shopItems", "next"},
     {"streamFiles", "next"},
+    {"scriptList", "next"},
+    {"scriptStatics", "next"},
+    {"scriptFunctionCall", "next"},
+    {"scriptNativeAs", "next"},
 };

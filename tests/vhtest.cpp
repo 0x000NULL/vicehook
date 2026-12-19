@@ -1112,6 +1112,7 @@ void selftestTextLabel();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
+void selftestScripts();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1316,7 +1317,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload},
+                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter}};
     for (const Part& part : kParts)
@@ -1918,6 +1919,46 @@ void selftestMap() {
              hOld ? "hit" : "no hit", zOld, was.z);
     check("W10: the moved billboard's collision is at its new place (a probe stops on it there, near the ground at the old place)",
           hNew && zNew > now.z - 1.f && hOld && zOld < was.z + 3.f, d);
+}
+
+// ---- part "scripts": B19, the game's running scripts (scriptList, scriptStatics, scriptNativeAs, scriptFunctionCall).
+// ViceHook's fiber runs inside a game script (story000): it is in the list with the game's own id and hash for it;
+// every running script has its statics; a native run as another script answers for that one; a program the fiber's
+// script doesn't import is refused. The flow part calls script functions through scriptFunctionCall for real.
+void selftestScripts() {
+    char d[600];
+    if (lacks("scriptList") || lacks("scriptStatics") || lacks("scriptNativeAs") || lacks("scriptFunctionCall"))
+        return check("B19: this ViceHook has the script access exports", false, "an older ViceHook.dll");
+    uint32_t ids[64] = {}, hashes[64] = {};
+    const int n = scriptList(ids, hashes, 64);
+    const uint32_t me = vh::invoke<uint32_t>(0x9410969FAAADA3CBull), myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+    std::string list;
+    bool found = false;
+    for (int i = 0; i < n && i < 64; i++) {
+        found |= ids[i] == me && hashes[i] == myHash;
+        char b[32];
+        snprintf(b, sizeof(b), " %u:%08x", ids[i], hashes[i]);
+        list += b;
+    }
+    snprintf(d, sizeof(d), "%d running:%s; this one %u (%08x)", n, list.c_str(), me, myHash);
+    check("B19: scriptList lists the running scripts, this one among them with the game's own id and hash", n > 0 && found, d);
+    int with = 0;
+    for (int i = 0; i < n && i < 64; i++) with += scriptStatics(ids[i], 0) != nullptr;
+    const void* none = scriptStatics(0x7FFFFFF0u, 0);
+    snprintf(d, sizeof(d), "%d of %d with statics (this one's at %p); a thread id not running: %p", with, n, scriptStatics(me, 0), none);
+    check("B19: scriptStatics finds each running script's statics, and none for a thread that isn't running", n > 0 && with == std::min(n, 64) && !none, d);
+    int other = -1;
+    for (int i = 0; i < n && i < 64 && other < 0; i++)
+        if (ids[i] != me && hashes[i] != myHash) other = i;
+    uint64_t r = 0;
+    const BOOL ran = other >= 0 && scriptNativeAs(ids[other], 0xA3D9B69F43D36D80ull, nullptr, 0, &r, 1);
+    const uint32_t after = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+    snprintf(d, sizeof(d), "as thread %u (%08x): ran %d, GET_HASH_OF_THIS_SCRIPT_NAME %08x; then for this one %08x", other >= 0 ? ids[other] : 0,
+             other >= 0 ? hashes[other] : 0, ran, static_cast<uint32_t>(r), after);
+    check("B19: scriptNativeAs runs a native as another script, and this one is itself again after",
+          ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
+    const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
+    check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
 }
 
 void scriptMain() {

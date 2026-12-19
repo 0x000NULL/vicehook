@@ -5,6 +5,10 @@
 - **JavaScript and TypeScript scripts.** `ViceJS.asi` runs `.js` files from `mods\js\` on QuickJS, each on its own,
   and runs a file again when you save it. `vh.native` takes every native by name, and `SDK\js\vh.d.ts` types them
   all for TypeScript, so a wrong argument is an error before the game starts: `docs/javascript.md`.
+- **The game's running scripts.** `scriptList` lists them with their name hashes, `scriptStatics` finds a running
+  script's statics, `scriptNativeAs` runs a native as another script, and `scriptFunctionCall` calls a function of
+  a program by its hash. The story flow calls now find their program the same way, so they no longer rely on a fixed
+  address.
 - **C# scripts.** `ViceHook.NET.asi` runs `.cs` files from `mods\dotnet\scripts\` on .NET 8, compiled when the game starts
   and again when you save one. A script derives from `Script` and gets every native by name, `Ped` and `Vehicle`
   classes, `World.CreateVehicle` and the keys. A compile error names the file and line. It ships in a zip of its own

@@ -161,3 +161,7 @@ shopItemAdd  next  BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t categ
 shopItemRemove  next  BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category)
 shopItems  next  int shopItems(uint32_t shop, uint32_t* out, int cap)
 streamFiles  next  int streamFiles(uint32_t type, VhStreamFile* out, int cap)
+scriptList  next  int scriptList(uint32_t* ids, uint32_t* hashes, int cap)
+scriptStatics  next  void* scriptStatics(uint32_t threadId, uint32_t module)
+scriptFunctionCall  next  BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t* args, int argc, uint64_t* ret, int retc)
+scriptNativeAs  next  BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc)
