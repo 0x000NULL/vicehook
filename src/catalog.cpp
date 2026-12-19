@@ -84,7 +84,12 @@ void make() {
         if (game.empty()) return fail("the game's folder wasn't found (ViceHook.ini [vicerpf] game=)");
         const int code = vicerpfRunNow({L"catalog", L"export", game, L"-o", dir}, &out, &game);
         while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
-        if (code != 0) return fail("vicerpf couldn't write the catalogues (it needs 0.7.0 or newer)" + (out.empty() ? std::string() : ": " + out.substr(out.size() > 300 ? out.size() - 300 : 0)));
+        if (code != 0) {
+            // an older vicerpf doesn't know the command at all
+            const bool old = out.find("unrecognized subcommand") != std::string::npos || out.find("invalid value 'export'") != std::string::npos;
+            return fail(std::string("vicerpf couldn't write the catalogues") + (old ? " (it needs vicerpf 0.7.0 or newer)" : "") +
+                        (out.empty() ? std::string() : ": " + out.substr(out.size() > 300 ? out.size() - 300 : 0)));
+        }
         kinds.clear();
         if (!loadAll()) return fail("vicerpf's catalogue files didn't read");
     }

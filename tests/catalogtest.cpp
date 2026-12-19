@@ -92,7 +92,7 @@ int wmain(int argc, wchar_t** argv) {
         SetEnvironmentVariableW(L"FAKE_VICERPF_EXIT", L"1");
         CHECK(get("weapon") == "(-1)");
         char why[512] = "";
-        CHECK(catalogGetError(why, sizeof(why)) > 0 && strstr(why, "0.7.0"));
+        CHECK(catalogGetError(why, sizeof(why)) > 0 && strstr(why, "couldn't write the catalogues") && strstr(why, "arg: export"));
         printf("  why: %s\n", why);
         return g_fail ? 1 : 0;
     }
