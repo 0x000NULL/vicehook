@@ -129,6 +129,33 @@ author's own release, put in by hand. "Ten most starred" is from GitHub's search
 Evidence: [VIctory](compat/victory-nvidia-20261217-others.txt), [larp](compat/larp-20261217-others.txt). The Luau mods ran
 later, on 2026-12-18, on ViceLuau under larp, with VISE v0.8.0's Luau modules beside them: [larp](compat/larp-20261218-d9.txt).
 
+### The 15 most used mods, 2026-12-19
+
+Each mod ran alone beside ViceHook dev build eb38a3d (after 0.20.0) under larp, with the self-test part others. Three
+were run again on dev build 98f143d (after 0.21.0): VI-Emotes with its full release, LARP-SpotifyRadio as an .asi, and
+the Luau scripts. Each is its author's own release, or built from its source at the release tag; no installer or
+packager was run. Every run had 20 s of play with no fault. A key was pressed only where the mod has one.
+
+| Mod | Kind | What ran | Limits |
+|---|---|---|---|
+| Custom Radio 1.9.2 | VISE plugin | loads on the VISE host (its ABI 1.8) | no draw bridge yet, so its HUD uses its own windows ("the HUD uses its own windows"). Its helper Soloist.Native.exe wasn't run, so no music played |
+| Modmee Character Editor (modmee 0.4.4, release 0.40.1) | VISE plugin | loads on the VISE host (its ABI 1.1) | its F5 menu reads the real keyboard only, so the test's key press doesn't open it |
+| 4PlayersCoop 2.0.2 | ScriptHook VI plugin | story_probe.asi loads on the ScriptHook VI host (its ABI 1.14) | its launcher, vodka-coop.exe, starts the game through its own runtime and wasn't run, so the co-op itself isn't tested. F8 showed nothing |
+| ExtendedShops 1.2.1 | VISE plugin, built from source | loads on the VISE host (its ABI 1.1) | its converter and updater weren't run (check_updates=0, auto_update=0). It warns that vise_core.dll and the converter's game_folder aren't there |
+| ViceNET 2.1.47 | VISE plugin | ViceNet.asi loads on the VISE host | its companion program wasn't run ("ViceNet.exe is missing"), so F3 showed nothing and its online parts aren't tested |
+| vise-skate 0.14.0 | VISE plugin with a runtime DLL | loads on the VISE host (its ABI 1.1) | needs the player's own Skate 3 files in `<game>\mods\skate\data`, and looks for its runtime in `<game>\plugins\skate\`. Only loading is tested |
+| HeavyWeight 0.27.3 | ViceHook plugin, a Kerosene addon | loads beside Kerosene; F4 opens Kerosene with it (16.6% of the picture changed) | the part's host check fails: it isn't on either host |
+| ViceWave 1.0 | ViceHook plugin, a Kerosene addon | loads beside Kerosene; F4 opens Kerosene with it (16.6% of the picture changed) | the same host check fails. No Spotify was running, so it played nothing |
+| VI-Emotes 1.2.1 | VISE plugin and a Luau script | vi-emotes-pose 1.0.7 loads on the VISE host (its ABI 1.7) and hooks its pose, expression and cloth passes; its script on ViceLuau: "129 emotes in 17 wheel pages" | needs the full release, not the hotfix zip alone. It asks for `scripts\vi_emotes\fortnite\Fortnite.ttf`, which isn't in the release. The wheel wasn't opened |
+| No Honor 1.1.0 | VISE Luau script | runs on ViceLuau: "the game set the score to -25.0, held at 4.0", for Jason and Lucia | needs VISE's menu_bridge module beside it |
+| LARP-SpotifyRadio 2.0.1 | ViceHook plugin, built from source | loads as zSpotifyRadioTrial.asi | its installer puts it in as a .dll, which ViceHook doesn't load. The host check fails: it isn't on either host. The Spotify app wasn't run, so it played nothing |
+| LootGoblinTracker 1.5.1 | ScriptHook VI plugin and a Luau script | auto_tracker.asi loads on the ScriptHook VI host (its ABI 1.14); its script runs on ViceLuau | its tracker app wasn't run, so nothing was received |
+| GTA VI Rich Presence 1.1.0 | VISE Luau script | runs on ViceLuau and writes `scripts\.data\discord_rpc.json` | its Discord program wasn't run, so nothing reached Discord |
+| Palmshift 0.1.1 | VISE Luau phone app | the packaged palmshift_rt.luau runs on ViceLuau: "0.1.1 icon registered" | the phone wasn't opened |
+| Leonida Patrol 1.1.6 | VISE Luau script with a native helper | its scripts from the repository run on ViceLuau 0.21.1 or newer: first tick, station blips and a map marker, still logging a minute later | ViceLuau 0.20.0 turned it off at an event with no value; fixed in 0.21.1. Its helper leonida_rs.asi comes only with its launcher, which wasn't run, so the script asks for a reinstall and the parts that need it weren't tried |
+
+ViceLuau took 14.1 ms once, as the four Luau scripts loaded together. Evidence: [larp](compat/larp-20261219-g9.txt).
+
 ### Other mod platforms
 
 What each one needs to run on ViceHook, as of 2026-12-18:
