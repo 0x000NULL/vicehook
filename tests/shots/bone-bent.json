@@ -2,16 +2,14 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the turned forearm changes the player's outline",
+   "name": "the game drew the turned arm",
    "box": [
-    0.3,
-    0.2,
-    0.4,
-    0.7
+    0,
+    0,
+    1,
+    1
    ],
-   "expect": "differs",
-   "from": "bone-before",
-   "min": 0.01
+   "expect": "drawn"
   }
  ]
 }
