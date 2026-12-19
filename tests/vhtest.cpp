@@ -1150,6 +1150,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestAtlas();
+void selftestAtlasSize();
 void selftestBone();
 void selftestBoneGone();
 void selftestStream();
@@ -1369,7 +1370,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas},
+                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2230,6 +2231,62 @@ void selftestBoneGone() {
     check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30)",
           mid > 30.f && fabsf(untouched - firstBack) < 15.f, d);
 }
+
+// ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every
+// font at 64; their places must scale with the size (pricedown's A against the 32 px atlas). The overlay then draws
+// VICEHOOK about 120 px tall twice on a dark box: on the left from the 180 px atlas, on the right the same glyphs from
+// the 32 px atlas stretched to the same size, so a picture shows the sharp one beside the soft one
+// (tests/shots/atlassize-*.json).
+void selftestAtlasSize() {
+    char d[400];
+    int big = -1, all = -1, def = -1, bw = 0, bh = 0, aw = 0, ah = 0, state[3] = {0, 0, 0};
+    float em = 0;
+    for (ULONGLONG end = GetTickCount64() + 90000; GetTickCount64() < end; WAIT(100)) {
+        state[0] = gameAtlasAt("Pricedown", 180.f, &big, &bw, &bh);
+        state[1] = gameAtlasAt(nullptr, 64.f, &all, &aw, &ah);
+        state[2] = gameAtlas(&def, nullptr, nullptr, &em);
+        if (state[0] && state[1] && state[2]) break;
+    }
+    char why[200] = "";
+    if (state[0] != 1) gameAtlasAtError("pricedown", 180.f, why, sizeof(why));
+    snprintf(d, sizeof(d), "pricedown at 180: %d (texture %d, %d x %d) %s; every font at 64: %d (%d x %d); the default: %d; an em of 4: %d", state[0], big,
+             bw, bh, why, state[1], aw, ah, state[2], gameAtlasAt(nullptr, 4.f, nullptr, nullptr, nullptr));
+    check("W16: pricedown alone at 180 px and every font at 64 px are made, and a size out of range is refused",
+          state[0] == 1 && state[1] == 1 && state[2] == 1 && strstr(d, "an em of 4: -1"), d);
+    VhAtlasPlace a32{}, a180{}, a64{}, icon64{}, icon32{};
+    gameAtlasGlyph("pricedown", 'A', &a32), gameAtlasAtGlyph("pricedown", 180.f, 'A', &a180), gameAtlasAtGlyph("pricedown", 64.f, 'A', &a64);
+    gameAtlasIcon("Main_Button_23", &icon32), gameAtlasAtIcon(64.f, "Main_Button_23", &icon64);
+    const bool other = !gameAtlasAtGlyph("futura_book", 180.f, 'A', nullptr);  // not in the pricedown-only atlas
+    snprintf(d, sizeof(d), "pricedown A: %dx%d advance %.1f at 32, %dx%d advance %.1f at 180, %dx%d at 64; icon %dx%d at 32, %dx%d at 64; futura in the pricedown atlas: %s",
+             a32.w, a32.h, a32.advance, a180.w, a180.h, a180.advance, a64.w, a64.h, icon32.w, icon32.h, icon64.w, icon64.h, other ? "none" : "found");
+    const float k = a32.advance > 0 ? a180.advance / a32.advance : 0;
+    check("W16: the places scale with the size (180/32 and 64/32), and a one-font atlas has only that font",
+          fabsf(k - 5.625f) < 0.1f && abs(a64.h - a32.h * 2) <= 2 && abs(icon64.w - icon32.w * 2) <= 2 && other, d);
+    shot("atlassize-before", "overlay", [] { pump(1); });
+    const float W = 1280.f, H = 720.f, size = 120.f;
+    auto word = [&](int tex, float atlasEm, const char* font, float atlasSize, float x0) {
+        float pen = x0;
+        const float base = 0.45f * H, kk = size / atlasEm;
+        for (const char* c = "VICEHOOK"; *c; c++) {
+            VhAtlasPlace g{};
+            const bool got = atlasSize > 0 ? gameAtlasAtGlyph(font, atlasSize, static_cast<unsigned char>(*c), &g)
+                                           : gameAtlasGlyph(font, static_cast<unsigned char>(*c), &g);
+            if (!got) continue;
+            drawImagePart(tex, float(g.x), float(g.y), float(g.w), float(g.h), (pen - g.originX * kk) / W, (base - g.originY * kk) / H,
+                          g.w * kk / W, g.h * kk / H, 1.f);
+            pen += g.advance * kk;
+        }
+    };
+    auto draw = [&]() {
+        drawRect(0.0f, 0.2f, 1.0f, 0.35f, 0x101828FF);
+        word(big, 180.f, "pricedown", 180.f, 0.03f * W);
+        word(def, em, "pricedown", 0.f, 0.52f * W);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("atlassize-drawn", "overlay", draw);
+}
+
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {

@@ -242,6 +242,17 @@ VH_API BOOL gameAtlasGlyph(const char* font, uint32_t code, VhAtlasPlace* out);
 // A button icon by name ("Main_Button_23"); the names by index from 0 with gameAtlasIconName (FALSE past the last).
 VH_API BOOL gameAtlasIcon(const char* name, VhAtlasPlace* out);
 VH_API BOOL gameAtlasIconName(int index, char* name, int cap);
+// Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Any thread. Atlases of other sizes, for text that has to
+// stay sharp large: gameAtlasAt is one at EM pixels to the em (8 to 512) of every font and the icons (FONT null or
+// "", the icons at EM/32 times their size), or of one font alone (FONT by name, case ignored; no icons), so a display
+// font can be big without a picture of all 17 (pricedown alone at 180 px is about 2000 x 1000). The same states as
+// gameAtlas, each atlas made once when it is first asked for and kept; gameAtlasAtError says why one failed (-1 for
+// an EM out of range). Its places are in its own picture, at its size: gameAtlasAtGlyph and gameAtlasAtIcon take the
+// same FONT and EM.
+VH_API int gameAtlasAt(const char* font, float em, int* texture, int* width, int* height);
+VH_API int gameAtlasAtError(const char* font, float em, char* out, int cap);
+VH_API BOOL gameAtlasAtGlyph(const char* font, float em, uint32_t code, VhAtlasPlace* out);
+VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow

@@ -184,3 +184,7 @@ scriptFunctionCall  next  BOOL scriptFunctionCall(uint32_t program, uint32_t off
 scriptNativeAs  next  BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc)
 pedBoneRotationSet  next  BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z)
 pedBoneRotationClear  next  void pedBoneRotationClear(Ped ped, int boneTag)
+gameAtlasAt  next  int gameAtlasAt(const char* font, float em, int* texture, int* width, int* height)
+gameAtlasAtError  next  int gameAtlasAtError(const char* font, float em, char* out, int cap)
+gameAtlasAtGlyph  next  BOOL gameAtlasAtGlyph(const char* font, float em, uint32_t code, VhAtlasPlace* out)
+gameAtlasAtIcon  next  BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out)

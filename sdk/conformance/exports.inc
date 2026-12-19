@@ -185,4 +185,8 @@ inline const ExportLine kExports[] = {
     {"scriptNativeAs", "next"},
     {"pedBoneRotationSet", "next"},
     {"pedBoneRotationClear", "next"},
+    {"gameAtlasAt", "next"},
+    {"gameAtlasAtError", "next"},
+    {"gameAtlasAtGlyph", "next"},
+    {"gameAtlasAtIcon", "next"},
 };

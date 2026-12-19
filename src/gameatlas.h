@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -492,9 +493,10 @@ inline bool pack(std::vector<Item>& items, int width, Atlas& a) {
 }  // namespace detail
 
 // The atlas from the two movies' bytes: every glyph of every font at EM pixels to the em, and every exported icon at
-// ICONSCALE times its own size. False with WHY when a movie doesn't read or the picture would be too big.
+// ICONSCALE times its own size; with ONLYFONT, that font's glyphs alone (case ignored) and no icons. False with WHY
+// when a movie doesn't read, there is no such font, or the picture would be too big (8192 x 8192 at most).
 inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>& icons, float em, float iconScale,
-                  Atlas& out, std::string* why) {
+                  Atlas& out, std::string* why, const char* onlyFont = nullptr) {
     using namespace detail;
     Movie fm, im;
     std::string w;
@@ -504,15 +506,23 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
     out = Atlas{};
     out.em = em;
     const float k = em / 20480.f;  // DefineFont3: 1024 units to the em, in twips
+    auto same = [](const std::string& a, const char* b) {
+        if (a.size() != std::strlen(b)) return false;
+        for (size_t i = 0; i < a.size(); i++)
+            if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
+        return true;
+    };
     for (size_t f = 0; f < fm.fonts.size(); f++) {
         const Movie::Glyphs& g = fm.fonts[f];
+        if (onlyFont && !same(g.name, onlyFont)) continue;
         Font font;
         font.name = g.name, font.ascent = g.ascent * k, font.descent = g.descent * k, font.leading = g.leading * k;
         out.fonts.push_back(font);
+        const int fontIndex = static_cast<int>(out.fonts.size()) - 1;
         for (size_t i = 0; i < g.shapes.size() && i < g.codes.size(); i++) {
             const Shape& sh = g.shapes[i];
             Item it{};
-            it.font = static_cast<int>(f), it.code = g.codes[i];
+            it.font = fontIndex, it.code = g.codes[i];
             it.place.advance = g.advances[i] * k;
             if (sh.segs.empty()) {  // a space: a place with no pixels
                 it.w = it.h = 0;
@@ -527,8 +537,10 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
             items.push_back(std::move(it));
         }
     }
+    if (onlyFont && out.fonts.empty()) return why && (*why = std::string("no font ") + onlyFont + " in the game's font movie", true), false;
     const float s = iconScale / 20.f;
     for (const auto& [name, id] : im.exports) {
+        if (onlyFont) break;
         std::vector<std::pair<const Shape*, Placed>> parts;
         flatten(im, id, Matrix{}, Cx{}, parts);
         if (parts.empty()) continue;
@@ -550,7 +562,11 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
             draw(*sh, p.m.then(Matrix{s, 0, 0, s, -float(left), -float(top)}), p.cx, it.w, it.h, it.px);
         items.push_back(std::move(it));
     }
-    if (!pack(items, 2048, out)) return why && (*why = "the picture would be over 8192 pixels tall", true), false;
+    // 2048 wide while that's under 8192 tall, else 4096, then 8192
+    bool packed = false;
+    for (int width : {2048, 4096, 8192})
+        if ((packed = pack(items, width, out))) break;
+    if (!packed) return why && (*why = "the picture would be over 8192 x 8192 pixels", true), false;
     for (Item& it : items) {
         it.place.w = it.w, it.place.h = it.h;
         if (it.font >= 0) out.fonts[it.font].glyphs[it.code] = it.place;

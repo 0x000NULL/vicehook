@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The game's fonts at any size.** `gameAtlasAt` makes the font atlas at the size you ask for, of every font or one
+  alone, so big text stays sharp: pricedown alone at 180 px is one picture of about 2000 x 1600.
 - **Bone poses.** `pedBoneRotationSet` turns one of a ped's bones on top of its animation, every frame, and the bones
   under it follow, so a turned forearm carries the hand. `pedBoneRotationClear` gives it back, and a plugin reload
   clears them all.
