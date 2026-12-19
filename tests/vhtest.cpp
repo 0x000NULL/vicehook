@@ -3159,42 +3159,57 @@ std::vector<ColourHit> findColour(const std::vector<std::pair<uint8_t*, const ch
 }  // namespace
 
 // Run 4: every readable committed region of the game, in 1 MB reads (yielding every 8), searched for a palette entry:
-// its ARGB with its hash 0x40 bytes or less before it. Logs each hit's address, its region's kind and the gap.
+// its ARGB with its hash 0x40 bytes or less before it. Run 5: both entries in one pass, with the 0x40 bytes before
+// each hit whose hash isn't right before it, so two cars painted differently show which place is a car's own.
 namespace {
-std::string findEntry(uint32_t hash, uint32_t argb) {
+struct Entry2 { uint32_t hash, argb; };
+std::string findEntries(const std::vector<Entry2>& want) {
     static std::vector<uint8_t> buf(1 << 20);
-    std::string out;
-    int colours = 0, entries = 0, reads = 0;
+    std::vector<std::string> out(want.size());
+    std::vector<int> colours(want.size()), entries(want.size());
+    int reads = 0;
     uint64_t scanned = 0;
     MEMORY_BASIC_INFORMATION mbi;
     for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
         const DWORD prot = mbi.Protect & 0xFF;
-        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || !(prot == PAGE_READWRITE || prot == PAGE_READONLY || prot == PAGE_WRITECOPY)) continue;
+        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) ||
+            !(prot == PAGE_READWRITE || prot == PAGE_READONLY || prot == PAGE_WRITECOPY))
+            continue;
         for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
-            const size_t want = (size_t)std::min<uintptr_t>(buf.size(), e - p);
+            const size_t got0 = (size_t)std::min<uintptr_t>(buf.size(), e - p);
             SIZE_T got = 0;
-            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), want, &got)) continue;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), got0, &got)) continue;
             scanned += got;
             if (++reads % 8 == 0) WAIT(0);
             for (size_t o = 0; o + 4 <= got; o += 4) {
-                if (*(uint32_t*)(buf.data() + o) != argb) continue;
-                colours++;
-                for (size_t back = 4; back <= 0x40 && back <= o; back += 4)
-                    if (*(uint32_t*)(buf.data() + o - back) == hash) {
-                        if (++entries <= 8) {
-                            char h[160];
-                            snprintf(h, sizeof(h), "%s%p (%s, hash %zu bytes before)", out.empty() ? "" : "; ", (void*)(p + o),
-                                     mbi.Type == MEM_IMAGE ? "image" : mbi.Type == MEM_MAPPED ? "mapped" : "private", back);
-                            out += h;
+                const uint32_t u = *(uint32_t*)(buf.data() + o);
+                for (size_t k = 0; k < want.size(); k++) {
+                    if (u != want[k].argb) continue;
+                    colours[k]++;
+                    for (size_t back = 4; back <= 0x40 && back <= o; back += 4)
+                        if (*(uint32_t*)(buf.data() + o - back) == want[k].hash) {
+                            if (++entries[k] <= 8) {
+                                char h[400];
+                                int n = snprintf(h, sizeof(h), "%s%p (%s, -%zu)", out[k].empty() ? "" : "; ", (void*)(p + o),
+                                                 mbi.Type == MEM_IMAGE ? "image" : mbi.Type == MEM_MAPPED ? "mapped" : "private", back);
+                                if (back > 12 && o >= 0x40)
+                                    for (size_t q = o - 0x40; q < o + 8 && n < (int)sizeof(h) - 12; q += 4)
+                                        n += snprintf(h + n, sizeof(h) - n, " %08X", *(uint32_t*)(buf.data() + q));
+                                out[k] += h;
+                            }
+                            break;
                         }
-                        break;
-                    }
+                }
             }
         }
     }
-    char s[160];
-    snprintf(s, sizeof(s), "%llu MB scanned, the colour %d times, with its hash before it %d times: ", (unsigned long long)(scanned >> 20), colours, entries);
-    return s + out;
+    std::string s = std::to_string(scanned >> 20) + " MB";
+    for (size_t k = 0; k < want.size(); k++) {
+        char h[96];
+        snprintf(h, sizeof(h), " | entry %08X colour %08X: %d times, %d with the hash: ", want[k].hash, want[k].argb, colours[k], entries[k]);
+        s += h + out[k];
+    }
+    return s;
 }
 }  // namespace
 
@@ -3244,11 +3259,22 @@ void selftestPaintDbg() {
                  pt.part, pt.argb, added, n, listed, count, (void*)rec, recId, read, hits.size(), list.substr(0, 1400).c_str());
         stInfo("paintdbg: a paint", d);
     }
-    for (auto& [hash, argb] : {std::pair<uint32_t, uint32_t>{0x71CAEC60u, 0xFF371BB3u}, {0xD4A7B41Bu, 0xFFC23706u}}) {
-        const std::string r = findEntry(hash, argb);
-        snprintf(d, sizeof(d), "entry %08X colour %08X: %s", hash, argb, r.c_str());
-        stInfo("paintdbg: the palette entry", d);
-    }
+    // run 5: a second banshee painted the other way, one scan; then the first car repainted to match, a second scan
+    Entity car2{};
+    spawnVehicle(kCar, vec(at.x - 6.f, at.y, at.z + 0.5f), 0.f, &car2);
+    pump(2000);
+    const BOOL b2 = car2.valid() && addVehiclePart(car2, 0xABB22305u);
+    pump(2000);
+    const std::vector<Entry2> both = {{0x71CAEC60u, 0xFF371BB3u}, {0xD4A7B41Bu, 0xFFC23706u}};
+    std::string r = findEntries(both);
+    snprintf(d, sizeof(d), "car 1 %08X, car 2 %08X (added %d): %s", 0x0062CA27u, 0xABB22305u, b2, r.substr(0, 1700).c_str());
+    stInfo("paintdbg: two cars", d);
+    const BOOL b1 = addVehiclePart(car, 0xABB22305u);
+    pump(2000);
+    r = findEntries(both);
+    snprintf(d, sizeof(d), "both %08X (car 1 added %d): %s", 0xABB22305u, b1, r.substr(0, 1700).c_str());
+    stInfo("paintdbg: two cars", d);
+    if (car2.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car2));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("paintdbg: ran to the end (see the INFO lines)", true, "");
 }
