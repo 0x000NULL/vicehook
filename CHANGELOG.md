@@ -75,6 +75,8 @@
   `pools`, how full the ped, vehicle and object pools are.
 - **Which test runs passed.** `tools/results.py` indexes a PC's in-game runs, one line each (job, commit, verdict,
   counts, parts, time, each check), and names the checks that passed and failed on the same build.
+  `tools/status.py` writes a status page of both test PCs: queues, the running step, the last results, locks and
+  memory.
 - **Pictures of the map's index lists.** `selftest: legendpic NAME [tab=K]` pictures each tab's list, or one tab's list
   a page at a time, to be read.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,

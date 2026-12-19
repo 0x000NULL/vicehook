@@ -270,6 +270,16 @@ A second index only reads folders that changed. `flaky` names each check that pa
 another of the same build: the same commit, layer and file hashes. A check that differs between layers, or between
 a local build and a committed one, is not flaky.
 
+`tools/status.py` writes a status page of both PCs, a local HTML file that reloads itself: each PC's game.lock and free
+memory, the second PC's queue and its running job with the step it is on, and the last ten results of each.
+
+```
+python tools/status.py --here GTA6 --home \\SECOND-PC\GTA6 --out status.html
+```
+
+It writes the page again every 15 s (`--every`). The second PC's memory comes from its `runner\status.txt`, which it
+writes between steps, so the page shows how old that line is and marks it stale after 30 minutes.
+
 ### For programs: where, log, lua, menu
 
 These console lines are there mostly for programs on the pipe, and work typed too:

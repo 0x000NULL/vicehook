@@ -53,6 +53,8 @@ jobs:
         run: python tools/jobcheck.py selftest
       - name: results selftest
         run: python tools/results.py selftest
+      - name: status selftest
+        run: python tools/status.py selftest
       - name: previews selftest
         run: python tools/previews.py selftest
       - name: cliplist selftest
