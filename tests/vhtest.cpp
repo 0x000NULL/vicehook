@@ -1136,6 +1136,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestAtlas();
 void selftestAtlasSize();
+void selftestCatDbg();
 void selftestBone();
 void selftestBoneGone();
 void selftestStream();
@@ -1355,7 +1356,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize},
+                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"catdbg", selftestCatDbg},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2270,6 +2271,116 @@ void selftestAtlasSize() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("atlassize-drawn", "overlay", draw);
+}
+
+
+// ---- part "catdbg": W18 research only, never for main. Same-build addresses from the 1.0.2.1 dump (vh-reach's
+// work/w18-catalog-research.md): the item database's sorted list and its groups, the model table and its types, and
+// which text label gives an item's or a model's shown name. Reads only.
+namespace catdbg {
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+std::string text(uint32_t label) {
+    char t[128] = "";
+    return textLabelGet(label, t, sizeof(t)) > 0 ? std::string(t) : std::string("-");
+}
+}  // namespace catdbg
+void selftestCatDbg() {
+    using namespace catdbg;
+    char d[1500];
+    const uintptr_t game = (uintptr_t)getGameBase();
+    // items
+    const uint8_t* mgr = readable((void*)(game + 0xABB75A0), 8) ? *(const uint8_t* const*)(game + 0xABB75A0) : nullptr;
+    if (mgr && readable(mgr, 0x68)) {
+        const uint8_t* arr = *(const uint8_t* const*)(mgr + 0x58);
+        const int n = *(const uint16_t*)(mgr + 0x60);
+        std::map<uint32_t, int> groups;
+        std::string first;
+        for (int i = 0; i < n && arr && readable(arr + i * 0x68, 0x68); i++) {
+            const uint8_t* e = arr + i * 0x68;
+            const uint32_t key = *(const uint32_t*)e, group = *(const uint32_t*)(e + 8 + 8);
+            groups[group]++;
+            if (group == 0xE68A4A98 && first.size() < 900) {
+                char b[160];
+                snprintf(b, sizeof(b), "%08X [%s] ", key, text(key).c_str());
+                first += b;
+            }
+        }
+        snprintf(d, sizeof(d), "manager %p, %d items, %zu groups; weapon items with their key's text: %s", mgr, n, groups.size(), first.c_str());
+        stInfo("catdbg: items", d);
+        std::string g;
+        for (auto& [k, c] : groups) {
+            char b[40];
+            snprintf(b, sizeof(b), "%08X:%d ", k, c);
+            g += b;
+        }
+        stInfo("catdbg: item groups (record+8)", g.substr(0, 1200).c_str());
+        if (n > 0 && arr) {
+            std::string raw;
+            for (int i = 0; i < 0x68; i += 4) {
+                char b[16];
+                snprintf(b, sizeof(b), "%08X ", *(const uint32_t*)(arr + i));
+                raw += b;
+            }
+            stInfo("catdbg: the first entry, raw u32s", raw.c_str());
+        }
+    } else stInfo("catdbg: items", "no manager");
+    // models
+    const uint8_t* tab = (const uint8_t*)(game + 0x76D5CD0);
+    const uint32_t buckets = readable(tab, 8) ? *(const uint32_t*)(tab + 4) : 0;
+    int total = 0;
+    for (uint32_t b = 0; b < buckets && b < 100000; b++) {
+        const uint8_t* bk = tab + 8 + b * 0x58;
+        if (!readable(bk, 0x58)) break;
+        total += *(const int*)(bk + 4);
+    }
+    auto modelOf = [&](uint64_t key, uint32_t* index) -> const uint8_t* {
+        if (!buckets) return nullptr;
+        const uint8_t* bk = tab + 8 + (key % buckets) * 0x58;
+        const int kc = *(const int*)(bk + 4);
+        const uint64_t* keys = *(const uint64_t* const*)(bk + 8);
+        const uint32_t* idx = *(const uint32_t* const*)(bk + 0x18);
+        for (int i = 0; i < kc && keys && idx; i++)
+            if (keys[i] == key) {
+                *index = idx[i];
+                using ArchFn = const uint8_t* (*)(uint32_t);
+                return ((ArchFn)(game + 0x4e929d0))(idx[i]);
+            }
+        return nullptr;
+    };
+    std::string m;
+    for (uint64_t key : {0x4892BE1F9E76DE37ull, 0x05FE32FB3876D61Dull, 0x69A90EE1885248A2ull}) {
+        uint32_t index = 0;
+        const uint8_t* a = modelOf(key, &index);
+        char b[200];
+        snprintf(b, sizeof(b), "%016llX: index %u archetype %p type %d; ", (unsigned long long)key, index, a, a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1);
+        m += b;
+    }
+    snprintf(d, sizeof(d), "table %u buckets, %d keys; banshee, a ped, a prop: %s", buckets, total, m.c_str());
+    stInfo("catdbg: models", d);
+    // type histogram over every model
+    std::map<int, int> types;
+    for (uint32_t b = 0; b < buckets && b < 100000; b++) {
+        const uint8_t* bk = tab + 8 + b * 0x58;
+        const int kc = *(const int*)(bk + 4);
+        const uint32_t* idx = *(const uint32_t* const*)(bk + 0x18);
+        for (int i = 0; i < kc && idx; i++) {
+            using ArchFn = const uint8_t* (*)(uint32_t);
+            const uint8_t* a = ((ArchFn)(game + 0x4e929d0))(idx[i]);
+            types[a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1]++;
+        }
+    }
+    std::string th;
+    for (auto& [t, c] : types) {
+        char b[32];
+        snprintf(b, sizeof(b), "type %d: %d; ", t, c);
+        th += b;
+    }
+    stInfo("catdbg: model types", th.c_str());
+    check("catdbg: ran to the end", true, "see the INFO lines");
 }
 
 }  // namespace
