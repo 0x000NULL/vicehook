@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
+  on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
+  needs a vicerpf newer than 0.7.0. Peds and clothing come later.
+
 ## 0.21.0 (2026-12-19)
 
 - **The newest vicerpf wins.** When ViceHook finds more than one vicerpf.exe (in `%LOCALAPPDATA%\ViceHook\vicerpf`, beside

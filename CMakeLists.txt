@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -378,9 +378,12 @@ add_executable(fakevicerpf tests/fakevicerpf.cpp)
 add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
 # catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
-add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/rpfmods.cpp)
+add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/rpfmods.cpp src/thumbs.cpp)
 target_link_libraries(catalogtest PRIVATE gamepictures)
 target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
+# glbthumb (src/glbthumb.h) on its own: thumbtest [model.glb]
+add_executable(thumbtest tests/thumbtest.cpp)
+target_compile_options(thumbtest PRIVATE /EHsc /utf-8)
 
 add_executable(picturetest tests/picturetest.cpp)
 target_link_libraries(picturetest PRIVATE gamepictures)

@@ -350,6 +350,15 @@ VH_API int catalogGetError(char* out, int cap);
 #define VH_PART_WHEEL_WIDTH 0x96BEECA0u
 VH_API int vehicleModFits(Vehicle vehicle, uint32_t part);
 VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
+// A small square picture of a catalogue entry, for a menu or a shop: KIND "vehicle" or "weapon" and KEY as catalogGet
+// gives it, SIZE 16 to 1024 pixels. vicerpf (newer than 0.7.0, `catalog glb`) writes the model from the player's own
+// game files and ViceHook draws it, three-quarter from the front on a clear background; the picture is kept in
+// %LOCALAPPDATA%\ViceHook\cache\thumbs, so each one is made once (a few seconds the first time). Returns a texture for
+// drawImage; 0 while it's made (the first call starts it: call again on a later frame); -1 for another kind, a key
+// that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. Peds and
+// clothing come later. Any thread. Newer than 0.21.0.
+VH_API int thumbGet(const char* kind, const char* key, int size);
+VH_API int thumbGetError(char* out, int cap);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
