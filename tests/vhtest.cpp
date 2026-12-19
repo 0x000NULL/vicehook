@@ -2494,9 +2494,10 @@ void selftestFrameLists() {
     WAIT(2000);
     const std::string first = pipeAskLine("probe-count", "probe");
     int calls = 0;
-    if (const size_t at = first.find("probe: "); at != std::string::npos) calls = atoi(first.c_str() + at + 7);
     WAIT(500);
     const std::string second = pipeAskLine("probe-count2", "probe");
+    for (size_t at = second.find(": "); at != std::string::npos; at = second.find(": ", at + 2))  // "thread T: N calls;"
+        if (isdigit(static_cast<unsigned char>(second[at + 2]))) calls = std::max(calls, atoi(second.c_str() + at + 2));
     snprintf(d, sizeof(d), "%s | %s", first.substr(0, 200).c_str(), second.substr(0, 200).c_str());
     stInfo("framelists: the counts", d);
     int taken = 0;

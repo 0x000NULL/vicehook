@@ -474,14 +474,28 @@ Resize1Fn g_resize1;
 thread_local int t_inPresent;  // Present1 may call Present inside dxgi: the frame is drawn on once
 
 // shortcut: B31 probe state, see hkExecute below
-std::atomic<int> g_probeCall{-1}, g_callsNow{0}, g_callsLast{0}, g_callsLists{0};
-std::atomic<DWORD> g_presentThread{0};
+struct ThreadCalls {
+    std::atomic<DWORD> tid{0};
+    std::atomic<int> now{0}, last{0}, lists{0};
+};
+ThreadCalls g_tc[8];
+std::atomic<int> g_probeCall{-1};
+std::atomic<DWORD> g_probeThread{0};
 thread_local bool t_inProbe;
+thread_local ThreadCalls* t_tc;
+ThreadCalls* callsOfThisThread() {
+    if (t_tc) return t_tc;
+    const DWORD me = GetCurrentThreadId();
+    for (auto& s : g_tc) {
+        DWORD none = 0;
+        if (s.tid.load() == me || s.tid.compare_exchange_strong(none, me)) return t_tc = &s;
+    }
+    return nullptr;
+}
 void beforePresent(IDXGISwapChain* sc, UINT flags) {
     if (t_inPresent++ || (flags & DXGI_PRESENT_TEST)) return;
     g_lastPresent = GetTickCount64();
-    g_presentThread = GetCurrentThreadId();
-    g_callsLast = g_callsNow.exchange(0);
+    for (auto& s : g_tc) s.last = s.now.exchange(0);
     IDXGISwapChain3* sc3 = nullptr;
     if (FAILED(sc->QueryInterface(IID_PPV_ARGS(&sc3)))) return;
     {
@@ -505,10 +519,12 @@ void STDMETHODCALLTYPE hkExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandLis
     const bool direct = q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT;
     if (direct) t_lastQueue = q, g_lastQueue = q;
     g_execute(q, n, lists);
-    if (!direct || t_inProbe || GetCurrentThreadId() != g_presentThread.load()) return;
-    const int idx = g_callsNow++;
-    g_callsLists += static_cast<int>(n);
-    if (idx != g_probeCall.load()) return;
+    if (!direct || t_inProbe) return;
+    ThreadCalls* tc = callsOfThisThread();
+    if (!tc) return;
+    const int idx = tc->now++;
+    tc->lists += static_cast<int>(n);
+    if (idx != g_probeCall.load() || tc->tid.load() != g_probeThread.load()) return;
     ShotRequest shot;
     std::unique_lock<std::mutex> lock(g_chainLock, std::try_to_lock);
     if (!lock.owns_lock() || !g_chain.sc || !takeShot(true, &shot)) return;
@@ -674,9 +690,16 @@ int shotAsk(const std::wstring& given, bool overlay) {
 }
 bool frameShot() { return shotAsk(L"ViceFrame.png", true) != 0; }
 // shortcut: the probe's console side (see hkExecute): K -1 reads the counts, else sets the call to take the next frameshot after
-int probeFrame(int k) {
-    if (k >= 0) g_probeCall = k;
-    return g_callsLast.load();
+std::string probeFrame(int k) {
+    ThreadCalls* best = nullptr;
+    std::string s;
+    for (auto& t : g_tc) {
+        if (!t.tid.load()) continue;
+        s += " thread " + std::to_string(t.tid.load()) + ": " + std::to_string(t.last.load()) + " calls;";
+        if (!best || t.last.load() > best->last.load()) best = &t;
+    }
+    if (k >= 0 && best) g_probeThread = best->tid.load(), g_probeCall = k;
+    return s.empty() ? " no direct-queue ExecuteCommandLists seen" : s;
 }
 void frameDrop(HMODULE module) {
     std::lock_guard<std::recursive_mutex> lock(g_cbLock);

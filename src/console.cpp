@@ -1026,8 +1026,8 @@ void run(const std::string& line) {
     if (cmd == "UNPIN") return unpin(t);
     if (cmd == "PROBE") {  // shortcut: B31's probe, see present.cpp
         uint64_t k = 0;
-        const int calls = probeFrame(t.size() > 1 && parseInt(t[1], k) ? static_cast<int>(k) : -1);
-        return print("probe: " + std::to_string(calls) + " ExecuteCommandLists calls last frame" + (t.size() > 1 ? "; the next frameshot is taken after call " + t[1] : ""), kOk);
+        const std::string calls = probeFrame(t.size() > 1 && parseInt(t[1], k) ? static_cast<int>(k) : -1);
+        return print("probe:" + calls + (t.size() > 1 ? " the next frameshot is taken after call " + t[1] + " of the busiest" : ""), kOk);
     }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {

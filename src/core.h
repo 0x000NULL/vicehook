@@ -65,7 +65,7 @@ void frameInFrameSetting(bool on);
 bool frameInFrameNow();
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 bool frameShot();
-int probeFrame(int k);  // present.cpp, shortcut: probe of where in a frame the game draws its HUD (B31)  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
+std::string probeFrame(int k);  // present.cpp, shortcut: probe of where in a frame the game draws its HUD (B31)  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
