@@ -5,12 +5,32 @@
 #include "../src/core.cpp"
 
 #include <algorithm>
+#include <filesystem>
 #include <map>
 #include <thread>
 
 namespace {
 
 int g_failed;
+
+// %TEMP%\vh-selftest-<pid>\name: two selftests at once (worktrees side by side) must not share a file.
+std::wstring scratch(const wchar_t* name) {
+    wchar_t tmp[MAX_PATH];
+    GetTempPathW(MAX_PATH, tmp);
+    std::wstring dir = std::wstring(tmp) + L"vh-selftest-" + std::to_wstring(GetCurrentProcessId());
+    static bool swept = false;  // earlier runs' folders, whose process is gone (this run's copies of ViceHook.dll stay loaded)
+    for (std::error_code e; !swept; swept = true)
+        for (auto& d : std::filesystem::directory_iterator(tmp, e)) {
+            const std::wstring n = d.path().filename().wstring();
+            if (n.rfind(L"vh-selftest-", 0) != 0) continue;
+            HANDLE p = OpenProcess(SYNCHRONIZE, FALSE, wcstoul(n.c_str() + 12, nullptr, 10));
+            const bool running = p && WaitForSingleObject(p, 0) == WAIT_TIMEOUT;
+            if (p) CloseHandle(p);
+            if (!running) std::filesystem::remove_all(d.path(), e);
+        }
+    CreateDirectoryW(dir.c_str(), nullptr);
+    return dir + L"\\" + name;
+}
 
 void expect(bool ok, const char* what) {
     printf("%s %s\n", ok ? "pass" : "FAIL", what);
@@ -119,9 +139,7 @@ __declspec(noinline) void fakeFill(NativeContext* c) {
 
 void tracerTests() {
     OnScriptThread here;
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-tracetest";
+    g_dir = scratch(L"vh-tracetest");
     CreateDirectoryW(g_dir.c_str(), nullptr);
     std::wstring log = g_dir + L"\\ViceTrace.log";
     DeleteFileW(log.c_str());
@@ -517,9 +535,7 @@ void hookIniTests() {
                keyFromText("0x1FF") == -1,
            "ViceHook.ini: key names in any case, 0xNN, none, off or 0 (no key); anything else is "
            "not a key");
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-initest";
+    g_dir = scratch(L"vh-initest");
     CreateDirectoryW(g_dir.c_str(), nullptr);
     auto start = [](const std::string& text) {  // the file, then a start with the defaults reading it
         if (FILE* f = _wfopen(hookIniPath().c_str(), L"wb")) fwrite(text.data(), 1, text.size(), f), fclose(f);
@@ -793,11 +809,10 @@ void twoCopiesTests() {
     const auto npos = std::wstring::npos;
     g_self = GetModuleHandleW(nullptr);  // this exe exports ViceHook's functions as well
     expect(warnOtherHooks() == 0, "no other ViceHook in this process");
-    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring built = std::wstring(exe).substr(0, std::wstring(exe).rfind(L'\\')) + L"\\ViceHook.dll";
-    GetTempPathW(MAX_PATH, tmp);
-    std::wstring dir = std::wstring(tmp) + L"vh-twocopies";
+    std::wstring dir = scratch(L"vh-twocopies");
     const std::wstring dlls[] = {dir + L"\\ViceHook.dll", dir + L"\\ViceHook - Copy.dll", dir + L"\\bin\\ViceHook.dll"};
     const std::wstring logs[] = {dir + L"\\ViceHook.log", dir + L"\\ViceHook - Copy.log",
                                  dir + L"\\bin\\ViceHook.dll.log"};  // an off copy's log is never a ViceHook.log
@@ -924,7 +939,8 @@ std::string pipeAsk(const wchar_t* name, const std::string& lines, int replies) 
     return got;
 }
 void pipeTests() {
-    const wchar_t* name = L"\\\\.\\pipe\\ViceHook-selftest";
+    const std::wstring pipeName = L"\\\\.\\pipe\\ViceHook-selftest-" + std::to_wstring(GetCurrentProcessId());
+    const wchar_t* name = pipeName.c_str();
     expect(pipeAsk(name, "help\n", 1) == "no pipe", "pipe: nothing listens while it is off");
     pipeStart(name);
     std::string got;
@@ -956,10 +972,8 @@ void pipeTests() {
 
 // where and log, the console lines tools/mcp.py uses (lua needs the game's Lua host: checked in game)
 void consoleLineTests() {
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
     const std::wstring was = g_dir;
-    g_dir = std::wstring(tmp) + L"vh-logtest";
+    g_dir = scratch(L"vh-logtest");
     CreateDirectoryW(g_dir.c_str(), nullptr);
     if (FILE* f = _wfopen((g_dir + L"\\ViceHook.log").c_str(), L"wb")) {
         fputs("[1] ViceHook started\r\n[2] an apple\r\n[3] a pear\r\n[4] apple pie\r\n[5] the end\r\n", f);
@@ -1182,9 +1196,7 @@ void audioTests() {
     expect(audioPlay(nullptr, 1, FALSE) == 0 && audioStop(12345) == FALSE && audioVolume(12345, 1) == FALSE &&
                audioPlaying(12345) == -1 && audioState(12345, nullptr, nullptr) == FALSE && audioMove(12345, Vector3{}) == FALSE,
            "audio: no path, and an id that isn't a sound, are refused");
-    wchar_t tmp[MAX_PATH];
-    GetTempPathW(MAX_PATH, tmp);
-    const std::wstring wav = std::wstring(tmp) + L"vh-selftest-tone.wav";
+    const std::wstring wav = scratch(L"tone.wav");
     if (FILE* f = _wfopen(wav.c_str(), L"wb")) {  // 0.2 s of 440 Hz, 22,050 Hz mono 16-bit
         std::vector<int16_t> pcm(4410);
         for (size_t i = 0; i < pcm.size(); i++) pcm[i] = static_cast<int16_t>(8000 * sin(6.283185307 * 440 * i / 22050.0));
@@ -1331,9 +1343,7 @@ int wmain(int argc, wchar_t** argv) {
         expect(!spriteRecordRewrite(none, sizeof(none), mine, tex, &d, &t) && d == 0 && t == 0, "W12: a record without them is refused");
     }
     {  // B21: ViceHook.log's writer thread: lines come out in order and soon, and handing one over doesn't wait for the disk
-        wchar_t tmp[MAX_PATH];
-        GetTempPathW(MAX_PATH, tmp);
-        const std::wstring path = std::wstring(tmp) + L"vh-selftest-logwriter.log";
+        const std::wstring path = scratch(L"logwriter.log");
         FILE* f = _wfsopen(path.c_str(), L"w", _SH_DENYNO);
         static LogWriter w;  // its thread outlives this block
         w.start(f);
