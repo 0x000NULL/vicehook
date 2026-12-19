@@ -167,6 +167,25 @@ jobs:
       # error names its file and line, a changed file starts again.
       - name: nettest
         run: build\Release\nettest.exe
+      # Rust: the crate's generated layers are current (tools/rustsys.py), its tests pass, and the template builds.
+      - name: Rust crate and template
+        shell: pwsh
+        run: |
+          python tools/rustsys.py
+          git diff --exit-code -- sdk/rust/vicehook/src
+          cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
+          cargo build --release --manifest-path template-rust/Cargo.toml
+      # Zig 0.17.1 (its zip checked against ziglang.org's SHA-256): main.h through translate-c, the example builds.
+      - name: Zig example
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://ziglang.org/download/0.17.1/zig-x86_64-windows-0.17.1.zip -OutFile zig.zip
+          if ((Get-FileHash zig.zip -Algorithm SHA256).Hash -ne 'B03F477A1943673E02ACA0F570E8030DFFD536CE1F45CBC4D3326EC31159562E') { throw 'zig.zip: wrong SHA-256' }
+          Expand-Archive zig.zip -DestinationPath $env:RUNNER_TEMP
+          $zig = "$env:RUNNER_TEMP\zig-x86_64-windows-0.17.1\zig.exe"
+          & $zig translate-c -target x86_64-windows-gnu -lc sdk/inc/main.h | Set-Content -Encoding utf8 examples/zig/main.zig
+          & $zig build-lib -dynamic -O ReleaseSafe -target x86_64-windows-gnu -lc -L build/Release -lViceHook examples/zig/spawn-car.zig --name spawn-car-zig
+          if ($LASTEXITCODE) { throw "zig build-lib failed ($LASTEXITCODE)" }
       # ViceJS.asi (JavaScript) on the same stand-in, and the TypeScript example against the generated types: they are
       # current (tools/jsnatives.py) and spawn-car.js is what tsc makes of spawn-car.ts.
       - name: jstest

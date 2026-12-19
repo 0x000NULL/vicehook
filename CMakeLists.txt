@@ -306,6 +306,12 @@ add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp sr
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
+# The C example plugin (examples/c/spawn-car.c): main.h alone, in C11
+add_library(spawn-car-c SHARED examples/c/spawn-car.c)
+target_include_directories(spawn-car-c PRIVATE sdk/inc)
+target_link_libraries(spawn-car-c PRIVATE ViceHook)
+set_target_properties(spawn-car-c PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STANDARD_REQUIRED ON)
+
 # The VISE plugin host without the game: build/Release/visetest.exe build/Release/visestub.asi
 add_library(visestubcore SHARED tests/visestubcore.cpp)
 add_library(visestub SHARED tests/visestub.cpp)

@@ -1,0 +1,15 @@
+[package]
+name = "my-plugin"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+# The plugin is a DLL; rename target\release\my_plugin.dll to my-plugin.asi (build.ps1 does) and put it in mods.
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+vicehook = { path = "../sdk/rust/vicehook" }
+
+[profile.release]
+panic = "unwind"

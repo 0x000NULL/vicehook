@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,
+  made from `sdk/abi/exports.txt`, and `vicehook::natives` every native, typed. `vicehook::plugin!` sets up the script
+  and the keys. `template-rust` builds a plugin with `cargo build`. `examples/c` and `examples/zig` do the same from
+  the plain C header. All three put a Banshee in front of you on F7. See docs/rust.md.
 - **Bone poses.** `pedBoneRotationSet` turns one of a ped's bones on top of its animation, every frame, and the bones
   under it follow, so a turned forearm carries the hand. `pedBoneRotationClear` gives it back, and a plugin reload
   clears them all.
