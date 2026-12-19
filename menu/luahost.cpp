@@ -715,13 +715,46 @@ int vhLayerEnd(lua_State* L) {
     return 0;
 }
 int vhLayerFree(lua_State* L) {
-    auto& mine = modOf(L).layers;
+    Mod& m = modOf(L);
+    auto& mine = m.layers;
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     const auto it = std::find(mine.begin(), mine.end(), id);
     if (it == mine.end()) return lua_pushboolean(L, false), 1;
+    auto& phone = m.host->phoneOwner();
+    if (phone.first == &m && phone.second == id) gameOf(L).phoneShow(0), phone = {nullptr, 0};  // off the phone before it goes
     mine.erase(it);
     gameOf(L).layerFree(id);
     return lua_pushboolean(L, true), 1;
+}
+// vh.phone (B14): a screen of the mod's own on the in-game phone. show takes a recorded layer of the mod's own, drawn on the phone's
+// screen (512 x 1024, the layer's x and y run 0 to 1) while the phone is open; hide gives the game's screen back. One at a time: the
+// last mod to show wins, and a mod can only hide its own. A mod's close, reload or turning off takes its layer off the phone first.
+int vhPhoneIsOpen(lua_State* L) { return lua_pushboolean(L, gameOf(L).phoneOpen() > 0), 1; }  // false in a ViceHook without it
+int vhPhoneShow(lua_State* L) {
+    Mod& m = modOf(L);
+    const lua_Integer asked = luaL_checkinteger(L, 1);
+    const int id = asked < INT_MIN || asked > INT_MAX ? 0 : static_cast<int>(asked);
+    if (std::find(m.layers.begin(), m.layers.end(), id) == m.layers.end())
+        return lua_pushnil(L), lua_pushstring(L, "that isn't one of this mod's layers (vh.layer_begin makes one)"), 2;
+    const int r = gameOf(L).phoneShow(id);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!r) return lua_pushnil(L), lua_pushstring(L, "the game's phone can't be drawn on here (ViceHook.log says why)"), 2;
+    m.host->phoneOwner() = {&m, id};
+    return lua_pushboolean(L, true), 1;
+}
+int vhPhoneHide(lua_State* L) {
+    Mod& m = modOf(L);
+    auto& phone = m.host->phoneOwner();
+    if (phone.first != &m) return lua_pushboolean(L, false), 1;
+    gameOf(L).phoneShow(0);
+    phone = {nullptr, 0};
+    return lua_pushboolean(L, true), 1;
+}
+int vhPhoneScreen(lua_State* L) {
+    lua_createtable(L, 0, 2);
+    lua_pushinteger(L, 512), lua_setfield(L, -2, "w");
+    lua_pushinteger(L, 1024), lua_setfield(L, -2, "h");
+    return 1;
 }
 int drawLayerL(lua_State* L) {
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
@@ -2686,6 +2719,9 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {nullptr, nullptr}};
+    luaL_newlib(L, phone);
+    lua_setfield(L, -2, "phone");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -2911,6 +2947,7 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
     for (int id : m.keyClaims) game_.inputRelease(id);
     m.keyClaims.clear();
+    if (phoneOwner_.first == &m) game_.phoneShow(0), phoneOwner_ = {nullptr, 0};  // off the phone before its layer is freed
     for (int id : m.layers) game_.layerFree(id);
     m.layers.clear();
     for (int id : m.inputOwners) game_.inputOwnerPop(id);

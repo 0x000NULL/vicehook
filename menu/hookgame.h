@@ -305,6 +305,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::vehiclePlateSet)>("vehiclePlateSet");
         return fn ? fn(v, text.c_str()) != FALSE : -1;
     }
+    int phoneShow(int layer) override {
+        static auto fn = hookProc<decltype(::phoneScreenShow)>("phoneScreenShow");
+        return fn ? fn(layer) != FALSE : -1;
+    }
+    int phoneOpen() override {
+        static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
+        return fn ? fn() != FALSE : -1;
+    }
     int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
         static auto get = hookProc<decltype(::thumbGet)>("thumbGet");
         static auto error = hookProc<decltype(::thumbGetError)>("thumbGetError");

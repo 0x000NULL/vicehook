@@ -286,6 +286,26 @@ vh.on("vhlua.start", function()
       (firstTex ~= nil or firstWhy == "pending") and made ~= nil and made >= 0 and pedTex == nil and type(pedWhy) == "string",
       string.format("first %s %s, then texture %s after %.1f s (%s); a ped: %s", tostring(firstTex), tostring(firstWhy), tostring(made), waited,
         tostring(madeWhy), tostring(pedWhy)))
+    -- B14 from Lua: a layer of this mod's own goes on the phone's screen and comes off again; a layer that isn't this mod's is nil and a
+    -- reason (not an error); the phone isn't open in this part, so is_open is false
+    local pl = vh.layer_begin()
+    vh.draw.rect(0, 0, 1, 0.1, 0x2040C0FF)
+    vh.layer_end()
+    local closedNow = vh.phone.is_open()
+    local shown, shownWhy = vh.phone.show(pl)
+    local fakeOk, fakeWhy = vh.phone.show(987654)
+    local hidden = vh.phone.hide()
+    local hiddenAgain = vh.phone.hide()
+    local back = vh.phone.show(pl)
+    local freed = vh.layer_free(pl)
+    local afterFree = vh.phone.hide()
+    local scr = vh.phone.screen()
+    report("lua: vh.phone puts this mod's layer on the phone's screen, takes it off, and answers a layer that isn't its own with a reason",
+      pl ~= nil and closedNow == false and shown == true and fakeOk == nil and type(fakeWhy) == "string" and hidden == true and hiddenAgain == false
+        and back == true and freed == true and afterFree == false and scr.w == 512 and scr.h == 1024,
+      string.format("open %s; show %s %s; a layer it doesn't have %s %s; hide %s then %s; show again %s, freed %s, hide after %s; screen %sx%s",
+        tostring(closedNow), tostring(shown), tostring(shownWhy), tostring(fakeOk), tostring(fakeWhy), tostring(hidden), tostring(hiddenAgain),
+        tostring(back), tostring(freed), tostring(afterFree), tostring(scr.w), tostring(scr.h)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

@@ -853,6 +853,17 @@ VH_API BOOL phoneAppRemove(uint32_t id);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);
+// A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
+// drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
+// screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.
+// Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
+// and the screen changes (a few ms later). LAYER 0 gives the game's own screen back. FALSE for a layer that isn't there,
+// or when the game's phone can't be drawn on here (the first call puts the hooks in, and ViceHook.log says what it
+// found). One layer at a time: the last call wins. Any thread. Newer than 0.22.0.
+VH_API BOOL phoneScreenShow(int layer);
+// Whether the phone's screen was drawn in the last moments, so whether the phone is open. FALSE until the phone has been
+// seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Newer than 0.22.0.
+VH_API BOOL phoneScreenOpen();
 
 // ---- Sound ----------------------------------------------------------------
 // Sound files through Windows (XAudio2), not the game's own mixer, so the game's volume settings don't change them.

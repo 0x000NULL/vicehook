@@ -176,6 +176,8 @@ scriptNativeAs  0.19.0  BOOL scriptNativeAs(uint32_t threadId, uint64_t native, 
 phoneAppAdd  0.10.0  BOOL phoneAppAdd(uint32_t id, uint64_t icon)
 phoneAppRemove  0.10.0  BOOL phoneAppRemove(uint32_t id)
 phoneAppShown  0.10.0  int phoneAppShown(uint32_t id)
+phoneScreenShow  0.23.0  BOOL phoneScreenShow(int layer)
+phoneScreenOpen  0.23.0  BOOL phoneScreenOpen()
 audioPlay  0.14.0  int audioPlay(const wchar_t* path, float volume, BOOL loop)
 audioPlayAt  0.14.0  int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop)
 audioError  0.14.0  int audioError(char* out, int cap)

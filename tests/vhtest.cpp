@@ -1218,6 +1218,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestPhoneScreen();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1467,7 +1468,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3180,6 +3181,44 @@ void selftestScriptCounts() {
     }
     snprintf(d + strlen(d), sizeof(d) - strlen(d), "; of the %d peds the thread owns, %d are this part's and %d are others (not made here)", pf, ours, others);
     check("B27: the count is back after the deletes (the peds this part made are off it)", cf <= c0 && ours == 0 && pf - others <= p0, d);
+}
+
+// ---- part "phonescreen": B14, a screen of the plugin's own on the in-game phone. phoneScreenOpen sees the phone open; a
+// recorded layer (a blue banner with text, a half-clear white box, an opaque red bar) is drawn on the phone's own screen
+// by phoneScreenShow, and a picture of the game's frame shows it (the colours the game's lighting gives them are in the
+// spec); phoneScreenShow(0) gives the game's screen back, a second picture of the same view shows that.
+void selftestPhoneScreen() {
+    char d[300];
+    const BOOL nothing = phoneScreenShow(999), back = phoneScreenShow(0);
+    snprintf(d, sizeof(d), "layer 999: %d, layer 0: %d", nothing, back);
+    check("B14: phoneScreenShow is FALSE for a layer that isn't there and TRUE for 0 (the game's own screen)", !nothing && back, d);
+    pipeAsk("phonescreen-pad", "pad CONNECT");  // as tools/live.py does: the phone key needs a pad
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    check("B14: phoneScreenOpen sees the phone once it is open", open, open ? "open" : "not seen open in 6 tries");
+    if (!open) return;
+    const int layer = layerBegin(0);
+    drawRect(0.f, 0.f, 1.f, 0.16f, 0x2040C0FF);  // an opaque blue banner (RRGGBBAA)
+    drawText("ViceHook layer", 0.06f, 0.04f, 0.035f, 0xFFFFFFFF, 0);
+    drawRect(0.2f, 0.3f, 0.6f, 0.2f, 0xFFFFFF80);  // half-clear white: the game's screen shows through
+    drawRect(0.1f, 0.6f, 0.8f, 0.1f, 0xE02020FF);  // an opaque red bar
+    layerEnd();
+    const BOOL shown = phoneScreenShow(layer);
+    WAIT(2500);
+    shot("phone-screen-on", "frame");
+    snprintf(d, sizeof(d), "layer %d, phoneScreenShow %d", layer, shown);
+    check("B14: phoneScreenShow takes a recorded layer for the phone's screen", layer > 0 && shown, d);
+    phoneScreenShow(0);
+    WAIT(2500);
+    shot("phone-screen-off", "frame");
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    bool closed = false;
+    for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 5000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    check("B14: phoneScreenOpen says the phone is closed once it is", closed, closed ? "closed" : "still open after 5 s");
+    layerFree(layer);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

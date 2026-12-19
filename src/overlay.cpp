@@ -2130,6 +2130,21 @@ void saveSnapshot(IWICImagingFactory* wic, void* bits, int w, int h, POINT at) {
     else vhLog("overlay: ViceOverlay.png not saved");
 }
 
+// ---- B14: the phone's screen. A recorded layer (layerBegin to layerEnd), painted as a 512 x 1024 picture of its own with the
+// same Direct2D target (bound to a second picture in memory for the paint; every paint of the window binds its own first) and
+// handed to present.cpp (phonePictureSet), which draws it on the phone's screen inside the game's frame. Painted again when
+// the layer is recorded again. Defined below, with the layers.
+std::atomic<int> g_phoneLayer{0};
+struct PhonePaint {
+    HDC dc = nullptr;
+    HBITMAP dib = nullptr;
+    uint32_t* bits = nullptr;
+    int layer = 0, version = -2;
+    bool shown = false;
+    int fails = 0;
+};
+void phonePaintTick(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, PhonePaint& pp);
+
 // ---- Timings (ViceHook.ini [debug] perf_log=1, or a plugin's setPerfLog) -------------------------------
 
 struct OverlayPerf {
@@ -2213,6 +2228,7 @@ DWORD WINAPI overlayThread(void*) {
     int drawFails = 0;
     OverlayPerf ovPerf;
     bool inFrameShown = false;  // the picture went into the game's frame (present.cpp), the window hidden
+    PhonePaint phonePaint;      // B14
     vhLog("overlay: ready, covering the game window in front or in plain view (per-monitor DPI %s, %s)",
           perMonitor ? "on" : "off", soft ? "drawn in software" : "Direct2D");
 
@@ -2229,6 +2245,7 @@ DWORD WINAPI overlayThread(void*) {
             if (newList) items = g_published;
         }
         tendTextures(soft ? &sw : nullptr);
+        if (!soft && rt) phonePaintTick(rt, dw, wic, phonePaint);  // B14
         const ULONGLONG now = GetTickCount64();
         if (!g_perfLog.load(std::memory_order_relaxed)) {
             ovPerf = OverlayPerf();
@@ -2637,11 +2654,69 @@ void expandList(const std::vector<Item>& in, float dx, float dy, int depth, std:
         }
     }
 }
+void phonePaintTick(ID2D1DCRenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, PhonePaint& pp) {
+    constexpr int W = 512, H = 1024;  // the phone's screen texture
+    const int layer = g_phoneLayer.load();
+    if (!layer && !pp.shown) return;
+    std::vector<Item> items;
+    int version = -2;  // no layer
+    if (layer) {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer <= static_cast<int>(g_layers.size()) && g_layers[layer - 1].live) {
+            version = g_layers[layer - 1].version;
+            if (pp.shown && pp.layer == layer && pp.version == version) return;  // nothing changed
+            std::vector<OverlayBlur> blurs;
+            expandList(g_layers[layer - 1].items, 0, 0, 0, items, blurs);
+        }
+    }
+    if (version == -2) {  // none, or it was freed: the game's own screen again
+        if (pp.shown) phonePictureSet(nullptr, 0, 0), pp.shown = false;
+        pp.layer = layer, pp.version = -2;
+        return;
+    }
+    if (!pp.dib) {
+        pp.dc = CreateCompatibleDC(nullptr);
+        BITMAPINFO bi{};
+        bi.bmiHeader = {sizeof(BITMAPINFOHEADER), W, -H, 1, 32, BI_RGB};
+        void* bits = nullptr;
+        pp.dib = pp.dc ? CreateDIBSection(pp.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0) : nullptr;
+        if (!pp.dib) {
+            if (pp.fails++ < 3) vhLog("overlay: could not make the phone screen's picture (error %lu)", static_cast<unsigned long>(GetLastError()));
+            return;
+        }
+        SelectObject(pp.dc, pp.dib);
+        pp.bits = static_cast<uint32_t*>(bits);
+    }
+    RECT all{0, 0, W, H};
+    rt->BindDC(pp.dc, &all);
+    std::vector<dirty::Box> boxes(items.size());
+    for (size_t i = 0; i < items.size(); ++i) boxes[i] = itemBox(rt, dw, wic, items[i], W, H);
+    rt->BeginDraw();
+    const HRESULT midway = paintArea(rt, dw, wic, items, &boxes, W, H, dirty::Box{0, 0, static_cast<float>(W), static_cast<float>(H)}, pp.bits, W);
+    HRESULT drawn = rt->EndDraw();
+    if (SUCCEEDED(drawn)) drawn = midway;
+    if (FAILED(drawn)) {
+        if (pp.fails++ < 3) vhLog("overlay: Direct2D couldn't paint the phone screen's layer (0x%08lX)", static_cast<unsigned long>(drawn));
+        return;
+    }
+    phonePictureSet(pp.bits, W, H);
+    pp.layer = layer, pp.version = version, pp.shown = true;
+}
 void setBlurs(std::vector<OverlayBlur>&& b) {
     std::lock_guard<std::mutex> lock(g_blurLock);
     g_blurs.swap(b);
 }
 }  // namespace
+
+bool phoneScreenLayer(int layer) {  // B14: which recorded layer is the phone's screen (0: none, the game's own)
+    if (layer) {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) return false;
+    }
+    g_phoneLayer = layer;
+    if (g_wake) SetEvent(g_wake);
+    return true;
+}
 
 void overlayLayerStop() {
     if (t_recording) layerEnd();
@@ -2710,6 +2785,7 @@ VH_API void layerEnd() {
     if (!l.live || l.items == items) return;  // freed meanwhile, or the same draws: nothing changes
     l.items.swap(items);
     l.version++;
+    if (g_phoneLayer.load() == layer && g_wake) SetEvent(g_wake);  // B14: the phone's screen is painted again
 }
 
 VH_API void layerDraw(int layer, float dx, float dy) {

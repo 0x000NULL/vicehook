@@ -44,6 +44,7 @@ vh.store = {}
 vh.audio = {}
 vh.hud = {}
 vh.anim = {}
+vh.phone = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -111,6 +112,21 @@ function vh.texture(name) end
 ---@param size? integer
 ---@return integer?, string?
 function vh.thumb(kind, key, size) end
+---Puts a layer of the mod's own (vh.layer_begin) on the in-game phone's own screen, drawn while the phone is open, over what the
+---game draws there. The screen is 512 x 1024 pixels: the layer's x and y run 0 to 1 across and down it. One at a time, the last to
+---show wins. nil and a reason for a layer that isn't the mod's, when the phone can't be drawn on here, or "needs a newer ViceHook".
+---@param layer integer
+---@return boolean?, string?
+function vh.phone.show(layer) end
+---Gives the game's own screen back. false when this mod's layer isn't the phone's screen.
+---@return boolean
+function vh.phone.hide() end
+---Whether the phone is open now. The first call starts the looking: false until the phone has been seen. false without it in this ViceHook.
+---@return boolean
+function vh.phone.is_open() end
+---The screen's size in pixels: {w = 512, h = 1024}.
+---@return {w: integer, h: integer}
+function vh.phone.screen() end
 ---@return boolean
 function vh.key_down(key) end
 ---@return boolean

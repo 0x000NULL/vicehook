@@ -1276,6 +1276,57 @@ vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(a
               tg.notes.empty() ? "" : tg.notes[0]);
     }
 
+    // ---- the phone's screen (B14): show takes only a layer of the mod's own (a foreign one is nil and a reason, not an error),
+    // hide only the mod's own, a layer freed while it is the phone's screen is taken off first, a mod's close takes its layer off
+    // the phone before it frees the layer, and a ViceHook without the exports gives nil and "needs a newer ViceHook" (is_open false)
+    struct PhoneGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false, open = true;
+        int next = 4;
+        int layerBegin(int l) override { return l ? l : next++; }
+        void layerEnd() override {}
+        void layerFree(int l) override { did.push_back("free " + std::to_string(l)); }
+        int phoneShow(int l) override { did.push_back("show " + std::to_string(l)); return old ? -1 : 1; }
+        int phoneOpen() override { return old ? -1 : open; }
+    };
+    CreateDirectoryW((g_root + L"\\phone").c_str(), nullptr);
+    put(L"phone\\p\\main.lua", R"(
+local foreign, why = vh.phone.show(99)
+local a = vh.layer_begin()
+vh.layer_end()
+local shown, shownWhy = vh.phone.show(a)
+local isOpen = vh.phone.is_open()
+local size = vh.phone.screen()
+local hid, hid2 = vh.phone.hide(), vh.phone.hide()
+vh.phone.show(a)
+vh.layer_free(a)
+local b = vh.layer_begin()
+vh.layer_end()
+vh.phone.show(b)
+vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), tostring(why), tostring(shown), tostring(shownWhy), tostring(isOpen), size.w, size.h, tostring(hid), tostring(hid2)))
+)");
+    {
+        PhoneGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phone");
+        const std::vector<std::string> want = {"show 4", "show 0", "show 4", "show 0", "free 4", "show 5"};
+        check("phone: vh.phone.show takes a layer of the mod's own (a foreign one is nil and a reason), is_open and screen answer, hide is the mod's own, "
+              "a layer freed on the phone comes off first", pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|true nil|true|512 1024|true false") && pg.did == want,
+              pg.notes.empty() ? "" : pg.notes[0]);
+        pg.did.clear();
+        ph.close();
+        const std::vector<std::string> wantClose = {"show 0", "free 5"};
+        check("phone: a mod's close takes its layer off the phone before it frees the layer", pg.did == wantClose, pg.did.empty() ? "none" : pg.did[0]);
+    }
+    {
+        PhoneGame pg;
+        pg.old = true;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phone");
+        check("phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\", is_open is false",
+              pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|nil needs a newer ViceHook|false|512 1024|false false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
     // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
     // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
     struct PicGame : FakeGame {
@@ -1945,7 +1996,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

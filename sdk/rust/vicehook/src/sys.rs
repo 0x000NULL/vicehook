@@ -349,6 +349,8 @@ extern "C" {
     pub fn phoneAppRemove(id: u32) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppShown(id: u32) -> i32;
+    pub fn phoneScreenShow(layer: i32) -> BOOL;
+    pub fn phoneScreenOpen() -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn audioPlay(path: *const u16, volume: f32, loop_: BOOL) -> i32;
     /// Since ViceHook 0.14.0.

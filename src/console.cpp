@@ -965,6 +965,11 @@ void run(const std::string& line) {
     if (cmd == "MENU") return menuRun();
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "PHONE") {  // the phone's screen (phoneScreenShow): `phone`, `phone show LAYER`, `phone hide`
+        if (t.size() > 2 && t[1] == "show") return print(phoneScreenShow(atoi(t[2].c_str())) ? "that layer is the phone's screen" : "no hooks, or no such layer", kOk);
+        if (t.size() > 1 && t[1] == "hide") return print(phoneScreenShow(0) ? "the game's own phone screen again" : "no hooks", kOk);
+        return print(phoneScreenStatus(), kOk);
+    }
     if (cmd == "FRAMESHOT")
         return frameShot() ? print("the next frame the game presents goes to ViceFrame.png", kOk)
                            : print("the swap chain's Present can't be hooked here", kErr);

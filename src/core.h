@@ -73,6 +73,9 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 struct OverlayBlur { float x, y, w, h, strength; };
 void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
+void phonePictureSet(const uint32_t* px, int w, int h);  // present.cpp: the picture of the phone's layer (512 x 1024 premultiplied BGRA), px null: none
+std::string phoneScreenStatus();                          // present.cpp: the console's `phone`
+bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded

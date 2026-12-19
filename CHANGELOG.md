@@ -7,6 +7,11 @@
   puts the player's car radio on any station, ours or the game's, and `radioStationNow` says which one plays.
   `radioStationIcon` and `radioStationRemove` change or take it off. In a test the game counted the new station, the
   car's radio stayed on it and its three files played in order. Picking it on the radio wheel isn't checked yet.
+- **Draw on the phone's screen.** `phoneScreenShow(layer)` puts a layer you recorded with `layerBegin` and `layerEnd` on
+  the in-game phone's own screen, drawn over what the game shows there while the phone is open. The screen is 512 x 1024
+  pixels, so `x` and `y` run 0 to 1 across and down it. A colour that isn't opaque lets the game's screen show through.
+  `phoneScreenShow(0)` gives the game's screen back. `phoneScreenOpen()` says whether the phone is open now. Lua has
+  `vh.phone.show(layer)`, `vh.phone.hide()`, `vh.phone.is_open()` and `vh.phone.screen()`. The console has `phone`.
 
 ## 0.23.0 (2026-12-19)
 

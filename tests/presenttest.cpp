@@ -31,6 +31,7 @@ void vhLog(const char* fmt, ...) {
 void pluginFaultLater(HMODULE) {}
 std::vector<OverlayBlur> g_testBlurs;  // overlay.cpp's drawBlur list, which this test doesn't build
 void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
+bool phoneScreenLayer(int) { return false; }  // overlay.cpp's (B14)
 const std::wstring& vhDir() {
     static std::wstring d = [] {
         wchar_t t[MAX_PATH];

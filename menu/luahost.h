@@ -188,6 +188,10 @@ struct Game {
     // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
     // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
     virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
+    // B14: phoneScreenShow (a recorded layer is the in-game phone's screen, 0 gives the game's own back): 1 done, 0 refused (no
+    // such layer, or the phone can't be drawn on here), -1 not in this ViceHook. phoneScreenOpen: 1 open, 0 not, -1 not in this ViceHook.
+    virtual int phoneShow(int) { return -1; }
+    virtual int phoneOpen() { return -1; }
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).
@@ -321,6 +325,8 @@ public:
     // Who swapped each picture last, by (ui picture, key): a map sprite is (false, sprite). A mod gives a picture back
     // only while it is still the one who swapped it.
     std::map<std::pair<bool, uint64_t>, const Mod*>& swapOwners() { return swapOwners_; }
+    // The mod and its layer that are the phone's screen now (vh.phone.show; the last one wins), or no mod
+    std::pair<const Mod*, int>& phoneOwner() { return phoneOwner_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
@@ -355,6 +361,7 @@ private:
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
     std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
+    std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
     std::vector<std::string> off_;

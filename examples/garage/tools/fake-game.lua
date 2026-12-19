@@ -393,9 +393,26 @@ local function api()
   end
   function vh.layer_free(layer)
     if fake.layers[layer] == nil or fake.layers[layer] == false then return false end
+    if fake.phone_layer == layer then fake.phone_layer = nil end  -- off the phone before it goes
     fake.layers[layer] = false
     return true
   end
+  -- vh.phone: fake.phone_open = true makes the phone open; the layer that is its screen is fake.phone_layer (what it drew is in
+  -- fake.layers[fake.phone_layer])
+  vh.phone = {}
+  function vh.phone.is_open() return fake.phone_open == true end
+  function vh.phone.show(layer)
+    if math.type(layer) ~= "integer" then fail("vh.phone.show: a layer number from vh.layer_begin") end
+    if not fake.layers[layer] then return nil, "that isn't one of this mod's layers (vh.layer_begin makes one)" end
+    fake.phone_layer = layer
+    return true
+  end
+  function vh.phone.hide()
+    if fake.phone_layer == nil then return false end
+    fake.phone_layer = nil
+    return true
+  end
+  function vh.phone.screen() return {w = 512, h = 1024} end
   function vh.draw.layer(layer, dx, dy)
     if math.type(layer) ~= "integer" then fail("layer: a number from vh.layer_begin") end
     nums("layer", dx or 0, dy or 0)
@@ -1467,6 +1484,7 @@ function fake.restart(noLoad)
   fake.bones, fake.bone_set = nil, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
+  fake.phone_open, fake.phone_layer = nil, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1
@@ -1489,6 +1507,7 @@ function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
   fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
+  fake.phone_layer = nil  -- the mod's layers go, so its screen on the phone does
   fake.map_swaps, fake.ui_swaps = {}, {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}

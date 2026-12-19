@@ -157,6 +157,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) { simCalled("phoneAppAdd"); return {}; }
 VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}; }
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
+VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
+VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }
 VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop) { simCalled("audioPlayAt"); return {}; }
 VH_API int audioError(char* out, int cap) { simCalled("audioError"); return {}; }
