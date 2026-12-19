@@ -1208,6 +1208,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestHandDbg();
 void selftestCatalog();
 void selftestAtlas();
 void selftestAtlasSize();
@@ -1435,7 +1436,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"handdbg", selftestHandDbg}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
@@ -2940,6 +2941,71 @@ void selftestCatalog() {
     const bool named = text[0] && got["weapon"].find(std::string("\"label\":\"01b42dd9\",\"name\":\"") + text + "\"") != std::string::npos;
     snprintf(d, sizeof(d), "the game's text for 01b42dd9: '%s'; in the weapon list: %s", text, named ? "yes" : "no");
     check("W18: a weapon's name is the game's own text for its label", named, d);
+}
+
+// ---- part "handdbg": W21 research only, never for main. Where a vehicle's handling values are (vh-reach's
+// work/w21-w24-vehicle-research.md, build 1.0.2.1): two banshees, each one's entity (game+0x526E340), its handling
+// component c = f_5056860(entity[+0x9C]), and c[+0x18]; the floats near the banshee's mass 1565, top speed 74.35 and
+// centre of mass -0.085/0.075 are looked for in c, in c[+0x18] and one pointer further. Reads only.
+namespace handdbg {
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+std::string find(const uint8_t* p, size_t n, const char* where) {
+    std::string out;
+    if (!readable(p, n)) return std::string(where) + " unreadable; ";
+    for (size_t o = 0; o + 4 <= n; o += 4) {
+        float f;
+        memcpy(&f, p + o, 4);
+        const char* what = fabsf(f - 1565.f) < 1.f ? "1565" : fabsf(f - 74.35f) < 0.05f ? "74.35" : fabsf(f + 0.085f) < 0.0005f ? "-0.085" : fabsf(f - 0.075f) < 0.0005f ? "0.075" : nullptr;
+        if (what) {
+            char b[64];
+            snprintf(b, sizeof(b), "%s+%zX=%s ", where, o, what);
+            out += b;
+        }
+    }
+    return out;
+}
+}  // namespace handdbg
+void selftestHandDbg() {
+    using namespace handdbg;
+    const uintptr_t game = (uintptr_t)getGameBase();
+    using RefFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    Vehicle car[2]{};
+    for (int i = 0; i < 2; i++) spawnVehicle(0x4892BE1F9E76DE37ull /* banshee */, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(i ? 4.f : -4.f, 8, 0)), 0.f, &car[i]);
+    WAIT(2000);
+    char d[1500];
+    const uint8_t* hs[2] = {};
+    for (int i = 0; i < 2; i++) {
+        if (!car[i].valid()) { stInfo("handdbg: a car", "not made"); continue; }
+        uint8_t* e = ((RefFn)(game + 0x526E340))(&car[i]);
+        uint8_t* c = e && readable(e + 0x9C, 4) ? ((CompFn)(game + 0x5056860))(*(const uint32_t*)(e + 0x9C)) : nullptr;
+        const uint8_t* h = c && readable(c + 0x18, 8) ? *(const uint8_t* const*)(c + 0x18) : nullptr;
+        hs[i] = h;
+        std::string f = c ? find(c, 0x400, "c") : "no c; ";
+        if (h) f += find(h, 0x800, "h");
+        int deeper = 0;
+        for (size_t o = 0; h && o + 8 <= 0x400 && deeper < 48; o += 8) {
+            const uint8_t* q = readable(h + o, 8) ? *(const uint8_t* const*)(h + o) : nullptr;
+            if (!q || !readable(q, 0x200)) continue;
+            deeper++;
+            char w[24];
+            snprintf(w, sizeof(w), "h[+%zX]", o);
+            f += find(q, 0x200, w);
+        }
+        snprintf(d, sizeof(d), "car %d: entity %p, entity[+0x9C] %08X, c %p, c[+0x18] %p, c[+0x8C] %.3f, max speed native %.2f; found: %s", i, e,
+                 e ? *(const uint32_t*)(e + 0x9C) : 0, c, h, c && readable(c + 0x8C, 4) ? *(const float*)(c + 0x8C) : -1.f,
+                 VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[i]), f.substr(0, 1100).c_str());
+        stInfo("handdbg: a banshee", d);
+    }
+    snprintf(d, sizeof(d), "c[+0x18] the same for both: %s", hs[0] && hs[0] == hs[1] ? "yes (shared)" : "no");
+    stInfo("handdbg: shared?", d);
+    for (auto& v : car)
+        if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    check("handdbg: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
