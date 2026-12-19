@@ -3214,10 +3214,16 @@ void selftestPhoneScreen() {
     phoneScreenShow(0);
     WAIT(2500);
     shot("phone-screen-off", "frame");
-    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    // The phone can be inside an app (a message thread), where cancel only goes back one screen: cancel on each pad, a few times.
     bool closed = false;
-    for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 5000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
-    check("B14: phoneScreenOpen says the phone is closed once it is", closed, closed ? "closed" : "still open after 5 s");
+    int cancels = 0;
+    for (; cancels < 6 && !closed; cancels++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    }
+    snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
+    check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
 }
 
