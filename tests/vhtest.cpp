@@ -767,28 +767,12 @@ void selftestHelpers() {
     check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
           playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
     // B20, pickups: one made the way a game script makes its own (program e991e78d calls CREATE_PICKUP with pickup type
-    // 0xD2A6A9CB, flags 0x2200000, then -1, TRUE and zeros) is in the list, every entry is one DOES_PICKUP_EXIST knows,
-    // and after REMOVE_PICKUP it is gone. A dropped weapon or a killed armed ped made no pickup in the 2026-12-17 runs.
-    // The console makes it, through the pipe (selftest: pipeask): called from a plugin's script, CREATE_PICKUP returns
-    // none, as any running script and either way of its 5th argument (2026-12-18 runs), while the console's call works.
+    // -762564661 (0xD28C2FCB), flags 35651712 (0x2200080), then -1, TRUE and zeros) is in the list, every entry is one
+    // DOES_PICKUP_EXIST knows, and after REMOVE_PICKUP it is gone. B23: the plugin makes it itself. A dropped weapon or a
+    // killed armed ped made no pickup in the 2026-12-17 runs.
     const int pickups0 = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
     const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(1, 2, 0));
-    char line[200];
-    snprintf(line, sizeof(line), "selftest: pipeask pickup-1 CREATE_PICKUP -762564661 %.2f %.2f %.2f 35651712 -1 true 0 0 0 0 0",
-             at.x, at.y, at.z);
-    logLine(line);
-    const std::wstring dir = besideMe(L"shots\\");
-    bool answered = false;
-    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
-        WAIT(100), answered = DeleteFileW((dir + L"pickup-1.done").c_str()) != 0;
-    bool readOk = false;
-    const std::string reply = answered ? readFileText(dir + L"pickup-1.txt", &readOk) : "";
-    Entity pickup{};
-    if (const size_t e = reply.find("entity "); e != std::string::npos) {  // "$N = entity A:B", both hex
-        char* endp = nullptr;
-        pickup.a = strtoull(reply.c_str() + e + 7, &endp, 16);
-        if (endp && *endp == ':') pickup.b = strtoull(endp + 1, nullptr, 16);
-    }
+    const Entity pickup = OBJECT::CREATE_PICKUP(0xD28C2FCBu, vec(at.x, at.y, at.z), 0x2200080u, -1, TRUE, 0, 0, 0.f, Entity{}, 0);
     const bool pickupMade = OBJECT::DOES_PICKUP_EXIST(pickup) != FALSE;
     WAIT(0);
     int pickups1 = 0;
@@ -800,10 +784,11 @@ void selftestHelpers() {
     WAIT(0);
     int pickups2 = 0;
     const bool gone = !has(VH_WORLD_PICKUPS, pickup, &pickups2) && pickupMade;
-    snprintf(d, sizeof(d), "the console's CREATE_PICKUP answered %d, made one %d; pickups %d -> %d, it listed %d, %d not known to DOES_PICKUP_EXIST; "
-             "after REMOVE_PICKUP %d, it gone %d", answered, pickupMade, pickups0, pickups1, listed, badPickups, pickups2, gone);
+    snprintf(d, sizeof(d), "the plugin's CREATE_PICKUP made one %d; pickups %d -> %d, it listed %d, %d not known to DOES_PICKUP_EXIST; "
+             "after REMOVE_PICKUP %d, it gone %d", pickupMade, pickups0, pickups1, listed, badPickups, pickups2, gone);
     check("B20: worldGetAll lists a pickup the game made, each one DOES_PICKUP_EXIST knows, and not after it's removed",
           pickupMade && listed && pickups1 > pickups0 && !badPickups && gone && pickups2 == pickups0, d);
+    check("B23: a plugin's CREATE_PICKUP makes a pickup worldGetAll lists", pickupMade && listed, d);
     if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
     if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
