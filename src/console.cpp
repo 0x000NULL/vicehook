@@ -954,6 +954,10 @@ void run(const std::string& line) {
     if (cmd == "MENU") return menuRun();
     if (cmd == "RPFMOD") return rpfmodCommand(t);
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
+    if (cmd == "PHONEINJECT") {  // shortcut: B14 probe
+        const bool on = t.size() < 2 || t[1] != "off";
+        return print(phoneInject(on) ? (on ? "phoneinject on" : "phoneinject off") : "no hooks", kOk);
+    }
     if (cmd == "FRAMESHOT")
         return frameShot() ? print("the next frame the game presents goes to ViceFrame.png", kOk)
                            : print("the swap chain's Present can't be hooked here", kErr);
