@@ -1217,6 +1217,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestCatalog();
+void selftestLookDbg();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1448,7 +1449,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"lookdbg", selftestLookDbg},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -3225,6 +3226,101 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "lookdbg": W20 research only, never for main. Run 3 (the owner's trigger, 2026-12-19: a ped the game
+// dresses as it creates or streams it in): which appearance functions run for peds the game makes, spawned and
+// streamed in at a busy street; and whether a ped has a part list as a vehicle does (the part component of its
+// object+0x9C, count at +0x304, records from +0x308, id at +0x20), so a saved look can be compared piece by piece
+// after an outfitSave / outfitApply round trip.
+namespace {
+std::string pedParts(Ped ped, std::vector<uint32_t>* ids) {
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&ped);
+    uint8_t* comp = obj ? reinterpret_cast<CompFn>(game + 0x4E68150)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    char b[200];
+    if (!comp) {
+        snprintf(b, sizeof(b), "object %p, no part component", (void*)obj);
+        return b;
+    }
+    const uint32_t n = *(uint32_t*)(comp + 0x304);
+    if (n > 1024) {
+        snprintf(b, sizeof(b), "object %p, component %p, count %u (not a part list)", (void*)obj, (void*)comp, n);
+        return b;
+    }
+    uint8_t** recs = *(uint8_t***)(comp + 0x308);
+    for (uint32_t i = 0; i < n && recs; i++) ids->push_back(recs[i] ? *(uint32_t*)(recs[i] + 0x20) : 0);
+    std::string s;
+    snprintf(b, sizeof(b), "object %p, component %p, %u parts:", (void*)obj, (void*)comp, n);
+    s = b;
+    for (size_t i = 0; i < ids->size() && i < 24; i++) {
+        snprintf(b, sizeof(b), " %08X", (*ids)[i]);
+        s += b;
+    }
+    return s;
+}
+}  // namespace
+
+void selftestLookDbg() {
+    using namespace drive;
+    using LookFn = int (*)(int, char*, int);
+    auto look = reinterpret_cast<LookFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "lookDbg"));
+    char r[1400], d[1800];
+    if (!look) return check("lookdbg: the research export is there", false, "no lookDbg");
+    look(1, r, sizeof(r));
+    stInfo("lookdbg: hooks", r);
+    WAIT(3000);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: 3 s idle", r);
+    // a ped the game makes and dresses: two spawned, one after another
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped a{}, b{};
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), 0.f, &a);
+    WAIT(1500);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: a ped spawned", r);
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)), 0.f, &b);
+    WAIT(1500);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: a second ped spawned", r);
+    // part lists, and an outfit round trip on ped A: save, B's on A, A's own back
+    std::vector<uint32_t> a0, b0, a1, a2, me0;
+    snprintf(d, sizeof(d), "player: %s | ped A: %s | ped B: %s", pedParts(me(), &me0).c_str(), a.valid() ? pedParts(a, &a0).c_str() : "none",
+             b.valid() ? pedParts(b, &b0).c_str() : "none");
+    stInfo("lookdbg: part lists", d);
+    const uint32_t sa = a.valid() ? outfitSave(a) : 0, sb = b.valid() ? outfitSave(b) : 0;
+    const BOOL on = sb && outfitApply(a, sb);
+    WAIT(1500);
+    if (a.valid()) pedParts(a, &a1);
+    const BOOL back = sa && outfitApply(a, sa);
+    WAIT(1500);
+    if (a.valid()) pedParts(a, &a2);
+    std::vector<uint32_t> s0 = a0, s2 = a2;
+    std::sort(s0.begin(), s0.end()), std::sort(s2.begin(), s2.end());
+    int lost = 0, gained = 0;
+    for (uint32_t x : s0) lost += !std::binary_search(s2.begin(), s2.end(), x);
+    for (uint32_t x : s2) gained += !std::binary_search(s0.begin(), s0.end(), x);
+    snprintf(d, sizeof(d), "outfits %u %u; B's on A %d (A then has %zu parts, %s B's list); A's own back %d (%zu parts; %d of the first list missing, %d new; same order %d)", sa, sb, on,
+             a1.size(), a1 == b0 ? "the same as" : "not the same as", back, a2.size(), lost, gained, a0 == a2);
+    stInfo("lookdbg: an outfit round trip", d);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: during the round trip", r);
+    // streamed in: the player put at a busy downtown street, the calls counted by ped
+    std::string why;
+    const bool placed = fixture("onfoot -497.40,-91.70,7.00", L"onfoot", &why);
+    look(2, r, sizeof(r));  // drop what the move itself made
+    WAIT(15000);
+    look(3, r, sizeof(r));
+    snprintf(d, sizeof(d), "fixture %s; 15 s at the street: %s", placed ? "took" : why.c_str(), r);
+    stInfo("lookdbg: streamed in", d);
+    look(0, r, sizeof(r));
+    for (Ped* p : {&a, &b})
+        if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
+    if (sa) outfitRelease(sa);
+    if (sb) outfitRelease(sb);
+    check("lookdbg: ran to the end (see the INFO lines)", true, r);
 }
 
 // ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few
