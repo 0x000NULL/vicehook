@@ -107,6 +107,15 @@ std::string narrow(const std::wstring& w) {
     return s;
 }
 // An export the ViceHook.dll beside the game lacks (an older one): its check fails instead of the plugin's load.
+// Waits a frame at a time until COND holds or MS pass, in place of a fixed sleep before a check: true when it held.
+template <class F>
+bool waitUntil(F cond, DWORD ms) {
+    for (const ULONGLONG end = GetTickCount64() + ms;; WAIT(0)) {
+        if (cond()) return true;
+        if (GetTickCount64() >= end) return false;
+    }
+}
+
 bool lacks(const char* name) {
     HMODULE host = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
@@ -353,17 +362,24 @@ void selftestMarker() {
     const SpawnModel* sm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     Entity ped = sm ? spawnModel(SPAWN_PED, *sm) : Entity{};
     int onPed = ped.valid() ? mapMarkerAddForEntity(ped, VH_MARKER_FRIENDLY) : 0;
-    WAIT(500);
+    const ULONGLONG t0 = GetTickCount64();  // up to 3 s for the game to put it on the ped, checked each frame
+    waitUntil([&] { return onPed && dist(HUD::GET_BLIP_COORDS(onPed), ENTITY::GET_ENTITY_COORDS(ped, FALSE)) < 5; }, 3000);
     got = HUD::GET_BLIP_COORDS(onPed);
     const Vector3 pedAt = ped.valid() ? ENTITY::GET_ENTITY_COORDS(ped, FALSE) : Vector3{};
-    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped", ped.valid(), onPed, dist(got, pedAt));
+    snprintf(d, sizeof(d), "ped %d, id %d, %.1f m from the ped after %llu ms", ped.valid(), onPed, dist(got, pedAt),
+             GetTickCount64() - t0);
     check("marker: mapMarkerAddForEntity gives one that is where the ped is", onPed && dist(got, pedAt) < 5, d);
     if (ped.valid()) {  // ViceHook moves it each frame: move the ped 30 m and look again
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, vec(pedAt.x + 30, pedAt.y, pedAt.z), FALSE, FALSE, FALSE, 0.f);
-        WAIT(500);
+        const ULONGLONG t1 = GetTickCount64();
+        waitUntil([&] {
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+            return dist(now, pedAt) > 20 && dist(HUD::GET_BLIP_COORDS(onPed), now) < 5;
+        }, 3000);
         const Vector3 movedTo = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
         got = HUD::GET_BLIP_COORDS(onPed);
-        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it", dist(movedTo, pedAt), dist(got, movedTo));
+        snprintf(d, sizeof(d), "ped moved %.1f m, the marker is %.1f m from it after %llu ms", dist(movedTo, pedAt),
+                 dist(got, movedTo), GetTickCount64() - t1);
         check("marker: the ped's marker follows it", onPed && dist(movedTo, pedAt) > 20 && dist(got, movedTo) < 5, d);
     }
     int east = mapMarkerAdd(at(60, 0), VH_MARKER_OBJECTIVE), west = mapMarkerAdd(at(-60, 0), VH_MARKER_SAFEHOUSE);
