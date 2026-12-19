@@ -1261,21 +1261,28 @@ bool layerTests() {
     const auto direct = published([] { panel(0.05f, 0.02f, 50); });
     const auto cached = published([&] { layerDraw(layer, 0.05f, 0.02f); });
     check(!direct.empty() && cached == direct, "layerDraw moved 0.05, 0.02 publishes what drawing it there directly does (rects, text, polygon, line)");
+    // Whether a frame was published: overlayEndFrame swaps a new list in, so the published list's storage changes. (Not
+    // g_dirty: the overlay thread, running by now, clears it after each repaint.)
+    auto list = [] {
+        std::lock_guard<std::mutex> lock(g_lock);
+        return static_cast<const void*>(g_published.data());
+    };
     // the same layer and offset again: nothing to publish (the frame is unchanged)
-    g_dirty = false;
+    const void* before = list();
     published([&] { layerDraw(layer, 0.05f, 0.02f); });
-    check(!g_dirty, "the same layer at the same place again: no repaint");
+    check(list() == before, "the same layer at the same place again: no repaint");
     layerBegin(layer);
     panel(0, 0, 50);
     layerEnd();
-    g_dirty = false;
+    before = list();
     published([&] { layerDraw(layer, 0.05f, 0.02f); });
-    check(!g_dirty, "recording the same calls again changes nothing");
+    check(list() == before, "recording the same calls again changes nothing");
     layerBegin(layer);
     panel(0, 0, 51);
     layerEnd();
+    before = list();
     const auto grown = published([&] { layerDraw(layer, 0.05f, 0.02f); });
-    check(g_dirty && grown.size() == direct.size() + 1, "a layer whose calls changed is painted again, with them");
+    check(list() != before && grown.size() == direct.size() + 1, "a layer whose calls changed is painted again, with them");
     // layers in layers, and twice in one frame
     const int outer = layerBegin(0);
     layerDraw(layer, 0.1f, 0);
