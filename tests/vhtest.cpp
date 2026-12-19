@@ -2049,15 +2049,16 @@ void selftestBoneDbg() {
              q[0], q[1], q[2], q[3], q[4], q[5], *(int*)((char*)skel + 0x1d0), *(int*)((char*)skel + 0x1d4),
              *(int*)((char*)skel + 0x1d8), *(int*)((char*)skel + 0x1dc));
     stInfo("bonedbg: skeleton fields", d);
-    const struct { const char* name; int tag; } kTags[] = {{"R_Forearm", 0x6E5C}, {"R_UpperArm", 0x9D4D}, {"R_Hand", 0xDEAD},
-                                                            {"Head", 0x796E}, {"L_Forearm", 0xEEEB}, {"Spine3", 0x60F2}};
+    const struct { const char* name; int tag; } kTags[] = {{"R_Forearm", 0xD3AB}, {"R_UpperArm", 0xB3F1}, {"R_Hand", 0x590E},
+                                                            {"Head", 0x5226}, {"L_Forearm", 0xD1AB}, {"Spine3", 0x384D}};
+    // this game's bone tags: (ElfHash of the upper-case name % 0xFE8F) + 0x170; scripts ask for SKEL_HEAD as 21030
     d[0] = 0;
     for (const auto& t : kTags) {
         size_t at = strlen(d);
         snprintf(d + at, sizeof(d) - at, "%s%s %d", at ? ", " : "", t.name, PED::GET_PED_BONE_INDEX(p, t.tag));
     }
     stInfo("bonedbg: bone indexes", d);
-    const int bone = PED::GET_PED_BONE_INDEX(p, 0x6E5C);
+    const int bone = PED::GET_PED_BONE_INDEX(p, 0xD3AB);
     char* B = (char*)q[0];
     const int n = *(int*)((char*)skel + 0x1d8);
     if (bone < 0 || !readable(B, (size_t)n * 96 + 0x30 + (bone + 1) * 2)) return check("bonedbg: the forearm and the pose block", false, d);
