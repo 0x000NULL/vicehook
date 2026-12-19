@@ -115,6 +115,16 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
+---The mod's window or menu takes input over whatever is open under it, until vh.input_owner_close. Only the owner on
+---top gets input; block is what the game loses meanwhile ("keyboard", "pad" and "mouse" with commas between).
+---@param name string
+---@param block? string
+---@return integer? owner, string? why
+function vh.input_owner(name, block) end
+---@return boolean
+function vh.input_owner_close(owner) end
+---@return boolean
+function vh.input_is_top(owner) end
 ---@return integer
 function vh.after(ms, fn) end
 ---@return integer
@@ -196,6 +206,15 @@ function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+---Text in a style from vh.text_style, in the box x, y, w, h (0 to 1 of the window; w 0: no box, h 0: no height limit).
+function vh.draw.text_styled(text, x, y, w, h, style) end
+---Adds a layer from vh.layer_begin to this frame, moved dx, dy (0 to 1 of the window).
+function vh.draw.layer(layer, dx, dy) end
+---The game's picture blurred in the rectangle (strength a fraction of the window's height, 0 to 1), then tint (0xRRGGBBAA)
+---over it. The blur needs ViceHook.ini [overlay] in_frame=1; in the overlay's window only the tint shows.
+function vh.draw.blur(x, y, w, h, strength, tint) end
+---vh.draw.text_styled in one of the game's own fonts ("pricedown"), from vh.game_atlas_sdf(font): nothing until it's made.
+function vh.draw.game_text(font, text, x, y, w, h, style) end
 function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
 ---Part of a distance field picture (from vh.game_atlas_sdf) drawn sharp at any size, in the colour rgba (0xRRGGBBAA).
 ---spread is the table's own, in the picture's pixels.
@@ -329,6 +348,15 @@ function vh.timecycle_var_clear(var) end
 ---@return integer? id
 ---@return string conflicts_or_why
 function vh.input_claim(keys, label) end
+---With an owner, tags the entity as the owner's (a name up to 64 bytes; "" takes the tag off) and says whether it could;
+---without, reads its tag (nil for none). Other mods and cleanup tools read it to leave the entity alone or ask first.
+---@param owner? string
+---@return string|boolean|nil
+function vh.entity_owner(entity, owner) end
+---The entities an owner tagged, or every tagged entity.
+---@param owner? string
+---@return any[]
+function vh.entities_owned(owner) end
 ---@param id integer
 ---@return boolean
 function vh.input_release(id) end
@@ -357,6 +385,17 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_rotation_clear(ped, bone) end
+---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
+---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
+---@return string?, string?
+function vh.vehicle_plate(vehicle) end
+---Gives a car's plate this text: 1 to 8 of A to Z, 0 to 9 and space (lower case is made upper, short text is padded with
+---spaces on the right). It only works right after vh.spawn_vehicle: the game draws the plate about a second later, and a
+---plate that is drawn is not changed, so this returns false. false too for text that isn't valid. nil and "needs a newer
+---ViceHook" without it in this ViceHook.
+---@param text string
+---@return boolean?, string?
+function vh.vehicle_plate_set(vehicle, text) end
 ---Loads a texture dictionary the mod streams as a loose file (docs/PACKAGE.md): true once it is loaded; nil and "loading"
 ---(call again on a later frame), "no such dictionary" or "needs a newer ViceHook".
 ---@return boolean?, string?
@@ -399,6 +438,34 @@ function vh.shop_clear() end
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
 ---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
+---@class vh.TextStyleFields
+---@field size number? text height, 0 to 1 of the window's height (0.025)
+---@field font integer? 0 to 5 or a number from vh.font
+---@field color integer? 0xRRGGBBAA, the top colour with a gradient
+---@field gradient integer? the bottom colour of a top to bottom gradient
+---@field outline number? outline width, 0 to 1 of the window's height
+---@field outline_color integer?
+---@field shadow_x number?
+---@field shadow_y number?
+---@field shadow_blur number?
+---@field shadow_color integer?
+---@field tracking number? extra space after each letter, a fraction of the size
+---@field kerning boolean? false turns the font's kerning off
+---@field align integer? 0 left, 1 centre, 2 right
+---@field fit "line"|"wrap"|"shrink"?
+---@field line_spacing number? line height as a multiple of the font's
+---Records a layer: the mod's drawing until vh.layer_end goes into it, drawn again with vh.draw.layer. No layer: a new one.
+---@param layer? integer one of the mod's own, recorded again
+---@return integer? layer, string? why
+function vh.layer_begin(layer) end
+function vh.layer_end() end
+---Lets one of the mod's layers go; false for one that isn't the mod's.
+---@return boolean
+function vh.layer_free(layer) end
+---A style for vh.draw.text_styled and vh.draw.game_text, made once and kept.
+---@param fields vh.TextStyleFields
+---@return integer? style, string? why
+function vh.text_style(fields) end
 ---@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, sdf: boolean?, spread: number?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
 ---The game's font glyphs and button icons as one picture. With a size (8 to 512 px to the em), one at that size: of
 ---every font and the icons (font nil or ""), or of one font alone.

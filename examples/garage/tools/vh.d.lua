@@ -418,6 +418,17 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_rotation_clear(ped, bone) end
+---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
+---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
+---@return string?, string?
+function vh.vehicle_plate(vehicle) end
+---Gives a car's plate this text: 1 to 8 of A to Z, 0 to 9 and space (lower case is made upper, short text is padded with
+---spaces on the right). It only works right after vh.spawn_vehicle: the game draws the plate about a second later, and a
+---plate that is drawn is not changed, so this returns false. false too for text that isn't valid. nil and "needs a newer
+---ViceHook" without it in this ViceHook.
+---@param text string
+---@return boolean?, string?
+function vh.vehicle_plate_set(vehicle, text) end
 ---Loads a texture dictionary the mod streams as a loose file (docs/PACKAGE.md): true once it is loaded; nil and "loading"
 ---(call again on a later frame), "no such dictionary" or "needs a newer ViceHook".
 ---@return boolean?, string?

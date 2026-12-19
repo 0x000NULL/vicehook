@@ -619,6 +619,8 @@ local now = bank.deposit(500)
 | Function | What it does |
 |---|---|
 | `vh.spawn_vehicle(model, at, heading) -> entity or nil` | Creates a vehicle at vector `at`, facing `heading` (radians). It waits a few frames for the game. |
+| `vh.vehicle_plate(vehicle) -> string or nil` | Newer than 0.20.0. The 8 characters on a car's license plate, like `"AH3  76Y"`. The two blanks in the middle sit under the plate's logo and are kept. nil and `"no plate yet"` for a car that was made a moment ago; nil and `"needs a newer ViceHook"` on an older one. |
+| `vh.vehicle_plate_set(vehicle, text) -> bool` | Newer than 0.20.0. Gives a car's plate this text: 1 to 8 of A to Z, 0 to 9 and space. Lower case is made upper, and short text is padded with spaces on the right. It only works right after `vh.spawn_vehicle`: the game draws the plate about a second later, and on a plate that is drawn it returns `false` and the plate stays as it was. Also `false` for text that isn't valid. nil and `"needs a newer ViceHook"` on an older one. The style of the plate can't be set. |
 | `vh.spawn_ped(model, at, heading) -> entity or nil` | The same for a ped. |
 | `vh.spawn_object(model, at) -> entity or nil` | The same for an object. |
 | `vh.model_key(entity) -> key` | The entity's 64-bit model key. natives.h types `GET_ENTITY_MODEL` as a 32-bit Hash; this gives the whole key. |

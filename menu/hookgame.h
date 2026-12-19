@@ -294,6 +294,17 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneRotationClear)>("pedBoneRotationClear");
         if (fn) fn(ped, tag);
     }
+    int plateGet(Entity v, std::string* text) override {
+        static auto fn = hookProc<decltype(::vehiclePlateGet)>("vehiclePlateGet");
+        if (!fn) return -1;
+        char buf[16] = "";
+        if (!fn(v, buf, sizeof(buf))) return 0;
+        return *text = buf, 1;
+    }
+    int plateSet(Entity v, const std::string& text) override {
+        static auto fn = hookProc<decltype(::vehiclePlateSet)>("vehiclePlateSet");
+        return fn ? fn(v, text.c_str()) != FALSE : -1;
+    }
     int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
         static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");
         return fn && !keys.empty() ? fn(nullptr, owner.c_str(), keys.data(), static_cast<int>(keys.size()), label.c_str()) : 0;

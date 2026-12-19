@@ -17,6 +17,9 @@
 --   fake.models[key] = {name=, kind=}   models the game knows (parts=: the ids a spawned one comes with);
 --                                       fake.player, fake.vehicle(...), fake.enter(v)
 --   fake.own                            the player's own ped while vh.change_model made them another (else nil)
+--   fake.plate_ms, fake.plate           a car vh.spawn_vehicle made gets its plate drawn fake.plate_ms (1000) after;
+--                                       until then vh.vehicle_plate_set works. A plate nobody set reads fake.plate
+--                                       ("FAKE  01"), and a car from fake.vehicle has its plate drawn already
 --   fake.natives[name] = function(...)  your own answer for a native (the built-in ones are listed below)
 --   fake.draws                          what vh.draw drew in the last frame: {kind = "rect", x =, y =, ...} each
 --   fake.textures[name]                 the id vh.texture gave a picture file (one in fake.files or the mod's folder)
@@ -241,7 +244,8 @@ local function api()
       if not m or fake.refuse[model] then return nil end
       local own = {}
       for i, id in ipairs(m.parts or {}) do own[i] = id end
-      local e = entity({model = model, kind = kind, pos = copy(pos), heading = heading or 0, parts = own})
+      local e = entity({model = model, kind = kind, pos = copy(pos), heading = heading or 0, parts = own,
+        made = kind == "vehicle" and fake.now or nil})
       fake.entities[#fake.entities + 1] = e
       fake.spawned[#fake.spawned + 1] = e
       return e
@@ -1010,6 +1014,25 @@ local function api()
     mine[tag] = nil
     return had
   end
+  -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for). Until then
+  -- the text can be set, after that a set returns false, as in the game. A plate nobody set reads fake.plate.
+  local function plateDrawn(v) return fake.now - (v.made or -math.huge) >= fake.plate_ms end
+  function vh.vehicle_plate(v)
+    if not isEntity(v) then fail("vh.vehicle_plate takes a vehicle") end
+    if v.kind ~= "vehicle" then return nil, "no plate yet" end
+    if v.plate == nil and plateDrawn(v) then v.plate = fake.plate end
+    if v.plate == nil then return nil, "no plate yet" end
+    return v.plate
+  end
+  function vh.vehicle_plate_set(v, text)
+    if not isEntity(v) then fail("vh.vehicle_plate_set takes a vehicle") end
+    if type(text) == "number" then text = tostring(text) end  -- as the game's host takes it
+    if type(text) ~= "string" then fail("vh.vehicle_plate_set: the text is a string") end
+    text = text:upper()
+    if v.kind ~= "vehicle" or v.deleted or #text < 1 or #text > 8 or text:find("[^A-Z0-9 ]") or plateDrawn(v) then return false end
+    v.plate = text .. (" "):rep(8 - #text)
+    return true
+  end
   -- fake.items[item hash] = count: the player's inventory; fake.awards[award hash] = {item hashes}: what each award gives
   local function itemKey(k) return math.type(k) == "integer" and k or vh.joaat(k) end
   function vh.item_count(ped, item)
@@ -1421,6 +1444,7 @@ function fake.restart(noLoad)
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.bones, fake.bone_set = nil, {}
+  fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

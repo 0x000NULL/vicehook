@@ -2124,6 +2124,25 @@ int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bon
     return lua_pushboolean(L, any), 1;
 }
 
+// vh.vehicle_plate and vh.vehicle_plate_set (W23). The game draws a plate once, about a second after the car is made,
+// so a set only works right after vh.spawn_vehicle: on a plate that is drawn it returns false and the plate stays
+int vhVehiclePlate(lua_State* L) {
+    std::string text;
+    const int r = gameOf(L).plateGet(checkEntity(L, 1), &text);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!r) return lua_pushnil(L), lua_pushliteral(L, "no plate yet"), 2;
+    return lua_pushlstring(L, text.data(), text.size()), 1;
+}
+int vhVehiclePlateSet(lua_State* L) {
+    const Entity v = checkEntity(L, 1);
+    size_t n;
+    const char* s = luaL_checklstring(L, 2, &n);
+    const std::string text(s, n);
+    const int r = text.find('\0') == std::string::npos ? gameOf(L).plateSet(v, text) : 0;  // a NUL would cut the text short
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r), 1;
+}
+
 // vh.input_claim, vh.input_release and vh.input_claims (B26): keys a mod uses, as virtual-key codes held together
 // ({0x12, 0x50} is Alt+P), so ViceHook can say when another mod or the runner has the same ones
 int vhInputClaim(lua_State* L) {
@@ -2614,6 +2633,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
+        {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},

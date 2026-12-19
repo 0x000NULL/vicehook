@@ -236,6 +236,26 @@ vh.on("vhlua.start", function()
         .. "given back %.1f, 30 frames on %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
         table.concat(seen, ", "), turnedNow, back, back30))
+    -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
+    -- second after the car is made) and reads it back; 4 s on the text is still there and a second set says false
+    local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, 0, 9, 0)
+    local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
+    local what = "lua: vh.vehicle_plate_set gives a new car its own text, and says false once the plate is drawn"
+    if not car then
+      report(what, false, "no car was made")
+    else
+      local bad = vh.vehicle_plate_set(car, "AB-12")
+      local set = vh.vehicle_plate_set(car, "kt7  42z")
+      local first = vh.vehicle_plate(car)
+      vh.wait(4000)
+      local drawn = vh.vehicle_plate(car)
+      local second = vh.vehicle_plate_set(car, "NEW  123")
+      local after = vh.vehicle_plate(car)
+      report(what, bad == false and set == true and first == "KT7  42Z" and drawn == "KT7  42Z" and second == false and after == "KT7  42Z",
+        string.format("a '-' %s; set %s, read '%s'; after 4 s '%s'; a second set %s, still '%s'", tostring(bad), tostring(set),
+          tostring(first), tostring(drawn), tostring(second), tostring(after)))
+      pcall(vh.native, "ENTITY::DELETE_ENTITY", car)
+    end
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

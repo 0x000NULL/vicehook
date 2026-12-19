@@ -1173,6 +1173,67 @@ vh.notify(string.format("bone clear %s %s", tostring(vh.bone_rotation_clear(me, 
               bg.did == want, bg.did.empty() ? "none" : bg.did[0]);
     }
 
+    // ---- license plates (W23): the 8 characters come back as the game gave them (the blanks kept), a set is the game's
+    // yes or no (no once the plate is drawn) and the text goes through as given, an older ViceHook says so
+    struct PlateGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false, made = true, drawn = false;
+        int plateGet(Entity, std::string* t) override {
+            if (old) return -1;
+            if (made) *t = "AH3  76Y";
+            return made;
+        }
+        int plateSet(Entity, const std::string& t) override {
+            did.push_back(t);
+            return old ? -1 : !drawn && !t.empty() && t.size() <= 8;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\plate").c_str(), nullptr);
+    put(L"plate\\p\\main.lua", R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local p, why = vh.vehicle_plate(car)
+local a, awhy = vh.vehicle_plate_set(car, "kt7  42z")
+local b = vh.vehicle_plate_set(car, "A\0B")
+vh.notify(string.format("plate [%s] %s|%s %s|%s", tostring(p), tostring(why), tostring(a), tostring(awhy), tostring(b)))
+)");
+    {
+        PlateGame pg;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: vh.vehicle_plate gives the 8 characters with the blanks kept, vh.vehicle_plate_set says true and passes the "
+              "text on as given, text with a NUL in it is false without asking the game",
+              pg.noted("plate [AH3  76Y] nil|true nil|false") && pg.did == std::vector<std::string>{"kt7  42z"},
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.made = false;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a car with no plate object yet is nil and \"no plate yet\"", pg.noted("plate [nil] no plate yet|true nil|false"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.drawn = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a plate the game has drawn is a false from vh.vehicle_plate_set, not hidden",
+              pg.noted("plate [AH3  76Y] nil|false nil|false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PlateGame pg;
+        pg.old = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\plate");
+        check("plates: a ViceHook without the calls gives nil and \"needs a newer ViceHook\"",
+              pg.noted("plate [nil] needs a newer ViceHook|nil needs a newer ViceHook|false"), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
     // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
     // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
     struct PicGame : FakeGame {
