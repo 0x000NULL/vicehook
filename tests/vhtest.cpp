@@ -1113,6 +1113,8 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestPhoneRt();
+void selftestPhoneTex();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1311,7 +1313,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}};
+                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts}, {"phonert", selftestPhoneRt}, {"phonetex", selftestPhoneTex}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1903,6 +1905,169 @@ void selftestScripts() {
     }
     snprintf(d, sizeof(d), "%d threads, %d whose +0x20 program carries the thread's script hash", count, matched);
     check("B19 probe: the running scripts listed, and the thread object's +0x20 is its program", count > 0 && matched == count, d);
+}
+
+// ---- part "phonert": B14 probe (shortcut: research only, out before a merge). With the phone open, the game's memory
+// is searched for the phone's render target: the preset record of the phone model prop_am_smartphone_01a (name64
+// 0x27FF07A669B198F4, then the target's joaat 0x3D8AC636) and any other 0x3D8AC636 that sits beside a pointer. Each
+// hit is logged with the bytes around it, to reach the target's object and its ID3D12Resource.
+struct RtHit { const uint8_t* at; int kind; };
+std::vector<RtHit> g_rtHits;
+std::atomic<bool> g_rtDone{false};
+void scanForPhoneRt() {
+    MEMORY_BASIC_INFORMATION mi;
+    const DWORD readable = PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY;
+    for (uint8_t* at = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(at, &mi, sizeof(mi)) == sizeof(mi) && g_rtHits.size() < 200;
+         at = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (mi.State == MEM_COMMIT && (mi.Protect & readable) && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) && mi.Type == MEM_PRIVATE) {
+            const uint8_t* b = static_cast<const uint8_t*>(mi.BaseAddress);
+            __try {
+                for (size_t o = 0; o + 16 <= mi.RegionSize && g_rtHits.size() < 200; o += 4) {
+                    const uint32_t v = *reinterpret_cast<const uint32_t*>(b + o);
+                    if (v == 0x3D8AC636u) g_rtHits.push_back({b + o, 1});
+                    else if (v == 0x69B198F4u && *reinterpret_cast<const uint32_t*>(b + o + 4) == 0x27FF07A6u) g_rtHits.push_back({b + o, 2});
+                }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+            }
+        }
+        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < at) break;
+    }
+    g_rtDone = true;
+}
+void selftestPhoneRt() {
+    char d[600];
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    press("INPUT_PHONE");
+    WAIT(2500);
+    shot("phonert-open", "frame");
+    g_rtHits.clear(), g_rtDone = false;
+    std::thread(scanForPhoneRt).detach();
+    for (ULONGLONG t = GetTickCount64(); !g_rtDone && GetTickCount64() < t + 240000;) WAIT(250);
+    snprintf(d, sizeof(d), "phonert: %zu hits (done %d)", g_rtHits.size(), g_rtDone.load());
+    logLine(d);
+    int shown = 0;
+    for (const RtHit& h : g_rtHits) {
+        if (shown++ >= 60) break;
+        uint8_t buf[0x60] = {};
+        memRead(h.at - 0x20, buf, sizeof(buf));
+        int k = snprintf(d, sizeof(d), "phonert: %s at %p:", h.kind == 2 ? "preset" : "0x3D8AC636", h.at);
+        for (int i = 0; i < 0x60; i += 8) k += snprintf(d + k, sizeof(d) - k, " %016llx", *reinterpret_cast<unsigned long long*>(buf + i));
+        logLine(d);
+    }
+    press("INPUT_GAME_MENU_CANCEL");
+    check("B14 probe: the phone's render target found in memory", !g_rtHits.empty(), "see phonert: lines");
+}
+
+// ---- part "phonetex": B14 probe (shortcut: research only, out before a merge). The phone screen's render target
+// through the registry found by "phonert": a sorted {u32 hash, pointer} table where 0x3D8AC636 points at an entry that
+// starts with the target's name64 0x1DB51F17073DEB43; its +0x28 leads to two objects (+0x30, +0x60), the second of
+// which forwards to an inner object at +0x10. Each pointer in those is asked for ID3D12Resource (a COM object answers
+// QueryInterface); a resource's description proves it (512 x 1024, DXGI 28 or 29).
+std::atomic<const uint8_t*> g_texEntry{nullptr};
+void scanForPhoneEntry() {
+    MEMORY_BASIC_INFORMATION mi;
+    for (uint8_t* at = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(at, &mi, sizeof(mi)) == sizeof(mi) && !g_texEntry;
+         at = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (mi.State == MEM_COMMIT && (mi.Protect & PAGE_READWRITE) && !(mi.Protect & PAGE_GUARD) && mi.Type == MEM_PRIVATE) {
+            const uint8_t* b = static_cast<const uint8_t*>(mi.BaseAddress);
+            __try {
+                for (size_t o = 0; o + 16 <= mi.RegionSize; o += 8)
+                    if (*reinterpret_cast<const uint64_t*>(b + o) == 0x3D8AC636ull) {
+                        const uint8_t* e = *reinterpret_cast<const uint8_t* const*>(b + o + 8);
+                        uint64_t first = 0;
+                        uint64_t at28 = 0, probe = 0;
+                        if (e && memRead(e, &first, 8) && first == 0x1DB51F17073DEB43ull && memRead(e + 0x28, &at28, 8) && at28 > 0x10000 &&
+                            !(at28 & 7) && !(at28 >> 47) && memRead(reinterpret_cast<void*>(at28 + 0x60), &probe, 8) && probe > 0x10000) {
+                            g_texEntry = e;
+                            break;
+                        }
+                    }
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+            }
+        }
+        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < at) break;
+    }
+}
+void phoneHex(const char* what, const uint8_t* p, size_t n) {
+    uint8_t buf[0x200];
+    n = std::min(n, sizeof(buf));
+    if (!p || !memRead(p, buf, n)) {
+        char b[96];
+        snprintf(b, sizeof(b), "phonetex: %s %p unreadable", what, p);
+        return logLine(b);
+    }
+    for (size_t o = 0; o < n; o += 32) {
+        char line[220];
+        int k = snprintf(line, sizeof(line), "phonetex: %s +%03zx:", what, o);
+        for (size_t i = o; i < o + 32 && i < n; i += 8) k += snprintf(line + k, sizeof(line) - k, " %016llx", *reinterpret_cast<unsigned long long*>(buf + i));
+        logLine(line);
+    }
+}
+void phoneTexTry(const char* where, const uint8_t* obj, size_t n) {
+    char d[400];
+    for (size_t o = 0; obj && o < n; o += 8) {
+        uint64_t p = 0, vt = 0;
+        if (!memRead(obj + o, &p, 8) || p < 0x10000 || (p & 7) || (p >> 47) || !memRead(reinterpret_cast<void*>(p), &vt, 8) || vt < 0x10000) continue;
+        HMODULE m = nullptr;
+        if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(vt), &m) || !m)
+            continue;
+        wchar_t name[MAX_PATH] = L"";
+        GetModuleFileNameW(m, name, MAX_PATH);
+        const wchar_t* base = wcsrchr(name, L'\\') ? wcsrchr(name, L'\\') + 1 : name;
+        if (!wcsstr(base, L"d3d") && !wcsstr(base, L"larp") && !wcsstr(base, L"D3D")) continue;
+        if (wcsstr(base, L"larp-image")) continue;  // the game's own code, not a D3D object
+        ID3D12Resource* r = nullptr;
+        HRESULT hr = E_FAIL;
+        __try {
+            hr = reinterpret_cast<IUnknown*>(p)->QueryInterface(__uuidof(ID3D12Resource), reinterpret_cast<void**>(&r));
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hr = E_FAIL;
+        }
+        char mod[200];
+        WideCharToMultiByte(CP_UTF8, 0, base, -1, mod, sizeof(mod), nullptr, nullptr);
+        if (SUCCEEDED(hr) && r) {
+            const D3D12_RESOURCE_DESC desc = r->GetDesc();
+            snprintf(d, sizeof(d), "phonetex: %s +0x%zx -> %llx (%s): ID3D12Resource %llux%u format %d dimension %d flags 0x%x", where, o,
+                     (unsigned long long)p, mod, (unsigned long long)desc.Width, desc.Height, desc.Format, desc.Dimension, desc.Flags);
+            r->Release();
+        } else {
+            snprintf(d, sizeof(d), "phonetex: %s +0x%zx -> %llx (%s): not a resource (0x%08lx)", where, o, (unsigned long long)p, mod, hr);
+        }
+        logLine(d);
+    }
+}
+void selftestPhoneTex() {
+    char d[400];
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_PHONE"), 1.0f);
+    WAIT(3000);
+    g_texEntry = nullptr;
+    std::thread(scanForPhoneEntry).join();
+    const uint8_t* e = g_texEntry;
+    snprintf(d, sizeof(d), "phonetex: registry entry %p", e);
+    logLine(d);
+    if (!e) return check("B14 probe: the phone screen's registry entry", false, "not found");
+    const uint8_t* objs = nullptr;
+    memRead(e + 0x28, &objs, 8);
+    phoneHex("objects", objs, 0xC0);
+    const uint8_t* inner = nullptr;
+    memRead(objs + 0x70, &inner, 8);
+    phoneHex("inner", inner, 0x100);
+    phoneTexTry("objects", objs, 0xC0);
+    phoneTexTry("inner", inner, 0x200);
+    // one level deeper from the inner object's pointers
+    for (size_t o = 0; inner && o < 0x100; o += 8) {
+        const uint8_t* q = nullptr;
+        if (memRead(inner + o, &q, 8) && q && !(reinterpret_cast<uint64_t>(q) & 7) && !(reinterpret_cast<uint64_t>(q) >> 47)) {
+            char w[40];
+            snprintf(w, sizeof(w), "inner+0x%zx", o);
+            phoneTexTry(w, q, 0x100);
+        }
+    }
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    check("B14 probe: the phone screen's registry entry", true, "see phonetex: lines");
 }
 
 void scriptMain() {

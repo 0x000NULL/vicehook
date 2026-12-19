@@ -338,8 +338,8 @@ void drawOverlay(Chain& c) {
 // ---- frameshot (the console and the control pipe): the frame as it goes out, the overlay in it, as ViceFrame.png
 std::atomic<bool> g_shotAsked{false};
 
-void writePng(std::vector<uint32_t> px, UINT w, UINT h) {  // on a thread of its own: COM, and the present goes on
-    const std::wstring path = vhDir() + L"\\ViceFrame.png";
+void writePng(std::vector<uint32_t> px, UINT w, UINT h, const wchar_t* file = L"ViceFrame.png") {  // on a thread of its own: COM, and the present goes on
+    const std::wstring path = vhDir() + L"\\" + file;
     const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IWICImagingFactory* wic = nullptr;
     IWICBitmap* bmp = nullptr;
@@ -362,7 +362,7 @@ void writePng(std::vector<uint32_t> px, UINT w, UINT h) {  // on a thread of its
 }
 
 // Copies back buffer I as it is now (the overlay drawn) and writes it, opaque, 8 bits a channel
-void saveFrame(Chain& c, UINT i) {
+void saveFrame(Chain& c, UINT i, ID3D12Resource* other = nullptr, D3D12_RESOURCE_STATES state = D3D12_RESOURCE_STATE_PRESENT) {
     const DXGI_FORMAT f = c.format;
     const bool bgra = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     const bool rgba = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
@@ -376,7 +376,8 @@ void saveFrame(Chain& c, UINT i) {
         return vhLog("frame: ViceFrame.png not saved: no command list");
     }
     ID3D12Resource* bb = nullptr;
-    if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
+    if (other) bb = other, bb->AddRef();  // shortcut: B14 probe (phonertshot), out before a merge
+    else if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
     const D3D12_RESOURCE_DESC d = bb->GetDesc();
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
     UINT64 total = 0;
@@ -392,7 +393,7 @@ void saveFrame(Chain& c, UINT i) {
     c.shotAlloc->Reset();
     c.shotList->Reset(c.shotAlloc, nullptr);
     D3D12_RESOURCE_BARRIER b{};
-    b.Transition = {bb, 0, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE};
+    b.Transition = {bb, 0, state, D3D12_RESOURCE_STATE_COPY_SOURCE};
     c.shotList->ResourceBarrier(1, &b);
     D3D12_TEXTURE_COPY_LOCATION dst{rb, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
     dst.PlacedFootprint = fp;
@@ -420,10 +421,65 @@ void saveFrame(Chain& c, UINT i) {
             }
         }
         rb->Unmap(0, nullptr);
-        std::thread(writePng, std::move(px), w, h).detach();
+        std::thread(writePng, std::move(px), w, h, other ? L"VicePhoneRt.png" : L"ViceFrame.png").detach();
     }
     drop(rb);
     drop(bb);
+}
+
+// shortcut: B14 probe (phonertshot), out before a merge. The phone screen is the render target
+// le_screen_b_smartphone_01a, 512 x 1024 R8G8B8A8 (rendertargetpresets.zmt): the game's CreateRenderTargetView calls
+// for any texture of that size and format are remembered, and the console's "phonertshot" saves the last one.
+typedef void(STDMETHODCALLTYPE* CreateRtvFn)(ID3D12Device*, ID3D12Resource*, const D3D12_RENDER_TARGET_VIEW_DESC*, D3D12_CPU_DESCRIPTOR_HANDLE);
+CreateRtvFn g_createRtv;
+std::atomic<ID3D12Resource*> g_phoneRt{nullptr};
+std::atomic<int> g_rtvCalls{0}, g_phoneRtSeen{0};
+std::atomic<bool> g_phoneShotAsked{false};
+void STDMETHODCALLTYPE hkCreateRtv(ID3D12Device* d, ID3D12Resource* r, const D3D12_RENDER_TARGET_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
+    g_rtvCalls++;
+    if (r) {
+        const D3D12_RESOURCE_DESC rd = r->GetDesc();
+        if (rd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && rd.Width == 512 && rd.Height == 1024 &&
+            (rd.Format == DXGI_FORMAT_R8G8B8A8_UNORM || rd.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || rd.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS) &&
+            g_phoneRt.exchange(r) != r)
+            vhLog("frame: a 512x1024 RGBA8 render target view: resource %p format %d (%d seen)", r, rd.Format, ++g_phoneRtSeen);
+    }
+    g_createRtv(d, r, v, h);
+}
+
+// shortcut: B14 probe (phonemark), out before a merge: while on, a 100 x 100 magenta square is cleared into the
+// phone's target at each Present (ViceHook's own list, after the game's), to see whether it reaches the phone.
+std::atomic<bool> g_phoneMark{false};
+ID3D12DescriptorHeap* g_markHeap = nullptr;
+ID3D12Resource* g_markFor = nullptr;
+void markPhone(Chain& c) {
+    ID3D12Resource* rt = g_phoneRt.load();
+    if (!rt || !c.dev) return;
+    if (!g_markHeap) {
+        const D3D12_DESCRIPTOR_HEAP_DESC hd{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
+        if (FAILED(c.dev->CreateDescriptorHeap(&hd, IID_PPV_ARGS(&g_markHeap)))) return vhLog("frame: phonemark: no descriptor heap");
+    }
+    const D3D12_CPU_DESCRIPTOR_HANDLE h = g_markHeap->GetCPUDescriptorHandleForHeapStart();
+    if (g_markFor != rt) c.dev->CreateRenderTargetView(rt, nullptr, h), g_markFor = rt;
+    if (!c.shotList &&
+        (FAILED(c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.shotAlloc))) ||
+         FAILED(c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.shotAlloc, nullptr, IID_PPV_ARGS(&c.shotList))) ||
+         FAILED(c.shotList->Close())))
+        return;
+    waitIdle(c);
+    c.shotAlloc->Reset();
+    c.shotList->Reset(c.shotAlloc, nullptr);
+    D3D12_RESOURCE_BARRIER b{};
+    b.Transition = {rt, 0, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_RENDER_TARGET};
+    c.shotList->ResourceBarrier(1, &b);
+    const float magenta[4] = {1, 0, 1, 1};
+    const D3D12_RECT r{0, 0, 100, 100};
+    c.shotList->ClearRenderTargetView(h, magenta, 1, &r);
+    std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+    c.shotList->ResourceBarrier(1, &b);
+    c.shotList->Close();
+    ID3D12CommandList* l = c.shotList;
+    c.queue->ExecuteCommandLists(1, &l);
 }
 
 // ---- the hooks
@@ -452,6 +508,12 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
             runCallbacks(g_chain);
             if (g_inFrame) drawOverlay(g_chain);
             if (g_shotAsked.exchange(false)) saveFrame(g_chain, i);
+            if (g_phoneMark) markPhone(g_chain);
+            if (g_phoneShotAsked.exchange(false)) {
+                ID3D12Resource* rt = g_phoneRt.load();
+                vhLog("frame: phonertshot: %d RTV calls seen, %d phone-sized, saving %p", g_rtvCalls.load(), g_phoneRtSeen.load(), rt);
+                if (rt) saveFrame(g_chain, i, rt, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE);
+            }
         }
     }
     sc3->Release();
@@ -517,6 +579,8 @@ bool hookExecute() {
               SUCCEEDED(d->CreateCommandQueue(&qd, IID_PPV_ARGS(&q)));
     if (ok) ok = hookAt((*reinterpret_cast<void***>(q))[10], reinterpret_cast<void*>(&hkExecute),
                         reinterpret_cast<void**>(&g_execute));
+    if (ok && !hookAt((*reinterpret_cast<void***>(d))[20], reinterpret_cast<void*>(&hkCreateRtv), reinterpret_cast<void**>(&g_createRtv)))
+        vhLog("frame: CreateRenderTargetView not hooked (phonertshot)");
     drop(q);
     drop(d);
     drop(warp);
@@ -591,6 +655,16 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch) 
         g_picBox = box, g_picCW = cw, g_picCH = ch;
     }
     g_picSerial++;
+}
+bool phoneMark(bool on) {  // shortcut: B14 probe
+    if (!ensureHooks()) return false;
+    g_phoneMark = on;
+    return true;
+}
+bool phoneRtShot() {  // shortcut: B14 probe
+    if (!ensureHooks()) return false;
+    g_phoneShotAsked = true;
+    return true;
 }
 bool frameShot() {
     if (ensureHooks()) g_shotAsked = true;

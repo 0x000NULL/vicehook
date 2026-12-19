@@ -1006,6 +1006,13 @@ void run(const std::string& line) {
         for (auto& l : flowCommand(t)) print(l.first, l.second ? kOk : kErr);
         return;
     }
+    if (cmd == "PHONEMARK") {  // shortcut: B14 probe
+        const bool on = t.size() < 2 || t[1] != "off";
+        return print(phoneMark(on) ? (on ? "phonemark on" : "phonemark off") : "no hooks", kOk);
+    }
+    if (cmd == "PHONERTSHOT") {  // shortcut: B14 probe
+        return print(phoneRtShot() ? "asked: the next frame saves VicePhoneRt.png (ViceHook.log says what it found)" : "no hooks", kOk);
+    }
     if (cmd == "VMTHREADS") {  // shortcut: B19 probe
         for (auto& l : vmThreadsProbe()) print(l);
         return;
