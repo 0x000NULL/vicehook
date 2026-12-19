@@ -10,11 +10,13 @@
 #include <xinput.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 #include <string>
 #include <vector>
 
+#include "MinHook.h"
 #include "core.h"
 #include "../sdk/inc/nativecaller.h"
 
@@ -928,6 +930,106 @@ void luaRun(const std::string& line) {
     for (const std::string& l : g_lua.out) print(l, g_lua.ok ? kOk : kErr);
 }
 
+// W27 research probe (branch only): the title's DirectStorage factory and queues (XCRDAPI), from its import of
+// DStorageGetFactory. "texprobe" hooks the factory's OpenFile (+0x20) and a queue's EnqueueRequest (+0x18) and logs
+// the paths opened and the first requests, to check the request layout before a texture swap is built on it.
+namespace texprobe {
+struct Req {  // larp-hle modules/dstorage.rs Request
+    uint64_t options;
+    void* dest;
+    uint64_t pageOffset;
+    uint32_t destSize;
+    const void* source;
+    uint64_t offset;
+    uint32_t sourceSize;
+    uint32_t intermediate;
+    uint64_t tag;
+    const char* name;
+};
+using OpenFn = HRESULT(__stdcall*)(void*, const wchar_t*, const GUID*, void**);
+using EnqueueFn = void(__stdcall*)(void*, const Req*);
+OpenFn g_open;
+EnqueueFn g_enqueue;
+std::atomic<int> g_logged, g_seen;
+int g_cap = 400;
+
+HRESULT __stdcall hkOpen(void* f, const wchar_t* path, const GUID* iid, void** out) {
+    HRESULT r = g_open(f, path, iid, out);
+    vhLog("texprobe: open %ls -> %08x object %p", path ? path : L"(null)", static_cast<unsigned>(r), out ? *out : nullptr);
+    return r;
+}
+
+void logReq(void* q, const Req* r) {
+    char name[96] = "";
+    __try {
+        if (r->name) strncpy_s(name, r->name, _TRUNCATE);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        strcpy_s(name, "(unreadable)");
+    }
+    vhLog("texprobe: queue %p options %llx dest %p size %u source %p offset %llx srcsize %u mid %u tag %llx name %s", q,
+          r->options, r->dest, r->destSize, r->source, r->offset, r->sourceSize, r->intermediate, r->tag, name);
+}
+
+void __stdcall hkEnqueue(void* q, const Req* r) {
+    g_seen++;
+    if (r && g_logged.load() < g_cap) {
+        g_logged++;
+        logReq(q, r);
+    }
+    g_enqueue(q, r);
+}
+
+void* factoryGetter() {
+    uint8_t* base = gameBase();
+    if (!base) return nullptr;
+    auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    for (auto d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(base + dir.VirtualAddress); dir.VirtualAddress && d->Name; d++) {
+        if (_stricmp(reinterpret_cast<char*>(base + d->Name), "XCRDAPI.dll") != 0) continue;
+        auto names = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        auto slots = reinterpret_cast<IMAGE_THUNK_DATA64*>(base + d->FirstThunk);
+        for (int i = 0; names[i].u1.AddressOfData; i++)
+            if (!IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal) &&
+                !strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(base + names[i].u1.AddressOfData)->Name, "DStorageGetFactory"))
+                return reinterpret_cast<void*>(slots[i].u1.Function);
+    }
+    return nullptr;
+}
+
+std::string start() {
+    if (g_enqueue)
+        return "texprobe: on already, " + std::to_string(g_seen.load()) + " requests seen, " + std::to_string(g_logged.load()) + " logged";
+    void* get = factoryGetter();
+    if (!get) return "texprobe: no XCRDAPI.dll!DStorageGetFactory import in the game";
+    static const GUID kFactory = {0x62959d11, 0xd45f, 0x4884, {0xa0, 0xa3, 0xf7, 0x86, 0x2e, 0xa2, 0x43, 0xae}};
+    void* factory = nullptr;
+    HRESULT r = reinterpret_cast<HRESULT(__stdcall*)(const GUID*, void**)>(get)(&kFactory, &factory);
+    if (r < 0 || !factory) return "texprobe: DStorageGetFactory failed";
+    void** fv = *reinterpret_cast<void***>(factory);
+    struct Desc {
+        uint64_t source;
+        uint16_t capacity;
+        int8_t priority;
+        const char* name;
+        uint64_t unknown;
+    } desc{0, 16, 0, "vicehook texprobe", 0};
+    void* queue = nullptr;
+    r = reinterpret_cast<HRESULT(__stdcall*)(void*, const Desc*, const GUID*, void**)>(fv[10])(factory, &desc, &kFactory, &queue);
+    if (r < 0 || !queue) return "texprobe: the factory made no queue";
+    void** qv = *reinterpret_cast<void***>(queue);
+    void* enq = qv[3];
+    reinterpret_cast<void(__stdcall*)(void*)>(qv[8])(queue);   // close
+    reinterpret_cast<ULONG(__stdcall*)(void*)>(qv[2])(queue);  // release
+    if (MH_CreateHook(fv[4], reinterpret_cast<void*>(&hkOpen), reinterpret_cast<void**>(&g_open)) != MH_OK || MH_EnableHook(fv[4]) != MH_OK)
+        return "texprobe: OpenFile not hooked";
+    if (MH_CreateHook(enq, reinterpret_cast<void*>(&hkEnqueue), reinterpret_cast<void**>(&g_enqueue)) != MH_OK || MH_EnableHook(enq) != MH_OK)
+        return "texprobe: EnqueueRequest not hooked";
+    char s[160];
+    snprintf(s, sizeof s, "texprobe: on (factory %p, OpenFile %p, EnqueueRequest %p); lines in ViceHook.log", factory, fv[4], enq);
+    return s;
+}
+}  // namespace texprobe
+
 void run(const std::string& line) {
     print("> " + line, kDim);
     if (line[0] == '#') return print("noted in ViceConsole.log", kDim);
@@ -944,6 +1046,10 @@ void run(const std::string& line) {
             print(s.substr(a, b - a), kOk);
         }
         return;
+    }
+    if (cmd == "TEXPROBE") {
+        if (t.size() > 1) texprobe::g_cap = atoi(t[1].c_str()), texprobe::g_logged = 0;
+        return print(texprobe::start(), kOk);
     }
     if (cmd == "POOLS") {
         std::string s;
