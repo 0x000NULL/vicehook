@@ -343,23 +343,23 @@ struct ShotRequest {
     std::wstring path;
     bool overlay;
     ULONGLONG asked;
+    int state = 0;  // 0 waiting for a frame, 2 taken and being written, 1 saved, -1 failed
 };
 std::mutex g_shotLock;
-std::vector<ShotRequest> g_shots;                 // waiting, oldest first
-std::vector<std::pair<int, int>> g_shotResults;   // (id, 1 saved or -1 failed), the last 64
+std::vector<ShotRequest> g_shots;  // every request, oldest first; finished ones are dropped past 64
 int g_shotNext = 1;
-constexpr ULONGLONG kShotWaitMs = 10000;          // a request no frame took in this long failed
+constexpr ULONGLONG kShotWaitMs = 10000;  // a request no frame took in this long failed
 
 void shotDone(int id, bool ok) {
     std::lock_guard<std::mutex> lock(g_shotLock);
-    g_shotResults.emplace_back(id, ok ? 1 : -1);
-    if (g_shotResults.size() > 64) g_shotResults.erase(g_shotResults.begin());
+    for (auto& r : g_shots)
+        if (r.id == id) r.state = ok ? 1 : -1;
 }
 // The oldest waiting request of this kind, if there is one: one a frame, as each waits for the GPU
 bool takeShot(bool overlay, ShotRequest* out) {
     std::lock_guard<std::mutex> lock(g_shotLock);
-    for (auto it = g_shots.begin(); it != g_shots.end(); ++it)
-        if (it->overlay == overlay) return *out = *it, g_shots.erase(it), true;
+    for (auto& r : g_shots)
+        if (r.state == 0 && r.overlay == overlay) return r.state = 2, *out = r, true;
     return false;
 }
 
@@ -640,10 +640,13 @@ int shotAsk(const std::wstring& given, bool overlay) {
     if (!ensureHooks() || !g_hooked) return 0;
     std::lock_guard<std::mutex> lock(g_shotLock);
     const ULONGLONG now = GetTickCount64();
-    for (auto it = g_shots.begin(); it != g_shots.end();)  // a request no frame took has failed
-        if (now - it->asked > kShotWaitMs) g_shotResults.emplace_back(it->id, -1), it = g_shots.erase(it);
-        else ++it;
-    if (g_shots.size() >= 8) return 0;
+    int waiting = 0;
+    for (auto& r : g_shots) {
+        if (r.state == 0 && now - r.asked > kShotWaitMs) r.state = -1;  // no frame took it
+        waiting += r.state == 0 || r.state == 2;
+    }
+    if (waiting >= 8) return 0;
+    while (g_shots.size() >= 64 && g_shots.front().state != 0 && g_shots.front().state != 2) g_shots.erase(g_shots.begin());
     const int id = g_shotNext++;
     g_shots.push_back({id, path, overlay, now});
     return id;
@@ -686,15 +689,10 @@ VH_API int captureScreen(const char* utf8Path, BOOL overlay) {
 }
 VH_API int captureScreenState(int id) {
     std::lock_guard<std::mutex> lock(g_shotLock);
-    for (const auto& r : g_shotResults)
-        if (r.first == id) return r.second;
-    const ULONGLONG now = GetTickCount64();
-    for (auto it = g_shots.begin(); it != g_shots.end(); ++it)
-        if (it->id == id) {
-            if (now - it->asked <= kShotWaitMs) return 0;
-            g_shotResults.emplace_back(id, -1);
-            g_shots.erase(it);
-            return -1;
+    for (auto& r : g_shots)
+        if (r.id == id) {
+            if (r.state == 0 && GetTickCount64() - r.asked > kShotWaitMs) r.state = -1;
+            return r.state == 2 ? 0 : r.state;  // being written is still waiting: the file is complete only at 1
         }
     return -1;
 }
