@@ -385,6 +385,7 @@ if ($Finish) {
     }
     Publish-Template template vicehook-plugin-template 'Start a C++ plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, with a one-item menu.'
     Publish-Template template-lua vicehook-lua-template 'Start a Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI), with offline tests against a stand-in game.'
+    Publish-Template template-rust vicehook-rust-template 'Start a Rust plugin (.asi) for ViceHook, the GTA VI script hook: builds as it is, F7 puts a car in front of you.'
 }
 
 Write-Host @"

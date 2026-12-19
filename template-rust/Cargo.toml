@@ -9,7 +9,8 @@ publish = false
 crate-type = ["cdylib"]
 
 [dependencies]
-vicehook = { path = "../sdk/rust/vicehook" }
+# The crate from ViceHook's repository. Add tag = "vX.Y.Z" to stay on one release.
+vicehook = { git = "https://github.com/0x000NULL/vicehook" }
 
 [profile.release]
 panic = "unwind"

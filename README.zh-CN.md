@@ -498,7 +498,7 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   `pluginsReload()` 请求同样的重载（例如模组管理器开关了某个插件；任何线程都可调用，调用者自己也会被重载），并通过
   `getPluginCount()` 和 `getPluginInfo()` 列出上次加载的插件：每个 `.asi` 带 0，或阻止它加载的 Windows 错误码。
 - [导出列表](sdk/abi/exports.txt)：每个导出及其首次出现的版本。列出的导出永远不会被删除或更改，CI 会检查这一点。
-  `main.h` 也是纯 C 头文件，Rust、Zig 或 C# 绑定可以直接读取。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
+  `main.h` 也是纯 C 头文件：[docs/rust.md](docs/rust.md) 有 Rust crate 和模板，以及 C 和 Zig 示例。`getHookFeature(name)` 说明某个导出在当前游戏中能否工作，
   而不只是它是否存在。
   一致性插件（[sdk/conformance/README.md](sdk/conformance/README.md)）在游戏中按这个列表检查任何 ViceHook.dll。
 - 从 VISE、ScriptHook VI 或 Menyoo DX12 迁移：[docs/porting/](docs/porting/) 每种各有一篇指南，附带一个由 CI 构建的完整移植示例：

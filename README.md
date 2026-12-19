@@ -163,7 +163,7 @@ port that CI builds: [from VISE](docs/porting/from-vise.md) (C and Luau),
 [from ScriptHook VI](docs/porting/from-scripthook-vi.md) and [from a Menyoo plugin](docs/porting/from-menyoo.md).
 
 Every export is listed in [sdk/abi/exports.txt](sdk/abi/exports.txt) with its first release. A listed export is never
-removed or changed, and CI checks that. `main.h` is plain C too, so Rust, Zig or C# bindings can read it.
+removed or changed, and CI checks that. `main.h` is plain C too: [docs/rust.md](docs/rust.md) has a Rust crate and template, and C and Zig examples.
 `getHookFeature(name)` says whether an export works in the running game, not only whether it is there. The conformance plugin checks any ViceHook.dll against that list in the game
 ([sdk/conformance/README.md](sdk/conformance/README.md)).
 

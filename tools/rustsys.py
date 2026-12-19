@@ -100,7 +100,12 @@ def natives_rs():
              "use crate::types::*;",
              "use crate::invoke;"]
     ns = None
+    status = None  # natives.h's comment line above each native: how far its name was checked
     for line in (root / "sdk/inc/natives.h").read_text(encoding="utf-8").splitlines():
+        c = re.match(r"\s*// (\S.*)$", line)
+        if c:
+            status = c.group(1)
+            continue
         m = re.match(r"namespace (\w+) \{", line)
         if m:
             if ns:
@@ -110,6 +115,7 @@ def natives_rs():
             continue
         m = LINE.search(line)
         if not m:
+            status = None
             continue
         ret, name, params, nid = m.groups()
         args, pushes = [], []
@@ -120,6 +126,9 @@ def natives_rs():
         r = NTYPE[ret]
         sig = ", ".join(args)
         body = f"invoke::<{r}>(0x{nid}, &[{', '.join(pushes)}])"
+        if status:
+            lines.append(f"    /// {status}")
+        status = None
         lines.append(f"    #[inline] pub fn {name}({sig})" + ("" if r == "()" else f" -> {r}") + f" {{ unsafe {{ {body} }} }}")
     lines.append("}")
     (out / "natives.rs").write_text("\n".join(lines) + "\n", encoding="utf-8")

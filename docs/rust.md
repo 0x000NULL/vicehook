@@ -14,8 +14,8 @@ it, and there are worked examples in C and Zig.
 
 ViceHook.dll is linked by name (`raw-dylib`), so you don't need `ViceHook.lib`.
 
-1. Copy `template-rust` and rename the package in its `Cargo.toml`. Point the `vicehook` dependency at the crate:
-   `vicehook = { git = "https://github.com/0x000NULL/vicehook" }` outside this repository.
+1. Click "Use this template" on [vicehook-rust-template](https://github.com/0x000NULL/vicehook-rust-template), or
+   copy `template-rust`. Rename the package in its `Cargo.toml`. It gets the `vicehook` crate from this repository.
 2. Run `.\build.ps1`. It runs `cargo build --release` and names the DLL `target\release\my-plugin.asi`.
 3. Put the `.asi` in the mods folder beside `ViceHook.dll` and start the game. The template's F7 puts a Banshee in
    front of you.

@@ -174,7 +174,8 @@ jobs:
           python tools/rustsys.py
           git diff --exit-code -- sdk/rust/vicehook/src
           cargo test --manifest-path sdk/rust/vicehook/Cargo.toml
-          cargo build --release --manifest-path template-rust/Cargo.toml
+          # the template gets the crate from GitHub; here it builds against this commit's crate
+          cargo build --release --manifest-path template-rust/Cargo.toml --config 'patch."https://github.com/0x000NULL/vicehook".vicehook.path="sdk/rust/vicehook"'
       # Zig 0.17.1 (its zip checked against ziglang.org's SHA-256): main.h through translate-c, the example builds.
       - name: Zig example
         shell: pwsh
