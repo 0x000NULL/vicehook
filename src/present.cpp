@@ -552,7 +552,7 @@ thread_local int t_inPresent;  // Present1 may call Present inside dxgi: the fra
 // shortcut: B14 probe (phoneinject), below
 std::atomic<ID3D12Resource*> g_phoneRt{nullptr};
 std::atomic<bool> g_phoneInject{false};
-std::atomic<int> g_phoneRtSeen{0}, g_phoneEnds{0}, g_phoneInjected{0}, g_phoneSplitInList{0};
+std::atomic<int> g_phoneRtSeen{0}, g_phoneEnds{0}, g_phoneInjected{0}, g_phoneSplitInList{0}, g_barrierCalls{0}, g_phoneBarriers{0}, g_phoneRtvCalls{0};
 std::atomic<int> g_phoneAfter{D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE};
 std::mutex g_phoneMx;
 ID3D12CommandList* g_phoneEnd[8];  // the lists that took the phone's target out of RENDER_TARGET since the last Present
@@ -591,6 +591,7 @@ CreateRtvFn g_createRtv;
 BarrierFn g_barrier;
 void STDMETHODCALLTYPE hkCreateRtv(ID3D12Device* d, ID3D12Resource* r, const D3D12_RENDER_TARGET_VIEW_DESC* v, D3D12_CPU_DESCRIPTOR_HANDLE h) {
     if (g_phoneInject.load(std::memory_order_relaxed) && r) {
+        if (r == g_phoneRt.load(std::memory_order_relaxed)) g_phoneRtvCalls++;
         const D3D12_RESOURCE_DESC rd = r->GetDesc();
         if (rd.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D && rd.Width == 512 && rd.Height == 1024 &&
             (rd.Format == DXGI_FORMAT_R8G8B8A8_UNORM || rd.Format == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || rd.Format == DXGI_FORMAT_R8G8B8A8_TYPELESS) &&
@@ -604,8 +605,12 @@ void STDMETHODCALLTYPE hkCreateRtv(ID3D12Device* d, ID3D12Resource* r, const D3D
 }
 void STDMETHODCALLTYPE hkBarrier(ID3D12GraphicsCommandList* l, UINT n, const D3D12_RESOURCE_BARRIER* b) {
     ID3D12Resource* rt = g_phoneRt.load(std::memory_order_relaxed);
+    if (g_phoneInject.load(std::memory_order_relaxed)) g_barrierCalls++;
     if (rt && g_phoneInject.load(std::memory_order_relaxed))
-        for (UINT i = 0; i < n; i++)
+        for (UINT i = 0; i < n; i++) {
+            if (b[i].Type == D3D12_RESOURCE_BARRIER_TYPE_TRANSITION && b[i].Transition.pResource == rt && ++g_phoneBarriers <= 24)
+                vhLog("frame: phoneinject: barrier on the phone's target: list %p subresource %u state %d -> %d flags %d", l, b[i].Transition.Subresource,
+                      b[i].Transition.StateBefore, b[i].Transition.StateAfter, b[i].Flags);
             if (b[i].Type == D3D12_RESOURCE_BARRIER_TYPE_TRANSITION && b[i].Transition.pResource == rt &&
                 b[i].Transition.StateBefore == D3D12_RESOURCE_STATE_RENDER_TARGET &&
                 b[i].Transition.StateAfter != D3D12_RESOURCE_STATE_RENDER_TARGET) {
@@ -616,6 +621,7 @@ void STDMETHODCALLTYPE hkBarrier(ID3D12GraphicsCommandList* l, UINT n, const D3D
                 g_phoneAfter = b[i].Transition.StateAfter;
                 if (++g_phoneEnds <= 3) vhLog("frame: phoneinject: list %p takes the phone's target out of RENDER_TARGET (to state %d)", l, b[i].Transition.StateAfter);
             }
+        }
     g_barrier(l, n, b);
 }
 // Our list: the square, between two barriers that bring the target to RENDER_TARGET and back to the state the game left it in
@@ -820,7 +826,9 @@ void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from 
 bool phoneInject(bool on) {  // shortcut: B14 probe
     if (!ensureHooks() || !hookPhoneProbe()) return false;
     g_phoneInject = on;
-    if (!on) vhLog("frame: phoneinject off: %d phone targets seen, %d list ends seen, %d injections", g_phoneRtSeen.load(), g_phoneEnds.load(), g_phoneInjected.load());
+    if (!on)
+        vhLog("frame: phoneinject off: %d phone targets seen (%d view calls on it), %d barrier calls (%d on it), %d list ends seen, %d injections",
+              g_phoneRtSeen.load(), g_phoneRtvCalls.load(), g_barrierCalls.load(), g_phoneBarriers.load(), g_phoneEnds.load(), g_phoneInjected.load());
     return true;
 }
 bool frameInFrameNow() {
