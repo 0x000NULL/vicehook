@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
+  17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
+  draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`
+  draws part of a picture, so a mod can write a word in pricedown or show the A button.
 - **JavaScript and TypeScript scripts.** `ViceJS.asi` runs `.js` files from `mods\js\` on QuickJS, each on its own,
   and runs a file again when you save it. `vh.native` takes every native by name, and `SDK\js\vh.d.ts` types them
   all for TypeScript, so a wrong argument is an error before the game starts: `docs/javascript.md`.

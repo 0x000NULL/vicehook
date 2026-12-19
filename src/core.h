@@ -49,6 +49,9 @@ bool onScriptThread();              // the tick thread: a script fiber, a keyboa
 bool nativeHooked(uint64_t id);    // ViceHook's own tick hook is on this native
 uint8_t* gameBase();
 const std::wstring& vhDir();       // folder of ViceHook.dll
+// rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
+// found). The exit code, or -1 when there is no vicerpf.exe or it didn't start.
+int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game);
 void requestReload();              // plugins reload at the end of this tick
 // Runs FN(ARG) on the tick thread as MODULE's script (null: ViceHook's own), so it may call natives but not wait.
 void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);

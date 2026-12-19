@@ -1089,7 +1089,8 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
         ID2D1Bitmap* bmp = texture(rt, wic, it.align);
         if (!bmp) return {};
         const D2D1_SIZE_F sz = bmp->GetSize();
-        if (!(it.h > 0)) bh = sz.width > 0 ? bw * sz.height / sz.width : 0;  // as drawItem decides it
+        const float sw = it.pts.size() == 4 ? it.pts[2] : sz.width, sh = it.pts.size() == 4 ? it.pts[3] : sz.height;
+        if (!(it.h > 0)) bh = sw > 0 ? bw * sh / sw : 0;  // as drawItem decides it
     }
     // RECT_ and IMAGE_. A negative width or height draws (Direct2D takes the corners as given): box it the right way
     // round.
@@ -1105,10 +1106,13 @@ void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic
         ID2D1Bitmap* bmp = frameBitmap(rt, wic, it.align, it.font);
         if (!bmp) return;
         D2D1_SIZE_F sz = bmp->GetSize();
+        const bool part = it.pts.size() == 4;  // drawImagePart: the source rectangle, the picture's pixels
+        const float sw = part ? it.pts[2] : sz.width, sh = part ? it.pts[3] : sz.height;
         float x = it.x * w, y = it.y * h, bw = it.w * w;
-        float bh = it.h > 0 ? it.h * h : sz.width > 0 ? bw * sz.height / sz.width : 0;
+        float bh = it.h > 0 ? it.h * h : sw > 0 ? bw * sh / sw : 0;
+        const D2D1_RECT_F src = part ? D2D1::RectF(it.pts[0], it.pts[1], it.pts[0] + sw, it.pts[1] + sh) : D2D1::RectF(0, 0, sz.width, sz.height);
         rt->DrawBitmap(bmp, D2D1::RectF(x, y, x + bw, y + bh), (it.rgba & 0xFF) / 255.f,
-                       D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+                       D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
         return;
     }
     brush->SetColor(colour(it.rgba));
@@ -1555,16 +1559,21 @@ Soft::Image* softImage(Soft& s, IWICImagingFactory* wic, int id) {
 void softImageItem(Soft& s, IWICImagingFactory* wic, const Item& it) {
     Soft::Image* img = softImage(s, wic, it.align);
     if (!img) return;
-    const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * img->h / img->w;
+    // drawImagePart: only the source rectangle (the picture's pixels, kept inside it)
+    const bool part = it.pts.size() == 4;
+    const int sx = part ? std::clamp(static_cast<int>(it.pts[0]), 0, img->w - 1) : 0, sy = part ? std::clamp(static_cast<int>(it.pts[1]), 0, img->h - 1) : 0;
+    const int sw = part ? std::clamp(static_cast<int>(it.pts[2] + 0.5f), 1, img->w - sx) : img->w;
+    const int sh = part ? std::clamp(static_cast<int>(it.pts[3] + 0.5f), 1, img->h - sy) : img->h;
+    const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * sh / sw;
     const int x0 = static_cast<int>(it.x * s.fw + 0.5f) - s.ox, y0 = static_cast<int>(it.y * s.fh + 0.5f) - s.oy;
     const int iw = static_cast<int>(bw + 0.5f), ih = static_cast<int>(bh + 0.5f);
     const uint32_t opacity = it.rgba & 0xFF;
     const uint32_t* px = img->pixels(it.font);
     for (int y = std::max(0, -y0); y < ih && y0 + y < s.h; y++) {
-        const uint32_t* srow = px + static_cast<size_t>(std::min(img->h - 1, y * img->h / ih)) * img->w;
+        const uint32_t* srow = px + static_cast<size_t>(sy + std::min(sh - 1, y * sh / ih)) * img->w + sx;
         uint32_t* drow = s.px + static_cast<size_t>(y0 + y) * s.w;
         for (int x = std::max(0, -x0); x < iw && x0 + x < s.w; x++) {
-            const uint32_t c = srow[std::min(img->w - 1, x * img->w / iw)];
+            const uint32_t c = srow[std::min(sw - 1, x * sw / iw)];
             const uint32_t a = ((c >> 24) * opacity + 127) / 255;
             if (!a) continue;
             over(drow[x0 + x], ((c & 0xFF) * opacity + 127) / 255, (((c >> 8) & 0xFF) * opacity + 127) / 255,
@@ -1635,7 +1644,8 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
                                                       static_cast<float>(x + ext.cx), static_cast<float>(y + ext.cy));
         } else if (it.kind == IMAGE_) {
             if (Soft::Image* img = softImage(s, wic, it.align)) {
-                const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * img->h / img->w;
+                const float sw = it.pts.size() == 4 ? it.pts[2] : float(img->w), sh = it.pts.size() == 4 ? it.pts[3] : float(img->h);
+                const float bw = it.w * s.fw, bh = it.h > 0 ? it.h * s.fh : bw * sh / sw;
                 add(it.x * s.fw, it.y * s.fh, it.x * s.fw + bw, it.y * s.fh + bh);
             }
         } else if (it.kind == POLY_ || it.kind == LINE_) {
@@ -2905,6 +2915,15 @@ VH_API void drawImage(int texture, float x, float y, float w, float h, float opa
     if (texture < 0 || a == 0) return;
     Item it{IMAGE_, x, y, w, h, a, texture, {}};
     it.font = playingFrame(texture);
+    build(std::move(it));
+}
+
+VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float opacity) {
+    auto a = static_cast<uint32_t>(std::clamp(opacity, 0.f, 1.f) * 255.f + 0.5f);
+    if (texture < 0 || a == 0 || !allFinite({sx, sy, sw, sh, x, y, w, h}) || !(sw > 0 && sh > 0) || sx < 0 || sy < 0) return;
+    Item it{IMAGE_, x, y, w, h, a, texture, {}};
+    it.font = playingFrame(texture);
+    it.pts = {sx, sy, sw, sh};
     build(std::move(it));
 }
 

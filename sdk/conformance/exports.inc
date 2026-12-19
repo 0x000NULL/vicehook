@@ -166,4 +166,11 @@ inline const ExportLine kExports[] = {
     {"scriptStatics", "next"},
     {"scriptFunctionCall", "next"},
     {"scriptNativeAs", "next"},
+    {"drawImagePart", "next"},
+    {"gameAtlas", "next"},
+    {"gameAtlasError", "next"},
+    {"gameAtlasFont", "next"},
+    {"gameAtlasGlyph", "next"},
+    {"gameAtlasIcon", "next"},
+    {"gameAtlasIconName", "next"},
 };
