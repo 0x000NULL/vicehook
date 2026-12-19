@@ -118,15 +118,17 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_
 // [rowdbg] early=1 in ViceHook.ini: our row goes into the ROBBERIES node (C0755247) after Randy's Wish List as soon as
 // that node exists, before the index script first lists it (it builds a node's rows once and keeps them).
 void rowDbgEarlyStart() {
-    if (!GetPrivateProfileIntW(L"rowdbg", L"early", 0, (vhDir() + L"\\ViceHook.ini").c_str())) return;
-    std::thread([] {
+    const int early = GetPrivateProfileIntW(L"rowdbg", L"early", 0, (vhDir() + L"\\ViceHook.ini").c_str());
+    if (!early) return;
+    std::thread([early] {
         const ULONGLONG t0 = GetTickCount64();
         for (int i = 0; i < 30000; i++, Sleep(10)) {  // 5 minutes at most
             g_base = reinterpret_cast<uintptr_t>(getGameBase());
             int list = 0;
             if (!g_base || !nodeOf(0xC0755247, &list)) continue;
             char r[600];
-            rowDbg(1, 0xC0755247, 0x56484B31, 0x56484B32, 0xFC713CE7, r, sizeof(r));
+            // early=2: the node comes from a loose worldblips.rpf with our key in it already: only the answers for our key
+            rowDbg(early == 2 ? 3 : 1, 0xC0755247, 0x56484B31, 0x56484B32, 0xFC713CE7, r, sizeof(r));
             vhLog("rowdbg early, %llu ms after ViceHook's tick started: %s", GetTickCount64() - t0, r);
             return;
         }
@@ -159,7 +161,7 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_
                  MH_StatusToString(e), MH_StatusToString(f), MH_StatusToString(g));
         s += b;
     }
-    if (op == 2 || op == 1) {
+    if (op == 2 || op == 1 || op == 3) {
         int list = 0;
         uint8_t* n = nodeOf(parent, &list);
         if (!n || !readable(n, 0x40)) {
@@ -181,6 +183,16 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_
             uint32_t at = 0;  // ours goes after LIKE (the first child when LIKE isn't one) and copies it
             for (uint32_t i = 0; i < count && readable(entries + i * 0x28, 4); i++)
                 if (*reinterpret_cast<uint32_t*>(entries + i * 0x28) == like) at = i;
+            if (op == 3 && g_hooked) {  // the answers for KEY as for LIKE, the node as it is
+                const uint8_t* r = static_cast<const uint8_t*>(g_record(like));
+                if (r && readable(r, sizeof(g_rec))) {
+                    memcpy(g_rec, r, sizeof(g_rec));
+                    memcpy(g_rec + 4, &label, 4);
+                    g_sibling = like, g_key = key;
+                    snprintf(b, sizeof(b), "; ours %08X answered as %08X, label %08X (the node as it is)", key, like, label);
+                } else snprintf(b, sizeof(b), "; %08X has no record to copy", like);
+                s += b;
+            }
             if (op == 1 && count && !g_node && g_hooked) {
                 const uint32_t first = *reinterpret_cast<uint32_t*>(entries + at * 0x28);
                 const uint8_t* r = static_cast<const uint8_t*>(g_record(first));
