@@ -1619,12 +1619,18 @@ Through through(Entity driver, Entity car, int style, Vector3 light, Vector3 dir
 }
 // A boat task from start, watched for ms: how far it went, its top speed, the closest it came to the target, what was
 // left at the end, and what was left every 10 s.
+// The player is held 25 m above the boat throughout: try 8's boat, 200 m from the player, didn't move even when pushed.
 struct Sail { float moved, top, nearest, left; char trace[80]; };
-Sail sail(Entity boat, Vector3 start, Vector3 target, int ms) {
+void hover(Entity who, Entity boat) {
+    const Vector3 b = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(who, vec(b.x, b.y, b.z + 25.f), FALSE, FALSE, FALSE, 0.f);
+}
+Sail sail(Entity boat, Vector3 start, Vector3 target, int ms, Entity who) {
     Sail s{0, 0, 1e9f, 0, {}};
     int n = 0;
     for (int t = 0; t < ms; t += 250) {
         pump(250);
+        hover(who, boat);
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
         s.top = std::max(s.top, ENTITY::GET_ENTITY_SPEED(boat)), s.nearest = std::min(s.nearest, flat(at, target));
         if ((t + 250) % 10000 == 0 && n < (int)sizeof(s.trace) - 12)
@@ -1638,6 +1644,13 @@ Sail sail(Entity boat, Vector3 start, Vector3 target, int ms) {
 
 void selftestDrive() {
     using namespace drive;
+    // "drive" runs every step; "drive lights boat" (any of 0x400, 0x4000, 0x100000, lights, blocked, gps, heli, plane, boat)
+    // runs the setup and the first wander, then only those.
+    bool read = false;
+    const std::string word = readFileText(besideMe(kWordFile), &read);
+    std::string only = word.find("drive") == std::string::npos ? "" : word.substr(word.find("drive") + 5);
+    only.erase(0, only.find_first_not_of(" \t\r\n"));
+    auto want = [&](const char* step) { return only.empty() || (" " + only + " ").find(std::string(" ") + step + " ") != std::string::npos; };
     char d[1400];  // INFO lines are built with snprintf at an offset, so keep it well over their length
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
@@ -1713,155 +1726,173 @@ void selftestDrive() {
     }
 
     // 0x400: to a point 40 m ahead, with and without it. Backwards shows as a negative forward speed.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0x400, 4.f, -1.f);
-    Run rev = watch(car, 6000);
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0, 4.f, -1.f);
-    Run fwd = watch(car, 6000);
-    snprintf(d, sizeof(d), "with 0x400: forward speed from %.1f to %.1f m/s, moved %.1f m; without: %.1f to %.1f, moved %.1f m",
-             rev.backMin, rev.fwdMax, rev.moved, fwd.backMin, fwd.fwdMax, fwd.moved);
-    stInfo("drive: 0x400", d);
-    check("drive: 0x400 drives backwards (and without it, forwards)", rev.backMin < -1.f && fwd.fwdMax > 1.f, d);
+    if (want("0x400")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0x400, 4.f, -1.f);
+        Run rev = watch(car, 6000);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0, 4.f, -1.f);
+        Run fwd = watch(car, 6000);
+        snprintf(d, sizeof(d), "with 0x400: forward speed from %.1f to %.1f m/s, moved %.1f m; without: %.1f to %.1f, moved %.1f m",
+                 rev.backMin, rev.fwdMax, rev.moved, fwd.backMin, fwd.fwdMax, fwd.moved);
+        stInfo("drive: 0x400", d);
+        check("drive: 0x400 drives backwards (and without it, forwards)", rev.backMin < -1.f && fwd.fwdMax > 1.f, d);
+    }
 
-    // 0x4000: wander at 40 m/s, with and without it.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x104083, FALSE);
-    Run with14 = watch(car, 10000);
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x100083, FALSE);
-    Run without14 = watch(car, 10000);
-    snprintf(d, sizeof(d), "top speed with 0x4000 %.1f m/s (moved %.1f m), without %.1f m/s (moved %.1f m)", with14.top,
-             with14.moved, without14.top, without14.moved);
-    stInfo("drive: 0x4000", d);
+    // 0x4000: wander at 40 m/s, with and without it. The 0x100000 step reads the "with" run too.
+    Run with14{};
+    if (want("0x4000")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x104083, FALSE);
+        with14 = watch(car, 10000);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x100083, FALSE);
+        Run without14 = watch(car, 10000);
+        snprintf(d, sizeof(d), "top speed with 0x4000 %.1f m/s (moved %.1f m), without %.1f m/s (moved %.1f m)", with14.top,
+                 with14.moved, without14.top, without14.moved);
+        stInfo("drive: 0x4000", d);
+    }
 
     // 0x100000: in 280 of 400 script styles. Wander with and without it.
-    place(car);
-    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x4083, FALSE);
-    Run no20 = watch(car, 8000);
-    snprintf(d, sizeof(d), "wander 0x104083: moved %.1f m, top %.1f m/s; 0x4083: moved %.1f m, top %.1f m/s", with14.moved,
-             with14.top, no20.moved, no20.top);
-    stInfo("drive: 0x100000", d);
+    if (want("0x100000")) {
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x4083, FALSE);
+        Run no20 = watch(car, 8000);
+        snprintf(d, sizeof(d), "wander 0x104083: moved %.1f m, top %.1f m/s; 0x4083: moved %.1f m, top %.1f m/s", with14.moved,
+                 with14.top, no20.moved, no20.top);
+        stInfo("drive: 0x100000", d);
+    }
 
     // 0x80: two wanders of 30 s, with and without it, to find a light (the game's own stopped-at-lights check). Then
     // four drives through that light, with and without 0x80 in turn, so each meets the light in more than one phase.
-    {
-        const Lights with = lights(driver, car, 0x104087, 30000), without = lights(driver, car, 0x104007, 30000);
-        int n = snprintf(d, sizeof(d), "30 s wanders: 0x104087 at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
-                         "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
-                         without.moved);
-        const Lights& lit = with.seen ? with : without;
-        if (lit.seen && flat(lit.light, node) < 250.f) {
-            n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", lit.light.x, lit.light.y,
-                          flat(lit.light, node));
-            for (int i = 0; i < 4; i++) {
-                const int style = i % 2 ? 0x104007 : 0x104087;
-                const Through r = through(driver, car, style, lit.light, lit.dir, 35000);
-                n += snprintf(d + n, sizeof(d) - n, " %s: at lights %.1f s, still near it %.1f s, still anywhere %.1f s, "
-                              "closest to the goal %.0f m, %.0f m left, light/goal every 7 s%s;",
-                              style == 0x104087 ? "with" : "without", r.atLights, r.still, r.stillAny, r.nearest, r.left, r.trace);
+    if (want("lights")) {
+        {
+            const Lights with = lights(driver, car, 0x104087, 30000), without = lights(driver, car, 0x104007, 30000);
+            int n = snprintf(d, sizeof(d), "30 s wanders: 0x104087 at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
+                             "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
+                             without.moved);
+            const Lights& lit = with.seen ? with : without;
+            if (lit.seen && flat(lit.light, node) < 250.f) {
+                n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", lit.light.x, lit.light.y,
+                              flat(lit.light, node));
+                for (int i = 0; i < (only.empty() ? 4 : 8); i++) {
+                    const int style = i % 2 ? 0x104007 : 0x104087;
+                    const Through r = through(driver, car, style, lit.light, lit.dir, 35000);
+                    n += snprintf(d + n, sizeof(d) - n, " %s: at lights %.1f s, still near it %.1f s, still anywhere %.1f s, "
+                                  "closest to the goal %.0f m, %.0f m left, light/goal every 7 s%s;",
+                                  style == 0x104087 ? "with" : "without", r.atLights, r.still, r.stillAny, r.nearest, r.left, r.trace);
+                }
+            } else {
+                snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
             }
-        } else {
-            snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
+            stInfo("drive: 0x80", d);
         }
-        stInfo("drive: 0x80", d);
     }
 
     // Something in the way 30 m ahead on a drive to 70 m: a car with a driver, frozen in place, then a standing ped.
-    Entity parked{}, sitter{}, walker{};
-    spawnVehicle(kCar, ahead(30.f), g_heading, &parked);
-    spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f, node.z + 0.5f), 0.f, &sitter);
-    if (parked.valid() && sitter.valid()) {
-        PED::SET_PED_INTO_VEHICLE(sitter, parked, -1);
-        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(sitter, TRUE);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(parked, TRUE, TRUE, FALSE);
-        const Blocked stop = blocked(driver, car, parked, 0x1), swerve = blocked(driver, car, parked, 0x4),
-                      none = blocked(driver, car, parked, 0);
-        int n = snprintf(d, sizeof(d), "a car with a driver 30 m ahead; ");
-        n += describe(d + n, sizeof(d) - n, "0x1", stop);
-        n += describe(d + n, sizeof(d) - n, "; 0x4", swerve);
-        describe(d + n, sizeof(d) - n, "; 0", none);
-        stInfo("drive: 0x1 and 0x4", d);
-        check("drive: the car drives toward the road 70 m ahead (no flags)", none.moved > 5.f, d);
-    } else {
-        check("drive: a car with a driver in the way", false, "spawn gave none");
-    }
-    for (Entity e : {sitter, parked})
-        if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
-    spawnPed(kDriver, ahead(30.f), 0.f, &walker);
-    if (walker.valid()) {
-        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(walker, TRUE);
-        TASK::TASK_STAND_STILL(walker, -1);
-        const Blocked stop = blocked(driver, car, walker, 0x2), none = blocked(driver, car, walker, 0);
-        int n = snprintf(d, sizeof(d), "a ped standing 30 m ahead; ");
-        n += describe(d + n, sizeof(d) - n, "0x2", stop);
-        describe(d + n, sizeof(d) - n, "; 0", none);
-        stInfo("drive: 0x2", d);
-        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&walker));
-    } else {
-        check("drive: a ped in the road", false, "spawnPed gave none");
+    if (want("blocked")) {
+        Entity parked{}, sitter{}, walker{};
+        spawnVehicle(kCar, ahead(30.f), g_heading, &parked);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f, node.z + 0.5f), 0.f, &sitter);
+        if (parked.valid() && sitter.valid()) {
+            PED::SET_PED_INTO_VEHICLE(sitter, parked, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(sitter, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(parked, TRUE, TRUE, FALSE);
+            const Blocked stop = blocked(driver, car, parked, 0x1), swerve = blocked(driver, car, parked, 0x4),
+                          none = blocked(driver, car, parked, 0);
+            int n = snprintf(d, sizeof(d), "a car with a driver 30 m ahead; ");
+            n += describe(d + n, sizeof(d) - n, "0x1", stop);
+            n += describe(d + n, sizeof(d) - n, "; 0x4", swerve);
+            describe(d + n, sizeof(d) - n, "; 0", none);
+            stInfo("drive: 0x1 and 0x4", d);
+            check("drive: the car drives toward the road 70 m ahead (no flags)", none.moved > 5.f, d);
+        } else {
+            check("drive: a car with a driver in the way", false, "spawn gave none");
+        }
+        for (Entity e : {sitter, parked})
+            if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+        spawnPed(kDriver, ahead(30.f), 0.f, &walker);
+        if (walker.valid()) {
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(walker, TRUE);
+            TASK::TASK_STAND_STILL(walker, -1);
+            const Blocked stop = blocked(driver, car, walker, 0x2), none = blocked(driver, car, walker, 0);
+            int n = snprintf(d, sizeof(d), "a ped standing 30 m ahead; ");
+            n += describe(d + n, sizeof(d) - n, "0x2", stop);
+            describe(d + n, sizeof(d) - n, "; 0", none);
+            stInfo("drive: 0x2", d);
+            ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&walker));
+        } else {
+            check("drive: a ped in the road", false, "spawnPed gave none");
+        }
     }
 
     // 0x4000000 (GPS): to a point 150 m ahead and 80 m to the side, with and without it.
-    {
-        const Vector3 down = ahead(150.f), side = vec(down.x + g_dy * 80.f, down.y - g_dx * 80.f, down.z);
-        place(car);
-        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x4104087, 6.f, -1.f);
-        Run gps = watch(car, 15000);
-        const float gpsLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
-        place(car);
-        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x104087, 6.f, -1.f);
-        Run plain = watch(car, 15000);
-        const float plainLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
-        snprintf(d, sizeof(d), "to a point %.0f m away off the road: with 0x4000000 moved %.1f m, %.1f m left; without %.1f m, %.1f m left",
-                 flat(g_node, side), gps.moved, gpsLeft, plain.moved, plainLeft);
-        stInfo("drive: 0x4000000", d);
+    if (want("gps")) {
+        {
+            const Vector3 down = ahead(150.f), side = vec(down.x + g_dy * 80.f, down.y - g_dx * 80.f, down.z);
+            place(car);
+            TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x4104087, 6.f, -1.f);
+            Run gps = watch(car, 15000);
+            const float gpsLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+            place(car);
+            TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x104087, 6.f, -1.f);
+            Run plain = watch(car, 15000);
+            const float plainLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+            snprintf(d, sizeof(d), "to a point %.0f m away off the road: with 0x4000000 moved %.1f m, %.1f m left; without %.1f m, %.1f m left",
+                     flat(g_node, side), gps.moved, gpsLeft, plain.moved, plainLeft);
+            stInfo("drive: 0x4000000", d);
+        }
     }
 
     // A heli: mission 4 to a point 200 m ahead at height 40; the two vectors GTA V doesn't have are left at 0.
     Entity heli{}, pilot{};
-    const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
-    spawnVehicle(kHeli, up, g_heading, &heli);
-    spawnPed(kDriver, vec(node.x + 4.f, node.y, node.z + 0.5f), 0.f, &pilot);
-    if (heli.valid() && pilot.valid()) {
-        PED::SET_PED_INTO_VEHICLE(pilot, heli, -1);
-        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(pilot, TRUE);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(heli, TRUE, TRUE, FALSE);
-        TASK::TASK_HELI_MISSION(pilot, heli, Entity{}, Entity{}, vec(target.x, target.y, target.z + 40.f), 4, 15.f, 5.f, -1.f,
-                                40, -1.f, 0, vec(0, 0, 0), vec(0, 0, 0));
-        const float start = flat(up, target);
-        pump(20000);
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(heli, FALSE);
-        const float high = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(heli, TRUE), left = flat(at, target);
-        snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", high, left, start);
-        stInfo("drive: heli mission 4", d);
-        check("drive: a heli given mission 4 flies toward its target and stays up", high > 10.f && left < start * 0.6f, d);
-    } else {
-        snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
-        check("drive: a heli and a pilot", false, d);
+    if (want("heli")) {
+        const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
+        spawnVehicle(kHeli, up, g_heading, &heli);
+        spawnPed(kDriver, vec(node.x + 4.f, node.y, node.z + 0.5f), 0.f, &pilot);
+        if (heli.valid() && pilot.valid()) {
+            PED::SET_PED_INTO_VEHICLE(pilot, heli, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(pilot, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(heli, TRUE, TRUE, FALSE);
+            TASK::TASK_HELI_MISSION(pilot, heli, Entity{}, Entity{}, vec(target.x, target.y, target.z + 40.f), 4, 15.f, 5.f, -1.f,
+                                    40, -1.f, 0, vec(0, 0, 0), vec(0, 0, 0));
+            const float start = flat(up, target);
+            pump(20000);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(heli, FALSE);
+            const float high = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(heli, TRUE), left = flat(at, target);
+            snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", high, left, start);
+            stInfo("drive: heli mission 4", d);
+            check("drive: a heli given mission 4 flies toward its target and stays up", high > 10.f && left < start * 0.6f, d);
+        } else {
+            snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
+            check("drive: a heli and a pilot", false, d);
+        }
     }
+
     // A plane: mission 4 to a point 1,500 m ahead at height 100, started 150 m up at 40 m/s.
     Entity plane{}, flyer{};
-    const Vector3 high = vec(node.x, node.y, node.z + 150.f), runway = ahead(1500.f);
-    spawnVehicle(kPlane, high, g_heading, &plane);
-    spawnPed(kDriver, vec(node.x + 5.f, node.y, node.z + 0.5f), 0.f, &flyer);
-    if (plane.valid() && flyer.valid()) {
-        PED::SET_PED_INTO_VEHICLE(flyer, plane, -1);
-        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(flyer, TRUE);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(plane, TRUE, TRUE, FALSE);
-        VEHICLE::SET_VEHICLE_FORWARD_SPEED(plane, 40.f, FALSE);
-        TASK::TASK_PLANE_MISSION(flyer, plane, Entity{}, Entity{}, vec(runway.x, runway.y, runway.z + 100.f), 4, 40.f, 50.f, -1.f,
-                                 100, vec(0, 0, 0), vec(0, 0, 0));
-        const float start = flat(high, runway);
-        pump(20000);
-        const Vector3 at = ENTITY::GET_ENTITY_COORDS(plane, FALSE);
-        const float up = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(plane, TRUE), left = flat(at, runway);
-        snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", up, left, start);
-        stInfo("drive: plane mission 4", d);
-        check("drive: a plane given mission 4 flies toward its target and stays up", up > 30.f && left < start - 300.f, d);
-    } else {
-        snprintf(d, sizeof(d), "plane %d, pilot %d", plane.valid(), flyer.valid());
-        check("drive: a plane and a pilot", false, d);
+    if (want("plane")) {
+        const Vector3 high = vec(node.x, node.y, node.z + 150.f), runway = ahead(1500.f);
+        spawnVehicle(kPlane, high, g_heading, &plane);
+        spawnPed(kDriver, vec(node.x + 5.f, node.y, node.z + 0.5f), 0.f, &flyer);
+        if (plane.valid() && flyer.valid()) {
+            PED::SET_PED_INTO_VEHICLE(flyer, plane, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(flyer, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(plane, TRUE, TRUE, FALSE);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(plane, 40.f, FALSE);
+            TASK::TASK_PLANE_MISSION(flyer, plane, Entity{}, Entity{}, vec(runway.x, runway.y, runway.z + 100.f), 4, 40.f, 50.f, -1.f,
+                                     100, vec(0, 0, 0), vec(0, 0, 0));
+            const float start = flat(high, runway);
+            pump(20000);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(plane, FALSE);
+            const float up = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(plane, TRUE), left = flat(at, runway);
+            snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", up, left, start);
+            stInfo("drive: plane mission 4", d);
+            check("drive: a plane given mission 4 flies toward its target and stays up", up > 30.f && left < start - 300.f, d);
+        } else {
+            snprintf(d, sizeof(d), "plane %d, pilot %d", plane.valid(), flyer.valid());
+            check("drive: a plane and a pilot", false, d);
+        }
     }
 
     // A boat. Try 5's boat sat still in water 140 m from the road, maybe a pool or a canal, maybe anchored for being
@@ -1869,82 +1900,88 @@ void selftestDrive() {
     // anchor off, and the player aboard as a passenger so the water around it streams in. Mission 4 to the water 150 m
     // out, then the plain drive task, then a push as the control that the boat can move at all.
     Entity boat{}, skipper{};
-    Vector3 sea{}, out{};
-    bool wet = false;
-    auto water = [](float x, float y, float* h) { return WATER::GET_WATER_HEIGHT(vec(x, y, 50.f), reinterpret_cast<Any>(h)) != 0; };
-    for (int ring = 100; ring <= 1500 && !wet; ring += 100)
-        for (int k = 0; k < 24 && !wet; k++) {
-            const float t = k * 3.14159265f / 12.f, cx = cosf(t), cy = sinf(t);
-            const float ax = node.x + cx * ring, ay = node.y + cy * ring;
-            float h = 0.f, h0 = 0.f;
-            bool open = water(ax, ay, &h0) && water(ax - cy * 30.f, ay + cx * 30.f, &h) && water(ax + cy * 30.f, ay - cx * 30.f, &h);
-            for (int m = 15; open && m <= 150; m += 15) open = water(ax + cx * m, ay + cy * m, &h);
-            if (open) sea = vec(ax, ay, h0), out = vec(ax + cx * 150.f, ay + cy * 150.f, h), wet = true;
-        }
-    if (!wet) {
-        check("drive: open water for a boat within 1,500 m", false, "GET_WATER_HEIGHT found none 150 m long");
-    } else {
-        spawnVehicle(kBoat, vec(sea.x, sea.y, sea.z + 1.f), 0.f, &boat);
-        spawnPed(kDriver, vec(sea.x, sea.y, sea.z + 2.f), 0.f, &skipper);
-        if (boat.valid() && skipper.valid()) {
-            ENTITY::SET_ENTITY_HEADING(boat, atan2f(-(out.x - sea.x), out.y - sea.y));
-            // The player first: in try 6 the player went in after the skipper, and the skipper wasn't in the seat after.
-            PED::SET_PED_INTO_VEHICLE(p, boat, 0);
-            pump(500);
-            for (int i = 0; i < 3 && VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) != skipper; i++)
-                PED::SET_PED_INTO_VEHICLE(skipper, boat, -1), pump(500);
-            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(skipper, TRUE);
-            VEHICLE::SET_BOAT_ANCHOR(boat, FALSE);
-            VEHICLE::SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(boat, 9999.f);
-            VEHICLE::SET_VEHICLE_ENGINE_ON(boat, TRUE, TRUE, FALSE);
-            STREAMING::REQUEST_COLLISION_AT_COORD(sea);
-            pump(3000);
-            const bool aboard = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) == skipper, rider = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, 0) == p;
-            const Vector3 start = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
-            // As the scripts call it: mission 4, radius 20, flags 7, for 40 s. Try 7's boat moved under it at 8.4 m/s but
-            // ended further away, so the closest it came and the distance every 10 s say whether it was turning to go.
-            const float from = flat(start, out);
-            TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7);
-            const Sail m4 = sail(boat, start, out, 40000);
-            snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player aboard %d: in 40 s "
-                     "moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left at the end (every 10 s:%s), in water %d",
-                     sea.x, sea.y, flat(sea, node), aboard, rider, m4.moved, m4.top, m4.nearest, from, m4.left, m4.trace,
-                     ENTITY::IS_ENTITY_IN_WATER(boat));
-            stInfo("drive: boat mission 4", d);
-            check("drive: a boat given mission 4 heads to its target", m4.nearest < from - 50.f, d);
-            // Mission 4 again with flags 0, for 30 s.
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
-            VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
-            pump(1000);
-            TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0);
-            const Sail m0 = sail(boat, start, out, 30000);
-            snprintf(d, sizeof(d), "mission 4 with flags 0: in 30 s moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left "
-                     "(every 10 s:%s)", m0.moved, m0.top, m0.nearest, from, m0.left, m0.trace);
-            stInfo("drive: boat mission 4, flags 0", d);
-            // The plain drive task from the same start.
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
-            VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
-            pump(1000);
-            TASK::TASK_VEHICLE_DRIVE_TO_COORD(skipper, boat, out, 10.f, 0, 0, 0x104087, 20.f, -1.f);
-            Run plain = watch(boat, 20000);
-            // The control: no task, a push of 8 m/s.
-            TASK::CLEAR_PED_TASKS(skipper, FALSE, FALSE);
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
-            pump(1000);
-            VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 8.f, FALSE);
-            Run push = watch(boat, 3000);
-            snprintf(d, sizeof(d), "the plain drive task: moved %.1f m in 20 s (top %.1f m/s); a push of 8 m/s with no task: "
-                     "moved %.1f m in 3 s", plain.moved, plain.top, push.moved);
-            stInfo("drive: boat drive to coord", d);
+    if (want("boat")) {
+        Vector3 sea{}, out{};
+        bool wet = false;
+        auto water = [](float x, float y, float* h) { return WATER::GET_WATER_HEIGHT(vec(x, y, 50.f), reinterpret_cast<Any>(h)) != 0; };
+        for (int ring = 100; ring <= 1500 && !wet; ring += 100)
+            for (int k = 0; k < 24 && !wet; k++) {
+                const float t = k * 3.14159265f / 12.f, cx = cosf(t), cy = sinf(t);
+                const float ax = node.x + cx * ring, ay = node.y + cy * ring;
+                float h = 0.f, h0 = 0.f;
+                bool open = water(ax, ay, &h0) && water(ax - cy * 30.f, ay + cx * 30.f, &h) && water(ax + cy * 30.f, ay - cx * 30.f, &h);
+                for (int m = 15; open && m <= 150; m += 15) open = water(ax + cx * m, ay + cy * m, &h);
+                if (open) sea = vec(ax, ay, h0), out = vec(ax + cx * 150.f, ay + cy * 150.f, h), wet = true;
+            }
+        if (!wet) {
+            check("drive: open water for a boat within 1,500 m", false, "GET_WATER_HEIGHT found none 150 m long");
         } else {
-            snprintf(d, sizeof(d), "boat %d, skipper %d", boat.valid(), skipper.valid());
-            check("drive: a boat and a skipper", false, d);
+            spawnVehicle(kBoat, vec(sea.x, sea.y, sea.z + 1.f), 0.f, &boat);
+            spawnPed(kDriver, vec(sea.x, sea.y, sea.z + 2.f), 0.f, &skipper);
+            if (boat.valid() && skipper.valid()) {
+                ENTITY::SET_ENTITY_HEADING(boat, atan2f(-(out.x - sea.x), out.y - sea.y));
+                // The player is held above the boat (tries 6 to 8: the player and the skipper never both kept a seat).
+                ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
+                ENTITY::SET_ENTITY_INVINCIBLE(p, TRUE);
+                hover(p, boat);
+                for (int i = 0; i < 3 && VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) != skipper; i++)
+                    PED::SET_PED_INTO_VEHICLE(skipper, boat, -1), pump(500);
+                PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(skipper, TRUE);
+                VEHICLE::SET_BOAT_ANCHOR(boat, FALSE);
+                VEHICLE::SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(boat, 9999.f);
+                VEHICLE::SET_VEHICLE_ENGINE_ON(boat, TRUE, TRUE, FALSE);
+                STREAMING::REQUEST_COLLISION_AT_COORD(sea);
+                pump(3000);
+                const bool aboard = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) == skipper;
+                const Vector3 start = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+                // As the scripts call it: mission 4, radius 20, flags 7, for 40 s. Try 7's boat moved under it at 8.4 m/s but
+                // ended further away, so the closest it came and the distance every 10 s say whether it was turning to go.
+                const float from = flat(start, out);
+                TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7);
+                const Sail m4 = sail(boat, start, out, 40000, p);
+                snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player held above: in 40 s "
+                         "moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left at the end (every 10 s:%s), in water %d",
+                         sea.x, sea.y, flat(sea, node), aboard, m4.moved, m4.top, m4.nearest, from, m4.left, m4.trace,
+                         ENTITY::IS_ENTITY_IN_WATER(boat));
+                stInfo("drive: boat mission 4", d);
+                check("drive: a boat given mission 4 heads to its target", m4.nearest < from - 50.f, d);
+                // Mission 4 again with flags 0, for 30 s.
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
+                pump(1000);
+                TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0);
+                const Sail m0 = sail(boat, start, out, 30000, p);
+                snprintf(d, sizeof(d), "mission 4 with flags 0: in 30 s moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left "
+                         "(every 10 s:%s)", m0.moved, m0.top, m0.nearest, from, m0.left, m0.trace);
+                stInfo("drive: boat mission 4, flags 0", d);
+                // The plain drive task from the same start.
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
+                pump(1000);
+                TASK::TASK_VEHICLE_DRIVE_TO_COORD(skipper, boat, out, 10.f, 0, 0, 0x104087, 20.f, -1.f);
+                const Sail plain = sail(boat, start, out, 20000, p);
+                // The control: no task, a push of 8 m/s.
+                TASK::CLEAR_PED_TASKS(skipper, FALSE, FALSE);
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+                pump(1000);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 8.f, FALSE);
+                const Sail push = sail(boat, start, out, 3000, p);
+                snprintf(d, sizeof(d), "the plain drive task: moved %.1f m in 20 s (top %.1f m/s); a push of 8 m/s with no task: "
+                         "moved %.1f m in 3 s", plain.moved, plain.top, push.moved);
+                stInfo("drive: boat drive to coord", d);
+            } else {
+                snprintf(d, sizeof(d), "boat %d, skipper %d", boat.valid(), skipper.valid());
+                check("drive: a boat and a skipper", false, d);
+            }
+            // The player back on the road.
+            ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+            ENTITY::SET_ENTITY_INVINCIBLE(p, FALSE);
+            TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+            pump(1500);
         }
-        // The player back on the road.
-        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
-        pump(1500);
     }
+
     for (Entity e : {driver, car, pilot, heli, flyer, plane, skipper, boat})
         if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
 }
