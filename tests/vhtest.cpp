@@ -2410,6 +2410,73 @@ void selftestCatDbg() {
         th += b;
     }
     stInfo("catdbg: model types", th.c_str());
+    // run 3: vehicle items (group DD245B9C, "vehicle") against the model table; kit and clothing items; the part catalogue
+    if (mgr && readable(mgr, 0x68)) {
+        const uint8_t* arr = *(const uint8_t* const*)(mgr + 0x58);
+        const int n = *(const uint16_t*)(mgr + 0x60);
+        for (uint32_t want : {0xDD245B9Cu, 0xB9B40A57u, 0xC2286F01u}) {
+            std::string out;
+            int shown = 0, linked = 0, total = 0;
+            for (int i = 0; i < n && arr; i++) {
+                const uint8_t* e = arr + i * 0x68;
+                if (*(const uint32_t*)(e + 0x18) != want) continue;
+                total++;
+                const uint32_t key = *(const uint32_t*)e;
+                int t = -1;
+                for (int o = 0x20; o <= 0x60; o += 8) {
+                    uint32_t index = 0;
+                    const uint8_t* a = modelOf(*(const uint64_t*)(e + o), &index);
+                    if (a && readable(a + 0x99, 1)) { t = o * 100 + (a[0x99] & 7); break; }
+                }
+                if (t >= 0) linked++;
+                if (shown < 8) {
+                    char b[400];
+                    snprintf(b, sizeof(b), "%08X [%s] model at %d;", key, text(key).c_str(), t);
+                    out += b;
+                    for (int o = 0x1C; o < 0x68; o += 4) snprintf(b, sizeof(b), " %08X", *(const uint32_t*)(e + o)), out += b;
+                    out += "; ";
+                    shown++;
+                }
+            }
+            snprintf(d, sizeof(d), "group %08X: %d items, %d with a model key (offset*100 + type); %s", want, total, linked, out.substr(0, 1300).c_str());
+            stInfo("catdbg: group items", d);
+        }
+    }
+    {
+        const uint8_t* cat = readable((void*)(game + 0xAB83EB8), 8) ? *(const uint8_t* const*)(game + 0xAB83EB8) : nullptr;
+        const uint8_t* base = readable((void*)(game + 0xAB83EC0), 8) ? *(const uint8_t* const*)(game + 0xAB83EC0) : nullptr;
+        if (cat && base && readable(cat, 0x20)) {
+            const uint32_t n = *(const uint32_t*)(cat + 0x14);
+            const uint32_t* offs = *(const uint32_t* const*)(cat + 0x18);
+            std::map<uint32_t, int> slots;
+            int alone = 0, named = 0;
+            std::string out;
+            for (uint32_t i = 0; i < n && offs; i++) {
+                const uint8_t* rec = offs[i] ? base + offs[i] : nullptr;
+                if (!rec || !readable(rec, 0x40)) continue;
+                slots[*(const uint32_t*)(rec + 0x24)]++;
+                alone += rec[0x19] == 1;
+                for (int o = 0x24; o < 0x40; o += 4)
+                    if (text(*(const uint32_t*)(rec + o)) != "-") { named++; break; }
+                if (i < 6 || (rec[0x19] == 1 && out.size() < 1100)) {
+                    char b[64];
+                    for (int o = 0; o < 0x40; o += 4) snprintf(b, sizeof(b), "%08X ", *(const uint32_t*)(rec + o)), out += b;
+                    snprintf(b, sizeof(b), "alone %d; ", rec[0x19]);
+                    out += b;
+                }
+            }
+            snprintf(d, sizeof(d), "%u records, %d alone, %zu distinct u32 at +0x24, %d with a text label at +0x24..+0x3C; records: %s", n, alone, slots.size(), named, out.substr(0, 1200).c_str());
+            stInfo("catdbg: part catalogue", d);
+            std::string sl;
+            for (auto& [k, c] : slots) {
+                if (sl.size() > 1300) break;
+                char b[32];
+                snprintf(b, sizeof(b), "%08X:%d ", k, c);
+                sl += b;
+            }
+            stInfo("catdbg: part slots (+0x24)", sl.c_str());
+        } else stInfo("catdbg: part catalogue", "not there");
+    }
     check("catdbg: ran to the end", true, "see the INFO lines");
 }
 
