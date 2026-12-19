@@ -89,6 +89,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }
+VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) { simCalled("radioStationAdd"); return {}; }
+VH_API BOOL radioStationRemove(uint32_t station) { simCalled("radioStationRemove"); return {}; }
+VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon) { simCalled("radioStationIcon"); return {}; }
+VH_API BOOL radioStationTune(uint32_t station) { simCalled("radioStationTune"); return {}; }
+VH_API uint32_t radioStationNow() { simCalled("radioStationNow"); return {}; }
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
 VH_API int updatesState() { simCalled("updatesState"); return {}; }
