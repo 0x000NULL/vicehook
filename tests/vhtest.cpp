@@ -2491,7 +2491,7 @@ std::string pipeAskLine(const char* name, const char* line) {
 }
 void selftestFrameLists() {
     char d[600];
-    WAIT(2000);
+    WAIT(25000);  // the run starts in the game's opening: let the scene settle, or each picture is a different moment
     const std::string first = pipeAskLine("probe-count", "probe");  // the first one hooks the frame
     int calls = 0;
     WAIT(2500);
@@ -2500,7 +2500,7 @@ void selftestFrameLists() {
         if (isdigit(static_cast<unsigned char>(second[at + 2]))) calls = std::max(calls, atoi(second.c_str() + at + 2));
     snprintf(d, sizeof(d), "%s | %s", first.substr(0, 200).c_str(), second.substr(0, 200).c_str());
     stInfo("framelists: the counts", d);
-    int taken = 0;
+    int taken = shot("probe-base", "frame") ? 1 : 0;  // the frame as presented, for comparison
     for (int k = 0; k < calls && k < 48; k++) {
         char name[32], line[32];
         snprintf(name, sizeof(name), "probe-ask-%d", k), snprintf(line, sizeof(line), "probe %d", k);
