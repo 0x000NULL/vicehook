@@ -1291,6 +1291,24 @@ VH_API BOOL mapMarkerScale(int id, float scale) {
     nativeCall();
     return TRUE;
 }
+// A marker's filter row on the pause map: the category hash the game keeps at +0x110 of the marker's pool entry (the
+// one mapMarkerInfo reads). Only a marker of mapMarkerAdd; script thread.
+VH_API BOOL mapMarkerCategory(int id, uint32_t category) {
+    if (!scriptCanCall() || !id || markerFind(id) == g_markers.end() || !pattern(P_BLIP_POOL).at) return FALSE;
+    uint64_t poolAt = 0;
+    struct { uint64_t entries; uint32_t stride, count; } pool{};
+    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
+        pool.stride != 0x150 || !pool.entries)
+        return FALSE;
+    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
+    if (slot >= pool.count) return FALSE;
+    uint8_t* b = reinterpret_cast<uint8_t*>(pool.entries + static_cast<uint64_t>(slot) * 0x150);
+    int32_t handle = 0;
+    if (!memRead(b + 0x140, &handle, 4) || handle != id || b[0x14A]) return FALSE;
+    *reinterpret_cast<volatile uint32_t*>(b + 0x110) = category;
+    return TRUE;
+}
+
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
     if (!out || !id || !pattern(P_BLIP_POOL).at) return FALSE;
     uint64_t poolAt = 0;

@@ -1126,6 +1126,7 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestRowDbg();
 void selftestAtlas();
 void selftestStream();
 void selftestAnim();
@@ -1323,7 +1324,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}};
+                                  {"atlas", selftestAtlas}, {"rowdbg", selftestRowDbg}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2016,6 +2017,44 @@ void selftestAtlas() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("atlas-drawn", "overlay", draw);
+}
+
+
+// ---- part "rowdbg": W14 research only, never for main. Does the pause map's filter list take its rows from the
+// markers' category (+0x110)? A friendly marker 20 m away gets a category of our own (joaat "vh_w14_row", its text
+// label "VH Row"), and a second friendly marker gets the safehouse marker's category; a safehouse marker is the
+// control. Then the run script opens the map's filter list and takes a picture (selftest: pausemappic).
+void selftestRowDbg() {
+    char d[400];
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const int ours = mapMarkerAdd(vec(p.x + 20.f, p.y, p.z), VH_MARKER_FRIENDLY);
+    const int moved = mapMarkerAdd(vec(p.x, p.y + 20.f, p.z), VH_MARKER_FRIENDLY);
+    const int safe = mapMarkerAdd(vec(p.x - 20.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+    pump(1000);
+    VhMarkerInfo a{}, b{}, c{};
+    mapMarkerInfo(ours, &a), mapMarkerInfo(moved, &b), mapMarkerInfo(safe, &c);
+    const uint32_t row = joaat("vh_w14_row");
+    const BOOL label = textLabelSet(row, "VH Row");
+    const BOOL set1 = mapMarkerCategory(ours, row), set2 = mapMarkerCategory(moved, c.category);
+    pump(1000);
+    VhMarkerInfo a2{}, b2{};
+    mapMarkerInfo(ours, &a2), mapMarkerInfo(moved, &b2);
+    snprintf(d, sizeof(d), "categories: friendly %08X, safehouse %08X; ours set %d to %08X (reads %08X), moved set %d to %08X (reads %08X); label %d",
+             a.category, c.category, set1, row, a2.category, set2, c.category, b2.category, label);
+    stInfo("rowdbg: markers", d);
+    logLine("selftest: pausemappic rowdbg-list");
+    // the run script writes the .done once the menu is closed again (not shot(): its own "picture" line would be
+    // answered at once with a plain window picture)
+    const std::wstring done = besideMe(L"shots\\rowdbg-list.done");
+    bool came = false;
+    for (ULONGLONG end = GetTickCount64() + 120000; !came && GetTickCount64() < end; WAIT(200)) came = DeleteFileW(done.c_str()) != 0;
+    stInfo("rowdbg: the map picture", came ? "taken" : "none within 120 s");
+    VhMarkerInfo a3{};
+    mapMarkerInfo(ours, &a3);
+    snprintf(d, sizeof(d), "after the map: ours reads %08X", a3.category);
+    stInfo("rowdbg: after", d);
+    check("rowdbg: ran to the end", true, "see the INFO lines and the picture");
+    mapMarkerRemove(ours), mapMarkerRemove(moved), mapMarkerRemove(safe);
 }
 
 }  // namespace

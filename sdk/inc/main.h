@@ -296,6 +296,8 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite);
 VH_API BOOL mapMarkerColour(int id, uint32_t colour);
 VH_API BOOL mapMarkerScale(int id, float scale);
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
+// W14 research: a marker's filter row category (what mapMarkerInfo reads as category). Not for release yet.
+VH_API BOOL mapMarkerCategory(int id, uint32_t category);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
