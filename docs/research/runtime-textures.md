@@ -23,7 +23,7 @@ texture    +0x0C  u16 depth or array size in its low 12 bits (with the element c
 ```
 
 ViceHook already finds dictionaries in the game's dictionary store by name64: P_TXD_IMAGE (src/picture.cpp, the UI
-pictures) looks one up in the store's buckets. A vehicle's or a ped's textures are in such dictionaries too.
+pictures) looks one up in the store's buckets. Cars keep theirs elsewhere (below).
 
 ### Finding a dictionary by name
 
