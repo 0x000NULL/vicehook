@@ -569,6 +569,7 @@ void help() {
              "call 0xID cells...    any native id with raw cells (ints, 1.5f floats, \"text\", &0)",
              "peek ADDR|$n|&n [bytes]   memory as 64-bit words (a task object a native returned, a buffer)",
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
+             "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
@@ -1024,6 +1025,10 @@ void run(const std::string& line) {
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);
     if (cmd == "UNPIN") return unpin(t);
+    if (cmd == "BUNDLE") {
+        std::string path, why;
+        return supportBundleMake(&path, &why) ? print("support bundle: " + path, kOk) : print("support bundle failed: " + why, kErr);
+    }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {
         uint64_t id;

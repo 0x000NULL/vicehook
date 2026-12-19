@@ -1196,6 +1196,7 @@ void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
+void selftestBundle();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1431,7 +1432,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2468,6 +2469,111 @@ void selftestPools() {
     snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
     check("B27: the peds' used count follows ten spawns and their deletes",
           steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+}
+
+// ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
+// this plugin among the plugins), mods.txt (the mods folder, ViceHook.dll with a file version), ViceHook.log, the crash
+// report, a settings file, and another log of the mods folder in which the user's profile folder is written as
+// %USERPROFILE%. The crash report and the log are made here for the check, and taken away after.
+std::wstring widen(const char* utf8) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    std::wstring w(n > 0 ? static_cast<size_t>(n) - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w.data(), n);
+    return w;
+}
+std::string readWholeFile(const std::wstring& path, bool* ok) {  // no size limit (a zip can pass readFileText's 1 MB)
+    std::string text;
+    *ok = false;
+    if (FILE* f = _wfopen(path.c_str(), L"rb")) {
+        char b[65536];
+        for (size_t n; (n = fread(b, 1, sizeof(b), f)) > 0;) text.append(b, n);
+        fclose(f);
+        *ok = true;
+    }
+    return text;
+}
+std::string zipEntry(const std::string& z, const char* name, bool* found) {  // a stored entry of a zip, by name
+    *found = false;
+    if (z.size() < 22) return "";
+    size_t eocd = z.rfind("PK\x05\x06");
+    if (eocd == std::string::npos) return "";
+    const auto u16 = [&](size_t at) { return static_cast<unsigned>(static_cast<unsigned char>(z[at]) | static_cast<unsigned char>(z[at + 1]) << 8); };
+    const auto u32 = [&](size_t at) { return u16(at) | u16(at + 2) << 16; };
+    size_t at = u32(eocd + 16);
+    for (unsigned i = 0, n = u16(eocd + 10); i < n && at + 46 <= z.size(); i++) {
+        const unsigned method = u16(at + 10), size = u32(at + 24), nameLen = u16(at + 28), extra = u16(at + 30), comment = u16(at + 32), local = u32(at + 42);
+        if (z.compare(at + 46, nameLen, name) == 0 && nameLen == strlen(name) && method == 0 && local + 30 <= z.size()) {
+            const size_t data = local + 30 + u16(local + 26) + u16(local + 28);
+            if (data + size > z.size()) return "";
+            *found = true;
+            return z.substr(data, size);
+        }
+        at += 46 + nameLen + extra + comment;
+    }
+    return "";
+}
+void selftestBundle() {
+    char d[900];
+    if (lacks("supportBundle")) return check("B35: this ViceHook has supportBundle", false, "an older ViceHook.dll");
+    const std::wstring crash = besideMe(L"ViceHook-crash.txt"), noted = besideMe(L"ViceBundleTest.log");
+    const bool hadCrash = GetFileAttributesW(crash.c_str()) != INVALID_FILE_ATTRIBUTES;
+    wchar_t prof[MAX_PATH] = L"";
+    GetEnvironmentVariableW(L"USERPROFILE", prof, MAX_PATH);
+    if (!hadCrash) {
+        const std::string body = "bundle test crash report\n";
+        HANDLE f = CreateFileW(crash.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD w = 0;
+        if (f != INVALID_HANDLE_VALUE) WriteFile(f, body.data(), static_cast<DWORD>(body.size()), &w, nullptr), CloseHandle(f);
+    }
+    {
+        const std::string body = "a path of the user: " + narrow(prof) + "\\Documents\\x.txt\n";
+        HANDLE f = CreateFileW(noted.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        DWORD w = 0;
+        if (f != INVALID_HANDLE_VALUE) WriteFile(f, body.data(), static_cast<DWORD>(body.size()), &w, nullptr), CloseHandle(f);
+    }
+    char path[MAX_PATH * 3] = "";
+    const BOOL made = supportBundle(path, sizeof(path));
+    bool ok = false;
+    const std::string zip = made ? readWholeFile(widen(path), &ok) : "";
+    bool fInfo = false, fMods = false, fLog = false, fIni = false, fCrash = false, fNote = false;
+    const std::string info = zipEntry(zip, "info.txt", &fInfo), mods = zipEntry(zip, "mods.txt", &fMods);
+    zipEntry(zip, "ViceHook.log", &fLog), zipEntry(zip, "ViceHook.ini", &fIni);
+    const std::string crashText = zipEntry(zip, "ViceHook-crash.txt", &fCrash), note = zipEntry(zip, "ViceBundleTest.log", &fNote);
+    DeleteFileW(noted.c_str());
+    if (!hadCrash) DeleteFileW(crash.c_str());
+    const bool infoOk = info.find("ViceHook: ") != std::string::npos && info.find("game: ") != std::string::npos && info.find("layer: ") != std::string::npos &&
+                        info.find("runner: ") != std::string::npos && info.find("ViceHookTest.asi") != std::string::npos;
+    const bool modsOk = mods.find("ViceHook.dll") != std::string::npos && mods.find("version ") != std::string::npos;
+    const bool redacted = note.find("%USERPROFILE%\\Documents\\x.txt") != std::string::npos && (prof[0] == 0 || note.find(narrow(prof)) == std::string::npos);
+    snprintf(d, sizeof(d), "made %d at %s, %zu bytes; info.txt %d (ok %d), mods.txt %d (ok %d), ViceHook.log %d, ViceHook.ini %d, crash report %d (%zu bytes), "
+             "a log with the profile folder %d (written as %%USERPROFILE%% %d)", made, path, zip.size(), fInfo, infoOk, fMods, modsOk, fLog, fIni, fCrash,
+             crashText.size(), fNote, redacted);
+    check("B35: supportBundle writes one zip with the info, the mods folder, the log, the settings, the crash report and a redacted log",
+          made && ok && fInfo && infoOk && fMods && modsOk && fLog && fCrash && !crashText.empty() && fNote && redacted, d);
+    if (made) DeleteFileW(widen(path).c_str());
+    // the console's `bundle`, through the pipe (selftest: pipeask), makes one too, and says where
+    logLine("selftest: pipeask bundle-1 bundle");
+    const std::wstring shots = besideMe(L"shots\\");
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((shots + L"bundle-1.done").c_str()) != 0;
+    bool readOk = false;
+    std::string reply = answered ? readFileText(shots + L"bundle-1.txt", &readOk) : "";
+    std::string where;
+    if (const size_t s = reply.find("support bundle: "); s != std::string::npos) {
+        const size_t e = reply.find('"', s);
+        where = reply.substr(s + 16, e == std::string::npos ? std::string::npos : e - s - 16);
+        for (size_t i = 0; (i = where.find("\\\\", i)) != std::string::npos; i++) where.erase(i, 1);  // JSON's doubled backslashes
+    }
+    const bool there = !where.empty() && GetFileAttributesW(widen(where.c_str()).c_str()) != INVALID_FILE_ATTRIBUTES;
+    bool fInfo2 = false;
+    if (there) {
+        bool ok2 = false;
+        zipEntry(readWholeFile(widen(where.c_str()), &ok2), "info.txt", &fInfo2);
+        DeleteFileW(widen(where.c_str()).c_str());
+    }
+    snprintf(d, sizeof(d), "the console's bundle answered %d: %s; the zip is there %d with an info.txt %d", answered, reply.substr(0, 300).c_str(), there, fInfo2);
+    check("B35: the console's bundle line makes the zip and says where it is", answered && there && fInfo2, d);
 }
 
 void scriptMain() {

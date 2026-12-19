@@ -197,6 +197,7 @@ struct PatternResult {
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
     int matches;  // in the image's executable sections (at most 16 counted)
 };
+bool supportBundleMake(std::string* path, std::string* why);  // bundle.cpp: the support zip, written next to ViceHook.dll
 void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
 void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload

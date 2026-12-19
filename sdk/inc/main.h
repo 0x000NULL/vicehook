@@ -870,6 +870,13 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 // "-dirty" when it had changes not committed). UTF-8 into OUT, cut to CAP bytes; returns the whole length. Any thread.
 // "release" only says how it was built: the release page's SHA-256, not this text, proves a file official.
 VH_API int getHookBuild(char* out, int cap);
+// Zips what a bug report needs into one file next to ViceHook.dll, ViceHook-support-<date>-<time>.zip, and writes its
+// path to OUTPATH (UTF-8, CAP bytes; empty when it failed). In it: info.txt (versions, layer, runner, plugins, the
+// engine patterns that resolved), mods.txt (each file under the mods folder with its size, date and file version), the
+// logs (the last 4 MB of ViceHook.log, 1 MB of each other), the crash report if there is one, and the settings files.
+// The Windows user's profile folder is written as %USERPROFILE% in them. Nothing is sent anywhere. FALSE when the zip
+// can't be written. Any thread. The console's `bundle` does the same. Newer than 0.20.0.
+VH_API BOOL supportBundle(char* outPath, int cap);
 
 // ViceHook's own keys: VH_KEY_CONSOLE (` unless changed) opens the console, VH_KEY_RELOAD (Insert unless changed)
 // reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
