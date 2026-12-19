@@ -3290,6 +3290,46 @@ std::vector<ColourPlace> colourPlaces(uint32_t argb) {
     }
     return out;
 }
+// Run 10: the colour in every other form it could be kept in: three more byte orders of the u32, and sRGB or linear floats (3 in a row, red green blue
+// or blue green red), in every private or mapped read/write page. Run 9 wrote green into all 21 places that held the u32 0xFF371BB3 and the car stayed red.
+struct FormPlace { uintptr_t at; int form; uint32_t before[2]; float f[3]; };
+std::vector<FormPlace> colourForms(uint8_t r, uint8_t g, uint8_t b) {
+    static std::vector<uint8_t> buf(1 << 20);
+    const auto lin = [](float s) { return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f); };
+    const float sr = r / 255.f, sg = g / 255.f, sb = b / 255.f, lr = lin(sr), lg = lin(sg), lb = lin(sb);
+    const uint32_t argb = 0xFF000000u | (uint32_t)r << 16 | (uint32_t)g << 8 | b, rgba = (uint32_t)r << 24 | (uint32_t)g << 16 | (uint32_t)b << 8 | 0xFF,
+                   bgra = (uint32_t)b << 24 | (uint32_t)g << 16 | (uint32_t)r << 8 | 0xFF;
+    std::vector<FormPlace> out;
+    int counts[7] = {};
+    int reads = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    const auto near3 = [](const float* f, float x, float y, float z) { return fabsf(f[0] - x) < 0.002f && fabsf(f[1] - y) < 0.002f && fabsf(f[2] - z) < 0.002f; };
+    for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        if (mbi.State != MEM_COMMIT || mbi.Type == MEM_IMAGE || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || (mbi.Protect & 0xFF) != PAGE_READWRITE) continue;
+        for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), (size_t)std::min<uintptr_t>(buf.size(), e - p), &got)) continue;
+            if (++reads % 8 == 0) WAIT(0);
+            for (size_t o = 8; o + 12 <= got; o += 4) {
+                const uint32_t v = *(uint32_t*)(buf.data() + o);
+                const float* f = (const float*)(buf.data() + o);
+                int form = 0;
+                if (v == argb) form = 1;
+                else if (v == rgba) form = 2;
+                else if (v == bgra) form = 3;
+                else if (near3(f, sr, sg, sb)) form = 4;
+                else if (near3(f, lr, lg, lb)) form = 5;
+                else if (near3(f, sb, sg, sr)) form = 6;
+                if (!form || counts[form] >= 24) continue;
+                const uintptr_t where = p + o;
+                if (where >= (uintptr_t)buf.data() && where < (uintptr_t)buf.data() + buf.size()) continue;
+                counts[form]++;
+                out.push_back({where, form, {*(uint32_t*)(buf.data() + o - 4), *(uint32_t*)(buf.data() + o - 8)}, {f[0], f[1], f[2]}});
+            }
+        }
+    }
+    return out;
+}
 // A picture from the run script's one fixed camera: "selftest: fixedpic NAME KIND S", then wait for shots\NAME.done (or .none)
 bool fixedShot(const char* name, const char* kind, int secs) {
     char b[120];
@@ -3337,16 +3377,33 @@ void selftestPaintDbg() {
     addVehiclePart(car, kPaint);
     pump(2500);
     shot("w22-paint-1", "frame");
-    const std::vector<ColourPlace> places = colourPlaces(kArgb);
+    const std::vector<FormPlace> places = colourForms(0xB3, 0x1B, 0x37);  // Pink (#b31b37)
+    static const char* const kFormName[] = {"", "ARGB", "RGBA", "BGRA", "srgb-f", "linear-f", "bgr-f"};
     std::string list;
     std::vector<uintptr_t> writable;
-    for (const ColourPlace& pl : places) {
-        char b[160];
-        snprintf(b, sizeof(b), " [%p before %08X %08X %08X]", (void*)pl.at, pl.before[0], pl.before[1], pl.before[2]);
+    std::vector<std::vector<uint8_t>> kept;  // what was there, to put back
+    for (const FormPlace& pl : places) {
+        char b[200];
+        snprintf(b, sizeof(b), " [%p %s before %08X %08X]", (void*)pl.at, kFormName[pl.form], pl.before[0], pl.before[1]);
         list += b;
         writable.push_back(pl.at);
+        std::vector<uint8_t> was(12);
+        memcpy(was.data(), (void*)pl.at, 12);
+        kept.push_back(was);
     }
-    for (uintptr_t a : writable) *(volatile uint32_t*)a = kGreen;
+    const auto paintGreen = [&] {
+        for (size_t i = 0; i < places.size(); i++) {
+            uint8_t* w = (uint8_t*)places[i].at;
+            const int form = places[i].form;
+            if (form == 1) *(volatile uint32_t*)w = 0xFF00FF00u;
+            else if (form == 2 || form == 3) *(volatile uint32_t*)w = 0x00FF00FFu;
+            else { const float gr[3] = {0.f, 1.f, 0.f}; memcpy(w, gr, 12); }
+        }
+    };
+    const auto putBack = [&] {
+        for (size_t i = 0; i < places.size(); i++) memcpy((void*)places[i].at, kept[i].data(), places[i].form <= 3 ? 4 : 12);
+    };
+    paintGreen();
     pump(1500);
     shot("w22-paint-green", "frame");
     addVehiclePart(car, kOther);
@@ -3354,15 +3411,15 @@ void selftestPaintDbg() {
     addVehiclePart(car, kPaint);
     pump(2500);
     shot("w22-paint-green-repainted", "frame");
-    for (uintptr_t a : writable)
-        if (*(volatile uint32_t*)a == kGreen) *(volatile uint32_t*)a = kArgb;
+    putBack();
     addVehiclePart(car, kOther);
     pump(2500);
     addVehiclePart(car, kPaint);
     pump(2500);
     shot("w22-paint-back", "frame");
-    snprintf(d, sizeof(d), "colour %08X: %zu places in private read/write pages, green written at %zu:%s; pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kArgb, places.size(),
-             writable.size(), list.c_str());
+    for (size_t at = 0, n = 1; at < list.size(); at += 900, n++) stInfo(("paintdbg: the places, part " + std::to_string(n)).c_str(), list.substr(at, 900).c_str());
+    snprintf(d, sizeof(d), "colour %08X in other forms: %zu places in read/write pages, green written at %zu (listed above); pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kArgb, places.size(),
+             writable.size());
     stInfo("paintdbg: a palette entry turned green", d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
