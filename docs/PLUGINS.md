@@ -334,6 +334,7 @@ failed, and why.
   spawns a ped of the model and switches the player into it the same way
   ([research/player-model.md](research/player-model.md)).
 - There's no global array. Shared script state is in module statics.
+- Driving styles and pilot task arguments, with the ones checked in game: [DRIVING.md](DRIVING.md).
 - There are no script drawing natives, because the UI is data-bound. That's why ViceHook has its own overlay. It's
   described below.
 

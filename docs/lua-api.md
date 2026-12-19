@@ -618,6 +618,8 @@ to their own character first, then the game saves, then puts them back in the mo
 `CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
 lead.
 
+To make a spawned ped drive or fly, see [DRIVING.md](DRIVING.md): the driving-style flags and pilot task arguments.
+
 ## Vehicle parts
 
 Every look in this game is a part: the paint, window tint, neon, rims, liveries and body parts, and the performance
