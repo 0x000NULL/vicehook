@@ -1487,13 +1487,33 @@ void selftestDrive() {
     char d[400];
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
+    // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
+    // leaves the player there, let go and move again ourselves, as try 2 did.
+    pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    int moves = 0;
+    for (; moves < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; moves++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+        STREAMING::NEW_LOAD_SCENE_STOP();
+        STREAMING::CLEAR_FOCUS();
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+        pump(500);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+        pump(2000);
+    }
+    if (moves)
+        for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    pump(moves ? 3000 : 0);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f, %.1f m from the spot", ready ? "took" : why.c_str(), at.x,
-             at.y, at.z, flat(at, spot));
-    check("drive: the player is at the road spot", ready && flat(at, spot) < 50.f, d);
-    if (!ready || flat(at, spot) >= 50.f) return;
+    snprintf(d, sizeof(d), "fixture onfoot %s, then %d moves of our own; at %.1f %.1f %.1f, %.1f m from the spot",
+             ready ? "took" : why.c_str(), moves, at.x, at.y, at.z, flat(at, spot));
+    stInfo("drive: setup", d);
+    check("drive: the player is at the road spot", flat(at, spot) < 50.f, d);
+    if (flat(at, spot) >= 50.f) return;
     // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
