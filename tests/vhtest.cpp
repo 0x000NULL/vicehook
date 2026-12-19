@@ -3304,7 +3304,8 @@ void selftestPaintDbg() {
     const Vector3 cp = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     snprintf(d, sizeof(d), "car at %.1f %.1f %.1f exists %d visible %d", cp.x, cp.y, cp.z, ENTITY::DOES_ENTITY_EXIST(car), ENTITY::IS_ENTITY_VISIBLE(car));
     stInfo("paintdbg: the car", d);
-    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(cp.x - fx * 6.f, cp.y - fy * 6.f, cp.z + 2.5f), vec(0, 0, 0), 50.f, TRUE, 2);
+    // from above (9 m up, 2 m back): a boat or a wall between the camera and the car can't hide its roof
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(cp.x - fx * 2.f, cp.y - fy * 2.f, cp.z + 9.f), vec(0, 0, 0), 50.f, TRUE, 2);
     CAM::POINT_CAM_AT_COORD(cam, cp);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(4000);  // the first scripted camera of a session shows black for a while
