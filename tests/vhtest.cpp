@@ -4272,19 +4272,31 @@ void selftestSpawn() {
         }
         return n;
     };
+    // The rule's model comes from new traffic: a model already standing there may not come again (try 6: one car of it,
+    // none new in 97 s). For 20 s, the new cars that have a driver are counted by model.
     std::vector<Entity> cars;
     std::map<uint64_t, int> models;
-    for (int i = 0; i < 10 && models.empty(); i++) VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION(), WAIT(3000), models = traffic(&cars);
+    g_spawnSeen.clear();
+    const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnSeen, nullptr);
+    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end;) {
+        VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
+        WAIT(2000);
+        for (const SpawnSeen& s : g_spawnSeen) {
+            if (s.model == to || !inWorld(VH_WORLD_VEHICLES, s.e)) continue;
+            const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
+            if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e)) models[s.model]++;
+        }
+        g_spawnSeen.clear();
+    }
     uint64_t from = 0;
     int most = 0;
     for (auto& [m, k] : models)
-        if (k > most && m != to) most = k, from = m;
-    snprintf(d, sizeof(d), "%zu vehicles, %zu models with a driver; the most common 0x%llX (%d)", cars.size(), models.size(),
+        if (k > most) most = k, from = m;
+    snprintf(d, sizeof(d), "%zu models came new with a driver in 20 s; the most common 0x%llX (%d)", models.size(),
              static_cast<unsigned long long>(from), most);
-    check("B16: there is driven traffic to make a rule for", from != 0, d);
-    if (!from) return;
+    check("B16: there is new driven traffic to make a rule for", from != 0, d);
+    if (!from) return (void)eventUnsubscribe(sub);
     g_spawnSeen.clear();
-    const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnSeen, nullptr);
     const int rule = spawnRuleAdd(VH_WORLD_VEHICLES, from, to);
     int swaps = 0;
     for (ULONGLONG end = GetTickCount64() + 90000; GetTickCount64() < end && swaps < 2;) {
@@ -4302,9 +4314,8 @@ void selftestSpawn() {
         const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
         if (driver.valid() && driver != me()) driven++, moving += ENTITY::GET_ENTITY_SPEED(s.e) > 1.f;
     }
-    const bool pic = shot("spawn-swap", "frame");
     snprintf(d, sizeof(d), "rule %d swapped %d; vehicle_spawned events %zu, of the new model %d (still in the world %d, "
-             "with a driver %d, moving %d); picture %d", rule, swaps, g_spawnSeen.size(), made, there, driven, moving, pic);
+             "with a driver %d, moving %d)", rule, swaps, g_spawnSeen.size(), made, there, driven, moving);
     check("B16: a spawn rule swaps a traffic model for another, and the new car has a driver and drives",
           rule > 0 && swaps > 0 && driven > 0 && moving > 0, d);
     check("B16: vehicle_spawned is raised for new vehicles", !g_spawnSeen.empty(), d);
