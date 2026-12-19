@@ -116,6 +116,30 @@ vh.on("vhlua.start", function()
       atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
         #atlas.icons, V and (V.w .. "x" .. V.h) or "nil", icon and (icon.w .. "x" .. icon.h) or "nil") or tostring(why))
     if atlas and V and Hg then atlasGlyphs = {V, Hg} end
+    -- W16 from Lua: pricedown alone at 180 px and every font at 64, each with its own glyph places and a size of its own
+    local function made(font, size)
+      local a, w
+      for _ = 1, 300 do
+        a, w = vh.game_atlas(font, size)
+        if a or w ~= "making" then break end
+        vh.wait(100)
+      end
+      return a, w
+    end
+    local big, bwhy = made("pricedown", 180)
+    local all, awhy = made(nil, 64)
+    local bigV = big and vh.game_atlas_glyph("pricedown", "V", big)
+    local allV = all and vh.game_atlas_glyph("pricedown", "V", all)
+    local allIcon = all and all.icons[1] and vh.game_atlas_icon(all.icons[1], all)
+    local defV = vh.game_atlas_glyph("pricedown", "V")
+    report("lua: vh.game_atlas(font, size) makes pricedown alone at 180 px and every font at 64, each with places of its own size",
+      big ~= nil and all ~= nil and big.size == 180 and big.font == "pricedown" and all.size == 64 and all.font == "" and #big.icons == 0
+        and #all.icons >= 38 and bigV ~= nil and allV ~= nil and allIcon ~= nil and defV ~= nil
+        and big.texture ~= all.texture and bigV.h > allV.h * 2 and bigV.h > defV.h * 4 and allV.h > defV.h,
+      big and all and string.format("180: %dx%d texture %d, V %dx%d; 64: %dx%d texture %d, %d icons, V %dx%d, icon %s; default V %dx%d",
+        big.width, big.height, big.texture, bigV and bigV.w or 0, bigV and bigV.h or 0, all.width, all.height, all.texture, #all.icons,
+        allV and allV.w or 0, allV and allV.h or 0, allIcon and (allIcon.w .. "x" .. allIcon.h) or "nil", defV and defV.w or 0, defV and defV.h or 0)
+        or (tostring(bwhy) .. ", " .. tostring(awhy)))
     -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
     -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 3 frames apart, both ways; the
     -- second given-back reading shows the first turn was given back

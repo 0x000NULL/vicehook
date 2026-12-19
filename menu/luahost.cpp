@@ -2081,17 +2081,18 @@ void pushPlace(lua_State* L, const VhAtlasPlace& p) {
     lua_pushnumber(L, p.originY), lua_setfield(L, -2, "origin_y");
     lua_pushnumber(L, p.advance), lua_setfield(L, -2, "advance");
 }
-int vhGameAtlas(lua_State* L) {
+// The atlas table: its picture, size and fonts, the icons when it has them; FONT and SIZE when it's not the default one,
+// so vh.game_atlas_glyph and _icon know which atlas a table is. gameAtlasFont's ascent and descent are pixels at the
+// default atlas' 32 px to the em (W13), so they're scaled to EM.
+int pushAtlas(lua_State* L, int st, const std::string& why, int tex, int w, int h, float em, bool icons, const char* font, int size) {
     Game& g = gameOf(L);
-    int tex = 0, w = 0, h = 0;
-    float em = 0;
-    const int st = g.atlas(&tex, &w, &h, &em);
     if (st == 0) return lua_pushnil(L), lua_pushliteral(L, "making"), 2;
-    if (st < 0) {
-        const std::string why = g.atlasError();
-        return lua_pushnil(L), lua_pushstring(L, why.empty() ? "failed" : why.c_str()), 2;
+    if (st < 0) return lua_pushnil(L), lua_pushstring(L, why.empty() ? "failed" : why.c_str()), 2;
+    lua_createtable(L, 0, 8);
+    if (font) {
+        lua_pushstring(L, font), lua_setfield(L, -2, "font");
+        lua_pushinteger(L, size), lua_setfield(L, -2, "size");
     }
-    lua_createtable(L, 0, 6);
     lua_pushinteger(L, tex), lua_setfield(L, -2, "texture");
     lua_pushinteger(L, w), lua_setfield(L, -2, "width");
     lua_pushinteger(L, h), lua_setfield(L, -2, "height");
@@ -2102,15 +2103,44 @@ int vhGameAtlas(lua_State* L) {
     for (int i = 0; i < 256 && g.atlasFont(i, &name, &ascent, &descent); i++) {
         lua_createtable(L, 0, 3);
         lua_pushstring(L, name.c_str()), lua_setfield(L, -2, "name");
-        lua_pushnumber(L, ascent), lua_setfield(L, -2, "ascent");
-        lua_pushnumber(L, descent), lua_setfield(L, -2, "descent");
+        lua_pushnumber(L, font ? ascent * em / 32 : ascent), lua_setfield(L, -2, "ascent");
+        lua_pushnumber(L, font ? descent * em / 32 : descent), lua_setfield(L, -2, "descent");
         lua_rawseti(L, -2, i + 1);
     }
     lua_setfield(L, -2, "fonts");
     lua_newtable(L);
-    for (int i = 0; i < 1024 && g.atlasIconName(i, &name); i++) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, i + 1);
+    for (int i = 0; icons && i < 1024 && g.atlasIconName(i, &name); i++) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, i + 1);
     lua_setfield(L, -2, "icons");
     return 1;
+}
+int vhGameAtlas(lua_State* L) {  // (): the default atlas; (font, size): W16's at SIZE px to the em, font nil or "" for every font
+    Game& g = gameOf(L);
+    int tex = 0, w = 0, h = 0;
+    if (lua_isnoneornil(L, 1) && lua_isnoneornil(L, 2)) {
+        float em = 0;
+        const int st = g.atlas(&tex, &w, &h, &em);
+        return pushAtlas(L, st, st < 0 ? g.atlasError() : "", tex, w, h, em, true, nullptr, 0);
+    }
+    const std::string font = luaL_optstring(L, 1, "");
+    const lua_Integer size = luaL_checkinteger(L, 2);
+    luaL_argcheck(L, size >= 8 && size <= 512, 2, "a size of 8 to 512 px to the em");
+    const float em = static_cast<float>(size);
+    const int st = g.atlasAt(font, em, &tex, &w, &h);
+    return pushAtlas(L, st, st < 0 ? g.atlasAtError(font, em) : "", tex, w, h, em, font.empty(), font.c_str(), static_cast<int>(size));
+}
+// Which atlas a table from vh.game_atlas is: SIZE 0 for the default one. Anything else is an error.
+struct AtlasRef { std::string font; int size = 0; };
+AtlasRef atlasArg(lua_State* L, int i) {
+    AtlasRef r;
+    if (lua_isnoneornil(L, i)) return r;
+    luaL_checktype(L, i, LUA_TTABLE);
+    const bool hasTexture = lua_getfield(L, i, "texture") == LUA_TNUMBER;
+    const int fontType = lua_getfield(L, i, "font"), sizeType = lua_getfield(L, i, "size");
+    if (!hasTexture || (fontType == LUA_TNIL) != (sizeType == LUA_TNIL) || (fontType != LUA_TNIL && (fontType != LUA_TSTRING || !lua_isinteger(L, -1))))
+        luaL_argerror(L, i, "an atlas from vh.game_atlas");
+    if (fontType != LUA_TNIL) r.font = lua_tostring(L, -2), r.size = static_cast<int>(lua_tointeger(L, -1));
+    lua_pop(L, 3);
+    return r;
 }
 int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's first (UTF-8) character
     const char* font = luaL_checkstring(L, 1);
@@ -2125,13 +2155,19 @@ int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's 
         code = len == 1 ? s[0] : s[0] & (0x3F >> (len - 1));
         for (int i = 1; i < len && i < static_cast<int>(n); i++) code = code << 6 | (s[i] & 0x3F);
     }
+    const AtlasRef a = atlasArg(L, 3);
     VhAtlasPlace p{};
-    if (!gameOf(L).atlasGlyph(font, code, &p)) return lua_pushnil(L), 1;
+    const bool ok = a.size ? gameOf(L).atlasAtGlyph(a.font, static_cast<float>(a.size), font, code, &p) : gameOf(L).atlasGlyph(font, code, &p);
+    if (!ok) return lua_pushnil(L), 1;
     return pushPlace(L, p), 1;
 }
 int vhGameAtlasIcon(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    const AtlasRef a = atlasArg(L, 2);
     VhAtlasPlace p{};
-    if (!gameOf(L).atlasIcon(luaL_checkstring(L, 1), &p)) return lua_pushnil(L), 1;
+    if (!a.font.empty()) return lua_pushnil(L), 1;  // one font alone: no icons
+    const bool ok = a.size ? gameOf(L).atlasAtIcon(static_cast<float>(a.size), name, &p) : gameOf(L).atlasIcon(name, &p);
+    if (!ok) return lua_pushnil(L), 1;
     return pushPlace(L, p), 1;
 }
 

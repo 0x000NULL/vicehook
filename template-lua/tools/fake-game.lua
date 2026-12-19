@@ -1000,21 +1000,45 @@ local function api()
   -- fake.atlas = {texture =, width =, height =, em =, fonts = {{name =, ascent =, descent =}}, icons = {names},
   -- glyphs = {[font] = {[code] = place}}, places = {[icon] = place}}; "making" or a reason text while it isn't ready
   local function place(p) return p and {x = p.x, y = p.y, w = p.w, h = p.h, origin_x = p.origin_x, origin_y = p.origin_y, advance = p.advance} end
-  function vh.game_atlas()
-    local a = fake.atlas
-    if type(a) ~= "table" then return nil, a or "making" end
-    return {texture = a.texture, width = a.width, height = a.height, em = a.em, fonts = a.fonts, icons = a.icons}
+  -- fake.atlas_at[size] = {width =, height =, glyphs = {[font] = {[code] = place}}, places = {[icon] = place}}: the
+  -- atlases at other sizes (W16), every font; a font alone at a size is the same with only that font's glyphs
+  local function atlasRef(t, where)
+    if t == nil then return nil end
+    if type(t) ~= "table" or math.type(t.texture) ~= "integer" or (t.font == nil) ~= (t.size == nil)
+      or (t.font ~= nil and (type(t.font) ~= "string" or math.type(t.size) ~= "integer")) then
+      fail(where .. ": an atlas from vh.game_atlas")
+    end
+    return t.size and t or nil
   end
-  function vh.game_atlas_glyph(font, ch)
+  function vh.game_atlas(font, size)
+    local a = fake.atlas
+    if font == nil and size == nil then
+      if type(a) ~= "table" then return nil, a or "making" end
+      return {texture = a.texture, width = a.width, height = a.height, em = a.em, fonts = a.fonts, icons = a.icons}
+    end
+    if math.type(size) ~= "integer" or size < 8 or size > 512 then fail("vh.game_atlas: a size of 8 to 512 px to the em") end
+    font = font or ""
+    local at = (fake.atlas_at or {})[size]
+    if type(at) ~= "table" then return nil, at or "making" end
+    local fonts = {}
+    for i, f in ipairs(type(a) == "table" and a.fonts or {}) do fonts[i] = {name = f.name, ascent = f.ascent * size / 32, descent = f.descent * size / 32} end
+    return {texture = 950 + size, width = at.width, height = at.height, em = size, font = font, size = size, fonts = fonts,
+      icons = font == "" and (type(a) == "table" and a.icons or {}) or {}}
+  end
+  function vh.game_atlas_glyph(font, ch, atlas)
     local code
     if type(ch) == "number" then code = math.tointeger(ch) or fail("vh.game_atlas_glyph: a whole character code")
     else local ok, c = pcall(utf8.codepoint, ch) if not ok then return nil end code = c end
-    local a = fake.atlas
+    local r = atlasRef(atlas, "vh.game_atlas_glyph")
+    local a = r and (fake.atlas_at or {})[r.size] or fake.atlas
+    if r and r.font ~= "" and string.lower(r.font) ~= string.lower(font) then return nil end
     local g = type(a) == "table" and a.glyphs[string.lower(font)]
     return g and place(g[code]) or nil
   end
-  function vh.game_atlas_icon(name)
-    local a = fake.atlas
+  function vh.game_atlas_icon(name, atlas)
+    local r = atlasRef(atlas, "vh.game_atlas_icon")
+    if r and r.font ~= "" then return nil end
+    local a = r and (fake.atlas_at or {})[r.size] or fake.atlas
     return type(a) == "table" and place(a.places[name]) or nil
   end
   function vh.missions() return fake.missions end

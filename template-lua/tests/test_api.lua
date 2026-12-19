@@ -36,3 +36,18 @@ test("bones: names hash to the game's tags, a mod's turn is cleared by tag or fo
   fails(function() vh.bone_rotation(me, 1.5, 0, 0, 0) end, "not a bone tag")
   fails(function() vh.bone_rotation(me, "SKEL_HEAD", 0, 0) end, "x, y and z")
 end)
+test("atlas sizes: a table says its font and size, the glyph is looked up in it, a table from elsewhere is an error", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.atlas_at = {[64] = {width = 640, height = 320, glyphs = {pricedown = {[65] = {x = 7, y = 1, w = 5, h = 5, origin_x = 0, origin_y = 0, advance = 5}}}, places = {}}}
+  local a = vh.game_atlas(nil, 64)
+  eq(a.size, 64, "size")
+  eq(a.font, "", "every font")
+  eq(vh.game_atlas_glyph("pricedown", "A", a).x, 7, "the glyph in that atlas")
+  eq(vh.game_atlas_glyph("pricedown", "A").x, 0, "the default atlas")
+  local nada, why = vh.game_atlas("pricedown", 180)
+  eq(nada, nil, "not made")
+  eq(why, "making", "making")
+  fails(function() vh.game_atlas("pricedown", 600) end, "8 to 512")
+  fails(function() vh.game_atlas_glyph("pricedown", "A", {}) end, "an atlas from")
+end)
