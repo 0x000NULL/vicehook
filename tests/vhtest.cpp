@@ -1127,6 +1127,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestSpriteDbg();
 void selftestAtlas();
 void selftestStream();
 void selftestAnim();
@@ -1324,7 +1325,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}, {"sprite", selftestSprite}};
+                                  {"atlas", selftestAtlas}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2101,6 +2102,37 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+
+// ---- part "spritedbg": W12 research only, never for main. Does the minimap draw a game sprite's icon through the
+// texture-dictionary lookup ViceHook answers? blip_location_bank (0x8A7166BC) is answered with the mod's picture
+// (mapSpriteSwap), and a safehouse marker 8 m off is given that sprite: pictures before the swap and with it.
+void selftestSpriteDbg() {
+    char d[300];
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    int state = 0;
+    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
+    const uint32_t bank = 0x8A7166BC;
+    const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+    mapMarkerSprite(marker, bank);
+    pump(2000);
+    VhMarkerInfo info{};
+    mapMarkerInfo(marker, &info);
+    snprintf(d, sizeof(d), "dictionary %d; marker %d holds sprite %08X", state, marker, info.sprite);
+    stInfo("spritedbg: the bank sprite", d);
+    shot("spritedbg-bank");
+    const BOOL swapped = mapSpriteSwap(bank, "vh_w12", "trophy");
+    mapMarkerRemove(marker);  // a new marker, so the minimap makes its icon again
+    const int marker2 = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+    mapMarkerSprite(marker2, bank);
+    pump(2000);
+    snprintf(d, sizeof(d), "mapSpriteSwap %d; marker %d", swapped, marker2);
+    stInfo("spritedbg: swapped", d);
+    shot("spritedbg-swapped");
+    mapMarkerRemove(marker2);
+    mapSpriteRestore(0);
+    check("spritedbg: ran to the end", state == 1, d);
 }
 
 }  // namespace
