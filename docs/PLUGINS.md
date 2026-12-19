@@ -84,6 +84,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `menuPageAdd(module, title)`, `menuItemAdd(page, &item)`, `menuItemSet(page, item, value)`, `menuPageOpen(page)` | pages of the plugin's own in ViceMenu > Plugins, without drawing a menu: items that are actions, toggles, choices, sliders, links to the plugin's other pages, or lines to read (`VhMenuItem`, `VH_ITEM_*`). A callback gets the new value on the script thread, as the plugin's script. A reload removes the plugin's pages. The registry is read by `menuRegistryVersion`, `menuPageList`, `menuPageInfo`, `menuItemInfo`, `menuItemUse` and `menuTakeOpen`, so another menu (Kerosene) can show the same pages. Since 0.12.0 |
 | `hookInstall(module, target, detour, &original, expected, expectedSize)`, `hookRemove(id)` | an inline detour on any function (MinHook), `original` calling it as it was. With `expected` bytes the hook is made only when the function starts with them, so a plugin can't patch a build it doesn't know. One hook a function; refused while ViceHook stands down; a reload removes a plugin's hooks before its DLL goes. Since 0.12.0 |
 | `patternFind(pattern, &count)`, `getGameImage(&size)` | the first match of a byte pattern (`"48 8B 05 ? ? ? ?"`, at least 4 fixed bytes) in the game's code, and how many there are (up to 16); the game image's start and size. Since 0.12.0 |
+| `gameFn(name)`, `gameFieldInfo(name, out, cap)`, `gameFieldGet(e, name, &value)`, `gameFieldSet(e, name, value)` | game functions and fields by a name that stays the same from build to build ([Game functions and fields by name](#game-functions-and-fields-by-name)). A field is read out of this build's code the first time it's asked for, so on a build whose code differs it says "unavailable" and why, never a wrong address. Get and set: script thread. Newer than 0.19.0 |
 | `getPluginTime(index, &most)` | how many ms of a frame the plugin at `index` (as `getPluginInfo`'s) takes: its scripts, keyboard handlers, event handlers and menu callbacks, averaged over about a second, and the most in one frame in the last 2 s. -1 for one that isn't loaded. One over 5 ms is named once in ViceHook.log; the console's `perf` lists them all. Any thread; since 0.12.0 |
 | `memRead(address, out, size)`, `memWrite(address, in, size)` | copy memory without crashing on a bad address: FALSE, and nothing copied, when any byte isn't committed, readable memory (a guard or no-access page) or a fault happens anyway. `memWrite` writes only into data pages that are writable as they are, never code, and refuses while ViceHook stands down. At most 64 MB a call; any thread; since 0.12.0 |
 | `giveWeapon(ped, key)` | give one weapon (key = joaat of the `WEAPONSPEC_*` name), as the game's weapon cheats do; waits a few frames, script fiber only; since 0.6.0 |
@@ -140,6 +141,35 @@ loads as it is with `game-picture:<name>`, the texture's name as the game names 
 or `game-picture:#<key>` with its 16-digit name64 key. It keeps its own size and transparency, halved while a side is
 over 2048, and stays loaded until `releaseTexture`. Draw it with `drawImage`. The same `-2` and `-1` rules apply.
 A picture stored with chunk codec 4 isn't read yet and gives `-1` when drawn. Newer than 0.15.0.
+
+## Game functions and fields by name
+
+A plugin that keeps offsets of one game build breaks on the next one. `gameFn` and the `gameField` calls take a name
+instead, and ViceHook finds what the name stands for in the running build.
+
+`gameFn(name)` gives an engine function or global, found by its byte pattern, or null when this build doesn't have
+it. ViceHook.log lists each pattern at start. The names:
+
+| Area | Names |
+|---|---|
+| HUD | `uilog.objective.set`, `uilog.objective.clear`, `uilog.hint.builder`, `uilog.subtitle.add`, `uilog.subtitle.remove`, `uilog.subtitle.data`, `uilog.notice.tip_ctor`, `uilog.notice.toast_ctor`, `uilog.prompt.lookup`, `uilog.prompt.set_text` |
+| Text | `text.label.lookup`, `text.label.of` |
+| World | `world.pool.peds`, `world.pool.vehicles`, `world.pool.objects`, `world.pool.blips`, `entity.handle`, `entity.ref`, `pickup.resolve`, `ped.skeleton` |
+| Items and money | `item.definition`, `item.lookup`, `inventory.local`, `inventory.for_each`, `inventory.ready`, `money.pay_credit`, `money.pay_out`, `shop.catalog` |
+| Time cycle and scripts | `timecycle.vars`, `timecycle.manager`, `timecycle.push`, `script.call` |
+
+A field is a value in an entity's object. ViceHook reads where it is out of the code of a native that uses it, and
+checks the bytes around it. `gameFieldGet(e, name, &value)` reads it into a double and `gameFieldSet` writes it. A
+write is the raw field, so the game's own checks for that value don't run. `gameFieldInfo` says what the field is,
+or why it's unavailable. Lua has the same as `vh.game_field`, `vh.game_field_set` and `vh.game_field_info`.
+
+| Field | Entity | What it is | Read from |
+|---|---|---|---|
+| `vehicle.top_speed_modifier` | vehicle | a float: what `MODIFY_VEHICLE_TOP_SPEED` sets, without the clamp the native puts on it | `MODIFY_VEHICLE_TOP_SPEED` |
+| `vehicle.siren.state` | vehicle | a byte: the siren's state. The game counts the siren on when `(state & 0x38) != 0` | `IS_VEHICLE_SIREN_ON` |
+| `ped.knock_off_vehicle` | ped | 0 to 4: what `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` sets (bits 0 to 2 of its word). Setting 4 through the native also runs more of the game's code, so use the native for 4 | `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` |
+
+More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
 ## When a plugin crashes
 

@@ -1302,6 +1302,19 @@ int wmain(int argc, wchar_t** argv) {
         snprintf(d, sizeof(d), "log writer: 20000 lines handed over in %llu ms, all in the file in order within 2 s", handed);
         expect(inOrder && w.waiting() == 0, d);
     }
+    {
+        // B25 with no game's natives bound (a stand-in): every field says unavailable with a reason, and get and set
+        // fail cleanly; an unknown name is -1
+        char why[160] = "";
+        double v = 7;
+        const int info = gameFieldInfo("vehicle.top_speed_modifier", why, sizeof(why));
+        printf("  vehicle.top_speed_modifier with no game: %d, %s\n", info, why);
+        expect(info == 0 && strstr(why, "unavailable: ") == why && strlen(why) > 13 &&
+                   !gameFieldGet(Entity{1, 0}, "vehicle.top_speed_modifier", &v) && v == 7 &&
+                   !gameFieldSet(Entity{1, 0}, "ped.knock_off_vehicle", 1) &&
+                   gameFieldInfo("vehicle.nothing", why, sizeof(why)) == -1 && gameFieldInfo(nullptr, nullptr, 0) == -1,
+               "game fields on a stand-in: unavailable with the reason, get and set FALSE, an unknown name -1");
+    }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
@@ -1376,6 +1389,33 @@ int wmain(int argc, wchar_t** argv) {
             expect(!vehPartsDecode(static_cast<uint8_t*>(nativeHandler(0xF9F5FD94F97BC258ull)),
                                    static_cast<uint8_t*>(nativeHandler(0xBAF45734DD937C4Eull)), &d, &none) && *none,
                    "vehicle parts: another native's handler is refused, with the reason");
+        }
+        {
+            // B25: each named field read out of its native's code, at the addresses seen in 1.0.2.1's disassembly
+            struct { const char* name; uint32_t offset; unsigned long long getter, lookup; } want[] = {
+                {"vehicle.top_speed_modifier", 0x460, 0x4DB7A10, 0xD35050},
+                {"vehicle.siren.state", 0x60, 0x4E9DBE0, 0xD35050},
+                {"ped.knock_off_vehicle", 0xB08, 0x1B61240, 0x526E340},
+            };
+            for (auto& w : want) {
+                uint32_t off = 0;
+                uint8_t *getter = nullptr, *lookup = nullptr;
+                const char* why = "";
+                const bool ok = gameFieldDecode(w.name, &off, &getter, &lookup, &why);
+                char what[200];
+                snprintf(what, sizeof(what), "game field %s decoded (%s): +0x%X of the component from +0x%llX, object from +0x%llX",
+                         w.name, why, off, static_cast<unsigned long long>(getter - g_base), static_cast<unsigned long long>(lookup - g_base));
+                expect(ok && off == w.offset && static_cast<unsigned long long>(getter - g_base) == w.getter &&
+                           static_cast<unsigned long long>(lookup - g_base) == w.lookup, what);
+            }
+            uint32_t off = 0;
+            uint8_t *getter = nullptr, *lookup = nullptr;
+            const char* why = "";
+            expect(!gameFieldDecode("vehicle.no_such_field", &off, &getter, &lookup, &why) && *why,
+                   "game fields: a name that isn't one is refused, with the reason");
+            expect(gameFn("uilog.objective.set") == pattern(P_OBJECTIVE_SET).at && gameFn("uilog.objective.set") &&
+                       !gameFn("uilog.no_such_fn") && !gameFn(nullptr),
+                   "game functions by name: uilog.objective.set is the objective pattern, an unknown name is null");
         }
         // flow jump's GC check (kTlsHeap, kHeapCollections): the allocator's mov rcx, [r14+0x1470] and the collection's
         // two inc qword [rsi+0x3978].

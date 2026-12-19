@@ -887,6 +887,24 @@ local function api()
     fake.next_award = (fake.next_award or 0x1000) + 1
     return fake.next_award
   end
+  -- fake.fields[entity][name] = value: the game fields a test sets up; any other name is unavailable
+  function vh.game_field(ent, name)
+    if type(name) ~= "string" then fail("vh.game_field: a name") end
+    local f = fake.fields[ent]
+    if f and f[name] ~= nil then return f[name] end
+    return nil, "unavailable: not set up in fake.fields"
+  end
+  function vh.game_field_set(ent, name, value)
+    if type(value) ~= "number" then fail("vh.game_field_set: a number") end
+    local f = fake.fields[ent]
+    if not f or f[name] == nil then return false end
+    f[name] = value
+    return true
+  end
+  function vh.game_field_info(name)
+    for _, f in pairs(fake.fields) do if f[name] ~= nil then return true, "a field set up in fake.fields" end end
+    return false, "unavailable: not set up in fake.fields"
+  end
   -- fake.shops[shop hash] = {{item =, category =}, ...}: the shops' lists; a mod's own changes are undone on reload
   local function shopFind(list, item, cat)
     for i, p in ipairs(list) do if p.item == item and (cat == 0 or p.category == cat) then return i end end
@@ -1089,6 +1107,7 @@ function fake.restart(noLoad)
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
+  fake.fields = {}
   fake.shops, fake.shop_changes = {}, {}
   fake.stream = {}
   fake.atlas = {texture = 900, width = 2048, height = 1024, em = 32, fonts = {{name = "pricedown", ascent = 28, descent = 6}},

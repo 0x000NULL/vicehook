@@ -354,6 +354,20 @@ function vh.timecycle_var_set(var, value) end
 ---@param var? string|integer
 ---@return boolean
 function vh.timecycle_var_clear(var) end
+---@param entity integer
+---@param name string
+---@return number? value
+---@return string? why
+function vh.game_field(entity, name) end
+---@param entity integer
+---@param name string
+---@param value number
+---@return boolean
+function vh.game_field_set(entity, name, value) end
+---@param name string
+---@return boolean confirmed
+---@return string what_or_why
+function vh.game_field_info(name) end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end

@@ -208,6 +208,8 @@ void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each r
 const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
+// gamefields.cpp: for selftest, one field decoded against the running image (no cache)
+bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 
 // spawn.cpp: the game's TLS slot, found rather than assumed (it differs between VIctory runs and darner)
 uint64_t vhScriptProgram();  // the calling script program, or 0

@@ -12,6 +12,12 @@
   and `drawImagePartSdf` draws from it at any size and colour without the edges going soft. ViceHook draws the field
   from the fonts' outlines itself, and the overlay turns it into sharp text on the CPU, so it works where the overlay
   draws in software too.
+- **Game functions and fields by name.** `gameFn("uilog.objective.set")` gives an engine function or global by a name
+  that stays the same from build to build. `gameFieldGet` and `gameFieldSet` read and write a field of a vehicle or a
+  ped by name (`vehicle.top_speed_modifier`, `vehicle.siren.state`, `ped.knock_off_vehicle`). ViceHook reads where
+  each field is out of the code of a native that uses it, so on a build whose code differs the field says
+  "unavailable" and why, never a wrong address. Lua has `vh.game_field`, `vh.game_field_set` and
+  `vh.game_field_info`. The list is in docs/PLUGINS.md.
 - **The game's fonts at any size.** `gameAtlasAt` makes the font atlas at the size you ask for, of every font or one
   alone, so big text stays sharp: pricedown alone at 180 px is one picture of about 2000 x 1600.
 - **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,

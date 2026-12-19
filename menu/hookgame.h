@@ -271,6 +271,21 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::timecycleVarClear)>("timecycleVarClear");
         if (fn) fn(var);
     }
+    bool gameFieldGet(Entity e, const char* name, double* v) override {
+        static auto fn = hookProc<decltype(::gameFieldGet)>("gameFieldGet");
+        return fn && fn(e, name, v);
+    }
+    bool gameFieldSet(Entity e, const char* name, double v) override {
+        static auto fn = hookProc<decltype(::gameFieldSet)>("gameFieldSet");
+        return fn && fn(e, name, v);
+    }
+    int gameFieldInfo(const char* name, std::string* text) override {
+        static auto fn = hookProc<decltype(::gameFieldInfo)>("gameFieldInfo");
+        if (!fn) return *text = "unavailable: this ViceHook is older than game fields", 0;
+        char buf[200] = "";
+        const int r = fn(name, buf, sizeof(buf));
+        return *text = buf, r;
+    }
     int itemCount(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;

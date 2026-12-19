@@ -16,7 +16,8 @@
 // from Lua (W3, vh.texture in the garage mod, through the pipe), "lua" Lua
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
-// values (L3 on W6; needs the run's files), "crash" vh-crash.asi crashing the game for its crash report,
+// values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
+// for the Lua checks), "crash" vh-crash.asi crashing the game for its crash report,
 // "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -126,6 +127,7 @@ void pump(int ms) {
 struct SpawnModel { const char* name; uint64_t key; };
 const SpawnModel kModels[] = {{"a_f_m_aa_corporate_formal_mixed_high_00", 0x05FE32FB3876D61Dull},
                               {"banshee", 0x4892BE1F9E76DE37ull},
+                              {"brigade", 0x813B4B530E463889ull},  // a police car: it has a siren
                               {"prop_am_gurney_01a", 0x69A90EE1885248A2ull},
                               {"prop_am_barrel_biohazard_01a", 0xA547D832EDF2E103ull}};
 const SpawnModel* findModel(const char* name) {
@@ -1140,6 +1142,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestBoneGone();
+void selftestFields();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1358,7 +1361,8 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}};
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
+                                  {"fields", selftestFields}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2413,3 +2417,78 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     }
     return TRUE;
 }
+
+namespace {
+// ---- part "fields": B25, game fields by name. Each field is read out of this build's code (gameFieldInfo 1), then
+// checked against the game's own natives: the top speed modifier reads what MODIFY_VEHICLE_TOP_SPEED set and takes a
+// write; writing the siren's state bits turns IS_VEHICLE_SIREN_ON on and off (a police car); the knock-off setting
+// follows SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE, and the player's own is put back. A ped's field on a car is refused.
+// With ViceLua.asi and scripts\vh-fields (tests/luamods) beside it, the same from Lua.
+void selftestFields() {
+    char d[400], info[3][200] = {};
+    const char* names[3] = {"vehicle.top_speed_modifier", "vehicle.siren.state", "ped.knock_off_vehicle"};
+    int confirmed = 0;
+    for (int i = 0; i < 3; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s", info[0], info[1], info[2]);
+    check("B25: each game field is confirmed for this build", confirmed == 3, d);
+    check("B25: gameFn finds the objective and the vehicle pool by name, and not a name it lacks",
+          gameFn("uilog.objective.set") && gameFn("world.pool.vehicles") && !gameFn("uilog.nothing"), "gameFn");
+
+    const SpawnModel *banshee = findModel("banshee"), *brigade = findModel("brigade");
+    const Entity car = banshee ? spawnModel(SPAWN_VEHICLE, *banshee) : Entity{};
+    double a = -1, b = -1, n = -1;
+    VEHICLE::MODIFY_VEHICLE_TOP_SPEED(car, 25.f);
+    const BOOL ra = gameFieldGet(car, names[0], &a);
+    const BOOL w = gameFieldSet(car, names[0], 40.5);
+    const BOOL rb = gameFieldGet(car, names[0], &b);
+    const BOOL wrong = gameFieldGet(car, names[2], &n);
+    snprintf(d, sizeof(d), "car %d; after the native's 25: %d %.2f; set 40.5 %d, read %d %.2f; a ped's field on it %d", car.valid(), ra, a, w, rb, b, wrong);
+    check("B25: the top speed modifier reads what MODIFY_VEHICLE_TOP_SPEED set and takes a write; a ped's field on a car is refused",
+          car.valid() && ra && a == 25.0 && w && rb && b == 40.5 && !wrong, d);
+
+    const Entity cop = brigade ? spawnModel(SPAWN_VEHICLE, *brigade) : Entity{};
+    double st = -1;
+    const BOOL rs = gameFieldGet(cop, names[1], &st);
+    const BOOL before = VEHICLE::IS_VEHICLE_SIREN_ON(cop);
+    const int base = static_cast<int>(st) & ~0x38;
+    gameFieldSet(cop, names[1], base | 0x08);
+    const BOOL on = VEHICLE::IS_VEHICLE_SIREN_ON(cop);
+    gameFieldSet(cop, names[1], base);
+    const BOOL off = VEHICLE::IS_VEHICLE_SIREN_ON(cop);
+    snprintf(d, sizeof(d), "police car %d; state read %d (0x%X), siren on before %d; with 0x08 set %d; with it cleared %d", cop.valid(), rs,
+             static_cast<int>(st), before, on, off);
+    check("B25: writing the siren state turns IS_VEHICLE_SIREN_ON on and off", cop.valid() && rs && on && !off, d);
+
+    const Ped p = me();
+    double was = -1, one = -1, three = -1, zero = -1;
+    gameFieldGet(p, names[2], &was);
+    PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(p, 1);
+    gameFieldGet(p, names[2], &one);
+    gameFieldSet(p, names[2], 3);
+    gameFieldGet(p, names[2], &three);
+    PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(p, 0);
+    gameFieldGet(p, names[2], &zero);
+    PED::SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE(p, was >= 0 && was <= 3 ? static_cast<int>(was) : 0);
+    snprintf(d, sizeof(d), "was %.0f; after the native's 1: %.0f; set 3: %.0f; after the native's 0: %.0f", was, one, three, zero);
+    check("B25: the knock-off setting follows SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE and takes a write", one == 1 && three == 3 && zero == 0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B25 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.ready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t at = g_luaEvents.size(), from = at;
+    eventEmit("vhfields.start", "{}");
+    const bool ready = luaEvent("vhfields.ready", &at, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B25: the Lua mod read and wrote game fields under ViceLua (scripts\\vh-fields)", ready && checks == 3, d);
+}
+}  // namespace

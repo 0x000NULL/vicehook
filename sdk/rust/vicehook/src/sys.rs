@@ -79,6 +79,40 @@ extern "C" {
     pub fn getImageInfo(texture: i32, width: *mut i32, height: *mut i32, frames: *mut i32, durationMs: *mut i32) -> BOOL;
     /// Since ViceHook 0.15.0.
     pub fn drawImageFrame(texture: i32, frame: i32, x: f32, y: f32, w: f32, h: f32, opacity: f32);
+    /// Since ViceHook 0.19.0.
+    pub fn drawImagePart(texture: i32, sx: f32, sy: f32, sw: f32, sh: f32, x: f32, y: f32, w: f32, h: f32, opacity: f32);
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlas(texture: *mut i32, width: *mut i32, height: *mut i32, em: *mut f32) -> i32;
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlasError(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlasFont(index: i32, name: *mut c_char, cap: i32, ascent: *mut f32, descent: *mut f32) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlasGlyph(font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlasIcon(name: *const c_char, out: *mut c_void) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn gameAtlasIconName(index: i32, name: *mut c_char, cap: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gameAtlasAt(font: *const c_char, em: f32, texture: *mut i32, width: *mut i32, height: *mut i32) -> i32;
+    /// Since ViceHook next.
+    pub fn gameAtlasAtError(font: *const c_char, em: f32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn gameAtlasAtGlyph(atlasFont: *const c_char, em: f32, font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gameAtlasAtIcon(em: f32, name: *const c_char, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gameAtlasSdf(font: *const c_char, texture: *mut i32, width: *mut i32, height: *mut i32, em: *mut f32, spread: *mut f32) -> i32;
+    /// Since ViceHook next.
+    pub fn gameAtlasSdfError(font: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn gameAtlasSdfGlyph(atlasFont: *const c_char, font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn drawImagePartSdf(texture: i32, sx: f32, sy: f32, sw: f32, sh: f32, x: f32, y: f32, w: f32, h: f32, rgba: u32, spread: f32);
+    /// Since ViceHook next.
+    pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pedBoneRotationClear(ped: Entity, boneTag: i32);
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.3.0.
@@ -103,10 +137,34 @@ extern "C" {
     pub fn mapMarkerScale(id: i32, scale: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn mapMarkerInfo(id: i32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pictureDictionaryLoad(dictionary: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn mapSpriteAdd(dictionary: *const c_char, texture: *const c_char) -> u32;
+    /// Since ViceHook next.
+    pub fn mapSpriteSwap(sprite: u32, dictionary: *const c_char, texture: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn mapSpriteRestore(sprite: u32);
+    /// Since ViceHook next.
+    pub fn uiPictureSwap(key: u64, dictionary: *const c_char, texture: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn uiPictureRestore(key: u64);
     /// Since ViceHook 0.6.0.
     pub fn giveWeapon(ped: Entity, weaponKey: u32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn giveItem(ped: Entity, itemKey: u32, count: i32) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn itemCount(ped: Entity, itemKey: u32) -> i32;
+    /// Since ViceHook 0.19.0.
+    pub fn itemAwardGrant(award: u32) -> u32;
+    /// Since ViceHook 0.19.0.
+    pub fn shopItemAdd(shop: u32, item: u32, category: u32) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn shopItemRemove(shop: u32, item: u32, category: u32) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn shopItems(shop: u32, out: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook 0.19.0.
+    pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
@@ -135,12 +193,22 @@ extern "C" {
     pub fn hudNoticeClear(kind: i32, id: i32);
     /// Since ViceHook 0.14.0.
     pub fn hudPrompt(text: *const c_char) -> i32;
+    /// Since ViceHook 0.16.0.
+    pub fn hudPromptFor(text: *const c_char, controlAction: u32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn hudPromptPressed(handle: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn hudPromptShown(handle: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn hudPromptDelete(handle: i32);
+    /// Since ViceHook 0.16.0.
+    pub fn textLabelSet(label: u32, text: *const c_char) -> BOOL;
+    /// Since ViceHook 0.16.0.
+    pub fn textLabelClear(label: u32);
+    /// Since ViceHook 0.16.0.
+    pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.17.0.
+    pub fn gameImageSet(base: *mut c_void, size: u64) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn outfitSave(ped: Entity) -> u32;
     /// Since ViceHook 0.14.0.
@@ -151,6 +219,12 @@ extern "C" {
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn timecycleClear();
+    /// Since ViceHook 0.18.0.
+    pub fn timecycleVarGet(var: u32, value: *mut f32) -> BOOL;
+    /// Since ViceHook 0.18.0.
+    pub fn timecycleVarSet(var: u32, value: f32) -> BOOL;
+    /// Since ViceHook 0.18.0.
+    pub fn timecycleVarClear(var: u32);
     /// Since ViceHook 0.14.0.
     pub fn moneyGet(which: i32) -> i64;
     /// Since ViceHook 0.14.0.
@@ -205,6 +279,14 @@ extern "C" {
     pub fn autosaveRunning() -> i32;
     /// Since ViceHook 0.10.0.
     pub fn nativeWatch(id: u64, watcher: *mut c_void) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn scriptList(ids: *mut u32, hashes: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook 0.19.0.
+    pub fn scriptStatics(threadId: u32, module: u32) -> *mut c_void;
+    /// Since ViceHook 0.19.0.
+    pub fn scriptFunctionCall(program: u32, offset: u32, args: *const u64, argc: i32, ret: *mut u64, retc: i32) -> BOOL;
+    /// Since ViceHook 0.19.0.
+    pub fn scriptNativeAs(threadId: u32, native: u64, args: *const u64, argc: i32, ret: *mut u64, retc: i32) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppAdd(id: u32, icon: u64) -> BOOL;
     /// Since ViceHook 0.10.0.
@@ -225,6 +307,8 @@ extern "C" {
     pub fn audioPlaying(id: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn audioState(id: i32, samplesPlayed: *mut u64, volume: *mut f32) -> BOOL;
+    /// Since ViceHook 0.16.0.
+    pub fn audioMove(id: i32, pos: Vector3) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn presentRegister(fn_: *mut c_void, ctx: *mut c_void) -> i32;
     /// Since ViceHook 0.14.0.
@@ -257,6 +341,14 @@ extern "C" {
     pub fn patternFind(pattern: *const c_char, count: *mut i32) -> *mut c_void;
     /// Since ViceHook 0.12.0.
     pub fn getGameImage(size: *mut usize) -> *mut c_void;
+    /// Since ViceHook next.
+    pub fn gameFn(name: *const c_char) -> *mut c_void;
+    /// Since ViceHook next.
+    pub fn gameFieldInfo(name: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn gameFieldGet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn gameFieldSet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
     /// Since ViceHook 0.9.0.
     pub fn getNativeCount() -> i32;
     /// Since ViceHook 0.9.0.
@@ -299,60 +391,4 @@ extern "C" {
     pub fn rpfModJobOutput(job: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.13.0.
     pub fn rpfModInfo(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook 0.16.0.
-    pub fn textLabelSet(label: u32, text: *const c_char) -> BOOL;
-    /// Since ViceHook 0.16.0.
-    pub fn textLabelClear(label: u32);
-    /// Since ViceHook 0.16.0.
-    pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook 0.17.0.
-    pub fn gameImageSet(base: *mut c_void, size: u64) -> BOOL;
-    /// Since ViceHook 0.16.0.
-    pub fn audioMove(id: i32, pos: Vector3) -> BOOL;
-    /// Since ViceHook 0.16.0.
-    pub fn hudPromptFor(text: *const c_char, controlAction: u32) -> i32;
-    /// Since ViceHook 0.18.0.
-    pub fn timecycleVarGet(var: u32, value: *mut f32) -> BOOL;
-    /// Since ViceHook 0.18.0.
-    pub fn timecycleVarSet(var: u32, value: f32) -> BOOL;
-    /// Since ViceHook 0.18.0.
-    pub fn timecycleVarClear(var: u32);
-    /// Since ViceHook 0.19.0.
-    pub fn itemCount(ped: Entity, itemKey: u32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn itemAwardGrant(award: u32) -> u32;
-    /// Since ViceHook 0.19.0.
-    pub fn shopItemAdd(shop: u32, item: u32, category: u32) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn shopItemRemove(shop: u32, item: u32, category: u32) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn shopItems(shop: u32, out: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn scriptList(ids: *mut u32, hashes: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn scriptStatics(threadId: u32, module: u32) -> *mut c_void;
-    /// Since ViceHook 0.19.0.
-    pub fn scriptFunctionCall(program: u32, offset: u32, args: *const u64, argc: i32, ret: *mut u64, retc: i32) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn scriptNativeAs(threadId: u32, native: u64, args: *const u64, argc: i32, ret: *mut u64, retc: i32) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn drawImagePart(texture: i32, sx: f32, sy: f32, sw: f32, sh: f32, x: f32, y: f32, w: f32, h: f32, opacity: f32);
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlas(texture: *mut i32, width: *mut i32, height: *mut i32, em: *mut f32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlasError(out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlasFont(index: i32, name: *mut c_char, cap: i32, ascent: *mut f32, descent: *mut f32) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlasGlyph(font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlasIcon(name: *const c_char, out: *mut c_void) -> BOOL;
-    /// Since ViceHook 0.19.0.
-    pub fn gameAtlasIconName(index: i32, name: *mut c_char, cap: i32) -> BOOL;
-    /// Since ViceHook next.
-    pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
-    /// Since ViceHook next.
-    pub fn pedBoneRotationClear(ped: Entity, boneTag: i32);
 }

@@ -769,6 +769,19 @@ VH_API int hookInstall(HMODULE module, void* target, void* detour, void** origin
 VH_API BOOL hookRemove(int id);
 VH_API void* patternFind(const char* pattern, int* count);
 VH_API void* getGameImage(size_t* size);
+// Game functions and fields by name, so a plugin keeps no offsets of one build. Newer than ViceHook 0.19.0
+// (GetProcAddress for older ones). gameFn gives an engine function or global by a name that stays the same when its
+// pattern changes ("uilog.objective.set", "world.pool.vehicles"; the list is in docs/PLUGINS.md), or null when this
+// build doesn't have it. Any thread. A field ("vehicle.top_speed_modifier") is read out of the code of a native that
+// uses it, with the bytes around it checked, the first time one is asked for: gameFieldInfo says what it is in OUT
+// and returns 1, or 0 with the reason when this build's code differs ("unavailable: ..."), or -1 for a name that isn't
+// a field. Any thread. gameFieldGet and gameFieldSet read and write it in entity E (a vehicle or a ped, as its name
+// says); FALSE when the field is unavailable or E isn't one. A write is the raw field: the game's own checks don't run.
+// Script thread (they call the game's lookups).
+VH_API void* gameFn(const char* name);
+VH_API int gameFieldInfo(const char* name, char* out, int cap);
+VH_API BOOL gameFieldGet(Entity e, const char* name, double* value);
+VH_API BOOL gameFieldSet(Entity e, const char* name, double value);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

@@ -116,6 +116,11 @@ struct Game {
     virtual bool timecycleVarGet(uint32_t, float*) { return false; }
     virtual bool timecycleVarSet(uint32_t, float) { return false; }
     virtual void timecycleVarClear(uint32_t) {}
+    // B25: a game field by name. gameFieldGet and gameFieldSet are script fiber only; gameFieldInfo is 1 confirmed,
+    // 0 unavailable, -1 no such field, with what it is or why in the text.
+    virtual bool gameFieldGet(Entity, const char*, double*) { return false; }
+    virtual bool gameFieldSet(Entity, const char*, double) { return false; }
+    virtual int gameFieldInfo(const char*, std::string* text) { return *text = "no game field of that name", -1; }
     // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
     virtual int itemCount(Entity, uint32_t) { return -1; }
     virtual uint32_t itemAward(uint32_t) { return 0; }

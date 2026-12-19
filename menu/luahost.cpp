@@ -1875,6 +1875,32 @@ int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no nam
     return lua_pushboolean(L, true), 1;
 }
 
+// vh.game_field, vh.game_field_set and vh.game_field_info (B25): a field of the game's by name, read out of this
+// build's code (nil and the reason when it isn't confirmed for this build)
+int vhGameField(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    double v = 0;
+    if (gameOf(L).gameFieldGet(e, name, &v)) return lua_pushnumber(L, v), 1;
+    std::string why;
+    gameOf(L).gameFieldInfo(name, &why);
+    lua_pushnil(L);
+    lua_pushstring(L, why.rfind("unavailable", 0) == 0 || why.rfind("no game field", 0) == 0 ? why.c_str() : "not that kind of entity");
+    return 2;
+}
+int vhGameFieldSet(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    return lua_pushboolean(L, gameOf(L).gameFieldSet(e, name, luaL_checknumber(L, 3))), 1;
+}
+int vhGameFieldInfo(lua_State* L) {
+    std::string text;
+    const int r = gameOf(L).gameFieldInfo(luaL_checkstring(L, 1), &text);
+    lua_pushboolean(L, r == 1);
+    lua_pushstring(L, text.c_str());
+    return 2;
+}
+
 // vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
 uint32_t itemArg(lua_State* L, int i) {
     return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2203,6 +2229,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
+        {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
         {"game_atlas", vhGameAtlas},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},

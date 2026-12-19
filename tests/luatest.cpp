@@ -1026,6 +1026,50 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 
+    // ---- game fields (B25): read and write by name; nil and the reason when unavailable or the entity isn't one
+    struct FieldGame : FakeGame {
+        std::map<std::string, double> v;
+        std::vector<std::string> did;
+        bool gameFieldGet(Entity e, const char* name, double* out) override {
+            if (e.a != 5 || !v.count(name)) return false;
+            return *out = v[name], true;
+        }
+        bool gameFieldSet(Entity e, const char* name, double x) override {
+            did.push_back(std::string(name) + "=" + std::to_string(static_cast<int>(x)) + " on " + std::to_string(e.a));
+            if (e.a != 5 || !v.count(name)) return false;
+            return v[name] = x, true;
+        }
+        int gameFieldInfo(const char* name, std::string* text) override {
+            if (!strcmp(name, "vehicle.siren.state")) return *text = "unavailable: the siren code has changed", 0;
+            if (v.count(name)) return *text = "a float of a vehicle", 1;
+            return *text = "no game field of that name", -1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\fields").c_str(), nullptr);
+    put(L"fields\\f\\main.lua", R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.game_field(car, "vehicle.top_speed_modifier")
+local set = vh.game_field_set(car, "vehicle.top_speed_modifier", 30)
+local b = vh.game_field(car, "vehicle.top_speed_modifier")
+local c, cwhy = vh.game_field(car, "vehicle.siren.state")
+local d, dwhy = vh.game_field(car, "vehicle.nothing")
+local ok, what = vh.game_field_info("vehicle.top_speed_modifier")
+vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tostring(set), tostring(b), tostring(c), cwhy,
+  tostring(d), dwhy, tostring(ok), what, tostring(pcall(vh.game_field, car))))
+)");
+    {
+        FieldGame fg;
+        fg.v["vehicle.top_speed_modifier"] = 1;
+        fg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host fh(fg);
+        fh.loadAll(g_root + L"\\fields");
+        check("game fields: vh.game_field reads and writes by name; nil and the reason when unavailable or no such field; info says what it is",
+              fg.noted("fields 1.0 true 30.0 nil|unavailable: the siren code has changed nil|no game field of that name true a float of a vehicle|false"),
+              fg.notes.empty() ? "" : fg.notes[0]);
+        check("game fields: the entity and the value reach the game", fg.did.size() == 1 && fg.did[0] == "vehicle.top_speed_modifier=30 on 5",
+              fg.did.empty() ? "" : fg.did[0]);
+    }
+
     // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
     struct ShopGame : FakeGame {
         std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs
