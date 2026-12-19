@@ -21,13 +21,13 @@ constexpr const char* kName[6] = {"apply19e4e60", "request2778520", "listf9ecf0"
 Fn8 g_orig[6];
 bool g_on[6];
 std::mutex g_lock;
-std::map<std::tuple<int, uint32_t, int>, int> g_calls;  // (function, caller rva, ped is the player's) -> calls
+std::map<std::tuple<int, uint32_t, uint64_t>, int> g_calls;  // (function, caller rva, ped) -> calls
 uintptr_t g_base = 0;
-volatile uint64_t g_player = 0;
+volatile uint64_t g_player = 0, g_before = 0;
 
 void note(int i, uint64_t ped, void* ret) {
     std::lock_guard<std::mutex> l(g_lock);
-    g_calls[{i, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(ret) - g_base), ped && ped == g_player}]++;
+    g_calls[{i, static_cast<uint32_t>(reinterpret_cast<uintptr_t>(ret) - g_base), ped}]++;
 }
 // the four list adds take (asset, ped); the other two (ped, request, ...)
 template <int I>
@@ -43,7 +43,9 @@ void refreshPlayer() {
     nativeInit(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID
     const uint64_t* r = nativeCall();
     const Entity ped{r[0], r[1]};
-    g_player = reinterpret_cast<uint64_t>(reinterpret_cast<RefFn>(pattern(P_ENTITY_REF).at)(&ped));
+    const uint64_t now = reinterpret_cast<uint64_t>(reinterpret_cast<RefFn>(pattern(P_ENTITY_REF).at)(&ped));
+    if (now != g_player) g_before = g_player;
+    g_player = now;
 }
 }  // namespace
 
@@ -66,18 +68,26 @@ VH_API int lookDbg(int op, char* out, int cap) {
         snprintf(b, sizeof(b), "player ped %p", reinterpret_cast<void*>(g_player));
         s += b;
     } else if (op == 2) {
-        std::map<std::tuple<int, uint32_t, int>, int> calls;
+        std::map<std::tuple<int, uint32_t, uint64_t>, int> calls;
         {
             std::lock_guard<std::mutex> l(g_lock);
             calls.swap(g_calls);
         }
+        refreshPlayer();  // first, so a ped that took the player's place counts as the player's
+        std::map<std::tuple<int, uint32_t, int>, int> by;  // (function, caller, 0 other / 1 the player now / 2 the player before)
         for (auto& [k, n] : calls) {
-            char b[80];
-            snprintf(b, sizeof(b), "%s from %X%s x%d; ", kName[std::get<0>(k)], std::get<1>(k), std::get<2>(k) ? " (player)" : "", n);
+            const uint64_t ped = std::get<2>(k);
+            by[{std::get<0>(k), std::get<1>(k), ped && ped == g_player ? 1 : ped && ped == g_before ? 2 : 0}] += n;
+        }
+        for (auto& [k, n] : by) {
+            char b[96];
+            snprintf(b, sizeof(b), "%s from %X%s x%d; ", kName[std::get<0>(k)], std::get<1>(k),
+                     std::get<2>(k) == 1 ? " (player)" : std::get<2>(k) == 2 ? " (player before)" : "", n);
             s += b;
         }
-        if (calls.empty()) s = "no calls";
-        refreshPlayer();
+        char b[80];
+        snprintf(b, sizeof(b), "player ped %p (before %p)", reinterpret_cast<void*>(g_player), reinterpret_cast<void*>(g_before));
+        s += b;
     } else if (op == 0) {
         for (int i = 0; i < 6; i++)
             if (g_on[i]) MH_DisableHook(reinterpret_cast<void*>(g_base + kRva[i])), MH_RemoveHook(reinterpret_cast<void*>(g_base + kRva[i])), g_on[i] = false;
