@@ -230,6 +230,13 @@ if (-not ($Publish -or $Finish)) {
         Compress-Archive -Path "$stage\*" -DestinationPath $netZip -Force
         Write-Sha256 $netZip
 
+        # The VS Code extension (vscode/), for "Extensions: Install from VSIX...": its natives current, its tests, then packed
+        $vsix = "vicehook-$Version.vsix"
+        Run python tools/vscodenatives.py check
+        Run node vscode/test/test.js
+        Run python tools/vsix.py $vsix $Version
+        Write-Sha256 $vsix
+
         # Every release page ends with the same links, kept once in footer.md: change them there, not in each
         # release's notes. The release workflow posts this page.
         if (Test-Path $notes) {
@@ -287,7 +294,8 @@ if ($Publish) {
     if (Test-Path $draft) { Remove-Item $draft -Recurse -Force }
     Run gh release download "v$Version" -D $draft
     if (-not (Test-Path "$draft\$zip")) { throw "the draft has no $zip" }
-    foreach ($z in Get-ChildItem "$draft\*.zip") {
+    if (-not (Test-Path "$draft\vicehook-$Version.vsix")) { throw "the draft has no vicehook-$Version.vsix" }
+    foreach ($z in Get-ChildItem "$draft\*.zip", "$draft\*.vsix") {
         Run gh attestation verify $z.FullName -R 0x000NULL/vicehook
         if (-not (Test-Path "$($z.FullName).sha256")) { throw "the draft has no $($z.Name).sha256" }
         $want = (Get-Content "$($z.FullName).sha256" -Raw).Split(' ')[0]

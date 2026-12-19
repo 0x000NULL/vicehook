@@ -191,6 +191,13 @@ jobs:
           if ($LASTEXITCODE) { throw "zig build-lib failed ($LASTEXITCODE)" }
       # ViceJS.asi (JavaScript) on the same stand-in, and the TypeScript example against the generated types: they are
       # current (tools/jsnatives.py) and spawn-car.js is what tsc makes of spawn-car.ts.
+      # The VS Code extension (vscode/): its native list is current, its parts pass against a stand-in pipe, and it packs
+      - name: VS Code extension
+        shell: pwsh
+        run: |
+          python tools/vscodenatives.py check
+          node vscode/test/test.js
+          python tools/vsix.py build/vicehook-dev.vsix 0.0.0
       - name: jstest
         run: build\Release\jstest.exe
       - name: TypeScript types and example

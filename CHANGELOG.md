@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A VS Code extension.** `vicehook-<version>.vsix` in the release: native names inside `vh.native("...")` for Lua
+  and JavaScript, the game's log in a panel beside your code, Lua and console lines run in the game, and new Lua mods
+  and scripts from the templates. A saved Lua mod or script reloads by itself, so a mod is edited, reloaded and its log
+  read without leaving the editor. It talks to the game through the control pipe (vscode/README.md).
 - **Room left in the pools.** `poolCapacity` says how many peds, vehicles or objects the game has now and how many
   each pool holds. A script's own spawns stop sooner than a full pool (98 cars, 120 peds) until it lets each one go:
   `docs/PLUGINS.md` has the numbers.

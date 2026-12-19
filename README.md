@@ -115,7 +115,9 @@ save one of its `.lua` files, and an edit with a mistake leaves the old version 
 To write one, start from [template-lua/](template-lua/). It's also on GitHub as
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). It has offline tests that run against a
 stand-in game. The API is in [docs/lua-api.md](docs/lua-api.md).
-[docs/cookbook.md](docs/cookbook.md) has 61 short mods to copy from.
+[docs/cookbook.md](docs/cookbook.md) has 61 short mods to copy from. In VS Code, the ViceHook extension
+(`vicehook-<version>.vsix` in each release, [vscode/README.md](vscode/README.md)) completes native names, shows the
+game's log beside your code and runs Lua in the game.
 
 [examples/](examples/) has 20 Lua mods, each with tests. [examples/garage/](examples/garage/) is a full mod. It
 saves vehicles with every part they have. It has a favourite on F11 and "Keep my last car".
