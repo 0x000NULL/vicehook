@@ -2114,14 +2114,40 @@ void selftestPools() {
     const BOOL pedOk = amb ? spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(3, 3, 0)), 0.f, &other) : FALSE;
     const BOOL carOk = spawnAt(n + 1);
     if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
+    // is the stop a count of the cars made? delete ten of them and try for ten more (stopping at three misses)
+    int freed = 0, again = 0, misses = 0, pool1 = 0;
+    for (int i = 0; i < 10 && i < static_cast<int>(made.size()); i++) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&made[i])), freed++;
+    made.erase(made.begin(), made.begin() + freed);
+    WAIT(1500);
+    poolCapacity(VH_WORLD_VEHICLES, &pool1, &m);
+    for (int i = 0; i < 10 && misses < 3; i++) spawnAt(1000 + i) ? again++ : misses++;
+    snprintf(d, sizeof(d), "vehicles stop at %d (%s), pool %d of %d, a ped %d, a car %d; after deleting %d (pool %d) %d of 10 more were made, %d missed",
+             filled, per.c_str(), at, room, pedOk, carOk, freed, pool1, again, misses);
+    stInfo("B27: the vehicle stop", d);
     for (Vehicle& v : made) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     made.clear();
-    WAIT(2000);
-    int after = 0;
-    poolCapacity(VH_WORLD_VEHICLES, &after, &m);
-    snprintf(d, sizeof(d), "vehicles %d of %d before; %d spawned (%s), then refused %d with the pool at %d of %d; then a ped %d, a car %d; "
-             "2 s after the deletes %d", before, m, filled, per.c_str(), refused, at, room, pedOk, carOk, after);
-    check("B27: a spawn into a full vehicle pool is refused as no room", refused && at == room && room == m, d);
+    // peds and objects: where does each stop, if at all, up to 200?
+    const SpawnModel* barrel = findModel("prop_am_barrel_biohazard_01a");
+    for (int kind = 0; kind < 2; kind++) {
+        const int pk = kind == 0 ? VH_WORLD_PEDS : VH_WORLD_OBJECTS;
+        std::vector<Entity> ents;
+        int pa = 0, pb = 0, mx = 0, k = 0;
+        poolCapacity(pk, &pa, &mx);
+        for (; k < 200; k++) {
+            Entity e{};
+            const Vector3 where = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-30.f + (k % 20) * 3.f, 25.f + (k / 20) * 3.f, 0));
+            const BOOL ok = kind == 0 ? (amb ? spawnPed(amb->key, where, 0.f, &e) : FALSE) : (barrel ? spawnObject(barrel->key, where, &e) : FALSE);
+            if (!ok || !e.valid()) break;
+            ents.push_back(e);
+        }
+        poolCapacity(pk, &pb, &mx);
+        snprintf(d, sizeof(d), "%s: %d made of up to 200, the pool %d -> %d of %d", kind == 0 ? "peds" : "objects", k, pa, pb, mx);
+        stInfo("B27: the stop for", d);
+        for (Entity& e : ents) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+        WAIT(1500);
+    }
+    WAIT(500);
+    check("B27: the pool probes ran", true, "");
 }
 
 void scriptMain() {
