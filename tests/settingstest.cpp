@@ -17,6 +17,7 @@
 #include "../menu/scenariolist.h"
 #include "../menu/cliplist.h"
 #include "../menu/interiorlabels.h"
+#include "../menu/updates.h"
 
 #include <set>
 
@@ -668,6 +669,43 @@ int main() {
         check(clips >= 1424 && dicts >= 6000 && std::size(kClipGroups) == 6 && bad == 0,
               "animations: 1,424 or more clips in 6 groups, every dictionary once with a clip");
     }
+    }
+
+    {  // B34: the update check's reading of GitHub's answer and of plugins' manifests
+        check(vm::versionOf("v1.2.3") == 0x010203 && vm::versionOf("0.20.0") == 0x001400 && vm::versionOf("1.2") == -1 && vm::versionOf("v1.2.300") == -1,
+              "updates: versions as 0xMMmmpp; two parts or a part over 255 isn't one");
+        const std::string body = R"({"url":"x","tag_name":"v0.19.0","name":"ViceHook 0.19.0","assets":[)"
+                                 R"({"name":"Fine-0.19.0.zip","uploader":{"login":"a","id":1},"size":5,"digest":"sha256:)" + std::string(64, 'a') + R"("},)"
+                                 R"({"name":"Fine-0.19.0.zip.sha256","digest":"sha256:)" + std::string(64, 'b') + R"("},)"
+                                 R"({"name":"Other.zip"}]})";
+        const vm::Release r = vm::parseRelease(body);
+        const auto* f = vm::releaseFile(r, "Fine-");
+        check(r.tag == "v0.19.0" && r.version == 0x001300 && r.files.size() == 3 && r.files[2].second.empty() && f &&
+                  f->first == "Fine-0.19.0.zip" && f->second == std::string(64, 'a') && !vm::releaseFile(r, "Nope"),
+              "updates: the tag and each release file's SHA-256 (none for a file without a digest); the file by its name's start, not its .sha256");
+        check(vm::parseRelease("").version == -1 && vm::parseRelease("{\"message\":\"Not Found\"}").files.empty(),
+              "updates: no answer, or GitHub's 'Not Found', is no release");
+        wchar_t tmp[MAX_PATH];
+        GetTempPathW(MAX_PATH, tmp);
+        const std::wstring dir = std::wstring(tmp) + L"vh-updates-test";
+        CreateDirectoryW(dir.c_str(), nullptr);
+        auto put = [&](const wchar_t* name, const char* text) {
+            if (FILE* fp = _wfopen((dir + L"\\" + name).c_str(), L"wb")) fputs(text, fp), fclose(fp);
+        };
+        put(L"Fine.asi", "x");
+        put(L"Fine.manifest.ini", "[plugin]\nversion = 0.0.1\ngithub = 0x000NULL/vicehook\nasset = ViceHook-\n");
+        put(L"Bad.asi", "x");
+        put(L"Bad.manifest.ini", "[plugin]\nversion = 1.0.0\ngithub = ../../evil\n");
+        put(L"Alone.manifest.ini", "[plugin]\nversion = 1.0.0\ngithub = a/b\n");
+        put(L"Nover.asi", "x");
+        put(L"Nover.manifest.ini", "[plugin]\ngithub = a/b\n");
+        const auto list = vm::pluginReleases(dir);
+        check(list.size() == 1 && list[0].file == "Fine.asi" && list[0].version == "0.0.1" && list[0].github == "0x000NULL/vicehook" &&
+                  list[0].asset == "ViceHook-",
+              "updates: only a plugin whose manifest has a version and an owner/repo is checked (not a path, not one without its .asi)");
+        for (const wchar_t* n : {L"Fine.asi", L"Fine.manifest.ini", L"Bad.asi", L"Bad.manifest.ini", L"Alone.manifest.ini", L"Nover.asi", L"Nover.manifest.ini"})
+            DeleteFileW((dir + L"\\" + n).c_str());
+        RemoveDirectoryW(dir.c_str());
     }
 
     printf(g_fail ? "FAIL: %d\n" : "PASS\n", g_fail);

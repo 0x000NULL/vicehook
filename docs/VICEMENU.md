@@ -534,6 +534,11 @@ If you said yes, ViceMenu asks GitHub's API for the latest release once per star
 `GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest` with User-Agent `ViceHook`. Nothing else is
 sent. It shows a notice when there's a newer ViceHook. If the check fails it stays quiet, with one line in the log.
 
+It checks plugins too. A plugin whose manifest (`MyPlugin.manifest.ini`, docs/PLUGINS.md) names its `version` and its
+`github` repo gets one more request of the same kind, to that repo. Misc > Updates lists what the check found: ViceHook,
+then each plugin with a newer release, the release file and its SHA-256 as GitHub gives it, so you can check the file
+before you install it. Nothing is downloaded. With the check off, the page says so, and nothing goes online.
+
 ## Notes
 
 Toggles get re-applied while they're on, because the game's own scripts set the same state back.

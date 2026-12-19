@@ -242,6 +242,8 @@ void buildAsk() {
     }};
 }
 
+void buildUpdates();  // menu.cpp, after the update check (B34)
+
 void buildPlaces() {
     Page& p = g_pages[PLACES_P];
     p.title = tr("Saved positions");

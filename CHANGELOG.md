@@ -5,6 +5,9 @@
 - **A plugin can say what it needs.** `MyPlugin.manifest.ini` beside `MyPlugin.asi` names the oldest ViceHook it runs
   on, the exports it calls and the tools it runs. When one is missing ViceHook doesn't load it, and says which one in
   ViceHook.log and a notification. `install.bat -Doctor` checks the same (docs/PLUGINS.md).
+- **Plugins in the update check.** With the update check on, ViceMenu also asks GitHub for the release a plugin's
+  manifest names (`version`, `github`, `asset`), and Misc > Updates lists each newer one with its file's SHA-256. It
+  stays off until you say yes, and nothing goes online while it's off.
 - **Who an entity belongs to.** `entityOwnerSet` tags an entity with a mod's name, and `entityOwnerGet` and
   `entitiesOwnedBy` read the tags, so cleanup tools and other menus can leave other mods' entities alone or ask first.
   A tag lasts as long as its entity. Lua has `vh.entity_owner` and `vh.entities_owned`.

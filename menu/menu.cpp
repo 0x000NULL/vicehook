@@ -55,6 +55,7 @@
 #include "hash64.h"
 #include "profiles.h"
 #include "settings.h"
+#include "updates.h"
 #include "preview.h"
 #include "spawnlist.h"
 #include "storylist.h"
@@ -1540,7 +1541,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1581,6 +1582,7 @@ void buildDynamic() {
     buildKeys();
     buildHotkeys();
     buildKeysInUse();
+    buildUpdates();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -2011,28 +2013,58 @@ void applyRestored() {
 std::atomic<int> g_latest{0};  // 0 not known yet, -1 no answer, else 0xMMmmpp
 bool g_updateStarted, g_updateShown;
 
-DWORD WINAPI updateThread(void*) {
-    int version = -1;
+std::atomic<int> g_updateRequests{0};  // requests made this run: none unless the player turned the check on (B34)
+// GitHub's answer to GET /repos/REPO/releases/latest ("" for none: offline, no such repo, a timeout)
+std::string githubLatest(const std::string& repo) {
+    g_updateRequests++;
     std::string body;
+    const std::wstring path = L"/repos/" + std::wstring(repo.begin(), repo.end()) + L"/releases/latest";
     HINTERNET s = WinHttpOpen(L"ViceHook", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (s) WinHttpSetTimeouts(s, 5000, 5000, 5000, 5000);
     HINTERNET c = s ? WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
-    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", L"/repos/0x000NULL/vicehook/releases/latest", nullptr,
-                                         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
+    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", path.c_str(), nullptr, WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
                     : nullptr;
+    DWORD status = 0, len = sizeof(status);
     if (r && WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", static_cast<DWORD>(-1), nullptr, 0, 0, 0) &&
-        WinHttpReceiveResponse(r, nullptr)) {
+        WinHttpReceiveResponse(r, nullptr) &&
+        WinHttpQueryHeaders(r, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &len, WINHTTP_NO_HEADER_INDEX) &&
+        status == 200) {
         char b[4096];
         DWORD n = 0;
-        while (body.size() < (256u << 10) && WinHttpReadData(r, b, sizeof(b), &n) && n) body.append(b, n);
+        while (body.size() < (512u << 10) && WinHttpReadData(r, b, sizeof(b), &n) && n) body.append(b, n);
     }
     for (HINTERNET h : {r, c, s})
         if (h) WinHttpCloseHandle(h);
-    size_t at = body.find("\"tag_name\"");
-    if (at != std::string::npos) at = body.find('"', body.find(':', at));
-    int a = 0, b = 0, p = 0;
-    if (at != std::string::npos && sscanf(body.c_str() + at + 1, "v%d.%d.%d", &a, &b, &p) == 3) version = (a << 16) | (b << 8) | p;
-    g_latest = version;
+    return body;
+}
+
+// B34: plugins with a manifest that names their release (menu/updates.h), and what GitHub said of each
+struct PluginUpdate {
+    vm::PluginRelease plugin;
+    bool answered = false;
+    std::string latest, file, sha;  // the latest tag, its release file and that file's SHA-256
+};
+std::mutex g_pluginUpdatesLock;
+std::vector<PluginUpdate> g_pluginUpdates;
+std::atomic<bool> g_pluginsChecked{false};
+
+DWORD WINAPI updateThread(void*) {
+    g_latest = vm::versionOf(vm::parseRelease(githubLatest("0x000NULL/vicehook")).tag);
+    std::vector<PluginUpdate> found;
+    std::wstring dir = besideMe(L"");
+    if (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'/')) dir.pop_back();
+    for (const vm::PluginRelease& p : vm::pluginReleases(dir)) {
+        PluginUpdate u{p};
+        const vm::Release r = vm::parseRelease(githubLatest(p.github));
+        u.answered = r.version >= 0, u.latest = r.tag;
+        if (const auto* f = vm::releaseFile(r, p.asset)) u.file = f->first, u.sha = f->second;
+        found.push_back(u);
+    }
+    {
+        std::lock_guard<std::mutex> lock(g_pluginUpdatesLock);
+        g_pluginUpdates = found;
+    }
+    g_pluginsChecked = true;
     return 0;
 }
 
@@ -2045,13 +2077,69 @@ void startUpdateCheck() {
 
 void tickUpdate() {
     int v = g_latest;
-    if (!v || g_updateShown) return;
+    if (!v || !g_pluginsChecked || g_updateShown) return;
     g_updateShown = true;
+    buildUpdates();
     uint32_t mine = getHookVersion();
+    int newer = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_pluginUpdatesLock);
+        for (const PluginUpdate& u : g_pluginUpdates) {
+            const int have = vm::versionOf(u.plugin.version), latest = vm::versionOf(u.latest);
+            if (!u.answered) logLine(("ViceMenu: update check: no answer from GitHub for " + u.plugin.file + " (" + u.plugin.github + ")").c_str());
+            else if (latest > have)
+                newer++, logLine(("ViceMenu: update check: " + u.plugin.file + " " + u.latest + " is out (this is " + u.plugin.version + "): " +
+                                  (u.file.empty() ? "no release file starting " + u.plugin.asset : u.file + " sha256 " + (u.sha.empty() ? "unknown" : u.sha)))
+                                     .c_str());
+            else logLine(("ViceMenu: update check: " + u.plugin.file + " " + u.plugin.version + " is the latest").c_str());
+        }
+    }
+    if (newer) notifyf("Updates for %d plugin%s: Misc > Updates", newer, newer > 1 ? "s" : "");
     if (v < 0) return logLine("ViceMenu: update check: no answer from GitHub");
     if (static_cast<uint32_t>(v) <= mine) return logLine("ViceMenu: update check: this is the latest ViceHook");
     notifyf("ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases", v >> 16, (v >> 8) & 0xFF,
             v & 0xFF, mine >> 16, (mine >> 8) & 0xFF, mine & 0xFF);
+}
+
+// Updates (B34): ViceHook's latest release and each plugin's whose manifest names its releases, as the update check
+// found them this run, with the release file's SHA-256 to check it by. Nothing is downloaded.
+void buildUpdates() {
+    Page& p = g_pages[UPDATES_P];
+    p.title = tr("Updates");
+    p.items.clear();
+    auto ver = [](int v) { char b[16]; snprintf(b, sizeof(b), "%d.%d.%d", v >> 16, (v >> 8) & 255, v & 255); return std::string(b); };
+    if (!g_updateStarted) {
+        p.items.push_back(info("The update check is off: nothing goes online"));
+        p.items.push_back(info("Turn it on on the Misc page"));
+        return;
+    }
+    if (!g_pluginsChecked || !g_latest) {
+        p.items.push_back(info("Asking GitHub..."));
+        return;
+    }
+    const int v = g_latest;
+    const int mine = static_cast<int>(getHookVersion());
+    p.items.push_back(info(v < 0 ? "ViceHook: no answer from GitHub"
+                                 : v > mine ? "ViceHook " + ver(v) + " is out (this is " + ver(mine) + ")" : "ViceHook " + ver(mine) + " is the latest"));
+    std::lock_guard<std::mutex> lock(g_pluginUpdatesLock);
+    if (g_pluginUpdates.empty()) p.items.push_back(info("No plugin here names its releases in a manifest"));
+    for (const PluginUpdate& u : g_pluginUpdates) {
+        if (!u.answered) {
+            p.items.push_back(info(u.plugin.file + ": no answer from GitHub"));
+            continue;
+        }
+        if (vm::versionOf(u.latest) <= vm::versionOf(u.plugin.version)) {
+            p.items.push_back(info(u.plugin.file + " " + u.plugin.version + " is the latest"));
+            continue;
+        }
+        p.items.push_back(info(u.plugin.file + " " + u.latest + " is out (this is " + u.plugin.version + ")"));
+        p.items.push_back(info(u.file.empty() ? "  no release file starts " + u.plugin.asset : "  " + u.file));
+        if (!u.sha.empty()) {
+            p.items.push_back(info("  sha256 " + u.sha.substr(0, 32)));
+            p.items.push_back(info("         " + u.sha.substr(32)));
+        }
+        p.items.push_back(info("  github.com/" + u.plugin.github + "/releases"));
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2709,7 +2797,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // page (needs the run script); "pointer" the menu's pointer under larp's held cursor; "noplay" and "noworld" sweeps of
 // the scenario and place lists; "hold" no checks, only in the world, for the console and the control pipe. ViceHook's
 // own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest). "gamepic" the
-// game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s).
+// game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s). "updates" the
+// update check off and on, with a plugin's manifest (B34; Fine.asi and Fine.manifest.ini in the mods folder; online).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -4940,6 +5029,37 @@ void selftestGuard() {
     backToOwn();
 }
 
+// B34: the update check. Off (the run's ViceMenu.ini hasn't the answer: asked, not answered), nothing went online and the
+// Updates page says so. Turned on, it asks GitHub for ViceHook's latest release and for the release each plugin's
+// manifest names: the run puts Fine.asi with Fine.manifest.ini (version 0.0.1, github 0x000NULL/vicehook, asset
+// ViceHook-) in the mods folder, so the page lists a newer release of it, the release file and its SHA-256.
+void selftestUpdates() {
+    char d[700];
+    std::string rows;
+    auto pageText = [&] {
+        rows.clear();
+        for (const Item& it : g_pages[UPDATES_P].items) rows += it.label + " | ";
+        return rows;
+    };
+    buildUpdates();
+    snprintf(d, sizeof(d), "%d requests, started %d; page: %.300s", g_updateRequests.load(), g_updateStarted, pageText().c_str());
+    check("B34: with the update check off nothing goes online, and the Updates page says it's off",
+          g_updateRequests == 0 && !g_updateStarted && rows.find("off: nothing goes online") != std::string::npos, d);
+    g_checkUpdates = true;
+    startUpdateCheck();
+    for (ULONGLONG end = GetTickCount64() + 30000; !g_updateShown && GetTickCount64() < end;) tickUpdate(), gt::pump(100);
+    pageText();
+    std::string sha;
+    for (size_t at = rows.find("sha256 "); at != std::string::npos && sha.empty(); at = std::string::npos) sha = rows.substr(at + 7, 32);
+    const bool hex = sha.size() == 32 && sha.find_first_not_of("0123456789abcdef") == std::string::npos;
+    snprintf(d, sizeof(d), "%d requests, shown %d; page: %.600s", g_updateRequests.load(), g_updateShown, rows.c_str());
+    check("B34: turned on, one request for ViceHook and one per plugin, and the Updates page lists the plugin's newer release from its "
+          "manifest with the release file and its SHA-256",
+          g_updateShown && g_updateRequests == 2 && rows.find("Fine.asi v") != std::string::npos && rows.find("is out (this is 0.0.1)") != std::string::npos &&
+              rows.find("  ViceHook-") != std::string::npos && hex, d);
+    g_checkUpdates = false;  // not saved: the run's ViceMenu.ini keeps no answer
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     const bool reload = me().valid();  // loaded into a running world: a reload in a live game
@@ -4970,6 +5090,7 @@ void selftest() {
     logLine("selftest: the start: 12:00, weather sunny");
     gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("updates")) return selftestUpdates();
     if (selftestOnly("edge")) {
         selftestEdge();
         return;

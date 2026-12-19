@@ -194,7 +194,17 @@ tools = vicerpf.exe
 ```
 
 `min_vicehook` is the oldest ViceHook it runs on, `exports` the ViceHook exports it calls, and `tools` the programs it
-runs. A tool is found where ViceHook finds vicerpf.exe, in the mods folder, beside ViceHook.dll or on PATH. When
+runs. To be in ViceMenu's update check, add your release too:
+
+```ini
+version = 1.2.0
+github = owner/repo
+asset = MyPlugin-
+```
+
+`version` is this file's version, `github` the repo its releases are in, and `asset` the start of the release file's
+name. When the player has the update check on, ViceMenu lists a newer release on its Updates page, with that file's
+SHA-256 from GitHub. A tool is found where ViceHook finds vicerpf.exe, in the mods folder, beside ViceHook.dll or on PATH. When
 something is missing, ViceHook doesn't load the plugin. ViceHook.log and a notification name the plugin and each
 reason, and `getPluginInfo` gives it the error `VH_PLUGIN_NEEDS` (`getPluginNeeds` has the text). `install.bat -Doctor`
 checks the same and lists the plugin as a problem.

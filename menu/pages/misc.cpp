@@ -34,5 +34,6 @@ void buildMiscPage() {
             g_updateAnswer = on;
             if (on) startUpdateCheck();
         }),
+        link("Updates", UPDATES_P),
     }};
 }
