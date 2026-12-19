@@ -4284,7 +4284,8 @@ void selftestSpawn() {
         for (const SpawnSeen& s : g_spawnSeen) {
             if (s.model == to || !inWorld(VH_WORLD_VEHICLES, s.e)) continue;
             const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
-            if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e)) models[s.model]++;
+            if (driver.valid() && driver != me() && ENTITY::GET_ENTITY_SPEED(s.e) > 2.f && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e))
+                models[s.model]++;  // moving with a driver: parked cars of a model are swapped too, but stay parked (try 7)
         }
         g_spawnSeen.clear();
     }
@@ -4292,27 +4293,27 @@ void selftestSpawn() {
     int most = 0;
     for (auto& [m, k] : models)
         if (k > most) most = k, from = m;
-    snprintf(d, sizeof(d), "%zu models came new with a driver in 20 s; the most common 0x%llX (%d)", models.size(),
+    snprintf(d, sizeof(d), "%zu models came new, moving with a driver, in 20 s; the most common 0x%llX (%d)", models.size(),
              static_cast<unsigned long long>(from), most);
     check("B16: there is new driven traffic to make a rule for", from != 0, d);
     if (!from) return (void)eventUnsubscribe(sub);
     g_spawnSeen.clear();
     const int rule = spawnRuleAdd(VH_WORLD_VEHICLES, from, to);
-    int swaps = 0;
-    for (ULONGLONG end = GetTickCount64() + 90000; GetTickCount64() < end && swaps < 2;) {
+    // Until a car the rule made has a driver and moves (the rule swaps parked cars of the model too: those stay parked)
+    int swaps = 0, made = 0, there = 0, driven = 0, moving = 0;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && !moving;) {
         VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
         WAIT(2000);
         swaps = spawnRuleCount(rule);
-    }
-    WAIT(3000);
-    int made = 0, there = 0, driven = 0, moving = 0;
-    for (const SpawnSeen& s : g_spawnSeen) {
-        if (s.model != to) continue;
-        made++;
-        if (!inWorld(VH_WORLD_VEHICLES, s.e)) continue;  // a deleted one's handle still resolves: ask nothing of it
-        there++;
-        const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
-        if (driver.valid() && driver != me()) driven++, moving += ENTITY::GET_ENTITY_SPEED(s.e) > 1.f;
+        made = there = driven = moving = 0;
+        for (const SpawnSeen& s : g_spawnSeen) {
+            if (s.model != to) continue;
+            made++;
+            if (!inWorld(VH_WORLD_VEHICLES, s.e)) continue;  // a deleted one's handle still resolves: ask nothing of it
+            there++;
+            const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
+            if (driver.valid() && driver != me()) driven++, moving += ENTITY::GET_ENTITY_SPEED(s.e) > 1.f;
+        }
     }
     snprintf(d, sizeof(d), "rule %d swapped %d; vehicle_spawned events %zu, of the new model %d (still in the world %d, "
              "with a driver %d, moving %d)", rule, swaps, g_spawnSeen.size(), made, there, driven, moving);
