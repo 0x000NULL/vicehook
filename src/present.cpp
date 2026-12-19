@@ -387,7 +387,7 @@ void writePng(std::vector<uint32_t> px, UINT w, UINT h, std::wstring path, int i
 }
 
 // Copies back buffer I as it is now and writes it as the request says, opaque, 8 bits a channel
-void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
+void saveFrame(Chain& c, UINT i, const ShotRequest& r, D3D12_RESOURCE_STATES inState = D3D12_RESOURCE_STATE_PRESENT) {
     const auto fail = [&](const char* why) {
         shotDone(r.id, false);
         vhLog("frame: %ls not saved: %s", r.path.c_str(), why);
@@ -423,7 +423,7 @@ void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
     c.shotAlloc->Reset();
     c.shotList->Reset(c.shotAlloc, nullptr);
     D3D12_RESOURCE_BARRIER b{};
-    b.Transition = {bb, 0, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_SOURCE};
+    b.Transition = {bb, 0, inState, D3D12_RESOURCE_STATE_COPY_SOURCE};
     c.shotList->ResourceBarrier(1, &b);
     D3D12_TEXTURE_COPY_LOCATION dst{rb, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
     dst.PlacedFootprint = fp;
@@ -473,9 +473,15 @@ ResizeFn g_resize;
 Resize1Fn g_resize1;
 thread_local int t_inPresent;  // Present1 may call Present inside dxgi: the frame is drawn on once
 
+// shortcut: B31 probe state, see hkExecute below
+std::atomic<int> g_probeCall{-1}, g_callsNow{0}, g_callsLast{0}, g_callsLists{0};
+std::atomic<DWORD> g_presentThread{0};
+thread_local bool t_inProbe;
 void beforePresent(IDXGISwapChain* sc, UINT flags) {
     if (t_inPresent++ || (flags & DXGI_PRESENT_TEST)) return;
     g_lastPresent = GetTickCount64();
+    g_presentThread = GetCurrentThreadId();
+    g_callsLast = g_callsNow.exchange(0);
     IDXGISwapChain3* sc3 = nullptr;
     if (FAILED(sc->QueryInterface(IID_PPV_ARGS(&sc3)))) return;
     {
@@ -492,9 +498,24 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
     sc3->Release();
 }
 
+// shortcut: probe for B31's clean frame, out before a merge. Where in a frame the game draws its HUD: the console's `probe`
+// says how many ExecuteCommandLists calls the presenting thread made on the direct queue last frame, `probe K` takes the
+// next frameshot right after call K of a frame (the back buffer assumed in the render target state).
 void STDMETHODCALLTYPE hkExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandList* const* lists) {
-    if (q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT) t_lastQueue = q, g_lastQueue = q;
+    const bool direct = q->GetDesc().Type == D3D12_COMMAND_LIST_TYPE_DIRECT;
+    if (direct) t_lastQueue = q, g_lastQueue = q;
     g_execute(q, n, lists);
+    if (!direct || t_inProbe || GetCurrentThreadId() != g_presentThread.load()) return;
+    const int idx = g_callsNow++;
+    g_callsLists += static_cast<int>(n);
+    if (idx != g_probeCall.load()) return;
+    ShotRequest shot;
+    std::unique_lock<std::mutex> lock(g_chainLock, std::try_to_lock);
+    if (!lock.owns_lock() || !g_chain.sc || !takeShot(true, &shot)) return;
+    g_probeCall = -1;
+    t_inProbe = true;
+    saveFrame(g_chain, g_chain.sc->GetCurrentBackBufferIndex(), shot, D3D12_RESOURCE_STATE_RENDER_TARGET);
+    t_inProbe = false;
 }
 
 HRESULT STDMETHODCALLTYPE hkPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
@@ -652,6 +673,11 @@ int shotAsk(const std::wstring& given, bool overlay) {
     return id;
 }
 bool frameShot() { return shotAsk(L"ViceFrame.png", true) != 0; }
+// shortcut: the probe's console side (see hkExecute): K -1 reads the counts, else sets the call to take the next frameshot after
+int probeFrame(int k) {
+    if (k >= 0) g_probeCall = k;
+    return g_callsLast.load();
+}
 void frameDrop(HMODULE module) {
     std::lock_guard<std::recursive_mutex> lock(g_cbLock);
     g_callbacks.erase(std::remove_if(g_callbacks.begin(), g_callbacks.end(),

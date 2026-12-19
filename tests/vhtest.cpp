@@ -1195,6 +1195,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestFrameLists();
 void selftestPools();
 void selftestCube();
 void selftestTcVar();
@@ -1431,7 +1432,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"framelists", selftestFrameLists}, {"pools", selftestPools}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2468,6 +2469,46 @@ void selftestPools() {
     snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
     check("B27: the peds' used count follows ten spawns and their deletes",
           steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+}
+
+// ---- part "framelists": shortcut: a probe for B31's clean frame, out before a merge. Run with in_frame on. For each call
+// K of ExecuteCommandLists the game makes in a frame (the console's `probe` counts them), the next frameshot is taken
+// right after that call: probe-K.png shows what the back buffer holds at that point of the frame.
+std::wstring widen(const char* utf8) {
+    const int n = MultiByteToWideChar(CP_UTF8, 0, utf8, -1, nullptr, 0);
+    std::wstring w(n > 0 ? static_cast<size_t>(n) - 1 : 0, L'\0');
+    if (n > 1) MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w.data(), n);
+    return w;
+}
+std::string pipeAskLine(const char* name, const char* line) {
+    logLine((std::string("selftest: pipeask ") + name + " " + line).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), stem = widen(name);
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((dir + stem + L".done").c_str()) != 0;
+    bool ok = false;
+    return answered ? readFileText(dir + stem + L".txt", &ok) : "";
+}
+void selftestFrameLists() {
+    char d[600];
+    WAIT(2000);
+    const std::string first = pipeAskLine("probe-count", "probe");
+    int calls = 0;
+    if (const size_t at = first.find("probe: "); at != std::string::npos) calls = atoi(first.c_str() + at + 7);
+    WAIT(500);
+    const std::string second = pipeAskLine("probe-count2", "probe");
+    snprintf(d, sizeof(d), "%s | %s", first.substr(0, 200).c_str(), second.substr(0, 200).c_str());
+    stInfo("framelists: the counts", d);
+    int taken = 0;
+    for (int k = 0; k < calls && k < 48; k++) {
+        char name[32], line[32];
+        snprintf(name, sizeof(name), "probe-ask-%d", k), snprintf(line, sizeof(line), "probe %d", k);
+        pipeAskLine(name, line);
+        snprintf(name, sizeof(name), "probe-%d", k);
+        taken += shot(name, "frame") ? 1 : 0;
+    }
+    snprintf(d, sizeof(d), "%d calls a frame, %d pictures taken", calls, taken);
+    check("framelists: the probe pictures were taken", calls > 0 && taken > 0, d);
 }
 
 void scriptMain() {
