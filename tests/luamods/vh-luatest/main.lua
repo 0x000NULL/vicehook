@@ -238,7 +238,7 @@ vh.on("vhlua.start", function()
         table.concat(seen, ", "), turnedNow, back, back30))
     -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
     -- second after the car is made) and reads it back; 4 s on the text is still there and a second set says false
-    local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, 0, 9, 0)
+    local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 9, z = 0})
     local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
     local what = "lua: vh.vehicle_plate_set gives a new car its own text, and says false once the plate is drawn"
     if not car then
