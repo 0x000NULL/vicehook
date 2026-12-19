@@ -21,7 +21,8 @@ vh.on_frame(function()
   vh.draw.outline(0.20, 0.20, 0.10, 0.10, 0.01, 0xFFFF00FF)
   if tex then vh.draw.image(tex, 0.35, 0.20, 0.10, 0) end
   if font then vh.draw.text("FONT", 0.50, 0.20, 0.06, 0xFFFFFFFF, 0, font) end
-  if atlasGlyphs then  -- pen from 0.55 on a baseline at 0.48, 0.08 of the screen's height to the em
+  if atlasGlyphs then  -- pen from 0.55 on a baseline at 0.48, 0.08 of the screen's height to the em, on a dark box
+    vh.draw.rect(0.54, 0.38, 0.12, 0.12, 0x202020FF)
     local W, H = vh.screen()
     local k, px = 0.08 / atlas.em, 0.55
     for _, g in ipairs(atlasGlyphs) do
@@ -109,7 +110,7 @@ vh.on("vhlua.start", function()
       vh.wait(100)
     end
     local V, Hg = vh.game_atlas_glyph("pricedown", "V"), vh.game_atlas_glyph("pricedown", "H")
-    local icon = vh.game_atlas_icon("Main_Button_1")
+    local icon = atlas and atlas.icons[1] and vh.game_atlas_icon(atlas.icons[1])
     report("lua: vh.game_atlas is made, with its fonts, button icons and pricedown's V and H",
       atlas ~= nil and #atlas.fonts >= 17 and #atlas.icons >= 38 and V ~= nil and Hg ~= nil and icon ~= nil,
       atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
