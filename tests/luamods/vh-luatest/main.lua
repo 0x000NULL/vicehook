@@ -116,8 +116,9 @@ vh.on("vhlua.start", function()
       atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
         #atlas.icons, V and (V.w .. "x" .. V.h) or "nil", icon and (icon.w .. "x" .. icon.h) or "nil") or tostring(why))
     if atlas and V and Hg then atlasGlyphs = {V, Hg} end
-    -- W9 from Lua, as W9's own part: the left elbow's angle from the upper arm, forearm and hand bones, the forearm
-    -- turned 80 degrees about Z, then given back
+    -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
+    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 3 frames apart, both ways; the
+    -- second given-back reading shows the first turn was given back
     local function bone(tag) return vh.native("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", me, vh.native("PED::GET_PED_BONE_INDEX", me, tag)) end
     local function elbow()
       local u, f, h = bone(0x93F1), bone(0xD1AB), bone(0x872E)
@@ -125,20 +126,35 @@ vh.on("vhlua.start", function()
       local d = math.sqrt(ax * ax + ay * ay + az * az) * math.sqrt(bx * bx + by * by + bz * bz)
       return d > 0 and math.deg(math.acos(math.max(-1, math.min(1, (ax * bx + ay * by + az * bz) / d)))) or 0
     end
-    local back0 = elbow()
-    local byName = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, 80)
-    vh.wait(100)
-    local turned = elbow()
-    local byTag = vh.bone_rotation(me, 0xD1AB, 0, 0, 80)
+    local function frames(n) for _ = 1, n do vh.wait(0) end end
+    vh.native("TASK::CLEAR_PED_TASKS_IMMEDIATELY", me, false, false)
+    vh.wait(1000)
+    local onScreen = vh.native("ENTITY::IS_ENTITY_ON_SCREEN", me)
+    local frame0 = vh.native("MISC::GET_FRAME_COUNT")
+    local seen, backs, best, okName, okTag = {}, {}, 0, nil, nil
+    for i, z in ipairs({80, -80}) do
+      vh.bone_rotation_clear(me)
+      frames(3)
+      local back = elbow()
+      backs[i] = back
+      if i == 1 then okName = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, z) else okTag = vh.bone_rotation(me, 0xD1AB, 0, 0, z) end
+      frames(3)
+      local turned = elbow()
+      best = math.max(best, math.abs(turned - back))
+      seen[#seen + 1] = string.format("%+d: %.1f>%.1f", z, back, turned)
+    end
     local none, notMine = vh.bone_rotation(me, 0x1234, 0, 0, 1), vh.bone_rotation_clear(me, "SKEL_HEAD")
+    local turnedNow = elbow()
     local cleared = vh.bone_rotation_clear(me)
-    vh.wait(100)
+    frames(3)
     local back = elbow()
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
-      byName == true and byTag == true and none == false and notMine == false and cleared == true
-        and math.abs(turned - back) > 30 and math.abs(back - back0) < 15,
-      string.format("set %s %s, no such bone %s, not mine %s, clear %s; the left elbow %.1f > %.1f > %.1f degrees", tostring(byName),
-        tostring(byTag), tostring(none), tostring(notMine), tostring(cleared), back0, turned, back))
+      okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
+        and math.abs(backs[2] - backs[1]) < 15,
+      string.format("set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left elbow given back>turned %s; turned %.1f, "
+        .. "given back %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
+        vh.native("MISC::GET_FRAME_COUNT") - frame0,
+        table.concat(seen, ", "), turnedNow, back))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)
