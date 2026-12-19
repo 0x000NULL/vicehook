@@ -996,10 +996,13 @@ void* factoryGetter() {
     return nullptr;
 }
 
+uintptr_t g_slotRva;  // the import's slot (1.0.2.1: 0x6793fb8) when the runner emptied the import table
+
 std::string start() {
     if (g_enqueue)
         return "texprobe: on already, " + std::to_string(g_seen.load()) + " requests seen, " + std::to_string(g_logged.load()) + " logged";
     void* get = factoryGetter();
+    if (!get && g_slotRva && gameBase()) get = *reinterpret_cast<void**>(gameBase() + g_slotRva);
     if (!get) return "texprobe: no XCRDAPI.dll!DStorageGetFactory import in the game";
     static const GUID kFactory = {0x62959d11, 0xd45f, 0x4884, {0xa0, 0xa3, 0xf7, 0x86, 0x2e, 0xa2, 0x43, 0xae}};
     void* factory = nullptr;
@@ -1049,6 +1052,7 @@ void run(const std::string& line) {
     }
     if (cmd == "TEXPROBE") {
         if (t.size() > 1) texprobe::g_cap = atoi(t[1].c_str()), texprobe::g_logged = 0;
+        if (t.size() > 2) texprobe::g_slotRva = strtoull(t[2].c_str(), nullptr, 0);
         return print(texprobe::start(), kOk);
     }
     if (cmd == "POOLS") {
