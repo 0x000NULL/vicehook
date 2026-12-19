@@ -1218,6 +1218,7 @@ void selftestSdf();
 void selftestBone();
 void selftestDrive();
 void selftestSirenDbg();
+void selftestSirenDbg2();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1442,7 +1443,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3109,6 +3110,84 @@ void selftestSirenDbg() {
         pump(1000);
     }
     check("sirendbg: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "sirendbg2": W25 research only. Real ambient traffic: the player is put on a city street below the start, a
+// moving ambient car with a driver of its own is picked, and an AI-driven banshee is put 15 m behind it on its heading at
+// its speed and kept chasing it for 15 s, twice: once plain, once with SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON (a different
+// ambient car each round). Logged: the game's siren list (vh-reach: game+0xA1E8300 cap, +4 count, +8 ids), the gap, and
+// the ambient car's speed and how far it moved sideways from its own path.
+void selftestSirenDbg2() {
+    using namespace drive;
+    char d[700];
+    Ped p = me();
+    const uintptr_t game = (uintptr_t)getGameBase();
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const Vector3 here = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(here.x, here.y, 10.f), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+    STREAMING::NEW_LOAD_SCENE_STOP(), STREAMING::CLEAR_FOCUS(), INTERIOR::CLEAR_ROOM_FOR_ENTITY(p), ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 4.f, node.y + 4.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    for (int i = 0; i < 100 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(node);
+    pump(8000);  // traffic comes
+    snprintf(d, sizeof(d), "street node %.1f %.1f %.1f", node.x, node.y, node.z);
+    stInfo("sirendbg2: setup", d);
+    std::set<uint64_t> used;
+    for (int round = 0; round < 2; round++) {
+        Entity amb{};
+        static Entity all[512];
+        const int n = std::min(worldGetAll(VH_WORLD_VEHICLES, all, 512), 512);
+        float best = 1e9f;
+        for (int i = 0; i < n; i++) {
+            Entity v = all[i];
+            const Ped drv = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
+            if (!drv.valid() || drv == p || used.count(v.a) || ENTITY::GET_ENTITY_SPEED(v) < 4.f) continue;
+            const float dist = flat(ENTITY::GET_ENTITY_COORDS(v, FALSE), ENTITY::GET_ENTITY_COORDS(p, FALSE));
+            if (dist < best && dist < 200.f) best = dist, amb = v;
+        }
+        if (!amb.valid()) { stInfo("sirendbg2: a round", "no moving ambient car with a driver within 200 m"); pump(5000); continue; }
+        used.insert(amb.a);
+        const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(amb, FALSE);
+        const float h = ENTITY::GET_ENTITY_HEADING(amb), sp = ENTITY::GET_ENTITY_SPEED(amb);
+        const float r = h * 3.14159265f / 180.f;
+        const float fx = -sinf(r), fy = cosf(r);
+        Entity chase{}, chaseDrv{};
+        spawnVehicle(kCar, vec(a0.x - fx * 15.f, a0.y - fy * 15.f, a0.z + 0.3f), h, &chase);
+        spawnPed(kDriver, vec(a0.x - fx * 15.f + 3.f, a0.y - fy * 15.f, a0.z + 0.5f), 0.f, &chaseDrv);
+        if (!chase.valid() || !chaseDrv.valid()) { stInfo("sirendbg2: a round", "spawn failed"); continue; }
+        PED::SET_PED_INTO_VEHICLE(chaseDrv, chase, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(chaseDrv, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(chase, TRUE, TRUE, FALSE);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(chase, sp, FALSE);
+        if (round) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
+        pump(250);
+        const uint32_t listed = *(const uint32_t*)(game + 0xA1E8304);
+        float minSpeed = 99.f, maxSide = 0.f, gapMin = 999.f, gapMax = 0.f, startSpeed = ENTITY::GET_ENTITY_SPEED(amb);
+        int close = 0;
+        for (int t = 0; t < 15000; t += 250) {
+            if (t % 1000 == 0) TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(amb, FALSE), 25.f, 0, 0, 0x40000, 6.f, -1.f);
+            pump(250);
+            const Vector3 a = ENTITY::GET_ENTITY_COORDS(amb, FALSE), b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+            const float gap = flat(a, b);
+            gapMin = std::min(gapMin, gap), gapMax = std::max(gapMax, gap);
+            if (gap < 30.f) {
+                close++;
+                minSpeed = std::min(minSpeed, ENTITY::GET_ENTITY_SPEED(amb));
+                const float side = fabsf((a.x - a0.x) * fy - (a.y - a0.y) * fx);  // off the ambient car's first heading line
+                maxSide = std::max(maxSide, side);
+            }
+        }
+        snprintf(d, sizeof(d), "%s: ambient car %llX at %.1f m/s first; the game's siren list count %u after the flag; gap %.1f to %.1f m, %d of 60 readings within 30 m; while within 30 m its lowest speed %.1f m/s, furthest sideways %.1f m",
+                 round ? "flagged (act as if siren on)" : "plain", (unsigned long long)amb.a, startSpeed, listed, gapMin, gapMax, close, minSpeed, maxSide);
+        stInfo("sirendbg2: a round", d);
+        if (round) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
+        for (Entity* e : {&chaseDrv, &chase})
+            if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        pump(3000);
+    }
+    check("sirendbg2: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
