@@ -1527,55 +1527,92 @@ bool fixture(const char* ask, const wchar_t* name, std::string* why) {
 }
 // How far to the side of the road line, right positive.
 float side(Vector3 at) { return (at.x - g_node.x) * g_dy - (at.y - g_node.y) * g_dx; }
-// Drive to a point 70 m ahead at 10 m/s with something in the way 30 m ahead, watched for 15 s: the closest the car
-// came, whether it got past, how far it went to the side, how long it stood still near the thing, and whether it
-// touched it (moved it, or hurt it).
-struct Blocked { float gap, wide, still; bool passed, touched; };
+// The road node nearest a point, so a drive target is on the road (try 6's straight-line targets weren't, and the car
+// didn't move).
+Vector3 road(Vector3 spot) {
+    alignas(16) Vector3 n{};
+    alignas(16) float h[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, spot, reinterpret_cast<Any>(&n), reinterpret_cast<Any>(h), 1, 3.0f, FALSE)) return spot;
+    return n;
+}
+// Drive to the road 70 m ahead at 10 m/s with something in the way on the road 30 m ahead, watched for 15 s: how far
+// the car went and how fast, the closest it came, whether it got past, how far it went to the side, how long it stood
+// still near the thing, and whether it touched it (moved it, hurt it, or came within 2 m).
+struct Blocked { float moved, top, gap, wide, still; bool passed, touched; };
 Blocked blocked(Entity driver, Entity car, Entity thing, int style) {
     place(car);
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(thing, vec(ahead(30.f).x, ahead(30.f).y, g_node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+    const Vector3 spot = road(ahead(30.f)), goal = road(ahead(70.f));
+    ENTITY::FREEZE_ENTITY_POSITION(thing, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(thing, vec(spot.x, spot.y, spot.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
     ENTITY::SET_ENTITY_HEADING(thing, g_heading);
     pump(1500);
-    const Vector3 was = ENTITY::GET_ENTITY_COORDS(thing, FALSE);
+    ENTITY::FREEZE_ENTITY_POSITION(thing, TRUE);
+    const Vector3 was = ENTITY::GET_ENTITY_COORDS(thing, FALSE), from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
     const int health = ENTITY::GET_ENTITY_HEALTH(thing);
-    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(70.f), 10.f, 0, 0, style, 4.f, -1.f);
-    Blocked b{1e9f, 0.f, 0.f, false, false};
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, goal, 10.f, 0, 0, style, 4.f, -1.f);
+    Blocked b{0.f, 0.f, 1e9f, 0.f, 0.f, false, false};
     for (int t = 0; t < 15000; t += 250) {
         pump(250);
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE), it = ENTITY::GET_ENTITY_COORDS(thing, FALSE);
         const float gap = flat(at, it);
         b.gap = std::min(b.gap, gap), b.wide = std::max(b.wide, fabsf(side(at)));
+        b.top = std::max(b.top, ENTITY::GET_ENTITY_SPEED(car));
         if (gap < 15.f && ENTITY::GET_ENTITY_SPEED(car) < 0.5f) b.still += 0.25f;
         if (along(at) > along(was) + 3.f) b.passed = true;
     }
-    b.touched = flat(was, ENTITY::GET_ENTITY_COORDS(thing, FALSE)) > 0.5f || ENTITY::GET_ENTITY_HEALTH(thing) < health;
+    b.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    b.touched = flat(was, ENTITY::GET_ENTITY_COORDS(thing, FALSE)) > 0.5f || ENTITY::GET_ENTITY_HEALTH(thing) < health || b.gap < 2.f;
+    ENTITY::FREEZE_ENTITY_POSITION(thing, FALSE);
     return b;
 }
 int describe(char* d, size_t n, const char* what, const Blocked& b) {
-    return snprintf(d, n, "%s: closest %.1f m, past %d, %.1f m to the side, still %.1f s, touched %d", what, b.gap, b.passed,
-                    b.wide, b.still, b.touched);
+    return snprintf(d, n, "%s: moved %.1f m (top %.1f), closest %.1f m, past %d, side %.1f m, still %.1f s, touched %d", what,
+                    b.moved, b.top, b.gap, b.passed, b.wide, b.still, b.touched);
 }
-// A wander of ms milliseconds: how many quarter seconds the game said the car was stopped at traffic lights, and how far
-// it went.
-struct Lights { float atLights, still, moved; };
+// A wander of ms milliseconds: how long the game said the car was stopped at traffic lights, how long it stood still,
+// how far it went, and where it first stopped at a light (seen false if never) with the way it was going.
+struct Lights { float atLights, still, moved; bool seen; Vector3 light, dir; };
 Lights lights(Entity driver, Entity car, int style, int ms) {
     place(car);
     TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, style, FALSE);
     const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
-    Lights l{0, 0, 0};
+    Lights l{0, 0, 0, false, {}, {}};
     for (int t = 0; t < ms; t += 250) {
         pump(250);
-        if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) l.atLights += 0.25f;
+        if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) {
+            l.atLights += 0.25f;
+            if (!l.seen) {
+                const float h = ENTITY::GET_ENTITY_HEADING(car);
+                l.seen = true, l.light = ENTITY::GET_ENTITY_COORDS(car, FALSE), l.dir = vec(-sinf(h), cosf(h), 0.f);
+            }
+        }
         if (ENTITY::GET_ENTITY_SPEED(car) < 0.5f) l.still += 0.25f;
     }
     l.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     return l;
 }
+// A drive through a known light to the road 40 m past it, watched for ms: time stopped at lights and time still
+// within 25 m of the light.
+struct Through { float atLights, still; bool past; };
+Through through(Entity driver, Entity car, int style, Vector3 light, Vector3 dir, int ms) {
+    place(car);
+    const Vector3 goal = road(vec(light.x + dir.x * 40.f, light.y + dir.y * 40.f, light.z));
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, goal, 12.f, 0, 0, style, 4.f, -1.f);
+    Through r{0, 0, false};
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) r.atLights += 0.25f;
+        if (flat(at, light) < 25.f && ENTITY::GET_ENTITY_SPEED(car) < 0.5f) r.still += 0.25f;
+        if (flat(at, goal) < 10.f) r.past = true;
+    }
+    return r;
+}
 }  // namespace drive
 
 void selftestDrive() {
     using namespace drive;
-    char d[400];
+    char d[800];  // INFO lines are built with snprintf at an offset, so keep it well over their length
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
     // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
@@ -1680,16 +1717,30 @@ void selftestDrive() {
              with14.top, no20.moved, no20.top);
     stInfo("drive: 0x100000", d);
 
-    // 0x80: two wanders of 45 s, with and without it, counting the time the game says the car waits at lights.
+    // 0x80: two wanders of 30 s, with and without it, to find a light (the game's own stopped-at-lights check). Then
+    // four drives through that light, with and without 0x80 in turn, so each meets the light in more than one phase.
     {
-        const Lights with = lights(driver, car, 0x104087, 45000), without = lights(driver, car, 0x104007, 45000);
-        snprintf(d, sizeof(d), "45 s wanders: 0x104087 stopped at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
-                 "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
-                 without.moved);
+        const Lights with = lights(driver, car, 0x104087, 30000), without = lights(driver, car, 0x104007, 30000);
+        int n = snprintf(d, sizeof(d), "30 s wanders: 0x104087 at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
+                         "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
+                         without.moved);
+        const Lights& lit = with.seen ? with : without;
+        if (lit.seen && flat(lit.light, node) < 250.f) {
+            n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", lit.light.x, lit.light.y,
+                          flat(lit.light, node));
+            for (int i = 0; i < 4; i++) {
+                const int style = i % 2 ? 0x104007 : 0x104087;
+                const Through r = through(driver, car, style, lit.light, lit.dir, 35000);
+                n += snprintf(d + n, sizeof(d) - n, " %s at lights %.1f s, still there %.1f s, past %d;",
+                              style == 0x104087 ? "with" : "without", r.atLights, r.still, r.past);
+            }
+        } else {
+            snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
+        }
         stInfo("drive: 0x80", d);
     }
 
-    // Something in the way 30 m ahead on a drive to 70 m: a car with a driver, held still, then a standing ped.
+    // Something in the way 30 m ahead on a drive to 70 m: a car with a driver, frozen in place, then a standing ped.
     Entity parked{}, sitter{}, walker{};
     spawnVehicle(kCar, ahead(30.f), g_heading, &parked);
     spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f, node.z + 0.5f), 0.f, &sitter);
@@ -1697,7 +1748,6 @@ void selftestDrive() {
         PED::SET_PED_INTO_VEHICLE(sitter, parked, -1);
         PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(sitter, TRUE);
         VEHICLE::SET_VEHICLE_ENGINE_ON(parked, TRUE, TRUE, FALSE);
-        VEHICLE::SET_VEHICLE_HANDBRAKE(parked, TRUE);
         const Blocked stop = blocked(driver, car, parked, 0x1), swerve = blocked(driver, car, parked, 0x4),
                       none = blocked(driver, car, parked, 0);
         int n = snprintf(d, sizeof(d), "a car with a driver 30 m ahead; ");
@@ -1705,7 +1755,7 @@ void selftestDrive() {
         n += describe(d + n, sizeof(d) - n, "; 0x4", swerve);
         describe(d + n, sizeof(d) - n, "; 0", none);
         stInfo("drive: 0x1 and 0x4", d);
-        check("drive: the car drives toward a point 70 m up the road (no flags)", none.gap < 20.f || none.passed, d);
+        check("drive: the car drives toward the road 70 m ahead (no flags)", none.moved > 5.f, d);
     } else {
         check("drive: a car with a driver in the way", false, "spawn gave none");
     }
@@ -1808,11 +1858,14 @@ void selftestDrive() {
         check("drive: open water for a boat within 1,500 m", false, "GET_WATER_HEIGHT found none 150 m long");
     } else {
         spawnVehicle(kBoat, vec(sea.x, sea.y, sea.z + 1.f), 0.f, &boat);
-        spawnPed(kDriver, vec(node.x + 6.f, node.y, node.z + 0.5f), 0.f, &skipper);
+        spawnPed(kDriver, vec(sea.x, sea.y, sea.z + 2.f), 0.f, &skipper);
         if (boat.valid() && skipper.valid()) {
             ENTITY::SET_ENTITY_HEADING(boat, atan2f(-(out.x - sea.x), out.y - sea.y));
-            PED::SET_PED_INTO_VEHICLE(skipper, boat, -1);
+            // The player first: in try 6 the player went in after the skipper, and the skipper wasn't in the seat after.
             PED::SET_PED_INTO_VEHICLE(p, boat, 0);
+            pump(500);
+            for (int i = 0; i < 3 && VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) != skipper; i++)
+                PED::SET_PED_INTO_VEHICLE(skipper, boat, -1), pump(500);
             PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(skipper, TRUE);
             VEHICLE::SET_BOAT_ANCHOR(boat, FALSE);
             VEHICLE::SET_BOAT_LOW_LOD_ANCHOR_DISTANCE(boat, 9999.f);
