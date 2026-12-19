@@ -1158,6 +1158,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestCatalog();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1384,7 +1385,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
@@ -2585,6 +2586,101 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few
+// seconds), read, and counted; weapons, clothing and kits are counted again in the game's own item database (by
+// group), and vehicles and peds in its model table (by type), with build 1.0.2.1's addresses (vh-reach's
+// work/w18-catalog-research.md; the test only reads them). A weapon's name must be the game's own text for its label.
+namespace catalogcheck {
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+int count(const std::string& json) {
+    int n = 0;
+    for (size_t at = 0; (at = json.find("{\"kind\":", at)) != std::string::npos; at++) n++;
+    return n;
+}
+}  // namespace catalogcheck
+void selftestCatalog() {
+    using namespace catalogcheck;
+    if (lacks("catalogGet")) return check("W18: catalogGet", false, "this ViceHook.dll has no catalogGet");
+    char d[900];
+    // the game's own counts
+    const uintptr_t game = (uintptr_t)getGameBase();
+    std::map<uint32_t, int> groups;
+    const uint8_t* mgr = readable((void*)(game + 0xABB75A0), 8) ? *(const uint8_t* const*)(game + 0xABB75A0) : nullptr;
+    if (mgr && readable(mgr, 0x68)) {
+        const uint8_t* arr = *(const uint8_t* const*)(mgr + 0x58);
+        const int n = *(const uint16_t*)(mgr + 0x60);
+        for (int i = 0; i < n && arr && readable(arr + i * 0x68, 0x68); i++) {
+            if (i % 2000 == 1999) WAIT(0);
+            groups[*(const uint32_t*)(arr + i * 0x68 + 0x18)]++;
+        }
+    }
+    std::map<int, int> types;
+    const uint8_t* tab = (const uint8_t*)(game + 0x76D5CD0);
+    const uint32_t buckets = readable(tab, 8) ? *(const uint32_t*)(tab + 4) : 0;
+    for (uint32_t b = 0; b < buckets && b < 100000; b++) {
+        if (b % 500 == 499) WAIT(0);
+        const uint8_t* bk = tab + 8 + b * 0x58;
+        if (!readable(bk, 0x58)) break;
+        const int kc = *(const int*)(bk + 4);
+        const uint32_t* idx = *(const uint32_t* const*)(bk + 0x18);
+        for (int i = 0; i < kc && idx; i++) {
+            using ArchFn = const uint8_t* (*)(uint32_t);
+            const uint8_t* a = ((ArchFn)(game + 0x4E929D0))(idx[i]);
+            types[a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1]++;
+        }
+    }
+    // catalogGet, each kind
+    std::map<std::string, std::string> got;
+    const ULONGLONG t0 = GetTickCount64();
+    int first = 0;
+    for (const char* k : {"weapon", "vehicle", "ped", "clothing", "kit", "part", "paint", "shopitem"}) {
+        int n = 0;
+        for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && (n = catalogGet(k, nullptr, 0)) == 0; WAIT(100)) {}
+        if (!first) first = static_cast<int>(GetTickCount64() - t0);
+        if (n <= 0) {
+            char why[400] = "";
+            catalogGetError(why, sizeof(why));
+            snprintf(d, sizeof(d), "%s: %d (%s)", k, n, why);
+            return check("W18: catalogGet gives every kind", false, d);
+        }
+        std::string s(static_cast<size_t>(n) + 1, 0);
+        catalogGet(k, s.data(), n + 1);
+        s.resize(n);
+        got[k] = s;
+    }
+    auto line = [&](const char* k, int live) {
+        char b[96];
+        snprintf(b, sizeof(b), "%s %d (game %d); ", k, count(got[k]), live);
+        return std::string(b);
+    };
+    const int weapons = count(got["weapon"]), clothing = count(got["clothing"]), kits = count(got["kit"]), vehicles = count(got["vehicle"]),
+              peds = count(got["ped"]);
+    std::string c = line("weapon", groups[0xE68A4A98]) + line("clothing", groups[0xC2286F01]) + line("kit", groups[0xB9B40A57]) +
+                    line("vehicle", types[5]) + line("ped", types[6]);
+    char rest[200];
+    snprintf(rest, sizeof(rest), "part %d, paint %d, shopitem %d; the files ready after %d ms", count(got["part"]), count(got["paint"]),
+             count(got["shopitem"]), first);
+    c += rest;
+    const bool wellFormed = std::all_of(got.begin(), got.end(), [](auto& kv) { return kv.second.front() == '[' && kv.second.back() == ']'; });
+    check("W18: catalogGet gives each kind, and the counts are the game's own (items by group, models by type)",
+          wellFormed && weapons == groups[0xE68A4A98] && clothing == groups[0xC2286F01] && kits == groups[0xB9B40A57] && vehicles == types[5] &&
+              weapons > 100 && vehicles > 300 && count(got["part"]) > 40000 && count(got["paint"]) > 500 && count(got["shopitem"]) > 1000,
+          c.c_str());
+    // peds: vicerpf lists the .zkit files, one more than the model table holds
+    checkAccepted("W18: the ped count is the game's own, give or take the one .zkit the model table doesn't hold", std::abs(peds - types[6]) <= 1,
+                  c.c_str(), peds == types[6] ? nullptr : "vicerpf counts 2715 .zkit files, the game's model table 2714 peds");
+    // a weapon's name is the game's text for its label, in the language the game shows
+    char text[256] = "";
+    textLabelGet(0x01B42DD9, text, sizeof(text));
+    const bool named = text[0] && got["weapon"].find(std::string("\"label\":\"01b42dd9\",\"name\":\"") + text + "\"") != std::string::npos;
+    snprintf(d, sizeof(d), "the game's text for 01b42dd9: '%s'; in the weapon list: %s", text, named ? "yes" : "no");
+    check("W18: a weapon's name is the game's own text for its label", named, d);
 }
 
 }  // namespace

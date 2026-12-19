@@ -265,6 +265,17 @@ VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t 
 // field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
 // drawing the same text at the same size each frame costs no more than drawImage. Any thread. Newer than 0.19.0.
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
+// The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
+// "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
+// KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
+// (a model); LABEL is the text label (hex) and NAME its text in the language the game shows now, or "" when the game has
+// none. vicerpf (0.7.0 or newer, found as the vicerpf mods find it) reads them from the player's game files once per
+// game build, into %LOCALAPPDATA%\ViceHook\cache\catalog. Returns the JSON's length in bytes and writes it with its 0
+// when CAP holds both (call with OUT null to size it); 0 while vicerpf makes the files (the first call starts it, a
+// few seconds); -1 for an unknown kind, or when making them failed: catalogGetError says why (its length, 0 while not
+// failed). Any thread; names are read from the game's text when asked. Newer than 0.19.0.
+VH_API int catalogGet(const char* kind, char* out, int cap);
+VH_API int catalogGetError(char* out, int cap);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
@@ -769,6 +780,31 @@ VH_API int hookInstall(HMODULE module, void* target, void* detour, void** origin
 VH_API BOOL hookRemove(int id);
 VH_API void* patternFind(const char* pattern, int* count);
 VH_API void* getGameImage(size_t* size);
+// Game functions and fields by name, so a plugin keeps no offsets of one build. Newer than ViceHook 0.19.0
+// (GetProcAddress for older ones). gameFn gives an engine function or global by a name that stays the same when its
+// pattern changes ("uilog.objective.set", "world.pool.vehicles"; the list is in docs/PLUGINS.md), or null when this
+// build doesn't have it. Any thread. A field ("vehicle.top_speed_modifier") is read out of the code of a native that
+// uses it, with the bytes around it checked, the first time one is asked for: gameFieldInfo says what it is in OUT
+// and returns 1, or 0 with the reason when this build's code differs ("unavailable: ..."), or -1 for a name that isn't
+// a field. Any thread. gameFieldGet and gameFieldSet read and write it in entity E (a vehicle or a ped, as its name
+// says); FALSE when the field is unavailable or E isn't one. A write is the raw field: the game's own checks don't run.
+// Script thread (they call the game's lookups).
+VH_API void* gameFn(const char* name);
+VH_API int gameFieldInfo(const char* name, char* out, int cap);
+VH_API BOOL gameFieldGet(Entity e, const char* name, double* value);
+VH_API BOOL gameFieldSet(Entity e, const char* name, double value);
+// Keys and pad combos in use, so two mods that want the same keys are told. Newer than ViceHook 0.19.0
+// (GetProcAddress for older ones). Any thread. inputClaim says MODULE uses KEYS (1 to 3 virtual-key codes held
+// together, a pad button as VK_GAMEPAD_*; Alt, Shift and Ctrl are VK_MENU, VK_SHIFT and VK_CONTROL) for LABEL, as
+// OWNER (null for the module's file name; a Lua host gives the mod's). It returns an id over 0, or 0 for bad keys.
+// Claiming takes no key from anyone: when another claim, ViceHook's own keys or the running runner's have exactly
+// the same keys, ViceHook.log says so. inputConflicts gives how many there are for claim ID, with who in OUT (-1 for
+// no such claim). inputClaimsText is every claim, then ViceHook's and this runner's keys, then the other runners',
+// one a line, sections apart by a "--" line (ViceMenu's Keys in use page). A plugin's claims go when it is unloaded.
+VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int count, const char* label);
+VH_API void inputRelease(int id);
+VH_API int inputConflicts(int id, char* out, int cap);
+VH_API int inputClaimsText(char* out, int cap);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

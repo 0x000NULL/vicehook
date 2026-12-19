@@ -99,7 +99,7 @@ file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/generated/vh_lua.h "// Made by CMakeLists
 add_library(gamepictures STATIC src/ttpf.cpp)
 
 # The loader: ViceHook.dll (+ ViceHook.lib, the import library plugins link to)
-add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp
+add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
@@ -275,7 +275,7 @@ install(CODE [[
 
 # Offline check against a game dump: build/Release/selftest.exe <game_scarlett_master.exe>
 # (without an argument: the console's argument parser only)
-add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(selftest tests/selftest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp)
 target_link_libraries(selftest PRIVATE minhook psapi gamepictures)
 target_compile_options(selftest PRIVATE /EHa)
 
@@ -302,7 +302,7 @@ target_compile_definitions(ViceHookTest PRIVATE _CRT_SECURE_NO_WARNINGS)
 # The crash report in a child process that dies: build/Release/crashtest.exe build/Release/testplugin.asi
 add_executable(crashtest tests/crashtest.cpp src/crash.cpp)
 set_target_properties(testplugin PROPERTIES SUFFIX ".asi")
-add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(reloadtest tests/reloadtest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp)
 target_link_libraries(reloadtest PRIVATE minhook psapi gamepictures)
 target_compile_options(reloadtest PRIVATE /EHa)
 
@@ -316,13 +316,13 @@ set_target_properties(spawn-car-c PROPERTIES SUFFIX ".asi" C_STANDARD 11 C_STAND
 add_library(visestubcore SHARED tests/visestubcore.cpp)
 add_library(visestub SHARED tests/visestub.cpp)
 set_target_properties(visestub PROPERTIES SUFFIX ".asi")
-add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(visetest tests/visetest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp)
 target_link_libraries(visetest PRIVATE minhook psapi gamepictures)
 target_compile_options(visetest PRIVATE /EHa)
 add_dependencies(visetest visestub visestubcore)
 add_library(shvistub SHARED tests/shvistub.cpp)
 set_target_properties(shvistub PROPERTIES SUFFIX ".asi")
-add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/gameatlas.cpp)
+add_executable(shvitest tests/shvitest.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pose.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp)
 target_link_libraries(shvitest PRIVATE minhook psapi gamepictures)
 target_compile_options(shvitest PRIVATE /EHa)
 add_dependencies(shvitest shvistub)
@@ -366,6 +366,9 @@ add_executable(atlastest tests/atlastest.cpp)
 add_executable(fakevicerpf tests/fakevicerpf.cpp)
 add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
+# catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
+add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/rpfmods.cpp)
+target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
 
 add_executable(picturetest tests/picturetest.cpp)
 target_link_libraries(picturetest PRIVATE gamepictures)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The game's catalogues.** `catalogGet("weapon")` gives every weapon as JSON, and the same for vehicles, peds,
+  clothing, kits, vehicle parts, paints and shop items. Each has a key that stays the same, and a name in the language
+  the game shows. vicerpf (0.7.0 or newer) reads them from your own game files once per game build.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
 - **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"

@@ -72,6 +72,8 @@ inline const ExportLine kExports[] = {
     {"mapSpriteRestore", "next"},
     {"uiPictureSwap", "next"},
     {"uiPictureRestore", "next"},
+    {"catalogGet", "next"},
+    {"catalogGetError", "next"},
     {"giveWeapon", "0.6.0"},
     {"giveItem", "0.14.0"},
     {"itemCount", "0.19.0"},

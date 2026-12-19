@@ -71,6 +71,8 @@ mapSpriteSwap  next  BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary,
 mapSpriteRestore  next  void mapSpriteRestore(uint32_t sprite)
 uiPictureSwap  next  BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture)
 uiPictureRestore  next  void uiPictureRestore(uint64_t key)
+catalogGet  next  int catalogGet(const char* kind, char* out, int cap)
+catalogGetError  next  int catalogGetError(char* out, int cap)
 giveWeapon  0.6.0  BOOL giveWeapon(Ped ped, uint32_t weaponKey)
 giveItem  0.14.0  BOOL giveItem(Ped ped, uint32_t itemKey, int count)
 itemCount  0.19.0  int itemCount(Ped ped, uint32_t itemKey)
