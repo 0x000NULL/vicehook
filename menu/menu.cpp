@@ -5103,7 +5103,11 @@ void selftest() {
     logLine("selftest: the start: 12:00, weather sunny");
     gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
-    if (selftestOnly("updates")) return selftestUpdates();
+    if (selftestOnly("updates")) {
+        selftestUpdates();
+        selftestDone("(part)");
+        return;
+    }
     if (selftestOnly("edge")) {
         selftestEdge();
         return;
