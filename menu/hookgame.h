@@ -437,6 +437,26 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
     }
+    int layerBegin(int layer) override {
+        static auto fn = hookProc<decltype(::layerBegin)>("layerBegin");
+        return fn ? fn(layer) : -2;
+    }
+    void layerEnd() override {
+        static auto fn = hookProc<decltype(::layerEnd)>("layerEnd");
+        if (fn) fn();
+    }
+    void layerDraw(int layer, float dx, float dy) override {
+        static auto fn = hookProc<decltype(::layerDraw)>("layerDraw");
+        if (fn) fn(layer, dx, dy);
+    }
+    void layerFree(int layer) override {
+        static auto fn = hookProc<decltype(::layerFree)>("layerFree");
+        if (fn) fn(layer);
+    }
+    void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) override {
+        static auto fn = hookProc<decltype(::drawBlur)>("drawBlur");
+        if (fn) fn(x, y, w, h, strength, tint);
+    }
     int textStyle(const VhTextStyle& st) override {
         static auto fn = hookProc<decltype(::textStyleCreate)>("textStyleCreate");
         return fn ? fn(&st) : -2;

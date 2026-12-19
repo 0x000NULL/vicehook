@@ -669,6 +669,7 @@ void runScripts() {
         g_scriptRunModule = s->module;
         g_scriptRunSince = GetTickCount64();
         SwitchToFiber(s->fiber);
+        overlayLayerStop();  // a layer left recording over a wait would take the next script's drawing
         g_scriptRunSince = 0;
         pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;

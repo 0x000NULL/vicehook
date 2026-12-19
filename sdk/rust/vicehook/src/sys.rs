@@ -116,6 +116,16 @@ extern "C" {
     /// Since ViceHook next.
     pub fn drawGameText(font: *const c_char, utf8: *const c_char, x: f32, y: f32, w: f32, h: f32, style: i32);
     /// Since ViceHook next.
+    pub fn layerBegin(layer: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn layerEnd();
+    /// Since ViceHook next.
+    pub fn layerDraw(layer: i32, dx: f32, dy: f32);
+    /// Since ViceHook next.
+    pub fn layerFree(layer: i32);
+    /// Since ViceHook next.
+    pub fn drawBlur(x: f32, y: f32, w: f32, h: f32, strength: f32, tint: u32);
+    /// Since ViceHook next.
     pub fn catalogGet(kind: *const c_char, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook next.
     pub fn catalogGetError(out: *mut c_char, cap: i32) -> i32;

@@ -307,6 +307,25 @@ VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h,
 // gameAtlasSdf(FONT): nothing until that atlas is ready (the first call starts it; draw it again each frame) or when it
 // failed. A character the font lacks is a gap. Any thread. Newer than 0.20.0.
 VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style);
+// Cached layers (B29): a group of drawing calls kept and drawn again with one call, for a panel that changes seldom.
+// layerBegin(0) makes a layer and returns its number (1 and up; -1 past 1024 layers, or while this thread records one
+// already); layerBegin(LAYER) records that layer again. Until layerEnd, this thread's drawing calls (any of the overlay's,
+// drawTextStyled and other layers' layerDraw too) go into the layer instead of the frame; record it between two waits
+// (a script that waits first ends its recording there, as if it called layerEnd). layerDraw adds the layer to
+// this frame, moved DX, DY (fractions of the window; a mask's grid doesn't move), as often as you like: one call in
+// place of all of its own. Recording the same calls again changes nothing; a layer whose calls changed is painted again
+// once. A layer keeps at most 65536 calls. layerFree lets a layer go (its number may be given out again); layerDraw of
+// a layer freed or never made draws nothing. Any thread. Newer than 0.20.0.
+VH_API int layerBegin(int layer);
+VH_API void layerEnd();
+VH_API void layerDraw(int layer, float dx, float dy);
+VH_API void layerFree(int layer);
+// The game's picture blurred behind a panel: the rectangle X, Y, W, H (W and H over 0), STRENGTH as a fraction of the
+// window's height (about how far a pixel spreads; 0 to 1, up to 250 pixels), then TINT (0xRRGGBBAA, alpha 0 for none)
+// over it as drawRect draws it. Draw the panel after it, every frame. Only the game's own picture is blurred, not what
+// the overlay draws. The blur needs the overlay drawn in the game's frame (ViceHook.ini [overlay] in_frame=1); in the
+// overlay's own window only the tint shows. Any thread. Newer than 0.20.0.
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint);
 // The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64

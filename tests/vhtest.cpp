@@ -18,7 +18,8 @@
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
-// with ViceLua.asi and scripts\vh-textstyle for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
+// with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
+// ViceHook.ini [overlay] in_frame=1), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1220,6 +1221,7 @@ void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
 void selftestTextStyle();
+void selftestLayers();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1440,7 +1442,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -3199,6 +3201,129 @@ void selftestTextStyle() {
     for (int i = 0; i < 10; i++) draw();
     shot("textstyle-drawn", "overlay", draw);
     if (lua) eventEmit("vhtext.stop", "{}");
+}
+
+// ---- part "layers": B29, cached layers and blur. A panel of 40 text rows and 1200 small squares is drawn each frame
+// for 60 frames, then recorded once as a layer and drawn with layerDraw for 60: the plugin's time in the drawing calls is
+// timed for both, and the layer must cost a tenth or less. The two look the same (tests/shots/layers-cached.json against
+// layers-direct). With in_frame on: a tinted panel with drawBlur under it over the left of the game's picture. The same
+// frame is saved without the overlay and with it (captureScreen, both in one present): with it, the game behind the
+// panel is much smoother, and the game outside it is the same pixels. blur-drawn is the picture to look at.
+// The rows' roughness: the mean change in brightness from each pixel to the next across and down, in a box of the
+// picture (fractions); and how many of its pixels differ by more than TOL between two pictures of the same size.
+double roughness(const std::vector<uint32_t>& px, int w, int h, float bx, float by, float bw, float bh) {
+    const int x0 = int(bx * w), y0 = int(by * h), x1 = std::min(w - 1, int((bx + bw) * w)), y1 = std::min(h - 1, int((by + bh) * h));
+    auto lum = [&](int x, int y) {
+        const uint32_t v = px[size_t(y) * w + x];
+        return (((v >> 16) & 255) * 299 + ((v >> 8) & 255) * 587 + (v & 255) * 114) / 1000.0;
+    };
+    double total = 0;
+    long n = 0;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) total += std::abs(lum(x + 1, y) - lum(x, y)) + std::abs(lum(x, y + 1) - lum(x, y)), n += 2;
+    return n ? total / n : 0;
+}
+double differing(const std::vector<uint32_t>& a, const std::vector<uint32_t>& b, int w, int h, float bx, float by, float bw, float bh, int tol) {
+    const int x0 = int(bx * w), y0 = int(by * h), x1 = std::min(w, int((bx + bw) * w)), y1 = std::min(h, int((by + bh) * h));
+    long n = 0, d = 0;
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++, n++) {
+            const uint32_t p = a[size_t(y) * w + x], q = b[size_t(y) * w + x];
+            for (int sh = 0; sh < 24; sh += 8)
+                if (std::abs(int((p >> sh) & 255) - int((q >> sh) & 255)) > tol) { d++; break; }
+        }
+    return n ? double(d) / n : 1;
+}
+// A whole PNG as 0xAARRGGBB with Windows' imaging; empty when it can't be read
+std::vector<uint32_t> pngPixels(const std::wstring& path, int* w, int* h) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    std::vector<uint32_t> px;
+    UINT pw = 0, ph = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+        SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&pw, &ph)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom))) {
+        px.resize(size_t(pw) * ph);
+        if (FAILED(conv->CopyPixels(nullptr, pw * 4, pw * ph * 4, reinterpret_cast<BYTE*>(px.data())))) px.clear();
+    }
+    for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
+        if (u) u->Release();
+    *w = int(pw), *h = int(ph);
+    return px;
+}
+void layerPanel(float dx) {
+    drawRect(0.55f + dx, 0.1f, 0.4f, 0.8f, 0x101828E0);
+    for (int r = 0; r < 40; r++) {
+        char t[40];
+        snprintf(t, sizeof t, "Row %d of the cached panel", r + 1);
+        drawText(t, 0.57f + dx, 0.12f + r * 0.018f, 0.016f, r % 2 ? 0xFFFFFFFF : 0x3E9AFFFF, 0);
+    }
+    for (int i = 0; i < 1200; i++)
+        drawRect(0.80f + dx + (i % 30) * 0.005f, 0.12f + (i / 30) * 0.018f, 0.003f, 0.012f, 0xFF8020FF);
+}
+void selftestLayers() {
+    char d[300];
+    LARGE_INTEGER f, a, b;
+    QueryPerformanceFrequency(&f);
+    double direct = 0, cached = 0;
+    auto timed = [&](double* total, const std::function<void()>& draw) {
+        QueryPerformanceCounter(&a);
+        draw();
+        QueryPerformanceCounter(&b);
+        *total += 1000.0 * (b.QuadPart - a.QuadPart) / f.QuadPart;
+        WAIT(0);
+    };
+    for (int i = 0; i < 60; i++) timed(&direct, [] { layerPanel(0); });
+    shot("layers-direct", "overlay", [] { layerPanel(0); WAIT(0); });
+    const int layer = layerBegin(0);
+    layerPanel(0);
+    layerEnd();
+    for (int i = 0; i < 60; i++) timed(&cached, [&] { layerDraw(layer, 0, 0); });
+    shot("layers-cached", "overlay", [&] { layerDraw(layer, 0, 0); WAIT(0); });
+    snprintf(d, sizeof(d), "layer %d; in all over 60 frames: %.2f ms drawing it each frame, %.3f ms drawing it as a layer (%.0f times less)", layer, direct, cached,
+             cached > 0 ? direct / cached : 0.0);
+    check("B29: a cached layer costs the plugin a tenth of drawing it each frame, or less", layer > 0 && cached * 10 < direct, d);
+    // waiting while recording ends it: the next script's drawing isn't taken
+    const int open = layerBegin(0);
+    WAIT(0);
+    const int again = layerBegin(0);
+    layerEnd();
+    snprintf(d, sizeof(d), "began %d, waited, began %d", open, again);
+    check("B29: a recording left open over a wait is ended there", open > 0 && again > 0, d);
+    layerFree(open), layerFree(again), layerFree(layer);
+    const bool inFrame = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    if (!inFrame) return stInfo("B29 blur", "ViceHook.ini [overlay] in_frame is 0: the blur shows only its tint, no pictures");
+    auto panel = [](bool blur) {
+        if (blur) drawBlur(0.05f, 0.15f, 0.40f, 0.70f, 0.02f, 0);
+        drawRect(0.05f, 0.15f, 0.40f, 0.70f, 0x10182850);
+        drawText("Blur behind a panel", 0.07f, 0.17f, 0.035f, 0xFFFFFFFF, 0);
+        WAIT(0);
+    };
+    for (int i = 0; i < 30; i++) panel(true);
+    const std::wstring dir = besideMe(L"shots\\");
+    const std::wstring plain = dir + L"blur-plain.png", full = dir + L"blur-full.png";
+    DeleteFileW(plain.c_str()), DeleteFileW(full.c_str());
+    const int idPlain = captureScreen(narrow(plain).c_str(), FALSE), idFull = captureScreen(narrow(full).c_str(), TRUE);
+    int sPlain = 0, sFull = 0;
+    for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sPlain || !sFull);) {
+        panel(true);
+        sPlain = captureScreenState(idPlain), sFull = captureScreenState(idFull);
+    }
+    int pw = 0, ph = 0, fw = 0, fh = 0;
+    const auto pa = pngPixels(plain, &pw, &ph), pb = pngPixels(full, &fw, &fh);
+    const bool same = !pa.empty() && pa.size() == pb.size() && pw == fw && ph == fh;
+    const double inPlain = same ? roughness(pa, pw, ph, 0.07f, 0.30f, 0.36f, 0.50f) : 0, inFull = same ? roughness(pb, fw, fh, 0.07f, 0.30f, 0.36f, 0.50f) : 0;
+    const double outPlain = same ? roughness(pa, pw, ph, 0.55f, 0.15f, 0.40f, 0.70f) : 0, outFull = same ? roughness(pb, fw, fh, 0.55f, 0.15f, 0.40f, 0.70f) : 0;
+    const double outDiff = same ? differing(pa, pb, pw, ph, 0.55f, 0.15f, 0.40f, 0.70f, 8) : 1;
+    snprintf(d, sizeof(d), "captures %d %d (states %d %d), %dx%d; behind the panel roughness %.2f without the overlay, %.2f with it; "
+             "outside it %.2f and %.2f, %.2f%% of pixels differ", idPlain, idFull, sPlain, sFull, pw, ph, inPlain, inFull, outPlain, outFull, 100 * outDiff);
+    check("B29: drawBlur blurs the game's picture behind the panel and nowhere else (one frame, without and with the overlay)",
+          same && sPlain == 1 && sFull == 1 && inPlain > 1 && inFull <= 0.6 * inPlain && outDiff <= 0.01, d);
+    shot("blur-drawn", "frame", [&] { panel(true); });
 }
 
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys

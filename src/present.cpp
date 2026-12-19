@@ -29,6 +29,7 @@
 #pragma comment(lib, "d3d12.lib")
 #pragma comment(lib, "dxgi.lib")
 #pragma comment(lib, "d2d1.lib")
+#pragma comment(lib, "dxguid.lib")  // CLSID_D2D1GaussianBlur
 
 namespace {
 
@@ -85,6 +86,10 @@ struct Chain {
     std::vector<ID2D1Bitmap1*> targets;
     ID2D1Bitmap* pic = nullptr;
     int picW = 0, picH = 0;
+    // drawBlur: the parts of the back buffer under the blurs, copied (opaque), and the blur effect that draws them back
+    ID3D11Texture2D* blurTex = nullptr;  // copied into with D3D11, read by Direct2D with its alpha ignored
+    ID2D1Bitmap1* blurCopy = nullptr;
+    ID2D1Effect* blurFx = nullptr;
     uint64_t picSerial = 0;
     bool overlayBroken = false;
     // frameshot
@@ -105,6 +110,9 @@ void waitIdle(Chain& c) {
 // What holds the back buffers (Direct2D's targets, the wrapped resources): let go before the swap chain resizes.
 void dropBuffers(Chain& c) {
     if (c.dc) c.dc->SetTarget(nullptr);
+    if (c.blurFx) c.blurFx->SetInput(0, nullptr);
+    drop(c.blurCopy);
+    drop(c.blurTex);
     for (auto*& t : c.targets) drop(t);
     for (auto*& w : c.wrapped) drop(w);
     c.targets.clear();
@@ -117,6 +125,7 @@ void dropBuffers(Chain& c) {
 void dropChain(Chain& c) {
     dropBuffers(c);
     drop(c.pic);
+    drop(c.blurFx);
     drop(c.dc);
     drop(c.d2dev);
     drop(c.d2f);
@@ -294,13 +303,77 @@ bool overlayTargets(Chain& c) {
     return true;
 }
 
+// drawBlur: each rectangle of the back buffer blurred in place (Direct2D's Gaussian blur, standard deviation a third of
+// the strength in pixels). copyBlurs copies the parts under them, with the strength's reach around each, into a texture
+// of our own with D3D11; Direct2D reads that texture with its alpha ignored, as a game's back buffer alpha is often 0
+// (Direct2D's own copy keeps the target's premultiplied alpha, and blurs such a picture to black). drawBlurs then draws
+// them blurred, clipped to each rectangle, inside BeginDraw and before the overlay's picture goes over them.
+struct BlurPass { D2D1_RECT_F clip; float sigma; };
+void logBlurFailure(const char* what, HRESULT hr) {
+    static bool told = false;  // once
+    if (!told) told = true, vhLog("frame: drawBlur can't %s (0x%08X): no blur", what, static_cast<unsigned>(hr));
+}
+DXGI_FORMAT plainFormat(DXGI_FORMAT f) {  // the same bits without sRGB: Direct2D blurs them as they are
+    return f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB ? DXGI_FORMAT_B8G8R8A8_UNORM : f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB ? DXGI_FORMAT_R8G8B8A8_UNORM : f;
+}
+std::vector<BlurPass> copyBlurs(Chain& c, UINT i, const std::vector<OverlayBlur>& blurs) {
+    std::vector<BlurPass> passes;
+    ID3D11Texture2D* bb = nullptr;
+    HRESULT hr = c.wrapped[i]->QueryInterface(IID_PPV_ARGS(&bb));
+    if (FAILED(hr)) return logBlurFailure("read the back buffer", hr), passes;
+    D3D11_TEXTURE2D_DESC d{};
+    bb->GetDesc(&d);
+    if (!c.blurCopy) {
+        D3D11_TEXTURE2D_DESC td{d.Width, d.Height, 1, 1, plainFormat(d.Format), {1, 0}, D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0};
+        IDXGISurface* surf = nullptr;
+        if (FAILED(hr = c.d11->CreateTexture2D(&td, nullptr, &c.blurTex)) || FAILED(hr = c.blurTex->QueryInterface(IID_PPV_ARGS(&surf))) ||
+            FAILED(hr = c.dc->CreateBitmapFromDxgiSurface(
+                       surf, D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(td.Format, D2D1_ALPHA_MODE_IGNORE)), &c.blurCopy))) {
+            drop(surf), drop(c.blurTex), drop(bb);
+            return logBlurFailure("make its copy of the back buffer", hr), passes;
+        }
+        drop(surf);
+    }
+    if (!c.blurFx) {
+        if (FAILED(hr = c.dc->CreateEffect(CLSID_D2D1GaussianBlur, &c.blurFx))) return drop(bb), logBlurFailure("make the blur effect", hr), passes;
+        c.blurFx->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
+        c.blurFx->SetValue(D2D1_GAUSSIANBLUR_PROP_OPTIMIZATION, D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED);
+    }
+    for (const OverlayBlur& b : blurs) {
+        const float px = std::clamp(b.strength * c.height, 0.f, 250.f);
+        if (px < 0.5f) continue;
+        const float l = b.x * c.width, t = b.y * c.height, r = (b.x + b.w) * c.width, bo = (b.y + b.h) * c.height;
+        auto at = [](float v, UINT most) { return static_cast<UINT>(std::clamp(v, 0.f, float(most))); };
+        const D3D11_BOX box{at(l - px, d.Width), at(t - px, d.Height), 0, at(r + px, d.Width), at(bo + px, d.Height), 1};
+        if (box.right <= box.left || box.bottom <= box.top) continue;
+        c.c11->CopySubresourceRegion(c.blurTex, 0, box.left, box.top, 0, bb, 0, &box);
+        passes.push_back({D2D1::RectF(l, t, r, bo), px / 3});
+    }
+    drop(bb);
+    return passes;
+}
+void drawBlurs(Chain& c, const std::vector<BlurPass>& passes) {
+    c.blurFx->SetInput(0, c.blurCopy);
+    for (const BlurPass& p : passes) {
+        c.blurFx->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, p.sigma);
+        c.dc->PushAxisAlignedClip(p.clip, D2D1_ANTIALIAS_MODE_ALIASED);
+        c.dc->DrawImage(c.blurFx, D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_COPY);
+        c.dc->PopAxisAlignedClip();
+    }
+    c.blurFx->SetInput(0, nullptr);
+}
+
 void drawOverlay(Chain& c) {
     if (c.overlayBroken) return;
-    RECT box;
-    int cw, ch;
+    std::vector<OverlayBlur> blurs;
+    overlayBlurRects(&blurs);
+    RECT box{};
+    int cw = 0, ch = 0;
+    bool picture = false;
     {
         std::lock_guard<std::mutex> lock(g_picLock);
-        if (g_pic.empty() || g_picCW <= 0 || g_picCH <= 0) return;
+        picture = !g_pic.empty() && g_picCW > 0 && g_picCH > 0;
+        if (!picture && blurs.empty()) return;
         box = g_picBox, cw = g_picCW, ch = g_picCH;
         const int w = box.right - box.left, h = box.bottom - box.top;
         if (!overlayDevices(c) || !overlayTargets(c)) {
@@ -308,7 +381,7 @@ void drawOverlay(Chain& c) {
             vhLog("frame: the overlay can't be drawn in the game's frame here: its window is used");
             return;
         }
-        if (c.picSerial != g_picSerial || !c.pic) {
+        if (picture && (c.picSerial != g_picSerial || !c.pic)) {
             if (c.pic && (c.picW != w || c.picH != h)) drop(c.pic);
             if (!c.pic) {
                 const auto props = D2D1::BitmapProperties(
@@ -325,10 +398,13 @@ void drawOverlay(Chain& c) {
     if (i >= c.targets.size()) return;
     const float sx = static_cast<float>(c.width) / cw, sy = static_cast<float>(c.height) / ch;
     c.on12->AcquireWrappedResources(&c.wrapped[i], 1);
+    const std::vector<BlurPass> passes = blurs.empty() ? std::vector<BlurPass>() : copyBlurs(c, i, blurs);
     c.dc->SetTarget(c.targets[i]);
     c.dc->BeginDraw();
-    c.dc->DrawBitmap(c.pic, D2D1::RectF(box.left * sx, box.top * sy, box.right * sx, box.bottom * sy), 1.0f,
-                     D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    if (!passes.empty()) drawBlurs(c, passes);
+    if (picture && c.pic)
+        c.dc->DrawBitmap(c.pic, D2D1::RectF(box.left * sx, box.top * sy, box.right * sx, box.bottom * sy), 1.0f,
+                         D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
     c.dc->EndDraw();
     c.dc->SetTarget(nullptr);
     c.on12->ReleaseWrappedResources(&c.wrapped[i], 1);

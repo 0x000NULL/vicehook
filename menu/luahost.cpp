@@ -696,6 +696,44 @@ int vhTextStyle(lua_State* L) {
     if (id < 0) return lua_pushnil(L), lua_pushstring(L, "256 styles made already, or a number that isn't one"), 2;
     return lua_pushinteger(L, id), 1;
 }
+// vh.layer_begin([layer]) (B29): a new layer, or one of the mod's own recorded again; until vh.layer_end the mod's
+// drawing goes into it. vh.draw.layer adds it to the frame, moved. The mod's layers go when it closes or reloads.
+int vhLayerBegin(lua_State* L) {
+    Mod& m = modOf(L);
+    const int asked = static_cast<int>(luaL_optinteger(L, 1, 0));
+    if (asked && std::find(m.layers.begin(), m.layers.end(), asked) == m.layers.end()) return luaL_error(L, "layer %d isn't one of this mod's", asked);
+    const int id = gameOf(L).layerBegin(asked);
+    if (id == -2) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (id < 0) return lua_pushnil(L), lua_pushstring(L, "a layer is being recorded already, or 1024 are made"), 2;
+    if (!asked) m.layers.push_back(id);
+    m.recording = true;
+    return lua_pushinteger(L, id), 1;
+}
+int vhLayerEnd(lua_State* L) {
+    Mod& m = modOf(L);
+    if (m.recording) gameOf(L).layerEnd(), m.recording = false;
+    return 0;
+}
+int vhLayerFree(lua_State* L) {
+    auto& mine = modOf(L).layers;
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const auto it = std::find(mine.begin(), mine.end(), id);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;
+    mine.erase(it);
+    gameOf(L).layerFree(id);
+    return lua_pushboolean(L, true), 1;
+}
+int drawLayerL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const auto& mine = modOf(L).layers;
+    if (std::find(mine.begin(), mine.end(), id) != mine.end())
+        gameOf(L).layerDraw(id, static_cast<float>(luaL_optnumber(L, 2, 0)), static_cast<float>(luaL_optnumber(L, 3, 0)));
+    return 0;
+}
+int drawBlurL(lua_State* L) {
+    gameOf(L).drawBlur(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), static_cast<uint32_t>(luaL_optinteger(L, 6, 0)));
+    return 0;
+}
 int drawTextStyledL(lua_State* L) {
     gameOf(L).drawTextStyled(luaL_checkstring(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), static_cast<int>(luaL_checkinteger(L, 6)));
     return 0;
@@ -2521,12 +2559,12 @@ void openApi(lua_State* L, Mod& m) {
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
-        {"text_style", vhTextStyle}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
+        {"text_style", vhTextStyle}, {"layer_begin", vhLayerBegin}, {"layer_end", vhLayerEnd}, {"layer_free", vhLayerFree}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
                                     {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL},
-                                    {"text_styled", drawTextStyledL}, {"game_text", drawGameTextL}, {nullptr, nullptr}};
+                                    {"text_styled", drawTextStyledL}, {"game_text", drawGameTextL}, {"layer", drawLayerL}, {"blur", drawBlurL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};
@@ -2754,6 +2792,7 @@ bool Host::run(Mod& m, int nargs) {
     m.budget = kBudget;
     const double t0 = nowMs();
     int st = lua_pcall(L, nargs, 0, fn);
+    if (m.recording) game_.layerEnd(), m.recording = false;  // vh.layer_begin with no vh.layer_end: ended here
     m.frameMs += nowMs() - t0;
     if (st != LUA_OK) {
         std::string why = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";
@@ -2776,6 +2815,8 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
     for (int id : m.keyClaims) game_.inputRelease(id);
     m.keyClaims.clear();
+    for (int id : m.layers) game_.layerFree(id);
+    m.layers.clear();
     undoShop(game_, m);
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);

@@ -370,6 +370,39 @@ local function api()
   local function styleArg(style)
     if math.type(style) ~= "integer" then fail("a style is a number from vh.text_style") end
   end
+  -- vh.layer_begin and the rest: a layer is the list of what was drawn while it recorded; vh.draw.layer draws it again
+  fake.layers = fake.layers or {}
+  local recording
+  function vh.layer_begin(layer)
+    if recording then return nil, "a layer is being recorded already, or 1024 are made" end
+    if layer ~= nil and fake.layers[layer] == nil then fail("layer " .. tostring(layer) .. " isn't one of this mod's") end
+    layer = layer or #fake.layers + 1
+    recording = {layer = layer, from = #fake.draws + 1}
+    return layer
+  end
+  function vh.layer_end()
+    if not recording then return end
+    local got = {}
+    for i = recording.from, #fake.draws do got[#got + 1] = fake.draws[i]; fake.draws[i] = nil end
+    fake.layers[recording.layer] = got
+    recording = nil
+  end
+  function vh.layer_free(layer)
+    if fake.layers[layer] == nil or fake.layers[layer] == false then return false end
+    fake.layers[layer] = false
+    return true
+  end
+  function vh.draw.layer(layer, dx, dy)
+    if math.type(layer) ~= "integer" then fail("layer: a number from vh.layer_begin") end
+    nums("layer", dx or 0, dy or 0)
+    if fake.layers[layer] then drew({kind = "layer", layer = layer, dx = dx or 0, dy = dy or 0}) end
+  end
+  function vh.draw.blur(x, y, w, h, strength, c)
+    nums("blur", x, y, w, h, strength)
+    if c ~= nil then rgba(c, "blur") end
+    if not (w > 0) or not (h > 0) or not (strength >= 0) or strength > 1 then return end
+    drew({kind = "blur", x = x, y = y, w = w, h = h, strength = strength, color = c or 0})
+  end
   function vh.draw.text_styled(text, x, y, w, h, style)
     if type(text) ~= "string" and type(text) ~= "number" then fail("text_styled: a string") end
     nums("text_styled", x, y, w, h) styleArg(style)

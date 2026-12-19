@@ -86,8 +86,10 @@
 namespace {
 
 // POLY_ and LINE_ take their points from pts; MASK_ON_ opens a mask (beginMask), MASK_OFF_ closes it; ADD_ adds an
-// image's light (drawImageAdd).
-enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_ };
+// image's light (drawImageAdd). LAYER_ (layerDraw: the layer in align, its version in font, the offset in x, y) and
+// BLUR_ (drawBlur: its strength in pts[0]) never reach painting: overlayEndFrame puts a layer's items in its place and
+// takes the blurs out for the present hook.
+enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_ };
 struct Item {
     Kind kind;
     float x, y, w, h;  // text: x, y, -, size; line: -, -, width, -
@@ -109,7 +111,11 @@ std::atomic<bool> g_softText{false};
 std::mutex g_lock;
 std::vector<Item> g_building;   // this frame's items so far, under g_buildLock: a plugin may draw from any thread
 std::mutex g_buildLock;
+// layerBegin to layerEnd on this thread: its draws go into the layer being recorded, not the frame
+thread_local int t_recording = 0;
+thread_local std::vector<Item> t_recorded;
 void build(Item&& it) {
+    if (t_recording) return t_recorded.push_back(std::move(it));
     std::lock_guard<std::mutex> lock(g_buildLock);
     g_building.push_back(std::move(it));
 }
@@ -2594,13 +2600,144 @@ void overlayToasts() {
     }
 }
 
+// ---- Cached layers and blur (B29)
+namespace {
+struct Layer {
+    std::vector<Item> items;
+    int version = 0;
+    bool live = false;
+};
+std::mutex g_layerLock;
+std::vector<Layer> g_layers;  // layer N is g_layers[N - 1]
+constexpr size_t kLayersMax = 1024, kLayerItemsMax = 65536;
+std::vector<Item> g_lastRaw;  // the last frame's list with its layers and blurs as drawn, when it had any
+std::mutex g_blurLock;
+std::vector<OverlayBlur> g_blurs;  // this frame's, for the present hook
+
+void moveItem(Item& it, float dx, float dy) {
+    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_) return;  // a mask's grid is the whole window's
+    if (it.kind == POLY_ || it.kind == LINE_) {  // their points; x and y are unused
+        for (size_t i = 0; i + 1 < it.pts.size(); i += 2) it.pts[i] += dx, it.pts[i + 1] += dy;
+        return;
+    }
+    it.x += dx, it.y += dy;
+}
+// The list as painting takes it: each layer's items in its place (layers in layers too, 4 deep), the blurs apart.
+// Under g_layerLock.
+void expandList(const std::vector<Item>& in, float dx, float dy, int depth, std::vector<Item>& out, std::vector<OverlayBlur>& blurs) {
+    for (const Item& it : in) {
+        if (it.kind == LAYER_) {
+            if (depth < 4 && it.align >= 1 && it.align <= static_cast<int>(g_layers.size()) && g_layers[it.align - 1].live)
+                expandList(g_layers[it.align - 1].items, dx + it.x, dy + it.y, depth + 1, out, blurs);
+        } else if (it.kind == BLUR_) {
+            blurs.push_back({it.x + dx, it.y + dy, it.w, it.h, it.pts.empty() ? 0.f : it.pts[0]});
+        } else {
+            out.push_back(it);
+            if (dx != 0 || dy != 0) moveItem(out.back(), dx, dy);
+        }
+    }
+}
+void setBlurs(std::vector<OverlayBlur>&& b) {
+    std::lock_guard<std::mutex> lock(g_blurLock);
+    g_blurs.swap(b);
+}
+}  // namespace
+
+void overlayLayerStop() {
+    if (t_recording) layerEnd();
+}
+
+void overlayBlurRects(std::vector<OverlayBlur>* out) {
+    std::lock_guard<std::mutex> lock(g_blurLock);
+    *out = g_blurs;
+}
+
 void overlayEndFrame() {
     std::lock_guard<std::mutex> lock(g_lock);
     std::lock_guard<std::mutex> building(g_buildLock);
-    if (g_building == g_published) return;  // nothing changed: no repaint
-    g_published.swap(g_building);
+    const bool special = std::any_of(g_building.begin(), g_building.end(), [](const Item& it) { return it.kind == LAYER_ || it.kind == BLUR_; });
+    if (!special) {
+        if (!g_lastRaw.empty()) g_lastRaw.clear(), setBlurs({});
+        if (g_building == g_published) return;  // nothing changed: no repaint
+        g_published.swap(g_building);
+    } else {
+        // the same layers (and versions), offsets and blurs as the last frame: nothing to put together again
+        if (g_building == g_lastRaw) return;
+        std::vector<Item> out;
+        std::vector<OverlayBlur> blurs;
+        {
+            std::lock_guard<std::mutex> layers(g_layerLock);
+            expandList(g_building, 0, 0, 0, out, blurs);
+        }
+        g_lastRaw.swap(g_building);
+        setBlurs(std::move(blurs));
+        if (out == g_published) return;
+        g_published.swap(out);
+    }
     g_dirty = true;
     SetEvent(g_wake);
+}
+
+VH_API int layerBegin(int layer) {
+    if (t_recording) return -1;
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (layer == 0) {
+        for (size_t i = 0; i < g_layers.size() && !layer; i++)
+            if (!g_layers[i].live) layer = static_cast<int>(i + 1);
+        if (!layer) {
+            if (g_layers.size() >= kLayersMax) return -1;
+            g_layers.emplace_back();
+            layer = static_cast<int>(g_layers.size());
+        }
+        g_layers[layer - 1].live = true;
+    } else if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) {
+        return -1;
+    }
+    t_recording = layer;
+    t_recorded.clear();
+    return layer;
+}
+
+VH_API void layerEnd() {
+    if (!t_recording) return;
+    std::vector<Item> items;
+    items.swap(t_recorded);
+    const int layer = t_recording;
+    t_recording = 0;
+    if (items.size() > kLayerItemsMax) items.resize(kLayerItemsMax);
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    Layer& l = g_layers[layer - 1];
+    if (!l.live || l.items == items) return;  // freed meanwhile, or the same draws: nothing changes
+    l.items.swap(items);
+    l.version++;
+}
+
+VH_API void layerDraw(int layer, float dx, float dy) {
+    if (!(std::abs(dx) <= 1e6f && std::abs(dy) <= 1e6f)) return;
+    int version;
+    {
+        std::lock_guard<std::mutex> lock(g_layerLock);
+        if (layer < 1 || layer > static_cast<int>(g_layers.size()) || !g_layers[layer - 1].live) return;
+        version = g_layers[layer - 1].version;
+    }
+    Item it{LAYER_, dx, dy, 0, 0, 0, layer, {}};
+    it.font = version;
+    build(std::move(it));
+}
+
+VH_API void layerFree(int layer) {
+    std::lock_guard<std::mutex> lock(g_layerLock);
+    if (layer < 1 || layer > static_cast<int>(g_layers.size())) return;
+    Layer& l = g_layers[layer - 1];
+    l.items = {}, l.live = false, l.version++;
+}
+
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) {
+    if (!(std::abs(x) <= 1e6f && std::abs(y) <= 1e6f && w > 0 && h > 0 && w <= 1e6f && h <= 1e6f && strength >= 0 && strength <= 1)) return;
+    Item it{BLUR_, x, y, w, h, 0, 0, {}};
+    it.pts = {strength};
+    build(std::move(it));
+    if (tint & 0xFF) build({RECT_, x, y, w, h, tint, 0, {}});
 }
 
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba) {

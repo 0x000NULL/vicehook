@@ -29,6 +29,8 @@ void vhLog(const char* fmt, ...) {
     va_end(a);
 }
 void pluginFaultLater(HMODULE) {}
+std::vector<OverlayBlur> g_testBlurs;  // overlay.cpp's drawBlur list, which this test doesn't build
+void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
 const std::wstring& vhDir() {
     static std::wstring d = [] {
         wchar_t t[MAX_PATH];
@@ -53,6 +55,16 @@ void red(const VhPresent* p, void*) {
     static_cast<ID3D12GraphicsCommandList*>(p->commandList)->ClearRenderTargetView(rtv, c, 0, nullptr);
 }
 void faults(const VhPresent*, void*) { *static_cast<volatile int*>(nullptr) = 1; }
+// one-pixel vertical stripes, black and white, over the whole back buffer; alpha 0, as a game's back buffer often has
+void stripes(const VhPresent* p, void*) {
+    const float black[4] = {0, 0, 0, 0}, white[4] = {1, 1, 1, 0};
+    D3D12_CPU_DESCRIPTOR_HANDLE rtv{static_cast<SIZE_T>(p->rtv)};
+    auto* l = static_cast<ID3D12GraphicsCommandList*>(p->commandList);
+    l->ClearRenderTargetView(rtv, black, 0, nullptr);
+    std::vector<D3D12_RECT> cols;
+    for (LONG x = 0; x < static_cast<LONG>(p->width); x += 2) cols.push_back({x, 0, x + 1, static_cast<LONG>(p->height)});
+    l->ClearRenderTargetView(rtv, white, static_cast<UINT>(cols.size()), cols.data());
+}
 
 ID3D12Device* g_dev;
 ID3D12CommandQueue* g_queue;
@@ -131,7 +143,7 @@ std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h) {
 
 int main() {
     MH_Initialize();  // ViceHook does it as it starts
-    const int id = presentRegister(red, nullptr);
+    int id = presentRegister(red, nullptr);
     expect(id > 0, "presentRegister hooks the swap chain's Present (found on a WARP swap chain)");
 
     IDXGIFactory4* f = nullptr;
@@ -178,6 +190,39 @@ int main() {
     expect(px[16 * 64 + 16] == 0xFF00FF00 && px[30 * 64 + 30] == 0xFFFF0000,
            "the overlay's picture is drawn over it where it belongs (green at 16,16, red outside)");
     expect(presentSeen() && frameInFrameNow(), "presentSeen, and the overlay goes in the frame (its window hidden)");
+
+    {  // drawBlur (B29): stripes under a blur over the left half turn grey there; the right half keeps them. No picture.
+        presentUnregister(id);
+        const int sid = presentRegister(stripes, nullptr);
+        framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+        g_testBlurs = {{0, 0, 0.5f, 1, 4.f / 64}};
+        i = sc->GetCurrentBackBufferIndex();
+        sc->Present(0, 0);
+        finish();
+        px = readBack(sc, i, 64, 64);
+        auto grey = [](uint32_t v) { const int g = (v >> 8) & 255; return g > 90 && g < 165; };
+        const bool inside = grey(px[32 * 64 + 10]) && grey(px[32 * 64 + 11]) && grey(px[20 * 64 + 20]);
+        const bool outside = px[32 * 64 + 50] == 0x00FFFFFF && px[32 * 64 + 51] == 0x00000000;
+        char d[160];
+        snprintf(d, sizeof(d), "drawBlur: stripes blurred grey inside the rectangle (%08X %08X), untouched outside (%08X %08X)",
+                 px[32 * 64 + 10], px[32 * 64 + 11], px[32 * 64 + 50], px[32 * 64 + 51]);
+        expect(inside && outside, d);
+        g_testBlurs = {{0, 0, 0.5f, 1, 0.f}};
+        i = sc->GetCurrentBackBufferIndex();
+        sc->Present(0, 0);
+        finish();
+        px = readBack(sc, i, 64, 64);
+        expect(px[32 * 64 + 10] == 0x00FFFFFF && px[32 * 64 + 11] == 0x00000000, "drawBlur of strength 0 leaves the frame as it is");
+        g_testBlurs.clear();
+        presentUnregister(sid);
+        g_calls = 0;
+        id = presentRegister(red, nullptr);
+        framePicture(green.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+        i = sc->GetCurrentBackBufferIndex();
+        sc->Present(0, 0);
+        finish();
+        g_calls = 1;  // the count the checks below go on from
+    }
 
     CreateDirectoryW(vhDir().c_str(), nullptr);
     DeleteFileW((vhDir() + L"\\ViceFrame.png").c_str());

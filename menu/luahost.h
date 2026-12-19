@@ -161,6 +161,12 @@ struct Game {
     virtual int textStyle(const VhTextStyle&) { return -2; }
     virtual void drawTextStyled(const std::string&, float, float, float, float, int) {}
     virtual void drawGameText(const std::string&, const std::string&, float, float, float, float, int) {}
+    // B29: layerBegin (-1 refused, -2 not in this ViceHook), layerEnd, layerDraw, layerFree and drawBlur
+    virtual int layerBegin(int) { return -2; }
+    virtual void layerEnd() {}
+    virtual void layerDraw(int, float, float) {}
+    virtual void layerFree(int) {}
+    virtual void drawBlur(float, float, float, float, float, uint32_t) {}
     // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
@@ -208,6 +214,8 @@ struct Mod {
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
     std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
+    std::vector<int> layers;                // vh.layer_begin: freed the same way
+    bool recording = false;                 // between vh.layer_begin and vh.layer_end
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; };

@@ -198,6 +198,11 @@ function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
 ---Text in a style from vh.text_style, in the box x, y, w, h (0 to 1 of the window; w 0: no box, h 0: no height limit).
 function vh.draw.text_styled(text, x, y, w, h, style) end
+---Adds a layer from vh.layer_begin to this frame, moved dx, dy (0 to 1 of the window).
+function vh.draw.layer(layer, dx, dy) end
+---The game's picture blurred in the rectangle (strength a fraction of the window's height, 0 to 1), then tint (0xRRGGBBAA)
+---over it. The blur needs ViceHook.ini [overlay] in_frame=1; in the overlay's window only the tint shows.
+function vh.draw.blur(x, y, w, h, strength, tint) end
 ---vh.draw.text_styled in one of the game's own fonts ("pricedown"), from vh.game_atlas_sdf(font): nothing until it's made.
 function vh.draw.game_text(font, text, x, y, w, h, style) end
 function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
@@ -452,6 +457,14 @@ function vh.stream_files(type, from, count) end
 ---@field align integer? 0 left, 1 centre, 2 right
 ---@field fit "line"|"wrap"|"shrink"?
 ---@field line_spacing number? line height as a multiple of the font's
+---Records a layer: the mod's drawing until vh.layer_end goes into it, drawn again with vh.draw.layer. No layer: a new one.
+---@param layer? integer one of the mod's own, recorded again
+---@return integer? layer, string? why
+function vh.layer_begin(layer) end
+function vh.layer_end() end
+---Lets one of the mod's layers go; false for one that isn't the mod's.
+---@return boolean
+function vh.layer_free(layer) end
 ---A style for vh.draw.text_styled and vh.draw.game_text, made once and kept.
 ---@param fields vh.TextStyleFields
 ---@return integer? style, string? why

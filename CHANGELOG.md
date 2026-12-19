@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Cached layers.** `layerBegin` and `layerEnd` record a group of drawing calls once. `layerDraw` draws them again
+  with one call, moved where you like, so a panel that seldom changes costs the plugin almost nothing each frame. Lua
+  has `vh.layer_begin`, `vh.layer_end` and `vh.draw.layer`.
+- **Blur behind a panel.** `drawBlur` blurs the game's picture in a rectangle, with a tint over it, when the overlay
+  draws in the game's frame (`in_frame=1`). Lua has `vh.draw.blur`.
 - **Styled text.** `textStyleCreate` makes a style once: an outline, a shadow (soft or hard), a top to bottom
   gradient, letter spacing, kerning on or off, and a box to wrap in or shrink to fit. `drawTextStyled` draws text in
   it, and `drawGameText` draws it in one of the game's own fonts. Lua has the same in `vh.text_style`,

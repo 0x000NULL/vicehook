@@ -64,6 +64,11 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 void frameInFrameSetting(bool on);
 bool frameInFrameNow();
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
+// overlay.cpp: this frame's drawBlur rectangles (0..1 of the window; strength a fraction of its height), which
+// present.cpp blurs in the game's frame under the overlay's picture
+struct OverlayBlur { float x, y, w, h, strength; };
+void overlayBlurRects(std::vector<OverlayBlur>* out);
+void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded

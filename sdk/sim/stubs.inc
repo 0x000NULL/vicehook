@@ -43,6 +43,11 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
 VH_API int textStyleCreate(const VhTextStyle* style) { simCalled("textStyleCreate"); return {}; }
 VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style) { simCalled("drawTextStyled"); }
 VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style) { simCalled("drawGameText"); }
+VH_API int layerBegin(int layer) { simCalled("layerBegin"); return {}; }
+VH_API void layerEnd() { simCalled("layerEnd"); }
+VH_API void layerDraw(int layer, float dx, float dy) { simCalled("layerDraw"); }
+VH_API void layerFree(int layer) { simCalled("layerFree"); }
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) { simCalled("drawBlur"); }
 VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
 VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) { simCalled("pedBoneRotationSet"); return {}; }

@@ -1399,6 +1399,26 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
         // B28: styles kept as given (their number their place); the draws noted
         std::vector<VhTextStyle> styles;
         int textStyle(const VhTextStyle& st) override { return styles.push_back(st), int(styles.size() - 1); }
+        // B29: layers numbered from 1; begin, end, draw and free noted
+        int nextLayer = 1, recording = 0;
+        int layerBegin(int l) override {
+            if (recording) return -1;
+            recording = l ? l : nextLayer++;
+            parts.push_back("begin " + std::to_string(recording));
+            return recording;
+        }
+        void layerEnd() override { parts.push_back("end " + std::to_string(recording)), recording = 0; }
+        void layerDraw(int l, float dx, float dy) override {
+            char b[80];
+            snprintf(b, sizeof(b), "layer %d %g %g", l, dx, dy);
+            parts.push_back(b);
+        }
+        void layerFree(int l) override { parts.push_back("free " + std::to_string(l)); }
+        void drawBlur(float x, float y, float w, float h, float s, uint32_t tint) override {
+            char b[100];
+            snprintf(b, sizeof(b), "blur %g %g %g %g %g %08X", x, y, w, h, s, tint);
+            parts.push_back(b);
+        }
         void drawTextStyled(const std::string& t, float x, float y, float w, float h, int style) override {
             char b[160];
             snprintf(b, sizeof(b), "styled %s %g %g %g %g %d", t.c_str(), x, y, w, h, style);
@@ -1410,6 +1430,25 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             parts.push_back(b);
         }
     };
+    CreateDirectoryW((g_root + L"\\layers").c_str(), nullptr);
+    put(L"layers\\a\\main.lua", R"(
+local a = vh.layer_begin()
+vh.layer_end()
+local b = vh.layer_begin()
+vh.notify(string.format("layers %d %d %s %s %s", a, b, tostring(vh.layer_free(99)), tostring(pcall(vh.layer_begin, 99)), tostring(vh.layer_free(a))))
+error("stops while recording")
+)");
+    put(L"layers\\b\\main.lua", R"(
+local l = vh.layer_begin()
+vh.draw.rect(0, 0, 0.1, 0.1, 0xFFFFFFFF)
+vh.layer_end()
+vh.on_frame(function()
+  vh.draw.layer(l, 0.1, 0.2)
+  vh.draw.layer(42, 0, 0)
+  vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01, 0x00000080)
+  vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01)
+end)
+)");
     CreateDirectoryW((g_root + L"\\textstyle").c_str(), nullptr);
     put(L"textstyle\\a\\main.lua", R"(
 local a = vh.text_style{size = 0.05, color = 0xFFFFFFFF, gradient = 0xFF0000FF, outline = 0.004, outline_color = 0x000000FF,
@@ -1502,6 +1541,25 @@ end)
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
                                                    "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
               [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame lg;
+        {
+            lh::Host lhost(lg);
+            lhost.loadAll(g_root + L"\\layers");
+            lg.now += 16, lhost.frame();
+            check("layers: vh.layer_begin makes one, vh.layer_free only the mod's own, recording another's is an error",
+                  lg.noted("layers 1 2 false false true"), lg.notes.empty() ? "" : lg.notes[0]);
+            const auto has = [&](const char* p) { return std::find(lg.parts.begin(), lg.parts.end(), p) != lg.parts.end(); };
+            check("layers: a mod that fails while recording has its recording ended; vh.draw.layer of a layer not its own draws nothing; "
+                  "vh.draw.blur passes the rectangle, strength and tint (none: 0)",
+                  has("end 2") && has("layer 3 0.1 0.2") && !has("layer 42 0 0") && has("blur 0.1 0.2 0.3 0.4 0.01 00000080") &&
+                      has("blur 0.1 0.2 0.3 0.4 0.01 00000000"),
+                  [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
+            lg.parts.clear();
+        }
+        check("layers: a mod's layers are freed when it closes", std::find(lg.parts.begin(), lg.parts.end(), "free 3") != lg.parts.end(),
+              [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
     }
     {
         AtlasGame ts;

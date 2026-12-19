@@ -1225,6 +1225,114 @@ void inkRows(const Made& m, int* top, int* bottom) {
             if (m.px[y * m.w + x] >> 24) *top = std::min(*top, y), *bottom = std::max(*bottom, y);
 }
 
+// layerBegin, layerEnd, layerDraw and drawBlur (B29): what overlayEndFrame publishes
+std::vector<Item> published(const std::function<void()>& draw) {
+    overlayBeginFrame();
+    draw();
+    overlayEndFrame();
+    std::lock_guard<std::mutex> lock(g_lock);
+    return g_published;
+}
+void panel(float dx, float dy, int rows) {
+    drawRect(0.1f + dx, 0.1f + dy, 0.3f, 0.5f, 0x101418E0);
+    for (int r = 0; r < rows; r++) {
+        char t[32];
+        snprintf(t, sizeof t, "Row %d", r);
+        drawText(t, 0.12f + dx, (0.12f + r * 0.001f) + dy, 0.02f, 0xFFFFFFFF, 0);  // the offset last, as layerDraw adds it
+    }
+    const float tri[] = {0.1f + dx, 0.1f + dy, 0.2f + dx, 0.1f + dy, 0.1f + dx, 0.2f + dy};
+    drawPoly(tri, 3, 0x3E9AFFFF);
+    drawLine(0.1f + dx, 0.65f + dy, 0.4f + dx, 0.65f + dy, 0.002f, 0xFF8020FF);
+}
+bool layerTests() {
+    bool all = true;
+    auto check = [&](bool ok, const char* what) {
+        printf("%s layers: %s\n", ok ? "pass" : "FAIL", what);
+        all = all && ok;
+    };
+    const int layer = layerBegin(0);
+    check(layer >= 1 && layerBegin(0) == -1, "layerBegin(0) makes a layer; a second one on the same thread while recording is refused");
+    panel(0, 0, 50);
+    overlayBeginFrame();
+    std::thread([] { drawRect(0, 0, 1, 1, 0xFF0000FF); }).join();  // another thread draws into the frame, not the layer
+    const size_t other = g_building.size();
+    layerEnd();
+    check(other == 1, "while one thread records, another's draws go into the frame");
+    const auto direct = published([] { panel(0.05f, 0.02f, 50); });
+    const auto cached = published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(!direct.empty() && cached == direct, "layerDraw moved 0.05, 0.02 publishes what drawing it there directly does (rects, text, polygon, line)");
+    // the same layer and offset again: nothing to publish (the frame is unchanged)
+    g_dirty = false;
+    published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(!g_dirty, "the same layer at the same place again: no repaint");
+    layerBegin(layer);
+    panel(0, 0, 50);
+    layerEnd();
+    g_dirty = false;
+    published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(!g_dirty, "recording the same calls again changes nothing");
+    layerBegin(layer);
+    panel(0, 0, 51);
+    layerEnd();
+    const auto grown = published([&] { layerDraw(layer, 0.05f, 0.02f); });
+    check(g_dirty && grown.size() == direct.size() + 1, "a layer whose calls changed is painted again, with them");
+    // layers in layers, and twice in one frame
+    const int outer = layerBegin(0);
+    layerDraw(layer, 0.1f, 0);
+    drawRect(0, 0, 0.1f, 0.1f, 0x00FF00FF);
+    layerEnd();
+    const auto nested = published([&] { layerDraw(outer, 0, 0.1f); layerDraw(outer, 0, 0.2f); });
+    check(nested.size() == 2 * (grown.size() + 1) && std::abs(nested.back().y - 0.2f) < 1e-6f && std::abs(nested[0].x - 0.2f) < 1e-6f,
+          "a layer drawn inside another moves with it; a layer drawn twice is there twice");
+    // a mask doesn't move
+    const uint8_t grid[4] = {0, 255, 255, 0};
+    const int masked = layerBegin(0);
+    beginMask(grid, 2, 2);
+    drawRect(0, 0, 0.1f, 0.1f, 0xFFFFFFFF);
+    endMask();
+    layerEnd();
+    const auto m = published([&] { layerDraw(masked, 0.3f, 0.3f); });
+    check(m.size() == 3 && m[0].kind == MASK_ON_ && m[0].x == 0 && std::abs(m[1].x - 0.3f) < 1e-6f, "a mask's grid stays over the window; what is in it moves");
+    layerFree(masked);
+    check(published([&] { layerDraw(masked, 0, 0); }).empty() && layerBegin(masked) == -1, "a freed layer draws nothing and can't be recorded");
+    check(layerBegin(0) == masked, "its number is given out again");
+    layerEnd();
+    check(published([&] { layerDraw(999, 0, 0); layerDraw(-1, 0, 0); }).empty(), "a layer never made draws nothing");
+    // drawBlur: out of the painted list, into the present hook's; its tint is a rectangle
+    std::vector<OverlayBlur> blurs;
+    const auto b = published([&] { drawBlur(0.1f, 0.2f, 0.3f, 0.4f, 0.01f, 0x00000080); drawBlur(0, 0, 0, 1, 0.01f, 0); drawBlur(0, 0, 1, 1, 2, 0); });
+    overlayBlurRects(&blurs);
+    check(b.size() == 1 && b[0].kind == RECT_ && b[0].rgba == 0x00000080 && blurs.size() == 1 && blurs[0].x == 0.1f && blurs[0].h == 0.4f &&
+              blurs[0].strength == 0.01f,
+          "drawBlur: the blur goes to the frame's list, its tint is painted; no width or a strength past 1 is refused");
+    const int bl = layerBegin(0);
+    drawBlur(0.1f, 0.1f, 0.2f, 0.2f, 0.02f, 0);
+    layerEnd();
+    published([&] { layerDraw(bl, 0.5f, 0); });
+    overlayBlurRects(&blurs);
+    check(blurs.size() == 1 && std::abs(blurs[0].x - 0.6f) < 1e-6f, "a blur in a layer moves with it");
+    published([] { drawRect(0, 0, 0.1f, 0.1f, 0xFFFFFFFF); });
+    overlayBlurRects(&blurs);
+    check(blurs.empty(), "a frame with no blur has none");
+    // the plugin's cost: 2000 text rows drawn each frame against one layerDraw (the publish is ViceHook's, after it)
+    const int big = layerBegin(0);
+    panel(0, 0, 2000);
+    layerEnd();
+    LARGE_INTEGER f, t0, t1, t2;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t0);
+    for (int i = 0; i < 20; i++) overlayBeginFrame(), panel(0, 0, 2000);
+    QueryPerformanceCounter(&t1);
+    for (int i = 0; i < 20; i++) overlayBeginFrame(), layerDraw(big, 0, 0);
+    QueryPerformanceCounter(&t2);
+    const double directMs = 1000.0 * (t1.QuadPart - t0.QuadPart) / f.QuadPart / 20, layerMs = 1000.0 * (t2.QuadPart - t1.QuadPart) / f.QuadPart / 20;
+    printf("      a frame of 2000 rows: %.3f ms drawn, %.4f ms as a layer\n", directMs, layerMs);
+    check(layerMs * 20 < directMs, "a cached layer costs the plugin a twentieth of drawing it, or less");
+    overlayBeginFrame();
+    overlayEndFrame();
+    return all;
+}
+
 bool styledTextTests() {
     overlaySizeForTest(1280, 720);
     bool all = true;
@@ -1531,6 +1639,7 @@ int wmain(int argc, wchar_t** argv) {
            front && none && published && behind ? "pass" : "FAIL");
     ok = ok && front && none && published && behind;
     ok = styledTextTests() && ok;
+    ok = layerTests() && ok;
     printf("%s: %zu items, texture %d\n", ok ? "PASS" : "FAIL", items, tex);
     return ok ? 0 : 1;
 }
