@@ -175,4 +175,5 @@ inline const ExportLine kExports[] = {
     {"gameAtlasIconName", "0.19.0"},
     {"pedBoneRotationSet", "next"},
     {"pedBoneRotationClear", "next"},
+    {"poolCapacity", "next"},
 };

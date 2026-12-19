@@ -355,6 +355,11 @@ VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap);
 #define VH_WORLD_OBJECTS 2
 #define VH_WORLD_PICKUPS 3
 VH_API int worldGetAll(int kind, Entity* out, int cap);
+// How full the ped, vehicle or object pool is (VH_WORLD_PEDS, _VEHICLES, _OBJECTS): the entities in it now and how
+// many it holds, from the pool's own count, so a plugin can tell whether a spawn has room. spawnObject, spawnVehicle
+// and spawnPed refuse when their pool is full (ViceHook.log says "no room"). FALSE for pickups or when the pool
+// can't be read. Any thread. Newer than 0.19.0.
+VH_API BOOL poolCapacity(int kind, int* used, int* max);
 // Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);

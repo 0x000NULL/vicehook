@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Room left in the pools.** `poolCapacity` says how many peds, vehicles or objects the game has now and how many
+  each pool holds. A spawn into a full pool is now refused up front, with "no room" in ViceHook.log.
 - **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,
   made from `sdk/abi/exports.txt`, and `vicehook::natives` every native, typed. `vicehook::plugin!` sets up the script
   and the keys. `template-rust` builds a plugin with `cargo build`. `examples/c` and `examples/zig` do the same from

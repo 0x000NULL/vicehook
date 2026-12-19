@@ -1138,6 +1138,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestPools();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1366,7 +1367,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas},
@@ -2035,6 +2036,64 @@ void selftestScripts() {
           ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
     const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
+}
+
+// ---- part "pools": B27, room left in the pools. poolCapacity reads each pool (pickups have none); the vehicles' used
+// count follows ten spawns and their deletes (within a few: the game's own traffic comes and goes meanwhile); then
+// vehicles are spawned until one is refused, which must happen with the pool full, and they're all deleted.
+void selftestPools() {
+    char d[600];
+    int used[3] = {}, max[3] = {};
+    BOOL read[3];
+    for (int k = 0; k < 3; k++) read[k] = poolCapacity(k, &used[k], &max[k]);
+    int pu = -1, pm = -1;
+    const BOOL pick = poolCapacity(VH_WORLD_PICKUPS, &pu, &pm);
+    snprintf(d, sizeof(d), "peds %d of %d (%d), vehicles %d of %d (%d), objects %d of %d (%d); pickups %d", used[0], max[0], read[0],
+             used[1], max[1], read[1], used[2], max[2], read[2], pick);
+    check("B27: poolCapacity reads the ped, vehicle and object pools, and not pickups",
+          read[0] && read[1] && read[2] && !pick && max[0] > 0 && max[1] > 0 && max[2] > 0 && used[0] <= max[0] && used[1] <= max[1] &&
+              used[2] <= max[2], d);
+    const SpawnModel* car = findModel("banshee");
+    if (!car) return check("B27: a car to spawn", false, "banshee not in the model list");
+    std::vector<Vehicle> made;
+    auto spawnAt = [&](int i) {
+        Vehicle v{};
+        const BOOL ok = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-24.f + (i % 9) * 6.f, 15.f + (i / 9) * 7.f, 0)),
+                                     0.f, &v);
+        if (ok && v.valid()) made.push_back(v);
+        return ok;
+    };
+    auto deleteAll = [&] {
+        for (Vehicle& v : made) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+        made.clear();
+        WAIT(0);
+    };
+    int u0 = 0, u1 = 0, u2 = 0, m = 0;
+    poolCapacity(VH_WORLD_VEHICLES, &u0, &m);
+    for (int i = 0; i < 10; i++) spawnAt(i);
+    poolCapacity(VH_WORLD_VEHICLES, &u1, &m);
+    const int spawned = static_cast<int>(made.size());
+    deleteAll();
+    poolCapacity(VH_WORLD_VEHICLES, &u2, &m);
+    snprintf(d, sizeof(d), "vehicles %d, %d spawned -> %d, deleted -> %d (of %d)", u0, spawned, u1, u2, m);
+    check("B27: the vehicles' used count follows ten spawns and their deletes",
+          spawned == 10 && std::abs(u1 - u0 - 10) <= 4 && std::abs(u2 - u0) <= 4, d);
+    int before = 0, at = 0, room = 0, n = 0;
+    poolCapacity(VH_WORLD_VEHICLES, &before, &m);
+    BOOL refused = FALSE;
+    for (; n < 200 && !refused; n++) {
+        if (!spawnAt(n)) {
+            refused = TRUE;
+            poolCapacity(VH_WORLD_VEHICLES, &at, &room);
+        }
+    }
+    const int filled = static_cast<int>(made.size());
+    deleteAll();
+    int after = 0;
+    poolCapacity(VH_WORLD_VEHICLES, &after, &m);
+    snprintf(d, sizeof(d), "vehicles %d of %d; %d spawned, then refused %d with the pool at %d of %d; after the deletes %d", before, m,
+             filled, refused, at, room, after);
+    check("B27: a spawn into a full vehicle pool is refused as no room", refused && at == room && room == m, d);
 }
 
 void scriptMain() {
