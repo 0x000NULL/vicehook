@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-18)
 
 - **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
   about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after

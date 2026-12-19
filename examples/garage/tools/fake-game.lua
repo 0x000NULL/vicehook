@@ -928,6 +928,51 @@ local function api()
     fake.next_award = (fake.next_award or 0x1000) + 1
     return fake.next_award
   end
+  -- fake.fields[entity][name] = value: the game fields a test sets up; any other name is unavailable
+  function vh.game_field(ent, name)
+    if type(name) ~= "string" then fail("vh.game_field: a name") end
+    local f = fake.fields[ent]
+    if f and f[name] ~= nil then return f[name] end
+    return nil, "unavailable: not set up in fake.fields"
+  end
+  function vh.game_field_set(ent, name, value)
+    if type(value) ~= "number" then fail("vh.game_field_set: a number") end
+    local f = fake.fields[ent]
+    if not f or f[name] == nil then return false end
+    f[name] = value
+    return true
+  end
+  function vh.game_field_info(name)
+    for _, f in pairs(fake.fields) do if f[name] ~= nil then return true, "a field set up in fake.fields" end end
+    return false, "unavailable: not set up in fake.fields"
+  end
+  -- fake.key_claims[id] = {keys = "sorted codes", label =}: this mod's claims; another claim of the same keys is a conflict
+  local function keySet(keys)
+    local t = {}
+    for i = 1, 3 do if keys[i] then t[#t + 1] = keys[i] end end
+    table.sort(t)
+    return table.concat(t, ",")
+  end
+  function vh.input_claim(keys, label)
+    if type(keys) ~= "table" then fail("vh.input_claim: a table of key codes") end
+    if #keys < 1 or #keys > 3 then return nil, "keys are 1 to 3 virtual-key codes, 1 to 254" end
+    local set, with = keySet(keys), {}
+    for _, c in pairs(fake.key_claims) do if c.keys == set then with[#with + 1] = "fake: " .. c.label end end
+    local id = fake.next_claim
+    fake.next_claim = id + 1
+    fake.key_claims[id] = {keys = set, label = label or "(no label)"}
+    return id, table.concat(with, "; ")
+  end
+  function vh.input_release(id)
+    if not fake.key_claims[id] then return false end
+    fake.key_claims[id] = nil
+    return true
+  end
+  function vh.input_claims()
+    local s = ""
+    for _, c in pairs(fake.key_claims) do s = s .. c.keys .. ": " .. c.label .. "\n" end
+    return s .. "--\n--\n"
+  end
   -- fake.shops[shop hash] = {{item =, category =}, ...}: the shops' lists; a mod's own changes are undone on reload
   local function shopFind(list, item, cat)
     for i, p in ipairs(list) do if p.item == item and (cat == 0 or p.category == cat) then return i end end
@@ -1171,6 +1216,8 @@ function fake.restart(noLoad)
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.bones, fake.bone_set = nil, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
+  fake.key_claims, fake.next_claim = {}, 1
+  fake.fields = {}
   fake.shops, fake.shop_changes = {}, {}
   fake.stream = {}
   fake.atlas = {texture = 900, width = 2048, height = 1024, em = 32, fonts = {{name = "pricedown", ascent = 28, descent = 6}},

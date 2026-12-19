@@ -380,6 +380,16 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_rotation_clear(ped, bone) end
+---@param keys integer[]
+---@param label string?
+---@return integer? id
+---@return string conflicts_or_why
+function vh.input_claim(keys, label) end
+---@param id integer
+---@return boolean
+function vh.input_release(id) end
+---@return string
+function vh.input_claims() end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end
