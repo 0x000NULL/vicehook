@@ -1139,6 +1139,7 @@ void selftestWardrobeAfter();
 void selftestSprite();
 void selftestRowDbg2();
 void selftestRowDbg3();
+void selftestRowDbg4();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1364,7 +1365,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2}, {"rowdbg3", selftestRowDbg3},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2}, {"rowdbg3", selftestRowDbg3}, {"rowdbg4", selftestRowDbg4},
                                   {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2646,6 +2647,38 @@ void selftestRowDbg3() {
     trace("stop", r, sizeof(r));
     rowLines(a ? "rowdbg3: the four natives while the index opened" : "rowdbg3: the four natives (index NOT opened)", r);
     check("rowdbg3: ran to the end (see the INFO lines)", true, a ? "index pictured" : "the index run failed");
+}
+// ---- part "rowdbg4": W14 research only. A row of our own in the map's tree (rowDbg, a research export of w14-trace):
+// the children of the parents the scripts asked for (rowdbg3's trace) are listed, a row "ViceHook Test Row" is put after
+// the first child of the parent that holds Randy's Wish List (FC713CE7), else of the first parent with children, the
+// map's index is pictured, and the row is taken out again.
+void selftestRowDbg4() {
+    using RowFn = int (*)(int, uint32_t, uint32_t, uint32_t, char*, int);
+    auto row = reinterpret_cast<RowFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "rowDbg"));
+    if (!row) return check("rowdbg4: the research export is there", false, "no rowDbg");
+    static char r[8192];
+    const uint32_t parents[] = {0x1458B7E2, 0x6F1914F4, 0x4A49FFAF, 0xFC713CE7, 0xEEC54DAB, 0xC0755247};
+    uint32_t pick = 0, firstWith = 0;
+    for (uint32_t p : parents) {
+        row(2, p, 0, 0, r, sizeof(r));
+        stInfo("rowdbg4: children", r);
+        if (!firstWith && strstr(r, "children: ") == nullptr && strstr(r, " children:")) {
+            unsigned n = 0;
+            if (sscanf_s(strstr(r, ", ") + 2, "%u", &n) == 1 && n) firstWith = p;
+        }
+        if (strstr(r, "FC713CE7")) pick = p;
+    }
+    if (!pick) pick = firstWith;
+    const uint32_t key = 0x56484B31, label = 0x56484B32;  // ours: "VHK1", "VHK2"
+    textLabelSet(label, "ViceHook Test Row");
+    row(1, pick, key, label, r, sizeof(r));
+    stInfo("rowdbg4: added", r);
+    const bool a = rowPic("rows4-a");
+    row(2, pick, 0, 0, r, sizeof(r));
+    stInfo("rowdbg4: the parent after", r);
+    row(0, 0, 0, 0, r, sizeof(r));
+    stInfo("rowdbg4: put back", r);
+    check("rowdbg4: ran to the end (see the INFO lines and the rows4-a pictures)", true, a ? "index pictured" : "the index run failed");
 }
 void selftestRowDbg2() {
     using TraceFn = int (*)(const char*, char*, int);

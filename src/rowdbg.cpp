@@ -1,0 +1,141 @@
+// W14 research only, never for main: a row of our own in the map's filter tree (vh-reach's w12-w13-research.md, build
+// 1.0.2.1). The tree's table is the pointer at game+0x98F80B8: nodes by key in map A (+0x20 mask count, +0x28 groups of
+// 0x210, slot 0x20: key +0, node +0x10; a node's children: count +0x1C, entries of 0x28 from +0x20, key first) or map B
+// (+0x30, +0x38; count +0xC, entries from +0x10); records by key read through f_2b14cf0; a row's members through
+// f_2b15ab0. rowDbg(1, parent, key, label) gives the parent node a longer child list with KEY after its first child,
+// answers f_2b14cf0 for KEY with a copy of that child's record with LABEL, and f_2b15ab0 with that child's members.
+// rowDbg(2, parent) lists a node's children with their labels; rowDbg(0) puts it all back.
+#define VICEHOOK_BUILDING
+#include "../sdk/inc/main.h"
+#include "core.h"
+
+#include <MinHook.h>
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace {
+uintptr_t g_base;
+using KeyFn = void*(__fastcall*)(uint32_t);
+KeyFn g_record, g_members;
+bool g_hooked;
+uint32_t g_key, g_sibling, g_label;
+uint8_t g_rec[0x100];
+uint8_t* g_node;  // the patched node, its list's count and pointer as they were
+int g_list;       // 0x1C (map A) or 0x0C (map B): the count's offset; the pointer is 4 after it
+uint32_t g_oldCount;
+uint8_t* g_oldEntries;
+uint8_t* g_newEntries;
+
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+const uint8_t* table() {
+    const auto* at = reinterpret_cast<const uint8_t* const*>(g_base + 0x98F80B8);
+    return readable(at, 8) && readable(*at, 0x50) ? *at : nullptr;
+}
+// SwissTable lookup as f_2b19b80 does it: the key is its own hash (h2 = key & 0x7F, group = (key >> 7) & mask)
+uint8_t* node(uint32_t key, int maskAt, int* list) {
+    const uint8_t* t = table();
+    if (!t) return nullptr;
+    const uint32_t n = *reinterpret_cast<const uint32_t*>(t + maskAt);
+    const uint8_t* groups = *reinterpret_cast<const uint8_t* const*>(t + maskAt + 8);
+    if (!n || !groups) return nullptr;
+    for (uint32_t g = (key >> 7) & (n - 1), tries = 0; tries < n; g = (g + 1) & (n - 1), tries++) {
+        const uint8_t* grp = groups + static_cast<size_t>(g) * 0x210;
+        if (!readable(grp, 0x210)) return nullptr;
+        bool empty = false;
+        for (int k = 0; k < 16; k++) {
+            if (grp[k] == (key & 0x7F) && *reinterpret_cast<const uint32_t*>(grp + 0x10 + k * 0x20) == key) {
+                *list = maskAt == 0x20 ? 0x1C : 0x0C;
+                return *reinterpret_cast<uint8_t* const*>(grp + 0x10 + k * 0x20 + 0x10);
+            }
+            if (grp[k] & 0x80) empty = true;
+        }
+        if (empty) return nullptr;  // an empty slot in the group: the key isn't further on
+    }
+    return nullptr;
+}
+uint8_t* nodeOf(uint32_t key, int* list) {
+    uint8_t* n = node(key, 0x20, list);
+    return n ? n : node(key, 0x30, list);
+}
+void* __fastcall hkRecord(uint32_t key) { return g_key && key == g_key ? static_cast<void*>(g_rec) : g_record(key); }
+void* __fastcall hkMembers(uint32_t key) { return g_members(g_key && key == g_key ? g_sibling : key); }
+
+void restore() {
+    if (g_node) {
+        *reinterpret_cast<uint32_t*>(g_node + g_list) = g_oldCount;
+        *reinterpret_cast<uint8_t**>(g_node + g_list + 4) = g_oldEntries;
+        g_node = nullptr;  // our array is kept: a reader may still hold it
+    }
+    g_key = 0;
+}
+}  // namespace
+
+VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, char* out, int cap) {
+    g_base = reinterpret_cast<uintptr_t>(getGameBase());
+    std::string s;
+    char b[200];
+    if (!g_hooked) {
+        void* rec = reinterpret_cast<void*>(g_base + 0x2B14CF0);
+        void* mem = reinterpret_cast<void*>(g_base + 0x2B15AB0);
+        MH_STATUS a = MH_CreateHook(rec, reinterpret_cast<void*>(&hkRecord), reinterpret_cast<void**>(&g_record));
+        MH_STATUS c = MH_CreateHook(mem, reinterpret_cast<void*>(&hkMembers), reinterpret_cast<void**>(&g_members));
+        if (a == MH_OK) a = MH_EnableHook(rec);
+        if (c == MH_OK) c = MH_EnableHook(mem);
+        g_hooked = a == MH_OK && c == MH_OK;
+        snprintf(b, sizeof(b), "hooks: record %s, members %s; ", MH_StatusToString(a), MH_StatusToString(c));
+        s += b;
+    }
+    if (op == 2 || op == 1) {
+        int list = 0;
+        uint8_t* n = nodeOf(parent, &list);
+        if (!n || !readable(n, 0x40)) {
+            snprintf(b, sizeof(b), "%08X: no node", parent);
+            s += b;
+        } else {
+            const uint32_t count = *reinterpret_cast<uint32_t*>(n + list);
+            uint8_t* entries = *reinterpret_cast<uint8_t**>(n + list + 4);
+            snprintf(b, sizeof(b), "%08X: map %c, %u children:", parent, list == 0x1C ? 'A' : 'B', count);
+            s += b;
+            for (uint32_t i = 0; i < count && i < 40 && readable(entries + i * 0x28, 0x28); i++) {
+                const uint32_t k = *reinterpret_cast<uint32_t*>(entries + i * 0x28);
+                const uint8_t* r = static_cast<const uint8_t*>(g_record ? g_record(k) : nullptr);
+                char t[96] = "";
+                if (r && readable(r, 8)) textLabelGet(*reinterpret_cast<const uint32_t*>(r + 4), t, sizeof(t));
+                snprintf(b, sizeof(b), " %08X [%s]", k, t);
+                s += b;
+            }
+            if (op == 1 && count && !g_node && g_hooked) {
+                const uint32_t first = *reinterpret_cast<uint32_t*>(entries);
+                const uint8_t* r = static_cast<const uint8_t*>(g_record(first));
+                if (!r || !readable(r, sizeof(g_rec))) {
+                    s += "; the first child has no record to copy";
+                } else {
+                    memcpy(g_rec, r, sizeof(g_rec));
+                    memcpy(g_rec + 4, &label, 4);
+                    g_sibling = first, g_key = key;
+                    g_newEntries = static_cast<uint8_t*>(VirtualAlloc(nullptr, (count + 1) * 0x28, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+                    memcpy(g_newEntries, entries, 0x28);           // the first child
+                    memcpy(g_newEntries + 0x28, entries, 0x28);    // ours, a copy of it with our key
+                    memcpy(g_newEntries + 0x28, &key, 4);
+                    memcpy(g_newEntries + 0x50, entries + 0x28, static_cast<size_t>(count - 1) * 0x28);  // the rest
+                    g_node = n, g_list = list, g_oldCount = count, g_oldEntries = entries;
+                    *reinterpret_cast<uint8_t**>(n + list + 4) = g_newEntries;
+                    *reinterpret_cast<uint32_t*>(n + list) = count + 1;
+                    snprintf(b, sizeof(b), "; ours %08X added after %08X with label %08X", key, first, label);
+                    s += b;
+                }
+            }
+        }
+    } else if (op == 0) {
+        restore();
+        s += "put back";
+    }
+    if (out && cap > 0) snprintf(out, cap, "%s", s.c_str());
+    return static_cast<int>(s.size());
+}
