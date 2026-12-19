@@ -661,7 +661,7 @@ void STDMETHODCALLTYPE hkBarrier7(ID3D12GraphicsCommandList7* l, UINT32 n, const
 // shader reads the picture texel for texel and is blended with ONE, INV_SRC_ALPHA. Our own list and the same enhanced barriers
 // as the square; the first try with Direct2D through D3D11On12 ended the game (the host GPU's device was removed).
 typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
-std::atomic<bool> g_phonePic{false};
+std::atomic<bool> g_phonePic{false}, g_phonePipeTest{false};  // pipetest: only try to make the pipeline (and its simpler forms) once, inject nothing
 struct PhonePipe {
     ID3D12RootSignature* root = nullptr;
     ID3D12PipelineState* pso = nullptr;
@@ -947,6 +947,20 @@ void STDMETHODCALLTYPE hkExecute(ID3D12CommandQueue* q, UINT n, ID3D12CommandLis
                 for (int k = 0; k < g_phoneEndN; k++)
                     if (g_phoneEnd[k].l == lists[i]) at = static_cast<int>(i), g_phoneEnd[k] = g_phoneEnd[--g_phoneEndN], k = -1;
         }
+        if (at >= 0 && g_phonePipeTest.load()) {  // nothing is injected: the pipeline is only made once, to see what the device says
+            static bool tested = false;
+            if (!tested) {
+                tested = true;
+                ID3D12Device* d = nullptr;
+                if (SUCCEEDED(q->GetDevice(IID_PPV_ARGS(&d)))) {
+                    DXGI_FORMAT fmt = rt->GetDesc().Format;
+                    if (fmt == DXGI_FORMAT_R8G8B8A8_TYPELESS) fmt = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+                    vhLog("frame: phoneinject pipetest: the pipeline for format %d: %s", fmt, phonePipeFor(d, fmt) ? "made" : "refused");
+                    drop(d);
+                }
+            }
+            at = -1;
+        }
         if (at >= 0) {  // the lists up to and including the one that ended the phone's UI pass, then ours, then the rest
             g_execute(q, at + 1, lists);
             injectPhone(q, rt);
@@ -1114,6 +1128,10 @@ std::string phoneInjectStatus() {  // shortcut: B14 probe
              g_barrier7Calls.load(), g_phoneBarriers7.load(),
              g_phoneEnds.load(), g_phoneInjected.load());
     return b;
+}
+bool phoneInjectPipeTest() {  // shortcut: B14 probe: makes the pipeline once and injects nothing
+    g_phonePipeTest = true;
+    return phoneInject(true);
 }
 bool phoneInjectPicture(bool on) {  // shortcut: B14 probe
     g_phonePic = on;

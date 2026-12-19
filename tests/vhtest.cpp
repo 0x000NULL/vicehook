@@ -1203,6 +1203,7 @@ void selftestPools();
 void selftestPlates();
 void selftestPhoneInject();
 void selftestPhonePic();
+void selftestPhonePipe();
 void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
@@ -1446,7 +1447,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phoneinject", selftestPhoneInject}, {"phonepic", selftestPhonePic}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phoneinject", selftestPhoneInject}, {"phonepic", selftestPhonePic}, {"phonepipe", selftestPhonePipe}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2866,7 +2867,8 @@ void phoneInjectPart(const char* startCmd) {
 }
 
 void selftestPhoneInject() { phoneInjectPart("phoneinject"); }
-void selftestPhonePic() { phoneInjectPart("phoneinject picture"); }  // a picture of ViceHook's own (a banner and a half-clear box) in place of the square
+void selftestPhonePic() { phoneInjectPart("phoneinject picture"); }
+void selftestPhonePipe() { phoneInjectPart("phoneinject pipetest"); }  // makes the pipeline once and logs what the device says; nothing is injected  // a picture of ViceHook's own (a banner and a half-clear box) in place of the square
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
 // this plugin among the plugins), mods.txt (the mods folder, ViceHook.dll with a file version), ViceHook.log, the crash
