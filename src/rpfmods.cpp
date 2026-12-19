@@ -298,6 +298,8 @@ std::shared_ptr<Job> find(int id) {
 
 }  // namespace
 
+std::wstring vicerpfExe() { return findExe(); }
+
 // gameatlas.cpp: vicerpf.exe run with ARGS and waited for, as rpfModInstall's jobs run (its output in OUTPUT). The
 // exit code, or -1 when there is no vicerpf.exe or it didn't start; GAME gets the game's folder, empty when not found.
 int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game) {
