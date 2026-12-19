@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	Gerade nicht: die letzte Suche ist keine
 The update check is off: nothing goes online	Die Update-Suche ist aus: nichts geht online
 This ViceHook has no update check	Dieses ViceHook hat keine Update-Suche
 Updates	Updates
+Warn when a save starts with mods on	Warnen, wenn ein Speichern mit aktiven Mods beginnt
+Saving with mods on: %s. The save may not load without them.	Speichern mit aktiven Mods: %s. Der Spielstand lässt sich ohne sie womöglich nicht laden.
+and %d more	und %d weitere

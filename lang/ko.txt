@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	지금은 안 됨: 마지막 확인 후 
 The update check is off: nothing goes online	업데이트 확인이 꺼져 있음: 온라인 연결 없음
 This ViceHook has no update check	이 ViceHook에는 업데이트 확인이 없습니다
 Updates	업데이트
+Warn when a save starts with mods on	모드가 켜진 상태에서 저장이 시작될 때 경고
+Saving with mods on: %s. The save may not load without them.	모드가 켜진 상태로 저장 중: %s. 모드 없이는 저장 파일을 불러오지 못할 수 있습니다.
+and %d more	외 %d개

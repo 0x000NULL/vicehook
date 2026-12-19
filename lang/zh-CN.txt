@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	现在不行：上次检查不到一分�
 The update check is off: nothing goes online	更新检查已关闭：不会联网
 This ViceHook has no update check	此 ViceHook 没有更新检查
 Updates	更新
+Warn when a save starts with mods on	存档开始时若有模组启用则提醒
+Saving with mods on: %s. The save may not load without them.	正在带模组存档：%s。没有这些模组时，存档可能无法读取。
+and %d more	另有 %d 个

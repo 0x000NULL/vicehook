@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	Agora não: a última busca foi há meno
 The update check is off: nothing goes online	A busca de atualização está desligada: nada se conecta
 This ViceHook has no update check	Este ViceHook não tem busca de atualização
 Updates	Atualizações
+Warn when a save starts with mods on	Avisar quando um salvamento começa com mods ativos
+Saving with mods on: %s. The save may not load without them.	Salvando com mods ativos: %s. O jogo salvo pode não carregar sem eles.
+and %d more	e mais %d

@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	Nie teraz: ostatnie sprawdzenie było mn
 The update check is off: nothing goes online	Sprawdzanie aktualizacji wył.: nic nie łączy się z siecią
 This ViceHook has no update check	Ten ViceHook nie ma sprawdzania aktualizacji
 Updates	Aktualizacje
+Warn when a save starts with mods on	Ostrzegaj, gdy zapis zaczyna się z aktywnymi modami
+Saving with mods on: %s. The save may not load without them.	Zapis z aktywnymi modami: %s. Zapis może się nie wczytać bez nich.
+and %d more	i %d więcej

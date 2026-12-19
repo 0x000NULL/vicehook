@@ -743,3 +743,6 @@ Not now: a check ran under a minute ago	今はできません：前回の確認�
 The update check is off: nothing goes online	更新確認はオフです：何もオンラインに接続しません
 This ViceHook has no update check	この ViceHook には更新確認がありません
 Updates	更新
+Warn when a save starts with mods on	Modが有効な状態でセーブが始まるときに警告する
+Saving with mods on: %s. The save may not load without them.	Modが有効な状態でセーブ中: %s。Modなしではセーブを読み込めない場合があります。
+and %d more	ほか%d件
