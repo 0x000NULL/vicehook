@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-18)
 
 - **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
   17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
