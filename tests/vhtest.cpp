@@ -1140,6 +1140,7 @@ void selftestSprite();
 void selftestRowDbg2();
 void selftestRowDbg3();
 void selftestRowDbg4();
+void selftestRowDbg5();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1365,7 +1366,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2}, {"rowdbg3", selftestRowDbg3}, {"rowdbg4", selftestRowDbg4},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2}, {"rowdbg3", selftestRowDbg3}, {"rowdbg4", selftestRowDbg4}, {"rowdbg5", selftestRowDbg5},
                                   {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2679,6 +2680,22 @@ void selftestRowDbg4() {
     row(0, 0, 0, 0, 0, r, sizeof(r));
     stInfo("rowdbg4: put back", r);
     check("rowdbg4: ran to the end (see the INFO lines and the rows4-a pictures)", true, a ? "index pictured" : "the index run failed");
+}
+// ---- part "rowdbg5": W14 research only. With [rowdbg] early=1, ViceHook put our row into the ROBBERIES node as soon as
+// the node existed (see ViceHook.log, "rowdbg early"), before the index script first listed it. This part gives the
+// row its text, shows the node, pictures the index and reports how often the game asked about the row.
+void selftestRowDbg5() {
+    using RowFn = int (*)(int, uint32_t, uint32_t, uint32_t, uint32_t, char*, int);
+    auto row = reinterpret_cast<RowFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "rowDbg"));
+    if (!row) return check("rowdbg5: the research export is there", false, "no rowDbg");
+    static char r[8192];
+    textLabelSet(0x56484B32, "ViceHook Test Row");
+    row(2, 0xC0755247, 0, 0, 0, r, sizeof(r));
+    stInfo("rowdbg5: the ROBBERIES node now", r);
+    const bool a = rowPic("rows5-a");
+    row(0, 0, 0, 0, 0, r, sizeof(r));
+    stInfo("rowdbg5: put back", r);
+    check("rowdbg5: ran to the end (see the INFO lines and the rows5-a pictures)", true, a ? "index pictured" : "the index run failed");
 }
 void selftestRowDbg2() {
     using TraceFn = int (*)(const char*, char*, int);

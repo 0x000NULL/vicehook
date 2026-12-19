@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 namespace {
 uintptr_t g_base;
@@ -111,6 +112,27 @@ void restore() {
     g_key = 0;
 }
 }  // namespace
+
+VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_t like, char* out, int cap);
+
+// [rowdbg] early=1 in ViceHook.ini: our row goes into the ROBBERIES node (C0755247) after Randy's Wish List as soon as
+// that node exists, before the index script first lists it (it builds a node's rows once and keeps them).
+void rowDbgEarlyStart() {
+    if (!GetPrivateProfileIntW(L"rowdbg", L"early", 0, (vhDir() + L"\\ViceHook.ini").c_str())) return;
+    std::thread([] {
+        const ULONGLONG t0 = GetTickCount64();
+        for (int i = 0; i < 30000; i++, Sleep(10)) {  // 5 minutes at most
+            g_base = reinterpret_cast<uintptr_t>(getGameBase());
+            int list = 0;
+            if (!g_base || !nodeOf(0xC0755247, &list)) continue;
+            char r[600];
+            rowDbg(1, 0xC0755247, 0x56484B31, 0x56484B32, 0xFC713CE7, r, sizeof(r));
+            vhLog("rowdbg early, %llu ms after ViceHook's tick started: %s", GetTickCount64() - t0, r);
+            return;
+        }
+        vhLog("rowdbg early: the node never showed up in 5 minutes");
+    }).detach();
+}
 
 VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_t like, char* out, int cap) {
     g_base = reinterpret_cast<uintptr_t>(getGameBase());
