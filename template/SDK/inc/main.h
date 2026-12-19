@@ -350,6 +350,31 @@ VH_API int catalogGetError(char* out, int cap);
 #define VH_PART_WHEEL_WIDTH 0x96BEECA0u
 VH_API int vehicleModFits(Vehicle vehicle, uint32_t part);
 VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
+// A small square picture of a catalogue entry, for a menu or a shop: KIND "vehicle" or "weapon" and KEY as catalogGet
+// gives it, SIZE 16 to 1024 pixels. vicerpf (newer than 0.7.0, `catalog glb`) writes the model from the player's own
+// game files and ViceHook draws it, three-quarter from the front on a clear background; the picture is kept in
+// %LOCALAPPDATA%\ViceHook\cache\thumbs, so each one is made once (a few seconds the first time). Returns a texture for
+// drawImage (0 or more); -2 while it's made (the first call starts it: call again on a later frame, as for createTexture's
+// game pictures); -1 for another kind, a key
+// that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. Peds and
+// clothing come later. Any thread. Newer than 0.21.1.
+VH_API int thumbGet(const char* kind, const char* key, int size);
+VH_API int thumbGetError(char* out, int cap);
+// One vehicle's handling, not its model's (W21). VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
+// car's own physics: a heavier car pulls away slower and is pushed less, and the others of its model keep theirs. The
+// game puts its own mass back while the car drives, so ViceHook writes the set mass again each frame until
+// vehicleHandlingReset or a plugin reload. The other fields are the values of the game's vehiclehandling.zmt by their
+// hash there (the file names them by hash only): setting one gives the vehicle its own copy of its model's handling.
+// The game reads that copy for its speed estimate and its AI driving tasks only, not for how the car drives:
+// VH_HANDLING_TOP_SPEED, 74.35 m/s for a banshee, changes GET_VEHICLE_ESTIMATED_MAX_SPEED and the speed an AI task
+// given after it aims for, but doesn't cap the car. vehicleHandlingReset puts one vehicle (or, given a null vehicle,
+// every one) back on its model's values. FALSE for a field ViceHook doesn't know, a vehicle without handling or a mass
+// of 1 kg or less. Script thread. Newer than 0.21.1.
+#define VH_HANDLING_MASS 0x4BC594CBu
+#define VH_HANDLING_TOP_SPEED 0xB52D7A76u
+VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
+VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
+VH_API void vehicleHandlingReset(Vehicle vehicle);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
@@ -496,7 +521,7 @@ VH_API BOOL poolCapacity(int kind, int* used, int* max);
 // that count at once, with a line in ViceHook.log, instead of timing out. scriptSpawnCount: how many of KIND (VH_WORLD_PEDS,
 // _VEHICLES, _OBJECTS) the calling script owns, and its limit (120 peds, 98 vehicles; 0 for objects: no stop was seen at 200).
 // scriptSpawnCounts: every script thread that owns a mission entity in the world (the game's own scripts too), how many of
-// each; returns how many (cap 0 counts) or -1 off a script. Script thread only. Newer than 0.20.0.
+// each; returns how many (cap 0 counts) or -1 off a script. Script thread only. Newer than 0.21.1.
 typedef struct VhScriptSpawns {
     uint32_t thread;  // the script thread's id (GET_ID_OF_THIS_THREAD's, GET_ENTITY_SCRIPT's)
     uint32_t script;  // its script's name hash (GET_HASH_OF_THIS_SCRIPT_NAME's), 0 when the thread is gone
