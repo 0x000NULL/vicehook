@@ -1,0 +1,18 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the safehouse marker before the mod's sprite: no magenta on the minimap",
+   "box": [
+    0.02,
+    0.8,
+    0.18,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#D000C0",
+   "tol": 50,
+   "max": 0.0001
+  }
+ ]
+}
