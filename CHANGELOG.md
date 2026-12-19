@@ -12,6 +12,9 @@
   pixels, so `x` and `y` run 0 to 1 across and down it. A colour that isn't opaque lets the game's screen show through.
   `phoneScreenShow(0)` gives the game's screen back. `phoneScreenOpen()` says whether the phone is open now. Lua has
   `vh.phone.show(layer)`, `vh.phone.hide()`, `vh.phone.is_open()` and `vh.phone.screen()`. The console has `phone`.
+- **A warning when a save starts with mods on.** When the game's autosave starts and a plugin or Lua mod is on, ViceMenu
+  shows a short notice naming up to three of them: the save may not load without them. Misc has a toggle to turn it off
+  (`saveWarning` in ViceMenu.ini). A save from the pause menu is not seen.
 
 ## 0.23.0 (2026-12-19)
 
