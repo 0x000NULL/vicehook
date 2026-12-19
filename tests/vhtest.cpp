@@ -1201,6 +1201,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestPhoneInject();
 void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
@@ -1444,7 +1445,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phoneinject", selftestPhoneInject}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2832,6 +2833,24 @@ void selftestVehMods() {
     check("W24: a siren part added with the game's add routine is listed, and removeVehiclePart takes it off",
           added && listed && removed && !hasPart(gone, ng, kRoofSiren), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "phoneinject": B14 probe (shortcut: research only, out before a merge). With the phone open, a picture of the
+// game's frame, then the console's `phoneinject` (through the pipe): a magenta square is cleared into the phone's screen
+// texture right after the game's list that ends the UI's pass, and a second picture shows whether it reached the phone
+// model. The log says how often the list end was seen (ViceHook.log, "phoneinject:" lines). The pictures are looked at by
+// hand: the square is 100 x 100 of the texture's 512 x 1024, in the screen's top left corner.
+void selftestPhoneInject() {
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_PHONE"), 1.0f);
+    WAIT(2500);
+    shot("phoneinject-off", "frame");
+    const std::string on = pipeAsk("phoneinject-on", "phoneinject");
+    WAIT(2500);
+    shot("phoneinject-on", "frame");
+    const std::string off = pipeAsk("phoneinject-off", "phoneinject off");
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    check("B14 probe: phoneinject ran (the pictures and ViceHook.log say what it did)", on.find("phoneinject on") != std::string::npos,
+          (on.substr(0, 120) + " | " + off.substr(0, 120)).c_str());
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

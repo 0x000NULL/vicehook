@@ -1,0 +1,11 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's frame with the phone open (looked at by hand)",
+   "box": [0, 0, 1, 1],
+   "expect": "drawn",
+   "accepted": "B14 research probe: the picture is looked at by hand"
+  }
+ ]
+}
