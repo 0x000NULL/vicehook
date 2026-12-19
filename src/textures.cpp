@@ -292,6 +292,14 @@ VH_API BOOL textureSwapRemove(int id) {
     return found;
 }
 
+VH_API int textureSwapReads(int id) {
+    std::shared_lock<std::shared_mutex> lock(g_lock);
+    int n = -1;
+    for (auto& [o, w] : g_swaps)
+        if (id && (w->id == id || w->group == id)) n = (n < 0 ? 0 : n) + static_cast<int>(w->hits.load());
+    return n;
+}
+
 // vicerpf's chunks.json (texture encode): each piece's file offset, stored size, size and the file holding its bytes.
 std::vector<TextureChunk> textureChunksParse(const std::string& json) {
     std::vector<TextureChunk> out;
