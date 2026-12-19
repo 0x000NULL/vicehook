@@ -3122,29 +3122,22 @@ void selftestSirenDbg2() {
     char d[700];
     Ped p = me();
     const uintptr_t game = (uintptr_t)getGameBase();
+    // run 4: a downtown road (ViceMenu's places: Downtown, area 2), found by the nearest road node from street height,
+    // the player put there by the onfoot fixture
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
-    const Vector3 here = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    // run 2 found no node from z 10 under the penthouse (0, 0, 0): from the player's own place first, then lower
-    BOOL got = FALSE;
-    for (float z : {here.z, 60.f, 30.f, 10.f})
-        if (!got) got = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(here.x, here.y, z), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE) &&
-                        (node.x != 0.f || node.y != 0.f);
-    if (!got) {  // the drive part's road in the Keys
-        std::string why;
-        fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
-        vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
-    }
-    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
-    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
-    STREAMING::NEW_LOAD_SCENE_STOP(), STREAMING::CLEAR_FOCUS(), INTERIOR::CLEAR_ROOM_FOR_ENTITY(p), ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 4.f, node.y + 4.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
-    for (int i = 0; i < 100 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(node);
+    const BOOL got = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(-501.4f, -95.7f, 10.f), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    char ask[96];
+    snprintf(ask, sizeof(ask), "onfoot %.2f,%.2f,%.2f", got ? node.x + 4.f : -501.4f, got ? node.y + 4.f : -95.7f, got ? node.z + 1.f : 10.f);
+    std::string why;
+    const bool placed = fixture(ask, L"onfoot", &why);
     pump(20000);  // traffic comes
-    snprintf(d, sizeof(d), "street node %.1f %.1f %.1f", node.x, node.y, node.z);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f; fixture %s; the player at %.1f %.1f %.1f", got, node.x, node.y, node.z,
+             placed ? "took" : why.c_str(), at.x, at.y, at.z);
     stInfo("sirendbg2: setup", d);
     std::set<uint64_t> used;
-    for (int round = 0; round < 2; round++) {
+    for (int round = 0; round < 6; round++) {  // plain and flagged by turns
         Entity amb{};
         static Entity all[512];
         const int n = std::min(worldGetAll(VH_WORLD_VEHICLES, all, 512), 512);
@@ -3152,7 +3145,7 @@ void selftestSirenDbg2() {
         for (int i = 0; i < n; i++) {
             Entity v = all[i];
             const Ped drv = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
-            if (!drv.valid() || drv == p || used.count(v.a) || ENTITY::GET_ENTITY_SPEED(v) < 2.f) continue;
+            if (!drv.valid() || drv == p || used.count(v.a) || ENTITY::GET_ENTITY_SPEED(v) < 3.f) continue;
             const float dist = flat(ENTITY::GET_ENTITY_COORDS(v, FALSE), ENTITY::GET_ENTITY_COORDS(p, FALSE));
             if (dist < best && dist < 200.f) best = dist, amb = v;
         }
@@ -3177,12 +3170,12 @@ void selftestSirenDbg2() {
         PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(chaseDrv, TRUE);
         VEHICLE::SET_VEHICLE_ENGINE_ON(chase, TRUE, TRUE, FALSE);
         VEHICLE::SET_VEHICLE_FORWARD_SPEED(chase, sp, FALSE);
-        if (round) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
+        if (round & 1) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
         pump(250);
         const uint32_t listed = *(const uint32_t*)(game + 0xA1E8304);
         float minSpeed = 99.f, maxSide = 0.f, gapMin = 999.f, gapMax = 0.f, startSpeed = ENTITY::GET_ENTITY_SPEED(amb);
         int close = 0;
-        for (int t = 0; t < 15000; t += 250) {
+        for (int t = 0; t < 15000 && ENTITY::DOES_ENTITY_EXIST(amb); t += 250) {
             if (t % 1000 == 0) TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(amb, FALSE), 25.f, 0, 0, 0x40000, 6.f, -1.f);
             pump(250);
             const Vector3 a = ENTITY::GET_ENTITY_COORDS(amb, FALSE), b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
@@ -3196,9 +3189,9 @@ void selftestSirenDbg2() {
             }
         }
         snprintf(d, sizeof(d), "%s: ambient car %llX at %.1f m/s first; the game's siren list count %u after the flag; gap %.1f to %.1f m, %d of 60 readings within 30 m; while within 30 m its lowest speed %.1f m/s, furthest sideways %.1f m",
-                 round ? "flagged (act as if siren on)" : "plain", (unsigned long long)amb.a, startSpeed, listed, gapMin, gapMax, close, minSpeed, maxSide);
+                 (round & 1) ? "flagged (act as if siren on)" : "plain", (unsigned long long)amb.a, startSpeed, listed, gapMin, gapMax, close, minSpeed, maxSide);
         stInfo("sirendbg2: a round", d);
-        if (round) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
+        if (round & 1) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
         for (Entity* e : {&chaseDrv, &chase})
             if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
         pump(3000);
