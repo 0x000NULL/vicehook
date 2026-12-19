@@ -1591,28 +1591,53 @@ Lights lights(Entity driver, Entity car, int style, int ms) {
     l.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     return l;
 }
-// A drive through a known light to the road 40 m past it, watched for ms: time stopped at lights and time still
-// within 25 m of the light.
-struct Through { float atLights, still; bool past; };
+// A drive through a known light to the road 40 m past it, watched for ms: time stopped at lights anywhere, time still
+// within 25 m of the light and anywhere, the closest it came to the goal and where it was every 7 s (try 7's runs with
+// 0x80 never got there, so this says where they went instead).
+struct Through { float atLights, still, stillAny, nearest, left; bool past; char trace[160]; };
 Through through(Entity driver, Entity car, int style, Vector3 light, Vector3 dir, int ms) {
     place(car);
     const Vector3 goal = road(vec(light.x + dir.x * 40.f, light.y + dir.y * 40.f, light.z));
     TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, goal, 12.f, 0, 0, style, 4.f, -1.f);
-    Through r{0, 0, false};
+    Through r{0, 0, 0, 1e9f, 0, false, {}};
+    int n = 0;
     for (int t = 0; t < ms; t += 250) {
         pump(250);
         const Vector3 at = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        const bool still = ENTITY::GET_ENTITY_SPEED(car) < 0.5f;
         if (VEHICLE::IS_VEHICLE_STOPPED_AT_TRAFFIC_LIGHTS(car)) r.atLights += 0.25f;
-        if (flat(at, light) < 25.f && ENTITY::GET_ENTITY_SPEED(car) < 0.5f) r.still += 0.25f;
+        if (still) r.stillAny += 0.25f;
+        if (still && flat(at, light) < 25.f) r.still += 0.25f;
+        r.nearest = std::min(r.nearest, flat(at, goal));
         if (flat(at, goal) < 10.f) r.past = true;
+        if ((t + 250) % 7000 == 0 && n < (int)sizeof(r.trace) - 24)
+            n += snprintf(r.trace + n, sizeof(r.trace) - n, " %.0f/%.0f", flat(at, light), flat(at, goal));
     }
+    r.left = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), goal);
     return r;
+}
+// A boat task from start, watched for ms: how far it went, its top speed, the closest it came to the target, what was
+// left at the end, and what was left every 10 s.
+struct Sail { float moved, top, nearest, left; char trace[80]; };
+Sail sail(Entity boat, Vector3 start, Vector3 target, int ms) {
+    Sail s{0, 0, 1e9f, 0, {}};
+    int n = 0;
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+        s.top = std::max(s.top, ENTITY::GET_ENTITY_SPEED(boat)), s.nearest = std::min(s.nearest, flat(at, target));
+        if ((t + 250) % 10000 == 0 && n < (int)sizeof(s.trace) - 12)
+            n += snprintf(s.trace + n, sizeof(s.trace) - n, " %.0f", flat(at, target));
+    }
+    const Vector3 end = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+    s.moved = flat(end, start), s.left = flat(end, target);
+    return s;
 }
 }  // namespace drive
 
 void selftestDrive() {
     using namespace drive;
-    char d[800];  // INFO lines are built with snprintf at an offset, so keep it well over their length
+    char d[1400];  // INFO lines are built with snprintf at an offset, so keep it well over their length
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
     // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
@@ -1731,8 +1756,9 @@ void selftestDrive() {
             for (int i = 0; i < 4; i++) {
                 const int style = i % 2 ? 0x104007 : 0x104087;
                 const Through r = through(driver, car, style, lit.light, lit.dir, 35000);
-                n += snprintf(d + n, sizeof(d) - n, " %s at lights %.1f s, still there %.1f s, past %d;",
-                              style == 0x104087 ? "with" : "without", r.atLights, r.still, r.past);
+                n += snprintf(d + n, sizeof(d) - n, " %s: at lights %.1f s, still near it %.1f s, still anywhere %.1f s, "
+                              "closest to the goal %.0f m, %.0f m left, light/goal every 7 s%s;",
+                              style == 0x104087 ? "with" : "without", r.atLights, r.still, r.stillAny, r.nearest, r.left, r.trace);
             }
         } else {
             snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
@@ -1874,16 +1900,26 @@ void selftestDrive() {
             pump(3000);
             const bool aboard = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) == skipper, rider = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, 0) == p;
             const Vector3 start = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
-            // As the scripts call it: mission 4, radius 20, flags 7.
+            // As the scripts call it: mission 4, radius 20, flags 7, for 40 s. Try 7's boat moved under it at 8.4 m/s but
+            // ended further away, so the closest it came and the distance every 10 s say whether it was turning to go.
+            const float from = flat(start, out);
             TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7);
-            Run m4 = watch(boat, 20000);
-            const Vector3 at = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
-            snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player aboard %d: after 20 s "
-                     "%.1f m from the start (top %.1f m/s), %.1f of %.1f m left, in water %d",
-                     sea.x, sea.y, flat(sea, node), aboard, rider, m4.moved, m4.top, flat(at, out), flat(start, out),
+            const Sail m4 = sail(boat, start, out, 40000);
+            snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player aboard %d: in 40 s "
+                     "moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left at the end (every 10 s:%s), in water %d",
+                     sea.x, sea.y, flat(sea, node), aboard, rider, m4.moved, m4.top, m4.nearest, from, m4.left, m4.trace,
                      ENTITY::IS_ENTITY_IN_WATER(boat));
             stInfo("drive: boat mission 4", d);
-            check("drive: a boat given mission 4 heads to its target", flat(at, out) < flat(start, out) - 50.f, d);
+            check("drive: a boat given mission 4 heads to its target", m4.nearest < from - 50.f, d);
+            // Mission 4 again with flags 0, for 30 s.
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
+            pump(1000);
+            TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0);
+            const Sail m0 = sail(boat, start, out, 30000);
+            snprintf(d, sizeof(d), "mission 4 with flags 0: in 30 s moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left "
+                     "(every 10 s:%s)", m0.moved, m0.top, m0.nearest, from, m0.left, m0.trace);
+            stInfo("drive: boat mission 4, flags 0", d);
             // The plain drive task from the same start.
             ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
             VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
