@@ -1137,6 +1137,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestLookDbg();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1362,7 +1363,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"lookdbg", selftestLookDbg},
                                   {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2562,6 +2563,56 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "lookdbg": W20 research only, never for main. Which of the game's appearance functions run (and from
+// where) when a plugin dresses the player, and when the game dresses the player itself on a respawn: lookDbg (a
+// research export of the w20-look branch) hooks them and reports the calls between steps.
+void selftestLookDbg() {
+    using LookFn = int (*)(int, char*, int);
+    auto look = reinterpret_cast<LookFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "lookDbg"));
+    char r[1400];
+    if (!look) return check("lookdbg: the research export is there", false, "no lookDbg");
+    look(1, r, sizeof(r));
+    stInfo("lookdbg: hooks", r);
+    WAIT(3000);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: 3 s idle", r);
+    const uint32_t mine = outfitSave(me());
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped other{};
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
+    WAIT(1000);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: a ped spawned", r);
+    const uint32_t theirs = other.valid() ? outfitSave(other) : 0;
+    const BOOL onMe = theirs ? outfitApply(me(), theirs) : FALSE;
+    WAIT(2000);
+    look(2, r, sizeof(r));
+    char d[1600];
+    snprintf(d, sizeof(d), "outfitApply %d: %s", onMe, r);
+    stInfo("lookdbg: the ped's outfit on the player", d);
+    const BOOL back = mine ? outfitApply(me(), mine) : FALSE;
+    WAIT(2000);
+    look(2, r, sizeof(r));
+    snprintf(d, sizeof(d), "outfitApply %d: %s", back, r);
+    stInfo("lookdbg: the player's own back", d);
+    // a respawn: the player dies and the game brings him back, dressed by the game
+    ENTITY::SET_ENTITY_HEALTH(me(), 0, Entity{}, FALSE, FALSE);
+    int ms = 0;
+    for (; ms < 15000 && !PED::IS_PED_DEAD_OR_DYING(me(), TRUE); ms += 100) WAIT(100);
+    const int died = ms;
+    for (ms = 0; ms < 90000 && PED::IS_PED_DEAD_OR_DYING(me(), TRUE); ms += 200) WAIT(200);
+    WAIT(8000);
+    look(2, r, sizeof(r));
+    snprintf(d, sizeof(d), "dead after %d ms, alive again after %d ms: %s", died, ms, r);
+    stInfo("lookdbg: a respawn", d);
+    WAIT(5000);
+    look(2, r, sizeof(r));
+    stInfo("lookdbg: 5 s after", r);
+    look(0, r, sizeof(r));
+    if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
+    check("lookdbg: ran to the end (see the INFO lines)", true, r);
 }
 
 }  // namespace
