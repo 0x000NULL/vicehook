@@ -2,14 +2,16 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the game drew the turned arm",
+   "name": "the turned forearm changes the arm against the picture before, from the same camera",
    "box": [
-    0,
-    0,
-    1,
-    1
+    0.2,
+    0.15,
+    0.6,
+    0.7
    ],
-   "expect": "drawn"
+   "expect": "differs",
+   "from": "bone-before",
+   "min": 0.01
   }
  ]
 }

@@ -1978,8 +1978,9 @@ void scriptMain() {
 // left elbow's angle (between shoulder-to-elbow and elbow-to-wrist, from the upper arm, forearm and hand bones'
 // places), each time a turned reading against a given-back one (pedBoneRotationClear) three frames apart, eight times
 // over: the player's own animation hardly moves in three frames, the turn moves the elbow by tens of degrees. The
-// middle of the eight differences must be over 30 degrees. Pictures, turned and given back, from a camera on the
-// forearm (tests/shots/bone-*.json). The turn is then set again and left for the reload. After the reload (part
+// middle of the eight differences must be over 30 degrees. Pictures given back, turned and given back again, each a
+// second after the change, from one camera at the player's left with the other peds near him hidden
+// (tests/shots/bone-*.json). The turn is then set again and left for the reload. After the reload (part
 // bonegone) a reading untouched, then the same pairs: turning must change it by over 30 degrees again, and the
 // untouched reading must match the first given-back one three frames later, so the reload had given the forearm back.
 constexpr int kUpperArm = 0x93F1, kForearm = 0xD1AB, kHand = 0x872E;
@@ -2009,17 +2010,39 @@ float turnPairs(float z, std::string* said) {
     std::sort(diffs.begin(), diffs.end());
     return (diffs[3] + diffs[4]) / 2;
 }
-int boneCamera() {  // 2 m in front of the player's left forearm, at its height, looking at it
+// The other peds within 6 m hidden while the pictures are taken (one stood in front of the camera in tries 1 to 5).
+std::vector<Entity> g_boneHidden;
+void boneHideOthers(bool hide) {
+    if (!hide) {
+        for (const Entity& e : g_boneHidden) ENTITY::SET_ENTITY_VISIBLE(e, TRUE);
+        g_boneHidden.clear();
+        return;
+    }
+    Entity peds[256];
+    const int n = std::min(worldGetAll(VH_WORLD_PEDS, peds, 256), 256);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    for (int i = 0; i < n; i++) {
+        if (peds[i] == me()) continue;
+        const Vector3 q = ENTITY::GET_ENTITY_COORDS(peds[i], FALSE);
+        if ((q.x - at.x) * (q.x - at.x) + (q.y - at.y) * (q.y - at.y) + (q.z - at.z) * (q.z - at.z) > 36.f) continue;
+        ENTITY::SET_ENTITY_VISIBLE(peds[i], FALSE);
+        g_boneHidden.push_back(peds[i]);
+    }
+}
+int boneCamera() {  // 1.6 m to the player's left of the left forearm, a little above it, looking at it
     Ped p = me();
     const Vector3 arm = boneAt(kForearm), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
-    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(arm.x + fw.x * 2.f, arm.y + fw.y * 2.f, arm.z + 0.2f),
+    const float lx = -fw.y, ly = fw.x;  // the player's left
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(arm.x + lx * 1.6f, arm.y + ly * 1.6f, arm.z + 0.3f),
                                              vec(0, 0, 0), 50.f, TRUE, 2);
     CAM::POINT_CAM_AT_COORD(cam, arm);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    boneHideOthers(true);
     pump(4000);  // the first scripted camera of a session shows black for a while (T1)
     return cam;
 }
 void boneCameraOff(int cam) {
+    boneHideOthers(false);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
@@ -2050,10 +2073,21 @@ void selftestBone() {
              set, noBone, first, plus, minus, z, pairs.c_str(), mid);
     check("W9: the turned forearm moves the elbow (over 30 degrees against it given back, 3 frames apart), and a bone the ped hasn't is refused",
           set && !noBone && first >= 0 && mid > 30.f, d);
-    shot("bone-bent");  // turnPairs ends turned
+    // pictures from the one camera: given back, turned, given back again, each a second after the change
     pedBoneRotationClear(p, kForearm);
-    for (int f = 0; f < 3; f++) WAIT(0);
+    pump(1000);
+    const float picBefore = elbowAngle();
+    shot("bone-before");
+    pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
+    pump(1000);
+    const float picBent = elbowAngle();
+    shot("bone-bent");
+    pedBoneRotationClear(p, kForearm);
+    pump(1000);
+    const float picBack = elbowAngle();
     shot("bone-back");
+    snprintf(d, sizeof(d), "the left elbow at each picture: before %.1f, bent %.1f, back %.1f degrees", picBefore, picBent, picBack);
+    stInfo("W9: the pictures", d);
     const BOOL again = pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);  // left so for the reload
     FILE* f = nullptr;
     if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f) fprintf(f, "%f\n", z), fclose(f);

@@ -2,11 +2,11 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the arm given back looks different from the turned one, a moment apart",
+   "name": "the arm given back differs from the turned one, from the same camera",
    "box": [
-    0.25,
+    0.2,
     0.15,
-    0.5,
+    0.6,
     0.7
    ],
    "expect": "differs",
