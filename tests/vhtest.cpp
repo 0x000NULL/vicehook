@@ -3099,7 +3099,7 @@ void selftestSprite() {
 // entry). Run 2: the part component as a second root, page-safe reads, and the blocks read counted. Run 3: run 2 found
 // the paint3 preset's record as the last record in the component's list (parts>308>4B0, id at +0x20) and hit the
 // 40000-block cap before reaching any colour, so the search now starts from that record alone, 6 deep, 8000 blocks.
-// Run 4 adds the whole-memory search for each paint's albedo palette entry (findEntry).
+// Run 4 adds the whole-memory search for each paint's albedo palette entry (findEntry). Run 6: see entryPlaces.
 namespace {
 struct Want { uint32_t v; const char* what; };
 struct ColourHit { std::string path; const char* form; };
@@ -3213,68 +3213,75 @@ std::string findEntries(const std::vector<Entry2>& want) {
 }
 }  // namespace
 
+// Run 6: run 5 found no place that follows one car's paint, only shared {hash, ARGB} tables, so the colour is looked up
+// by the palette entry's hash. This run writes green into every place the first paint's entry sits (hash 4 or 12 bytes
+// before its ARGB), pictures the car before, after, after a repaint, and after the colour is put back.
+std::vector<uintptr_t> entryPlaces(uint32_t hash, uint32_t argb) {
+    static std::vector<uint8_t> buf(1 << 20);
+    std::vector<uintptr_t> out;
+    int reads = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        const DWORD prot = mbi.Protect & 0xFF;
+        if (mbi.State != MEM_COMMIT || mbi.Type != MEM_PRIVATE || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || prot != PAGE_READWRITE) continue;
+        for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), (size_t)std::min<uintptr_t>(buf.size(), e - p), &got)) continue;
+            if (++reads % 8 == 0) WAIT(0);
+            for (size_t o = 12; o + 4 <= got; o += 4)
+                if (*(uint32_t*)(buf.data() + o) == argb && (*(uint32_t*)(buf.data() + o - 4) == hash || *(uint32_t*)(buf.data() + o - 12) == hash) &&
+                    out.size() < 16)
+                    out.push_back(p + o);
+        }
+    }
+    return out;
+}
+
 void selftestPaintDbg() {
     using namespace drive;
-    char d[1900];
+    char d[1200];
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    pump(2000);
     Ped p = me();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    const float yaw = CAM::GET_GAMEPLAY_CAM_ROT(2).z * 3.14159265f / 180.f;
     Entity car{};
-    spawnVehicle(kCar, vec(at.x + 6.f, at.y, at.z + 0.5f), 0.f, &car);
+    spawnVehicle(kCar, vec(at.x - sinf(yaw) * 7.f, at.y + cosf(yaw) * 7.f, at.z + 0.5f), CAM::GET_GAMEPLAY_CAM_ROT(2).z + 90.f, &car);
     snprintf(d, sizeof(d), "fixture %s; banshee %d", ready ? "took" : why.c_str(), car.valid());
     stInfo("paintdbg: setup", d);
     if (!car.valid()) return check("paintdbg: a banshee", false, d);
-    pump(2000);
-    using LookupFn = uint8_t* (*)(const Entity*);
-    using CompFn = uint8_t* (*)(uint32_t);
-    const uintptr_t game = (uintptr_t)getGameBase();
-    const auto lookup = reinterpret_cast<LookupFn>(game + 0xD35050);
-    const auto partComp = reinterpret_cast<CompFn>(game + 0x4E68150);  // src/vehparts.cpp: object+0x9C -> part component
-    struct Paint { uint32_t part, argb; std::vector<Want> ids; };
-    const std::vector<Want> first = {{0x0062CA27u, "the part"}, {0x2ABD102Eu, "its preset"}, {0x45195BA5u, "its record"}, {0x71CAEC60u, "its albedo entry"}};
-    const std::vector<Want> second = {{0xABB22305u, "the part"}, {0xE9CBC7A0u, "its preset"}, {0xB0C6B3A2u, "its record"}, {0xD4A7B41Bu, "its albedo entry"}};
-    const Paint paints[] = {{0x0062CA27u, 0xFF371BB3u, first}, {0xABB22305u, 0xFFC23706u, second}, {0x0062CA27u, 0xFF371BB3u, first}};
-    for (auto& pt : paints) {
-        const BOOL added = addVehiclePart(car, pt.part);
-        pump(2000);
-        static uint32_t parts[512];
-        const int n = getVehicleParts(car, parts, 512);
-        bool listed = false;
-        for (int i = 0; i < n; i++) listed |= parts[i] == pt.part;
-        uint8_t* obj = lookup(&car);
-        uint8_t* comp = obj ? partComp(*(uint32_t*)(obj + 0x9C)) : nullptr;
-        // the last record in the component's list (count at +0x304, records from +0x308), as run 2 found it
-        uint8_t* rec = nullptr;
-        uint32_t count = 0;
-        if (comp) count = *(uint32_t*)(comp + 0x304);
-        uint32_t recId = 0;
-        if (comp && count && count < 1024) rec = (*(uint8_t***)(comp + 0x308))[count - 1], recId = rec ? *(uint32_t*)(rec + 0x20) : 0;
-        int read = 0;
-        const auto hits = findColour({{rec, "rec"}}, pt.argb, pt.ids, &read);
-        std::string list;
-        for (auto& h : hits) list += (list.empty() ? "" : "; ") + h.path + " " + h.form;
-        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, listed among the car's %d parts %d, list count %u, last record %p id %08X, %d blocks read, %zu hits: %s",
-                 pt.part, pt.argb, added, n, listed, count, (void*)rec, recId, read, hits.size(), list.substr(0, 1400).c_str());
-        stInfo("paintdbg: a paint", d);
+    VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
+    const uint32_t kPaint = 0x0062CA27u, kOther = 0xABB22305u, kHash = 0x71CAEC60u, kArgb = 0xFF371BB3u, kGreen = 0xFF00FF00u;
+    addVehiclePart(car, kPaint);
+    pump(2500);
+    shot("paint-1", "frame");
+    const std::vector<uintptr_t> places = entryPlaces(kHash, kArgb);
+    std::string list;
+    for (uintptr_t a : places) {
+        char b[40];
+        snprintf(b, sizeof(b), " %p", (void*)a);
+        list += b;
     }
-    // run 5: a second banshee painted the other way, one scan; then the first car repainted to match, a second scan
-    Entity car2{};
-    spawnVehicle(kCar, vec(at.x - 6.f, at.y, at.z + 0.5f), 0.f, &car2);
-    pump(2000);
-    const BOOL b2 = car2.valid() && addVehiclePart(car2, 0xABB22305u);
-    pump(2000);
-    const std::vector<Entry2> both = {{0x71CAEC60u, 0xFF371BB3u}, {0xD4A7B41Bu, 0xFFC23706u}};
-    std::string r = findEntries(both);
-    snprintf(d, sizeof(d), "car 1 %08X, car 2 %08X (added %d): %s", 0x0062CA27u, 0xABB22305u, b2, r.substr(0, 1700).c_str());
-    stInfo("paintdbg: two cars", d);
-    const BOOL b1 = addVehiclePart(car, 0xABB22305u);
-    pump(2000);
-    r = findEntries(both);
-    snprintf(d, sizeof(d), "both %08X (car 1 added %d): %s", 0xABB22305u, b1, r.substr(0, 1700).c_str());
-    stInfo("paintdbg: two cars", d);
-    if (car2.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car2));
+    for (uintptr_t a : places) *(volatile uint32_t*)a = kGreen;
+    pump(1500);
+    shot("paint-1-green", "frame");
+    addVehiclePart(car, kOther);
+    pump(2500);
+    addVehiclePart(car, kPaint);
+    pump(2500);
+    shot("paint-1-green-repainted", "frame");
+    for (uintptr_t a : places)
+        if (*(volatile uint32_t*)a == kGreen) *(volatile uint32_t*)a = kArgb;
+    addVehiclePart(car, kOther);
+    pump(2500);
+    addVehiclePart(car, kPaint);
+    pump(2500);
+    shot("paint-1-back", "frame");
+    snprintf(d, sizeof(d), "entry %08X: green written at %zu places:%s; pictures paint-1, paint-1-green, paint-1-green-repainted, paint-1-back", kHash, places.size(),
+             list.c_str());
+    stInfo("paintdbg: a palette entry turned green", d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("paintdbg: ran to the end (see the INFO lines)", true, "");
 }
