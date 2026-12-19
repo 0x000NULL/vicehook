@@ -221,8 +221,8 @@ VH_API int gameAtlasAtError(const char* font, float em, char* out, int cap) {
     return static_cast<int>(e->error.size());
 }
 
-VH_API BOOL gameAtlasAtGlyph(const char* font, float em, uint32_t code, VhAtlasPlace* out) {
-    return glyphOf(entry(font, em), font, code, out);
+VH_API BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out) {
+    return glyphOf(entry(atlasFont, em), font, code, out);
 }
 
 VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out) { return iconOf(entry(nullptr, em), name, out); }

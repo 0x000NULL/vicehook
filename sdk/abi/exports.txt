@@ -186,5 +186,5 @@ pedBoneRotationSet  next  BOOL pedBoneRotationSet(Ped ped, int boneTag, float x,
 pedBoneRotationClear  next  void pedBoneRotationClear(Ped ped, int boneTag)
 gameAtlasAt  next  int gameAtlasAt(const char* font, float em, int* texture, int* width, int* height)
 gameAtlasAtError  next  int gameAtlasAtError(const char* font, float em, char* out, int cap)
-gameAtlasAtGlyph  next  BOOL gameAtlasAtGlyph(const char* font, float em, uint32_t code, VhAtlasPlace* out)
+gameAtlasAtGlyph  next  BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out)
 gameAtlasAtIcon  next  BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out)

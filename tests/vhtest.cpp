@@ -2254,9 +2254,9 @@ void selftestAtlasSize() {
     check("W16: pricedown alone at 180 px and every font at 64 px are made, and a size out of range is refused",
           state[0] == 1 && state[1] == 1 && state[2] == 1 && strstr(d, "an em of 4: -1"), d);
     VhAtlasPlace a32{}, a180{}, a64{}, icon64{}, icon32{};
-    gameAtlasGlyph("pricedown", 'A', &a32), gameAtlasAtGlyph("pricedown", 180.f, 'A', &a180), gameAtlasAtGlyph("pricedown", 64.f, 'A', &a64);
+    gameAtlasGlyph("pricedown", 'A', &a32), gameAtlasAtGlyph("pricedown", 180.f, "pricedown", 'A', &a180), gameAtlasAtGlyph(nullptr, 64.f, "pricedown", 'A', &a64);
     gameAtlasIcon("Main_Button_23", &icon32), gameAtlasAtIcon(64.f, "Main_Button_23", &icon64);
-    const bool other = !gameAtlasAtGlyph("futura_book", 180.f, 'A', nullptr);  // not in the pricedown-only atlas
+    const bool other = !gameAtlasAtGlyph("pricedown", 180.f, "futura_book", 'A', nullptr);  // not in the pricedown-only atlas
     snprintf(d, sizeof(d), "pricedown A: %dx%d advance %.1f at 32, %dx%d advance %.1f at 180, %dx%d at 64; icon %dx%d at 32, %dx%d at 64; futura in the pricedown atlas: %s",
              a32.w, a32.h, a32.advance, a180.w, a180.h, a180.advance, a64.w, a64.h, icon32.w, icon32.h, icon64.w, icon64.h, other ? "none" : "found");
     const float k = a32.advance > 0 ? a180.advance / a32.advance : 0;
@@ -2269,7 +2269,7 @@ void selftestAtlasSize() {
         const float base = 0.45f * H, kk = size / atlasEm;
         for (const char* c = "VICEHOOK"; *c; c++) {
             VhAtlasPlace g{};
-            const bool got = atlasSize > 0 ? gameAtlasAtGlyph(font, atlasSize, static_cast<unsigned char>(*c), &g)
+            const bool got = atlasSize > 0 ? gameAtlasAtGlyph(font, atlasSize, font, static_cast<unsigned char>(*c), &g)
                                            : gameAtlasGlyph(font, static_cast<unsigned char>(*c), &g);
             if (!got) continue;
             drawImagePart(tex, float(g.x), float(g.y), float(g.w), float(g.h), (pen - g.originX * kk) / W, (base - g.originY * kk) / H,

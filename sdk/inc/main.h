@@ -247,11 +247,11 @@ VH_API BOOL gameAtlasIconName(int index, char* name, int cap);
 // "", the icons at EM/32 times their size), or of one font alone (FONT by name, case ignored; no icons), so a display
 // font can be big without a picture of all 17 (pricedown alone at 180 px is about 2000 x 1000). The same states as
 // gameAtlas, each atlas made once when it is first asked for and kept; gameAtlasAtError says why one failed (-1 for
-// an EM out of range). Its places are in its own picture, at its size: gameAtlasAtGlyph and gameAtlasAtIcon take the
-// same FONT and EM.
+// an EM out of range). Its places are in its own picture, at its size: gameAtlasAtGlyph names the atlas as gameAtlasAt
+// does (ATLASFONT and EM), then the glyph's FONT and CODE; gameAtlasAtIcon takes the EM of an every-font atlas.
 VH_API int gameAtlasAt(const char* font, float em, int* texture, int* width, int* height);
 VH_API int gameAtlasAtError(const char* font, float em, char* out, int cap);
-VH_API BOOL gameAtlasAtGlyph(const char* font, float em, uint32_t code, VhAtlasPlace* out);
+VH_API BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out);
 VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
