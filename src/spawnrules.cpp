@@ -203,6 +203,23 @@ void emitSpawned(int kind, Entity e, uint64_t model) {
     eventEmit(kind == VH_WORLD_PEDS ? "ped_spawned" : "vehicle_spawned", json);
 }
 
+// A new vehicle moving with no one in it yet: the game puts the driver in later, as the car comes near (B16 tries 7
+// and 8: a car caught that way had no driver to keep, and one made for it didn't take the seat). It waits here until
+// the game gives it a driver or it stops, up to kWaitMs; then the rule acts.
+struct Waiting { Entity e; int rule; ULONGLONG since; };
+std::vector<Waiting> g_waiting;  // script thread only
+constexpr ULONGLONG kWaitMs = 30000;
+constexpr size_t kMaxWaiting = 64;
+
+void act(int kind, Entity e, const Rule& r) {
+    const bool done = !r.to ? (remove(e), true) : kind == VH_WORLD_VEHICLES ? swapVehicle(e, r.to) : swapPed(e, r.to);
+    if (!done) return;
+    std::lock_guard<std::mutex> lock(g_lock);
+    for (Rule& x : g_rules)
+        if (x.id == r.id) x.swaps++;
+}
+bool movingEmpty(Entity v) { return cellFloat(kGetEntitySpeed, v) > 2.f && !seat(v, -1).valid(); }
+
 void step(int kind, bool events) {
     static std::vector<Entity> now;
     now.resize(kMaxSeen);
@@ -220,6 +237,20 @@ void step(int kind, bool events) {
         for (const Rule& r : g_rules)
             if (r.kind == kind) rules.push_back(r);
     }
+    auto ruleOf = [&](int id) { return std::find_if(rules.begin(), rules.end(), [&](const Rule& r) { return r.id == id; }); };
+    if (kind == VH_WORLD_VEHICLES)
+        for (size_t i = 0; i < g_waiting.size();) {
+            const Waiting w = g_waiting[i];
+            const auto r = ruleOf(w.rule);
+            // gone from the world (its handle isn't asked: a deleted one still resolves), or its rule is
+            if (r == rules.end() || std::find(now.begin(), now.end(), w.e) == now.end()) {
+                g_waiting.erase(g_waiting.begin() + i);
+                continue;
+            }
+            if (movingEmpty(w.e) && GetTickCount64() - w.since < kWaitMs) { i++; continue; }
+            g_waiting.erase(g_waiting.begin() + i);
+            act(kind, w.e, *r);
+        }
     for (const Entity& e : now) {
         if (std::find(last.begin(), last.end(), e) != last.end()) continue;
         if (!exists(e)) continue;
@@ -229,12 +260,11 @@ void step(int kind, bool events) {
             if (r.from != model) continue;
             g_lastPopulation = static_cast<int>(cell(kGetPopulationType, e) & 0xFF);
             if (!ambient(e)) break;
-            const bool done = !r.to ? (remove(e), true) : kind == VH_WORLD_VEHICLES ? swapVehicle(e, r.to) : swapPed(e, r.to);
-            if (done) {
-                std::lock_guard<std::mutex> lock(g_lock);
-                for (Rule& x : g_rules)
-                    if (x.id == r.id) x.swaps++;
+            if (kind == VH_WORLD_VEHICLES && r.to && movingEmpty(e)) {
+                if (g_waiting.size() < kMaxWaiting) g_waiting.push_back({e, r.id, GetTickCount64()});
+                break;
             }
+            act(kind, e, r);
             break;
         }
     }
