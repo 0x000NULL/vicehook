@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: one line could block the control pipe while the game was paused.** The pause menu holds the game's
+  scripts, and a pipe line that needs them (a native, say) waited for them with no limit, so not even `pad B` got
+  through to close the menu. Now such a line gives up after 10 s with `ok` false, and the pipe takes the next line.
 - **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
   17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
   draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`
