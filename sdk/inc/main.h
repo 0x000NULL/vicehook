@@ -529,6 +529,18 @@ typedef struct VhScriptSpawns {
 } VhScriptSpawns;
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit);
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
+// Spawn rules: a new traffic vehicle or ambient ped of model FROM (VH_WORLD_VEHICLES or VH_WORLD_PEDS; 64-bit model
+// keys) is swapped for model TO where it stands; a vehicle gets a new driver of its old driver's model, its speed and a
+// drive-around task. TO 0 blocks FROM (for vehicles the game's own suppression too, and ones that still come are
+// deleted). Mission and script entities are left alone. ViceHook's own script checks about four times a second, so a
+// swapped one can show for a moment. One rule per model. Its id, or 0; spawnRuleRemove takes it off; spawnRuleCount: how
+// many it swapped or blocked (-1 for an unknown id). A plugin's rules go when it is unloaded. spawnSwap does the same to
+// one entity now (from a script: it waits for the new model): FALSE when it isn't in the world's list, is the player or
+// a mission entity, or the new one couldn't be made. Each swap is a line in ViceHook.log. Newer than 0.21.1.
+VH_API int spawnRuleAdd(int kind, uint64_t fromModel, uint64_t toModel);
+VH_API BOOL spawnRuleRemove(int id);
+VH_API int spawnRuleCount(int id);
+VH_API BOOL spawnSwap(Entity entity, uint64_t toModel);
 // The 8 characters of a vehicle's plate, then a NUL (OUT needs room for 9): the game's own plates read like "AH3  76Y", the
 // two blanks in the middle sitting under the plate's logo. FALSE when the vehicle has no plate object yet (made a moment
 // ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Newer than 0.20.0.
@@ -725,6 +737,8 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
 // free-roam autosave; not a save from the pause menu). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
+// Newer than 0.21.1 also ped_spawned and vehicle_spawned ({"entity":["0x..","0x.."],"model":"0x.."}: a ped or vehicle new
+// in the world, seen about four times a second), raised only while something subscribes to them by name.
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
 VH_API BOOL eventUnsubscribe(int id);

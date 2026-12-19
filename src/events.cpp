@@ -203,6 +203,14 @@ bool eventsWantMission() {
     return missionWanted(g_subs);
 }
 
+// Someone subscribes to NAME by name ("*" doesn't count: ped_spawned and vehicle_spawned cost a list of the world)
+bool eventsNamed(const char* name) {
+    std::lock_guard<std::mutex> lock(g_lock);
+    for (const Sub& s : g_subs)
+        if (s.name == name) return true;
+    return false;
+}
+
 // A plugin is unloaded: its subscriptions go.
 void eventsDrop(HMODULE module) {
     std::lock_guard<std::mutex> lock(g_lock);
@@ -212,10 +220,14 @@ void eventsDrop(HMODULE module) {
 
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx) {
     if (!handler || !(name && (strcmp(name, "*") == 0 || validName(name)))) return 0;
-    std::lock_guard<std::mutex> lock(g_lock);
-    if (g_subs.size() >= kMaxSubs) return 0;
-    const int id = g_nextId++;
-    g_subs.push_back({id, module, name, handler, ctx});
+    int id;
+    {
+        std::lock_guard<std::mutex> lock(g_lock);
+        if (g_subs.size() >= kMaxSubs) return 0;
+        id = g_nextId++;
+        g_subs.push_back({id, module, name, handler, ctx});
+    }
+    if (!strcmp(name, "ped_spawned") || !strcmp(name, "vehicle_spawned")) spawnRulesStart();
     return id;
 }
 

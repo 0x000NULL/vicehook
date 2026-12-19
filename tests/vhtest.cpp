@@ -22,7 +22,8 @@
 // ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
-// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "spawn" spawn rules swapping a traffic
+// model there (B16), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
@@ -1242,6 +1243,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestSpawn();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1469,7 +1471,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"spawn", selftestSpawn}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -1748,18 +1750,13 @@ void selftestHandling() {
     }
 }
 
-void selftestDrive() {
+// The player on foot at W10's spot by a road (its collision is known to load). TAG starts the log lines.
+const Vector3 kRoadSpot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+bool toRoadSpot(const char* tag) {
     using namespace drive;
-    // "drive" runs every step; "drive lights boat" (any of 0x400, 0x4000, 0x100000, lights, blocked, gps, heli, plane, boat)
-    // runs the setup and the first wander, then only those.
-    bool read = false;
-    const std::string word = readFileText(besideMe(kWordFile), &read);
-    std::string only = word.find("drive") == std::string::npos ? "" : word.substr(word.find("drive") + 5);
-    only.erase(0, only.find_first_not_of(" \t\r\n"));
-    auto want = [&](const char* step) { return only.empty() || (" " + only + " ").find(std::string(" ") + step + " ") != std::string::npos; };
-    char d[4000];  // INFO lines are built with snprintf at an offset, so keep it well over their length
+    char d[300];
     Ped p = me();
-    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
+    const Vector3 spot = kRoadSpot;
     // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
     // leaves the player there, let go and move again ourselves, as try 2 did.
     pump(5000);
@@ -1784,9 +1781,23 @@ void selftestDrive() {
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     snprintf(d, sizeof(d), "fixture onfoot %s, then %d moves of our own; at %.1f %.1f %.1f, %.1f m from the spot",
              ready ? "took" : why.c_str(), moves, at.x, at.y, at.z, flat(at, spot));
-    stInfo("drive: setup", d);
-    check("drive: the player is at the road spot", flat(at, spot) < 50.f, d);
-    if (flat(at, spot) >= 50.f) return;
+    stInfo((std::string(tag) + ": setup").c_str(), d);
+    check((std::string(tag) + ": the player is at the road spot").c_str(), flat(at, spot) < 50.f, d);
+    return flat(at, spot) < 50.f;
+}
+
+void selftestDrive() {
+    using namespace drive;
+    // "drive" runs every step; "drive lights boat" (any of 0x400, 0x4000, 0x100000, lights, blocked, gps, heli, plane, boat)
+    // runs the setup and the first wander, then only those.
+    bool read = false;
+    const std::string word = readFileText(besideMe(kWordFile), &read);
+    std::string only = word.find("drive") == std::string::npos ? "" : word.substr(word.find("drive") + 5);
+    only.erase(0, only.find_first_not_of(" \t\r\n"));
+    auto want = [&](const char* step) { return only.empty() || (" " + only + " ").find(std::string(" ") + step + " ") != std::string::npos; };
+    char d[4000];  // INFO lines are built with snprintf at an offset, so keep it well over their length
+    Ped p = me();
+    if (!toRoadSpot("drive")) return;
     // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
@@ -4231,6 +4242,85 @@ void selftestKeys() {
               strstr(list, "F7: lua: spawn a car (ViceHookTest key checks), also ViceHookTest.asi: test: spawn a car\n") &&
               strstr(list, "F10: its menu (larp, this runner)\n"),
           "the list's lines");
+}
+// ---- part "spawn": B16, spawn rules at the road by W10's spot. A rule takes the most common traffic model there and
+// swaps it for a banshee; the cars it made are known by their vehicle_spawned events (a new car of the new model), and
+// only those are checked: a driver in seat -1 and moving. Then spawnSwap on one more car, and on the player (refused).
+struct SpawnSeen { Entity e; uint64_t model; };
+std::vector<SpawnSeen> g_spawnSeen;  // the handler runs on ViceHook's script, this part on ours: both on the game's thread
+void spawnSeen(const char*, const char* json, void*) {
+    unsigned long long a = 0, b = 0, m = 0;
+    if (sscanf_s(json, "{\"entity\":[\"0x%llX\",\"0x%llX\"],\"model\":\"0x%llX\"", &a, &b, &m) == 3)
+        g_spawnSeen.push_back({Entity{a, b}, m});
+}
+bool inWorld(int kind, Entity e) {
+    static std::vector<Entity> all(2048);
+    const int n = std::min(worldGetAll(kind, all.data(), 2048), 2048);
+    return std::find(all.begin(), all.begin() + std::max(n, 0), e) != all.begin() + std::max(n, 0);
+}
+void selftestSpawn() {
+    char d[600];
+    if (!toRoadSpot("spawn")) return;
+    const uint64_t to = 0x4892BE1F9E76DE37ull;  // banshee, as the spawn checks use
+    auto traffic = [&](std::vector<Entity>* cars) {
+        cars->assign(1024, Entity{});
+        cars->resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars->data(), 1024)));
+        std::map<uint64_t, int> n;
+        for (const Entity& v : *cars) {
+            const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
+            if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) n[ENTITY::GET_ENTITY_MODEL(v)]++;
+        }
+        return n;
+    };
+    std::vector<Entity> cars;
+    std::map<uint64_t, int> models;
+    for (int i = 0; i < 10 && models.empty(); i++) VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION(), WAIT(3000), models = traffic(&cars);
+    uint64_t from = 0;
+    int most = 0;
+    for (auto& [m, k] : models)
+        if (k > most && m != to) most = k, from = m;
+    snprintf(d, sizeof(d), "%zu vehicles, %zu models with a driver; the most common 0x%llX (%d)", cars.size(), models.size(),
+             static_cast<unsigned long long>(from), most);
+    check("B16: there is driven traffic to make a rule for", from != 0, d);
+    if (!from) return;
+    g_spawnSeen.clear();
+    const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnSeen, nullptr);
+    const int rule = spawnRuleAdd(VH_WORLD_VEHICLES, from, to);
+    int swaps = 0;
+    for (ULONGLONG end = GetTickCount64() + 90000; GetTickCount64() < end && swaps < 2;) {
+        VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
+        WAIT(2000);
+        swaps = spawnRuleCount(rule);
+    }
+    WAIT(3000);
+    int made = 0, there = 0, driven = 0, moving = 0;
+    for (const SpawnSeen& s : g_spawnSeen) {
+        if (s.model != to) continue;
+        made++;
+        if (!inWorld(VH_WORLD_VEHICLES, s.e)) continue;  // a deleted one's handle still resolves: ask nothing of it
+        there++;
+        const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
+        if (driver.valid() && driver != me()) driven++, moving += ENTITY::GET_ENTITY_SPEED(s.e) > 1.f;
+    }
+    const bool pic = shot("spawn-swap", "frame");
+    snprintf(d, sizeof(d), "rule %d swapped %d; vehicle_spawned events %zu, of the new model %d (still in the world %d, "
+             "with a driver %d, moving %d); picture %d", rule, swaps, g_spawnSeen.size(), made, there, driven, moving, pic);
+    check("B16: a spawn rule swaps a traffic model for another, and the new car has a driver and drives",
+          rule > 0 && swaps > 0 && driven > 0 && moving > 0, d);
+    check("B16: vehicle_spawned is raised for new vehicles", !g_spawnSeen.empty(), d);
+    check("B16: spawnRuleRemove takes the rule off", spawnRuleRemove(rule) && spawnRuleCount(rule) == -1, "removed");
+    // spawnSwap: one more car of another driven model, then the player, which it refuses
+    models = traffic(&cars);
+    Entity other{};
+    for (const Entity& v : cars) {
+        const uint64_t m = ENTITY::GET_ENTITY_MODEL(v);
+        if (m != to && m != from && models.count(m) && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) { other = v; break; }
+    }
+    const BOOL swapped = other.valid() ? spawnSwap(other, to) : FALSE;
+    const BOOL player = spawnSwap(me(), to);
+    snprintf(d, sizeof(d), "a car %s: %d; the player: %d", other.valid() ? "found" : "not found", swapped, player);
+    check("B16: spawnSwap swaps one car, and leaves the player alone", swapped && !player, d);
+    eventUnsubscribe(sub);
 }
 }  // namespace
 

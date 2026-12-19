@@ -61,6 +61,10 @@ void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
 // events.cpp: GAME: also raise the built-in game events (a frame with the player in the world).
 void eventsTick(bool game);
 void eventsDrop(HMODULE module);   // a plugin's subscriptions, when it is unloaded
+bool eventsNamed(const char* name);  // someone subscribes to NAME by name (not "*")
+void spawnRulesStart();             // spawnrules.cpp: ViceHook's script for spawn rules and the spawned events
+void spawnRulesDrop(HMODULE module); // a plugin's spawn rules go with it
+int spawnRulesLastPopulation();      // the population type of the last entity a rule matched (-1: none yet)
 bool eventsWantMission();          // someone subscribes to mission_started or mission_ended by name (not "*")
 // present.cpp: the game's frame. The overlay's setting ([overlay] in_frame), whether its picture goes into the frame
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
