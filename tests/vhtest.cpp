@@ -1217,6 +1217,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestSirenDbg();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1441,7 +1442,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3050,6 +3051,64 @@ void selftestCatalog() {
     const bool named = text[0] && got["weapon"].find(std::string("\"label\":\"01b42dd9\",\"name\":\"") + text + "\"") != std::string::npos;
     snprintf(d, sizeof(d), "the game's text for 01b42dd9: '%s'; in the weapon list: %s", text, named ? "yes" : "no");
     check("W18: a weapon's name is the game's own text for its label", named, d);
+}
+
+// ---- part "sirendbg": W25 research only, never for main. Does SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON make traffic pull over
+// for a car that isn't police? At the drive part's road, a lead car driven by AI at 12 m/s and a banshee 25 m behind it
+// at 20 m/s, twice: the banshee plain, then with the native on. The lead car's lowest speed and its distance off the
+// road's line while the banshee is close are logged each time.
+void selftestSirenDbg() {
+    using namespace drive;
+    char d[600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node),
+                                        reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    snprintf(d, sizeof(d), "fixture %s, node %d", ready ? "took" : why.c_str(), found);
+    stInfo("sirendbg: setup", d);
+    if (!found) return check("sirendbg: a road", false, d);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 10.f, node.y + 10.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    for (int round = 0; round < 2; round++) {
+        Entity lead{}, leadDrv{}, chase{}, chaseDrv{};
+        spawnVehicle(kCar, ahead(30.f), g_heading, &lead);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &leadDrv);
+        spawnVehicle(kCar, ahead(5.f), g_heading, &chase);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f, node.z + 0.5f), 0.f, &chaseDrv);
+        if (!lead.valid() || !chase.valid() || !leadDrv.valid() || !chaseDrv.valid()) { stInfo("sirendbg", "spawn failed"); continue; }
+        PED::SET_PED_INTO_VEHICLE(leadDrv, lead, -1), PED::SET_PED_INTO_VEHICLE(chaseDrv, chase, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(chaseDrv, TRUE);  // the lead driver may react; the chaser just drives
+        pump(500);
+        if (round) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
+        TASK::TASK_VEHICLE_DRIVE_WANDER(leadDrv, lead, 12.f, 0x104087, FALSE);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ahead(400.f), 20.f, 0, 0, 0x40000, 5.f, -1.f);
+        float minSpeed = 99.f, maxOff = 0.f, closest = 999.f, leadTop = 0.f;
+        for (int t = 0; t < 15000; t += 250) {
+            pump(250);
+            const Vector3 a = ENTITY::GET_ENTITY_COORDS(lead, FALSE), b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+            const float gap = flat(a, b), speed = ENTITY::GET_ENTITY_SPEED(lead);
+            leadTop = std::max(leadTop, speed);
+            closest = std::min(closest, gap);
+            if (gap < 25.f && t > 2000) {
+                minSpeed = std::min(minSpeed, speed);
+                const float off = fabsf((a.x - g_node.x) * g_dy - (a.y - g_node.y) * g_dx);  // across the road's line
+                maxOff = std::max(maxOff, off);
+            }
+        }
+        snprintf(d, sizeof(d), "%s: the lead car's top %.1f m/s; while the banshee was within 25 m: lowest speed %.1f m/s, furthest off the line %.1f m; closest %.1f m; siren flag read back %d",
+                 round ? "the banshee acting as if its siren is on" : "the banshee plain", leadTop, minSpeed, maxOff, closest,
+                 VEHICLE::IS_VEHICLE_SIREN_ON(chase));
+        stInfo("sirendbg: a round", d);
+        for (Entity* e : {&leadDrv, &chaseDrv, &lead, &chase})
+            if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        pump(1000);
+    }
+    check("sirendbg: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
