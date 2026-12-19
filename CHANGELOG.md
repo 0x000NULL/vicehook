@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **ViceHook.log says when it can't read a PlayStation pad.** A DualSense or DualShock 4 found but not opened for
+  reading now gets one line with the error, and "another program holds it alone" when that's why.
 - **A car's own top speed.** `vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, metresPerSecond)` caps one car's speed
   and leaves the others of its model alone. Every car read so far has a cap of 150 m/s. In a test a banshee capped at
   8 drove no faster than 8.00 m/s, and the other one reached 14.8. ViceHook holds the cap each frame, like the mass.
