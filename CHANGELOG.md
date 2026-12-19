@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.1 (2026-12-19)
 
 - **Luau scripts can emit with no payload.** A script that called `vise.events.emit(name)` with no second argument was
   turned off with "a no value can't be JSON". It now sends `null`, as an explicit `nil` already did, and the script goes
