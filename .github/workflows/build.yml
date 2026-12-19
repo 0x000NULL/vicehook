@@ -67,6 +67,8 @@ jobs:
         run: build\Release\dirtytest.exe
       - name: animtest
         run: build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf
+      - name: atlastest
+        run: build\Release\atlastest.exe
       - name: settingstest
         run: build\Release\settingstest.exe
       - name: picturetest

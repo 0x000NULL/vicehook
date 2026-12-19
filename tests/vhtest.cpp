@@ -1126,6 +1126,7 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestAtlas();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1321,7 +1322,8 @@ void selftest() {
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
-                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter}};
+                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
+                                  {"atlas", selftestAtlas}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1966,6 +1968,54 @@ void selftestScripts() {
 void scriptMain() {
     if (GetFileAttributesW(besideMe(kWordFile).c_str()) != INVALID_FILE_ATTRIBUTES) selftest();
     for (;;) WAIT(1000);
+}
+
+
+// ---- part "atlas": W13, the game's glyphs and button icons as one picture. gameAtlas is waited for (vicerpf copies the
+// two movies out, a few seconds), the places of a glyph and an icon are read, and then the overlay draws the word
+// VICEHOOK in pricedown and the icon Main_Button_23 from the picture with drawImagePart (tests/shots/atlas-*.json).
+void selftestAtlas() {
+    int tex = -1, w = 0, h = 0, state = 0;
+    float em = 0;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end && (state = gameAtlas(&tex, &w, &h, &em)) == 0;) WAIT(100);
+    char d[400];
+    if (state != 1) {
+        char why[300] = "";
+        gameAtlasError(why, sizeof(why));
+        snprintf(d, sizeof(d), "state %d: %s", state, why);
+        return check("W13: gameAtlas makes the picture", false, d);
+    }
+    int fonts = 0, icons = 0;
+    char name[64];
+    while (gameAtlasFont(fonts, name, sizeof(name), nullptr, nullptr)) fonts++;
+    while (gameAtlasIconName(icons, name, sizeof(name))) icons++;
+    snprintf(d, sizeof(d), "texture %d, %d x %d, em %.0f px, %d fonts, %d icons", tex, w, h, em, fonts, icons);
+    check("W13: gameAtlas makes the picture, with the game's fonts and button icons", tex >= 0 && fonts >= 10 && icons >= 30, d);
+    VhAtlasPlace a{}, icon{};
+    const bool glyph = gameAtlasGlyph("pricedown", 'A', &a), hasIcon = gameAtlasIcon("Main_Button_23", &icon);
+    snprintf(d, sizeof(d), "pricedown A: %d,%d %dx%d origin %.1f,%.1f advance %.1f; Main_Button_23: %d,%d %dx%d; no_font: %s",
+             a.x, a.y, a.w, a.h, a.originX, a.originY, a.advance, icon.x, icon.y, icon.w, icon.h,
+             gameAtlasGlyph("no_font", 'A', &a) ? "found" : "none");
+    check("W13: a glyph's and an icon's places, and none for a font the game hasn't", glyph && hasIcon && a.w > 0 && icon.w > 0 && strstr(d, "none"), d);
+    shot("atlas-before", "overlay", [] { pump(1); });
+    const float W = 1280.f, H = 720.f, size = 48.f, k = size / em;  // the larp window
+    auto draw = [=]() {
+        float pen = 0.1f * W;
+        const float base = 0.3f * H;
+        for (const char* c = "VICEHOOK"; *c; c++) {
+            VhAtlasPlace g{};
+            if (!gameAtlasGlyph("pricedown", static_cast<unsigned char>(*c), &g)) continue;
+            drawImagePart(tex, float(g.x), float(g.y), float(g.w), float(g.h), (pen - g.originX * k) / W, (base - g.originY * k) / H,
+                          g.w * k / W, g.h * k / H, 1.f);
+            pen += g.advance * k;
+        }
+        VhAtlasPlace i{};
+        if (gameAtlasIcon("Main_Button_23", &i))
+            drawImagePart(tex, float(i.x), float(i.y), float(i.w), float(i.h), 0.1f, 0.4f, i.w / W, i.h / H, 1.f);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("atlas-drawn", "overlay", draw);
 }
 
 }  // namespace

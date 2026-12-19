@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
+  17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
+  draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`
+  draws part of a picture, so a mod can write a word in pricedown or show the A button.
 - **Where a plugin's script faulted.** The log line for a script that faults now says where, as
   `module+offset`, and for an access violation the address it read or wrote:
   `faulted (0xC0000005) at MyPlugin.asi+0x1A2B, writing 0x10`.
