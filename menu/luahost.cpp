@@ -2134,7 +2134,7 @@ AtlasRef atlasArg(lua_State* L, int i) {
     const bool hasTexture = lua_getfield(L, i, "texture") == LUA_TNUMBER;
     const int fontType = lua_getfield(L, i, "font"), sizeType = lua_getfield(L, i, "size"), sdfType = lua_getfield(L, i, "sdf");
     const bool sdf = sdfType == LUA_TBOOLEAN && lua_toboolean(L, -1);
-    bool good = hasTexture && sdfType != (sdf ? LUA_TNIL : LUA_TBOOLEAN);
+    bool good = hasTexture && (sdf || sdfType == LUA_TNIL);  // sdf = false or 5 is not an atlas
     if (sdf) good = good && fontType == LUA_TSTRING && sizeType == LUA_TNIL;
     else good = good && (fontType == LUA_TNIL) == (sizeType == LUA_TNIL) && (fontType == LUA_TNIL || (fontType == LUA_TSTRING && lua_isinteger(L, -2)));
     if (!good) luaL_argerror(L, i, "an atlas from vh.game_atlas or vh.game_atlas_sdf");
