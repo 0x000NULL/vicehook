@@ -425,6 +425,32 @@ VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap);
 // it was and this returns FALSE. FALSE too for text that isn't valid or a vehicle that doesn't exist. Script thread.
 // Newer than 0.20.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text);
+// The update check, off unless the player says yes (ViceHook.ini [updates] check = 1). With it on, ViceHook asks GitHub's
+// releases API for its own latest release and for each plugin whose manifest names a repo (version, github and asset under
+// [plugin]), once per start and when updatesCheck is called: GET https://api.github.com/repos/OWNER/REPO/releases/latest
+// with the User-Agent "ViceHook", nothing else sent, nothing downloaded. With it off no request is made.
+// Newer than 0.20.0.
+typedef struct VhUpdate {
+    char name[64];     // "ViceHook", or a plugin's file name (MyPlugin.asi)
+    char current[24];  // the version it is now
+    char latest[24];   // GitHub's latest tag as given ("v1.2.3")
+    int newer;         // 1 when the latest is newer than the current
+    int answered;      // 1 when GitHub gave an answer for it
+    char file[128];    // the release file (a plugin's: the first that starts with its asset); "" for none
+    char sha256[65];   // that file's SHA-256, 64 hex digits, as GitHub gives it; "" when it gave none
+    char url[200];     // the release's page
+} VhUpdate;
+// 1 yes, 0 no, -1 not asked yet. A yes in ViceMenu.ini's old checkUpdates line is taken over once.
+VH_API int updatesState();
+// Records the player's answer. Call it only from the player's own choice: a yes lets ViceHook go online.
+VH_API void updatesAnswer(BOOL yes);
+// Starts a pass. FALSE when the answer isn't yes, a pass is running, or the last one was under a minute ago. ViceHook
+// also makes one pass by itself about 15 s after start when the answer is yes.
+VH_API BOOL updatesCheck();
+// 0 no pass yet, 1 running, 2 done; *requests: how many requests ViceHook has made since it started (0 while the check is off)
+VH_API int updatesStatus(int* requests);
+// What the last pass found: ViceHook first, then each plugin that names a repo, newer or not. Returns how many (cap 0 counts).
+VH_API int updatesList(VhUpdate* out, int cap);
 // Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);

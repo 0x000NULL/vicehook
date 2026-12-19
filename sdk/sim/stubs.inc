@@ -82,6 +82,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
+VH_API int updatesState() { simCalled("updatesState"); return {}; }
+VH_API void updatesAnswer(BOOL yes) { simCalled("updatesAnswer"); }
+VH_API BOOL updatesCheck() { simCalled("updatesCheck"); return {}; }
+VH_API int updatesStatus(int* requests) { simCalled("updatesStatus"); return {}; }
+VH_API int updatesList(VhUpdate* out, int cap) { simCalled("updatesList"); return {}; }
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) { simCalled("spawnPedOutfit"); return {}; }
 VH_API BOOL hudObjective(const char* text, int ms) { simCalled("hudObjective"); return {}; }
 VH_API BOOL hudObjectiveClear() { simCalled("hudObjectiveClear"); return {}; }

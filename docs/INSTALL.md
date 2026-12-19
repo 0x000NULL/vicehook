@@ -214,6 +214,8 @@ reload_key=Insert
 perf_log=1
 [overlay]
 in_frame=1
+[updates]
+check=1
 ```
 
 `console_key` opens the native console. `reload_key` reloads the plugins. The keys above are the defaults. They
@@ -229,6 +231,9 @@ If the same key is on both lines, the console keeps it.
 A comment is a whole line that starts with `;`. Save the file as plain text. Windows PowerShell's `-Encoding UTF8`
 writes a UTF-8 BOM. Windows reads that BOM as part of the first line. That hides the section on that line unless a
 comment line comes first, like in the example. `ViceHook.log` warns about a BOM.
+
+`check=1` turns the update check on and `check=0` turns it off; with no line, a menu asks you. See Update check in
+docs/PLUGINS.md for what it sends (one request to GitHub's releases API, nothing else).
 
 `perf_log=1` writes the game thread's timings to `ViceHook.log` every 10 s. It covers keys and pads, plugins, and
 the end of the frame.

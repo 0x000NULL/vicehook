@@ -209,6 +209,7 @@ void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game 
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
+void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp

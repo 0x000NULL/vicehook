@@ -1201,6 +1201,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestUpdates();
 void selftestBundle();
 void selftestCube();
 void selftestTcVar();
@@ -1442,7 +1443,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2526,6 +2527,85 @@ void selftestPlates() {
     check("W23: the text is still there once the game has drawn the plate, and a second set is refused",
           got && !strcmp(t, "KT7  42Z") && !second && !strcmp(t2, "KT7  42Z"), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "updates": B34, the update check. With the answer off nothing goes online (no request, updatesCheck says FALSE).
+// With it on, a pass asks for ViceHook's latest release and for the plugin that names a repo in its manifest; with
+// ViceHookTest.asi loaded the answers are updates-fixture\OWNER-REPO.json beside ViceHook.dll (the part writes them), so the
+// run needs no network, and a self-test run never goes online even for a repo with no file. The pass lists a newer ViceHook
+// and a newer plugin with the release file and the full SHA-256; a plugin on its latest version isn't marked newer.
+bool writeText(const std::wstring& path, const std::string& text) {
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    fwrite(text.data(), 1, text.size(), f);
+    fclose(f);
+    return true;
+}
+void selftestUpdates() {
+    char d[800];
+    wchar_t dll[MAX_PATH] = L"";
+    GetModuleFileNameW(GetModuleHandleW(L"ViceHook.dll"), dll, MAX_PATH);
+    std::wstring dir(dll);
+    dir.resize(dir.find_last_of(L'\\'));
+    wchar_t me[MAX_PATH] = L"";
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&selftestUpdates), &self);
+    GetModuleFileNameW(self, me, MAX_PATH);
+    std::wstring mine(me);
+    const std::wstring base = mine.substr(mine.find_last_of(L'\\') + 1, mine.size() - mine.find_last_of(L'\\') - 1 - 4);  // without .asi
+    const std::wstring manifest = dir + L"\\" + base + L".manifest.ini", fixtures = dir + L"\\updates-fixture";
+
+    // off: no request
+    updatesAnswer(FALSE);
+    int r0 = 0, r1 = 0;
+    updatesStatus(&r0);
+    const BOOL offStart = updatesCheck();
+    WAIT(1500);
+    updatesStatus(&r1);
+    snprintf(d, sizeof(d), "answer %d, updatesCheck %d, requests %d -> %d", updatesState(), offStart, r0, r1);
+    check("B34: with the check off nothing goes online (no request, updatesCheck says FALSE)", updatesState() == 0 && !offStart && r1 == r0, d);
+
+    // on, with the self-test's files
+    CreateDirectoryW(fixtures.c_str(), nullptr);
+    const std::string shaHv(64, 'a'), shaPl(64, 'b');
+    const bool wrote =
+        writeText(fixtures + L"\\0x000NULL-vicehook.json", std::string("{\"tag_name\":\"v9.9.9\",\"assets\":[{\"name\":\"ViceHook-9.9.9-windows-x64.zip\",\"digest\":\"sha256:") + shaHv +
+                                                              "\"},{\"name\":\"ViceHook-9.9.9-windows-x64.zip.sha256\"}]}") &&
+        writeText(fixtures + L"\\vhtest-plugin.json", std::string("{\"tag_name\":\"v1.2.0\",\"assets\":[{\"name\":\"VhTestPlugin-1.2.0.asi.sha256\"},{\"name\":\"VhTestPlugin-1.2.0.asi\",\"digest\":\"sha256:") + shaPl + "\"}]}") &&
+        writeText(manifest, "[plugin]\r\nversion = 1.0.0\r\ngithub = vhtest/plugin\r\nasset = VhTestPlugin-\r\n");
+    check("B34: the part's fixture files are written", wrote, "");
+    if (!wrote) return;
+    updatesAnswer(TRUE);
+    int q0 = 0;
+    updatesStatus(&q0);
+    const BOOL started = updatesCheck();
+    int status = 0;
+    for (int i = 0; i < 100 && status != 2; i++) {
+        WAIT(100);
+        status = updatesStatus(nullptr);
+    }
+    int q1 = 0;
+    updatesStatus(&q1);
+    VhUpdate list[16] = {};
+    const int n = updatesList(list, 16);
+    const VhUpdate* hv = nullptr;
+    const VhUpdate* pl = nullptr;
+    for (int i = 0; i < n && i < 16; i++) {
+        if (!strcmp(list[i].name, "ViceHook")) hv = &list[i];
+        if (strstr(list[i].file, "VhTestPlugin-1.2.0.asi") && !strstr(list[i].file, ".sha256")) pl = &list[i];
+    }
+    snprintf(d, sizeof(d), "started %d, status %d, %d entries, requests %d -> %d; ViceHook %s newer %d file %s; plugin %s newer %d file %s sha %.8s...", started, status, n, q0, q1,
+             hv ? hv->latest : "-", hv ? hv->newer : -1, hv ? hv->file : "-", pl ? pl->latest : "-", pl ? pl->newer : -1, pl ? pl->file : "-", pl ? pl->sha256 : "-");
+    check("B34: with the check on, a pass lists the newer ViceHook and the newer plugin with the release file and the full SHA-256",
+          started && status == 2 && hv && hv->newer && hv->answered && !strcmp(hv->latest, "v9.9.9") && !strcmp(hv->file, "ViceHook-9.9.9-windows-x64.zip") && shaHv == hv->sha256 && pl &&
+              pl->newer && !strcmp(pl->latest, "v1.2.0") && shaPl == pl->sha256 && q1 - q0 == n && strlen(hv->url) > 20, d);
+
+    // clean up: the files, and the answer back to off
+    DeleteFileW(manifest.c_str());
+    DeleteFileW((fixtures + L"\\0x000NULL-vicehook.json").c_str());
+    DeleteFileW((fixtures + L"\\vhtest-plugin.json").c_str());
+    RemoveDirectoryW(fixtures.c_str());
+    updatesAnswer(FALSE);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

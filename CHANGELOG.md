@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Update check.** `updatesState`, `updatesAnswer`, `updatesCheck`, `updatesStatus` and `updatesList` are an opt-in
+  check for a newer ViceHook and newer plugins. It's off until you say yes (`[updates] check` in ViceHook.ini, or `updates
+  yes` in the console), and with it off ViceHook makes no request. With it on, ViceHook asks GitHub's releases API about
+  itself and about each plugin whose manifest has `version` and `github`, once per start, and lists the new release
+  files with their SHA-256. Nothing is downloaded. docs/PLUGINS.md says exactly what is sent.
 - **A plugin can say what it needs.** `MyPlugin.manifest.ini` beside `MyPlugin.asi` names the oldest ViceHook it runs
   on, the exports it calls and the tools it runs. When one is missing ViceHook doesn't load it, and says which one in
   ViceHook.log and a notification. `install.bat -Doctor` checks the same (docs/PLUGINS.md).

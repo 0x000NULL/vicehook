@@ -193,6 +193,16 @@ extern "C" {
     pub fn vehiclePlateGet(v: Entity, out: *mut i8, cap: i32) -> BOOL;
     /// Since ViceHook next.
     pub fn vehiclePlateSet(v: Entity, text: *const i8) -> BOOL;
+    /// Since ViceHook next.
+    pub fn updatesState() -> i32;
+    /// Since ViceHook next.
+    pub fn updatesAnswer(yes: BOOL);
+    /// Since ViceHook next.
+    pub fn updatesCheck() -> BOOL;
+    /// Since ViceHook next.
+    pub fn updatesStatus(requests: *mut i32) -> i32;
+    /// Since ViceHook next. `out` points at VhUpdate records (see sdk/inc/main.h).
+    pub fn updatesList(out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn spawnPedOutfit(modelKey: u64, pos: Vector3, heading: f32, outfit: u32, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.14.0.

@@ -110,6 +110,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `worldGetAll(kind, out, cap)` | every ped, vehicle, object or pickup the game has now (`VH_WORLD_*`), from the game's own entity pools and pickup list, as handles natives take; returns how many (call with `cap` 0 to count). Script thread only; since 0.14.0 |
 | `poolCapacity(kind, &used, &max)` | how full the ped, vehicle or object pool is, by the pool's own count. A full pool isn't the limit a script meets first: what a script makes it owns, and on build 1.0.2.1 `spawnVehicle` stopped at 98 cars and `spawnPed` at 120 peds (the ped pool had about 370 of 600 slots free), until each was let go with `SET_VEHICLE_AS_NO_LONGER_NEEDED` or `SET_PED_AS_NO_LONGER_NEEDED` (then 180 cars, the pool at about 655 of 700, and 300 peds without a stop); any thread; newer than 0.20.0 |
 | `vehiclePlateGet(vehicle, out, cap)`, `vehiclePlateSet(vehicle, text)` | read the text on a car's license plate and give a car its own. The text is 8 characters; the game's own plates read like `AH3  76Y`, the two blanks in the middle sitting under the plate's logo, and `out` needs room for 9. `vehiclePlateSet` takes 1 to 8 of A to Z, 0 to 9 and space (lower case is made upper, short text is padded with spaces on the right), and only works until the game draws the plate, about a second after the car is made: call it right after `spawnVehicle` returns. For a plate that is drawn already it returns FALSE and the plate stays as it was. The style of the plate is not settable. How it works: [research/plates.md](research/plates.md). Script thread; newer than 0.20.0 |
+| `updatesState()`, `updatesAnswer(yes)`, `updatesCheck()`, `updatesStatus(&requests)`, `updatesList(out, cap)` | the opt-in update check (see Update check above): the answer in `ViceHook.ini`, a pass over GitHub's releases for ViceHook and the plugins whose manifest names a repo, the number of requests made (0 with the check off), and what was found as `VhUpdate` rows (name, current and latest version, release file, full SHA-256, release page). Nothing is downloaded. Any thread; newer than 0.20.0 |
 | `giveItem(ped, item, count)` | give a ped `count` of an inventory item by the joaat of its name, as `giveWeapon` gives a weapon; TRUE only when the ped got it, a weapon it hadn't had or more of the item (FALSE when the game turned the give down or the item didn't reach the ped; through 0.19.0 those were TRUE too); script fiber only; since 0.14.0 |
 | `itemCount(ped, item)` | how many of an inventory item a ped has, by the joaat of its item id (not its text label's); a clothing piece the player owns (in the wardrobe) counts 1 or more; -1 when it can't be read; script thread; newer than 0.18.0 |
 | `itemAwardGrant(award)` | grants an award (joaat of its name) into the player's inventory the way the game's scripts do: its items come in, its unlocks open, and they stay with the save. Clothing comes this way (one award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it; script fiber only; newer than 0.18.0 |
@@ -200,6 +201,39 @@ something is missing, ViceHook doesn't load the plugin. ViceHook.log and a notif
 reason, and `getPluginInfo` gives it the error `VH_PLUGIN_NEEDS` (`getPluginNeeds` has the text). `install.bat -Doctor`
 checks the same and lists the plugin as a problem.
 
+## Update check
+
+Off until you say yes. With it off, ViceHook makes no request of any kind. The answer is `check` under `[updates]` in
+`ViceHook.ini` (docs/INSTALL.md): `1` is yes, `0` is no, and no line means you haven't been asked. A menu asks once
+(ViceMenu asks the first time you open it) and calls `updatesAnswer` with your answer. The `updates yes` and
+`updates no` console lines do the same. An answer ViceMenu saved before (`checkUpdates` in `ViceMenu.ini`) is taken over once.
+
+With yes, about 15 seconds after the game starts, and when a menu calls `updatesCheck` (at most once a minute),
+ViceHook asks GitHub for the latest release of ViceHook and of each plugin that names one:
+
+```
+GET https://api.github.com/repos/OWNER/REPO/releases/latest
+User-Agent: ViceHook
+```
+
+That is all that is sent: the request and the user agent, over https, to api.github.com. Nothing is downloaded and
+nothing is installed. The answer gives the release's tag and its files' SHA-256, so you can check a file you download
+yourself. A newer ViceHook, or newer plugins, show as one notification. `updatesList` gives a menu what was found
+(ViceHook first, then each plugin; the full SHA-256 and the release page), and `updates` in the console prints it.
+If GitHub doesn't answer, there is one line in `ViceHook.log` and nothing else.
+
+A plugin takes part when its manifest says where its releases are:
+
+```ini
+[plugin]
+version = 1.2.0
+github = owner/repo
+asset = MyPlugin-
+```
+
+`version` is the version of this file, `github` the repo (`owner/repo`), and `asset` the start of the release file's
+name (the first file that starts so, not a `.sha256`). A plugin without `version` and `github` is not checked.
+
 ## When a plugin crashes
 
 Since 0.12.0 a fault in a plugin's code stops only that piece: a script that faults ends, a keyboard handler, event
@@ -210,7 +244,7 @@ subscriptions, menu pages and hooks go. ViceHook.log and a notification name it,
 
 When the game itself dies of a crash nothing caught, ViceHook writes `ViceHook-crash.txt` beside `ViceHook.dll`: the
 exception, the module it happened in with the offset (`MyPlugin.asi+0x1030`), the plugins that were loaded and the
-last 16 natives plugins called, with which plugin called each. It stays on your PC; ViceHook sends nothing anywhere.
+last 16 natives plugins called, with which plugin called each. It stays on your PC. ViceHook sends no crash report anywhere; the only thing it ever sends is the update check above, and that is off unless you turn it on.
 The layer's own crash handling runs after it.
 
 ## VISE plugins

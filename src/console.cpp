@@ -577,6 +577,7 @@ void help() {
              "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
              "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
+             "updates [yes|no|check]  the update check: its answer, and what it found (yes or no answers it; check starts a pass)",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
@@ -1050,6 +1051,23 @@ void run(const std::string& line) {
         std::string text = t[3];
         for (char& c : text) if (c == '_') c = ' ';
         return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already", kOk);
+    }
+    if (cmd == "UPDATES") {  // updates | updates yes | updates no | updates check   (typing yes or check is the player's ask)
+        std::string sub = t.size() > 1 ? upper(t[1]) : "";
+        if (sub == "YES" || sub == "NO") {
+            updatesAnswer(sub == "YES");
+            return print(sub == "YES" ? "update check on (ViceHook.ini [updates] check = 1)" : "update check off", kOk);
+        }
+        if (sub == "CHECK") return print(updatesCheck() ? "asking GitHub..." : "not started: the answer isn't yes, a pass is running, or the last one was under a minute ago", kOk);
+        int requests = 0;
+        const int st = updatesStatus(&requests), state = updatesState();
+        print(std::string("update check: ") + (state == 1 ? "on" : state == 0 ? "off" : "not asked yet") + ", " +
+                  (st == 0 ? "no pass yet" : st == 1 ? "running" : "done") + ", " + std::to_string(requests) + " requests since start", kOk);
+        VhUpdate list[16];
+        const int n = updatesList(list, 16);
+        for (int i = 0; i < n && i < 16; i++)
+            print(std::string(list[i].name) + " " + list[i].current + ": " + (!list[i].answered ? "no answer" : list[i].newer ? std::string(list[i].latest) + " is out, " + (list[i].file[0] ? list[i].file : "no release file") + " sha256 " + (list[i].sha256[0] ? list[i].sha256 : "unknown") : "the latest"), kDim);
+        return;
     }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {
