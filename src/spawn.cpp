@@ -195,9 +195,11 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
 }
 
 // B27, what a script owns. The game stops a script's spawns at what the script owns as mission entities (98 vehicles and 120 peds
-// on build 1.0.2.1; objects were made 200 of 200 with no stop seen), not at the pool's size. An entity's script is
-// GET_ENTITY_SCRIPT's hash; the tally is over the pool's entities that are mission entities.
-constexpr uint64_t kGetEntityScript = 0x5B4D4934A2E49B9Eull, kIsMissionEntity = 0xB24B442EEC7E6F09ull, kThisScriptHash = 0xA3D9B69F43D36D80ull;
+// on build 1.0.2.1; objects were made 200 of 200 with no stop seen), not at the pool's size. GET_ENTITY_SCRIPT gives the owning
+// script's thread id (a small number: 7 for a plugin's own cars and peds, measured on larp 2026-12-19, not a name hash as first
+// assumed), so the tally is over the pool's entities that are mission entities, by that id; the name hash comes from the id.
+constexpr uint64_t kGetEntityScript = 0x5B4D4934A2E49B9Eull, kIsMissionEntity = 0xB24B442EEC7E6F09ull, kThisThreadId = 0x9410969FAAADA3CBull,
+                   kHashOfThread = 0xCA4D7C2F8DB34762ull;
 constexpr int kScriptLimit[3] = {120, 98, 0};  // peds, vehicles, objects (none seen)
 
 std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
@@ -212,24 +214,27 @@ std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
             nativeInit(kIsMissionEntity), nativePush64(ents[i].a), nativePush64(ents[i].b);
             if (!(nativeCall()[0] & 0xFF)) continue;
             nativeInit(kGetEntityScript), nativePush64(ents[i].a), nativePush64(ents[i].b);
-            const uint32_t script = static_cast<uint32_t>(nativeCall()[0]);
-            if (!script) continue;
+            const uint32_t thread = static_cast<uint32_t>(nativeCall()[0]);
+            if (!thread) continue;
             VhScriptSpawns* s = nullptr;
             for (auto& o : out)
-                if (o.script == script) s = &o;
-            if (!s) out.push_back(VhScriptSpawns{script, 0, 0, 0}), s = &out.back();
+                if (o.thread == thread) s = &o;
+            if (!s) {
+                nativeInit(kHashOfThread), nativePush64(thread);
+                out.push_back(VhScriptSpawns{thread, static_cast<uint32_t>(nativeCall()[0]), 0, 0, 0}), s = &out.back();
+            }
             (kind == VH_WORLD_VEHICLES ? s->vehicles : kind == VH_WORLD_PEDS ? s->peds : s->objects)++;
         }
     }
     return out;
 }
 
-// How many of KIND this script owns now, and the limit it stops at (0: none seen)
+// How many of KIND the calling script thread owns now, and the limit it stops at (0: none seen)
 int scriptOwned(int kind) {
-    nativeInit(kThisScriptHash);
+    nativeInit(kThisThreadId);
     const uint32_t me = static_cast<uint32_t>(nativeCall()[0]);
     for (const auto& s : scriptTally(kind))
-        if (s.script == me) return kind == VH_WORLD_VEHICLES ? s.vehicles : kind == VH_WORLD_PEDS ? s.peds : s.objects;
+        if (s.thread == me) return kind == VH_WORLD_VEHICLES ? s.vehicles : kind == VH_WORLD_PEDS ? s.peds : s.objects;
     return 0;
 }
 

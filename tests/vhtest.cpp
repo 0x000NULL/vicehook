@@ -2707,39 +2707,6 @@ void selftestScriptCounts() {
     scriptSpawnCount(VH_WORLD_PEDS, &p1, nullptr);
     snprintf(d, sizeof(d), "3 cars and 3 peds made (%zu, %zu): vehicles %d -> %d, peds %d -> %d", cars.size(), peds.size(), c0, c1, p0, p1);
     check("B27: three spawns make the script's count three more", cars.size() == 3 && peds.size() == 3 && c1 == c0 + 3 && p1 == p0 + 3, d);
-    if (cars.size() >= 1 && peds.size() >= 1) {  // probe: what GET_ENTITY_SCRIPT really returns (the count read 0 for this script's own cars)
-        auto raw = [](uint64_t native, const Entity& e) {
-            nativeInit(native), nativePush64(e.a), nativePush64(e.b);
-            return nativeCall()[0];
-        };
-        auto text = [](uint64_t v) {
-            char buf[40] = {};
-            if (v < 0x10000 || v > 0x7FFFFFFFFFFFull || !memRead(reinterpret_cast<const void*>(v), buf, 32)) return std::string();
-            for (int i = 0; i < 32 && buf[i]; i++)
-                if (buf[i] < 32 || buf[i] > 126) return std::string();
-            return std::string(buf);
-        };
-        char pd[900];
-        const uint64_t cs = raw(0x5B4D4934A2E49B9Eull, cars[0]), ps = raw(0x5B4D4934A2E49B9Eull, peds[0]);
-        snprintf(pd, sizeof(pd), "our car: mission %llx, script %016llx \"%s\"; our ped: mission %llx, script %016llx \"%s\"; this script %08x",
-                 static_cast<unsigned long long>(raw(0xB24B442EEC7E6F09ull, cars[0]) & 0xFF), static_cast<unsigned long long>(cs), text(cs).c_str(),
-                 static_cast<unsigned long long>(raw(0xB24B442EEC7E6F09ull, peds[0]) & 0xFF), static_cast<unsigned long long>(ps), text(ps).c_str(),
-                 vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull));
-        check("B27 probe: GET_ENTITY_SCRIPT of this script's own car and ped", true, pd);
-        std::vector<Entity> vs(900);
-        const int nv = worldGetAll(VH_WORLD_VEHICLES, vs.data(), 900);
-        std::string all;
-        int shown = 0;
-        for (int i = 0; i < nv && i < 900 && shown < 12; i++) {
-            if (!(raw(0xB24B442EEC7E6F09ull, vs[i]) & 0xFF)) continue;
-            const uint64_t v = raw(0x5B4D4934A2E49B9Eull, vs[i]);
-            char one[120];
-            snprintf(one, sizeof(one), " [%016llx \"%s\"]", static_cast<unsigned long long>(v), text(v).c_str());
-            all += one;
-            shown++;
-        }
-        check("B27 probe: GET_ENTITY_SCRIPT of the first mission cars in the pool", true, all.empty() ? "none" : all.c_str());
-    }
     if (cars.size() < 3 || peds.size() < 3) return;
     ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&cars[0]));
     ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&peds[0]));
@@ -2749,14 +2716,14 @@ void selftestScriptCounts() {
     scriptSpawnCount(VH_WORLD_PEDS, &p2, nullptr);
     VhScriptSpawns list[64] = {};
     const int n = scriptSpawnCounts(list, 64);
-    const uint32_t myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+    const uint32_t myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull), myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
     const VhScriptSpawns* mine = nullptr;
     for (int i = 0; i < n && i < 64; i++)
-        if (list[i].script == myHash) mine = &list[i];
-    snprintf(d, sizeof(d), "after letting one car and one ped go: vehicles %d, peds %d; %d scripts own something, this one (%08X): %d cars, %d peds", c2, p2, n, myHash, mine ? mine->vehicles : -1,
-             mine ? mine->peds : -1);
+        if (list[i].thread == myThread) mine = &list[i];
+    snprintf(d, sizeof(d), "after letting one car and one ped go: vehicles %d, peds %d; %d script threads own something, this one (thread %u, script %08X, listed as %08X): %d cars, %d peds", c2, p2, n,
+             myThread, myHash, mine ? mine->script : 0, mine ? mine->vehicles : -1, mine ? mine->peds : -1);
     check("B27: letting one go makes the count one less, and scriptSpawnCounts lists this script",
-          c2 == c1 - 1 && p2 == p1 - 1 && n >= 1 && mine && mine->vehicles == c2 && mine->peds == p2, d);
+          c2 == c1 - 1 && p2 == p1 - 1 && n >= 1 && mine && mine->script == myHash && mine->vehicles == c2 && mine->peds == p2, d);
     // up to the limit
     int made = 0;
     ULONGLONG slowest = 0;

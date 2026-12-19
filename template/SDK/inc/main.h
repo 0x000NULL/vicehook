@@ -434,10 +434,11 @@ VH_API BOOL poolCapacity(int kind, int* used, int* max);
 // (SET_VEHICLE_AS_NO_LONGER_NEEDED) or deleting it takes it off the script's count. spawnVehicle and spawnPed now refuse at
 // that count at once, with a line in ViceHook.log, instead of timing out. scriptSpawnCount: how many of KIND (VH_WORLD_PEDS,
 // _VEHICLES, _OBJECTS) the calling script owns, and its limit (120 peds, 98 vehicles; 0 for objects: no stop was seen at 200).
-// scriptSpawnCounts: every script that owns a mission entity in the world, by its name hash (the game's own scripts too),
-// how many of each; returns how many scripts (cap 0 counts) or -1 off a script. Script thread only. Newer than 0.20.0.
+// scriptSpawnCounts: every script thread that owns a mission entity in the world (the game's own scripts too), how many of
+// each; returns how many (cap 0 counts) or -1 off a script. Script thread only. Newer than 0.20.0.
 typedef struct VhScriptSpawns {
-    uint32_t script;  // the script's name hash (GET_HASH_OF_THIS_SCRIPT_NAME's)
+    uint32_t thread;  // the script thread's id (GET_ID_OF_THIS_THREAD's, GET_ENTITY_SCRIPT's)
+    uint32_t script;  // its script's name hash (GET_HASH_OF_THIS_SCRIPT_NAME's), 0 when the thread is gone
     int vehicles, peds, objects;
 } VhScriptSpawns;
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit);
