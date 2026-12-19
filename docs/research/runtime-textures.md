@@ -25,6 +25,31 @@ texture    +0x0C  u16 depth or array size in its low 12 bits (with the element c
 ViceHook already finds dictionaries in the game's dictionary store by name64: P_TXD_IMAGE (src/picture.cpp, the UI
 pictures) looks one up in the store's buckets. A vehicle's or a ped's textures are in such dictionaries too.
 
+### Finding a dictionary by name
+
+P_TXD_IMAGE (build 1.0.2.1 game+0x1A2FED0) shows the dictionary store's lookup, all from rip-relative globals in its
+first instructions:
+
+```
+game+0xAB42F20  u32 bucket count
+game+0xAB42F18  u32 *buckets           bucket = name64 % count; -1 for none
+game+0xAB42F08  entries, 16 bytes each { u64 name64, u32 slot (low 22 bits), u32 next (-1 ends the chain) }
+game+0xAB42E94  u32 generation         handle = ((generation & 0x3F) << 22) | slot
+game+0xAB42E88  the pool               call game+0x3B530(pool, handle) -> pointer to the dictionary pointer
+```
+
+then a binary search of the dictionary's sorted joaat array (+0x20, count u16 +0x28) and the texture pointer from
++0x30. The same offsets in the pattern ViceHook matches give all of these on any build the pattern fits.
+
+### Which dictionaries a model uses
+
+`vicerpf refs` on a model lists the textures its shaders name and where each is held. The banshee's
+(`vehicles_cars_sport.rpf/banshee.zft`): of its 25 textures, 17 are in the texture stores
+(`data/ttdb/vehicles/ttdb_vehicles.ttpf` and a loose part of it) and 8 in no store or dictionary (in the model
+itself). So vehicles don't use pgDictionaries of the store above: a car texture would be a texture-store (ttpf)
+entry, the kind P_UI_STORE_IMAGE and `src/ttpf.h` deal with for the UI. Standalone dictionaries are the textures.rpf
+ones (vehicle_common, global_defaults, graphics, the UI's) and the world's.
+
 ## Replacing a texture
 
 The cheapest change that needs no new memory: the same texture object, the same size, format and tile mode, with new
