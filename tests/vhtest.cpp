@@ -3096,7 +3096,9 @@ void selftestSprite() {
 // 0xABB22305 -> entry 0xD4A7B41B, 0xFFC23706), and after each the memory reachable from its object and from its part
 // component (pointers followed 4 deep, reads kept inside one page, at most 40000 blocks) is searched for the colour (u32,
 // RGBA bytes, sRGB and linear floats) and for the ids on the way to it (the part, its preset and record, the albedo
-// entry). Run 2: the part component as a second root, page-safe reads, and the blocks read counted.
+// entry). Run 2: the part component as a second root, page-safe reads, and the blocks read counted. Run 3: run 2 found
+// the paint3 preset's record as the last record in the component's list (parts>308>4B0, id at +0x20) and hit the
+// 40000-block cap before reaching any colour, so the search now starts from that record alone, 6 deep, 8000 blocks.
 namespace {
 struct Want { uint32_t v; const char* what; };
 struct ColourHit { std::string path; const char* form; };
@@ -3113,9 +3115,9 @@ std::vector<ColourHit> findColour(const std::vector<std::pair<uint8_t*, const ch
     static uint8_t buf[0x800];
     int blocks = 0;
     const uintptr_t lo = 0x10000, hi = 0x7FFFFFFFFFFFull;
-    for (int depth = 0; depth < 5 && !todo.empty() && blocks < 40000; depth++, todo.swap(next), next.clear())
+    for (int depth = 0; depth < 7 && !todo.empty() && blocks < 8000; depth++, todo.swap(next), next.clear())
         for (auto& [at, path] : todo) {
-            if (blocks >= 40000 || !seen.insert(at).second) continue;
+            if (blocks >= 8000 || !seen.insert(at).second) continue;
             const size_t want = std::min<size_t>(sizeof(buf), 0x1000 - (at & 0xFFF));  // one page: a partial read fails whole
             SIZE_T got = 0;
             if (want < 16 || !ReadProcessMemory(GetCurrentProcess(), (void*)at, buf, want, &got) || got < 16) continue;
@@ -3140,7 +3142,7 @@ std::vector<ColourHit> findColour(const std::vector<std::pair<uint8_t*, const ch
                     hits.push_back({path + where, form});
                 }
             }
-            if (depth < 4)
+            if (depth < 6)
                 for (size_t o = 0; o + 8 <= got; o += 8) {
                     const uintptr_t p = *(uintptr_t*)(buf + o);
                     if (p > lo && p < hi && (p & 7) == 0 && !seen.count(p)) {
@@ -3187,12 +3189,18 @@ void selftestPaintDbg() {
         for (int i = 0; i < n; i++) listed |= parts[i] == pt.part;
         uint8_t* obj = lookup(&car);
         uint8_t* comp = obj ? partComp(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        // the last record in the component's list (count at +0x304, records from +0x308), as run 2 found it
+        uint8_t* rec = nullptr;
+        uint32_t count = 0;
+        if (comp) count = *(uint32_t*)(comp + 0x304);
+        uint32_t recId = 0;
+        if (comp && count && count < 1024) rec = (*(uint8_t***)(comp + 0x308))[count - 1], recId = rec ? *(uint32_t*)(rec + 0x20) : 0;
         int read = 0;
-        const auto hits = findColour({{obj, "obj"}, {comp, "parts"}}, pt.argb, pt.ids, &read);
+        const auto hits = findColour({{rec, "rec"}}, pt.argb, pt.ids, &read);
         std::string list;
         for (auto& h : hits) list += (list.empty() ? "" : "; ") + h.path + " " + h.form;
-        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, listed among the car's %d parts %d, object %p, part component %p, %d blocks read, %zu hits: %s",
-                 pt.part, pt.argb, added, n, listed, (void*)obj, (void*)comp, read, hits.size(), list.substr(0, 1400).c_str());
+        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, listed among the car's %d parts %d, list count %u, last record %p id %08X, %d blocks read, %zu hits: %s",
+                 pt.part, pt.argb, added, n, listed, count, (void*)rec, recId, read, hits.size(), list.substr(0, 1400).c_str());
         stInfo("paintdbg: a paint", d);
     }
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
