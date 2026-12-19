@@ -357,7 +357,7 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // drawImage (0 or more); -2 while it's made (the first call starts it: call again on a later frame, as for createTexture's
 // game pictures); -1 for another kind, a key
 // that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. Peds and
-// clothing come later. Any thread. Newer than 0.21.0.
+// clothing come later. Any thread. Newer than 0.21.1.
 VH_API int thumbGet(const char* kind, const char* key, int size);
 VH_API int thumbGetError(char* out, int cap);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
