@@ -1,0 +1,54 @@
+# The weapon wheel (W26 research notes)
+
+What the game's weapon wheel is made of, as far as it has been read in game (larp, Xbox Series build 1.0.2.1,
+2026-12-19). These are notes toward a plugin item in the wheel; nothing in ViceHook uses them yet.
+
+## How it opens
+
+Holding LB (pad) opens it: `pad LB 5000` through the control pipe, after a short LB tap if the idle camera is on.
+It shows two tabs, WEAPONS and ITEMS (RB switches), eight slots in a ring, the name of the focused one in the middle
+("UNARMED / IN HAND"), and two quick items bottom left (X and Y).
+
+The screen is UI data in `data.rpf/data/ui/ui_content.rpf/hud_quick_select/` (`screens/hud_quick_select_host.zmt`,
+`controls/subscreen_weapons.zmt`, `controls/inventory_tile_large.zmt`, `inventory_tile_small.zmt`). Its bindings read
+from a data root named `WeaponWheelRoot` (`WeaponWheelRoot._dropPromptVisibility` and the like), and its buttons send
+script events on the `HUD_QUICK_SELECT` channel (ToInventoryScreen, Drop, DropLoot, QuickUseLeft, QuickUseRight,
+ItemUse, EnterModifyMode, ToggleStatsVisibility, CHANGE_WEAR_STYLE).
+
+## Who fills it
+
+A game script, as with the phone's home screen: script thread 7 announced 19 to 22 UI fields with
+`_0x635B9DBEC306DF1D(address of a field)` in the moment the wheel opened (`trace 0x635B9DBEC306DF1D`), and none
+while it stayed open.
+
+Among them, one object holds the slots as an array with a stride of 0x18 bytes:
+
+```
++0x00  u32 0xC51A15B8          the same in every element
++0x08  type of the reference   0xE8CD6AF48 for the five slots seen
++0x10  the slot's object
+```
+
+Each slot object has one type (0xEA7A66940 in that run) and reads:
+
+```
++0x00  type
++0x08  u32 slot number, twice  (1 to 5 in the five announced)
++0x10  u64 the item in it      0 for an empty slot; three different 64-bit keys for the pistol, the fist and the knife
++0x18  flag bytes              e.g. 01 01 01 00 / 01 01 00 01
+```
+
+The element after the fifth slot held another type, the number 3 and an object of its own: a candidate for the
+focused or selected slot.
+
+## Not known yet
+
+- Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
+  more fields of the slot object.
+- Slots 6 to 8: they were not announced in the traced open (a slot that didn't change may not be announced again).
+- What the script does with a chosen slot whose key isn't a weapon the player has, and how the choice is sent: the
+  HUD_QUICK_SELECT channel, a field the script reads, or both.
+- Whether the ITEMS tab is a second array of the same kind.
+
+The phone's tiles (src/flow.cpp, phoneAppAdd) were added the same way: a tile object made with the VM's newobj and
+put in the script's own list once the script had filled it, then the field announced again.
