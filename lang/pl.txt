@@ -727,3 +727,9 @@ Lights only	Tylko światła
 Lights and sound	Światła i dźwięk
 Clips	Klipy
 The game didn't load that animation	Gra nie wczytała tej animacji
+Keys in use	Używane klawisze
+No plugin or Lua mod has claimed a key	Żadna wtyczka ani mod Lua nie zajął klawisza
+%d of them share keys with something else	%d z nich dzieli klawisze z czymś innym
+ViceHook and this runner	ViceHook i ten runner
+Other runners and VISE mods	Inne runnery i mody VISE
+This ViceHook is older than the list of keys in use	Ten ViceHook jest starszy niż lista używanych klawiszy

@@ -1026,6 +1026,45 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 
+    // ---- key claims (B26): a mod claims keys as itself, sees what else has them, and its claims go when it unloads
+    struct KeyGame : FakeGame {
+        std::vector<std::string> did;
+        int next = 1;
+        int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
+            std::string k;
+            for (int v : keys) k += std::to_string(v) + ",";
+            did.push_back("claim " + owner + " " + k + " " + label);
+            return keys.empty() ? 0 : next++;
+        }
+        void inputRelease(int id) override { did.push_back("release " + std::to_string(id)); }
+        int inputConflicts(int id, std::string* with) override { return *with = id == 2 ? "larp: its menu" : "", id == 2; }
+        std::string inputClaimsText() override { return "F7: spawn (keys)\n--\n--\n"; }
+    };
+    CreateDirectoryW((g_root + L"\\keys").c_str(), nullptr);
+    put(L"keys\\k\\main.lua", R"(
+local a, aw = vh.input_claim({0x76}, "spawn")
+local b, bw = vh.input_claim({0x12, 0x50}, "duty")
+local c, cw = vh.input_claim({}, "none")
+local other = vh.input_release(99)
+local mine = vh.input_release(a)
+vh.notify(string.format("keys %s [%s] %s [%s] %s %s|%s %s|%s|%s", tostring(a), aw, tostring(b), bw, tostring(c), cw,
+  tostring(other), tostring(mine), vh.input_claims(), tostring(pcall(vh.input_claim, 7))))
+)");
+    {
+        KeyGame kg;
+        {
+        lh::Host kh(kg);
+        kh.loadAll(g_root + L"\\keys");
+        check("key claims: vh.input_claim gives an id and what else has the keys; bad keys nil and why; only the mod's own release",
+              kg.noted("keys 1 [] 2 [larp: its menu] nil keys are 1 to 3 virtual-key codes, 1 to 254|false true|F7: spawn (keys)\n--\n--\n|false"),
+              kg.notes.empty() ? "" : kg.notes[0]);
+        }  // the host closes its mods
+        const std::vector<std::string> want = {"claim k 118, spawn", "claim k 18,80, duty", "release 1", "release 2"};
+        std::string got;
+        for (auto& d : kg.did) got += d + "|";
+        check("key claims: the mod's name and keys reach ViceHook, and its claims are released when it unloads", kg.did == want, got.c_str());
+    }
+
     // ---- game fields (B25): read and write by name; nil and the reason when unavailable or the entity isn't one
     struct FieldGame : FakeGame {
         std::map<std::string, double> v;

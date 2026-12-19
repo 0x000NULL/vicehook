@@ -782,6 +782,18 @@ VH_API void* gameFn(const char* name);
 VH_API int gameFieldInfo(const char* name, char* out, int cap);
 VH_API BOOL gameFieldGet(Entity e, const char* name, double* value);
 VH_API BOOL gameFieldSet(Entity e, const char* name, double value);
+// Keys and pad combos in use, so two mods that want the same keys are told. Newer than ViceHook 0.19.0
+// (GetProcAddress for older ones). Any thread. inputClaim says MODULE uses KEYS (1 to 3 virtual-key codes held
+// together, a pad button as VK_GAMEPAD_*; Alt, Shift and Ctrl are VK_MENU, VK_SHIFT and VK_CONTROL) for LABEL, as
+// OWNER (null for the module's file name; a Lua host gives the mod's). It returns an id over 0, or 0 for bad keys.
+// Claiming takes no key from anyone: when another claim, ViceHook's own keys or the running runner's have exactly
+// the same keys, ViceHook.log says so. inputConflicts gives how many there are for claim ID, with who in OUT (-1 for
+// no such claim). inputClaimsText is every claim, then ViceHook's and this runner's keys, then the other runners',
+// one a line, sections apart by a "--" line (ViceMenu's Keys in use page). A plugin's claims go when it is unloaded.
+VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int count, const char* label);
+VH_API void inputRelease(int id);
+VH_API int inputConflicts(int id, char* out, int cap);
+VH_API int inputClaimsText(char* out, int cap);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

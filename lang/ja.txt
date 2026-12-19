@@ -727,3 +727,9 @@ Lights only	ライトのみ
 Lights and sound	ライトと音
 Clips	クリップ
 The game didn't load that animation	ゲームがそのアニメーションを読み込みませんでした
+Keys in use	使用中のキー
+No plugin or Lua mod has claimed a key	キーを登録したプラグインや Lua MOD はありません
+%d of them share keys with something else	そのうち %d 個は他とキーが重複しています
+ViceHook and this runner	ViceHook とこのランナー
+Other runners and VISE mods	他のランナーと VISE MOD
+This ViceHook is older than the list of keys in use	この ViceHook は使用中のキー一覧より古いバージョンです

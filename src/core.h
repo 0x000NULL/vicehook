@@ -209,6 +209,8 @@ void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each r
 const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
+std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
+void inputClaimsDrop(HMODULE module);     // keyclaims.cpp: a plugin's key claims, on reload
 // gamefields.cpp: for selftest, one field decoded against the running image (no cache)
 bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 

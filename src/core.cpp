@@ -583,6 +583,9 @@ void pollKeyboard() {
 // Only while no script fiber runs: a dead script's fiber is deleted where it
 // waits (its stack objects are not destroyed, as in Script Hook V).
 }  // namespace
+
+std::string keyName(int vk) { return keyText(vk); }
+
 bool scriptKill(void (*main)()) {
     std::lock_guard<std::mutex> lock(g_scriptsLock);
     bool found = false;
@@ -1182,7 +1185,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();

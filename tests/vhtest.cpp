@@ -17,7 +17,7 @@
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
-// for the Lua checks), "crash" vh-crash.asi crashing the game for its crash report,
+// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1165,6 +1165,7 @@ void selftestBone();
 void selftestDrive();
 void selftestBoneGone();
 void selftestFields();
+void selftestKeys();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1384,7 +1385,8 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}};
+                                  {"fields", selftestFields}, {"drive", selftestDrive},
+                                  {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2671,3 +2673,47 @@ void selftestFields() {
     check("B25: the Lua mod read and wrote game fields under ViceLua (scripts\\vh-fields)", ready && checks == 3, d);
 }
 }  // namespace
+
+namespace {
+// ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys
+// claims F7 too: each side is told about the other, ViceHook.log has the conflicts, and the list the Keys in use page
+// shows has both claims of F7 and larp's own keys.
+void selftestKeys() {
+    char d[700], with[400] = "";
+    const int f7[] = {VK_F7}, f10[] = {VK_F10};
+    const int mine = inputClaim(g_module, nullptr, f7, 1, "test: spawn a car");
+    const int menu = inputClaim(g_module, nullptr, f10, 1, "test: a menu");
+    const int nm = inputConflicts(menu, with, sizeof(with));
+    snprintf(d, sizeof(d), "claims %d and %d; F10 conflicts %d: %s", mine, menu, nm, with);
+    check("B26: a plugin's claim of F10 under larp names larp's menu key", mine > 0 && menu > 0 && nm == 1 && strstr(with, "larp: its menu"), d);
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B26 lua", "no ViceLua.asi: the second owner of F7 was not run");
+    for (const char* ev : {"vhkeys.check", "vhkeys.ready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t at = g_luaEvents.size(), from = at;
+    eventEmit("vhkeys.start", "{}");
+    const bool ready = luaEvent("vhkeys.ready", &at, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhkeys.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    const int n7 = inputConflicts(mine, with, sizeof(with));
+    snprintf(d, sizeof(d), "Lua checks %d (ready %d); F7 conflicts %d: %s", checks, ready, n7, with);
+    check("B26: after the Lua mod claims F7, the plugin's claim names it as a conflict", ready && checks == 2 && n7 == 1 &&
+          strstr(with, "ViceHookTest key checks: lua: spawn a car"), d);
+    static char list[8192];
+    inputClaimsText(list, sizeof(list));
+    stInfo("B26: the Keys in use list", list);
+    check("B26: the Keys in use list has both claims of F7, each naming the other, and larp's own keys as this runner's",
+          strstr(list, "F7: test: spawn a car (ViceHookTest.asi), also ViceHookTest key checks: lua: spawn a car\n") &&
+              strstr(list, "F7: lua: spawn a car (ViceHookTest key checks), also ViceHookTest.asi: test: spawn a car\n") &&
+              strstr(list, "F10: its menu (larp, this runner)\n"),
+          "the list's lines");
+}
+}  // namespace
+

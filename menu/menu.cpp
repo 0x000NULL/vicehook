@@ -31,6 +31,7 @@
 #include <deque>
 #include <map>
 #include <memory>
+#include <sstream>
 #include <mutex>
 #include <set>
 #include <string>
@@ -1539,7 +1540,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1579,6 +1580,7 @@ void buildDynamic() {
     buildSets();
     buildKeys();
     buildHotkeys();
+    buildKeysInUse();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -2235,6 +2237,13 @@ void refreshPages() {
     if (g_rebuildAll) {
         g_rebuildAll = false;
         rebuildAll();
+    }
+    // Keys in use: plugins and Lua mods claim keys at any time, so the page is built again each second it's shown
+    static ULONGLONG keysAt = 0;
+    if (g_open && !g_stack.empty() && g_stack.back() == KEYSINUSE_P && GetTickCount64() - keysAt > 1000) {
+        keysAt = GetTickCount64();
+        buildKeysInUse();
+        clampCursors();
     }
     if (g_dirtyPages) {
         g_dirtyPages = false;

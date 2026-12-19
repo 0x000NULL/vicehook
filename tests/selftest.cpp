@@ -1225,6 +1225,46 @@ void promptTests() {
            "hudPromptFor: no button, or no text, is refused");
 }
 
+// B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
+// known, the page's text lists the claims, and release and a reload's drop take claims away.
+void keyClaimTests() {
+    printf("\n## Key claims (B26)\n\n");
+    HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
+    const int f7[] = {VK_F7}, altP[] = {VK_MENU, 'P'}, pAlt[] = {'P', VK_MENU}, tick[] = {VK_OEM_3}, bad[] = {0x1FF};
+    const int one = inputClaim(a, "plugin-a.asi", f7, 1, "spawn a car");
+    const int two = inputClaim(b, nullptr, f7, 1, "open my menu");
+    char with[300] = "";
+    const int n2 = inputConflicts(two, with, sizeof(with));
+    printf("  F7 twice: %d conflict(s): %s\n", n2, with);
+    expect(one > 0 && two > one && n2 == 1 && strcmp(with, "plugin-a.asi: spawn a car") == 0,
+           "key claims: a second owner of F7 conflicts with the first, by name and label");
+    const int c1 = inputClaim(a, "lua:patrol", altP, 2, "duty"), c2 = inputClaim(b, "lua:other", pAlt, 2, "other duty");
+    const int nc = inputConflicts(c2, with, sizeof(with));
+    expect(c1 > 0 && nc == 1 && strstr(with, "lua:patrol: duty"), "key claims: Alt+P and P+Alt are the same combo");
+    const int t = inputClaim(a, "plugin-a.asi", tick, 1, "my console");
+    const int nt = inputConflicts(t, with, sizeof(with));
+    expect(nt == 1 && strcmp(with, "ViceHook: the console") == 0, "key claims: ViceHook's console key is known");
+    static char text[8192];
+    inputClaimsText(text, sizeof(text));
+    printf("%s", text);
+    const char* f7head = "F7: spawn a car (plugin-a.asi), also ";
+    const char* f7line = strstr(text, f7head);
+    expect(f7line && _strnicmp(f7line + strlen(f7head), "user32.dll: open my menu\n", 25) == 0 &&
+               strstr(text, "F7: open my menu (") && strstr(text, "), also plugin-a.asi: spawn a car\n") &&
+               strstr(text, "Alt+P: duty (lua:patrol)") && strstr(text, "--\n`: the console (ViceHook)\nInsert: reload plugins (ViceHook)\n--\n") &&
+               strstr(text, "F10: its menu (larp)\n"),
+           "key claims: the page's text has each claim with who else has its keys, ViceHook's keys, then the runners'");
+    inputRelease(one);
+    expect(inputConflicts(two, with, sizeof(with)) == 0 && inputConflicts(one, with, sizeof(with)) == -1,
+           "key claims: a released claim conflicts with nothing and is gone");
+    inputClaimsDrop(b);
+    expect(inputConflicts(two, nullptr, 0) == -1 && inputConflicts(c2, nullptr, 0) == -1 && inputConflicts(c1, nullptr, 0) == 0,
+           "key claims: a reload drops the unloaded module's claims only");
+    expect(!inputClaim(a, "x", bad, 1, "bad") && !inputClaim(a, "x", f7, 0, "none") && !inputClaim(a, "x", nullptr, 1, "null"),
+           "key claims: a key past 254, no keys and null are refused");
+    inputClaimsDrop(a);
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1238,6 +1278,7 @@ int wmain(int argc, wchar_t** argv) {
     eventTests();
     memoryTests();
     pipeTests();
+    keyClaimTests();
     consoleLineTests();
     audioTests();
     promptTests();

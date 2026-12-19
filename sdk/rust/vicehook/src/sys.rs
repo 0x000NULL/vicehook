@@ -349,6 +349,14 @@ extern "C" {
     pub fn gameFieldGet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
     /// Since ViceHook next.
     pub fn gameFieldSet(e: Entity, name: *const c_char, value: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn inputClaim(module: HMODULE, owner: *const c_char, keys: *const i32, count: i32, label: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn inputRelease(id: i32);
+    /// Since ViceHook next.
+    pub fn inputConflicts(id: i32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn inputClaimsText(out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getNativeCount() -> i32;
     /// Since ViceHook 0.9.0.

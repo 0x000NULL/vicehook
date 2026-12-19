@@ -1967,6 +1967,37 @@ int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bon
     return lua_pushboolean(L, any), 1;
 }
 
+// vh.input_claim, vh.input_release and vh.input_claims (B26): keys a mod uses, as virtual-key codes held together
+// ({0x12, 0x50} is Alt+P), so ViceHook can say when another mod or the runner has the same ones
+int vhInputClaim(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    std::vector<int> keys;
+    for (lua_Integer i = 1; i <= 3; i++) {
+        if (lua_rawgeti(L, 1, i) == LUA_TNIL) { lua_pop(L, 1); break; }
+        keys.push_back(static_cast<int>(luaL_checkinteger(L, -1)));
+        lua_pop(L, 1);
+    }
+    Mod& m = modOf(L);
+    const int id = keys.empty() ? 0 : gameOf(L).inputClaim(m.name.empty() ? m.folder : m.name, keys, luaL_optstring(L, 2, ""));
+    if (!id) return lua_pushnil(L), lua_pushstring(L, "keys are 1 to 3 virtual-key codes, 1 to 254"), 2;
+    m.keyClaims.push_back(id);
+    std::string with;
+    gameOf(L).inputConflicts(id, &with);
+    lua_pushinteger(L, id);
+    lua_pushstring(L, with.c_str());
+    return 2;
+}
+int vhInputRelease(lua_State* L) {  // only the mod's own
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto& mine = modOf(L).keyClaims;
+    const auto it = std::find(mine.begin(), mine.end(), id);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;
+    mine.erase(it);
+    gameOf(L).inputRelease(id);
+    return lua_pushboolean(L, true), 1;
+}
+int vhInputClaims(lua_State* L) { return lua_pushstring(L, gameOf(L).inputClaimsText().c_str()), 1; }
+
 // vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
 uint32_t itemArg(lua_State* L, int i) {
     return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2357,6 +2388,7 @@ void openApi(lua_State* L, Mod& m) {
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
+        {"input_claim", vhInputClaim}, {"input_release", vhInputRelease}, {"input_claims", vhInputClaims},
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
@@ -2612,6 +2644,8 @@ void Host::dropGameThings(Mod& m) {
     m.choices.clear();
     for (uint32_t id : m.labels) game_.labelClear(id);
     for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
+    for (int id : m.keyClaims) game_.inputRelease(id);
+    m.keyClaims.clear();
     undoShop(game_, m);
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);

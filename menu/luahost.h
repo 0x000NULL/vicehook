@@ -121,6 +121,11 @@ struct Game {
     virtual bool gameFieldGet(Entity, const char*, double*) { return false; }
     virtual bool gameFieldSet(Entity, const char*, double) { return false; }
     virtual int gameFieldInfo(const char*, std::string* text) { return *text = "no game field of that name", -1; }
+    // B26: key claims (inputClaim as OWNER; 0 refused), what else has a claim's keys, and the list for the page.
+    virtual int inputClaim(const std::string&, const std::vector<int>&, const std::string&) { return 0; }
+    virtual void inputRelease(int) {}
+    virtual int inputConflicts(int, std::string*) { return -1; }
+    virtual std::string inputClaimsText() { return ""; }
     // W5: itemCount (-1 when it can't be read) and itemAwardGrant (its transaction id, 0 when refused). Script fiber only.
     virtual int itemCount(Entity, uint32_t) { return -1; }
     virtual uint32_t itemAward(uint32_t) { return 0; }
@@ -189,6 +194,7 @@ struct Mod {
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
     std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
+    std::vector<int> keyClaims;             // vh.input_claim: released the same way
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; };

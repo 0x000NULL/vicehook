@@ -294,6 +294,28 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneRotationClear)>("pedBoneRotationClear");
         if (fn) fn(ped, tag);
     }
+    int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
+        static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");
+        return fn && !keys.empty() ? fn(nullptr, owner.c_str(), keys.data(), static_cast<int>(keys.size()), label.c_str()) : 0;
+    }
+    void inputRelease(int id) override {
+        static auto fn = hookProc<decltype(::inputRelease)>("inputRelease");
+        if (fn) fn(id);
+    }
+    int inputConflicts(int id, std::string* with) override {
+        static auto fn = hookProc<decltype(::inputConflicts)>("inputConflicts");
+        char b[600] = "";
+        const int n = fn ? fn(id, b, sizeof(b)) : -1;
+        return *with = b, n;
+    }
+    std::string inputClaimsText() override {
+        static auto fn = hookProc<decltype(::inputClaimsText)>("inputClaimsText");
+        if (!fn) return "";
+        std::string s(static_cast<size_t>(fn(nullptr, 0)) + 1, '\0');
+        fn(s.data(), static_cast<int>(s.size()));
+        s.resize(strlen(s.c_str()));
+        return s;
+    }
     int itemCount(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;

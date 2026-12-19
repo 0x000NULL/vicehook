@@ -727,3 +727,9 @@ Lights only	僅燈光
 Lights and sound	燈光和聲音
 Clips	片段
 The game didn't load that animation	遊戲沒有載入該動畫
+Keys in use	已佔用的按鍵
+No plugin or Lua mod has claimed a key	沒有外掛或 Lua 模組佔用按鍵
+%d of them share keys with something else	其中 %d 個與其他內容共用按鍵
+ViceHook and this runner	ViceHook 和此執行器
+Other runners and VISE mods	其他執行器和 VISE 模組
+This ViceHook is older than the list of keys in use	此 ViceHook 版本早於已佔用按鍵清單
