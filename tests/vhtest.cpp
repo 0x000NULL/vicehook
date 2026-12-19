@@ -1216,6 +1216,7 @@ void selftestSdf();
 void selftestBone();
 void selftestDrive();
 void selftestHandling();
+void selftestHandDbg3();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1438,7 +1439,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3122,6 +3123,57 @@ void selftestHandling() {
         if (driver[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver[i]));
         if (car[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[i]));
     }
+}
+
+// ---- part "handdbg3": W21 research only (taken out before main). Is the handling block read live by the car's
+// physics? Car A gets every float field of its own copy at a quarter of the model's, car B keeps the model's, and both
+// are driven by AI from the road node for 15 s; their top speeds and distances are compared.
+void selftestHandDbg3() {
+    using namespace drive;
+    char d[600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("handdbg3: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    static const uint32_t kAll[] = {0x6F4437AB, 0x50FEE6C4, 0x91EB9D8B, 0x837AB9C8, 0xCDB4D0B9, 0x0D90486E, 0x90B105F5, 0xDA10417C, 0x3E403B3C,
+                                    0x33C2204F, 0x116E4545, 0x94F73490, 0xA09AA589, 0xF4825837, 0xE3474432, 0x630D3AB6, 0xCD3A36A5, 0x45B3E19E,
+                                    0x138D6563, 0x50A21068, 0xF3882348, 0xE04CCCD3, 0x8714A694, 0x81F82D80, 0x97489747, 0x7DA8B4B1, 0x5C8717D7,
+                                    0xDFFF1519, 0x70AC2122, 0x2247B8D5, 0x9562EE7A, 0xEFAB750C, 0x6641AB8B, 0x3AEF1384, 0xB52D7A76, 0x5C9AB192,
+                                    0x156E7A10, 0x589D4EDB};
+    float top[2] = {}, moved[2] = {};
+    for (int i = 0; i < 2; i++) {
+        Entity car{}, drv{};
+        spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv);
+        if (!car.valid() || !drv.valid()) continue;
+        PED::SET_PED_INTO_VEHICLE(drv, car, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(drv, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        int set = 0;
+        if (i == 0)
+            for (uint32_t f : kAll) {
+                float v = 0;
+                if (vehicleHandlingGet(car, f, &v) && vehicleHandlingSet(car, f, v * 0.25f)) set++;
+            }
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(drv, car, ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        Run r = watch(car, 15000);
+        top[i] = r.top, moved[i] = r.moved;
+        snprintf(d, sizeof(d), "car %c: %d fields at a quarter; top %.1f m/s, moved %.1f m", 'A' + i, set, r.top, r.moved);
+        stInfo("handdbg3: a car", d);
+        vehicleHandlingReset(car);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        pump(1000);
+    }
+    check("handdbg3: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
