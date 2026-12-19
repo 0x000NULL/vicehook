@@ -214,6 +214,8 @@ void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game 
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
+void pedDressTick();       // peddress.cpp, script thread: the peds the game dressed last frame, and ped_dressed
+void pedDressOwn(bool on); // peddress.cpp: around ViceHook's own outfitApply, so it isn't counted
 void updatesTick();           // updates.cpp, each frame: the update check, when the player said yes
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
