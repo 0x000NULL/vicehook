@@ -5,9 +5,13 @@ on:
 permissions:
   contents: read
 jobs:
-  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu)
+  # installer/install.sh against made-up Wine and Proton prefixes (Steam, Lutris, Heroic, Bottles, umu) and a WinMac
+  # folder, on Linux and on macOS (no sha256sum there)
   linux-installer:
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - run: sh tests/installtest.sh

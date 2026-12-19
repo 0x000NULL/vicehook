@@ -66,6 +66,7 @@ bool eventsWantMission();          // someone subscribes to mission_started or m
 // now (frames seen), its picture (null: nothing drawn), and a plugin's present callbacks when it is unloaded.
 void frameInFrameSetting(bool on);
 bool frameInFrameNow();
+void winmacStart();  // present.cpp: WinMac's Metal-mode overlay calls, when the game's executable has them
 void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch);
 // overlay.cpp: this frame's drawBlur rectangles (0..1 of the window; strength a fraction of its height), which
 // present.cpp blurs in the game's frame under the overlay's picture

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Mac, through WinMac (preview, untested on a Mac).** WinMac runs the game on Apple Silicon Macs and loads
+  ViceHook from the `mods` folder beside its `winmac.exe` (with `WINMAC_MODS=1`). `install.sh` now works on macOS and
+  finds that folder. In WinMac's Metal mode ViceHook draws its overlay through WinMac's `winmac_overlay_*` calls when
+  WinMac has them, and without them runs with no overlay. ViceHook.log says which GPU mode WinMac is in and how the
+  overlay is drawn. docs/INSTALL.md has the steps.
+
 ## 0.22.0 (2026-12-19)
 
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made

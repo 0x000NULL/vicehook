@@ -686,9 +686,127 @@ bool ensureHooks() {
 
 }  // namespace
 
+// ---- WinMac's Metal mode
+// WinMac (a layer for Macs) draws the game with Metal when WINMAC_GPU=metal, so there is no D3D12 swap chain to draw on.
+// Its fork WinMac-flash exports four C functions on the game's executable for an outside overlay: register a call made
+// on the presenting thread just before each Metal present, make and free an RGBA texture, and hand it triangles. The
+// overlay's picture goes up as one texture, again only when it changes, under one rectangle. Upstream WinMac has none
+// of the four: then the overlay stays in its window, and the log says so.
+namespace {
+struct WmVert {  // 20 bytes: position in the viewport's pixels, texture position, colour (ABGR)
+    float x, y, u, v;
+    uint32_t rgba;
+};
+struct WmCmd {  // 40 bytes: clip rectangle (left, top, right, bottom), texture, then which indices
+    float x1, y1, x2, y2;
+    uint64_t texture;
+    uint32_t elems, idxOffset;
+    int32_t vtxOffset;
+    uint32_t pad;
+};
+static_assert(sizeof(WmVert) == 20 && sizeof(WmCmd) == 40, "WinMac's layout");
+typedef void (*WmTickFn)(void* user, void* hwnd, uint32_t w, uint32_t h);
+typedef int (*WmRegisterFn)(WmTickFn, void*);
+typedef uint64_t (*WmCreateFn)(uint32_t, uint32_t, const uint8_t*);
+typedef void (*WmDestroyFn)(uint64_t);
+typedef void (*WmSubmitFn)(float, float, const WmVert*, uint32_t, const uint16_t*, uint32_t, const WmCmd*, uint32_t);
+WmCreateFn g_wmCreate;
+WmDestroyFn g_wmDestroy;
+WmSubmitFn g_wmSubmit;
+std::atomic<bool> g_wmOn{false};
+std::atomic<ULONGLONG> g_wmTick{0};
+// the presenting thread's: what was handed to WinMac last
+uint64_t g_wmSerial = ~0ull, g_wmTex;
+uint32_t g_wmW, g_wmH;
+std::vector<uint8_t> g_wmRgba;
+
+void wmTick(void*, void*, uint32_t w, uint32_t h) {
+    g_wmTick = GetTickCount64();
+    if (!w || !h) return;
+    RECT box{};
+    int bw = 0, bh = 0, cw = 0, ch = 0;
+    bool fresh = false;
+    {
+        std::lock_guard<std::mutex> lock(g_picLock);
+        if (g_picSerial == g_wmSerial && w == g_wmW && h == g_wmH) return;
+        fresh = g_picSerial != g_wmSerial;
+        g_wmSerial = g_picSerial;
+        if (!g_pic.empty() && g_picCW > 0 && g_picCH > 0) {
+            box = g_picBox, cw = g_picCW, ch = g_picCH;
+            bw = box.right - box.left, bh = box.bottom - box.top;
+            if (fresh && static_cast<size_t>(bw) * bh == g_pic.size()) {
+                g_wmRgba.resize(g_pic.size() * 4);
+                uint8_t* o = g_wmRgba.data();
+                for (uint32_t p : g_pic) {  // premultiplied BGRA to straight RGBA, as WinMac takes it
+                    const uint32_t al = p >> 24;
+                    auto un = [al](uint32_t c) { return static_cast<uint8_t>(al ? (std::min)(255u, c * 255 / al) : 0); };
+                    *o++ = un((p >> 16) & 255), *o++ = un((p >> 8) & 255), *o++ = un(p & 255), *o++ = static_cast<uint8_t>(al);
+                }
+            } else if (static_cast<size_t>(bw) * bh != g_pic.size()) {
+                bw = bh = 0;
+            }
+        }
+    }
+    g_wmW = w, g_wmH = h;
+    const uint64_t old = g_wmTex;
+    if (fresh) g_wmTex = bw > 0 && bh > 0 ? g_wmCreate(bw, bh, g_wmRgba.data()) : 0;
+    if (!g_wmTex || bw <= 0 || bh <= 0) {
+        g_wmSubmit(static_cast<float>(w), static_cast<float>(h), nullptr, 0, nullptr, 0, nullptr, 0);  // nothing over it
+    } else {
+        const float sx = static_cast<float>(w) / cw, sy = static_cast<float>(h) / ch;
+        const float x0 = box.left * sx, y0 = box.top * sy, x1 = box.right * sx, y1 = box.bottom * sy;
+        const WmVert v[4] = {{x0, y0, 0, 0, 0xFFFFFFFF}, {x1, y0, 1, 0, 0xFFFFFFFF}, {x1, y1, 1, 1, 0xFFFFFFFF},
+                             {x0, y1, 0, 1, 0xFFFFFFFF}};
+        const uint16_t idx[6] = {0, 1, 2, 0, 2, 3};
+        const WmCmd cmd{0, 0, static_cast<float>(w), static_cast<float>(h), g_wmTex, 6, 0, 0, 0};
+        g_wmSubmit(static_cast<float>(w), static_cast<float>(h), v, 4, idx, 6, &cmd, 1);
+    }
+    if (fresh && old && old != g_wmTex) g_wmDestroy(old);  // after the new list is in, so no frame draws a freed texture
+}
+}  // namespace
+
+void winmacStart() {
+    HMODULE exe = GetModuleHandleW(nullptr);
+    auto reg = reinterpret_cast<WmRegisterFn>(GetProcAddress(exe, "winmac_overlay_register"));
+    auto create = reinterpret_cast<WmCreateFn>(GetProcAddress(exe, "winmac_overlay_create_texture"));
+    auto destroy = reinterpret_cast<WmDestroyFn>(GetProcAddress(exe, "winmac_overlay_destroy_texture"));
+    auto submit = reinterpret_cast<WmSubmitFn>(GetProcAddress(exe, "winmac_overlay_submit"));
+    char gpu[32] = {};
+    const bool gpuSet = GetEnvironmentVariableA("WINMAC_GPU", gpu, sizeof(gpu)) > 0;
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(exe, path, MAX_PATH);
+    const wchar_t* name = wcsrchr(path, L'\\') ? wcsrchr(path, L'\\') + 1 : path;
+    if (!reg && !gpuSet && _wcsicmp(name, L"winmac.exe") != 0) return;  // not WinMac
+    char host[64] = "not under Wine";
+    typedef void (*HostFn)(const char**, const char**);
+    if (auto hv = reinterpret_cast<HostFn>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "wine_get_host_version"))) {
+        const char *sys = nullptr, *rel = nullptr;
+        hv(&sys, &rel);
+        snprintf(host, sizeof(host), "Wine on %s %s", sys ? sys : "?", rel ? rel : "");
+    }
+    const char* mode = gpuSet ? gpu : "unset (WinMac's default is metal)";
+    if (reg && create && destroy && submit) {
+        g_wmCreate = create, g_wmDestroy = destroy, g_wmSubmit = submit;
+        if (reg(wmTick, nullptr) == 1) {
+            g_wmOn = true;
+            vhLog("WinMac (%s, WINMAC_GPU %s): Metal mode, so the overlay is drawn through WinMac's winmac_overlay_* "
+                  "calls before each present, not in a window", host, mode);
+        } else {
+            vhLog("WinMac (%s, WINMAC_GPU %s): winmac_overlay_* are there but WinMac isn't drawing with Metal: the "
+                  "overlay uses its window (or the game's frame with in_frame=1)", host, mode);
+        }
+    } else {
+        vhLog("WinMac (%s, WINMAC_GPU %s): this WinMac has no winmac_overlay_* exports%s. With WINMAC_GPU=metal there is "
+              "no D3D12 for the overlay to draw on, so expect no overlay there; with WINMAC_GPU=d3d12 it uses its window "
+              "(or the game's frame with in_frame=1). Everything else works without the overlay",
+              host, mode, reg ? " (only some of them)" : "");
+    }
+}
+
 // ---- for overlay.cpp
 void frameInFrameSetting(bool on) { g_inFrame = on; }  // the hook goes in from the overlay's thread (frameInFrameNow)
 bool frameInFrameNow() {
+    if (g_wmOn && GetTickCount64() - g_wmTick.load() < 2000) return true;  // WinMac's Metal mode takes the picture
     if (g_inFrame && !g_hooked) ensureHooks();
     return g_inFrame && g_hooked && GetTickCount64() - g_lastPresent.load() < 2000 && !g_chain.overlayBroken;
 }

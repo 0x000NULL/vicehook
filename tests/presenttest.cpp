@@ -141,6 +141,32 @@ std::vector<uint32_t> readBack(IDXGISwapChain3* sc, UINT i, UINT w, UINT h) {
 }
 }  // namespace
 
+
+// WinMac-flash's four overlay exports, as the game's executable has them under WinMac's Metal mode: this test is the
+// executable, so ViceHook finds these. They write down what they were handed.
+struct WmVert { float x, y, u, v; uint32_t rgba; };
+struct WmCmd { float x1, y1, x2, y2; uint64_t texture; uint32_t elems, idxOffset; int32_t vtxOffset; uint32_t pad; };
+typedef void (*WmTickFn)(void*, void*, uint32_t, uint32_t);
+WmTickFn g_wmTick;
+int g_wmCreated, g_wmSubmits, g_wmLastCmds;
+uint64_t g_wmLastTex, g_wmFreed;
+uint32_t g_wmTexW, g_wmTexH, g_wmFirstPixel;
+WmVert g_wmV0, g_wmV2;
+extern "C" __declspec(dllexport) int winmac_overlay_register(WmTickFn tick, void*) {
+    g_wmTick = tick;
+    return 1;
+}
+extern "C" __declspec(dllexport) uint64_t winmac_overlay_create_texture(uint32_t w, uint32_t h, const uint8_t* px) {
+    g_wmTexW = w, g_wmTexH = h, g_wmFirstPixel = px[0] | px[1] << 8 | px[2] << 16 | static_cast<uint32_t>(px[3]) << 24;
+    return ++g_wmCreated + 100;
+}
+extern "C" __declspec(dllexport) void winmac_overlay_destroy_texture(uint64_t t) { g_wmFreed = t; }
+extern "C" __declspec(dllexport) void winmac_overlay_submit(float, float, const WmVert* v, uint32_t, const uint16_t*,
+                                                            uint32_t, const WmCmd* c, uint32_t n) {
+    g_wmSubmits++, g_wmLastCmds = static_cast<int>(n);
+    if (n) g_wmV0 = v[0], g_wmV2 = v[2], g_wmLastTex = c[0].texture;
+}
+
 int main() {
     MH_Initialize();  // ViceHook does it as it starts
     int id = presentRegister(red, nullptr);
@@ -269,6 +295,27 @@ int main() {
 
     sc->Release(), sc1->Release(), g_fence->Release(), g_queue->Release(), g_dev->Release(), warp->Release(), f->Release();
     DestroyWindow(w);
+
+    // WinMac's Metal mode: the picture goes to WinMac as one straight-alpha RGBA texture under one rectangle
+    winmacStart();
+    expect(g_wmTick != nullptr, "WinMac: ViceHook registers its per-frame call when the executable has winmac_overlay_*");
+    std::vector<uint32_t> half(16 * 16, 0x80008000);  // premultiplied: green at half alpha
+    framePicture(half.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+    g_wmTick(nullptr, nullptr, 128, 128);
+    expect(g_wmCreated == 1 && g_wmTexW == 16 && g_wmTexH == 16 && g_wmFirstPixel == 0x8000FF00,
+           "WinMac: the picture goes up once, its colour no longer premultiplied (RGBA 00 FF 00 80)");
+    expect(g_wmLastCmds == 1 && g_wmLastTex == 101 && g_wmV0.x == 16 && g_wmV0.y == 16 && g_wmV2.x == 48 && g_wmV2.y == 48,
+           "WinMac: one rectangle with that texture, scaled to WinMac's viewport (8,8 to 24,24 of 64 is 16,16 to 48,48 of 128)");
+    expect(frameInFrameNow(), "WinMac: while WinMac calls each frame, the overlay counts as in the game's frame");
+    const int submits = g_wmSubmits;
+    g_wmTick(nullptr, nullptr, 128, 128);
+    expect(g_wmSubmits == submits && g_wmCreated == 1, "WinMac: an unchanged picture isn't sent again");
+    framePicture(half.data(), 16, 16, RECT{8, 8, 24, 24}, 64, 64);
+    g_wmTick(nullptr, nullptr, 128, 128);
+    expect(g_wmCreated == 2 && g_wmLastTex == 102 && g_wmFreed == 101, "WinMac: a new picture replaces the texture, the old one freed after");
+    framePicture(nullptr, 0, 0, RECT{}, 0, 0);
+    g_wmTick(nullptr, nullptr, 128, 128);
+    expect(g_wmLastCmds == 0 && g_wmFreed == 102, "WinMac: with nothing drawn, nothing is sent and the texture is freed");
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);
     return g_failed ? 1 : 0;
 }

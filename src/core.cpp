@@ -1332,6 +1332,7 @@ DWORD WINAPI start(void*) {
         vhLog("overlay: in_frame=1: drawn in the game's own frame once frames are seen, else in its window");
         frameInFrameSetting(true);
     }
+    winmacStart();
     if (GetPrivateProfileIntW(L"pipe", L"on", 0, hookIniPath().c_str())) pipeStart(L"\\\\.\\pipe\\ViceHook");
     size_t natives = 0;
     for (int i = 0;; i++) {

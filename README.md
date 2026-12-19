@@ -40,6 +40,9 @@ To install by hand, copy `ViceHook.dll` and `ViceMenu.asi` into the layer's mods
 
 On Linux, run `sh install.sh` in place of step 3. It finds the Wine and Proton prefixes.
 
+On a Mac, ViceHook runs under [WinMac](https://github.com/sahib453/WinMac) (preview, untested on a Mac). Run `sh install.sh`
+too, then start the game with `WINMAC_MODS=1`. [docs/INSTALL.md](docs/INSTALL.md#mac-winmac-preview) has the steps.
+
 To uninstall, run `install.bat -Uninstall`. If something doesn't work, look at `ViceHook.log` in the same folder first. After a crash, `ViceHook-crash.txt` there names the mod it happened in.
 
 [docs/INSTALL.md](docs/INSTALL.md) has the mods folder for every layer and the installer's options. It also says
