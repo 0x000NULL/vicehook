@@ -1216,6 +1216,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestCatalog();
+void selftestPaintDbg();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1447,7 +1448,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"paintdbg", selftestPaintDbg},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -3088,6 +3089,92 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "paintdbg": W22 research only, never for main. Is a car's paint colour kept per car in memory? A banshee
+// at the Keys road gets two paint presets in turn (offline: 0x0062CA27 -> albedo 0xFF371BB3, 0xABB22305 -> 0xFFC23706),
+// and after each the memory reachable from its object (pointers followed 4 deep, 0x800 bytes a block, at most 30000
+// blocks) is searched for that colour as a u32, as RGBA bytes and as float triples (sRGB and linear). Each hit's
+// pointer path is logged, so a place that follows the paint shows up under both colours.
+namespace {
+struct ColourHit { std::string path; const char* form; };
+std::vector<ColourHit> findColour(uint8_t* root, uint32_t argb) {
+    const uint8_t r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
+    const auto lin = [](uint8_t c) { const float s = c / 255.f; return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f); };
+    const float srgb[3] = {r / 255.f, g / 255.f, b / 255.f}, linear[3] = {lin(r), lin(g), lin(b)};
+    const uint8_t rgba[4] = {r, g, b, 0xFF};
+    std::vector<ColourHit> hits;
+    std::set<uintptr_t> seen;
+    std::vector<std::pair<uintptr_t, std::string>> todo{{(uintptr_t)root, "obj"}}, next;
+    static uint8_t buf[0x800];
+    int blocks = 0;
+    const uintptr_t lo = 0x10000, hi = 0x7FFFFFFFFFFFull;
+    for (int depth = 0; depth < 5 && !todo.empty() && blocks < 30000; depth++, todo.swap(next), next.clear())
+        for (auto& [at, path] : todo) {
+            if (blocks >= 30000 || !seen.insert(at).second) continue;
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)at, buf, sizeof(buf), &got) || got < 16) continue;
+            if (++blocks % 500 == 0) WAIT(0);
+            char where[32];
+            for (size_t o = 0; o + 12 <= got; o += 4) {
+                const char* form = nullptr;
+                if (*(uint32_t*)(buf + o) == argb) form = "u32 ARGB";
+                else if (!memcmp(buf + o, rgba, 4)) form = "RGBA bytes";
+                else {
+                    const float* f = (const float*)(buf + o);
+                    auto near3 = [&](const float* c) { return fabsf(f[0] - c[0]) < 0.002f && fabsf(f[1] - c[1]) < 0.002f && fabsf(f[2] - c[2]) < 0.002f; };
+                    if (near3(srgb)) form = "floats sRGB";
+                    else if (near3(linear)) form = "floats linear";
+                }
+                if (form && hits.size() < 40) {
+                    snprintf(where, sizeof(where), "+%zX", o);
+                    hits.push_back({path + where, form});
+                }
+            }
+            if (depth < 4)
+                for (size_t o = 0; o + 8 <= got; o += 8) {
+                    const uintptr_t p = *(uintptr_t*)(buf + o);
+                    if (p > lo && p < hi && (p & 7) == 0 && !seen.count(p)) {
+                        char step[32];
+                        snprintf(step, sizeof(step), ">%zX", o);
+                        next.push_back({p, path + step});
+                    }
+                }
+        }
+    return hits;
+}
+}  // namespace
+
+void selftestPaintDbg() {
+    using namespace drive;
+    char d[1800];
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 6.f, at.y, at.z + 0.5f), 0.f, &car);
+    snprintf(d, sizeof(d), "fixture %s; banshee %d", ready ? "took" : why.c_str(), car.valid());
+    stInfo("paintdbg: setup", d);
+    if (!car.valid()) return check("paintdbg: a banshee", false, d);
+    pump(2000);
+    using LookupFn = uint8_t* (*)(const Entity*);
+    const auto lookup = reinterpret_cast<LookupFn>((uintptr_t)getGameBase() + 0xD35050);
+    const struct { uint32_t part, argb; } paints[] = {{0x0062CA27u, 0xFF371BB3u}, {0xABB22305u, 0xFFC23706u}, {0x0062CA27u, 0xFF371BB3u}};
+    for (auto& pt : paints) {
+        const BOOL added = addVehiclePart(car, pt.part);
+        pump(2000);
+        uint8_t* obj = lookup(&car);
+        const auto hits = obj ? findColour(obj, pt.argb) : std::vector<ColourHit>{};
+        std::string list;
+        for (auto& h : hits) list += (list.empty() ? "" : "; ") + h.path + " " + h.form;
+        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, object %p, %zu hits: %s", pt.part, pt.argb, added, (void*)obj, hits.size(),
+                 list.substr(0, 1500).c_str());
+        stInfo("paintdbg: a paint", d);
+    }
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("paintdbg: ran to the end (see the INFO lines)", true, "");
 }
 
 // ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few
