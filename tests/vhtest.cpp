@@ -1651,7 +1651,7 @@ void selftestDrive() {
     std::string only = word.find("drive") == std::string::npos ? "" : word.substr(word.find("drive") + 5);
     only.erase(0, only.find_first_not_of(" \t\r\n"));
     auto want = [&](const char* step) { return only.empty() || (" " + only + " ").find(std::string(" ") + step + " ") != std::string::npos; };
-    char d[1400];  // INFO lines are built with snprintf at an offset, so keep it well over their length
+    char d[4000];  // INFO lines are built with snprintf at an offset, so keep it well over their length
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
     // Right after loading, the penthouse stool doesn't let go (tries 1 and 3), so wait first. If the fixture still
@@ -1771,19 +1771,29 @@ void selftestDrive() {
             int n = snprintf(d, sizeof(d), "30 s wanders: 0x104087 at lights %.1f s (still %.1f s, moved %.0f m); 0x104007 %.1f s "
                              "(still %.1f s, moved %.0f m)", with.atLights, with.still, with.moved, without.atLights, without.still,
                              without.moved);
+            // The light the wanders found, and when the part runs chosen steps only, also the two lights tries 7 and 8
+            // found (try 9's wanders found none). Each gets drives with and without 0x80 in turn.
+            struct Light { Vector3 at, dir; };
+            std::vector<Light> found;
             const Lights& lit = with.seen ? with : without;
-            if (lit.seen && flat(lit.light, node) < 250.f) {
-                n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", lit.light.x, lit.light.y,
-                              flat(lit.light, node));
-                for (int i = 0; i < (only.empty() ? 4 : 8); i++) {
+            if (lit.seen && flat(lit.light, node) < 250.f) found.push_back({lit.light, lit.dir});
+            if (!only.empty())
+                for (Vector3 known : {vec(-2397.f, -5867.f, node.z), vec(-2191.f, -5767.f, node.z)}) {
+                    const float len = flat(known, node);
+                    if (len > 10.f && len < 250.f)
+                        found.push_back({known, vec((known.x - node.x) / len, (known.y - node.y) / len, 0.f)});
+                }
+            if (found.empty()) snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
+            for (const Light& l : found) {
+                n += snprintf(d + n, sizeof(d) - n, "; a light at %.0f %.0f, %.0f m from the road spot:", l.at.x, l.at.y,
+                              flat(l.at, node));
+                for (int i = 0; i < (only.empty() ? 4 : 6) && n < (int)sizeof(d) - 300; i++) {
                     const int style = i % 2 ? 0x104007 : 0x104087;
-                    const Through r = through(driver, car, style, lit.light, lit.dir, 35000);
+                    const Through r = through(driver, car, style, l.at, l.dir, 35000);
                     n += snprintf(d + n, sizeof(d) - n, " %s: at lights %.1f s, still near it %.1f s, still anywhere %.1f s, "
                                   "closest to the goal %.0f m, %.0f m left, light/goal every 7 s%s;",
                                   style == 0x104087 ? "with" : "without", r.atLights, r.still, r.stillAny, r.nearest, r.left, r.trace);
                 }
-            } else {
-                snprintf(d + n, sizeof(d) - n, "; no light within 250 m");
             }
             stInfo("drive: 0x80", d);
         }
@@ -1934,10 +1944,11 @@ void selftestDrive() {
                 pump(3000);
                 const bool aboard = VEHICLE::GET_PED_IN_VEHICLE_SEAT(boat, -1) == skipper;
                 const Vector3 start = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
-                // As the scripts call it: mission 4, radius 20, flags 7, for 40 s. Try 7's boat moved under it at 8.4 m/s but
+                // As the scripts call it: mission 4, radius 20, flags 7, and a last vector (the scripts' calls are 15 cells, one
+            // vector more than GTA V's; tries 5 to 9 left it out), for 40 s. Try 7's boat moved under it at 8.4 m/s but
                 // ended further away, so the closest it came and the distance every 10 s say whether it was turning to go.
                 const float from = flat(start, out);
-                TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7);
+                vh::invoke<void>(0xED8319C0EA379FECull, skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 7, vec(0, 0, 0));
                 const Sail m4 = sail(boat, start, out, 40000, p);
                 snprintf(d, sizeof(d), "open water at %.0f %.0f, %.0f m from the road; skipper aboard %d, player held above: in 40 s "
                          "moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left at the end (every 10 s:%s), in water %d",
@@ -1949,7 +1960,7 @@ void selftestDrive() {
                 ENTITY::SET_ENTITY_COORDS_NO_OFFSET(boat, start, FALSE, FALSE, FALSE, 0.f);
                 VEHICLE::SET_VEHICLE_FORWARD_SPEED(boat, 0.f, FALSE);
                 pump(1000);
-                TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0);
+                vh::invoke<void>(0xED8319C0EA379FECull, skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 20.f, 0, vec(0, 0, 0));
                 const Sail m0 = sail(boat, start, out, 30000, p);
                 snprintf(d, sizeof(d), "mission 4 with flags 0: in 30 s moved %.1f m (top %.1f m/s), closest %.1f of %.1f m, %.1f m left "
                          "(every 10 s:%s)", m0.moved, m0.top, m0.nearest, from, m0.left, m0.trace);
