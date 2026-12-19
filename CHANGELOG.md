@@ -8,6 +8,10 @@
 - **Screenshots.** `captureScreen(path, overlay)` saves the game's frame as a PNG wherever you say, the game's
   picture alone or with the overlay in it, and `captureScreenState` tells when the file is written. The console's
   `frameshot` uses it.
+- **A support bundle.** The console's `bundle` (or `supportBundle` for a plugin) zips ViceHook.log, the other logs,
+  the crash report, the settings files, the plugin list, the mods folder with each file's version, the layer, the
+  runner and the game build into one file next to ViceHook.dll. Nothing is sent. Look through it before you post it:
+  your Windows user name is written as %USERPROFILE%, but a log can still hold other personal text.
 
 ## 0.20.0 (2026-12-18)
 

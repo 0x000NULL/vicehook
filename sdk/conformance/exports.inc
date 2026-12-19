@@ -200,4 +200,5 @@ inline const ExportLine kExports[] = {
     {"poolCapacity", "next"},
     {"captureScreen", "next"},
     {"captureScreenState", "next"},
+    {"supportBundle", "next"},
 };
