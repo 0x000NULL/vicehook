@@ -337,6 +337,19 @@ VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_
 // failed). Any thread; names are read from the game's text when asked. Newer than 0.20.0.
 VH_API int catalogGet(const char* kind, char* out, int cap);
 VH_API int catalogGetError(char* out, int cap);
+// From the same catalogues. vehicleModFits: 1 when PART (a part or paint id, as getVehicleParts gives them) suits
+// VEHICLE's model, because the model's own metadata names it or no model's does (a common part such as a tyre); 0 when
+// only other models name it; -1 when it can't tell (not a vehicle, an unknown part, or the catalogues not made yet: the
+// first call starts them, as catalogGet does). Wheel steps count as named, so a rim step fits only the models that offer
+// it. addVehiclePart doesn't check this. vehiclePartValue: a wheel step's value by its field hash into OUT, as the
+// game's data gives it: VH_PART_RIM_SIZE (0.5 to 0.8), VH_PART_WHEEL_SIZE and VH_PART_WHEEL_WIDTH (changes, mostly
+// -0.2 to 0.2), and other fields of camber, spacing and offset steps; FALSE when the part has no such value. Needs
+// vicerpf 0.7.0 or newer. vehicleModFits on the script thread, vehiclePartValue any thread. Newer than 0.20.0.
+#define VH_PART_RIM_SIZE 0x3D37E0DFu
+#define VH_PART_WHEEL_SIZE 0x50A76E0Eu
+#define VH_PART_WHEEL_WIDTH 0x96BEECA0u
+VH_API int vehicleModFits(Vehicle vehicle, uint32_t part);
+VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
