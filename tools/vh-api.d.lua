@@ -294,39 +294,72 @@ function vh.hud.choices(choices, title) end
 function vh.hud.chosen(id) end
 ---@param kind "hint"|"subtitle"|"tip"|"toast"|"prompt"|"choices"
 function vh.hud.clear(id, kind) end
-
----Runs FN(reason) before the mod closes for a reload ("reload"), or when ViceLua stands aside ("shutdown"). Newest first.
----@param fn fun(reason: "reload"|"shutdown")
-function vh.on_unload(fn) end
----@return "windows"|"linux"
-function vh.platform() end
----@return {mods: integer, running: integer, frame_fns: integer, timers: integer, handlers: integer, memory: integer, memory_cap: integer}
-function vh.stats() end
----Every running mod that exports something, by folder: the names it exports.
----@return table<string, string[]>
-function vh.imports() end
----@param name vh.NativeName
----@return integer?
-function vh.native_id(name) end
----Text in the game's memory up to its first 0 byte, at most 4,096 bytes; nil when it can't be read.
----@return string?
-function vh.mem_string(address) end
----Stops every timer of this mod.
----@return integer stopped
-function vh.cancel_all() end
----A font from a .ttf, .otf or .ttc file in the mod's folder, or one installed in Windows by name, for vh.draw.text.
----@param weight integer? 1 to 999, 0 the font's own
----@param italic boolean?
----@return integer?
-function vh.font(file_or_family, weight, italic) end
----A picture from w x h premultiplied BGRA pixels (w*h*4 bytes), for vh.draw.image. With TEXTURE, new pixels for it.
----@param data string|vh.Buffer
----@param texture integer?
----@return integer?
-function vh.pixels(data, w, h, texture) end
----The game window's size in pixels.
----@return integer? w, integer? h
-function vh.screen() end
+
+
+---Runs FN(reason) before the mod closes for a reload ("reload"), or when ViceLua stands aside ("shutdown"). Newest first.
+
+---@param fn fun(reason: "reload"|"shutdown")
+
+function vh.on_unload(fn) end
+
+---@return "windows"|"linux"
+
+function vh.platform() end
+
+---@return {mods: integer, running: integer, frame_fns: integer, timers: integer, handlers: integer, memory: integer, memory_cap: integer}
+
+function vh.stats() end
+
+---Every running mod that exports something, by folder: the names it exports.
+
+---@return table<string, string[]>
+
+function vh.imports() end
+
+---@param name vh.NativeName
+
+---@return integer?
+
+function vh.native_id(name) end
+
+---Text in the game's memory up to its first 0 byte, at most 4,096 bytes; nil when it can't be read.
+
+---@return string?
+
+function vh.mem_string(address) end
+
+---Stops every timer of this mod.
+
+---@return integer stopped
+
+function vh.cancel_all() end
+
+---A font from a .ttf, .otf or .ttc file in the mod's folder, or one installed in Windows by name, for vh.draw.text.
+
+---@param weight integer? 1 to 999, 0 the font's own
+
+---@param italic boolean?
+
+---@return integer?
+
+function vh.font(file_or_family, weight, italic) end
+
+---A picture from w x h premultiplied BGRA pixels (w*h*4 bytes), for vh.draw.image. With TEXTURE, new pixels for it.
+
+---@param data string|vh.Buffer
+
+---@param texture integer?
+
+---@return integer?
+
+function vh.pixels(data, w, h, texture) end
+
+---The game window's size in pixels.
+
+---@return integer? w, integer? h
+
+function vh.screen() end
+
 ---The text the game shows for a label (a hash or its name), up to 511 bytes, until vh.text_label_clear or the mod closes.
 ---@return boolean
 function vh.text_label(label, text) end
@@ -434,6 +467,27 @@ function vh.shop_item_add(shop, item, category) end
 function vh.shop_item_remove(shop, item, category) end
 ---@return boolean
 function vh.shop_clear() end
+---@alias SpawnKind "ped"|"vehicle"|"any"
+---@return boolean
+function vh.spawn_available() end
+---@param rule {kind?: SpawnKind, action?: "block"|"replace", match?: string|integer|(string|integer)[], replace_with?: string|integer|(string|integer)[], chance?: number, priority?: integer}
+---@return integer? id
+---@return string? why
+function vh.spawn_rule(rule) end
+---@param kind SpawnKind
+---@param fn fun(req: {entity: vh.Entity, model: integer, kind: "ped"|"vehicle"}): (false|string|integer|nil)
+---@param priority? integer
+---@return integer? id
+function vh.spawn_on(kind, fn, priority) end
+---@return boolean
+function vh.spawn_remove(id) end
+---@return integer
+function vh.spawn_clear() end
+---@param on? boolean
+---@return boolean
+function vh.spawn_enabled(on) end
+---@return {enabled: boolean, rules: integer, callbacks: integer, seen: integer, swapped: integer, blocked: integer}
+function vh.spawn_stats() end
 ---@param type? "clip_dictionary"|integer
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
@@ -486,43 +540,82 @@ function vh.game_atlas_glyph(font, ch, atlas) end
 ---@param atlas? vh.Atlas
 ---@return vh.AtlasPlace?
 function vh.game_atlas_icon(name, atlas) end
----@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
-function vh.missions() end
----What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.
-function vh.draw.clip(x, y, w, h) end
----A box's outline, THICK a fraction of the window's height.
-function vh.draw.outline(x, y, w, h, thick, color) end
----@return string[]
-function vh.store.keys() end
-function vh.store.clear() end
----@return boolean
-function vh.audio.playing(id) end
----@param at vh.Vector
----@return boolean
-function vh.audio.move(id, at) end
----A line across the window.
-function vh.ui.separator() end
----The next widget goes in the right half of the row before it.
-function vh.ui.same_line() end
----@param name "bg"|"bar"|"hot"|"accent"|"text"|"dim"|"box"
-function vh.ui.push_color(name, rgba) end
----@param count integer?
-function vh.ui.pop_color(count) end
----@return boolean
-function vh.anim.exists(dict) end
----Asks the game to load the dictionary: true once it has.
----@return boolean
-function vh.anim.request(dict) end
----@return boolean
-function vh.anim.loaded(dict) end
----@return boolean
-function vh.anim.release(dict) end
----@param opts {loop: boolean?, blend_in: number?, blend_out: number?, duration: integer?}?
----@return boolean ok, string? why
-function vh.anim.play(ped, dict, clip, opts) end
----@return boolean
-function vh.anim.stop(ped, dict, clip, blend_out) end
----@return boolean
-function vh.anim.playing(ped, dict, clip) end
-
+---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
+
+function vh.missions() end
+
+---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.
+
+function vh.draw.clip(x, y, w, h) end
+
+---A box's outline, THICK a fraction of the window's height.
+
+function vh.draw.outline(x, y, w, h, thick, color) end
+
+---@return string[]
+
+function vh.store.keys() end
+
+function vh.store.clear() end
+
+---@return boolean
+
+function vh.audio.playing(id) end
+
+---@param at vh.Vector
+
+---@return boolean
+
+function vh.audio.move(id, at) end
+
+---A line across the window.
+
+function vh.ui.separator() end
+
+---The next widget goes in the right half of the row before it.
+
+function vh.ui.same_line() end
+
+---@param name "bg"|"bar"|"hot"|"accent"|"text"|"dim"|"box"
+
+function vh.ui.push_color(name, rgba) end
+
+---@param count integer?
+
+function vh.ui.pop_color(count) end
+
+---@return boolean
+
+function vh.anim.exists(dict) end
+
+---Asks the game to load the dictionary: true once it has.
+
+---@return boolean
+
+function vh.anim.request(dict) end
+
+---@return boolean
+
+function vh.anim.loaded(dict) end
+
+---@return boolean
+
+function vh.anim.release(dict) end
+
+---@param opts {loop: boolean?, blend_in: number?, blend_out: number?, duration: integer?}?
+
+---@return boolean ok, string? why
+
+function vh.anim.play(ped, dict, clip, opts) end
+
+---@return boolean
+
+function vh.anim.stop(ped, dict, clip, blend_out) end
+
+---@return boolean
+
+function vh.anim.playing(ped, dict, clip) end
+
+
+
 -- Every native vh.native takes by name (from natives.h).

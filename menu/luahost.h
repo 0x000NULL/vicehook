@@ -135,6 +135,13 @@ struct Game {
     virtual bool shopRemove(uint32_t, uint32_t, uint32_t) { return false; }
     // W15: the loose streamed files the mod loader registered, up to CAP into OUT; how many there are, -1 without it
     virtual int streamFiles(uint32_t, VhStreamFile*, int) { return -1; }
+    // B16: spawn rules and one entity's swap (spawnRuleAdd, spawnRuleRemove, spawnRuleCount, spawnSwap). KIND is 0 peds,
+    // 1 vehicles; TO 0 blocks. spawnThere: this ViceHook has them. Script thread.
+    virtual bool spawnThere() { return false; }
+    virtual int spawnRuleAdd(int, uint64_t, uint64_t) { return 0; }
+    virtual bool spawnRuleRemove(int) { return false; }
+    virtual int spawnRuleCount(int) { return -1; }
+    virtual bool spawnSwap(Entity, uint64_t) { return false; }
     // W13: the game's font glyphs and button icons as one picture (1 ready, 0 being made, -1 failed), their places, and
     // part of a picture drawn; imageSize is getImageInfo's width and height
     virtual int atlas(int*, int*, int*, float*) { return -1; }
@@ -239,6 +246,21 @@ struct Mod {
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
+    // vh.spawn_rule and vh.spawn_on (B16): removed when the mod closes, reloads or is turned off. A rule ViceHook can run
+    // itself (one kind, its models, one model to swap to or a block, every time) is ViceHook's (ENGINE holds its ids);
+    // the others, and callbacks (FN), run here on the ped_spawned and vehicle_spawned events.
+    struct SpawnRule {
+        int id, kind;  // 0 peds, 1 vehicles, 2 both
+        int fn;        // a callback's function, or LUA_NOREF for a rule
+        int priority;
+        bool block;
+        double chance;
+        std::vector<uint64_t> match, pool;  // MATCH empty: every model
+        std::vector<int> engine;
+    };
+    std::vector<SpawnRule> spawnRules;
+    bool spawnOff = false;  // vh.spawn_enabled(false): its rules and callbacks wait
+    int spawnSeen = 0, spawnSwapped = 0, spawnBlocked = 0;
     int nextChoice = 1;
     bool trial = false;
     double frameMs = 0;                     // its Lua time in the frame being counted
@@ -299,6 +321,7 @@ public:
     void event(const std::string& name, const std::string& json);
     // A running mod has a vh.on handler for NAME, or for "*".
     bool wantsEvent(const std::string& name) const;
+    bool wantsSpawned(int kind) const;  // a mod listens for ped_spawned (0) or vehicle_spawned (1) by name, or has spawn rules here
     void frame();                         // events and keys since the last frame, timers, then every vh.on_frame
     // Reloads one mod from its files. While its last version runs, an edit that fails to load is dropped and that
     // version keeps running (false). Called by frame() when a mod's .lua files change (checked twice a second).
@@ -331,7 +354,8 @@ public:
     bool takeAsk(std::string* title, std::string* start);
 
     // For the Lua functions (luahost.cpp).
-    bool run(Mod& m, int nargs);  // calls the function under its NARGS arguments; turns the mod off when it fails
+    void spawnEvent(int kind, const std::string& json);  // B16: the mods' spawn rules and callbacks for one new entity
+    bool run(Mod& m, int nargs, int nresults = 0);  // NRESULTS stay on the stack when it worked; calls the function under its NARGS arguments; turns the mod off when it fails
     void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
     void requestOpen(Mod& m, size_t page);

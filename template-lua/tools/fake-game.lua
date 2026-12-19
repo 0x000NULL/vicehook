@@ -29,6 +29,9 @@
 --                                       fake.blocked: what vh.block_input asked for in the last frame
 --   fake.frame(n)                       also runs vh.after and vh.every functions that are due (fake.now moves
 --                                       fake.frame_ms each frame) and wakes vh.wait;  fake.game_time: vh.game_time()
+--   fake.spawn_new("vehicle", model)    a new traffic vehicle (or "ped"): the mod's vh.spawn_rule rules and vh.spawn_on
+--                                       callbacks decide now; returns "kept", "blocked" or the model it was swapped for.
+--                                       fake.spawn_rules[id]: the mod's rules and callbacks, as given
 --   fake.event("player_died", "{}")     an event from the bus (a JSON text) for vh.on handlers in the next frame;
 --                                       fake.emitted: what the mod sent with vh.emit ({name =, json =} each)
 --   fake.files["store.json"]            vh.store's file, JSON text, as ViceHook keeps it
@@ -1275,6 +1278,88 @@ local function api()
     if type(v) ~= "string" then fail(where .. ": a name or a whole number") end
     return ui and name64(v) or vh.joaat(v)
   end
+  -- vh.spawn_* (B16): the rules and callbacks are kept in fake.spawn_rules; fake.spawn_new runs them, by priority
+  local function spawnModel(v, where)
+    if math.type(v) == "integer" then return v end
+    if type(v) ~= "string" then fail(where .. ": a model name, \"0x...\" or a whole number") end
+    if v:match("^0[xX]%x+$") then return math.tointeger(tonumber(v:sub(3), 16)) end
+    return name64(v)
+  end
+  local function spawnModels(v, where)
+    if v == nil then return {} end
+    local out = {}
+    for i, m in ipairs(type(v) == "table" and v or {v}) do out[i] = spawnModel(m, where) end
+    return out
+  end
+  local function spawnKind(k)
+    k = k or "any"
+    if k ~= "ped" and k ~= "vehicle" and k ~= "any" then fail('a spawn kind is "ped", "vehicle" or "any"') end
+    return k
+  end
+  function vh.spawn_available() return true end
+  function vh.spawn_rule(t)
+    if type(t) ~= "table" then fail("vh.spawn_rule: a table") end
+    local action = t.action or "replace"
+    if action ~= "block" and action ~= "replace" then fail('spawn_rule: action is "block" or "replace"') end
+    local r = {kind = spawnKind(t.kind), block = action == "block", match = spawnModels(t.match, "match"),
+               pool = spawnModels(t.replace_with, "replace_with"), chance = t.chance or 1, priority = t.priority or 0}
+    if not r.block and #r.pool == 0 then return nil, "a replace rule needs replace_with" end
+    if not (r.chance > 0) then return nil, "chance is over 0, up to 1" end
+    fake.nextTimer = fake.nextTimer + 1
+    fake.spawn_rules[fake.nextTimer] = r
+    return fake.nextTimer
+  end
+  function vh.spawn_on(kind, f, priority)
+    kind = spawnKind(kind)
+    fake.nextTimer = fake.nextTimer + 1
+    fake.spawn_rules[fake.nextTimer] = {kind = kind, fn = fn(f), priority = priority or 0}
+    return fake.nextTimer
+  end
+  function vh.spawn_remove(id)
+    if not fake.spawn_rules[id] then return false end
+    fake.spawn_rules[id] = nil
+    return true
+  end
+  function vh.spawn_clear()
+    local n = 0
+    for _ in pairs(fake.spawn_rules) do n = n + 1 end
+    fake.spawn_rules = {}
+    return n
+  end
+  function vh.spawn_enabled(on)
+    if on ~= nil then fake.spawn_off = not on end
+    return not fake.spawn_off
+  end
+  function vh.spawn_stats()
+    local rules, callbacks = 0, 0
+    for _, r in pairs(fake.spawn_rules) do if r.fn then callbacks = callbacks + 1 else rules = rules + 1 end end
+    return {enabled = not fake.spawn_off, rules = rules, callbacks = callbacks, seen = fake.spawn_seen,
+            swapped = fake.spawn_swapped, blocked = fake.spawn_blocked}
+  end
+  function fake.spawn_new(kind, model)
+    model = spawnModel(model, "fake.spawn_new")
+    if fake.spawn_off then return "kept" end
+    local list = {}
+    for id, r in pairs(fake.spawn_rules) do if r.kind == kind or r.kind == "any" then list[#list + 1] = {id = id, r = r} end end
+    table.sort(list, function(x, y) return x.r.priority > y.r.priority or (x.r.priority == y.r.priority and x.id < y.id) end)
+    if #list > 0 then fake.spawn_seen = fake.spawn_seen + 1 end
+    for _, p in ipairs(list) do
+      local r, to = p.r, nil
+      if r.fn then
+        local v = r.fn({entity = entity({model = model, kind = kind}), model = model, kind = kind})
+        if v == false then to = 0 elseif v ~= nil and v ~= true then to = spawnModel(v, "a spawn callback's model") end
+      else
+        local hit = #r.match == 0
+        for _, m in ipairs(r.match) do if m == model then hit = true end end
+        if hit and math.random() < r.chance then
+          if r.block then to = 0 else to = r.pool[math.random(#r.pool)] if to == model then return "kept" end end
+        end
+      end
+      if to == 0 then fake.spawn_blocked = fake.spawn_blocked + 1 return "blocked" end
+      if to then fake.spawn_swapped = fake.spawn_swapped + 1 return to end
+    end
+    return "kept"
+  end
   function vh.picture_dictionary(d)
     if type(d) ~= "string" then fail("vh.picture_dictionary: a dictionary name") end
     local g = fake.dictionaries[d]
@@ -1450,6 +1535,7 @@ function fake.restart(noLoad)
   fake.key_claims, fake.next_claim = {}, 1
   fake.fields = {}
   fake.shops, fake.shop_changes = {}, {}
+  fake.spawn_rules, fake.spawn_off, fake.spawn_seen, fake.spawn_swapped, fake.spawn_blocked = {}, false, 0, 0, 0
   fake.stream = {}
   fake.atlas = {texture = 900, width = 2048, height = 1024, em = 32, fonts = {{name = "pricedown", ascent = 28, descent = 6}},
     icons = {"Main_Button_1"}, glyphs = {pricedown = {[65] = {x = 0, y = 0, w = 24, h = 30, origin_x = 1, origin_y = 26, advance = 22}}},
@@ -1466,6 +1552,7 @@ end
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
+  fake.spawn_rules, fake.spawn_off = {}, false  -- and its spawn rules go
   fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
   fake.map_swaps, fake.ui_swaps = {}, {}
   fake.unloadFns = {}

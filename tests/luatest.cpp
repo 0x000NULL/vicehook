@@ -1371,6 +1371,78 @@ vh.notify(string.format("shop %d %s %s %s %s %s %s %d", before, tostring(vh.shop
               !sg.did.empty() && sg.did[0] == "add 256 512", sg.did.empty() ? "" : sg.did[0]);
     }
 
+    // ---- spawn rules (B16): a rule ViceHook can run goes to it; pools, chance, "any" and callbacks run on the events
+    struct SpawnGame : FakeGame {
+        std::vector<std::string> did;
+        int next = 10;
+        bool spawnThere() override { return true; }
+        int spawnRuleAdd(int kind, uint64_t from, uint64_t to) override {
+            char b[96];
+            snprintf(b, sizeof(b), "add %d %llX %llX", kind, (unsigned long long)from, (unsigned long long)to);
+            return did.push_back(b), next++;
+        }
+        bool spawnRuleRemove(int id) override { return did.push_back("remove " + std::to_string(id)), true; }
+        int spawnRuleCount(int id) override { return id == 10 ? 3 : 0; }
+        bool spawnSwap(Entity e, uint64_t to) override {
+            char b[96];
+            snprintf(b, sizeof(b), "swap %llX %llX", (unsigned long long)e.a, (unsigned long long)to);
+            return did.push_back(b), true;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\spawns").c_str(), nullptr);
+    put(L"spawns\\s\\main.lua", R"(
+local a = vh.spawn_rule({kind = "vehicle", action = "replace", match = "0x77", replace_with = 0x88})
+local b = vh.spawn_rule({kind = "vehicle", action = "replace", replace_with = {0x99}})
+local c = vh.spawn_on("ped", function(req) if req.model == 0x55 then return false end end, 5)
+local d = vh.spawn_rule({kind = "ped", action = "block", match = {0x66}, chance = 0.5})
+local bad = vh.spawn_rule({kind = "vehicle", action = "replace"})
+vh.notify(string.format("spawn %s %s %s %s %s %s %s", tostring(vh.spawn_available()), tostring(a), tostring(b), tostring(c),
+  tostring(d), tostring(bad), tostring(vh.spawn_enabled())))
+vh.on("vehicle_spawned", function() end)
+vh.after(1000, function()
+  local s = vh.spawn_stats()
+  vh.notify(string.format("stats %d %d %d %d", s.rules, s.callbacks, s.swapped, s.seen))
+  vh.spawn_enabled(false)
+  vh.notify("off " .. tostring(vh.spawn_enabled()) .. " " .. tostring(vh.spawn_remove(d)) .. " " .. tostring(vh.spawn_remove(d)))
+end)
+)");
+    {
+        SpawnGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\spawns");
+        check("spawn: rules and a callback are taken, a replace rule with nothing to swap to is not",
+              sg.noted("spawn true 1 2 3 4 nil true"), sg.notes.empty() ? "" : sg.notes[0]);
+        check("spawn: only the rule ViceHook can run (one kind, its models, one model, every time) reaches it",
+              sg.did == std::vector<std::string>{"add 1 77 88"}, sg.did.empty() ? "" : sg.did[0]);
+        check("spawn: the host wants vehicle_spawned (an \"any model\" rule) and ped_spawned (a callback)",
+              sh.wantsSpawned(1) && sh.wantsSpawned(0));
+        sg.did.clear();
+        sh.event("vehicle_spawned", R"({"entity":["0xA1","0xB1"],"model":"0x123"})");
+        sh.event("ped_spawned", R"({"entity":["0xA2","0xB2"],"model":"0x55"})");
+        sh.event("ped_spawned", R"({"entity":["0xA3","0xB3"],"model":"0x56"})");
+        sg.now += 16, sh.frame();
+        check("spawn: a vehicle is swapped from the pool, the callback blocks its ped, and leaves the other alone",
+              sg.did == std::vector<std::string>{"swap A1 99", "swap A2 0"}, [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sg.now += 2000, sh.frame(), sh.frame();
+        check("spawn: stats count the rules here, the callback, the swaps (ViceHook's own 3 too) and the entities seen",
+              sg.noted("stats 3 1 4 3"), [&] { std::string t; for (auto& x : sg.notes) t += x + "; "; return t; }());
+        check("spawn: switched off, ViceHook's rule is taken off; a rule removes once",
+              sg.noted("off false true false") && sg.did == std::vector<std::string>{"remove 10"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.event("vehicle_spawned", R"({"entity":["0xA4","0xB4"],"model":"0x123"})");
+        sg.now += 16, sh.frame();
+        check("spawn: while off, nothing is swapped", sg.did.empty(), sg.did.empty() ? "" : sg.did[0]);
+        sh.loadAll(g_root + L"\\spawns");  // reload: the old rules go, the new ones come
+        check("spawn: a reload adds ViceHook's rule again", !sg.did.empty() && sg.did.back() == "add 1 77 88",
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.did.clear();
+        sh.close();
+        check("spawn: a close takes ViceHook's rule off", sg.did == std::vector<std::string>{"remove 11"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+    }
+
     // ---- the loader's loose streamed files (W15): by type, a page at a time, nil without the loader's list
     struct StreamGame : FakeGame {
         bool loader = true;

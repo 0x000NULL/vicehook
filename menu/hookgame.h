@@ -353,6 +353,23 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::shopItemRemove)>("shopItemRemove");
         return fn && fn(shop, item, category) != FALSE;
     }
+    bool spawnThere() override { return hookProc<decltype(::spawnRuleAdd)>("spawnRuleAdd") != nullptr; }
+    int spawnRuleAdd(int kind, uint64_t from, uint64_t to) override {
+        static auto fn = hookProc<decltype(::spawnRuleAdd)>("spawnRuleAdd");
+        return fn ? fn(kind, from, to) : 0;
+    }
+    bool spawnRuleRemove(int id) override {
+        static auto fn = hookProc<decltype(::spawnRuleRemove)>("spawnRuleRemove");
+        return fn && fn(id) != FALSE;
+    }
+    int spawnRuleCount(int id) override {
+        static auto fn = hookProc<decltype(::spawnRuleCount)>("spawnRuleCount");
+        return fn ? fn(id) : -1;
+    }
+    bool spawnSwap(Entity e, uint64_t to) override {
+        static auto fn = hookProc<decltype(::spawnSwap)>("spawnSwap");
+        return fn && fn(e, to) != FALSE;
+    }
     int streamFiles(uint32_t type, VhStreamFile* out, int cap) override {
         static auto fn = hookProc<decltype(::streamFiles)>("streamFiles");
         return fn ? fn(type, out, cap) : -1;

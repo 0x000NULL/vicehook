@@ -467,6 +467,27 @@ function vh.shop_item_add(shop, item, category) end
 function vh.shop_item_remove(shop, item, category) end
 ---@return boolean
 function vh.shop_clear() end
+---@alias SpawnKind "ped"|"vehicle"|"any"
+---@return boolean
+function vh.spawn_available() end
+---@param rule {kind?: SpawnKind, action?: "block"|"replace", match?: string|integer|(string|integer)[], replace_with?: string|integer|(string|integer)[], chance?: number, priority?: integer}
+---@return integer? id
+---@return string? why
+function vh.spawn_rule(rule) end
+---@param kind SpawnKind
+---@param fn fun(req: {entity: vh.Entity, model: integer, kind: "ped"|"vehicle"}): (false|string|integer|nil)
+---@param priority? integer
+---@return integer? id
+function vh.spawn_on(kind, fn, priority) end
+---@return boolean
+function vh.spawn_remove(id) end
+---@return integer
+function vh.spawn_clear() end
+---@param on? boolean
+---@return boolean
+function vh.spawn_enabled(on) end
+---@return {enabled: boolean, rules: integer, callbacks: integer, seen: integer, swapped: integer, blocked: integer}
+function vh.spawn_stats() end
 ---@param type? "clip_dictionary"|integer
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end

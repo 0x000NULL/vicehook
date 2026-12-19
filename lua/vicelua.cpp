@@ -35,6 +35,22 @@ void tickMissionEvents() {
     }
 }
 
+// The same for ped_spawned and vehicle_spawned: ViceHook lists the world for them only while someone subscribes by name
+// (a mod listening for them, or with vh.spawn_* rules of its own that run in the Lua host)
+void tickSpawnEvents() {
+    static int subs[2];
+    static auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe");
+    static auto unsub = hookProc<decltype(::eventUnsubscribe)>("eventUnsubscribe");
+    if (!sub || !unsub) return;
+    static const char* const names[] = {"ped_spawned", "vehicle_spawned"};
+    for (int i = 0; i < 2; i++) {
+        const bool want = g_run.host && g_run.host->wantsSpawned(i);
+        if (want == (subs[i] != 0)) continue;
+        if (want) subs[i] = sub(g_module, names[i], [](const char*, const char*, void*) {}, nullptr);
+        else unsub(subs[i]), subs[i] = 0;
+    }
+}
+
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) { g_run.key(static_cast<int>(vk), !isUpNow); }
 
 void scriptMain() {
@@ -50,6 +66,7 @@ void scriptMain() {
         }
         g_run.frame();
         tickMissionEvents();
+        tickSpawnEvents();
     }
 }
 
