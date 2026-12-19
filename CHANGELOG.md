@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: `OBJECT::GET_CLOSEST_OBJECT_OF_TYPE` takes a position.** Its first argument was typed as an entity. The
+  game reads it as x, y and z, like GTA V's, so it is now a `Vector3` in natives.h, the Lua and JavaScript types, the
+  Rust crate and the console.
+
 ## 0.21.1 (2026-12-19)
 
 - **Luau scripts can emit with no payload.** A script that called `vise.events.emit(name)` with no second argument was
