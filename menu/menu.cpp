@@ -2015,9 +2015,20 @@ bool g_updateStarted, g_updateShown;
 
 std::atomic<int> g_updateRequests{0};  // requests made this run: none unless the player turned the check on (B34)
 // GitHub's answer to GET /repos/REPO/releases/latest ("" for none: offline, no such repo, a timeout)
+bool selftestAsked();
 std::string githubLatest(const std::string& repo) {
     g_updateRequests++;
     std::string body;
+    // The self-test's answer instead of GitHub's, so its run needs no network: with ViceMenu.selftest beside the .asi,
+    // updates-fixture\OWNER-REPO.json there is read when it exists. A player's game has no ViceMenu.selftest.
+    if (selftestAsked()) {
+        std::string name = repo;
+        std::replace(name.begin(), name.end(), '/', '-');
+        bool ok = false;
+        body = readFileText(besideMe((L"updates-fixture\\" + std::wstring(name.begin(), name.end()) + L".json").c_str()), &ok);
+        if (ok) return logLine(("ViceMenu: update check: " + repo + " answered from the self-test's file, not GitHub").c_str()), body;
+        body.clear();
+    }
     const std::wstring path = L"/repos/" + std::wstring(repo.begin(), repo.end()) + L"/releases/latest";
     HINTERNET s = WinHttpOpen(L"ViceHook", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
     if (s) WinHttpSetTimeouts(s, 5000, 5000, 5000, 5000);
@@ -2798,7 +2809,8 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // the scenario and place lists; "hold" no checks, only in the world, for the console and the control pipe. ViceHook's
 // own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest). "gamepic" the
 // game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s). "updates" the
-// update check off and on, with a plugin's manifest (B34; Fine.asi and Fine.manifest.ini in the mods folder; online).
+// update check off and on, with a plugin's manifest (B34; Fine.asi and Fine.manifest.ini in the mods folder; online,
+// or offline with updates-fixture\0x000NULL-vicehook.json there).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -5032,7 +5044,8 @@ void selftestGuard() {
 // B34: the update check. Off (the run's ViceMenu.ini hasn't the answer: asked, not answered), nothing went online and the
 // Updates page says so. Turned on, it asks GitHub for ViceHook's latest release and for the release each plugin's
 // manifest names: the run puts Fine.asi with Fine.manifest.ini (version 0.0.1, github 0x000NULL/vicehook, asset
-// ViceHook-) in the mods folder, so the page lists a newer release of it, the release file and its SHA-256.
+// ViceHook-) in the mods folder, so the page lists a newer release of it, the release file and its SHA-256. With
+// updates-fixture\0x000NULL-vicehook.json there too, the answer comes from that file and the run needs no network.
 void selftestUpdates() {
     char d[700];
     std::string rows;
