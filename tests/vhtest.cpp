@@ -3238,11 +3238,13 @@ std::string pedParts(Ped ped, std::vector<uint32_t>* ids) {
     using LookupFn = uint8_t* (*)(const Entity*);
     using CompFn = uint8_t* (*)(uint32_t);
     const uintptr_t game = (uintptr_t)getGameBase();
-    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&ped);
+    // run 4: run 3's lookup (game+0xD35050) gave no object for a ped; game+0x526E340 is the ped one
+    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0x526E340)(&ped);
+    if (!obj) obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&ped);
     uint8_t* comp = obj ? reinterpret_cast<CompFn>(game + 0x4E68150)(*(uint32_t*)(obj + 0x9C)) : nullptr;
     char b[200];
     if (!comp) {
-        snprintf(b, sizeof(b), "object %p, no part component", (void*)obj);
+        snprintf(b, sizeof(b), "object %p (id %08X), no part component", (void*)obj, obj ? *(uint32_t*)(obj + 0x9C) : 0);
         return b;
     }
     const uint32_t n = *(uint32_t*)(comp + 0x304);
