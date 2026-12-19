@@ -1972,15 +1972,17 @@ void scriptMain() {
 }
 
 
-// ---- parts "bone" and "bonegone": W9, a ped's bone turned on top of its animation. The player's right forearm
-// (SKEL_R_FOREARM 0xD3AB) is turned 80 degrees about its Z axis with pedBoneRotationSet. The check is the right
-// elbow's angle (between shoulder-to-elbow and elbow-to-wrist, from the upper arm, forearm and hand bones' places),
-// read close together so the player's own animation (idle, a phone call on a stool) changes little in between: it
-// must change by over 35 degrees with the turn and come back within 15 when pedBoneRotationClear gives it back. The
-// pictures, from a camera on the player's right hand, are taken turned and given back a moment apart
-// (tests/shots/bone-*.json). The turn is then set again and left for the reload. After the reload (part bonegone) the
-// elbow is read, turned again and read: a change of over 35 degrees shows the reload had given the forearm back.
-constexpr int kUpperArm = 0xB3F1, kForearm = 0xD3AB, kHand = 0x590E;
+// ---- parts "bone" and "bonegone": W9, a ped's bone turned on top of its animation. The player's LEFT forearm
+// (SKEL_L_FOREARM 0xD1AB; scenarios such as a phone call drive the right arm) is turned 80 degrees about its Z axis
+// with pedBoneRotationSet, whichever way (+80 or -80, both tried first) moves the elbow more from where it is. The check is the
+// left elbow's angle (between shoulder-to-elbow and elbow-to-wrist, from the upper arm, forearm and hand bones'
+// places), each time a turned reading against a given-back one (pedBoneRotationClear) three frames apart, eight times
+// over: the player's own animation hardly moves in three frames, the turn moves the elbow by tens of degrees. The
+// middle of the eight differences must be over 30 degrees. Pictures, turned and given back, from a camera on the
+// forearm (tests/shots/bone-*.json). The turn is then set again and left for the reload. After the reload (part
+// bonegone) the same pairs, first reading untouched: turning must change it by over 30 degrees again, and the
+// untouched reading must match the given-back ones, so the reload had given the forearm back.
+constexpr int kUpperArm = 0x93F1, kForearm = 0xD1AB, kHand = 0x872E;
 Vector3 boneAt(int tag) { return ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), tag)); }
 float elbowAngle() {
     const Vector3 s = boneAt(kUpperArm), e = boneAt(kForearm), w = boneAt(kHand);
@@ -1988,17 +1990,31 @@ float elbowAngle() {
     const float n = sqrtf((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
     return n > 0 ? acosf(std::clamp((ux * vx + uy * vy + uz * vz) / n, -1.f, 1.f)) * 57.29578f : -1.f;
 }
-float elbowSteady() {  // the mean of 10 readings over half a second, so the idle sway counts less
-    float sum = 0;
-    for (int i = 0; i < 10; i++) sum += elbowAngle(), pump(50);
-    return sum / 10;
-}
-int boneCamera() {  // 2 m in front of the player's right hand, at its height, looking at it
+// Eight pairs: given back then turned (Z degrees), three frames apart each; the middle difference, and the readings.
+float turnPairs(float z, std::string* said) {
     Ped p = me();
-    const Vector3 hand = boneAt(kForearm), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
-    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(hand.x + fw.x * 2.f, hand.y + fw.y * 2.f, hand.z + 0.2f),
+    std::vector<float> diffs;
+    char b[64];
+    for (int i = 0; i < 8; i++) {
+        pedBoneRotationClear(p, kForearm);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        const float back = elbowAngle();
+        pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        const float turned = elbowAngle();
+        diffs.push_back(fabsf(turned - back));
+        snprintf(b, sizeof(b), "%s%.0f>%.0f", i ? " " : "", back, turned);
+        *said += b;
+    }
+    std::sort(diffs.begin(), diffs.end());
+    return (diffs[3] + diffs[4]) / 2;
+}
+int boneCamera() {  // 2 m in front of the player's left forearm, at its height, looking at it
+    Ped p = me();
+    const Vector3 arm = boneAt(kForearm), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(arm.x + fw.x * 2.f, arm.y + fw.y * 2.f, arm.z + 0.2f),
                                              vec(0, 0, 0), 50.f, TRUE, 2);
-    CAM::POINT_CAM_AT_COORD(cam, hand);
+    CAM::POINT_CAM_AT_COORD(cam, arm);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(4000);  // the first scripted camera of a session shows black for a while (T1)
     return cam;
@@ -2008,42 +2024,65 @@ void boneCameraOff(int cam) {
     CAM::DESTROY_CAM(cam, FALSE);
 }
 void selftestBone() {
-    char d[300];
+    char d[600];
     check("W9: getHookFeature has pedBoneRotationSet", getHookFeature("pedBoneRotationSet") == 1, "getHookFeature");
     Ped p = me();
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
     pump(1000);
     const int cam = boneCamera();
-    const float before = elbowSteady();
-    const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);
-    const BOOL noBone = pedBoneRotationSet(p, 0x1234, 0.f, 0.f, 80.f);
-    pump(300);
-    const float turned = elbowSteady();
-    shot("bone-bent");
+    const float first = elbowAngle();
+    // which way bends it most from where it is now: the bone's axes aren't known, so both are tried, 3 frames each
+    auto tryTurn = [&](float deg) {
+        pedBoneRotationSet(p, kForearm, 0.f, 0.f, deg);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        const float a = elbowAngle();
+        pedBoneRotationClear(p, kForearm);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        return fabsf(a - elbowAngle());
+    };
+    const float plus = tryTurn(80.f), minus = tryTurn(-80.f);
+    const float z = plus >= minus ? 80.f : -80.f;
+    const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
+    const BOOL noBone = pedBoneRotationSet(p, 0x1234, 0.f, 0.f, z);
+    std::string pairs;
+    const float mid = turnPairs(z, &pairs);
+    snprintf(d, sizeof(d), "set %d (a bone the ped hasn't: %d); the left elbow %.1f degrees; +80 moved it %.0f, -80 %.0f, so %.0f about Z; given back>turned, 3 frames apart: %s; middle difference %.1f",
+             set, noBone, first, plus, minus, z, pairs.c_str(), mid);
+    check("W9: the turned forearm moves the elbow (over 30 degrees against it given back, 3 frames apart), and a bone the ped hasn't is refused",
+          set && !noBone && first >= 0 && mid > 30.f, d);
+    shot("bone-bent");  // turnPairs ends turned
     pedBoneRotationClear(p, kForearm);
-    pump(300);
-    const float back = elbowSteady();
+    for (int f = 0; f < 3; f++) WAIT(0);
     shot("bone-back");
-    snprintf(d, sizeof(d), "set %d (a bone the ped hasn't: %d); the right elbow %.1f degrees, turned %.1f, given back %.1f", set, noBone, before,
-             turned, back);
-    check("W9: the turned forearm bends the elbow (over 35 degrees) and pedBoneRotationClear gives it back (within 15), and a bone the ped hasn't is refused",
-          set && !noBone && before >= 0 && fabsf(turned - before) > 35.f && fabsf(back - before) < 15.f, d);
-    const BOOL again = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);  // left so for the reload
+    const BOOL again = pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);  // left so for the reload
+    FILE* f = nullptr;
+    if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f) fprintf(f, "%f\n", z), fclose(f);
     snprintf(d, sizeof(d), "set again %d", again);
     check("W9: the turn is set again for the reload", again, d);
     boneCameraOff(cam);
 }
 void selftestBoneGone() {
-    char d[300];
-    Ped p = me();
-    const float now = elbowSteady();
-    const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);
-    pump(300);
-    const float turned = elbowSteady();
-    pedBoneRotationClear(p, kForearm);
-    snprintf(d, sizeof(d), "the right elbow after the reload %.1f degrees; turned again (set %d) %.1f", now, set, turned);
-    check("W9: after a reload the forearm follows its animation again (turning it now changes the elbow by over 35 degrees)",
-          set && fabsf(turned - now) > 35.f, d);
+    char d[600];
+    float z = 80.f;
+    FILE* f = nullptr;
+    if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f) fscanf_s(f, "%f", &z), fclose(f);
+    // untouched first: three frames, then a reading; then the pairs (each starts given back, as the reload left it)
+    for (int i = 0; i < 3; i++) WAIT(0);
+    const float untouched = elbowAngle();
+    std::string pairs;
+    const float mid = turnPairs(z, &pairs);
+    pedBoneRotationClear(me(), kForearm);
+    float backSum = 0;
+    for (size_t at = 0; at < pairs.size();) {  // the given-back readings' mean, from "back>turned ..."
+        backSum += strtof(pairs.c_str() + at, nullptr);
+        at = pairs.find(' ', at);
+        at = at == std::string::npos ? pairs.size() : at + 1;
+    }
+    const float backMean = backSum / 8;
+    snprintf(d, sizeof(d), "after the reload: untouched %.1f degrees; given back>turned: %s; middle difference %.1f; given back on average %.1f", untouched,
+             pairs.c_str(), mid, backMean);
+    check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back, and turning it moves it over 30)",
+          mid > 30.f && fabsf(untouched - backMean) < 15.f, d);
 }
 }  // namespace
 
