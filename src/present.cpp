@@ -681,15 +681,17 @@ struct PhonePipe {
 } g_pp;
 const char kPhoneShader[] =
     "Texture2D<float4> pic : register(t0);\n"
-    "float4 VS(uint id : SV_VertexID, out float4 pos : SV_Position) : TEXCOORD0 {\n"
+    "struct VOut { float4 pos : SV_Position; };\n"
+    "VOut VS(uint id : SV_VertexID) {\n"
+    "  VOut o;\n"
     "  float2 p = float2((id << 1) & 2, id & 2);\n"
-    "  pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1);\n"
-    "  return 0;\n"
+    "  o.pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1);\n"
+    "  return o;\n"
     "}\n"
-    "float4 PSC(float4 pos : SV_Position) : SV_Target { return float4(1, 0, 1, 1); }\n"
+    "float4 PSC(VOut i) : SV_Target { return float4(1, 0, 1, 1); }\n"
     "float3 dec(float3 c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }\n"
-    "float4 PS(float4 pos : SV_Position) : SV_Target {\n"
-    "  float4 s = pic.Load(int3(int2(pos.xy), 0));\n"
+    "float4 PS(VOut i) : SV_Target {\n"
+    "  float4 s = pic.Load(int3(int2(i.pos.xy), 0));\n"
     "  if (s.a <= 0) return 0;\n"
     "#ifdef SRGB\n"
     "  return float4(dec(s.rgb / s.a) * s.a, s.a);\n"
@@ -767,6 +769,9 @@ bool phonePipeFor(ID3D12Device* d, DXGI_FORMAT fmt) {
             drop(p);
         };
         D3D12_GRAPHICS_PIPELINE_STATE_DESC v = pd;
+        v.PS = {}, v.NumRenderTargets = 0, v.RTVFormats[0] = DXGI_FORMAT_UNKNOWN;
+        variant("the vertex shader alone, no pixel shader, no targets", v);
+        v = pd;
         v.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
         variant("target format R8G8B8A8_UNORM", v);
         v = pd, v.BlendState.RenderTarget[0].BlendEnable = FALSE;
