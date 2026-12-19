@@ -213,6 +213,10 @@ script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on it
 through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
 `shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
 up to 3 times. All of this is pad state through the pipe, no Windows key presses.
+`selftest: legendpic NAME` pictures the index's lists to be read, with nothing checked in them: each tab's own list
+(RIGHT into it, NAME-tab1 on, then LEFT, DOWN and RIGHT to the next), up to 8 or until the first comes round again.
+`selftest: legendpic NAME tab=K` opens only tab K's list and pictures it a page at a time (NAME-tabK-p1, then 10
+DOWNs, p2, up to 4 pages or until a page doesn't change).
 A part that needs the game in a known state first asks for a fixture: `selftest: fixture NAME [PLACE]`. The script
 sets it up through the pipe and checks it took, then writes `shots\NAME.done`, or `shots\NAME.none` with what didn't
 take:
@@ -247,6 +251,23 @@ build doesn't have, `live.ps1` lines whose `-HookIni` differ between `start` and
 `[vicerpf] exe=` and `game=` without them, a path the second PC doesn't have, and a `-Loose` folder with files at its
 top instead of one folder per mod (`loose\<mod>\stream\...`). It exits 1 on an error. To stop a job that has started,
 drop `NAME.cancel` beside its file; never remove or rename the file.
+
+### Which runs passed, and which checks are flaky
+
+`tools/results.py` keeps an index of a PC's runs, one JSON line per run: the job, commit, layer, ViceHook.dll and
+plugin hashes, verdict, counts, parts, time and each check's PASS or FAIL. It reads `live.ps1` and `rt.ps1` run
+folders, and a second PC's job folders with the runs inside them:
+
+```
+python tools/results.py index layers\results --pc main --out results-main.json
+python tools/results.py index \\SECOND-PC\GTA6\layers\results \\SECOND-PC\GTA6\runner\results --jobs \\SECOND-PC\GTA6\runner\jobs --pc second --out results-second.json
+python tools/results.py list results-main.json results-second.json --day 2026-12-19
+python tools/results.py flaky results-main.json results-second.json
+```
+
+A second index only reads folders that changed. `flaky` names each check that passed in one run and failed in
+another of the same build: the same commit, layer and file hashes. A check that differs between layers, or between
+a local build and a committed one, is not flaky.
 
 ### For programs: where, log, lua, menu
 

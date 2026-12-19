@@ -70,6 +70,10 @@
   about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
   15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
   work.
+- **Which test runs passed.** `tools/results.py` indexes a PC's in-game runs, one line each (job, commit, verdict,
+  counts, parts, time, each check), and names the checks that passed and failed on the same build.
+- **Pictures of the map's index lists.** `selftest: legendpic NAME [tab=K]` pictures each tab's list, or one tab's list
+  a page at a time, to be read.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
 - **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"
