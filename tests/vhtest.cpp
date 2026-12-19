@@ -3699,6 +3699,8 @@ void selftestThumbs() {
 // read here as research w20dbg-24dae8d did: game+0x78A34D8 + index*0x80, {key, value} entries at +0x50).
 namespace {
 int g_dressedEvents;
+Entity g_dressedSeen[512];
+int g_dressedCount;
 bool inList(const Entity* v, int n, Entity e) {
     for (int i = 0; i < n; i++)
         if (v[i] == e) return true;
@@ -3727,7 +3729,14 @@ void selftestDressed() {
     char d[600];
     static Entity seen[256];
     const int started = pedsDressed(seen, 256);
-    const int sub = eventSubscribe(g_module, "ped_dressed", [](const char*, const char*, void*) { g_dressedEvents++; }, nullptr);
+    // as a plugin would: on each ped_dressed, the list of that frame (w20dbg-fc37395: ped A was dressed while spawnPed
+    // waited, before the part could ask, so asking only afterwards missed it)
+    const int sub = eventSubscribe(g_module, "ped_dressed", [](const char*, const char*, void*) {
+        g_dressedEvents++;
+        static Entity now[256];
+        const int n = std::min(pedsDressed(now, 256), 256);
+        for (int i = 0; i < n && g_dressedCount < 512; i++) g_dressedSeen[g_dressedCount++] = now[i];
+    }, nullptr);
     WAIT(500);
     const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     Ped a{}, b{};
@@ -3737,8 +3746,7 @@ void selftestDressed() {
     int frames = 0;
     for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000 && !(gotA && gotB); frames++) {
         WAIT(0);
-        const int n = std::min(pedsDressed(seen, 256), 256);
-        gotA |= inList(seen, n, a), gotB |= inList(seen, n, b);
+        gotA |= inList(g_dressedSeen, g_dressedCount, a), gotB |= inList(g_dressedSeen, g_dressedCount, b);
     }
     snprintf(d, sizeof(d), "first call %d; peds spawned %d %d; in pedsDressed: A %d, B %d (after %d frames); ped_dressed raised %d times", started, a.valid(), b.valid(),
              gotA, gotB, frames, g_dressedEvents);
@@ -3748,18 +3756,12 @@ void selftestDressed() {
     const uint32_t sa = outfitSave(a), sb = outfitSave(b);
     const auto first = outfitEntries(sa);
     bool ownSeen = false;
+    g_dressedCount = 0;
     const BOOL on = sb && outfitApply(a, sb);
-    for (int f = 0; f < 30; f++) {
-        WAIT(0);
-        const int n = std::min(pedsDressed(seen, 256), 256);
-        ownSeen |= inList(seen, n, a);
-    }
+    WAIT(1000);
     const BOOL back = sa && outfitApply(a, sa);
-    for (int f = 0; f < 30; f++) {
-        WAIT(0);
-        const int n = std::min(pedsDressed(seen, 256), 256);
-        ownSeen |= inList(seen, n, a);
-    }
+    WAIT(1000);
+    ownSeen = inList(g_dressedSeen, g_dressedCount, a);
     WAIT(1000);
     const uint32_t sa2 = outfitSave(a);
     const auto again = outfitEntries(sa2);

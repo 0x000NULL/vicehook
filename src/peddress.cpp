@@ -20,6 +20,7 @@
 #include <MinHook.h>
 #include <windows.h>
 #include <cstring>
+#include <map>
 #include <mutex>
 #include <set>
 #include <vector>
@@ -32,7 +33,10 @@ int g_state;  // 0 not tried, 1 hooked, -1 unavailable
 std::mutex g_lock;
 std::set<uint64_t> g_pending;          // ped objects the game asked to dress since the last tick
 std::vector<Entity> g_dressed;         // those of the last tick, as handles
-thread_local int g_own;                // inside ViceHook's own outfitApply
+std::map<uint64_t, ULONGLONG> g_own;  // ped objects ViceHook's outfitApply dressed, until when they're left out
+// The list add of an outfitApply can come after the apply returns (w20-78ee0cf: the ped showed up again), so a ped
+// ViceHook dressed is left out for a short while after, not only during the call.
+constexpr ULONGLONG kOwnMs = 3000;
 
 uint8_t* rel32(uint8_t* insn, int len) { return insn + len + *reinterpret_cast<int32_t*>(insn + len - 4); }
 uint8_t* find(uint8_t* from, size_t n, const char* lit, size_t len) {
@@ -45,9 +49,11 @@ uint8_t* find(uint8_t* from, size_t n, const char* lit, size_t len) {
 // a list add: (asset, ped)
 template <int I>
 uint64_t __fastcall hkList(uint64_t asset, uint64_t ped, uint64_t c, uint64_t d) {
-    if (ped && !g_own) {
+    if (ped) {
         std::lock_guard<std::mutex> l(g_lock);
-        if (g_pending.size() < 4096) g_pending.insert(ped);
+        auto own = g_own.find(ped);
+        const bool mine = own != g_own.end() && GetTickCount64() < own->second;
+        if (!mine && g_pending.size() < 4096) g_pending.insert(ped);
     }
     return g_list[I](asset, ped, c, d);
 }
@@ -112,7 +118,17 @@ bool handleOf(uint64_t obj, Entity* out) {
 }
 }  // namespace
 
-void pedDressOwn(bool on) { g_own += on ? 1 : -1; }
+// Around ViceHook's own outfitApply of PED: its dressing is left out from now until a short while after.
+void pedDressOwn(uint64_t pedA, uint64_t pedB) {
+    const Entity ped{pedA, pedB};
+    if (!pattern(P_ENTITY_REF).at) return;
+    const uint64_t obj = reinterpret_cast<uint64_t (*)(const Entity*)>(pattern(P_ENTITY_REF).at)(&ped);
+    if (!obj) return;
+    std::lock_guard<std::mutex> l(g_lock);
+    const ULONGLONG now = GetTickCount64();
+    for (auto it = g_own.begin(); it != g_own.end();) it = it->second < now ? g_own.erase(it) : std::next(it);
+    g_own[obj] = now + kOwnMs;
+}
 
 // Each frame on the game's thread: the peds asked for last frame become handles, and ped_dressed says how many.
 void pedDressTick() {

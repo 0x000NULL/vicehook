@@ -635,8 +635,8 @@ VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
 VH_API void outfitRelease(uint32_t outfit);
 // A ped's whole look: outfitSave keeps every piece the ped wears, those no catalogue names too, and outfitApply of it
 // gives the same pieces back (seen in game, 26 of 26). pedsDressed: the peds the game dressed itself during the last
-// frame, as it makes them or streams them in, or as its scripts change them (outfitApply's own changes aren't
-// counted), into OUT (at most CAP): their count, or -1 when this build can't tell. The first call starts watching,
+// frame, as it makes them or streams them in, or as its scripts change them (a ped outfitApply dresses isn't counted
+// for 3 s after), into OUT (at most CAP): their count, or -1 when this build can't tell. The first call starts watching,
 // so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
 // some. Script thread. Newer than 0.21.1.
 VH_API int pedsDressed(Ped* out, int cap);
