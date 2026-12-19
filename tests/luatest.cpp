@@ -1169,6 +1169,90 @@ vh.notify(string.format("bone clear %s %s", tostring(vh.bone_rotation_clear(me, 
               bg.did == want, bg.did.empty() ? "none" : bg.did[0]);
     }
 
+    // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
+    // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
+    struct PicGame : FakeGame {
+        std::vector<std::string> did;
+        int pictureDictionaryLoad(const std::string& d) override { return d == "gone" ? -1 : d == "slow" ? 0 : 1; }
+        int64_t mapSpriteAdd(const std::string& d, const std::string& t) override { return did.push_back("add " + d + " " + t), t == "white" ? 777 : 0; }
+        int mapSpriteSwap(uint32_t s, const std::string& d, const std::string& t) override {
+            return did.push_back("swap " + std::to_string(s) + " " + d + " " + t), 1;
+        }
+        void mapSpriteRestore(uint32_t s) override { did.push_back("restore " + std::to_string(s)); }
+        int uiPictureSwap(uint64_t k, const std::string& d, const std::string& t) override {
+            return did.push_back("ui " + std::to_string(k) + " " + d + " " + t), 1;
+        }
+        void uiPictureRestore(uint64_t k) override { did.push_back("uirestore " + std::to_string(k)); }
+    };
+    CreateDirectoryW((g_root + L"\\pics").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\a").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\b").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pics\\c").c_str(), nullptr);
+    put(L"pics\\a\\main.lua", R"(
+local d1, d2, w2 = vh.picture_dictionary("vh"), vh.picture_dictionary("slow")
+local d3, w3 = vh.picture_dictionary("gone")
+vh.notify(string.format("pic dict %s %s %s %s", tostring(d1), tostring(d2), tostring(d3), w3))
+local s = vh.map_sprite("vh", "white")
+local none, why = vh.map_sprite("vh", "nothing")
+vh.notify(string.format("pic add %s %s %s", tostring(s), tostring(none), why))
+vh.map_sprite_swap(1001, "vh", "white")
+vh.map_sprite_swap(1001, "vh", "white")
+vh.map_sprite_swap("blip_x", "vh", "white")
+vh.notify("pic hash " .. vh.joaat("blip_x"))
+vh.ui_picture_swap("app_icon_default", "vh", "magenta")
+vh.map_sprite_swap(3333, "vh", "white")
+vh.notify(string.format("pic errors %s %s %s %s", tostring(pcall(vh.map_sprite_swap, 1.5, "vh", "white")), tostring(pcall(vh.map_sprite_swap, 0, "vh", "white")),
+  tostring(pcall(vh.ui_picture_swap, 2.5, "vh", "white")), tostring(pcall(vh.map_sprite_restore, {}))))
+local done = false
+vh.on_frame(function()
+  if not done then done = true vh.notify("pic a restores 3333 " .. tostring(vh.map_sprite_restore(3333))) end
+end)
+)");
+    put(L"pics\\b\\main.lua", R"(
+vh.map_sprite_swap(3333, "vh", "white")
+vh.notify("pic b restores a's 1001 " .. tostring(vh.map_sprite_restore(1001)))
+vh.map_sprite_swap(2002, "vh", "white")
+vh.ui_picture_swap(77, "vh", "x")
+)");
+    put(L"pics\\c\\main.lua", R"(
+vh.map_sprite_swap(4001, "vh", "white")
+vh.map_sprite_swap(4002, "vh", "white")
+vh.ui_picture_swap(88, "vh", "x")
+vh.notify(string.format("pic c all %s %s", tostring(vh.map_sprite_restore()), tostring(vh.map_sprite_restore())))
+)");
+    {
+        PicGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pics");
+        std::string h;
+        for (auto& n : pg.notes)
+            if (n.rfind("pic hash ", 0) == 0) h = n.substr(9);
+        check("pictures: a dictionary loads (true), still loading and gone give nil and the reason; a sprite is made, or nil and why",
+              pg.noted("pic dict true nil nil no such dictionary") && pg.noted("pic add 777 nil the dictionary isn't loaded yet, or has no such picture"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+        check("pictures: a float or 0 for a sprite or key, and a table, are errors", pg.noted("pic errors false false false false"));
+        const std::string key = std::to_string(0x7F76BAFA77B67264ull);  // name64("app_icon_default"), the key W12's part swaps
+        const std::vector<std::string> want = {"add vh white", "add vh nothing", "swap 1001 vh white", "swap 1001 vh white", "swap " + h + " vh white",
+                                               "ui " + key + " vh magenta", "swap 3333 vh white", "swap 3333 vh white", "swap 2002 vh white",
+                                               "ui 77 vh x", "swap 4001 vh white", "swap 4002 vh white", "ui 88 vh x", "restore 4001", "restore 4002"};
+        check("pictures: what reaches the game (a name hashed, a UI picture's name as its name64, the same swap twice is sent twice)",
+              pg.did == want, [&] { std::string t; for (auto& x : pg.did) t += x + "; "; return t; }());
+        check("pictures: a mod's restore of a sprite it didn't swap, or that another mod swapped since, says false and leaves the game alone",
+              pg.noted("pic b restores a's 1001 false"));
+        pg.did.clear();
+        pg.now += 16, ph.frame();
+        check("pictures: restoring the sprite another mod took over since says false, and nothing reaches the game",
+              pg.noted("pic a restores 3333 false") && pg.did.empty());
+        check("pictures: a restore with no argument gives back all of the mod's own map sprites (then false), and not its UI pictures",
+              pg.noted("pic c all true false"));
+        pg.did.clear();
+        ph.close();
+        const std::vector<std::string> closing = {"restore 777", "restore 1001", "restore " + h, "uirestore " + key,
+                                                   "restore 3333", "restore 2002", "uirestore 77", "uirestore 88"};
+        check("pictures: a close gives back what each mod still holds, once each, the map sprites it added too",
+              pg.did == closing, [&] { std::string t; for (auto& x : pg.did) t += x + "; "; return t; }());
+    }
+
     // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
     struct ShopGame : FakeGame {
         std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs

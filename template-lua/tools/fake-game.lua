@@ -1092,6 +1092,94 @@ local function api()
     local a = r and (fake.atlas_at or {})[r.size] or fake.atlas
     return type(a) == "table" and place(a.places[name]) or nil
   end
+  -- fake.dictionaries[name] = {texture, ...} (or false while it "loads"): the pictures the game has; a dictionary not
+  -- there isn't in the game. The mod's swaps go in fake.map_swaps[sprite] / fake.ui_swaps[key] = {dictionary, texture}
+  local function rotl64(x, r) return (x << r) | (x >> (64 - r)) end
+  local function fmix64(k)
+    k = k ~ (k >> 33)
+    k = k * 0xFF51AFD7ED558CCD
+    k = k ~ (k >> 33)
+    k = k * 0xC4CEB9FE1A85EC53
+    return k ~ (k >> 33)
+  end
+  local function name64(name) -- the game's key for a picture or model name: MurmurHash3_x64_128 (seed 0) of the lower-case name, low 64 bits
+    local s = name:lower()
+    local len, c1, c2, h1, h2 = #s, 0x87C37B91114253D5, 0x4CF5AD432745937F, 0, 0
+    local function le(p, n) return string.unpack("<I" .. n, s, p) end
+    for b = 0, len // 16 - 1 do
+      local k1, k2 = string.unpack("<i8i8", s, b * 16 + 1)
+      k1 = rotl64(k1 * c1, 31) * c2
+      h1 = h1 ~ k1
+      h1 = (rotl64(h1, 27) + h2) * 5 + 0x52DCE729
+      k2 = rotl64(k2 * c2, 33) * c1
+      h2 = h2 ~ k2
+      h2 = (rotl64(h2, 31) + h1) * 5 + 0x38495AB5
+    end
+    local tail, rest = len // 16 * 16, len & 15
+    local k1, k2 = 0, 0
+    for i = 0, math.min(rest, 8) - 1 do k1 = k1 | (s:byte(tail + 1 + i) << (8 * i)) end
+    for i = 0, rest - 9 do k2 = k2 | (s:byte(tail + 9 + i) << (8 * i)) end
+    if rest > 8 then h2 = h2 ~ (rotl64(k2 * c2, 33) * c1) end
+    if rest > 0 then h1 = h1 ~ (rotl64(k1 * c1, 31) * c2) end
+    h1, h2 = h1 ~ len, h2 ~ len
+    h1 = h1 + h2
+    h2 = h2 + h1
+    h1, h2 = fmix64(h1), fmix64(h2)
+    return h1 + h2
+  end
+  local function swapKey(v, ui, where)
+    if math.type(v) == "integer" then
+      if v == 0 then fail(where .. ": " .. (ui and "a picture key (0 is every picture)" or "a sprite (0 is every sprite)")) end
+      return v
+    end
+    if type(v) ~= "string" then fail(where .. ": a name or a whole number") end
+    return ui and name64(v) or vh.joaat(v)
+  end
+  function vh.picture_dictionary(d)
+    if type(d) ~= "string" then fail("vh.picture_dictionary: a dictionary name") end
+    local g = fake.dictionaries[d]
+    if g == nil then return nil, "no such dictionary" end
+    if g == false then return nil, "loading" end
+    return true
+  end
+  function vh.map_sprite(d, t)
+    if type(d) ~= "string" or type(t) ~= "string" then fail("vh.map_sprite: a dictionary and a texture name") end
+    local g = fake.dictionaries[d]
+    local has = false
+    for _, x in ipairs(g or {}) do has = has or x == t end
+    if not has then return nil, "the dictionary isn't loaded yet, or has no such picture" end
+    local id = vh.joaat("mod_sprite:" .. d .. "/" .. t)
+    fake.map_swaps[id] = {d, t}
+    return id
+  end
+  function vh.map_sprite_swap(sprite, d, t)
+    local id = swapKey(sprite, false, "vh.map_sprite_swap")
+    if type(d) ~= "string" or type(t) ~= "string" then fail("vh.map_sprite_swap: a dictionary and a texture name") end
+    if not fake.dictionaries[d] then return false end
+    fake.map_swaps[id] = {d, t}
+    return true
+  end
+  function vh.map_sprite_restore(sprite)
+    if sprite == nil then local any = next(fake.map_swaps) ~= nil fake.map_swaps = {} return any end
+    local id = swapKey(sprite, false, "vh.map_sprite_restore")
+    local mine = fake.map_swaps[id] ~= nil
+    fake.map_swaps[id] = nil
+    return mine
+  end
+  function vh.ui_picture_swap(key, d, t)
+    local k = swapKey(key, true, "vh.ui_picture_swap")
+    if type(d) ~= "string" or type(t) ~= "string" then fail("vh.ui_picture_swap: a dictionary and a texture name") end
+    if not fake.dictionaries[d] then return false end
+    fake.ui_swaps[k] = {d, t}
+    return true
+  end
+  function vh.ui_picture_restore(key)
+    if key == nil then local any = next(fake.ui_swaps) ~= nil fake.ui_swaps = {} return any end
+    local k = swapKey(key, true, "vh.ui_picture_restore")
+    local mine = fake.ui_swaps[k] ~= nil
+    fake.ui_swaps[k] = nil
+    return mine
+  end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -1215,6 +1303,7 @@ function fake.restart(noLoad)
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.bones, fake.bone_set = nil, {}
+  fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1
   fake.fields = {}
@@ -1236,6 +1325,7 @@ function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
   fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
+  fake.map_swaps, fake.ui_swaps = {}, {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}

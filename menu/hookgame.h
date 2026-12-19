@@ -381,6 +381,30 @@ struct HookGame : lh::Game {
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, o);
     }
     bool imageSize(int t, int* w, int* h) override { return getImageInfo(t, w, h, nullptr, nullptr) != FALSE; }
+    int pictureDictionaryLoad(const std::string& dictionary) override {
+        static auto fn = hookProc<decltype(::pictureDictionaryLoad)>("pictureDictionaryLoad");
+        return fn ? fn(dictionary.c_str()) : -2;
+    }
+    int64_t mapSpriteAdd(const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::mapSpriteAdd)>("mapSpriteAdd");
+        return fn ? static_cast<int64_t>(fn(dictionary.c_str(), texture.c_str())) : -1;
+    }
+    int mapSpriteSwap(uint32_t sprite, const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::mapSpriteSwap)>("mapSpriteSwap");
+        return fn ? fn(sprite, dictionary.c_str(), texture.c_str()) != FALSE : -1;
+    }
+    void mapSpriteRestore(uint32_t sprite) override {
+        static auto fn = hookProc<decltype(::mapSpriteRestore)>("mapSpriteRestore");
+        if (fn && sprite) fn(sprite);  // never 0: that is every sprite, other mods' too
+    }
+    int uiPictureSwap(uint64_t key, const std::string& dictionary, const std::string& texture) override {
+        static auto fn = hookProc<decltype(::uiPictureSwap)>("uiPictureSwap");
+        return fn ? fn(key, dictionary.c_str(), texture.c_str()) != FALSE : -1;
+    }
+    void uiPictureRestore(uint64_t key) override {
+        static auto fn = hookProc<decltype(::uiPictureRestore)>("uiPictureRestore");
+        if (fn && key) fn(key);
+    }
     int atlasAt(const std::string& font, float em, int* texture, int* w, int* h) override {
         static auto fn = hookProc<decltype(::gameAtlasAt)>("gameAtlasAt");
         return fn ? fn(font.c_str(), em, texture, w, h) : -1;

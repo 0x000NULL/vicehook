@@ -13,6 +13,7 @@
 #include "lauxlib.h"
 #include "lua.h"
 #include "lualib.h"
+#include "hash64.h"
 #include "luanatives.h"
 #include "settings.h"
 
@@ -2013,8 +2014,8 @@ int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on
 
 // vh.shop_* (W4): a shop's (item, category) pairs. A mod records only the pairs it really changed, and undoing puts back
 // only those that are still as it left them, so a pair another mod changed since is left alone.
-uint32_t hashArg(lua_State* L, int i) {
-    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
+uint32_t hashArg(lua_State* L, int i) {  // a name (hashed) or a hash; a number must be a whole one (65.0 is, 65.5 an error)
+    return lua_type(L, i) == LUA_TNUMBER ? static_cast<uint32_t>(luaL_checkinteger(L, i)) : joaat(luaL_checkstring(L, i));
 }
 bool shopHas(const std::vector<uint32_t>& list, uint32_t item, uint32_t category) {
     for (size_t i = 0; i + 1 < list.size(); i += 2)
@@ -2081,6 +2082,81 @@ int vhShopItemRemove(lua_State* L) {
     return lua_pushboolean(L, true), 1;
 }
 int vhShopClear(lua_State* L) { return lua_pushboolean(L, undoShop(gameOf(L), modOf(L))), 1; }
+
+// vh.picture_dictionary and the picture swaps (W12). A map sprite is its blip_ name (hashed) or hash; a UI picture is its
+// name or its name64 key. A mod gives back only what it swapped, and only while it is the one who swapped it last.
+uint64_t pictureKeyArg(lua_State* L, int i) {
+    const uint64_t k = lua_type(L, i) == LUA_TNUMBER ? static_cast<uint64_t>(luaL_checkinteger(L, i)) : vm::name64(luaL_checkstring(L, i));
+    luaL_argcheck(L, k != 0, i, "a picture key (0 is every picture)");
+    return k;
+}
+uint32_t spriteArg(lua_State* L, int i) {
+    const uint32_t s = hashArg(L, i);
+    luaL_argcheck(L, s != 0, i, "a sprite (0 is every sprite)");
+    return s;
+}
+void noteSwap(Mod& m, bool ui, uint64_t key) {
+    m.host->swapOwners()[{ui, key}] = &m;
+    for (const auto& s : m.swaps)
+        if (s.ui == ui && s.key == key) return;
+    m.swaps.push_back({ui, key});
+}
+// Gives back one picture the mod swapped. False for one it didn't swap, and for one another mod swapped since: that
+// one is theirs now, and the game is left alone.
+bool giveBack(Game& g, Mod& m, bool ui, uint64_t key) {
+    const auto it = std::find_if(m.swaps.begin(), m.swaps.end(), [&](const Mod::Swap& s) { return s.ui == ui && s.key == key; });
+    if (it == m.swaps.end()) return false;
+    m.swaps.erase(it);
+    auto& owners = m.host->swapOwners();
+    const auto o = owners.find({ui, key});
+    if (o == owners.end() || o->second != &m) return false;
+    owners.erase(o);
+    if (ui) g.uiPictureRestore(key);
+    else g.mapSpriteRestore(static_cast<uint32_t>(key));
+    return true;
+}
+bool giveBackKind(Game& g, Mod& m, int kind) {  // KIND 0 the map sprites, 1 the UI pictures, -1 both
+    bool any = false;
+    const auto list = m.swaps;
+    for (const auto& s : list)
+        if (kind < 0 || s.ui == (kind == 1)) any = giveBack(g, m, s.ui, s.key) || any;
+    return any;
+}
+int vhPictureDictionary(lua_State* L) {
+    const int st = gameOf(L).pictureDictionaryLoad(luaL_checkstring(L, 1));
+    if (st == 1) return lua_pushboolean(L, true), 1;
+    return lua_pushnil(L), lua_pushstring(L, st == 0 ? "loading" : st == -1 ? "no such dictionary" : "needs a newer ViceHook"), 2;
+}
+int vhMapSprite(lua_State* L) {
+    const int64_t s = gameOf(L).mapSpriteAdd(luaL_checkstring(L, 1), luaL_checkstring(L, 2));
+    if (s < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!s) return lua_pushnil(L), lua_pushliteral(L, "the dictionary isn't loaded yet, or has no such picture"), 2;
+    noteSwap(modOf(L), false, static_cast<uint64_t>(s));
+    return lua_pushinteger(L, s), 1;
+}
+int vhMapSpriteSwap(lua_State* L) {
+    const uint32_t sprite = spriteArg(L, 1);
+    const int r = gameOf(L).mapSpriteSwap(sprite, luaL_checkstring(L, 2), luaL_checkstring(L, 3));
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r) noteSwap(modOf(L), false, sprite);
+    return lua_pushboolean(L, r), 1;
+}
+int vhMapSpriteRestore(lua_State* L) {  // one sprite of the mod's own, or with none all of its own
+    if (lua_isnoneornil(L, 1)) return lua_pushboolean(L, giveBackKind(gameOf(L), modOf(L), 0)), 1;
+    const uint32_t sprite = spriteArg(L, 1);
+    return lua_pushboolean(L, giveBack(gameOf(L), modOf(L), false, sprite)), 1;
+}
+int vhUiPictureSwap(lua_State* L) {
+    const uint64_t key = pictureKeyArg(L, 1);
+    const int r = gameOf(L).uiPictureSwap(key, luaL_checkstring(L, 2), luaL_checkstring(L, 3));
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r) noteSwap(modOf(L), true, key);
+    return lua_pushboolean(L, r), 1;
+}
+int vhUiPictureRestore(lua_State* L) {
+    if (lua_isnoneornil(L, 1)) return lua_pushboolean(L, giveBackKind(gameOf(L), modOf(L), 1)), 1;
+    return lua_pushboolean(L, giveBack(gameOf(L), modOf(L), true, pictureKeyArg(L, 1))), 1;
+}
 
 // vh.stream_files (W15): a page of the loose streamed files the mod loader registered, at most 256 a call
 int vhStreamFiles(lua_State* L) {
@@ -2387,6 +2463,8 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
+        {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
+        {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {"input_claim", vhInputClaim}, {"input_release", vhInputRelease}, {"input_claims", vhInputClaims},
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
@@ -2650,6 +2728,7 @@ void Host::dropGameThings(Mod& m) {
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);
     m.bones.clear();
+    if (m.host) giveBackKind(game_, m, -1);
     m.prompts.clear();
     m.labels.clear();
     m.timecycleVars.clear();

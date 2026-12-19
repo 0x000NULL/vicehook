@@ -357,6 +357,16 @@ function vh.timecycle_var_set(var, value) end
 ---@param var? string|integer
 ---@return boolean
 function vh.timecycle_var_clear(var) end
+---@param keys integer[]
+---@param label string?
+---@return integer? id
+---@return string conflicts_or_why
+function vh.input_claim(keys, label) end
+---@param id integer
+---@return boolean
+function vh.input_release(id) end
+---@return string
+function vh.input_claims() end
 ---@param entity integer
 ---@param name string
 ---@return number? value
@@ -380,16 +390,29 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_rotation_clear(ped, bone) end
----@param keys integer[]
----@param label string?
----@return integer? id
----@return string conflicts_or_why
-function vh.input_claim(keys, label) end
----@param id integer
+---Loads a texture dictionary the mod streams as a loose file (docs/PACKAGE.md): true once it is loaded; nil and "loading"
+---(call again on a later frame), "no such dictionary" or "needs a newer ViceHook".
+---@return boolean?, string?
+function vh.picture_dictionary(dictionary) end
+---A map sprite of the mod's own from a loaded dictionary's texture, for vh.marker_sprite. nil and the reason when it can't.
+---@return integer?, string?
+function vh.map_sprite(dictionary, texture) end
+---Answers one of the game's map sprites (its blip_ name or hash) with a texture of the mod's.
+---@param sprite string|integer
+---@return boolean?, string?
+function vh.map_sprite_swap(sprite, dictionary, texture) end
+---Gives back one of the mod's own map sprites, or with no sprite all of them.
+---@param sprite? string|integer
 ---@return boolean
-function vh.input_release(id) end
----@return string
-function vh.input_claims() end
+function vh.map_sprite_restore(sprite) end
+---Answers one of the game's UI pictures (its name or name64 key, like a stock phone icon) with a texture of the mod's.
+---@param key string|integer
+---@return boolean?, string?
+function vh.ui_picture_swap(key, dictionary, texture) end
+---Gives back one of the mod's own UI pictures, or with no key all of them.
+---@param key? string|integer
+---@return boolean
+function vh.ui_picture_restore(key) end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end

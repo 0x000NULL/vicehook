@@ -161,6 +161,15 @@ struct Game {
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
     virtual void boneClear(Entity, int) {}
+    // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
+    // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
+    // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).
+    virtual int pictureDictionaryLoad(const std::string&) { return -2; }
+    virtual int64_t mapSpriteAdd(const std::string&, const std::string&) { return -1; }
+    virtual int mapSpriteSwap(uint32_t, const std::string&, const std::string&) { return -1; }
+    virtual void mapSpriteRestore(uint32_t) {}
+    virtual int uiPictureSwap(uint64_t, const std::string&, const std::string&) { return -1; }
+    virtual void uiPictureRestore(uint64_t) {}
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -199,6 +208,8 @@ struct Mod {
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; };
     std::vector<Bone> bones;                // vh.bone_rotation: one per (ped, tag), given back the same way
+    struct Swap { bool ui; uint64_t key; };
+    std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;
@@ -277,6 +288,9 @@ public:
     Mod* find(const std::string& folder);
     const std::wstring& libDir() const { return libDir_; }  // scripts\lib: modules every mod can require
     Game& game() { return game_; }
+    // Who swapped each picture last, by (ui picture, key): a map sprite is (false, sprite). A mod gives a picture back
+    // only while it is still the one who swapped it.
+    std::map<std::pair<bool, uint64_t>, const Mod*>& swapOwners() { return swapOwners_; }
     uint32_t generation() const { return gen_; }
     bool takeDirty() { bool d = dirty_; dirty_ = false; return d; }
     // page:open() and vh.back(): taken once by the menu. Open: mod and page index, -1 none.
@@ -310,6 +324,7 @@ private:
 
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
+    std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
     std::vector<std::string> off_;

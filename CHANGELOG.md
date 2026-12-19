@@ -60,6 +60,10 @@
   `vh.game_atlas_icon` to find a glyph in it.
 - **Lua: sharp game fonts at any size.** `vh.game_atlas_sdf("pricedown")` gives the font as a distance field, and
   `vh.draw.image_part_sdf` draws a part of it sharp at any size and in any colour.
+- **Lua: your own pictures where the game shows its own.** `vh.picture_dictionary` loads a texture dictionary your mod
+  streams, `vh.map_sprite` makes a map sprite from one of its pictures, and `vh.map_sprite_swap` and `vh.ui_picture_swap`
+  answer a stock map sprite or UI picture (a phone icon, say) with yours. A mod gives back only what it swapped, when it
+  closes or reloads.
 
 ## 0.19.0 (2026-12-18)
 

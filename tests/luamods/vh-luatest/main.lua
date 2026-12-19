@@ -170,6 +170,30 @@ vh.on("vhlua.start", function()
         big.width, big.height, big.texture, bigV and bigV.w or 0, bigV and bigV.h or 0, all.width, all.height, all.texture, #all.icons,
         allV and allV.w or 0, allV and allV.h or 0, allIcon and (allIcon.w .. "x" .. allIcon.h) or "nil", defV and defV.w or 0, defV and defV.h or 0)
         or (tostring(bwhy) .. ", " .. tostring(awhy)))
+    -- W12 from Lua, as W12's own part: the loose dictionary vh_w12 loads, a map sprite of the mod's own takes on a marker (the
+    -- game's blip reads it back), and a stock phone icon is swapped and given back
+    local loaded, lwhy
+    for _ = 1, 200 do
+      loaded, lwhy = vh.picture_dictionary("vh_w12")
+      if loaded or lwhy ~= "loading" then break end
+      vh.wait(100)
+    end
+    local _, nowhy = vh.picture_dictionary("vh_w12_none")
+    local spr, sprWhy = vh.map_sprite("vh_w12", "player_status_cash_bag")
+    local wm = spr and vh.marker_add({x = at.x + 8, y = at.y, z = at.z})
+    local took = wm and vh.marker_sprite(wm, spr)
+    vh.wait(2000)
+    local wi = wm and vh.marker_info(wm)
+    local swapped = vh.ui_picture_swap("app_icon_default", "vh_w12", "player_status_danger")
+    local unswapped = vh.ui_picture_restore("app_icon_default")
+    local unsprited = spr and vh.map_sprite_restore(spr)
+    if wm then vh.marker_remove(wm) end
+    report("lua: vh.picture_dictionary loads vh_w12, vh.map_sprite takes on a marker, vh.ui_picture_swap and the restores answer",
+      loaded == true and nowhy == "no such dictionary" and spr ~= nil and took == true and wi ~= nil and wi.sprite == spr
+        and swapped == true and unswapped == true and unsprited == true,
+      string.format("loaded %s (%s), none: %s; sprite %s (%s), on marker %s, the game holds %s; ui swap %s, restore %s, sprite restore %s",
+        tostring(loaded), tostring(lwhy), tostring(nowhy), tostring(spr), tostring(sprWhy), tostring(took), wi and string.format("0x%08X", wi.sprite) or "nil",
+        tostring(swapped), tostring(unswapped), tostring(unsprited)))
     -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
     -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 3 frames apart, both ways; the
     -- second given-back reading shows the first turn was given back
