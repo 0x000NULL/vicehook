@@ -1202,6 +1202,7 @@ void selftestScripts();
 void selftestPools();
 void selftestPlates();
 void selftestPhoneInject();
+void selftestPhonePic();
 void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
@@ -1445,7 +1446,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phoneinject", selftestPhoneInject}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phoneinject", selftestPhoneInject}, {"phonepic", selftestPhonePic}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2840,9 +2841,9 @@ void selftestVehMods() {
 // texture right after the game's list that ends the UI's pass, and a second picture shows whether it reached the phone
 // model. The log says how often the list end was seen (ViceHook.log, "phoneinject:" lines). The pictures are looked at by
 // hand: the square is 100 x 100 of the texture's 512 x 1024, in the screen's top left corner.
-void selftestPhoneInject() {
+void phoneInjectPart(const char* startCmd) {
     // the probe goes on before the phone opens; the phone key is pressed until the probe has seen the phone's target
-    const std::string on = pipeAsk("phoneinject-on", "phoneinject");
+    const std::string on = pipeAsk("phoneinject-on", startCmd);
     std::string status;
     pipeAsk("phoneinject-pad", "pad CONNECT");  // as tools/live.py does before it makes a camera
     for (int tryN = 1; tryN <= 6; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
@@ -2863,6 +2864,9 @@ void selftestPhoneInject() {
     check("B14 probe: phoneinject ran (the pictures and ViceHook.log say what it did)", on.find("phoneinject on") != std::string::npos,
           (on.substr(0, 80) + " | " + mid.substr(0, 200)).c_str());
 }
+
+void selftestPhoneInject() { phoneInjectPart("phoneinject"); }
+void selftestPhonePic() { phoneInjectPart("phoneinject picture"); }  // a picture of ViceHook's own (a banner and a half-clear box) in place of the square
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
 // this plugin among the plugins), mods.txt (the mods folder, ViceHook.dll with a file version), ViceHook.log, the crash

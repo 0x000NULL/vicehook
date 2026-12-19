@@ -956,6 +956,7 @@ void run(const std::string& line) {
     if (cmd == "OVERLAYSHOT") { overlaySnapshot(); return print("the next overlay frame goes to ViceOverlay.png", kOk); }
     if (cmd == "PHONEINJECT") {  // shortcut: B14 probe
         if (t.size() > 1 && t[1] == "status") return print(phoneInjectStatus(), kOk);
+        if (t.size() > 1 && t[1] == "picture") return print(phoneInjectPicture(true) ? "phoneinject picture on" : "no hooks", kOk);
         const bool on = t.size() < 2 || t[1] != "off";
         return print(phoneInject(on) ? (on ? "phoneinject on" : "phoneinject off") : "no hooks", kOk);
     }

@@ -656,8 +656,64 @@ void STDMETHODCALLTYPE hkBarrier7(ID3D12GraphicsCommandList7* l, UINT32 n, const
     }
     g_barrier7(l, n, g);
 }
+// shortcut: B14 probe (phoneinject picture): a picture of our own (a blue banner and a half-clear white box, premultiplied) drawn into the
+// phone's target with Direct2D through D3D11On12, as the overlay draws on the back buffer, instead of the square
+std::atomic<bool> g_phonePic{false};
+struct PhoneD2D {
+    ID3D12Resource* rt = nullptr;
+    ID3D11Resource* wrapped = nullptr;
+    ID2D1Bitmap1* target = nullptr;
+    ID2D1Bitmap* pic = nullptr;
+} g_pd;
+bool injectPhoneD2D(ID3D12CommandQueue* q, ID3D12Resource* rt) {
+    std::lock_guard<std::mutex> lock(g_chainLock);
+    Chain& c = g_chain;
+    static int said = 0;
+    auto say = [&](const char* what, HRESULT hr) { if (said++ < 12) vhLog("frame: phoneinject picture: %s (0x%08lx)", what, static_cast<unsigned long>(hr)); return false; };
+    if (!c.dev || !c.queue) return say("no chain yet", 0);
+    if (q != c.queue) return say("the phone's list is on another queue than the swap chain's", 0);
+    if (!overlayDevices(c)) return say("no Direct2D device", 0);
+    if (g_pd.rt != rt) {
+        drop(g_pd.target), drop(g_pd.wrapped), drop(g_pd.pic);
+        g_pd.rt = rt;
+        const D3D11_RESOURCE_FLAGS f{D3D11_BIND_RENDER_TARGET, 0, 0, 0};
+        IDXGISurface* sf = nullptr;
+        HRESULT hr = c.on12->CreateWrappedResource(rt, &f, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_GENERIC_READ, IID_PPV_ARGS(&g_pd.wrapped));
+        if (FAILED(hr)) return say("CreateWrappedResource", hr);
+        hr = g_pd.wrapped->QueryInterface(IID_PPV_ARGS(&sf));
+        if (FAILED(hr)) return say("the wrapped resource has no DXGI surface", hr);
+        const auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        hr = c.dc->CreateBitmapFromDxgiSurface(sf, &props, &g_pd.target);
+        drop(sf);
+        if (FAILED(hr)) return say("CreateBitmapFromDxgiSurface on the phone's target (format 29 is sRGB)", hr);
+        say("the phone's target is a Direct2D target", S_OK);
+    }
+    if (!g_pd.target) return false;
+    if (!g_pd.pic) {
+        std::vector<uint32_t> px(512 * 1024, 0);
+        for (int y = 0; y < 1024; y++)
+            for (int x = 0; x < 512; x++) {
+                if (y < 160) px[y * 512 + x] = 0xFF2040C0;                                              // opaque blue banner (BGRA)
+                else if (y >= 300 && y < 500 && x >= 100 && x < 400) px[y * 512 + x] = 0x80808080;     // white at half, premultiplied
+            }
+        const auto bp = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        const HRESULT hr = c.dc->CreateBitmap(D2D1::SizeU(512, 1024), px.data(), 512 * 4, bp, &g_pd.pic);
+        if (FAILED(hr)) return say("CreateBitmap", hr);
+    }
+    c.on12->AcquireWrappedResources(&g_pd.wrapped, 1);
+    c.dc->SetTarget(g_pd.target);
+    c.dc->BeginDraw();
+    c.dc->DrawBitmap(g_pd.pic, D2D1::RectF(0, 0, 512, 1024), 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
+    const HRESULT hr = c.dc->EndDraw();
+    c.dc->SetTarget(nullptr);
+    c.on12->ReleaseWrappedResources(&g_pd.wrapped, 1);
+    c.c11->Flush();
+    if (FAILED(hr)) return say("EndDraw", hr);
+    return true;
+}
 // Our list: the square, between two barriers that bring the target to RENDER_TARGET and back to the state the game left it in
 void injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
+    if (g_phonePic.load() && injectPhoneD2D(q, rt)) return void(g_phoneInjected++);
     static ID3D12CommandAllocator* alloc[8];
     static ID3D12GraphicsCommandList* list;
     static ID3D12DescriptorHeap* heap;
@@ -881,6 +937,10 @@ std::string phoneInjectStatus() {  // shortcut: B14 probe
              g_barrier7Calls.load(), g_phoneBarriers7.load(),
              g_phoneEnds.load(), g_phoneInjected.load());
     return b;
+}
+bool phoneInjectPicture(bool on) {  // shortcut: B14 probe
+    g_phonePic = on;
+    return phoneInject(on);
 }
 bool phoneInject(bool on) {  // shortcut: B14 probe
     if (!ensureHooks() || !hookPhoneProbe()) return false;

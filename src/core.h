@@ -73,7 +73,8 @@ struct OverlayBlur { float x, y, w, h, strength; };
 void overlayBlurRects(std::vector<OverlayBlur>* out);
 void overlayLayerStop();  // ends a layerBegin left open on this thread (a script that waited, a Lua mod that failed)
 std::string phoneInjectStatus();
-bool phoneInject(bool on);  // shortcut: B14 probe: a magenta square cleared into the phone's screen inside the frame
+bool phoneInject(bool on);
+bool phoneInjectPicture(bool on);  // shortcut: B14 probe: a magenta square cleared into the phone's screen inside the frame
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
