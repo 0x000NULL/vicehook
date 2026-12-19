@@ -617,15 +617,17 @@ void selftestHelpers() {
              static_cast<long long>(cashBalance()), static_cast<long long>(stash), static_cast<long long>(checking), static_cast<long long>(savings));
     check("B18: moneyGet reads the wallet, the stash and both bank accounts", wallet >= 0 && wallet == cashBalance() && stash >= 0 &&
               checking >= 0 && savings >= 0, d);
-    // Give an item (B24): up to three weapons the player hasn't got, the Baseball Bat (which the game turned down in
-    // the 2026-12-18 runs), then the first one again. giveItem is TRUE exactly when the ped got a weapon it hadn't
+    // Give an item (B24): one weapon the player hasn't got from each of the first groups that have one, up to three,
+    // the Baseball Bat (which the game turned down in the 2026-12-18 runs), then the first one again. giveItem is TRUE exactly when the ped got a weapon it hadn't
     // had, every time, and both answers come up. Then currency_cash, to see what a give of cash does.
     uint32_t keys[5] = {};
     int n = 0;
     for (size_t g = 0; g < std::size(kWeapons) && n < 3; g++)
-        for (int i = 0; i < kWeapons[g].count && n < 3; i++)
-            if (kWeapons[g].weapons[i].key != 0x29E48687 && !WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE))
+        for (int i = 0; i < kWeapons[g].count; i++)
+            if (kWeapons[g].weapons[i].key != 0x29E48687 && !WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) {
                 keys[n++] = kWeapons[g].weapons[i].key;
+                break;
+            }
     keys[n++] = 0x29E48687;
     keys[n++] = keys[0];
     int yes = 0, no = 0, wrong = 0;

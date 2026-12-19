@@ -302,8 +302,8 @@ VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 // Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
-// script fiber. TRUE only when the game added the item; FALSE when it turned the give down, the ped had the item
-// already, or this build is unknown (through 0.19.0 a give turned down was TRUE too); ViceHook.log says why. Since
+// script fiber. TRUE only when the ped got it: a weapon by that key it hadn't had, or more of the item than before;
+// FALSE when the game turned the give down, the item didn't reach the ped, or this build is unknown (through 0.19.0 a give turned down was TRUE too); ViceHook.log says why. Since
 // ViceHook 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // How many of an inventory item a ped has, by the 32-bit joaat of its item id (not its text label's), as giveItem takes

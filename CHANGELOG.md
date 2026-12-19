@@ -3,8 +3,8 @@
 ## Unreleased
 
 - **giveItem tells you when the game gave nothing.** It returned TRUE once the game took the request, even when
-  the game then turned the give down (the Baseball Bat, a weapon the player has already). Now it is TRUE only when
-  the game added the item, and ViceHook.log says when it didn't.
+  the game then turned the give down or the item never reached the ped. Now it is TRUE only when the ped got it (a
+  weapon it hadn't had, or more of the item), and ViceHook.log says when it didn't.
 - **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's
   17 fonts and its 38 pad button icons, and `gameAtlasGlyph` and `gameAtlasIcon` give where each one is. ViceHook
   draws them itself from the outlines in your own game files (vicerpf copies the two files out). `drawImagePart`

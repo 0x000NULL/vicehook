@@ -261,9 +261,9 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 // +0x10 the weapon key (joaat of the WEAPONSPEC_* name), +0x18 mode 2 (the ped's usual quantity), +0x1C -1,
 // +0x24 the reason joaat("Default"). Found offline (research 2026-12-10: handler 0x4A87F20, check 0x192DA80).
 namespace {
-// With ADDED, the give counts only when the game added an item. Its task then holds a reference to it at +0x28; a give the
-// game turned down (an item it won't give, one the ped has already) ends with no error and that reference 0.
-BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amount, bool added = false) {
+// With ITEM, the task's reference to the item the game made (+0x28) goes there, and the give counts only when it is
+// set: a give the game turned down (an item it won't give, one the ped has already) ends with no error and it 0.
+BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amount, Entity* item = nullptr) {
     if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
     if (!token) return vhLog("%s: no give task type in this script program", what), FALSE;
@@ -275,9 +275,8 @@ BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amoun
     cells[9] = token;
     nativeInit(kGiveItem);
     for (uint64_t c : cells) nativePush64(c);
-    Entity item{};
-    if (!finish(nativeCall()[0], added ? &item : nullptr, what)) {
-        if (added) vhLog("%s: the game gave nothing for 0x%08X (it turned the give down, or the ped has it already)", what, key);
+    if (!finish(nativeCall()[0], item, what)) {
+        if (item) vhLog("%s: the game gave nothing for 0x%08X (it turned the give down, or the ped has it already)", what, key);
         return FALSE;
     }
     vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
@@ -290,7 +289,29 @@ VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", 
 // The same request with mode 1 (exactly this amount) at +0x18 and the count at +0x1C. Since 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
     if (count < 1 || count > 65535) return vhLog("giveItem: a count is 1 to 65535, not %d", count), FALSE;
-    return give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count), true);
+    // The ped's own state decides: the game can make the item and still not leave it with the ped (seen 2026-12-18:
+    // weapons made but never held, cash that never reached the wallet). It got the item if it now has a weapon by
+    // that key it hadn't had, or the item's count went up.
+    constexpr uint64_t kHasWeapon = 0x770BD74372134FD0ull, kCountByGuid = 0xFDC7DDEE3681F2DCull, kPedInventory = 0x5C09919CEC2DCB5Dull;
+    auto hasWeapon = [&] {
+        nativeInit(kHasWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(itemKey), nativePush64(0), nativePush64(0);
+        return (nativeCall()[0] & 0xFF) != 0;
+    };
+    const bool had = hasWeapon();
+    const int before = itemCount(ped, itemKey);
+    Entity item{};
+    if (!give("giveItem", ped, itemKey, 1, static_cast<uint32_t>(count), &item)) return FALSE;
+    const bool has = hasWeapon();
+    const int after = itemCount(ped, itemKey);
+    nativeInit(kPedInventory), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    nativeInit(kCountByGuid), nativePush64(inv), nativePush64(reinterpret_cast<uint64_t>(&item)), nativePush64(1);
+    const int byGuid = static_cast<int>(nativeCall()[0]);  // shortcut: logged to learn whether it tracks the give, out before a merge
+    vhLog("giveItem: 0x%08X: has the weapon %d -> %d, count %d -> %d, count by the item's guid %d", itemKey, had, has, before,
+          after, byGuid);
+    if ((has && !had) || after > before) return TRUE;
+    vhLog("giveItem: the game made 0x%08X but the ped hasn't got it", itemKey);
+    return FALSE;
 }
 
 // ---- B18: outfits, time-cycle, money, a ped in an outfit (sdk/inc/main.h). The outfit route was seen in VISE
