@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **A car's own top speed.** `vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, metresPerSecond)` caps one car's speed
+  and leaves the others of its model alone. Every car read so far has a cap of 150 m/s. In a test a banshee capped at
+  8 drove no faster than 8.00 m/s, and the other one reached 14.8. ViceHook holds the cap each frame, like the mass.
 - **Radio stations of a plugin's own.** `radioStationAdd("radio_my_fm", "My FM", folder)` puts a station on the game's
   radio and plays the sound files in `folder` one after another while the player listens to it. `radioStationTune`
   puts the player's car radio on any station, ours or the game's, and `radioStationNow` says which one plays.

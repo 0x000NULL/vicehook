@@ -367,11 +367,14 @@ VH_API int thumbGetError(char* out, int cap);
 // hash there (the file names them by hash only): setting one gives the vehicle its own copy of its model's handling.
 // The game reads that copy for its speed estimate and its AI driving tasks only, not for how the car drives:
 // VH_HANDLING_TOP_SPEED, 74.35 m/s for a banshee, changes GET_VEHICLE_ESTIMATED_MAX_SPEED and the speed an AI task
-// given after it aims for, but doesn't cap the car. vehicleHandlingReset puts one vehicle (or, given a null vehicle,
-// every one) back on its model's values. FALSE for a field ViceHook doesn't know, a vehicle without handling or a mass
-// of 1 kg or less. Script thread. Newer than 0.21.1.
+// given after it aims for, but doesn't cap the car. VH_HANDLING_SPEED_CAP is the car's own top speed in m/s (150 for
+// every car read so far), in its physics like the mass and held the same way: a car capped at 8 drives no faster than
+// 8 m/s. vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE
+// for a field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less or a speed cap of 0 or less.
+// Script thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
+#define VH_HANDLING_SPEED_CAP 0x03F0E258u
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);

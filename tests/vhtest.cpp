@@ -1746,6 +1746,31 @@ void selftestHandling() {
     vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a2), vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma3);
     snprintf(d, sizeof(d), "A after vehicleHandlingReset: top speed %.2f, mass %.1f", a2, ma3);
     check("W21: vehicleHandlingReset gives the car its model's values back", fabsf(a2 - a0) < 0.001f && fabsf(ma3 - ma0) < 0.01f, d);
+    // the speed cap, in the same physics: 8 m/s on A (research w21dbg-67fe8e4: held, A drove at 8.00 at most against
+    // B's 14.8), both driven again, then reset
+    float ca0 = -1, cb0 = -1, ca1 = -1, cb1 = -1, ca2 = -1, ca3 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca0), vehicleHandlingGet(car[1], VH_HANDLING_SPEED_CAP, &cb0);
+    const BOOL capped = vehicleHandlingSet(car[0], VH_HANDLING_SPEED_CAP, 8.f), capZero = vehicleHandlingSet(car[0], VH_HANDLING_SPEED_CAP, 0.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca1), vehicleHandlingGet(car[1], VH_HANDLING_SPEED_CAP, &cb1);
+    for (int i = 0; i < 2; i++) {
+        if (!car[i].valid() || !driver[i].valid()) continue;
+        place(car[i]);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver[i], car[i], ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        const Run r = watch(car[i], 10000);
+        moved[i] = r.moved, top[i] = r.top;
+        if (i == 0) vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca2);
+        TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+    }
+    vehicleHandlingReset(car[0]);
+    vehicleHandlingGet(car[0], VH_HANDLING_SPEED_CAP, &ca3);
+    snprintf(d, sizeof(d), "speed cap A %.1f B %.1f; A to 8: %d (a cap of 0: %d); now A %.1f B %.1f; driven 10 s: A top %.2f m/s, moved %.1f m, B top %.2f, moved %.1f; A's cap after the drive %.1f, after vehicleHandlingReset %.1f",
+             ca0, cb0, capped, capZero, ca1, cb1, top[0], moved[0], top[1], moved[1], ca2, ca3);
+    check("W21: the speed cap set on one banshee holds it to 8 m/s while the other drives faster, and reset gives the cap back",
+          capped && !capZero && ca0 > 8.f && fabsf(cb0 - ca0) < 0.01f && fabsf(ca1 - 8.f) < 0.001f && fabsf(cb1 - cb0) < 0.01f &&
+              top[0] > 4.f && top[0] < 8.3f && top[1] > 10.f && fabsf(ca2 - 8.f) < 0.001f && fabsf(ca3 - ca0) < 0.01f,
+          d);
     for (int i = 0; i < 2; i++) {
         if (driver[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver[i]));
         if (car[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[i]));

@@ -14,6 +14,9 @@
 // and w21dbg-f1765dc showed that a mass written there changes how the car is pushed and pulls away, and that the game
 // puts its own back about 3.5 s into a drive). Those offsets aren't read out of code, so a write needs mass and inverse
 // to match first (their product 1), else the mass is "unavailable" for that car. A set mass is written again each frame.
+// The speed cap (VH_HANDLING_SPEED_CAP) is in the same physics, +0x244: 150 m/s on every car read so far; held at 8 on
+// one banshee it drove at 8.00 m/s at most against the other's 14.8 (w21dbg-67fe8e4). It's read only where the mass
+// reads right, and it's held each frame the same way.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -68,10 +71,10 @@ struct Copy {
 };
 std::map<uint8_t*, Copy> g_copies;  // by component
 struct Held {
-    Vehicle car;        // found again each frame: a car that's gone isn't read through its old component
-    float mass, stock;  // the mass set, and the car's own
+    Vehicle car;         // found again each frame: a car that's gone isn't read through its old component
+    float value, stock;  // the value set, and the car's own
 };
-std::map<uint8_t*, Held> g_mass;  // by component: masses written again each frame
+std::map<std::pair<uint8_t*, uint32_t>, Held> g_held;  // by component and field: physics values written again each frame
 
 }  // namespace
 
@@ -125,21 +128,30 @@ int offsetOf(uint32_t field) {
     return -1;
 }
 uint8_t** dataOf(uint8_t* comp) { return reinterpret_cast<uint8_t**>(comp + g_c.data); }
-// The mass and its inverse in the car's physics, or null when the pointers or the pair don't look right.
-float* massOf(uint8_t* comp) {
+bool isPhysics(uint32_t field) { return field == VH_HANDLING_MASS || field == VH_HANDLING_SPEED_CAP; }
+// A value in the car's physics (the mass, the speed cap), or null when the pointers, the mass and its inverse, or the
+// value don't look right.
+float* physicsOf(uint8_t* comp, uint32_t field) {
     uint8_t* a = comp ? *reinterpret_cast<uint8_t**>(comp + 0x8) : nullptr;
     uint8_t* b = a ? *reinterpret_cast<uint8_t**>(a + 0x38) : nullptr;
     float* m = b ? reinterpret_cast<float*>(b + 0x22C) : nullptr;
-    return m && m[0] > 1.f && m[0] < 1e6f && fabsf(m[0] * m[4] - 1.f) < 0.01f ? m : nullptr;
+    if (!m || !(m[0] > 1.f && m[0] < 1e6f) || fabsf(m[0] * m[4] - 1.f) >= 0.01f) return nullptr;
+    if (field == VH_HANDLING_MASS) return m;
+    float* cap = reinterpret_cast<float*>(b + 0x244);
+    return *cap > 0.f && *cap < 1e4f ? cap : nullptr;
 }
-void writeMass(float* m, float v) { m[0] = v, m[4] = 1.f / v; }
+bool physicsOk(uint32_t field, float v) { return field == VH_HANDLING_MASS ? v > 1.f && v < 1e6f : v > 0.f && v < 1e4f; }
+void writePhysics(float* p, uint32_t field, float v) {
+    p[0] = v;
+    if (field == VH_HANDLING_MASS) p[4] = 1.f / v;
+}
 }  // namespace
 
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
-    if (field == VH_HANDLING_MASS) {
+    if (isPhysics(field)) {
         if (!out || !onScriptThread() || !ready()) return FALSE;
-        const float* m = massOf(componentOf(vehicle));
-        return m ? (*out = m[0], TRUE) : FALSE;
+        const float* p = physicsOf(componentOf(vehicle), field);
+        return p ? (*out = p[0], TRUE) : FALSE;
     }
     const int at = offsetOf(field);
     if (!out || at < 0 || !onScriptThread() || !ready()) return FALSE;
@@ -151,16 +163,17 @@ VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
 }
 
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
-    if (field == VH_HANDLING_MASS) {
-        if (!(value > 1.f && value < 1e6f)) return vhLog("vehicleHandlingSet: a mass of %g kg is refused", value), FALSE;
+    if (isPhysics(field)) {
+        const char* what = field == VH_HANDLING_MASS ? "a mass" : "a speed cap";
+        if (!physicsOk(field, value)) return vhLog("vehicleHandlingSet: %s of %g is refused", what, value), FALSE;
         if (!onScriptThread() || !ready()) return FALSE;
         uint8_t* comp = componentOf(vehicle);
-        float* m = massOf(comp);
-        if (!m) return vhLog("vehicleHandlingSet: no vehicle with a mass ViceHook can read"), FALSE;
+        float* p = physicsOf(comp, field);
+        if (!p) return vhLog("vehicleHandlingSet: no vehicle with %s ViceHook can read", what), FALSE;
         std::lock_guard<std::mutex> g(g_lock);
-        auto it = g_mass.find(comp);
-        g_mass[comp] = {vehicle, value, it == g_mass.end() ? m[0] : it->second.stock};
-        writeMass(m, value);
+        auto it = g_held.find({comp, field});
+        g_held[{comp, field}] = {vehicle, value, it == g_held.end() ? p[0] : it->second.stock};
+        writePhysics(p, field, value);
         return TRUE;
     }
     const int at = offsetOf(field);
@@ -190,11 +203,11 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     uint8_t* only = vehicle.valid() ? componentOf(vehicle) : nullptr;
     if (vehicle.valid() && !only) return;
     std::lock_guard<std::mutex> g(g_lock);
-    for (auto it = g_mass.begin(); it != g_mass.end();) {
-        if (only && it->first != only) { ++it; continue; }
-        if (componentOf(it->second.car) == it->first)  // the car still there
-            if (float* m = massOf(it->first)) writeMass(m, it->second.stock);
-        it = g_mass.erase(it);
+    for (auto it = g_held.begin(); it != g_held.end();) {
+        if (only && it->first.first != only) { ++it; continue; }
+        if (componentOf(it->second.car) == it->first.first)  // the car still there
+            if (float* p = physicsOf(it->first.first, it->first.second)) writePhysics(p, it->first.second, it->second.stock);
+        it = g_held.erase(it);
     }
     for (auto it = g_copies.begin(); it != g_copies.end();) {
         if (only && it->first != only) { ++it; continue; }
@@ -206,15 +219,15 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
 
 void handlingDrop() { vehicleHandlingReset(Vehicle{}); }  // a reload: every vehicle back on its model's
 
-// Each frame on the game's thread: a set mass written again where the game put its own back. A car that's gone (its
-// handle no longer leads to the same component, or its mass no longer reads) is dropped.
+// Each frame on the game's thread: a set mass or speed cap written again where the game put its own back. A car that's
+// gone (its handle no longer leads to the same component, or the value no longer reads) is dropped.
 void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
-    if (g_mass.empty()) return;
-    for (auto it = g_mass.begin(); it != g_mass.end();) {
-        float* m = componentOf(it->second.car) == it->first ? massOf(it->first) : nullptr;
-        if (!m) { it = g_mass.erase(it); continue; }
-        if (m[0] != it->second.mass) writeMass(m, it->second.mass);
+    if (g_held.empty()) return;
+    for (auto it = g_held.begin(); it != g_held.end();) {
+        float* p = componentOf(it->second.car) == it->first.first ? physicsOf(it->first.first, it->first.second) : nullptr;
+        if (!p) { it = g_held.erase(it); continue; }
+        if (p[0] != it->second.value) writePhysics(p, it->first.second, it->second.value);
         ++it;
     }
 }
