@@ -30,6 +30,7 @@ struct Atlas {
     int w = 0, h = 0;
     std::vector<uint32_t> px;  // premultiplied BGRA, 0xAARRGGBB
     float em = 0;              // the glyphs' em size, pixels
+    float spread = 0;          // a distance field's reach, pixels (0: coverage, not a field)
     std::vector<Font> fonts;
     std::map<std::string, Place> icons;  // by export name without its path ("Main_Button_23")
 };
@@ -308,6 +309,81 @@ inline void draw(const Shape& sh, const Matrix& to, const Cx& cx, int w, int h, 
     }
 }
 
+// A glyph's signed distance field (W17): each pixel holds 0.5 at the outline, up to 1 inside and down to 0 outside,
+// SPREAD pixels out; stored as premultiplied white (the field in every channel). Inside is the glyph's coverage
+// (nonzero, sampled as draw does); the distance is to the nearest flattened edge, worked out only within SPREAD of each.
+inline void sdf(const Shape& sh, const Matrix& to, int w, int h, float spread, std::vector<uint32_t>& px) {
+    std::vector<Edge> edges;
+    for (const Seg& s : sh.segs) {
+        if (s.fill0 == s.fill1) continue;
+        Edge e;
+        to.apply(s.x0, s.y0, &e.x0, &e.y0);
+        to.apply(s.x1, s.y1, &e.x1, &e.y1);
+        e.dir = s.fill1 ? 1 : -1;
+        edges.push_back(e);
+    }
+    auto winding = [&](float x, float y) {  // nonzero winding at a point: the edges crossed going right from it
+        int wind = 0;
+        for (const Edge& e : edges) {
+            if (e.y0 == e.y1) continue;
+            const bool down = e.y1 > e.y0;
+            if (y < (down ? e.y0 : e.y1) || y >= (down ? e.y1 : e.y0)) continue;
+            if (e.x0 + (y - e.y0) * (e.x1 - e.x0) / (e.y1 - e.y0) > x) wind += down ? e.dir : -e.dir;
+        }
+        return wind;
+    };
+    // the distance is to the outline only: an edge inside the filled shape (where two strokes of a glyph overlap)
+    // has the shape on both sides and is left out
+    std::vector<float> dist(static_cast<size_t>(w) * h, spread);
+    for (const Edge& e : edges) {
+        const float dx = e.x1 - e.x0, dy = e.y1 - e.y0, len2 = dx * dx + dy * dy;
+        if (len2 <= 0) continue;
+        const float len = std::sqrt(len2), nx = -dy / len * 0.25f, ny = dx / len * 0.25f;
+        const float mx = (e.x0 + e.x1) / 2, my = (e.y0 + e.y1) / 2;
+        if ((winding(mx + nx, my + ny) != 0) == (winding(mx - nx, my - ny) != 0)) continue;
+        const int x0 = std::max(0, static_cast<int>(std::floor(std::min(e.x0, e.x1) - spread))),
+                  x1 = std::min(w - 1, static_cast<int>(std::ceil(std::max(e.x0, e.x1) + spread)));
+        const int y0 = std::max(0, static_cast<int>(std::floor(std::min(e.y0, e.y1) - spread))),
+                  y1 = std::min(h - 1, static_cast<int>(std::ceil(std::max(e.y0, e.y1) + spread)));
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) {
+                const float px0 = x + 0.5f - e.x0, py0 = y + 0.5f - e.y0;
+                const float t = std::clamp((px0 * dx + py0 * dy) / len2, 0.f, 1.f);
+                const float ex = px0 - t * dx, ey = py0 - t * dy;
+                float& d = dist[static_cast<size_t>(y) * w + x];
+                d = std::min(d, std::sqrt(ex * ex + ey * ey));
+            }
+    }
+    // inside or out at each pixel's centre (nonzero winding along the row through it), so the sign matches the
+    // distance, which is measured from the centre too
+    std::vector<uint8_t> in(static_cast<size_t>(w) * h, 0);
+    std::vector<std::pair<float, int>> xs;
+    for (int row = 0; row < h; row++) {
+        const float y = row + 0.5f;
+        xs.clear();
+        for (const Edge& e : edges) {
+            if (e.y0 == e.y1) continue;
+            const bool down = e.y1 > e.y0;
+            if (y < (down ? e.y0 : e.y1) || y >= (down ? e.y1 : e.y0)) continue;
+            xs.push_back({e.x0 + (y - e.y0) * (e.x1 - e.x0) / (e.y1 - e.y0), down ? e.dir : -e.dir});
+        }
+        std::sort(xs.begin(), xs.end());
+        int wind = 0;
+        size_t k = 0;
+        for (int col = 0; col < w; col++) {
+            const float x = col + 0.5f;
+            while (k < xs.size() && xs[k].first <= x) wind += xs[k++].second;
+            in[static_cast<size_t>(row) * w + col] = wind != 0;
+        }
+    }
+    px.assign(static_cast<size_t>(w) * h, 0);
+    for (size_t i = 0; i < px.size(); i++) {
+        const float sd = in[i] ? dist[i] : -dist[i];
+        const uint32_t v = static_cast<uint32_t>(std::lround(std::clamp(0.5f + sd / (2 * spread), 0.f, 1.f) * 255.f));
+        px[i] = v << 24 | v << 16 | v << 8 | v;
+    }
+}
+
 struct Placed { uint16_t id; Matrix m; Cx cx; };
 struct Movie {
     std::map<uint16_t, Shape> shapes;
@@ -495,8 +571,10 @@ inline bool pack(std::vector<Item>& items, int width, Atlas& a) {
 // The atlas from the two movies' bytes: every glyph of every font at EM pixels to the em, and every exported icon at
 // ICONSCALE times its own size; with ONLYFONT, that font's glyphs alone (case ignored) and no icons. False with WHY
 // when a movie doesn't read, there is no such font, or the picture would be too big (8192 x 8192 at most).
+// With SPREAD over 0 the glyphs are signed distance fields (sdf above), each SPREAD pixels bigger on every side, and
+// there are no icons (they are pictures of several colours, not shapes of one).
 inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>& icons, float em, float iconScale,
-                  Atlas& out, std::string* why, const char* onlyFont = nullptr) {
+                  Atlas& out, std::string* why, const char* onlyFont = nullptr, float spread = 0) {
     using namespace detail;
     Movie fm, im;
     std::string w;
@@ -505,6 +583,7 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
     std::vector<Item> items;
     out = Atlas{};
     out.em = em;
+    out.spread = spread;
     const float k = em / 20480.f;  // DefineFont3: 1024 units to the em, in twips
     auto same = [](const std::string& a, const char* b) {
         if (a.size() != std::strlen(b)) return false;
@@ -529,18 +608,20 @@ inline bool build(const std::vector<uint8_t>& fonts, const std::vector<uint8_t>&
                 items.push_back(std::move(it));
                 continue;
             }
-            const int left = static_cast<int>(std::floor(sh.x0 * k)), top = static_cast<int>(std::floor(sh.y0 * k));
-            it.w = static_cast<int>(std::ceil(sh.x1 * k)) - left + 1, it.h = static_cast<int>(std::ceil(sh.y1 * k)) - top + 1;
+            const int pad = static_cast<int>(std::ceil(spread));
+            const int left = static_cast<int>(std::floor(sh.x0 * k)) - pad, top = static_cast<int>(std::floor(sh.y0 * k)) - pad;
+            it.w = static_cast<int>(std::ceil(sh.x1 * k)) + pad - left + 1, it.h = static_cast<int>(std::ceil(sh.y1 * k)) + pad - top + 1;
             it.place.originX = float(-left), it.place.originY = float(-top);
             it.px.assign(static_cast<size_t>(it.w) * it.h, 0);
-            draw(sh, Matrix{k, 0, 0, k, -float(left), -float(top)}, Cx{}, it.w, it.h, it.px);
+            if (spread > 0) sdf(sh, Matrix{k, 0, 0, k, -float(left), -float(top)}, it.w, it.h, spread, it.px);
+            else draw(sh, Matrix{k, 0, 0, k, -float(left), -float(top)}, Cx{}, it.w, it.h, it.px);
             items.push_back(std::move(it));
         }
     }
     if (onlyFont && out.fonts.empty()) return why && (*why = std::string("no font ") + onlyFont + " in the game's font movie", true), false;
     const float s = iconScale / 20.f;
     for (const auto& [name, id] : im.exports) {
-        if (onlyFont) break;
+        if (onlyFont || spread > 0) break;
         std::vector<std::pair<const Shape*, Placed>> parts;
         flatten(im, id, Matrix{}, Cx{}, parts);
         if (parts.empty()) continue;

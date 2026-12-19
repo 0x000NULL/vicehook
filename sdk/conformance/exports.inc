@@ -189,4 +189,8 @@ inline const ExportLine kExports[] = {
     {"gameAtlasAtError", "next"},
     {"gameAtlasAtGlyph", "next"},
     {"gameAtlasAtIcon", "next"},
+    {"gameAtlasSdf", "next"},
+    {"gameAtlasSdfError", "next"},
+    {"gameAtlasSdfGlyph", "next"},
+    {"drawImagePartSdf", "next"},
 };

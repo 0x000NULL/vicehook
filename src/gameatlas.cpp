@@ -35,6 +35,7 @@ const char* const kMovieNames[2] = {"gfxfontlib_efigs.gfx", "input_icons.gfx"};
 struct Entry {
     std::string font;  // as asked, lower case
     float em = 0;
+    float spread = 0;           // over 0: a distance field atlas (gameAtlasSdf)
     std::atomic<int> state{0};  // 0 being made, 1 ready, -1 failed
     gameatlas::Atlas atlas;     // places only once ready: the pixels go to the texture
     int texture = -1;
@@ -98,13 +99,14 @@ void make(Entry* e) {
     if (std::string why = loadMovies(); !why.empty()) return fail(why);
     gameatlas::Atlas a;
     std::string why;
-    if (!gameatlas::build(g_movies[0], g_movies[1], e->em, e->em / kEm, a, &why, e->font.empty() ? nullptr : e->font.c_str())) return fail(why);
+    if (!gameatlas::build(g_movies[0], g_movies[1], e->em, e->em / kEm, a, &why, e->font.empty() ? nullptr : e->font.c_str(), e->spread))
+        return fail(why);
     const int tex = createTextureFromPixels(a.px.data(), a.w, a.h);
     if (tex < 0) return fail("the picture couldn't be made a texture");
     size_t glyphs = 0;
     for (const auto& f : a.fonts) glyphs += f.glyphs.size();
-    vhLog("gameAtlas: %s at %.0f px: %d x %d, %zu fonts, %zu glyphs, %zu icons (texture %d)", e->font.empty() ? "every font" : e->font.c_str(),
-          e->em, a.w, a.h, a.fonts.size(), glyphs, a.icons.size(), tex);
+    vhLog("gameAtlas: %s at %.0f px%s: %d x %d, %zu fonts, %zu glyphs, %zu icons (texture %d)", e->font.empty() ? "every font" : e->font.c_str(),
+          e->em, e->spread > 0 ? " as a distance field" : "", a.w, a.h, a.fonts.size(), glyphs, a.icons.size(), tex);
     a.px.clear();
     a.px.shrink_to_fit();
     std::lock_guard<std::mutex> g(g_lock);
@@ -114,20 +116,22 @@ void make(Entry* e) {
 }
 
 // The atlas for FONT (null or "": every font) at EM, made on first ask; null for an EM out of range.
-Entry* entry(const char* font, float em) {
+Entry* entry(const char* font, float em, float spread = 0) {
     if (!(em >= 8.f && em <= 512.f)) return nullptr;
     std::string key = font ? font : "";
     for (char& c : key) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     std::lock_guard<std::mutex> g(g_lock);
     for (auto& e : g_entries)
-        if (e->font == key && e->em == em) return e.get();
+        if (e->font == key && e->em == em && e->spread == spread) return e.get();
     g_entries.push_back(std::make_unique<Entry>());
     Entry* e = g_entries.back().get();
-    e->font = key, e->em = em;
+    e->font = key, e->em = em, e->spread = spread;
     std::thread(make, e).detach();
     return e;
 }
 Entry* defaultEntry() { return entry(nullptr, kEm); }
+// The distance field atlases: every font at 32 px to the em with a 4 px reach, or one font alone at 48 with 6.
+Entry* sdfEntry(const char* font) { return font && *font ? entry(font, 48.f, 6.f) : entry(nullptr, 32.f, 4.f); }
 
 bool copyName(const std::string& s, char* out, int cap) {
     if (!out || cap <= 0) return false;
@@ -226,3 +230,22 @@ VH_API BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, 
 }
 
 VH_API BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out) { return iconOf(entry(nullptr, em), name, out); }
+
+VH_API int gameAtlasSdf(const char* font, int* texture, int* width, int* height, float* em, float* spread) {
+    Entry* e = sdfEntry(font);
+    const int state = stateOf(e, texture, width, height, em);
+    if (state == 1 && spread) *spread = e->spread;
+    return state;
+}
+
+VH_API int gameAtlasSdfError(const char* font, char* out, int cap) {
+    Entry* e = sdfEntry(font);
+    if (e->state != -1) return 0;
+    std::lock_guard<std::mutex> g(g_lock);
+    copyName(e->error, out, cap);
+    return static_cast<int>(e->error.size());
+}
+
+VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t code, VhAtlasPlace* out) {
+    return glyphOf(sdfEntry(atlasFont), font, code, out);
+}

@@ -188,3 +188,7 @@ gameAtlasAt  next  int gameAtlasAt(const char* font, float em, int* texture, int
 gameAtlasAtError  next  int gameAtlasAtError(const char* font, float em, char* out, int cap)
 gameAtlasAtGlyph  next  BOOL gameAtlasAtGlyph(const char* atlasFont, float em, const char* font, uint32_t code, VhAtlasPlace* out)
 gameAtlasAtIcon  next  BOOL gameAtlasAtIcon(float em, const char* name, VhAtlasPlace* out)
+gameAtlasSdf  next  int gameAtlasSdf(const char* font, int* texture, int* width, int* height, float* em, float* spread)
+gameAtlasSdfError  next  int gameAtlasSdfError(const char* font, char* out, int cap)
+gameAtlasSdfGlyph  next  BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t code, VhAtlasPlace* out)
+drawImagePartSdf  next  void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread)

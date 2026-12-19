@@ -215,6 +215,18 @@ int main(int argc, char** argv) {
               okOne && one.fonts.size() == 1 && one.icons.empty() && A2.w >= 20 && A2.w <= 23 && fabsf(A2.advance - 24.576f) < 0.02f);
         check("a font the movie hasn't is refused", !build(fontMovie(), iconMovie(), 32.f, 1.f, one, &w, "nofont") && w.find("nofont") != std::string::npos);
     }
+    {  // a distance field: inside 1, outside 0, 0.5 on the outline, SPREAD pixels of padding each side; no icons
+        Atlas f;
+        std::string w;
+        const bool okF = build(fontMovie(), iconMovie(), 40.96f, 1.f, f, &w, nullptr, 4.f);  // A is 20 x 28 px here
+        const Place& A = okF ? f.fonts[0].glyphs['A'] : Place{};
+        auto at = [&](int x, int y) { return f.px[static_cast<size_t>(A.y + y) * f.w + A.x + x] >> 24; };
+        const unsigned mid = at(A.w / 2, A.h / 2), corner = at(0, 0), edge = at(4, A.h / 2);  // x 4: the left outline
+        printf("  field: A %dx%d origin %.0f,%.0f; middle %u, corner %u, on the left edge %u; %zu icons\n", A.w, A.h, A.originX, A.originY, mid, corner,
+               edge, f.icons.size());
+        check("a distance field: 255 well inside, 0 outside, about 128 on the outline, the pen point moved by the padding, no icons",
+              okF && mid == 255 && corner == 0 && edge > 90 && edge < 170 && A.originX == 4 && f.icons.empty() && f.spread == 4.f);
+    }
     std::vector<uint8_t> junk = {'G', 'F', 'X', 10, 0, 0};
     check("a cut-off movie is refused", !build(junk, iconMovie(), 20.f, 1.f, a, &why) && !why.empty());
     if (argc == 3) {
@@ -233,6 +245,11 @@ int main(int argc, char** argv) {
             printf("  pricedown alone at 180: %d x %d; every font at 64: %d x %d\n", big.w, big.h, all64.w, all64.h);
             check("the game's pricedown alone at 180 px and every font at 64 px build", b1 && b2);
             if (b1) writePng("atlastest-pricedown180.png", big);
+            Atlas field;
+            const bool b3 = build(readAll(argv[1]), readAll(argv[2]), 48.f, 1.f, field, &why, nullptr, 6.f);
+            printf("  every font as a distance field at 48, spread 6: %d x %d\n", field.w, field.h);
+            check("the game's fonts as distance fields build", b3);
+            if (b3) writePng("atlastest-sdf.png", field);
         }
     }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);

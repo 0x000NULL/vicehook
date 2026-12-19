@@ -1151,6 +1151,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestAtlas();
 void selftestAtlasSize();
+void selftestSdf();
 void selftestBone();
 void selftestBoneGone();
 void selftestStream();
@@ -1370,7 +1371,7 @@ void selftest() {
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
-                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize},
+                                  {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2285,6 +2286,46 @@ void selftestAtlasSize() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("atlassize-drawn", "overlay", draw);
+}
+
+
+// ---- part "sdf": W17, the game's fonts as a signed distance field. gameAtlasSdf("pricedown") is waited for, and the
+// overlay draws VICEHOOK from it with drawImagePartSdf at 32, 96 and 200 px to the em on a dark box, three rows, from
+// the one picture (tests/shots/sdf-*.json; sharpness by eye).
+void selftestSdf() {
+    char d[400];
+    int tex = -1, w = 0, h = 0, state = 0;
+    float em = 0, spread = 0;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end && (state = gameAtlasSdf("pricedown", &tex, &w, &h, &em, &spread)) == 0;) WAIT(100);
+    char why[200] = "";
+    if (state != 1) gameAtlasSdfError("pricedown", why, sizeof(why));
+    VhAtlasPlace a{};
+    const bool glyph = gameAtlasSdfGlyph("pricedown", "pricedown", 'A', &a);
+    snprintf(d, sizeof(d), "state %d %s: texture %d, %d x %d, em %.0f, reach %.0f; A %dx%d origin %.0f,%.0f advance %.1f", state, why, tex, w, h, em, spread,
+             a.w, a.h, a.originX, a.originY, a.advance);
+    check("W17: pricedown as a distance field: a picture, its reach and the glyphs' places", state == 1 && spread > 0 && glyph && a.w > 0, d);
+    shot("sdf-before", "overlay", [] { pump(1); });
+    const float W = 1280.f, H = 720.f;
+    auto row = [&](float size, float base) {
+        float pen = 0.03f * W;
+        const float k = size / em;
+        for (const char* c = "VICEHOOK"; *c; c++) {
+            VhAtlasPlace g{};
+            if (!gameAtlasSdfGlyph("pricedown", "pricedown", static_cast<unsigned char>(*c), &g)) continue;
+            drawImagePartSdf(tex, float(g.x), float(g.y), float(g.w), float(g.h), (pen - g.originX * k) / W, (base - g.originY * k) / H, g.w * k / W,
+                             g.h * k / H, 0xFFFFFFFFu, spread);
+            pen += g.advance * k;
+        }
+    };
+    auto draw = [&]() {
+        drawRect(0.f, 0.03f, 1.f, 0.94f, 0x101828FF);
+        row(32.f, 0.12f * H);
+        row(96.f, 0.33f * H);
+        row(200.f, 0.80f * H);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("sdf-drawn", "overlay", draw);
 }
 
 }  // namespace
