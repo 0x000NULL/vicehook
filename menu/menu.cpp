@@ -3454,12 +3454,12 @@ std::vector<std::string> activeModNames() {
         if (m->on && !m->builtin()) names.push_back(m->name.empty() ? m->folder : m->name);
     return names;
 }
+ULONGLONG g_saveWarningLast;  // when the last notice was made
 void saveWarning(bool force = false) {
-    static ULONGLONG last;
-    if (!S.saveWarning || (!force && last && GetTickCount64() - last < 120000)) return;
+    if (!S.saveWarning || (!force && g_saveWarningLast && GetTickCount64() - g_saveWarningLast < 120000)) return;
     const std::vector<std::string> names = activeModNames();
     if (names.empty()) return;
-    last = GetTickCount64();
+    g_saveWarningLast = GetTickCount64();
     std::string list;
     for (size_t i = 0; i < names.size() && i < 3; i++) list += (i ? ", " : "") + names[i];
     if (names.size() > 3) list += ", " + trf("and %d more", static_cast<int>(names.size()) - 3);
@@ -3766,18 +3766,6 @@ void selftestLua2() {
         gt::pump(50);
     }
     noteSaving();
-    {   // M30: the warning on a save with mods on, and not with it off
-        const lh::Mod* wm = g_lua.find("vh-lua2");
-        const std::string wn = wm ? (wm->name.empty() ? wm->folder : wm->name) : "?";
-        const std::string real = g_saveWarningText;  // what the real autosave's save_started made
-        S.saveWarning = false, g_saveWarningText.clear(), saveWarning(true);
-        const std::string whenOff = g_saveWarningText;
-        S.saveWarning = true, g_saveWarningText.clear(), saveWarning(true);
-        const std::string whenOn = g_saveWarningText;
-        snprintf(d, sizeof(d), "mod %s; the real autosave made \"%s\"; with it off \"%s\"; on again \"%s\"", wn.c_str(), real.c_str(), whenOff.c_str(), whenOn.c_str());
-        check("M30: a save with a mod on shows the warning naming it, and not with the setting off",
-              wm && wm->on && real.find(wn) != std::string::npos && whenOff.empty() && whenOn.find(wn) != std::string::npos, d);
-    }
     ENTITY::SET_ENTITY_HEALTH(me(), 0, Entity{}, FALSE, FALSE);
     for (ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && l2Last("player_spawned").empty();) gt::pump(250);
     gt::pump(3000);
@@ -3801,6 +3789,29 @@ void selftestLua2() {
                   wantedNow ? "missions are not started by this test, so mission_started and mission_ended are not raised"
                             : "missions are not started by this test, and the game kept the wanted level at 0 here, so "
                               "wanted_changed is not raised either");
+
+    // M30: the warning when a save starts with a mod on, and not with the setting off. The event is raised through the bus here (this
+    // layer's autosave doesn't always run, which A5 says), so ViceMenu's all-events subscription makes the notice as it does for ViceHook's own.
+    {
+        const lh::Mod* wm = g_lua.find("vh-lua2");
+        const std::string wn = wm ? (wm->name.empty() ? wm->folder : wm->name) : "?";
+        static auto emit = hookProc<decltype(::eventEmit)>("eventEmit");
+        const std::string fromAutosave = g_saveWarningText;  // made by a real autosave above, when this layer had one
+        auto raise = [&] {
+            g_saveWarningText.clear(), g_saveWarningLast = 0;
+            if (emit) emit("save_started", "{}");
+            for (int i = 0; i < 60 && g_saveWarningText.empty(); i++) gt::pump(50);
+            return g_saveWarningText;
+        };
+        const std::string viaBus = raise();
+        S.saveWarning = false;
+        const std::string whenOff = raise();
+        S.saveWarning = true;
+        snprintf(d, sizeof(d), "mod %s; by the event \"%s\"; with the setting off \"%s\"; a real autosave before made \"%s\"", wn.c_str(), viaBus.c_str(), whenOff.c_str(),
+                 fromAutosave.c_str());
+        check("M30: a save starting with a mod on shows the warning naming it, and not with the setting off",
+              emit && wm && wm->on && viaBus.find(wn) != std::string::npos && whenOff.empty(), d);
+    }
 
     // A6: the store survived the reload; a broken store.json doesn't stop the mod
     snprintf(d, sizeof(d), "loads %g after one reload", l2Num(state, "loads"));
