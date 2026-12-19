@@ -3093,9 +3093,11 @@ void run() {
     bool keepIn = S.enterSpawned;
     S.enterSpawned = true;
     Vehicle car = spawnModel(SPAWN_VEHICLE, *banshee);
-    pump(1000);
+    // Just after a teleport the area may still be streaming in and the car's parts come later: wait for them, up to 5 s
+    const ULONGLONG made = GetTickCount64();
     auto own = partsOf(car);
-    snprintf(d, sizeof(d), "%zu parts: %s", own.size(), hexList(own).c_str());
+    for (pump(100); own.size() <= 3 && GetTickCount64() - made < 5000; pump(16)) own = partsOf(car);
+    snprintf(d, sizeof(d), "%zu parts after %llu ms: %s", own.size(), GetTickCount64() - made, hexList(own).c_str());
     check("vehicle parts: a fresh banshee's parts are read from the game", car.valid() && own.size() > 3, d);
     // Trims: a spawned banshee gets one of several sets of body parts. One of another trim than CAR's is made exactly
     // CAR as it came (OWN), as Garage does it: off what OWN hasn't, then on every part of OWN.
