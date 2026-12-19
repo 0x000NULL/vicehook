@@ -1,0 +1,235 @@
+// Runtime textures: a texture's bytes swapped where the game reads them.
+//
+// The game reads its texture stores (data\ttdb\...\*.ttpf) through the console's DirectStorage (XCRDAPI.dll): a
+// factory from DStorageGetFactory, and queues whose EnqueueRequest the game calls through the queue's table. Every
+// runner serves that API, so a hook on EnqueueRequest is the same on each. A read whose file offset, stored size and
+// size match a swap is handed on as a read of the swap's bytes from memory. Its destination is left alone, so the
+// runner lands, detiles and uploads our bytes as it would the file's. Under larp the texture's bytes live on the card
+// only, so a texture changes only where it is read: a swap shows from the next time the game streams that texture in.
+// Checked live under larp, 1.0.2.1, 2026-12-19 (docs/research/runtime-textures.md).
+#include <windows.h>
+
+#include <intrin.h>
+
+#include <atomic>
+#include <chrono>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <shared_mutex>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#define VICEHOOK_BUILDING
+#include "../sdk/inc/main.h"
+#include "MinHook.h"
+#include "core.h"
+
+namespace {
+// The game's read request (larp-hle modules/dstorage.rs Request, from the game's call sites; checked live).
+struct Request {
+    uint64_t options;
+    void* destination;
+    uint64_t pageOffset;
+    uint32_t destinationSize;
+    const void* source;
+    uint64_t offset;
+    uint32_t sourceSize;
+    uint32_t intermediateSize;
+    uint64_t tag;
+    const char* name;
+};
+constexpr uint64_t kPageDestination = 1ull << 21, kMemorySource = 1ull << 22;
+using EnqueueFn = void(__stdcall*)(void*, const Request*);
+
+struct Swap {
+    int id;
+    HMODULE owner;
+    uint64_t offset;
+    uint32_t storedSize, size;
+    std::shared_ptr<std::vector<uint8_t>> bytes;
+    std::atomic<uint32_t> hits{0};
+};
+
+std::shared_mutex g_lock;
+std::unordered_multimap<uint64_t, std::shared_ptr<Swap>> g_swaps;  // by file offset
+std::atomic<int> g_count;
+int g_nextId = 1;
+// Bytes of removed swaps, kept a minute: a read already queued with them still copies from them.
+std::deque<std::pair<std::chrono::steady_clock::time_point, std::shared_ptr<std::vector<uint8_t>>>> g_retired;
+EnqueueFn g_enqueue;
+std::mutex g_hookLock;
+bool g_hookTried;
+std::string g_hookSays = "not tried";
+
+void retire(const std::shared_ptr<Swap>& s) {  // g_lock held for writing
+    const auto now = std::chrono::steady_clock::now();
+    g_retired.emplace_back(now, s->bytes);
+    while (!g_retired.empty() && now - g_retired.front().first > std::chrono::seconds(60)) g_retired.pop_front();
+}
+
+// The request as handed on: the same, or a memory read of a swap's bytes.
+const Request* swapped(const Request* r, Request* copy) {
+    if (!r || !g_count.load(std::memory_order_relaxed) || (r->options & (kPageDestination | kMemorySource))) return r;
+    std::shared_lock<std::shared_mutex> lock(g_lock);
+    auto range = g_swaps.equal_range(r->offset);
+    for (auto it = range.first; it != range.second; ++it) {
+        Swap& s = *it->second;
+        if (s.storedSize != r->sourceSize || s.size != r->destinationSize) continue;
+        *copy = *r;
+        copy->options = kMemorySource;
+        copy->source = s.bytes->data();
+        copy->offset = 0;
+        copy->sourceSize = s.size;
+        copy->intermediateSize = 0;
+        if (s.hits.fetch_add(1) == 0) vhLog("textures: swap %d read in place of offset 0x%llx", s.id, s.offset);
+        return copy;
+    }
+    return r;
+}
+
+void __stdcall hkEnqueue(void* queue, const Request* r) {
+    Request copy;
+    g_enqueue(queue, swapped(r, &copy));  // the runner copies the request before it returns
+}
+
+// DStorageGetFactory, as the game imports it: through its import table, or, where the runner emptied that once it
+// was filled (larp), through the slot the game's file names for it.
+void* factoryGetter() {
+    uint8_t* base = gameBase();
+    if (!base) return nullptr;
+    auto slotIn = [](uint8_t* image, uint8_t* slots) -> void* {
+        __try {
+            auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(image + reinterpret_cast<IMAGE_DOS_HEADER*>(image)->e_lfanew);
+            auto& dir = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+            for (auto d = reinterpret_cast<IMAGE_IMPORT_DESCRIPTOR*>(image + dir.VirtualAddress); dir.VirtualAddress && d->Name; d++) {
+                if (_stricmp(reinterpret_cast<char*>(image + d->Name), "XCRDAPI.dll") != 0) continue;
+                auto names = reinterpret_cast<IMAGE_THUNK_DATA64*>(image + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+                for (int i = 0; names[i].u1.AddressOfData; i++)
+                    if (!IMAGE_SNAP_BY_ORDINAL64(names[i].u1.Ordinal) &&
+                        !strcmp(reinterpret_cast<IMAGE_IMPORT_BY_NAME*>(image + names[i].u1.AddressOfData)->Name, "DStorageGetFactory"))
+                        return *reinterpret_cast<void**>(slots + d->FirstThunk + 8 * i);
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        return nullptr;
+    };
+    if (void* f = slotIn(base, base)) return f;
+    wchar_t path[MAX_PATH];
+    if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(base), path, MAX_PATH)) return nullptr;
+    HMODULE file = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE | LOAD_LIBRARY_AS_DATAFILE);
+    if (!file) return nullptr;
+    void* f = slotIn(reinterpret_cast<uint8_t*>(reinterpret_cast<uintptr_t>(file) & ~uintptr_t(3)), base);
+    FreeLibrary(file);
+    return f;
+}
+
+// The queue's EnqueueRequest: the factory makes a queue of ours to show its table, then it is closed. Null when the
+// factory fails or faults (no C++ objects here: the fault guard needs none).
+struct QueueDesc {
+    uint64_t source;
+    uint16_t capacity;
+    int8_t priority;
+    const char* name;
+    uint64_t unknown;
+};
+void* enqueueOf(void* get) {
+    static const GUID kFactory = {0x62959d11, 0xd45f, 0x4884, {0xa0, 0xa3, 0xf7, 0x86, 0x2e, 0xa2, 0x43, 0xae}};
+    QueueDesc desc{0, 16, 0, "vicehook textures", 0};
+    void* factory = nullptr;
+    void* queue = nullptr;
+    void* enqueue = nullptr;
+    __try {
+        if (reinterpret_cast<HRESULT(__stdcall*)(const GUID*, void**)>(get)(&kFactory, &factory) >= 0 && factory) {
+            void** fv = *reinterpret_cast<void***>(factory);
+            if (reinterpret_cast<HRESULT(__stdcall*)(void*, const QueueDesc*, const GUID*, void**)>(fv[10])(factory, &desc, &kFactory, &queue) >= 0 &&
+                queue) {
+                void** qv = *reinterpret_cast<void***>(queue);
+                enqueue = qv[3];
+                reinterpret_cast<void(__stdcall*)(void*)>(qv[8])(queue);   // close
+                reinterpret_cast<ULONG(__stdcall*)(void*)>(qv[2])(queue);  // release
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+    return enqueue;
+}
+
+// The queue's EnqueueRequest hooked, once.
+bool hookQueue() {
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    if (g_hookTried) return g_enqueue != nullptr;
+    g_hookTried = true;
+    void* get = factoryGetter();
+    if (!get) return g_hookSays = "the game's DStorageGetFactory import wasn't found", false;
+    void* enqueue = enqueueOf(get);
+    if (!enqueue) return g_hookSays = "the storage factory made no queue", false;
+    if (MH_CreateHook(enqueue, reinterpret_cast<void*>(&hkEnqueue), reinterpret_cast<void**>(&g_enqueue)) != MH_OK ||
+        MH_EnableHook(enqueue) != MH_OK)
+        return g_enqueue = nullptr, g_hookSays = "EnqueueRequest couldn't be hooked", false;
+    g_hookSays = "on";
+    vhLog("textures: the storage queue's EnqueueRequest hooked at %p", enqueue);
+    return true;
+}
+
+int add(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+    if (!bytes || !size || !storedSize) return 0;
+    auto s = std::make_shared<Swap>();
+    s->owner = owner, s->offset = offset, s->storedSize = storedSize, s->size = size;
+    s->bytes = std::make_shared<std::vector<uint8_t>>(static_cast<const uint8_t*>(bytes), static_cast<const uint8_t*>(bytes) + size);
+    std::unique_lock<std::shared_mutex> lock(g_lock);
+    s->id = g_nextId++;
+    g_swaps.emplace(offset, s);
+    g_count++;
+    return s->id;
+}
+}  // namespace
+
+std::string texturesText() {
+    std::shared_lock<std::shared_mutex> lock(g_lock);
+    std::string s = "textures: the storage hook is " + g_hookSays + ", " + std::to_string(g_swaps.size()) + " swaps";
+    for (auto& [offset, w] : g_swaps)
+        s += "\n  swap " + std::to_string(w->id) + ": offset 0x" + [&] { char b[24]; snprintf(b, sizeof b, "%llx", offset); return std::string(b); }() +
+             ", " + std::to_string(w->storedSize) + " stored, " + std::to_string(w->size) + " bytes, read " + std::to_string(w->hits.load()) + " times";
+    return s;
+}
+
+void texturesDrop(HMODULE module) {
+    std::unique_lock<std::shared_mutex> lock(g_lock);
+    for (auto it = g_swaps.begin(); it != g_swaps.end();)
+        if (it->second->owner == module) retire(it->second), it = g_swaps.erase(it), g_count--;
+        else ++it;
+}
+
+const void* textureSwapForTest(const void* request, void* copy) {
+    return swapped(static_cast<const Request*>(request), static_cast<Request*>(copy));
+}
+
+int textureSwapAddFor(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+    return add(owner, offset, storedSize, size, bytes);
+}
+
+VH_API int textureSwapAdd(uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+    if (!hookQueue()) {
+        vhLog("textures: no swap: %s", g_hookSays.c_str());
+        return 0;
+    }
+    HMODULE owner = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
+    return add(owner, offset, storedSize, size, bytes);
+}
+
+VH_API BOOL textureSwapRemove(int id) {
+    std::unique_lock<std::shared_mutex> lock(g_lock);
+    for (auto it = g_swaps.begin(); it != g_swaps.end(); ++it)
+        if (it->second->id == id) {
+            retire(it->second);
+            g_swaps.erase(it);
+            g_count--;
+            return TRUE;
+        }
+    return FALSE;
+}

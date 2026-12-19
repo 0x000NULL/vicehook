@@ -619,6 +619,16 @@ VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
 
+// Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
+// game asks for at file OFFSET of STOREDSIZE bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied
+// here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode
+// writes them for each piece. The texture shows them from the next time the game streams it in (a model not loaded yet,
+// or loaded again). Returns the swap's id, or 0 when the game's storage queue couldn't be hooked (ViceHook.log says
+// why). textureSwapRemove takes one away; a plugin's swaps go when it is reloaded. Any thread; newer than 0.22.0
+// (GetProcAddress).
+VH_API int textureSwapAdd(uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+VH_API BOOL textureSwapRemove(int id);
+
 // For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
 // executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
 // first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the
