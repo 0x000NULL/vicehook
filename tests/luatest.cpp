@@ -1314,9 +1314,12 @@ vh.notify(string.format("atlassdf %s %g %g %d %s|%s %g %g %d|%s %s %s %s", tostr
 local slow, why = vh.game_atlas_sdf("slow")
 local bad, why2 = vh.game_atlas_sdf("nope")
 vh.notify(string.format("atlassdf states %s %s %s %s", tostring(slow), why, tostring(bad), why2))
-vh.notify(string.format("atlassdf errors %s %s %s", tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true})),
+vh.notify(string.format("atlassdf errors %s %s %s %s %s %s", tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true})),
   tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true, font = "pricedown", size = 48})),
-  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = false}))))
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = false})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = 5})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 8, font = "pricedown", size = 100000})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 8, font = "pricedown", size = 0}))))
 vh.on_frame(function()
   vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.1, 0.2, 0.3, 0.1, 0xFF8800FF, one.spread)
   vh.draw.image_part_sdf(21, 5, 6, 0, 20, 0.2, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
@@ -1339,8 +1342,8 @@ end)
               sd.notes.empty() ? "" : sd.notes[0]);
         check("atlas sdf: nil and \"making\" while one is made, nil and the reason when it failed",
               sd.noted("atlassdf states nil making nil no sdf nope"));
-        check("atlas sdf: a table with sdf and no font, with sdf and a size, or with sdf false is an error, not a read",
-              sd.noted("atlassdf errors false false false"), sd.notes.size() > 2 ? sd.notes[2] : "");
+        check("atlas sdf: a table with sdf and no font, with sdf and a size, or with sdf false or 5, or a size of 0 or 100000 is an error, not a read",
+              sd.noted("atlassdf errors false false false false false false"), sd.notes.size() > 2 ? sd.notes[2] : "");
         check("atlas sdf: vh.draw.image_part_sdf passes the part, colour and reach through, keeps the part in the picture, and draws "
               "nothing for no size, NaN, a zero width or a negative reach; a reach over 64 counts as 64",
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",

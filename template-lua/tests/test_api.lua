@@ -50,6 +50,7 @@ test("atlas sizes: a table says its font and size, the glyph is looked up in it,
   eq(why, "making", "making")
   fails(function() vh.game_atlas("pricedown", 600) end, "8 to 512")
   fails(function() vh.game_atlas_glyph("pricedown", "A", {}) end, "an atlas from")
+  fails(function() vh.game_atlas_glyph("pricedown", "A", {texture = 9, font = "pricedown", size = 100000}) end, "8 to 512")
 end)
 test("atlas sdf: the table says it is a distance field, its glyph is looked up in it, image_part_sdf draws", function()
   fake.load("mod")

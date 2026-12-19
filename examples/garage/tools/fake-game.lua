@@ -1002,6 +1002,7 @@ local function api()
     if t.sdf ~= nil or (t.font == nil) ~= (t.size == nil) or (t.font ~= nil and (type(t.font) ~= "string" or math.type(t.size) ~= "integer")) then
       fail(where .. ": an atlas from vh.game_atlas")
     end
+    if t.size and (t.size < 8 or t.size > 512) then fail(where .. ": a size of 8 to 512 px to the em") end
     return t.size and t or nil
   end
   function vh.game_atlas(font, size)
