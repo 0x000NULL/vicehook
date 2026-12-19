@@ -662,7 +662,7 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             {"A", XINPUT_GAMEPAD_A}, {"B", XINPUT_GAMEPAD_B}, {"X", XINPUT_GAMEPAD_X}, {"Y", XINPUT_GAMEPAD_Y},
             {"START", XINPUT_GAMEPAD_START}, {"BACK", XINPUT_GAMEPAD_BACK}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER},
             {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
-            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}};
+            {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}, {"LT", kPadLT}, {"RT", kPadRT}};
         WORD bits = 0;
         if (t.size() == 2 && upper(t[1]) == "CONNECT") {  // a pad present before the first press: the layer polls it
             padConnect();
@@ -675,9 +675,9 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             for (const auto& b : kButtons)
                 if (w == b.name) bits |= b.bit, known = true;
             if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
-                return "pad A|B|X|Y|START|BACK|LB|RB|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?";
+                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?";
         }
-        if (!bits) return "pad: which button? (A, B, X, Y, START, BACK, LB, RB, UP, DOWN, LEFT, RIGHT)";
+        if (!bits) return "pad: which button? (A, B, X, Y, START, BACK, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT)";
         padPress(bits, static_cast<DWORD>(ms));
         *ok = true;
         return "pad: pressed for " + std::to_string(ms) + " ms";

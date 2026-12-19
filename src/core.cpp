@@ -543,7 +543,7 @@ void pollKeyboard() {
     const bool padOk = focus || overlayGameInView();
     WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
     padPressSay();
-    uint8_t triggers = padOk ? padTriggersRaw() : 0;
+    uint8_t triggers = (padOk ? padTriggersRaw() : 0) | (padPressedNow() >> 10 & 3);  // kPadLT, kPadRT
     for (int vk = 1; vk < 255; vk++) {
         bool down;
         if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {

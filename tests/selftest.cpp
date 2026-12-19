@@ -747,6 +747,13 @@ void buildTests() {
         expect(readOnce, "pad press: once over, the log says how often the layer read the pad meanwhile (once here)");
         std::string said2;
         bool ok2 = false;
+        expect(consolePress("pad LT RT 200", &said2, &ok2) && ok2, "pad LT RT: answered");
+        XINPUT_STATE st{};
+        inputPadHookForTest(0, &st, reinterpret_cast<void*>(noneW));
+        expect(st.Gamepad.bLeftTrigger == 255 && st.Gamepad.bRightTrigger == 255 && st.Gamepad.wButtons == 0,
+               "pad LT RT: both triggers read fully down, and no button with them");
+        Sleep(300);
+        padPressSay();
         expect(consolePress("pad connect", &said2, &ok2) && ok2 && said2.find("connected pad") != std::string::npos,
                "pad CONNECT: answered, slot 0 a connected pad from then on");
         keyPress(VK_F4, 200);

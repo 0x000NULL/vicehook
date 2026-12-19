@@ -81,7 +81,9 @@ DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
         if (r != ERROR_SUCCESS && (p || g_padPresent.load(std::memory_order_relaxed)))
             memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
         if (p) {
-            state->Gamepad.wButtons |= p;
+            state->Gamepad.wButtons |= p & ~(kPadLT | kPadRT);
+            if (p & kPadLT) state->Gamepad.bLeftTrigger = 255;
+            if (p & kPadRT) state->Gamepad.bRightTrigger = 255;
             state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
         }
     }
@@ -196,6 +198,8 @@ bool __cdecl hkSdlButton(void* pad, int b) {
 
 int16_t __cdecl hkSdlAxis(void* pad, int a) {
     int16_t v = g_sdlAxis(pad, a);
+    if (const WORD p = pressedNow(); (a == kSdlLeftTrigger && (p & kPadLT)) || (a == kSdlRightTrigger && (p & kPadRT)))
+        v = 32767;
     if (a >= 0 && a < kSdlAxes) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -284,7 +288,9 @@ void pollPadsNow(ULONGLONG now) {
     g_anyPad = false;
     if (const WORD p = pressedNow()) {  // a padPress reaches plugins (ViceMenu) as well as the game
         XINPUT_GAMEPAD g{};
-        g.wButtons = p;
+        g.wButtons = p & ~(kPadLT | kPadRT);
+        g.bLeftTrigger = p & kPadLT ? 255 : 0;
+        g.bRightTrigger = p & kPadRT ? 255 : 0;
         merge(g);
     }
     // An empty slot is asked again 2 s later. Slots that came up empty in the same frame are spread half a second
