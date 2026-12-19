@@ -18,7 +18,7 @@
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "crash" vh-crash.asi crashing the game for its crash report,
-// "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
@@ -1141,6 +1141,7 @@ void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
+void selftestDrive();
 void selftestBoneGone();
 void selftestFields();
 void selftestStream();
@@ -1362,7 +1363,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
-                                  {"fields", selftestFields}};
+                                  {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1377,6 +1378,150 @@ void selftest() {
     }
     selftestCore();
     selftestDone();
+}
+
+// ---- part "drive": G14, driving styles and pilot task arguments (docs/DRIVING.md). A car with a driver on a road near
+// the W10 spot, one driving style per step, each read back from the game: wander with the scripts' most common style,
+// reverse (0x400) against forward, top speed with and without 0x4000, distance with and without 0x100000, then a heli
+// given mission 4 to a point at a height. The numbers go to the log as INFO lines for the docs table.
+namespace drive {
+constexpr uint64_t kCar = 0x4892BE1F9E76DE37ull, kHeli = 0x7261F9EAA39B720Eull;  // banshee, maverick
+constexpr uint64_t kDriver = 0x05FE32FB3876D61Dull;
+Vector3 g_node;
+float g_heading;
+float flat(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y)); }
+Vector3 ahead(float m) {
+    const float r = g_heading * 3.14159265f / 180.f;  // heading 0 is north (+y), turning left
+    return vec(g_node.x - sinf(r) * m, g_node.y + cosf(r) * m, g_node.z);
+}
+// The car back on the node, still, facing the road.
+void place(Entity car) {
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, vec(g_node.x, g_node.y, g_node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(car, g_heading);
+    VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
+    VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 0.f, FALSE);
+    pump(1000);
+}
+// The car's velocity in its own frame: y forward, negative when it goes backwards.
+Vector3 localVelocity(Entity car) { return vh::invoke<Vector3>(0x95BE623A0D24F67Eull, car, TRUE); }
+struct Run { float moved, top, backMin, fwdMax; };
+// Watch the car for ms milliseconds after its task was given.
+Run watch(Entity car, int ms) {
+    const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    Run r{0, 0, 0, 0};
+    for (int t = 0; t < ms; t += 250) {
+        pump(250);
+        r.top = std::max(r.top, ENTITY::GET_ENTITY_SPEED(car));
+        const Vector3 v = localVelocity(car);
+        r.backMin = std::min(r.backMin, v.y), r.fwdMax = std::max(r.fwdMax, v.y);
+    }
+    r.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+    return r;
+}
+}  // namespace drive
+
+void selftestDrive() {
+    using namespace drive;
+    char d[400];
+    Ped p = me();
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+    STREAMING::NEW_LOAD_SCENE_STOP();
+    STREAMING::CLEAR_FOCUS();
+    INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+    for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    pump(2000);
+    // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE),
+                                        reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    g_node = node, g_heading = heading[0];
+    snprintf(d, sizeof(d), "found %d at %.1f %.1f %.1f heading %.1f, %.1f m from the player", found, node.x, node.y, node.z,
+             heading[0], flat(node, ENTITY::GET_ENTITY_COORDS(p, FALSE)));
+    check("drive: a road node near the player", found && flat(node, ENTITY::GET_ENTITY_COORDS(p, FALSE)) < 200.f, d);
+    if (!found) return;
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    Entity car{}, driver{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+    spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &driver);
+    if (driver.valid() && car.valid()) {
+        PED::SET_PED_INTO_VEHICLE(driver, car, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(driver, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+    }
+    pump(1000);
+    const bool seated = car.valid() && driver.valid() && VEHICLE::GET_PED_IN_VEHICLE_SEAT(car, -1) == driver;
+    snprintf(d, sizeof(d), "car %d, driver %d, in seat -1 %d", car.valid(), driver.valid(), seated);
+    check("drive: a car and a driver in its seat -1", seated, d);
+    if (!seated) return;
+
+    // The scripts' most common wander style (0x104087, 73 calls): the car drives off.
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x104087, FALSE);
+    Run base = watch(car, 8000);
+    snprintf(d, sizeof(d), "moved %.1f m, top %.1f m/s", base.moved, base.top);
+    check("drive: wander with 0x104087 drives", base.moved > 15.f && base.top > 3.f, d);
+
+    // 0x400: to a point 40 m ahead, with and without it. Backwards shows as a negative forward speed.
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0x400, 4.f, -1.f);
+    Run rev = watch(car, 6000);
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(40.f), 6.f, 0, 0, 0, 4.f, -1.f);
+    Run fwd = watch(car, 6000);
+    snprintf(d, sizeof(d), "with 0x400: forward speed from %.1f to %.1f m/s, moved %.1f m; without: %.1f to %.1f, moved %.1f m",
+             rev.backMin, rev.fwdMax, rev.moved, fwd.backMin, fwd.fwdMax, fwd.moved);
+    stInfo("drive: 0x400", d);
+    check("drive: 0x400 drives backwards (and without it, forwards)", rev.backMin < -1.f && fwd.fwdMax > 1.f, d);
+
+    // 0x4000: wander at 40 m/s, with and without it.
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x104083, FALSE);
+    Run with14 = watch(car, 10000);
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 40.f, 0x100083, FALSE);
+    Run without14 = watch(car, 10000);
+    snprintf(d, sizeof(d), "top speed with 0x4000 %.1f m/s (moved %.1f m), without %.1f m/s (moved %.1f m)", with14.top,
+             with14.moved, without14.top, without14.moved);
+    stInfo("drive: 0x4000", d);
+
+    // 0x100000: in 280 of 400 script styles. Wander with and without it.
+    place(car);
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 15.f, 0x4083, FALSE);
+    Run no20 = watch(car, 8000);
+    snprintf(d, sizeof(d), "wander 0x104083: moved %.1f m, top %.1f m/s; 0x4083: moved %.1f m, top %.1f m/s", with14.moved,
+             with14.top, no20.moved, no20.top);
+    stInfo("drive: 0x100000", d);
+
+    // A heli: mission 4 to a point 200 m ahead at height 40; the two vectors GTA V doesn't have are left at 0.
+    Entity heli{}, pilot{};
+    const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
+    spawnVehicle(kHeli, up, g_heading, &heli);
+    spawnPed(kDriver, vec(node.x + 4.f, node.y, node.z + 0.5f), 0.f, &pilot);
+    if (heli.valid() && pilot.valid()) {
+        PED::SET_PED_INTO_VEHICLE(pilot, heli, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(pilot, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(heli, TRUE, TRUE, FALSE);
+        TASK::TASK_HELI_MISSION(pilot, heli, Entity{}, Entity{}, vec(target.x, target.y, target.z + 40.f), 4, 15.f, 5.f, -1.f,
+                                40, -1.f, 0, vec(0, 0, 0), vec(0, 0, 0));
+        const float start = flat(up, target);
+        pump(20000);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(heli, FALSE);
+        const float high = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(heli, TRUE), left = flat(at, target);
+        snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", high, left, start);
+        stInfo("drive: heli mission 4", d);
+        check("drive: a heli given mission 4 flies toward its target and stays up", high > 10.f && left < start * 0.6f, d);
+    } else {
+        snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
+        check("drive: a heli and a pilot", false, d);
+    }
+    for (Entity e : {driver, car, pilot, heli})
+        if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
 }
 
 // ---- part "textlabel": W2, text labels from plugins (textLabelSet, textLabelGet, textLabelClear). The pause list's
