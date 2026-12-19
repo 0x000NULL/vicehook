@@ -2,7 +2,7 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the pause map's filter list",
+   "name": "the map's filter list tab",
    "box": [
     0,
     0,
