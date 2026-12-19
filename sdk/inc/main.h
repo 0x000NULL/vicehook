@@ -899,6 +899,17 @@ VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block);
 VH_API BOOL inputOwnerPop(int id);
 VH_API BOOL inputOwnerIsTop(int id);
 VH_API int inputOwnerTop(char* name, int cap);
+// Shared entity ownership (B32): a tag on an entity saying which mod made it or uses it, so cleanup tools and other menus
+// can leave other mods' entities alone, or ask first. Tagging is only saying: nothing stops anyone deleting the entity.
+// entityOwnerSet tags ENTITY with OWNER (up to 64 bytes; a second call replaces it; null or "" takes the tag off):
+// FALSE for no such entity, an owner over 64 bytes, 4096 tagged already, or "" on an untagged one. A tag stays while
+// its entity exists, also after its plugin is unloaded; tags of entities that are gone are dropped each second, so a
+// handle the game gives out again isn't still tagged. entityOwnerGet writes the owner (cut to CAP with its 0) and
+// returns its whole length, 0 for none. entitiesOwnedBy fills OUT (up to CAP) with the entities OWNER tagged (null or
+// "": every tagged one) and returns how many there are. Script thread (FALSE, 0 off it). Newer than 0.20.0.
+VH_API BOOL entityOwnerSet(Entity entity, const char* owner);
+VH_API int entityOwnerGet(Entity entity, char* out, int cap);
+VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

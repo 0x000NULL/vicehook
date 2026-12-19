@@ -381,6 +381,15 @@ function vh.timecycle_var_clear(var) end
 ---@return integer? id
 ---@return string conflicts_or_why
 function vh.input_claim(keys, label) end
+---With an owner, tags the entity as the owner's (a name up to 64 bytes; "" takes the tag off) and says whether it could;
+---without, reads its tag (nil for none). Other mods and cleanup tools read it to leave the entity alone or ask first.
+---@param owner? string
+---@return string|boolean|nil
+function vh.entity_owner(entity, owner) end
+---The entities an owner tagged, or every tagged entity.
+---@param owner? string
+---@return any[]
+function vh.entities_owned(owner) end
 ---@param id integer
 ---@return boolean
 function vh.input_release(id) end

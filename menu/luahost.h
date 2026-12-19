@@ -161,6 +161,10 @@ struct Game {
     virtual int textStyle(const VhTextStyle&) { return -2; }
     virtual void drawTextStyled(const std::string&, float, float, float, float, int) {}
     virtual void drawGameText(const std::string&, const std::string&, float, float, float, float, int) {}
+    // B32: entityOwnerSet (1 set, 0 refused, -2 not in this ViceHook), entityOwnerGet ("" for none) and entitiesOwnedBy
+    virtual int entityOwnerSet(Entity, const std::string&) { return -2; }
+    virtual std::string entityOwnerGet(Entity) { return ""; }
+    virtual std::vector<Entity> entitiesOwnedBy(const std::string&) { return {}; }
     // B30: an input owner in the stack (inputOwnerPush as this host's plugin; -2 not in this ViceHook, 0 refused), taken
     // out, and whether it is on top
     virtual int inputOwnerPush(const std::string&, uint32_t) { return -2; }

@@ -881,75 +881,75 @@ local function api()
     return true
   end
 
-  -- Since 0.15.0 (docs/lua-api.md): what the rest of VISE's Luau has, the way ViceHook does it.
-  function vh.on_unload(f) fake.unloadFns[#fake.unloadFns + 1] = fn(f) end
-  function vh.platform() return fake.platform end
-  function vh.stats()
-    return {mods = 1, running = 1, frame_fns = #fake.frameFns, timers = #fake.timers, handlers = #fake.eventSubs,
-            memory = math.floor(collectgarbage("count") * 1024), memory_cap = 64 << 20}
-  end
-  function vh.imports()
-    local out = {}
-    for folder, t in pairs(fake.imports) do
-      local names = {}
-      for k in pairs(t) do names[#names + 1] = k end
-      table.sort(names)
-      out[folder] = names
-    end
-    return out
-  end
-  -- natives.lua has names only: a made-up id here (fake.native_ids[name] to choose one)
-  function vh.native_id(name) return signatures[name] and (fake.native_ids[name] or vh.joaat(name)) or nil end
-  function vh.mem_string(at)
-    local b = fake.memory[at]
-    return b and b:sub(1, 4096):match("^[^%z]*") or nil
-  end
-  function vh.cancel_all() local n = #fake.timers fake.timers = {} return n end
-  function vh.store.keys()
-    local out = {}
-    for k in pairs(store()) do out[#out + 1] = k end
-    table.sort(out)
-    return out
-  end
-  function vh.store.clear() fake.storeTable = {} save() end
-  function vh.audio.playing(id) return fake.sounds[id] ~= nil end
-  function vh.audio.move(id, pos)
-    checkVector(pos, "sound position")
-    local s = fake.sounds[id]
-    if s and s.pos then s.pos = copy(pos) end
-    return s ~= nil and s.pos ~= nil
-  end
-  function vh.font(what, weight, italic)
-    if type(what) ~= "string" then fail("vh.font takes a file name or a font family") end
-    weight = weight or 0
-    if math.type(weight) ~= "integer" or weight < 0 or weight > 999 then fail("the weight is 0 (the font's own) or 1 to 999") end
-    local ext = what:match("%.(%w+)$")
-    if ext and ({ttf = 1, otf = 1, ttc = 1})[ext:lower()] then
-      checkName(what)
-      if fake.files[what] == nil and not readFile((fake.dir or ".") .. "/" .. what) then return nil end
-    end
-    local key = what .. "\0" .. weight .. "\0" .. tostring(italic and true or false)
-    if not fake.fonts[key] then
-      local n = 64
-      for _ in pairs(fake.fonts) do n = n + 1 end
-      fake.fonts[key] = n
-    end
-    return fake.fonts[key]
-  end
-  function vh.pixels(data, w, h, texture)
-    if math.type(w) ~= "integer" or math.type(h) ~= "integer" or w < 1 or h < 1 or w > 8192 or h > 8192 then
-      fail("a picture is 1 to 8192 pixels each way")
-    end
-    local bytes = type(data) == "table" and data.bytes or data
-    if type(bytes) ~= "string" then fail("vh.pixels: a string or a vh.buffer of pixels") end
-    if #bytes < w * h * 4 then fail(w .. "x" .. h .. " pixels need " .. w * h * 4 .. " bytes, not " .. #bytes) end
-    if texture == nil then
-      texture = 1000 + #fake.pictures
-      fake.pictures[#fake.pictures + 1] = {}
-    elseif not fake.pictures[texture - 999] then return nil end
-    fake.pictures[texture - 999] = {w = w, h = h, bytes = bytes:sub(1, w * h * 4)}
-    return texture
-  end
+  -- Since 0.15.0 (docs/lua-api.md): what the rest of VISE's Luau has, the way ViceHook does it.
+  function vh.on_unload(f) fake.unloadFns[#fake.unloadFns + 1] = fn(f) end
+  function vh.platform() return fake.platform end
+  function vh.stats()
+    return {mods = 1, running = 1, frame_fns = #fake.frameFns, timers = #fake.timers, handlers = #fake.eventSubs,
+            memory = math.floor(collectgarbage("count") * 1024), memory_cap = 64 << 20}
+  end
+  function vh.imports()
+    local out = {}
+    for folder, t in pairs(fake.imports) do
+      local names = {}
+      for k in pairs(t) do names[#names + 1] = k end
+      table.sort(names)
+      out[folder] = names
+    end
+    return out
+  end
+  -- natives.lua has names only: a made-up id here (fake.native_ids[name] to choose one)
+  function vh.native_id(name) return signatures[name] and (fake.native_ids[name] or vh.joaat(name)) or nil end
+  function vh.mem_string(at)
+    local b = fake.memory[at]
+    return b and b:sub(1, 4096):match("^[^%z]*") or nil
+  end
+  function vh.cancel_all() local n = #fake.timers fake.timers = {} return n end
+  function vh.store.keys()
+    local out = {}
+    for k in pairs(store()) do out[#out + 1] = k end
+    table.sort(out)
+    return out
+  end
+  function vh.store.clear() fake.storeTable = {} save() end
+  function vh.audio.playing(id) return fake.sounds[id] ~= nil end
+  function vh.audio.move(id, pos)
+    checkVector(pos, "sound position")
+    local s = fake.sounds[id]
+    if s and s.pos then s.pos = copy(pos) end
+    return s ~= nil and s.pos ~= nil
+  end
+  function vh.font(what, weight, italic)
+    if type(what) ~= "string" then fail("vh.font takes a file name or a font family") end
+    weight = weight or 0
+    if math.type(weight) ~= "integer" or weight < 0 or weight > 999 then fail("the weight is 0 (the font's own) or 1 to 999") end
+    local ext = what:match("%.(%w+)$")
+    if ext and ({ttf = 1, otf = 1, ttc = 1})[ext:lower()] then
+      checkName(what)
+      if fake.files[what] == nil and not readFile((fake.dir or ".") .. "/" .. what) then return nil end
+    end
+    local key = what .. "\0" .. weight .. "\0" .. tostring(italic and true or false)
+    if not fake.fonts[key] then
+      local n = 64
+      for _ in pairs(fake.fonts) do n = n + 1 end
+      fake.fonts[key] = n
+    end
+    return fake.fonts[key]
+  end
+  function vh.pixels(data, w, h, texture)
+    if math.type(w) ~= "integer" or math.type(h) ~= "integer" or w < 1 or h < 1 or w > 8192 or h > 8192 then
+      fail("a picture is 1 to 8192 pixels each way")
+    end
+    local bytes = type(data) == "table" and data.bytes or data
+    if type(bytes) ~= "string" then fail("vh.pixels: a string or a vh.buffer of pixels") end
+    if #bytes < w * h * 4 then fail(w .. "x" .. h .. " pixels need " .. w * h * 4 .. " bytes, not " .. #bytes) end
+    if texture == nil then
+      texture = 1000 + #fake.pictures
+      fake.pictures[#fake.pictures + 1] = {}
+    elseif not fake.pictures[texture - 999] then return nil end
+    fake.pictures[texture - 999] = {w = w, h = h, bytes = bytes:sub(1, w * h * 4)}
+    return texture
+  end
   function vh.screen() return fake.screen[1], fake.screen[2] end
   -- fake.game_text[hash]: the game's own texts for labels; what a mod sets goes in fake.text_set
   local function labelKey(l) return math.type(l) == "integer" and l or vh.joaat(l) end
@@ -959,7 +959,7 @@ local function api()
     return true
   end
   function vh.text_label_clear(l) fake.text_set[labelKey(l)] = nil end
-  function vh.text_label_get(l) return fake.text_set[labelKey(l)] or fake.game_text[labelKey(l)] end
+  function vh.text_label_get(l) return fake.text_set[labelKey(l)] or fake.game_text[labelKey(l)] end
   -- fake.game_timecycle[hash]: the game's own time-cycle values (a name not there isn't in the game); the mod's
   -- held ones go in fake.timecycle_set
   function vh.timecycle_var(v) v = labelKey(v) return fake.timecycle_set[v] or fake.game_timecycle[v] end
@@ -1042,6 +1042,26 @@ local function api()
   function vh.game_field_info(name)
     for _, f in pairs(fake.fields) do if f[name] ~= nil then return true, "a field set up in fake.fields" end end
     return false, "unavailable: not set up in fake.fields"
+  end
+  -- vh.entity_owner: tags in fake.entity_tags[entity] (a test tags another mod's entity there itself)
+  fake.entity_tags = fake.entity_tags or {}
+  function vh.entity_owner(e, owner)
+    if not isEntity(e) then fail("entity_owner: an entity") end
+    if owner == nil then return fake.entity_tags[e] end
+    if type(owner) ~= "string" then fail("entity_owner: the owner is a name") end
+    if #owner > 64 then fail("an owner is up to 64 bytes") end
+    if owner == "" then
+      local had = fake.entity_tags[e] ~= nil
+      fake.entity_tags[e] = nil
+      return had
+    end
+    fake.entity_tags[e] = owner
+    return true
+  end
+  function vh.entities_owned(owner)
+    local out = {}
+    for e, o in pairs(fake.entity_tags) do if owner == nil or owner == "" or o == owner then out[#out + 1] = e end end
+    return out
   end
   -- fake.key_claims[id] = {keys = "sorted codes", label =}: this mod's claims; another claim of the same keys is a conflict
   local function keySet(keys)
@@ -1277,31 +1297,31 @@ local function api()
     fake.ui_swaps[k] = nil
     return mine
   end
-  function vh.missions() return fake.missions end
-  function vh.draw.clip(x, y, w, h)
-    if x == nil then drew({kind = "clip"}) return end
-    nums("clip", x, y, w, h)
-    drew({kind = "clip", x = x, y = y, w = w, h = h})
-  end
-  -- vh.anim: fake.anims[dict] = true makes a dictionary known and loaded; fake.playing[ped] = {dict =, clip =, loop =}
-  vh.anim = {}
-  local function animKey(v) return math.type(v) == "integer" and v or vh.joaat(v) end
-  function vh.anim.exists(d) return fake.anims[animKey(d)] ~= nil end
-  function vh.anim.request(d) return fake.anims[animKey(d)] == true end
-  function vh.anim.loaded(d) return fake.anims[animKey(d)] == true end
-  function vh.anim.release(d) return true end
-  function vh.anim.play(ped, d, c, opts)
-    if ped == nil then fail("vh.anim.play: a ped") end
-    if fake.anims[animKey(d)] ~= true then return false, "loading" end
-    fake.playing[ped] = {dict = animKey(d), clip = animKey(c), loop = opts and opts.loop and true or false}
-    return true
-  end
-  function vh.anim.stop(ped) fake.playing[ped] = nil return true end
-  function vh.anim.playing(ped, d, c)
-    local p = fake.playing[ped]
-    return p ~= nil and p.dict == animKey(d) and p.clip == animKey(c)
-  end
-
+  function vh.missions() return fake.missions end
+  function vh.draw.clip(x, y, w, h)
+    if x == nil then drew({kind = "clip"}) return end
+    nums("clip", x, y, w, h)
+    drew({kind = "clip", x = x, y = y, w = w, h = h})
+  end
+  -- vh.anim: fake.anims[dict] = true makes a dictionary known and loaded; fake.playing[ped] = {dict =, clip =, loop =}
+  vh.anim = {}
+  local function animKey(v) return math.type(v) == "integer" and v or vh.joaat(v) end
+  function vh.anim.exists(d) return fake.anims[animKey(d)] ~= nil end
+  function vh.anim.request(d) return fake.anims[animKey(d)] == true end
+  function vh.anim.loaded(d) return fake.anims[animKey(d)] == true end
+  function vh.anim.release(d) return true end
+  function vh.anim.play(ped, d, c, opts)
+    if ped == nil then fail("vh.anim.play: a ped") end
+    if fake.anims[animKey(d)] ~= true then return false, "loading" end
+    fake.playing[ped] = {dict = animKey(d), clip = animKey(c), loop = opts and opts.loop and true or false}
+    return true
+  end
+  function vh.anim.stop(ped) fake.playing[ped] = nil return true end
+  function vh.anim.playing(ped, d, c)
+    local p = fake.playing[ped]
+    return p ~= nil and p.dict == animKey(d) and p.clip == animKey(c)
+  end
+
   function vh.text_width(text, size)
     nums("text_width", size)
     return #tostring(text) * size * 0.5  -- about half the height a letter: a stand-in, not the game's font
@@ -1387,7 +1407,7 @@ end
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
-  fake.owners = {}
+  fake.owners, fake.entity_tags = {}, {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}

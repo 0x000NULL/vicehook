@@ -19,7 +19,8 @@
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
-// ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "crash" vh-crash.asi crashing the game for its crash report,
+// ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
+// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1223,6 +1224,7 @@ void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
 void selftestOwners();
+void selftestEntityOwner();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1443,7 +1445,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -3395,6 +3397,47 @@ void selftestOwners() {
     const int last = inputOwnerTop(top, sizeof(top));
     snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\"", last, top, treeOpen(t).c_str());
     check("B30: F4 closes ViceMenu and the game has input again", last == 0 && treeOpen(t).empty(), d);
+}
+
+// ---- part "entowner": B32, who an entity belongs to. This plugin spawns a car beside the player and tags it as
+// "ViceHookTest"; the Lua mod scripts\vh-owner (another plugin, ViceLua) reads the tag and tags the car as its own; this
+// plugin reads that back. Then the car is deleted, and within about a second its tag is gone.
+void selftestEntityOwner() {
+    char d[400], owner[80] = "";
+    Vehicle car{};
+    const BOOL spawned = spawnVehicle(0x4892BE1F9E76DE37ull /* banshee */, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 8, 0)), 0.f, &car);
+    const BOOL tagged = spawned ? entityOwnerSet(car, "ViceHookTest") : FALSE;
+    const int len = entityOwnerGet(car, owner, sizeof(owner));
+    Entity listed[8];
+    const int n = entitiesOwnedBy("ViceHookTest", listed, 8);
+    snprintf(d, sizeof(d), "spawned %d, tagged %d, read \"%s\" (%d), %d listed", spawned, tagged, owner, len, n);
+    check("B32: a spawned car tagged as this plugin's reads back, and is listed", spawned && tagged && !strcmp(owner, "ViceHookTest") && n == 1, d);
+    const Entity nothing{};
+    check("B32: an entity that doesn't exist can't be tagged", !entityOwnerSet(nothing, "ViceHookTest") && !entityOwnerGet(nothing, owner, sizeof(owner)), "");
+    if (!GetModuleHandleW(L"ViceLua.asi")) {
+        stInfo("B32 lua", "no ViceLua.asi: the other plugin's read was not run");
+    } else {
+        for (const char* ev : {"vhowner.result"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+        size_t at = g_luaEvents.size();
+        char payload[120];
+        snprintf(payload, sizeof(payload), "{\"a\":\"0x%016llX\",\"b\":\"0x%016llX\"}", static_cast<unsigned long long>(car.a),
+                 static_cast<unsigned long long>(car.b));
+        eventEmit("vhowner.check", payload);
+        std::string got;
+        const bool answered = luaEvent("vhowner.result", &at, 15000, &got);
+        entityOwnerGet(car, owner, sizeof(owner));
+        snprintf(d, sizeof(d), "Lua answered %d: %s; the tag now \"%s\"", answered, got.c_str(), owner);
+        check("B32: the Lua mod (ViceLua, another plugin) reads this plugin's tag, and this plugin reads the Lua mod's tag back",
+              answered && got.find("ViceHookTest") != std::string::npos && got.find("\"listed\":1") != std::string::npos &&
+                  got.find("\"took\":true") != std::string::npos && !strcmp(owner, "lua: vh-owner"), d);
+    }
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    for (int i = 0; i < 90; i++) WAIT(0);
+    for (ULONGLONG end = GetTickCount64() + 1500; GetTickCount64() < end;) WAIT(0);
+    const int left = entitiesOwnedBy(nullptr, nullptr, 0), after = entityOwnerGet(car, owner, sizeof(owner));
+    snprintf(d, sizeof(d), "%d tagged left, the car's tag %d bytes", left, after);
+    check("B32: the car deleted, its tag is gone", left == 0 && after == 0, d);
 }
 
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys

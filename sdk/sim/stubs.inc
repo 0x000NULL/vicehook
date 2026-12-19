@@ -176,6 +176,9 @@ VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block) { si
 VH_API BOOL inputOwnerPop(int id) { simCalled("inputOwnerPop"); return {}; }
 VH_API BOOL inputOwnerIsTop(int id) { simCalled("inputOwnerIsTop"); return {}; }
 VH_API int inputOwnerTop(char* name, int cap) { simCalled("inputOwnerTop"); return {}; }
+VH_API BOOL entityOwnerSet(Entity entity, const char* owner) { simCalled("entityOwnerSet"); return {}; }
+VH_API int entityOwnerGet(Entity entity, char* out, int cap) { simCalled("entityOwnerGet"); return {}; }
+VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap) { simCalled("entitiesOwnedBy"); return {}; }
 VH_API int getNativeCount() { simCalled("getNativeCount"); return {}; }
 VH_API int getLayerName(char* out, int cap) { simCalled("getLayerName"); return {}; }
 VH_API int getLogPath(char* out, int cap) { simCalled("getLogPath"); return {}; }

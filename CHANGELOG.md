@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Who an entity belongs to.** `entityOwnerSet` tags an entity with a mod's name, and `entityOwnerGet` and
+  `entitiesOwnedBy` read the tags, so cleanup tools and other menus can leave other mods' entities alone or ask first.
+  A tag lasts as long as its entity. Lua has `vh.entity_owner` and `vh.entities_owned`.
 - **One stack of who has input.** A menu or window pushes an input owner when it opens (`inputOwnerPush`) and pops it
   when it closes. Only the owner on top gets keys, the pad and the mouse, so two menus open at once no longer both
   move on one key press. ViceMenu uses it. Lua has `vh.input_owner`, `vh.input_owner_close` and `vh.input_is_top`.

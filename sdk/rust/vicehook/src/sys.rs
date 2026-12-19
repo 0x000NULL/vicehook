@@ -391,6 +391,12 @@ extern "C" {
     pub fn inputOwnerIsTop(id: i32) -> BOOL;
     /// Since ViceHook next.
     pub fn inputOwnerTop(name: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn entityOwnerSet(entity: Entity, owner: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn entityOwnerGet(entity: Entity, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn entitiesOwnedBy(owner: *const c_char, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getNativeCount() -> i32;
     /// Since ViceHook 0.9.0.
