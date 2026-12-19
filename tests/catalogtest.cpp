@@ -3,7 +3,7 @@
 // files are made, then each kind's JSON; names from the game's text where it has one (a stand-in textLabelGet that
 // answers in German), vicerpf's name where it hasn't, none for parts; quotes kept as JSON; the cached files read on the
 // next start with no vicerpf run; and a vicerpf that fails gives -1 with its reason. thumbGet (src/thumbs.cpp) against
-// the stand-in's `catalog glb` (a red box): refusals, 0 then a texture of the box, the picture cached and read again with
+// the stand-in's `catalog glb` (a red box): refusals, -2 then a texture of the box (the first one made is texture 0), the picture cached and read again with
 // vicerpf failing, and vicerpf's own error line for a key it doesn't have.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
@@ -46,7 +46,7 @@ static int g_textures = 0, g_tw = 0, g_th = 0;
 static std::vector<uint32_t> g_px;
 VH_API int createTextureFromPixels(const uint32_t* bgra, int width, int height) {
     g_tw = width, g_th = height, g_px.assign(bgra, bgra + static_cast<size_t>(width) * height);
-    return 100 + g_textures++;
+    return g_textures++;  // from 0, as the overlay's are: try 1 in game showed 0 is a texture
 }
 
 static int g_fail = 0;
@@ -66,10 +66,10 @@ static std::string get(const char* kind) {
     return s;
 }
 
-// thumbGet until it answers (not 0), at most 20 s
+// thumbGet until it answers (not -2), at most 20 s
 static int thumb(const char* kind, const char* key, int size) {
     int t = 0;
-    for (int i = 0; i < 2000 && (t = thumbGet(kind, key, size)) == 0; i++) Sleep(10);
+    for (int i = 0; i < 2000 && (t = thumbGet(kind, key, size)) == -2; i++) Sleep(10);
     return t;
 }
 
@@ -109,7 +109,7 @@ int wmain(int argc, wchar_t** argv) {
         SetEnvironmentVariableW(L"FAKE_VICERPF_EXIT", L"1");
         const std::string w = get("weapon");
         CHECK(w.find("Kozlov Hind (Gewehr)") != std::string::npos);
-        CHECK(thumb("weapon", "01b42dd9", 64) == 100 && g_tw == 64 && g_th == 64);  // from the cached picture, vicerpf not run
+        CHECK(thumb("weapon", "01b42dd9", 64) == 0 && g_tw == 64 && g_th == 64);  // from the cached picture, vicerpf not run
         return g_fail ? 1 : 0;
     }
     if (fails) {  // no files yet and vicerpf fails: -1, and why
@@ -147,13 +147,13 @@ int wmain(int argc, wchar_t** argv) {
     // W19: thumbGet refuses what it can't make, then draws vicerpf's model (a red box) once and keeps it
     CHECK(thumbGet("ped", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
           thumbGet(nullptr, "01b42dd9", 64) == -1 && thumbGet("weapon", nullptr, 64) == -1);
-    CHECK(thumbGet("weapon", "01b42dd9", 64) == 0);  // the first call starts it and doesn't wait
+    CHECK(thumbGet("weapon", "01b42dd9", 64) == -2);  // the first call starts it and doesn't wait
     const int tex = thumb("weapon", "01b42dd9", 64);
     int red = 0, clear = 0;
     for (uint32_t px : g_px) red += (px >> 24) == 255 && ((px >> 16) & 255) > 100 && (px & 255) < 40, clear += px == 0;
     printf("thumb: texture %d, %dx%d, %d red and %d clear pixels\n", tex, g_tw, g_th, red, clear);
-    CHECK(tex == 100 && g_tw == 64 && g_th == 64 && red > 200 && clear > 200);
-    CHECK(thumbGet("weapon", "01b42dd9", 64) == 100 && g_textures == 1);  // the same texture, not made again
+    CHECK(tex == 0 && g_tw == 64 && g_th == 64 && red > 200 && clear > 200);
+    CHECK(thumbGet("weapon", "01b42dd9", 64) == 0 && g_textures == 1);  // the same texture, not made again
     const std::wstring thumbs = root + L"\\ViceHook\\cache\\thumbs\\1794606036\\";
     CHECK(GetFileAttributesW((thumbs + L"weapon-01b42dd9-64.thumb").c_str()) != INVALID_FILE_ATTRIBUTES);
     CHECK(GetFileAttributesW((thumbs + L"weapon-01b42dd9.glb").c_str()) == INVALID_FILE_ATTRIBUTES);  // the model isn't kept

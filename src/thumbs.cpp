@@ -146,7 +146,8 @@ void make(std::string id, std::string kind, std::string key, int size) {
 }
 }  // namespace
 
-// A texture for drawImage once the picture is made; 0 while it's made (the first call starts it); -1 for a kind or key
+// A texture for drawImage once the picture is made (0 or more: 0 is a texture too); -2 while it's made (the first call
+// starts it), as createTexture's game pictures say -2 while they open; -1 for a kind or key
 // it doesn't take, or when making it failed (thumbGetError says why).
 VH_API int thumbGet(const char* kind, const char* key, int size) {
     if (!knownKind(kind) || !goodKey(key) || size < 16 || size > 1024) return -1;
@@ -161,7 +162,7 @@ VH_API int thumbGet(const char* kind, const char* key, int size) {
             std::thread(make, id, std::string(kind), std::string(key), size).detach();
         }
         if (t.state == 3) return t.texture;
-        if (t.state != 2) return t.state == -1 ? -1 : 0;
+        if (t.state != 2) return t.state == -1 ? -1 : -2;
         px.swap(t.bgra), w = t.w, h = t.h;
         t.state = 1;  // made outside the lock; another caller waits a frame
     }

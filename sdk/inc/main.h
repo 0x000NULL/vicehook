@@ -354,7 +354,8 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // gives it, SIZE 16 to 1024 pixels. vicerpf (newer than 0.7.0, `catalog glb`) writes the model from the player's own
 // game files and ViceHook draws it, three-quarter from the front on a clear background; the picture is kept in
 // %LOCALAPPDATA%\ViceHook\cache\thumbs, so each one is made once (a few seconds the first time). Returns a texture for
-// drawImage; 0 while it's made (the first call starts it: call again on a later frame); -1 for another kind, a key
+// drawImage (0 or more); -2 while it's made (the first call starts it: call again on a later frame, as for createTexture's
+// game pictures); -1 for another kind, a key
 // that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. Peds and
 // clothing come later. Any thread. Newer than 0.21.0.
 VH_API int thumbGet(const char* kind, const char* key, int size);

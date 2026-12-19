@@ -3434,7 +3434,7 @@ void selftestSprite() {
 }
 
 // ---- part "thumbs": W19, catalogue thumbnails. thumbGet for a vehicle (the banshee) and a weapon (the Kozlov Hind, the
-// W18 sample's first) at 256 px: 0 at first, then a texture once vicerpf has written the model and ViceHook has drawn it;
+// W18 sample's first) at 256 px: -2 at first, then a texture (try 1: 0 is a texture id, so -2 means not yet) once vicerpf has written the model and ViceHook has drawn it;
 // both drawn side by side on the overlay for the picture; a kind it doesn't take is refused. Needs a vicerpf with
 // `catalog glb` ([vicerpf] exe= in ViceHook.ini).
 void selftestThumbs() {
@@ -3445,15 +3445,15 @@ void selftestThumbs() {
     for (int i = 0; i < 2; i++) {
         const ULONGLONG t0 = GetTickCount64();
         first[i] = thumbGet(want[i].kind, want[i].key, 256);
-        while ((tex[i] = thumbGet(want[i].kind, want[i].key, 256)) == 0 && GetTickCount64() - t0 < 60000) WAIT(100);
+        while ((tex[i] = thumbGet(want[i].kind, want[i].key, 256)) == -2 && GetTickCount64() - t0 < 60000) WAIT(100);
         took[i] = GetTickCount64() - t0;
     }
     char why[300] = "";
     thumbGetError(why, sizeof(why));
     snprintf(d, sizeof(d), "vehicle %s: first %d, then texture %d in %llu ms; weapon %s: first %d, then texture %d in %llu ms; a ped refused %d; last error '%s'",
              want[0].key, first[0], tex[0], took[0], want[1].key, first[1], tex[1], took[1], thumbGet("ped", "01b42dd9", 256) == -1, why);
-    check("W19: thumbGet makes a vehicle's and a weapon's picture from the game's files (0 first, then a texture)",
-          first[0] == 0 && first[1] == 0 && tex[0] > 0 && tex[1] > 0, d);
+    check("W19: thumbGet makes a vehicle's and a weapon's picture from the game's files (-2 first, then a texture)",
+          first[0] == -2 && first[1] == -2 && tex[0] >= 0 && tex[1] >= 0 && tex[0] != tex[1], d);
     auto draw = [&]() {
         drawImage(tex[0], 0.10f, 0.20f, 0.20f, 0.f, 1.f);
         drawImage(tex[1], 0.40f, 0.20f, 0.20f, 0.f, 1.f);
