@@ -2888,6 +2888,7 @@ void selftestTexSwap() {
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
     check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
+    if (made) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);  // the camera behind the car: its tail lights
     shot("texswap-on");
 }
 void selftestTexSwapBack() {
@@ -2898,6 +2899,7 @@ void selftestTexSwapBack() {
     check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
     const Vehicle v = texswapCar();
     check("W27: a banshee after 60 s away", v.valid(), "");
+    if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);
     shot("texswap-back");
 }
 
