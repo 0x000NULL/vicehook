@@ -1425,15 +1425,28 @@ void selftestDrive() {
     char d[400];
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
-    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
-    if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
-    STREAMING::NEW_LOAD_SCENE_STOP();
-    STREAMING::CLEAR_FOCUS();
-    INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
-    ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
-    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+    // The save sits the player on the penthouse stool, and a move made too soon after loading can leave it there,
+    // so the player is let go and moved again until it is really at the spot.
+    pump(5000);
+    int tries = 0;
+    for (; tries < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; tries++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+        STREAMING::NEW_LOAD_SCENE_STOP();
+        STREAMING::CLEAR_FOCUS();
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+        pump(500);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+        pump(2000);
+    }
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    snprintf(d, sizeof(d), "at %.1f %.1f %.1f after %d moves, %.1f m from the spot", at.x, at.y, at.z, tries, flat(at, spot));
+    check("drive: the player is at the road spot", flat(at, spot) < 50.f, d);
+    if (flat(at, spot) >= 50.f) return;
     for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
-    pump(2000);
+    pump(3000);  // settled on the ground
     // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
