@@ -1265,6 +1265,18 @@ void keyClaimTests() {
     inputClaimsDrop(a);
 }
 
+// A script that doesn't wait: named at 2 s and again at 15 s, once each per run, before the game's own watchdog
+void stallTests() {
+    HMODULE k = GetModuleHandleW(L"kernel32.dll");
+    int st = 0;
+    const std::string early = stallWarning(k, 1500, &st), first = stallWarning(k, 2100, &st), again = stallWarning(k, 9000, &st),
+                      second = stallWarning(k, 15500, &st), after = stallWarning(k, 24000, &st);
+    printf("  %s\n  %s\n", first.c_str(), second.c_str());
+    expect(early.empty() && _strnicmp(first.c_str(), "a script of kernel32.dll has run 2.1 s without waiting", 54) == 0 &&
+               again.empty() && second.find("still hasn't waited after 15.5 s") != std::string::npos && after.empty(),
+           "a script that doesn't wait is named in the log at 2 s and at 15 s, once each");
+}
+
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1279,6 +1291,7 @@ int wmain(int argc, wchar_t** argv) {
     memoryTests();
     pipeTests();
     keyClaimTests();
+    stallTests();
     consoleLineTests();
     audioTests();
     promptTests();

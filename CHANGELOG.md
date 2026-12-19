@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
+  about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
+  15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
+  work.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
 - **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"

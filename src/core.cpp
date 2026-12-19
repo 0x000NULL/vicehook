@@ -612,7 +612,46 @@ void purgeDead() {
     }
 }
 
+// A script that runs on without waiting holds up the whole frame, and after about 25 s the game's own hang watchdog
+// ends the game on purpose (seen 2026-12-18: a 20,000-record loop with no wait). A thread of ViceHook's own watches
+// the script running now and says so in the log before that, with the log flushed in case the game goes.
+std::atomic<ULONGLONG> g_scriptRunSince{0};  // when the running script was switched to; 0 between scripts
+std::atomic<HMODULE> g_scriptRunModule{nullptr};
+
+// The log line for a script of MODULE that has run MS without waiting: at 2 s, then at 15 s, each once a run (STAGE
+// keeps where it is); "" otherwise.
+std::string stallWarning(HMODULE module, ULONGLONG ms, int* stage) {
+    if (*stage >= 2 || ms < (*stage ? 15000u : 2000u)) return "";
+    wchar_t path[MAX_PATH] = L"";
+    const wchar_t* name = module && GetModuleFileNameW(module, path, MAX_PATH) ? wcsrchr(path, L'\\') : nullptr;
+    char who[MAX_PATH * 3] = "a plugin";
+    if (name) WideCharToMultiByte(CP_UTF8, 0, name + 1, -1, who, sizeof(who), nullptr, nullptr);
+    char line[400];
+    if ((*stage)++ == 0)
+        snprintf(line, sizeof(line), "a script of %s has run %.1f s without waiting: long work must call WAIT (vh.wait in "
+                 "Lua) every few hundred items, or the game ends itself after about 25 s", who, ms / 1000.0);
+    else
+        snprintf(line, sizeof(line), "a script of %s still hasn't waited after %.1f s: the game's hang watchdog may end "
+                 "the game soon", who, ms / 1000.0);
+    return line;
+}
+
+DWORD WINAPI stallWatch(void*) {
+    ULONGLONG run = 0;
+    int stage = 0;
+    for (;;) {
+        Sleep(250);
+        const ULONGLONG since = g_scriptRunSince.load();
+        if (!since) continue;
+        if (since != run) run = since, stage = 0;
+        const std::string line = stallWarning(g_scriptRunModule.load(), GetTickCount64() - since, &stage);
+        if (!line.empty()) vhLog("%s", line.c_str()), g_logWriter.flushNow();
+    }
+}
+
 void runScripts() {
+    static std::once_flag watch;
+    std::call_once(watch, [] { if (HANDLE t = CreateThread(nullptr, 0, stallWatch, nullptr, 0, nullptr)) CloseHandle(t); });
     {
         std::lock_guard<std::mutex> lock(g_scriptsLock);
         for (auto s : g_pending) g_scripts.push_back(s);
@@ -627,7 +666,10 @@ void runScripts() {
         if (!s->fiber) { s->dead = true; continue; }
         g_current = s;
         const double t0 = perfMs();
+        g_scriptRunModule = s->module;
+        g_scriptRunSince = GetTickCount64();
         SwitchToFiber(s->fiber);
+        g_scriptRunSince = 0;
         pluginTime(s->module, perfMs() - t0);
         g_current = nullptr;
     }

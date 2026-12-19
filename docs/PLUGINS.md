@@ -52,7 +52,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 |---|---|
 | `scriptRegister(module, main)` / `scriptUnregister(module)` | a script's main runs as a fiber on the game's script update thread |
 | `scriptRegisterAdditionalThread(module, main)` | another script for the same module, in its own fiber (Script Hook V's name); `scriptUnregister` ends them all; since 0.11.0 |
-| `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame) |
+| `scriptWait(ms)` / `WAIT(ms)` | give the frame back; resume after `ms` (0 = next frame). A script holds up the whole frame until it waits, so long work (a loop over thousands of items) must wait every few hundred. After about 25 s without a wait, the game's own hang watchdog ends the game. ViceHook.log names a script that hasn't waited for 2 s |
 | `nativeInit(id)`, `nativePush64(cell)`, `nativeCall()` | call a native by its 64-bit id; `natives.h` wraps all 6,829 |
 | `nativeExists(id)` | whether the id was found in the running game |
 | `keyboardHandlerRegister(h)` / `Unregister` | key transitions while the game has focus (Script Hook V's signature); pad buttons (also while the game is in plain view behind another program) (XInput, and SDL 3 under larp) arrive as `VK_GAMEPAD_*` |
