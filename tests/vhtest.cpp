@@ -3125,13 +3125,22 @@ void selftestSirenDbg2() {
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
     const Vector3 here = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(here.x, here.y, 10.f), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    // run 2 found no node from z 10 under the penthouse (0, 0, 0): from the player's own place first, then lower
+    BOOL got = FALSE;
+    for (float z : {here.z, 60.f, 30.f, 10.f})
+        if (!got) got = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(here.x, here.y, z), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE) &&
+                        (node.x != 0.f || node.y != 0.f);
+    if (!got) {  // the drive part's road in the Keys
+        std::string why;
+        fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+        vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    }
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
     if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
     STREAMING::NEW_LOAD_SCENE_STOP(), STREAMING::CLEAR_FOCUS(), INTERIOR::CLEAR_ROOM_FOR_ENTITY(p), ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
     ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 4.f, node.y + 4.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
     for (int i = 0; i < 100 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(node);
-    pump(8000);  // traffic comes
+    pump(20000);  // traffic comes
     snprintf(d, sizeof(d), "street node %.1f %.1f %.1f", node.x, node.y, node.z);
     stInfo("sirendbg2: setup", d);
     std::set<uint64_t> used;
@@ -3143,11 +3152,18 @@ void selftestSirenDbg2() {
         for (int i = 0; i < n; i++) {
             Entity v = all[i];
             const Ped drv = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
-            if (!drv.valid() || drv == p || used.count(v.a) || ENTITY::GET_ENTITY_SPEED(v) < 4.f) continue;
+            if (!drv.valid() || drv == p || used.count(v.a) || ENTITY::GET_ENTITY_SPEED(v) < 2.f) continue;
             const float dist = flat(ENTITY::GET_ENTITY_COORDS(v, FALSE), ENTITY::GET_ENTITY_COORDS(p, FALSE));
             if (dist < best && dist < 200.f) best = dist, amb = v;
         }
-        if (!amb.valid()) { stInfo("sirendbg2: a round", "no moving ambient car with a driver within 200 m"); pump(5000); continue; }
+        if (!amb.valid()) {
+            int withDriver = 0;
+            for (int i = 0; i < n; i++) withDriver += VEHICLE::GET_PED_IN_VEHICLE_SEAT(all[i], -1).valid();
+            snprintf(d, sizeof(d), "no moving ambient car with a driver within 200 m (%d vehicles in the world, %d with a driver)", n, withDriver);
+            stInfo("sirendbg2: a round", d);
+            pump(10000);
+            continue;
+        }
         used.insert(amb.a);
         const Vector3 a0 = ENTITY::GET_ENTITY_COORDS(amb, FALSE);
         const float h = ENTITY::GET_ENTITY_HEADING(amb), sp = ENTITY::GET_ENTITY_SPEED(amb);
