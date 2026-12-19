@@ -1219,6 +1219,7 @@ void selftestHandling();
 void selftestHandDbg3();
 void selftestMassDbg();
 void selftestMassDbg2();
+void selftestMassDbg3();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1441,7 +1442,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2}, {"massdbg3", selftestMassDbg3},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3318,6 +3319,66 @@ void selftestMassDbg2() {
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("massdbg2: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "massdbg3": W21 research run 8. Run 7: the written mass stays until about 3.5 s into a drive, then the game
+// puts 1565 back. Here car A's mass is held at 4 times, written again every frame, through a 10 s AI drive from
+// standing; car B is left alone. Distance after 3, 6 and 10 s and the top speed are compared, and how often the hold
+// had to write it again.
+void selftestMassDbg3() {
+    using namespace drive;
+    char d[700];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("massdbg3: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    for (int i = 0; i < 2; i++) {
+        Entity car{}, drv{};
+        spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv);
+        if (!car.valid() || !drv.valid()) continue;
+        PED::SET_PED_INTO_VEHICLE(drv, car, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(drv, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        place(car);
+        float* m = massOf(car);
+        const float m0 = m ? m[0] : 0.f, inv0 = m ? m[4] : 0.f;
+        const bool hold = i == 0 && m && m0 > 100.f;
+        int rewrites = 0;
+        const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(drv, car, ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        float at3 = 0, at6 = 0, top = 0;
+        for (ULONGLONG t0 = GetTickCount64(), now = t0; now - t0 < 10000; now = GetTickCount64()) {
+            if (hold) {
+                float* mm = massOf(car);
+                if (mm && mm[0] != m0 * 4.f) mm[0] = m0 * 4.f, mm[4] = inv0 / 4.f, rewrites++;
+            }
+            WAIT(0);
+            top = std::max(top, ENTITY::GET_ENTITY_SPEED(car));
+            const float moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+            if (now - t0 < 3000) at3 = moved;
+            if (now - t0 < 6000) at6 = moved;
+        }
+        const float at10 = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+        snprintf(d, sizeof(d), "car %c: mass %.1f%s; moved %.1f m by 3 s, %.1f by 6 s, %.1f by 10 s; top %.1f m/s; the hold wrote it again %d times", 'A' + i, m0,
+                 hold ? " held at 4 times" : "", at3, at6, at10, top, rewrites);
+        stInfo("massdbg3: a car", d);
+        if (hold) {
+            float* mm = massOf(car);
+            if (mm) mm[0] = m0, mm[4] = inv0;
+        }
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        pump(1000);
+    }
+    check("massdbg3: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
