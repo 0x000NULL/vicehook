@@ -1248,6 +1248,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestDetourDrill();
 void selftestRadio();
 void selftestBoneGone();
 void selftestFields();
@@ -1477,7 +1478,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"radio", selftestRadio}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4596,6 +4597,21 @@ void selftestRadio() {
     check("B13: tune 0 gives the car its own station back, and radioStationRemove takes ours off",
           back != ours && back != 0 && removed && AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == before, d);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "drill75": B39, vicehook #75. With ViceHook.ini [debug] detour_drill=1, ViceHook put pass-through detours on
+// four handlers (GET_FRAME_COUNT and GET_ID_OF_THIS_THREAD among them) before it bound the natives. That this part runs
+// at all means ViceHook came up on (its tick needs both); it checks every native bound and the detoured ones work.
+void selftestDetourDrill() {
+    char d[200];
+    const bool on = GetPrivateProfileIntW(L"debug", L"detour_drill", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const int bound = getNativeCount();
+    const int f0 = MISC::GET_FRAME_COUNT(), t0 = MISC::GET_GAME_TIMER();
+    WAIT(1000);
+    const int f1 = MISC::GET_FRAME_COUNT(), t1 = MISC::GET_GAME_TIMER();
+    snprintf(d, sizeof(d), "drill %d; natives bound %d; GET_FRAME_COUNT %d -> %d, GET_GAME_TIMER %d -> %d over 1 s; this thread %d",
+             on, bound, f0, f1, t0, t1, SCRIPT::GET_ID_OF_THIS_THREAD());
+    check("B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work",
+          on && bound == 6820 && f1 > f0 && t1 > t0, d);
 }
 }  // namespace
 

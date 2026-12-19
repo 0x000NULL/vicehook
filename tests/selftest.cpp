@@ -1482,6 +1482,7 @@ int wmain(int argc, wchar_t** argv) {
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }
+        g_imageFile = argv[1];  // the clean copy a patched handler is matched on (an image resource has no module name)
         size_t n = scanNatives();
         auto rva = [](uint64_t id) {
             auto it = g_natives.find(id);
@@ -1493,6 +1494,32 @@ int wmain(int argc, wchar_t** argv) {
                    rva(0xF9F5FD94F97BC258ull) == 0x3C13760,  // SET_ENTITY_COORDS
                "native scan");
         expect(namesGamePdb(g_base), "the game is known by its PDB name");
+        {  // #75: another program writes a jump over a handler's first bytes; the scan still binds it there
+            const uint64_t ids[4] = {kPlayerPedId, kGetFrameCount, kThisThread, 0x582C0998B0981713ull};  // and GET_GAME_TIMER
+            uint8_t* at[4];
+            uint8_t saved[4][16];
+            DWORD old = 0;
+            bool patched = true;
+            for (int i = 0; i < 4; i++) {
+                at[i] = static_cast<uint8_t*>(g_natives[ids[i]]);
+                memcpy(saved[i], at[i], 16);
+                patched = patched && VirtualProtect(at[i], 16, PAGE_WRITECOPY, &old);
+                at[i][0] = 0xE9;  // jmp rel32, as a detour writes it, then filler over what the scan looks at
+                memset(at[i] + 1, 0xCC, 15);
+            }
+            g_natives.clear();
+            const size_t again = scanNatives();
+            bool same = true;
+            for (int i = 0; i < 4; i++) same = same && g_natives.count(ids[i]) && g_natives[ids[i]] == at[i];
+            char d[160];
+            snprintf(d, sizeof(d), "patched %d; natives %zu (was %zu), %zu through a patch", patched, again, n, g_nativesThroughDetour);
+            expect(patched && again == n && same && g_nativesThroughDetour == 4,
+                   "#75: four handlers with a jump over their first bytes still bind, at their own addresses");
+            puts(d);
+            for (int i = 0; i < 4; i++) memcpy(at[i], saved[i], 16);
+            g_natives.clear();
+            scanNatives();
+        }
         {
             int n = -1, none = -1;
             uint8_t* at = static_cast<uint8_t*>(patternFind("80 3D ?? ?? ?? ?? 00 74 03 31 C0 C3 48 8B 0D ? ? ? ? B0 01 83 79 08 01 74 EE C3", &n));

@@ -295,6 +295,73 @@ IMAGE_SECTION_HEADER* textOf(uint8_t* base) {
 // with `mov r64, imm64`. Reading that id back binds natives without any
 // address from a table. Checked offline against all 6,829 handlers of 1.0.2.1:
 // 6,820 found, every id unique and at the expected address.
+// A native handler's id, from its bytes at F (BASE the image they are in, text from T0 to T1): the handler compares the
+// call's argument count (cmp dword [rcx+0x10], 0), jumps on a negative one to a block that loads its id (mov r64, imm64)
+uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_t t0, uint32_t t1) {
+    const uint32_t len = std::min<uint32_t>(size, 0x50);
+    for (uint32_t o = 0; o + 4 <= len; o++) {
+        if (f[o] != 0x83 || f[o + 1] != 0x79 || f[o + 2] != 0x10 || f[o + 3] != 0x00) continue;
+        const uint8_t* tgt = nullptr;
+        for (uint32_t k = o + 4; k < o + 16 && k + 6 <= size; k++) {
+            if (f[k] == 0x78) { tgt = f + k + 2 + static_cast<int8_t>(f[k + 1]); break; }
+            if (f[k] == 0x0F && f[k + 1] == 0x88) { tgt = f + k + 6 + *reinterpret_cast<const int32_t*>(f + k + 2); break; }
+        }
+        if (!tgt || tgt < base + t0 || tgt + 24 > base + t1) return 0;
+        for (int k = 0; k < 14; k++)
+            if ((tgt[k] == 0x48 || tgt[k] == 0x49) && tgt[k + 1] >= 0xB8 && tgt[k + 1] <= 0xBF) return *reinterpret_cast<const uint64_t*>(tgt + k + 2);
+        return 0;
+    }
+    return 0;
+}
+
+// The game image as its file has it, mapped as an image (the same RVAs, nothing patched): another program may have
+// written a jump over a handler's first bytes (#75: a mod detours four timer handlers, GET_FRAME_COUNT among them),
+// and then the handler is matched on these bytes and bound at its live address. Null when the image has no file.
+std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
+const uint8_t* cleanImage() {
+    static const uint8_t* clean = nullptr;
+    static bool tried = false;
+    if (tried) return clean;
+    tried = true;
+    std::wstring path = g_imageFile;
+    if (path.empty()) {
+        wchar_t p[MAX_PATH];
+        if (!GetModuleFileNameW(reinterpret_cast<HMODULE>(g_base), p, MAX_PATH)) return nullptr;
+        path = p;
+    }
+    HANDLE f = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (f == INVALID_HANDLE_VALUE) return nullptr;
+    HANDLE m = CreateFileMappingW(f, nullptr, PAGE_READONLY | SEC_IMAGE_NO_EXECUTE, 0, 0, nullptr);
+    CloseHandle(f);
+    if (!m) return nullptr;
+    clean = static_cast<const uint8_t*>(MapViewOfFile(m, FILE_MAP_READ, 0, 0, 0));
+    CloseHandle(m);
+    return clean;
+}
+size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the last scan
+
+// The #75 drill: ViceHook.ini [debug] detour_drill=1 puts pass-through detours (MinHook: a jump over the first bytes, as
+// another program's would be) on four handlers before the natives are bound for good, as a mod that compensates script
+// pauses does to its timers: GET_GAME_TIMER, GET_FRAME_COUNT and GET_FRAME_TIME, and GET_ID_OF_THIS_THREAD (two of the
+// three ViceHook can't run without; PLAYER_PED_ID is left out: ViceHook's own MinHook can't hook a target twice, where
+// another program's can). They stay for the whole run.
+constexpr uint64_t kDrillIds[4] = {0x582C0998B0981713ull, 0x030EFF3E882056A7ull, 0xEB31C3C7A18DFDD6ull, 0x9410969FAAADA3CBull};
+Handler g_drillOrig[4];
+template <int I> void drillDetour(NativeContext* c) { g_drillOrig[I](c); }
+const Handler kDrillDetours[4] = {drillDetour<0>, drillDetour<1>, drillDetour<2>, drillDetour<3>};
+int detourDrill() {
+    int placed = 0;
+    if (MH_Initialize() != MH_OK) return 0;  // ViceHook's own MH_Initialize below then says MH_ERROR_ALREADY_INITIALIZED
+    for (int i = 0; i < 4; i++) {
+        auto it = g_natives.find(kDrillIds[i]);
+        if (it == g_natives.end()) continue;
+        if (MH_CreateHook(it->second, reinterpret_cast<void*>(kDrillDetours[i]), reinterpret_cast<void**>(&g_drillOrig[i])) == MH_OK &&
+            MH_EnableHook(it->second) == MH_OK)
+            placed++;
+    }
+    return placed;
+}
+
 size_t scanNatives() {
     auto nt = ntOf(g_base);
     auto& pd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_EXCEPTION];
@@ -303,29 +370,19 @@ size_t scanNatives() {
     auto text = textOf(g_base);
     uint32_t t0 = text->VirtualAddress, t1 = t0 + text->Misc.VirtualSize;
     std::unordered_map<uint64_t, int> seen;
+    g_nativesThroughDetour = 0;
     for (size_t i = 0; i < count; i++) {
         uint32_t begin = funcs[i].BeginAddress, end = funcs[i].EndAddress;
         if (begin < t0 || end > t1 || end - begin < 0x10) continue;
         uint8_t* f = g_base + begin;
-        uint32_t len = std::min<uint32_t>(end - begin, 0x50);
-        for (uint32_t o = 0; o + 4 <= len; o++) {
-            if (f[o] != 0x83 || f[o + 1] != 0x79 || f[o + 2] != 0x10 || f[o + 3] != 0x00) continue;
-            uint8_t* tgt = nullptr;
-            for (uint32_t k = o + 4; k < o + 16 && k + 6 <= end - begin; k++) {
-                if (f[k] == 0x78) { tgt = f + k + 2 + static_cast<int8_t>(f[k + 1]); break; }
-                if (f[k] == 0x0F && f[k + 1] == 0x88) { tgt = f + k + 6 + *reinterpret_cast<int32_t*>(f + k + 2); break; }
-            }
-            if (!tgt || tgt < g_base + t0 || tgt + 24 > g_base + t1) break;
-            for (int k = 0; k < 14; k++) {
-                if ((tgt[k] == 0x48 || tgt[k] == 0x49) && tgt[k + 1] >= 0xB8 && tgt[k + 1] <= 0xBF) {
-                    uint64_t id = *reinterpret_cast<uint64_t*>(tgt + k + 2);
-                    if (++seen[id] == 1) g_natives[id] = f;
-                    else g_natives.erase(id);  // ambiguous: never bind
-                    break;
-                }
-            }
-            break;
+        uint64_t id = handlerId(g_base, f, end - begin, t0, t1);
+        if (!id) {  // patched over? the same function in the clean image, when its first bytes differ
+            const uint8_t* c = cleanImage();
+            if (!c || !memcmp(c + begin, f, 16) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
+            g_nativesThroughDetour++;
         }
+        if (++seen[id] == 1) g_natives[id] = f;
+        else g_natives.erase(id);  // ambiguous: never bind
     }
     return g_natives.size();
 }
@@ -1369,6 +1426,12 @@ DWORD WINAPI start(void*) {
     const BuildInfo* known = knownBuild();
     vhLog("game image at %p (%ls, found by %s), build %u (%s)", g_base, g_imageName, g_imageRule, g_build,
           known ? known->name : "UNKNOWN build: natives bind by id, may still work");
+    if (GetPrivateProfileIntW(L"debug", L"detour_drill", 0, hookIniPath().c_str())) {
+        const int placed = detourDrill();
+        g_natives.clear();
+        natives = scanNatives();
+        vhLog("debug: %d of 4 handlers detoured before the natives are bound (ViceHook.ini [debug] detour_drill)", placed);
+    }
     size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
     // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
     // the tick's among them (#75): scan again for up to 30 s before giving up
@@ -1381,6 +1444,7 @@ DWORD WINAPI start(void*) {
         if (known && known->remaps) remapped = applyNativeRemap(known->remap, known->remaps);
     }
     vhLog("natives bound: %zu", natives);
+    if (g_nativesThroughDetour) vhLog("natives bound through another program's patch on their first bytes: %zu (matched on the game file's bytes)", g_nativesThroughDetour);
     if (known && known->remaps) vhLog("natives bound by their 1.0.2.1 id: %zu of %zu", remapped, known->remaps);
     patternsResolve(g_base);
     indexTable();
@@ -1395,6 +1459,7 @@ DWORD WINAPI start(void*) {
     g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
+    if (st == MH_ERROR_ALREADY_INITIALIZED) st = MH_OK;  // the detour drill started it
     if (st != MH_OK) { vhLog("MinHook did not start (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (st == MH_OK) st = MH_EnableHook(target);
