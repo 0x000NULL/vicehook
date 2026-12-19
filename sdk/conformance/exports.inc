@@ -198,4 +198,6 @@ inline const ExportLine kExports[] = {
     {"rpfModJobOutput", "0.13.0"},
     {"rpfModInfo", "0.13.0"},
     {"poolCapacity", "next"},
+    {"captureScreen", "next"},
+    {"captureScreenState", "next"},
 };
