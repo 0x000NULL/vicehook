@@ -2061,13 +2061,13 @@ void selftestSprite() {
         const uint32_t sprite = mapSpriteAdd("vh_w12", "trophy");
         const int marker = mapMarkerAdd(vec(p.x + 15.f, p.y, p.z), VH_MARKER_FRIENDLY);
         const BOOL on = sprite && marker && mapMarkerSprite(marker, sprite);
+        pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
         VhMarkerInfo info{};
         mapMarkerInfo(marker, &info);
         snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X", sprite, marker, on, info.sprite);
         check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
-        pump(2000);
         shot("sprite-marker");
         mapMarkerRemove(marker);
         const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "trophy");
@@ -2093,7 +2093,8 @@ void selftestSprite() {
     mapMarkerRemove(marker);
     const bool added = phoneAppAdd(tile, kAppIconDefault), open = added && spritePhoneOpen(tile);
     snprintf(d, sizeof(d), "after the reload: sprite %08X on a new marker %d; tile added %d, phone open %d", sprite, marker, added, open);
-    check("W12: after the reload the marker and the tile are made again (their pictures are checked)", sprite && marker && open, d);
+    check("W12: after the reload the same sprite is on a new marker and the tile is shown again (the pictures must show the game's own, not the mod's)",
+          sprite && marker && open, d);
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);

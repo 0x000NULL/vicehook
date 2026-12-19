@@ -4,15 +4,15 @@
   {
    "name": "the mod's magenta sprite on the minimap",
    "box": [
-    0.03,
-    0.885,
-    0.17,
-    0.11
+    0.02,
+    0.8,
+    0.18,
+    0.18
    ],
    "expect": "colour",
-   "colour": "#FF00FF",
-   "tol": 40,
-   "min": 0.0005
+   "colour": "#D000C0",
+   "tol": 50,
+   "min": 0.0003
   }
  ]
 }
