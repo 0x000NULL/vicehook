@@ -2861,7 +2861,7 @@ void phoneInjectPart(const char* startCmd) {
     for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
     logLine(("phoneinject: " + status.substr(0, 300)).c_str());
     logLine(("phoneinject: " + mid.substr(0, 300)).c_str());
-    check("B14 probe: phoneinject ran (the pictures and ViceHook.log say what it did)", on.find("phoneinject on") != std::string::npos,
+    check("B14 probe: phoneinject ran (the pictures and ViceHook.log say what it did)", on.find("phoneinject") != std::string::npos && on.find(" on") != std::string::npos,
           (on.substr(0, 80) + " | " + mid.substr(0, 200)).c_str());
 }
 

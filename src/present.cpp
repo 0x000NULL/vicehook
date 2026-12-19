@@ -686,6 +686,7 @@ const char kPhoneShader[] =
     "  pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1);\n"
     "  return 0;\n"
     "}\n"
+    "float4 PSC(float4 pos : SV_Position) : SV_Target { return float4(1, 0, 1, 1); }\n"
     "float3 dec(float3 c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }\n"
     "float4 PS(float4 pos : SV_Position) : SV_Target {\n"
     "  float4 s = pic.Load(int3(int2(pos.xy), 0));\n"
@@ -735,6 +736,16 @@ bool phonePipeFor(ID3D12Device* d, DXGI_FORMAT fmt) {
     pd.pRootSignature = g_pp.root;
     pd.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
     pd.PS = {ps->GetBufferPointer(), ps->GetBufferSize()};
+    for (auto& r : pd.BlendState.RenderTarget) {  // every field a valid value, as the usual defaults have them
+        r.BlendEnable = FALSE, r.LogicOpEnable = FALSE;
+        r.SrcBlend = D3D12_BLEND_ONE, r.DestBlend = D3D12_BLEND_ZERO, r.BlendOp = D3D12_BLEND_OP_ADD;
+        r.SrcBlendAlpha = D3D12_BLEND_ONE, r.DestBlendAlpha = D3D12_BLEND_ZERO, r.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+        r.LogicOp = D3D12_LOGIC_OP_NOOP, r.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    }
+    pd.DepthStencilState.DepthEnable = FALSE, pd.DepthStencilState.DepthWriteMask = D3D12_DEPTH_WRITE_MASK_ALL;
+    pd.DepthStencilState.DepthFunc = D3D12_COMPARISON_FUNC_LESS, pd.DepthStencilState.StencilEnable = FALSE;
+    pd.DepthStencilState.StencilReadMask = pd.DepthStencilState.StencilWriteMask = D3D12_DEFAULT_STENCIL_READ_MASK;
+    pd.DepthStencilState.FrontFace = pd.DepthStencilState.BackFace = {D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_STENCIL_OP_KEEP, D3D12_COMPARISON_FUNC_ALWAYS};
     auto& rtb = pd.BlendState.RenderTarget[0];
     rtb.BlendEnable = TRUE, rtb.SrcBlend = D3D12_BLEND_ONE, rtb.DestBlend = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOp = D3D12_BLEND_OP_ADD;
     rtb.SrcBlendAlpha = D3D12_BLEND_ONE, rtb.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOpAlpha = D3D12_BLEND_OP_ADD;
@@ -747,8 +758,37 @@ bool phonePipeFor(ID3D12Device* d, DXGI_FORMAT fmt) {
     pd.SampleDesc.Count = 1;
     drop(g_pp.pso);
     hr = d->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&g_pp.pso));
+    if (FAILED(hr)) {  // E_INVALIDARG says nothing more: the same pipeline in simpler forms, one by one, to see which part it refuses
+        phonePipeSay("CreateGraphicsPipelineState", hr);
+        auto variant = [&](const char* name, const D3D12_GRAPHICS_PIPELINE_STATE_DESC& dd) {
+            ID3D12PipelineState* p = nullptr;
+            const HRESULT h = d->CreateGraphicsPipelineState(&dd, IID_PPV_ARGS(&p));
+            vhLog("frame: phoneinject picture: variant %s: 0x%08lx", name, static_cast<unsigned long>(h));
+            drop(p);
+        };
+        D3D12_GRAPHICS_PIPELINE_STATE_DESC v = pd;
+        v.RTVFormats[0] = DXGI_FORMAT_R8G8B8A8_UNORM;
+        variant("target format R8G8B8A8_UNORM", v);
+        v = pd, v.BlendState.RenderTarget[0].BlendEnable = FALSE;
+        variant("no blending", v);
+        ID3DBlob* psc = nullptr;
+        if (SUCCEEDED(compile(kPhoneShader, sizeof(kPhoneShader) - 1, "phone", nullptr, nullptr, "PSC", "ps_5_0", 0, 0, &psc, nullptr))) {
+            v = pd, v.PS = {psc->GetBufferPointer(), psc->GetBufferSize()};
+            variant("a constant pixel shader, the same root signature", v);
+            ID3D12RootSignature* empty = nullptr;
+            const D3D12_ROOT_SIGNATURE_DESC ed{0, nullptr, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
+            ID3DBlob *esig = nullptr, *eerr = nullptr;
+            if (SUCCEEDED(D3D12SerializeRootSignature(&ed, D3D_ROOT_SIGNATURE_VERSION_1, &esig, &eerr)) &&
+                SUCCEEDED(d->CreateRootSignature(0, esig->GetBufferPointer(), esig->GetBufferSize(), IID_PPV_ARGS(&empty)))) {
+                v.pRootSignature = empty;
+                variant("a constant pixel shader, an empty root signature", v);
+            }
+            drop(empty), drop(esig), drop(eerr), drop(psc);
+        }
+        drop(vs), drop(ps);
+        return g_pp.failed = true, false;
+    }
     drop(vs), drop(ps);
-    if (FAILED(hr)) return g_pp.failed = true, phonePipeSay("CreateGraphicsPipelineState", hr);
     g_pp.psoFormat = fmt;
     return phonePipeSay("the pipeline is made", S_OK), true;
 }
