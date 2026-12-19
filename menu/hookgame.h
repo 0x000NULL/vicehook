@@ -437,6 +437,22 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
     }
+    int entityOwnerSet(Entity e, const std::string& owner) override {
+        static auto fn = hookProc<decltype(::entityOwnerSet)>("entityOwnerSet");
+        return fn ? (fn(e, owner.c_str()) ? 1 : 0) : -2;
+    }
+    std::string entityOwnerGet(Entity e) override {
+        static auto fn = hookProc<decltype(::entityOwnerGet)>("entityOwnerGet");
+        char b[80] = "";
+        return fn && fn(e, b, sizeof(b)) > 0 ? b : "";
+    }
+    std::vector<Entity> entitiesOwnedBy(const std::string& owner) override {
+        static auto fn = hookProc<decltype(::entitiesOwnedBy)>("entitiesOwnedBy");
+        std::vector<Entity> out(256);
+        const int n = fn ? fn(owner.c_str(), out.data(), static_cast<int>(out.size())) : 0;
+        out.resize(std::min(n, static_cast<int>(out.size())));
+        return out;
+    }
     int inputOwnerPush(const std::string& name, uint32_t block) override {
         static auto fn = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
         HMODULE self = nullptr;  // the host's own plugin: its keyboard handler is the one ViceHook holds back

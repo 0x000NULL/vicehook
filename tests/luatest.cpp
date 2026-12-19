@@ -1399,6 +1399,27 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
         // B28: styles kept as given (their number their place); the draws noted
         std::vector<VhTextStyle> styles;
         int textStyle(const VhTextStyle& st) override { return styles.push_back(st), int(styles.size() - 1); }
+        // B32: entity tags; entity .a 99 doesn't exist
+        std::vector<std::pair<uint64_t, std::string>> tags;
+        int entityOwnerSet(Entity e, const std::string& owner) override {
+            if (e.a == 99) return 0;
+            const auto it = std::find_if(tags.begin(), tags.end(), [&](auto& t) { return t.first == e.a; });
+            if (owner.empty()) return it == tags.end() ? 0 : (tags.erase(it), 1);
+            if (it != tags.end()) it->second = owner;
+            else tags.push_back({e.a, owner});
+            return 1;
+        }
+        std::string entityOwnerGet(Entity e) override {
+            for (auto& t : tags)
+                if (t.first == e.a) return t.second;
+            return "";
+        }
+        std::vector<Entity> entitiesOwnedBy(const std::string& owner) override {
+            std::vector<Entity> out;
+            for (auto& t : tags)
+                if (owner.empty() || t.second == owner) out.push_back(Entity{t.first, 0});
+            return out;
+        }
         // B30: input owners, the last pushed on top
         std::vector<int> owners;
         int nextOwner = 1;
@@ -1445,6 +1466,17 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             parts.push_back(b);
         }
     };
+    CreateDirectoryW((g_root + L"\\tags").c_str(), nullptr);
+    put(L"tags\\a\\main.lua", R"(
+local function ent(n) local b = vh.buffer(16) b:set_i64(0, n) return b:entity(0) end
+local car, ped, gone = ent(5), ent(6), ent(99)
+local s1, s2, s3 = vh.entity_owner(car, "Patrol"), vh.entity_owner(ped, "Garage"), vh.entity_owner(gone, "Patrol")
+vh.notify(string.format("tags %s %s %s %s %s %s", tostring(s1), tostring(s2), tostring(s3), tostring(vh.entity_owner(car)),
+  tostring(vh.entity_owner(gone)), tostring(pcall(vh.entity_owner, car, string.rep("x", 65)))))
+vh.notify(string.format("owned %d %d %d", #vh.entities_owned("Patrol"), #vh.entities_owned(), #vh.entities_owned("nobody")))
+vh.entity_owner(car, "")
+vh.notify("untagged " .. tostring(vh.entity_owner(car)) .. " " .. #vh.entities_owned())
+)");
     CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
     put(L"owners\\a\\main.lua", R"(
 presses = 0
@@ -1572,6 +1604,15 @@ end)
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
                                                    "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
               [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame tg;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\tags");
+        check("entity tags: vh.entity_owner tags and reads; nil for none, false for an entity that's gone, an owner over 64 bytes is an "
+              "error; vh.entities_owned by owner or all; \"\" takes a tag off",
+              tg.noted("tags true true false Patrol nil false") && tg.noted("owned 1 2 0") && tg.noted("untagged nil 1"),
+              [&] { std::string t; for (auto& x : tg.notes) t += x + "; "; return t; }());
     }
     {
         AtlasGame og;

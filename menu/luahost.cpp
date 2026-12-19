@@ -787,6 +787,27 @@ int vhKeyPressed(lua_State* L) {
     lua_pushboolean(L, !withheld(L) && modOf(L).host->keyPressed(vk));
     return 1;
 }
+// vh.entity_owner(entity [, owner]) (B32): with an owner (a name, or "" to take it off) it tags the entity and says
+// whether it could; without, it reads the tag (nil for none). vh.entities_owned([owner]): the entities OWNER tagged,
+// or every tagged one.
+int vhEntityOwner(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    if (lua_gettop(L) >= 2) {
+        const char* owner = luaL_checkstring(L, 2);
+        if (strlen(owner) > 64) return luaL_error(L, "an owner is up to 64 bytes");
+        const int r = gameOf(L).entityOwnerSet(e, owner);
+        if (r == -2) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+        return lua_pushboolean(L, r == 1), 1;
+    }
+    const std::string owner = gameOf(L).entityOwnerGet(e);
+    return owner.empty() ? (lua_pushnil(L), 1) : (lua_pushstring(L, owner.c_str()), 1);
+}
+int vhEntitiesOwned(lua_State* L) {
+    const std::vector<Entity> list = gameOf(L).entitiesOwnedBy(luaL_optstring(L, 1, ""));
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) pushEntity(L, list[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
 // vh.input_owner(name [, block]) (B30): the mod's window or menu takes input over what is open under it until
 // vh.input_owner_close; BLOCK is what the game loses meanwhile, "keyboard", "pad" and "mouse" with commas between
 int vhInputOwner(lua_State* L) {
@@ -2600,7 +2621,7 @@ void openApi(lua_State* L, Mod& m) {
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
-        {"text_style", vhTextStyle}, {"input_owner", vhInputOwner}, {"input_owner_close", vhInputOwnerClose}, {"input_is_top", vhInputIsTop}, {"layer_begin", vhLayerBegin}, {"layer_end", vhLayerEnd}, {"layer_free", vhLayerFree}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
+        {"text_style", vhTextStyle}, {"entity_owner", vhEntityOwner}, {"entities_owned", vhEntitiesOwned}, {"input_owner", vhInputOwner}, {"input_owner_close", vhInputOwnerClose}, {"input_is_top", vhInputIsTop}, {"layer_begin", vhLayerBegin}, {"layer_end", vhLayerEnd}, {"layer_free", vhLayerFree}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
