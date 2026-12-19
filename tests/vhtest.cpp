@@ -1219,6 +1219,7 @@ void selftestBone();
 void selftestDrive();
 void selftestSirenDbg();
 void selftestSirenDbg2();
+void selftestSirenDbg3();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1443,7 +1444,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3209,6 +3210,95 @@ void selftestSirenDbg2() {
         busy(3000);
     }
     check("sirendbg2: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "sirendbg3": W25 research. The save has almost no moving traffic (runs 3 to 5 found 7 to 17 drivers), so
+// this makes its own: at the downtown road, three cars with drivers on a wander task, one behind another along the
+// road, then released to the game (SET_PED_AS_NO_LONGER_NEEDED, SET_VEHICLE_AS_NO_LONGER_NEEDED) so they drive as
+// traffic does. A banshee driven by AI follows the last of them 15 m behind, plain and flagged with
+// SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON by turns, four rounds. Logged per round: for each lead car its lowest speed and
+// furthest move sideways while the banshee is within 30 m of it, and the game's siren list count.
+void selftestSirenDbg3() {
+    using namespace drive;
+    char d[900];
+    Ped p = me();
+    const uintptr_t game = (uintptr_t)getGameBase();
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL got = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(-501.4f, -95.7f, 10.f), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    char ask[96];
+    snprintf(ask, sizeof(ask), "onfoot %.2f,%.2f,%.2f", got ? node.x + 4.f : -501.4f, got ? node.y + 4.f : -95.7f, got ? node.z + 1.f : 10.f);
+    std::string why;
+    const bool placed = fixture(ask, L"onfoot", &why);
+    pump(5000);
+    snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f heading %.0f; fixture %s", got, node.x, node.y, node.z, heading[0], placed ? "took" : why.c_str());
+    stInfo("sirendbg3: setup", d);
+    if (!got) return check("sirendbg3: a road", false, d);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0] * 3.14159265f / 180.f), g_dy = cosf(heading[0] * 3.14159265f / 180.f);
+    for (int round = 0; round < 4; round++) {
+        const bool flagged = round & 1;
+        Entity lead[3]{}, drv[3]{};
+        for (int k = 0; k < 3; k++) {
+            spawnVehicle(kCar, vec(ahead(60.f - 20.f * k).x, ahead(60.f - 20.f * k).y, node.z + 0.5f), g_heading, &lead[k]);
+            spawnPed(kDriver, vec(ahead(60.f - 20.f * k).x + 3.f, ahead(60.f - 20.f * k).y, node.z + 0.5f), 0.f, &drv[k]);
+            if (lead[k].valid() && drv[k].valid()) {
+                PED::SET_PED_INTO_VEHICLE(drv[k], lead[k], -1);
+                VEHICLE::SET_VEHICLE_ENGINE_ON(lead[k], TRUE, TRUE, FALSE);
+            }
+        }
+        Entity chase{}, chaseDrv{};
+        spawnVehicle(kCar, vec(ahead(5.f).x, ahead(5.f).y, node.z + 0.5f), g_heading, &chase);
+        spawnPed(kDriver, vec(ahead(5.f).x - 3.f, ahead(5.f).y, node.z + 0.5f), 0.f, &chaseDrv);
+        if (!chase.valid() || !chaseDrv.valid() || !lead[2].valid() || !drv[2].valid()) { stInfo("sirendbg3: a round", "spawn failed"); continue; }
+        PED::SET_PED_INTO_VEHICLE(chaseDrv, chase, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(chaseDrv, TRUE);
+        pump(500);
+        for (int k = 0; k < 3; k++)
+            if (drv[k].valid()) {
+                TASK::TASK_VEHICLE_DRIVE_WANDER(drv[k], lead[k], 10.f, 0x104087, FALSE);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(lead[k], 8.f, FALSE);
+                Entity dk = drv[k], lk = lead[k];  // released copies: the game owns them from here
+                ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&dk));
+                ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&lk));
+            }
+        if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(chase, 8.f, FALSE);
+        const uint32_t listed = *(const uint32_t*)(game + 0xA1E8304);
+        float minSpeed[3] = {99.f, 99.f, 99.f}, maxSide[3] = {}, closest[3] = {999.f, 999.f, 999.f};
+        int close[3] = {};
+        Vector3 from[3];
+        for (int k = 0; k < 3; k++) from[k] = lead[k].valid() ? ENTITY::GET_ENTITY_COORDS(lead[k], FALSE) : Vector3{};
+        for (int t = 0; t < 20000; t += 250) {
+            if (t % 1000 == 0 && ENTITY::DOES_ENTITY_EXIST(lead[2]))
+                TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(lead[2], FALSE), 20.f, 0, 0, 0x40000, 6.f, -1.f);
+            pump(250);
+            const Vector3 b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+            for (int k = 0; k < 3; k++) {
+                if (!ENTITY::DOES_ENTITY_EXIST(lead[k])) continue;
+                const Vector3 a = ENTITY::GET_ENTITY_COORDS(lead[k], FALSE);
+                const float gap = flat(a, b);
+                closest[k] = std::min(closest[k], gap);
+                if (gap < 30.f && t > 2000) {
+                    close[k]++;
+                    minSpeed[k] = std::min(minSpeed[k], ENTITY::GET_ENTITY_SPEED(lead[k]));
+                    maxSide[k] = std::max(maxSide[k], fabsf((a.x - from[k].x) * g_dy - (a.y - from[k].y) * g_dx));
+                }
+            }
+        }
+        int n = snprintf(d, sizeof(d), "%s: siren list count %u;", flagged ? "flagged (act as if siren on)" : "plain", listed);
+        for (int k = 0; k < 3; k++)
+            n += snprintf(d + n, sizeof(d) - n, " lead %d: closest %.1f m, %d readings within 30 m, lowest speed %.1f m/s, furthest sideways %.1f m;", k + 1,
+                          closest[k], close[k], minSpeed[k], maxSide[k]);
+        stInfo("sirendbg3: a round", d);
+        if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
+        for (Entity* e : {&chaseDrv, &chase})
+            if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        for (int k = 0; k < 3; k++)
+            for (Entity* e : {&drv[k], &lead[k]})
+                if (ENTITY::DOES_ENTITY_EXIST(*e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        pump(2000);
+    }
+    check("sirendbg3: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
