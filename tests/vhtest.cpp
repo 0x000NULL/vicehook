@@ -2686,6 +2686,17 @@ void selftestScriptCounts() {
     char d[900];
     const SpawnModel *car = findModel("banshee"), *ped = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     if (!car || !ped) return check("B27: a car and a ped to spawn", false, "not in the model list");
+    std::string trail;  // is the player's ped a mission entity of this thread, at each step
+    auto playerOwn = [&](const char* step) {
+        const Ped pl = PLAYER::PLAYER_PED_ID();
+        nativeInit(0xB24B442EEC7E6F09ull), nativePush64(pl.a), nativePush64(pl.b);
+        const int mission = static_cast<int>(nativeCall()[0] & 0xFF);
+        nativeInit(0x5B4D4934A2E49B9Eull), nativePush64(pl.a), nativePush64(pl.b);
+        char one[80];
+        snprintf(one, sizeof(one), "%s mission %d thread %llu; ", step, mission, static_cast<unsigned long long>(nativeCall()[0]));
+        trail += one;
+    };
+    playerOwn("start");
     int c0 = -1, l0 = -1, p0 = -1, pl0 = -1;
     const BOOL okV = scriptSpawnCount(VH_WORLD_VEHICLES, &c0, &l0), okP = scriptSpawnCount(VH_WORLD_PEDS, &p0, &pl0);
     int objCount = -1, objLimit = -1;
@@ -2702,6 +2713,7 @@ void selftestScriptCounts() {
         if (spawnPed(ped->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 3.f, 7, 0)), 0.f, &p) && p.valid()) peds.push_back(p);
     }
     WAIT(500);
+    playerOwn("after 3 spawns");
     int c1 = 0, p1 = 0;
     scriptSpawnCount(VH_WORLD_VEHICLES, &c1, nullptr);
     scriptSpawnCount(VH_WORLD_PEDS, &p1, nullptr);
@@ -2711,6 +2723,7 @@ void selftestScriptCounts() {
     ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&cars[0]));
     ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&peds[0]));
     WAIT(500);
+    playerOwn("after a release");
     int c2 = 0, p2 = 0;
     scriptSpawnCount(VH_WORLD_VEHICLES, &c2, nullptr);
     scriptSpawnCount(VH_WORLD_PEDS, &p2, nullptr);
@@ -2742,6 +2755,7 @@ void selftestScriptCounts() {
         made++;
         all.push_back(v);
     }
+    playerOwn("after the limit loop");
     int cl = 0, lim = 0;
     scriptSpawnCount(VH_WORLD_VEHICLES, &cl, &lim);
     snprintf(d, sizeof(d), "made %d more cars until a spawn failed; count %d of %d; the failing call took %llu ms", made, cl, lim, static_cast<unsigned long long>(slowest));
@@ -2749,6 +2763,8 @@ void selftestScriptCounts() {
     for (Vehicle& v : all) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     for (Ped& p : peds) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
     WAIT(1500);
+    playerOwn("after the deletes");
+    stInfo("B27: the player ped's ownership", trail.c_str());
     int cf = 0, pf = 0;
     scriptSpawnCount(VH_WORLD_VEHICLES, &cf, nullptr);
     scriptSpawnCount(VH_WORLD_PEDS, &pf, nullptr);

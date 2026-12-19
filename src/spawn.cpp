@@ -204,6 +204,9 @@ constexpr int kScriptLimit[3] = {120, 98, 0};  // peds, vehicles, objects (none 
 
 std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
     std::vector<VhScriptSpawns> out;
+    nativeInit(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID
+    const uint64_t* pr = nativeCall();
+    const Entity player{pr[0], pr[1]};
     for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
         if (onlyKind >= 0 && kind != onlyKind) continue;
         const int n = worldGetAll(kind, nullptr, 0);
@@ -211,6 +214,8 @@ std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
         std::vector<Entity> ents(static_cast<size_t>(n) + 32);
         const int got = std::min<int>(worldGetAll(kind, ents.data(), static_cast<int>(ents.size())), static_cast<int>(ents.size()));
         for (int i = 0; i < got; i++) {
+            // the player's own ped is left out: it reads as owned by the plugins' thread after a run's spawns, and is no spawn of a script
+            if (kind == VH_WORLD_PEDS && ents[i].a == player.a && ents[i].b == player.b) continue;
             nativeInit(kIsMissionEntity), nativePush64(ents[i].a), nativePush64(ents[i].b);
             if (!(nativeCall()[0] & 0xFF)) continue;
             nativeInit(kGetEntityScript), nativePush64(ents[i].a), nativePush64(ents[i].b);
