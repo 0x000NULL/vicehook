@@ -1010,6 +1010,8 @@ local me = vh.native("PLAYER::PLAYER_PED_ID")
 vh.notify(string.format("items %s %s %s %s %s|%s", tostring(vh.item_count(me, 0x28B9713F)), tostring(vh.item_count(me, 0xE3C07CEB)),
   tostring(vh.item_count(me, 7)), tostring(vh.item_award(0xA7328FCC)), tostring(vh.item_award("no_such_award")),
   tostring(pcall(vh.item_count, me))))
+vh.notify(string.format("items hash %s %s %s %s", tostring(pcall(vh.item_count, me, 65.5)), tostring(pcall(vh.item_count, me, 0x100000001)),
+  tostring(pcall(vh.timecycle_var, 1.5)), tostring(pcall(vh.text_label_get, 0x100000000))))
 vh.notify("items key " .. vh.joaat("no_such_award"))
 )");
     {
@@ -1023,6 +1025,8 @@ vh.notify("items key " .. vh.joaat("no_such_award"))
         check("items: vh.item_count gives a count (nil when unreadable), vh.item_award the game's id (nil when refused), a missing item is an error",
               ig.noted("items 1 0 nil 85 nil|false"), ig.notes.empty() ? "" : ig.notes[0]);
         const std::vector<std::string> want = {"count 5 683241791", "count 5 3821042923", "count 5 7", "award 2805108684", "award " + key};
+        check("items: a fraction or a number over 32 bits is an error for an item, a time-cycle variable and a label, not a hash of its text",
+              ig.noted("items hash false false false false"));
         check("items: the ped and the hashes reach the game (an award by name hashed)", ig.did == want, ig.did.empty() ? "" : ig.did[0]);
     }
 

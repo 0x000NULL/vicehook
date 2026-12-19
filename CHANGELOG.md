@@ -64,6 +64,8 @@
   streams, `vh.map_sprite` makes a map sprite from one of its pictures, and `vh.map_sprite_swap` and `vh.ui_picture_swap`
   answer a stock map sprite or UI picture (a phone icon, say) with yours. A mod gives back only what it swapped, when it
   closes or reloads.
+- **Fixed (Lua):** an item, label, time-cycle variable, marker sprite or weapon given as a number that has a fraction,
+  or is over 32 bits, is now an error. It used to be hashed as text (`65.5`) or cut to its low 32 bits.
 
 ## 0.19.0 (2026-12-18)
 

@@ -195,7 +195,7 @@ vh.on("vhlua.start", function()
         tostring(loaded), tostring(lwhy), tostring(nowhy), tostring(spr), tostring(sprWhy), tostring(took), wi and string.format("0x%08X", wi.sprite) or "nil",
         tostring(swapped), tostring(unswapped), tostring(unsprited)))
     -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
-    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 3 frames apart, both ways; the
+    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 10 frames apart (the pose shows within a few frames, not always 3), both ways; the
     -- second given-back reading shows the first turn was given back
     local function bone(tag) return vh.native("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", me, vh.native("PED::GET_PED_BONE_INDEX", me, tag)) end
     local function elbow()
@@ -212,11 +212,11 @@ vh.on("vhlua.start", function()
     local seen, backs, best, okName, okTag = {}, {}, 0, nil, nil
     for i, z in ipairs({80, -80}) do
       vh.bone_rotation_clear(me)
-      frames(3)
+      frames(10)
       local back = elbow()
       backs[i] = back
       if i == 1 then okName = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, z) else okTag = vh.bone_rotation(me, 0xD1AB, 0, 0, z) end
-      frames(3)
+      frames(10)
       local turned = elbow()
       best = math.max(best, math.abs(turned - back))
       seen[#seen + 1] = string.format("%+d: %.1f>%.1f", z, back, turned)
@@ -224,9 +224,9 @@ vh.on("vhlua.start", function()
     local none, notMine = vh.bone_rotation(me, 0x1234, 0, 0, 1), vh.bone_rotation_clear(me, "SKEL_HEAD")
     local turnedNow = elbow()
     local cleared = vh.bone_rotation_clear(me)
-    frames(3)
+    frames(10)
     local back = elbow()
-    frames(27)
+    frames(20)
     local back30 = elbow()  -- the last turn given back too: back near the first given-back reading, 30 frames on
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
       okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30

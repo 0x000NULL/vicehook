@@ -1136,6 +1136,14 @@ uint32_t joaat(const char* s, bool keepCase = false) {  // KEEPCASE: VISE's joaa
     return h;
 }
 int vhJoaat(lua_State* L) { return lua_pushinteger(L, joaat(luaL_checkstring(L, 1), lua_toboolean(L, 2) != 0)), 1; }
+// A name (hashed) or a hash, for the game features that take either. A number must be a whole one that fits 32 bits
+// (65.0 is one; 65.5 and 0x100000001 are errors, not the string "65.5" hashed or the low 32 bits of the number).
+uint32_t hashArg(lua_State* L, int i) {
+    if (lua_type(L, i) != LUA_TNUMBER) return joaat(luaL_checkstring(L, i));
+    const lua_Integer v = luaL_checkinteger(L, i);
+    luaL_argcheck(L, v >= INT32_MIN && v <= static_cast<lua_Integer>(UINT32_MAX), i, "a hash that fits 32 bits");
+    return static_cast<uint32_t>(v);
+}
 
 // ---- vh.keep and vh.kept: values that outlive a reload of the mod ---------------------------------------------
 
@@ -1213,11 +1221,11 @@ int vhMarkerRemove(lua_State* L) {
     return lua_pushboolean(L, gameOf(L).markerRemove(id)), 1;
 }
 int vhMarkerName(lua_State* L) {
-    const uint32_t label = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    const uint32_t label = hashArg(L, 2);
     return lua_pushboolean(L, gameOf(L).markerName(static_cast<int>(luaL_checkinteger(L, 1)), label)), 1;
 }
 int vhMarkerSprite(lua_State* L) {  // a sprite hash, or its name ("BLIP_..."), hashed
-    const uint32_t sprite = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    const uint32_t sprite = hashArg(L, 2);
     return lua_pushboolean(L, gameOf(L).markerSprite(static_cast<int>(luaL_checkinteger(L, 1)), sprite)), 1;
 }
 int vhMarkerColour(lua_State* L) {  // a VH_MARKER_COLOUR_* by name, any blip modifier hash, or nil/0 for the style's own
@@ -1303,7 +1311,7 @@ int vhAutosaveRunning(lua_State* L) {
     return r < 0 ? (lua_pushnil(L), 1) : (lua_pushboolean(L, r), 1);
 }
 int vhGiveWeapon(lua_State* L) {
-    const uint32_t key = lua_isinteger(L, 2) ? static_cast<uint32_t>(lua_tointeger(L, 2)) : joaat(luaL_checkstring(L, 2));
+    const uint32_t key = hashArg(L, 2);
     return lua_pushboolean(L, gameOf(L).giveWeapon(checkEntity(L, 1), key)), 1;
 }
 int vhMemRead(lua_State* L) {
@@ -1835,9 +1843,7 @@ int vhMissions(lua_State* L) {
 }
 
 // vh.text_label (W2): the text the game shows for a label (a hash, or its name), given back when the mod closes
-uint32_t labelArg(lua_State* L, int i) {
-    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
-}
+uint32_t labelArg(lua_State* L, int i) { return hashArg(L, i); }
 int vhTextLabel(lua_State* L) {
     const uint32_t id = labelArg(L, 1);
     size_t n = 0;
@@ -1862,9 +1868,7 @@ int vhTextLabelGet(lua_State* L) {
 }
 
 // vh.timecycle_var (W6): one time-cycle variable by name ("postfx_exposure") or its hash
-uint32_t timecycleArg(lua_State* L, int i) {
-    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
-}
+uint32_t timecycleArg(lua_State* L, int i) { return hashArg(L, i); }
 int vhTimecycleVar(lua_State* L) {
     float v = 0;
     if (!gameOf(L).timecycleVarGet(timecycleArg(L, 1), &v)) return lua_pushnil(L), 1;
@@ -2000,9 +2004,7 @@ int vhInputRelease(lua_State* L) {  // only the mod's own
 int vhInputClaims(lua_State* L) { return lua_pushstring(L, gameOf(L).inputClaimsText().c_str()), 1; }
 
 // vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
-uint32_t itemArg(lua_State* L, int i) {
-    return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
-}
+uint32_t itemArg(lua_State* L, int i) { return hashArg(L, i); }
 int vhItemCount(lua_State* L) {
     const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
     return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
@@ -2014,9 +2016,6 @@ int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on
 
 // vh.shop_* (W4): a shop's (item, category) pairs. A mod records only the pairs it really changed, and undoing puts back
 // only those that are still as it left them, so a pair another mod changed since is left alone.
-uint32_t hashArg(lua_State* L, int i) {  // a name (hashed) or a hash; a number must be a whole one (65.0 is, 65.5 an error)
-    return lua_type(L, i) == LUA_TNUMBER ? static_cast<uint32_t>(luaL_checkinteger(L, i)) : joaat(luaL_checkstring(L, i));
-}
 bool shopHas(const std::vector<uint32_t>& list, uint32_t item, uint32_t category) {
     for (size_t i = 0; i + 1 < list.size(); i += 2)
         if (list[i] == item && (!category || list[i + 1] == category)) return true;
