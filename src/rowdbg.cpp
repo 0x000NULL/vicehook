@@ -10,6 +10,7 @@
 #include "core.h"
 
 #include <MinHook.h>
+#include <intrin.h>
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
@@ -22,6 +23,7 @@ KeyFn g_record, g_members;
 using CheckFn = bool(__fastcall*)(uint32_t);
 CheckFn g_live;  // f_2f68cb0: the world-blip group of a key is on and has something live
 bool g_hooked;
+volatile long g_asked[5], g_parentAsked;  // calls for our key: record, members, live, D2C1, ABB2; and the children builder for any key
 uint32_t g_key, g_sibling, g_label;
 uint8_t g_rec[0x100];
 uint8_t* g_node;  // the patched node, its list's count and pointer as they were
@@ -65,9 +67,18 @@ uint8_t* nodeOf(uint32_t key, int* list) {
     uint8_t* n = node(key, 0x20, list);
     return n ? n : node(key, 0x30, list);
 }
-void* __fastcall hkRecord(uint32_t key) { return g_key && key == g_key ? static_cast<void*>(g_rec) : g_record(key); }
-void* __fastcall hkMembers(uint32_t key) { return g_members(g_key && key == g_key ? g_sibling : key); }
-bool __fastcall hkLive(uint32_t key) { return g_live(g_key && key == g_key ? g_sibling : key); }
+void* __fastcall hkRecord(uint32_t key) {
+    if (g_key && key == g_key) return _InterlockedIncrement(&g_asked[0]), static_cast<void*>(g_rec);
+    return g_record(key);
+}
+void* __fastcall hkMembers(uint32_t key) {
+    if (g_key && key == g_key) _InterlockedIncrement(&g_asked[1]);
+    return g_members(g_key && key == g_key ? g_sibling : key);
+}
+bool __fastcall hkLive(uint32_t key) {
+    if (g_key && key == g_key) _InterlockedIncrement(&g_asked[2]);
+    return g_live(g_key && key == g_key ? g_sibling : key);
+}
 // the two natives the index script checks each row with (_0xD2C1EBD7A96107A6 at +0x3CD2080, _0xABB2FEE2751F2952 at
 // +0x3CD3F80): asked for our key, they answer as for LIKE
 using HandlerFn = void (*)(NativeContext*);
@@ -82,8 +93,14 @@ void asLike(HandlerFn orig, NativeContext* c) {
     }
     orig(c);
 }
-void hkCheck1(NativeContext* c) { asLike(g_check1, c); }
-void hkCheck2(NativeContext* c) { asLike(g_check2, c); }
+void hkCheck1(NativeContext* c) {
+    if (g_key && c && c->args && static_cast<uint32_t>(c->args[0]) == g_key) _InterlockedIncrement(&g_asked[3]);
+    asLike(g_check1, c);
+}
+void hkCheck2(NativeContext* c) {
+    if (g_key && c && c->args && static_cast<uint32_t>(c->args[0]) == g_key) _InterlockedIncrement(&g_asked[4]);
+    asLike(g_check2, c);
+}
 
 void restore() {
     if (g_node) {
@@ -165,6 +182,8 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_
             }
         }
     } else if (op == 0) {
+        snprintf(b, sizeof(b), "asked for ours: record %ld, members %ld, live %ld, D2C1 %ld, ABB2 %ld; ", g_asked[0], g_asked[1], g_asked[2], g_asked[3], g_asked[4]);
+        s += b;
         restore();
         s += "put back";
     }
