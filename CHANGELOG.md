@@ -39,6 +39,8 @@
 - **Lua: the game's fonts at another size.** `vh.game_atlas("pricedown", 180)` makes the atlas of one font at 180 px to the em,
   and `vh.game_atlas(nil, 64)` of every font at 64, so large text stays sharp. Pass that table to `vh.game_atlas_glyph` and
   `vh.game_atlas_icon` to find a glyph in it.
+- **Lua: sharp game fonts at any size.** `vh.game_atlas_sdf("pricedown")` gives the font as a distance field, and
+  `vh.draw.image_part_sdf` draws a part of it sharp at any size and in any colour.
 
 ## 0.19.0 (2026-12-18)
 

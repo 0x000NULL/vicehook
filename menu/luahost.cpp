@@ -622,18 +622,34 @@ int drawImageL(lua_State* L) {
                         static_cast<float>(luaL_optnumber(L, 6, 1)));
     return 0;
 }
+// The part of a picture vh.draw.image_part and image_part_sdf draw: clamped to the picture; false for a part of no size
+// or with a NaN in it (they fail the tests below)
+bool clampPart(lua_State* L, int id, float* sx, float* sy, float* sw, float* sh) {
+    int tw = 0, th = 0;
+    if (gameOf(L).imageSize(id, &tw, &th)) {
+        *sx = std::clamp(*sx, 0.f, float(tw)), *sy = std::clamp(*sy, 0.f, float(th));
+        *sw = std::min(*sw, tw - *sx), *sh = std::min(*sh, th - *sy);
+    }
+    return *sw > 0 && *sh > 0 && *sx == *sx && *sy == *sy;
+}
 // vh.draw.image_part: the part is clamped to the picture, and a part of no size draws nothing
 int drawImagePartL(lua_State* L) {
     const int id = static_cast<int>(luaL_checkinteger(L, 1));
     float sx = num(L, 2), sy = num(L, 3), sw = num(L, 4), sh = num(L, 5);
-    int tw = 0, th = 0;
-    if (gameOf(L).imageSize(id, &tw, &th)) {
-        sx = std::clamp(sx, 0.f, float(tw)), sy = std::clamp(sy, 0.f, float(th));
-        sw = std::min(sw, tw - sx), sh = std::min(sh, th - sy);
-    }
-    if (!(sw > 0) || !(sh > 0) || sx != sx || sy != sy) return 0;  // NaN fails these too
+    if (!clampPart(L, id, &sx, &sy, &sw, &sh)) return 0;
     gameOf(L).drawImagePart(id, sx, sy, sw, sh, num(L, 6), num(L, 7), num(L, 8), static_cast<float>(luaL_optnumber(L, 9, 0)),
                             static_cast<float>(luaL_optnumber(L, 10, 1)));
+    return 0;
+}
+// vh.draw.image_part_sdf: the same part, sharp at its drawn size and in a colour (rgba); the spread is the field's reach
+// in the picture's pixels (0 to 64: an atlas's own is 4 to 6)
+int drawImagePartSdfL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    float sx = num(L, 2), sy = num(L, 3), sw = num(L, 4), sh = num(L, 5);
+    const float w = num(L, 8), h = num(L, 9), spread = num(L, 11);
+    const uint32_t rgba = color(L, 10);
+    if (!clampPart(L, id, &sx, &sy, &sw, &sh) || !(w > 0) || !(h > 0) || !(spread >= 0)) return 0;  // NaN fails these too
+    gameOf(L).drawImagePartSdf(id, sx, sy, sw, sh, num(L, 6), num(L, 7), w, h, rgba, std::min(spread, 64.f));
     return 0;
 }
 int vhTextWidth(lua_State* L) {
@@ -2059,14 +2075,19 @@ void pushPlace(lua_State* L, const VhAtlasPlace& p) {
 // The atlas table: its picture, size and fonts, the icons when it has them; FONT and SIZE when it's not the default one,
 // so vh.game_atlas_glyph and _icon know which atlas a table is. gameAtlasFont's ascent and descent are pixels at the
 // default atlas' 32 px to the em (W13), so they're scaled to EM.
-int pushAtlas(lua_State* L, int st, const std::string& why, int tex, int w, int h, float em, bool icons, const char* font, int size) {
+int pushAtlas(lua_State* L, int st, const std::string& why, int tex, int w, int h, float em, bool icons, const char* font, int size,
+              bool sdf = false, float spread = 0) {
     Game& g = gameOf(L);
     if (st == 0) return lua_pushnil(L), lua_pushliteral(L, "making"), 2;
     if (st < 0) return lua_pushnil(L), lua_pushstring(L, why.empty() ? "failed" : why.c_str()), 2;
     lua_createtable(L, 0, 8);
     if (font) {
         lua_pushstring(L, font), lua_setfield(L, -2, "font");
-        lua_pushinteger(L, size), lua_setfield(L, -2, "size");
+        if (!sdf) lua_pushinteger(L, size), lua_setfield(L, -2, "size");
+    }
+    if (sdf) {
+        lua_pushboolean(L, 1), lua_setfield(L, -2, "sdf");
+        lua_pushnumber(L, spread), lua_setfield(L, -2, "spread");
     }
     lua_pushinteger(L, tex), lua_setfield(L, -2, "texture");
     lua_pushinteger(L, w), lua_setfield(L, -2, "width");
@@ -2103,19 +2124,33 @@ int vhGameAtlas(lua_State* L) {  // (): the default atlas; (font, size): W16's a
     const int st = g.atlasAt(font, em, &tex, &w, &h);
     return pushAtlas(L, st, st < 0 ? g.atlasAtError(font, em) : "", tex, w, h, em, font.empty(), font.c_str(), static_cast<int>(size));
 }
-// Which atlas a table from vh.game_atlas is: SIZE 0 for the default one. Anything else is an error.
-struct AtlasRef { std::string font; int size = 0; };
+// Which atlas a table from vh.game_atlas or vh.game_atlas_sdf is: the default one (no font), one at SIZE (font and size),
+// or a distance field one (sdf = true and font, no size). Anything else is an error.
+struct AtlasRef { std::string font; int size = 0; bool sdf = false; };
 AtlasRef atlasArg(lua_State* L, int i) {
     AtlasRef r;
     if (lua_isnoneornil(L, i)) return r;
     luaL_checktype(L, i, LUA_TTABLE);
     const bool hasTexture = lua_getfield(L, i, "texture") == LUA_TNUMBER;
-    const int fontType = lua_getfield(L, i, "font"), sizeType = lua_getfield(L, i, "size");
-    if (!hasTexture || (fontType == LUA_TNIL) != (sizeType == LUA_TNIL) || (fontType != LUA_TNIL && (fontType != LUA_TSTRING || !lua_isinteger(L, -1))))
-        luaL_argerror(L, i, "an atlas from vh.game_atlas");
-    if (fontType != LUA_TNIL) r.font = lua_tostring(L, -2), r.size = static_cast<int>(lua_tointeger(L, -1));
-    lua_pop(L, 3);
+    const int fontType = lua_getfield(L, i, "font"), sizeType = lua_getfield(L, i, "size"), sdfType = lua_getfield(L, i, "sdf");
+    const bool sdf = sdfType == LUA_TBOOLEAN && lua_toboolean(L, -1);
+    bool good = hasTexture && sdfType != (sdf ? LUA_TNIL : LUA_TBOOLEAN);
+    if (sdf) good = good && fontType == LUA_TSTRING && sizeType == LUA_TNIL;
+    else good = good && (fontType == LUA_TNIL) == (sizeType == LUA_TNIL) && (fontType == LUA_TNIL || (fontType == LUA_TSTRING && lua_isinteger(L, -2)));
+    if (!good) luaL_argerror(L, i, "an atlas from vh.game_atlas or vh.game_atlas_sdf");
+    if (fontType != LUA_TNIL) r.font = lua_tostring(L, -3);
+    if (sizeType != LUA_TNIL) r.size = static_cast<int>(lua_tointeger(L, -2));
+    r.sdf = sdf;
+    lua_pop(L, 4);
     return r;
+}
+int vhGameAtlasSdf(lua_State* L) {  // (font): W17's distance field atlas, every font at 32 px or one alone at 48; draw it with image_part_sdf
+    Game& g = gameOf(L);
+    const std::string font = luaL_optstring(L, 1, "");
+    int tex = 0, w = 0, h = 0;
+    float em = 0, spread = 0;
+    const int st = g.atlasSdf(font, &tex, &w, &h, &em, &spread);
+    return pushAtlas(L, st, st < 0 ? g.atlasSdfError(font) : "", tex, w, h, em, false, font.c_str(), 0, true, spread);
 }
 int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's first (UTF-8) character
     const char* font = luaL_checkstring(L, 1);
@@ -2132,7 +2167,9 @@ int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's 
     }
     const AtlasRef a = atlasArg(L, 3);
     VhAtlasPlace p{};
-    const bool ok = a.size ? gameOf(L).atlasAtGlyph(a.font, static_cast<float>(a.size), font, code, &p) : gameOf(L).atlasGlyph(font, code, &p);
+    const bool ok = a.sdf    ? gameOf(L).atlasSdfGlyph(a.font, font, code, &p)
+                    : a.size ? gameOf(L).atlasAtGlyph(a.font, static_cast<float>(a.size), font, code, &p)
+                             : gameOf(L).atlasGlyph(font, code, &p);
     if (!ok) return lua_pushnil(L), 1;
     return pushPlace(L, p), 1;
 }
@@ -2140,7 +2177,7 @@ int vhGameAtlasIcon(lua_State* L) {
     const char* name = luaL_checkstring(L, 1);
     const AtlasRef a = atlasArg(L, 2);
     VhAtlasPlace p{};
-    if (!a.font.empty()) return lua_pushnil(L), 1;  // one font alone: no icons
+    if (a.sdf || !a.font.empty()) return lua_pushnil(L), 1;  // a distance field atlas or one font alone: no icons
     const bool ok = a.size ? gameOf(L).atlasAtIcon(static_cast<float>(a.size), name, &p) : gameOf(L).atlasIcon(name, &p);
     if (!ok) return lua_pushnil(L), 1;
     return pushPlace(L, p), 1;
@@ -2293,11 +2330,11 @@ void openApi(lua_State* L, Mod& m) {
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
-        {"game_atlas", vhGameAtlas},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
+        {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
-                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"clip", drawClipL}, {nullptr, nullptr}};
+                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};

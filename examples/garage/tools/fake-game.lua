@@ -354,6 +354,14 @@ local function api()
     if not (sw > 0) or not (sh > 0) or sx ~= sx or sy ~= sy then return end
     drew({kind = "image_part", id = id, sx = sx, sy = sy, sw = sw, sh = sh, x = x, y = y, w = w, h = h or 0, opacity = opacity or 1})
   end
+  -- vh.draw.image_part_sdf: the part of a distance field picture, sharp, in a colour; SPREAD is the field's reach (0 to 64)
+  function vh.draw.image_part_sdf(id, sx, sy, sw, sh, x, y, w, h, c, spread)
+    if math.type(id) ~= "integer" then fail("image_part_sdf: a texture id") end
+    nums("image_part_sdf", sx, sy, sw, sh, x, y, w, h, spread) rgba(c, "image_part_sdf")
+    if not (sw > 0) or not (sh > 0) or sx ~= sx or sy ~= sy or not (w > 0) or not (h > 0) or not (spread >= 0) then return end
+    drew({kind = "image_part_sdf", id = id, sx = sx, sy = sy, sw = sw, sh = sh, x = x, y = y, w = w, h = h, color = c,
+      spread = math.min(spread, 64)})
+  end
   function vh.texture(name)
     checkName(name)
     if fake.files[name] == nil and not readFile((fake.dir or ".") .. "/" .. name) then return nil end
@@ -986,8 +994,12 @@ local function api()
   -- atlases at other sizes (W16), every font; a font alone at a size is the same with only that font's glyphs
   local function atlasRef(t, where)
     if t == nil then return nil end
-    if type(t) ~= "table" or math.type(t.texture) ~= "integer" or (t.font == nil) ~= (t.size == nil)
-      or (t.font ~= nil and (type(t.font) ~= "string" or math.type(t.size) ~= "integer")) then
+    if type(t) ~= "table" or math.type(t.texture) ~= "integer" then fail(where .. ": an atlas from vh.game_atlas") end
+    if t.sdf == true then
+      if type(t.font) ~= "string" or t.size ~= nil then fail(where .. ": an atlas from vh.game_atlas_sdf") end
+      return t
+    end
+    if t.sdf ~= nil or (t.font == nil) ~= (t.size == nil) or (t.font ~= nil and (type(t.font) ~= "string" or math.type(t.size) ~= "integer")) then
       fail(where .. ": an atlas from vh.game_atlas")
     end
     return t.size and t or nil
@@ -1007,19 +1019,30 @@ local function api()
     return {texture = 950 + size, width = at.width, height = at.height, em = size, font = font, size = size, fonts = fonts,
       icons = font == "" and (type(a) == "table" and a.icons or {}) or {}}
   end
+  -- fake.atlas_sdf[font or ""] = {width =, height =, em =, spread =, glyphs =, places =}: the distance field atlases (W17)
+  function vh.game_atlas_sdf(font)
+    font = font or ""
+    local at = (fake.atlas_sdf or {})[string.lower(font)]
+    if type(at) ~= "table" then return nil, at or "making" end
+    local a = fake.atlas
+    local fonts = {}
+    for i, f in ipairs(type(a) == "table" and a.fonts or {}) do fonts[i] = {name = f.name, ascent = f.ascent * at.em / 32, descent = f.descent * at.em / 32} end
+    return {texture = 970 + at.em, width = at.width, height = at.height, em = at.em, font = font, sdf = true, spread = at.spread,
+      fonts = fonts, icons = {}}
+  end
   function vh.game_atlas_glyph(font, ch, atlas)
     local code
     if type(ch) == "number" then code = math.tointeger(ch) or fail("vh.game_atlas_glyph: a whole character code")
     else local ok, c = pcall(utf8.codepoint, ch) if not ok then return nil end code = c end
     local r = atlasRef(atlas, "vh.game_atlas_glyph")
-    local a = r and (fake.atlas_at or {})[r.size] or fake.atlas
+    local a = r and (r.sdf and (fake.atlas_sdf or {})[string.lower(r.font)] or (fake.atlas_at or {})[r.size]) or fake.atlas
     if r and r.font ~= "" and string.lower(r.font) ~= string.lower(font) then return nil end
     local g = type(a) == "table" and a.glyphs[string.lower(font)]
     return g and place(g[code]) or nil
   end
   function vh.game_atlas_icon(name, atlas)
     local r = atlasRef(atlas, "vh.game_atlas_icon")
-    if r and r.font ~= "" then return nil end
+    if r and (r.sdf or r.font ~= "") then return nil end
     local a = r and (fake.atlas_at or {})[r.size] or fake.atlas
     return type(a) == "table" and place(a.places[name]) or nil
   end

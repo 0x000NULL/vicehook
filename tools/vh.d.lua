@@ -197,6 +197,9 @@ function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
 function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
+---Part of a distance field picture (from vh.game_atlas_sdf) drawn sharp at any size, in the colour rgba (0xRRGGBBAA).
+---spread is the table's own, in the picture's pixels.
+function vh.draw.image_part_sdf(texture, sx, sy, sw, sh, x, y, w, h, rgba, spread) end
 ---@param list {key: string, label: string, default: any, options: any[]?, min: number?, max: number?, step: number?}[]
 ---@param on_change fun(key: string, value: any)?
 ---@return table<string, any> values
@@ -382,14 +385,19 @@ function vh.shop_clear() end
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
 ---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
----@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
+---@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, sdf: boolean?, spread: number?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
 ---The game's font glyphs and button icons as one picture. With a size (8 to 512 px to the em), one at that size: of
 ---every font and the icons (font nil or ""), or of one font alone.
 ---@param font? string
 ---@param size? integer
 ---@return vh.Atlas?, string?
 function vh.game_atlas(font, size) end
----A glyph's place, in the atlas a table from vh.game_atlas names (none: the default one).
+---The game's fonts as a distance field picture, sharp at any size with vh.draw.image_part_sdf: every font at 32 px to the em
+---(font nil or ""), or one font alone at 48. A table with sdf = true and spread; no icons.
+---@param font? string
+---@return vh.Atlas?, string?
+function vh.game_atlas_sdf(font) end
+---A glyph's place, in the atlas a table from vh.game_atlas or vh.game_atlas_sdf names (none: the default one).
 ---@param ch string|integer
 ---@param atlas? vh.Atlas
 ---@return vh.AtlasPlace?

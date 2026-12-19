@@ -358,6 +358,24 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::gameAtlasAtGlyph)>("gameAtlasAtGlyph");
         return fn && fn(atlasFont.c_str(), em, font.c_str(), code, out) != FALSE;
     }
+    int atlasSdf(const std::string& font, int* texture, int* w, int* h, float* em, float* spread) override {
+        static auto fn = hookProc<decltype(::gameAtlasSdf)>("gameAtlasSdf");
+        return fn ? fn(font.c_str(), texture, w, h, em, spread) : -1;
+    }
+    std::string atlasSdfError(const std::string& font) override {
+        static auto fn = hookProc<decltype(::gameAtlasSdfError)>("gameAtlasSdfError");
+        char b[512] = "";
+        if (!fn) return "this ViceHook has no gameAtlasSdf";
+        return fn(font.c_str(), b, sizeof(b)), b;
+    }
+    bool atlasSdfGlyph(const std::string& atlasFont, const std::string& font, uint32_t code, VhAtlasPlace* out) override {
+        static auto fn = hookProc<decltype(::gameAtlasSdfGlyph)>("gameAtlasSdfGlyph");
+        return fn && fn(atlasFont.c_str(), font.c_str(), code, out) != FALSE;
+    }
+    void drawImagePartSdf(int t, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread) override {
+        static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
+        if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
+    }
     bool atlasAtIcon(float em, const std::string& name, VhAtlasPlace* out) override {
         static auto fn = hookProc<decltype(::gameAtlasAtIcon)>("gameAtlasAtIcon");
         return fn && fn(em, name.c_str(), out) != FALSE;

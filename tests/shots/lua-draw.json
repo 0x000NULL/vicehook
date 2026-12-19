@@ -10,4 +10,7 @@
   {"name": "vh.ui.same_line: the right button beside the left", "box": [0.18, 0.646, 0.10, 0.032], "expect": "drawn"},
   {"name": "clock-hud's clock, top right", "box": [0.80, 0.0, 0.20, 0.08], "expect": "drawn"},
   {"name": "vh.game_atlas and vh.draw.image_part: VH in pricedown, white on the dark box", "box": [0.545, 0.39, 0.10, 0.10], "expect": "colour", "colour": "#FFFFFF", "min": 0.05},
+  {"name": "vh.game_atlas_sdf and vh.draw.image_part_sdf: VH in pricedown at 32 px, orange on the dark box", "box": [0.35, 0.915, 0.04, 0.04], "expect": "colour", "colour": "#FF8800", "min": 0.04},
+  {"name": "vh.draw.image_part_sdf: VH at 96 px", "box": [0.43, 0.86, 0.10, 0.09], "expect": "colour", "colour": "#FF8800", "min": 0.05},
+  {"name": "vh.draw.image_part_sdf: VH at 200 px", "box": [0.57, 0.78, 0.18, 0.16], "expect": "colour", "colour": "#FF8800", "min": 0.05},
   {"name": "vh.draw.image_part: nothing past the two glyphs", "box": [0.70, 0.39, 0.08, 0.10], "expect": "empty"}]}
