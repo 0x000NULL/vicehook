@@ -152,7 +152,8 @@ ULONGLONG g_lastPass;
 std::mutex g_lock;
 std::vector<VhUpdate> g_list;
 
-bool selftestRun() {  // a ViceHookTest plugin is loaded: the answers come from files
+bool selftestRun() {  // a ViceHookTest plugin is loaded: the answers come from files, unless [updates] fixtures=0 (the one run that asks GitHub for real)
+    if (GetPrivateProfileIntW(L"updates", L"fixtures", 1, iniPath().c_str()) == 0) return false;
     for (int i = 0;; i++) {
         char name[128] = "";
         if (getPluginInfo(i, name, sizeof(name), nullptr) < 0) return false;

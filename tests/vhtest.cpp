@@ -1201,6 +1201,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestUpdatesReal();
 void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
@@ -1444,7 +1445,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2743,6 +2744,57 @@ void selftestVehMods() {
     check("W24: a siren part added with the game's add routine is listed, and removeVehiclePart takes it off",
           added && listed && removed && !hasPart(gone, ng, kRoofSiren), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "updatesreal": B34, the one real request. Run with ViceHook.ini [updates] fixtures=0, so that no fixture file is read and ViceHook asks
+// GitHub itself: GET https://api.github.com/repos/0x000NULL/vicehook/releases/latest, twice (once as ViceHook's own check, once for the
+// part's own manifest naming that same repo at version 0.0.1). Needs the owner's OK before it runs (it goes online).
+void selftestUpdatesReal() {
+    char d[900];
+    wchar_t dll[MAX_PATH] = L"";
+    GetModuleFileNameW(GetModuleHandleW(L"ViceHook.dll"), dll, MAX_PATH);
+    std::wstring dir(dll);
+    dir.resize(dir.find_last_of(L'\\'));
+    wchar_t me[MAX_PATH] = L"";
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&selftestUpdatesReal), &self);
+    GetModuleFileNameW(self, me, MAX_PATH);
+    std::wstring mine(me);
+    const std::wstring base = mine.substr(mine.find_last_of(L'\\') + 1, mine.size() - mine.find_last_of(L'\\') - 1 - 4);
+    const std::wstring manifest = dir + L"\\" + base + L".manifest.ini";
+    const bool wrote = writeText(manifest, "[plugin]\r\nversion = 0.0.1\r\ngithub = 0x000NULL/vicehook\r\nasset = ViceHook-\r\n");
+    check("B34: the part's manifest is written", wrote, "");
+    if (!wrote) return;
+    updatesAnswer(TRUE);
+    int q0 = 0;
+    updatesStatus(&q0);
+    const BOOL started = updatesCheck();
+    int status = 0;
+    for (int i = 0; i < 300 && status != 2; i++) {  // 30 s: two requests with 5 s timeouts
+        WAIT(100);
+        status = updatesStatus(nullptr);
+    }
+    int q1 = 0;
+    updatesStatus(&q1);
+    VhUpdate list[16] = {};
+    const int n = updatesList(list, 16);
+    const VhUpdate* hv = nullptr;
+    const VhUpdate* pl = nullptr;
+    for (int i = 0; i < n && i < 16; i++) (!strcmp(list[i].name, "ViceHook") ? hv : pl) = &list[i];
+    auto hex64 = [](const char* s) {
+        if (strlen(s) != 64) return false;
+        for (const char* c = s; *c; c++)
+            if (!isxdigit(static_cast<unsigned char>(*c))) return false;
+        return true;
+    };
+    snprintf(d, sizeof(d), "started %d, status %d, %d entries, requests %d -> %d; ViceHook answered %d latest %s file %s sha %.12s... newer %d; plugin answered %d latest %s file %s newer %d",
+             started, status, n, q0, q1, hv ? hv->answered : -1, hv ? hv->latest : "-", hv ? hv->file : "-", hv ? hv->sha256 : "-", hv ? hv->newer : -1,
+             pl ? pl->answered : -1, pl ? pl->latest : "-", pl ? pl->file : "-", pl ? pl->newer : -1);
+    check("B34: asking GitHub for real lists the real latest release for ViceHook and for a plugin whose manifest names the repo, with the release file and its SHA-256",
+          started && status == 2 && q1 - q0 == 2 && hv && hv->answered && strlen(hv->latest) > 1 && !strncmp(hv->file, "ViceHook-", 9) && hex64(hv->sha256) && pl && pl->answered &&
+              pl->newer && !strcmp(pl->latest, hv->latest) && !strncmp(pl->file, "ViceHook-", 9) && hex64(pl->sha256) && strstr(hv->url, "github.com/0x000NULL/vicehook"), d);
+    DeleteFileW(manifest.c_str());
+    updatesAnswer(FALSE);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
