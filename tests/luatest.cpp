@@ -1609,6 +1609,19 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             snprintf(b, sizeof(b), "blur %g %g %g %g %g %08X", x, y, w, h, s, tint);
             parts.push_back(b);
         }
+        bool drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float r, float line) override {
+            char b[120];
+            snprintf(b, sizeof(b), "grad %g %g %g %g %08X %08X %d %g %g", x, y, w, h, from, to, across, r, line);
+            parts.push_back(b);
+            return true;
+        }
+        bool clipBegin(float x, float y, float w, float h) override {
+            char b[80];
+            snprintf(b, sizeof(b), "clip %g %g %g %g", x, y, w, h);
+            parts.push_back(b);
+            return true;
+        }
+        void clipEnd() override { parts.push_back("clipend"); }
         void drawTextStyled(const std::string& t, float x, float y, float w, float h, int style) override {
             char b[160];
             snprintf(b, sizeof(b), "styled %s %g %g %g %g %d", t.c_str(), x, y, w, h, style);
@@ -1664,6 +1677,12 @@ vh.on_frame(function()
   vh.draw.layer(42, 0, 0)
   vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01, 0x00000080)
   vh.draw.blur(0.1, 0.2, 0.3, 0.4, 0.01)
+  vh.draw.gradient(0.1, 0.2, 0.3, 0.4, 0xFF0000FF, 0x0000FFFF, true, 0.01, 0.002)
+  vh.draw.gradient(0.1, 0.2, 0.3, 0.4, 0xFF0000FF, 0x0000FFFF)
+  vh.draw.clip()
+  vh.draw.clip(0.1, 0.1, 0.5, 0.5)
+  vh.draw.clip(0.2, 0.2, 0.1, 0.1)
+  vh.draw.clip()
 end)
 )");
     CreateDirectoryW((g_root + L"\\textstyle").c_str(), nullptr);
@@ -1806,6 +1825,12 @@ end)
                   "vh.draw.blur passes the rectangle, strength and tint (none: 0)",
                   has("end 2") && has("layer 3 0.1 0.2") && !has("layer 42 0 0") && has("blur 0.1 0.2 0.3 0.4 0.01 00000080") &&
                       has("blur 0.1 0.2 0.3 0.4 0.01 00000000"),
+                  [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
+            check("B36: vh.draw.gradient passes both colours, across, radius and line (none: 0); vh.draw.clip nests on clipBegin, "
+                  "a vh.draw.clip() with none open does nothing, and one left open is ended when the function returns",
+                  has("grad 0.1 0.2 0.3 0.4 FF0000FF 0000FFFF 1 0.01 0.002") && has("grad 0.1 0.2 0.3 0.4 FF0000FF 0000FFFF 0 0 0") &&
+                      has("clip 0.1 0.1 0.5 0.5") && has("clip 0.2 0.2 0.1 0.1") &&
+                      std::count(lg.parts.begin(), lg.parts.end(), "clipend") == 2,
                   [&] { std::string t; for (auto& x : lg.parts) t += x + "; "; return t; }());
             lg.parts.clear();
         }

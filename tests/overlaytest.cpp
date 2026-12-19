@@ -528,6 +528,48 @@ int newKindsCheck(ID2D1Factory* d2d, IDWriteFactory* dw, IWICImagingFactory* wic
          }),
          {{{32, 16}, 0xFFFFFFFF}}, "an endMask without a beginMask does nothing");
 
+    // B36: gradients and clips (64 x 32 window).
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFF0000FF, 0x0000FFFF, 0, 0, 0); }),
+         {{{32, 0}, 0xFFFB0004}, {{32, 16}, 0xFF7B0084}, {{32, 31}, 0xFF0400FB}}, "drawGradient fades from red at the top to blue at the bottom");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFF0000FF, 0x0000FFFF, 1, 0, 0); }),
+         {{{0, 16}, 0xFFFD0002}, {{63, 16}, 0xFF0200FD}}, "drawGradient across fades from left to right");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0, 2.f / 32); }),
+         {{{0, 16}, 0xFFFFFFFF}, {{1, 16}, 0xFFFFFFFF}, {{3, 16}, 0}, {{32, 16}, 0}}, "a line width draws only the outline, inside the rectangle");
+    both(listOf([&] { drawGradient(0, 0, 1, 1, 0xFFFFFFFF, 0xFFFFFFFF, 0, 0.25f, 0); }),
+         {{{0, 0}, 0}, {{32, 16}, 0xFFFFFFFF}, {{63, 31}, 0}}, "a radius rounds the corners");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 0.5f);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             clipEnd();
+             drawRect(0.75f, 0.75f, 0.25f, 0.25f, 0xFF00FFFF);
+         }),
+         {{{8, 8}, 0xFFFFFFFF}, {{40, 8}, 0}, {{8, 24}, 0}, {{60, 28}, 0xFFFF00FF}}, "a clip keeps what is drawn inside its rectangle; after its clipEnd all shows");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             clipBegin(0.25f, 0, 0.75f, 1);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+             clipEnd();
+             clipEnd();
+         }),
+         {{{8, 16}, 0}, {{20, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "nested clips: only where both rectangles meet");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             beginMask(zeros, 2, 2);
+             clipEnd();  // closes the mask opened inside it too
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{40, 16}, 0xFFFFFFFF}, {{8, 16}, 0xFFFFFFFF}}, "a clipEnd closes a mask opened inside its clip");
+    both(listOf([&] {
+             clipEnd();
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{40, 16}, 0xFFFFFFFF}}, "a clipEnd without a clipBegin does nothing");
+    both(listOf([&] {
+             clipBegin(0, 0, 0.5f, 1);
+             drawRect(0, 0, 1, 1, 0xFFFFFFFF);
+         }),
+         {{{8, 16}, 0xFFFFFFFF}, {{40, 16}, 0}}, "a clip left open clips what follows it, and the paint still works");
+
     // Additive images: a white picture.
     const std::wstring white = tempFile(L"vh-overlaytest-white.bmp");
     writeBmp(white.c_str(), 4, 4, 0xFFFFFF);

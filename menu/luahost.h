@@ -176,6 +176,10 @@ struct Game {
     virtual void layerDraw(int, float, float) {}
     virtual void layerFree(int) {}
     virtual void drawBlur(float, float, float, float, float, uint32_t) {}
+    // B36: drawGradient and clipBegin (false: not in this ViceHook, where vh.draw.clip falls back to a mask), clipEnd
+    virtual bool drawGradient(float, float, float, float, uint32_t, uint32_t, int, float, float) { return false; }
+    virtual bool clipBegin(float, float, float, float) { return false; }
+    virtual void clipEnd() {}
     // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
@@ -237,6 +241,8 @@ struct Mod {
     std::vector<int> keyClaims;             // vh.input_claim: released the same way
     std::vector<int> layers;                // vh.layer_begin: freed the same way
     bool recording = false;                 // between vh.layer_begin and vh.layer_end
+    int clips = 0;                          // vh.draw.clip boxes still open: closed when the function returns
+    bool maskClips = false;                 // they are masks (a ViceHook without clipBegin)
     std::vector<int> inputOwners;           // vh.input_owner: popped when the mod closes
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way

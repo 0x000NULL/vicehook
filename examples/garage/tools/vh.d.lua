@@ -237,6 +237,12 @@ function vh.draw.layer(layer, dx, dy) end
 ---The game's picture blurred in the rectangle (strength a fraction of the window's height, 0 to 1), then tint (0xRRGGBBAA)
 ---over it. The blur needs ViceHook.ini [overlay] in_frame=1; in the overlay's window only the tint shows.
 function vh.draw.blur(x, y, w, h, strength, tint) end
+---A rectangle filled with a fade from `from` to `to` (0xRRGGBBAA), top to bottom, or left to right when `across` is true.
+---`radius` rounds the corners and `line`, when over 0, draws only the outline that wide (fractions of the window's height).
+---@param across boolean?
+---@param radius number?
+---@param line number?
+function vh.draw.gradient(x, y, w, h, from, to, across, radius, line) end
 ---vh.draw.text_styled in one of the game's own fonts ("pricedown"), from vh.game_atlas_sdf(font): nothing until it's made.
 function vh.draw.game_text(font, text, x, y, w, h, style) end
 function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
@@ -547,7 +553,8 @@ function vh.game_atlas_icon(name, atlas) end
 
 function vh.missions() end
 
----What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it.
+---What is drawn after it shows only inside the box (0..1 of the window). vh.draw.clip() ends it. Boxes nest; one left
+---open is ended when the function returns.
 
 function vh.draw.clip(x, y, w, h) end
 

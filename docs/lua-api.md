@@ -240,7 +240,8 @@ integers `0xRRGGBBAA`, and alpha 0 draws nothing.
 | `vh.draw.image(texture, x, y, w, h, opacity)` | A picture from `vh.texture`. `h` 0 or left out keeps the picture's shape. `opacity` is 0 to 1, 1 by default. |
 | `vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity)` | Newer than 0.19.0. Part of a picture: the rectangle `sx, sy, sw, sh` in its own pixels (from its top left, kept inside the picture), drawn into `x, y, w, h` as `vh.draw.image` draws. Nothing for a part of no size. For the game atlas's glyphs and icons. |
 | `vh.draw.outline(x, y, w, h, thick, color)` | Since 0.16.0. A box's outline. `thick` is a fraction of the window's height; the sides are as thick in pixels. |
-| `vh.draw.clip(x, y, w, h)` | Since 0.16.0. What is drawn after it shows only inside that box. `vh.draw.clip()` ends it. The edge is soft by about a 512th of the window. |
+| `vh.draw.clip(x, y, w, h)` | Since 0.16.0. What is drawn after it shows only inside that box. `vh.draw.clip()` ends it. Boxes nest, and one the function leaves open is ended when it returns, so it never clips another mod. Since 0.24.0 the edge is exact (ViceHook's `clipBegin`); before, it was soft by about a 512th of the window. |
+| `vh.draw.gradient(x, y, w, h, from, to [, across [, radius [, line]]])` | Newer than 0.23.0. A rectangle filled with a fade from `from` to `to` (`0xRRGGBBAA`), top to bottom, or left to right when `across` is true. `radius` rounds its corners and `line`, when over 0, draws only its outline that wide (both fractions of the window's height). |
 
 | Function | What it does |
 |---|---|

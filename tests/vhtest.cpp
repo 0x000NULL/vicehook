@@ -19,7 +19,8 @@
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
-// ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
+// ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
+// scripts\vh-shapes for the Lua half), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
@@ -1251,6 +1252,7 @@ void selftestFields();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
+void selftestShapes();
 void selftestOwners();
 void selftestEntityOwner();
 void selftestManifest();
@@ -1474,7 +1476,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"drive", selftestDrive}, {"radio", selftestRadio}, {"handling", selftestHandling},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -4215,6 +4217,49 @@ void selftestLayers() {
     check("B29: drawBlur blurs the game's picture behind the panel and nowhere else (one frame, without and with the overlay)",
           same && sPlain == 1 && sFull == 1 && inPlain > 1 && inFull <= 0.6 * inPlain && outDiff <= 0.01, d);
     shot("blur-drawn", "frame", [&] { panel(true); });
+}
+
+// ---- part "shapes": B36, gradients, clip rectangles and a canvas. On the left a gradient box, red at the top to blue
+// at the bottom with rounded corners, and under it the outline of a box fading green to yellow. In the middle a list
+// of 20 white rows scrolled half a row up, inside a clip box: no row shows above or below the box. On the right the
+// gradient box again, recorded once in a layer and drawn with layerDraw (the canvas). Along the bottom the Lua mod
+// scripts\vh-shapes (with ViceLua.asi) draws a magenta to cyan gradient and an orange rectangle clipped to a box, and
+// leaves its clip open; the yellow square this part draws in the bottom right shows anyway. tests/shots/shapes-drawn.json
+// checks each region.
+void shapesBox(float dx) { drawGradient(0.05f + dx, 0.10f, 0.25f, 0.30f, 0xFF0000FF, 0x0000FFFF, 0, 0.03f, 0); }
+void selftestShapes() {
+    char d[200];
+    const int canvas = layerBegin(0);
+    shapesBox(0.60f);
+    layerEnd();
+    check("B36: the canvas is a layer recorded once", canvas > 0, std::to_string(canvas).c_str());
+    bool lua = false;
+    if (GetModuleHandleW(L"ViceLua.asi")) {
+        eventSubscribe(g_module, "vhshapes.ready", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+        size_t at = g_luaEvents.size();
+        eventEmit("vhshapes.start", "{}");
+        lua = luaEvent("vhshapes.ready", &at, 30000);
+        snprintf(d, sizeof(d), "ready %d", lua);
+        check("B36: the Lua mod draws its gradient and clipped rectangle", lua, d);
+    } else {
+        stInfo("B36 lua", "no ViceLua.asi: the Lua half was not run");
+    }
+    auto draw = [&]() {
+        shapesBox(0);
+        drawGradient(0.05f, 0.45f, 0.25f, 0.15f, 0x00FF00FF, 0xFFFF00FF, 1, 0, 0.006f);
+        drawRect(0.40f, 0.10f, 0.25f, 0.30f, 0x101828FF);
+        clipBegin(0.40f, 0.10f, 0.25f, 0.30f);
+        for (int r = 0; r < 20; r++) drawRect(0.41f, 0.10f - 0.02f + r * 0.04f, 0.23f, 0.03f, 0xFFFFFFFF);
+        clipEnd();
+        layerDraw(canvas, 0, 0);
+        drawRect(0.90f, 0.90f, 0.04f, 0.05f, 0xFFFF00FF);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("shapes-drawn", "overlay", draw);
+    if (lua) eventEmit("vhshapes.stop", "{}");
+    layerFree(canvas);
 }
 
 // ---- part "owners": B30, one stack of who has input, with ViceMenu.asi loaded beside this plugin. F4 opens ViceMenu

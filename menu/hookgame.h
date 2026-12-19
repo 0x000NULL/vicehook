@@ -515,6 +515,21 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::layerFree)>("layerFree");
         if (fn) fn(layer);
     }
+    bool drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                      float line) override {
+        static auto fn = hookProc<decltype(::drawGradient)>("drawGradient");
+        if (fn) fn(x, y, w, h, from, to, across, radius, line);
+        return fn != nullptr;
+    }
+    bool clipBegin(float x, float y, float w, float h) override {
+        static auto fn = hookProc<decltype(::clipBegin)>("clipBegin");
+        if (fn) fn(x, y, w, h);
+        return fn != nullptr;
+    }
+    void clipEnd() override {
+        static auto fn = hookProc<decltype(::clipEnd)>("clipEnd");
+        if (fn) fn();
+    }
     void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) override {
         static auto fn = hookProc<decltype(::drawBlur)>("drawBlur");
         if (fn) fn(x, y, w, h, strength, tint);

@@ -48,6 +48,9 @@ VH_API void layerEnd() { simCalled("layerEnd"); }
 VH_API void layerDraw(int layer, float dx, float dy) { simCalled("layerDraw"); }
 VH_API void layerFree(int layer) { simCalled("layerFree"); }
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) { simCalled("drawBlur"); }
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius, float line) { simCalled("drawGradient"); }
+VH_API void clipBegin(float x, float y, float w, float h) { simCalled("clipBegin"); }
+VH_API void clipEnd() { simCalled("clipEnd"); }
 VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
 VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
 VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }

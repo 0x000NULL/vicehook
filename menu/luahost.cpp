@@ -763,6 +763,13 @@ int drawLayerL(lua_State* L) {
         gameOf(L).layerDraw(id, static_cast<float>(luaL_optnumber(L, 2, 0)), static_cast<float>(luaL_optnumber(L, 3, 0)));
     return 0;
 }
+// vh.draw.gradient(x, y, w, h, from, to [, across [, radius [, line]]]): drawGradient
+int drawGradientL(lua_State* L) {
+    gameOf(L).drawGradient(num(L, 1), num(L, 2), num(L, 3), num(L, 4), static_cast<uint32_t>(luaL_checkinteger(L, 5)),
+                           static_cast<uint32_t>(luaL_checkinteger(L, 6)), lua_toboolean(L, 7) ? 1 : 0,
+                           static_cast<float>(luaL_optnumber(L, 8, 0)), static_cast<float>(luaL_optnumber(L, 9, 0)));
+    return 0;
+}
 int drawBlurL(lua_State* L) {
     gameOf(L).drawBlur(num(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), static_cast<uint32_t>(luaL_optinteger(L, 6, 0)));
     return 0;
@@ -1998,9 +2005,25 @@ int vhScreen(lua_State* L) {
     return lua_pushinteger(L, w), lua_pushinteger(L, h), 2;
 }
 // vh.draw.clip(x, y, w, h): what is drawn after it shows only inside that box (0..1 of the window); vh.draw.clip()
-// ends it. A 512 x 512 grid for beginMask, so the edge is soft by about a 512th of the window.
+// ends it. Boxes nest; any the function leaves open are closed when it returns (Host::run), so they never clip another
+// mod. ViceHook's clipBegin when it has it (0.24.0); before, a 512 x 512 grid for beginMask, so the edge is soft by
+// about a 512th of the window.
 int drawClipL(lua_State* L) {
-    if (lua_isnoneornil(L, 1)) return gameOf(L).mask(nullptr, 0, 0), 0;
+    Mod& m = modOf(L);
+    if (lua_isnoneornil(L, 1)) {
+        if (m.clips <= 0) return 0;  // nothing of this mod's to end
+        --m.clips;
+        if (m.maskClips) gameOf(L).mask(nullptr, 0, 0);
+        else gameOf(L).clipEnd();
+        return 0;
+    }
+    if (gameOf(L).clipBegin(num(L, 1), num(L, 2), num(L, 3), num(L, 4))) {
+        m.maskClips = false;
+        ++m.clips;
+        return 0;
+    }
+    m.maskClips = true;
+    ++m.clips;
     static constexpr int kGrid = 512;
     auto px = [](double v) { return static_cast<int>(std::clamp(v, 0.0, 1.0) * kGrid + 0.5); };
     const int x0 = px(num(L, 1)), y0 = px(num(L, 2)), x1 = px(num(L, 1) + num(L, 3)), y1 = px(num(L, 2) + num(L, 4));
@@ -2693,7 +2716,7 @@ void openApi(lua_State* L, Mod& m) {
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
                                     {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL},
-                                    {"text_styled", drawTextStyledL}, {"game_text", drawGameTextL}, {"layer", drawLayerL}, {"blur", drawBlurL}, {nullptr, nullptr}};
+                                    {"text_styled", drawTextStyledL}, {"game_text", drawGameTextL}, {"layer", drawLayerL}, {"blur", drawBlurL}, {"gradient", drawGradientL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};
@@ -2925,6 +2948,7 @@ bool Host::run(Mod& m, int nargs) {
     const double t0 = nowMs();
     int st = lua_pcall(L, nargs, 0, fn);
     if (m.recording) game_.layerEnd(), m.recording = false;  // vh.layer_begin with no vh.layer_end: ended here
+    for (; m.clips > 0; --m.clips) m.maskClips ? game_.mask(nullptr, 0, 0) : game_.clipEnd();  // left open: ended here
     m.frameMs += nowMs() - t0;
     if (st != LUA_OK) {
         std::string why = lua_tostring(L, -1) ? lua_tostring(L, -1) : "error";

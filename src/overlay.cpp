@@ -88,8 +88,10 @@ namespace {
 // POLY_ and LINE_ take their points from pts; MASK_ON_ opens a mask (beginMask), MASK_OFF_ closes it; ADD_ adds an
 // image's light (drawImageAdd). LAYER_ (layerDraw: the layer in align, its version in font, the offset in x, y) and
 // BLUR_ (drawBlur: its strength in pts[0]) never reach painting: overlayEndFrame puts a layer's items in its place and
-// takes the blurs out for the present hook.
-enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_ };
+// takes the blurs out for the present hook. GRAD_ (drawGradient): the second colour in align, across in font, the corner
+// radius and line width (fractions of the window's height) in pts[0] and pts[1]. CLIP_ON_ (clipBegin) keeps what is
+// drawn after it inside its rectangle until its CLIP_OFF_ (clipEnd).
+enum Kind { RECT_, TEXT_, IMAGE_, POLY_, LINE_, MASK_ON_, MASK_OFF_, ADD_, LAYER_, BLUR_, GRAD_, CLIP_ON_, CLIP_OFF_ };
 struct Item {
     Kind kind;
     float x, y, w, h;  // text: x, y, -, size; line: -, -, width, -
@@ -1075,7 +1077,8 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
     // A mask, or a refused beginMask's marker, and its endMask: the whole window, whatever the grid. So they meet every
     // repainted area, paintArea always sees each pair (its layers stay balanced, and a mask stays open over the items
     // it covers), and a grid that changes repaints everything. A tighter box would break the partial repaint.
-    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_) return {0, 0, static_cast<float>(w), static_cast<float>(h)};
+    if (it.kind == MASK_ON_ || it.kind == MASK_OFF_ || it.kind == CLIP_ON_ || it.kind == CLIP_OFF_)
+        return {0, 0, static_cast<float>(w), static_cast<float>(h)};  // a clip as a mask: each pair is always seen
     if (it.kind == POLY_ || it.kind == LINE_) {
         if (it.pts.size() < 4) return {};
         dirty::Box b{it.pts[0] * w, it.pts[1] * h, it.pts[0] * w, it.pts[1] * h};
@@ -1107,6 +1110,32 @@ dirty::Box itemBox(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory
 }
 
 // RECT_, TEXT_, IMAGE_, POLY_ and LINE_; masks and additive images are paintArea's.
+// drawGradient with Direct2D: a two-stop linear brush, top to bottom or left to right, over a rounded rectangle, filled
+// or (a line width over 0) its outline, drawn inside the rectangle as the software path draws it.
+void drawGradientItem(ID2D1RenderTarget* rt, const Item& it, int w, int h) {
+    const float x0 = it.x * w, y0 = it.y * h, x1 = (it.x + it.w) * w, y1 = (it.y + it.h) * h;
+    const float r = std::min(it.pts[0] * h, std::min(x1 - x0, y1 - y0) / 2), lw = it.pts[1] * h;
+    const D2D1_GRADIENT_STOP stops[2] = {{0.f, colour(it.rgba)}, {1.f, colour(static_cast<uint32_t>(it.align))}};
+    ID2D1GradientStopCollection* coll = nullptr;
+    ID2D1LinearGradientBrush* g = nullptr;
+    if (SUCCEEDED(rt->CreateGradientStopCollection(stops, 2, &coll))) {
+        const D2D1_POINT_2F a = D2D1::Point2F(x0, y0), b = it.font ? D2D1::Point2F(x1, y0) : D2D1::Point2F(x0, y1);
+        rt->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties(a, b), coll, &g);
+    }
+    if (g) {
+        if (lw > 0) {
+            const float in = std::min(lw, std::min(x1 - x0, y1 - y0) / 2) / 2;
+            rt->DrawRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0 + in, y0 + in, x1 - in, y1 - in),
+                                                       std::max(0.f, r - in), std::max(0.f, r - in)),
+                                     g, in * 2);
+        } else {
+            rt->FillRoundedRectangle(D2D1::RoundedRect(D2D1::RectF(x0, y0, x1, y1), r, r), g);
+        }
+        g->Release();
+    }
+    if (coll) coll->Release();
+}
+
 void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic, ID2D1SolidColorBrush* brush,
               const Item& it, int w, int h) {
     if (it.kind == IMAGE_) {
@@ -1120,6 +1149,10 @@ void drawItem(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory* wic
         const D2D1_RECT_F src = part ? D2D1::RectF(it.pts[0], it.pts[1], it.pts[0] + sw, it.pts[1] + sh) : D2D1::RectF(0, 0, sz.width, sz.height);
         rt->DrawBitmap(bmp, D2D1::RectF(x, y, x + bw, y + bh), (it.rgba & 0xFF) / 255.f,
                        D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, &src);
+        return;
+    }
+    if (it.kind == GRAD_) {
+        drawGradientItem(rt, it, w, h);
         return;
     }
     brush->SetColor(colour(it.rgba));
@@ -1261,16 +1294,32 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
     if (!brush) return S_OK;
     HRESULT result = S_OK;
     rt->SetTransform(D2D1::Matrix3x2F::Translation(-area.l, -area.t));
-    std::vector<MaskLayer> masks;  // one per beginMask still open; a refused one's marker has no layer
-    int open = 0;                  // the masks with a layer
+    // One stack for masks and clips, as Direct2D pops them in reverse order: an endMask or clipEnd first closes what
+    // was opened inside it and is still open. A refused beginMask's marker has no layer.
+    struct Open {
+        bool clip;
+        MaskLayer m;
+    };
+    std::vector<Open> masks;
+    int open = 0;  // the masks with a layer, and the clips
     auto pop = [&] {
-        MaskLayer m = masks.back();
+        Open o = masks.back();
         masks.pop_back();
-        if (!m.layer) return;
+        if (o.clip) {
+            rt->PopAxisAlignedClip();
+            --open;
+            return;
+        }
+        if (!o.m.layer) return;
         rt->PopLayer();
-        m.layer->Release();
-        m.brush->Release();
+        o.m.layer->Release();
+        o.m.brush->Release();
         --open;
+    };
+    auto close = [&](bool clip) {  // the innermost open one of that kind, and anything opened inside it
+        auto it = std::find_if(masks.rbegin(), masks.rend(), [clip](const Open& o) { return o.clip == clip; });
+        if (it == masks.rend()) return;  // an end without its begin does nothing
+        for (size_t n = static_cast<size_t>(it - masks.rbegin()) + 1; n; --n) pop();
     };
     for (size_t i = 0; i < items.size(); ++i) {
         if (boxes && !dirty::meets((*boxes)[i], area)) continue;
@@ -1278,9 +1327,16 @@ HRESULT paintArea(ID2D1RenderTarget* rt, IDWriteFactory* dw, IWICImagingFactory*
         if (it.kind == MASK_ON_) {
             MaskLayer m;
             if (!it.mask.empty() && pushMask(rt, it, w, h, &m)) ++open;
-            masks.push_back(m);
+            masks.push_back({false, m});
         } else if (it.kind == MASK_OFF_) {
-            if (!masks.empty()) pop();  // an endMask without a beginMask does nothing
+            close(false);
+        } else if (it.kind == CLIP_ON_) {
+            rt->PushAxisAlignedClip(D2D1::RectF(it.x * w, it.y * h, (it.x + it.w) * w, (it.y + it.h) * h),
+                                    D2D1_ANTIALIAS_MODE_ALIASED);  // whole pixels, as the software path clips
+            masks.push_back({true, {}});
+            ++open;
+        } else if (it.kind == CLIP_OFF_) {
+            close(true);
         } else if (it.kind == ADD_) {
             // Direct2D has no blend for it: end drawing, add into the window's picture (only the repainted area, which
             // the target is bound to), and begin again. The DC target takes up the picture as it is at BeginDraw. Not
@@ -1658,10 +1714,10 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
         } else if (it.kind == POLY_ || it.kind == LINE_) {
             const std::vector<float> p = softOutline(s, it);
             for (size_t i = 0; i + 1 < p.size(); i += 2) add(p[i], p[i + 1], p[i], p[i + 1]);
-        } else if (it.kind == ADD_) {
+        } else if (it.kind == ADD_ || it.kind == GRAD_) {
             add(it.x * s.fw, it.y * s.fh, (it.x + it.w) * s.fw, (it.y + it.h) * s.fh);
         }
-        // MASK_ON_ and MASK_OFF_ draw nothing themselves: they only take away from what is inside them.
+        // MASK_ON_, MASK_OFF_, CLIP_ON_ and CLIP_OFF_ draw nothing themselves: they only take away from what is inside.
     }
     l = std::max(l, 0L);
     t = std::max(t, 0L);
@@ -1672,20 +1728,61 @@ bool softBounds(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items
     return true;
 }
 
+// drawGradient on the CPU: each pixel's cover from its distance to the rounded rectangle (and, for an outline, to the
+// rectangle inside it by the line width), its colour the two colours mixed by where it is from the start edge.
+void softGradient(Soft& s, const Item& it) {
+    const float x0 = it.x * s.fw, y0 = it.y * s.fh, x1 = (it.x + it.w) * s.fw, y1 = (it.y + it.h) * s.fh;
+    const float hw = (x1 - x0) / 2, hh = (y1 - y0) / 2, cx = x0 + hw, cy = y0 + hh;
+    const float r = std::min(it.pts[0] * s.fh, std::min(hw, hh)), lw = std::min(it.pts[1] * s.fh, std::min(hw, hh));
+    auto dist = [&](float px, float py, float in) {  // signed distance to the rounded rectangle shrunk by IN
+        const float rr = std::max(0.f, r - in);
+        const float qx = std::abs(px - cx) - (hw - in) + rr, qy = std::abs(py - cy) - (hh - in) + rr;
+        return std::min(std::max(qx, qy), 0.f) + std::hypot(std::max(qx, 0.f), std::max(qy, 0.f)) - rr;
+    };
+    const uint32_t a = it.rgba, b = static_cast<uint32_t>(it.align);
+    const int px0 = std::max(0, static_cast<int>(x0) - s.ox), py0 = std::max(0, static_cast<int>(y0) - s.oy);
+    const int px1 = std::min(s.w, static_cast<int>(x1 + 1) - s.ox), py1 = std::min(s.h, static_cast<int>(y1 + 1) - s.oy);
+    for (int y = py0; y < py1; y++)
+        for (int x = px0; x < px1; x++) {
+            const float fx = x + s.ox + 0.5f, fy = y + s.oy + 0.5f;
+            float cover = std::clamp(0.5f - dist(fx, fy, 0), 0.f, 1.f);
+            if (lw > 0) cover *= std::clamp(0.5f + dist(fx, fy, lw), 0.f, 1.f);
+            if (cover <= 0) continue;
+            const float t = std::clamp(it.font ? (fx - x0) / (x1 - x0) : (fy - y0) / (y1 - y0), 0.f, 1.f);
+            auto mix = [&](int shift) {
+                return static_cast<uint32_t>(((a >> shift) & 0xFF) + (((b >> shift) & 0xFF) - static_cast<float>((a >> shift) & 0xFF)) * t + 0.5f);
+            };
+            overColour(s.px[static_cast<size_t>(y) * s.w + x], mix(24) << 24 | mix(16) << 16 | mix(8) << 8 | mix(0),
+                       static_cast<uint32_t>(cover * 255 + 0.5f));
+        }
+}
+
 void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items) {
     const size_t n = static_cast<size_t>(s.w) * s.h;
     std::fill_n(s.px, n, 0u);
     // A mask paints what is inside it onto a cleared picture, kept here with the picture from before it; its endMask
     // scales that by the grid and puts it over the picture from before. A refused beginMask's marker keeps nothing.
+    // A clip keeps a copy of the picture at its clipBegin; its clipEnd puts back every pixel outside its rectangle.
     struct Open {
         const Item* mask;
         std::vector<uint32_t> under;
+        const Item* clip = nullptr;
     };
     std::vector<Open> masks;
     int open = 0;
     auto pop = [&] {
         Open o = std::move(masks.back());
         masks.pop_back();
+        if (o.clip) {
+            --open;
+            const Item& c = *o.clip;
+            const int l = static_cast<int>(c.x * s.fw + 0.5f) - s.ox, t = static_cast<int>(c.y * s.fh + 0.5f) - s.oy;
+            const int r = static_cast<int>((c.x + c.w) * s.fw + 0.5f) - s.ox, b = static_cast<int>((c.y + c.h) * s.fh + 0.5f) - s.oy;
+            for (int y = 0; y < s.h; y++)
+                for (int x = 0; x < s.w; x++)
+                    if (x < l || x >= r || y < t || y >= b) s.px[static_cast<size_t>(y) * s.w + x] = o.under[static_cast<size_t>(y) * s.w + x];
+            return;
+        }
         if (!o.mask) return;
         --open;
         for (int y = 0; y < s.h; y++)
@@ -1712,10 +1809,18 @@ void softPaint(Soft& s, IWICImagingFactory* wic, const std::vector<Item>& items)
             ++open;
             masks.back().under.assign(s.px, s.px + n);
             std::fill_n(s.px, n, 0u);
-        } else if (it.kind == MASK_OFF_) {
-            if (!masks.empty()) pop();
+        } else if (it.kind == MASK_OFF_ || it.kind == CLIP_OFF_) {
+            const bool clip = it.kind == CLIP_OFF_;
+            auto o = std::find_if(masks.rbegin(), masks.rend(), [clip](const Open& m) { return (m.clip != nullptr) == clip; });
+            if (o == masks.rend()) continue;  // an end without its begin does nothing
+            for (size_t k = static_cast<size_t>(o - masks.rbegin()) + 1; k; --k) pop();
+        } else if (it.kind == CLIP_ON_) {
+            masks.push_back({nullptr, std::vector<uint32_t>(s.px, s.px + n), &it});
+            ++open;
+        } else if (it.kind == GRAD_) {
+            softGradient(s, it);
         } else if (it.kind == ADD_) {
-            if (open) continue;  // not inside a mask, as on the Direct2D path
+            if (open) continue;  // not inside a mask or a clip, as on the Direct2D path
             Soft::Image* img = softImage(s, wic, it.align);
             if (!img) continue;
             const RECT clip{s.ox, s.oy, s.ox + s.w, s.oy + s.h};
@@ -2999,6 +3104,21 @@ VH_API void beginMask(const uint8_t* alpha, int w, int h) {
 }
 
 VH_API void endMask() { build({MASK_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
+
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                         float line) {
+    if (!allFinite({x, y, w, h, radius, line}) || !(w > 0) || !(h > 0) || (!(from & 0xFF) && !(to & 0xFF))) return;
+    Item it{GRAD_, x, y, w, h, from, static_cast<int>(to), {}};
+    it.font = across ? 1 : 0;
+    it.pts = {std::max(0.f, radius), std::max(0.f, line)};
+    build(std::move(it));
+}
+
+VH_API void clipBegin(float x, float y, float w, float h) {
+    if (!allFinite({x, y, w, h})) return;
+    build({CLIP_ON_, x, y, std::max(0.f, w), std::max(0.f, h), 0, 0, {}});
+}
+VH_API void clipEnd() { build({CLIP_OFF_, 0, 0, 0, 0, 0, 0, {}}); }
 
 // The frame of an animated GIF that is up now: it started playing the first time it was drawn after it was decoded (until
 // then, frame 0). 0 for any other picture.

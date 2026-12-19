@@ -5,6 +5,11 @@
 - **A car's own top speed.** `vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, metresPerSecond)` caps one car's speed
   and leaves the others of its model alone. Every car read so far has a cap of 150 m/s. In a test a banshee capped at
   8 drove no faster than 8.00 m/s, and the other one reached 14.8. ViceHook holds the cap each frame, like the mass.
+- **Gradients and clip rectangles.** `drawGradient` fills a rectangle with a fade between two colours, top to bottom
+  or left to right, with rounded corners if you like, or draws just its outline. `clipBegin` and `clipEnd` keep what is
+  drawn between them inside a rectangle, for a list that scrolls in a panel; clips nest and move with a layer. For a
+  canvas you draw once and show each frame, use a layer. Lua has `vh.draw.gradient`, and `vh.draw.clip` now has an
+  exact edge, and a clip a mod leaves open is ended when its function returns.
 - **Radio stations of a plugin's own.** `radioStationAdd("radio_my_fm", "My FM", folder)` puts a station on the game's
   radio and plays the sound files in `folder` one after another while the player listens to it. `radioStationTune`
   puts the player's car radio on any station, ours or the game's, and `radioStationNow` says which one plays.

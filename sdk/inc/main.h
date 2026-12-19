@@ -326,6 +326,18 @@ VH_API void layerFree(int layer);
 // the overlay draws. The blur needs the overlay drawn in the game's frame (ViceHook.ini [overlay] in_frame=1); in the
 // overlay's own window only the tint shows. Any thread. Newer than 0.20.0.
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint);
+// A rectangle filled with a fade from FROM to TO (0xRRGGBBAA each), top to bottom, or left to right when ACROSS is not
+// 0. RADIUS rounds its corners and LINE, when over 0, draws only its outline that wide, inside the rectangle (both
+// fractions of the window's height). W and H must be over 0. clipBegin keeps what is drawn after it inside the
+// rectangle X, Y, W, H until its clipEnd, for a list that scrolls inside a panel. Clips nest and work with masks; a
+// clipEnd closes the innermost clip still open (and a mask opened inside it), one left open ends with the frame's
+// list, and a clipEnd without a clipBegin does nothing. Inside a layer a clip moves with layerDraw's offset.
+// drawImageAdd draws nothing inside a clip. A reusable canvas is a layer: record it once with layerBegin and
+// layerEnd, then layerDraw it each frame. Any thread. Newer than 0.23.0.
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                         float line);
+VH_API void clipBegin(float x, float y, float w, float h);
+VH_API void clipEnd();
 // The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
