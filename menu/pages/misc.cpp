@@ -30,9 +30,7 @@ void buildMiscPage() {
             return o;
         }(), [](int) { g_rebuildAll = true; }),
         link("Profiles", PROFILES_P),
-        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) {
-            g_updateAnswer = on;
-            if (on) startUpdateCheck();
-        }),
+        toggle("Check for a new version at start", &g_checkUpdates, [](bool on) { setUpdateAnswer(on); }),
+        link("Updates", UPDATES_P),
     }};
 }

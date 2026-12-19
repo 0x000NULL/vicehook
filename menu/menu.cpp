@@ -330,6 +330,9 @@ int g_perfSet[std::size(kPerf)];  // the same for performance parts (Lua mods re
 
 bool g_checkUpdates;     // off unless the user says yes: then one request to GitHub per launch (README: "Update check")
 int g_updateAnswer = -1;  // -1 not asked yet (the menu asks once), 0 no, 1 yes
+void syncUpdateAnswer();  // B34: the answer is ViceHook's (updatesState); below
+void setUpdateAnswer(bool yes);
+void buildUpdates();
 
 // Keys: two keyboard keys per menu key, and hotkeys, from [keys] and [hotkeys] (settings.h); the pad's are fixed.
 using namespace vm;
@@ -1540,7 +1543,7 @@ template <size_t N> std::vector<std::string> floats(const float (&a)[N], const c
 enum { MAIN, PLAYER_P, WEAPONS_P, VEHICLE_P, TELEPORT_P, TIME_P, WEATHER_P, WORLD_P, MISC_P, SPAWN_P, LOOKS_P,
        SEARCH_P, FAV_P, RECENT_P, GARAGE_P, FORGET_P, STORY_P, OFFER_P, ARM_P, KEYS_P, HOTKEYS_P, ABOUT_P, ASK_P,
        LANDMARKS_P, PLACES_P, PLACES_FORGET_P, NAME_P, PROPS_P, PROPEDIT_P, SETS_P, PERF_P, MODS_P, PLUGINS_P, PROFILES_P, MODLIST_P, MODZIP_P,
-       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, kFixedPages };
+       LOOKS_SAVED_P, LOOKS_FORGET_P, ANIMAL_P, PLACES_NEAR_P, INTERIORS_P, LOADOUTS_P, LOADOUTS_FORGET_P, KEYSINUSE_P, UPDATES_P, kFixedPages };
 
 int addPage(Page p) {
     g_pages.push_back(std::move(p));
@@ -1581,6 +1584,7 @@ void buildDynamic() {
     buildKeys();
     buildHotkeys();
     buildKeysInUse();
+    buildUpdates();
     buildSearch();
     buildKeyPage(FAV_P, "Favourites", g_favs, "No favourites yet: Num * or Y on an option or a spawn list entry adds one");
     // Favourite options first, each working as the row itself; one whose row is gone (a Lua mod removed) is left out
@@ -1621,7 +1625,6 @@ void clampCursors() {
         g_cursor[p] = std::max(0, std::min(g_cursor[p], static_cast<int>(g_pages[p].items.size()) - 1));
 }
 
-void startUpdateCheck();
 
 // The pages, one file each (menu/pages/), in the order build() calls them.
 #include "pages/main.cpp"
@@ -1756,7 +1759,6 @@ std::string joinKeys(const std::vector<uint64_t>& keys) {
 std::string settingsText() {
     vm::Ini ini;
     ini.set("menu", "language", languageIni());
-    if (g_updateAnswer >= 0) ini.set("menu", "checkUpdates", g_updateAnswer ? "1" : "0");  // none yet: asked again
     for (auto& f : savedFields()) ini.set("menu", f.key, f.b ? (*f.b ? "1" : "0") : std::to_string(*f.i));
     vm::writePlaces(ini, g_places);
     vm::writeLoadouts(ini, g_loadouts);
@@ -1812,10 +1814,7 @@ void applySettings(const std::string& text) {
         badIf(v, vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024);
         if (vm::parseInt(*v, &mb) && mb >= 8 && mb <= 1024) g_lua.setMemoryCap(static_cast<size_t>(mb) << 20);
     }
-    const std::string* up = ini.get("menu", "checkUpdates");
-    g_updateAnswer = vm::updateAnswer(up);
-    g_checkUpdates = g_updateAnswer == 1;
-    badIf(up, g_updateAnswer >= 0);
+    syncUpdateAnswer();  // before any save drops ViceMenu.ini's old checkUpdates: ViceHook takes it over on the first ask
     for (auto& f : savedFields()) {
         const std::string* v = ini.get("menu", f.key);
         if (f.b) {
@@ -2008,50 +2007,61 @@ void applyRestored() {
 // sent but the request itself and the User-Agent "ViceHook"). shortcut: a hot reload while the request runs would
 // unload this code under the thread; the 5 s timeouts keep that window short.
 // ---------------------------------------------------------------------------
-std::atomic<int> g_latest{0};  // 0 not known yet, -1 no answer, else 0xMMmmpp
-bool g_updateStarted, g_updateShown;
-
-DWORD WINAPI updateThread(void*) {
-    int version = -1;
-    std::string body;
-    HINTERNET s = WinHttpOpen(L"ViceHook", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_NO_PROXY_NAME, WINHTTP_NO_PROXY_BYPASS, 0);
-    if (s) WinHttpSetTimeouts(s, 5000, 5000, 5000, 5000);
-    HINTERNET c = s ? WinHttpConnect(s, L"api.github.com", INTERNET_DEFAULT_HTTPS_PORT, 0) : nullptr;
-    HINTERNET r = c ? WinHttpOpenRequest(c, L"GET", L"/repos/0x000NULL/vicehook/releases/latest", nullptr,
-                                         WINHTTP_NO_REFERER, WINHTTP_DEFAULT_ACCEPT_TYPES, WINHTTP_FLAG_SECURE)
-                    : nullptr;
-    if (r && WinHttpSendRequest(r, L"Accept: application/vnd.github+json\r\n", static_cast<DWORD>(-1), nullptr, 0, 0, 0) &&
-        WinHttpReceiveResponse(r, nullptr)) {
-        char b[4096];
-        DWORD n = 0;
-        while (body.size() < (256u << 10) && WinHttpReadData(r, b, sizeof(b), &n) && n) body.append(b, n);
+// B34: the update check is ViceHook's (updatesState and the rest, docs/PLUGINS.md "Update check"): the answer is in
+// ViceHook.ini, ViceHook asks GitHub once per start when it is yes and shows the notices itself. ViceMenu asks the
+// question, keeps a toggle in Misc and shows what was found on its Updates page. With a ViceHook older than that there
+// is no check, so the question isn't asked.
+void syncUpdateAnswer() {
+    static auto state = hookProc<decltype(::updatesState)>("updatesState");
+    g_updateAnswer = state ? state() : 0;
+    g_checkUpdates = g_updateAnswer == 1;
+}
+void setUpdateAnswer(bool yes) {
+    static auto answer = hookProc<decltype(::updatesAnswer)>("updatesAnswer");
+    static auto check = hookProc<decltype(::updatesCheck)>("updatesCheck");
+    if (answer) answer(yes ? TRUE : FALSE);
+    g_updateAnswer = yes, g_checkUpdates = yes;
+    if (yes && check) check();  // a yes later than the start's own pass: one now
+}
+// Updates: what ViceHook's last pass found, ViceHook first, then each plugin whose manifest names its releases; a newer
+// one with its release file and that file's SHA-256 to check it by. Nothing is downloaded.
+void buildUpdates() {
+    static auto status = hookProc<decltype(::updatesStatus)>("updatesStatus");
+    static auto list = hookProc<decltype(::updatesList)>("updatesList");
+    Page& p = g_pages[UPDATES_P];
+    p.title = tr("Updates");
+    p.items.clear();
+    if (!status || !list) return p.items.push_back(info("This ViceHook has no update check"));
+    if (g_updateAnswer != 1) {
+        p.items.push_back(info("The update check is off: nothing goes online"));
+        p.items.push_back(info("Misc turns it on"));
+        return;
     }
-    for (HINTERNET h : {r, c, s})
-        if (h) WinHttpCloseHandle(h);
-    size_t at = body.find("\"tag_name\"");
-    if (at != std::string::npos) at = body.find('"', body.find(':', at));
-    int a = 0, b = 0, p = 0;
-    if (at != std::string::npos && sscanf(body.c_str() + at + 1, "v%d.%d.%d", &a, &b, &p) == 3) version = (a << 16) | (b << 8) | p;
-    g_latest = version;
-    return 0;
-}
-
-void startUpdateCheck() {
-    if (g_updateStarted) return;
-    g_updateStarted = true;
-    logLine("ViceMenu: update check: asking GitHub for the latest ViceHook release");
-    if (HANDLE t = CreateThread(nullptr, 0, updateThread, nullptr, 0, nullptr)) CloseHandle(t);
-}
-
-void tickUpdate() {
-    int v = g_latest;
-    if (!v || g_updateShown) return;
-    g_updateShown = true;
-    uint32_t mine = getHookVersion();
-    if (v < 0) return logLine("ViceMenu: update check: no answer from GitHub");
-    if (static_cast<uint32_t>(v) <= mine) return logLine("ViceMenu: update check: this is the latest ViceHook");
-    notifyf("ViceHook %d.%d.%d is out (this is %d.%d.%d): github.com/0x000NULL/vicehook/releases", v >> 16, (v >> 8) & 0xFF,
-            v & 0xFF, mine >> 16, (mine >> 8) & 0xFF, mine & 0xFF);
+    int requests = 0;
+    const int st = status(&requests);
+    if (st != 2) return p.items.push_back(info("Asking GitHub..."));
+    std::vector<VhUpdate> found(static_cast<size_t>(std::max(0, list(nullptr, 0))));
+    found.resize(static_cast<size_t>(std::max(0, list(found.data(), static_cast<int>(found.size())))));
+    for (const VhUpdate& u : found) {
+        if (!u.answered) {
+            p.items.push_back(info(trf("%s: no answer from GitHub", u.name)));
+        } else if (!u.newer) {
+            p.items.push_back(info(trf("%s %s is the latest", u.name, u.current)));
+        } else {
+            p.items.push_back(info(trf("%s %s is out (this is %s)", u.name, u.latest, u.current)));
+            if (u.file[0]) p.items.push_back(info(std::string("  ") + u.file));
+            if (strlen(u.sha256) == 64) {
+                p.items.push_back(info(std::string("  sha256 ") + std::string(u.sha256, 32)));
+                p.items.push_back(info(std::string("         ") + (u.sha256 + 32)));
+            }
+            if (u.url[0]) p.items.push_back(info(std::string("  ") + u.url));
+        }
+    }
+    p.items.push_back(action("Check now", [] {
+        static auto check = hookProc<decltype(::updatesCheck)>("updatesCheck");
+        if (check && check()) notify("Asking GitHub for updates");
+        else notify("Not now: a check ran under a minute ago");
+    }));
 }
 
 // ---------------------------------------------------------------------------
@@ -2261,6 +2271,13 @@ void refreshPages() {
     if (g_open && !g_stack.empty() && g_stack.back() == KEYSINUSE_P && GetTickCount64() - keysAt > 1000) {
         keysAt = GetTickCount64();
         buildKeysInUse();
+        clampCursors();
+    }
+    // Updates: ViceHook's pass may finish while it's shown, so the page is built again each second, as Keys in use
+    static ULONGLONG updatesAt = 0;
+    if (g_open && !g_stack.empty() && g_stack.back() == UPDATES_P && GetTickCount64() - updatesAt > 1000) {
+        updatesAt = GetTickCount64();
+        buildUpdates();
         clampCursors();
     }
     if (g_dirtyPages) {
@@ -2709,7 +2726,9 @@ bool selftestAsked() { return GetFileAttributesW(besideMe(L"ViceMenu.selftest").
 // page (needs the run script); "pointer" the menu's pointer under larp's held cursor; "noplay" and "noworld" sweeps of
 // the scenario and place lists; "hold" no checks, only in the world, for the console and the control pipe. ViceHook's
 // own exports are tested without ViceMenu by tests/vhtest.cpp (ViceHookTest.asi, ViceHookTest.selftest). "gamepic" the
-// game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s).
+// game's own previews (a vehicle, a weapon icon and a rim from the UI texture store, each drawn 2 s). "updates" the
+// update check through ViceMenu (B34; with ViceHookTest.asi loaded, Fine.asi and its manifest, and updates-fixture\
+// 0x000NULL-vicehook.json in the mods folder: ViceHook answers from that file and goes nowhere online).
 bool selftestOnly(const char* word) {
     bool ok = false;
     return readFileText(besideMe(L"ViceMenu.selftest"), &ok).find(word) != std::string::npos;
@@ -4940,6 +4959,40 @@ void selftestGuard() {
     backToOwn();
 }
 
+// B34: ViceMenu on ViceHook's update check. Unanswered, ViceMenu's Updates page says the check is off and ViceHook has
+// made no request. Yes through ViceMenu (as its question or Misc toggle answers) starts ViceHook's pass, which answers
+// from the run's fixture file; the page then lists Fine.asi's newer release with the release file and its SHA-256.
+void selftestUpdates() {
+    static auto status = hookProc<decltype(::updatesStatus)>("updatesStatus");
+    char d[900];
+    std::string rows;
+    auto pageText = [&] {
+        buildUpdates();
+        rows.clear();
+        for (const Item& it : g_pages[UPDATES_P].items) rows += it.label + " | ";
+        return rows;
+    };
+    syncUpdateAnswer();
+    int requests = -1;
+    const int st0 = status ? status(&requests) : -9;
+    snprintf(d, sizeof(d), "answer %d, status %d, %d requests; page: %.300s", g_updateAnswer, st0, requests, pageText().c_str());
+    check("B34: unanswered, ViceMenu's Updates page says the check is off and nothing went online",
+          g_updateAnswer == -1 && requests == 0 && rows.find("off: nothing goes online") != std::string::npos, d);
+    setUpdateAnswer(true);
+    int st = 0;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (st = status(&requests)) != 2;) gt::pump(100);
+    pageText();
+    const size_t at = rows.find("sha256 ");
+    const std::string sha = at == std::string::npos ? "" : rows.substr(at + 7, 32);
+    const bool hex = sha.size() == 32 && sha.find_first_not_of("0123456789abcdef") == std::string::npos;
+    snprintf(d, sizeof(d), "answer %d, status %d, %d requests; page: %.700s", g_updateAnswer, st, requests, rows.c_str());
+    check("B34: yes through ViceMenu starts ViceHook's pass, and the Updates page lists the plugin's newer release from its manifest, "
+          "with the release file and its SHA-256",
+          g_updateAnswer == 1 && st == 2 && rows.find("Fine.asi v0.19.0 is out (this is 0.0.1)") != std::string::npos &&
+              rows.find("  ViceHook-0.19.0-windows-x64.zip") != std::string::npos && hex && rows.find("Check now") != std::string::npos, d);
+    setUpdateAnswer(false);  // the run's ViceHook.ini keeps a no, not the yes
+}
+
 void selftest() {
     logLine("selftest: waiting for the player ped");
     const bool reload = me().valid();  // loaded into a running world: a reload in a live game
@@ -4970,6 +5023,11 @@ void selftest() {
     logLine("selftest: the start: 12:00, weather sunny");
     gt::pump(settle * 1000);  // let the world settle after loading (Garage may bring the last car back meanwhile)
     // Garage first: the checks after teleport the player, and the last car comes back while the player is near.
+    if (selftestOnly("updates")) {
+        selftestUpdates();
+        selftestDone("(part)");
+        return;
+    }
     if (selftestOnly("edge")) {
         selftestEdge();
         return;
@@ -5467,10 +5525,13 @@ void selftest() {
         InterlockedIncrement(&g_pressed[K_OPEN]);
         handleInput();
         bool askedTwice = g_stack.back() == ASK_P;
-        snprintf(d, sizeof(d), "asked %d, answer %d, ini %s checkUpdates=0, asked again %d", asked, g_updateAnswer,
-                 disk.find("checkUpdates=0\n") != std::string::npos ? "has" : "lacks", askedTwice);
-        check("update question: asked once, the answer kept, checks off",
-              asked && g_updateAnswer == 0 && !g_checkUpdates && !askedTwice && disk.find("checkUpdates=0\n") != std::string::npos, d);
+        // B34: the answer is ViceHook's now (ViceHook.ini [updates] check), and ViceMenu.ini keeps no checkUpdates line
+        static auto updState = hookProc<decltype(::updatesState)>("updatesState");
+        const int updKept = updState ? updState() : -9;
+        snprintf(d, sizeof(d), "asked %d, answer %d, ViceHook's state %d, ViceMenu.ini %s checkUpdates, asked again %d", asked, g_updateAnswer,
+                 updKept, disk.find("checkUpdates") != std::string::npos ? "has" : "lacks", askedTwice);
+        check("update question: asked once, the answer kept by ViceHook, checks off",
+              asked && g_updateAnswer == 0 && !g_checkUpdates && !askedTwice && updKept == 0 && disk.find("checkUpdates") == std::string::npos, d);
         // Copy for bug report, selected on the About page as a key press would, then the clipboard read back. The text
         // the clipboard held before is put back.
         auto clip = [] {
@@ -5540,8 +5601,7 @@ void selftest() {
                                   joined.find("engine patterns resolved; not found") == std::string::npos,
               d);
         g_bind = keep;
-        g_updateAnswer = answer;
-        g_checkUpdates = answer == 1;
+        if (answer >= 0) setUpdateAnswer(answer == 1);  // as it was (a run that hadn't answered keeps the No)
         S.god = god;
         g_open = false;
         g_stack = {0};
@@ -5710,7 +5770,6 @@ void menuFrame(bool restored) {
     g_lua.frame();
     tickMissionEvents();
     tickHeld();
-    tickUpdate();
     tickModJobs();
     if (g_open) {
         draw();
@@ -5808,7 +5867,6 @@ void scriptMain() {
     notifyf("ViceHook %d.%d.%d loaded: %s (or RB + d-pad right) opens ViceMenu", v >> 16, (v >> 8) & 0xFF, v & 0xFF,
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
-    if (g_checkUpdates) startUpdateCheck();
     g_lua.loadAll(besideMe(L"scripts"));
     bool restored = false;
     for (;;) {
