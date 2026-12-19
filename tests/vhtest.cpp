@@ -1201,6 +1201,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
 void selftestCube();
@@ -1443,7 +1444,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2606,6 +2607,74 @@ void selftestUpdates() {
     DeleteFileW((fixtures + L"\\vhtest-plugin.json").c_str());
     RemoveDirectoryW(fixtures.c_str());
     updatesAnswer(FALSE);
+}
+
+// ---- part "vehmods": W24, vehicle parts. A banshee: vehicleModFits says a roof siren (a part only four other models name)
+// doesn't fit it, says every part the car came with does, and vehiclePartValue gives its rim, wheel size and width steps as
+// numbers; then addVehiclePart puts the siren on, getVehicleParts lists it, and removeVehiclePart takes it off. The fit and the
+// values come from vicerpf's catalogues (vicerpf 0.7.0 or newer, made the first time they are asked for).
+bool hasPart(const uint32_t* p, int n, uint32_t id) { return std::find(p, p + std::max(n, 0), id) != p + std::max(n, 0); }
+void selftestVehMods() {
+    constexpr uint32_t kRoofSiren = 0x5D95D924u;
+    char d[900];
+    const SpawnModel* car = findModel("banshee");
+    if (!car) return check("W24: a car to spawn", false, "not in the model list");
+    Vehicle v{};
+    const bool made = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+    check("W24: a car is made", made, "");
+    if (!made) return;
+    WAIT(2000);  // its parts are on
+    int fit = -1;
+    for (ULONGLONG end = GetTickCount64() + 180000; GetTickCount64() < end && (fit = vehicleModFits(v, kRoofSiren)) == -1; WAIT(200)) {}
+    uint32_t parts[512];
+    const int n = getVehicleParts(v, parts, 512);
+    int own1 = 0, own0 = 0, ownUnknown = 0;
+    std::string misfit;
+    for (int i = 0; i < n; i++) {
+        const int f = vehicleModFits(v, parts[i]);
+        (f == 1 ? own1 : f == 0 ? own0 : ownUnknown)++;
+        if (f != 1 && misfit.size() < 120) {
+            char b[16];
+            snprintf(b, sizeof(b), " %08X", parts[i]);
+            misfit += b;
+        }
+    }
+    snprintf(d, sizeof(d), "roof siren %08X: fits %d; the car's own %d parts: %d fit, %d don't, %d can't tell; not fitting:%s", kRoofSiren, fit, n, own1, own0, ownUnknown, misfit.c_str());
+    // most of the car's parts are in its own list; some it wears are parts dozens of other models name and its own list doesn't (a
+    // 0 means "not in this model's list", and addVehiclePart takes them anyway)
+    check("W24: vehicleModFits says a roof siren doesn't fit a banshee, and that most of the parts it came with do", fit == 0 && n > 20 && own1 * 10 >= n * 7 && ownUnknown == 0, d);
+    // the game's data: rim step 3459b82d is 0.7, wheel size step d360c53d 1.2, width step cca266ec 1.0; a siren is no step
+    float rim = -9, size = -9, width = -9, none = -9;
+    const BOOL gotRim = vehiclePartValue(0x3459B82Du, VH_PART_RIM_SIZE, &rim), gotSize = vehiclePartValue(0xD360C53Du, VH_PART_WHEEL_SIZE, &size),
+               gotWidth = vehiclePartValue(0xCCA266ECu, VH_PART_WHEEL_WIDTH, &width), noValue = vehiclePartValue(kRoofSiren, VH_PART_RIM_SIZE, &none);
+    int ownRims = 0;
+    std::string rimList;
+    for (int i = 0; i < n; i++) {
+        float x;
+        if (vehiclePartValue(parts[i], VH_PART_RIM_SIZE, &x)) {
+            ownRims++;
+            char b[32];
+            snprintf(b, sizeof(b), " %08X=%.2f", parts[i], x);
+            rimList += b;
+        }
+    }
+    snprintf(d, sizeof(d), "rim step 3459b82d %d %.3f, wheel size step d360c53d %d %.3f, width step cca266ec %d %.3f; the siren has a rim value: %d; the car's own rim-field parts: %d%s",
+             gotRim, rim, gotSize, size, gotWidth, width, noValue, ownRims, rimList.c_str());
+    check("W24: vehiclePartValue gives wheel steps as the game's numbers, none for a part that isn't a step, and the car's own steps are there",
+          gotRim && std::fabs(rim - 0.7f) < 0.001f && gotSize && std::fabs(size - 1.2f) < 0.001f && gotWidth && std::fabs(width - 1.0f) < 0.001f && !noValue && ownRims >= 1, d);
+    const BOOL added = addVehiclePart(v, kRoofSiren);
+    WAIT(700);
+    uint32_t after[512];
+    const int na = getVehicleParts(v, after, 512);
+    const bool listed = hasPart(after, na, kRoofSiren);
+    const BOOL removed = removeVehiclePart(v, kRoofSiren);
+    WAIT(700);
+    uint32_t gone[512];
+    const int ng = getVehicleParts(v, gone, 512);
+    snprintf(d, sizeof(d), "added %d, listed %d (%d parts); removed %d, then listed %d (%d parts)", added, listed, na, removed, hasPart(gone, ng, kRoofSiren), ng);
+    check("W24: a siren part added with the game's add routine is listed, and removeVehiclePart takes it off",
+          added && listed && removed && !hasPart(gone, ng, kRoofSiren), d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

@@ -122,6 +122,7 @@ int wmain(int argc, wchar_t** argv) {
     float f = -1;
     CHECK(catalogPartValue(0x3459b82d, VH_PART_RIM_SIZE, &f) && fabsf(f - 0.7f) < 1e-6f);
     CHECK(catalogPartValue(0x3459b82d, 0xAF61C6DA, &f) && f == 0.f);
+    CHECK(catalogPartValue(0x3459b82d, VH_PART_WHEEL_WIDTH, &f) && fabsf(f - 0.3f) < 1e-6f);  // vicerpf names this member "width", not its hash
     CHECK(!catalogPartValue(0x3459b82d, VH_PART_WHEEL_SIZE, &f) && !catalogPartValue(0x00022ae1, VH_PART_RIM_SIZE, &f));
     CHECK(get("ped") == "[]" && get("shopitem") == "[]");
     const std::wstring cache = root + L"\\ViceHook\\cache\\catalog\\1794606036\\vehicle.json";

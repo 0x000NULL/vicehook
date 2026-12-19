@@ -62,6 +62,8 @@ VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* text
 VH_API void uiPictureRestore(uint64_t key) { simCalled("uiPictureRestore"); }
 VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
 VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
+VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }
+VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { simCalled("vehiclePartValue"); return {}; }
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { simCalled("giveWeapon"); return {}; }
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) { simCalled("giveItem"); return {}; }
 VH_API int itemCount(Ped ped, uint32_t itemKey) { simCalled("itemCount"); return {}; }

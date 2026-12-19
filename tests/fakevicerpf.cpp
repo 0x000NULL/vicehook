@@ -34,7 +34,7 @@ int wmain(int argc, wchar_t** argv) {
             else if (!wcscmp(k, L"part"))
                 fputs("[{\"id\": \"\", \"key\": \"00022ae1\", \"kind\": \"part\", \"label\": \"17b2eb72\", \"models\": [\"deviant\"], \"name\": \"\", \"slot\": \"45080836\"},"
                       " {\"id\": \"\", \"key\": \"3459b82d\", \"kind\": \"part\", \"label\": \"ed96fa1b\", \"models\": [], \"name\": \"\", \"slot\": \"39d5e253\","
-                      " \"values\": {\"3d37e0df\": 0.7, \"af61c6da\": 0}}]", f);
+                      " \"values\": {\"3d37e0df\": 0.7, \"af61c6da\": 0, \"width\": 0.3}}]", f);
             else if (!wcscmp(k, L"vehicle"))
                 fputs("[{\"id\": \"deviant\", \"key\": \"a6476a758597b199\", \"kind\": \"vehicle\", \"label\": \"4135760f\", \"name\": \"'72 Deviant \\\"x\\\"\"}]", f);
             else

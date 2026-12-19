@@ -578,6 +578,7 @@ void help() {
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
              "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
              "updates [yes|no|check]  the update check: its answer, and what it found (yes or no answers it; check starts a pass)",
+             "part list|fits|add|remove $n [HEXID]  a vehicle's parts (part value HEXID FIELDHEX: a wheel step's number)",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
@@ -1068,6 +1069,34 @@ void run(const std::string& line) {
         for (int i = 0; i < n && i < 16; i++)
             print(std::string(list[i].name) + " " + list[i].current + ": " + (!list[i].answered ? "no answer" : list[i].newer ? std::string(list[i].latest) + " is out, " + (list[i].file[0] ? list[i].file : "no release file") + " sha256 " + (list[i].sha256[0] ? list[i].sha256 : "unknown") : "the latest"), kDim);
         return;
+    }
+    if (cmd == "PART") {  // part list|fits|add|remove $n [HEXID], part value HEXID FIELD(hex)   (a vehicle's parts, W24)
+        std::string sub = t.size() > 1 ? upper(t[1]) : "";
+        if (sub == "VALUE" && t.size() >= 4) {
+            float v = 0;
+            const uint32_t id = static_cast<uint32_t>(strtoul(t[2].c_str(), nullptr, 16)), field = static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 16));
+            return print(vehiclePartValue(id, field, &v) ? "value " + std::to_string(v) : "no such value", vehiclePartValue(id, field, &v) ? kOk : kErr);
+        }
+        uint64_t cells[2] = {0, 0};
+        if (t.size() < 3 || (sub != "LIST" && sub != "FITS" && sub != "ADD" && sub != "REMOVE") || !lookup(t[2], 'e', cells))
+            return print("part list|fits|add|remove $n [HEXID]   part value HEXID FIELDHEX", kErr);
+        const Vehicle v{cells[0], cells[1]};
+        if (sub == "LIST") {
+            uint32_t ids[512];
+            const int n = getVehicleParts(v, ids, 512);
+            std::string line = std::to_string(n) + " parts:";
+            for (int i = 0; i < n && i < 512; i++) {
+                char b[16];
+                snprintf(b, sizeof(b), " %08x", ids[i]);
+                line += b;
+            }
+            return print(line, n < 0 ? kErr : kOk);
+        }
+        if (t.size() < 4) return print("part " + t[1] + " $n HEXID", kErr);
+        const uint32_t id = static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 16));
+        if (sub == "FITS") return print("fits " + std::to_string(vehicleModFits(v, id)) + " (1 yes, 0 not in this model's list, -1 can't tell)", kOk);
+        const BOOL ok = sub == "ADD" ? addVehiclePart(v, id) : removeVehiclePart(v, id);
+        return print(ok ? "done" : "refused", ok ? kOk : kErr);
     }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {

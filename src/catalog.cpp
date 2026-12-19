@@ -55,6 +55,23 @@ bool readText(const std::wstring& path, std::string* out) {
 }
 
 // One kind's file: a JSON array of {"kind","key","id","label","name"[,"slot"]}. False when it isn't one.
+// A step's member as vicerpf names it: 8 hex digits of its hash, or its name when it knows one ("width"), which is the name's joaat
+uint32_t fieldHash(const std::string& k) {
+    bool hex = !k.empty() && k.size() <= 8;
+    for (char c : k) hex = hex && isxdigit(static_cast<unsigned char>(c));
+    if (hex) return static_cast<uint32_t>(strtoul(k.c_str(), nullptr, 16));
+    uint32_t h = 0;
+    for (char c : k) {
+        h += static_cast<uint8_t>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    h += h << 15;
+    return h;
+}
+
 bool parseKind(const std::string& text, std::vector<Entry>* out) {
     minijson::Json j;
     if (!minijson::Parser(text.data(), text.size()).value(j) || j.kind != minijson::Json::Arr) return false;
@@ -67,7 +84,7 @@ bool parseKind(const std::string& text, std::vector<Entry>* out) {
         for (auto& x : m.arr)
             if (x.kind == minijson::Json::Str) e.models.push_back(ttpf::name64(x.str));
         for (auto& [k, x] : o["values"].obj)
-            if (x.kind == minijson::Json::Num) e.values.push_back({static_cast<uint32_t>(strtoul(k.c_str(), nullptr, 16)), static_cast<float>(x.num)});
+            if (x.kind == minijson::Json::Num) e.values.push_back({fieldHash(k), static_cast<float>(x.num)});
         out->push_back(std::move(e));
     }
     return true;
