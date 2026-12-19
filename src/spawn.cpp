@@ -855,7 +855,7 @@ bool textOk(const char* t, size_t max) {
     return true;
 }
 constexpr uint64_t kInitRoute = 0x899A7A8AEDA43CE7ull, kStartRoute = 0x4099BB3CF947ADCEull, kStopRoute = 0xFD65655FBAC675BEull,
-                   kHasRoute = 0xA62271C0366ECBA9ull;
+                   kHasRoute = 0xA62271C0366ECBA9ull, kSubRoute = 0x516368F76EA0F2D6ull;
 }  // namespace
 
 VH_API int hudHint(const char* title, const char* body, float seconds) {
@@ -1055,17 +1055,37 @@ VH_API BOOL hudRoute(int slot, Vector3 pos, Entity target, uint32_t colour) {
     t.entity[0] = target.a, t.entity[1] = target.b;
     alignas(16) uint8_t request[0x40] = {};
     void* cell = request;
+    // Every script route start (32 in 13 programs) first runs script 48391b87's f_d47e on its request: both bytes 1,
+    // floats 7, 4 and 200, COLOR_RED, and at +0x28 a new zeroed sub-object (type 0xEDF94EC93672139A, read by the
+    // start native when present) passed through _0x516368F76EA0F2D6, which fills it; then the first native
+    static const uint64_t subType[4] = {0, 0, 0xEDF94EC93672139Aull, 0};
+    alignas(16) uint8_t sbuf[8 + 0x40] = {};
+    uint8_t* sub = sbuf + 8;  // its fields on a 16-byte boundary, as for the target
+    const void* subTypeAt = subType;
+    memcpy(sub, &subTypeAt, 8);
+    void* subCell = sub;
+    nativeInit(kSubRoute), nativePush64(reinterpret_cast<uint64_t>(&subCell)), nativeCall();
+    request[0x0C] = 1, request[0x0D] = 1;
+    const float dflt[3] = {7.0f, 4.0f, 200.0f};
+    memcpy(request + 0x10, dflt, 12);
+    const uint32_t red = 0x333FC632;
+    memcpy(request + 0x1C, &red, 4);
+    memcpy(request + 0x28, &sub, 8);
     nativeInit(kInitRoute), nativePush64(reinterpret_cast<uint64_t>(&cell)), nativeCall();
     const uint32_t s = static_cast<uint32_t>(slot);
     memcpy(request + 0x08, &s, 4);
     // The story scripts' own calls (program 6a3d594f689754af f_7bd9, f_7d05: script field +4 and +24, the request's
-    // +0x0C and +0x20) always set this byte to 1 and this value to 19; the first native leaves both at 0
+    // +0x0C and +0x20) always set this byte to 1 and this value to 19
     request[0x0C] = 1;
     const uint32_t kind = 19;
     memcpy(request + 0x20, &kind, 4);
-    if (colour) memcpy(request + 0x1C, &colour, 4);  // else the game's own, from the first native
+    const uint32_t objective = 0x0490DEB3;  // COLOR_OBJECTIVE, as the missions' routes use
+    memcpy(request + 0x1C, colour ? &colour : &objective, 4);
     const void* targetAt = &t;
     memcpy(request + 0x30, &targetAt, 8);
+    char hex[0x40 * 2 + 1], shex[0x40 * 2 + 1];
+    for (int i = 0; i < 0x40; i++) snprintf(hex + 2 * i, 3, "%02X", request[i]), snprintf(shex + 2 * i, 3, "%02X", sub[i]);
+    vhLog("hudRoute: slot %d, request %s, sub-object %s", slot, hex, shex);
     nativeInit(kStartRoute), nativePush64(reinterpret_cast<uint64_t>(&cell)), nativeCall();
     g_routesStarted |= 1 << slot;
     return TRUE;
