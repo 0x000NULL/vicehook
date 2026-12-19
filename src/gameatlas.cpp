@@ -20,8 +20,11 @@
 namespace {
 
 constexpr float kEm = 32.f;  // the glyphs' size, pixels to the em
-const wchar_t* const kMovies[2][2] = {{L"data.rpf/data/ui/scaleform/scaleform_fontlib.rpf", L"gfxfontlib_efigs.gfx"},
-                                      {L"data.rpf/data/ui/scaleform/scaleform_platform_xbsx.rpf", L"input_icons.gfx"}};
+// The two movies by their entries' hashes, so no name list is needed (a plain install has none): data.rpf's
+// data/ui/scaleform/scaleform_fontlib.rpf holds gfxfontlib_efigs.gfx, and scaleform_platform_xbsx.rpf input_icons.gfx.
+const wchar_t* const kMovies[2][2] = {{L"data.rpf/3684a0e01062e673.rpf", L"59491bd4a284bc97.gfx"},
+                                      {L"data.rpf/0da2a1bf8b5ab21e.rpf", L"12b1b22302df9d6f.gfx"}};
+const char* const kMovieNames[2] = {"gfxfontlib_efigs.gfx", "input_icons.gfx"};
 
 std::atomic<int> g_state{-2};  // -2 not asked, 0 being made, 1 ready, -1 failed
 std::mutex g_lock;             // guards the rest once g_state is 1 or -1
@@ -58,13 +61,16 @@ void make() {
         std::wstring game;
         vicerpfRunNow({}, &out, &game);  // only finds the game
         if (game.empty()) return fail("the game's folder wasn't found (ViceHook.ini [vicerpf] game=)");
-        const int code = vicerpfRunNow({L"extract", game + L"\\" + kMovies[i][0], L"-p", kMovies[i][1], L"-o", dir}, &out, &game);
+        const std::wstring noNames = dir + L"\\no-names.txt";  // an empty list: entries keep their hashes as names
+        if (FILE* f = nullptr; !_wfopen_s(&f, noNames.c_str(), L"wb") && f) fclose(f);
+        const int code = vicerpfRunNow({L"extract", game + L"\\" + kMovies[i][0], L"-p", kMovies[i][1], L"-o", dir, L"--names", noNames},
+                                       &out, &game);
         std::wstring path = dir + L"\\" + kMovies[i][0] + L"\\" + kMovies[i][1];
         for (wchar_t& c : path)
             if (c == L'/') c = L'\\';
         if (code != 0 || !readFile(path, movies[i])) {
             while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) out.pop_back();
-            return fail(std::string("vicerpf couldn't copy out ") + (i ? "input_icons.gfx" : "gfxfontlib_efigs.gfx") +
+            return fail(std::string("vicerpf couldn't copy out ") + kMovieNames[i] +
                         (out.empty() ? "" : ": " + out.substr(out.size() > 300 ? out.size() - 300 : 0)));
         }
     }
