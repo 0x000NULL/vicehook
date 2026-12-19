@@ -2073,7 +2073,7 @@ void selftestBoneDbg() {
         stInfo("bonedbg: forearm entries", d);
         WAIT(0);
     }
-    if (k < 0) return check("bonedbg: the forearm has a pose entry", false, d);
+    if (k < 0 || k >= n || !readable(object, 48)) return check("bonedbg: the forearm has a pose entry inside the block", false, d);
     // who writes them
     stInfo("bonedbg: step", "arming the debug registers");
     PVOID h = AddVectoredExceptionHandler(1, onStep);
