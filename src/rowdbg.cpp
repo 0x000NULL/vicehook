@@ -68,6 +68,22 @@ uint8_t* nodeOf(uint32_t key, int* list) {
 void* __fastcall hkRecord(uint32_t key) { return g_key && key == g_key ? static_cast<void*>(g_rec) : g_record(key); }
 void* __fastcall hkMembers(uint32_t key) { return g_members(g_key && key == g_key ? g_sibling : key); }
 bool __fastcall hkLive(uint32_t key) { return g_live(g_key && key == g_key ? g_sibling : key); }
+// the two natives the index script checks each row with (_0xD2C1EBD7A96107A6 at +0x3CD2080, _0xABB2FEE2751F2952 at
+// +0x3CD3F80): asked for our key, they answer as for LIKE
+using HandlerFn = void (*)(NativeContext*);
+HandlerFn g_check1, g_check2;
+void asLike(HandlerFn orig, NativeContext* c) {
+    if (g_key && c && c->args && static_cast<uint32_t>(c->args[0]) == g_key) {
+        const uint64_t was = c->args[0];
+        c->args[0] = g_sibling;
+        orig(c);
+        c->args[0] = was;
+        return;
+    }
+    orig(c);
+}
+void hkCheck1(NativeContext* c) { asLike(g_check1, c); }
+void hkCheck2(NativeContext* c) { asLike(g_check2, c); }
 
 void restore() {
     if (g_node) {
@@ -93,8 +109,15 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_
         void* live = reinterpret_cast<void*>(g_base + 0x2F68CB0);
         MH_STATUS e = MH_CreateHook(live, reinterpret_cast<void*>(&hkLive), reinterpret_cast<void**>(&g_live));
         if (e == MH_OK) e = MH_EnableHook(live);
-        g_hooked = a == MH_OK && c == MH_OK && e == MH_OK;
-        snprintf(b, sizeof(b), "hooks: record %s, members %s, live %s; ", MH_StatusToString(a), MH_StatusToString(c), MH_StatusToString(e));
+        void* h1 = reinterpret_cast<void*>(g_base + 0x3CD2080);
+        void* h2 = reinterpret_cast<void*>(g_base + 0x3CD3F80);
+        MH_STATUS f = MH_CreateHook(h1, reinterpret_cast<void*>(&hkCheck1), reinterpret_cast<void**>(&g_check1));
+        if (f == MH_OK) f = MH_EnableHook(h1);
+        MH_STATUS g = MH_CreateHook(h2, reinterpret_cast<void*>(&hkCheck2), reinterpret_cast<void**>(&g_check2));
+        if (g == MH_OK) g = MH_EnableHook(h2);
+        g_hooked = a == MH_OK && c == MH_OK && e == MH_OK && f == MH_OK && g == MH_OK;
+        snprintf(b, sizeof(b), "hooks: record %s, members %s, live %s, D2C1 %s, ABB2 %s; ", MH_StatusToString(a), MH_StatusToString(c),
+                 MH_StatusToString(e), MH_StatusToString(f), MH_StatusToString(g));
         s += b;
     }
     if (op == 2 || op == 1) {
