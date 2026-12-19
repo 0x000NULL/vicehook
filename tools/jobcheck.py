@@ -39,7 +39,7 @@ FIELDS = ("from", "repo", "commit", "run", "layers", "boots")
 SPECS_COMMIT = "4ab0eea"  # live.py: --specs, pictures checked before the verdict
 NEEDS_VICERPF = {"atlas": "gameAtlas copies the game's font files out with vicerpf"}
 LOOSE_KINDS = ("common", "platform", "audio", "g", "stream")  # what goes inside loose\<mod>\ (vicerpf mod pack --loose)
-GAME_PATH = re.compile(r"[A-Za-z]:\\GTA6(?:\\[^'\"|\s]+)*")
+GAME_PATH = re.compile(r"[A-Za-z]:\\GTA6(?=[\\'\"|\s]|$)(?:\\[^'\"|\s]+)*")  # GTA6 itself, not GTA6-PS5
 PLUGIN_FILE = {"ViceHookTest": "tests/vhtest.cpp", "ViceMenu": "menu/menu.cpp"}
 
 
@@ -142,7 +142,8 @@ def check(job_path, home=HOME, repo=None, git=git):
             err("%s is a path on this PC: the second PC's files are under E:\\GTA6" % p)
             continue
         rel = p[len("E:\\GTA6"):].lstrip("\\")
-        if rel.lower().startswith(("src\\%s\\build" % kind, "src\\%s\\target" % kind, "layers\\results")):
+        if rel.lower().startswith(("src\\%s\\build" % kind, "src\\%s\\target" % kind, "layers\\results",
+                                   "runner\\results\\" + name.lower())):
             continue  # the job's own build output and results, made by the job
         if reachable and not os.path.exists(os.path.join(home, rel)):
             err("%s isn't on the second PC" % p)
@@ -234,6 +235,8 @@ def selftest():
         f = job("w12-b11022f", "new", [c2 % r"E:\GTA6\research-scratch\w12ok\loose"])
         expect("w12-b11022f: a name already used (its file was removed mid-run)", has(f, "ERROR: the name w12-b11022f is taken"), "; ".join(f))
         f = job("paths", "new", [start + r" -Extra 'E:\GTA6\research-scratch\nothere'", r"copy 'H:\GTA6\layers\x'"])
+        g = job("own", "new", [start + r" -Out 'E:\GTA6\runner\results\own' -Ps5 'G:\GTA6-PS5\extracted (2)'"])
+        expect("the job's own results folder and a GTA6-PS5 folder aren't faults (v30-9b238e7)", g == [], "; ".join(g))
         expect("a path that isn't on the second PC, and one on this PC", has(f, "nothere isn't on the second PC") and has(f, "a path on this PC"), "; ".join(f))
         f = job("local", "notpushed", [start])
         expect("a commit the clone doesn't have is a warning", has(f, "WARN: commit notpushed isn't in"), "; ".join(f))
