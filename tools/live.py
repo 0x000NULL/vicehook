@@ -622,14 +622,12 @@ IDLE_WAIT = 1.5  # seconds for the HUD to come back after the pad press (the sel
 
 
 def hud_up(pipe):
-    """The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: when it is on, a
-    pad press through the pipe ends it before a window or frame picture. Says what it did ('' when nothing)."""
-    a = pipe_send("IS_CINEMATIC_IDLE_CAM_RENDERING", timeout=5, name=pipe)
-    if "= true" not in a:
-        return ""
+    """The game's idle camera hides the HUD, minimap and all, once the player has stood still a while, and
+    IS_CINEMATIC_IDLE_CAM_RENDERING says false while it does (seen 2026-12-19, letterboxed and not): a pad press through
+    the pipe ends it before every window or frame picture, as fixedpic does. ViceMenu has no use for LB. Says so."""
     pipe_send("pad LB 100", timeout=5, name=pipe)
     time.sleep(IDLE_WAIT)
-    return "the idle camera was on: LB pressed; "
+    return "LB pressed; "
 
 
 def take_picture(kind, png, mods, pid, pipe):
@@ -848,7 +846,7 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
-        self.checking, self.sticky, self.idle = "not open", 0, False
+        self.checking, self.sticky = "not open", 0
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -899,10 +897,6 @@ class FakeGame:
             return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
         elif line == "money":
             return '{"ok":true,"lines":["wallet $50, stash $0, checking %s, savings $0"]}' % self.checking
-        elif line == "IS_CINEMATIC_IDLE_CAM_RENDERING":
-            return '{"ok":true,"lines":["$8 = %s"]}' % ("true" if self.idle else "false")
-        elif line == "pad LB 100":
-            self.idle = False
         elif line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
             return '{"ok":true,"lines":["$6 = true"]}'
         elif line.startswith("spawn vehicle "):
@@ -1000,15 +994,13 @@ def selftest():
         expect("a picture that fails its spec fails the part", res["verdict"] == "FAIL" and res["fails"] == 1 and
                os.path.exists(os.path.join(tmp, "r7", "shotcheck.txt")), summary(res, "dark"))
 
-        # a window or frame picture while the idle camera hides the HUD: a pad press first; none when it is off
+        # a window or frame picture: a pad press first, as the game's idle camera may be hiding the HUD
         globals()["IDLE_WAIT"] = 0
-        game.script = [("picture", "idle1 frame"), ("picture", "idle2 frame"), "selftest: done (part): 0 PASS, 0 FAIL"]
-        game.got, game.idle = [], True
+        game.script = [("picture", "idle1 frame"), "selftest: done (part): 0 PASS, 0 FAIL"]
+        game.got = []
         res = run_part(mods, "idle", plugin="MyTest", out=os.path.join(tmp, "r7b"), minutes=0.2, pipe=name, specs="")
-        want = ["reload", "IS_CINEMATIC_IDLE_CAM_RENDERING", "pad LB 100", "frameshot", "IS_CINEMATIC_IDLE_CAM_RENDERING",
-                "frameshot"]
-        expect("picture: the idle camera ended with a pad press before a frame picture, and not pressed when it is off",
-               game.got == want, repr(game.got))
+        expect("picture: a pad press before a frame picture (the idle camera), none before an overlay one",
+               game.got == ["reload", "pad LB 100", "frameshot"], repr(game.got))
 
         # fixedpic: one camera for before and after, a pad press before each, the camera gone at the end
         FixedCamera.FIRST_WAIT = 0
