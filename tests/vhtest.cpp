@@ -1973,14 +1973,24 @@ void scriptMain() {
 
 
 // ---- parts "bone" and "bonegone": W9, a ped's bone turned on top of its animation. The player's right forearm
-// (SKEL_R_FOREARM 0xD3AB) is turned 80 degrees about its Z axis with pedBoneRotationSet and left so for the reload;
-// the right hand's place in the world (SKEL_R_HAND 0x590E) must move with it, and a picture from a camera in front of
-// the player must differ from the one before. After the reload (part bonegone) the hand is back where it was and the
-// picture looks like the one before. The hand's place before is kept in bone-before.txt beside the plugin.
-constexpr int kForearm = 0xD3AB, kHand = 0x590E;
-// the right hand from the player's own place and facing, so the player turning or stepping doesn't count
-Vector3 handAt() {
-    return ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(me(), ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), kHand)));
+// (SKEL_R_FOREARM 0xD3AB) is turned 80 degrees about its Z axis with pedBoneRotationSet and left so for the reload.
+// The check is the right elbow's angle (between shoulder-to-elbow and elbow-to-wrist, from the upper arm, forearm and
+// hand bones' places), which doesn't depend on where the player stands or walks: it must change by over 35 degrees
+// with the turn, and after the reload (part bonegone) be back within 25 degrees of the angle before. Pictures from a
+// camera in front of the player before and with the turn (tests/shots/bone-*.json). The angles before and turned are
+// kept in bone-before.txt beside the plugin.
+constexpr int kUpperArm = 0xB3F1, kForearm = 0xD3AB, kHand = 0x590E;
+Vector3 boneAt(int tag) { return ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), tag)); }
+float elbowAngle() {
+    const Vector3 s = boneAt(kUpperArm), e = boneAt(kForearm), w = boneAt(kHand);
+    const float ux = e.x - s.x, uy = e.y - s.y, uz = e.z - s.z, vx = w.x - e.x, vy = w.y - e.y, vz = w.z - e.z;
+    const float n = sqrtf((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz));
+    return n > 0 ? acosf(std::clamp((ux * vx + uy * vy + uz * vz) / n, -1.f, 1.f)) * 57.29578f : -1.f;
+}
+float elbowSteady() {  // the mean of 10 readings over half a second, so the idle sway counts less
+    float sum = 0;
+    for (int i = 0; i < 10; i++) sum += elbowAngle(), pump(50);
+    return sum / 10;
 }
 int boneCamera() {  // 2.5 m in front of the player, looking at the chest
     Ped p = me();
@@ -1996,7 +2006,6 @@ void boneCameraOff(int cam) {
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
 }
-float apart(const Vector3& a, const Vector3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
 void selftestBone() {
     char d[300];
     check("W9: getHookFeature has pedBoneRotationSet", getHookFeature("pedBoneRotationSet") == 1, "getHookFeature");
@@ -2004,42 +2013,38 @@ void selftestBone() {
     TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
     pump(1000);
     const int cam = boneCamera();
-    const Vector3 before = handAt();
-    {
-        FILE* f = nullptr;
-        if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f)
-            fprintf(f, "%f %f %f %u\n", before.x, before.y, before.z, static_cast<unsigned>(ENTITY::GET_ENTITY_MODEL(p))), fclose(f);
-    }
+    const float before = elbowSteady();
     shot("bone-before");
     const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);
     const BOOL noBone = pedBoneRotationSet(p, 0x1234, 0.f, 0.f, 80.f);
     pump(1000);
-    const Vector3 bent = handAt();
-    snprintf(d, sizeof(d), "set %d (a bone the ped hasn't: %d); hand %.3f,%.3f,%.3f -> %.3f,%.3f,%.3f, %.3f m", set, noBone, before.x, before.y,
-             before.z, bent.x, bent.y, bent.z, apart(before, bent));
-    check("W9: the turned forearm carries the hand (over 15 cm), and a bone the ped hasn't is refused", set && !noBone && apart(before, bent) > 0.15f, d);
+    const float turned = elbowSteady();
+    {
+        FILE* f = nullptr;
+        if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f) fprintf(f, "%f %f\n", before, turned), fclose(f);
+    }
+    snprintf(d, sizeof(d), "set %d (a bone the ped hasn't: %d); the right elbow %.1f degrees, turned %.1f", set, noBone, before, turned);
+    check("W9: the turned forearm bends the elbow (over 35 degrees), and a bone the ped hasn't is refused",
+          set && !noBone && before >= 0 && fabsf(turned - before) > 35.f, d);
     shot("bone-bent");
     boneCameraOff(cam);
 }
 void selftestBoneGone() {
     char d[300];
-    Vector3 before{};
-    unsigned model = 0;
+    float before = -1, turned = -1;
     FILE* f = nullptr;
-    const bool had = !_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f &&
-                     fscanf_s(f, "%f %f %f %u", &before.x, &before.y, &before.z, &model) == 4;
+    const bool had = !_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f && fscanf_s(f, "%f %f", &before, &turned) == 2;
     if (f) fclose(f);
-    const unsigned modelNow = static_cast<unsigned>(ENTITY::GET_ENTITY_MODEL(me()));
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    pump(1000);
     const int cam = boneCamera();
-    const Vector3 now = handAt();
-    snprintf(d, sizeof(d), "the hand from the player, before %.3f,%.3f,%.3f, after the reload %.3f,%.3f,%.3f: %.3f m; model %08X then %08X", before.x,
-             before.y, before.z, now.x, now.y, now.z, apart(before, now), model, modelNow);
-    check("W9: after a reload the forearm follows its animation again (the hand within 10 cm of where it was from the player)",
-          had && model == modelNow && apart(before, now) < 0.10f, d);
+    const float now = elbowSteady();
+    snprintf(d, sizeof(d), "the right elbow before %.1f degrees, turned %.1f, after the reload %.1f", before, turned, now);
+    check("W9: after a reload the forearm follows its animation again (the elbow within 25 degrees of before, not turned)",
+          had && fabsf(now - before) < 25.f && fabsf(now - turned) > 25.f, d);
     shot("bone-gone");
     boneCameraOff(cam);
 }
-
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
