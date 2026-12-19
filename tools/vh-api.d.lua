@@ -103,6 +103,14 @@ function vh.session() end
 function vh.text_width(text, size) end
 ---@return integer?
 function vh.texture(name) end
+---A small square picture of a vehicle or a weapon, from the game's own files (kind "vehicle" or "weapon", key as catalogGet
+---gives it, size 16 to 1024, 256 by default): a texture id for vh.draw.image, or nil and "pending" while it is made (the first
+---call starts it, ask again on a later frame), or nil and the reason, or "needs a newer ViceHook". Needs a vicerpf newer than 0.7.0.
+---@param kind "vehicle"|"weapon"
+---@param key string
+---@param size? integer
+---@return integer?, string?
+function vh.thumb(kind, key, size) end
 ---@return boolean
 function vh.key_down(key) end
 ---@return boolean

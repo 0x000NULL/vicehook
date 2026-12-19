@@ -69,6 +69,25 @@ test("atlas sdf: the table says it is a distance field, its glyph is looked up i
   eq(fake.draws[2].spread, 64, "a reach over 64")
   fails(function() vh.game_atlas_glyph("pricedown", "A", {texture = 9, sdf = true}) end, "an atlas from")
 end)
+test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  fake.thumbs["vehicle:4892be1f9e76de37"] = "pending"
+  fake.thumbs["weapon:01b42dd9"] = 0
+  fake.thumbs["weapon:deadbeef"] = "vicerpf is older than 0.7.1"
+  local id, why = vh.thumb("vehicle", "4892be1f9e76de37", 256)
+  eq(id, nil, "not yet")
+  eq(why, "pending", "pending")
+  ok(vh.thumb("vehicle", "4892be1f9e76de37") > 0, "then an id, the size 256 by default")
+  eq(vh.thumb("weapon", "01b42dd9", 64), 0, "0 is a real id")
+  eq(select(2, vh.thumb("weapon", "deadbeef", 64)), "vicerpf is older than 0.7.1", "the reason")
+  eq(select(2, vh.thumb("ped", "01b42dd9", 64)), "no pictures of kind ped", "a kind it doesn't take")
+  eq(select(2, vh.thumb("weapon", "01B42DD9", 64)), "the key isn't 8 or 16 lower-case hex digits", "upper case")
+  eq(select(2, vh.thumb("weapon", "01b42dd9", 8)), "the size is 16 to 1024", "a size out of range")
+  eq(select(2, vh.thumb("weapon", "00000000", 64)), "no such entry", "an entry it doesn't have")
+  fails(function() vh.thumb("weapon", 5) end, "a kind and a key")
+  fails(function() vh.thumb("weapon", "01b42dd9", 1.5) end, "a whole number")
+end)
 test("plates: a text set right after the spawn is the plate, a drawn plate says false", function()
   fake.load("mod")
   local vh = fake.mod_vh

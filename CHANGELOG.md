@@ -4,7 +4,8 @@
 
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
   on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
-  needs a vicerpf newer than 0.7.0. Peds and clothing come later.
+  needs a vicerpf newer than 0.7.0. Peds and clothing come later. Lua has `vh.thumb(kind, key, size)`, which gives the
+  texture, or nil and `"pending"` while it is made.
 - **A car's own mass.** `vehicleHandlingSet(car, VH_HANDLING_MASS, kg)` makes one car heavier or lighter without
   touching the others of its model. A banshee at four times its 1565 kg covered about a sixth less road in 10 s than a
   normal one. The game puts its own mass back while a car drives, so ViceHook writes the set mass again each frame.

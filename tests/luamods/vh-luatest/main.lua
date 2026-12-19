@@ -11,6 +11,7 @@ vh.keep("loads", loads)
 vh.emit("vhlua.hello", "loads " .. loads)
 
 local drawing, tex, font, frames = false, nil, nil, 0
+local thumb  -- W19: the banshee's picture from vh.thumb, drawn with vh.draw.image
 local atlas, atlasGlyphs  -- W13: "VH" in pricedown from the game atlas, drawn with vh.draw.image_part
 local sdf, sdfGlyphs  -- W17: "VH" in pricedown from its distance field, drawn with vh.draw.image_part_sdf at 32, 96 and 200 px
 vh.on_frame(function()
@@ -21,6 +22,7 @@ vh.on_frame(function()
   vh.draw.clip()
   vh.draw.outline(0.20, 0.20, 0.10, 0.10, 0.01, 0xFFFF00FF)
   if tex then vh.draw.image(tex, 0.35, 0.20, 0.10, 0) end
+  if thumb then vh.draw.image(thumb, 0.80, 0.55, 0.12, 0) end
   if font then vh.draw.text("FONT", 0.50, 0.20, 0.06, 0xFFFFFFFF, 0, font) end
   if atlasGlyphs then  -- pen from 0.55 on a baseline at 0.48, 0.08 of the screen's height to the em, on a dark box
     vh.draw.rect(0.54, 0.38, 0.12, 0.12, 0x202020FF)
@@ -269,6 +271,21 @@ vh.on("vhlua.start", function()
           tostring(first), tostring(drawn), tostring(second), tostring(after)))
       pcall(vh.native, "ENTITY::DELETE_ENTITY", car)
     end
+    -- W19 from Lua, as W19's own part: vh.thumb makes the banshee's picture from the game's files (the first call starts it: nil and
+    -- "pending", or the picture at once from the cache), then a texture (0 is one); a kind it doesn't take is nil and a reason
+    local firstTex, firstWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)
+    local made, madeWhy, waited = firstTex, firstWhy, 0
+    while made == nil and madeWhy == "pending" and waited < 90 do
+      vh.wait(500)
+      waited = waited + 0.5
+      made, madeWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)
+    end
+    local pedTex, pedWhy = vh.thumb("ped", "4892be1f9e76de37", 256)
+    thumb = made
+    report("lua: vh.thumb makes a vehicle's picture from the game's files, and gives a reason for a kind it doesn't take",
+      (firstTex ~= nil or firstWhy == "pending") and made ~= nil and made >= 0 and pedTex == nil and type(pedWhy) == "string",
+      string.format("first %s %s, then texture %s after %.1f s (%s); a ped: %s", tostring(firstTex), tostring(firstWhy), tostring(made), waited,
+        tostring(madeWhy), tostring(pedWhy)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

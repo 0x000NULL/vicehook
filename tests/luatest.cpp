@@ -1234,6 +1234,46 @@ vh.notify(string.format("plate [%s] %s|%s %s|%s", tostring(p), tostring(why), to
               pg.noted("plate [nil] needs a newer ViceHook|nil needs a newer ViceHook|false"), pg.notes.empty() ? "" : pg.notes[0]);
     }
 
+    // ---- thumbnails (W19): the export's answer is the Lua answer: an id (0 is one), nil and "pending", nil and the export's
+    // reason, nil and "needs a newer ViceHook"; the size defaults to 256 and the range is the export's to check
+    struct ThumbGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false;
+        int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
+            did.push_back(kind + " " + key + " " + std::to_string(size));
+            if (old) return -3;
+            if (kind == "ped") return *why = "no pictures of kind ped", -1;
+            return key == "4892be1f9e76de37" ? (size == 128 ? -2 : 0) : 7;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\thumb").c_str(), nullptr);
+    put(L"thumb\\t\\main.lua", R"(
+local a, aw = vh.thumb("vehicle", "4892be1f9e76de37", 128)
+local b, bw = vh.thumb("vehicle", "4892be1f9e76de37")
+local c, cw = vh.thumb("weapon", "01b42dd9", 64)
+local d, dw = vh.thumb("ped", "01b42dd9", 64)
+vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(aw), tostring(b), tostring(bw), tostring(c), tostring(cw),
+  tostring(d), tostring(dw)))
+)");
+    {
+        ThumbGame tg;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\thumb");
+        const std::vector<std::string> want = {"vehicle 4892be1f9e76de37 128", "vehicle 4892be1f9e76de37 256", "weapon 01b42dd9 64", "ped 01b42dd9 64"};
+        check("thumbs: vh.thumb gives the export's id (0 is one), nil and \"pending\" for -2, nil and the export's reason for -1; the size is 256 "
+              "when left out and goes on as given", tg.noted("thumb nil pending|0 nil|7 nil|nil no pictures of kind ped") && tg.did == want,
+              tg.notes.empty() ? "" : tg.notes[0]);
+    }
+    {
+        ThumbGame tg;
+        tg.old = true;
+        lh::Host th(tg);
+        th.loadAll(g_root + L"\\thumb");
+        check("thumbs: a ViceHook without thumbGet gives nil and \"needs a newer ViceHook\"",
+              tg.noted("thumb nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook"),
+              tg.notes.empty() ? "" : tg.notes[0]);
+    }
+
     // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
     // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
     struct PicGame : FakeGame {

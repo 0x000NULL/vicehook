@@ -447,6 +447,27 @@ local function api()
     end
     return fake.textures[name]
   end
+  -- fake.thumbs["vehicle:4892be1f9e76de37"] = a texture id (0 or more), "pending" (the first vh.thumb says so and the picture is
+  -- there from the next call) or a reason text (what vh.thumb gives as the reason): the pictures of vh.thumb; any other entry
+  -- is "no such entry". A kind other than vehicle or weapon, a key that isn't 8 or 16 lower-case hex digits and a size
+  -- outside 16 to 1024 are refused as in the game.
+  function vh.thumb(kind, key, size)
+    if type(kind) ~= "string" or type(key) ~= "string" then fail("vh.thumb: a kind and a key, both text") end
+    if size == nil then size = 256 end
+    if math.type(size) ~= "integer" then fail("vh.thumb: the size is a whole number") end
+    if kind ~= "vehicle" and kind ~= "weapon" then return nil, "no pictures of kind " .. kind end
+    if not (key:match("^%x+$") and (#key == 8 or #key == 16) and key == key:lower()) then return nil, "the key isn't 8 or 16 lower-case hex digits" end
+    if size < 16 or size > 1024 then return nil, "the size is 16 to 1024" end
+    local id = fake.thumbs[kind .. ":" .. key]
+    if id == nil then return nil, "no such entry" end
+    if id == "pending" then
+      fake.next_thumb = (fake.next_thumb or 1000) + 1
+      fake.thumbs[kind .. ":" .. key] = fake.next_thumb
+      return nil, "pending"
+    end
+    if type(id) == "string" then return nil, id end
+    return id
+  end
   local function keyArg(k)
     if not keyKnown(k) then fail('unknown key "' .. tostring(k) .. '" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)') end
     return k:upper()
@@ -1445,6 +1466,7 @@ function fake.restart(noLoad)
   fake.game_timecycle, fake.timecycle_set = {}, {}
   fake.bones, fake.bone_set = nil, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
+  fake.thumbs, fake.next_thumb = {}, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

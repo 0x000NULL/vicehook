@@ -2143,6 +2143,19 @@ int vhVehiclePlateSet(lua_State* L) {
     return lua_pushboolean(L, r), 1;
 }
 
+// vh.thumb (W19): a picture of a vehicle or a weapon from the game's files, for vh.draw.image. The export checks the size
+int vhThumb(lua_State* L) {
+    const char* kind = luaL_checkstring(L, 1);
+    const char* key = luaL_checkstring(L, 2);
+    const int size = static_cast<int>(luaL_optinteger(L, 3, 256));
+    std::string why;
+    const int id = gameOf(L).thumb(kind, key, size, &why);
+    if (id >= 0) return lua_pushinteger(L, id), 1;
+    lua_pushnil(L);
+    lua_pushstring(L, id == -2 ? "pending" : id == -3 ? "needs a newer ViceHook" : why.c_str());
+    return 2;
+}
+
 // vh.input_claim, vh.input_release and vh.input_claims (B26): keys a mod uses, as virtual-key codes held together
 // ({0x12, 0x50} is Alt+P), so ViceHook can say when another mod or the runner has the same ones
 int vhInputClaim(lua_State* L) {
@@ -2633,7 +2646,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
-        {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet},
+        {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},

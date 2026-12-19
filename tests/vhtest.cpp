@@ -1295,7 +1295,7 @@ void selftestLua() {
                        nullptr);
     size_t at = 0;
     eventEmit("vhlua.start", "{}");
-    const bool ready = luaEvent("vhlua.ready", &at, 60000);
+    const bool ready = luaEvent("vhlua.ready", &at, 150000);
     int checks = 0;
     for (auto& [name, text] : g_luaEvents) {
         if (name != "vhlua.check") continue;

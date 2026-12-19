@@ -185,6 +185,9 @@ struct Game {
     // drawn already), -1 not in this ViceHook. Script thread.
     virtual int plateGet(Entity, std::string*) { return -1; }
     virtual int plateSet(Entity, const std::string&) { return -1; }
+    // W19: thumbGet (KIND "vehicle" or "weapon", KEY as catalogGet gives it, SIZE 16 to 1024): a texture id for drawImage (0
+    // is one), -2 while it is made, -1 failed (*WHY is thumbGetError's text), -3 not in this ViceHook. The range is the export's to check.
+    virtual int thumb(const std::string&, const std::string&, int, std::string*) { return -3; }
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).

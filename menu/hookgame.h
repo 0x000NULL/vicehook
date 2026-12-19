@@ -305,6 +305,18 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::vehiclePlateSet)>("vehiclePlateSet");
         return fn ? fn(v, text.c_str()) != FALSE : -1;
     }
+    int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
+        static auto get = hookProc<decltype(::thumbGet)>("thumbGet");
+        static auto error = hookProc<decltype(::thumbGetError)>("thumbGetError");
+        if (!get) return -3;
+        const int id = get(kind.c_str(), key.c_str(), size);
+        if (id == -1) {
+            char b[300] = "";
+            if (error) error(b, sizeof(b));
+            *why = b[0] ? b : "no picture";
+        }
+        return id;
+    }
     int inputClaim(const std::string& owner, const std::vector<int>& keys, const std::string& label) override {
         static auto fn = hookProc<decltype(::inputClaim)>("inputClaim");
         return fn && !keys.empty() ? fn(nullptr, owner.c_str(), keys.data(), static_cast<int>(keys.size()), label.c_str()) : 0;
