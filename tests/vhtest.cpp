@@ -1217,6 +1217,7 @@ void selftestBone();
 void selftestDrive();
 void selftestHandling();
 void selftestHandDbg3();
+void selftestMassDbg();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1439,7 +1440,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3174,6 +3175,77 @@ void selftestHandDbg3() {
         pump(1000);
     }
     check("handdbg3: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "massdbg": W21 research (owner, 2026-12-19: the physics' own copies, one field at a time). The mass sits in
+// the car's own physics (run 3: handling component c = f_5056860(object+0x9C), c>8>38+0x22C, its inverse 0x10 further),
+// so it's per car already. Car A's mass times 4 (and its inverse over 4), car B left alone; each gets the same upward
+// impulse from standing (how high it goes), then both are driven by AI for 12 s (top speed, distance).
+namespace {
+float* massOf(Entity car) {
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&car);
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    uint8_t* p1 = c ? *(uint8_t**)(c + 8) : nullptr;
+    uint8_t* p2 = p1 ? *(uint8_t**)(p1 + 0x38) : nullptr;
+    return p2 ? (float*)(p2 + 0x22C) : nullptr;
+}
+}  // namespace
+
+void selftestMassDbg() {
+    using namespace drive;
+    char d[700];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("massdbg: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    for (int i = 0; i < 2; i++) {
+        Entity car{}, drv{};
+        spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+        if (!car.valid()) continue;
+        place(car);
+        pump(1000);
+        float* m = massOf(car);
+        const float m0 = m ? m[0] : 0.f, inv0 = m ? m[4] : 0.f;
+        const bool looks = m && m0 > 100.f && m0 < 100000.f && fabsf(inv0 * m0 - 1.f) < 0.01f;
+        if (i == 0 && looks) m[0] = m0 * 4.f, m[4] = inv0 / 4.f;
+        // the same upward impulse on each, from standing
+        const float z0 = ENTITY::GET_ENTITY_COORDS(car, FALSE).z;
+        ENTITY::APPLY_FORCE_TO_ENTITY_CENTER_OF_MASS(car, 1, vec(0.f, 0.f, 12000.f), FALSE, FALSE, FALSE, FALSE);
+        float peak = 0.f;
+        for (int t = 0; t < 2500; t += 50) {
+            pump(50);
+            peak = std::max(peak, ENTITY::GET_ENTITY_COORDS(car, FALSE).z - z0);
+        }
+        pump(2000);
+        place(car);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv);
+        Run r{};
+        if (drv.valid()) {
+            PED::SET_PED_INTO_VEHICLE(drv, car, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(drv, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+            TASK::TASK_VEHICLE_DRIVE_TO_COORD(drv, car, ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+            r = watch(car, 12000);
+        }
+        snprintf(d, sizeof(d), "car %c: mass %.1f (inverse %.6f, %s)%s, now %.1f; the impulse lifted it %.2f m; driven by AI: top %.1f m/s, moved %.1f m", 'A' + i,
+                 m0, inv0, looks ? "found" : "not found", i == 0 && looks ? " times 4" : "", m ? m[0] : 0.f, peak, r.top, r.moved);
+        stInfo("massdbg: a car", d);
+        if (i == 0 && looks) m[0] = m0, m[4] = inv0;
+        if (drv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        pump(1000);
+    }
+    check("massdbg: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
