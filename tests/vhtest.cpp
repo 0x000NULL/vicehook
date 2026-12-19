@@ -2126,24 +2126,28 @@ void selftestPools() {
     stInfo("B27: the vehicle stop", d);
     for (Vehicle& v : made) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     made.clear();
-    // peds and objects: where does each stop, if at all, up to 200?
-    const SpawnModel* barrel = findModel("prop_am_barrel_biohazard_01a");
+    // try 5: is the stop a budget of what the script owns? A spawn made by a script is a mission entity of it; give each
+    // one up (SET_*_AS_NO_LONGER_NEEDED) as it is made and see whether the spawns go on past the stop.
     for (int kind = 0; kind < 2; kind++) {
-        const int pk = kind == 0 ? VH_WORLD_PEDS : VH_WORLD_OBJECTS;
         std::vector<Entity> ents;
-        int pa = 0, pb = 0, mx = 0, k = 0;
+        int pa = 0, pb = 0, mx = 0, k = 0, mission = -1;
+        const int pk = kind == 0 ? VH_WORLD_VEHICLES : VH_WORLD_PEDS;
         poolCapacity(pk, &pa, &mx);
-        for (; k < 200; k++) {
+        for (; k < 300; k++) {
             Entity e{};
             const Vector3 where = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-30.f + (k % 20) * 3.f, 25.f + (k / 20) * 3.f, 0));
-            const BOOL ok = kind == 0 ? (amb ? spawnPed(amb->key, where, 0.f, &e) : FALSE) : (barrel ? spawnObject(barrel->key, where, &e) : FALSE);
+            const BOOL ok = kind == 0 ? spawnVehicle(cars[k % cars.size()]->key, where, 0.f, &e) : (amb ? spawnPed(amb->key, where, 0.f, &e) : FALSE);
             if (!ok || !e.valid()) break;
+            if (k == 0) mission = ENTITY::IS_ENTITY_A_MISSION_ENTITY(e) != FALSE;
+            if (kind == 0) ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&e));
+            else ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&e));
             ents.push_back(e);
         }
         poolCapacity(pk, &pb, &mx);
-        snprintf(d, sizeof(d), "%s: %d made of up to 200, the pool %d -> %d of %d", kind == 0 ? "peds" : "objects", k, pa, pb, mx);
-        stInfo("B27: the stop for", d);
-        for (Entity& e : ents) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
+        snprintf(d, sizeof(d), "%s: %d made of up to 300, each let go as made; the first was a mission entity %d; the pool %d -> %d of %d",
+                 kind == 0 ? "vehicles" : "peds", k, mission, pa, pb, mx);
+        stInfo("B27: the stop with each let go", d);
+        for (Entity& e : ents) if (ENTITY::DOES_ENTITY_EXIST(e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
         WAIT(1500);
     }
     WAIT(500);
