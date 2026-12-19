@@ -5368,13 +5368,19 @@ void selftest() {
         step(0, 5);
         WAIT(50);
         goToPlace(g_places.size() - 1);
-        WAIT(50);
+        // The game settles the mover for a few frames after the teleport (1.1 m and 2.5 m off 50 ms after): wait for it, up to 3 s
+        const ULONGLONG went = GetTickCount64();
         Vector3 there = ENTITY::GET_ENTITY_COORDS(mv, FALSE);
+        for (WAIT(50); GetTickCount64() - went < 3000; WAIT(0)) {
+            there = ENTITY::GET_ENTITY_COORDS(mv, FALSE);
+            if (std::fabs(there.z - here.z) < 1.5f) break;
+        }
+        const ULONGLONG settled = GetTickCount64() - went;
         int bad = 0;
         std::vector<vm::Place> reread = vm::readPlaces(vm::Ini::parse(settingsText()), &bad);
-        snprintf(d, sizeof(d), "%zu -> %zu positions, back at %.1f %.1f %.1f (saved %.1f %.1f %.1f), ini reads %zu, %d bad", places,
-                 g_places.size(), there.x, there.y, there.z, here.x, here.y, here.z, reread.size(), bad);
-        // 1.5 m: saved in a car that has just been spawned, it is still settling (1.1 m off under VIctory, 2026-12-12)
+        snprintf(d, sizeof(d), "%zu -> %zu positions, back at %.1f %.1f %.1f after %llu ms (saved %.1f %.1f %.1f), ini reads %zu, %d bad", places,
+                 g_places.size(), there.x, there.y, there.z, settled, here.x, here.y, here.z, reread.size(), bad);
+        // 1.5 m: a car that has just been spawned is still settling (1.1 m off under VIctory, 2026-12-12)
         check("saved position: named, gone to, in the ini", g_places.size() == places + 1 && std::fabs(there.z - here.z) < 1.5f &&
                   reread.size() == g_places.size() && reread.back().name == "Selftest spot", d);
         g_places.resize(places);
