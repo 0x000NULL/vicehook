@@ -1430,7 +1430,7 @@ DWORD WINAPI start(void*) {
         const int placed = detourDrill();
         g_natives.clear();
         natives = scanNatives();
-        vhLog("debug: %d of 4 handlers detoured before the natives are bound (ViceHook.ini [debug] detour_drill)", placed);
+        vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): %d of 4 game handlers detoured by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini", placed);
     }
     size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
     // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
