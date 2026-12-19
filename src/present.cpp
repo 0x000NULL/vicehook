@@ -656,64 +656,201 @@ void STDMETHODCALLTYPE hkBarrier7(ID3D12GraphicsCommandList7* l, UINT32 n, const
     }
     g_barrier7(l, n, g);
 }
-// shortcut: B14 probe (phoneinject picture): a picture of our own (a blue banner and a half-clear white box, premultiplied) drawn into the
-// phone's target with Direct2D through D3D11On12, as the overlay draws on the back buffer, instead of the square
+// shortcut: B14 probe (phoneinject picture): a picture of our own (a blue banner and a half-clear white box, premultiplied
+// BGRA, 512 x 1024) drawn over the phone's target with a small D3D12 pipeline of our own: a full-screen triangle whose pixel
+// shader reads the picture texel for texel and is blended with ONE, INV_SRC_ALPHA. Our own list and the same enhanced barriers
+// as the square; the first try with Direct2D through D3D11On12 ended the game (the host GPU's device was removed).
+typedef HRESULT(WINAPI* D3DCompileFn)(LPCVOID, SIZE_T, LPCSTR, const void*, void*, LPCSTR, LPCSTR, UINT, UINT, ID3DBlob**, ID3DBlob**);
 std::atomic<bool> g_phonePic{false};
-struct PhoneD2D {
-    ID3D12Resource* rt = nullptr;
-    ID3D11Resource* wrapped = nullptr;
-    ID2D1Bitmap1* target = nullptr;
-    ID2D1Bitmap* pic = nullptr;
-} g_pd;
-bool injectPhoneD2D(ID3D12CommandQueue* q, ID3D12Resource* rt) {
-    std::lock_guard<std::mutex> lock(g_chainLock);
-    Chain& c = g_chain;
-    static int said = 0;
-    auto say = [&](const char* what, HRESULT hr) { if (said++ < 12) vhLog("frame: phoneinject picture: %s (0x%08lx)", what, static_cast<unsigned long>(hr)); return false; };
-    if (!c.dev || !c.queue) return say("no chain yet", 0);
-    if (q != c.queue) return say("the phone's list is on another queue than the swap chain's", 0);
-    if (!overlayDevices(c)) return say("no Direct2D device", 0);
-    if (g_pd.rt != rt) {
-        drop(g_pd.target), drop(g_pd.wrapped), drop(g_pd.pic);
-        g_pd.rt = rt;
-        const D3D11_RESOURCE_FLAGS f{D3D11_BIND_RENDER_TARGET, 0, 0, 0};
-        IDXGISurface* sf = nullptr;
-        HRESULT hr = c.on12->CreateWrappedResource(rt, &f, D3D12_RESOURCE_STATE_GENERIC_READ, D3D12_RESOURCE_STATE_GENERIC_READ, IID_PPV_ARGS(&g_pd.wrapped));
-        if (FAILED(hr)) return say("CreateWrappedResource", hr);
-        hr = g_pd.wrapped->QueryInterface(IID_PPV_ARGS(&sf));
-        if (FAILED(hr)) return say("the wrapped resource has no DXGI surface", hr);
-        const auto props = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW, D2D1::PixelFormat(DXGI_FORMAT_UNKNOWN, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        hr = c.dc->CreateBitmapFromDxgiSurface(sf, &props, &g_pd.target);
-        drop(sf);
-        if (FAILED(hr)) return say("CreateBitmapFromDxgiSurface on the phone's target (format 29 is sRGB)", hr);
-        say("the phone's target is a Direct2D target", S_OK);
+struct PhonePipe {
+    ID3D12RootSignature* root = nullptr;
+    ID3D12PipelineState* pso = nullptr;
+    DXGI_FORMAT psoFormat = DXGI_FORMAT_UNKNOWN;
+    ID3D12DescriptorHeap* srvHeap = nullptr;
+    ID3D12DescriptorHeap* rtvHeap = nullptr;
+    ID3D12Resource* rtvFor = nullptr;
+    ID3D12Resource* tex = nullptr;
+    ID3D12Resource* upload[4] = {};
+    unsigned uploadNext = 0;
+    bool texFresh = true;  // the picture has not been copied to tex yet
+    ID3D12CommandAllocator* alloc[8] = {};
+    unsigned allocNext = 0;
+    ID3D12GraphicsCommandList* list = nullptr;
+    bool failed = false;
+    int said = 0;
+} g_pp;
+const char kPhoneShader[] =
+    "Texture2D<float4> pic : register(t0);\n"
+    "float4 VS(uint id : SV_VertexID, out float4 pos : SV_Position) : TEXCOORD0 {\n"
+    "  float2 p = float2((id << 1) & 2, id & 2);\n"
+    "  pos = float4(p * float2(2, -2) + float2(-1, 1), 0, 1);\n"
+    "  return 0;\n"
+    "}\n"
+    "float3 dec(float3 c) { return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4); }\n"
+    "float4 PS(float4 pos : SV_Position) : SV_Target {\n"
+    "  float4 s = pic.Load(int3(int2(pos.xy), 0));\n"
+    "  if (s.a <= 0) return 0;\n"
+    "#ifdef SRGB\n"
+    "  return float4(dec(s.rgb / s.a) * s.a, s.a);\n"
+    "#else\n"
+    "  return s;\n"
+    "#endif\n"
+    "}\n";
+bool phonePipeSay(const char* what, HRESULT hr) {
+    if (g_pp.said++ < 12) vhLog("frame: phoneinject picture: %s (0x%08lx)", what, static_cast<unsigned long>(hr));
+    return false;
+}
+// The pipeline for the format of the phone's target (an sRGB target gets the shader's decode: its hardware encodes on write)
+bool phonePipeFor(ID3D12Device* d, DXGI_FORMAT fmt) {
+    if (g_pp.pso && g_pp.psoFormat == fmt) return true;
+    if (g_pp.failed) return false;
+    static HMODULE comp = LoadLibraryW(L"d3dcompiler_47.dll");
+    const auto compile = comp ? reinterpret_cast<D3DCompileFn>(GetProcAddress(comp, "D3DCompile")) : nullptr;
+    if (!compile) return g_pp.failed = true, phonePipeSay("no d3dcompiler_47.dll", 0);
+    const bool srgb = fmt == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB || fmt == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
+    const D3D_SHADER_MACRO macros[] = {{"SRGB", "1"}, {nullptr, nullptr}};
+    ID3DBlob *vs = nullptr, *ps = nullptr, *err = nullptr;
+    HRESULT hr = compile(kPhoneShader, sizeof(kPhoneShader) - 1, "phone", nullptr, nullptr, "VS", "vs_5_0", 0, 0, &vs, &err);
+    if (SUCCEEDED(hr)) hr = compile(kPhoneShader, sizeof(kPhoneShader) - 1, "phone", srgb ? macros : nullptr, nullptr, "PS", "ps_5_0", 0, 0, &ps, &err);
+    if (FAILED(hr)) {
+        if (err) vhLog("frame: phoneinject picture: shader: %s", static_cast<const char*>(err->GetBufferPointer()));
+        drop(vs), drop(ps), drop(err);
+        return g_pp.failed = true, phonePipeSay("the shader did not compile", hr);
     }
-    if (!g_pd.target) return false;
-    if (!g_pd.pic) {
+    drop(err);
+    if (!g_pp.root) {
+        D3D12_DESCRIPTOR_RANGE range{D3D12_DESCRIPTOR_RANGE_TYPE_SRV, 1, 0, 0, 0};
+        D3D12_ROOT_PARAMETER param{};
+        param.ParameterType = D3D12_ROOT_PARAMETER_TYPE_DESCRIPTOR_TABLE;
+        param.DescriptorTable = {1, &range};
+        param.ShaderVisibility = D3D12_SHADER_VISIBILITY_PIXEL;
+        D3D12_ROOT_SIGNATURE_DESC rd{1, &param, 0, nullptr, D3D12_ROOT_SIGNATURE_FLAG_NONE};
+        ID3DBlob *sig = nullptr, *serr = nullptr;
+        hr = D3D12SerializeRootSignature(&rd, D3D_ROOT_SIGNATURE_VERSION_1, &sig, &serr);
+        if (SUCCEEDED(hr)) hr = d->CreateRootSignature(0, sig->GetBufferPointer(), sig->GetBufferSize(), IID_PPV_ARGS(&g_pp.root));
+        drop(sig), drop(serr);
+        if (FAILED(hr)) return drop(vs), drop(ps), g_pp.failed = true, phonePipeSay("the root signature", hr);
+    }
+    D3D12_GRAPHICS_PIPELINE_STATE_DESC pd{};
+    pd.pRootSignature = g_pp.root;
+    pd.VS = {vs->GetBufferPointer(), vs->GetBufferSize()};
+    pd.PS = {ps->GetBufferPointer(), ps->GetBufferSize()};
+    auto& rtb = pd.BlendState.RenderTarget[0];
+    rtb.BlendEnable = TRUE, rtb.SrcBlend = D3D12_BLEND_ONE, rtb.DestBlend = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOp = D3D12_BLEND_OP_ADD;
+    rtb.SrcBlendAlpha = D3D12_BLEND_ONE, rtb.DestBlendAlpha = D3D12_BLEND_INV_SRC_ALPHA, rtb.BlendOpAlpha = D3D12_BLEND_OP_ADD;
+    rtb.RenderTargetWriteMask = D3D12_COLOR_WRITE_ENABLE_ALL;
+    pd.SampleMask = UINT_MAX;
+    pd.RasterizerState = {D3D12_FILL_MODE_SOLID, D3D12_CULL_MODE_NONE, FALSE, 0, 0.f, 0.f, TRUE, FALSE, FALSE, 0, D3D12_CONSERVATIVE_RASTERIZATION_MODE_OFF};
+    pd.PrimitiveTopologyType = D3D12_PRIMITIVE_TOPOLOGY_TYPE_TRIANGLE;
+    pd.NumRenderTargets = 1;
+    pd.RTVFormats[0] = fmt;
+    pd.SampleDesc.Count = 1;
+    drop(g_pp.pso);
+    hr = d->CreateGraphicsPipelineState(&pd, IID_PPV_ARGS(&g_pp.pso));
+    drop(vs), drop(ps);
+    if (FAILED(hr)) return g_pp.failed = true, phonePipeSay("CreateGraphicsPipelineState", hr);
+    g_pp.psoFormat = fmt;
+    return phonePipeSay("the pipeline is made", S_OK), true;
+}
+bool injectPhonePipe(ID3D12CommandQueue* q, ID3D12Resource* rt) {
+    ID3D12Device* d = nullptr;
+    if (FAILED(q->GetDevice(IID_PPV_ARGS(&d)))) return false;
+    struct Release { ID3D12Device* d; ~Release() { d->Release(); } } rel{d};
+    const D3D12_RESOURCE_DESC rd = rt->GetDesc();
+    DXGI_FORMAT fmt = rd.Format;
+    if (fmt == DXGI_FORMAT_R8G8B8A8_TYPELESS) fmt = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
+    if (!phonePipeFor(d, fmt)) return false;
+    if (!g_pp.srvHeap) {
+        const D3D12_DESCRIPTOR_HEAP_DESC sh{D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV, 1, D3D12_DESCRIPTOR_HEAP_FLAG_SHADER_VISIBLE};
+        const D3D12_DESCRIPTOR_HEAP_DESC rh{D3D12_DESCRIPTOR_HEAP_TYPE_RTV, 1};
+        if (FAILED(d->CreateDescriptorHeap(&sh, IID_PPV_ARGS(&g_pp.srvHeap))) || FAILED(d->CreateDescriptorHeap(&rh, IID_PPV_ARGS(&g_pp.rtvHeap))))
+            return g_pp.failed = true, phonePipeSay("descriptor heaps", 0);
+    }
+    if (!g_pp.tex) {
+        const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_DEFAULT};
+        D3D12_RESOURCE_DESC td{D3D12_RESOURCE_DIMENSION_TEXTURE2D, 0, 512, 1024, 1, 1, DXGI_FORMAT_B8G8R8A8_UNORM, {1, 0}, D3D12_TEXTURE_LAYOUT_UNKNOWN, D3D12_RESOURCE_FLAG_NONE};
+        HRESULT hr = d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &td, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, nullptr, IID_PPV_ARGS(&g_pp.tex));
+        if (FAILED(hr)) return g_pp.failed = true, phonePipeSay("the picture texture", hr);
+        d->CreateShaderResourceView(g_pp.tex, nullptr, g_pp.srvHeap->GetCPUDescriptorHandleForHeapStart());
+    }
+    if (g_pp.rtvFor != rt) d->CreateRenderTargetView(rt, nullptr, g_pp.rtvHeap->GetCPUDescriptorHandleForHeapStart()), g_pp.rtvFor = rt;
+    ID3D12CommandAllocator*& a = g_pp.alloc[g_pp.allocNext++ % 8];
+    if (!a && FAILED(d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&a)))) return false;
+    if (!g_pp.list) {
+        if (FAILED(d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, a, nullptr, IID_PPV_ARGS(&g_pp.list)))) return false;
+        g_pp.list->Close();
+    }
+    ID3D12GraphicsCommandList7* l7 = nullptr;
+    if (FAILED(g_pp.list->QueryInterface(IID_PPV_ARGS(&l7)))) return false;
+    a->Reset();
+    g_pp.list->Reset(a, nullptr);
+    if (g_pp.texFresh) {  // the picture goes up once (the synthetic one: the banner and the box)
         std::vector<uint32_t> px(512 * 1024, 0);
         for (int y = 0; y < 1024; y++)
             for (int x = 0; x < 512; x++) {
-                if (y < 160) px[y * 512 + x] = 0xFF2040C0;                                              // opaque blue banner (BGRA)
-                else if (y >= 300 && y < 500 && x >= 100 && x < 400) px[y * 512 + x] = 0x80808080;     // white at half, premultiplied
+                if (y < 160) px[y * 512 + x] = 0xFF2040C0;
+                else if (y >= 300 && y < 500 && x >= 100 && x < 400) px[y * 512 + x] = 0x80808080;
             }
-        const auto bp = D2D1::BitmapProperties(D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
-        const HRESULT hr = c.dc->CreateBitmap(D2D1::SizeU(512, 1024), px.data(), 512 * 4, bp, &g_pd.pic);
-        if (FAILED(hr)) return say("CreateBitmap", hr);
+        D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
+        UINT rows = 0;
+        UINT64 rowSize = 0, total = 0;
+        const D3D12_RESOURCE_DESC td = g_pp.tex->GetDesc();
+        d->GetCopyableFootprints(&td, 0, 1, 0, &fp, &rows, &rowSize, &total);
+        ID3D12Resource*& up = g_pp.upload[g_pp.uploadNext++ % 4];
+        drop(up);
+        const D3D12_HEAP_PROPERTIES hp{D3D12_HEAP_TYPE_UPLOAD};
+        const D3D12_RESOURCE_DESC bd{D3D12_RESOURCE_DIMENSION_BUFFER, 0, total, 1, 1, 1, DXGI_FORMAT_UNKNOWN, {1, 0}, D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
+        if (FAILED(d->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_GENERIC_READ, nullptr, IID_PPV_ARGS(&up))))
+            return g_pp.list->Close(), drop(l7), g_pp.failed = true, phonePipeSay("the upload buffer", 0);
+        uint8_t* map = nullptr;
+        if (FAILED(up->Map(0, nullptr, reinterpret_cast<void**>(&map))))
+            return g_pp.list->Close(), drop(l7), g_pp.failed = true, phonePipeSay("mapping the upload buffer", 0);
+        for (UINT y = 0; y < rows; y++) memcpy(map + fp.Offset + y * fp.Footprint.RowPitch, &px[y * 512], 512 * 4);
+        up->Unmap(0, nullptr);
+        D3D12_RESOURCE_BARRIER b{};
+        b.Transition = {g_pp.tex, D3D12_RESOURCE_BARRIER_ALL_SUBRESOURCES, D3D12_RESOURCE_STATE_PIXEL_SHADER_RESOURCE, D3D12_RESOURCE_STATE_COPY_DEST};
+        g_pp.list->ResourceBarrier(1, &b);
+        D3D12_TEXTURE_COPY_LOCATION dst{g_pp.tex, D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX}, src{up, D3D12_TEXTURE_COPY_TYPE_PLACED_FOOTPRINT};
+        dst.SubresourceIndex = 0;
+        src.PlacedFootprint = fp;
+        g_pp.list->CopyTextureRegion(&dst, 0, 0, 0, &src, nullptr);
+        std::swap(b.Transition.StateBefore, b.Transition.StateAfter);
+        g_pp.list->ResourceBarrier(1, &b);
+        g_pp.texFresh = false;
     }
-    c.on12->AcquireWrappedResources(&g_pd.wrapped, 1);
-    c.dc->SetTarget(g_pd.target);
-    c.dc->BeginDraw();
-    c.dc->DrawBitmap(g_pd.pic, D2D1::RectF(0, 0, 512, 1024), 1.0f, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR);
-    const HRESULT hr = c.dc->EndDraw();
-    c.dc->SetTarget(nullptr);
-    c.on12->ReleaseWrappedResources(&g_pd.wrapped, 1);
-    c.c11->Flush();
-    if (FAILED(hr)) return say("EndDraw", hr);
+    D3D12_TEXTURE_BARRIER tb{};  // the target goes from the layout the game left it in to the render target and back
+    tb.SyncBefore = static_cast<D3D12_BARRIER_SYNC>(g_phoneSync.load()), tb.SyncAfter = D3D12_BARRIER_SYNC_RENDER_TARGET;
+    tb.AccessBefore = static_cast<D3D12_BARRIER_ACCESS>(g_phoneAccess.load()), tb.AccessAfter = D3D12_BARRIER_ACCESS_RENDER_TARGET;
+    tb.LayoutBefore = static_cast<D3D12_BARRIER_LAYOUT>(g_phoneLayout.load()), tb.LayoutAfter = D3D12_BARRIER_LAYOUT_RENDER_TARGET;
+    tb.pResource = rt;
+    tb.Subresources.IndexOrFirstMipLevel = 0xFFFFFFFF;
+    D3D12_BARRIER_GROUP bg{};
+    bg.Type = D3D12_BARRIER_TYPE_TEXTURE, bg.NumBarriers = 1, bg.pTextureBarriers = &tb;
+    l7->Barrier(1, &bg);
+    const D3D12_CPU_DESCRIPTOR_HANDLE rtv = g_pp.rtvHeap->GetCPUDescriptorHandleForHeapStart();
+    ID3D12DescriptorHeap* heaps[] = {g_pp.srvHeap};
+    const D3D12_VIEWPORT vp{0, 0, static_cast<float>(rd.Width), static_cast<float>(rd.Height), 0, 1};
+    const D3D12_RECT sc{0, 0, static_cast<LONG>(rd.Width), static_cast<LONG>(rd.Height)};
+    g_pp.list->SetGraphicsRootSignature(g_pp.root);
+    g_pp.list->SetPipelineState(g_pp.pso);
+    g_pp.list->SetDescriptorHeaps(1, heaps);
+    g_pp.list->SetGraphicsRootDescriptorTable(0, g_pp.srvHeap->GetGPUDescriptorHandleForHeapStart());
+    g_pp.list->OMSetRenderTargets(1, &rtv, FALSE, nullptr);
+    g_pp.list->RSSetViewports(1, &vp);
+    g_pp.list->RSSetScissorRects(1, &sc);
+    g_pp.list->IASetPrimitiveTopology(D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    g_pp.list->DrawInstanced(3, 1, 0, 0);
+    std::swap(tb.SyncBefore, tb.SyncAfter), std::swap(tb.AccessBefore, tb.AccessAfter), std::swap(tb.LayoutBefore, tb.LayoutAfter);
+    l7->Barrier(1, &bg);
+    drop(l7);
+    g_pp.list->Close();
+    ID3D12CommandList* cl = g_pp.list;
+    g_execute(q, 1, &cl);
     return true;
 }
 // Our list: the square, between two barriers that bring the target to RENDER_TARGET and back to the state the game left it in
 void injectPhone(ID3D12CommandQueue* q, ID3D12Resource* rt) {
-    if (g_phonePic.load() && injectPhoneD2D(q, rt)) return void(g_phoneInjected++);
+    if (g_phonePic.load() && injectPhonePipe(q, rt)) return void(g_phoneInjected++);
     static ID3D12CommandAllocator* alloc[8];
     static ID3D12GraphicsCommandList* list;
     static ID3D12DescriptorHeap* heap;
