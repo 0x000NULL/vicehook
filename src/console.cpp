@@ -603,7 +603,7 @@ void help() {
              "overlayshot           save the overlay's next frame (menus, notifications) as ViceOverlay.png",
              "frameshot             save the next frame the game presents (the overlay in it with in_frame) as ViceFrame.png",
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
-             "   LB RB UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
+             "   LB RB LT RT UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
