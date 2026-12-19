@@ -3234,33 +3234,62 @@ void selftestSprite() {
 // object+0x9C, count at +0x304, records from +0x308, id at +0x20), so a saved look can be compared piece by piece
 // after an outfitSave / outfitApply round trip.
 namespace {
-std::string pedParts(Ped ped, std::vector<uint32_t>* ids) {
+// run 5 (vh-reach, w20-appearance-research.md "W20 follow-up"): a ped's look is comp = f_50a16e0(ped object+0x9C):
+// +0x160 worn pieces, piece i at [comp+0x168+(i/3)*8]+(i%3)*0x28, its +0x08 the state {u32 +0x00 value, +0x10 key};
+// and an outfit collection's record at 0x78A34D8 + (handle & 0xFFFF)*0x80 (+0x78 u16 = handle >> 16, +0x7B ready):
+// {u32 key, u32 value} entries at +0x50 (count +0x4C) and 12-byte ones at +0x70 (count +0x6C). Read with
+// ReadProcessMemory so a wrong guess can't fault.
+template <class T> bool rd(uintptr_t at, T* out) {
+    SIZE_T got = 0;
+    return at > 0x10000 && ReadProcessMemory(GetCurrentProcess(), (void*)at, out, sizeof(T), &got) && got == sizeof(T);
+}
+std::vector<std::pair<uint32_t, uint32_t>> pedPieces(Ped ped, std::string* why) {
     using LookupFn = uint8_t* (*)(const Entity*);
     using CompFn = uint8_t* (*)(uint32_t);
     const uintptr_t game = (uintptr_t)getGameBase();
-    // run 4: run 3's lookup (game+0xD35050) gave no object for a ped; game+0x526E340 is the ped one
+    std::vector<std::pair<uint32_t, uint32_t>> out;
     uint8_t* obj = reinterpret_cast<LookupFn>(game + 0x526E340)(&ped);
-    if (!obj) obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&ped);
-    uint8_t* comp = obj ? reinterpret_cast<CompFn>(game + 0x4E68150)(*(uint32_t*)(obj + 0x9C)) : nullptr;
-    char b[200];
-    if (!comp) {
-        snprintf(b, sizeof(b), "object %p (id %08X), no part component", (void*)obj, obj ? *(uint32_t*)(obj + 0x9C) : 0);
-        return b;
+    uint32_t id = 0;
+    if (!obj || !rd((uintptr_t)obj + 0x9C, &id) || (id & 0x3E0000) != 0x60000) return *why = "no ped object or id", out;
+    const uintptr_t comp = (uintptr_t)reinterpret_cast<CompFn>(game + 0x50A16E0)(id);
+    uint32_t n = 0;
+    if (!comp || !rd(comp + 0x160, &n) || n > 256) return *why = "no look component", out;
+    for (uint32_t i = 0; i < n; i++) {
+        uintptr_t block = 0, state = 0;
+        uint32_t value = 0, key = 0;
+        if (!rd(comp + 0x168 + (i / 3) * 8, &block) || !rd(block + (i % 3) * 0x28 + 0x08, &state) || !rd(state, &value) || !rd(state + 0x10, &key)) continue;
+        out.push_back({key, value});
     }
-    const uint32_t n = *(uint32_t*)(comp + 0x304);
-    if (n > 1024) {
-        snprintf(b, sizeof(b), "object %p, component %p, count %u (not a part list)", (void*)obj, (void*)comp, n);
-        return b;
+    std::sort(out.begin(), out.end());
+    char b[64];
+    snprintf(b, sizeof(b), "%u pieces", n);
+    *why = b;
+    return out;
+}
+std::vector<std::pair<uint32_t, uint32_t>> collectionEntries(uint32_t handle, std::string* why) {
+    const uintptr_t rec = (uintptr_t)getGameBase() + 0x78A34D8 + (handle & 0xFFFF) * 0x80;
+    std::vector<std::pair<uint32_t, uint32_t>> out;
+    uint16_t gen = 0;
+    uint8_t ready = 0;
+    uint32_t n = 0;
+    uintptr_t arr = 0;
+    if (!rd(rec + 0x78, &gen) || gen != (handle >> 16)) return *why = "not this record", out;
+    rd(rec + 0x7B, &ready);
+    if (!rd(rec + 0x4C, &n) || n > 512 || !rd(rec + 0x50, &arr)) return *why = "no entries", out;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t kv[2];
+        if (rd(arr + i * 8, &kv)) out.push_back({kv[0], kv[1]});
     }
-    uint8_t** recs = *(uint8_t***)(comp + 0x308);
-    for (uint32_t i = 0; i < n && recs; i++) ids->push_back(recs[i] ? *(uint32_t*)(recs[i] + 0x20) : 0);
+    std::sort(out.begin(), out.end());
+    char b[64];
+    snprintf(b, sizeof(b), "%u entries, ready %u", n, ready);
+    *why = b;
+    return out;
+}
+std::string listOf(const std::vector<std::pair<uint32_t, uint32_t>>& v) {
     std::string s;
-    snprintf(b, sizeof(b), "object %p, component %p, %u parts:", (void*)obj, (void*)comp, n);
-    s = b;
-    for (size_t i = 0; i < ids->size() && i < 24; i++) {
-        snprintf(b, sizeof(b), " %08X", (*ids)[i]);
-        s += b;
-    }
+    char b[32];
+    for (size_t i = 0; i < v.size() && i < 16; i++) snprintf(b, sizeof(b), " %08X=%08X", v[i].first, v[i].second), s += b;
     return s;
 }
 }  // namespace
@@ -3269,7 +3298,7 @@ void selftestLookDbg() {
     using namespace drive;
     using LookFn = int (*)(int, char*, int);
     auto look = reinterpret_cast<LookFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "lookDbg"));
-    char r[1400], d[1800];
+    char r[1400], d[3000];
     if (!look) return check("lookdbg: the research export is there", false, "no lookDbg");
     look(1, r, sizeof(r));
     stInfo("lookdbg: hooks", r);
@@ -3287,26 +3316,24 @@ void selftestLookDbg() {
     WAIT(1500);
     look(2, r, sizeof(r));
     stInfo("lookdbg: a second ped spawned", r);
-    // part lists, and an outfit round trip on ped A: save, B's on A, A's own back
-    std::vector<uint32_t> a0, b0, a1, a2, me0;
-    snprintf(d, sizeof(d), "player: %s | ped A: %s | ped B: %s", pedParts(me(), &me0).c_str(), a.valid() ? pedParts(a, &a0).c_str() : "none",
-             b.valid() ? pedParts(b, &b0).c_str() : "none");
-    stInfo("lookdbg: part lists", d);
+    // run 5: ped A's worn pieces and its saved outfit's entries, before, with B's look on, and after A's own is back
+    std::string w0, w1, w2, wc0, wc2;
+    const auto p0 = pedPieces(a, &w0);
     const uint32_t sa = a.valid() ? outfitSave(a) : 0, sb = b.valid() ? outfitSave(b) : 0;
+    const auto c0 = collectionEntries(sa, &wc0);
     const BOOL on = sb && outfitApply(a, sb);
     WAIT(1500);
-    if (a.valid()) pedParts(a, &a1);
+    const auto p1 = pedPieces(a, &w1);
     const BOOL back = sa && outfitApply(a, sa);
     WAIT(1500);
-    if (a.valid()) pedParts(a, &a2);
-    std::vector<uint32_t> s0 = a0, s2 = a2;
-    std::sort(s0.begin(), s0.end()), std::sort(s2.begin(), s2.end());
-    int lost = 0, gained = 0;
-    for (uint32_t x : s0) lost += !std::binary_search(s2.begin(), s2.end(), x);
-    for (uint32_t x : s2) gained += !std::binary_search(s0.begin(), s0.end(), x);
-    snprintf(d, sizeof(d), "outfits %u %u; B's on A %d (A then has %zu parts, %s B's list); A's own back %d (%zu parts; %d of the first list missing, %d new; same order %d)", sa, sb, on,
-             a1.size(), a1 == b0 ? "the same as" : "not the same as", back, a2.size(), lost, gained, a0 == a2);
-    stInfo("lookdbg: an outfit round trip", d);
+    const auto p2 = pedPieces(a, &w2);
+    const uint32_t sa2 = a.valid() ? outfitSave(a) : 0;
+    const auto c2 = collectionEntries(sa2, &wc2);
+    snprintf(d, sizeof(d), "A worn (%s):%s | B's on A %d (%s, %s A's first) | A's own back %d (%s, %s the first) | outfit %08X (%s):%s | saved again %08X (%s, %s the first)",
+             w0.c_str(), listOf(p0).c_str(), on, w1.c_str(), p1 == p0 ? "the same as" : "not the same as", back, w2.c_str(), p2 == p0 ? "the same as" : "NOT the same as",
+             sa, wc0.c_str(), listOf(c0).c_str(), sa2, wc2.c_str(), c2 == c0 ? "the same as" : "NOT the same as");
+    stInfo("lookdbg: worn pieces and the saved outfit", d);
+    if (sa2) outfitRelease(sa2);
     look(2, r, sizeof(r));
     stInfo("lookdbg: during the round trip", r);
     // streamed in: the player put at a busy downtown street, the calls counted by ped
