@@ -13,6 +13,7 @@
 #include "core.h"
 
 #include <windows.h>
+#include <cmath>
 #include <cstring>
 #include <map>
 #include <mutex>
@@ -71,7 +72,8 @@ float* driveTop(uint8_t* comp, float expect) {
     if (!d || !VirtualQuery(d + kDriveTop, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_EXECUTE_READWRITE)))
         return nullptr;
     auto* f = reinterpret_cast<float*>(d + kDriveTop);
-    return *f == expect ? f : nullptr;  // only where it is the copy of the data's value it should be
+    // only where it is the copy of the data's value it should be (try 3: an exact compare missed it, so near enough)
+    return std::fabs(*f - expect) < 0.05f ? f : nullptr;
 }
 std::map<uint8_t*, Copy> g_copies;  // by component
 
@@ -162,7 +164,13 @@ VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
         memcpy(&model, cp.model + at, 4);
         if (!cp.drive && (cp.drive = driveTop(comp, model))) cp.driveWas = model;
         if (cp.drive) *cp.drive = value;
-        else vhLog("vehicleHandlingSet: the drive's own top speed wasn't where it should be: only the handling data changed");
+        else {
+            uint8_t* drv = *reinterpret_cast<uint8_t**>(comp + kDrive);
+            MEMORY_BASIC_INFORMATION mi{};
+            const bool seen = drv && VirtualQuery(drv + kDriveTop, &mi, sizeof(mi)) && mi.State == MEM_COMMIT;
+            vhLog("vehicleHandlingSet: the drive's own top speed wasn't where it should be (drive %p, +0x%X reads %.3f, protect 0x%lX, the data's %.3f): only the handling data changed",
+                  drv, kDriveTop, seen ? *reinterpret_cast<float*>(drv + kDriveTop) : -1.f, seen ? mi.Protect : 0ul, model);
+        }
     }
     memcpy(data + at, &value, 4);
     return TRUE;
