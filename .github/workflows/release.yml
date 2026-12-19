@@ -72,6 +72,7 @@ jobs:
             stage/bin/ViceLua.asi
             stage/bin/ViceLuau.asi
             stage/bin/ViceModSdk.asi
+            stage/bin/ViceJS.asi
             build/Release/ViceHook.NET.asi
             build/loader/Release/xinput1_4.dll
             build/Release/ViceHookKelvaroq.dll

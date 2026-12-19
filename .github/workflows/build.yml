@@ -165,6 +165,16 @@ jobs:
       # error names its file and line, a changed file starts again.
       - name: nettest
         run: build\Release\nettest.exe
+      # ViceJS.asi (JavaScript) on the same stand-in, and the TypeScript example against the generated types: they are
+      # current (tools/jsnatives.py) and spawn-car.js is what tsc makes of spawn-car.ts.
+      - name: jstest
+        run: build\Release\jstest.exe
+      - name: TypeScript types and example
+        shell: pwsh
+        run: |
+          python tools/jsnatives.py
+          npx -y -p typescript@5.9.3 tsc -p examples/js
+          git diff --exit-code -- js/types/vh.d.ts examples/js/spawn-car.js
       # ViceMenu under an older ViceHook.dll or another project's build: it loads, and says what that DLL lacks.
       - name: oldhost
         run: build\Release\oldhost.exe

@@ -393,7 +393,7 @@ function Read-Package([string]$path, [string[]]$names) {
     $asi = @($names | Where-Object { $_ -like 'asi/*' } | ForEach-Object { $_.Substring(4) })
     $notAsi = @($asi | Where-Object { [IO.Path]::GetExtension($_) -notin '.asi', '.dll' })
     if ($notAsi) { Write-Host "$path`: asi/$($notAsi[0]) is not an .asi or .dll"; exit 1 }
-    $ours = @($asi | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($asi | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     $scripts = [bool]@($names | Where-Object { $_ -like "scripts/$id/*" })
     if ($scripts -and $names -notcontains "scripts/$id/main.lua") { Write-Host "$path`: scripts/$id/ has no main.lua"; exit 1 }
@@ -454,7 +454,7 @@ function Read-OtherPackage([string]$path, [string[]]$names) {
     if ($rest) { Write-Host "$path`: $($rest[0]) is beside the plugin, and this installer places only the plugin. Not installed."; exit 1 }
     $from = @{}
     foreach ($e in $entries) { $from[$e.Split('/')[-1]] = $e }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }
@@ -485,7 +485,7 @@ function Read-Vmod([string]$path, [string[]]$names) {
     }
     $from = @{}
     foreach ($p in $payload) { $from[$p.Split('/')[-1]] = $p }
-    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
+    $ours = @($from.Keys | Where-Object { $_ -in 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'xinput1_4.dll', 'vicerpf_mods.dll', 'vise_core.dll' })
     if ($ours) { Write-Host "$path`: a package never carries $($ours[0]) (ViceHook and the loaders come from their own releases)"; exit 1 }
     [pscustomobject]@{ Path = $path; Id = $m.id; Name = $m.name; Version = $m.version; Count = $names.Count; Package = $true
                        Scripts = $false; Asi = @($from.Keys); AsiFrom = $from; Data = $null }

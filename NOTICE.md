@@ -40,6 +40,12 @@ wrote for the ScriptHook VI interface, from https://github.com/letilav0/VISE (Co
 2026 KillianG, MIT: `sdk/compat/victory/LICENSE`). `ViceModSdk.asi` (`modsdk/modsdk.cpp`), the host for its mods, is
 built from it. None of that SDK's own host code is used.
 
+## QuickJS (MIT)
+
+`ViceJS.asi` links [quickjs-ng](https://github.com/quickjs-ng/quickjs) v0.18.0 (Copyright (c) 2017-2026 Fabrice Bellard,
+2017-2024 Charlie Gordon, 2023-2026 Ben Noordhuis and the others its LICENSE names, MIT), fetched at build time: its engine only, not its `qjs` program or
+libc module.
+
 ## Roslyn (MIT)
 
 The .NET zip ships `Microsoft.CodeAnalysis.dll` and `Microsoft.CodeAnalysis.CSharp.dll` from

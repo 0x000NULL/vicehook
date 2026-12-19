@@ -188,6 +188,25 @@ set_target_properties(ViceModSdk PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceModSdk PRIVATE /W4 /utf-8)
 target_compile_definitions(ViceModSdk PRIVATE _CRT_SECURE_NO_WARNINGS)
 
+# QuickJS (quickjs-ng, MIT) for JavaScript scripts: the engine only, no qjs program or its libc module.
+FetchContent_Declare(quickjs
+  URL https://github.com/quickjs-ng/quickjs/archive/refs/tags/v0.18.0.tar.gz
+  URL_HASH SHA256=28bcd89aa3683fd2a946537e5ce3f11cc46b5cbf3383c7561aaef3df5ff9f1dd)
+FetchContent_GetProperties(quickjs)
+if(NOT quickjs_POPULATED)
+  FetchContent_Populate(quickjs)
+endif()
+set(QJS_ENABLE_INSTALL OFF CACHE BOOL "" FORCE)
+add_subdirectory(${quickjs_SOURCE_DIR} ${quickjs_BINARY_DIR} EXCLUDE_FROM_ALL)
+# ViceJS.asi: JavaScript scripts in mods\js\ (js/vicejs.cpp), with menu/luanatives.h's native table.
+add_library(ViceJS SHARED js/vicejs.cpp)
+target_link_libraries(ViceJS PRIVATE ViceHook qjs)
+set_target_properties(ViceJS PROPERTIES SUFFIX ".asi")
+target_compile_options(ViceJS PRIVATE /W4 /utf-8)
+target_compile_definitions(ViceJS PRIVATE _CRT_SECURE_NO_WARNINGS)
+add_executable(jstest tests/jstest.cpp)
+add_dependencies(jstest netvh ViceJS)
+
 # ViceHook.NET.asi: C# scripts on .NET 8 (dotnet/host.cpp), with its managed half dotnet/ViceHook.NET published into
 # build/Release/dotnet. The .NET SDK's static nethost finds the installed runtime.
 file(GLOB VH_NETHOST_DIRS "$ENV{ProgramFiles}/dotnet/packs/Microsoft.NETCore.App.Host.win-x64/8.*/runtimes/win-x64/native")
@@ -233,6 +252,8 @@ install(TARGETS ViceMenu RUNTIME DESTINATION bin)
 install(TARGETS ViceLua RUNTIME DESTINATION bin)
 install(TARGETS ViceLuau RUNTIME DESTINATION bin)
 install(TARGETS ViceModSdk RUNTIME DESTINATION bin)
+install(TARGETS ViceJS RUNTIME DESTINATION bin)
+install(FILES js/types/vh.d.ts DESTINATION SDK/js)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths

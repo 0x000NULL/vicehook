@@ -96,6 +96,7 @@ if (-not ($Publish -or $Finish)) {
         Run build\Release\oldhost.exe
         Run build\Release\oldpluginhost.exe
         Run build\Release\nettest.exe
+        Run build\Release\jstest.exe
         Run build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
         Run pwsh -NoProfile -File tests\releasetest.ps1
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
