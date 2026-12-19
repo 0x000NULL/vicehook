@@ -2959,7 +2959,7 @@ std::string find(const uint8_t* p, size_t n, const char* where) {
     for (size_t o = 0; o + 4 <= n; o += 4) {
         float f;
         memcpy(&f, p + o, 4);
-        const char* what = fabsf(f - 1565.f) < 1.f ? "1565" : fabsf(f - 74.35f) < 0.05f ? "74.35" : fabsf(f + 0.085f) < 0.0005f ? "-0.085" : fabsf(f - 0.075f) < 0.0005f ? "0.075" : nullptr;
+        const char* what = fabsf(f - 1565.f) < 1.f ? "1565" : fabsf(f - 1.f / 1565.f) < 1e-6f ? "1/1565" : fabsf(f - 74.35f) < 0.05f ? "74.35" : fabsf(f + 0.085f) < 0.0005f ? "-0.085" : fabsf(f - 0.075f) < 0.0005f ? "0.075" : nullptr;
         if (what) {
             char b[64];
             snprintf(b, sizeof(b), "%s+%zX=%s ", where, o, what);
@@ -2987,15 +2987,35 @@ void selftestHandDbg() {
         hs[i] = h;
         std::string f = c ? find(c, 0x400, "c") : "no c; ";
         if (h) f += find(h, 0x800, "h");
-        int deeper = 0;
-        for (size_t o = 0; h && o + 8 <= 0x400 && deeper < 48; o += 8) {
-            const uint8_t* q = readable(h + o, 8) ? *(const uint8_t* const*)(h + o) : nullptr;
-            if (!q || !readable(q, 0x200)) continue;
-            deeper++;
-            char w[24];
-            snprintf(w, sizeof(w), "h[+%zX]", o);
-            f += find(q, 0x200, w);
+        // run 3: breadth first from h and from c, three pointers deep, 0x400 bytes a block, 300 blocks at most
+        std::vector<std::pair<const uint8_t*, std::string>> todo = {{h, "h"}, {c, "c"}};
+        std::set<const uint8_t*> seen;
+        for (size_t k = 0; k < todo.size() && k < 300; k++) {
+            const uint8_t* q = todo[k].first;
+            if (!q || seen.count(q) || !readable(q, 0x400)) continue;
+            seen.insert(q);
+            if (k) f += find(q, 0x400, todo[k].second.c_str());
+            if (std::count(todo[k].second.begin(), todo[k].second.end(), '>') >= 3) continue;
+            for (size_t o = 0; o + 8 <= 0x400; o += 8) {
+                const uint8_t* p = *(const uint8_t* const*)(q + o);
+                if ((uintptr_t)p < 0x10000 || ((uintptr_t)p & 7) || (uintptr_t)p >> 48) continue;
+                char w[64];
+                snprintf(w, sizeof(w), "%s>%zX", todo[k].second.c_str(), o);
+                todo.push_back({p, w});
+            }
+            if (k % 50 == 49) WAIT(0);
         }
+        char nb[48];
+        snprintf(nb, sizeof(nb), "[%zu blocks] ", seen.size());
+        f = nb + f;
+        // h's first 0x100 bytes, for the layout
+        std::string raw;
+        for (int o = 0; h && o < 0x100 && readable(h, 0x100); o += 4) {
+            char w[16];
+            snprintf(w, sizeof(w), "%08X ", *(const uint32_t*)(h + o));
+            raw += w;
+        }
+        stInfo("handdbg: h's first 0x100 bytes", raw.c_str());
         snprintf(d, sizeof(d), "car %d: entity %p, entity[+0x9C] %08X, c %p, c[+0x18] %p, c[+0x8C] %.3f, max speed native %.2f; found: %s", i, e,
                  e ? *(const uint32_t*)(e + 0x9C) : 0, c, h, c && readable(c + 0x8C, 4) ? *(const float*)(c + 0x8C) : -1.f,
                  VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[i]), f.substr(0, 1100).c_str());
