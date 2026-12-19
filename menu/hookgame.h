@@ -344,6 +344,24 @@ struct HookGame : lh::Game {
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, o);
     }
     bool imageSize(int t, int* w, int* h) override { return getImageInfo(t, w, h, nullptr, nullptr) != FALSE; }
+    int atlasAt(const std::string& font, float em, int* texture, int* w, int* h) override {
+        static auto fn = hookProc<decltype(::gameAtlasAt)>("gameAtlasAt");
+        return fn ? fn(font.c_str(), em, texture, w, h) : -1;
+    }
+    std::string atlasAtError(const std::string& font, float em) override {
+        static auto fn = hookProc<decltype(::gameAtlasAtError)>("gameAtlasAtError");
+        char b[512] = "";
+        if (!fn) return "this ViceHook has no gameAtlasAt";
+        return fn(font.c_str(), em, b, sizeof(b)), b;
+    }
+    bool atlasAtGlyph(const std::string& atlasFont, float em, const std::string& font, uint32_t code, VhAtlasPlace* out) override {
+        static auto fn = hookProc<decltype(::gameAtlasAtGlyph)>("gameAtlasAtGlyph");
+        return fn && fn(atlasFont.c_str(), em, font.c_str(), code, out) != FALSE;
+    }
+    bool atlasAtIcon(float em, const std::string& name, VhAtlasPlace* out) override {
+        static auto fn = hookProc<decltype(::gameAtlasAtIcon)>("gameAtlasAtIcon");
+        return fn && fn(em, name.c_str(), out) != FALSE;
+    }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

@@ -382,13 +382,21 @@ function vh.shop_clear() end
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
 ---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
----@return {texture: integer, width: integer, height: integer, em: number, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}?, string?
-function vh.game_atlas() end
+---@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
+---The game's font glyphs and button icons as one picture. With a size (8 to 512 px to the em), one at that size: of
+---every font and the icons (font nil or ""), or of one font alone.
+---@param font? string
+---@param size? integer
+---@return vh.Atlas?, string?
+function vh.game_atlas(font, size) end
+---A glyph's place, in the atlas a table from vh.game_atlas names (none: the default one).
 ---@param ch string|integer
+---@param atlas? vh.Atlas
 ---@return vh.AtlasPlace?
-function vh.game_atlas_glyph(font, ch) end
+function vh.game_atlas_glyph(font, ch, atlas) end
+---@param atlas? vh.Atlas
 ---@return vh.AtlasPlace?
-function vh.game_atlas_icon(name) end
+function vh.game_atlas_icon(name, atlas) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 
 function vh.missions() end

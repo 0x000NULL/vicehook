@@ -1196,6 +1196,19 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             snprintf(b, sizeof(b), "%d %g %g %g %g %g", t, sx, sy, sw, sh, x);
             parts.push_back(b);
         }
+        // W16: em 77 is still being made, font "nope" failed; a glyph's x is the em it was asked at, y 1 every font, 2 alone
+        int atlasAt(const std::string& f, float em, int* t, int* w, int* h) override {
+            if (em == 77) return 0;
+            if (f == "nope") return -1;
+            return *t = f.empty() ? 8 : 9, *w = int(em) * 10, *h = int(em) * 5, 1;
+        }
+        std::string atlasAtError(const std::string& f, float) override { return "no font " + f; }
+        bool atlasAtGlyph(const std::string& af, float em, const std::string& f, uint32_t c, VhAtlasPlace* p) override {
+            return f == "pricedown" && c == 65 && (*p = VhAtlasPlace{int(em), af.empty() ? 1 : 2, 10, 10, 0, 0, 9}, true);
+        }
+        bool atlasAtIcon(float em, const std::string& n, VhAtlasPlace* p) override {
+            return n == "Main_Button_2" && (*p = VhAtlasPlace{1000 + int(em), 0, 40, 40, 0, 0, 40}, true);
+        }
     };
     CreateDirectoryW((g_root + L"\\atlas").c_str(), nullptr);
     put(L"atlas\\a\\main.lua", R"(
@@ -1215,6 +1228,34 @@ vh.on_frame(function()
   vh.draw.image_part(99, 5, 5, 0 / 0, 10, 50, 10, 24, 30)
 end)
 )");
+    CreateDirectoryW((g_root + L"\\atlasat").c_str(), nullptr);
+    put(L"atlasat\\a\\main.lua", R"(
+local big, all, d = vh.game_atlas("pricedown", 180), vh.game_atlas(nil, 64), vh.game_atlas()
+local function x(p) return p and p.x .. "/" .. p.y or "nil" end
+vh.notify(string.format("atlasat %s %d %d %d %g %g %d %d|%s %s %s|%s %s %s", big.font, big.size, big.texture, big.width, big.em,
+  big.fonts[1].ascent, #big.icons, #all.icons, x(vh.game_atlas_glyph("pricedown", "A", big)), x(vh.game_atlas_glyph("pricedown", "A", all)),
+  x(vh.game_atlas_glyph("pricedown", "A", d)), x(vh.game_atlas_icon("Main_Button_2", all)), x(vh.game_atlas_icon("Main_Button_2", big)),
+  x(vh.game_atlas_icon("Main_Button_2", d))))
+local m1, m2 = vh.game_atlas("pricedown", 77)
+local f1, f2 = vh.game_atlas("nope", 64)
+vh.notify(string.format("atlasat states %s %s %s %s", tostring(m1), m2, tostring(f1), f2))
+vh.notify(string.format("atlasat errors %s %s %s %s %s %s", tostring(pcall(vh.game_atlas, "pricedown", 600)), tostring(pcall(vh.game_atlas, "pricedown", 64.5)),
+  tostring(pcall(vh.game_atlas, "pricedown")), tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 9, font = "pricedown"})), tostring(pcall(vh.game_atlas_icon, "x", 5))))
+)");
+    {
+        AtlasGame at;
+        at.state = 1;
+        lh::Host ah(at);
+        ah.loadAll(g_root + L"\\atlasat");
+        check("atlas sizes: pricedown alone at 180 px and every font at 64; font and size in the table, ascent scaled, icons only "
+              "with every font; glyphs and icons read in the atlas the table names (the default one too)",
+              at.noted("atlasat pricedown 180 9 1800 180 157.5 0 2|180/2 64/1 65/2|1064/0 nil 100/0"), at.notes.empty() ? "" : at.notes[0]);
+        check("atlas sizes: nil and \"making\" while one is made, nil and the reason when it failed",
+              at.noted("atlasat states nil making nil no font nope"));
+        check("atlas sizes: a size outside 8 to 512, a fraction, a font with no size, and a table not from vh.game_atlas are errors",
+              at.noted("atlasat errors false false false false false false"));
+    }
     {
         AtlasGame making, failed, ready;
         failed.state = -1, ready.state = 1;

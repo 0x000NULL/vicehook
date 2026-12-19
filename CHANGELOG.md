@@ -36,6 +36,9 @@
   draws part of a picture, so a mod can write in pricedown or show a button icon.
 - **Lua: bone poses.** `vh.bone_rotation(ped, "SKEL_L_FOREARM", 0, 0, 80)` turns a bone, by its tag or its name,
   and `vh.bone_rotation_clear` gives it back. A mod's own turns are given back when it closes or reloads.
+- **Lua: the game's fonts at another size.** `vh.game_atlas("pricedown", 180)` makes the atlas of one font at 180 px to the em,
+  and `vh.game_atlas(nil, 64)` of every font at 64, so large text stays sharp. Pass that table to `vh.game_atlas_glyph` and
+  `vh.game_atlas_icon` to find a glyph in it.
 
 ## 0.19.0 (2026-12-18)
 
