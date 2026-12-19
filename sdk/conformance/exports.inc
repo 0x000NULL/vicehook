@@ -183,4 +183,10 @@ inline const ExportLine kExports[] = {
     {"gameAtlasSdfError", "next"},
     {"gameAtlasSdfGlyph", "next"},
     {"drawImagePartSdf", "next"},
+    {"pictureDictionaryLoad", "next"},
+    {"mapSpriteAdd", "next"},
+    {"mapSpriteSwap", "next"},
+    {"mapSpriteRestore", "next"},
+    {"uiPictureSwap", "next"},
+    {"uiPictureRestore", "next"},
 };

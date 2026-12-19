@@ -328,6 +328,23 @@ VH_API BOOL mapMarkerSprite(int id, uint32_t sprite);
 VH_API BOOL mapMarkerColour(int id, uint32_t colour);
 VH_API BOOL mapMarkerScale(int id, float scale);
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
+// Pictures of a mod's own where the game shows its own. Newer than ViceHook 0.19.0 (GetProcAddress for older ones).
+// Script thread (0/FALSE/-1 off it). The pictures are textures of a texture dictionary the mod streams as a loose file
+// through vicerpf's mod loader (loose\<mod>\stream\<dictionary>.ztd in the mods folder, docs/PACKAGE.md; vicerpf mod pack --loose makes one).
+// pictureDictionaryLoad asks the game for it: 1 loaded, 0 still loading (ask again on a later frame), -1 the game has
+// no dictionary of that name. It stays loaded until the plugins reload, which also undoes everything below.
+// mapSpriteAdd gives a sprite of the mod's own for mapMarkerSprite (0 when the dictionary isn't loaded yet);
+// mapSpriteSwap answers one of the game's sprites (the joaat of its blip_ name, which the ~BLIP_...~ text icons use
+// too) with the mod's texture, and mapSpriteRestore gives it back (0: every sprite, the added ones too).
+// uiPictureSwap answers a picture of the game's UI store (its name64 key, as phoneAppAdd's icon takes: a stock phone
+// icon, a radio tile) with the mod's texture, and uiPictureRestore gives it back (0: all of them). The UI keeps a
+// picture it has made: one already on screen changes when its screen is made again (the phone opened again, the map).
+VH_API int pictureDictionaryLoad(const char* dictionary);
+VH_API uint32_t mapSpriteAdd(const char* dictionary, const char* texture);
+VH_API BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary, const char* texture);
+VH_API void mapSpriteRestore(uint32_t sprite);
+VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture);
+VH_API void uiPictureRestore(uint64_t key);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the

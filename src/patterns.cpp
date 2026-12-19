@@ -215,6 +215,23 @@ const Pattern kPatterns[P_COUNT] = {
     // Build 1.0.2.1 game+0x4DA5A80.
     {"pose_local", "41 0F B7 40 02 C5 E1 76 DB 25 FF 7F 00 00 C5 F9 6F 04 82 41 0F B7 00 25 FF 7F 00 00 C5 F9 6F 0C 82 41 0F B7 40 04 C5 F9 76 E3 25 FF 7F 00 00", -1,
      "pedBoneRotationSet"},
+    // txd_image: a UI picture from the texture dictionary store, image*(provider, use, dictionary name64, texture joaat,
+    // rect*): pushes; sub rsp, 0x60; vmovaps; mov r11d, [bucket count]; mov esi, edx; mov rax, r8; xor edx, edx;
+    // mov r10, [buckets]; div r11; ... cmp r10d, -1. Build 1.0.2.1 game+0x1A2FED0.
+    {"txd_image", "41 56 56 57 55 53 48 83 EC 60 C5 F8 29 74 24 50 44 8B 1D ? ? ? ? 89 D6 4C 89 C0 31 D2 4C 8B 15 ? ? ? ? 49 F7 F3 45 8B 14 92 31 C0 41 83 FA FF", -1,
+     "mapSpriteAdd, mapSpriteSwap, uiPictureSwap"},
+    // ui_store_image: a UI picture from the loose UI store (ttdb_ui.ttpf), image*(self, args, name64 key, rect*):
+    // pushes; sub rsp, 0x58; mov rdi, rcx; mov rcx, r8; mov r14, r9; mov rsi, r8; mov rbx, rdx; call (the key's entry);
+    // test; je; movzx eax, word [rax+6]; mov rcx, [table]; shl eax, 4. Build 1.0.2.1 game+0x4037A10.
+    {"ui_store_image", "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1 4D 89 CE 4C 89 C6 48 89 D3 E8 ? ? ? ? 48 85 C0 74 60 0F B7 40 06 48 8B 0D ? ? ? ? C1 E0 04", -1,
+     "uiPictureSwap"},
+    // sprite_record: a map sprite's record by its joaat, record*(u32), a binary search of the blip data's sorted sprite
+    // list (blip_data.zmt's first list: a record holds the texture dictionary's name64 and the texture's joaat). Found
+    // through the call in its caller that keeps the record for a marker's icon (build 1.0.2.1 game+0x13017A0: push rsi/
+    // rdi/rbx; sub rsp, 0x30; vbroadcastss; mov rsi, rcx; vmovlps [rcx+0x28]; mov [rcx+0x40], edx; mov ecx, edx; call).
+    // The function is build 1.0.2.1 game+0x1CC3750 (vh-reach's research).
+    {"sprite_record", "56 57 53 48 83 EC 30 C4 E2 79 18 05 ? ? ? ? 48 89 CE C5 F8 13 41 28 89 51 40 89 D1 E8 ? ? ? ? 48 89 46 20 48 85", 30,
+     "mapSpriteAdd"},
 };
 
 PatternResult g_found[P_COUNT];

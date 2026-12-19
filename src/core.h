@@ -190,7 +190,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_SUBTITLE_DATA, P_TIP_CTOR, P_TOAST_CTOR, P_PROMPT_LOOKUP,
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
-                     P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL, P_COUNT };
+                     P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -201,6 +202,8 @@ void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
+void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
+bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result
 const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).

@@ -1134,6 +1134,7 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestSprite();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1357,7 +1358,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}};
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -2311,6 +2312,94 @@ void selftestSdf() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("sdf-drawn", "overlay", draw);
+}
+
+// ---- part "sprite": W12, a mod's pictures where the game shows its own. Run with loose\w12\stream\vh_w12.ztd in the mods
+// folder (hud_textures' layout with two of our own 64x64 pictures: player_status_cash_bag a plain white square for the
+// map, player_status_danger a magenta disc with a green square for the phone; the C2 kit's -Loose) and vicerpf's mod
+// loader. The dictionary is loaded; a safehouse marker 8 m from the player gets a sprite of the mod's own (mapSpriteAdd), and
+// the stock phone icon app_icon_default is answered with the same picture (uiPictureSwap) on a phone tile that shows
+// it. Pictures: the minimap with the marker, the phone open (tests/shots/sprite-*.json look for the magenta). Then the
+// part reloads the plugins itself and, run again (sprite-reloaded.txt beside the plugin says so), makes the same
+// marker sprite and tile again: both must show the game's own now, not the magenta.
+constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
+bool spritePhoneOpen(uint32_t id) {
+    auto press = [](int pad, const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        pump(500);
+    };
+    for (int tries = 0; phoneAppShown(id) < 1 && tries < 6; tries++) {
+        press(tries % 3, "INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); phoneAppShown(id) < 1 && GetTickCount64() < t + 5000;) WAIT(100);
+    }
+    pump(1500);  // the icons come in after the list
+    return phoneAppShown(id) >= 1;
+}
+void spritePhoneClose() {
+    for (int pad = 0; pad < 3; pad++)
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+    pump(1500);
+}
+void selftestSprite() {
+    char d[300];
+    const std::wstring flag = besideMe(L"sprite-reloaded.txt");
+    const bool after = GetFileAttributesW(flag.c_str()) != INVALID_FILE_ATTRIBUTES;
+    const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const uint32_t tile = 0x56485402;  // "VHT" 2
+    if (!after) {
+        check("W12: getHookFeature has mapSpriteAdd and uiPictureSwap", getHookFeature("mapSpriteAdd") == 1 && getHookFeature("uiPictureSwap") == 1,
+              "getHookFeature");
+        int state = 0;
+        for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
+        snprintf(d, sizeof(d), "pictureDictionaryLoad(vh_w12) %d; a dictionary the game hasn't: %d", state, pictureDictionaryLoad("vh_w12_none"));
+        check("W12: the loose dictionary loads, and one the game hasn't is refused", state == 1 && strstr(d, "hasn't: -1"), d);
+        // map sprites are white shapes the map tints with the marker's colour (the game's blip_*): a plain white square;
+        // the phone icon is a picture in its own colours (the magenta disc with a green square)
+        const uint32_t sprite = mapSpriteAdd("vh_w12", "player_status_cash_bag");
+        // the safehouse style draws its sprite on the minimap (a friendly marker is only a dot there); 8 m off, in view
+        const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+        mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);  // a colour little else on the minimap has
+        pump(2000);
+        shot("sprite-marker-stock");  // the safehouse icon in purple, before the mod's sprite
+        const BOOL on = sprite && marker && mapMarkerSprite(marker, sprite);
+        pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
+        VhMarkerInfo info{};
+        mapMarkerInfo(marker, &info);
+        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X", sprite, marker, on, info.sprite);
+        check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
+        FILE* f = nullptr;
+        if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
+        shot("sprite-marker");
+        mapMarkerRemove(marker);
+        const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "player_status_danger");
+        const bool added = phoneAppAdd(tile, kAppIconDefault);
+        const bool open = added && spritePhoneOpen(tile);
+        snprintf(d, sizeof(d), "uiPictureSwap %d, tile added %d, phone open (the tile shown) %d", swapped, added, open);
+        check("W12: the stock phone icon is answered with the mod's picture, on a tile in the open phone", swapped && open, d);
+        shot("sprite-phone");
+        spritePhoneClose();
+        logLine("selftest: sprite: reloading the plugins (the part goes on after the reload)");
+        pluginsReload();
+        for (;;) WAIT(1000);
+    }
+    // after the reload: the same sprite and icon, now with nothing answering them
+    uint32_t sprite = 0;
+    FILE* f = nullptr;
+    if (!_wfopen_s(&f, flag.c_str(), L"r") && f) fscanf_s(f, "%u", &sprite), fclose(f);
+    DeleteFileW(flag.c_str());
+    const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+    mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);
+    if (marker && sprite) mapMarkerSprite(marker, sprite);
+    pump(2000);
+    shot("sprite-marker-gone");
+    mapMarkerRemove(marker);
+    const bool added = phoneAppAdd(tile, kAppIconDefault), open = added && spritePhoneOpen(tile);
+    snprintf(d, sizeof(d), "after the reload: sprite %08X on a new marker %d; tile added %d, phone open %d", sprite, marker, added, open);
+    check("W12: after the reload the same sprite is on a new marker and the tile is shown again (the pictures must show the game's own, not the mod's)",
+          sprite && marker && open, d);
+    shot("sprite-phone-gone");
+    spritePhoneClose();
+    phoneAppRemove(tile);
 }
 
 }  // namespace
