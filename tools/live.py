@@ -29,7 +29,9 @@ the part asks of a run script, as the boot-per-run script does:
                                            onfoot (let go of any seat, stool or scenario and out of any vehicle;
                                            at PLACE when given), penthouse and keys (onfoot at those places), car
                                            (onfoot, then in a spawned car's driver seat), pausemap (the pause map
-                                           open: the part's own script waits until it closes at the part's end).
+                                           open: the part's own script waits until it closes at the part's end),
+                                           checking (the save has a checking account: the console's money line;
+                                           boot with live.ps1 start -Backup on a save that has one).
                                            PLACE is a name in PLACES or x,y,z. Writes MODS/shots/NAME.done, or
                                            NAME.none with what didn't take
     selftest: pausemappic NAME             the map's index (its filter list) opened with the pad: BACK opens the map
@@ -76,6 +78,7 @@ ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
 # Keys billboard's old spot, W10's road.
 PLACES = {"penthouse": (-5.9, -937.3, 194.0), "keys": (-2328.35, -5819.51, 1.24)}
 CAR = "0x4892BE1F9E76DE37"  # banshee
+CHECKING_SAVE = r"H:\GTA6\save-backups\b18-recal-20261218"  # a test copy of a save with BuckMe checking open
 ASK_FIXED = re.compile(r"selftest: fixedpic (\S+)(?: (window|frame|overlay))?(?: (\d+(?:\.\d+)?))?\s*$")
 CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
@@ -462,8 +465,16 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             if window_picture(pid or game_pid(), probe) and map_screen(probe) in ("map", "index"):
                 return True, "the pause map is open"
         return False, "the pause map didn't open after 3 BACK presses"
+    if name == "checking":  # set at boot (the save), so only checked here: ViceHook's console line money
+        a = pipe_send("money", name=pipe)
+        said = ", ".join(json.loads(a).get("lines", [])) if a.startswith("{") else a
+        if '"ok":true' in a and re.search(r"checking \$-?\d", said):
+            return True, said
+        if "not open" in said:
+            return False, "%s: this save has no checking account; boot with live.ps1 start -Backup %s" % (said, CHECKING_SAVE)
+        return False, "money -> %s (a ViceHook.dll from 64a37d6 on has the money line)" % said
     if name not in ("onfoot", "penthouse", "keys", "car"):
-        return False, "no fixture %r (onfoot, penthouse, keys, car, pausemap)" % name
+        return False, "no fixture %r (onfoot, penthouse, keys, car, pausemap, checking)" % name
     spot = place or (name if name in PLACES else None)
     if spot:
         try:
@@ -708,6 +719,7 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
+        self.checking = "not open"
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -753,6 +765,8 @@ class FakeGame:
             return '{"ok":true,"lines":["$4 = %s"]}' % ("true" if self.seated else "false")
         elif line == "IS_PED_IN_ANY_VEHICLE me false false false":
             return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
+        elif line == "money":
+            return '{"ok":true,"lines":["wallet $50, stash $0, checking %s, savings $0"]}' % self.checking
         elif line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
             return '{"ok":true,"lines":["$6 = true"]}'
         elif line.startswith("spawn vehicle "):
@@ -937,6 +951,11 @@ def selftest():
             res = run_part(mods, "fx3", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name, specs="")
             expect("fixture onfoot after car: out of the car by a teleport on the spot", not game.driving and
                    any(a.startswith("fixture onfoot -> at") for a in res["asks"]), "; ".join(res["asks"]))
+            ok1, said1 = fixture("checking", pipe=name)
+            game.checking = "$2300"
+            ok2, said2 = fixture("checking", pipe=name)
+            expect("fixture checking: not open says which save to boot, open passes with the balance",
+                   not ok1 and "-Backup" in said1 and ok2 and "checking $2300" in said2, "%s | %s" % (said1, said2))
             game.seated, game.stubborn, game.driving = True, True, False
             game.script = [("fixture", "onfoot"), ("fixture", "onfoot nowhere"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             res = run_part(mods, "fx2", plugin="MyTest", out=os.path.join(tmp, "r12"), minutes=0.5, pipe=name, specs="")

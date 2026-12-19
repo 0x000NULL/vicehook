@@ -91,10 +91,11 @@ TOOLS = [
     {"name": "fixture",
      "description": "Set the game up in a named ready state and check it took: onfoot (out of any seat, scenario or "
                     "vehicle; at place when given), penthouse and keys (on foot there), car (in a spawned car's "
-                    "driver seat), pausemap (the pause map open; B twice closes it). place is a name (penthouse, "
+                    "driver seat), pausemap (the pause map open; B twice closes it), checking (the save has a "
+                    "checking account, read with the money line). place is a name (penthouse, "
                     "keys) or x,y,z. An error says what didn't take.",
      "inputSchema": {"type": "object", "properties": {
-         "name": {"type": "string", "enum": ["onfoot", "penthouse", "keys", "car", "pausemap"]},
+         "name": {"type": "string", "enum": ["onfoot", "penthouse", "keys", "car", "pausemap", "checking"]},
          "place": {"type": "string"}}, "required": ["name"]}},
 ]
 

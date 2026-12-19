@@ -222,6 +222,8 @@ take:
 - `penthouse` and `keys`: `onfoot` at those places (where the test save starts, and the Keys billboard's road)
 - `car`: `onfoot`, then the driver's seat of a car spawned beside the player
 - `pausemap`: the pause map open. The pause menu holds the part's own script until it closes, at the part's end
+- `checking`: the save has a BuckMe checking account, read with the console line `money`. A save is chosen at boot,
+  so this one only checks: start the live game on a save that has one (`live.ps1 start -Backup FOLDER`)
 
 PLACE is one of those names or `x,y,z`. Each takes about 3 s. The MCP server has the same as its `fixture` tool.
 Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
