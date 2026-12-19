@@ -1,4 +1,4 @@
-B20: pickups in worldGetAll, ViceHookTest part helpers, one fresh live larp game, 2026-12-18. ViceHook built from this tree before the commit (the build stamps 69d1053-dirty). The console makes the pickup through the pipe (selftest: pipeask) the way program e991e78d makes its own: called from a plugin's script, CREATE_PICKUP made none in the same game.
+B20: pickups in worldGetAll, ViceHookTest part helpers, one fresh live larp game, 2026-12-18. ViceHook built from this tree before the commit (the build stamps 69d1053-dirty). The console makes the pickup through the pipe (selftest: pipeask) the way program e991e78d makes its own. (Corrected 2026-12-18: the plugin's own call had made none only because it used wrongly converted values, 0xD2A6A9CB and 0x2200000 for 0xD28C2FCB and 0x2200080; see B23.)
 
 [16:47:01.291] selftest: waiting for the player ped
 [16:47:01.293] selftest: player ped found, checking in 1 s (loaded into a running world)
