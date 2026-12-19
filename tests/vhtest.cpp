@@ -3092,35 +3092,44 @@ void selftestSprite() {
 }
 
 // ---- part "paintdbg": W22 research only, never for main. Is a car's paint colour kept per car in memory? A banshee
-// at the Keys road gets two paint presets in turn (offline: 0x0062CA27 -> albedo 0xFF371BB3, 0xABB22305 -> 0xFFC23706),
-// and after each the memory reachable from its object (pointers followed 4 deep, 0x800 bytes a block, at most 30000
-// blocks) is searched for that colour as a u32, as RGBA bytes and as float triples (sRGB and linear). Each hit's
-// pointer path is logged, so a place that follows the paint shows up under both colours.
+// at the Keys road gets two paint presets in turn (offline: 0x0062CA27 -> albedo entry 0x71CAEC60, 0xFF371BB3;
+// 0xABB22305 -> entry 0xD4A7B41B, 0xFFC23706), and after each the memory reachable from its object and from its part
+// component (pointers followed 4 deep, reads kept inside one page, at most 40000 blocks) is searched for the colour (u32,
+// RGBA bytes, sRGB and linear floats) and for the ids on the way to it (the part, its preset and record, the albedo
+// entry). Run 2: the part component as a second root, page-safe reads, and the blocks read counted.
 namespace {
+struct Want { uint32_t v; const char* what; };
 struct ColourHit { std::string path; const char* form; };
-std::vector<ColourHit> findColour(uint8_t* root, uint32_t argb) {
+std::vector<ColourHit> findColour(const std::vector<std::pair<uint8_t*, const char*>>& roots, uint32_t argb, const std::vector<Want>& ids, int* read) {
     const uint8_t r = (argb >> 16) & 255, g = (argb >> 8) & 255, b = argb & 255;
     const auto lin = [](uint8_t c) { const float s = c / 255.f; return s <= 0.04045f ? s / 12.92f : powf((s + 0.055f) / 1.055f, 2.4f); };
     const float srgb[3] = {r / 255.f, g / 255.f, b / 255.f}, linear[3] = {lin(r), lin(g), lin(b)};
     const uint8_t rgba[4] = {r, g, b, 0xFF};
     std::vector<ColourHit> hits;
     std::set<uintptr_t> seen;
-    std::vector<std::pair<uintptr_t, std::string>> todo{{(uintptr_t)root, "obj"}}, next;
+    std::vector<std::pair<uintptr_t, std::string>> todo, next;
+    for (auto& [p, n] : roots)
+        if (p) todo.push_back({(uintptr_t)p, n});
     static uint8_t buf[0x800];
     int blocks = 0;
     const uintptr_t lo = 0x10000, hi = 0x7FFFFFFFFFFFull;
-    for (int depth = 0; depth < 5 && !todo.empty() && blocks < 30000; depth++, todo.swap(next), next.clear())
+    for (int depth = 0; depth < 5 && !todo.empty() && blocks < 40000; depth++, todo.swap(next), next.clear())
         for (auto& [at, path] : todo) {
-            if (blocks >= 30000 || !seen.insert(at).second) continue;
+            if (blocks >= 40000 || !seen.insert(at).second) continue;
+            const size_t want = std::min<size_t>(sizeof(buf), 0x1000 - (at & 0xFFF));  // one page: a partial read fails whole
             SIZE_T got = 0;
-            if (!ReadProcessMemory(GetCurrentProcess(), (void*)at, buf, sizeof(buf), &got) || got < 16) continue;
+            if (want < 16 || !ReadProcessMemory(GetCurrentProcess(), (void*)at, buf, want, &got) || got < 16) continue;
             if (++blocks % 500 == 0) WAIT(0);
-            char where[32];
-            for (size_t o = 0; o + 12 <= got; o += 4) {
+            char where[64];
+            for (size_t o = 0; o + 4 <= got; o += 4) {
                 const char* form = nullptr;
-                if (*(uint32_t*)(buf + o) == argb) form = "u32 ARGB";
+                const uint32_t u = *(uint32_t*)(buf + o);
+                if (u == argb) form = "u32 ARGB";
                 else if (!memcmp(buf + o, rgba, 4)) form = "RGBA bytes";
-                else {
+                else
+                    for (auto& w : ids)
+                        if (u == w.v) form = w.what;
+                if (!form && o + 12 <= got) {
                     const float* f = (const float*)(buf + o);
                     auto near3 = [&](const float* c) { return fabsf(f[0] - c[0]) < 0.002f && fabsf(f[1] - c[1]) < 0.002f && fabsf(f[2] - c[2]) < 0.002f; };
                     if (near3(srgb)) form = "floats sRGB";
@@ -3141,13 +3150,14 @@ std::vector<ColourHit> findColour(uint8_t* root, uint32_t argb) {
                     }
                 }
         }
+    *read = blocks;
     return hits;
 }
 }  // namespace
 
 void selftestPaintDbg() {
     using namespace drive;
-    char d[1800];
+    char d[1900];
     pump(5000);
     std::string why;
     const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
@@ -3160,17 +3170,29 @@ void selftestPaintDbg() {
     if (!car.valid()) return check("paintdbg: a banshee", false, d);
     pump(2000);
     using LookupFn = uint8_t* (*)(const Entity*);
-    const auto lookup = reinterpret_cast<LookupFn>((uintptr_t)getGameBase() + 0xD35050);
-    const struct { uint32_t part, argb; } paints[] = {{0x0062CA27u, 0xFF371BB3u}, {0xABB22305u, 0xFFC23706u}, {0x0062CA27u, 0xFF371BB3u}};
+    using CompFn = uint8_t* (*)(uint32_t);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const auto lookup = reinterpret_cast<LookupFn>(game + 0xD35050);
+    const auto partComp = reinterpret_cast<CompFn>(game + 0x4E68150);  // src/vehparts.cpp: object+0x9C -> part component
+    struct Paint { uint32_t part, argb; std::vector<Want> ids; };
+    const std::vector<Want> first = {{0x0062CA27u, "the part"}, {0x2ABD102Eu, "its preset"}, {0x45195BA5u, "its record"}, {0x71CAEC60u, "its albedo entry"}};
+    const std::vector<Want> second = {{0xABB22305u, "the part"}, {0xE9CBC7A0u, "its preset"}, {0xB0C6B3A2u, "its record"}, {0xD4A7B41Bu, "its albedo entry"}};
+    const Paint paints[] = {{0x0062CA27u, 0xFF371BB3u, first}, {0xABB22305u, 0xFFC23706u, second}, {0x0062CA27u, 0xFF371BB3u, first}};
     for (auto& pt : paints) {
         const BOOL added = addVehiclePart(car, pt.part);
         pump(2000);
+        static uint32_t parts[512];
+        const int n = getVehicleParts(car, parts, 512);
+        bool listed = false;
+        for (int i = 0; i < n; i++) listed |= parts[i] == pt.part;
         uint8_t* obj = lookup(&car);
-        const auto hits = obj ? findColour(obj, pt.argb) : std::vector<ColourHit>{};
+        uint8_t* comp = obj ? partComp(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        int read = 0;
+        const auto hits = findColour({{obj, "obj"}, {comp, "parts"}}, pt.argb, pt.ids, &read);
         std::string list;
         for (auto& h : hits) list += (list.empty() ? "" : "; ") + h.path + " " + h.form;
-        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, object %p, %zu hits: %s", pt.part, pt.argb, added, (void*)obj, hits.size(),
-                 list.substr(0, 1500).c_str());
+        snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, listed among the car's %d parts %d, object %p, part component %p, %d blocks read, %zu hits: %s",
+                 pt.part, pt.argb, added, n, listed, (void*)obj, (void*)comp, read, hits.size(), list.substr(0, 1400).c_str());
         stInfo("paintdbg: a paint", d);
     }
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
