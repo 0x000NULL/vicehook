@@ -349,7 +349,7 @@ Limits:
 - A rebuild can write many GB. vicerpf rebuilds every archive a mod touches, from every installed mod.
 - New models aren't there yet. vicerpf can't import a model, so a mod can replace textures but not add a new prop.
 - Not run in the game yet in 0.13.0: the exports were tested against a stand-in vicerpf.exe (`tests/rpfmodtest.cpp`)
-  and the real vicerpf 0.4.0 outside the game.
+  and the real vicerpf 0.4.0 outside the game. The release zip bundles vicerpf 0.7.0 now.
 
 ## The interface list and the conformance plugin
 

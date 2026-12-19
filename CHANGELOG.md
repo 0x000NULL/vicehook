@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **vicerpf 0.7.0 in the release zip**, with its mod loader 0.2.2 (it was 0.4.0 and 0.1.0). `catalogGet` needs 0.7.0, so
+  the catalogues now work with the bundled copy.
 - **Update check.** `updatesState`, `updatesAnswer`, `updatesCheck`, `updatesStatus` and `updatesList` are an opt-in
   check for a newer ViceHook and newer plugins. It's off until you say yes (`[updates] check` in ViceHook.ini, or `updates
   yes` in the console), and with it off ViceHook makes no request. With it on, ViceHook asks GitHub's releases API about
