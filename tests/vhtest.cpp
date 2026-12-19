@@ -1218,6 +1218,7 @@ void selftestDrive();
 void selftestHandling();
 void selftestHandDbg3();
 void selftestMassDbg();
+void selftestMassDbg2();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1440,7 +1441,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3246,6 +3247,77 @@ void selftestMassDbg() {
         pump(1000);
     }
     check("massdbg: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "massdbg2": W21 research run 7. Run 6's mass write took (the impulse lifted the heavy car a twelfth as high)
+// but was 1565 again before the drive. One banshee, its mass times 4, then read back after each step: idle, placed on
+// the ground, a driver put in, the engine on, an AI drive of 5 s.
+void selftestMassDbg2() {
+    using namespace drive;
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("massdbg2: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    Entity car{}, drv{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+    if (!car.valid()) return check("massdbg2: a banshee", false, "");
+    pump(1500);
+    float* m = massOf(car);
+    if (!m || m[0] < 100.f) return check("massdbg2: the mass found", false, "");
+    const float m0 = m[0], inv0 = m[4];
+    std::string log;
+    auto step = [&](const char* what) {
+        float* now = massOf(car);
+        char b[120];
+        snprintf(b, sizeof(b), "%s%s: %.1f%s", log.empty() ? "" : "; ", what, now ? now[0] : -1.f, now != m ? " (moved)" : "");
+        log += b;
+        m = now ? now : m;
+    };
+    m[0] = m0 * 4.f, m[4] = inv0 / 4.f;
+    step("written");
+    pump(500);
+    step("0.5 s idle");
+    pump(2000);
+    step("2.5 s idle");
+    VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
+    pump(250);
+    step("on the ground");
+    if (m[0] != m0 * 4.f) m[0] = m0 * 4.f, m[4] = inv0 / 4.f, step("written again");
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, vec(node.x, node.y, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+    pump(250);
+    step("moved");
+    if (m[0] != m0 * 4.f) m[0] = m0 * 4.f, m[4] = inv0 / 4.f, step("written again");
+    spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv);
+    PED::SET_PED_INTO_VEHICLE(drv, car, -1);
+    pump(250);
+    step("driver in");
+    if (m[0] != m0 * 4.f) m[0] = m0 * 4.f, m[4] = inv0 / 4.f, step("written again");
+    VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+    pump(250);
+    step("engine on");
+    if (m[0] != m0 * 4.f) m[0] = m0 * 4.f, m[4] = inv0 / 4.f, step("written again");
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(drv, car, ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+    for (int t = 1; t <= 5; t++) {
+        pump(1000);
+        char w[24];
+        snprintf(w, sizeof(w), "driving %d s", t);
+        step(w);
+    }
+    snprintf(d, sizeof(d), "mass %.1f: %s", m0, log.c_str());
+    stInfo("massdbg2: the mass after each step", d);
+    float* last = massOf(car);
+    if (last) last[0] = m0, last[4] = inv0;
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("massdbg2: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
