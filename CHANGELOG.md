@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **When the game dresses a ped.** `pedsDressed` lists the peds the game dressed itself in the last frame, as it
+  makes them, streams them in or changes them in its scripts, and the event `ped_dressed` says how many. With
+  `outfitSave` and `outfitApply` a plugin can keep a look on a ped. A saved look comes back piece for piece, pieces
+  with no catalogue name included.
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
   on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
   needs a vicerpf newer than 0.7.0. Peds and clothing come later.
