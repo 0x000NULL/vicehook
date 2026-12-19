@@ -83,6 +83,8 @@ void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
 std::string texturesText();           // the storage hook and each swap, for the console
+struct TextureChunk { uint64_t offset; uint32_t stored, size; std::string file; };
+std::vector<TextureChunk> textureChunksParse(const std::string& json);  // vicerpf's chunks.json (texture encode)
 void texturesStart();                 // at the start: the storage factory's OpenFile hooked
 int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
 void textureFileForTest(const void* object, const char* path);  // selftest: a file object's path, as OpenFile gave it

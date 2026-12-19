@@ -19,6 +19,7 @@
 #include <shared_mutex>
 #include <string>
 #include <unordered_map>
+#include <cstdio>
 #include <vector>
 
 #define VICEHOOK_BUILDING
@@ -46,6 +47,7 @@ using OpenFn = HRESULT(__stdcall*)(void*, const wchar_t*, const GUID*, void**);
 
 struct Swap {
     int id;
+    int group;  // textureReplace's id for all of a texture's pieces, else 0
     HMODULE owner;
     std::string store;  // the store file's name, lower case ("ttdb_vehicles.ttpf"); empty: any file
     uint64_t offset;
@@ -216,11 +218,11 @@ bool hookQueue() {
     return true;
 }
 
-int add(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+int add(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes, int group = 0) {
     if (!bytes || !size || !storedSize) return 0;
     auto s = std::make_shared<Swap>();
     if (store) for (const char* c = store; *c; c++) s->store += static_cast<char>(*c == '/' ? '\\' : tolower(static_cast<unsigned char>(*c)));
-    s->owner = owner, s->offset = offset, s->storedSize = storedSize, s->size = size;
+    s->group = group, s->owner = owner, s->offset = offset, s->storedSize = storedSize, s->size = size;
     s->bytes = std::make_shared<std::vector<uint8_t>>(static_cast<const uint8_t*>(bytes), static_cast<const uint8_t*>(bytes) + size);
     std::unique_lock<std::shared_mutex> lock(g_lock);
     s->id = g_nextId++;
@@ -283,12 +285,100 @@ VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSiz
 
 VH_API BOOL textureSwapRemove(int id) {
     std::unique_lock<std::shared_mutex> lock(g_lock);
-    for (auto it = g_swaps.begin(); it != g_swaps.end(); ++it)
-        if (it->second->id == id) {
-            retire(it->second);
-            g_swaps.erase(it);
-            g_count--;
-            return TRUE;
+    BOOL found = FALSE;
+    for (auto it = g_swaps.begin(); it != g_swaps.end();)
+        if (id && (it->second->id == id || it->second->group == id)) retire(it->second), it = g_swaps.erase(it), g_count--, found = TRUE;
+        else ++it;
+    return found;
+}
+
+// vicerpf's chunks.json (texture encode): each piece's file offset, stored size, size and the file holding its bytes.
+std::vector<TextureChunk> textureChunksParse(const std::string& json) {
+    std::vector<TextureChunk> out;
+    auto number = [](const std::string& o, const char* name, uint64_t* v) {
+        const size_t at = o.find(std::string("\"") + name + "\":");
+        if (at == std::string::npos) return false;
+        char* end = nullptr;
+        *v = strtoull(o.c_str() + at + strlen(name) + 3, &end, 10);
+        return end != o.c_str() + at + strlen(name) + 3;
+    };
+    const size_t list = json.find("\"chunks\"");
+    for (size_t a = json.find('{', list == std::string::npos ? json.size() : list); a != std::string::npos; a = json.find('{', a + 1)) {
+        const size_t b = json.find('}', a);
+        if (b == std::string::npos) break;
+        const std::string o = json.substr(a, b - a);
+        TextureChunk c;
+        uint64_t stored = 0, size = 0;
+        const size_t f = o.find("\"file\":");
+        const size_t q1 = f == std::string::npos ? f : o.find('"', f + 7), q2 = q1 == std::string::npos ? q1 : o.find('"', q1 + 1);
+        if (!number(o, "offset", &c.offset) || !number(o, "stored", &stored) || !number(o, "size", &size) || q2 == std::string::npos) continue;
+        c.stored = static_cast<uint32_t>(stored), c.size = static_cast<uint32_t>(size), c.file = o.substr(q1 + 1, q2 - q1 - 1);
+        out.push_back(c);
+        a = b;
+    }
+    return out;
+}
+
+// A texture of a store replaced by a PNG: vicerpf's texture encode makes each piece's bytes, and each becomes a swap.
+VH_API int textureReplace(const char* store, uint64_t key, const char* png) {
+    HMODULE owner = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
+    if (!store || !*store || !png || !*png) return 0;
+    if (!hookQueue()) return vhLog("textures: no swap: %s", g_hookSays.c_str()), 0;
+    auto wide = [](const char* u) {
+        std::wstring w(MultiByteToWideChar(CP_UTF8, 0, u, -1, nullptr, 0), 0);
+        MultiByteToWideChar(CP_UTF8, 0, u, -1, w.data(), static_cast<int>(w.size()));
+        if (!w.empty()) w.pop_back();
+        return w;
+    };
+    std::string said;
+    std::wstring game;
+    vicerpfRunNow({}, &said, &game);
+    if (game.empty()) return vhLog("textures: textureReplace: the game folder wasn't found (ViceHook.ini [vicerpf] game=)"), 0;
+    wchar_t temp[MAX_PATH];
+    if (!GetTempPathW(MAX_PATH, temp)) return 0;
+    static std::atomic<int> runs;
+    const std::wstring out = std::wstring(temp) + L"ViceHook-texture-" + std::to_wstring(GetCurrentProcessId()) + L"-" + std::to_wstring(++runs);
+    wchar_t hex[24];
+    swprintf_s(hex, L"%016llx", static_cast<unsigned long long>(key));
+    std::wstring storePath = game + L"\\" + wide(store);
+    for (auto& c : storePath) if (c == L'/') c = L'\\';
+    const int code = vicerpfRunNow({L"texture", L"encode", L"--store", storePath, L"--key", hex, wide(png), L"-o", out}, &said, &game);
+    if (code != 0) {
+        vhLog("textures: textureReplace %s %ls: vicerpf texture encode exited with %d: %s", store, hex, code, said.c_str());
+        return 0;
+    }
+    std::string json;
+    if (FILE* f = _wfopen((out + L"\\chunks.json").c_str(), L"rb")) {
+        char buf[4096];
+        for (size_t n; (n = fread(buf, 1, sizeof buf, f)) > 0;) json.append(buf, n);
+        fclose(f);
+    }
+    const std::vector<TextureChunk> chunks = textureChunksParse(json);
+    const char* name = strrchr(store, '/') ? strrchr(store, '/') + 1 : strrchr(store, '\\') ? strrchr(store, '\\') + 1 : store;
+    int group = 0, made = 0;
+    for (const TextureChunk& c : chunks) {
+        std::vector<uint8_t> bytes(c.size);
+        size_t got = 0;
+        if (FILE* f = _wfopen((out + L"\\" + wide(c.file.c_str())).c_str(), L"rb")) got = fread(bytes.data(), 1, bytes.size(), f), fclose(f);
+        if (got != bytes.size()) continue;
+        const int id = add(owner, name, c.offset, c.stored, c.size, bytes.data(), group);
+        if (!group) {
+            group = id;
+            std::unique_lock<std::shared_mutex> lock(g_lock);  // the first piece names the group too
+            for (auto& [o, w] : g_swaps) if (w->id == id) w->group = id;
         }
-    return FALSE;
+        made++;
+    }
+    for (const TextureChunk& c : chunks) DeleteFileW((out + L"\\" + wide(c.file.c_str())).c_str());
+    DeleteFileW((out + L"\\chunks.json").c_str());
+    RemoveDirectoryW(out.c_str());
+    if (made != static_cast<int>(chunks.size()) || !made) {
+        vhLog("textures: textureReplace %s %ls: %d of %zu pieces read back", store, hex, made, chunks.size());
+        if (group) textureSwapRemove(group);
+        return 0;
+    }
+    vhLog("textures: textureReplace %s %ls from %s: %d pieces, id %d", store, hex, png, made, group);
+    return group;
 }

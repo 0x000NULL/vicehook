@@ -945,7 +945,7 @@ void run(const std::string& line) {
         }
         return;
     }
-    if (cmd == "TEXTURES") {  // textures [add STORE OFFSET STORED SIZE FILE | remove ID]: the storage swaps, for testing
+    if (cmd == "TEXTURES") {  // textures [add STORE OFFSET STORED SIZE FILE | replace STORE KEY PNG | remove ID]: the storage swaps, for testing
         if (t.size() == 7 && upper(t[1]) == "ADD") {
             const std::string store = t[2];
             t.erase(t.begin() + 2);  // the rest as before: OFFSET STORED SIZE FILE
@@ -958,6 +958,10 @@ void run(const std::string& line) {
             const int id = textureSwapAdd(store.c_str(), strtoull(t[2].c_str(), nullptr, 0), static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 0)),
                                           static_cast<uint32_t>(bytes.size()), bytes.data());
             return id ? print("textures: swap " + std::to_string(id) + " added", kOk) : print(texturesText(), kErr);
+        }
+        if (t.size() == 5 && upper(t[1]) == "REPLACE") {  // textures replace STORE KEY PNG: through vicerpf's texture encode
+            const int id = textureReplace(t[2].c_str(), strtoull(t[3].c_str(), nullptr, 16), t[4].c_str());
+            return id ? print("textures: replaced, id " + std::to_string(id), kOk) : print("textures replace: no swap (ViceHook.log says why)", kErr);
         }
         if (t.size() == 3 && upper(t[1]) == "REMOVE")
             return textureSwapRemove(atoi(t[2].c_str())) ? print("textures: swap removed", kOk) : print("textures: no such swap", kErr);

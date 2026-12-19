@@ -629,6 +629,12 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap);
 // (GetProcAddress).
 VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
 VH_API BOOL textureSwapRemove(int id);
+// The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
+// store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
+// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.22.0.
+VH_API int textureReplace(const char* store, uint64_t key, const char* png);
 
 // For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
 // executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's

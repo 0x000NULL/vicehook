@@ -721,6 +721,19 @@ void buildTests() {
         expect(freed == 2 && free && kept == 2 && left == 1 && other == 0,
                "natives' lock after a fault: this thread's new holds are given back, its earlier one kept, another's never");
     }
+    {  // vicerpf's chunks.json (texture encode), as it writes it
+        const std::string json = "{\n  \"chunks\": [\n    {\n      \"codec\": \"zlib\",\n      \"file\": \"140994560.bin\",\n"
+                                 "      \"levels\": [\n        3,\n        4\n      ],\n      \"offset\": 140994560,\n      \"size\": 131072,\n"
+                                 "      \"start\": 0,\n      \"stored\": 87269,\n      \"word\": 2007\n    },\n    {\n      \"codec\": \"bcpack\",\n"
+                                 "      \"file\": \"141081856.bin\",\n      \"levels\": [\n        2\n      ],\n      \"offset\": 141081856,\n"
+                                 "      \"size\": 262144,\n      \"start\": 131072,\n      \"stored\": 258762,\n      \"word\": 2008\n    }\n  ],\n"
+                                 "  \"key\": \"b779c132fe254f7d\"\n}\n";
+        auto c = textureChunksParse(json);
+        expect(c.size() == 2 && c[0].offset == 140994560 && c[0].stored == 87269 && c[0].size == 131072 && c[0].file == "140994560.bin" &&
+                   c[1].offset == 141081856 && c[1].stored == 258762 && c[1].size == 262144 && c[1].file == "141081856.bin" &&
+                   textureChunksParse("{}").empty(),
+               "texture chunks: each piece's offset, stored size, size and file read from vicerpf's chunks.json");
+    }
     {  // texture swaps: a read of a swapped piece is handed on as a memory read of the swap's bytes, nothing else is
         struct Req { uint64_t options; void* dest; uint64_t page; uint32_t destSize; const void* source; uint64_t offset;
                      uint32_t sourceSize, mid; uint64_t tag; const char* name; };
