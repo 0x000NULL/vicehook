@@ -1137,6 +1137,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestRowDbg2();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1362,7 +1363,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2},
                                   {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2562,6 +2563,45 @@ void selftestSprite() {
     shot("sprite-phone-gone");
     spritePhoneClose();
     phoneAppRemove(tile);
+}
+
+// ---- part "rowdbg2": W14 research only, never for main. Which native carries the map index's rows: the tracer logs any
+// game call that passes the text labels of two rows seen in the index (Randy's Wish List 17A0E182, the story row's
+// text 0767CA2E) while the player waits and the index is opened; then it counts every native the game's scripts call
+// while the map is open. traceDbg is a research export of the w14-trace branch.
+bool rowPic(const char* name) {
+    char line[80];
+    snprintf(line, sizeof(line), "selftest: pausemappic %s", name);
+    logLine(line);
+    const std::wstring w(name, name + strlen(name));
+    const std::wstring done = besideMe((L"shots\\" + w + L".done").c_str()), none = besideMe((L"shots\\" + w + L".none").c_str());
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW(done.c_str())) return true;
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) return DeleteFileW(none.c_str()), false;
+    }
+    return false;
+}
+void rowLines(const char* what, const std::string& text) {  // the tracer's lines, in pieces an INFO line holds
+    for (size_t at = 0; at < text.size() && at < 24000; at += 1200) stInfo(what, text.substr(at, 1200).c_str());
+}
+void selftestRowDbg2() {
+    using TraceFn = int (*)(const char*, char*, int);
+    auto trace = reinterpret_cast<TraceFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "traceDbg"));
+    if (!trace) return check("rowdbg2: the research export is there", false, "no traceDbg");
+    static char r[65536];
+    trace("find 0x17A0E182 0x0767CA2E", r, sizeof(r));
+    stInfo("rowdbg2: find on", r);
+    WAIT(15000);
+    const bool a = rowPic("rows-a");
+    WAIT(3000);
+    trace("stop", r, sizeof(r));
+    rowLines(a ? "rowdbg2: find lines (index opened)" : "rowdbg2: find lines (index NOT opened)", r);
+    trace("count", r, sizeof(r));
+    stInfo("rowdbg2: count on", r);
+    const bool b = rowPic("rows-b");
+    trace("stop", r, sizeof(r));
+    rowLines(b ? "rowdbg2: count while the map was open" : "rowdbg2: count (map NOT opened)", r);
+    check("rowdbg2: ran to the end (see the INFO lines)", true, a && b ? "both index runs pictured" : "an index run failed");
 }
 
 }  // namespace
