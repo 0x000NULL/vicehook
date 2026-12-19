@@ -1221,6 +1221,7 @@ void selftestMassDbg();
 void selftestMassDbg2();
 void selftestMassDbg3();
 void selftestCopyDbg();
+void selftestFieldDbg();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1443,7 +1444,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2}, {"massdbg3", selftestMassDbg3}, {"copydbg", selftestCopyDbg},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2}, {"massdbg3", selftestMassDbg3}, {"copydbg", selftestCopyDbg}, {"fielddbg", selftestFieldDbg},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3461,6 +3462,89 @@ void selftestCopyDbg() {
     if (drv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("copydbg: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "fielddbg": W21 research run 10. Run 9 (copydbg) found a car's own copies of four handling fields outside
+// the shared table: component+0x540 -> +0x18 (field +0x18, 3.5), +0x120 (+0x24, 1.8), +0x110 (+0x28, 2.8), +0x134
+// (+0x3C, 0.62), and component+0x228 -> +0x208 (+0x18) and +0x310 (+0x24). One at a time: car A gets that copy at a
+// quarter (and then 4 times), held every frame, car B none; both driven by AI from standing for 8 s. Logged per field:
+// distance and top speed of A against B, and how often the game wrote it back.
+void selftestFieldDbg() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("fielddbg: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const struct { uint32_t comp, at; float stock; const char* name; } fields[] = {
+        {0x540, 0x18, 3.5f, "c>540+18 (field +18)"}, {0x540, 0x120, 1.8f, "c>540+120 (field +24)"}, {0x540, 0x110, 2.8f, "c>540+110 (field +28)"},
+        {0x540, 0x134, 0.62f, "c>540+134 (field +3C)"}, {0x228, 0x208, 3.5f, "c>228+208 (field +18)"}, {0x228, 0x310, 1.8f, "c>228+310 (field +24)"}};
+    auto drive8 = [&](Entity car, Entity drv, float* where, float value, int* writes, float* moved, float* top) {
+        place(car);
+        const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(drv, car, ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        *top = 0, *writes = 0;
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 8000;) {
+            if (where && *where != value) *where = value, (*writes)++;
+            WAIT(0);
+            *top = std::max(*top, ENTITY::GET_ENTITY_SPEED(car));
+        }
+        *moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+        TASK::CLEAR_PED_TASKS(drv, FALSE, FALSE);
+    };
+    for (auto& f : fields) {
+        for (float k : {0.25f, 4.f}) {
+            Entity car[2]{}, drv[2]{};
+            float moved[2] = {}, top[2] = {};
+            int writes = 0;
+            float stock = -1;
+            bool found = false;
+            for (int i = 0; i < 2; i++) {
+                spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car[i]);
+                spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv[i]);
+                if (!car[i].valid() || !drv[i].valid()) continue;
+                PED::SET_PED_INTO_VEHICLE(drv[i], car[i], -1);
+                PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(drv[i], TRUE);
+                VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+                pump(500);
+                float* where = nullptr;
+                if (i == 0) {
+                    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&car[0]);
+                    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+                    uint8_t* b = c ? *(uint8_t**)(c + f.comp) : nullptr;
+                    if (b) {
+                        float v = 0;
+                        SIZE_T got = 0;
+                        if (ReadProcessMemory(GetCurrentProcess(), b + f.at, &v, 4, &got) && got == 4) stock = v, found = fabsf(v - f.stock) < 0.001f;
+                        if (found) where = (float*)(b + f.at);
+                    }
+                }
+                int w = 0;
+                drive8(car[i], drv[i], where, found ? f.stock * k : 0.f, &w, &moved[i], &top[i]);
+                if (i == 0) {
+                    writes = w;
+                    if (where) *where = f.stock;
+                }
+                ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv[i]));
+                ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[i]));
+                pump(500);
+            }
+            snprintf(d, sizeof(d), "%s at %g times: read %g (%s); A moved %.1f m, top %.1f m/s; B moved %.1f m, top %.1f m/s; written again %d times", f.name, k,
+                     stock, found ? "as expected" : "NOT the expected value, left alone", moved[0], top[0], moved[1], top[1], writes);
+            stInfo("fielddbg: a field", d);
+        }
+    }
+    check("fielddbg: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
