@@ -209,6 +209,10 @@ bool press(const char* keys) {
     logLine((std::string("selftest: press ") + name + ": no answer within 10 s").c_str());
     return false;
 }
+// A part that reloads the plugins itself calls this just before: the counts so far go to the new copy of this
+// plugin, so its done line counts the whole part (any other reload, as for the next part, starts from 0)
+bool g_stCarry;
+void carryOverReload() { g_stCarry = true; }
 void selftestDone(const char* part = "") {
     char layer[512] = "", build[128] = "", hook[128] = "", b[1024];
     getLayerName(layer, sizeof(layer));
@@ -1111,6 +1115,7 @@ void selftestCore() {
 }
 
 void selftestTextLabel();
+void selftestPauseMap();
 void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
@@ -1281,7 +1286,27 @@ void selftest() {
         Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
         snprintf(d, sizeof(d), "player ped valid %d at %.1f %.1f %.1f", me().valid(), at.x, at.y, at.z);
         check("unload handler: natives work before the reload unloads ViceHookTest", me().valid() && (at.x != 0 || at.y != 0), d);
+        if (g_stCarry)
+            if (FILE* f = _wfopen(besideMe(L"ViceHookTest.carry").c_str(), L"wb")) {
+                bool ok = false;
+                fprintf(f, "%d %d %d\n%s", g_stPass, g_stAccepted, g_stFail, readFileText(besideMe(kWordFile), &ok).c_str());
+                fclose(f);
+            }
     });
+    {   // the counts of this part before its own reload, when the word file still names the same part
+        bool ok = false;
+        const std::string carry = readFileText(besideMe(L"ViceHookTest.carry"), &ok);
+        DeleteFileW(besideMe(L"ViceHookTest.carry").c_str());
+        int p = 0, a = 0, f = 0;
+        const size_t nl = carry.find('\n');
+        if (ok && nl != std::string::npos && sscanf(carry.c_str(), "%d %d %d", &p, &a, &f) == 3 &&
+            carry.substr(nl + 1) == readFileText(besideMe(kWordFile), &ok)) {
+            g_stPass += p, g_stAccepted += a, g_stFail += f;
+            char b[160];
+            snprintf(b, sizeof(b), "selftest: the part's counts before its reload carried over: %d PASS (%d accepted), %d FAIL", p, a, f);
+            logLine(b);
+        }
+    }
     logLine("selftest: waiting for the player ped");
     // The world settles 15 s after loading. A reload into a running world (tools/live.py) needs 1 s, but hud's toast and
     // phone's open failed after 1 s in a game that had run other parts, so those two keep 15 s. "settle N" in the word
@@ -1313,7 +1338,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
@@ -1358,6 +1383,30 @@ bool pausePicture(const char* name) {
         }
     return false;
 }
+// The map's index (its filter list): the run script opens it with the pad, pictures the map and each tab, and goes
+// back to the game ("selftest: pausemappic NAME", tools/live.py), as the pause menu holds this script meanwhile.
+// Pictures pausemap-map and pausemap-01 on (tests/shots/pausemap-map.json, pausemap.json).
+void selftestPauseMap() {
+    logLine("selftest: pausemappic pausemap");
+    const std::wstring done = besideMe(L"shots\\pausemap.done"), none = besideMe(L"shots\\pausemap.none");
+    std::string why = "no answer within 120 s";
+    bool ok = false;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW(done.c_str())) {
+            ok = true, why = "pictured";
+            break;
+        }
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool read = false;
+            why = readFileText(none, &read);
+            DeleteFileW(none.c_str());
+            break;
+        }
+    }
+    pump(2000);  // back in the world
+    check("pausemap: the run script opened the map's index by pad and pictured it (pictures pausemap-map, pausemap-01 on)",
+          ok, why.c_str());
+}
 void selftestTextLabel() {
     if (lacks("textLabelSet")) return check("W2: text labels", false, "this ViceHook.dll has no textLabelSet");
     char text[600], d[800];
@@ -1384,6 +1433,7 @@ void selftestTextLabel() {
         textLabelSet(kSettingsLabel, kLongLabel);
         CloseHandle(CreateFileW(marker.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, 0, nullptr));
         logLine("selftest: textlabel: the label set again, reloading the plugins");
+        carryOverReload();
         logLine("selftest: pipeask label-reload reload");  // this instance goes; the next one goes on below
         for (;;) WAIT(1000);
     }

@@ -204,6 +204,12 @@ before and after its change. The first one puts a scripted camera 3 m behind the
 where the player stood, and the part's end takes it away, so both pictures show the same view. Before each picture
 it presses LB on the pad, so the game's idle camera doesn't hide the HUD, then waits SECONDS (2 unless given) for the
 change to show.
+The pause menu holds the game's scripts, so a part asks the script for what needs it open: `selftest: pausepic NAME`
+pictures the pause menu's list, and `selftest: pausemappic NAME` the map's index, its filter list. For that one the
+script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on its first tab, NAME-01), then DOWN
+through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
+`shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
+up to 3 times. All of this is pad state through the pipe, no Windows key presses.
 Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
 picks another folder). A picture that fails its spec, never came or has no spec fails the part.
 It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Test runs: the map's index.** A self-test part can ask `tools/live.py` for pictures of the pause map's index, one
+  per tab, with `selftest: pausemappic NAME`. ViceHookTest's `pausemap` part checks it. `live.py`'s window pictures
+  also come out right with Windows scaling on: a game window that isn't DPI aware used to come with black around it.
+- **Fixed: ViceHookTest's done line after a part reloads the plugins.** It counted only the checks after the reload.
 - **Fixed: one line could block the control pipe while the game was paused.** The pause menu holds the game's
   scripts, and a pipe line that needs them (a native, say) waited for them with no limit, so not even `pad B` got
   through to close the menu. Now such a line gives up after 10 s with `ok` false, and the pipe takes the next line.
