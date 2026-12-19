@@ -481,25 +481,38 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             spot = PLACES[spot] if spot in PLACES else tuple(float(v) for v in spot.split(","))[:3]
         except ValueError:
             return False, "the place %r is neither a name (%s) nor x,y,z" % (place, ", ".join(PLACES))
-    # Let go first, or the player stays on the penthouse stool (G14 try 1); each line is tried, a missing one noted
-    for ln in ("CLEAR_PED_TASKS_IMMEDIATELY me false false", "DETACH_ENTITY me true true", "NEW_LOAD_SCENE_STOP", "CLEAR_FOCUS",
-               "CLEAR_ROOM_FOR_ENTITY me", "FREEZE_ENTITY_POSITION me false"):
-        try:
-            g.line(ln)
-        except RuntimeError as e:
-            did.append("(%s)" % e)
+    def let_go():  # each line is tried, a missing one noted once
+        for ln in ("CLEAR_PED_TASKS_IMMEDIATELY me false false", "DETACH_ENTITY me true true", "NEW_LOAD_SCENE_STOP",
+                   "CLEAR_FOCUS", "CLEAR_ROOM_FOR_ENTITY me", "FREEZE_ENTITY_POSITION me false"):
+            try:
+                g.line(ln)
+            except RuntimeError as e:
+                if "(%s)" % e not in did:
+                    did.append("(%s)" % e)
+    let_go()
     if not spot and g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
         spot = tuple(g.vector("GET_ENTITY_COORDS me false"))  # a teleport takes the player out of a vehicle
     if spot:
+        # Let go and move, up to 5 times: right after a load the penthouse stool can hold the player through the first
+        # move or two (G14 on the second PC: "5409 m from the place" after one; its own code needed 2 of 5)
         x, y, z = spot
-        g.line("SET_ENTITY_COORDS me %.2f %.2f %.2f false false false false -1.0" % (x, y, z + 1.5))
-        for _ in range(20):  # the world around the spot loaded, up to 10 s
-            g.line("REQUEST_COLLISION_AT_COORD %.2f %.2f %.2f" % (x, y, z))
-            if g.truth("HAS_COLLISION_LOADED_AROUND_ENTITY me"):
+        for n in range(1, 6):
+            if n > 1:
+                wait(1.5)
+                let_go()
+            g.line("SET_ENTITY_COORDS me %.2f %.2f %.2f false false false false -1.0" % (x, y, z + 1.5))
+            for _ in range(20):  # the world around the spot loaded, up to 10 s
+                g.line("REQUEST_COLLISION_AT_COORD %.2f %.2f %.2f" % (x, y, z))
+                if g.truth("HAS_COLLISION_LOADED_AROUND_ENTITY me"):
+                    break
+                wait(0.5)
+            else:
+                did.append("collision not loaded after 10 s")
+            at = g.vector("GET_ENTITY_COORDS me false")
+            if sum((a - b) ** 2 for a, b in zip(at, spot)) ** 0.5 <= 50:
                 break
-            wait(0.5)
-        else:
-            did.append("collision not loaded after 10 s")
+        if n > 1:
+            did.append("there on move %d" % n)
     wait(1)
     if name == "car":
         g.line("SET_PED_INTO_VEHICLE me %s -1" % g.ref("spawn vehicle " + CAR))
@@ -719,7 +732,7 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
-        self.checking = "not open"
+        self.checking, self.sticky = "not open", 0
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -758,7 +771,10 @@ class FakeGame:
         elif line == "GET_ENTITY_COORDS me false":
             return '{"ok":true,"lines":["$1 = (%.2f, %.2f, %.2f)"]}' % self.at
         elif line.startswith("SET_ENTITY_COORDS me "):
-            self.at, self.driving = tuple(float(v) for v in line.split()[2:5]), False
+            if self.sticky:  # the stool holds the player through a move
+                self.sticky -= 1
+            else:
+                self.at, self.driving = tuple(float(v) for v in line.split()[2:5]), False
         elif line == "CLEAR_PED_TASKS_IMMEDIATELY me false false" and not self.stubborn:
             self.seated = False
         elif line == "IS_PED_USING_ANY_SCENARIO me false":
@@ -937,13 +953,14 @@ def selftest():
         # fixtures: a player seated on a stool lets go and stands at the place; a car; a scenario that won't let go
         globals()["FIXTURE_WAIT"] = 0.0
         try:
-            game.seated, game.got = True, []
+            game.seated, game.got, game.sticky = True, [], 2
             game.script = [("fixture", "onfoot keys"), ("fixture", "car"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             res = run_part(mods, "fx", plugin="MyTest", out=os.path.join(tmp, "r11"), minutes=0.5, pipe=name, specs="")
             first = [l for l in game.got if l.startswith(("CLEAR_PED_TASKS_IMMEDIATELY", "SET_ENTITY_COORDS"))]
             expect("fixture onfoot keys: let go of the stool first, then stood 1.5 m over the keys spot, checked",
                    first[:2] == ["CLEAR_PED_TASKS_IMMEDIATELY me false false", "SET_ENTITY_COORDS me -2328.35 -5819.51 2.74 false false false false -1.0"]
-                   and any(a.startswith("fixture onfoot keys -> at -2328.") for a in res["asks"]), "%r; %s" % (first, res["asks"]))
+                   and any(a.startswith("fixture onfoot keys -> there on move 3; at -2328.") for a in res["asks"]),
+                   "%r; %s" % (first, res["asks"]))
             expect("fixture car: a spawned car's driver seat, checked",
                    "SET_PED_INTO_VEHICLE me $7 -1" in game.got and any(a.startswith("fixture car -> at") for a in res["asks"]),
                    "; ".join(res["asks"]))
