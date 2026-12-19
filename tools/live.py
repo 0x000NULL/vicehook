@@ -25,6 +25,12 @@ the part asks of a run script, as the boot-per-run script does:
     selftest: pausepic NAME                the pause menu opened with the pad (START through the pipe, up to 5 tries,
                                            told open by its list's panel), a window picture, then closed again: the
                                            pause menu holds the scripts, so a part can't do these steps itself
+    selftest: pausemappic NAME             the map's index (its filter list) opened with the pad: BACK opens the map
+                                           (picture NAME-map), LEFT then RIGHT open the index on its first tab
+                                           (NAME-01), DOWN goes through the other tabs (NAME-02, ...) until the first
+                                           comes round again, then B and B back to the game. Each step is told by
+                                           the picture (map_screen) and tried up to 3 times. No picture: the reason
+                                           in MODS/shots/NAME.none instead of NAME.done
 
 and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
 specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
@@ -57,6 +63,7 @@ ASK_PICTURE = re.compile(r"selftest: picture (\S+) (overlay|window|frame)\s*$")
 ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
+ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
 ASK_FIXED = re.compile(r"selftest: fixedpic (\S+)(?: (window|frame|overlay))?(?: (\d+(?:\.\d+)?))?\s*$")
 CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
@@ -204,6 +211,88 @@ def pause_picture(pid, png, pipe=PIPE):
     return "not open after 5 presses"
 
 
+def map_screen(path):
+    """What a window picture of the game shows: "index" (the map's index list on the left), "map", "pause" (the pause
+    menu's own list) or "game" (larp, 1.0.2.1, the colours read off pictures at 1264x681)."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from shotcheck import read_png
+    w, h, rows = read_png(path)
+
+    def share(x0, x1, y0, y1, col, tol):
+        n = near = 0
+        for y in range(int(y0 * h), int(y1 * h), 2):
+            for x in range(int(x0 * w), int(x1 * w), 4):
+                n += 1
+                near += all(abs(rows[y][x][i] - col[i]) <= tol for i in range(3))
+        return near / max(n, 1)
+    if share(.04, .26, .45, .95, (0x1C, 0x20, 0x2C), 6) > .9:  # the index list's panel
+        return "index"
+    if share(.70, .95, .005, .07, (0x1C, 0x1C, 0x2C), 10) > .9:  # the map's bar of tabs along the top
+        return "map"
+    return "pause" if share(.05, .25, .70, .93, (0x20, 0x20, 0x2D), 20) > .8 else "game"
+
+
+PAD_SETTLE = 1.0  # times each wait for a screen after a pad press (the selftest makes it short)
+
+
+def pausemap_pictures(pid, shots, name, pipe=PIPE, shoot=None):
+    """The map's index opened by pad, a picture of the map and of each of its tabs, then back to the game. Says how
+    it went; the pictures are SHOTS/NAME-map.png and NAME-01.png on."""
+    shoot = shoot or window_picture
+    wait = lambda s: time.sleep(s * PAD_SETTLE)  # noqa: E731
+    probe = os.path.join(shots, name + ".probe.png")
+
+    def press(button, want, tries=3):
+        for _ in range(tries):
+            pipe_send("pad %s 200" % button, name=pipe)
+            wait(2.5)
+            if shoot(pid, probe) and map_screen(probe) == want:
+                return True
+        return False
+    said = []
+    try:
+        pipe_send("pad CONNECT", name=pipe)
+        if not press("BACK", "map"):
+            return "the map didn't open after 3 BACK presses"
+        os.replace(probe, os.path.join(shots, name + "-map.png"))
+        pipe_send("pad LEFT 200", name=pipe)  # the index's column of tabs
+        wait(1)
+        if not press("RIGHT", "index"):
+            return "the map's index didn't open after 3 RIGHT presses"
+        os.replace(probe, os.path.join(shots, name + "-01.png"))
+        # The index opens in its first tab's list: LEFT goes to the column of tabs, where DOWN goes to the next tab
+        pipe_send("pad LEFT 200", name=pipe)
+        wait(1.5)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        from shotcheck import read_png, region
+        panel = [0, 0, .3, 1]
+        start = region(read_png(probe), panel) if shoot(pid, probe) else []
+        n = 1
+        for n in range(2, 16):  # a tab of each kind of marker: DOWN until the first tab comes round again
+            pipe_send("pad DOWN 200", name=pipe)
+            wait(1.5)
+            png = os.path.join(shots, "%s-%02d.png" % (name, n))
+            if not shoot(pid, png):
+                break
+            now = region(read_png(png), panel)
+            if sum(1 for a, b in zip(start, now) if max(abs(a[i] - b[i]) for i in range(3)) > 30) / len(now) < .01:
+                os.remove(png)  # round again
+                n -= 1
+                break
+        said.append("map and %d index tab%s pictured" % (n, "" if n == 1 else "s"))
+    finally:
+        for _ in range(4):  # B closes the index, B the map
+            if shoot(pid, probe) and map_screen(probe) not in ("index", "map", "pause"):
+                break
+            pipe_send("pad B 200", name=pipe)
+            wait(2)
+        else:
+            said.append("still not back in the game after 4 B presses")
+        if os.path.exists(probe):
+            os.remove(probe)
+    return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
+
+
 def game_pid():
     for exe in ("larp.exe", "victory.exe"):
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq " + exe, "/FO", "CSV", "/NH"], capture_output=True,
@@ -246,6 +335,17 @@ def window_picture(pid, path):
     r = wintypes.RECT()
     u.GetClientRect(h, ctypes.byref(r))
     w, ht = r.right - r.left, r.bottom - r.top
+    # A window that isn't DPI aware (the game under larp) draws at its own size into the top left of the bitmap of a
+    # DPI-aware caller: with Windows at 125 %, 1264x681 of 1580x851, the rest black. Only its part is kept.
+    cw, ch = w, ht
+    try:
+        u.GetWindowDpiAwarenessContext.restype = ctypes.c_void_p
+        u.GetAwarenessFromDpiAwarenessContext.argtypes = [ctypes.c_void_p]
+        dpi = u.GetDpiForSystem()
+        if u.GetAwarenessFromDpiAwarenessContext(u.GetWindowDpiAwarenessContext(h)) == 0 and dpi > 96:
+            cw, ch = round(w * 96 / dpi), round(ht * 96 / dpi)
+    except AttributeError:  # before Windows 10 1607
+        pass
     for _ in range(6):
         wdc = u.GetDC(h)
         dc = g.CreateCompatibleDC(wdc)
@@ -259,11 +359,11 @@ def window_picture(pid, path):
         g.DeleteObject(bmp)
         g.DeleteDC(dc)
         u.ReleaseDC(h, wdc)
-        px = bytearray(buf.raw)
+        px = bytearray(b"".join(buf.raw[y * w * 4:(y * w + cw) * 4] for y in range(ch)))
         px[0::4], px[2::4] = px[2::4], px[0::4]  # BGRA to RGBA
-        px[3::4] = b"\xff" * (w * ht)
-        write_png(path, w, ht, bytes(px))
-        samples = [px[((y * ht // 27) * w + x * w // 48) * 4:][:3] for y in range(27) for x in range(48)]
+        px[3::4] = b"\xff" * (cw * ch)
+        write_png(path, cw, ch, bytes(px))
+        samples = [px[((y * ch // 27) * cw + x * cw // 48) * 4:][:3] for y in range(27) for x in range(48)]
         if sum(1 for s in samples if sum(s) < 20) / len(samples) < 0.9:
             break
         time.sleep(0.5)
@@ -411,6 +511,20 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
                     else:
                         open(os.path.join(shots, m.group(1) + ".missing"), "w").close()
+                    continue
+                m = ASK_PAUSEMAP.search(line)
+                if m:
+                    name = m.group(1)
+                    try:
+                        a = pausemap_pictures(pid or game_pid(), shots, name, pipe)
+                    except (RuntimeError, OSError) as e:
+                        a = "failed: %s" % e
+                    res["asks"].append("pausemappic %s -> %s" % (name, a))
+                    if os.path.exists(os.path.join(shots, name + "-01.png")):
+                        open(os.path.join(asks_dir, name + ".done"), "w").close()
+                    else:  # the part reads why, as from a picture the run script couldn't take
+                        with open(os.path.join(asks_dir, name + ".none"), "w") as f:
+                            f.write(a)
                     continue
                 m = ASK_PRESS.search(line)
                 if m:
@@ -625,6 +739,60 @@ def selftest():
                "at the end", game.got == want, repr(game.got))
         expect("fixedpic: both pictures checked, the part passes", res["verdict"] == "PASS" and res["passes"] == 3,
                summary(res, "cam"))
+
+        # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1)
+        def screen_now(got):
+            st, tab, column = "game", 0, False
+            for l in got:
+                b = l.split()[1] if l.startswith("pad ") else ""
+                if st == "game" and b == "BACK":
+                    st = "map"
+                elif st == "map" and b == "RIGHT":
+                    st, tab, column = "index", 0, False
+                elif st == "index" and b == "LEFT":
+                    column = True
+                elif st == "index" and b == "DOWN" and column:
+                    tab = (tab + 1) % 2
+                elif b == "B":
+                    st = {"index": "map", "map": "game"}.get(st, st)
+            return st, tab
+
+        def fake_shoot(pid, png):
+            st, tab = screen_now(game.got)
+            w, h = 64, 36
+            px = bytearray()
+            for y in range(h):
+                for x in range(w):
+                    c = (120, 120, 120)
+                    if st in ("map", "index"):
+                        c = (0x14, 0x1C, 0x34)
+                        if y < 3 and st == "map":
+                            c = (0x1C, 0x1C, 0x2C)
+                        if st == "index" and x < 20:
+                            c = (0x1C, 0x20, 0x2C) if not (y < 10 and x < 8 + 8 * tab) else (250, 250, 250)
+                    px += bytes(c) + b"\xff"
+            write_png(png, w, h, bytes(px))
+            return True
+        was_shoot = window_picture
+        globals()["PAD_SETTLE"], globals()["window_picture"] = 0.01, fake_shoot
+        try:
+            game.script = [("pausemappic", "pm"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "pm", plugin="MyTest", out=os.path.join(tmp, "r9"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9", "shots")) if f.endswith(".png"))
+            expect("pausemappic: the map and each tab of its index pictured, then back in the game, and the part told",
+                   pics == ["pm-01.png", "pm-02.png", "pm-map.png"] and screen_now(game.got)[0] == "game" and
+                   any(a.startswith("pausemappic pm -> map and 2 index tabs pictured, back in the game") for a in res["asks"]),
+                   "%s; %s; %r" % (pics, res["asks"], game.got))
+            game.script = [("pausemappic", "stuck"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            globals()["window_picture"] = lambda pid, png: False  # no window to picture
+            res = run_part(mods, "stuck", plugin="MyTest", out=os.path.join(tmp, "r10"), minutes=0.5, pipe=name, specs="")
+            none = os.path.join(mods, "shots", "stuck.none")
+            expect("pausemappic: no map, the reason in NAME.none for the part",
+                   os.path.exists(none) and "didn't open" in open(none).read(), "; ".join(res["asks"]))
+        finally:
+            globals()["PAD_SETTLE"], globals()["window_picture"] = 1.0, was_shoot
 
         game.script = ["selftest FAIL [strict]: three (it broke)", "selftest: done (part): 0 PASS, 1 FAIL"]
         game.got = []

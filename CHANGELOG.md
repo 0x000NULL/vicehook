@@ -5,6 +5,10 @@
 - **giveItem tells you when the game gave nothing.** It returned TRUE once the game took the request, even when
   the game then turned the give down or the item never reached the ped. Now it is TRUE only when the ped got it (a
   weapon it hadn't had, or more of the item), and ViceHook.log says when it didn't.
+- **Test runs: the map's index.** A self-test part can ask `tools/live.py` for pictures of the pause map's index, one
+  per tab, with `selftest: pausemappic NAME`. ViceHookTest's `pausemap` part checks it. `live.py`'s window pictures
+  also come out right with Windows scaling on: a game window that isn't DPI aware used to come with black around it.
+- **Fixed: ViceHookTest's done line after a part reloads the plugins.** It counted only the checks after the reload.
 
 ## 0.19.0 (2026-12-18)
 
