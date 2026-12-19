@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The newest vicerpf wins.** When ViceHook finds more than one vicerpf.exe (in `%LOCALAPPDATA%\ViceHook\vicerpf`, beside
+  ViceHook.dll and on PATH), it asks each for its version and uses the newest, and ViceHook.log says which. Before, the
+  first one found won, so an old copy in `%LOCALAPPDATA%` hid a newer one. `exe=` in ViceHook.ini is still used as named.
 - **vicerpf 0.7.0 in the release zip**, with its mod loader 0.2.2 (it was 0.4.0 and 0.1.0). `catalogGet` needs 0.7.0, so
   the catalogues now work with the bundled copy.
 - **Which parts fit a car, and what a wheel step is worth.** `vehicleModFits` says whether a part suits a car (the car's

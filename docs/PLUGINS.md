@@ -331,7 +331,7 @@ default: break;  // VH_RPFMOD_QUEUED or VH_RPFMOD_RUNNING: a rebuild can take mi
   `rpfmod install PATH`, `rpfmod uninstall NAME` and `rpfmod job N` do the same by hand.
 
 Where vicerpf.exe comes from: the release zip carries vicerpf and its loader in `vicerpf\`, and install.bat copies
-them to `%LOCALAPPDATA%\ViceHook\vicerpf`. ViceHook looks there, then in `vicerpf\` beside ViceHook.dll, then on PATH.
+them to `%LOCALAPPDATA%\ViceHook\vicerpf`. ViceHook looks there, in `vicerpf\` beside ViceHook.dll and on PATH; when it finds more than one copy it asks each for its version and uses the newest, and says which one in ViceHook.log.
 `ViceHook.ini` can name both places:
 
 ```ini

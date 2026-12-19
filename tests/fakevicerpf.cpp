@@ -1,6 +1,6 @@
 // A stand-in vicerpf.exe for rpfmodtest: prints each argument it got on a line of its own ("arg: ..."), as UTF-8, then
 // for `mod list` one JSON line. `catalog export GAME -o DIR` also writes the eight catalogue files into DIR, two
-// weapons and one entry of each other kind, as vicerpf 0.7.0 does (catalogtest). FAKE_VICERPF_SLEEP (ms) makes it wait first; FAKE_VICERPF_EXIT is its exit code.
+// weapons and one entry of each other kind, as vicerpf 0.7.0 does (catalogtest). FAKE_VICERPF_SLEEP (ms) makes it wait first; FAKE_VICERPF_EXIT is its exit code. `--version` prints "vicerpf X.Y.Z" (the version in version.txt beside it, else 0.7.0), and FAKE_VICERPF_SHOWEXE makes a run print "exe: <its path>".
 #include <windows.h>
 #include <cstdio>
 #include <cstdlib>
@@ -19,6 +19,20 @@ int wmain(int argc, wchar_t** argv) {
     _setmode(_fileno(stdout), _O_BINARY);  // "\n" as vicerpf prints it, not "\r\n"
     wchar_t buf[64] = {};
     if (GetEnvironmentVariableW(L"FAKE_VICERPF_SLEEP", buf, 64)) Sleep(static_cast<DWORD>(_wtoi(buf)));
+    if (argc == 2 && std::wstring(argv[1]) == L"--version") {  // "vicerpf X.Y.Z": X.Y.Z from version.txt beside this file, else 0.7.0
+        std::wstring dir = argv[0];
+        dir = dir.substr(0, dir.find_last_of(L"\\/") + 1);
+        char v[64] = "0.7.0";
+        if (FILE* f = nullptr; !_wfopen_s(&f, (dir + L"version.txt").c_str(), L"rb") && f) {
+            size_t n = fread(v, 1, sizeof(v) - 1, f);
+            v[n] = 0;
+            fclose(f);
+        }
+        printf("vicerpf %s\n", v);
+        return 0;
+    }
+    const bool showExe = GetEnvironmentVariableW(L"FAKE_VICERPF_SHOWEXE", buf, 64) != 0;
+    if (showExe) out(std::wstring(L"exe: ") + argv[0] + L"\n");
     for (int i = 1; i < argc; ++i) out(L"arg: " + std::wstring(argv[i]) + L"\n");
     if (argc > 2 && std::wstring(argv[1]) == L"mod" && std::wstring(argv[2]) == L"list")
         out(L"{\"name\":\"fake-mod\",\"version\":\"1.0.0\"}\n");
