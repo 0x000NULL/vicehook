@@ -1124,6 +1124,7 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestBoneDbg();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1319,7 +1320,8 @@ void selftest() {
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
-                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter}};
+                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
+                                  {"bonedbg", selftestBoneDbg}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1966,8 +1968,143 @@ void scriptMain() {
     for (;;) WAIT(1000);
 }
 
-}  // namespace
 
+// ---- part "bonedbg": W9 research only, never for main. Same-build addresses from the 1.0.2.1 dump: finds the
+// player's skeleton, logs its pose block, catches which code writes the right forearm's two pose entries (debug
+// registers), then writes each entry every frame and takes a picture, to see which one the game draws.
+#include <tlhelp32.h>
+namespace bonedbg {
+std::atomic<int> g_n, g_hits;
+uintptr_t g_rip[24];
+int g_which[24];
+LONG CALLBACK onStep(EXCEPTION_POINTERS* e) {
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_SINGLE_STEP) return EXCEPTION_CONTINUE_SEARCH;
+    const DWORD64 dr6 = e->ContextRecord->Dr6;
+    if (!(dr6 & 3)) return EXCEPTION_CONTINUE_SEARCH;
+    g_hits++;
+    const uintptr_t rip = e->ContextRecord->Rip;
+    const int which = (dr6 & 1) ? 0 : 1;
+    bool seen = false;
+    for (int i = 0, n = std::min<int>(g_n.load(), 24); i < n; i++)
+        if (g_rip[i] == rip && g_which[i] == which) seen = true;
+    if (!seen) {
+        const int i = g_n++;
+        if (i < 24) { g_which[i] = which; g_rip[i] = rip; }
+    }
+    e->ContextRecord->Dr6 = 0;
+    return EXCEPTION_CONTINUE_EXECUTION;
+}
+// every thread of the game but this one: DR0 and DR1 watch 8-byte writes at A and B (0 and 0 clears them)
+int arm(uintptr_t a, uintptr_t b) {
+    HANDLE snap = CreateToolhelp32Snapshot(TH32CS_SNAPTHREAD, 0);
+    if (snap == INVALID_HANDLE_VALUE) return -1;
+    THREADENTRY32 te{sizeof(te)};
+    int n = 0;
+    for (BOOL ok = Thread32First(snap, &te); ok; ok = Thread32Next(snap, &te)) {
+        if (te.th32OwnerProcessID != GetCurrentProcessId() || te.th32ThreadID == GetCurrentThreadId()) continue;
+        HANDLE t = OpenThread(THREAD_GET_CONTEXT | THREAD_SET_CONTEXT | THREAD_SUSPEND_RESUME, FALSE, te.th32ThreadID);
+        if (!t) continue;
+        if (SuspendThread(t) != (DWORD)-1) {
+            CONTEXT c{};
+            c.ContextFlags = CONTEXT_DEBUG_REGISTERS;
+            if (GetThreadContext(t, &c)) {
+                c.Dr0 = a; c.Dr1 = b; c.Dr6 = 0;
+                c.Dr7 = (a || b) ? (1 | 4 | (1ull << 16) | (3ull << 18) | (1ull << 20) | (3ull << 22)) : 0;
+                if (SetThreadContext(t, &c)) n++;
+            }
+            ResumeThread(t);
+        }
+        CloseHandle(t);
+    }
+    CloseHandle(snap);
+    return n;
+}
+bool readable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+void floats(char* d, size_t cap, const float* f, int n) {
+    size_t at = strlen(d);
+    for (int i = 0; i < n && at < cap - 16; i++) at += snprintf(d + at, cap - at, "%s%.3f", i ? " " : "", f[i]);
+}
+}  // namespace bonedbg
+void selftestBoneDbg() {
+    using namespace bonedbg;
+    const uintptr_t game = (uintptr_t)GetModuleHandleW(nullptr);
+    char d[1200];
+    Ped p = me();
+    auto toEntity = (void* (*)(const Entity*))(game + 0x526e340);
+    auto toSkeleton = (void* (*)(void*))(game + 0x4e258a0);
+    void* ent = toEntity(&p);
+    void* skel = ent ? toSkeleton(ent) : nullptr;
+    snprintf(d, sizeof(d), "game %llx entity %p skeleton %p", (unsigned long long)game, ent, skel);
+    stInfo("bonedbg: the player", d);
+    if (!skel || !readable(skel, 0x1e0)) return check("bonedbg: the player's skeleton is readable", false, d);
+    const uint64_t* q = (const uint64_t*)skel;
+    snprintf(d, sizeof(d), "+0 %llx +8 %llx +10 %llx +18 %llx +20 %llx +28 %llx; +1d0 %d +1d4 %d +1d8 %d +1dc %d",
+             q[0], q[1], q[2], q[3], q[4], q[5], *(int*)((char*)skel + 0x1d0), *(int*)((char*)skel + 0x1d4),
+             *(int*)((char*)skel + 0x1d8), *(int*)((char*)skel + 0x1dc));
+    stInfo("bonedbg: skeleton fields", d);
+    const struct { const char* name; int tag; } kTags[] = {{"R_Forearm", 0x6E5C}, {"R_UpperArm", 0x9D4D}, {"R_Hand", 0xDEAD},
+                                                            {"Head", 0x796E}, {"L_Forearm", 0xEEEB}, {"Spine3", 0x60F2}};
+    d[0] = 0;
+    for (const auto& t : kTags) {
+        size_t at = strlen(d);
+        snprintf(d + at, sizeof(d) - at, "%s%s %d", at ? ", " : "", t.name, PED::GET_PED_BONE_INDEX(p, t.tag));
+    }
+    stInfo("bonedbg: bone indexes", d);
+    const int bone = PED::GET_PED_BONE_INDEX(p, 0x6E5C);
+    char* B = (char*)q[0];
+    const int n = *(int*)((char*)skel + 0x1d8);
+    if (bone < 0 || !readable(B, (size_t)n * 96 + 0x30 + (bone + 1) * 2)) return check("bonedbg: the forearm and the pose block", false, d);
+    const int k = *(short*)(B + (size_t)n * 96 + 0x30 + bone * 2);
+    float* local = (float*)(B + (size_t)k * 48);
+    float* object = (float*)(B + (size_t)(n + 1 + k) * 48);
+    for (int f = 0; f < 4; f++) {
+        snprintf(d, sizeof(d), "frame %d: block %p n %d k %d; local ", f, (void*)q[0], n, k);
+        if (k >= 0) floats(d, sizeof(d), local, 12);
+        strcat(d, "; object ");
+        if (k >= 0) floats(d, sizeof(d), object, 12);
+        stInfo("bonedbg: forearm entries", d);
+        WAIT(0);
+    }
+    if (k < 0) return check("bonedbg: the forearm has a pose entry", false, d);
+    // who writes them
+    PVOID h = AddVectoredExceptionHandler(1, onStep);
+    const int threads = arm((uintptr_t)local, (uintptr_t)object);
+    pump(1500);
+    arm(0, 0);
+    RemoveVectoredExceptionHandler(h);
+    snprintf(d, sizeof(d), "%d threads armed, %d hits:", threads, g_hits.load());
+    for (int i = 0, m = std::min<int>(g_n.load(), 24); i < m; i++) {
+        size_t at = strlen(d);
+        snprintf(d + at, sizeof(d) - at, " %s rva %llx", g_which[i] ? "object" : "local", (unsigned long long)(g_rip[i] - game));
+    }
+    stInfo("bonedbg: writers", d);
+    // which one the game draws
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 2.5f, at.y + fw.y * 2.5f, at.z + 0.3f),
+                                             vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, at);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);
+    shot("bone-before");
+    const float bent[4] = {0.7071f, 0.f, 0.f, 0.7071f};
+    auto hold = [&](float* e) { return [=]() { memcpy(e, bent, sizeof(bent)); WAIT(0); memcpy(e, bent, sizeof(bent)); }; };
+    for (int i = 0; i < 30; i++) { memcpy(local, bent, sizeof(bent)); WAIT(0); }
+    shot("bone-local", "window", hold(local));
+    pump(1000);
+    for (int i = 0; i < 30; i++) { memcpy(object, bent, sizeof(bent)); WAIT(0); }
+    shot("bone-object", "window", hold(object));
+    pump(1000);
+    shot("bone-after");
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+    check("bonedbg: ran to the end", true, "see the INFO lines and the four pictures");
+}
+
+}  // namespace
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = module;
