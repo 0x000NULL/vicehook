@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.21.0 (2026-12-19)
 
 - **The newest vicerpf wins.** When ViceHook finds more than one vicerpf.exe (in `%LOCALAPPDATA%\ViceHook\vicerpf`, beside
   ViceHook.dll and on PATH), it asks each for its version and uses the newest, and ViceHook.log says which. Before, the
@@ -63,13 +63,6 @@
   the crash report, the settings files, the plugin list, the mods folder with each file's version, the layer, the
   runner and the game build into one file next to ViceHook.dll. Nothing is sent. Look through it before you post it:
   your Windows user name is written as %USERPROFILE%, but a log can still hold other personal text.
-
-## 0.20.0 (2026-12-18)
-
-- **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
-  about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
-  15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
-  work.
 - **More of the game from scripts.** The MCP server has `player` (position and a teleport), `world` (clock and
   weather), `stats` (frame time, pools, memory), `log_stream`, `pad` sequences and `wait_until`. The console has
   `pools`, how full the ped, vehicle and object pools are.
@@ -79,6 +72,19 @@
   memory.
 - **Pictures of the map's index lists.** `selftest: legendpic NAME [tab=K]` pictures each tab's list, or one tab's list
   a page at a time, to be read.
+- **Lua: your own pictures where the game shows its own.** `vh.picture_dictionary` loads a texture dictionary your mod
+  streams, `vh.map_sprite` makes a map sprite from one of its pictures, and `vh.map_sprite_swap` and `vh.ui_picture_swap`
+  answer a stock map sprite or UI picture (a phone icon, say) with yours. A mod gives back only what it swapped, when it
+  closes or reloads.
+- **Fixed (Lua):** an item, label, time-cycle variable, marker sprite or weapon given as a number that has a fraction,
+  or is over 32 bits, is now an error. It used to be hashed as text (`65.5`) or cut to its low 32 bits.
+
+## 0.20.0 (2026-12-18)
+
+- **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
+  about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
+  15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
+  work.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
 - **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"
@@ -133,12 +139,6 @@
   `vh.game_atlas_icon` to find a glyph in it.
 - **Lua: sharp game fonts at any size.** `vh.game_atlas_sdf("pricedown")` gives the font as a distance field, and
   `vh.draw.image_part_sdf` draws a part of it sharp at any size and in any colour.
-- **Lua: your own pictures where the game shows its own.** `vh.picture_dictionary` loads a texture dictionary your mod
-  streams, `vh.map_sprite` makes a map sprite from one of its pictures, and `vh.map_sprite_swap` and `vh.ui_picture_swap`
-  answer a stock map sprite or UI picture (a phone icon, say) with yours. A mod gives back only what it swapped, when it
-  closes or reloads.
-- **Fixed (Lua):** an item, label, time-cycle variable, marker sprite or weapon given as a number that has a fraction,
-  or is over 32 bits, is now an error. It used to be hashed as text (`65.5`) or cut to its low 32 bits.
 
 ## 0.19.0 (2026-12-18)
 

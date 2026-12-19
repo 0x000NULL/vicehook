@@ -40,6 +40,18 @@ VH_API int gameAtlasSdf(const char* font, int* texture, int* width, int* height,
 VH_API int gameAtlasSdfError(const char* font, char* out, int cap) { simCalled("gameAtlasSdfError"); return {}; }
 VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t code, VhAtlasPlace* out) { simCalled("gameAtlasSdfGlyph"); return {}; }
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread) { simCalled("drawImagePartSdf"); }
+VH_API int textStyleCreate(const VhTextStyle* style) { simCalled("textStyleCreate"); return {}; }
+VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style) { simCalled("drawTextStyled"); }
+VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style) { simCalled("drawGameText"); }
+VH_API int layerBegin(int layer) { simCalled("layerBegin"); return {}; }
+VH_API void layerEnd() { simCalled("layerEnd"); }
+VH_API void layerDraw(int layer, float dx, float dy) { simCalled("layerDraw"); }
+VH_API void layerFree(int layer) { simCalled("layerFree"); }
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) { simCalled("drawBlur"); }
+VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
+VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
+VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }
+VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { simCalled("vehiclePartValue"); return {}; }
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) { simCalled("pedBoneRotationSet"); return {}; }
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
@@ -60,10 +72,6 @@ VH_API BOOL mapSpriteSwap(uint32_t sprite, const char* dictionary, const char* t
 VH_API void mapSpriteRestore(uint32_t sprite) { simCalled("mapSpriteRestore"); }
 VH_API BOOL uiPictureSwap(uint64_t key, const char* dictionary, const char* texture) { simCalled("uiPictureSwap"); return {}; }
 VH_API void uiPictureRestore(uint64_t key) { simCalled("uiPictureRestore"); }
-VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
-VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
-VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }
-VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { simCalled("vehiclePartValue"); return {}; }
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { simCalled("giveWeapon"); return {}; }
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) { simCalled("giveItem"); return {}; }
 VH_API int itemCount(Ped ped, uint32_t itemKey) { simCalled("itemCount"); return {}; }
@@ -73,6 +81,14 @@ VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) { si
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) { simCalled("shopItems"); return {}; }
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
+VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
+VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
+VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
+VH_API int updatesState() { simCalled("updatesState"); return {}; }
+VH_API void updatesAnswer(BOOL yes) { simCalled("updatesAnswer"); }
+VH_API BOOL updatesCheck() { simCalled("updatesCheck"); return {}; }
+VH_API int updatesStatus(int* requests) { simCalled("updatesStatus"); return {}; }
+VH_API int updatesList(VhUpdate* out, int cap) { simCalled("updatesList"); return {}; }
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) { simCalled("spawnPedOutfit"); return {}; }
 VH_API BOOL hudObjective(const char* text, int ms) { simCalled("hudObjective"); return {}; }
 VH_API BOOL hudObjectiveClear() { simCalled("hudObjectiveClear"); return {}; }
@@ -144,6 +160,8 @@ VH_API BOOL audioMove(int id, Vector3 pos) { simCalled("audioMove"); return {}; 
 VH_API int presentRegister(VhPresentFn fn, void* ctx) { simCalled("presentRegister"); return {}; }
 VH_API BOOL presentUnregister(int id) { simCalled("presentUnregister"); return {}; }
 VH_API BOOL presentSeen() { simCalled("presentSeen"); return {}; }
+VH_API int captureScreen(const char* utf8Path, BOOL overlay) { simCalled("captureScreen"); return {}; }
+VH_API int captureScreenState(int id) { simCalled("captureScreenState"); return {}; }
 VH_API uint32_t getGameVersion() { simCalled("getGameVersion"); return {}; }
 VH_API int getGameBuildName(char* out, int cap) { simCalled("getGameBuildName"); return {}; }
 VH_API bool gameStoryKnown() { simCalled("gameStoryKnown"); return {}; }
@@ -163,6 +181,13 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
 VH_API void inputRelease(int id) { simCalled("inputRelease"); }
 VH_API int inputConflicts(int id, char* out, int cap) { simCalled("inputConflicts"); return {}; }
 VH_API int inputClaimsText(char* out, int cap) { simCalled("inputClaimsText"); return {}; }
+VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block) { simCalled("inputOwnerPush"); return {}; }
+VH_API BOOL inputOwnerPop(int id) { simCalled("inputOwnerPop"); return {}; }
+VH_API BOOL inputOwnerIsTop(int id) { simCalled("inputOwnerIsTop"); return {}; }
+VH_API int inputOwnerTop(char* name, int cap) { simCalled("inputOwnerTop"); return {}; }
+VH_API BOOL entityOwnerSet(Entity entity, const char* owner) { simCalled("entityOwnerSet"); return {}; }
+VH_API int entityOwnerGet(Entity entity, char* out, int cap) { simCalled("entityOwnerGet"); return {}; }
+VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap) { simCalled("entitiesOwnedBy"); return {}; }
 VH_API int getNativeCount() { simCalled("getNativeCount"); return {}; }
 VH_API int getLayerName(char* out, int cap) { simCalled("getLayerName"); return {}; }
 VH_API int getLogPath(char* out, int cap) { simCalled("getLogPath"); return {}; }
@@ -170,8 +195,10 @@ VH_API int getPatterns(char* out, int cap) { simCalled("getPatterns"); return {}
 VH_API void pluginsReload() { simCalled("pluginsReload"); }
 VH_API int getPluginCount() { simCalled("getPluginCount"); return {}; }
 VH_API float getPluginTime(int index, float* most) { simCalled("getPluginTime"); return {}; }
+VH_API int getPluginNeeds(int index, char* out, int cap) { simCalled("getPluginNeeds"); return {}; }
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) { simCalled("getPluginInfo"); return {}; }
 VH_API int getHookBuild(char* out, int cap) { simCalled("getHookBuild"); return {}; }
+VH_API BOOL supportBundle(char* outPath, int cap) { simCalled("supportBundle"); return {}; }
 VH_API int getHookKey(int which) { simCalled("getHookKey"); return {}; }
 VH_API BOOL setHookKey(int which, int vk) { simCalled("setHookKey"); return {}; }
 VH_API void requestPluginReload() { simCalled("requestPluginReload"); }
@@ -183,14 +210,3 @@ VH_API int rpfModList() { simCalled("rpfModList"); return {}; }
 VH_API int rpfModJobState(int job) { simCalled("rpfModJobState"); return {}; }
 VH_API int rpfModJobOutput(int job, char* out, int cap) { simCalled("rpfModJobOutput"); return {}; }
 VH_API int rpfModInfo(char* out, int cap) { simCalled("rpfModInfo"); return {}; }
-VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
-VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
-VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
-VH_API int updatesState() { simCalled("updatesState"); return {}; }
-VH_API void updatesAnswer(BOOL yes) { simCalled("updatesAnswer"); }
-VH_API BOOL updatesCheck() { simCalled("updatesCheck"); return {}; }
-VH_API int updatesStatus(int* requests) { simCalled("updatesStatus"); return {}; }
-VH_API int updatesList(VhUpdate* out, int cap) { simCalled("updatesList"); return {}; }
-VH_API int captureScreen(const char* utf8Path, BOOL overlay) { simCalled("captureScreen"); return {}; }
-VH_API int captureScreenState(int id) { simCalled("captureScreenState"); return {}; }
-VH_API BOOL supportBundle(char* outPath, int cap) { simCalled("supportBundle"); return {}; }

@@ -265,6 +265,67 @@ VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t 
 // field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
 // drawing the same text at the same size each frame costs no more than drawImage. Any thread. Newer than 0.19.0.
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
+// Styled text (B28): a style made once and used for any number of texts. TEXTSIZE is drawText's size; RGBA the fill,
+// the top colour when RGBABOTTOM (the bottom colour of a gradient from the text's highest ink to its lowest) isn't 0.
+// OUTLINE is the outline's width (a fraction of the window's height, as TEXTSIZE; drawn up to 16 pixels) in
+// OUTLINERGBA. A shadow in SHADOWRGBA (0: none) sits SHADOWX, SHADOWY away (fractions of the window's height), softened
+// by SHADOWBLUR (the same; up to 32 pixels); it takes the outline's shape when there is one. TRACKING is extra space
+// after each letter as a fraction of the text's size (below 0 tightens it); NOKERNING 1 turns the font's kerning off
+// (the game's fonts have none). ALIGN: 0 left, 1 centre, 2 right. FIT says what happens in a box: VH_TEXT_ONE_LINE
+// keeps each line whole, VH_TEXT_WRAP breaks lines at the box's width, VH_TEXT_SHRINK wraps and then makes the text
+// smaller until it fits the box's height too (down to 6 pixels). LINESPACING is the line height as a multiple of the
+// font's (0: 1). FONT is drawTextFont's font, for drawTextStyled.
+#define VH_TEXT_ONE_LINE 0
+#define VH_TEXT_WRAP 1
+#define VH_TEXT_SHRINK 2
+typedef struct VhTextStyle {
+    uint32_t size;  // sizeof(VhTextStyle)
+    int font;
+    float textSize;
+    uint32_t rgba, rgbaBottom;
+    float outline;
+    uint32_t outlineRgba;
+    float shadowX, shadowY, shadowBlur;
+    uint32_t shadowRgba;
+    float tracking;
+    int noKerning, align, fit;
+    float lineSpacing;
+} VhTextStyle;
+VH_STATIC_ASSERT(sizeof(VhTextStyle) == 64, "VhTextStyle grows only at its end");
+// A style's number for drawTextStyled and drawGameText (0 and up), the same one for a style with the same values; -1
+// for a null STYLE, a SIZE under 8, or 256 styles made already. A SIZE short of sizeof(VhTextStyle) reads the fields it
+// covers, the rest as 0.
+VH_API int textStyleCreate(const VhTextStyle* style);
+// UTF-8 text in style STYLE, in the box X, Y, W, H (fractions of the window): it starts at the box's top and is aligned
+// in its width. W 0 or less: no box, so X is where the text starts, its middle or its end, as drawText's align, and no
+// line breaks but the text's own. H 0 or less: no limit on its height. The text with its style is made into a picture
+// once, on the calling thread, and kept while it is drawn: the same text costs drawImage's time after the first frame,
+// but text that changes every frame is made again every frame (drawText is cheaper for that). Nothing for an unknown
+// STYLE. Any thread. Newer than 0.20.0.
+VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style);
+// drawTextStyled in one of the game's own fonts, by its name ("pricedown", as gameAtlasFont names them), drawn from
+// gameAtlasSdf(FONT): nothing until that atlas is ready (the first call starts it; draw it again each frame) or when it
+// failed. A character the font lacks is a gap. Any thread. Newer than 0.20.0.
+VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style);
+// Cached layers (B29): a group of drawing calls kept and drawn again with one call, for a panel that changes seldom.
+// layerBegin(0) makes a layer and returns its number (1 and up; -1 past 1024 layers, or while this thread records one
+// already); layerBegin(LAYER) records that layer again. Until layerEnd, this thread's drawing calls (any of the overlay's,
+// drawTextStyled and other layers' layerDraw too) go into the layer instead of the frame; record it between two waits
+// (a script that waits first ends its recording there, as if it called layerEnd). layerDraw adds the layer to
+// this frame, moved DX, DY (fractions of the window; a mask's grid doesn't move), as often as you like: one call in
+// place of all of its own. Recording the same calls again changes nothing; a layer whose calls changed is painted again
+// once. A layer keeps at most 65536 calls. layerFree lets a layer go (its number may be given out again); layerDraw of
+// a layer freed or never made draws nothing. Any thread. Newer than 0.20.0.
+VH_API int layerBegin(int layer);
+VH_API void layerEnd();
+VH_API void layerDraw(int layer, float dx, float dy);
+VH_API void layerFree(int layer);
+// The game's picture blurred behind a panel: the rectangle X, Y, W, H (W and H over 0), STRENGTH as a fraction of the
+// window's height (about how far a pixel spreads; 0 to 1, up to 250 pixels), then TINT (0xRRGGBBAA, alpha 0 for none)
+// over it as drawRect draws it. Draw the panel after it, every frame. Only the game's own picture is blurred, not what
+// the overlay draws. The blur needs the overlay drawn in the game's frame (ViceHook.ini [overlay] in_frame=1); in the
+// overlay's own window only the tint shows. Any thread. Newer than 0.20.0.
+VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint);
 // The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
@@ -873,6 +934,31 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
 VH_API void inputRelease(int id);
 VH_API int inputConflicts(int id, char* out, int cap);
 VH_API int inputClaimsText(char* out, int cap);
+// Who has input (B30): one stack of owners for keyboard, mouse and pad, so two menus open at once don't both take a key.
+// A menu or window pushes an owner when it opens and pops it when it closes; only the owner on top gets input. While
+// there is one, ViceHook keeps from the game what the top owner's BLOCK asks (VH_BLOCK_* above, every frame, as
+// blockGameInput), and a plugin with an owner in the stack that isn't the top one gets no key presses in its keyboard
+// handler (releases still come) and reads no buttons, sticks, clicks or wheel through getPadState and getMouseState. A
+// plugin with no owner in the stack is left alone (its hotkeys still work). Ask inputOwnerIsTop before acting on input
+// when one plugin has more than one owner (a menu and its own popup). inputOwnerPush returns the owner's id (1 and up), 0
+// for no NAME (up to 100 bytes) or 64 owners already; NAME shows in ViceHook.log. inputOwnerPop takes it out wherever it
+// is in the stack: FALSE for an id that isn't there. inputOwnerTop gives the top owner's id and NAME (0 and "": the game
+// has input). A plugin's owners go when it is unloaded. Any thread. Newer than 0.20.0.
+VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block);
+VH_API BOOL inputOwnerPop(int id);
+VH_API BOOL inputOwnerIsTop(int id);
+VH_API int inputOwnerTop(char* name, int cap);
+// Shared entity ownership (B32): a tag on an entity saying which mod made it or uses it, so cleanup tools and other menus
+// can leave other mods' entities alone, or ask first. Tagging is only saying: nothing stops anyone deleting the entity.
+// entityOwnerSet tags ENTITY with OWNER (up to 64 bytes; a second call replaces it; null or "" takes the tag off):
+// FALSE for no such entity, an owner over 64 bytes, 4096 tagged already, or "" on an untagged one. A tag stays while
+// its entity exists, also after its plugin is unloaded; tags of entities that are gone are dropped each second, so a
+// handle the game gives out again isn't still tagged. entityOwnerGet writes the owner (cut to CAP with its 0) and
+// returns its whole length, 0 for none. entitiesOwnedBy fills OUT (up to CAP) with the entities OWNER tagged (null or
+// "": every tagged one) and returns how many there are. Script thread (FALSE, 0 off it). Newer than 0.20.0.
+VH_API BOOL entityOwnerSet(Entity entity, const char* owner);
+VH_API int entityOwnerGet(Entity entity, char* out, int cap);
+VH_API int entitiesOwnedBy(const char* owner, Entity* out, int cap);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.
@@ -912,6 +998,18 @@ VH_API float getPluginTime(int index, float* most);
 // handler, a menu callback or a native watcher): its scripts end and its handlers, pages and hooks are gone until the
 // next reload. Since ViceHook 0.12.0.
 #define VH_PLUGIN_SWITCHED_OFF 0x20564801u
+// A plugin's manifest (B33): MyPlugin.manifest.ini beside MyPlugin.asi says what the plugin needs, so a player with an
+// older ViceHook or without a tool is told what's missing instead of the plugin failing. Its [plugin] section:
+//   min_vicehook = 0.21.0               the oldest ViceHook it runs on
+//   exports = textStyleCreate, layerDraw ViceHook exports it calls
+//   tools = vicerpf.exe                  programs it runs: found as ViceHook finds vicerpf.exe, else in the mods folder,
+//                                        beside ViceHook.dll or on PATH
+// A plugin that needs something missing isn't loaded: ViceHook.log and a notification name it and every reason, its
+// ERROR is VH_PLUGIN_NEEDS, and getPluginNeeds gives the reason ("needs ViceHook 0.22.0 or newer (this is 0.21.0); it
+// needs vicerpf.exe, which isn't here ..."), returning its whole length (0 for a plugin that loaded or failed for
+// another reason). install.bat -Doctor checks the same. Newer than 0.20.0.
+#define VH_PLUGIN_NEEDS 0x20564802u
+VH_API int getPluginNeeds(int index, char* out, int cap);
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,
