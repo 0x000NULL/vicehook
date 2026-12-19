@@ -397,6 +397,11 @@ locationnamelookups.meta (`tools/interiorlabels.py`, 735 names).
 - Misc: show position, speedometer, clear screen effects, next radio track, stop camera shake, log position, language
   (automatic, English, Simplified Chinese), check for a new version at start.
 
+When the game's autosave starts and a mod is on (another plugin, or a Lua mod you added), ViceMenu shows a short notice
+that names up to three of them: "Saving with mods on: ... The save may not load without them." It shows at most once in
+two minutes. Misc's "Warn when a save starts with mods on" turns it off (`saveWarning=0` in ViceMenu.ini). It doesn't see
+a save made from the pause menu: ViceHook has no event for that one.
+
 ### Plugins
 
 Added in 0.12.0. The pages C++ plugins add with ViceHook's menu functions (`menuPageAdd`), each with its items.

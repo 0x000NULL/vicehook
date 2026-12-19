@@ -7,6 +7,7 @@ void buildMiscPage() {
     g_pages[MISC_P] = {tr("Misc"), {
         toggle("Show position", &S.showCoords),
         toggle("Speedometer", &S.showSpeed),
+        toggle("Warn when a save starts with mods on", &S.saveWarning),
         action("Clear screen effects", [] { GRAPHICS::CLEAR_TIMECYCLE_MODIFIER(); }),
         action("Next radio track", [] { AUDIO::SKIP_RADIO_FORWARD(); }),
         action("Stop camera shake", [] { CAM::STOP_GAMEPLAY_CAM_SHAKING(TRUE); }),

@@ -268,6 +268,7 @@ struct {
     int traffic = 4, peds = 4;  // index into kDensity; 4 = 1.0 (normal)
     bool noCops, noTrains, noBoats;
     bool showCoords, showSpeed;
+    bool saveWarning = true;  // M30: the notice when a save starts with mods on (Misc)
     int accent = 0, layout = 0;  // Misc: the accent preset and the layout (theme.h); ViceMenu.theme wins over both
     int savedWanted = -1;
     int wanted;  // choice for "Set wanted level"
@@ -1703,7 +1704,7 @@ std::vector<Saved> savedFields() {  // freeze and no-clip always start off
         {"traffic", nullptr, &S.traffic, int(std::size(kDensity))}, {"peds", nullptr, &S.peds, int(std::size(kDensity))},
         {"noCops", &S.noCops}, {"noTrains", &S.noTrains}, {"noBoats", &S.noBoats}, {"fleePeds", &S.fleePeds},
         {"gravity", nullptr, &S.gravity, int(std::size(kGravity))},
-        {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed},
+        {"showCoords", &S.showCoords}, {"showSpeed", &S.showSpeed}, {"saveWarning", &S.saveWarning},
     };
 }
 // The built-in languages, then ViceMenu-lang\*.txt beside ViceMenu.asi (one with a built-in code replaces it). Once:
@@ -3434,6 +3435,38 @@ void selftestPreview() {
 
 
 // menu_opened and menu_closed, when the menu opened or closed since the last call
+// M30, the warning on a save: when the game's autosave starts (ViceHook's save_started event) and a mod is on, a short notice
+// names the mods a save made now may not load without. Misc's toggle turns it off (ViceMenu.ini saveWarning=0). At most one
+// in two minutes (the autosave retries). The pause-menu save is not seen: ViceHook has no event for it.
+std::string g_saveWarningText;  // the last notice made, for the self-test
+std::vector<std::string> activeModNames() {
+    std::vector<std::string> names;
+    for (int i = 0, n = getPluginCount(); i < n; i++) {
+        char name[MAX_PATH] = {};
+        uint32_t err = 0;
+        if (getPluginInfo(i, name, sizeof name, &err) < 0 || err || !name[0]) continue;
+        std::string base = name;
+        if (const size_t dot = base.rfind('.'); dot != std::string::npos) base.resize(dot);
+        if (!_stricmp(base.c_str(), "ViceMenu") || !_strnicmp(base.c_str(), "ViceHook", 8)) continue;  // ours: no save depends on them
+        names.push_back(base);
+    }
+    for (auto& m : g_lua.mods())
+        if (m->on && !m->builtin()) names.push_back(m->name.empty() ? m->folder : m->name);
+    return names;
+}
+void saveWarning(bool force = false) {
+    static ULONGLONG last;
+    if (!S.saveWarning || (!force && last && GetTickCount64() - last < 120000)) return;
+    const std::vector<std::string> names = activeModNames();
+    if (names.empty()) return;
+    last = GetTickCount64();
+    std::string list;
+    for (size_t i = 0; i < names.size() && i < 3; i++) list += (i ? ", " : "") + names[i];
+    if (names.size() > 3) list += ", " + trf("and %d more", static_cast<int>(names.size()) - 3);
+    g_saveWarningText = trf("Saving with mods on: %s. The save may not load without them.", list.c_str());
+    notifyText(g_saveWarningText, g_saveWarningText);
+}
+
 void tickMenuEvents() {
     if (static bool wasOpen; g_open != wasOpen) {
         wasOpen = g_open;
@@ -3709,6 +3742,7 @@ void selftestLua2() {
             gt::pump(1000);
         }
     }
+    g_saveWarningText.clear();  // M30: the autosave below should raise the warning, with this mod on
     MISC::_QUEUE_SAVEGAME_OPERATION(0);  // the free-roam autosave, on this save copy
     int lastSaving = -2;
     const ULONGLONG queued = GetTickCount64();
@@ -3732,6 +3766,18 @@ void selftestLua2() {
         gt::pump(50);
     }
     noteSaving();
+    {   // M30: the warning on a save with mods on, and not with it off
+        const lh::Mod* wm = g_lua.find("vh-lua2");
+        const std::string wn = wm ? (wm->name.empty() ? wm->folder : wm->name) : "?";
+        const std::string real = g_saveWarningText;  // what the real autosave's save_started made
+        S.saveWarning = false, g_saveWarningText.clear(), saveWarning(true);
+        const std::string whenOff = g_saveWarningText;
+        S.saveWarning = true, g_saveWarningText.clear(), saveWarning(true);
+        const std::string whenOn = g_saveWarningText;
+        snprintf(d, sizeof(d), "mod %s; the real autosave made \"%s\"; with it off \"%s\"; on again \"%s\"", wn.c_str(), real.c_str(), whenOff.c_str(), whenOn.c_str());
+        check("M30: a save with a mod on shows the warning naming it, and not with the setting off",
+              wm && wm->on && real.find(wn) != std::string::npos && whenOff.empty() && whenOn.find(wn) != std::string::npos, d);
+    }
     ENTITY::SET_ENTITY_HEALTH(me(), 0, Entity{}, FALSE, FALSE);
     for (ULONGLONG end = GetTickCount64() + 45000; GetTickCount64() < end && l2Last("player_spawned").empty();) gt::pump(250);
     gt::pump(3000);
@@ -5862,7 +5908,10 @@ void scriptMain() {
     // Every event on ViceHook's bus goes to the Lua mods (queued: handed to them in their next frame). Before
     // the self-test, whose Lua mods use the bus too.
     if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe"))
-        sub(g_module, "*", [](const char* name, const char* json, void*) { g_lua.event(name, json); }, nullptr);
+        sub(g_module, "*", [](const char* name, const char* json, void*) {
+            if (!strcmp(name, "save_started")) saveWarning();
+            g_lua.event(name, json);
+        }, nullptr);
     if (auto sub = hookProc<decltype(::eventSubscribe)>("eventSubscribe")) {
         sub(g_module, "vicehook.menu.tree", [](const char*, const char* json, void*) {
             static auto emit = hookProc<decltype(::eventEmit)>("eventEmit");
