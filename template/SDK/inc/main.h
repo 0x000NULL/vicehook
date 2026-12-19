@@ -326,6 +326,18 @@ VH_API void layerFree(int layer);
 // the overlay draws. The blur needs the overlay drawn in the game's frame (ViceHook.ini [overlay] in_frame=1); in the
 // overlay's own window only the tint shows. Any thread. Newer than 0.20.0.
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint);
+// A rectangle filled with a fade from FROM to TO (0xRRGGBBAA each), top to bottom, or left to right when ACROSS is not
+// 0. RADIUS rounds its corners and LINE, when over 0, draws only its outline that wide, inside the rectangle (both
+// fractions of the window's height). W and H must be over 0. clipBegin keeps what is drawn after it inside the
+// rectangle X, Y, W, H until its clipEnd, for a list that scrolls inside a panel. Clips nest and work with masks; a
+// clipEnd closes the innermost clip still open (and a mask opened inside it), one left open ends with the frame's
+// list, and a clipEnd without a clipBegin does nothing. Inside a layer a clip moves with layerDraw's offset.
+// drawImageAdd draws nothing inside a clip. A reusable canvas is a layer: record it once with layerBegin and
+// layerEnd, then layerDraw it each frame. Any thread. Newer than 0.23.0.
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius,
+                         float line);
+VH_API void clipBegin(float x, float y, float w, float h);
+VH_API void clipEnd();
 // The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
@@ -532,6 +544,18 @@ typedef struct VhScriptSpawns {
 } VhScriptSpawns;
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit);
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
+// Radio stations of a plugin's own. radioStationAdd makes one named NAME (UTF-8) on the radio wheel, keyed
+// joaat(lower-case ID) (its hash, returned; 0 when it can't: ViceHook.log says why), with the icon of the game's Symphony
+// FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
+// the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
+// plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
+// its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
+// it is unloaded. Script thread. Newer than 0.23.0.
+VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
+VH_API BOOL radioStationRemove(uint32_t station);
+VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
+VH_API BOOL radioStationTune(uint32_t station);
+VH_API uint32_t radioStationNow();
 // The 8 characters of a vehicle's plate, then a NUL (OUT needs room for 9): the game's own plates read like "AH3  76Y", the
 // two blanks in the middle sitting under the plate's logo. FALSE when the vehicle has no plate object yet (made a moment
 // ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Newer than 0.20.0.
@@ -641,7 +665,7 @@ VH_API void outfitRelease(uint32_t outfit);
 // frame, as it makes them or streams them in, or as its scripts change them (a ped outfitApply dresses isn't counted
 // for 3 s after), into OUT (at most CAP): their count, or -1 when this build can't tell. The first call starts watching,
 // so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
-// some. Script thread. Newer than 0.23.0.
+// some. Script thread. Newer than 0.22.0.
 VH_API int pedsDressed(Ped* out, int cap);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.24.0 (2026-12-19)
 
 - **ViceHook.log says when it can't read a PlayStation pad.** A DualSense or DualShock 4 found but not opened for
   reading now gets one line with the error, and "another program holds it alone" when that's why.

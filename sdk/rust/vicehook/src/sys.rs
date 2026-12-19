@@ -125,11 +125,11 @@ extern "C" {
     pub fn layerFree(layer: i32);
     /// Since ViceHook 0.21.0.
     pub fn drawBlur(x: f32, y: f32, w: f32, h: f32, strength: f32, tint: u32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn drawGradient(x: f32, y: f32, w: f32, h: f32, from: u32, to: u32, across: i32, radius: f32, line: f32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn clipBegin(x: f32, y: f32, w: f32, h: f32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn clipEnd();
     /// Since ViceHook 0.21.0.
     pub fn catalogGet(kind: *const c_char, out: *mut c_char, cap: i32) -> i32;
@@ -213,15 +213,15 @@ extern "C" {
     pub fn scriptSpawnCount(kind: i32, count: *mut i32, limit: *mut i32) -> BOOL;
     /// Since ViceHook 0.22.0.
     pub fn scriptSpawnCounts(out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn radioStationAdd(id: *const c_char, name: *const c_char, folder: *const u16) -> u32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn radioStationRemove(station: u32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn radioStationIcon(station: u32, icon: u64) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn radioStationTune(station: u32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn radioStationNow() -> u32;
     /// Since ViceHook 0.21.0.
     pub fn vehiclePlateGet(v: Entity, out: *mut c_char, cap: i32) -> BOOL;
@@ -365,9 +365,9 @@ extern "C" {
     pub fn phoneAppRemove(id: u32) -> BOOL;
     /// Since ViceHook 0.10.0.
     pub fn phoneAppShown(id: u32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.24.0.
     pub fn phoneScreenOpen() -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn audioPlay(path: *const u16, volume: f32, loop_: BOOL) -> i32;

@@ -48,6 +48,9 @@ VH_API void layerEnd() { simCalled("layerEnd"); }
 VH_API void layerDraw(int layer, float dx, float dy) { simCalled("layerDraw"); }
 VH_API void layerFree(int layer) { simCalled("layerFree"); }
 VH_API void drawBlur(float x, float y, float w, float h, float strength, uint32_t tint) { simCalled("drawBlur"); }
+VH_API void drawGradient(float x, float y, float w, float h, uint32_t from, uint32_t to, int across, float radius, float line) { simCalled("drawGradient"); }
+VH_API void clipBegin(float x, float y, float w, float h) { simCalled("clipBegin"); }
+VH_API void clipEnd() { simCalled("clipEnd"); }
 VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalogGet"); return {}; }
 VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
 VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }
@@ -89,6 +92,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }
+VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) { simCalled("radioStationAdd"); return {}; }
+VH_API BOOL radioStationRemove(uint32_t station) { simCalled("radioStationRemove"); return {}; }
+VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon) { simCalled("radioStationIcon"); return {}; }
+VH_API BOOL radioStationTune(uint32_t station) { simCalled("radioStationTune"); return {}; }
+VH_API uint32_t radioStationNow() { simCalled("radioStationNow"); return {}; }
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
 VH_API int updatesState() { simCalled("updatesState"); return {}; }
