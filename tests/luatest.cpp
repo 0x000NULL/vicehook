@@ -1234,7 +1234,7 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             return f == "pricedown" && (c == 65 || c == 233) && (*p = VhAtlasPlace{int(c), 2, 24, 30, 1.5f, 26, 22}, true);
         }
         bool atlasIcon(const std::string& n, VhAtlasPlace* p) override { return n == "Main_Button_2" && (*p = VhAtlasPlace{100, 0, 40, 40, 0, 0, 40}, true); }
-        bool imageSize(int t, int* w, int* h) override { return t == 7 && (*w = 2048, *h = 1024, true); }
+        bool imageSize(int t, int* w, int* h) override { return (t == 7 && (*w = 2048, *h = 1024, true)) || (t == 21 && (*w = 1024, *h = 512, true)); }
         void drawImagePart(int t, float sx, float sy, float sw, float sh, float x, float, float, float, float) override {
             char b[96];
             snprintf(b, sizeof(b), "%d %g %g %g %g %g", t, sx, sy, sw, sh, x);
@@ -1252,6 +1252,22 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
         }
         bool atlasAtIcon(float em, const std::string& n, VhAtlasPlace* p) override {
             return n == "Main_Button_2" && (*p = VhAtlasPlace{1000 + int(em), 0, 40, 40, 0, 0, 40}, true);
+        }
+        // W17: a font alone is 48 px with a reach of 6, every font 32 with 4; "making" for font "slow"; a glyph's x is 500 + the reach
+        int atlasSdf(const std::string& f, int* t, int* w, int* h, float* em, float* spread) override {
+            if (f == "slow") return 0;
+            if (f == "nope") return -1;
+            *t = f.empty() ? 20 : 21, *w = 1024, *h = 512, *em = f.empty() ? 32.f : 48.f, *spread = f.empty() ? 4.f : 6.f;
+            return 1;
+        }
+        std::string atlasSdfError(const std::string& f) override { return "no sdf " + f; }
+        bool atlasSdfGlyph(const std::string& af, const std::string& f, uint32_t c, VhAtlasPlace* p) override {
+            return f == "pricedown" && c == 65 && (*p = VhAtlasPlace{500 + (af.empty() ? 4 : 6), 0, 20, 20, 0, 0, 9}, true);
+        }
+        void drawImagePartSdf(int t, float sx, float sy, float sw, float sh, float x, float, float w, float, uint32_t rgba, float spread) override {
+            char b[120];
+            snprintf(b, sizeof(b), "sdf %d %g %g %g %g %g %g %08X %g", t, sx, sy, sw, sh, x, w, rgba, spread);
+            parts.push_back(b);
         }
     };
     CreateDirectoryW((g_root + L"\\atlas").c_str(), nullptr);
@@ -1287,6 +1303,50 @@ vh.notify(string.format("atlasat errors %s %s %s %s %s %s", tostring(pcall(vh.ga
   tostring(pcall(vh.game_atlas, "pricedown")), tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {})),
   tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 9, font = "pricedown"})), tostring(pcall(vh.game_atlas_icon, "x", 5))))
 )");
+    CreateDirectoryW((g_root + L"\\atlassdf").c_str(), nullptr);
+    put(L"atlassdf\\a\\main.lua", R"(
+local all, one = vh.game_atlas_sdf(), vh.game_atlas_sdf("pricedown")
+local sized = vh.game_atlas(nil, 64)
+local function x(p) return p and p.x or "nil" end
+vh.notify(string.format("atlassdf %s %g %g %d %s|%s %g %g %d|%s %s %s %s", tostring(all.sdf), all.em, all.spread, all.texture, all.font == "",
+  one.font, one.em, one.spread, one.texture, x(vh.game_atlas_glyph("pricedown", "A", all)), x(vh.game_atlas_glyph("pricedown", "A", one)),
+  x(vh.game_atlas_glyph("pricedown", "A", sized)), x(vh.game_atlas_icon("Main_Button_2", one))))
+local slow, why = vh.game_atlas_sdf("slow")
+local bad, why2 = vh.game_atlas_sdf("nope")
+vh.notify(string.format("atlassdf states %s %s %s %s", tostring(slow), why, tostring(bad), why2))
+vh.notify(string.format("atlassdf errors %s %s %s", tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, sdf = true, font = "pricedown", size = 48})),
+  tostring(pcall(vh.game_atlas_glyph, "pricedown", "A", {texture = 21, font = "pricedown", size = 48, sdf = false}))))
+vh.on_frame(function()
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.1, 0.2, 0.3, 0.1, 0xFF8800FF, one.spread)
+  vh.draw.image_part_sdf(21, 5, 6, 0, 20, 0.2, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 0 / 0, 6, 20, 20, 0.3, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.4, 0.2, 0, 0.1, 0xFF8800FF, 6)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.5, 0.2, 0.3, 0.1, 0xFF8800FF, 0 / 0)
+  vh.draw.image_part_sdf(21, 5, 6, 20, 20, 0.6, 0.2, 0.3, 0.1, 0xFF8800FF, 500)
+  vh.draw.image_part_sdf(21, 1020, 508, 30, 30, 0.7, 0.2, 0.3, 0.1, 0xFF8800FF, 6)
+end)
+)");
+    {
+        AtlasGame sd;
+        sd.state = 1;
+        lh::Host sh(sd);
+        sh.loadAll(g_root + L"\\atlassdf");
+        sd.now += 16, sh.frame();
+        check("atlas sdf: every font at 32 px with a reach of 4, one font alone at 48 with 6, each marked sdf; a glyph is read in the "
+              "SDF atlas its table names, and a sized or sdf table has no icons for one font alone",
+              sd.noted("atlassdf true 32 4 20 true|pricedown 48 6 21|504 506 64 nil"),
+              sd.notes.empty() ? "" : sd.notes[0]);
+        check("atlas sdf: nil and \"making\" while one is made, nil and the reason when it failed",
+              sd.noted("atlassdf states nil making nil no sdf nope"));
+        check("atlas sdf: a table with sdf and no font, with sdf and a size, or with sdf false is an error, not a read",
+              sd.noted("atlassdf errors false false false"), sd.notes.size() > 2 ? sd.notes[2] : "");
+        check("atlas sdf: vh.draw.image_part_sdf passes the part, colour and reach through, keeps the part in the picture, and draws "
+              "nothing for no size, NaN, a zero width or a negative reach; a reach over 64 counts as 64",
+              sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
+                                                   "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
+              [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
     {
         AtlasGame at;
         at.state = 1;

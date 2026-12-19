@@ -12,6 +12,7 @@ vh.emit("vhlua.hello", "loads " .. loads)
 
 local drawing, tex, font, frames = false, nil, nil, 0
 local atlas, atlasGlyphs  -- W13: "VH" in pricedown from the game atlas, drawn with vh.draw.image_part
+local sdf, sdfGlyphs  -- W17: "VH" in pricedown from its distance field, drawn with vh.draw.image_part_sdf at 32, 96 and 200 px
 vh.on_frame(function()
   frames = frames + 1
   if not drawing then return end
@@ -28,6 +29,19 @@ vh.on_frame(function()
     for _, g in ipairs(atlasGlyphs) do
       vh.draw.image_part(atlas.texture, g.x, g.y, g.w, g.h, px - g.origin_x * k * H / W, 0.48 - g.origin_y * k, g.w * k * H / W, g.h * k)
       px = px + g.advance * k * H / W
+    end
+  end
+  if sdfGlyphs then  -- each size on a dark box, the pen on a baseline at 0.95, px being the em in pixels of a 720 px high window
+    local W, H = vh.screen()
+    for _, s in ipairs({{32, 0.35, 0.34, 0.07, 0.09}, {96, 0.43, 0.42, 0.12, 0.17}, {200, 0.57, 0.55, 0.24, 0.27}}) do
+      local px, penx, bx, bw, bh = s[1], s[2], s[3], s[4], s[5]
+      vh.draw.rect(bx, 0.97 - bh, bw, bh, 0x202020FF)
+      local k = px / 720 / sdf.em
+      for _, g in ipairs(sdfGlyphs) do
+        vh.draw.image_part_sdf(sdf.texture, g.x, g.y, g.w, g.h, penx - g.origin_x * k * H / W, 0.95 - g.origin_y * k,
+          g.w * k * H / W, g.h * k, 0xFF8800FF, sdf.spread)
+        penx = penx + g.advance * k * H / W
+      end
     end
   end
   vh.ui.window("vh-luatest", 0.05, 0.55, 0.25, function()
@@ -116,6 +130,22 @@ vh.on("vhlua.start", function()
       atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
         #atlas.icons, V and (V.w .. "x" .. V.h) or "nil", icon and (icon.w .. "x" .. icon.h) or "nil") or tostring(why))
     if atlas and V and Hg then atlasGlyphs = {V, Hg} end
+    -- W17 from Lua: pricedown alone as a distance field (48 px to the em, a reach of 6), drawn at 32, 96 and 200 px
+    local sd, swhy
+    for _ = 1, 300 do
+      sd, swhy = vh.game_atlas_sdf("pricedown")
+      if sd or swhy ~= "making" then break end
+      vh.wait(100)
+    end
+    local sV, sH = sd and vh.game_atlas_glyph("pricedown", "V", sd), sd and vh.game_atlas_glyph("pricedown", "H", sd)
+    local sDefault = vh.game_atlas_glyph("pricedown", "V")
+    report("lua: vh.game_atlas_sdf makes pricedown alone as a distance field, with its V and H, and vh.draw.image_part_sdf draws it",
+      sd ~= nil and sd.sdf == true and sd.font == "pricedown" and sd.spread > 0 and sd.em > 0 and #sd.icons == 0 and sV ~= nil and sH ~= nil
+        and sDefault ~= nil and sV.w > sDefault.w,
+      sd and string.format("%dx%d texture %d, em %g, reach %g; V %dx%d, H %dx%d; the default atlas' V %dx%d", sd.width, sd.height, sd.texture,
+        sd.em, sd.spread, sV and sV.w or 0, sV and sV.h or 0, sH and sH.w or 0, sH and sH.h or 0, sDefault and sDefault.w or 0, sDefault and sDefault.h or 0)
+        or tostring(swhy))
+    if sd and sV and sH then sdf, sdfGlyphs = sd, {sV, sH} end
     -- W16 from Lua: pricedown alone at 180 px and every font at 64, each with its own glyph places and a size of its own
     local function made(font, size)
       local a, w

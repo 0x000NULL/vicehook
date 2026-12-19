@@ -146,6 +146,12 @@ struct Game {
     virtual std::string atlasAtError(const std::string&, float) { return ""; }
     virtual bool atlasAtGlyph(const std::string&, float, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
     virtual bool atlasAtIcon(float, const std::string&, VhAtlasPlace*) { return false; }
+    // W17: gameAtlasSdf (FONT "" every font, else that font alone; its em and the distance field's reach come back),
+    // its error, a glyph's place in it, and part of it drawn sharp in a colour
+    virtual int atlasSdf(const std::string&, int*, int*, int*, float*, float*) { return -1; }
+    virtual std::string atlasSdfError(const std::string&) { return ""; }
+    virtual bool atlasSdfGlyph(const std::string&, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
+    virtual void drawImagePartSdf(int, float, float, float, float, float, float, float, float, uint32_t, float) {}
     // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
