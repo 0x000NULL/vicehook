@@ -2139,7 +2139,11 @@ AtlasRef atlasArg(lua_State* L, int i) {
     else good = good && (fontType == LUA_TNIL) == (sizeType == LUA_TNIL) && (fontType == LUA_TNIL || (fontType == LUA_TSTRING && lua_isinteger(L, -2)));
     if (!good) luaL_argerror(L, i, "an atlas from vh.game_atlas or vh.game_atlas_sdf");
     if (fontType != LUA_TNIL) r.font = lua_tostring(L, -3);
-    if (sizeType != LUA_TNIL) r.size = static_cast<int>(lua_tointeger(L, -2));
+    if (sizeType != LUA_TNIL) {
+        const lua_Integer size = lua_tointeger(L, -2);
+        luaL_argcheck(L, size >= 8 && size <= 512, i, "a size of 8 to 512 px to the em");  // a hand-made table too
+        r.size = static_cast<int>(size);
+    }
     r.sdf = sdf;
     lua_pop(L, 4);
     return r;
