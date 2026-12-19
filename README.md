@@ -9,7 +9,11 @@
 [中文说明](README.zh-CN.md)
 
 ViceHook is a script hook for GTA VI. It does what Script Hook V does for GTA V. It loads `.asi` plugins and Lua mods
-into the game. It also comes with ViceMenu, a mod menu.
+into the game and gives plugin writers the game's natives. It also comes with ViceMenu, a mod menu.
+[Kerosene](https://github.com/ACDevkit/Kerosene) is built on it, and it runs plugins and scripts made for VISE.
+
+**Play:** [install](#install) (download, run `install.bat`, press F4). **Write a mod:** [Lua, no compiler](#lua-mods) or
+[a plugin](#writing-plugins). **What runs on it:** [docs/COMPAT.md](docs/COMPAT.md).
 
 It works on offline story mode only. The game build is Xbox Series v1.0.2.1 (`game_scarlett_master.exe`, PE timestamp
 `1794606036`). You run that build on a PC under an Xbox compatibility layer. Nothing in it touches online play.
@@ -25,7 +29,7 @@ what to do after that.
 
 ## Install
 
-1. Run the game under your layer once, then close it.
+1. Run the game once under your layer (larp, VODKA, darner or another VIctory-family layer), then close it.
 2. Download the [latest release](https://github.com/0x000NULL/vicehook/releases/latest) and unzip it.
 3. Run `install.bat`. It finds the mods folder for each layer on the PC and copies `ViceHook.dll` there. It asks
    which menu you want: Kerosene (press Enter), ViceMenu or none. Kerosene is downloaded from
