@@ -1235,6 +1235,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestCatalog();
+void selftestLegend();
 void selftestThumbs();
 void selftestHandling();
 void selftestAtlas();
@@ -1468,7 +1469,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"legend", selftestLegend}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -2144,6 +2145,29 @@ void selftestPauseMap() {
     pump(2000);  // back in the world
     check("pausemap: the run script opened the map's index by pad and pictured it (pictures pausemap-map, pausemap-01 on)",
           ok, why.c_str());
+}
+// ---- part "legend": W14 research (owner, 2026-12-19: aim at the pause map's legend list). The run script opens the
+// map's index and pictures each tab's list ("selftest: legendpic legend", tools/live.py), to find the tab that lists the
+// map's categories (Garages, Bank Jobs, Curiosities ...) in this save. Pictures legend-tab1 on (tests/shots).
+void selftestLegend() {
+    logLine("selftest: legendpic legend");
+    const std::wstring done = besideMe(L"shots\\legend.done"), none = besideMe(L"shots\\legend.none");
+    std::string why = "no answer within 180 s";
+    bool ok = false;
+    for (ULONGLONG end = GetTickCount64() + 180000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW(done.c_str())) {
+            ok = true, why = "pictured";
+            break;
+        }
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool read = false;
+            why = readFileText(none, &read);
+            DeleteFileW(none.c_str());
+            break;
+        }
+    }
+    pump(2000);
+    check("legend: the run script pictured the map index's tabs (legend-tab1 on, to read)", ok, why.c_str());
 }
 void selftestTextLabel() {
     if (lacks("textLabelSet")) return check("W2: text labels", false, "this ViceHook.dll has no textLabelSet");
