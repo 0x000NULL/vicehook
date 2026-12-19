@@ -321,6 +321,15 @@ function vh.timecycle_var_set(var, value) end
 ---@param var? string|integer
 ---@return boolean
 function vh.timecycle_var_clear(var) end
+---Turns a bone on top of its animation, X then Y then Z degrees about its own axes, every frame, until cleared.
+---A bone is its tag or its name ("SKEL_HEAD"). nil and a reason without that in this ViceHook.
+---@param bone string|integer
+---@return boolean?, string?
+function vh.bone_rotation(ped, bone, x, y, z) end
+---Gives back one of this mod's bones, or with no bone all of its own on that ped.
+---@param bone? string|integer
+---@return boolean
+function vh.bone_rotation_clear(ped, bone) end
 ---@param item string|integer
 ---@return integer?
 function vh.item_count(ped, item) end

@@ -135,6 +135,10 @@ struct Game {
     virtual bool atlasIconName(int, std::string*) { return false; }
     virtual void drawImagePart(int, float, float, float, float, float, float, float, float, float) {}
     virtual bool imageSize(int, int*, int*) { return false; }
+    // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
+    // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
+    virtual int boneSet(Entity, int, float, float, float) { return -1; }
+    virtual void boneClear(Entity, int) {}
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };
@@ -170,6 +174,8 @@ struct Mod {
     std::vector<uint32_t> timecycleVars;    // vh.timecycle_var_set: given back the same way
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
+    struct Bone { Entity ped; int tag; };
+    std::vector<Bone> bones;                // vh.bone_rotation: one per (ped, tag), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too
     std::vector<Choice> choices;
     int nextChoice = 1;

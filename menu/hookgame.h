@@ -271,6 +271,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::timecycleVarClear)>("timecycleVarClear");
         if (fn) fn(var);
     }
+    int boneSet(Entity ped, int tag, float x, float y, float z) override {
+        static auto fn = hookProc<decltype(::pedBoneRotationSet)>("pedBoneRotationSet");
+        return fn ? fn(ped, tag, x, y, z) != FALSE : -1;
+    }
+    void boneClear(Entity ped, int tag) override {
+        static auto fn = hookProc<decltype(::pedBoneRotationClear)>("pedBoneRotationClear");
+        if (fn) fn(ped, tag);
+    }
     int itemCount(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;

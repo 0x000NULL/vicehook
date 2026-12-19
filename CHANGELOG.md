@@ -34,6 +34,8 @@
 - **Lua: the game's own fonts and button icons.** `vh.game_atlas` gives the game atlas, with its fonts and icon
   names, and `vh.game_atlas_glyph` and `vh.game_atlas_icon` say where each glyph and icon sits in it. `vh.draw.image_part`
   draws part of a picture, so a mod can write in pricedown or show a button icon.
+- **Lua: bone poses.** `vh.bone_rotation(ped, "SKEL_L_FOREARM", 0, 0, 80)` turns a bone, by its tag or its name,
+  and `vh.bone_rotation_clear` gives it back. A mod's own turns are given back when it closes or reloads.
 
 ## 0.19.0 (2026-12-18)
 

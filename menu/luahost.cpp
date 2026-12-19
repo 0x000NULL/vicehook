@@ -4,6 +4,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -1875,6 +1876,56 @@ int vhTimecycleVarClear(lua_State* L) {  // one of the mod's own, or with no nam
     return lua_pushboolean(L, true), 1;
 }
 
+// vh.bone_rotation (W9): a bone by its tag or its name ("SKEL_HEAD"), hashed the game's way: the ElfHash of the
+// upper-case name, % 0xFE8F, + 0x170
+int boneArg(lua_State* L, int i) {
+    if (lua_type(L, i) == LUA_TNUMBER) {
+        const lua_Integer t = luaL_checkinteger(L, i);
+        luaL_argcheck(L, t >= 0 && t <= 0xFFFF, i, "not a bone tag (0 to 0xFFFF)");
+        return static_cast<int>(t);
+    }
+    uint32_t h = 0;
+    for (const char* p = luaL_checkstring(L, i); *p; p++) {
+        h = (h << 4) + static_cast<uint8_t>(toupper(static_cast<uint8_t>(*p)));
+        const uint32_t top = h & 0xF0000000u;
+        h ^= top >> 24;
+        h &= ~top;
+    }
+    return static_cast<int>(h % 0xFE8F + 0x170);
+}
+// A handle can be reused by a new ped: give a bone back only while the ped is still there
+bool pedExists(Game& g, Entity e) {
+    uint64_t c[2] = {e.a, e.b}, r[4] = {};
+    std::string why;
+    return e.valid() && g.native(0xD1F0E9882BD42914ull, c, 2, r, &why) && (r[0] & 0xFF) != 0;  // DOES_ENTITY_EXIST
+}
+int vhBoneRotation(lua_State* L) {
+    const Entity ped = checkEntity(L, 1);
+    const int tag = boneArg(L, 2);
+    const float x = static_cast<float>(luaL_checknumber(L, 3)), y = static_cast<float>(luaL_checknumber(L, 4)),
+                z = static_cast<float>(luaL_checknumber(L, 5));
+    const int r = gameOf(L).boneSet(ped, tag, x, y, z);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    auto& mine = modOf(L).bones;
+    if (r && std::none_of(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; }))
+        mine.push_back({ped, tag});
+    return lua_pushboolean(L, r), 1;
+}
+int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bone all of its own on that ped
+    const Entity ped = checkEntity(L, 1);
+    const bool all = lua_isnoneornil(L, 2);
+    const int tag = all ? 0 : boneArg(L, 2);
+    auto& g = gameOf(L);
+    auto& mine = modOf(L).bones;
+    bool any = false;
+    for (auto it = mine.begin(); it != mine.end();) {
+        if (it->ped != ped || (!all && it->tag != tag)) { ++it; continue; }
+        if (pedExists(g, ped)) g.boneClear(ped, it->tag);
+        it = mine.erase(it), any = true;
+    }
+    return lua_pushboolean(L, any), 1;
+}
+
 // vh.item_count and vh.item_award (W5): an item or an award by name (hashed with vh.joaat) or its hash
 uint32_t itemArg(lua_State* L, int i) {
     return lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2202,6 +2253,7 @@ void openApi(lua_State* L, Mod& m) {
         {"screen", vhScreen},         {"missions", vhMissions},
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
+        {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
@@ -2458,6 +2510,9 @@ void Host::dropGameThings(Mod& m) {
     for (uint32_t id : m.labels) game_.labelClear(id);
     for (uint32_t var : m.timecycleVars) game_.timecycleVarClear(var);
     undoShop(game_, m);
+    for (auto& b : m.bones)
+        if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);
+    m.bones.clear();
     m.prompts.clear();
     m.labels.clear();
     m.timecycleVars.clear();
