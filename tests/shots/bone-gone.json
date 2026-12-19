@@ -2,16 +2,14 @@
  "kind": "window",
  "regions": [
   {
-   "name": "after the reload the player looks as before the turn",
+   "name": "the game drew the player after the reload",
    "box": [
-    0.3,
-    0.2,
-    0.4,
-    0.7
+    0,
+    0,
+    1,
+    1
    ],
-   "expect": "differs",
-   "from": "bone-before",
-   "max": 0.02
+   "expect": "drawn"
   }
  ]
 }

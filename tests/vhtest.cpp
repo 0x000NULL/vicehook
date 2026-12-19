@@ -1978,7 +1978,10 @@ void scriptMain() {
 // the player must differ from the one before. After the reload (part bonegone) the hand is back where it was and the
 // picture looks like the one before. The hand's place before is kept in bone-before.txt beside the plugin.
 constexpr int kForearm = 0xD3AB, kHand = 0x590E;
-Vector3 handAt() { return ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), kHand)); }
+// the right hand from the player's own place and facing, so the player turning or stepping doesn't count
+Vector3 handAt() {
+    return ENTITY::GET_OFFSET_FROM_ENTITY_GIVEN_WORLD_COORDS(me(), ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), kHand)));
+}
 int boneCamera() {  // 2.5 m in front of the player, looking at the chest
     Ped p = me();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
@@ -2004,7 +2007,8 @@ void selftestBone() {
     const Vector3 before = handAt();
     {
         FILE* f = nullptr;
-        if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f) fprintf(f, "%f %f %f\n", before.x, before.y, before.z), fclose(f);
+        if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f)
+            fprintf(f, "%f %f %f %u\n", before.x, before.y, before.z, static_cast<unsigned>(ENTITY::GET_ENTITY_MODEL(p))), fclose(f);
     }
     shot("bone-before");
     const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);
@@ -2020,14 +2024,18 @@ void selftestBone() {
 void selftestBoneGone() {
     char d[300];
     Vector3 before{};
+    unsigned model = 0;
     FILE* f = nullptr;
-    const bool had = !_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f && fscanf_s(f, "%f %f %f", &before.x, &before.y, &before.z) == 3;
+    const bool had = !_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f &&
+                     fscanf_s(f, "%f %f %f %u", &before.x, &before.y, &before.z, &model) == 4;
     if (f) fclose(f);
+    const unsigned modelNow = static_cast<unsigned>(ENTITY::GET_ENTITY_MODEL(me()));
     const int cam = boneCamera();
     const Vector3 now = handAt();
-    snprintf(d, sizeof(d), "hand before %.3f,%.3f,%.3f, after the reload %.3f,%.3f,%.3f: %.3f m", before.x, before.y, before.z, now.x, now.y, now.z,
-             apart(before, now));
-    check("W9: after a reload the forearm follows its animation again (the hand within 10 cm of where it was)", had && apart(before, now) < 0.10f, d);
+    snprintf(d, sizeof(d), "the hand from the player, before %.3f,%.3f,%.3f, after the reload %.3f,%.3f,%.3f: %.3f m; model %08X then %08X", before.x,
+             before.y, before.z, now.x, now.y, now.z, apart(before, now), model, modelNow);
+    check("W9: after a reload the forearm follows its animation again (the hand within 10 cm of where it was from the player)",
+          had && model == modelNow && apart(before, now) < 0.10f, d);
     shot("bone-gone");
     boneCameraOff(cam);
 }

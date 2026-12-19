@@ -17,6 +17,7 @@
 #include "core.h"
 
 #include <MinHook.h>
+#include <intrin.h>
 #include <windows.h>
 #include <atomic>
 #include <cmath>
@@ -77,22 +78,67 @@ void __fastcall hkLocal(float* out, const void* output, const uint16_t* places, 
     }
 }
 
+// The pass calls the fetch once (build 1.0.2.1 at pass+0x251: E8 rel32). MinHook can't hook the fetch itself (its
+// second instruction is AVX, which MinHook's decoder doesn't know), so that call is pointed at a stub of ours instead:
+// a 12-byte absolute jump to hkLocal, in memory within 2 GB of the call. Unpatched on nothing: the stub stays for good.
+constexpr size_t kFetchCall = 0x251;
+
+uint8_t* stubNear(uint8_t* at) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    const uintptr_t step = si.dwAllocationGranularity;
+    for (uintptr_t a = (reinterpret_cast<uintptr_t>(at) & ~(step - 1)) - step, n = 0; n < 0x7000; a -= step, n++)
+        if (void* p = VirtualAlloc(reinterpret_cast<void*>(a), si.dwPageSize, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE))
+            return static_cast<uint8_t*>(p);
+    return nullptr;
+}
+
+bool pointCall(uint8_t* call, void* target, void* to) {
+    if (call[0] != 0xE8 || call + 5 + *reinterpret_cast<int32_t*>(call + 1) != target) return false;
+    uint8_t* stub = stubNear(call);
+    if (!stub) return false;
+    const int64_t rel = stub - (call + 5);
+    if (rel != static_cast<int32_t>(rel)) return VirtualFree(stub, 0, MEM_RELEASE), false;
+    stub[0] = 0x48, stub[1] = 0xB8;  // mov rax, imm64; jmp rax
+    memcpy(stub + 2, &to, 8);
+    stub[10] = 0xFF, stub[11] = 0xE0;
+    FlushInstructionCache(GetCurrentProcess(), stub, 12);
+    DWORD old;
+    if (!VirtualProtect(call, 5, PAGE_EXECUTE_READWRITE, &old)) return false;
+    // the four bytes in one aligned 8-byte store, so a thread running the pass sees the old call or the new one
+    auto* q = reinterpret_cast<volatile int64_t*>(reinterpret_cast<uintptr_t>(call + 1) & ~uintptr_t(7));
+    const size_t off = (call + 1) - reinterpret_cast<uint8_t*>(const_cast<int64_t*>(q));
+    if (off > 4) return VirtualProtect(call, 5, old, &old), false;
+    int64_t was = *q, now = was;
+    const int32_t r32 = static_cast<int32_t>(rel);
+    memcpy(reinterpret_cast<uint8_t*>(&now) + off, &r32, 4);
+    _InterlockedCompareExchange64(q, now, was);
+    VirtualProtect(call, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), call, 5);
+    return true;
+}
+
 bool ensureHooks() {
     if (g_hooked) return true;
     if (!patternNeed({P_POSE_PASS, P_POSE_LOCAL}).empty() || stoodDown()) return false;
     const ULONGLONG now = GetTickCount64();
     if (g_hookTried && now - g_hookTried < 5000) return false;  // MinHook may not run yet: tried again later
     g_hookTried = now;
-    void* pass = pattern(P_POSE_PASS).at;
+    auto* pass = pattern(P_POSE_PASS).at;
     void* local = pattern(P_POSE_LOCAL).at;
-    MH_STATUS s = MH_CreateHook(local, reinterpret_cast<void*>(&hkLocal), reinterpret_cast<void**>(&g_local));
-    if (s == MH_OK) s = MH_CreateHook(pass, reinterpret_cast<void*>(&hkPass), reinterpret_cast<void**>(&g_pass));
-    if (s == MH_OK) s = MH_EnableHook(local);
+    g_local = reinterpret_cast<LocalFn>(local);
+    MH_STATUS s = MH_CreateHook(pass, reinterpret_cast<void*>(&hkPass), reinterpret_cast<void**>(&g_pass));
     if (s == MH_OK) s = MH_EnableHook(pass);
     if (s != MH_OK) {
         MH_RemoveHook(pass);
-        MH_RemoveHook(local);
         vhLog("bone poses: hooking the pose pass failed (%s)", MH_StatusToString(s));
+        return false;
+    }
+    // MinHook moved the pass's first bytes; the call sits further in, untouched
+    if (!pointCall(pass + kFetchCall, local, reinterpret_cast<void*>(&hkLocal))) {
+        MH_DisableHook(pass);
+        MH_RemoveHook(pass);
+        vhLog("bone poses: the pass's call of the pose fetch isn't where it was in build 1.0.2.1 (+0x%zX)", kFetchCall);
         return false;
     }
     g_hooked = true;
