@@ -128,6 +128,8 @@ inline const ExportLine kExports[] = {
     {"textLabelSet", "0.16.0"},
     {"textLabelClear", "0.16.0"},
     {"textLabelGet", "0.16.0"},
+    {"textureSwapAdd", "next"},
+    {"textureSwapRemove", "next"},
     {"gameImageSet", "0.17.0"},
     {"outfitSave", "0.14.0"},
     {"outfitApply", "0.14.0"},
