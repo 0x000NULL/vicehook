@@ -11,6 +11,7 @@ vh.keep("loads", loads)
 vh.emit("vhlua.hello", "loads " .. loads)
 
 local drawing, tex, font, frames = false, nil, nil, 0
+local atlas, atlasGlyphs  -- W13: "VH" in pricedown from the game atlas, drawn with vh.draw.image_part
 vh.on_frame(function()
   frames = frames + 1
   if not drawing then return end
@@ -20,6 +21,14 @@ vh.on_frame(function()
   vh.draw.outline(0.20, 0.20, 0.10, 0.10, 0.01, 0xFFFF00FF)
   if tex then vh.draw.image(tex, 0.35, 0.20, 0.10, 0) end
   if font then vh.draw.text("FONT", 0.50, 0.20, 0.06, 0xFFFFFFFF, 0, font) end
+  if atlasGlyphs then  -- pen from 0.55 on a baseline at 0.48, 0.08 of the screen's height to the em
+    local W, H = vh.screen()
+    local k, px = 0.08 / atlas.em, 0.55
+    for _, g in ipairs(atlasGlyphs) do
+      vh.draw.image_part(atlas.texture, g.x, g.y, g.w, g.h, px - g.origin_x * k * H / W, 0.48 - g.origin_y * k, g.w * k * H / W, g.h * k)
+      px = px + g.advance * k * H / W
+    end
+  end
   vh.ui.window("vh-luatest", 0.05, 0.55, 0.25, function()
     vh.ui.push_color("dim", 0xFF00FFFF)
     vh.ui.label("magenta")
@@ -92,6 +101,20 @@ vh.on("vhlua.start", function()
       set and i and i.sprite == 0x8A7166BC and i.style == 0x85C4987B and i.category ~= 0 and not vh.marker_sprite(123456789, 1),
       i and string.format("id %s; style 0x%08X sprite 0x%08X row 0x%08X size %.2f", mk, i.style, i.sprite, i.category, i.scale) or tostring(mk))
     if mk then vh.marker_remove(mk) end
+    -- W13 from Lua: the game atlas is made the first time it's asked for, a few seconds
+    local why
+    for _ = 1, 200 do
+      atlas, why = vh.game_atlas()
+      if atlas or why ~= "making" then break end
+      vh.wait(100)
+    end
+    local V, Hg = vh.game_atlas_glyph("pricedown", "V"), vh.game_atlas_glyph("pricedown", "H")
+    local icon = vh.game_atlas_icon("Main_Button_1")
+    report("lua: vh.game_atlas is made, with its fonts, button icons and pricedown's V and H",
+      atlas ~= nil and #atlas.fonts >= 17 and #atlas.icons >= 38 and V ~= nil and Hg ~= nil and icon ~= nil,
+      atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
+        #atlas.icons, V and (V.w .. "x" .. V.h) or "nil", icon and (icon.w .. "x" .. icon.h) or "nil") or tostring(why))
+    if atlas and V and Hg then atlasGlyphs = {V, Hg} end
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

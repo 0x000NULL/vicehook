@@ -348,6 +348,12 @@ local function api()
     nums("image", x, y, w, h or 0, opacity or 1)
     drew({kind = "image", id = id, x = x, y = y, w = w, h = h or 0, opacity = opacity or 1})
   end
+  function vh.draw.image_part(id, sx, sy, sw, sh, x, y, w, h, opacity)
+    if math.type(id) ~= "integer" then fail("image_part: a texture id") end
+    nums("image_part", sx, sy, sw, sh, x, y, w, h or 0, opacity or 1)
+    if sw <= 0 or sh <= 0 then return end
+    drew({kind = "image_part", id = id, sx = sx, sy = sy, sw = sw, sh = sh, x = x, y = y, w = w, h = h or 0, opacity = opacity or 1})
+  end
   function vh.texture(name)
     checkName(name)
     if fake.files[name] == nil and not readFile((fake.dir or ".") .. "/" .. name) then return nil end
@@ -940,6 +946,24 @@ local function api()
     for i = from, math.min(#all, from + count - 1) do out[#out + 1] = all[i] end
     return out, #all
   end
+  -- fake.atlas = {texture =, width =, height =, em =, fonts = {{name =, ascent =, descent =}}, icons = {names},
+  -- glyphs = {[font] = {[code] = place}}, places = {[icon] = place}}; "making" or a reason text while it isn't ready
+  local function place(p) return p and {x = p.x, y = p.y, w = p.w, h = p.h, origin_x = p.origin_x, origin_y = p.origin_y, advance = p.advance} end
+  function vh.game_atlas()
+    local a = fake.atlas
+    if type(a) ~= "table" then return nil, a or "making" end
+    return {texture = a.texture, width = a.width, height = a.height, em = a.em, fonts = a.fonts, icons = a.icons}
+  end
+  function vh.game_atlas_glyph(font, ch)
+    local code = math.type(ch) == "integer" and ch or utf8.codepoint(ch)
+    local a = fake.atlas
+    local g = type(a) == "table" and a.glyphs[string.lower(font)]
+    return g and place(g[code]) or nil
+  end
+  function vh.game_atlas_icon(name)
+    local a = fake.atlas
+    return type(a) == "table" and place(a.places[name]) or nil
+  end
   function vh.missions() return fake.missions end
   function vh.draw.clip(x, y, w, h)
     if x == nil then drew({kind = "clip"}) return end
@@ -1065,6 +1089,9 @@ function fake.restart(noLoad)
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.shops, fake.shop_changes = {}, {}
   fake.stream = {}
+  fake.atlas = {texture = 900, width = 2048, height = 1024, em = 32, fonts = {{name = "pricedown", ascent = 28, descent = 6}},
+    icons = {"Main_Button_1"}, glyphs = {pricedown = {[65] = {x = 0, y = 0, w = 24, h = 30, origin_x = 1, origin_y = 26, advance = 22}}},
+    places = {Main_Button_1 = {x = 100, y = 0, w = 40, h = 40, origin_x = 0, origin_y = 0, advance = 40}}}
   fake.flow_answer = function(line) return false, "flow: no story flow in the stand-in game (" .. line .. ")" end
   fake.pages, fake.keys, fake.frameFns, fake.backs, fake.opened, fake.asked = {}, {}, {}, 0, nil, nil
   fake.player = entity({kind = "ped", model = 1})

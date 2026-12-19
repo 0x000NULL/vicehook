@@ -621,6 +621,20 @@ int drawImageL(lua_State* L) {
                         static_cast<float>(luaL_optnumber(L, 6, 1)));
     return 0;
 }
+// vh.draw.image_part: the part is clamped to the picture, and a part of no size draws nothing
+int drawImagePartL(lua_State* L) {
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    float sx = num(L, 2), sy = num(L, 3), sw = num(L, 4), sh = num(L, 5);
+    int tw = 0, th = 0;
+    if (gameOf(L).imageSize(id, &tw, &th)) {
+        sx = std::clamp(sx, 0.f, float(tw)), sy = std::clamp(sy, 0.f, float(th));
+        sw = std::min(sw, tw - sx), sh = std::min(sh, th - sy);
+    }
+    if (sw <= 0 || sh <= 0) return 0;
+    gameOf(L).drawImagePart(id, sx, sy, sw, sh, num(L, 6), num(L, 7), num(L, 8), static_cast<float>(luaL_optnumber(L, 9, 0)),
+                            static_cast<float>(luaL_optnumber(L, 10, 1)));
+    return 0;
+}
 int vhTextWidth(lua_State* L) {
     lua_pushnumber(L, gameOf(L).textWidth(luaL_checkstring(L, 1), num(L, 2)));
     return 1;
@@ -1980,6 +1994,70 @@ int vhStreamFiles(lua_State* L) {
     return 2;
 }
 
+// vh.game_atlas (W13): the game's font glyphs and button icons as one picture, for vh.draw.image_part
+void pushPlace(lua_State* L, const VhAtlasPlace& p) {
+    lua_createtable(L, 0, 7);
+    lua_pushinteger(L, p.x), lua_setfield(L, -2, "x");
+    lua_pushinteger(L, p.y), lua_setfield(L, -2, "y");
+    lua_pushinteger(L, p.w), lua_setfield(L, -2, "w");
+    lua_pushinteger(L, p.h), lua_setfield(L, -2, "h");
+    lua_pushnumber(L, p.originX), lua_setfield(L, -2, "origin_x");
+    lua_pushnumber(L, p.originY), lua_setfield(L, -2, "origin_y");
+    lua_pushnumber(L, p.advance), lua_setfield(L, -2, "advance");
+}
+int vhGameAtlas(lua_State* L) {
+    Game& g = gameOf(L);
+    int tex = 0, w = 0, h = 0;
+    float em = 0;
+    const int st = g.atlas(&tex, &w, &h, &em);
+    if (st == 0) return lua_pushnil(L), lua_pushliteral(L, "making"), 2;
+    if (st < 0) {
+        const std::string why = g.atlasError();
+        return lua_pushnil(L), lua_pushstring(L, why.empty() ? "failed" : why.c_str()), 2;
+    }
+    lua_createtable(L, 0, 6);
+    lua_pushinteger(L, tex), lua_setfield(L, -2, "texture");
+    lua_pushinteger(L, w), lua_setfield(L, -2, "width");
+    lua_pushinteger(L, h), lua_setfield(L, -2, "height");
+    lua_pushnumber(L, em), lua_setfield(L, -2, "em");
+    lua_newtable(L);
+    std::string name;
+    float ascent = 0, descent = 0;
+    for (int i = 0; i < 256 && g.atlasFont(i, &name, &ascent, &descent); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushstring(L, name.c_str()), lua_setfield(L, -2, "name");
+        lua_pushnumber(L, ascent), lua_setfield(L, -2, "ascent");
+        lua_pushnumber(L, descent), lua_setfield(L, -2, "descent");
+        lua_rawseti(L, -2, i + 1);
+    }
+    lua_setfield(L, -2, "fonts");
+    lua_newtable(L);
+    for (int i = 0; i < 1024 && g.atlasIconName(i, &name); i++) lua_pushstring(L, name.c_str()), lua_rawseti(L, -2, i + 1);
+    lua_setfield(L, -2, "icons");
+    return 1;
+}
+int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's first (UTF-8) character
+    const char* font = luaL_checkstring(L, 1);
+    uint32_t code;
+    if (lua_isinteger(L, 2)) code = static_cast<uint32_t>(lua_tointeger(L, 2));
+    else {
+        size_t n = 0;
+        const auto* s = reinterpret_cast<const unsigned char*>(luaL_checklstring(L, 2, &n));
+        if (!n) return luaL_error(L, "vh.game_atlas_glyph: a character or its code");
+        const int len = s[0] < 0x80 ? 1 : s[0] < 0xE0 ? 2 : s[0] < 0xF0 ? 3 : 4;
+        code = len == 1 ? s[0] : s[0] & (0x3F >> (len - 1));
+        for (int i = 1; i < len && i < static_cast<int>(n); i++) code = code << 6 | (s[i] & 0x3F);
+    }
+    VhAtlasPlace p{};
+    if (!gameOf(L).atlasGlyph(font, code, &p)) return lua_pushnil(L), 1;
+    return pushPlace(L, p), 1;
+}
+int vhGameAtlasIcon(lua_State* L) {
+    VhAtlasPlace p{};
+    if (!gameOf(L).atlasIcon(luaL_checkstring(L, 1), &p)) return lua_pushnil(L), 1;
+    return pushPlace(L, p), 1;
+}
+
 // vh.anim: a clip of an animation dictionary, as ViceMenu's Animations > Clips plays it. Names hash with vh.joaat.
 uint64_t animKey(lua_State* L, int i) {
     const uint32_t k = lua_isinteger(L, i) ? static_cast<uint32_t>(lua_tointeger(L, i)) : joaat(luaL_checkstring(L, i));
@@ -2126,10 +2204,11 @@ void openApi(lua_State* L, Mod& m) {
         {"item_count", vhItemCount},  {"item_award", vhItemAward},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
+        {"game_atlas", vhGameAtlas},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
-                                    {"text", drawTextL}, {"image", drawImageL}, {"clip", drawClipL}, {nullptr, nullptr}};
+                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"clip", drawClipL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};

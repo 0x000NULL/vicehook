@@ -15,6 +15,9 @@
 - **Fixed: one line could block the control pipe while the game was paused.** The pause menu holds the game's
   scripts, and a pipe line that needs them (a native, say) waited for them with no limit, so not even `pad B` got
   through to close the menu. Now such a line gives up after 10 s with `ok` false, and the pipe takes the next line.
+- **Lua: the game's own fonts and button icons.** `vh.game_atlas` gives the game atlas, with its fonts and icon
+  names, and `vh.game_atlas_glyph` and `vh.game_atlas_icon` say where each glyph and icon sits in it. `vh.draw.image_part`
+  draws part of a picture, so a mod can write in pricedown or show a button icon.
 
 ## 0.19.0 (2026-12-18)
 

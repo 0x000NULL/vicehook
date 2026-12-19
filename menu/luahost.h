@@ -125,6 +125,16 @@ struct Game {
     virtual bool shopRemove(uint32_t, uint32_t, uint32_t) { return false; }
     // W15: the loose streamed files the mod loader registered, up to CAP into OUT; how many there are, -1 without it
     virtual int streamFiles(uint32_t, VhStreamFile*, int) { return -1; }
+    // W13: the game's font glyphs and button icons as one picture (1 ready, 0 being made, -1 failed), their places, and
+    // part of a picture drawn; imageSize is getImageInfo's width and height
+    virtual int atlas(int*, int*, int*, float*) { return -1; }
+    virtual std::string atlasError() { return ""; }
+    virtual bool atlasFont(int, std::string*, float*, float*) { return false; }
+    virtual bool atlasGlyph(const std::string&, uint32_t, VhAtlasPlace*) { return false; }
+    virtual bool atlasIcon(const std::string&, VhAtlasPlace*) { return false; }
+    virtual bool atlasIconName(int, std::string*) { return false; }
+    virtual void drawImagePart(int, float, float, float, float, float, float, float, float, float) {}
+    virtual bool imageSize(int, int*, int*) { return false; }
     struct Mission { uint32_t node; std::string title, id, kind; int chapter, order; bool selfStart; };
     virtual std::vector<Mission> missions() { return {}; }
 };

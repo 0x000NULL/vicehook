@@ -301,6 +301,41 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::streamFiles)>("streamFiles");
         return fn ? fn(type, out, cap) : -1;
     }
+    int atlas(int* texture, int* w, int* h, float* em) override {
+        static auto fn = hookProc<decltype(::gameAtlas)>("gameAtlas");
+        return fn ? fn(texture, w, h, em) : -1;
+    }
+    std::string atlasError() override {
+        static auto fn = hookProc<decltype(::gameAtlasError)>("gameAtlasError");
+        char b[512] = "";
+        if (!fn) return "this ViceHook has no gameAtlas";
+        return fn(b, sizeof(b)), b;
+    }
+    bool atlasFont(int i, std::string* name, float* ascent, float* descent) override {
+        static auto fn = hookProc<decltype(::gameAtlasFont)>("gameAtlasFont");
+        char b[128] = "";
+        if (!fn || !fn(i, b, sizeof(b), ascent, descent)) return false;
+        return *name = b, true;
+    }
+    bool atlasGlyph(const std::string& font, uint32_t code, VhAtlasPlace* out) override {
+        static auto fn = hookProc<decltype(::gameAtlasGlyph)>("gameAtlasGlyph");
+        return fn && fn(font.c_str(), code, out) != FALSE;
+    }
+    bool atlasIcon(const std::string& name, VhAtlasPlace* out) override {
+        static auto fn = hookProc<decltype(::gameAtlasIcon)>("gameAtlasIcon");
+        return fn && fn(name.c_str(), out) != FALSE;
+    }
+    bool atlasIconName(int i, std::string* name) override {
+        static auto fn = hookProc<decltype(::gameAtlasIconName)>("gameAtlasIconName");
+        char b[128] = "";
+        if (!fn || !fn(i, b, sizeof(b))) return false;
+        return *name = b, true;
+    }
+    void drawImagePart(int t, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float o) override {
+        static auto fn = hookProc<decltype(::drawImagePart)>("drawImagePart");
+        if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, o);
+    }
+    bool imageSize(int t, int* w, int* h) override { return getImageInfo(t, w, h, nullptr, nullptr) != FALSE; }
     std::vector<Mission> missions() override {
         std::vector<Mission> out;
         for (const StoryMission& s : kStory) out.push_back({s.node, s.title, s.id, s.kind, s.chapter, s.order, s.selfStart});

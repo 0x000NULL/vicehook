@@ -196,6 +196,7 @@ function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
 ---@param list {key: string, label: string, default: any, options: any[]?, min: number?, max: number?, step: number?}[]
 ---@param on_change fun(key: string, value: any)?
 ---@return table<string, any> values
@@ -371,6 +372,14 @@ function vh.shop_clear() end
 ---@param type? "clip_dictionary"|integer
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
+---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
+---@return {texture: integer, width: integer, height: integer, em: number, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}?, string?
+function vh.game_atlas() end
+---@param ch string|integer
+---@return vh.AtlasPlace?
+function vh.game_atlas_glyph(font, ch) end
+---@return vh.AtlasPlace?
+function vh.game_atlas_icon(name) end
 ---@return {node: integer, title: string, id: string, kind: string, chapter: integer, order: integer, self_start: boolean}[]
 
 function vh.missions() end
