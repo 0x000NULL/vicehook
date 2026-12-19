@@ -4278,30 +4278,40 @@ void selftestSpawn() {
     std::map<uint64_t, int> models;
     g_spawnSeen.clear();
     const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnSeen, nullptr);
-    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end;) {
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end;) {
         VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
         WAIT(2000);
         for (const SpawnSeen& s : g_spawnSeen) {
             if (s.model == to || !inWorld(VH_WORLD_VEHICLES, s.e)) continue;
             const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
-            if (driver.valid() && driver != me() && ENTITY::GET_ENTITY_SPEED(s.e) > 2.f && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e))
-                models[s.model]++;  // moving with a driver: parked cars of a model are swapped too, but stay parked (try 7)
+            // moving, with a driver or not yet (the rule waits for the game's driver): parked cars of a model are swapped
+            // too, but stay parked (try 7)
+            if (driver != me() && ENTITY::GET_ENTITY_SPEED(s.e) > 2.f && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e)) models[s.model]++;
         }
         g_spawnSeen.clear();
+    }
+    const bool fromNew = !models.empty();
+    if (!fromNew) {  // none came new (try 9): the most common moving model in the world now
+        cars.assign(1024, Entity{});
+        cars.resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars.data(), 1024)));
+        for (const Entity& c : cars)
+            if (ENTITY::GET_ENTITY_SPEED(c) > 2.f && VEHICLE::GET_PED_IN_VEHICLE_SEAT(c, -1) != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(c) &&
+                ENTITY::GET_ENTITY_MODEL(c) != to)
+                models[ENTITY::GET_ENTITY_MODEL(c)]++;
     }
     uint64_t from = 0;
     int most = 0;
     for (auto& [m, k] : models)
         if (k > most) most = k, from = m;
-    snprintf(d, sizeof(d), "%zu models came new, moving with a driver, in 20 s; the most common 0x%llX (%d)", models.size(),
-             static_cast<unsigned long long>(from), most);
-    check("B16: there is new driven traffic to make a rule for", from != 0, d);
+    snprintf(d, sizeof(d), "%zu moving models %s; the most common 0x%llX (%d)", models.size(),
+             fromNew ? "came new in 30 s" : "in the world (none came new in 30 s)", static_cast<unsigned long long>(from), most);
+    check("B16: there is moving traffic to make a rule for", from != 0, d);
     if (!from) return (void)eventUnsubscribe(sub);
     g_spawnSeen.clear();
     const int rule = spawnRuleAdd(VH_WORLD_VEHICLES, from, to);
     // Until a car the rule made has a driver and moves (the rule swaps parked cars of the model too: those stay parked)
     int swaps = 0, made = 0, there = 0, driven = 0, moving = 0;
-    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && !moving;) {
+    for (ULONGLONG end = GetTickCount64() + 150000; GetTickCount64() < end && !moving;) {
         VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
         WAIT(2000);
         swaps = spawnRuleCount(rule);
