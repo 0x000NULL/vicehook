@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Where a plugin's script faulted.** The log line for a script that faults now says where, as
+  `module+offset`, and for an access violation the address it read or wrote:
+  `faulted (0xC0000005) at MyPlugin.asi+0x1A2B, writing 0x10`.
+- **Fixed:** a plugin built for a newer ViceHook made Windows show an "Entry Point Not Found" box at start, which
+  held the game until it was closed. Now only `ViceHook.log` says what the plugin needs, as it already did.
 - **JavaScript and TypeScript scripts.** `ViceJS.asi` runs `.js` files from `mods\js\` on QuickJS, each on its own,
   and runs a file again when you save it. `vh.native` takes every native by name, and `SDK\js\vh.d.ts` types them
   all for TypeScript, so a wrong argument is an error before the game starts: `docs/javascript.md`.

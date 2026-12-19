@@ -349,14 +349,53 @@ void asScript(void (*fn)());  // below: ViceHook's own native calls outside any 
 void* g_tickFiber;
 DWORD g_tickThread;
 
-bool runScriptMain(Script* s) {  // no C++ objects here (__try)
+// Where a script faulted: the instruction, and for an access violation the address read or written (-1: not one)
+struct ScriptFault {
+    DWORD code;
+    uintptr_t at, data;
+    int write;
+};
+int scriptFaultFilter(EXCEPTION_POINTERS* e, ScriptFault* f) {
+    const EXCEPTION_RECORD* r = e->ExceptionRecord;
+    f->code = r->ExceptionCode;
+    f->at = reinterpret_cast<uintptr_t>(r->ExceptionAddress);
+    const bool av = r->ExceptionCode == EXCEPTION_ACCESS_VIOLATION && r->NumberParameters >= 2;
+    f->write = av ? static_cast<int>(r->ExceptionInformation[0]) : -1;
+    f->data = av ? static_cast<uintptr_t>(r->ExceptionInformation[1]) : 0;
+    return EXCEPTION_EXECUTE_HANDLER;
+}
+// "MyPlugin.asi+0x1A2B": the module an address is in and how far into it, else the address as it is.
+void moduleOffset(uintptr_t a, char* out, size_t cap) {
+    HMODULE m = nullptr;
+    wchar_t path[MAX_PATH];
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(a), &m) && GetModuleFileNameW(m, path, MAX_PATH)) {
+        const wchar_t* name = wcsrchr(path, L'\\');
+        snprintf(out, cap, "%ls+0x%llX", name ? name + 1 : path,
+                 static_cast<unsigned long long>(a - reinterpret_cast<uintptr_t>(m)));
+    } else {
+        snprintf(out, cap, "%p", reinterpret_cast<void*>(a));
+    }
+}
+bool runScriptMainGuarded(Script* s, ScriptFault* f) {  // no C++ objects here (__try)
     __try {
         s->main();
         return true;
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        vhLog("script of module %p faulted (0x%08X) and was stopped", s->module, GetExceptionCode());
+    } __except (scriptFaultFilter(GetExceptionInformation(), f)) {
         return false;
     }
+}
+bool runScriptMain(Script* s) {
+    ScriptFault f{};
+    if (runScriptMainGuarded(s, &f)) return true;
+    char at[MAX_PATH + 32], mod[MAX_PATH + 32], data[48] = "";
+    moduleOffset(f.at, at, sizeof(at));
+    moduleOffset(reinterpret_cast<uintptr_t>(s->module), mod, sizeof(mod));
+    if (f.write >= 0)
+        snprintf(data, sizeof(data), ", %s 0x%llX", f.write == 1 ? "writing" : f.write == 8 ? "running" : "reading",
+                 static_cast<unsigned long long>(f.data));
+    vhLog("script of module %p (%s) faulted (0x%08lX) at %s%s and was stopped", s->module, mod, f.code, at, data);
+    return false;
 }
 
 void WINAPI scriptEntry(void* p) {
@@ -1021,9 +1060,14 @@ size_t loadPlugins() {
             if (CopyFileW(path.c_str(), copy.c_str(), FALSE)) path = copy;
         }
         // The mods folder (AddDllDirectory) stays on the search path for DLLs a plugin depends on.
+        // No "Entry Point Not Found" box from Windows for a plugin that lacks an import: the log says it below. The box
+        // stops the game until it is closed, and a process with no window to show it in waits for good.
+        DWORD mode = 0;
+        SetThreadErrorMode(SEM_FAILCRITICALERRORS | SEM_NOOPENFILEERRORBOX, &mode);
         HMODULE m = LoadLibraryExW(path.c_str(), nullptr,
                                    LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         DWORD err = GetLastError();  // at once: a later call may change it
+        SetThreadErrorMode(mode, nullptr);
         if (!m) {
             char missing[1024] = "";
             if (err == ERROR_PROC_NOT_FOUND)
