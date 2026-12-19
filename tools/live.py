@@ -575,6 +575,19 @@ def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
             except RuntimeError as e:
                 if "(%s)" % e not in did:
                     did.append("(%s)" % e)
+    # Out of a vehicle the game's own way before any clear-tasks: clearing a seated driver's tasks was followed once by a
+    # GPU wait that never ended and the title's 30 s watchdog (2026-12-19 09:44). Get out, else warp out (flag 16).
+    if g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
+        for flags in (0, 16):
+            g.line("TASK_LEAVE_ANY_VEHICLE me 0 %d" % flags)
+            for _ in range(12):
+                wait(0.5)
+                if not g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
+                    break
+            else:
+                continue
+            did.append("out of the vehicle" + (" (warped)" if flags else ""))
+            break
     let_go()
     if not spot and g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
         spot = tuple(g.vector("GET_ENTITY_COORDS me false"))  # a teleport takes the player out of a vehicle
@@ -846,7 +859,7 @@ class FakeGame:
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
         self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
-        self.checking, self.sticky = "not open", 0
+        self.checking, self.sticky, self.stuck_in = "not open", 0, False
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -897,6 +910,8 @@ class FakeGame:
             return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
         elif line == "money":
             return '{"ok":true,"lines":["wallet $50, stash $0, checking %s, savings $0"]}' % self.checking
+        elif line.startswith("TASK_LEAVE_ANY_VEHICLE me 0 ") and (line.endswith(" 16") or not self.stuck_in):
+            self.driving = False  # a warp (16) always takes the player out
         elif line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
             return '{"ok":true,"lines":["$6 = true"]}'
         elif line.startswith("spawn vehicle "):
@@ -1110,9 +1125,18 @@ def selftest():
                    "SET_PED_INTO_VEHICLE me $7 -1" in game.got and any(a.startswith("fixture car -> at") for a in res["asks"]),
                    "; ".join(res["asks"]))
             game.script = [("fixture", "onfoot"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]  # out of that car
+            game.got = []
             res = run_part(mods, "fx3", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name, specs="")
-            expect("fixture onfoot after car: out of the car by a teleport on the spot", not game.driving and
-                   any(a.startswith("fixture onfoot -> at") for a in res["asks"]), "; ".join(res["asks"]))
+            order = [l for l in game.got if l.startswith(("TASK_LEAVE_ANY_VEHICLE", "CLEAR_PED_TASKS_IMMEDIATELY"))]
+            expect("fixture onfoot after car: out of the car the game's way first, before any clear-tasks",
+                   not game.driving and order[:2] == ["TASK_LEAVE_ANY_VEHICLE me 0 0", "CLEAR_PED_TASKS_IMMEDIATELY me false false"]
+                   and any("out of the vehicle" in a for a in res["asks"]), "%r; %s" % (order[:3], res["asks"]))
+            game.driving, game.stuck_in, game.got = True, True, []
+            res = run_part(mods, "fx4", plugin="MyTest", out=os.path.join(tmp, "r14"), minutes=0.5, pipe=name, specs="")
+            expect("fixture onfoot from a car that won't let the player out: warped out (flag 16)", not game.driving and
+                   "TASK_LEAVE_ANY_VEHICLE me 0 16" in game.got and any("(warped)" in a for a in res["asks"]),
+                   "; ".join(res["asks"]))
+            game.stuck_in = False
             ok1, said1 = fixture("checking", pipe=name)
             game.checking = "$2300"
             ok2, said2 = fixture("checking", pipe=name)
