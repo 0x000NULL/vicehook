@@ -1237,6 +1237,7 @@ void reloadPlugins() {
     asScript(shopItemsDrop);
     bonePosesDrop();
     asScript(picturesDrop);
+    asScript(handlingDrop);
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();

@@ -1215,6 +1215,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestHandling();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1437,7 +1438,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3046,6 +3047,79 @@ void selftestCatalog() {
     const bool named = text[0] && got["weapon"].find(std::string("\"label\":\"01b42dd9\",\"name\":\"") + text + "\"") != std::string::npos;
     snprintf(d, sizeof(d), "the game's text for 01b42dd9: '%s'; in the weapon list: %s", text, named ? "yes" : "no");
     check("W18: a weapon's name is the game's own text for its label", named, d);
+}
+
+// ---- part "handling": W21, one vehicle's handling. At the drive part's road (the same fixture and road node), two
+// banshees with a driver each: the top speed set on car A only (8 m/s) reads back on A and not on B, the game's own
+// estimate follows on A only, and driven flat out along the road A stays near 8 m/s while B goes well past it. Then
+// vehicleHandlingReset gives A the model's value back.
+void selftestHandling() {
+    using namespace drive;
+    if (lacks("vehicleHandlingSet")) return check("W21: vehicleHandlingSet", false, "this ViceHook.dll has no vehicleHandlingSet");
+    char d[600];
+    Ped p = me();
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f", ready ? "took" : why.c_str(), at.x, at.y, at.z);
+    stInfo("handling: setup", d);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node),
+                                        reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    if (!found || flat(at, spot) >= 50.f) return check("W21: the road spot", false, d);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    Entity car[2]{}, driver[2]{};
+    for (int i = 0; i < 2; i++) {
+        spawnVehicle(kCar, vec(node.x - 8.f * i, node.y, node.z + 0.5f), g_heading, &car[i]);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y + 3.f * i, node.z + 0.5f), 0.f, &driver[i]);
+        if (car[i].valid() && driver[i].valid()) {
+            PED::SET_PED_INTO_VEHICLE(driver[i], car[i], -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(driver[i], TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+        }
+    }
+    pump(1000);
+    float a0 = -1, b0 = -1, a1 = -1, b1 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a0), vehicleHandlingGet(car[1], VH_HANDLING_TOP_SPEED, &b0);
+    const float estA0 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[0]), estB0 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[1]);
+    const BOOL set = vehicleHandlingSet(car[0], VH_HANDLING_TOP_SPEED, 8.f);
+    const BOOL unknown = vehicleHandlingSet(car[0], 0x12345678, 1.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a1), vehicleHandlingGet(car[1], VH_HANDLING_TOP_SPEED, &b1);
+    const float estA1 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[0]), estB1 = VEHICLE::GET_VEHICLE_ESTIMATED_MAX_SPEED(car[1]);
+    snprintf(d, sizeof(d), "top speed A %.2f B %.2f; set A to 8: %d (an unknown field: %d); now A %.2f B %.2f; the game's estimate A %.2f -> %.2f, B %.2f -> %.2f",
+             a0, b0, set, unknown, a1, b1, estA0, estA1, estB0, estB1);
+    check("W21: the top speed set on one banshee reads back on it, the other keeps the model's, and the game's estimate follows",
+          set && !unknown && fabsf(a0 - 74.35f) < 0.05f && fabsf(b0 - a0) < 0.001f && fabsf(a1 - 8.f) < 0.001f && fabsf(b1 - b0) < 0.001f &&
+              estA1 < estA0 * 0.2f && fabsf(estB1 - estB0) < 0.01f,
+          d);
+    // driven flat out along the road, one at a time from the node
+    float top[2] = {};
+    for (int i = 0; i < 2; i++) {
+        if (!car[i].valid() || !driver[i].valid()) continue;
+        place(car[i]);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver[i], car[i], ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
+        top[i] = watch(car[i], 15000).top;
+        TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+    }
+    snprintf(d, sizeof(d), "flat out for 15 s: A (top speed 8) reached %.1f m/s, B (the model's 74.35) %.1f m/s", top[0], top[1]);
+    check("W21: driven flat out, the banshee given top speed 8 stays near it and the other goes well past it",
+          top[0] > 3.f && top[0] < 12.f && top[1] > 20.f, d);
+    vehicleHandlingReset(car[0]);
+    float a2 = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a2);
+    snprintf(d, sizeof(d), "A after vehicleHandlingReset: %.2f", a2);
+    check("W21: vehicleHandlingReset gives the car its model's value back", fabsf(a2 - a0) < 0.001f, d);
+    for (int i = 0; i < 2; i++) {
+        if (driver[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver[i]));
+        if (car[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[i]));
+    }
 }
 
 }  // namespace

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **One car's handling.** `vehicleHandlingSet` changes a handling value on one vehicle and not on the others of its
+  model, such as its top speed (`VH_HANDLING_TOP_SPEED`). The game names its other handling values by hash only, so
+  they are set by hash for now. `vehicleHandlingReset` and a plugin reload give the model's values back.
 - **Test a C++ plugin without the game.** vhsim, the plugin simulator (`SDK/sim`), runs a plugin against a stand-in
   ViceHook.dll. It picks menu items, presses keys, gives natives the values you set and writes down each native the
   plugin calls by name, so a test checks them with `--expect`. The C++ template builds it and runs its own test in it on

@@ -275,6 +275,16 @@ VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh
 // few seconds); -1 for an unknown kind, or when making them failed: catalogGetError says why (its length, 0 while not
 // failed). Any thread; names are read from the game's text when asked. Newer than 0.20.0.
 VH_API int catalogGet(const char* kind, char* out, int cap);
+// One vehicle's handling, not its model's (W21). FIELD is the value's hash in the game's vehiclehandling.zmt (the
+// file names its fields by hash only); VH_HANDLING_TOP_SPEED is the one named so far, the drive's top speed in m/s
+// (74.35 for a banshee; GET_VEHICLE_ESTIMATED_MAX_SPEED is it times the vehicle's own multiplier). Setting a value gives
+// the vehicle its own copy of its model's handling, so the other vehicles of the model keep theirs;
+// vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's, and so does a plugin
+// reload. FALSE for a field ViceHook doesn't know or a vehicle without handling. Script thread. Newer than 0.20.0.
+#define VH_HANDLING_TOP_SPEED 0xB52D7A76u
+VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
+VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
+VH_API void vehicleHandlingReset(Vehicle vehicle);
 VH_API int catalogGetError(char* out, int cap);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
