@@ -130,6 +130,7 @@ inline const ExportLine kExports[] = {
     {"outfitSave", "0.14.0"},
     {"outfitApply", "0.14.0"},
     {"outfitRelease", "0.14.0"},
+    {"pedsDressed", "next"},
     {"timecycleSet", "0.14.0"},
     {"timecycleClear", "0.14.0"},
     {"timecycleVarGet", "0.18.0"},
