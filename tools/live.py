@@ -40,6 +40,11 @@ the part asks of a run script, as the boot-per-run script does:
                                            comes round again, then B and B back to the game. Each step is told by
                                            the picture (map_screen) and tried up to 3 times. No picture: the reason
                                            in MODS/shots/NAME.none instead of NAME.done
+    selftest: legendpic NAME [tab=K]       the map's index lists, to read (not checked): with no tab, each tab's own
+                                           list opened (RIGHT) and pictured, NAME-tab1 on, then LEFT, DOWN, RIGHT to
+                                           the next, up to 8 or until the first comes round. With tab=K, tab K's list
+                                           a page at a time: NAME-tabK-p1, DOWN x10, p2, ... up to 4 pages or until a
+                                           page doesn't change. Then B back to the game. NAME.done, or NAME.none why
 
 and then writes MODS/shots/NAME.done. Once the part is done, tools/shotcheck.py compares the pictures with their
 specs (--specs, default tests/shots) and each "shot PASS|FAIL" line counts as a check of the part: a picture that
@@ -73,6 +78,7 @@ ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
+ASK_LEGEND = re.compile(r"selftest: legendpic (\S+)(?: tab=(\d+))?\s*$")
 ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
 # Named places for fixtures: x, y, z of the ground. penthouse is where the test save starts (on a stool); keys is the
 # Keys billboard's old spot, W10's road.
@@ -303,6 +309,86 @@ def pausemap_pictures(pid, shots, name, pipe=PIPE, shoot=None):
             wait(2)
         else:
             said.append("still not back in the game after 4 B presses")
+        if os.path.exists(probe):
+            os.remove(probe)
+    return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
+
+
+def legend_pictures(pid, shots, name, tab=0, pipe=PIPE, shoot=None):
+    """The map's index lists, pictured to be read: every tab's list (NAME-tab1.png on), or tab TAB's list a page at a
+    time (NAME-tabK-p1.png on). Then back to the game. Says how it went."""
+    shoot = shoot or window_picture
+    wait = lambda s: time.sleep(s * PAD_SETTLE)  # noqa: E731
+    probe = os.path.join(shots, name + ".probe.png")
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from shotcheck import read_png, region
+    panel = [0, 0, .3, 1]
+
+    def pad(button, settle=1.5):
+        pipe_send("pad %s 200" % button, name=pipe)
+        wait(settle)
+
+    def press(button, want, tries=3):
+        for _ in range(tries):
+            pad(button, 2.5)
+            if shoot(pid, probe) and map_screen(probe) == want:
+                return True
+        return False
+
+    def same(a, b):  # the index panel within 1% of its pixels
+        return sum(1 for x, y in zip(a, b) if max(abs(x[i] - y[i]) for i in range(3)) > 30) / max(len(b), 1) < .01
+
+    def picture(png):
+        return region(read_png(png), panel) if shoot(pid, png) else None
+    said = []
+    try:
+        pipe_send("pad CONNECT", name=pipe)
+        if not press("BACK", "map"):
+            return "the map didn't open after 3 BACK presses"
+        pad("LEFT", 1)  # the index's column of tabs
+        if not press("RIGHT", "index"):
+            return "the map's index didn't open after 3 RIGHT presses"
+        if not tab:  # each tab's list: LEFT to the tabs, DOWN to the next, RIGHT into its list
+            first, n = None, 0
+            for k in range(1, 9):
+                png = os.path.join(shots, "%s-tab%d.png" % (name, k))
+                now = picture(png)
+                if now is None:
+                    break
+                if first is not None and same(first, now):
+                    os.remove(png)  # round again
+                    break
+                first, n = first or now, k
+                if k < 8:
+                    pad("LEFT"), pad("DOWN"), pad("RIGHT")
+            said.append("%d index tab%s pictured" % (n, "" if n == 1 else "s"))
+        else:
+            pad("LEFT")
+            for _ in range(tab - 1):
+                pad("DOWN")
+            pad("RIGHT")
+            last, n = None, 0
+            for page in range(1, 5):
+                png = os.path.join(shots, "%s-tab%d-p%d.png" % (name, tab, page))
+                now = picture(png)
+                if now is None:
+                    break
+                if last is not None and same(last, now):
+                    os.remove(png)  # the list's end
+                    break
+                last, n = now, page
+                if page < 4:
+                    for _ in range(10):
+                        pad("DOWN", .3)
+                    wait(1)
+            said.append("tab %d: %d page%s pictured" % (tab, n, "" if n == 1 else "s"))
+    finally:
+        for _ in range(6):  # B out of the list, the index and the map
+            if shoot(pid, probe) and map_screen(probe) not in ("index", "map", "pause"):
+                break
+            pad("B", 2)
+        else:
+            said.append("still not back in the game after 6 B presses")
         if os.path.exists(probe):
             os.remove(probe)
     return "; ".join(said) + ("" if said[-1:] and "still" in said[-1] else ", back in the game")
@@ -657,6 +743,21 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         with open(os.path.join(asks_dir, name + ".none"), "w") as f:
                             f.write(a)
                     continue
+                m = ASK_LEGEND.search(line)
+                if m:
+                    name, tab = m.group(1), int(m.group(2) or 0)
+                    try:
+                        a = legend_pictures(pid or game_pid(), shots, name, tab, pipe)
+                    except (RuntimeError, OSError) as e:
+                        a = "failed: %s" % e
+                    res["asks"].append("legendpic %s%s -> %s" % (name, " tab=%d" % tab if tab else "", a))
+                    first = "%s-tab%d%s.png" % (name, tab or 1, "-p1" if tab else "")
+                    if os.path.exists(os.path.join(shots, first)):
+                        open(os.path.join(asks_dir, name + ".done"), "w").close()
+                    else:
+                        with open(os.path.join(asks_dir, name + ".none"), "w") as f:
+                            f.write(a)
+                    continue
                 m = ASK_PRESS.search(line)
                 if m:
                     a = pipe_send("key " + m.group(2), name=pipe)
@@ -896,25 +997,30 @@ def selftest():
         expect("fixedpic: both pictures checked, the part passes", res["verdict"] == "PASS" and res["passes"] == 3,
                summary(res, "cam"))
 
-        # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1)
-        def screen_now(got):
-            st, tab, column = "game", 0, False
+        # pausemappic: a stand-in screen that follows the pad presses the pipe got (game, map, the index on tab 0 or 1,
+        # in the column of tabs or in the tab's list, which is 3 pages of 10 rows and scrolls with DOWN)
+        def screen_now(got, scrolled=False):
+            st, tab, column, row = "game", 0, False, 0
             for l in got:
                 b = l.split()[1] if l.startswith("pad ") else ""
                 if st == "game" and b == "BACK":
                     st = "map"
                 elif st == "map" and b == "RIGHT":
-                    st, tab, column = "index", 0, False
+                    st, tab, column, row = "index", 0, False, 0
                 elif st == "index" and b == "LEFT":
                     column = True
+                elif st == "index" and b == "RIGHT" and column:
+                    column = False
                 elif st == "index" and b == "DOWN" and column:
-                    tab = (tab + 1) % 2
+                    tab, row = (tab + 1) % 2, 0
+                elif st == "index" and b == "DOWN":
+                    row = min(row + 1, 29)
                 elif b == "B":
                     st = {"index": "map", "map": "game"}.get(st, st)
-            return st, tab
+            return (st, tab, row // 10) if scrolled else (st, tab)
 
         def fake_shoot(pid, png):
-            st, tab = screen_now(game.got)
+            st, tab, page = screen_now(game.got, True)
             w, h = 64, 36
             px = bytearray()
             for y in range(h):
@@ -926,6 +1032,8 @@ def selftest():
                             c = (0x1C, 0x1C, 0x2C)
                         if st == "index" and x < 20:
                             c = (0x1C, 0x20, 0x2C) if not (y < 10 and x < 8 + 8 * tab) else (250, 250, 250)
+                            if 12 + 4 * page <= y < 14 + 4 * page:
+                                c = (250, 250, 250)
                     px += bytes(c) + b"\xff"
             write_png(png, w, h, bytes(px))
             return True
@@ -940,6 +1048,22 @@ def selftest():
                    pics == ["pm-01.png", "pm-02.png", "pm-map.png"] and screen_now(game.got)[0] == "game" and
                    any(a.startswith("pausemappic pm -> map and 2 index tabs pictured, back in the game") for a in res["asks"]),
                    "%s; %s; %r" % (pics, res["asks"], game.got))
+            game.script = [("legendpic", "lg"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "lg", plugin="MyTest", out=os.path.join(tmp, "r9b"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9b", "shots")) if f.endswith(".png"))
+            expect("legendpic: each tab's list pictured until the first comes round, then back in the game",
+                   pics == ["lg-tab1.png", "lg-tab2.png"] and screen_now(game.got)[0] == "game" and
+                   any(a.startswith("legendpic lg -> 2 index tabs pictured, back in the game") for a in res["asks"]),
+                   "%s; %s" % (pics, res["asks"]))
+            game.script = [("legendpic", "lg tab=2"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            game.got = []
+            res = run_part(mods, "lgt", plugin="MyTest", out=os.path.join(tmp, "r9c"), minutes=0.5, pipe=name, specs="")
+            pics = sorted(f for f in os.listdir(os.path.join(tmp, "r9c", "shots")) if f.endswith(".png"))
+            expect("legendpic tab=2: tab 2's list a page at a time until it stops changing, then back in the game",
+                   pics == ["lg-tab2-p1.png", "lg-tab2-p2.png", "lg-tab2-p3.png"] and screen_now(game.got)[0] == "game" and
+                   any(a.startswith("legendpic lg tab=2 -> tab 2: 3 pages pictured, back in the game") for a in res["asks"]),
+                   "%s; %s" % (pics, res["asks"]))
             game.script = [("pausemappic", "stuck"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
             game.got = []
             globals()["window_picture"] = lambda pid, png: False  # no window to picture
