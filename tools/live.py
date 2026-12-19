@@ -505,10 +505,11 @@ class FakeGame:
             self.write("selftest: %s %s" % (kind, name))
             done = os.path.join(self.mods, "shots", name.split()[0] + ".done")
             for _ in range(100):
-                if os.path.exists(done):
+                try:  # as the plugins do (DeleteFileW until it works): the run script may still hold it open
                     os.remove(done)
                     break
-                time.sleep(0.05)
+                except OSError:
+                    time.sleep(0.05)
 
     def answer(self, line):
         self.got.append(line)
