@@ -194,6 +194,27 @@ const Pattern kPatterns[P_COUNT] = {
     // records and their count, which the pattern holds). The global is build 1.0.2.1 game+0xABB8E50.
     {"shop_catalog", "41 56 56 57 55 53 48 83 EC 20 4C 8B 35 ? ? ? ? 4D 85 F6 0F 84 ? ? ? ? 44 89 C5 41 89 D0 41 0F B7 56 28 89 CE 49 8B 4E 20", 13,
      "shopItemAdd, shopItemRemove, shopItems"},
+    // entity_ref: an entity from its 16-byte script reference, entity*(const Entity*), as the bone natives resolve
+    // their ped (GET_PED_BONE_INDEX's handler): push rsi; sub rsp, 0x20; call; test rax, rax; je; mov rsi, rax; mov rax,
+    // [rax]; mov edx, 0x94821659 (the class it must be); call [rax+8]. Build 1.0.2.1 game+0x526E340.
+    {"entity_ref", "56 48 83 EC 20 E8 ? ? ? ? 48 85 C0 74 1E 48 89 C6 48 8B 00 BA 59 16 82 94 48 89 F1 FF 50 08 84 C0 74 09 48 89 F0", -1,
+     "pedBoneRotationSet"},
+    // skeleton: an entity's skeleton, skeleton*(entity*), the default of the entity's vtable slot 0xA8: push rsi; sub
+    // rsp, 0x20; mov rsi, rcx; call (the near helper +0x43); test; je; mov rcx, [rax+0x170]; mov rdx, [rax+0x1A0];
+    // call; ...; mov rcx, [rsi+0xF0]. A copy of it elsewhere calls the helper from afar, so the near call is kept in the
+    // pattern. Build 1.0.2.1 game+0x4E258A0.
+    {"skeleton", "56 48 83 EC 20 48 89 CE E8 43 00 00 00 48 85 C0 74 1E 48 8B 88 70 01 00 00 48 8B 90 A0 01 00 00 E8 ? ? ? ? 48 85 C0 74 06 48 83 C4 20 5E C3 48 8B 8E F0 00 00 00", -1,
+     "pedBoneRotationSet"},
+    // pose_pass: builds a skeleton's pose from the animation's output once a frame, void(skeleton, output, places):
+    // pushes; sub rsp, 0x128; six vmovaps; mov eax, [rcx+0x14] (the parts); ...; mov eax, [rcx+0x1D8]. Build 1.0.2.1
+    // game+0x4DA5740.
+    {"pose_pass", "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC 28 01 00 00 C5 78 29 9C 24 10 01 00 00 C5 78 29 94 24 00 01 00 00 C5 78 29 8C 24 F0 00 00 00 C5 78 29 84 24 E0 00 00 00 C5 F8 29 BC 24 D0 00 00 00 C5 F8 29 B4 24 C0 00 00 00 8B 41 14 4C 89 44 24 68 48 89 94 24 80 00 00 00 48 89 44 24 60 48 85 C0 0F 84 ? ? ? ? 8B 81 D8 01 00 00", -1,
+     "pedBoneRotationSet"},
+    // pose_local: one bone's local pose from the output, void(out, output, places, bone record): movzx eax, word
+    // [r8+2]; vpcmpeqd; and eax, 0x7FFF; vmovdqa xmm0, [rdx+rax*4]; ... (a missing value takes the record's default).
+    // Build 1.0.2.1 game+0x4DA5A80.
+    {"pose_local", "41 0F B7 40 02 C5 E1 76 DB 25 FF 7F 00 00 C5 F9 6F 04 82 41 0F B7 00 25 FF 7F 00 00 C5 F9 6F 0C 82 41 0F B7 40 04 C5 F9 76 E3 25 FF 7F 00 00", -1,
+     "pedBoneRotationSet"},
 };
 
 PatternResult g_found[P_COUNT];

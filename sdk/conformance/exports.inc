@@ -166,4 +166,6 @@ inline const ExportLine kExports[] = {
     {"scriptStatics", "next"},
     {"scriptFunctionCall", "next"},
     {"scriptNativeAs", "next"},
+    {"pedBoneRotationSet", "next"},
+    {"pedBoneRotationClear", "next"},
 };

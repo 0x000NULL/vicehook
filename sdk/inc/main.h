@@ -220,6 +220,15 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
 // plays it on its own clock (restarts it, pauses it, plays it backwards, ties it to a value). Any other picture: as
 // drawImage. A negative FRAME draws nothing.
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity);
+// Newer than ViceHook 0.18.0 (GetProcAddress for older ones). Script thread (FALSE off it).
+// A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
+// Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
+// carries the hand). BONETAG is the game's bone tag, as GET_PED_BONE_INDEX takes it: (ElfHash of the upper-case
+// name % 0xFE8F) + 0x170, so SKEL_HEAD is 21030 (0x5226), SKEL_R_FOREARM 0xD3AB. Setting the same bone again
+// replaces its turn. FALSE for no such ped or bone, 64 bones turned already, or a build ViceHook can't find the pose
+// code in (getHookFeature). pedBoneRotationClear gives a bone back to its animation (BONETAG 0: all of that ped's).
+VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z);
+VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
