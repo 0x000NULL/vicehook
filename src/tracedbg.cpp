@@ -27,6 +27,10 @@ VH_API int traceDbg(const char* cmd, char* out, int cap) {
         std::vector<std::string> v;
         for (std::string w; in >> w;) v.push_back(w);
         r = traceFindStart(v);
+    } else if (!c.compare(0, 3, "on ")) {
+        g_from = sizeOfLog();
+        std::istringstream in(c.substr(3));
+        for (std::string w; in >> w;) r += traceNatives(w) + "; ";
     } else if (c == "count") {
         g_from = sizeOfLog();
         r = traceCountStart(300);

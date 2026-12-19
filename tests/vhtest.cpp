@@ -1138,6 +1138,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestRowDbg2();
+void selftestRowDbg3();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1363,7 +1364,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"rowdbg2", selftestRowDbg2}, {"rowdbg3", selftestRowDbg3},
                                   {"fields", selftestFields}, {"drive", selftestDrive}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -2583,6 +2584,68 @@ bool rowPic(const char* name) {
 }
 void rowLines(const char* what, const std::string& text) {  // the tracer's lines, in pieces an INFO line holds
     for (size_t at = 0; at < text.size() && at < 24000; at += 1200) stInfo(what, text.substr(at, 1200).c_str());
+}
+// ---- part "rowdbg3": W14 research only. The table _0xB1C514F4193141C0 reads (vh-reach: the pointer at game+0x98F80B8,
+// count +0x40, groups from +0x48, 0x310 bytes each: 16 control bytes, 16 slots of 0x30, key +0, record pointer +0x28),
+// every record dumped with its label's text; then the four natives scripts build the index with are traced while it
+// opens (children of a key, two checks, the record read), for the parent keys.
+bool rowReadable(const void* p, size_t n) {
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!p || !VirtualQuery(p, &mi, sizeof(mi)) || mi.State != MEM_COMMIT || (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD))) return false;
+    return (const char*)p + n <= (const char*)mi.BaseAddress + mi.RegionSize;
+}
+void selftestRowDbg3() {
+    using TraceFn = int (*)(const char*, char*, int);
+    auto trace = reinterpret_cast<TraceFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "traceDbg"));
+    if (!trace) return check("rowdbg3: the research export is there", false, "no traceDbg");
+    static char r[65536];
+    char d[1600];
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const uint8_t* m = rowReadable((void*)(game + 0x98F80B8), 8) ? *(const uint8_t* const*)(game + 0x98F80B8) : nullptr;
+    if (m && rowReadable(m, 0x50)) {
+        const uint32_t count = *(const uint32_t*)(m + 0x40);
+        const uint8_t* inl = m + 0x48;
+        const uint8_t* ptr = *(const uint8_t* const*)(m + 0x48);
+        snprintf(d, sizeof(d), "table %p: count %u; u32s +0x30..+0x58: %08X %08X %08X %08X %08X %08X %08X %08X %08X %08X; +0x48 as a pointer %p (readable %d)", m, count,
+                 *(const uint32_t*)(m + 0x30), *(const uint32_t*)(m + 0x34), *(const uint32_t*)(m + 0x38), *(const uint32_t*)(m + 0x3C), *(const uint32_t*)(m + 0x40),
+                 *(const uint32_t*)(m + 0x44), *(const uint32_t*)(m + 0x48), *(const uint32_t*)(m + 0x4C), *(const uint32_t*)(m + 0x50), *(const uint32_t*)(m + 0x54),
+                 ptr, rowReadable(ptr, 0x310));
+        stInfo("rowdbg3: the table", d);
+        for (const uint8_t* groups : {inl, ptr}) {
+            if (!rowReadable(groups, 0x310)) continue;
+            std::string out;
+            int filled = 0, g = 0;
+            for (; g < 4096 && rowReadable(groups + g * 0x310, 0x310) && filled < (int)count + 16; g++) {
+                if (g % 64 == 63) WAIT(0);
+                const uint8_t* grp = groups + g * 0x310;
+                for (int k = 0; k < 16; k++) {
+                    if (grp[k] & 0x80) continue;  // empty or deleted
+                    const uint8_t* slot = grp + 16 + k * 0x30;
+                    const uint32_t key = *(const uint32_t*)slot;
+                    const uint8_t* rec = *(const uint8_t* const*)(slot + 0x28);
+                    filled++;
+                    if (!rowReadable(rec, 0x20) || out.size() > 20000) continue;
+                    char t[96] = "";
+                    textLabelGet(*(const uint32_t*)(rec + 4), t, sizeof(t));
+                    char b[260];
+                    snprintf(b, sizeof(b), "%08X: %08X [%s] %08X %08X %08X %08X %08X %08X; ", key, *(const uint32_t*)(rec + 4), t, *(const uint32_t*)rec,
+                             *(const uint32_t*)(rec + 8), *(const uint32_t*)(rec + 0xC), *(const uint32_t*)(rec + 0x10), *(const uint32_t*)(rec + 0x14),
+                             *(const uint32_t*)(rec + 0x18));
+                    out += b;
+                }
+            }
+            snprintf(d, sizeof(d), "groups at %p: %d groups walked, %d slots filled", groups, g, filled);
+            stInfo("rowdbg3: walk", d);
+            for (size_t at = 0; at < out.size(); at += 1200) stInfo("rowdbg3: records (key: label [text] rec+0 +8 +C +10 +14 +18)", out.substr(at, 1200).c_str());
+        }
+    } else stInfo("rowdbg3: the table", "no pointer at game+0x98F80B8");
+    trace("on 0xFE58E801D3E689E1 0xD2C1EBD7A96107A6 0xABB2FEE2751F2952 0xB1C514F4193141C0", r, sizeof(r));
+    stInfo("rowdbg3: trace on", r);
+    const bool a = rowPic("rows3-a");
+    WAIT(2000);
+    trace("stop", r, sizeof(r));
+    rowLines(a ? "rowdbg3: the four natives while the index opened" : "rowdbg3: the four natives (index NOT opened)", r);
+    check("rowdbg3: ran to the end (see the INFO lines)", true, a ? "index pictured" : "the index run failed");
 }
 void selftestRowDbg2() {
     using TraceFn = int (*)(const char*, char*, int);
