@@ -173,4 +173,10 @@ inline const ExportLine kExports[] = {
     {"gameAtlasGlyph", "next"},
     {"gameAtlasIcon", "next"},
     {"gameAtlasIconName", "next"},
+    {"pictureDictionaryLoad", "next"},
+    {"mapSpriteAdd", "next"},
+    {"mapSpriteSwap", "next"},
+    {"mapSpriteRestore", "next"},
+    {"uiPictureSwap", "next"},
+    {"uiPictureRestore", "next"},
 };

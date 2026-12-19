@@ -194,6 +194,16 @@ const Pattern kPatterns[P_COUNT] = {
     // records and their count, which the pattern holds). The global is build 1.0.2.1 game+0xABB8E50.
     {"shop_catalog", "41 56 56 57 55 53 48 83 EC 20 4C 8B 35 ? ? ? ? 4D 85 F6 0F 84 ? ? ? ? 44 89 C5 41 89 D0 41 0F B7 56 28 89 CE 49 8B 4E 20", 13,
      "shopItemAdd, shopItemRemove, shopItems"},
+    // txd_image: a UI picture from the texture dictionary store, image*(provider, use, dictionary name64, texture joaat,
+    // rect*): pushes; sub rsp, 0x60; vmovaps; mov r11d, [bucket count]; mov esi, edx; mov rax, r8; xor edx, edx;
+    // mov r10, [buckets]; div r11; ... cmp r10d, -1. Build 1.0.2.1 game+0x1A2FED0.
+    {"txd_image", "41 56 56 57 55 53 48 83 EC 60 C5 F8 29 74 24 50 44 8B 1D ? ? ? ? 89 D6 4C 89 C0 31 D2 4C 8B 15 ? ? ? ? 49 F7 F3 45 8B 14 92 31 C0 41 83 FA FF", -1,
+     "mapSpriteAdd, mapSpriteSwap, uiPictureSwap"},
+    // ui_store_image: a UI picture from the loose UI store (ttdb_ui.ttpf), image*(self, args, name64 key, rect*):
+    // pushes; sub rsp, 0x58; mov rdi, rcx; mov rcx, r8; mov r14, r9; mov rsi, r8; mov rbx, rdx; call (the key's entry);
+    // test; je; movzx eax, word [rax+6]; mov rcx, [table]; shl eax, 4. Build 1.0.2.1 game+0x4037A10.
+    {"ui_store_image", "41 56 56 57 53 48 83 EC 58 48 89 CF 4C 89 C1 4D 89 CE 4C 89 C6 48 89 D3 E8 ? ? ? ? 48 85 C0 74 60 0F B7 40 06 48 8B 0D ? ? ? ? C1 E0 04", -1,
+     "uiPictureSwap"},
 };
 
 PatternResult g_found[P_COUNT];
