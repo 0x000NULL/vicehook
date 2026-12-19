@@ -280,7 +280,9 @@ VH_API int catalogGet(const char* kind, char* out, int cap);
 // (74.35 for a banshee; GET_VEHICLE_ESTIMATED_MAX_SPEED is it times the vehicle's own multiplier). Setting a value gives
 // the vehicle its own copy of its model's handling, so the other vehicles of the model keep theirs;
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's, and so does a plugin
-// reload. FALSE for a field ViceHook doesn't know or a vehicle without handling. Script thread. Newer than 0.20.0.
+// reload. The game copies some values into the vehicle when it is made, so a change can show only in what reads the
+// handling later; the top speed is set in the drive's own copy too. FALSE for a field ViceHook doesn't know or a vehicle
+// without handling. Script thread. Newer than 0.20.0.
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);

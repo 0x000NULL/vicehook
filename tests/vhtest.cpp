@@ -3051,7 +3051,8 @@ void selftestCatalog() {
 
 // ---- part "handling": W21, one vehicle's handling. At the drive part's road (the same fixture and road node), two
 // banshees with a driver each: the top speed set on car A only (8 m/s) reads back on A and not on B, the game's own
-// estimate follows on A only, and driven flat out along the road A stays near 8 m/s while B goes well past it. Then
+// estimate follows on A only, and with the player at the wheel and the accelerator held A stays near 8 m/s while B goes
+// well past it. Then
 // vehicleHandlingReset gives A the model's value back.
 void selftestHandling() {
     using namespace drive;
@@ -3097,18 +3098,28 @@ void selftestHandling() {
           set && !unknown && fabsf(a0 - 74.35f) < 0.05f && fabsf(b0 - a0) < 0.001f && fabsf(a1 - 8.f) < 0.001f && fabsf(b1 - b0) < 0.001f &&
               estA1 < estA0 * 0.2f && fabsf(estB1 - estB0) < 0.01f,
           d);
-    // driven flat out along the road, one at a time from the node
+    // driven flat out along the road, one at a time from the node, with the player at the wheel and the accelerator
+    // held (the game's own input, through SET_CONTROL_VALUE_NEXT_FRAME): try 1's AI drivers kept both to 15.7 m/s
     float top[2] = {};
+    const Hash accelerate = joaat("INPUT_VEH_ACCELERATE");
     for (int i = 0; i < 2; i++) {
-        if (!car[i].valid() || !driver[i].valid()) continue;
+        if (!car[i].valid()) continue;
+        if (driver[i].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver[i]));
         place(car[i]);
-        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver[i], car[i], ahead(400.f), 60.f, 0, 0, 0x40000, 10.f, -1.f);
-        top[i] = watch(car[i], 15000).top;
-        TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
+        PED::SET_PED_INTO_VEHICLE(me(), car[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+        pump(1000);
+        for (ULONGLONG end = GetTickCount64() + 12000; GetTickCount64() < end; WAIT(0)) {
+            PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, accelerate, 1.0f);
+            PAD::SET_CONTROL_VALUE_NEXT_FRAME(2, accelerate, 1.0f);
+            top[i] = std::max(top[i], ENTITY::GET_ENTITY_SPEED(car[i]));
+        }
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me(), vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
-        pump(500);
+        pump(1000);
     }
-    snprintf(d, sizeof(d), "flat out for 15 s: A (top speed 8) reached %.1f m/s, B (the model's 74.35) %.1f m/s", top[0], top[1]);
+    snprintf(d, sizeof(d), "the player at the wheel, the accelerator held 12 s: A (top speed 8) reached %.1f m/s, B (the model's 74.35) %.1f m/s", top[0], top[1]);
     check("W21: driven flat out, the banshee given top speed 8 stays near it and the other goes well past it",
           top[0] > 3.f && top[0] < 12.f && top[1] > 20.f, d);
     vehicleHandlingReset(car[0]);
