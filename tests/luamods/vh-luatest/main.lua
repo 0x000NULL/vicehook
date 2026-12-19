@@ -195,8 +195,9 @@ vh.on("vhlua.start", function()
         tostring(loaded), tostring(lwhy), tostring(nowhy), tostring(spr), tostring(sprWhy), tostring(took), wi and string.format("0x%08X", wi.sprite) or "nil",
         tostring(swapped), tostring(unswapped), tostring(unsprited)))
     -- W9 from Lua, as W9's own part: the player's tasks cleared first, then the left elbow's angle (from the upper arm,
-    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 10 frames apart (the pose shows within a few frames, not always 3), both ways; the
-    -- second given-back reading shows the first turn was given back
+    -- forearm and hand bones) with the forearm given back and turned 80 degrees about Z, 10 frames apart (the pose shows
+    -- within a few frames, not always 3), -80 then +80. The player's own animation drifts (the elbow read 155 at the start
+    -- and 92 a minute on), so each turn is read against the reading just before it, and the last clear against the last turn
     local function bone(tag) return vh.native("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", me, vh.native("PED::GET_PED_BONE_INDEX", me, tag)) end
     local function elbow()
       local u, f, h = bone(0x93F1), bone(0xD1AB), bone(0x872E)
@@ -210,7 +211,7 @@ vh.on("vhlua.start", function()
     local onScreen = vh.native("ENTITY::IS_ENTITY_ON_SCREEN", me)
     local frame0 = vh.native("MISC::GET_FRAME_COUNT")
     local seen, backs, best, okName, okTag = {}, {}, 0, nil, nil
-    for i, z in ipairs({80, -80}) do
+    for i, z in ipairs({-80, 80}) do
       vh.bone_rotation_clear(me)
       frames(10)
       local back = elbow()
@@ -227,10 +228,10 @@ vh.on("vhlua.start", function()
     frames(10)
     local back = elbow()
     frames(20)
-    local back30 = elbow()  -- the last turn given back too: back near the first given-back reading, 30 frames on
+    local back30 = elbow()  -- the last turn given back: the elbow moved off it, and stays there
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
       okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
-        and math.abs(backs[2] - backs[1]) < 15 and math.abs(back30 - backs[1]) < 15,
+        and math.abs(turnedNow - back30) > 30 and math.abs(back - back30) < 15,
       string.format("set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left elbow given back>turned %s; turned %.1f, "
         .. "given back %.1f, 30 frames on %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
