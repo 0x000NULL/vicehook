@@ -48,7 +48,7 @@
 #include <windows.h>
 #include <d2d1.h>
 #include <dwmapi.h>
-#include <dwrite.h>
+#include <dwrite_1.h>
 #include <wincodec.h>
 
 #include <algorithm>
@@ -3116,3 +3116,480 @@ bool overlayGameInView() {
     return g_view;
 }
 
+
+// ---- Styled text (B28) -----------------------------------------------------------------------------
+// drawTextStyled and drawGameText make the text with its style into a picture once, on the calling thread, and draw it
+// as drawImage draws one, so Direct2D and the software path show the same. The text's coverage comes from DirectWrite
+// (a Direct2D DC render target on a DIB; GDI where the overlay draws in software) or from the game atlas' distance
+// field. The outline, shadow and gradient are then worked out on the CPU from that coverage. Pictures are kept for
+// reuse as the SDF parts are: the least used go past 32 MiB or 512 of them, and their texture ids are taken again.
+namespace {
+std::mutex g_styleLock;
+std::vector<VhTextStyle> g_styles;
+constexpr int kStylesMax = 256;
+constexpr float kOutlineMaxPx = 16, kBlurMaxPx = 32;
+
+bool styleOf(int id, VhTextStyle* out) {
+    std::lock_guard<std::mutex> lock(g_styleLock);
+    if (id < 0 || id >= static_cast<int>(g_styles.size())) return false;
+    *out = g_styles[id];
+    return true;
+}
+
+// The text's coverage, 0..255, in a picture W x H; (left, top) is where its top left goes from the anchor (the box's
+// top left, or the point x, y for no box), and inkTop..inkBottom the rows its lines span (for the gradient).
+struct Cover {
+    int w = 0, h = 0;
+    std::vector<uint8_t> a;
+    float left = 0, top = 0, inkTop = 0, inkBottom = 0;
+};
+
+// The pixels around the text the style's effects reach.
+int effectPad(const VhTextStyle& st, int H) {
+    const float o = std::clamp(st.outline * H, 0.f, kOutlineMaxPx), b = std::clamp(st.shadowBlur * H, 0.f, kBlurMaxPx);
+    const float s = (st.shadowRgba & 255) ? std::max(std::abs(st.shadowX), std::abs(st.shadowY)) * H : 0;
+    return static_cast<int>(std::ceil(o + 2 * b + std::min(s, 256.f))) + 2;
+}
+
+// DirectWrite: the layout, styled. Null on failure.
+IDWriteTextLayout* styledLayout(IDWriteFactory* dw, const std::wstring& s, const VhTextStyle& st, float px, float boxW) {
+    IDWriteTextFormat* fmt = textFormat(dw, px, fontKnown(st.font) ? st.font : 0);
+    if (!fmt) return nullptr;
+    fmt->SetWordWrapping(boxW > 0 && st.fit != VH_TEXT_ONE_LINE ? DWRITE_WORD_WRAPPING_WRAP : DWRITE_WORD_WRAPPING_NO_WRAP);
+    IDWriteTextLayout* lay = nullptr;
+    const HRESULT hr = dw->CreateTextLayout(s.c_str(), static_cast<UINT32>(s.size()), fmt, boxW > 0 ? boxW : 1e5f, 1e5f, &lay);
+    fmt->Release();
+    if (FAILED(hr)) return nullptr;
+    const DWRITE_TEXT_RANGE all{0, static_cast<UINT32>(s.size())};
+    IDWriteTextLayout1* lay1 = nullptr;
+    if (st.tracking != 0 && SUCCEEDED(lay->QueryInterface(__uuidof(IDWriteTextLayout1), reinterpret_cast<void**>(&lay1)))) {
+        lay1->SetCharacterSpacing(0, st.tracking * px, 0, all);
+        lay1->Release();
+    }
+    IDWriteTypography* typo = nullptr;
+    if (st.noKerning && SUCCEEDED(dw->CreateTypography(&typo))) {
+        typo->AddFontFeature({DWRITE_FONT_FEATURE_TAG_KERNING, 0});
+        lay->SetTypography(typo, all);
+        typo->Release();
+    }
+    if (st.lineSpacing > 0 && st.lineSpacing != 1) {
+        DWRITE_LINE_METRICS lm{};
+        UINT32 n = 0;
+        lay->GetLineMetrics(&lm, 1, &n);
+        if (lm.height > 0) lay->SetLineSpacing(DWRITE_LINE_SPACING_METHOD_UNIFORM, lm.height * st.lineSpacing, lm.baseline * st.lineSpacing);
+    }
+    return lay;
+}
+
+// Coverage through DirectWrite and Direct2D (white text on a clear premultiplied DIB: alpha is coverage).
+bool coverDWrite(const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    static std::mutex lock;
+    static ID2D1Factory* d2d = nullptr;
+    static ID2D1DCRenderTarget* rt = nullptr;
+    static ID2D1SolidColorBrush* white = nullptr;
+    static HDC dc = nullptr;
+    std::lock_guard<std::mutex> hold(lock);
+    IDWriteFactory* dw = sharedDWrite();
+    if (!dw) return false;
+    if (!rt) {
+        if (!d2d && FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_SINGLE_THREADED, &d2d))) return false;
+        const auto props = D2D1::RenderTargetProperties(D2D1_RENDER_TARGET_TYPE_SOFTWARE,
+                                                        D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED));
+        if (FAILED(d2d->CreateDCRenderTarget(&props, &rt))) return false;
+        if (FAILED(rt->CreateSolidColorBrush(D2D1::ColorF(1, 1, 1, 1), &white))) return rt->Release(), rt = nullptr, false;
+        rt->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+        dc = CreateCompatibleDC(nullptr);
+    }
+    float px = textPx(st.textSize, H);
+    IDWriteTextLayout* lay = nullptr;
+    DWRITE_TEXT_METRICS m{};
+    for (int tries = 0;; tries++) {
+        lay = styledLayout(dw, s, st, px, boxW);
+        if (!lay) return false;
+        if (FAILED(lay->GetMetrics(&m))) return lay->Release(), false;
+        const bool over = m.widthIncludingTrailingWhitespace > boxW + 0.5f || (boxH > 0 && m.height > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        lay->Release();
+        px = std::max(6.f, px * 0.93f);
+    }
+    // No box: as wide as the text, aligned on the anchor as drawText aligns it
+    const float width = boxW > 0 ? boxW : m.widthIncludingTrailingWhitespace;
+    float anchorX = 0;
+    if (boxW <= 0) anchorX = st.align == 1 ? -width / 2 : st.align == 2 ? -width : 0;
+    lay->SetMaxWidth(std::max(width, 1.f));
+    lay->SetMaxHeight(std::max(m.height, 1.f));
+    lay->SetTextAlignment(st.align == 1 ? DWRITE_TEXT_ALIGNMENT_CENTER : st.align == 2 ? DWRITE_TEXT_ALIGNMENT_TRAILING : DWRITE_TEXT_ALIGNMENT_LEADING);
+    DWRITE_OVERHANG_METRICS o{};
+    lay->GetOverhangMetrics(&o);
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(px * 0.05f);
+    const float l = std::min(0.f, -o.left), t = std::min(0.f, -o.top), r = std::max(width, width + o.right),
+                b = std::max(m.height, m.height + o.bottom);
+    c->w = static_cast<int>(std::ceil(r - l)) + 2 * pad, c->h = static_cast<int>(std::ceil(b - t)) + 2 * pad;
+    if (c->w > 4096 || c->h > 4096) return lay->Release(), false;
+    c->left = anchorX + std::floor(l) - pad, c->top = std::floor(t) - pad;
+    c->inkTop = -c->top, c->inkBottom = m.height - c->top;
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), c->w, -c->h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dib) {
+        HGDIOBJ old = SelectObject(dc, dib);
+        const RECT rc{0, 0, c->w, c->h};
+        if (SUCCEEDED(rt->BindDC(dc, &rc))) {
+            rt->BeginDraw();
+            rt->Clear(D2D1::ColorF(0, 0, 0, 0));
+            rt->DrawTextLayout(D2D1::Point2F(-c->left + anchorX, -c->top), lay, white);
+            ok = SUCCEEDED(rt->EndDraw());
+        }
+        GdiFlush();
+        if (ok) {
+            c->a.resize(static_cast<size_t>(c->w) * c->h);
+            const uint32_t* p = static_cast<const uint32_t*>(bits);
+            for (size_t i = 0; i < c->a.size(); i++) c->a[i] = static_cast<uint8_t>(p[i] >> 24);
+        }
+        SelectObject(dc, old);
+        DeleteObject(dib);
+    }
+    lay->Release();
+    return ok;
+}
+
+// Coverage through GDI, where the overlay draws in software: no kerning or line spacing there.
+bool coverGdi(const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    static std::mutex lock;
+    static Soft gdi;
+    std::lock_guard<std::mutex> hold(lock);
+    if (!gdi.dc) gdi.dc = CreateCompatibleDC(nullptr);
+    UINT flags = DT_NOPREFIX | DT_EXPANDTABS | (st.align == 1 ? DT_CENTER : st.align == 2 ? DT_RIGHT : DT_LEFT);
+    if (boxW > 0 && st.fit != VH_TEXT_ONE_LINE) flags |= DT_WORDBREAK;
+    float px = textPx(st.textSize, H);
+    RECT rc{};
+    for (int tries = 0;; tries++) {
+        SelectObject(gdi.dc, softFont(gdi, static_cast<int>(px + 0.5f), fontKnown(st.font) ? st.font : 0));
+        SetTextCharacterExtra(gdi.dc, static_cast<int>(std::lround(st.tracking * px)));
+        rc = {0, 0, boxW > 0 ? static_cast<LONG>(boxW) : 100000, 0};
+        DrawTextW(gdi.dc, s.c_str(), static_cast<int>(s.size()), &rc, flags | DT_CALCRECT);
+        const bool over = rc.right > boxW + 0.5f || (boxH > 0 && rc.bottom > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        px = std::max(6.f, px * 0.93f);
+    }
+    const int width = boxW > 0 ? static_cast<int>(boxW) : rc.right, height = rc.bottom;
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(px * 0.2f);
+    c->w = width + 2 * pad, c->h = height + 2 * pad;
+    if (c->w > 4096 || c->h > 4096 || width <= 0 || height <= 0) return false;
+    const float anchorX = boxW > 0 ? 0.f : st.align == 1 ? -width / 2.f : st.align == 2 ? -float(width) : 0.f;
+    c->left = std::floor(anchorX) - pad, c->top = -float(pad);
+    c->inkTop = float(pad), c->inkBottom = float(pad + height);
+    BITMAPINFO bi{};
+    bi.bmiHeader = {sizeof(BITMAPINFOHEADER), c->w, -c->h, 1, 32, BI_RGB};
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(gdi.dc, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    if (!dib) return false;
+    HGDIOBJ old = SelectObject(gdi.dc, dib);
+    memset(bits, 0, static_cast<size_t>(c->w) * c->h * 4);
+    SetBkMode(gdi.dc, TRANSPARENT);
+    SetTextColor(gdi.dc, RGB(255, 255, 255));
+    RECT box{pad, pad, pad + width, pad + height};
+    DrawTextW(gdi.dc, s.c_str(), static_cast<int>(s.size()), &box, flags);
+    GdiFlush();
+    c->a.resize(static_cast<size_t>(c->w) * c->h);
+    const uint32_t* p = static_cast<const uint32_t*>(bits);
+    for (size_t i = 0; i < c->a.size(); i++)
+        c->a[i] = static_cast<uint8_t>(std::max({p[i] & 255, (p[i] >> 8) & 255, (p[i] >> 16) & 255}));
+    SelectObject(gdi.dc, old);
+    DeleteObject(dib);
+    return true;
+}
+
+// Coverage from one of the game's fonts: the glyphs of its distance field atlas (gameAtlasSdf), laid out in lines and
+// wrapped at spaces. 0: the atlas isn't ready yet; -1: failed.
+int coverGame(const std::string& font, const std::wstring& s, const VhTextStyle& st, float boxW, float boxH, int H, Cover* c) {
+    int tex = -1, tw = 0, th = 0;
+    float em = 0, spread = 0;
+    const int state = gameAtlasSdf(font.c_str(), &tex, &tw, &th, &em, &spread);
+    if (state != 1 || em <= 0 || spread <= 0) return state;
+    std::shared_ptr<const std::vector<uint32_t>> field;
+    {
+        std::lock_guard<std::mutex> lock(g_texLock);
+        if (tex < 0 || tex >= static_cast<int>(g_textures.size()) || !g_textures[tex].pixels) return -1;
+        field = g_textures[tex].pixels, tw = g_textures[tex].pw, th = g_textures[tex].ph;
+    }
+    // The font's ascent and descent from the default atlas when it's made, else a usual 0.8 and 0.25 of the em
+    float ascent = 0.8f, descent = 0.25f;
+    {
+        char name[64];
+        float a = 0, d = 0;
+        int ignored;
+        float atlasEm = 0;
+        if (gameAtlas(&ignored, &ignored, &ignored, &atlasEm) == 1 && atlasEm > 0)
+            for (int i = 0; gameAtlasFont(i, name, sizeof name, &a, &d); i++)
+                if (!_stricmp(name, font.c_str()) && a > 0) {
+                    ascent = a / atlasEm, descent = d / atlasEm;
+                    break;
+                }
+    }
+    struct Glyph { VhAtlasPlace p; float x; int line; };
+    std::vector<Glyph> glyphs;
+    std::vector<float> lineW;
+    float px = textPx(st.textSize, H), lineH = 0;
+    // UTF-16 to code points
+    std::vector<uint32_t> cps;
+    for (size_t i = 0; i < s.size(); i++) {
+        uint32_t cp = s[i];
+        if (cp >= 0xD800 && cp < 0xDC00 && i + 1 < s.size() && s[i + 1] >= 0xDC00 && s[i + 1] < 0xE000)
+            cp = 0x10000 + ((cp - 0xD800) << 10) + (s[++i] - 0xDC00);
+        cps.push_back(cp);
+    }
+    for (int tries = 0;; tries++) {
+        glyphs.clear(), lineW.assign(1, 0.f);
+        const float k = px / em, track = st.tracking * px;
+        lineH = (ascent + descent) * px * (st.lineSpacing > 0 ? st.lineSpacing : 1);
+        float pen = 0;
+        int line = 0;
+        size_t wordStart = 0;  // the first glyph of the word being laid out
+        float wordPen = 0, breakW = 0;  // where that word starts on its line, and the line's width before its space
+        const bool wrap = boxW > 0 && st.fit != VH_TEXT_ONE_LINE;
+        for (uint32_t cp : cps) {
+            if (cp == '\n') {
+                lineW[line] = pen, lineW.push_back(0), ++line, pen = 0, wordStart = glyphs.size(), wordPen = breakW = 0;
+                continue;
+            }
+            VhAtlasPlace p{};
+            const bool have = gameAtlasSdfGlyph(font.c_str(), font.c_str(), cp, &p) != FALSE;
+            const float adv = (have ? p.advance * k : px * 0.5f) + track;
+            if (cp == ' ') {
+                breakW = pen, pen += adv, wordStart = glyphs.size(), wordPen = pen;
+                continue;
+            }
+            if (wrap && pen + adv > boxW && wordPen > 0) {
+                // the word moves to a new line
+                const float shift = wordPen;
+                lineW[line] = breakW;
+                for (size_t g = wordStart; g < glyphs.size(); g++) glyphs[g].x -= shift, glyphs[g].line = line + 1;
+                lineW.push_back(0), ++line, pen -= shift, wordPen = 0;
+            }
+            if (have) glyphs.push_back({p, pen, line});
+            pen += adv;
+        }
+        lineW[line] = pen;
+        float widest = 0;
+        for (float w : lineW) widest = std::max(widest, w);
+        const bool over = widest > boxW + 0.5f || (boxH > 0 && lineH * lineW.size() > boxH + 0.5f);
+        if (st.fit != VH_TEXT_SHRINK || boxW <= 0 || !over || px <= 6 || tries >= 40) break;
+        px = std::max(6.f, px * 0.93f);
+    }
+    float widest = 0;
+    for (float w : lineW) widest = std::max(widest, w);
+    const float width = boxW > 0 ? boxW : widest, height = lineH * lineW.size();
+    const float anchorX = boxW > 0 ? 0.f : st.align == 1 ? -width / 2 : st.align == 2 ? -width : 0.f;
+    const float k = px / em, reach = spread * k;
+    const int pad = effectPad(st, H) + 2 + static_cast<int>(std::ceil(reach + px * 0.3f));
+    c->w = static_cast<int>(std::ceil(width)) + 2 * pad, c->h = static_cast<int>(std::ceil(height)) + 2 * pad;
+    if (c->w > 4096 || c->h > 4096 || width <= 0) return -1;
+    c->left = std::floor(anchorX) - pad, c->top = -float(pad);
+    c->inkTop = float(pad), c->inkBottom = pad + height;
+    c->a.assign(static_cast<size_t>(c->w) * c->h, 0);
+    const float step = 1.f / k / (2.f * spread);  // the field's change over one output pixel, as sdfCoverage's
+    auto fieldAt = [&](int x, int y) { return float((*field)[static_cast<size_t>(y) * tw + x] >> 24) / 255.f; };
+    for (const Glyph& g : glyphs) {
+        const float lineX = st.align == 1 ? (width - lineW[g.line]) / 2 : st.align == 2 ? width - lineW[g.line] : 0;
+        const float baseline = pad + g.line * lineH + ascent * px * (st.lineSpacing > 0 ? st.lineSpacing : 1);
+        const float gx = pad + lineX + g.x - g.p.originX * k, gy = baseline - g.p.originY * k;
+        const int x0 = std::max(0, static_cast<int>(std::floor(gx))), y0 = std::max(0, static_cast<int>(std::floor(gy)));
+        const int x1 = std::min(c->w, static_cast<int>(std::ceil(gx + g.p.w * k))), y1 = std::min(c->h, static_cast<int>(std::ceil(gy + g.p.h * k)));
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++) {
+                const float fx = std::clamp(g.p.x + (x + 0.5f - gx) / k - 0.5f, float(g.p.x), float(g.p.x + g.p.w - 1));
+                const float fy = std::clamp(g.p.y + (y + 0.5f - gy) / k - 0.5f, float(g.p.y), float(g.p.y + g.p.h - 1));
+                const int ix = std::clamp(static_cast<int>(fx), 0, tw - 1), iy = std::clamp(static_cast<int>(fy), 0, th - 1);
+                const int ix1 = std::min(ix + 1, tw - 1), iy1 = std::min(iy + 1, th - 1);
+                const float tx = fx - ix, ty = fy - iy;
+                const float f = (fieldAt(ix, iy) * (1 - tx) + fieldAt(ix1, iy) * tx) * (1 - ty) + (fieldAt(ix, iy1) * (1 - tx) + fieldAt(ix1, iy1) * tx) * ty;
+                float v = std::clamp((f - 0.5f) / step + 0.5f, 0.f, 1.f);
+                v = v * v * (3 - 2 * v);
+                uint8_t& a = c->a[static_cast<size_t>(y) * c->w + x];
+                a = std::max(a, static_cast<uint8_t>(std::lround(v * 255)));
+            }
+    }
+    return 1;
+}
+
+// The outline's shape: the coverage grown by R pixels, antialiased at its edge.
+std::vector<uint8_t> styleDilate(const std::vector<uint8_t>& a, int w, int h, float r) {
+    if (r <= 0) return a;
+    struct Off { int dx, dy; float k; };
+    std::vector<Off> offs;
+    const int ri = static_cast<int>(std::ceil(r + 1));
+    for (int dy = -ri; dy <= ri; dy++)
+        for (int dx = -ri; dx <= ri; dx++) {
+            // a pixel R away is covered whole, one R + 1 away not at all
+            const float k = std::clamp(r + 1 - std::sqrt(float(dx * dx + dy * dy)), 0.f, 1.f);
+            if (k > 0) offs.push_back({dx, dy, k});
+        }
+    std::vector<uint8_t> out(a.size(), 0);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            float best = 0;
+            for (const Off& o : offs) {
+                const int sx = x + o.dx, sy = y + o.dy;
+                if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+                best = std::max(best, a[static_cast<size_t>(sy) * w + sx] * o.k);
+                if (best >= 255) break;
+            }
+            out[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(std::lround(best));
+        }
+    return out;
+}
+
+// A soft copy: three box blurs of radius about R / 2 each way.
+std::vector<uint8_t> styleBlur(std::vector<uint8_t> a, int w, int h, float r) {
+    const int rb = static_cast<int>(std::lround(r / 2));
+    if (rb <= 0) return a;
+    std::vector<uint8_t> tmp(a.size());
+    for (int pass = 0; pass < 3; pass++) {
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int i = -rb; i <= rb; i++) sum += a[static_cast<size_t>(y) * w + std::clamp(x + i, 0, w - 1)];
+                tmp[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(sum / (2 * rb + 1));
+            }
+        for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++) {
+                int sum = 0;
+                for (int i = -rb; i <= rb; i++) sum += tmp[static_cast<size_t>(std::clamp(y + i, 0, h - 1)) * w + x];
+                a[static_cast<size_t>(y) * w + x] = static_cast<uint8_t>(sum / (2 * rb + 1));
+            }
+    }
+    return a;
+}
+
+// The finished picture, premultiplied BGRA: the shadow, then the outline, then the fill, each over the last.
+std::vector<uint32_t> styleCompose(const std::vector<uint8_t>& cover, int w, int h, float inkTop, float inkBottom,
+                                   const VhTextStyle& st, int H) {
+    const float r = std::clamp(st.outline * H, 0.f, kOutlineMaxPx);
+    const bool outline = r > 0 && (st.outlineRgba & 255);
+    const std::vector<uint8_t> grown = outline ? styleDilate(cover, w, h, r) : std::vector<uint8_t>();
+    std::vector<uint8_t> shadow;
+    int sdx = 0, sdy = 0;
+    if (st.shadowRgba & 255) {
+        shadow = styleBlur(outline ? grown : cover, w, h, std::clamp(st.shadowBlur * H, 0.f, kBlurMaxPx));
+        sdx = static_cast<int>(std::lround(std::clamp(st.shadowX * H, -256.f, 256.f)));
+        sdy = static_cast<int>(std::lround(std::clamp(st.shadowY * H, -256.f, 256.f)));
+    }
+    auto rgbaF = [](uint32_t c, float out[4]) {
+        out[0] = float(c >> 24), out[1] = float((c >> 16) & 255), out[2] = float((c >> 8) & 255), out[3] = float(c & 255) / 255.f;
+    };
+    float fillTop[4], fillBottom[4], line[4], shade[4];
+    rgbaF(st.rgba, fillTop), rgbaF(st.rgbaBottom ? st.rgbaBottom : st.rgba, fillBottom), rgbaF(st.outlineRgba, line), rgbaF(st.shadowRgba, shade);
+    std::vector<uint32_t> out(static_cast<size_t>(w) * h, 0);
+    for (int y = 0; y < h; y++) {
+        const float t = inkBottom > inkTop ? std::clamp((y + 0.5f - inkTop) / (inkBottom - inkTop), 0.f, 1.f) : 0.f;
+        float fill[4];
+        for (int i = 0; i < 4; i++) fill[i] = fillTop[i] + (fillBottom[i] - fillTop[i]) * t;
+        for (int x = 0; x < w; x++) {
+            float R = 0, G = 0, B = 0, A = 0;  // premultiplied, 0..255 and 0..1
+            auto over = [&](const float c[4], float cov) {
+                const float a = c[3] * cov / 255.f;
+                if (a <= 0) return;
+                R = c[0] * a + R * (1 - a), G = c[1] * a + G * (1 - a), B = c[2] * a + B * (1 - a), A = a + A * (1 - a);
+            };
+            const size_t i = static_cast<size_t>(y) * w + x;
+            if (!shadow.empty()) {
+                const int sx = x - sdx, sy = y - sdy;
+                if (sx >= 0 && sy >= 0 && sx < w && sy < h) over(shade, shadow[static_cast<size_t>(sy) * w + sx]);
+            }
+            if (outline) over(line, grown[i]);
+            over(fill, cover[i]);
+            if (A <= 0) continue;
+            auto ch = [](float v) { return static_cast<uint32_t>(std::clamp(std::lround(v), 0L, 255L)); };
+            out[i] = ch(A * 255) << 24 | ch(R) << 16 | ch(G) << 8 | ch(B);
+        }
+    }
+    return out;
+}
+
+struct StyledMade { int texture; size_t bytes; uint64_t used; int w, h; float left, top; };
+std::mutex g_styledLock;
+std::map<std::string, StyledMade> g_styledMade;
+std::vector<int> g_styledFree;
+size_t g_styledBytes = 0;
+uint64_t g_styledTick = 0;
+constexpr size_t kStyledMaxBytes = size_t(32) << 20, kStyledMaxParts = 512;
+
+// GAMEFONT empty: DirectWrite (or GDI) text in the style's font; else the game's font by that name.
+void drawStyled(const std::string& gameFont, const char* utf8, float x, float y, float w, float h, int style) {
+    VhTextStyle st;
+    if (!utf8 || !*utf8 || !styleOf(style, &st) || !allFinite({x, y, w, h})) return;
+    float W = 0, H = 0;
+    if (!overlayClientSize(&W, &H)) return;
+    const float boxW = w > 0 ? w * W : 0, boxH = h > 0 ? h * H : 0;
+    const bool soft = g_softText.load();
+    std::string key = gameFont + '\x1f' + utf8 + '\x1f';
+    key.append(reinterpret_cast<const char*>(&st), sizeof st);
+    const int dims[4] = {static_cast<int>(std::lround(boxW)), static_cast<int>(std::lround(boxH)), static_cast<int>(H), soft};
+    key.append(reinterpret_cast<const char*>(dims), sizeof dims);
+    StyledMade made{-1};
+    {
+        std::lock_guard<std::mutex> lock(g_styledLock);
+        if (auto it = g_styledMade.find(key); it != g_styledMade.end()) it->second.used = ++g_styledTick, made = it->second;
+    }
+    if (made.texture < 0) {
+        Cover c;
+        const std::wstring s = wide(utf8);
+        const bool ok = gameFont.empty() ? (soft ? coverGdi(s, st, float(dims[0]), float(dims[1]), dims[2], &c)
+                                                 : coverDWrite(s, st, float(dims[0]), float(dims[1]), dims[2], &c))
+                                         : coverGame(gameFont, s, st, float(dims[0]), float(dims[1]), dims[2], &c) == 1;
+        if (!ok || c.w <= 0 || c.h <= 0) return;
+        // the gradient runs over the drawn letters, top to bottom, not the lines' boxes (which start above capitals)
+        for (int y = 0, first = -1; y < c.h; y++)
+            if (std::any_of(c.a.begin() + static_cast<size_t>(y) * c.w, c.a.begin() + static_cast<size_t>(y + 1) * c.w, [](uint8_t v) { return v > 0; })) {
+                if (first < 0) first = y, c.inkTop = float(y);
+                c.inkBottom = float(y + 1);
+            }
+        const std::vector<uint32_t> px = styleCompose(c.a, c.w, c.h, c.inkTop, c.inkBottom, st, dims[2]);
+        const size_t bytes = px.size() * 4;
+        int reuse = -1;
+        {
+            std::lock_guard<std::mutex> lock(g_styledLock);
+            while (!g_styledMade.empty() && (g_styledBytes + bytes > kStyledMaxBytes || g_styledMade.size() >= kStyledMaxParts)) {
+                auto oldest = std::min_element(g_styledMade.begin(), g_styledMade.end(), [](auto& a, auto& b) { return a.second.used < b.second.used; });
+                g_styledBytes -= oldest->second.bytes;
+                g_styledFree.push_back(oldest->second.texture);
+                g_styledMade.erase(oldest);
+            }
+            if (!g_styledFree.empty()) reuse = g_styledFree.back(), g_styledFree.pop_back();
+        }
+        const int tex = reuse >= 0 && setTexturePixels(reuse, px.data(), c.w, c.h) ? reuse : createTextureFromPixels(px.data(), c.w, c.h);
+        if (tex < 0) return;
+        made = {tex, bytes, 0, c.w, c.h, c.left, c.top};
+        std::lock_guard<std::mutex> lock(g_styledLock);
+        made.used = ++g_styledTick;
+        g_styledMade[key] = made;
+        g_styledBytes += bytes;
+    }
+    // whole pixels, so the picture lands 1:1 on the window's
+    const float px = std::round(x * W + made.left), py = std::round(y * H + made.top);
+    drawImage(made.texture, px / W, py / H, made.w / W, made.h / H, 1.f);
+}
+}  // namespace
+
+VH_API int textStyleCreate(const VhTextStyle* style) {
+    if (!style || style->size < 8) return -1;
+    VhTextStyle st{};
+    memcpy(&st, style, std::min<size_t>(style->size, sizeof st));
+    st.size = sizeof st;
+    if (!allFinite({st.textSize, st.outline, st.shadowX, st.shadowY, st.shadowBlur, st.tracking, st.lineSpacing})) return -1;
+    std::lock_guard<std::mutex> lock(g_styleLock);
+    for (size_t i = 0; i < g_styles.size(); i++)
+        if (!memcmp(&g_styles[i], &st, sizeof st)) return static_cast<int>(i);
+    if (g_styles.size() >= kStylesMax) return -1;
+    g_styles.push_back(st);
+    return static_cast<int>(g_styles.size() - 1);
+}
+
+VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style) { drawStyled({}, utf8, x, y, w, h, style); }
+
+VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style) {
+    if (font && *font) drawStyled(font, utf8, x, y, w, h, style);
+}

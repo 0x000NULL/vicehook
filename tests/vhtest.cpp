@@ -17,7 +17,8 @@
 // mods under ViceLua.asi with no ViceMenu (L1, L2; needs the run's files), "luau" VISE's Luau scripts under
 // ViceLuau.asi (L3; needs the run's files), "nofilter" the nofilter script under ViceLuau.asi holding its time-cycle
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
-// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "crash" vh-crash.asi crashing the game for its crash report,
+// for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
+// with ViceLua.asi and scripts\vh-textstyle for the Lua half), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1218,6 +1219,7 @@ void selftestDrive();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
+void selftestTextStyle();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1438,7 +1440,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -3136,6 +3138,69 @@ void selftestFields() {
 }  // namespace
 
 namespace {
+// ---- part "textstyle": B28, styled text. On a dark box: VICEHOOK with a white to orange gradient, a black outline
+// and a soft magenta shadow (Bahnschrift); a paragraph wrapped in a box on the right in green; a long line shrunk to
+// fit a short box in yellow; VICE CITY in the game's pricedown (drawGameText) pink to purple with a white outline; and
+// the Lua mod scripts\vh-textstyle's red text with a blue outline and LUA in green pricedown along the bottom.
+// tests/shots/textstyle-drawn.json checks each colour where it belongs (and no yellow below the shrink box).
+void selftestTextStyle() {
+    char d[400];
+    int tex = -1, w = 0, h = 0, state = 0;
+    float em = 0, spread = 0;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end && (state = gameAtlasSdf("pricedown", &tex, &w, &h, &em, &spread)) == 0;) WAIT(100);
+    VhTextStyle title{sizeof(VhTextStyle)};
+    title.font = 2, title.textSize = 0.12f, title.rgba = 0xFFFFFFFF, title.rgbaBottom = 0xFF8020FF;
+    title.outline = 0.006f, title.outlineRgba = 0x000000FF;
+    title.shadowX = title.shadowY = 0.012f, title.shadowBlur = 0.006f, title.shadowRgba = 0xFF20C0FF;
+    title.tracking = 0.05f;
+    VhTextStyle para{sizeof(VhTextStyle)};
+    para.textSize = 0.032f, para.rgba = 0x40FF60FF, para.fit = VH_TEXT_WRAP, para.lineSpacing = 1.1f;
+    VhTextStyle shrink{sizeof(VhTextStyle)};
+    shrink.textSize = 0.06f, shrink.rgba = 0xFFE020FF, shrink.fit = VH_TEXT_SHRINK, shrink.align = 1;
+    VhTextStyle game{sizeof(VhTextStyle)};
+    game.textSize = 0.14f, game.rgba = 0xFF40A0FF, game.rgbaBottom = 0x8040FFFF, game.outline = 0.004f, game.outlineRgba = 0xFFFFFFFF;
+    const int ts = textStyleCreate(&title), ps = textStyleCreate(&para), ss = textStyleCreate(&shrink), gs = textStyleCreate(&game);
+    snprintf(d, sizeof(d), "styles %d %d %d %d, again %d; pricedown atlas state %d", ts, ps, ss, gs, textStyleCreate(&title), state);
+    check("B28: four styles made, the same values give the same style, pricedown's atlas is ready",
+          ts >= 0 && ps >= 0 && ss >= 0 && gs >= 0 && textStyleCreate(&title) == ts && state == 1, d);
+    bool lua = false;
+    if (GetModuleHandleW(L"ViceLua.asi")) {
+        for (const char* ev : {"vhtext.check", "vhtext.ready"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                           nullptr);
+        size_t at = g_luaEvents.size(), from = at;
+        eventEmit("vhtext.start", "{}");
+        lua = luaEvent("vhtext.ready", &at, 30000);
+        int checks = 0;
+        for (size_t i = from; i < g_luaEvents.size(); i++) {
+            const auto& [name, text] = g_luaEvents[i];
+            if (name != "vhtext.check") continue;
+            const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+            if (x == std::string::npos || y == std::string::npos) continue;
+            checks++;
+            check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+        }
+        snprintf(d, sizeof(d), "ready %d, %d checks", lua, checks);
+        check("B28: the Lua mod made its styles and draws", lua && checks == 2, d);
+    } else {
+        stInfo("B28 lua", "no ViceLua.asi: the Lua half was not run");
+    }
+    auto draw = [&]() {
+        drawRect(0.f, 0.03f, 1.f, 0.94f, 0x101828FF);
+        drawTextStyled("VICEHOOK", 0.05f, 0.06f, 0, 0, ts);
+        drawRect(0.55f, 0.06f, 0.40f, 0.002f, 0x405070FF);
+        drawTextStyled("Text in a box breaks into lines at the box's width, so a long sentence like this one takes three or four lines.",
+                       0.55f, 0.07f, 0.40f, 0, ps);
+        drawRect(0.55f, 0.30f, 0.40f, 0.06f, 0x202838FF);
+        drawTextStyled("This line is far too long for its box, so it shrinks until it fits inside it.", 0.55f, 0.30f, 0.40f, 0.06f, ss);
+        drawGameText("pricedown", "VICE CITY", 0.05f, 0.45f, 0, 0, gs);
+        pump(1);
+    };
+    for (int i = 0; i < 10; i++) draw();
+    shot("textstyle-drawn", "overlay", draw);
+    if (lua) eventEmit("vhtext.stop", "{}");
+}
+
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys
 // claims F7 too: each side is told about the other, ViceHook.log has the conflicts, and the list the Keys in use page
 // shows has both claims of F7 and larp's own keys.

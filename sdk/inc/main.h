@@ -265,6 +265,48 @@ VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t 
 // field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
 // drawing the same text at the same size each frame costs no more than drawImage. Any thread. Newer than 0.19.0.
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
+// Styled text (B28): a style made once and used for any number of texts. TEXTSIZE is drawText's size; RGBA the fill,
+// the top colour when RGBABOTTOM (the bottom colour of a gradient from the text's highest ink to its lowest) isn't 0.
+// OUTLINE is the outline's width (a fraction of the window's height, as TEXTSIZE; drawn up to 16 pixels) in
+// OUTLINERGBA. A shadow in SHADOWRGBA (0: none) sits SHADOWX, SHADOWY away (fractions of the window's height), softened
+// by SHADOWBLUR (the same; up to 32 pixels); it takes the outline's shape when there is one. TRACKING is extra space
+// after each letter as a fraction of the text's size (below 0 tightens it); NOKERNING 1 turns the font's kerning off
+// (the game's fonts have none). ALIGN: 0 left, 1 centre, 2 right. FIT says what happens in a box: VH_TEXT_ONE_LINE
+// keeps each line whole, VH_TEXT_WRAP breaks lines at the box's width, VH_TEXT_SHRINK wraps and then makes the text
+// smaller until it fits the box's height too (down to 6 pixels). LINESPACING is the line height as a multiple of the
+// font's (0: 1). FONT is drawTextFont's font, for drawTextStyled.
+#define VH_TEXT_ONE_LINE 0
+#define VH_TEXT_WRAP 1
+#define VH_TEXT_SHRINK 2
+typedef struct VhTextStyle {
+    uint32_t size;  // sizeof(VhTextStyle)
+    int font;
+    float textSize;
+    uint32_t rgba, rgbaBottom;
+    float outline;
+    uint32_t outlineRgba;
+    float shadowX, shadowY, shadowBlur;
+    uint32_t shadowRgba;
+    float tracking;
+    int noKerning, align, fit;
+    float lineSpacing;
+} VhTextStyle;
+VH_STATIC_ASSERT(sizeof(VhTextStyle) == 64, "VhTextStyle grows only at its end");
+// A style's number for drawTextStyled and drawGameText (0 and up), the same one for a style with the same values; -1
+// for a null STYLE, a SIZE under 8, or 256 styles made already. A SIZE short of sizeof(VhTextStyle) reads the fields it
+// covers, the rest as 0.
+VH_API int textStyleCreate(const VhTextStyle* style);
+// UTF-8 text in style STYLE, in the box X, Y, W, H (fractions of the window): it starts at the box's top and is aligned
+// in its width. W 0 or less: no box, so X is where the text starts, its middle or its end, as drawText's align, and no
+// line breaks but the text's own. H 0 or less: no limit on its height. The text with its style is made into a picture
+// once, on the calling thread, and kept while it is drawn: the same text costs drawImage's time after the first frame,
+// but text that changes every frame is made again every frame (drawText is cheaper for that). Nothing for an unknown
+// STYLE. Any thread. Newer than 0.20.0.
+VH_API void drawTextStyled(const char* utf8, float x, float y, float w, float h, int style);
+// drawTextStyled in one of the game's own fonts, by its name ("pricedown", as gameAtlasFont names them), drawn from
+// gameAtlasSdf(FONT): nothing until that atlas is ready (the first call starts it; draw it again each frame) or when it
+// failed. A character the font lacks is a gap. Any thread. Newer than 0.20.0.
+VH_API void drawGameText(const char* font, const char* utf8, float x, float y, float w, float h, int style);
 // The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
 // "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
 // KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64

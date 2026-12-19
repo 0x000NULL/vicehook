@@ -157,6 +157,10 @@ struct Game {
     virtual std::string atlasSdfError(const std::string&) { return ""; }
     virtual bool atlasSdfGlyph(const std::string&, const std::string&, uint32_t, VhAtlasPlace*) { return false; }
     virtual void drawImagePartSdf(int, float, float, float, float, float, float, float, float, uint32_t, float) {}
+    // B28: textStyleCreate (-1 refused, -2 not in this ViceHook), drawTextStyled and drawGameText (FONT the game's)
+    virtual int textStyle(const VhTextStyle&) { return -2; }
+    virtual void drawTextStyled(const std::string&, float, float, float, float, int) {}
+    virtual void drawGameText(const std::string&, const std::string&, float, float, float, float, int) {}
     // W9: pedBoneRotationSet (X, Y, Z degrees on top of its animation, every frame): 1 set, 0 refused (no such ped
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }

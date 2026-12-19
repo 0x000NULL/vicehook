@@ -109,6 +109,16 @@ extern "C" {
     pub fn gameAtlasSdfGlyph(atlasFont: *const c_char, font: *const c_char, code: u32, out: *mut c_void) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn drawImagePartSdf(texture: i32, sx: f32, sy: f32, sw: f32, sh: f32, x: f32, y: f32, w: f32, h: f32, rgba: u32, spread: f32);
+    /// Since ViceHook next.
+    pub fn textStyleCreate(style: *const c_void) -> i32;
+    /// Since ViceHook next.
+    pub fn drawTextStyled(utf8: *const c_char, x: f32, y: f32, w: f32, h: f32, style: i32);
+    /// Since ViceHook next.
+    pub fn drawGameText(font: *const c_char, utf8: *const c_char, x: f32, y: f32, w: f32, h: f32, style: i32);
+    /// Since ViceHook next.
+    pub fn catalogGet(kind: *const c_char, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn catalogGetError(out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.
@@ -167,6 +177,8 @@ extern "C" {
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn spawnPedOutfit(modelKey: u64, pos: Vector3, heading: f32, outfit: u32, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.14.0.
@@ -315,6 +327,10 @@ extern "C" {
     pub fn presentUnregister(id: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn presentSeen() -> BOOL;
+    /// Since ViceHook next.
+    pub fn captureScreen(utf8Path: *const c_char, overlay: BOOL) -> i32;
+    /// Since ViceHook next.
+    pub fn captureScreenState(id: i32) -> i32;
     /// Since ViceHook 0.1.0.
     pub fn getGameVersion() -> u32;
     /// Since ViceHook 0.9.1.
@@ -377,6 +393,8 @@ extern "C" {
     pub fn getPluginInfo(index: i32, name: *mut c_char, cap: i32, error: *mut u32) -> i32;
     /// Since ViceHook 0.9.1.
     pub fn getHookBuild(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn supportBundle(outPath: *mut c_char, cap: i32) -> BOOL;
     /// Since ViceHook 0.9.1.
     pub fn getHookKey(which: i32) -> i32;
     /// Since ViceHook 0.9.1.

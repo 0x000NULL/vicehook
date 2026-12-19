@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Styled text.** `textStyleCreate` makes a style once: an outline, a shadow (soft or hard), a top to bottom
+  gradient, letter spacing, kerning on or off, and a box to wrap in or shrink to fit. `drawTextStyled` draws text in
+  it, and `drawGameText` draws it in one of the game's own fonts. Lua has the same in `vh.text_style`,
+  `vh.draw.text_styled` and `vh.draw.game_text`.
 - **Test a C++ plugin without the game.** vhsim, the plugin simulator (`SDK/sim`), runs a plugin against a stand-in
   ViceHook.dll. It picks menu items, presses keys, gives natives the values you set and writes down each native the
   plugin calls by name, so a test checks them with `--expect`. The C++ template builds it and runs its own test in it on

@@ -437,6 +437,18 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
     }
+    int textStyle(const VhTextStyle& st) override {
+        static auto fn = hookProc<decltype(::textStyleCreate)>("textStyleCreate");
+        return fn ? fn(&st) : -2;
+    }
+    void drawTextStyled(const std::string& text, float x, float y, float w, float h, int style) override {
+        static auto fn = hookProc<decltype(::drawTextStyled)>("drawTextStyled");
+        if (fn) fn(text.c_str(), x, y, w, h, style);
+    }
+    void drawGameText(const std::string& font, const std::string& text, float x, float y, float w, float h, int style) override {
+        static auto fn = hookProc<decltype(::drawGameText)>("drawGameText");
+        if (fn) fn(font.c_str(), text.c_str(), x, y, w, h, style);
+    }
     bool atlasAtIcon(float em, const std::string& name, VhAtlasPlace* out) override {
         static auto fn = hookProc<decltype(::gameAtlasAtIcon)>("gameAtlasAtIcon");
         return fn && fn(em, name.c_str(), out) != FALSE;

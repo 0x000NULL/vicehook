@@ -653,6 +653,58 @@ int drawImagePartSdfL(lua_State* L) {
     gameOf(L).drawImagePartSdf(id, sx, sy, sw, sh, num(L, 6), num(L, 7), w, h, rgba, std::min(spread, 64.f));
     return 0;
 }
+// vh.text_style{...} (B28): a style for vh.draw.text_styled and vh.draw.game_text, by the fields' names; a name it
+// doesn't know is an error, so a typo doesn't pass unseen
+int vhTextStyle(lua_State* L) {
+    luaL_checktype(L, 1, LUA_TTABLE);
+    VhTextStyle st{sizeof(VhTextStyle)};
+    st.textSize = 0.025f, st.rgba = 0xFFFFFFFF;
+    struct Num { const char* name; float* f; };
+    const Num nums[] = {{"size", &st.textSize}, {"outline", &st.outline}, {"shadow_x", &st.shadowX}, {"shadow_y", &st.shadowY},
+                        {"shadow_blur", &st.shadowBlur}, {"tracking", &st.tracking}, {"line_spacing", &st.lineSpacing}};
+    struct Col { const char* name; uint32_t* c; };
+    const Col cols[] = {{"color", &st.rgba}, {"gradient", &st.rgbaBottom}, {"outline_color", &st.outlineRgba}, {"shadow_color", &st.shadowRgba}};
+    lua_pushnil(L);
+    while (lua_next(L, 1)) {
+        const char* k = lua_type(L, -2) == LUA_TSTRING ? lua_tostring(L, -2) : "";
+        bool known = false;
+        for (const Num& n : nums)
+            if (!strcmp(k, n.name)) *n.f = num(L, -1), known = true;
+        for (const Col& c : cols)
+            if (!strcmp(k, c.name)) *c.c = color(L, -1), known = true;
+        if (!strcmp(k, "font")) {
+            const lua_Integer f = luaL_checkinteger(L, -1);
+            if (f < 0 || (f > 5 && f < 64)) return luaL_error(L, "font is 0 to 5, or a number vh.font gave");
+            st.font = static_cast<int>(f), known = true;
+        } else if (!strcmp(k, "align")) {
+            const lua_Integer a = luaL_checkinteger(L, -1);
+            if (a < 0 || a > 2) return luaL_error(L, "align is 0 (left), 1 (centre) or 2 (right)");
+            st.align = static_cast<int>(a), known = true;
+        } else if (!strcmp(k, "kerning")) {
+            st.noKerning = !lua_toboolean(L, -1), known = true;
+        } else if (!strcmp(k, "fit")) {
+            const char* f = luaL_checkstring(L, -1);
+            st.fit = !strcmp(f, "line") ? VH_TEXT_ONE_LINE : !strcmp(f, "wrap") ? VH_TEXT_WRAP : !strcmp(f, "shrink") ? VH_TEXT_SHRINK : -1;
+            if (st.fit < 0) return luaL_error(L, "fit is \"line\", \"wrap\" or \"shrink\"");
+            known = true;
+        }
+        if (!known) return luaL_error(L, "vh.text_style has no field %s", lua_type(L, -2) == LUA_TSTRING ? k : luaL_typename(L, -2));
+        lua_pop(L, 1);
+    }
+    const int id = gameOf(L).textStyle(st);
+    if (id == -2) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (id < 0) return lua_pushnil(L), lua_pushstring(L, "256 styles made already, or a number that isn't one"), 2;
+    return lua_pushinteger(L, id), 1;
+}
+int drawTextStyledL(lua_State* L) {
+    gameOf(L).drawTextStyled(luaL_checkstring(L, 1), num(L, 2), num(L, 3), num(L, 4), num(L, 5), static_cast<int>(luaL_checkinteger(L, 6)));
+    return 0;
+}
+int drawGameTextL(lua_State* L) {
+    gameOf(L).drawGameText(luaL_checkstring(L, 1), luaL_checkstring(L, 2), num(L, 3), num(L, 4), num(L, 5), num(L, 6),
+                           static_cast<int>(luaL_checkinteger(L, 7)));
+    return 0;
+}
 int vhTextWidth(lua_State* L) {
     lua_pushnumber(L, gameOf(L).textWidth(luaL_checkstring(L, 1), num(L, 2)));
     return 1;
@@ -2469,11 +2521,12 @@ void openApi(lua_State* L, Mod& m) {
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
-        {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
+        {"text_style", vhTextStyle}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
-                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL}, {nullptr, nullptr}};
+                                    {"text", drawTextL}, {"image", drawImageL}, {"image_part", drawImagePartL}, {"image_part_sdf", drawImagePartSdfL}, {"clip", drawClipL},
+                                    {"text_styled", drawTextStyledL}, {"game_text", drawGameTextL}, {nullptr, nullptr}};
     luaL_newlib(L, draw);
     lua_setfield(L, -2, "draw");
     static const luaL_Reg json[] = {{"encode", vhJsonEncode}, {"decode", vhJsonDecode}, {nullptr, nullptr}};

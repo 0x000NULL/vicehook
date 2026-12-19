@@ -1396,7 +1396,33 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             snprintf(b, sizeof(b), "sdf %d %g %g %g %g %g %g %08X %g", t, sx, sy, sw, sh, x, w, rgba, spread);
             parts.push_back(b);
         }
+        // B28: styles kept as given (their number their place); the draws noted
+        std::vector<VhTextStyle> styles;
+        int textStyle(const VhTextStyle& st) override { return styles.push_back(st), int(styles.size() - 1); }
+        void drawTextStyled(const std::string& t, float x, float y, float w, float h, int style) override {
+            char b[160];
+            snprintf(b, sizeof(b), "styled %s %g %g %g %g %d", t.c_str(), x, y, w, h, style);
+            parts.push_back(b);
+        }
+        void drawGameText(const std::string& f, const std::string& t, float x, float y, float w, float h, int style) override {
+            char b[160];
+            snprintf(b, sizeof(b), "game %s %s %g %g %g %g %d", f.c_str(), t.c_str(), x, y, w, h, style);
+            parts.push_back(b);
+        }
     };
+    CreateDirectoryW((g_root + L"\\textstyle").c_str(), nullptr);
+    put(L"textstyle\\a\\main.lua", R"(
+local a = vh.text_style{size = 0.05, color = 0xFFFFFFFF, gradient = 0xFF0000FF, outline = 0.004, outline_color = 0x000000FF,
+  shadow_x = 0.002, shadow_y = 0.003, shadow_blur = 0.001, shadow_color = 0x00000080, tracking = 0.1, kerning = false,
+  align = 1, fit = "shrink", line_spacing = 1.5, font = 2}
+local b = vh.text_style{}
+vh.notify(string.format("textstyle %d %d %s %s %s %s", a, b, tostring(pcall(vh.text_style, {colour = 1})),
+  tostring(pcall(vh.text_style, {fit = "squash"})), tostring(pcall(vh.text_style, {align = 3})), tostring(pcall(vh.text_style, {font = 9}))))
+vh.on_frame(function()
+  vh.draw.text_styled("Hello", 0.1, 0.2, 0.3, 0.4, a)
+  vh.draw.game_text("pricedown", "VICE", 0.5, 0.5, 0, 0, b)
+end)
+)");
     CreateDirectoryW((g_root + L"\\atlas").c_str(), nullptr);
     put(L"atlas\\a\\main.lua", R"(
 local a, why = vh.game_atlas()
@@ -1476,6 +1502,24 @@ end)
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
                                                    "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
               [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame ts;
+        lh::Host th(ts);
+        th.loadAll(g_root + L"\\textstyle");
+        ts.now += 16, th.frame();
+        const VhTextStyle* a = ts.styles.empty() ? nullptr : &ts.styles[0];
+        check("text style: each field by its name; the defaults are white at 0.025; an unknown field, fit, align or font is an error",
+              ts.noted("textstyle 0 1 false false false false") && ts.styles.size() == 2 && a->size == sizeof(VhTextStyle) &&
+                  a->textSize == 0.05f && a->rgba == 0xFFFFFFFF && a->rgbaBottom == 0xFF0000FF && a->outline == 0.004f &&
+                  a->outlineRgba == 0x000000FF && a->shadowX == 0.002f && a->shadowY == 0.003f && a->shadowBlur == 0.001f &&
+                  a->shadowRgba == 0x00000080 && a->tracking == 0.1f && a->noKerning == 1 && a->align == 1 &&
+                  a->fit == VH_TEXT_SHRINK && a->lineSpacing == 1.5f && a->font == 2 && ts.styles[1].textSize == 0.025f &&
+                  ts.styles[1].rgba == 0xFFFFFFFF && ts.styles[1].noKerning == 0,
+              ts.notes.empty() ? "" : ts.notes[0]);
+        check("text style: vh.draw.text_styled and vh.draw.game_text pass the text, box and style through",
+              ts.parts == std::vector<std::string>{"styled Hello 0.1 0.2 0.3 0.4 0", "game pricedown VICE 0.5 0.5 0 0 1"},
+              [&] { std::string t; for (auto& x : ts.parts) t += x + "; "; return t; }());
     }
     {
         AtlasGame at;

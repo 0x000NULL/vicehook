@@ -21,6 +21,11 @@ const std::wstring& vhDir() {
     static const std::wstring dir = L".";
     return dir;
 }
+// gameatlas.cpp's, which this test doesn't build (drawGameText's atlas): never ready
+VH_API int gameAtlas(int*, int*, int*, float*) { return -1; }
+VH_API BOOL gameAtlasFont(int, char*, int, float*, float*) { return FALSE; }
+VH_API int gameAtlasSdf(const char*, int*, int*, int*, float*, float*) { return -1; }
+VH_API BOOL gameAtlasSdfGlyph(const char*, const char*, uint32_t, VhAtlasPlace*) { return FALSE; }
 
 #define CHECK(x) do { if (!(x)) { printf("FAIL %d: %s\n", __LINE__, #x); return 1; } } while (false)
 

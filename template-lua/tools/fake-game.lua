@@ -343,6 +343,44 @@ local function api()
     if math.type(font) ~= "integer" or font < 0 or (font > 5 and font < 64) then fail("font is 0 to 5, or a number vh.font gave") end
     drew({kind = "text", text = tostring(text), x = x, y = y, size = size, color = c, align = align, font = font})
   end
+  -- vh.text_style: the fields by name, an unknown one an error; the styles kept in fake.text_styles (a number each)
+  fake.text_styles = fake.text_styles or {}
+  local styleNums = {size = 1, outline = 1, shadow_x = 1, shadow_y = 1, shadow_blur = 1, tracking = 1, line_spacing = 1}
+  local styleCols = {color = 1, gradient = 1, outline_color = 1, shadow_color = 1}
+  function vh.text_style(f)
+    if type(f) ~= "table" then fail("vh.text_style takes a table") end
+    local st = {size = 0.025, color = 0xFFFFFFFF, font = 0, align = 0, fit = "line", kerning = true}
+    for k, v in pairs(f) do
+      if styleNums[k] then nums("text_style " .. k, v)
+      elseif styleCols[k] then rgba(v, "text_style " .. k)
+      elseif k == "font" then
+        if math.type(v) ~= "integer" or v < 0 or (v > 5 and v < 64) then fail("font is 0 to 5, or a number vh.font gave") end
+      elseif k == "align" then
+        if math.type(v) ~= "integer" or v < 0 or v > 2 then fail("align is 0 (left), 1 (centre) or 2 (right)") end
+      elseif k == "fit" then
+        if v ~= "line" and v ~= "wrap" and v ~= "shrink" then fail('fit is "line", "wrap" or "shrink"') end
+      elseif k == "kerning" then v = not not v
+      else fail("vh.text_style has no field " .. tostring(k)) end
+      st[k] = v
+    end
+    if #fake.text_styles >= 256 then return nil, "256 styles made already, or a number that isn't one" end
+    fake.text_styles[#fake.text_styles + 1] = st
+    return #fake.text_styles - 1
+  end
+  local function styleArg(style)
+    if math.type(style) ~= "integer" then fail("a style is a number from vh.text_style") end
+  end
+  function vh.draw.text_styled(text, x, y, w, h, style)
+    if type(text) ~= "string" and type(text) ~= "number" then fail("text_styled: a string") end
+    nums("text_styled", x, y, w, h) styleArg(style)
+    drew({kind = "text_styled", text = tostring(text), x = x, y = y, w = w, h = h, style = style})
+  end
+  function vh.draw.game_text(font, text, x, y, w, h, style)
+    if type(font) ~= "string" then fail("game_text: the game font's name") end
+    if type(text) ~= "string" and type(text) ~= "number" then fail("game_text: a string") end
+    nums("game_text", x, y, w, h) styleArg(style)
+    drew({kind = "game_text", font = font, text = tostring(text), x = x, y = y, w = w, h = h, style = style})
+  end
   function vh.draw.image(id, x, y, w, h, opacity)
     if math.type(id) ~= "integer" then fail("image: a texture id from vh.texture") end
     nums("image", x, y, w, h or 0, opacity or 1)

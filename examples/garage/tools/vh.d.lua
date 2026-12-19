@@ -196,6 +196,10 @@ function vh.draw.line(x1, y1, x2, y2, width, color) end
 function vh.draw.poly(points, color) end
 function vh.draw.text(text, x, y, size, color, align, font) end
 function vh.draw.image(texture, x, y, w, h, opacity) end
+---Text in a style from vh.text_style, in the box x, y, w, h (0 to 1 of the window; w 0: no box, h 0: no height limit).
+function vh.draw.text_styled(text, x, y, w, h, style) end
+---vh.draw.text_styled in one of the game's own fonts ("pricedown"), from vh.game_atlas_sdf(font): nothing until it's made.
+function vh.draw.game_text(font, text, x, y, w, h, style) end
 function vh.draw.image_part(texture, sx, sy, sw, sh, x, y, w, h, opacity) end
 ---Part of a distance field picture (from vh.game_atlas_sdf) drawn sharp at any size, in the colour rgba (0xRRGGBBAA).
 ---spread is the table's own, in the picture's pixels.
@@ -432,6 +436,26 @@ function vh.shop_clear() end
 ---@return {name: string, hash: integer, type: integer, key: integer, index: integer, replaced: boolean, added: boolean}[]?, integer?
 function vh.stream_files(type, from, count) end
 ---@alias vh.AtlasPlace {x: integer, y: integer, w: integer, h: integer, origin_x: number, origin_y: number, advance: number}
+---@class vh.TextStyleFields
+---@field size number? text height, 0 to 1 of the window's height (0.025)
+---@field font integer? 0 to 5 or a number from vh.font
+---@field color integer? 0xRRGGBBAA, the top colour with a gradient
+---@field gradient integer? the bottom colour of a top to bottom gradient
+---@field outline number? outline width, 0 to 1 of the window's height
+---@field outline_color integer?
+---@field shadow_x number?
+---@field shadow_y number?
+---@field shadow_blur number?
+---@field shadow_color integer?
+---@field tracking number? extra space after each letter, a fraction of the size
+---@field kerning boolean? false turns the font's kerning off
+---@field align integer? 0 left, 1 centre, 2 right
+---@field fit "line"|"wrap"|"shrink"?
+---@field line_spacing number? line height as a multiple of the font's
+---A style for vh.draw.text_styled and vh.draw.game_text, made once and kept.
+---@param fields vh.TextStyleFields
+---@return integer? style, string? why
+function vh.text_style(fields) end
 ---@alias vh.Atlas {texture: integer, width: integer, height: integer, em: number, font: string?, size: integer?, sdf: boolean?, spread: number?, fonts: {name: string, ascent: number, descent: number}[], icons: string[]}
 ---The game's font glyphs and button icons as one picture. With a size (8 to 512 px to the em), one at that size: of
 ---every font and the icons (font nil or ""), or of one font alone.
