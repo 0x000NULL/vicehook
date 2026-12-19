@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **The game's fonts at any size.** `gameAtlasAt` makes the font atlas at the size you ask for, of every font or one
+  alone, so big text stays sharp: pricedown alone at 180 px is one picture of about 2000 x 1600.
 - **Rust, C and Zig plugins.** `sdk/rust/vicehook` is a Rust crate for plugins: `vicehook::sys` has every export,
   made from `sdk/abi/exports.txt`, and `vicehook::natives` every native, typed. `vicehook::plugin!` sets up the script
   and the keys. `template-rust` builds a plugin with `cargo build`. `examples/c` and `examples/zig` do the same from

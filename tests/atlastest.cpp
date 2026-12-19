@@ -205,6 +205,16 @@ int main(int argc, char** argv) {
             check("both halves are opaque red", l == 0xFFFF0000u && r == 0xFFFF0000u);
         }
     }
+    {  // one font alone at twice the size: no icons, places twice as big
+        Atlas one;
+        std::string w;
+        const bool okOne = build(fontMovie(), iconMovie(), 40.96f, 2.f, one, &w, "TESTFONT");
+        const Place& A2 = okOne && one.fonts.size() == 1 ? one.fonts[0].glyphs['A'] : Place{};
+        printf("  testfont alone at 40.96: A %dx%d advance %.2f; %zu icons\n", A2.w, A2.h, A2.advance, one.icons.size());
+        check("one font alone (its name in any case): only it, no icons, glyphs twice the size at twice the em",
+              okOne && one.fonts.size() == 1 && one.icons.empty() && A2.w >= 20 && A2.w <= 23 && fabsf(A2.advance - 24.576f) < 0.02f);
+        check("a font the movie hasn't is refused", !build(fontMovie(), iconMovie(), 32.f, 1.f, one, &w, "nofont") && w.find("nofont") != std::string::npos);
+    }
     std::vector<uint8_t> junk = {'G', 'F', 'X', 10, 0, 0};
     check("a cut-off movie is refused", !build(junk, iconMovie(), 20.f, 1.f, a, &why) && !why.empty());
     if (argc == 3) {
@@ -217,6 +227,12 @@ int main(int argc, char** argv) {
             printf("  %d x %d, %zu fonts, %zu glyphs, %zu icons\n", g.w, g.h, g.fonts.size(), glyphs, g.icons.size());
             for (const auto& [n, p] : g.icons) printf("  %s %dx%d\n", n.c_str(), p.w, p.h);
             writePng("atlastest.png", g);
+            Atlas big, all64;
+            const bool b1 = build(readAll(argv[1]), readAll(argv[2]), 180.f, 1.f, big, &why, "pricedown");
+            const bool b2 = build(readAll(argv[1]), readAll(argv[2]), 64.f, 2.f, all64, &why);
+            printf("  pricedown alone at 180: %d x %d; every font at 64: %d x %d\n", big.w, big.h, all64.w, all64.h);
+            check("the game's pricedown alone at 180 px and every font at 64 px build", b1 && b2);
+            if (b1) writePng("atlastest-pricedown180.png", big);
         }
     }
     printf(g_fail ? "%d FAILED\n" : "all passed\n", g_fail);
