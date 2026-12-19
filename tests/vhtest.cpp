@@ -744,42 +744,44 @@ void selftestHelpers() {
              worldGetAll(VH_WORLD_PICKUPS, nullptr, 0));
     check("B5: worldGetAll lists the player and a ped, a vehicle and an object made now, each a live entity of its kind",
           playerListed && pedListed && vehListed && objListed && !badPeds && !badVeh && !badObj, d);
-    // pickups: the ped made above, armed, drops its weapon (MAKE_PED_DROP_WEAPON, drops allowed), then is killed; the
-    // list reads, has more than before, and each entry is one DOES_PICKUP_EXIST knows. A ped only killed dropped
-    // nothing in the 2026-12-17 runs (0 pickups before and after), so what each step made is logged too.
+    // B20, pickups: one made the way a game script makes its own (program e991e78d calls CREATE_PICKUP with pickup type
+    // 0xD2A6A9CB, flags 0x2200000, then -1, TRUE and zeros) is in the list, every entry is one DOES_PICKUP_EXIST knows,
+    // and after REMOVE_PICKUP it is gone. A dropped weapon or a killed armed ped made no pickup in the 2026-12-17 runs.
+    // The console makes it, through the pipe (selftest: pipeask): called from a plugin's script, CREATE_PICKUP returns
+    // none, as any running script and either way of its 5th argument (2026-12-18 runs), while the console's call works.
     const int pickups0 = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
-    int afterDrop = -1;
-    if (wp.valid()) {
-        giveItem(wp, 0x63701876, 1);
-        WEAPON::SET_ALLOW_ANY_WEAPON_DROP(wp, TRUE);
-        WEAPON::SET_PED_DROPS_WEAPONS_WHEN_DEAD(wp, 1, TRUE);
-        WAIT(200);
-        // its third argument is a weapon slot, 0 to 17 (the game refuses an empty one): the first that drops
-        Entity dropped{};
-        int slot = -1;
-        for (int i = 0; i <= 17 && slot < 0; i++) {
-            dropped = WEAPON::MAKE_PED_DROP_WEAPON(wp, TRUE, i, FALSE, FALSE);
-            if (ENTITY::DOES_ENTITY_EXIST(dropped) || OBJECT::DOES_PICKUP_EXIST(dropped)) slot = i;
-        }
-        WAIT(1500);
-        afterDrop = worldGetAll(VH_WORLD_PICKUPS, nullptr, 0);
-        int objNow = 0;
-        const bool exists = ENTITY::DOES_ENTITY_EXIST(dropped) != FALSE;
-        snprintf(d, sizeof(d), "MAKE_PED_DROP_WEAPON dropped from slot %d an entity that exists %d, an object %d, a pickup "
-                 "object %d, a pickup %d, in worldGetAll's objects %d, in its pickups %d; pickups %d -> %d", slot, exists,
-                 exists && ENTITY::IS_ENTITY_AN_OBJECT(dropped), exists && OBJECT::DOES_PICKUP_OBJECT_EXIST(dropped),
-                 OBJECT::DOES_PICKUP_EXIST(dropped), exists && has(VH_WORLD_OBJECTS, dropped, &objNow),
-                 slot >= 0 && has(VH_WORLD_PICKUPS, dropped, &objNow), pickups0, afterDrop);
-        stInfo("B5: the dropped weapon", d);
-        ENTITY::SET_ENTITY_HEALTH(wp, 0, Ped{}, FALSE, FALSE);
-        WAIT(3000);
+    const Vector3 at = ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(1, 2, 0));
+    char line[200];
+    snprintf(line, sizeof(line), "selftest: pipeask pickup-1 CREATE_PICKUP -762564661 %.2f %.2f %.2f 35651712 -1 true 0 0 0 0 0",
+             at.x, at.y, at.z);
+    logLine(line);
+    const std::wstring dir = besideMe(L"shots\\");
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+        WAIT(100), answered = DeleteFileW((dir + L"pickup-1.done").c_str()) != 0;
+    bool readOk = false;
+    const std::string reply = answered ? readFileText(dir + L"pickup-1.txt", &readOk) : "";
+    Entity pickup{};
+    if (const size_t e = reply.find("entity "); e != std::string::npos) {  // "$N = entity A:B", both hex
+        char* endp = nullptr;
+        pickup.a = strtoull(reply.c_str() + e + 7, &endp, 16);
+        if (endp && *endp == ':') pickup.b = strtoull(endp + 1, nullptr, 16);
     }
-    const int pickups = worldGetAll(VH_WORLD_PICKUPS, all, static_cast<int>(std::size(all)));
+    const bool pickupMade = OBJECT::DOES_PICKUP_EXIST(pickup) != FALSE;
+    WAIT(0);
+    int pickups1 = 0;
+    const bool listed = has(VH_WORLD_PICKUPS, pickup, &pickups1) && pickupMade;
+    const int listedNow = worldGetAll(VH_WORLD_PICKUPS, all, static_cast<int>(std::size(all)));
     int badPickups = 0;
-    for (int i = 0; i < pickups && i < static_cast<int>(std::size(all)); i++) badPickups += !OBJECT::DOES_PICKUP_EXIST(all[i]);
-    snprintf(d, sizeof(d), "%d pickups before, %d after the drop, %d after the ped died, %d not known to DOES_PICKUP_EXIST",
-             pickups0, afterDrop, pickups, badPickups);
-    check("B5: worldGetAll lists the pickups, the dropped weapon's too, each one the game knows", pickups > pickups0 && pickups0 >= 0 && !badPickups, d);
+    for (int i = 0; i < listedNow && i < static_cast<int>(std::size(all)); i++) badPickups += !OBJECT::DOES_PICKUP_EXIST(all[i]);
+    if (pickupMade) OBJECT::REMOVE_PICKUP(pickup);
+    WAIT(0);
+    int pickups2 = 0;
+    const bool gone = !has(VH_WORLD_PICKUPS, pickup, &pickups2) && pickupMade;
+    snprintf(d, sizeof(d), "the console's CREATE_PICKUP answered %d, made one %d; pickups %d -> %d, it listed %d, %d not known to DOES_PICKUP_EXIST; "
+             "after REMOVE_PICKUP %d, it gone %d", answered, pickupMade, pickups0, pickups1, listed, badPickups, pickups2, gone);
+    check("B20: worldGetAll lists a pickup the game made, each one DOES_PICKUP_EXIST knows, and not after it's removed",
+          pickupMade && listed && pickups1 > pickups0 && !badPickups && gone && pickups2 == pickups0, d);
     if (wp.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wp));
     if (wv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wv));
     if (wo.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&wo));
