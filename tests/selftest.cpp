@@ -943,6 +943,15 @@ void pipeTests() {
     printf("  %s", got.c_str());
     expect(held && got.find("{\"ok\":true,\"lines\":[\"key: pressed for 300 ms\"]}\n{\"ok\":true,\"lines\":[\"pad: pressed for 300 ms\"]}\n{\"ok\":false") == 0,
            "pipe: pad and key are answered and pressed with no script tick (the pause menu)");
+    // a line for the scripts while none runs (the pause menu) is answered unrun after 10 s, and the pipe still takes pad
+    const ULONGLONG t0 = GetTickCount64();
+    got = pipeAsk(name, "find PLAYER_PED_ID\npad B 100\n", 2);
+    const ULONGLONG took = GetTickCount64() - t0;
+    printf("  %s  (%llu ms)\n", got.c_str(), took);
+    expect(got.find("{\"ok\":false,\"lines\":[\"not run: no script ran it within 10 s") == 0 &&
+               got.find("\n{\"ok\":true,\"lines\":[\"pad: pressed for 100 ms\"]}") != std::string::npos && took >= 9500 && took < 15000,
+           "pipe: a line no script takes (the pause menu) is answered unrun after 10 s, and pad still gets through");
+    pipeRun();  // nothing left queued from it
 }
 
 // where and log, the console lines tools/mcp.py uses (lua needs the game's Lua host: checked in game)
