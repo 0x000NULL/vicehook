@@ -116,6 +116,29 @@ vh.on("vhlua.start", function()
       atlas and string.format("%dx%d, em %g, %d fonts, %d icons; V %s, icon %s", atlas.width, atlas.height, atlas.em, #atlas.fonts,
         #atlas.icons, V and (V.w .. "x" .. V.h) or "nil", icon and (icon.w .. "x" .. icon.h) or "nil") or tostring(why))
     if atlas and V and Hg then atlasGlyphs = {V, Hg} end
+    -- W9 from Lua, as W9's own part: the left elbow's angle from the upper arm, forearm and hand bones, the forearm
+    -- turned 80 degrees about Z, then given back
+    local function bone(tag) return vh.native("ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE", me, vh.native("PED::GET_PED_BONE_INDEX", me, tag)) end
+    local function elbow()
+      local u, f, h = bone(0x93F1), bone(0xD1AB), bone(0x872E)
+      local ax, ay, az, bx, by, bz = u.x - f.x, u.y - f.y, u.z - f.z, h.x - f.x, h.y - f.y, h.z - f.z
+      local d = math.sqrt(ax * ax + ay * ay + az * az) * math.sqrt(bx * bx + by * by + bz * bz)
+      return d > 0 and math.deg(math.acos(math.max(-1, math.min(1, (ax * bx + ay * by + az * bz) / d)))) or 0
+    end
+    local back0 = elbow()
+    local byName = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, 80)
+    vh.wait(100)
+    local turned = elbow()
+    local byTag = vh.bone_rotation(me, 0xD1AB, 0, 0, 80)
+    local none, notMine = vh.bone_rotation(me, 0x1234, 0, 0, 1), vh.bone_rotation_clear(me, "SKEL_HEAD")
+    local cleared = vh.bone_rotation_clear(me)
+    vh.wait(100)
+    local back = elbow()
+    report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
+      byName == true and byTag == true and none == false and notMine == false and cleared == true
+        and math.abs(turned - back) > 30 and math.abs(back - back0) < 15,
+      string.format("set %s %s, no such bone %s, not mine %s, clear %s; the left elbow %.1f > %.1f > %.1f degrees", tostring(byName),
+        tostring(byTag), tostring(none), tostring(notMine), tostring(cleared), back0, turned, back))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

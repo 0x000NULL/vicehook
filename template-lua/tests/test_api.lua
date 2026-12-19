@@ -21,3 +21,18 @@ test("the stand-in game covers every vh function", function()
   end
   eq(table.concat(missing, " "), "", "functions the stand-in lacks")
 end)
+test("bones: names hash to the game's tags, a mod's turn is cleared by tag or for the whole ped", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local me = fake.player
+  eq(vh.bone_rotation(me, "skel_l_forearm", 0, 0, 80), true, "turn by name")
+  eq(fake.bone_set[me][0xD1AB][3], 80, "SKEL_L_FOREARM is tag 0xD1AB")
+  eq(vh.bone_rotation(me, 0x93F1, 10, 0, 0), true, "turn by tag")
+  eq(vh.bone_rotation_clear(me, "SKEL_L_UPPERARM"), true, "clear by name")
+  eq(vh.bone_rotation_clear(me, "SKEL_L_UPPERARM"), false, "clear again")
+  eq(vh.bone_rotation_clear(me), true, "clear the ped")
+  fake.bones = {[0xD1AB] = true}
+  eq(vh.bone_rotation(me, "SKEL_HEAD", 0, 0, 1), false, "a bone the ped hasn't")
+  fails(function() vh.bone_rotation(me, 1.5, 0, 0, 0) end, "not a bone tag")
+  fails(function() vh.bone_rotation(me, "SKEL_HEAD", 0, 0) end, "x, y and z")
+end)

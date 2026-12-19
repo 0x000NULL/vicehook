@@ -1070,6 +1070,66 @@ vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tos
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
+    // own given back on reload, a ped that is gone left alone
+    struct BoneGame : FakeGame {
+        std::vector<std::string> did;
+        uint64_t gone = 0;  // a ped handle that no longer exists
+        bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+            if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, cells, n, ret, why);
+            return ret[0] = cells[0] != gone, true;  // DOES_ENTITY_EXIST
+        }
+        int boneSet(Entity e, int tag, float x, float, float z) override {
+            did.push_back("set " + std::to_string(e.a) + " " + std::to_string(tag) + " " + std::to_string(int(x)) + " " + std::to_string(int(z)));
+            return tag == 0xD1AB || tag == 0x93F1 || tag == 0x872E;
+        }
+        void boneClear(Entity e, int tag) override { did.push_back("clear " + std::to_string(e.a) + " " + std::to_string(tag)); }
+    };
+    CreateDirectoryW((g_root + L"\\bone").c_str(), nullptr);
+    put(L"bone\\b\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local other = vh.native("PLAYER::GET_PLAYER_PED", 0)
+local s1 = vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, 80)
+for _ = 1, 3 do vh.bone_rotation(me, 0xD1AB, 0, 0, 80) end
+local s2 = vh.bone_rotation(me, "skel_l_upperarm", 10, 0, 0)
+local s3 = vh.bone_rotation(me, 0x1234, 0, 0, 1)
+vh.bone_rotation(other, "SKEL_L_HAND", 0, 0, 5)
+vh.notify(string.format("bone %s %s %s|%s %s %s", tostring(s1), tostring(s2), tostring(s3),
+  tostring(pcall(vh.bone_rotation, me, 1.5, 0, 0, 0)), tostring(pcall(vh.bone_rotation, me, 0x10000, 0, 0, 0)),
+  tostring(pcall(vh.bone_rotation, me, "SKEL_HEAD", 0, 0))))
+vh.notify(string.format("bone clear %s %s", tostring(vh.bone_rotation_clear(me, "SKEL_L_UPPERARM")),
+  tostring(vh.bone_rotation_clear(me, "SKEL_HEAD"))))
+)");
+    {
+        BoneGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.results[0x2DFE46C8D8A0DAA1ull] = {9, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bone");
+        check("bones: vh.bone_rotation says true for a bone the game turned, false for one it refused; a float tag, one over "
+              "16 bits and a missing angle are errors", bg.noted("bone true true false|false false false"), bg.notes.empty() ? "" : bg.notes[0]);
+        const std::vector<std::string> want = {"set 5 53675 0 80", "set 5 53675 0 80", "set 5 53675 0 80", "set 5 53675 0 80",
+                                               "set 5 37873 10 0", "set 5 4660 0 1"};
+        bool sets = bg.did.size() > want.size() && std::equal(want.begin(), want.end(), bg.did.begin());
+        check("bones: names hash to the tags W9 read from the game (SKEL_L_FOREARM 0xD1AB, skel_l_upperarm 0x93F1)", sets,
+              bg.did.empty() ? "" : bg.did[0]);
+        check("bones: clearing gives back only the mod's own bone (false for one it never set)",
+              bg.noted("bone clear true false") && std::count(bg.did.begin(), bg.did.end(), "clear 5 37873") == 1);
+    }
+    {  // the reload: the forearm set four times is given back once; a ped that is gone is left alone
+        BoneGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        bg.results[0x2DFE46C8D8A0DAA1ull] = {9, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\bone");
+        bg.did.clear();
+        bg.gone = 9;
+        bh.close();
+        const std::vector<std::string> want = {"clear 5 53675"};
+        check("bones: a closing mod gives back its own bones once each, and leaves a ped that no longer exists alone",
+              bg.did == want, bg.did.empty() ? "none" : bg.did[0]);
+    }
+
     // ---- shop lists (W4): read, add, remove; a mod undoes only the pairs it changed, and only while still as it left them
     struct ShopGame : FakeGame {
         std::vector<uint32_t> gun = {0x10, 0x200, 0x11, 0x200};  // the gun counter's stock pairs

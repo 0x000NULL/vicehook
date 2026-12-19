@@ -872,6 +872,39 @@ local function api()
     fake.timecycle_set[v] = nil
     return mine
   end
+  -- fake.bones = {[tag] = true, ...}: the only bones peds have (nil: every bone). Names hash to tags as the game's do.
+  -- The mod's turns go in fake.bone_set[ped][tag] = {x, y, z}
+  local function boneTag(b)
+    if type(b) == "number" then
+      if math.type(b) ~= "integer" or b < 0 or b > 0xFFFF then fail("vh.bone_rotation: not a bone tag (0 to 0xFFFF)") end
+      return b
+    end
+    if type(b) ~= "string" then fail("vh.bone_rotation: a bone tag or name") end
+    local h = 0
+    for c in b:upper():gmatch(".") do
+      h = ((h << 4) + c:byte()) & 0xFFFFFFFF
+      local top = h & 0xF0000000
+      h = (h ~ (top >> 24)) & ~top & 0xFFFFFFFF
+    end
+    return h % 0xFE8F + 0x170
+  end
+  function vh.bone_rotation(ped, bone, x, y, z)
+    local tag = boneTag(bone)
+    if type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" then fail("vh.bone_rotation: x, y and z in degrees") end
+    if not isEntity(ped) or ped.kind ~= "ped" or (fake.bones and not fake.bones[tag]) then return false end
+    fake.bone_set[ped] = fake.bone_set[ped] or {}
+    fake.bone_set[ped][tag] = {x, y, z}
+    return true
+  end
+  function vh.bone_rotation_clear(ped, bone)
+    local tag = bone ~= nil and boneTag(bone) or nil
+    local mine = fake.bone_set[ped]
+    if not mine then return false end
+    if tag == nil then fake.bone_set[ped] = nil return next(mine) ~= nil end
+    local had = mine[tag] ~= nil
+    mine[tag] = nil
+    return had
+  end
   -- fake.items[item hash] = count: the player's inventory; fake.awards[award hash] = {item hashes}: what each award gives
   local function itemKey(k) return math.type(k) == "integer" and k or vh.joaat(k) end
   function vh.item_count(ped, item)
@@ -1106,6 +1139,7 @@ function fake.restart(noLoad)
   fake.screen, fake.missions, fake.anims, fake.playing = {1280, 720}, {}, {}, {}
   fake.game_text, fake.text_set = {}, {}
   fake.game_timecycle, fake.timecycle_set = {}, {}
+  fake.bones, fake.bone_set = nil, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.fields = {}
   fake.shops, fake.shop_changes = {}, {}
@@ -1125,7 +1159,7 @@ end
 function fake.reload()
   for i = #fake.unloadFns, 1, -1 do fake.unloadFns[i]("reload") end
   if fake.mod_vh then fake.mod_vh.shop_clear() end  -- the mod's shop changes go back, as in the game
-  fake.text_set, fake.timecycle_set = {}, {}
+  fake.text_set, fake.timecycle_set, fake.bone_set = {}, {}, {}
   fake.unloadFns = {}
   fake.pages, fake.keys, fake.frameFns, fake.opened, fake.asked, fake.keyFns = {}, {}, {}, nil, nil, {}
   fake.timers, fake.waits, fake.eventSubs, fake.sounds = {}, {}, {}, {}
