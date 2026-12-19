@@ -242,6 +242,15 @@ VH_API BOOL gameAtlasGlyph(const char* font, uint32_t code, VhAtlasPlace* out);
 // A button icon by name ("Main_Button_23"); the names by index from 0 with gameAtlasIconName (FALSE past the last).
 VH_API BOOL gameAtlasIcon(const char* name, VhAtlasPlace* out);
 VH_API BOOL gameAtlasIconName(int index, char* name, int cap);
+// Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
+// A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
+// Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow
+// carries the hand). BONETAG is the game's bone tag, as GET_PED_BONE_INDEX takes it: (ElfHash of the upper-case
+// name % 0xFE8F) + 0x170, so SKEL_HEAD is 21030 (0x5226), SKEL_R_FOREARM 0xD3AB. Setting the same bone again
+// replaces its turn. FALSE for no such ped or bone, 64 bones turned already, or a build ViceHook can't find the pose
+// code in (getHookFeature). pedBoneRotationClear gives a bone back to its animation (BONETAG 0: all of that ped's).
+VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z);
+VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

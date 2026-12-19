@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Bone poses.** `pedBoneRotationSet` turns one of a ped's bones on top of its animation, every frame, and the bones
+  under it follow, so a turned forearm carries the hand. `pedBoneRotationClear` gives it back, and a plugin reload
+  clears them all.
 - **giveItem tells you when the game gave nothing.** It returned TRUE once the game took the request, even when
   the game then turned the give down or the item never reached the ped. Now it is TRUE only when the ped got it (a
   weapon it hadn't had, or more of the item), and ViceHook.log says when it didn't.
