@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Bone poses.** `pedBoneRotationSet` turns one of a ped's bones on top of its animation, every frame, and the bones
+  under it follow, so a turned forearm carries the hand. `pedBoneRotationClear` gives it back, and a plugin reload
+  clears them all.
 - **Where a plugin's script faulted.** The log line for a script that faults now says where, as
   `module+offset`, and for an access violation the address it read or wrote:
   `faulted (0xC0000005) at MyPlugin.asi+0x1A2B, writing 0x10`.

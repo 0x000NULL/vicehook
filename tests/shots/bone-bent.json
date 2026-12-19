@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the turned forearm changes the player's outline",
+   "box": [
+    0.3,
+    0.2,
+    0.4,
+    0.7
+   ],
+   "expect": "differs",
+   "from": "bone-before",
+   "min": 0.01
+  }
+ ]
+}

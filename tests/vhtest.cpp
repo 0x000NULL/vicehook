@@ -1126,6 +1126,8 @@ void selftestShopKeep();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
+void selftestBone();
+void selftestBoneGone();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1321,7 +1323,8 @@ void selftest() {
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
-                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter}};
+                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1966,6 +1969,67 @@ void selftestScripts() {
 void scriptMain() {
     if (GetFileAttributesW(besideMe(kWordFile).c_str()) != INVALID_FILE_ATTRIBUTES) selftest();
     for (;;) WAIT(1000);
+}
+
+
+// ---- parts "bone" and "bonegone": W9, a ped's bone turned on top of its animation. The player's right forearm
+// (SKEL_R_FOREARM 0xD3AB) is turned 80 degrees about its Z axis with pedBoneRotationSet and left so for the reload;
+// the right hand's place in the world (SKEL_R_HAND 0x590E) must move with it, and a picture from a camera in front of
+// the player must differ from the one before. After the reload (part bonegone) the hand is back where it was and the
+// picture looks like the one before. The hand's place before is kept in bone-before.txt beside the plugin.
+constexpr int kForearm = 0xD3AB, kHand = 0x590E;
+Vector3 handAt() { return ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), kHand)); }
+int boneCamera() {  // 2.5 m in front of the player, looking at the chest
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 2.5f, at.y + fw.y * 2.5f, at.z + 0.3f),
+                                             vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, vec(at.x, at.y, at.z + 0.2f));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while (T1)
+    return cam;
+}
+void boneCameraOff(int cam) {
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+}
+float apart(const Vector3& a, const Vector3& b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
+void selftestBone() {
+    char d[300];
+    check("W9: getHookFeature has pedBoneRotationSet", getHookFeature("pedBoneRotationSet") == 1, "getHookFeature");
+    Ped p = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    pump(1000);
+    const int cam = boneCamera();
+    const Vector3 before = handAt();
+    {
+        FILE* f = nullptr;
+        if (!_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"w") && f) fprintf(f, "%f %f %f\n", before.x, before.y, before.z), fclose(f);
+    }
+    shot("bone-before");
+    const BOOL set = pedBoneRotationSet(p, kForearm, 0.f, 0.f, 80.f);
+    const BOOL noBone = pedBoneRotationSet(p, 0x1234, 0.f, 0.f, 80.f);
+    pump(1000);
+    const Vector3 bent = handAt();
+    snprintf(d, sizeof(d), "set %d (a bone the ped hasn't: %d); hand %.3f,%.3f,%.3f -> %.3f,%.3f,%.3f, %.3f m", set, noBone, before.x, before.y,
+             before.z, bent.x, bent.y, bent.z, apart(before, bent));
+    check("W9: the turned forearm carries the hand (over 15 cm), and a bone the ped hasn't is refused", set && !noBone && apart(before, bent) > 0.15f, d);
+    shot("bone-bent");
+    boneCameraOff(cam);
+}
+void selftestBoneGone() {
+    char d[300];
+    Vector3 before{};
+    FILE* f = nullptr;
+    const bool had = !_wfopen_s(&f, besideMe(L"bone-before.txt").c_str(), L"r") && f && fscanf_s(f, "%f %f %f", &before.x, &before.y, &before.z) == 3;
+    if (f) fclose(f);
+    const int cam = boneCamera();
+    const Vector3 now = handAt();
+    snprintf(d, sizeof(d), "hand before %.3f,%.3f,%.3f, after the reload %.3f,%.3f,%.3f: %.3f m", before.x, before.y, before.z, now.x, now.y, now.z,
+             apart(before, now));
+    check("W9: after a reload the forearm follows its animation again (the hand within 10 cm of where it was)", had && apart(before, now) < 0.10f, d);
+    shot("bone-gone");
+    boneCameraOff(cam);
 }
 
 }  // namespace

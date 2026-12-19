@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "after the reload the player looks as before the turn",
+   "box": [
+    0.3,
+    0.2,
+    0.4,
+    0.7
+   ],
+   "expect": "differs",
+   "from": "bone-before",
+   "max": 0.02
+  }
+ ]
+}
