@@ -742,7 +742,7 @@ VH_API BOOL presentSeen();
 // returns at once with a request id above 0, or 0 when it is refused (no swap chain ViceHook hooks, a bad path, or 8
 // requests waiting; ViceHook.log says which). OVERLAY FALSE gives the game's picture alone, as it is before ViceHook's
 // overlay and the plugins' present callbacks draw; TRUE has those in it too (in_frame drawing). Any thread. Newer than
-// 0.19.0.
+// 0.20.0.
 VH_API int captureScreen(const char* utf8Path, BOOL overlay);
 // 0 while the request waits, 1 once the file is written, -1 when it failed or no frame took it in 10 s (or no such id).
 // A file is complete only at 1. Any thread.
