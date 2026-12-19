@@ -2366,7 +2366,7 @@ void selftestCatDbg() {
         const uint8_t* bk = tab + 8 + b * 0x58;
         if (!readable(bk, 0x58)) break;
         total += *(const int*)(bk + 4);
-    }
+    }  // (run 4: the loops below yield a frame now and then: run 3 stalled the game until its watchdog stopped it)
     auto modelOf = [&](uint64_t key, uint32_t* index) -> const uint8_t* {
         if (!buckets) return nullptr;
         const uint8_t* bk = tab + 8 + (key % buckets) * 0x58;
@@ -2393,15 +2393,54 @@ void selftestCatDbg() {
     stInfo("catdbg: models", d);
     // type histogram over every model
     std::map<int, int> types;
+    std::set<uint32_t> vehKeys;  // run 4: the vehicle items' keys, looked for in each vehicle archetype
+    if (mgr && readable(mgr, 0x68)) {
+        const uint8_t* arr = *(const uint8_t* const*)(mgr + 0x58);
+        const int n = *(const uint16_t*)(mgr + 0x60);
+        for (int i = 0; i < n && arr; i++)
+            if (*(const uint32_t*)(arr + i * 0x68 + 0x18) == 0xDD245B9C) vehKeys.insert(*(const uint32_t*)(arr + i * 0x68));
+    }
+    std::map<int, int> at;  // offset in the archetype -> vehicles with a vehicle item key there
+    int vehicles = 0, matched = 0;
+    std::string vs;
     for (uint32_t b = 0; b < buckets && b < 100000; b++) {
+        if (b % 500 == 499) WAIT(0);
         const uint8_t* bk = tab + 8 + b * 0x58;
         const int kc = *(const int*)(bk + 4);
+        const uint64_t* keys = *(const uint64_t* const*)(bk + 8);
         const uint32_t* idx = *(const uint32_t* const*)(bk + 0x18);
         for (int i = 0; i < kc && idx; i++) {
             using ArchFn = const uint8_t* (*)(uint32_t);
             const uint8_t* a = ((ArchFn)(game + 0x4e929d0))(idx[i]);
-            types[a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1]++;
+            const int t = a && readable(a + 0x99, 1) ? a[0x99] & 7 : -1;
+            types[t]++;
+            if (t != 5 || !readable(a, 0x800)) continue;
+            vehicles++;
+            bool hit = false;
+            for (int o = 0; o < 0x800; o += 4)
+                if (vehKeys.count(*(const uint32_t*)(a + o))) {
+                    at[o]++;
+                    if (!hit && vs.size() < 900) {
+                        char s[160];
+                        snprintf(s, sizeof(s), "%016llX +%X %08X [%s]; ", keys ? (unsigned long long)keys[i] : 0ull, o, *(const uint32_t*)(a + o),
+                                 text(*(const uint32_t*)(a + o)).c_str());
+                        vs += s;
+                    }
+                    hit = true;
+                }
+            matched += hit;
         }
+    }
+    {
+        std::string os;
+        for (auto& [o, c] : at) {
+            char s[32];
+            snprintf(s, sizeof(s), "+%X:%d ", o, c);
+            os += s;
+        }
+        snprintf(d, sizeof(d), "%zu vehicle item keys; %d vehicle archetypes, %d hold one in their first 0x800 bytes; at: %s; e.g. %s", vehKeys.size(),
+                 vehicles, matched, os.substr(0, 300).c_str(), vs.c_str());
+        stInfo("catdbg: vehicle archetypes and their items", d);
     }
     std::string th;
     for (auto& [t, c] : types) {
@@ -2418,6 +2457,7 @@ void selftestCatDbg() {
             std::string out;
             int shown = 0, linked = 0, total = 0;
             for (int i = 0; i < n && arr; i++) {
+                if (i % 2000 == 1999) WAIT(0);
                 const uint8_t* e = arr + i * 0x68;
                 if (*(const uint32_t*)(e + 0x18) != want) continue;
                 total++;
@@ -2452,12 +2492,12 @@ void selftestCatDbg() {
             int alone = 0, named = 0;
             std::string out;
             for (uint32_t i = 0; i < n && offs; i++) {
+                if (i % 200 == 199) WAIT(0);
                 const uint8_t* rec = offs[i] ? base + offs[i] : nullptr;
                 if (!rec || !readable(rec, 0x40)) continue;
                 slots[*(const uint32_t*)(rec + 0x24)]++;
                 alone += rec[0x19] == 1;
-                for (int o = 0x24; o < 0x40; o += 4)
-                    if (text(*(const uint32_t*)(rec + o)) != "-") { named++; break; }
+                if (i < 3000 && text(*(const uint32_t*)(rec + 0x28)) != "-") named++;  // the label, after id and slot
                 if (i < 6 || (rec[0x19] == 1 && out.size() < 1100)) {
                     char b[64];
                     for (int o = 0; o < 0x40; o += 4) snprintf(b, sizeof(b), "%08X ", *(const uint32_t*)(rec + o)), out += b;
@@ -2465,7 +2505,7 @@ void selftestCatDbg() {
                     out += b;
                 }
             }
-            snprintf(d, sizeof(d), "%u records, %d alone, %zu distinct u32 at +0x24, %d with a text label at +0x24..+0x3C; records: %s", n, alone, slots.size(), named, out.substr(0, 1200).c_str());
+            snprintf(d, sizeof(d), "%u records, %d alone, %zu distinct u32 at +0x24, %d of the first 3000 with a text label at +0x28; records: %s", n, alone, slots.size(), named, out.substr(0, 1200).c_str());
             stInfo("catdbg: part catalogue", d);
             std::string sl;
             for (auto& [k, c] : slots) {
