@@ -1141,8 +1141,9 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
     put(L"atlas\\a\\main.lua", R"(
 local a, why = vh.game_atlas()
 if not a then vh.notify("atlas nil " .. tostring(why)) return end
-local g, e, c, i = vh.game_atlas_glyph("pricedown", "A"), vh.game_atlas_glyph("pricedown", "\u{e9}"), vh.game_atlas_glyph("pricedown", 65),
+local g, e, c, i = vh.game_atlas_glyph("pricedown", "A"), vh.game_atlas_glyph("pricedown", "\u{e9}"), vh.game_atlas_glyph("pricedown", 65.0),
   vh.game_atlas_icon("Main_Button_2")
+vh.notify(string.format("atlas edge %s %s", tostring(vh.game_atlas_glyph("pricedown", "\x80A")), tostring(pcall(vh.game_atlas_glyph, "pricedown", 65.5))))
 vh.notify(string.format("atlas %d %d %d %g %s %d %s %d|%d %g %g %d %d %s %d %s", a.texture, a.width, a.height, a.em, a.fonts[1].name,
   #a.icons, a.icons[2], g.x, e.x, g.origin_x, g.advance, c.x, i.x, tostring(vh.game_atlas_glyph("pricedown", "Z")),
   #a.fonts, tostring(vh.game_atlas_icon("nope"))))
@@ -1150,6 +1151,8 @@ vh.on_frame(function()
   vh.draw.image_part(a.texture, g.x, g.y, g.w, g.h, 10, 10, 24, 30)
   vh.draw.image_part(a.texture, 2040, -5, 30, 20, 20, 10, 24, 30)
   vh.draw.image_part(a.texture, 5, 5, 0, 10, 30, 10, 24, 30)
+  vh.draw.image_part(a.texture, 0 / 0, 5, 10, 10, 40, 10, 24, 30)
+  vh.draw.image_part(99, 5, 5, 0 / 0, 10, 50, 10, 24, 30)
 end)
 )");
     {
@@ -1162,7 +1165,9 @@ end)
         check("atlas: the picture, its fonts and icons; a glyph by character (UTF-8 too) or code, an icon, nil for what isn't there",
               ready.noted("atlas 7 2048 1024 32 pricedown 2 Main_Button_2 65|233 1.5 22 65 100 nil 1 nil"), ready.notes.empty() ? "" : ready.notes[0]);
         ready.now += 16, rh.frame();
-        check("atlas: vh.draw.image_part draws a glyph, keeps a part inside the picture, and draws nothing for a part of no size",
+        check("atlas: a code as a float (65.0) is a code, 65.5 is an error, and a stray UTF-8 continuation byte gives nil",
+              ready.noted("atlas edge nil false"));
+        check("atlas: vh.draw.image_part draws a glyph, keeps a part inside the picture, and draws nothing for a part of no size or NaN",
               ready.parts == std::vector<std::string>{"7 65 2 24 30 10", "7 2040 0 8 20 20"},
               [&] { std::string t; for (auto& x : ready.parts) t += x + "; "; return t; }());
     }

@@ -630,7 +630,7 @@ int drawImagePartL(lua_State* L) {
         sx = std::clamp(sx, 0.f, float(tw)), sy = std::clamp(sy, 0.f, float(th));
         sw = std::min(sw, tw - sx), sh = std::min(sh, th - sy);
     }
-    if (sw <= 0 || sh <= 0) return 0;
+    if (!(sw > 0) || !(sh > 0) || sx != sx || sy != sy) return 0;  // NaN fails these too
     gameOf(L).drawImagePart(id, sx, sy, sw, sh, num(L, 6), num(L, 7), num(L, 8), static_cast<float>(luaL_optnumber(L, 9, 0)),
                             static_cast<float>(luaL_optnumber(L, 10, 1)));
     return 0;
@@ -2039,11 +2039,12 @@ int vhGameAtlas(lua_State* L) {
 int vhGameAtlasGlyph(lua_State* L) {  // a character as a number, or a string's first (UTF-8) character
     const char* font = luaL_checkstring(L, 1);
     uint32_t code;
-    if (lua_isinteger(L, 2)) code = static_cast<uint32_t>(lua_tointeger(L, 2));
+    if (lua_type(L, 2) == LUA_TNUMBER) code = static_cast<uint32_t>(luaL_checkinteger(L, 2));  // 65.0 too; 65.5 is an error
     else {
         size_t n = 0;
         const auto* s = reinterpret_cast<const unsigned char*>(luaL_checklstring(L, 2, &n));
         if (!n) return luaL_error(L, "vh.game_atlas_glyph: a character or its code");
+        if ((s[0] >= 0x80 && s[0] < 0xC0) || s[0] >= 0xF8) return lua_pushnil(L), 1;  // not the start of a UTF-8 character
         const int len = s[0] < 0x80 ? 1 : s[0] < 0xE0 ? 2 : s[0] < 0xF0 ? 3 : 4;
         code = len == 1 ? s[0] : s[0] & (0x3F >> (len - 1));
         for (int i = 1; i < len && i < static_cast<int>(n); i++) code = code << 6 | (s[i] & 0x3F);

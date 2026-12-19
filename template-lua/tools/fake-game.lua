@@ -351,7 +351,7 @@ local function api()
   function vh.draw.image_part(id, sx, sy, sw, sh, x, y, w, h, opacity)
     if math.type(id) ~= "integer" then fail("image_part: a texture id") end
     nums("image_part", sx, sy, sw, sh, x, y, w, h or 0, opacity or 1)
-    if sw <= 0 or sh <= 0 then return end
+    if not (sw > 0) or not (sh > 0) or sx ~= sx or sy ~= sy then return end
     drew({kind = "image_part", id = id, sx = sx, sy = sy, sw = sw, sh = sh, x = x, y = y, w = w, h = h or 0, opacity = opacity or 1})
   end
   function vh.texture(name)
@@ -955,7 +955,9 @@ local function api()
     return {texture = a.texture, width = a.width, height = a.height, em = a.em, fonts = a.fonts, icons = a.icons}
   end
   function vh.game_atlas_glyph(font, ch)
-    local code = math.type(ch) == "integer" and ch or utf8.codepoint(ch)
+    local code
+    if type(ch) == "number" then code = math.tointeger(ch) or fail("vh.game_atlas_glyph: a whole character code")
+    else local ok, c = pcall(utf8.codepoint, ch) if not ok then return nil end code = c end
     local a = fake.atlas
     local g = type(a) == "table" and a.glyphs[string.lower(font)]
     return g and place(g[code]) or nil
