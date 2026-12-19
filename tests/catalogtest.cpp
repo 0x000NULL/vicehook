@@ -147,6 +147,9 @@ int wmain(int argc, wchar_t** argv) {
     // W19: thumbGet refuses what it can't make, then draws vicerpf's model (a red box) once and keeps it
     CHECK(thumbGet("ped", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
           thumbGet(nullptr, "01b42dd9", 64) == -1 && thumbGet("weapon", nullptr, 64) == -1);
+    char refused[300] = "";
+    thumbGet("ped", "01b42dd9", 64);
+    CHECK(thumbGetError(refused, sizeof(refused)) > 0 && strstr(refused, "ped 01b42dd9: no pictures of that kind"));  // a reason for Lua's vh.thumb too
     CHECK(thumbGet("weapon", "01b42dd9", 64) == -2);  // the first call starts it and doesn't wait
     const int tex = thumb("weapon", "01b42dd9", 64);
     int red = 0, clear = 0;

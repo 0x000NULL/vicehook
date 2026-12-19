@@ -150,7 +150,14 @@ void make(std::string id, std::string kind, std::string key, int size) {
 // starts it), as createTexture's game pictures say -2 while they open; -1 for a kind or key
 // it doesn't take, or when making it failed (thumbGetError says why).
 VH_API int thumbGet(const char* kind, const char* key, int size) {
-    if (!knownKind(kind) || !goodKey(key) || size < 16 || size > 1024) return -1;
+    const char* refused = !knownKind(kind) ? "no pictures of that kind (vehicle and weapon so far)"
+                          : !goodKey(key)  ? "a key is 8 or 16 lower-case hex digits, as catalogGet gives it"
+                          : size < 16 || size > 1024 ? "a size is 16 to 1024 pixels" : nullptr;
+    if (refused) {
+        std::lock_guard<std::mutex> g(g_lock);
+        g_error = std::string(kind ? kind : "(none)") + " " + (key ? key : "(none)") + ": " + refused;
+        return -1;
+    }
     const std::string id = std::string(kind) + "/" + key + "/" + std::to_string(size);
     std::vector<uint32_t> px;
     int w = 0, h = 0;
