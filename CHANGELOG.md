@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **giveItem tells you when the game gave nothing.** It returned TRUE once the game took the request, even when
+  the game then turned the give down or the item never reached the ped. Now it is TRUE only when the ped got it (a
+  weapon it hadn't had, or more of the item), and ViceHook.log says when it didn't.
+
 ## 0.19.0 (2026-12-18)
 
 - **The game's fonts and button icons for your own UI.** `gameAtlas` gives one picture with the glyphs of the game's

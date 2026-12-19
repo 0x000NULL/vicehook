@@ -617,15 +617,33 @@ void selftestHelpers() {
              static_cast<long long>(cashBalance()), static_cast<long long>(stash), static_cast<long long>(checking), static_cast<long long>(savings));
     check("B18: moneyGet reads the wallet, the stash and both bank accounts", wallet >= 0 && wallet == cashBalance() && stash >= 0 &&
               checking >= 0 && savings >= 0, d);
-    // Give an item: a weapon the player hasn't got, by its item key, with a count; then currency_cash, to see what a
-    // give of cash does
-    uint32_t key = 0;
-    for (size_t g = 0; g < std::size(kWeapons) && !key; g++)
-        for (int i = 0; i < kWeapons[g].count && !key; i++)
-            if (!WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) key = kWeapons[g].weapons[i].key;
-    const BOOL gave = key ? giveItem(me(), key, 1) : FALSE;
-    snprintf(d, sizeof(d), "item 0x%08X: giveItem %d, HAS_PED_GOT_WEAPON %d", key, gave, key ? WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE) : 0);
-    check("B18: giveItem gives an item by its key", gave && WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE), d);
+    // Give an item (B24): one weapon the player hasn't got from each of the first groups that have one, up to three,
+    // the Baseball Bat (which the game turned down in the 2026-12-18 runs), then the first one again. giveItem is TRUE exactly when the ped got a weapon it hadn't
+    // had, every time, and both answers come up. Then currency_cash, to see what a give of cash does.
+    uint32_t keys[5] = {};
+    int n = 0;
+    for (size_t g = 0; g < std::size(kWeapons) && n < 3; g++)
+        for (int i = 0; i < kWeapons[g].count; i++)
+            if (kWeapons[g].weapons[i].key != 0x29E48687 && !WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) {
+                keys[n++] = kWeapons[g].weapons[i].key;
+                break;
+            }
+    keys[n++] = 0x29E48687;
+    keys[n++] = keys[0];
+    int yes = 0, no = 0, wrong = 0;
+    std::string gives;
+    for (int i = 0; i < n; i++) {
+        const BOOL had = WEAPON::HAS_PED_GOT_WEAPON(me(), keys[i], 0, FALSE);
+        const BOOL gave = giveItem(me(), keys[i], 1);
+        const BOOL has = WEAPON::HAS_PED_GOT_WEAPON(me(), keys[i], 0, FALSE);
+        (gave ? yes : no)++;
+        wrong += (gave != FALSE) != (has && !had);
+        char b[64];
+        snprintf(b, sizeof(b), "%s0x%08X: had %d, giveItem %d, has %d", i ? "; " : "", keys[i], had, gave, has);
+        gives += b;
+    }
+    snprintf(d, sizeof(d), "%s (%d TRUE, %d FALSE, %d not what happened)", gives.c_str(), yes, no, wrong);
+    check("B24: giveItem is TRUE when the game gave the item and FALSE when it didn't", n == 5 && yes && no && !wrong, d);
     const int64_t before = moneyGet(VH_MONEY_WALLET);
     const BOOL cash = giveItem(me(), 0x7C407083, 100);
     WAIT(500);
