@@ -48,6 +48,9 @@ Other commands:
 - `spawn object|vehicle|ped KEY` creates one 3 m in front of you. `KEY` is a 64-bit model key, like one from
   `GET_ENTITY_MODEL veh`.
 - `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
+- `money` prints the four balances on one line: `wallet $5919, stash $20000, checking not open, savings $0`.
+  Checking says `not open` for a save whose account the game hasn't opened yet (a $0 balance there would be a
+  guess) and `unreadable` when it can't be read. Newer than 0.19.0.
 - `cash` runs the story cheat `playercash`, the same as ViceMenu's "Add cash". It was added in 0.5.0 and works on
   build 1.0.2.1 only.
 

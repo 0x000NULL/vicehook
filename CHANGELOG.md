@@ -4,6 +4,8 @@
 
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
+- **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"
+  for a save whose account the game hasn't opened yet, so a test can tell that from $0.
 - **A mod's pictures where the game shows its own.** `mapSpriteAdd` gives a map marker a sprite of the mod's own,
   `mapSpriteSwap` shows a mod's picture in place of one of the game's sprites, and `uiPictureSwap` does the same for a
   picture of the game's UI, such as a stock phone icon. The pictures come from a texture dictionary the mod ships as a
