@@ -2147,7 +2147,8 @@ int vhVehiclePlateSet(lua_State* L) {
 int vhThumb(lua_State* L) {
     const char* kind = luaL_checkstring(L, 1);
     const char* key = luaL_checkstring(L, 2);
-    const int size = static_cast<int>(luaL_optinteger(L, 3, 256));
+    const lua_Integer asked = luaL_optinteger(L, 3, 256);
+    const int size = asked < INT_MIN || asked > INT_MAX ? -1 : static_cast<int>(asked);  // out of int range: -1, which the export refuses
     std::string why;
     const int id = gameOf(L).thumb(kind, key, size, &why);
     if (id >= 0) return lua_pushinteger(L, id), 1;

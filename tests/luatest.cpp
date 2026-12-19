@@ -1252,6 +1252,7 @@ local a, aw = vh.thumb("vehicle", "4892be1f9e76de37", 128)
 local b, bw = vh.thumb("vehicle", "4892be1f9e76de37")
 local c, cw = vh.thumb("weapon", "01b42dd9", 64)
 local d, dw = vh.thumb("ped", "01b42dd9", 64)
+vh.thumb("vehicle", "4892be1f9e76de37", 4294967552)  -- 2^32 + 256: not 256
 vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(aw), tostring(b), tostring(bw), tostring(c), tostring(cw),
   tostring(d), tostring(dw)))
 )");
@@ -1259,7 +1260,8 @@ vh.notify(string.format("thumb %s %s|%s %s|%s %s|%s %s", tostring(a), tostring(a
         ThumbGame tg;
         lh::Host th(tg);
         th.loadAll(g_root + L"\\thumb");
-        const std::vector<std::string> want = {"vehicle 4892be1f9e76de37 128", "vehicle 4892be1f9e76de37 256", "weapon 01b42dd9 64", "ped 01b42dd9 64"};
+        const std::vector<std::string> want = {"vehicle 4892be1f9e76de37 128", "vehicle 4892be1f9e76de37 256", "weapon 01b42dd9 64", "ped 01b42dd9 64",
+                                               "vehicle 4892be1f9e76de37 -1"};  // a size over the int range goes on as -1, not wrapped
         check("thumbs: vh.thumb gives the export's id (0 is one), nil and \"pending\" for -2, nil and the export's reason for -1; the size is 256 "
               "when left out and goes on as given", tg.noted("thumb nil pending|0 nil|7 nil|nil no pictures of kind ped") && tg.did == want,
               tg.notes.empty() ? "" : tg.notes[0]);
