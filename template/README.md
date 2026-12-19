@@ -37,7 +37,7 @@ vhsim runs the plugin against a stand-in ViceHook, picks a menu item and checks 
     build\vhsim\vhsim.exe build\Release\MyPlugin.asi --result PLAYER_PED_ID=7 --result GET_ENTITY_MAX_HEALTH=200 --select "My plugin/Heal me" --expect "native ENTITY::SET_ENTITY_HEALTH(7, 0, 200," --expect "toast: My plugin: healed"
 
 GitHub runs the same check on every push (`.github/workflows/build.yml`). `SDK/sim/README.md` has the rest. Turn it off
-with `-DMYPLUGIN_SIM=OFF`.
+with `-DVICEHOOK_SIM=OFF`.
 
 ## Install and try it
 
