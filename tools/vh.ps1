@@ -96,6 +96,8 @@ function New-Mod([string]$kind, [string]$name) {
 
 function Test-Mod([string]$dir) {
     $kind = KindOf $dir
+    # a Lua given as a path from here: resolved before the tests run in the mod's folder
+    if ($Lua -and (Test-Path -LiteralPath $Lua -PathType Leaf)) { $script:Lua = (Resolve-Path -LiteralPath $Lua).Path }
     Push-Location $dir
     try {
         switch ($kind) {
