@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **One stack of who has input.** A menu or window pushes an input owner when it opens (`inputOwnerPush`) and pops it
+  when it closes. Only the owner on top gets keys, the pad and the mouse, so two menus open at once no longer both
+  move on one key press. ViceMenu uses it. Lua has `vh.input_owner`, `vh.input_owner_close` and `vh.input_is_top`.
 - **Cached layers.** `layerBegin` and `layerEnd` record a group of drawing calls once. `layerDraw` draws them again
   with one call, moved where you like, so a panel that seldom changes costs the plugin almost nothing each frame. Lua
   has `vh.layer_begin`, `vh.layer_end` and `vh.draw.layer`.

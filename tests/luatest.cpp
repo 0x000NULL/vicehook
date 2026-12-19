@@ -1399,6 +1399,21 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
         // B28: styles kept as given (their number their place); the draws noted
         std::vector<VhTextStyle> styles;
         int textStyle(const VhTextStyle& st) override { return styles.push_back(st), int(styles.size() - 1); }
+        // B30: input owners, the last pushed on top
+        std::vector<int> owners;
+        int nextOwner = 1;
+        int inputOwnerPush(const std::string& name, uint32_t block) override {
+            parts.push_back("owner " + name + " " + std::to_string(block));
+            return owners.push_back(nextOwner), nextOwner++;
+        }
+        bool inputOwnerPop(int id) override {
+            const auto it = std::find(owners.begin(), owners.end(), id);
+            if (it == owners.end()) return false;
+            owners.erase(it);
+            parts.push_back("pop " + std::to_string(id));
+            return true;
+        }
+        bool inputOwnerIsTop(int id) override { return !owners.empty() && owners.back() == id; }
         // B29: layers numbered from 1; begin, end, draw and free noted
         int nextLayer = 1, recording = 0;
         int layerBegin(int l) override {
@@ -1430,6 +1445,22 @@ vh.notify(string.format("stream %d %d %d %d %s %s %s %s %s %d|%s %s", #all, n, #
             parts.push_back(b);
         }
     };
+    CreateDirectoryW((g_root + L"\\owners").c_str(), nullptr);
+    put(L"owners\\a\\main.lua", R"(
+presses = 0
+owner = vh.input_owner("Window A", "keyboard,pad")
+vh.on_key(function(k, down) if down and k == "K" then presses = presses + 1 end end)
+vh.on_frame(function() vh.notify(string.format("a %d %s %s", presses, tostring(vh.key_down("K")), tostring(vh.input_is_top(owner)))) end)
+vh.on("owners.close", function() vh.notify("a closed " .. tostring(vh.input_owner_close(owner)) .. " " .. tostring(vh.input_owner_close(owner))) end)
+)");
+    put(L"owners\\b\\main.lua", R"(
+presses = 0
+vh.on("owners.open", function() owner = vh.input_owner("Window B") end)
+vh.on("owners.shut", function() vh.input_owner_close(owner) end)
+vh.on_key(function(k, down) if down and k == "K" then presses = presses + 1 end end)
+vh.on_frame(function() vh.notify(string.format("b %d %s", presses, tostring(vh.key_down("K")))) end)
+vh.notify(string.format("b errors %s %s", tostring(pcall(vh.input_owner, "x", "screen")), tostring(vh.input_owner_close(1))))
+)");
     CreateDirectoryW((g_root + L"\\layers").c_str(), nullptr);
     put(L"layers\\a\\main.lua", R"(
 local a = vh.layer_begin()
@@ -1541,6 +1572,31 @@ end)
               sd.parts == std::vector<std::string>{"sdf 21 5 6 20 20 0.1 0.3 FF8800FF 6", "sdf 21 5 6 20 20 0.6 0.3 FF8800FF 64",
                                                    "sdf 21 1020 508 4 4 0.7 0.3 FF8800FF 6"},
               [&] { std::string t; for (auto& x : sd.parts) t += x + "; "; return t; }());
+    }
+    {
+        AtlasGame og;
+        {
+            lh::Host oh(og);
+            oh.loadAll(g_root + L"\\owners");
+            auto press = [&] { oh.key('K', true, false), og.now += 16, oh.frame(), oh.key('K', false, false), og.now += 16, oh.frame(); };
+            press();
+            const bool alone = og.noted("a 1 false true") && og.noted("b 1 false") && og.noted("b errors false false");
+            oh.event("owners.open", "{}"), og.now += 16, oh.frame();
+            og.notes.clear();
+            oh.key('K', true, false), og.now += 16, oh.frame();
+            const bool under = og.noted("a 1 false false") && og.noted("b 2 true");
+            oh.key('K', false, false), og.now += 16, oh.frame();
+            oh.event("owners.shut", "{}"), og.now += 16, oh.frame();
+            og.notes.clear();
+            press();
+            const bool back = og.noted("a 2 false true") && og.noted("b 3 false");
+            check("input owners: with Window B over Window A, only B gets the press (on_key and key_down); a mod with no owner left "
+                  "gets it too; B closing hands input back to A; a bad block is an error, closing another's owner false",
+                  alone && under && back && og.parts.size() >= 3 && og.parts[0] == "owner Window A 3" && og.parts[1] == "owner Window B 0",
+                  [&] { std::string t; for (auto& x : og.notes) t += x + "; "; for (auto& x : og.parts) t += x + "; "; return t; }());
+            oh.event("owners.close", "{}"), og.now += 16, oh.frame();
+            check("input owners: vh.input_owner_close takes the mod's own out once", og.noted("a closed true false"));
+        }
     }
     {
         AtlasGame lg;

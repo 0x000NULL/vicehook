@@ -1239,6 +1239,35 @@ void promptTests() {
 
 // B26: key claims. Two owners of the same keys conflict, a combo matches in any order, ViceHook's console key is
 // known, the page's text lists the claims, and release and a reload's drop take claims away.
+void inputOwnerTests() {
+    printf("\n## Input owners (B30)\n\n");
+    HMODULE kerosene = GetModuleHandleW(L"kernel32.dll"), menu = GetModuleHandleW(L"user32.dll"), other = GetModuleHandleW(L"ntdll.dll");
+    char name[64] = "x";
+    expect(inputOwnerTop(name, sizeof(name)) == 0 && !name[0] && inputOwnersBlock() == 0 && !inputOwnerWithheld(menu),
+           "input owners: none at first: the game has input, nothing blocked or held back");
+    const int k = inputOwnerPush(kerosene, "Kerosene", VH_BLOCK_KEYBOARD | VH_BLOCK_MOUSE);
+    const int m = inputOwnerPush(menu, "ViceMenu", VH_BLOCK_PAD_NAV);
+    expect(k > 0 && m > k && inputOwnerTop(name, sizeof(name)) == m && strcmp(name, "ViceMenu") == 0 && inputOwnerIsTop(m) &&
+               !inputOwnerIsTop(k) && inputOwnersBlock() == VH_BLOCK_PAD_NAV,
+           "input owners: the last pushed is on top, and the game loses what it asks");
+    expect(inputOwnerWithheld(kerosene) && !inputOwnerWithheld(menu) && !inputOwnerWithheld(other) && !inputOwnerWithheld(nullptr),
+           "input owners: the owner under it is held back; the top one and a plugin with no owner aren't");
+    expect(inputOwnerPop(m) && !inputOwnerPop(m) && inputOwnerIsTop(k) && inputOwnersBlock() == (VH_BLOCK_KEYBOARD | VH_BLOCK_MOUSE) &&
+               !inputOwnerWithheld(kerosene),
+           "input owners: closing the top hands input back to the one under it (popped twice: FALSE)");
+    const int m2 = inputOwnerPush(menu, "ViceMenu", 0), p = inputOwnerPush(menu, "ViceMenu popup", VH_BLOCK_KEYBOARD);
+    expect(inputOwnerPop(k) && inputOwnerIsTop(p) && !inputOwnerIsTop(m2) && !inputOwnerWithheld(menu),
+           "input owners: one taken out from under the others; a plugin with its popup on top keeps its input (it asks inputOwnerIsTop)");
+    expect(inputOwnerPush(menu, "", 0) == 0 && inputOwnerPush(menu, nullptr, 0) == 0 && inputOwnerPush(menu, std::string(101, 'a').c_str(), 0) == 0,
+           "input owners: no name, or one over 100 bytes, is refused");
+    inputOwnersDrop(menu);
+    expect(inputOwnerTop(name, sizeof(name)) == 0, "input owners: an unloaded plugin's owners go");
+    int many = 0;
+    for (int i = 0; i < 70; i++) many += inputOwnerPush(other, "many", 0) > 0;
+    expect(many == 64, "input owners: at most 64");
+    inputOwnersDrop(other);
+}
+
 void keyClaimTests() {
     printf("\n## Key claims (B26)\n\n");
     HMODULE a = GetModuleHandleW(L"kernel32.dll"), b = GetModuleHandleW(L"user32.dll");
@@ -1303,6 +1332,7 @@ int wmain(int argc, wchar_t** argv) {
     memoryTests();
     pipeTests();
     keyClaimTests();
+    inputOwnerTests();
     stallTests();
     consoleLineTests();
     audioTests();

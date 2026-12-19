@@ -885,6 +885,20 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
 VH_API void inputRelease(int id);
 VH_API int inputConflicts(int id, char* out, int cap);
 VH_API int inputClaimsText(char* out, int cap);
+// Who has input (B30): one stack of owners for keyboard, mouse and pad, so two menus open at once don't both take a key.
+// A menu or window pushes an owner when it opens and pops it when it closes; only the owner on top gets input. While
+// there is one, ViceHook keeps from the game what the top owner's BLOCK asks (VH_BLOCK_* above, every frame, as
+// blockGameInput), and a plugin with an owner in the stack that isn't the top one gets no key presses in its keyboard
+// handler (releases still come) and reads no buttons, sticks, clicks or wheel through getPadState and getMouseState. A
+// plugin with no owner in the stack is left alone (its hotkeys still work). Ask inputOwnerIsTop before acting on input
+// when one plugin has more than one owner (a menu and its own popup). inputOwnerPush returns the owner's id (1 and up), 0
+// for no NAME (up to 100 bytes) or 64 owners already; NAME shows in ViceHook.log. inputOwnerPop takes it out wherever it
+// is in the stack: FALSE for an id that isn't there. inputOwnerTop gives the top owner's id and NAME (0 and "": the game
+// has input). A plugin's owners go when it is unloaded. Any thread. Newer than 0.20.0.
+VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block);
+VH_API BOOL inputOwnerPop(int id);
+VH_API BOOL inputOwnerIsTop(int id);
+VH_API int inputOwnerTop(char* name, int cap);
 // For a bug report, since ViceHook 0.9.0: the natives bound in this game; the layer ("larp (larp.exe; game image
 // larp-image-....dll)"); ViceHook.log's full path. The texts are UTF-8 into OUT, cut to CAP bytes; they return the
 // whole length.

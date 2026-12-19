@@ -216,7 +216,18 @@ const PatternResult& pattern(EnginePattern p);
 // "" when every pattern in NEED resolved, else a line saying which did not (the feature is off).
 std::string patternNeed(std::initializer_list<EnginePattern> need);
 std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
-void inputClaimsDrop(HMODULE module);     // keyclaims.cpp: a plugin's key claims, on reload
+void inputClaimsDrop(HMODULE module);
+// keyclaims.cpp, the input owners (B30): the top owner's VH_BLOCK_* (0 with none), whether MODULE has an owner in the
+// stack but not the top one (its key presses and input reads are held back), and a plugin's owners on reload
+uint32_t inputOwnersBlock();
+bool inputOwnerWithheld(HMODULE module);
+void inputOwnersDrop(HMODULE module);
+// The module CODE (an address in it) belongs to, or null
+inline HMODULE moduleOf(const void* code) {
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, static_cast<LPCWSTR>(code), &m);
+    return m;
+}     // keyclaims.cpp: a plugin's key claims, on reload
 // gamefields.cpp: for selftest, one field decoded against the running image (no cache)
 bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8_t** lookup, const char** why);
 

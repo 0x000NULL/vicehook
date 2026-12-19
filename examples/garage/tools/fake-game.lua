@@ -447,27 +447,53 @@ local function api()
     if not keyKnown(k) then fail('unknown key "' .. tostring(k) .. '" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)') end
     return k:upper()
   end
-  function vh.key_down(k) return fake.held[keyArg(k)] == true end
-  function vh.key_pressed(k) return fake.pressed[keyArg(k)] == true end
+  -- the mod holds owners and none is on top (another menu's is): it reads no input
+  function fake.under()
+    local top, mine = fake.owners and fake.owners[#fake.owners], false
+    for _, o in ipairs(fake.owners or {}) do if o.mine then mine = true end end
+    return mine and not (top and top.mine)
+  end
+  function vh.key_down(k) k = keyArg(k) return not fake.under() and fake.held[k] == true end
+  function vh.key_pressed(k) k = keyArg(k) return not fake.under() and fake.pressed[k] == true end
   function vh.on_key(f) fake.keyFns[#fake.keyFns + 1] = fn(f) end
   local BUTTONS = {"a", "b", "x", "y", "lb", "rb", "up", "down", "left", "right", "start", "back", "ls", "rs"}
   function vh.pad()
     if not fake.pad_state then return nil end
     local p = {lx = 0, ly = 0, rx = 0, ry = 0, lt = 0, rt = 0, buttons = 0}
     for _, b in ipairs(BUTTONS) do p[b] = false end
-    for k, v in pairs(fake.pad_state) do p[k] = v end
+    if not fake.under() then for k, v in pairs(fake.pad_state) do p[k] = v end end
     return p
   end
   function vh.mouse()
     if not fake.mouse_state then return nil end
     local m = {x = 0.5, y = 0.5, inside = true, left = false, right = false, middle = false}
     for k, v in pairs(fake.mouse_state) do m[k] = v end
+    if fake.under() then m.left, m.right, m.middle = false, false, false end
     return m
   end
   function vh.block_input(what)
     if what ~= "keyboard" and what ~= "pad" and what ~= "mouse" then what = keyArg(what) end
     fake.blocked[#fake.blocked + 1] = what
   end
+  -- vh.input_owner: the stack in fake.owners (the last on top); a test pushes another menu's with
+  -- table.insert(fake.owners, {name = "Kerosene"}) to see the mod's window lose input
+  fake.owners = fake.owners or {}
+  function vh.input_owner(name, block)
+    if type(name) ~= "string" or name == "" or #name > 100 then return nil, "an empty name, one over 100 bytes, or 64 owners already" end
+    for w in string.gmatch(block or "", "[^,]+") do
+      if w ~= "keyboard" and w ~= "pad" and w ~= "mouse" then fail('block is "keyboard", "pad" and "mouse" with commas between, not "' .. w .. '"') end
+    end
+    local o = {name = name, block = block or "", mine = true}
+    fake.owners[#fake.owners + 1] = o
+    return o
+  end
+  function vh.input_owner_close(o)
+    for i, x in ipairs(fake.owners) do
+      if x == o and x.mine then table.remove(fake.owners, i) return true end
+    end
+    return false
+  end
+  function vh.input_is_top(o) return fake.owners[#fake.owners] == o end
   local function addTimer(ms, f, every)
     if math.type(ms) ~= "integer" or ms < 0 then fail("the time is an integer of ms, 0 or more") end
     if every and ms == 0 then fail("vh.every needs a time over 0 ms") end
@@ -1361,6 +1387,7 @@ end
 function fake.restart(noLoad)
   fake.notes, fake.logs, fake.calls, fake.spawned, fake.entities, fake.draws = {}, {}, {}, {}, {}, {}
   fake.held, fake.pressed, fake.keyQueue, fake.keyFns, fake.blocked = {}, {}, {}, {}, {}
+  fake.owners = {}
   fake.pad_state, fake.mouse_state = nil, {x = 0.5, y = 0.5}
   fake.timers, fake.waits, fake.threads, fake.nextTimer, fake.game_time = {}, {}, setmetatable({}, {__mode = "k"}), 0, 0
   fake.eventSubs, fake.eventQueue, fake.emitted, fake.imports, fake.natives_by_id = {}, {}, {}, {}, {}
@@ -1502,7 +1529,9 @@ function fake.frame(n)
     for _, w in ipairs(ready) do resume(w.co) end
     local q = fake.keyQueue
     fake.keyQueue = {}
-    for _, e in ipairs(q) do for _, f in ipairs(fake.keyFns) do f(e[1], e[2]) end end
+    for _, e in ipairs(q) do
+      if not (e[2] and fake.under()) then for _, f in ipairs(fake.keyFns) do f(e[1], e[2]) end end
+    end
     for _, f in ipairs(fake.frameFns) do f() end
     fake.pressed = {}
   end

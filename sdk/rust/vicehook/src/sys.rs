@@ -383,6 +383,14 @@ extern "C" {
     pub fn inputConflicts(id: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.20.0.
     pub fn inputClaimsText(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn inputOwnerPush(module: HMODULE, name: *const c_char, block: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn inputOwnerPop(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn inputOwnerIsTop(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn inputOwnerTop(name: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getNativeCount() -> i32;
     /// Since ViceHook 0.9.0.

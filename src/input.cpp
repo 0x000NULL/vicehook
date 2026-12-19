@@ -11,6 +11,7 @@
 // every caller but ViceHook, which calls the originals.
 #define VICEHOOK_BUILDING
 #include <windows.h>
+#include <intrin.h>  // _ReturnAddress: the plugin that asks (B30)
 #include <xinput.h>
 
 #include <algorithm>
@@ -468,7 +469,8 @@ VH_API int getPadKind() {
 
 VH_API BOOL getMouseState(VhMouse* out) {
     if (!out || out->size < sizeof(VhMouse)) return FALSE;
-    out->buttons = g_mouseButtons, out->wheel = g_mouseWheel;
+    const bool withheld = inputOwnerWithheld(moduleOf(_ReturnAddress()));  // B30: no clicks for an owner under another
+    out->buttons = withheld ? 0 : g_mouseButtons.load(), out->wheel = withheld ? 0 : g_mouseWheel.load();
     out->x = out->y = 0, out->inside = FALSE;
     HWND fg = GetForegroundWindow();
     DWORD pid = 0;
@@ -550,7 +552,7 @@ PerfStat inputPerfTake() {
 }
 
 void inputEndFrame() {
-    g_block = g_blockNext.exchange(0);
+    g_block = g_blockNext.exchange(0) | inputOwnersBlock();  // B30: as the top input owner asks
     for (int i = 0; i < 4; i++) g_keyBlock[i] = g_keyBlockNext[i].exchange(0);
     g_blockAt = GetTickCount64();
 }
@@ -566,5 +568,7 @@ VH_API BOOL getPadState(VhPad* out) {
     if (!onScriptThread()) return memset(out, 0, sizeof(*out)), FALSE;  // pollPads may hook SDL: the tick's job
     pollPads();
     memcpy(out, &g_merged, sizeof(*out));
+    // B30: an owner under another sees a pad with nothing pressed or moved
+    if (inputOwnerWithheld(moduleOf(_ReturnAddress()))) memset(out, 0, sizeof(*out));
     return g_anyPad ? TRUE : FALSE;
 }

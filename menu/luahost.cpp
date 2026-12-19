@@ -771,14 +771,53 @@ int keyArg(lua_State* L, int i) {
     if (!vk) luaL_error(L, "unknown key \"%s\" (names as in ViceMenu.ini: F7, NUMPAD5, K, ...)", key);
     return vk;
 }
+// B30: a mod that holds input owners, none of them on top, reads no input (another menu or window is over its own)
+bool withheld(lua_State* L) {
+    const Mod& m = modOf(L);
+    return !m.inputOwners.empty() &&
+           std::none_of(m.inputOwners.begin(), m.inputOwners.end(), [&](int id) { return gameOf(L).inputOwnerIsTop(id); });
+}
 int vhKeyDown(lua_State* L) {
-    lua_pushboolean(L, modOf(L).host->keyDown(keyArg(L, 1)));
+    const int vk = keyArg(L, 1);
+    lua_pushboolean(L, !withheld(L) && modOf(L).host->keyDown(vk));
     return 1;
 }
 int vhKeyPressed(lua_State* L) {
-    lua_pushboolean(L, modOf(L).host->keyPressed(keyArg(L, 1)));
+    const int vk = keyArg(L, 1);
+    lua_pushboolean(L, !withheld(L) && modOf(L).host->keyPressed(vk));
     return 1;
 }
+// vh.input_owner(name [, block]) (B30): the mod's window or menu takes input over what is open under it until
+// vh.input_owner_close; BLOCK is what the game loses meanwhile, "keyboard", "pad" and "mouse" with commas between
+int vhInputOwner(lua_State* L) {
+    const char* name = luaL_checkstring(L, 1);
+    uint32_t block = 0;
+    const std::string what = luaL_optstring(L, 2, "");
+    for (size_t at = 0; at < what.size();) {
+        size_t end = what.find(',', at);
+        if (end == std::string::npos) end = what.size();
+        const std::string w = what.substr(at, end - at);
+        if (w == "keyboard") block |= 1;  // VH_BLOCK_KEYBOARD
+        else if (w == "pad") block |= 2;  // VH_BLOCK_PAD_NAV
+        else if (w == "mouse") block |= 4;  // VH_BLOCK_MOUSE
+        else if (!w.empty()) return luaL_error(L, "block is \"keyboard\", \"pad\" and \"mouse\" with commas between, not \"%s\"", w.c_str());
+        at = end + 1;
+    }
+    const int id = gameOf(L).inputOwnerPush(name, block);
+    if (id == -2) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (id <= 0) return lua_pushnil(L), lua_pushstring(L, "an empty name, one over 100 bytes, or 64 owners already"), 2;
+    modOf(L).inputOwners.push_back(id);
+    return lua_pushinteger(L, id), 1;
+}
+int vhInputOwnerClose(lua_State* L) {  // only the mod's own
+    auto& mine = modOf(L).inputOwners;
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const auto it = std::find(mine.begin(), mine.end(), id);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;
+    mine.erase(it);
+    return lua_pushboolean(L, gameOf(L).inputOwnerPop(id)), 1;
+}
+int vhInputIsTop(lua_State* L) { return lua_pushboolean(L, gameOf(L).inputOwnerIsTop(static_cast<int>(luaL_checkinteger(L, 1)))), 1; }
 int vhOnKey(lua_State* L) {
     modOf(L).keyFns.push_back(ref(L, 1));
     return 0;
@@ -789,6 +828,7 @@ double stick(SHORT v) { return v < 0 ? v / 32768.0 : v / 32767.0; }
 int vhPad(lua_State* L) {
     VhPad p{};
     if (!gameOf(L).pad(&p)) return lua_pushnil(L), 1;
+    if (withheld(L)) p = VhPad{};  // a pad with nothing pressed
     static const struct { const char* name; WORD bit; } kButtons[] = {
         {"up", 0x0001}, {"down", 0x0002}, {"left", 0x0004}, {"right", 0x0008}, {"start", 0x0010}, {"back", 0x0020},
         {"ls", 0x0040}, {"rs", 0x0080}, {"lb", 0x0100}, {"rb", 0x0200}, {"a", 0x1000}, {"b", 0x2000}, {"x", 0x4000},
@@ -808,6 +848,7 @@ int vhMouse(lua_State* L) {
     bool inside = false;
     int buttons = 0;
     if (!gameOf(L).mouse(&x, &y, &inside, &buttons)) return lua_pushnil(L), 1;
+    if (withheld(L)) buttons = 0;
     lua_createtable(L, 0, 6);
     setNum(L, "x", x), setNum(L, "y", y);
     setBool(L, "inside", inside);
@@ -2559,7 +2600,7 @@ void openApi(lua_State* L, Mod& m) {
         {"game_field", vhGameField}, {"game_field_set", vhGameFieldSet}, {"game_field_info", vhGameFieldInfo},
         {"shop_items", vhShopItems},  {"shop_item_add", vhShopItemAdd}, {"shop_item_remove", vhShopItemRemove},
         {"shop_clear", vhShopClear},  {"stream_files", vhStreamFiles},
-        {"text_style", vhTextStyle}, {"layer_begin", vhLayerBegin}, {"layer_end", vhLayerEnd}, {"layer_free", vhLayerFree}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
+        {"text_style", vhTextStyle}, {"input_owner", vhInputOwner}, {"input_owner_close", vhInputOwnerClose}, {"input_is_top", vhInputIsTop}, {"layer_begin", vhLayerBegin}, {"layer_end", vhLayerEnd}, {"layer_free", vhLayerFree}, {"game_atlas", vhGameAtlas}, {"game_atlas_sdf", vhGameAtlasSdf},  {"game_atlas_glyph", vhGameAtlasGlyph}, {"game_atlas_icon", vhGameAtlasIcon},
         {nullptr, nullptr}};
     luaL_newlib(L, vh);
     static const luaL_Reg draw[] = {{"rect", drawRectL}, {"line", drawLineL}, {"poly", drawPolyL},
@@ -2817,6 +2858,8 @@ void Host::dropGameThings(Mod& m) {
     m.keyClaims.clear();
     for (int id : m.layers) game_.layerFree(id);
     m.layers.clear();
+    for (int id : m.inputOwners) game_.inputOwnerPop(id);
+    m.inputOwners.clear();
     undoShop(game_, m);
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);
@@ -2983,9 +3026,10 @@ void Host::frame() {
     keys.swap(keyQueue_);
     for (auto& mp : mods_) {
         Mod& m = *mp;
+        const bool under = !m.inputOwners.empty() && std::none_of(m.inputOwners.begin(), m.inputOwners.end(), [&](int id) { return game_.inputOwnerIsTop(id); });
         for (auto& k : keys)
             for (int f : std::vector<int>(m.keyFns)) {
-                if (!m.on) break;
+                if (!m.on || (under && k.second)) break;  // B30: under another owner only releases come
                 lua_rawgeti(m.L, LUA_REGISTRYINDEX, f);
                 lua_pushstring(m.L, vm::vkName(k.first).c_str());
                 lua_pushboolean(m.L, k.second);

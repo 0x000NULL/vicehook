@@ -115,6 +115,16 @@ function vh.pad() end
 function vh.mouse() end
 ---@param what "keyboard"|"pad"|string
 function vh.block_input(what) end
+---The mod's window or menu takes input over whatever is open under it, until vh.input_owner_close. Only the owner on
+---top gets input; block is what the game loses meanwhile ("keyboard", "pad" and "mouse" with commas between).
+---@param name string
+---@param block? string
+---@return integer? owner, string? why
+function vh.input_owner(name, block) end
+---@return boolean
+function vh.input_owner_close(owner) end
+---@return boolean
+function vh.input_is_top(owner) end
 ---@return integer
 function vh.after(ms, fn) end
 ---@return integer

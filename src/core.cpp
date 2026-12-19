@@ -566,7 +566,9 @@ void pollKeyboard() {
         }
         BYTE scan = static_cast<BYTE>(MapVirtualKeyW(vk, MAPVK_VK_TO_VSC));
         for (auto h : hs)
-            if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
+            if (down && inputOwnerWithheld(moduleOf(reinterpret_cast<const void*>(h)))) {
+                continue;  // B30: its owner is under another one; a release still reaches it
+            } else if (const double t0 = perfMs(); !callKeyHandler(h, vk, scan, alt, down) || (keyTime(h, perfMs() - t0), false)) {  // dropped, and counted against its plugin
                 {
                     std::lock_guard<std::mutex> lock(g_kbLock);
                     g_keyboard.erase(std::remove(g_keyboard.begin(), g_keyboard.end(), h), g_keyboard.end());
@@ -1228,7 +1230,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();

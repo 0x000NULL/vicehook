@@ -437,6 +437,21 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::drawImagePartSdf)>("drawImagePartSdf");
         if (fn) fn(t, sx, sy, sw, sh, x, y, w, h, rgba, spread);
     }
+    int inputOwnerPush(const std::string& name, uint32_t block) override {
+        static auto fn = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
+        HMODULE self = nullptr;  // the host's own plugin: its keyboard handler is the one ViceHook holds back
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&hookProc<decltype(::inputOwnerPush)>), &self);
+        return fn ? fn(self, name.c_str(), block) : -2;
+    }
+    bool inputOwnerPop(int id) override {
+        static auto fn = hookProc<decltype(::inputOwnerPop)>("inputOwnerPop");
+        return fn && fn(id) != FALSE;
+    }
+    bool inputOwnerIsTop(int id) override {
+        static auto fn = hookProc<decltype(::inputOwnerIsTop)>("inputOwnerIsTop");
+        return !fn || fn(id) != FALSE;
+    }
     int layerBegin(int layer) override {
         static auto fn = hookProc<decltype(::layerBegin)>("layerBegin");
         return fn ? fn(layer) : -2;

@@ -172,6 +172,10 @@ VH_API int inputClaim(HMODULE module, const char* owner, const int* keys, int co
 VH_API void inputRelease(int id) { simCalled("inputRelease"); }
 VH_API int inputConflicts(int id, char* out, int cap) { simCalled("inputConflicts"); return {}; }
 VH_API int inputClaimsText(char* out, int cap) { simCalled("inputClaimsText"); return {}; }
+VH_API int inputOwnerPush(HMODULE module, const char* name, uint32_t block) { simCalled("inputOwnerPush"); return {}; }
+VH_API BOOL inputOwnerPop(int id) { simCalled("inputOwnerPop"); return {}; }
+VH_API BOOL inputOwnerIsTop(int id) { simCalled("inputOwnerIsTop"); return {}; }
+VH_API int inputOwnerTop(char* name, int cap) { simCalled("inputOwnerTop"); return {}; }
 VH_API int getNativeCount() { simCalled("getNativeCount"); return {}; }
 VH_API int getLayerName(char* out, int cap) { simCalled("getLayerName"); return {}; }
 VH_API int getLogPath(char* out, int cap) { simCalled("getLogPath"); return {}; }

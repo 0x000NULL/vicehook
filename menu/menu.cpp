@@ -2133,10 +2133,28 @@ void captureKey(DWORD vk) {
 }
 
 LONG g_keyUps[256];  // key-ups seen here, per key: the self-test's press() waits for its key's
+// B30: while open the menu is an input owner, pushed when it opens and popped when it closes (ViceHook 0.20.0 and
+// older have no stack: the menu always has input there). Under another owner (another menu or a Lua mod's window opened
+// over it) it neither acts on keys nor keeps them from the game; it still draws.
+int g_inputOwner = 0;
+bool menuHasInput() {
+    static auto isTop = hookProc<decltype(::inputOwnerIsTop)>("inputOwnerIsTop");
+    return !g_inputOwner || !isTop || isTop(g_inputOwner);
+}
+void syncInputOwner() {
+    static auto push = hookProc<decltype(::inputOwnerPush)>("inputOwnerPush");
+    static auto pop = hookProc<decltype(::inputOwnerPop)>("inputOwnerPop");
+    if (!push || !pop) return;
+    if (g_open && !g_inputOwner) g_inputOwner = push(g_module, "ViceMenu", VH_BLOCK_PAD_NAV);
+    else if (!g_open && g_inputOwner) pop(g_inputOwner), g_inputOwner = 0;
+}
+
 void onKey(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
     if (isUpNow && vk < 256) InterlockedIncrement(&g_keyUps[vk]);
+    const bool mine = menuHasInput();
     // Lua mods see every key (vh.key_down); vh.on_key only those the menu isn't using.
-    g_lua.key(static_cast<int>(vk), !isUpNow, g_open || g_capture.active || searching() || naming());
+    g_lua.key(static_cast<int>(vk), !isUpNow, mine && (g_open || g_capture.active || searching() || naming()));
+    if (!isUpNow && !mine) return;  // another owner is over the menu: its keys aren't the menu's
     if (vk == VK_GAMEPAD_RIGHT_SHOULDER) g_rbHeld = !isUpNow;
     if (vk == VK_SHIFT || vk == VK_LSHIFT || vk == VK_RSHIFT) g_shift = !isUpNow;
     int v = static_cast<int>(vk);
@@ -5686,6 +5704,7 @@ void tickMissionEvents() {
 
 // One frame of the menu: keys, the page, drawing. The self-test's keys part runs it too, between its presses.
 void menuFrame(bool restored) {
+    syncInputOwner();
     readHookKeys();
     handleInput();
     g_lua.frame();
@@ -5695,6 +5714,8 @@ void menuFrame(bool restored) {
     tickModJobs();
     if (g_open) {
         draw();
+    }
+    if (g_open && menuHasInput()) {
         blockGameInput(VH_BLOCK_PAD_NAV | (searching() || naming() || g_capture.active ? VH_BLOCK_KEYBOARD : 0));
         for (int vk = 1; vk < 256; vk++)  // the menu's own keys (numpad, arrows, Enter, Backspace ...); not the rest
             if (route(g_bind, vk, true).keepFromGame) blockGameKey(vk);
@@ -5710,7 +5731,8 @@ void menuFrame(bool restored) {
 }
 
 // The menu tree for ViceHook's console line "menu" and its MCP tool (W11): "vicehook.menu.tree" {"id":N} is answered
-// with "vicehook.menu.tree.result" {"id","pages":[{"title","items":[{"label","kind","value"}]}],"open"}. kind is
+// with "vicehook.menu.tree.result" {"id","pages":[{"title","items":[{"label","kind","value"}]}],"open","row","input"}:
+// "row" is the highlighted row of the open page (from 0), "input" whether the menu has input (B30). kind is
 // action, toggle, choice, step, page or info; value is what the menu shows beside it, else "". An event holds up to
 // 32 KiB, so pages are listed in order until about 30,000 bytes, and "more" says how many pages were left out.
 void jsonText(std::string& out, const std::string& s) {
@@ -5753,6 +5775,9 @@ std::string menuTreeJson(double id) {
     }
     out += "],\"open\":";
     jsonText(out, g_open && !g_stack.empty() && g_stack.back() < static_cast<int>(g_pages.size()) ? g_pages[g_stack.back()].title : "");
+    const int page = g_stack.empty() ? 0 : g_stack.back();
+    out += ",\"row\":" + std::to_string(page < static_cast<int>(g_cursor.size()) ? g_cursor[page] : 0);
+    out += std::string(",\"input\":") + (menuHasInput() ? "true" : "false");
     out += ",\"more\":" + std::to_string(g_pages.size() - listed) + "}";
     return out;
 }

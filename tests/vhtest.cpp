@@ -19,7 +19,7 @@
 // values (L3 on W6; needs the run's files), "fields" game fields by name (B25; with ViceLua.asi and scripts\vh-fields
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
-// ViceHook.ini [overlay] in_frame=1), "crash" vh-crash.asi crashing the game for its crash report,
+// ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1222,6 +1222,7 @@ void selftestFields();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
+void selftestOwners();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1442,7 +1443,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -3324,6 +3325,76 @@ void selftestLayers() {
     check("B29: drawBlur blurs the game's picture behind the panel and nowhere else (one frame, without and with the overlay)",
           same && sPlain == 1 && sFull == 1 && inPlain > 1 && inFull <= 0.6 * inPlain && outDiff <= 0.01, d);
     shot("blur-drawn", "frame", [&] { panel(true); });
+}
+
+// ---- part "owners": B30, one stack of who has input, with ViceMenu.asi loaded beside this plugin. F4 opens ViceMenu
+// (its owner goes on top); this plugin then opens a menu of its own over it (inputOwnerPush, keyboard and pad kept from
+// the game). A Down press goes to this plugin's menu only: ViceMenu's highlighted row stays (its tree, "vicehook.menu.tree",
+// says the row and whether it has input). This plugin's menu closes, and the next Down moves ViceMenu's row. F4 closes
+// ViceMenu and the game has input again. tests/shots/owners-two.json: both menus on screen while the plugin's is on top.
+std::string g_tree;
+int g_treeId = 100;
+std::string menuTree() {
+    static bool sub = false;
+    if (!sub)
+        sub = eventSubscribe(g_module, "vicehook.menu.tree.result", [](const char*, const char* json, void*) { g_tree = json ? json : ""; }, nullptr) != 0;
+    g_tree.clear();
+    eventEmit("vicehook.menu.tree", ("{\"id\":" + std::to_string(++g_treeId) + "}").c_str());
+    for (ULONGLONG end = GetTickCount64() + 2000; g_tree.empty() && GetTickCount64() < end;) WAIT(0);
+    return g_tree;
+}
+int treeRow(const std::string& t) {
+    const size_t at = t.find("\"row\":");
+    return at == std::string::npos ? -1 : atoi(t.c_str() + at + 6);
+}
+bool treeInput(const std::string& t) { return t.find("\"input\":true") != std::string::npos; }
+std::string treeOpen(const std::string& t) {
+    const size_t at = t.find("\"open\":\"");
+    return at == std::string::npos ? "" : t.substr(at + 8, t.find('"', at + 8) - at - 8);
+}
+int g_ownerDowns;
+void ownerKeys(DWORD vk, WORD, BYTE, BOOL, BOOL, BOOL, BOOL isUpNow) {
+    if (vk == VK_DOWN && !isUpNow) g_ownerDowns++;
+}
+void selftestOwners() {
+    char d[600], top[64] = "";
+    if (!GetModuleHandleW(L"ViceMenu.asi")) return stInfo("B30", "no ViceMenu.asi beside this plugin: the part needs it");
+    press("F4");
+    std::string t = menuTree();
+    const int was = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\", row %d, input %d", was, top, treeOpen(t).c_str(), treeRow(t), treeInput(t));
+    check("B30: F4 opens ViceMenu, which takes input (its owner on top)", was > 0 && !strcmp(top, "ViceMenu") && !treeOpen(t).empty() && treeInput(t), d);
+    const int row0 = treeRow(t);
+    keyboardHandlerRegister(ownerKeys);
+    const int mine = inputOwnerPush(g_module, "ViceHookTest menu", VH_BLOCK_KEYBOARD | VH_BLOCK_PAD_NAV);
+    auto panel = [] {
+        drawRect(0.62f, 0.2f, 0.33f, 0.3f, 0x101828F0);
+        drawText("ViceHookTest menu", 0.64f, 0.22f, 0.03f, 0xFF8020FF, 0);
+        drawText("has input over ViceMenu", 0.64f, 0.27f, 0.025f, 0xFFFFFFFF, 0);
+    };
+    panel(), WAIT(0), panel(), WAIT(0);
+    const int downs0 = g_ownerDowns;
+    press("DOWN");
+    t = menuTree();
+    inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top \"%s\"; this menu got %d Down; ViceMenu row %d (was %d), input %d", top, g_ownerDowns - downs0, treeRow(t), row0, treeInput(t));
+    check("B30: with this plugin's menu over ViceMenu, a Down press reaches only it: ViceMenu's row stays",
+          mine > 0 && !strcmp(top, "ViceHookTest menu") && g_ownerDowns - downs0 == 1 && treeRow(t) == row0 && !treeInput(t), d);
+    shot("owners-two", "overlay", [&] { panel(); WAIT(0); });
+    const bool popped = inputOwnerPop(mine) != FALSE;
+    WAIT(0), WAIT(0);
+    press("DOWN");
+    t = menuTree();
+    const int after = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "popped %d; top %d \"%s\"; ViceMenu row %d (was %d), input %d", popped, after, top, treeRow(t), row0, treeInput(t));
+    check("B30: closing this plugin's menu hands input back to ViceMenu: the next Down moves its row",
+          popped && !strcmp(top, "ViceMenu") && treeRow(t) == row0 + 1 && treeInput(t), d);
+    keyboardHandlerUnregister(ownerKeys);
+    press("F4");
+    t = menuTree();
+    const int last = inputOwnerTop(top, sizeof(top));
+    snprintf(d, sizeof(d), "top %d \"%s\"; ViceMenu open \"%s\"", last, top, treeOpen(t).c_str());
+    check("B30: F4 closes ViceMenu and the game has input again", last == 0 && treeOpen(t).empty(), d);
 }
 
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys
