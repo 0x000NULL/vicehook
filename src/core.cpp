@@ -876,6 +876,7 @@ void onTick() {
     asScript(audioTick);
     timecycleTick();
     asScript(bonePosesTick);
+    asScript(handlingTick);
     updatesTick();
     overlayToasts();
     inputEndFrame();
@@ -1249,6 +1250,7 @@ void reloadPlugins() {
     asScript(shopItemsDrop);
     bonePosesDrop();
     asScript(picturesDrop);
+    asScript(handlingDrop);
     purgeDead();
     for (auto& p : g_plugins) FreeLibrary(p.module);
     g_plugins.clear();

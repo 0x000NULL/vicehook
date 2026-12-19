@@ -360,6 +360,21 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // clothing come later. Any thread. Newer than 0.21.1.
 VH_API int thumbGet(const char* kind, const char* key, int size);
 VH_API int thumbGetError(char* out, int cap);
+// One vehicle's handling, not its model's (W21). VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
+// car's own physics: a heavier car pulls away slower and is pushed less, and the others of its model keep theirs. The
+// game puts its own mass back while the car drives, so ViceHook writes the set mass again each frame until
+// vehicleHandlingReset or a plugin reload. The other fields are the values of the game's vehiclehandling.zmt by their
+// hash there (the file names them by hash only): setting one gives the vehicle its own copy of its model's handling.
+// The game reads that copy for its speed estimate and its AI driving tasks only, not for how the car drives:
+// VH_HANDLING_TOP_SPEED, 74.35 m/s for a banshee, changes GET_VEHICLE_ESTIMATED_MAX_SPEED and the speed an AI task
+// given after it aims for, but doesn't cap the car. vehicleHandlingReset puts one vehicle (or, given a null vehicle,
+// every one) back on its model's values. FALSE for a field ViceHook doesn't know, a vehicle without handling or a mass
+// of 1 kg or less. Script thread. Newer than 0.21.1.
+#define VH_HANDLING_MASS 0x4BC594CBu
+#define VH_HANDLING_TOP_SPEED 0xB52D7A76u
+VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
+VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
+VH_API void vehicleHandlingReset(Vehicle vehicle);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow

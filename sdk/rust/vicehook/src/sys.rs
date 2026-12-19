@@ -137,6 +137,12 @@ extern "C" {
     pub fn thumbGet(kind: *const c_char, key: *const c_char, size: i32) -> i32;
     /// Since ViceHook next.
     pub fn thumbGetError(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn vehicleHandlingSet(vehicle: Entity, field: u32, value: f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn vehicleHandlingGet(vehicle: Entity, field: u32, out: *mut f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn vehicleHandlingReset(vehicle: Entity);
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.

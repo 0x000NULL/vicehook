@@ -54,6 +54,9 @@ VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleMo
 VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { simCalled("vehiclePartValue"); return {}; }
 VH_API int thumbGet(const char* kind, const char* key, int size) { simCalled("thumbGet"); return {}; }
 VH_API int thumbGetError(char* out, int cap) { simCalled("thumbGetError"); return {}; }
+VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) { simCalled("vehicleHandlingSet"); return {}; }
+VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) { simCalled("vehicleHandlingGet"); return {}; }
+VH_API void vehicleHandlingReset(Vehicle vehicle) { simCalled("vehicleHandlingReset"); }
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) { simCalled("pedBoneRotationSet"); return {}; }
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }

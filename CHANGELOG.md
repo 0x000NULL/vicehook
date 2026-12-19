@@ -5,6 +5,11 @@
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
   on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
   needs a vicerpf newer than 0.7.0. Peds and clothing come later.
+- **A car's own mass.** `vehicleHandlingSet(car, VH_HANDLING_MASS, kg)` makes one car heavier or lighter without
+  touching the others of its model. A banshee at four times its 1565 kg covered about a sixth less road in 10 s than a
+  normal one. The game puts its own mass back while a car drives, so ViceHook writes the set mass again each frame.
+  The handling file's other values can be set per car by their hash too, but the game only uses them for its speed
+  estimate and for where AI drivers aim, not for how the car drives. `vehicleHandlingReset` undoes both.
 - **Fixed: `OBJECT::GET_CLOSEST_OBJECT_OF_TYPE` takes a position.** Its first argument was typed as an entity. The
   game reads it as x, y and z, like GTA V's, so it is now a `Vector3` in natives.h, the Lua and JavaScript types, the
   Rust crate and the console.
