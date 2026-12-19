@@ -3407,6 +3407,17 @@ void selftestPhoneRead() {
         WAIT(400);
     };
     std::string path;
+    // The phone opens in the screen it was left in (a message thread), so step back one screen at a time until a move gives a home tile focus.
+    for (int step = 0; step < 6 && phoneFocusedApp() == 0; step++) {
+        press("INPUT_GAME_MENU_LEFT");
+        char b[40];
+        snprintf(b, sizeof(b), " L>%08X", phoneFocusedApp());
+        path += b;
+        if (phoneFocusedApp() == 0) {
+            press("INPUT_GAME_MENU_CANCEL");
+            path += " B";
+        }
+    }
     for (int m = 0; m < 16 && phoneFocusedApp() != kSettings; m++) {
         press("INPUT_GAME_MENU_RIGHT");
         char b[24];

@@ -814,8 +814,8 @@ constexpr int kHomeMax = 64;
 std::atomic<bool> g_phoneRead{false};
 uint32_t g_homeIds[kHomeMax];  // the game's tiles of the list last seen, under g_phoneMx
 int g_homeN = 0;
-std::atomic<uint32_t> g_phoneFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};
-std::atomic<bool> g_phoneSelectNew{false};
+std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
+std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
 
 struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
@@ -869,9 +869,20 @@ void phonePoll(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
     uint64_t cell[2];
     if (argc < 2 || !ret || !(ret[0] & 0xFF) || static_cast<uint32_t>(args[0]) != kCellphoneChannel || !rd(args[1], cell, sizeof(cell))) return;
     const uint32_t event = static_cast<uint32_t>(cell[0]), param = static_cast<uint32_t>(cell[1]);
-    if (event == kItemFocused) g_phoneFocus = param;
-    else if (event == kItemSelected) {
+    if (event == kItemFocused) {
+        // The phone opens in the screen it was left in, and the items of its other screens (a message thread) come here too:
+        // only a tile of the home list (the game's or a plugin's) counts as the focused app.
+        bool tile = false;
+        {
+            std::lock_guard<std::mutex> lock(g_phoneMx);
+            for (int i = 0; i < g_homeN; i++) tile |= g_homeIds[i] == param;
+            for (int a = 0; a < g_phoneAppN; a++) tile |= g_phoneApps[a].id == param;
+        }
+        g_phoneRawFocus = param;
+        if (tile) g_phoneFocus = param;
+    } else if (event == kItemSelected) {
         g_phoneSelectOn = g_phoneFocus.load(), g_phoneSelect = param;
+        g_phoneSelectHome = g_phoneRawFocus.load() == g_phoneFocus.load();  // the last item focused was a home tile
         g_phoneSelectNew = true;
     }
 }
@@ -951,7 +962,8 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
 void flowTick() {
     if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
         char json[80];
-        snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u}", g_phoneSelectOn.load(), g_phoneSelect.load());
+        snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
+                 g_phoneSelectHome.load() ? "true" : "false");
         eventEmit("phone_select", json);
     }
     if (uint64_t field = g_phoneAnnounce.exchange(0)) {  // tiles were added: tell the UI, as the script does

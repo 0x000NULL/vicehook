@@ -906,10 +906,10 @@ VH_API int phoneAppShown(uint32_t id);
 // the script thread (the first call starts the looking, so it needs the script thread). The ids are the joaat of names
 // such as "camera" and "settings". A reload stops the looking: call again from ScriptMain. Newer than 0.23.0.
 VH_API int phoneHomeApps(uint32_t* out, int cap);
-// The app id of the tile that has focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
-// The first call starts the looking, as phoneHomeApps. ViceHook also emits the event "phone_select" with
-// {"focused":ID,"item":N} each time the player chooses an item of the phone (ITEM_SELECTED on the CELLPHONE channel), once
-// the looking has started. Script thread for the first call, any thread after. Newer than 0.23.0.
+// The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
+// It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
+// emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone
+// (ITEM_SELECTED on the CELLPHONE channel; HOME is true when the item last focused was a home tile), once the looking has started. Script thread for the first call, any thread after. Newer than 0.23.0.
 VH_API uint32_t phoneFocusedApp();
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The

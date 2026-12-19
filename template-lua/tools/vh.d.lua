@@ -132,8 +132,8 @@ function vh.phone.screen() end
 ---starts the looking. nil and a reason without it in this ViceHook.
 ---@return integer[]?, string?
 function vh.phone.home_apps() end
----The app id of the tile that has focus on the phone's home screen, nil when none has been seen. The first call starts the looking, and from then
----on the event "phone_select" (vh.on) carries {focused = id, item = n} each time the player chooses an item of the phone.
+---The app id of the tile that last had focus on the phone's home screen (it stays on it while the phone is in an app), nil when none has been seen. The first call starts the looking, and from then
+---on the event "phone_select" (vh.on) carries {focused = id, item = n, home = bool} each time the player chooses an item of the phone.
 ---@return integer?, string?
 function vh.phone.selected_app() end
 ---@return boolean
