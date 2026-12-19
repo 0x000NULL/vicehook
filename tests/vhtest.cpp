@@ -3131,10 +3131,22 @@ void selftestSirenDbg2() {
     snprintf(ask, sizeof(ask), "onfoot %.2f,%.2f,%.2f", got ? node.x + 4.f : -501.4f, got ? node.y + 4.f : -95.7f, got ? node.z + 1.f : 10.f);
     std::string why;
     const bool placed = fixture(ask, L"onfoot", &why);
-    pump(20000);  // traffic comes
+    // run 5: runs 3 and 4 found 7 to 15 drivers among ~470 vehicles, so the save's road traffic looks switched off;
+    // switch it on, fill it, and keep the density up while waiting
+    POPULATION::ENABLE_AMBIENT_ROAD_POPULATION();
+    VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
+    const auto busy = [](int ms) {
+        for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+            VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(3.f);
+            VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(3.f);
+            WAIT(0);
+        }
+    };
+    busy(20000);  // traffic comes
+    const BOOL filled = VEHICLE::HAS_INSTANT_FILL_VEHICLE_POPULATION_FINISHED();
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f; fixture %s; the player at %.1f %.1f %.1f", got, node.x, node.y, node.z,
-             placed ? "took" : why.c_str(), at.x, at.y, at.z);
+    snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f; fixture %s; the player at %.1f %.1f %.1f; road population on and filled (finished %d)", got,
+             node.x, node.y, node.z, placed ? "took" : why.c_str(), at.x, at.y, at.z, filled);
     stInfo("sirendbg2: setup", d);
     std::set<uint64_t> used;
     for (int round = 0; round < 6; round++) {  // plain and flagged by turns
@@ -3154,7 +3166,7 @@ void selftestSirenDbg2() {
             for (int i = 0; i < n; i++) withDriver += VEHICLE::GET_PED_IN_VEHICLE_SEAT(all[i], -1).valid();
             snprintf(d, sizeof(d), "no moving ambient car with a driver within 200 m (%d vehicles in the world, %d with a driver)", n, withDriver);
             stInfo("sirendbg2: a round", d);
-            pump(10000);
+            busy(10000);
             continue;
         }
         used.insert(amb.a);
@@ -3177,7 +3189,7 @@ void selftestSirenDbg2() {
         int close = 0;
         for (int t = 0; t < 15000 && ENTITY::DOES_ENTITY_EXIST(amb); t += 250) {
             if (t % 1000 == 0) TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(amb, FALSE), 25.f, 0, 0, 0x40000, 6.f, -1.f);
-            pump(250);
+            busy(250);
             const Vector3 a = ENTITY::GET_ENTITY_COORDS(amb, FALSE), b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
             const float gap = flat(a, b);
             gapMin = std::min(gapMin, gap), gapMax = std::max(gapMax, gap);
@@ -3194,7 +3206,7 @@ void selftestSirenDbg2() {
         if (round & 1) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
         for (Entity* e : {&chaseDrv, &chase})
             if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
-        pump(3000);
+        busy(3000);
     }
     check("sirendbg2: ran to the end (see the INFO lines)", true, "");
 }
