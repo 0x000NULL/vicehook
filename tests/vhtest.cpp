@@ -3217,10 +3217,11 @@ void selftestSirenDbg2() {
 // road, then released to the game (SET_PED_AS_NO_LONGER_NEEDED, SET_VEHICLE_AS_NO_LONGER_NEEDED) so they drive as
 // traffic does. A banshee driven by AI follows the last of them 15 m behind, plain and flagged with
 // SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON by turns, four rounds. Logged per round: for each lead car its lowest speed and
-// furthest move sideways while the banshee is within 30 m of it, and the game's siren list count.
+// furthest move sideways while the banshee is within 30 m of it, and the game's siren list count. Try 2: the game's
+// own make-way tests counted per round (sirenDbg), and the banshee held to 12 m/s so it doesn't ram the last car.
 void selftestSirenDbg3() {
     using namespace drive;
-    char d[900];
+    char d[1200];
     Ped p = me();
     const uintptr_t game = (uintptr_t)getGameBase();
     alignas(16) Vector3 node{};
@@ -3234,6 +3235,12 @@ void selftestSirenDbg3() {
     snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f heading %.0f; fixture %s", got, node.x, node.y, node.z, heading[0], placed ? "took" : why.c_str());
     stInfo("sirendbg3: setup", d);
     if (!got) return check("sirendbg3: a road", false, d);
+    // try 2: the game's own make-way tests counted per round (sirenDbg, a research export of this branch)
+    using DbgFn = int (*)(int, char*, int);
+    auto dbg = reinterpret_cast<DbgFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "sirenDbg"));
+    char tests[300] = "no sirenDbg";
+    if (dbg) dbg(1, tests, sizeof(tests));
+    stInfo("sirendbg3: hooks", tests);
     g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0] * 3.14159265f / 180.f), g_dy = cosf(heading[0] * 3.14159265f / 180.f);
     for (int round = 0; round < 4; round++) {
         const bool flagged = round & 1;
@@ -3263,6 +3270,7 @@ void selftestSirenDbg3() {
             }
         if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
         VEHICLE::SET_VEHICLE_FORWARD_SPEED(chase, 8.f, FALSE);
+        if (dbg) dbg(2, tests, sizeof(tests));  // drop what came before the round
         const uint32_t listed = *(const uint32_t*)(game + 0xA1E8304);
         float minSpeed[3] = {99.f, 99.f, 99.f}, maxSide[3] = {}, closest[3] = {999.f, 999.f, 999.f};
         int close[3] = {};
@@ -3270,7 +3278,7 @@ void selftestSirenDbg3() {
         for (int k = 0; k < 3; k++) from[k] = lead[k].valid() ? ENTITY::GET_ENTITY_COORDS(lead[k], FALSE) : Vector3{};
         for (int t = 0; t < 20000; t += 250) {
             if (t % 1000 == 0 && ENTITY::DOES_ENTITY_EXIST(lead[2]))
-                TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(lead[2], FALSE), 20.f, 0, 0, 0x40000, 6.f, -1.f);
+                TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(lead[2], FALSE), 12.f, 0, 0, 0x40000, 12.f, -1.f);
             pump(250);
             const Vector3 b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
             for (int k = 0; k < 3; k++) {
@@ -3285,7 +3293,8 @@ void selftestSirenDbg3() {
                 }
             }
         }
-        int n = snprintf(d, sizeof(d), "%s: siren list count %u;", flagged ? "flagged (act as if siren on)" : "plain", listed);
+        if (dbg) dbg(2, tests, sizeof(tests));
+        int n = snprintf(d, sizeof(d), "%s: siren list count %u; %s;", flagged ? "flagged (act as if siren on)" : "plain", listed, dbg ? tests : "no sirenDbg");
         for (int k = 0; k < 3; k++)
             n += snprintf(d + n, sizeof(d) - n, " lead %d: closest %.1f m, %d readings within 30 m, lowest speed %.1f m/s, furthest sideways %.1f m;", k + 1,
                           closest[k], close[k], minSpeed[k], maxSide[k]);
@@ -3298,6 +3307,7 @@ void selftestSirenDbg3() {
                 if (ENTITY::DOES_ENTITY_EXIST(*e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
         pump(2000);
     }
+    if (dbg) dbg(0, tests, sizeof(tests));
     check("sirendbg3: ran to the end (see the INFO lines)", true, "");
 }
 
