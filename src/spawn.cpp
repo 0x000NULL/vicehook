@@ -819,6 +819,23 @@ VH_API BOOL poolCapacity(int kind, int* used, int* max) {
     return TRUE;
 }
 
+// The engine object of a vehicle by its handle: the vehicle pool walked as worldGetAll does, each used slot's handle
+// compared. 0 when it isn't found. (P_ENTITY_REF would not do: it only resolves a ped.)
+uint64_t vehiclePointer(uint64_t ha, uint64_t hb) {
+    const Entity e{ha, hb};
+    PoolHeader h{};
+    if (!pattern(P_ENTITY_HANDLE).at || !pattern(P_VEHICLE_POOL).at || !poolHeader(VH_WORLD_VEHICLES, &h)) return 0;
+    std::vector<uint32_t> flags(h.capacity);
+    if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return 0;
+    for (uint32_t i = 0; i < h.capacity; i++) {
+        if ((flags[i] & h.mask) != h.mask) continue;
+        const uint64_t at = h.storage + static_cast<uint64_t>(i) * h.stride;
+        Entity ent;
+        if (handleGuarded(pattern(P_ENTITY_HANDLE).at, at, &ent) && ent == e) return at;
+    }
+    return 0;
+}
+
 // ---- B11: the game's own HUD. The objective line: the game's objective manager, its set_text, print and clear and
 // the scripts' UI lock, each reached from the two native handlers the patterns find (offsets below, checked by their
 // first bytes); the slot is the manager's +0x130 (0x200 bytes), as VISE found it (MIT; docs/objective-text.md).

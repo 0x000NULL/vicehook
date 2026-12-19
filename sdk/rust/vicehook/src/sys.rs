@@ -189,6 +189,10 @@ extern "C" {
     pub fn worldGetAll(kind: i32, out: *mut Entity, cap: i32) -> i32;
     /// Since ViceHook next.
     pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn vehiclePlateGet(v: Entity, out: *mut i8, cap: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn vehiclePlateSet(v: Entity, text: *const i8) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn spawnPedOutfit(modelKey: u64, pos: Vector3, heading: f32, outfit: u32, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.14.0.

@@ -232,6 +232,13 @@ const Pattern kPatterns[P_COUNT] = {
     // The function is build 1.0.2.1 game+0x1CC3750 (vh-reach's research).
     {"sprite_record", "56 57 53 48 83 EC 30 C4 E2 79 18 05 ? ? ? ? 48 89 CE C5 F8 13 41 28 89 51 40 89 D1 E8 ? ? ? ? 48 89 46 20 48 85", 30,
      "mapSpriteAdd"},
+    // plate_setup: the plate setup of a vehicle, uint8(this, a, context): the context's +0x848 is the entity; it gets the
+    // entity's render object from the call at +0x8D (the typed-id lookup, by the id at entity+0x9C) and makes the plate
+    // text at object+0x508 only when that is still zero (docs/research/plates.md). Build 1.0.2.1 game+0x1293F30: pushes
+    // r15/r14/r12/rsi/rdi/rbp/rbx; sub rsp, 0xA0; vmovaps xmm7 and xmm6 out; xor eax, eax; test rdx, rdx; je; mov rsi, r8;
+    // test r8, r8; je; cmp qword [rsi+0x848], 0; je; mov r8, rsi; mov rbx, rcx; call (the lookup's caller, +0x8D).
+    {"plate_setup", "41 57 41 56 41 54 56 57 55 53 48 81 EC A0 00 00 00 C5 F8 29 BC 24 90 00 00 00 C5 F8 29 B4 24 80 00 00 00 31 C0 48 85 D2 0F 84 ? ? ? ? 4C 89 C6 4D 85 C0 0F 84 ? ? ? ? 48 83 BE 48 08 00 00 00 0F 84 ? ? ? ? 49 89 F0 48 89 CB E8 ? ? ? ? 84 C0 0F 84 ? ? ? ? 31", -1,
+     "vehiclePlateGet, vehiclePlateSet"},
 };
 
 PatternResult g_found[P_COUNT];

@@ -499,7 +499,7 @@ void spawn(const std::vector<std::string>& t) {
     std::string kind = t.size() > 1 ? upper(t[1]) : "";
     if (t.size() < 3 || !(kind == "VEHICLE" || kind == "PED" || kind == "OBJECT") ||
         !(parseInt(t[2], key) || (t[2][0] == '$' && lookup(t[2], 'a', two) && (key = two[0], true))))
-        return print("spawn object|vehicle|ped 0x<model key>|$n   (GET_ENTITY_MODEL veh gives a key)", kErr);
+        return print("spawn object|vehicle|ped 0x<model key>|$n [plate TEXT]   (GET_ENTITY_MODEL veh gives a key)", kErr);
     uint64_t me[2];
     if (!lookup("me", 'e', me)) return print("no player", kErr);
     Entity ped{me[0], me[1]};
@@ -513,6 +513,11 @@ void spawn(const std::vector<std::string>& t) {
     uint64_t cells[2] = {e.a, e.b};
     addResult("e", cells, 2);
     print("$" + std::to_string(g_results.size()) + " = " + formatCells("e", cells, 2), kOk);
+    if (kind == "VEHICLE" && t.size() > 4 && upper(t[3]) == "PLATE") {  // spawn vehicle KEY plate TEXT (_ for a space)
+        std::string text = t[4];
+        for (char& c : text) if (c == '_') c = ' ';
+        print(vehiclePlateSet(e, text.c_str()) ? "plate text set" : "plate text not set (1 to 8 of A-Z 0-9)", kOk);
+    }
 }
 
 // rpfmod info | list | install PATH | uninstall NAME | job N: the vicerpf mod exports (src/rpfmods.cpp).
@@ -571,8 +576,9 @@ void help() {
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
              "bundle                zip the logs, crash report, settings, plugin list and versions for a bug report (nothing is sent)",
              "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
+             "plate get|set $n [TEXT]  a vehicle's plate text; set takes until the plate is drawn (_ stands for a space)",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
-             "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
+             "spawn object|vehicle|ped KEY [plate TEXT]  create one 3 m in front of you (KEY: a 64-bit model key or $n; a vehicle can take a plate text, _ for a space)",
              "find TEXT             natives whose name contains TEXT",
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
@@ -1028,6 +1034,22 @@ void run(const std::string& line) {
     if (cmd == "BUNDLE") {
         std::string path, why;
         return supportBundleMake(&path, &why) ? print("support bundle: " + path, kOk) : print("support bundle failed: " + why, kErr);
+    }
+    if (cmd == "PLATE") {  // plate get $n | plate set $n TEXT   (_ stands for a space in TEXT)
+        uint64_t cells[2] = {0, 0};
+        std::string sub = t.size() > 1 ? t[1] : "";
+        for (char& c : sub) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
+        if (t.size() < 3 || (sub != "GET" && sub != "SET") || !lookup(t[2], 'e', cells)) return print("plate get $n | plate set $n TEXT (_ for a space)", kErr);
+        const Vehicle v{cells[0], cells[1]};
+        if (sub == "GET") {
+            char text[16];
+            if (!vehiclePlateGet(v, text, sizeof(text))) return print("no plate object for that vehicle (yet)", kErr);
+            return print(std::string("plate '") + text + "'", kOk);
+        }
+        if (t.size() < 4) return print("plate set $n TEXT", kErr);
+        std::string text = t[3];
+        for (char& c : text) if (c == '_') c = ' ';
+        return print(vehiclePlateSet(v, text.c_str()) ? "plate text set" : "not set: the text isn't 1 to 8 of A-Z 0-9, or the plate is drawn already", kOk);
     }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {

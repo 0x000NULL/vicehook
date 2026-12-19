@@ -92,6 +92,8 @@ inline const ExportLine kExports[] = {
     {"streamFiles", "0.19.0"},
     {"worldGetAll", "0.14.0"},
     {"poolCapacity", "next"},
+    {"vehiclePlateGet", "next"},
+    {"vehiclePlateSet", "next"},
     {"spawnPedOutfit", "0.14.0"},
     {"hudObjective", "0.14.0"},
     {"hudObjectiveClear", "0.14.0"},

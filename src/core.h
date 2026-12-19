@@ -196,7 +196,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
                      P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
-                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_COUNT };
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_PLATE_SETUP, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -207,6 +207,7 @@ void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed f
 void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
+uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload

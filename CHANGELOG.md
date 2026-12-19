@@ -5,6 +5,9 @@
 - **A plugin can say what it needs.** `MyPlugin.manifest.ini` beside `MyPlugin.asi` names the oldest ViceHook it runs
   on, the exports it calls and the tools it runs. When one is missing ViceHook doesn't load it, and says which one in
   ViceHook.log and a notification. `install.bat -Doctor` checks the same (docs/PLUGINS.md).
+- **License plates.** `vehiclePlateGet` reads the text on a car's plate and `vehiclePlateSet` gives a car its own text.
+  The game draws a plate once, about a second after the car is made, so call `vehiclePlateSet` right after
+  `spawnVehicle`; a plate that is drawn already can't be changed. The console has `plate get` and `plate set`.
 - **Who an entity belongs to.** `entityOwnerSet` tags an entity with a mod's name, and `entityOwnerGet` and
   `entitiesOwnedBy` read the tags, so cleanup tools and other menus can leave other mods' entities alone or ask first.
   A tag lasts as long as its entity. Lua has `vh.entity_owner` and `vh.entities_owned`.

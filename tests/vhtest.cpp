@@ -1200,6 +1200,7 @@ void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
+void selftestPlates();
 void selftestBundle();
 void selftestCube();
 void selftestTcVar();
@@ -1441,7 +1442,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2478,6 +2479,53 @@ void selftestPools() {
     snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
     check("B27: the peds' used count follows ten spawns and their deletes",
           steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+}
+
+// ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
+// plate (about a second after the car is made); vehiclePlateGet reads it, and the game's own plates (traffic) read like
+// "AH3  76Y". After the game has drawn the plate a second set is refused. The drawn plate itself is a picture, taken by
+// hand (docs/compat/larp-20261219-w23-plates.txt).
+bool plateLooksReal(const char* t) {  // 3 of A-Z 0-9, 2 spaces, 3 of A-Z 0-9
+    if (strlen(t) != 8 || t[3] != ' ' || t[4] != ' ') return false;
+    for (int i : {0, 1, 2, 5, 6, 7})
+        if (!((t[i] >= 'A' && t[i] <= 'Z') || (t[i] >= '0' && t[i] <= '9'))) return false;
+    return true;
+}
+void selftestPlates() {
+    char d[500], t[16] = {};
+    check("W23: the plate calls are known on this build", getHookFeature("vehiclePlateSet") != 0 && getHookFeature("vehiclePlateGet") != 0, "");
+    Vehicle ambient[64];
+    const int n = worldGetAll(VH_WORLD_VEHICLES, ambient, 64);
+    int real = 0, readable = 0;
+    char sample[16] = {};
+    for (int i = 0; i < n && i < 64; i++)
+        if (vehiclePlateGet(ambient[i], t, sizeof(t))) {
+            readable++;
+            if (plateLooksReal(t)) real++, memcpy(sample, t, sizeof(sample));
+        }
+    snprintf(d, sizeof(d), "%d vehicles in the world, %d plates read, %d of the game's own form, e.g. '%s'", n, readable, real, sample);
+    check("W23: vehiclePlateGet reads the game's own plates", n > 0 && readable > 0 && real > 0, d);
+    const SpawnModel* car = findModel("banshee");
+    if (!car) return check("W23: a car to spawn", false, "not in the model list");
+    Vehicle v{};
+    const bool made = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 9, 0)), 0.f, &v) && v.valid();
+    check("W23: a car is made", made, "");
+    if (!made) return;
+    const BOOL refusedEmpty = vehiclePlateSet(v, ""), refusedLong = vehiclePlateSet(v, "ABCDEFGHI"), refusedChar = vehiclePlateSet(v, "AB-12");
+    const BOOL set = vehiclePlateSet(v, "kt7  42z");
+    BOOL got = vehiclePlateGet(v, t, sizeof(t));
+    snprintf(d, sizeof(d), "empty %d, 9 characters %d, a '-' %d refused; set %d, read %d '%s'", refusedEmpty, refusedLong, refusedChar, set, got, t);
+    check("W23: text that isn't valid is refused, a valid text is taken (lower case made upper) and reads back",
+          !refusedEmpty && !refusedLong && !refusedChar && set && got && !strcmp(t, "KT7  42Z"), d);
+    WAIT(4000);  // the game makes and draws the plate in about a second
+    got = vehiclePlateGet(v, t, sizeof(t));
+    const BOOL second = vehiclePlateSet(v, "NEW  123");
+    char t2[16] = {};
+    vehiclePlateGet(v, t2, sizeof(t2));
+    snprintf(d, sizeof(d), "after 4 s the plate reads '%s'; a second set returned %d and it still reads '%s'", t, second, t2);
+    check("W23: the text is still there once the game has drawn the plate, and a second set is refused",
+          got && !strcmp(t, "KT7  42Z") && !second && !strcmp(t2, "KT7  42Z"), d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

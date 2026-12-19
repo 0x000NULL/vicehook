@@ -415,6 +415,16 @@ VH_API int worldGetAll(int kind, Entity* out, int cap);
 // (SET_VEHICLE_AS_NO_LONGER_NEEDED, SET_PED_AS_NO_LONGER_NEEDED) moved the stop: 180 cars (the vehicle pool at about
 // 655 of 700, where the game's own traffic keeps it), and 300 peds with no stop yet.
 VH_API BOOL poolCapacity(int kind, int* used, int* max);
+// The 8 characters of a vehicle's plate, then a NUL (OUT needs room for 9): the game's own plates read like "AH3  76Y", the
+// two blanks in the middle sitting under the plate's logo. FALSE when the vehicle has no plate object yet (made a moment
+// ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Newer than 0.20.0.
+VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap);
+// Gives a vehicle's plate this text: 1 to 8 of A-Z, 0-9 and space (lower case is made upper, short text is padded with
+// spaces on the right; keep the 4th and 5th blank for a plate that reads clean). It works only until the game draws the
+// plate, about a second after the vehicle is made, so call it right after spawnVehicle returns: later the plate stays as
+// it was and this returns FALSE. FALSE too for text that isn't valid or a vehicle that doesn't exist. Script thread.
+// Newer than 0.20.0.
+VH_API BOOL vehiclePlateSet(Vehicle v, const char* text);
 // Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);

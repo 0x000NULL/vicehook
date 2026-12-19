@@ -80,6 +80,8 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) { simCalled("shopIte
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
+VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
+VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) { simCalled("spawnPedOutfit"); return {}; }
 VH_API BOOL hudObjective(const char* text, int ms) { simCalled("hudObjective"); return {}; }
 VH_API BOOL hudObjectiveClear() { simCalled("hudObjectiveClear"); return {}; }
