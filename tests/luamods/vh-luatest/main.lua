@@ -208,6 +208,18 @@ vh.on("vhlua.start", function()
     local function frames(n) for _ = 1, n do vh.wait(0) end end
     vh.native("TASK::CLEAR_PED_TASKS_IMMEDIATELY", me, false, false)
     vh.wait(1000)
+    -- The player's own idle animation moves the left elbow once, from about 155 to 92 degrees, a second or two after the
+    -- tasks are cleared; whether a turned reading came before or after that decided the check (12 or 75 degrees in runs of
+    -- the same code, the move coming 30 to 50 frames in). So nothing is turned until the elbow has held within 3 degrees for
+    -- 80 frames (8 readings 10 apart), which is past the move
+    local lastElbow, still, looks = elbow(), 0, 0
+    while still < 8 and looks < 40 do
+      frames(10)
+      local e = elbow()
+      still = math.abs(e - lastElbow) < 3 and still + 1 or 0
+      lastElbow, looks = e, looks + 1
+    end
+    local settled = still >= 8
     local onScreen = vh.native("ENTITY::IS_ENTITY_ON_SCREEN", me)
     local frame0 = vh.native("MISC::GET_FRAME_COUNT")
     local seen, backs, best, okName, okTag = {}, {}, 0, nil, nil
@@ -230,10 +242,11 @@ vh.on("vhlua.start", function()
     frames(20)
     local back30 = elbow()  -- the last turn given back: the elbow moved off it, and stays there
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
-      okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
+      settled and okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
         and math.abs(turnedNow - back30) > 30 and math.abs(back - back30) < 15,
-      string.format("set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left elbow given back>turned %s; turned %.1f, "
-        .. "given back %.1f, 30 frames on %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
+      string.format("elbow still after %d readings (%s) at %.1f; set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left "
+        .. "elbow given back>turned %s; turned %.1f, given back %.1f, 30 frames on %.1f", looks, tostring(settled), lastElbow, tostring(okName), tostring(okTag),
+        tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
         table.concat(seen, ", "), turnedNow, back, back30))
     -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
