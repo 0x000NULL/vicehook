@@ -2653,14 +2653,14 @@ void selftestRowDbg3() {
 // the first child of the parent that holds Randy's Wish List (FC713CE7), else of the first parent with children, the
 // map's index is pictured, and the row is taken out again.
 void selftestRowDbg4() {
-    using RowFn = int (*)(int, uint32_t, uint32_t, uint32_t, char*, int);
+    using RowFn = int (*)(int, uint32_t, uint32_t, uint32_t, uint32_t, char*, int);
     auto row = reinterpret_cast<RowFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "rowDbg"));
     if (!row) return check("rowdbg4: the research export is there", false, "no rowDbg");
     static char r[8192];
     const uint32_t parents[] = {0x1458B7E2, 0x6F1914F4, 0x4A49FFAF, 0xFC713CE7, 0xEEC54DAB, 0xC0755247};
     uint32_t pick = 0, firstWith = 0;
     for (uint32_t p : parents) {
-        row(2, p, 0, 0, r, sizeof(r));
+        row(2, p, 0, 0, 0, r, sizeof(r));
         stInfo("rowdbg4: children", r);
         if (!firstWith && strstr(r, "children: ") == nullptr && strstr(r, " children:")) {
             unsigned n = 0;
@@ -2671,12 +2671,12 @@ void selftestRowDbg4() {
     if (!pick) pick = firstWith;
     const uint32_t key = 0x56484B31, label = 0x56484B32;  // ours: "VHK1", "VHK2"
     textLabelSet(label, "ViceHook Test Row");
-    row(1, pick, key, label, r, sizeof(r));
+    row(1, pick, key, label, 0xFC713CE7, r, sizeof(r));  // a copy of Randy's Wish List, the one row the index shows of them
     stInfo("rowdbg4: added", r);
     const bool a = rowPic("rows4-a");
-    row(2, pick, 0, 0, r, sizeof(r));
+    row(2, pick, 0, 0, 0, r, sizeof(r));
     stInfo("rowdbg4: the parent after", r);
-    row(0, 0, 0, 0, r, sizeof(r));
+    row(0, 0, 0, 0, 0, r, sizeof(r));
     stInfo("rowdbg4: put back", r);
     check("rowdbg4: ran to the end (see the INFO lines and the rows4-a pictures)", true, a ? "index pictured" : "the index run failed");
 }

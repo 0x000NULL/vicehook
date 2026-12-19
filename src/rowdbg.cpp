@@ -19,6 +19,8 @@ namespace {
 uintptr_t g_base;
 using KeyFn = void*(__fastcall*)(uint32_t);
 KeyFn g_record, g_members;
+using CheckFn = bool(__fastcall*)(uint32_t);
+CheckFn g_live;  // f_2f68cb0: the world-blip group of a key is on and has something live
 bool g_hooked;
 uint32_t g_key, g_sibling, g_label;
 uint8_t g_rec[0x100];
@@ -65,6 +67,7 @@ uint8_t* nodeOf(uint32_t key, int* list) {
 }
 void* __fastcall hkRecord(uint32_t key) { return g_key && key == g_key ? static_cast<void*>(g_rec) : g_record(key); }
 void* __fastcall hkMembers(uint32_t key) { return g_members(g_key && key == g_key ? g_sibling : key); }
+bool __fastcall hkLive(uint32_t key) { return g_live(g_key && key == g_key ? g_sibling : key); }
 
 void restore() {
     if (g_node) {
@@ -76,7 +79,7 @@ void restore() {
 }
 }  // namespace
 
-VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, char* out, int cap) {
+VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, uint32_t like, char* out, int cap) {
     g_base = reinterpret_cast<uintptr_t>(getGameBase());
     std::string s;
     char b[200];
@@ -87,8 +90,11 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, char* o
         MH_STATUS c = MH_CreateHook(mem, reinterpret_cast<void*>(&hkMembers), reinterpret_cast<void**>(&g_members));
         if (a == MH_OK) a = MH_EnableHook(rec);
         if (c == MH_OK) c = MH_EnableHook(mem);
-        g_hooked = a == MH_OK && c == MH_OK;
-        snprintf(b, sizeof(b), "hooks: record %s, members %s; ", MH_StatusToString(a), MH_StatusToString(c));
+        void* live = reinterpret_cast<void*>(g_base + 0x2F68CB0);
+        MH_STATUS e = MH_CreateHook(live, reinterpret_cast<void*>(&hkLive), reinterpret_cast<void**>(&g_live));
+        if (e == MH_OK) e = MH_EnableHook(live);
+        g_hooked = a == MH_OK && c == MH_OK && e == MH_OK;
+        snprintf(b, sizeof(b), "hooks: record %s, members %s, live %s; ", MH_StatusToString(a), MH_StatusToString(c), MH_StatusToString(e));
         s += b;
     }
     if (op == 2 || op == 1) {
@@ -110,8 +116,11 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, char* o
                 snprintf(b, sizeof(b), " %08X [%s]", k, t);
                 s += b;
             }
+            uint32_t at = 0;  // ours goes after LIKE (the first child when LIKE isn't one) and copies it
+            for (uint32_t i = 0; i < count && readable(entries + i * 0x28, 4); i++)
+                if (*reinterpret_cast<uint32_t*>(entries + i * 0x28) == like) at = i;
             if (op == 1 && count && !g_node && g_hooked) {
-                const uint32_t first = *reinterpret_cast<uint32_t*>(entries);
+                const uint32_t first = *reinterpret_cast<uint32_t*>(entries + at * 0x28);
                 const uint8_t* r = static_cast<const uint8_t*>(g_record(first));
                 if (!r || !readable(r, sizeof(g_rec))) {
                     s += "; the first child has no record to copy";
@@ -120,10 +129,10 @@ VH_API int rowDbg(int op, uint32_t parent, uint32_t key, uint32_t label, char* o
                     memcpy(g_rec + 4, &label, 4);
                     g_sibling = first, g_key = key;
                     g_newEntries = static_cast<uint8_t*>(VirtualAlloc(nullptr, (count + 1) * 0x28, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-                    memcpy(g_newEntries, entries, 0x28);           // the first child
-                    memcpy(g_newEntries + 0x28, entries, 0x28);    // ours, a copy of it with our key
-                    memcpy(g_newEntries + 0x28, &key, 4);
-                    memcpy(g_newEntries + 0x50, entries + 0x28, static_cast<size_t>(count - 1) * 0x28);  // the rest
+                    memcpy(g_newEntries, entries, (at + 1) * 0x28);                // up to LIKE
+                    memcpy(g_newEntries + (at + 1) * 0x28, entries + at * 0x28, 0x28);  // ours, a copy of it with our key
+                    memcpy(g_newEntries + (at + 1) * 0x28, &key, 4);
+                    memcpy(g_newEntries + (at + 2) * 0x28, entries + (at + 1) * 0x28, static_cast<size_t>(count - 1 - at) * 0x28);  // the rest
                     g_node = n, g_list = list, g_oldCount = count, g_oldEntries = entries;
                     *reinterpret_cast<uint8_t**>(n + list + 4) = g_newEntries;
                     *reinterpret_cast<uint32_t*>(n + list) = count + 1;
