@@ -945,15 +945,17 @@ void run(const std::string& line) {
         }
         return;
     }
-    if (cmd == "TEXTURES") {  // textures [add OFFSET STORED SIZE FILE | remove ID]: the storage swaps, for testing
-        if (t.size() == 6 && upper(t[1]) == "ADD") {
+    if (cmd == "TEXTURES") {  // textures [add STORE OFFSET STORED SIZE FILE | remove ID]: the storage swaps, for testing
+        if (t.size() == 7 && upper(t[1]) == "ADD") {
+            const std::string store = t[2];
+            t.erase(t.begin() + 2);  // the rest as before: OFFSET STORED SIZE FILE
             std::vector<uint8_t> bytes(static_cast<size_t>(strtoull(t[4].c_str(), nullptr, 0)));
             FILE* f = nullptr;
             fopen_s(&f, t[5].c_str(), "rb");  // a test file (ANSI path)
             const size_t got = f ? fread(bytes.data(), 1, bytes.size(), f) : 0;
             if (f) fclose(f);
             if (bytes.empty() || got != bytes.size()) return print("textures add: " + t[5] + " doesn't hold " + t[4] + " bytes", kErr);
-            const int id = textureSwapAdd(strtoull(t[2].c_str(), nullptr, 0), static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 0)),
+            const int id = textureSwapAdd(store.c_str(), strtoull(t[2].c_str(), nullptr, 0), static_cast<uint32_t>(strtoul(t[3].c_str(), nullptr, 0)),
                                           static_cast<uint32_t>(bytes.size()), bytes.data());
             return id ? print("textures: swap " + std::to_string(id) + " added", kOk) : print(texturesText(), kErr);
         }

@@ -83,7 +83,9 @@ void textLabelClearFor(uint32_t hash);
 void textLabelsDrop(HMODULE module);  // a plugin's labels, when it is unloaded
 void texturesDrop(HMODULE module);    // a plugin's texture swaps, when it is unloaded
 std::string texturesText();           // the storage hook and each swap, for the console
-int textureSwapAddFor(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+void texturesStart();                 // at the start: the storage factory's OpenFile hooked
+int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+void textureFileForTest(const void* object, const char* path);  // selftest: a file object's path, as OpenFile gave it
 const void* textureSwapForTest(const void* request, void* copy);  // selftest: the request as the hook hands it on
 uint32_t textLabelAsked(uint32_t hash);  // how many times the game looked up a label set here (0 for one that isn't)
 bool stoodDown();                  // an anti-cheat module was seen: ViceHook does nothing more

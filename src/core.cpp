@@ -1400,6 +1400,7 @@ DWORD WINAPI start(void*) {
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
+    texturesStart();
     inputStart();
     overlayStart();
     consoleStart();

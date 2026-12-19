@@ -727,7 +727,7 @@ void buildTests() {
         static_assert(sizeof(Req) == 0x48, "the game's read request");
         const HMODULE owner = reinterpret_cast<HMODULE>(0x1234);
         std::vector<uint8_t> ours(8192, 0x5A);
-        const int id = textureSwapAddFor(owner, 0x1ff83900, 3108, 8192, ours.data());
+        const int id = textureSwapAddFor(owner, "ttdb_vehicles_loose_1_1.ttpf", 0x1ff83900, 3108, 8192, ours.data());
         uint8_t dest[16];
         Req zlib{1, dest, 0, 8192, reinterpret_cast<void*>(0x9999), 0x1ff83900, 3108, 0, 0, nullptr}, copy{};
         auto got = static_cast<const Req*>(textureSwapForTest(&zlib, &copy));
@@ -739,11 +739,17 @@ void buildTests() {
         Req page = zlib;
         page.options |= 1ull << 21;
         const bool pageKept = textureSwapForTest(&page, &copy) == &page;
+        textureFileForTest(reinterpret_cast<void*>(0x9999), "h:\\game\\data\\ttdb\\vehicles\\ttdb_vehicles_loose_1_1.ttpf");
+        textureFileForTest(reinterpret_cast<void*>(0x8888), "h:\\game\\data\\ttdb\\maps\\ttdb_maps_1_1.ttpf");
+        const bool knownFile = textureSwapForTest(&zlib, &copy) == &copy;
+        Req elsewhere = zlib;
+        elsewhere.source = reinterpret_cast<void*>(0x8888);
+        const bool otherFileKept = textureSwapForTest(&elsewhere, &copy) == &elsewhere;
         texturesDrop(owner);
         const bool dropped = textureSwapForTest(&zlib, &copy) == &zlib;
-        expect(id > 0 && swapped && otherKept && pageKept && dropped,
+        expect(id > 0 && swapped && otherKept && pageKept && knownFile && otherFileKept && dropped,
                "texture swap: a matching read becomes a memory read of ours into the same place; another size, a page "
-               "destination and a dropped plugin's swap leave the read alone");
+               "destination, the same piece of another store file and a dropped plugin's swap leave the read alone");
     }
     {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
         auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };

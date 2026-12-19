@@ -3,7 +3,7 @@
 // The game reads its texture stores (data\ttdb\...\*.ttpf) through the console's DirectStorage (XCRDAPI.dll): a
 // factory from DStorageGetFactory, and queues whose EnqueueRequest the game calls through the queue's table. Every
 // runner serves that API, so a hook on EnqueueRequest is the same on each. A read whose file offset, stored size and
-// size match a swap is handed on as a read of the swap's bytes from memory. Its destination is left alone, so the
+// size match a swap, from the store file it names, is handed on as a read of the swap's bytes from memory. Its destination is left alone, so the
 // runner lands, detiles and uploads our bytes as it would the file's. Under larp the texture's bytes live on the card
 // only, so a texture changes only where it is read: a swap shows from the next time the game streams that texture in.
 // Checked live under larp, 1.0.2.1, 2026-12-19 (docs/research/runtime-textures.md).
@@ -42,10 +42,12 @@ struct Request {
 };
 constexpr uint64_t kPageDestination = 1ull << 21, kMemorySource = 1ull << 22;
 using EnqueueFn = void(__stdcall*)(void*, const Request*);
+using OpenFn = HRESULT(__stdcall*)(void*, const wchar_t*, const GUID*, void**);
 
 struct Swap {
     int id;
     HMODULE owner;
+    std::string store;  // the store file's name, lower case ("ttdb_vehicles.ttpf"); empty: any file
     uint64_t offset;
     uint32_t storedSize, size;
     std::shared_ptr<std::vector<uint8_t>> bytes;
@@ -59,6 +61,12 @@ int g_nextId = 1;
 // Bytes of removed swaps, kept a minute: a read already queued with them still copies from them.
 std::deque<std::pair<std::chrono::steady_clock::time_point, std::shared_ptr<std::vector<uint8_t>>>> g_retired;
 EnqueueFn g_enqueue;
+OpenFn g_open;
+// The runner's file objects by the path they were opened with (lower case), from the factory's OpenFile, hooked at the
+// start. A file opened before that is unknown, and a swap then matches by offset and sizes alone.
+std::shared_mutex g_filesLock;
+std::unordered_map<const void*, std::string> g_files;
+std::atomic<uint32_t> g_unknownFile;
 std::mutex g_hookLock;
 bool g_hookTried;
 std::string g_hookSays = "not tried";
@@ -77,6 +85,14 @@ const Request* swapped(const Request* r, Request* copy) {
     for (auto it = range.first; it != range.second; ++it) {
         Swap& s = *it->second;
         if (s.storedSize != r->sourceSize || s.size != r->destinationSize) continue;
+        if (!s.store.empty()) {
+            std::shared_lock<std::shared_mutex> files(g_filesLock);
+            auto f = g_files.find(r->source);
+            if (f == g_files.end()) g_unknownFile++;
+            else if (f->second.size() < s.store.size() || f->second.compare(f->second.size() - s.store.size(), s.store.size(), s.store) ||
+                     (f->second.size() > s.store.size() && f->second[f->second.size() - s.store.size() - 1] != '\\'))
+                continue;  // the same piece of another store file
+        }
         *copy = *r;
         copy->options = kMemorySource;
         copy->source = s.bytes->data();
@@ -85,6 +101,17 @@ const Request* swapped(const Request* r, Request* copy) {
         copy->intermediateSize = 0;
         if (s.hits.fetch_add(1) == 0) vhLog("textures: swap %d read in place of offset 0x%llx", s.id, s.offset);
         return copy;
+    }
+    return r;
+}
+
+HRESULT __stdcall hkOpen(void* factory, const wchar_t* path, const GUID* iid, void** out) {
+    const HRESULT r = g_open(factory, path, iid, out);
+    if (r >= 0 && out && *out && path) {
+        std::string p;
+        for (const wchar_t* c = path; *c; c++) p += static_cast<char>(*c == L'/' ? '\\' : *c < 128 ? tolower(*c) : '?');
+        std::unique_lock<std::shared_mutex> lock(g_filesLock);
+        g_files[*out] = p;
     }
     return r;
 }
@@ -160,6 +187,18 @@ void* enqueueOf(void* get) {
     return enqueue;
 }
 
+// The factory, as DStorageGetFactory gives it (a fault is none).
+void* factoryOf(void* get) {
+    static const GUID kFactory = {0x62959d11, 0xd45f, 0x4884, {0xa0, 0xa3, 0xf7, 0x86, 0x2e, 0xa2, 0x43, 0xae}};
+    void* factory = nullptr;
+    __try {
+        if (reinterpret_cast<HRESULT(__stdcall*)(const GUID*, void**)>(get)(&kFactory, &factory) < 0) factory = nullptr;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        factory = nullptr;
+    }
+    return factory;
+}
+
 // The queue's EnqueueRequest hooked, once.
 bool hookQueue() {
     std::lock_guard<std::mutex> lock(g_hookLock);
@@ -177,9 +216,10 @@ bool hookQueue() {
     return true;
 }
 
-int add(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+int add(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
     if (!bytes || !size || !storedSize) return 0;
     auto s = std::make_shared<Swap>();
+    if (store) for (const char* c = store; *c; c++) s->store += static_cast<char>(*c == '/' ? '\\' : tolower(static_cast<unsigned char>(*c)));
     s->owner = owner, s->offset = offset, s->storedSize = storedSize, s->size = size;
     s->bytes = std::make_shared<std::vector<uint8_t>>(static_cast<const uint8_t*>(bytes), static_cast<const uint8_t*>(bytes) + size);
     std::unique_lock<std::shared_mutex> lock(g_lock);
@@ -190,11 +230,22 @@ int add(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, cons
 }
 }  // namespace
 
+// At ViceHook's start: the factory's OpenFile hooked, so later swaps know each file object's path.
+void texturesStart() {
+    void* get = factoryGetter();
+    void* factory = get ? factoryOf(get) : nullptr;
+    if (!factory) return vhLog("textures: no storage factory yet: swaps will match by offset and sizes alone");
+    void* open = (*reinterpret_cast<void***>(factory))[4];
+    if (MH_CreateHook(open, reinterpret_cast<void*>(&hkOpen), reinterpret_cast<void**>(&g_open)) != MH_OK || MH_EnableHook(open) != MH_OK)
+        return vhLog("textures: the storage factory's OpenFile couldn't be hooked");
+}
+
 std::string texturesText() {
     std::shared_lock<std::shared_mutex> lock(g_lock);
-    std::string s = "textures: the storage hook is " + g_hookSays + ", " + std::to_string(g_swaps.size()) + " swaps";
+    std::string s = "textures: the storage hook is " + g_hookSays + ", " + std::to_string(g_swaps.size()) + " swaps, " +
+                    std::to_string(g_files.size()) + " files known, " + std::to_string(g_unknownFile.load()) + " reads from an unknown file";
     for (auto& [offset, w] : g_swaps)
-        s += "\n  swap " + std::to_string(w->id) + ": offset 0x" + [&] { char b[24]; snprintf(b, sizeof b, "%llx", offset); return std::string(b); }() +
+        s += "\n  swap " + std::to_string(w->id) + ": " + (w->store.empty() ? "any file" : w->store) + " offset 0x" + [&] { char b[24]; snprintf(b, sizeof b, "%llx", offset); return std::string(b); }() +
              ", " + std::to_string(w->storedSize) + " stored, " + std::to_string(w->size) + " bytes, read " + std::to_string(w->hits.load()) + " times";
     return s;
 }
@@ -206,15 +257,20 @@ void texturesDrop(HMODULE module) {
         else ++it;
 }
 
+void textureFileForTest(const void* object, const char* path) {
+    std::unique_lock<std::shared_mutex> lock(g_filesLock);
+    g_files[object] = path;
+}
+
 const void* textureSwapForTest(const void* request, void* copy) {
     return swapped(static_cast<const Request*>(request), static_cast<Request*>(copy));
 }
 
-int textureSwapAddFor(HMODULE owner, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
-    return add(owner, offset, storedSize, size, bytes);
+int textureSwapAddFor(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+    return add(owner, store, offset, storedSize, size, bytes);
 }
 
-VH_API int textureSwapAdd(uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
+VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) {
     if (!hookQueue()) {
         vhLog("textures: no swap: %s", g_hookSays.c_str());
         return 0;
@@ -222,7 +278,7 @@ VH_API int textureSwapAdd(uint64_t offset, uint32_t storedSize, uint32_t size, c
     HMODULE owner = nullptr;
     GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                        reinterpret_cast<LPCWSTR>(_ReturnAddress()), &owner);
-    return add(owner, offset, storedSize, size, bytes);
+    return add(owner, store, offset, storedSize, size, bytes);
 }
 
 VH_API BOOL textureSwapRemove(int id) {
