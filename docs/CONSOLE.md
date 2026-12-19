@@ -30,6 +30,7 @@ Other commands:
 
 - `find TEXT`, `info NAME`, `# note` and `help`
 - `perf`: each plugin's time per frame, its average and the most in one frame (since 0.12.0)
+- `pools`: how full the ped, vehicle and object pools are, as in use / room
 - `call 0xID cells...` calls any id with raw cells
 - `peek ADDR|$n [bytes]`
 - `overlayshot` saves the overlay's next frame (menus, notifications) as `ViceOverlay.png` next to `ViceHook.dll`.
@@ -298,8 +299,11 @@ Its tools: `console` (any console line), `native` (one native by name), `lua` (w
 mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
 presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload), `run_part` (one part
 of a test plugin's self-test, as `tools/live.py` runs it) and `fixture` (a named ready state, as a part's
-`selftest: fixture`). `python tools/mcp.py selftest` checks it against a stand-in
-for the game.
+`selftest: fixture`). For scripts that drive and watch the game there are also `player` (where the player is, and a
+teleport), `world` (the clock and the weather, read and set), `stats` (frame time, the pools, the game's memory and
+each plugin's time), `log_stream` (the log's new lines since the last call, filtered, waiting for some), `pad` (a
+sequence of pad presses and waits) and `wait_until` (a log line or a native's answer, up to a timeout, in place of a
+fixed sleep). `python tools/mcp.py selftest` checks it against a stand-in for the game.
 
 vicerpf has an MCP server too, for the game's archives. Add both and one client can read a file out of an archive,
 pack a mod, and check it in the running game:

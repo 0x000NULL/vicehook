@@ -70,6 +70,9 @@
   about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
   15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
   work.
+- **More of the game from scripts.** The MCP server has `player` (position and a teleport), `world` (clock and
+  weather), `stats` (frame time, pools, memory), `log_stream`, `pad` sequences and `wait_until`. The console has
+  `pools`, how full the ped, vehicle and object pools are.
 - **Which test runs passed.** `tools/results.py` indexes a PC's in-game runs, one line each (job, commit, verdict,
   counts, parts, time, each check), and names the checks that passed and failed on the same build.
 - **Pictures of the map's index lists.** `selftest: legendpic NAME [tab=K]` pictures each tab's list, or one tab's list

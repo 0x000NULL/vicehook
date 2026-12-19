@@ -585,6 +585,7 @@ void help() {
              "rpfmod info | list | install PATH | uninstall NAME | job N   vicerpf mods: each starts a job (job N:",
              "   its state and vicerpf's last lines); what a job builds is used from the next start",
              "perf                  each plugin's time per frame (one over 5 ms is named in ViceHook.log)",
+             "pools                 how full the ped, vehicle and object pools are (in use / room)",
              "info NAME             a native's parameters, id, address and confidence",
              "trace NAME|PREFIX*|0xID   log the game's own calls to it into ViceTrace.log",
              "flow [active [N] | finished [N] | node NODE | guid NODE | post NODE PORT [KIND]]   story flow runner:",
@@ -943,6 +944,16 @@ void run(const std::string& line) {
             print(s.substr(a, b - a), kOk);
         }
         return;
+    }
+    if (cmd == "POOLS") {
+        std::string s;
+        const char* const names[] = {"peds", "vehicles", "objects"};
+        for (int k = 0; k < 3; k++) {
+            int used = 0, room = 0;
+            s += std::string(k ? ", " : "") + names[k] + " " +
+                 (poolCapacity(k, &used, &room) ? std::to_string(used) + "/" + std::to_string(room) : "unreadable");
+        }
+        return print(s, kOk);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
     if (cmd == "WHERE") {
