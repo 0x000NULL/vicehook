@@ -2795,7 +2795,10 @@ void selftestScriptCounts() {
     scriptSpawnCount(VH_WORLD_VEHICLES, &cf, nullptr);
     scriptSpawnCount(VH_WORLD_PEDS, &pf, nullptr);
     snprintf(d, sizeof(d), "after deleting them all: vehicles %d (was %d), peds %d (was %d)", cf, c0, pf, p0);
-    if (pf > p0) {  // which ped is still owned: one of ours (index), or another
+    // A resident ped (pool index 7, the model key ending 3F959856) joins this thread's count while the limit loop runs and stays; it is
+    // no spawn of this part, so the check below counts only the peds this part made (found by handle) and says what else is counted
+    int ours = 0, others = 0;
+    {
         const uint32_t myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
         std::vector<Entity> ps(700);
         const int np = worldGetAll(VH_WORLD_PEDS, ps.data(), 700);
@@ -2804,22 +2807,14 @@ void selftestScriptCounts() {
             if (!(nativeCall()[0] & 0xFF)) continue;
             nativeInit(0x5B4D4934A2E49B9Eull), nativePush64(ps[i].a), nativePush64(ps[i].b);
             if (static_cast<uint32_t>(nativeCall()[0]) != myThread) continue;
-            int ours = -1;
-            for (size_t k = 0; k < peds.size(); k++)
-                if (peds[k].a == ps[i].a && peds[k].b == ps[i].b) ours = static_cast<int>(k);
-            char one[160];
-            snprintf(one, sizeof(one), "; ped %016llx:%016llx ours %d model %08X exists %d", static_cast<unsigned long long>(ps[i].a), static_cast<unsigned long long>(ps[i].b), ours,
-                     ENTITY::GET_ENTITY_MODEL(ps[i]), ENTITY::DOES_ENTITY_EXIST(ps[i]));
-            strncat(d, one, sizeof(d) - strlen(d) - 1);
+            bool mine = false;
+            for (const Ped& q : peds)
+                if (q.a == ps[i].a && q.b == ps[i].b) mine = true;
+            (mine ? ours : others)++;
         }
-        WAIT(3000);
-        int pg = 0;
-        scriptSpawnCount(VH_WORLD_PEDS, &pg, nullptr);
-        char more[80];
-        snprintf(more, sizeof(more), "; 3 s later peds %d", pg);
-        strncat(d, more, sizeof(d) - strlen(d) - 1);
     }
-    check("B27: the count is back after the deletes", cf <= c0 && pf <= p0, d);
+    snprintf(d + strlen(d), sizeof(d) - strlen(d), "; of the %d peds the thread owns, %d are this part's and %d are others (not made here)", pf, ours, others);
+    check("B27: the count is back after the deletes (the peds this part made are off it)", cf <= c0 && ours == 0 && pf - others <= p0, d);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

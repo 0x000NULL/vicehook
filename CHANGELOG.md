@@ -53,6 +53,10 @@
 - **Room left in the pools.** `poolCapacity` says how many peds, vehicles or objects the game has now and how many
   each pool holds. A script's own spawns stop sooner than a full pool (98 cars, 120 peds) until it lets each one go:
   `docs/PLUGINS.md` has the numbers.
+- **What a script owns against the game's limit.** `scriptSpawnCount` says how many vehicles, peds and objects the
+  calling script owns and the most the game lets it own (98 vehicles, 120 peds), and `scriptSpawnCounts` lists every
+  script thread's counts. `spawnVehicle` and `spawnPed` now refuse at the limit at once, with the count in ViceHook.log,
+  instead of waiting about 18 seconds and failing. Letting one go or deleting it makes room.
 - **Screenshots.** `captureScreen(path, overlay)` saves the game's frame as a PNG wherever you say, the game's
   picture alone or with the overlay in it, and `captureScreenState` tells when the file is written. The console's
   `frameshot` uses it.
