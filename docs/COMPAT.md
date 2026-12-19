@@ -25,6 +25,7 @@ stay off there and say so in `ViceHook.log`.
 
 | Date | Layer | ViceHook | Result | Evidence |
 |---|---|---|---|---|
+| 2026-12-19 | VIctory-NVIDIA c71899d, VODKA 1891845, GIMZZY's build 8156883 | 0.20.0 (the published files, b6b2535), ViceMenu's full self-test, one fresh boot each | VIctory-NVIDIA and VODKA: 84 PASS, 0 FAIL each; tools/shotcheck.py 130 pictures strict and 3 accepted with their reason, none failed. GIMZZY: ViceHook-loader-0.20.0 beside larp.exe started ViceHook, which found the game and bound 6,820 natives; then the layer ran out of memory, as this build does here without ViceHook. The 0.20.0 release pass under larp 3384f9f had 84 PASS, 0 FAIL in two boots | [VIctory](compat/victory-nvidia-20261219-g7.txt), [VODKA](compat/vodka-20261219-g7.txt), [GIMZZY](compat/gimzzy-20261219-g7.txt), [larp](compat/larp-20261218-rel020.txt) |
 | 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 34a0868, self-test part lua2, two fresh boots each | sound (A11, B17): a Lua mod played a WAV through audioPlay and the sound device took samples; play_at at 5, 15 and 40 m of a 20 m range gave 0.075, 0.025 (once 0.031, the camera moved) and 0 of a 0.1 volume; stop and a missing file as they should. VIctory 25 PASS, 0 FAIL in both runs; larp 24 PASS, 1 FAIL in both (A5: no mission start or wanted level in those boots) | [VIctory](compat/victory-nvidia-20261217-a11-b17.txt), [larp](compat/larp-20261217-a11-b17.txt) |
 | 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 2989e21, the full self-test, two fresh boots each | 85 PASS, 0 FAIL in all four runs. Every picture compared by tools/shotcheck.py; ViceMenu driven by keys through the control pipe, page and row read back after each press. Over both runs per layer: 134 checks strict, 3 accepted with their reason (Garage's window pictures show a scene, not which car), none failed, none flaky | [VIctory](compat/victory-nvidia-20261217-t1.txt), [larp](compat/larp-20261217-t1.txt) |
 | 2026-12-17 | VIctory-NVIDIA c71899d and larp 3384f9f | dev build 460a662, self-test part lua2, two fresh boots each | the Lua and plugin checks with pictures of what a player sees (the HUD, the slow-mod notice, a settings page, a plugin's page) compared by tools/shotcheck.py: 21 PASS, 0 FAIL in both VIctory runs; under larp 21 PASS in one run and 20 PASS, 1 FAIL in the other (A5: that boot's game started a mission and did no save, so other events came) | [VIctory](compat/victory-nvidia-20261217-t1-lua2.txt), [larp](compat/larp-20261217-t1-lua2.txt) |
@@ -43,6 +44,35 @@ stay off there and say so in `ViceHook.log`.
 | 2026-12-12 | VIctory-NVIDIA, larp | 0.9.0 | full self-test, every check PASS but the known ones | [TEST-LOG.md](TEST-LOG.md) |
 | 2026-12-11 | VODKA v0.5.5 (8c65543) | 0.6.0 | self-test passed in full, waypoint teleport included | [INSTALL.md](INSTALL.md#other-layers) |
 | 2026-12-10 and 11 | VIctory-NVIDIA, larp dd35cab | 0.6.0 to 0.8.0 | self-test passed in full (0.8.0 under larp: all but the cash cheat) | [TEST-LOG.md](TEST-LOG.md) |
+
+## Runners
+
+The Windows runners GTA VI mods are most often used on, and what we have for each. The release passes run under
+larp; the last column is the newest run of a published ViceHook.
+
+| Runner | Here | Newest run |
+|---|---|---|
+| VIctory | Not built here. Its forks VIctory-NVIDIA and foxhound are | VIctory-NVIDIA c71899d: 0.20.0, 84 PASS, 0 FAIL (2026-12-19) |
+| VODKA | Built from its source, 1891845 | 0.20.0, 84 PASS, 0 FAIL (2026-12-19) |
+| Larp | Not on either test PC as its own build: the larp built here is LarpCity's (github.com/larpcity/larp) | none of its own. A report is welcome |
+| LarpCity | Built from its source, 3384f9f | 0.20.0's release pass, 84 PASS, 0 FAIL, two boots (2026-12-18) |
+| CNF-Larp | Not on either test PC | none. A report is welcome |
+| LARPSLOP | Not on either test PC | none. A report is welcome |
+| ReVIctory | Not on either test PC | none. A report is welcome |
+| Vesper | Not on either test PC | none. A report is welcome |
+
+Other layers built here:
+
+- GIMZZY's build 8156883: ViceHook starts with the ViceHook loader beside `larp.exe` (0.20.0, 2026-12-19). This build
+  runs out of memory on our PC with or without ViceHook, so the loader's load lines and its CI test (loadertest) are
+  the proof here.
+- Nerr 817ddfd and darner 229cf1c: no 0.20.0 run yet. Nerr needs its built shaders named (`LARP_SHADER_REPLACE`), and
+  ViceHook didn't load under darner from the test folder. Both get a run once the test script checks every folder a
+  runner writes to.
+- foxhound 5e44415: no run counted. It uses `%LOCALAPPDATA%\victory` for its mods and saves even when given another home,
+  so a test run would use your own saves.
+
+To add a runner, run the self-test under it (Add a run, below) and open a **Compatibility report** issue.
 
 ## How the 2026-12-13 runs were made
 
