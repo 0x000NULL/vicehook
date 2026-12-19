@@ -99,6 +99,8 @@ inline const ExportLine kExports[] = {
     {"streamFiles", "0.19.0"},
     {"worldGetAll", "0.14.0"},
     {"poolCapacity", "0.21.0"},
+    {"scriptSpawnCount", "next"},
+    {"scriptSpawnCounts", "next"},
     {"vehiclePlateGet", "0.21.0"},
     {"vehiclePlateSet", "0.21.0"},
     {"updatesState", "0.21.0"},

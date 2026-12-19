@@ -514,6 +514,21 @@ VH_API int worldGetAll(int kind, Entity* out, int cap);
 // (SET_VEHICLE_AS_NO_LONGER_NEEDED, SET_PED_AS_NO_LONGER_NEEDED) moved the stop: 180 cars (the vehicle pool at about
 // 655 of 700, where the game's own traffic keeps it), and 300 peds with no stop yet.
 VH_API BOOL poolCapacity(int kind, int* used, int* max);
+// What a script owns, against the limit the game stops its spawns at. The game doesn't stop a script at the pool's size but at
+// what the script owns as mission entities: on build 1.0.2.1 a script's spawnVehicle stopped after 98 vehicles and spawnPed
+// after 120 peds, however empty the pool (the call then waited and failed: "not done after 300 frames"). Letting one go
+// (SET_VEHICLE_AS_NO_LONGER_NEEDED) or deleting it takes it off the script's count. spawnVehicle and spawnPed now refuse at
+// that count at once, with a line in ViceHook.log, instead of timing out. scriptSpawnCount: how many of KIND (VH_WORLD_PEDS,
+// _VEHICLES, _OBJECTS) the calling script owns, and its limit (120 peds, 98 vehicles; 0 for objects: no stop was seen at 200).
+// scriptSpawnCounts: every script thread that owns a mission entity in the world (the game's own scripts too), how many of
+// each; returns how many (cap 0 counts) or -1 off a script. Script thread only. Newer than 0.20.0.
+typedef struct VhScriptSpawns {
+    uint32_t thread;  // the script thread's id (GET_ID_OF_THIS_THREAD's, GET_ENTITY_SCRIPT's)
+    uint32_t script;  // its script's name hash (GET_HASH_OF_THIS_SCRIPT_NAME's), 0 when the thread is gone
+    int vehicles, peds, objects;
+} VhScriptSpawns;
+VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit);
+VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // The 8 characters of a vehicle's plate, then a NUL (OUT needs room for 9): the game's own plates read like "AH3  76Y", the
 // two blanks in the middle sitting under the plate's logo. FALSE when the vehicle has no plate object yet (made a moment
 // ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Newer than 0.20.0.

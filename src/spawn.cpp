@@ -194,6 +194,66 @@ BOOL finish(uint64_t task, Entity* out, const char* what) {
     return FALSE;
 }
 
+// B27, what a script owns. The game stops a script's spawns at what the script owns as mission entities (98 vehicles and 120 peds
+// on build 1.0.2.1; objects were made 200 of 200 with no stop seen), not at the pool's size. GET_ENTITY_SCRIPT gives the owning
+// script's thread id (a small number: 7 for a plugin's own cars and peds, measured on larp 2026-12-19, not a name hash as first
+// assumed), so the tally is over the pool's entities that are mission entities, by that id; the name hash comes from the id.
+constexpr uint64_t kGetEntityScript = 0x5B4D4934A2E49B9Eull, kIsMissionEntity = 0xB24B442EEC7E6F09ull, kThisThreadId = 0x9410969FAAADA3CBull,
+                   kHashOfThread = 0xCA4D7C2F8DB34762ull;
+constexpr int kScriptLimit[3] = {120, 98, 0};  // peds, vehicles, objects (none seen)
+
+std::vector<VhScriptSpawns> scriptTally(int onlyKind = -1) {
+    std::vector<VhScriptSpawns> out;
+    nativeInit(0x6471F11FF69D8A77ull);  // PLAYER_PED_ID
+    const uint64_t* pr = nativeCall();
+    const Entity player{pr[0], pr[1]};
+    for (int kind = VH_WORLD_PEDS; kind <= VH_WORLD_OBJECTS; kind++) {
+        if (onlyKind >= 0 && kind != onlyKind) continue;
+        const int n = worldGetAll(kind, nullptr, 0);
+        if (n <= 0) continue;
+        std::vector<Entity> ents(static_cast<size_t>(n) + 32);
+        const int got = std::min<int>(worldGetAll(kind, ents.data(), static_cast<int>(ents.size())), static_cast<int>(ents.size()));
+        for (int i = 0; i < got; i++) {
+            // the player's own ped is left out: it reads as owned by the plugins' thread after a run's spawns, and is no spawn of a script
+            if (kind == VH_WORLD_PEDS && ents[i].a == player.a && ents[i].b == player.b) continue;
+            nativeInit(kIsMissionEntity), nativePush64(ents[i].a), nativePush64(ents[i].b);
+            if (!(nativeCall()[0] & 0xFF)) continue;
+            nativeInit(kGetEntityScript), nativePush64(ents[i].a), nativePush64(ents[i].b);
+            const uint32_t thread = static_cast<uint32_t>(nativeCall()[0]);
+            if (!thread) continue;
+            VhScriptSpawns* s = nullptr;
+            for (auto& o : out)
+                if (o.thread == thread) s = &o;
+            if (!s) {
+                nativeInit(kHashOfThread), nativePush64(thread);
+                out.push_back(VhScriptSpawns{thread, static_cast<uint32_t>(nativeCall()[0]), 0, 0, 0}), s = &out.back();
+            }
+            (kind == VH_WORLD_VEHICLES ? s->vehicles : kind == VH_WORLD_PEDS ? s->peds : s->objects)++;
+        }
+    }
+    return out;
+}
+
+// How many of KIND the calling script thread owns now, and the limit it stops at (0: none seen)
+int scriptOwned(int kind) {
+    nativeInit(kThisThreadId);
+    const uint32_t me = static_cast<uint32_t>(nativeCall()[0]);
+    for (const auto& s : scriptTally(kind))
+        if (s.thread == me) return kind == VH_WORLD_VEHICLES ? s.vehicles : kind == VH_WORLD_PEDS ? s.peds : s.objects;
+    return 0;
+}
+
+// A spawn at the script's limit is refused here, at once, with the count: the game would take the call and let it time out
+// ("not done after 300 frames")
+bool atScriptLimit(int kind, const char* what) {
+    if (kind < 0 || kind > 2 || !kScriptLimit[kind]) return false;
+    const int owned = scriptOwned(kind);
+    if (owned < kScriptLimit[kind]) return false;
+    vhLog("%s: refused: this script already owns %d %s, the most the game lets one script own (letting some go, or deleting them, makes room)", what, owned,
+          kind == VH_WORLD_VEHICLES ? "vehicles" : "peds");
+    return true;
+}
+
 bool ready(const char* what) {
     // An unload handler's stand-in script has no fiber: scriptWait returns at once, so the task would be left behind
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), false;
@@ -241,7 +301,7 @@ VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
 
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
     const char* what = "spawnPed";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !ready(what) || atScriptLimit(VH_WORLD_PEDS, what)) return FALSE;
     uint32_t token = tokenFor(kPedTask);
     if (!token) return vhLog("%s: no ped task type in this script program", what), FALSE;
     // The game's own calls: model, position, heading, true, false, true, (unread), a per-call u64 (0 works),
@@ -262,7 +322,7 @@ VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) {
 
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) {
     const char* what = "spawnVehicle";
-    if (!out || !ready(what)) return FALSE;
+    if (!out || !ready(what) || atScriptLimit(VH_WORLD_VEHICLES, what)) return FALSE;
     uint32_t token = tokenFor(kVehicleTask);
     if (!token) return vhLog("%s: no vehicle task type in this script program", what), FALSE;
     // The 96-byte block as the game's own calls fill it: model at +0x00, -1 at +0x1C, position at +0x20,
@@ -817,6 +877,23 @@ VH_API BOOL poolCapacity(int kind, int* used, int* max) {
     if (used) *used = static_cast<int>(h.used);
     if (max) *max = static_cast<int>(h.capacity);
     return TRUE;
+}
+
+// B27: how many of KIND the calling script owns (the mission entities it made), and the limit the game stops its spawns at
+VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) {
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS) return FALSE;
+    if (!scriptCanWait()) return FALSE;  // natives from a script only
+    if (count) *count = scriptOwned(kind);
+    if (limit) *limit = kScriptLimit[kind];
+    return TRUE;
+}
+
+// B27: every script that owns a mission entity in the world: its name hash and how many of each kind
+VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) {
+    if (!scriptCanWait() || (cap > 0 && !out)) return -1;
+    const std::vector<VhScriptSpawns> all = scriptTally();
+    for (int i = 0; i < cap && i < static_cast<int>(all.size()); i++) out[i] = all[i];
+    return static_cast<int>(all.size());
 }
 
 // The engine object of a vehicle by its handle: the vehicle pool walked as worldGetAll does, each used slot's handle
