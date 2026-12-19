@@ -1209,6 +1209,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestHandDbg();
+void selftestHandDbg2();
 void selftestCatalog();
 void selftestAtlas();
 void selftestAtlasSize();
@@ -1436,7 +1437,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"handdbg", selftestHandDbg}, {"catalog", selftestCatalog},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"handdbg", selftestHandDbg}, {"handdbg2", selftestHandDbg2}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
@@ -3026,6 +3027,70 @@ void selftestHandDbg() {
     for (auto& v : car)
         if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
     check("handdbg: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "handdbg2": W21 research only. Where a vehicle keeps its own copy of the top speed: a banshee's object (from
+// game+0xD35050), its handling component and one pointer further are searched for 74.35 and what the game may make of
+// it (x0.9 = 66.915, /1.2, x1.2, /3.6), and once more after its data's +0x9C is changed to 30 on a copy given to it, to
+// see what follows. Reads, and one write of a copy's pointer that is put back.
+void selftestHandDbg2() {
+    using namespace handdbg;
+    const uintptr_t game = (uintptr_t)getGameBase();
+    using RefFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    Vehicle car{};
+    spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 8, 0)), 0.f, &car);
+    WAIT(2000);
+    uint8_t* e = car.valid() ? ((RefFn)(game + 0xD35050))(&car) : nullptr;
+    uint8_t* c = e ? ((CompFn)(game + 0x5056860))(*(const uint32_t*)(e + 0x9C)) : nullptr;
+    if (!e || !c) return check("handdbg2: a banshee and its handling component", false, "none");
+    auto scan = [&](const char* when) {
+        std::string f;
+        const float want[] = {74.35f, 66.915f, 61.958f, 89.22f, 20.653f, 30.f, 27.f};
+        auto look = [&](const uint8_t* p, size_t n, const char* where) {
+            if (!readable(p, n)) return;
+            for (size_t o = 0; o + 4 <= n; o += 4) {
+                float v;
+                memcpy(&v, p + o, 4);
+                for (float w : want)
+                    if (fabsf(v - w) < 0.01f) {
+                        char b[64];
+                        snprintf(b, sizeof(b), "%s+%zX=%.3f ", where, o, v);
+                        f += b;
+                    }
+            }
+        };
+        look(e, 0x3000, "e");
+        look(c, 0x400, "c");
+        for (size_t o = 0; o + 8 <= 0x400; o += 8) {
+            const uint8_t* q = *(const uint8_t* const*)(c + o);
+            if ((uintptr_t)q < 0x10000 || ((uintptr_t)q & 7) || (uintptr_t)q >> 48 || o == 0x18) continue;
+            char w[24];
+            snprintf(w, sizeof(w), "c>%zX", o);
+            look(q, 0x400, w);
+        }
+        for (size_t o = 0; o + 8 <= 0x3000; o += 8) {
+            const uint8_t* q = readable(e + o, 8) ? *(const uint8_t* const*)(e + o) : nullptr;
+            if ((uintptr_t)q < 0x10000 || ((uintptr_t)q & 7) || (uintptr_t)q >> 48) continue;
+            if (o % 0x400 == 0) WAIT(0);
+            char w[24];
+            snprintf(w, sizeof(w), "e>%zX", o);
+            look(q, 0x200, w);
+        }
+        stInfo(when, f.substr(0, 1100).c_str());
+    };
+    scan("handdbg2: the banshee as made");
+    uint8_t* model = *(uint8_t**)(c + 0x18);
+    static uint8_t copy[0x100];
+    memcpy(copy, model, 0xF8);
+    const float thirty = 30.f;
+    memcpy(copy + 0x9C, &thirty, 4);
+    *(uint8_t**)(c + 0x18) = copy;
+    WAIT(1000);
+    scan("handdbg2: after its data's top speed is 30 on a copy");
+    *(uint8_t**)(c + 0x18) = model;
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("handdbg2: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
