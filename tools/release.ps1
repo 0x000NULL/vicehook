@@ -113,6 +113,7 @@ if (-not ($Publish -or $Finish)) {
             if ((git hash-object $original) -ne (git hash-object $copy)) { throw "${copy} is not the same as ${original}: copy it in" }
         }
         foreach ($h in Get-ChildItem sdk/inc/*.h) { Same $h.FullName "template/SDK/inc/$($h.Name)" }
+        foreach ($f in Get-ChildItem sdk/sim -File) { Same $f.FullName "template/SDK/sim/$($f.Name)" }
         Same tools/natives.lua template-lua/tools/natives.lua
         Same tools/natives.lua examples/garage/tools/natives.lua
         Same tools/vh.d.lua template-lua/tools/vh.d.lua

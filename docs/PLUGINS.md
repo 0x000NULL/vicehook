@@ -39,6 +39,11 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
 
 Build it as an x64 DLL named `*.asi`. Link it against `ViceHook.lib`.
 
+To test a plugin without the game, run it in vhsim, the plugin simulator ([sdk/sim](../sdk/sim/README.md), `SDK/sim` in
+the release zip). It loads the plugin against a stand-in ViceHook.dll, runs its scripts, picks menu items and presses
+keys, gives natives the values you set, and writes down each native the plugin calls. The template builds it and runs
+its own test in it on every push.
+
 Since 0.9.1, a plugin can export `void ViceHookOnLoad()` (`extern "C"`). ViceHook calls it right after loading the
 plugin. It's for work that `DllMain` isn't allowed to do, like starting a process. Don't call natives in it.
 `main.h` says which thread it runs on.

@@ -259,6 +259,7 @@ install(TARGETS ViceModSdk RUNTIME DESTINATION bin)
 install(TARGETS ViceJS RUNTIME DESTINATION bin)
 install(FILES js/types/vh.d.ts DESTINATION SDK/js)
 install(DIRECTORY sdk/inc/ DESTINATION SDK/inc)
+install(DIRECTORY sdk/sim/ DESTINATION SDK/sim)
 install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api.md DESTINATION .)
 # The manual the README links to, under the same docs/ paths
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
@@ -302,6 +303,8 @@ foreach(kind slow fault crash)
   set_target_properties(vh-${kind} PROPERTIES SUFFIX ".asi")
 endforeach()
 # ViceHook's in-game self-test without a menu (tests/vhtest.cpp), for runs without ViceMenu. Never in the zip.
+# vhsim, the plugin simulator, in build/vhsim: built here against this commit's headers (sdk/sim/README.md)
+add_subdirectory(sdk/sim)
 add_library(ViceHookTest SHARED tests/vhtest.cpp)
 target_link_libraries(ViceHookTest PRIVATE ViceHook)
 set_target_properties(ViceHookTest PROPERTIES SUFFIX ".asi")
