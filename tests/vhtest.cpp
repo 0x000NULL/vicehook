@@ -2020,7 +2020,7 @@ void selftestAtlas() {
 }
 
 
-// ---- part "sprite": W12, a mod's pictures where the game shows its own. Run with loose\stream\vh_w12.ztd in the mods
+// ---- part "sprite": W12, a mod's pictures where the game shows its own. Run with loose\w12\stream\vh_w12.ztd in the mods
 // folder (one 64x64 texture "trophy": a magenta disc with a green square, the C2 kit's -Loose) and vicerpf's mod
 // loader. The dictionary is loaded; a marker 15 m from the player gets a sprite of the mod's own (mapSpriteAdd), and
 // the stock phone icon app_icon_default is answered with the same picture (uiPictureSwap) on a phone tile that shows

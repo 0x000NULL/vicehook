@@ -298,7 +298,7 @@ VH_API BOOL mapMarkerScale(int id, float scale);
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out);
 // Pictures of a mod's own where the game shows its own. Newer than ViceHook 0.19.0 (GetProcAddress for older ones).
 // Script thread (0/FALSE/-1 off it). The pictures are textures of a texture dictionary the mod streams as a loose file
-// through vicerpf's mod loader (stream\<dictionary>.ztd in the mods folder; vicerpf mod pack --loose makes one).
+// through vicerpf's mod loader (loose\<mod>\stream\<dictionary>.ztd in the mods folder, docs/PACKAGE.md; vicerpf mod pack --loose makes one).
 // pictureDictionaryLoad asks the game for it: 1 loaded, 0 still loading (ask again on a later frame), -1 the game has
 // no dictionary of that name. It stays loaded until the plugins reload, which also undoes everything below.
 // mapSpriteAdd gives a sprite of the mod's own for mapMarkerSprite (0 when the dictionary isn't loaded yet);

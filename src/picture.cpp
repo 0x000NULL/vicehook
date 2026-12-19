@@ -1,7 +1,7 @@
 // A mod's pictures where the game shows its own (docs/PLUGINS.md "Pictures of a mod's own"): a map sprite of the mod's,
 // a game sprite answered with a mod's picture, and a picture of the game's UI store answered with one. The mod's
 // pictures are textures of a texture dictionary it streams as a loose file through vicerpf's mod loader
-// (stream\<name>.ztd); ViceHook asks the game to load it and keeps it loaded until the plugins reload.
+// (loose\<mod>\stream\<name>.ztd in the mods folder); ViceHook asks the game to load it and keeps it loaded until the plugins reload.
 //
 // Every game picture the UI shows is made in one of two lookups, both hooked:
 // - P_TXD_IMAGE (build 1.0.2.1 game+0x1A2FED0): image*(provider, use, dictionary name64, texture joaat, rect*), by the
