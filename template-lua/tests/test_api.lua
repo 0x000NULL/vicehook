@@ -90,6 +90,16 @@ test("phone: a layer of the mod's own goes on the phone's screen, hide gives it 
   eq(fake.phone_layer, nil, "a layer that is freed comes off the phone first")
   fails(function() vh.phone.show(1.5) end, "a layer number")
 end)
+test("phone: home_apps is {} until the phone has been seen, selected_app is nil until a tile has focus", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(#vh.phone.home_apps(), 0, "none yet")
+  eq(vh.phone.selected_app(), nil, "no focus yet")
+  fake.phone_home, fake.phone_focus = {0x11111111, 0xA4FEB6F7}, 0xA4FEB6F7
+  eq(#vh.phone.home_apps(), 2, "two tiles")
+  eq(vh.phone.home_apps()[2], 0xA4FEB6F7, "the second is settings")
+  eq(vh.phone.selected_app(), 0xA4FEB6F7, "focus")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh

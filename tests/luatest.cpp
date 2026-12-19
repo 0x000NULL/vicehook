@@ -1327,6 +1327,37 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
               pg.noted("phone nil that isn't one of this mod's layers (vh.layer_begin makes one)|nil needs a newer ViceHook|false|512 1024|false false"), pg.notes.empty() ? "" : pg.notes[0]);
     }
 
+    // ---- reading the phone: vh.phone.home_apps and selected_app, the three outcomes apart
+    struct PhoneReadGame : FakeGame {
+        int mode = 1;  // 1 something seen, 0 nothing seen, -1 not in this ViceHook
+        int phoneHome(std::vector<uint32_t>* ids) override {
+            if (mode == 1) *ids = {0x11111111u, 0xA4FEB6F7u};
+            return mode;
+        }
+        int phoneFocused(uint32_t* id) override { return mode == 1 ? (*id = 0xA4FEB6F7u, 1) : mode; }
+    };
+    CreateDirectoryW((g_root + L"\\phoneread").c_str(), nullptr);
+    put(L"phoneread\\p\\main.lua", R"(
+local apps, why = vh.phone.home_apps()
+local sel, selWhy = vh.phone.selected_app()
+local list = {}
+if apps then for i, id in ipairs(apps) do list[i] = string.format("%X", id) end end
+vh.notify(string.format("phoneread %s %s|%s %s|%s", apps and ("#" .. #apps) or "nil", tostring(why), sel and string.format("%X", sel) or "nil", tostring(selWhy), table.concat(list, ",")))
+)");
+    for (int mode : {1, 0, -1}) {
+        PhoneReadGame pg;
+        pg.mode = mode;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\phoneread");
+        const char* want = mode == 1   ? "phoneread #2 nil|A4FEB6F7 nil|11111111,A4FEB6F7"
+                           : mode == 0 ? "phoneread #0 nil|nil nil|"
+                                       : "phoneread nil needs a newer ViceHook|nil needs a newer ViceHook|";
+        check(mode == 1   ? "phone: vh.phone.home_apps gives the ids and selected_app the focused one"
+              : mode == 0 ? "phone: nothing seen yet is {} for home_apps and nil for selected_app, with no reason"
+                          : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for both",
+              pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
+    }
+
     // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives
     // back only its own and only while it swapped last, no argument gives back all of its own, a close gives back the rest
     struct PicGame : FakeGame {

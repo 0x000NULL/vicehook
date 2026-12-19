@@ -33,6 +33,9 @@
   puts the player's car radio on any station, ours or the game's, and `radioStationNow` says which one plays.
   `radioStationIcon` and `radioStationRemove` change or take it off. In a test the game counted the new station, the
   car's radio stayed on it and its three files played in order. Picking it on the radio wheel isn't checked yet.
+- **Reading the phone's home screen.** `phoneHomeApps` lists the ids of the game's tiles on it, `phoneFocusedApp` says which
+  one has focus, and the event `phone_select` says when the player chooses an item. Lua has `vh.phone.home_apps()` and
+  `vh.phone.selected_app()`. Tiles a plugin added with `phoneAppAdd` are not in the list.
 - **Draw on the phone's screen.** `phoneScreenShow(layer)` puts a layer you recorded with `layerBegin` and `layerEnd` on
   the in-game phone's own screen, drawn over what the game shows there while the phone is open. The screen is 512 x 1024
   pixels, so `x` and `y` run 0 to 1 across and down it. A colour that isn't opaque lets the game's screen show through.

@@ -900,6 +900,17 @@ VH_API BOOL phoneAppRemove(uint32_t id);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);
+// The ids of the game's own tiles on the phone's home screen, as the list was last seen (the game builds it each time the
+// phone opens; tiles that plugins added with phoneAppAdd are left out): up to CAP of them into OUT, and how many there are,
+// so call it with CAP 0 to count. 0 until the phone has been opened. -1 when this build's phone isn't known or this isn't
+// the script thread (the first call starts the looking, so it needs the script thread). The ids are the joaat of names
+// such as "camera" and "settings". A reload stops the looking: call again from ScriptMain. Newer than 0.23.0.
+VH_API int phoneHomeApps(uint32_t* out, int cap);
+// The app id of the tile that has focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
+// The first call starts the looking, as phoneHomeApps. ViceHook also emits the event "phone_select" with
+// {"focused":ID,"item":N} each time the player chooses an item of the phone (ITEM_SELECTED on the CELLPHONE channel), once
+// the looking has started. Script thread for the first call, any thread after. Newer than 0.23.0.
+VH_API uint32_t phoneFocusedApp();
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

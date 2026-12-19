@@ -1222,6 +1222,7 @@ void selftestPlates();
 void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
+void selftestPhoneRead();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1473,7 +1474,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3361,6 +3362,76 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
+}
+
+// ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the
+// looking) lists the game's tiles, phoneFocusedApp follows the focus as the controls move it, and the event phone_select says
+// which tile had focus when one was chosen. The tile chosen is Settings, which only opens the phone's own settings app.
+std::atomic<uint32_t> g_readSelFocused{0}, g_readSelItem{0};
+std::atomic<int> g_readSelN{0};
+void selftestPhoneRead() {
+    char d[400];
+    constexpr uint32_t kSettings = 0xA4FEB6F7;  // joaat("settings")
+    const int first = phoneHomeApps(nullptr, 0);   // starts the looking
+    snprintf(d, sizeof(d), "the first call said %d (0 = nothing seen yet, -1 = not known here)", first);
+    check("B14: phoneHomeApps starts the looking and has nothing to say before the phone opens", first == 0, d);
+    if (first < 0) return;
+    eventSubscribe(g_module, "phone_select", [](const char*, const char* json, void*) {
+        const std::string s = json ? json : "";
+        auto num = [&](const char* key) { const size_t k = s.find(key); return k == std::string::npos ? 0u : static_cast<uint32_t>(strtoul(s.c_str() + k + strlen(key), nullptr, 10)); };
+        g_readSelFocused = num("\"focused\":"), g_readSelItem = num("\"item\":"), g_readSelN++;
+    }, nullptr);
+    pipeAsk("phoneread-pad", "pad CONNECT");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    WAIT(1500);  // the home list is built as the phone opens
+    uint32_t ids[64] = {};
+    const int n = phoneHomeApps(ids, 64);
+    std::string list;
+    bool hasSettings = false;
+    for (int i = 0; i < n && i < 64; i++) {
+        char b[16];
+        snprintf(b, sizeof(b), "%s%08X", i ? "," : "", ids[i]);
+        list += b;
+        hasSettings |= ids[i] == kSettings;
+    }
+    snprintf(d, sizeof(d), "open %d, %d tiles: %s", open, n, list.c_str());
+    check("B14: phoneHomeApps lists the game's tiles once the phone is open, Settings among them", open && n >= 5 && n <= 64 && hasSettings, d);
+    // the focus follows the controls: move right until Settings has it
+    auto press = [](const char* control) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        WAIT(400);
+    };
+    std::string path;
+    for (int m = 0; m < 16 && phoneFocusedApp() != kSettings; m++) {
+        press("INPUT_GAME_MENU_RIGHT");
+        char b[24];
+        snprintf(b, sizeof(b), " %08X", phoneFocusedApp());
+        path += b;
+    }
+    const uint32_t focus = phoneFocusedApp();
+    bool inList = false;
+    for (int i = 0; i < n && i < 64; i++) inList |= ids[i] == focus;
+    snprintf(d, sizeof(d), "focus %08X (in the list: %d) after:%s", focus, inList, path.c_str());
+    check("B14: phoneFocusedApp follows the focus and it is one of the listed tiles", focus == kSettings && inList, d);
+    g_readSelN = 0;
+    press("INPUT_GAME_MENU_ACCEPT");
+    for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 4000 && g_readSelN == 0;) WAIT(100);
+    snprintf(d, sizeof(d), "%d phone_select events: focused %08X, item %08X", g_readSelN.load(), g_readSelFocused.load(), g_readSelItem.load());
+    check("B14: choosing a tile emits phone_select with the tile that had focus", g_readSelN >= 1 && g_readSelFocused == kSettings, d);
+    bool closed = false;
+    int cancels = 0;
+    for (; cancels < 8 && !closed; cancels++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 2000 && !(closed = phoneScreenOpen() == FALSE);) WAIT(100);
+    }
+    snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
+    check("B14: the phone closes again after the select", closed, d);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

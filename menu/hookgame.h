@@ -313,6 +313,23 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::phoneScreenOpen)>("phoneScreenOpen");
         return fn ? fn() != FALSE : -1;
     }
+    int phoneHome(std::vector<uint32_t>* ids) override {
+        static auto fn = hookProc<decltype(::phoneHomeApps)>("phoneHomeApps");
+        if (!fn) return -1;
+        ids->clear();
+        int n = fn(nullptr, 0);  // the count first; the list may grow between the two calls, so read again when it did
+        for (int tries = 0; tries < 3 && n > static_cast<int>(ids->size()); tries++) {
+            ids->resize(static_cast<size_t>(n));
+            n = fn(ids->data(), n);
+        }
+        ids->resize(n > 0 ? std::min(static_cast<size_t>(n), ids->size()) : 0);
+        return ids->empty() ? 0 : 1;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
+    }
+    int phoneFocused(uint32_t* id) override {
+        static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
+        if (!fn) return -1;
+        return (*id = fn()) != 0;
+    }
     int thumb(const std::string& kind, const std::string& key, int size, std::string* why) override {
         static auto get = hookProc<decltype(::thumbGet)>("thumbGet");
         static auto error = hookProc<decltype(::thumbGetError)>("thumbGetError");

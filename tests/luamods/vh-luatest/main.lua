@@ -306,6 +306,13 @@ vh.on("vhlua.start", function()
       string.format("open %s; show %s %s; a layer it doesn't have %s %s; hide %s then %s; show again %s, freed %s, hide after %s; screen %sx%s",
         tostring(closedNow), tostring(shown), tostring(shownWhy), tostring(fakeOk), tostring(fakeWhy), tostring(hidden), tostring(hiddenAgain),
         tostring(back), tostring(freed), tostring(afterFree), tostring(scr.w), tostring(scr.h)))
+    -- B14 from Lua, reading the phone: before the phone has been opened home_apps is a list (empty) and selected_app is nil, with no error
+    local home, homeWhy = vh.phone.home_apps()
+    local picked, pickedWhy = vh.phone.selected_app()
+    report("lua: vh.phone.home_apps is a list and selected_app is nil while the phone has not been opened",
+      type(home) == "table" and #home == 0 and picked == nil and pickedWhy == nil,
+      string.format("home_apps %s (%s tiles) %s; selected_app %s %s", type(home), type(home) == "table" and tostring(#home) or "-", tostring(homeWhy),
+        tostring(picked), tostring(pickedWhy)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

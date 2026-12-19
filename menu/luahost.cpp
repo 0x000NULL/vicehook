@@ -750,6 +750,23 @@ int vhPhoneHide(lua_State* L) {
     phone = {nullptr, 0};
     return lua_pushboolean(L, true), 1;
 }
+// vh.phone.home_apps(): the ids of the game's tiles on the home screen, as last seen ({} until the phone has been opened, and in a
+// game build whose phone ViceHook doesn't know); vh.phone.selected_app(): the one that has focus (nil when none). Both start the looking on
+// their first call. The event "phone_select" ({focused, item}) is a ViceHook event: vh.on gets it.
+int vhPhoneHomeApps(lua_State* L) {
+    std::vector<uint32_t> ids;
+    if (gameOf(L).phoneHome(&ids) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    for (size_t i = 0; i < ids.size(); i++) lua_pushinteger(L, ids[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int vhPhoneSelectedApp(lua_State* L) {
+    uint32_t id = 0;
+    const int r = gameOf(L).phoneFocused(&id);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!r) return lua_pushnil(L), 1;
+    return lua_pushinteger(L, id), 1;
+}
 int vhPhoneScreen(lua_State* L) {
     lua_createtable(L, 0, 2);
     lua_pushinteger(L, 512), lua_setfield(L, -2, "w");
@@ -2742,7 +2759,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"selected_app", vhPhoneSelectedApp}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list

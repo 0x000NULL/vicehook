@@ -413,6 +413,13 @@ local function api()
     return true
   end
   function vh.phone.screen() return {w = 512, h = 1024} end
+  -- fake.phone_home = {ids...} is what the phone's home screen shows; fake.phone_focus = id is the tile that has focus
+  function vh.phone.home_apps()
+    local out = {}
+    for i, id in ipairs(fake.phone_home or {}) do out[i] = id end
+    return out
+  end
+  function vh.phone.selected_app() return fake.phone_focus end
   function vh.draw.layer(layer, dx, dy)
     if math.type(layer) ~= "integer" then fail("layer: a number from vh.layer_begin") end
     nums("layer", dx or 0, dy or 0)
@@ -1492,7 +1499,7 @@ function fake.restart(noLoad)
   fake.bones, fake.bone_set = nil, {}
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
-  fake.phone_open, fake.phone_layer = nil, nil
+  fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

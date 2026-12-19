@@ -127,6 +127,15 @@ function vh.phone.is_open() end
 ---The screen's size in pixels: {w = 512, h = 1024}.
 ---@return {w: integer, h: integer}
 function vh.phone.screen() end
+---The ids of the game's own tiles on the phone's home screen, as last seen (the joaat of names such as "camera" and "settings"; tiles a mod added
+---with vh.phone_app_add are left out). {} until the phone has been opened, and in a game build whose phone ViceHook doesn't know. The first call
+---starts the looking. nil and a reason without it in this ViceHook.
+---@return integer[]?, string?
+function vh.phone.home_apps() end
+---The app id of the tile that has focus on the phone's home screen, nil when none has been seen. The first call starts the looking, and from then
+---on the event "phone_select" (vh.on) carries {focused = id, item = n} each time the player chooses an item of the phone.
+---@return integer?, string?
+function vh.phone.selected_app() end
 ---@return boolean
 function vh.key_down(key) end
 ---@return boolean
