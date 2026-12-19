@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **`vh`, a tool for mods.** `vh new lua|cpp|rust|js|cs NAME` makes a mod from the templates, `vh test` runs its tests
+  (or builds it), `vh package` makes the zip `install.bat -Mod` takes, `vh deploy -Mods FOLDER` puts it in one mods
+  folder, and `vh doctor` checks every one. It's `vh.bat` in the release zip, with the templates beside it. A mod's
+  own repository can run `vh test` on GitHub with the `test-mod` action (docs/vh.md).
 - **A VS Code extension.** `vicehook-<version>.vsix` in the release: native names inside `vh.native("...")` for Lua
   and JavaScript, the game's log in a panel beside your code, Lua and console lines run in the game, and new Lua mods
   and scripts from the templates. A saved Lua mod or script reloads by itself, so a mod is edited, reloaded and its log

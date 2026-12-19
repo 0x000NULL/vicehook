@@ -264,6 +264,14 @@ install(FILES README.md CHANGELOG.md LICENSE NOTICE.md STABILITY.md docs/lua-api
 install(FILES docs/INSTALL.md docs/VICEMENU.md docs/CONSOLE.md docs/PLUGINS.md docs/SHIPPING.md docs/BUILDING.md
               docs/TEST-LOG.md docs/COMPAT.md docs/NEW-BUILD.md docs/LAUNCHERS.md docs/luau.md DESTINATION docs)
 install(FILES installer/install.ps1 installer/install.bat installer/install.sh DESTINATION .)  # finds each layer's mods folder
+# vh (tools/vh.ps1, docs/vh.md): new, test, package and deploy a mod, with the templates vh new copies
+install(FILES tools/vh.ps1 tools/vh.bat DESTINATION .)
+install(FILES docs/vh.md DESTINATION docs)
+install(DIRECTORY template-lua/ DESTINATION templates/lua PATTERN dist EXCLUDE PATTERN build EXCLUDE)
+install(DIRECTORY template/ DESTINATION templates/cpp PATTERN build EXCLUDE)
+install(DIRECTORY template-rust/ DESTINATION templates/rust PATTERN target EXCLUDE PATTERN Cargo.lock EXCLUDE)
+install(FILES examples/js/spawn-car.js DESTINATION templates/js)
+install(FILES examples/csharp/SpawnCar.cs DESTINATION templates/cs)
 # The loader stays out of this zip: install.ps1 copies every .dll in bin\ into each mods folder, and a layer that loads
 # mods itself must not get it. Last, so it sees everything installed above.
 install(CODE [[
