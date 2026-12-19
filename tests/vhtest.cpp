@@ -1121,6 +1121,8 @@ void selftestStreamList();
 void selftestStreamGone();
 void selftestShopKeep();
 void selftestShopReload();
+void selftestWardrobeSave();
+void selftestWardrobeAfter();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1315,7 +1317,8 @@ void selftest() {
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
                                   {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload},
-                                  {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone}};
+                                  {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
+                                  {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -1764,6 +1767,38 @@ void selftestStreamGone() {
     bool found = false;
     const std::string t = streamListText(&n, &found);
     check("W15: with the file removed and the game restarted, vh_w7_dance is gone from the list", n >= 0 && !found, (std::to_string(n) + ": " + t).c_str());
+}
+
+// ---- parts "wardrobesave" and "wardrobeafter": W5's done test over two boots. Boot 1 runs part wardrobe (the grant),
+// then makes the game write its story save (the free-roam autosave, _0xC558FB942845F764) and waits until it is written;
+// boot 2, started from that save, reads the piece.
+void selftestWardrobeSave() {
+    selftestWardrobe();
+    // try 7: the free-roam autosave _0xC558FB942845F764, which writes the story save SARC0015 "(Autosave)" to disk. Try 6
+    // queued _QUEUE_SAVEGAME_OPERATION, whose ops 0 and 1 are in-memory story saves (main.h, holdGameSaves): it reported
+    // done and wrote no file.
+    char d[400];
+    std::string seen;
+    vh::invoke<int>(0xC558FB942845F764ull);
+    int last = -2;
+    bool ran = false, done = false;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end; WAIT(100)) {
+        const int now = autosaveRunning();
+        if (now != last) seen += (seen.empty() ? "" : " ") + std::to_string(now), last = now;
+        if (now == 1) ran = true;
+        if (ran && now == 0) { done = true; break; }
+    }
+    pump(3000);  // the file is written after the job reads the player
+    snprintf(d, sizeof(d), "autosaveRunning as it went: %s", seen.c_str());
+    check("W5: the game's free-roam autosave ran after the grant", ran && done, d);
+}
+
+void selftestWardrobeAfter() {
+    constexpr uint32_t kPiece = 0xE3C07CEB;
+    char d[200];
+    const int count = itemCount(me(), kPiece), unlocked = vh::invoke<int>(0x49FBF18A3B499F38ull, kPiece, 0u) & 0xFF;
+    snprintf(d, sizeof(d), "%08X after a fresh boot from the saved game: count %d, unlocked %d", kPiece, count, unlocked);
+    check("W5: the granted piece is still in the wardrobe after a save and a fresh boot", count >= 1 && unlocked, d);
 }
 
 // ---- part "debuglink": W11, the debug link over the control pipe, as a program uses it: Lua run inside a running mod
