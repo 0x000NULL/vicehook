@@ -2,7 +2,7 @@
  "kind": "window",
  "regions": [
   {
-   "name": "no magenta on the minimap after the reload",
+   "name": "after the reload: no square, the default shape again",
    "box": [
     0.02,
     0.8,
@@ -10,9 +10,9 @@
     0.18
    ],
    "expect": "colour",
-   "colour": "#D000C0",
-   "tol": 50,
-   "max": 0.0001
+   "max": 0.0025,
+   "colour": "#AA81DE",
+   "tol": 40
   }
  ]
 }

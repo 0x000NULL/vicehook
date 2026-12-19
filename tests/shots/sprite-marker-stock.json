@@ -2,7 +2,7 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the safehouse marker before the mod's sprite: no magenta on the minimap",
+   "name": "the safehouse icon in purple, before the mod's sprite: a little purple",
    "box": [
     0.02,
     0.8,
@@ -10,9 +10,9 @@
     0.18
    ],
    "expect": "colour",
-   "colour": "#D000C0",
-   "tol": 50,
-   "max": 0.0001
+   "max": 0.0025,
+   "colour": "#AA81DE",
+   "tol": 40
   }
  ]
 }

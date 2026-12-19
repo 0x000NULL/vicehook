@@ -2022,7 +2022,8 @@ void selftestAtlas() {
 
 
 // ---- part "sprite": W12, a mod's pictures where the game shows its own. Run with loose\w12\stream\vh_w12.ztd in the mods
-// folder (one 64x64 texture "trophy": a magenta disc with a green square, the C2 kit's -Loose) and vicerpf's mod
+// folder (hud_textures' layout with two of our own 64x64 pictures: player_status_cash_bag a plain white square for the
+// map, player_status_danger a magenta disc with a green square for the phone; the C2 kit's -Loose) and vicerpf's mod
 // loader. The dictionary is loaded; a safehouse marker 8 m from the player gets a sprite of the mod's own (mapSpriteAdd), and
 // the stock phone icon app_icon_default is answered with the same picture (uiPictureSwap) on a phone tile that shows
 // it. Pictures: the minimap with the marker, the phone open (tests/shots/sprite-*.json look for the magenta). Then the
@@ -2059,11 +2060,14 @@ void selftestSprite() {
         for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && (state = pictureDictionaryLoad("vh_w12")) == 0;) WAIT(200);
         snprintf(d, sizeof(d), "pictureDictionaryLoad(vh_w12) %d; a dictionary the game hasn't: %d", state, pictureDictionaryLoad("vh_w12_none"));
         check("W12: the loose dictionary loads, and one the game hasn't is refused", state == 1 && strstr(d, "hasn't: -1"), d);
-        const uint32_t sprite = mapSpriteAdd("vh_w12", "trophy");
+        // map sprites are white shapes the map tints with the marker's colour (the game's blip_*): a plain white square;
+        // the phone icon is a picture in its own colours (the magenta disc with a green square)
+        const uint32_t sprite = mapSpriteAdd("vh_w12", "player_status_cash_bag");
         // the safehouse style draws its sprite on the minimap (a friendly marker is only a dot there); 8 m off, in view
         const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+        mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);  // a colour little else on the minimap has
         pump(2000);
-        shot("sprite-marker-stock");  // the safehouse icon, before the mod's sprite
+        shot("sprite-marker-stock");  // the safehouse icon in purple, before the mod's sprite
         const BOOL on = sprite && marker && mapMarkerSprite(marker, sprite);
         pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
         VhMarkerInfo info{};
@@ -2074,7 +2078,7 @@ void selftestSprite() {
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
         shot("sprite-marker");
         mapMarkerRemove(marker);
-        const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "trophy");
+        const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "player_status_danger");
         const bool added = phoneAppAdd(tile, kAppIconDefault);
         const bool open = added && spritePhoneOpen(tile);
         snprintf(d, sizeof(d), "uiPictureSwap %d, tile added %d, phone open (the tile shown) %d", swapped, added, open);
@@ -2091,6 +2095,7 @@ void selftestSprite() {
     if (!_wfopen_s(&f, flag.c_str(), L"r") && f) fscanf_s(f, "%u", &sprite), fclose(f);
     DeleteFileW(flag.c_str());
     const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+    mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);
     if (marker && sprite) mapMarkerSprite(marker, sprite);
     pump(2000);
     shot("sprite-marker-gone");

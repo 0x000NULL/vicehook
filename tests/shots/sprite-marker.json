@@ -2,7 +2,7 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the mod's magenta sprite on the minimap",
+   "name": "the mod's square sprite in purple: more purple than the safehouse icon",
    "box": [
     0.02,
     0.8,
@@ -10,9 +10,9 @@
     0.18
    ],
    "expect": "colour",
-   "colour": "#D000C0",
-   "tol": 50,
-   "min": 0.0003
+   "min": 0.003,
+   "colour": "#AA81DE",
+   "tol": 40
   }
  ]
 }
