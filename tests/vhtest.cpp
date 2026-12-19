@@ -2031,12 +2031,15 @@ void floats(char* d, size_t cap, const float* f, int n) {
 }  // namespace bonedbg
 void selftestBoneDbg() {
     using namespace bonedbg;
-    const uintptr_t game = (uintptr_t)GetModuleHandleW(nullptr);
+    const uintptr_t game = (uintptr_t)getGameBase();  // the larp layer maps the image itself: not GetModuleHandle(nullptr)
+    stInfo("bonedbg: step", "game base found");
     char d[1200];
     Ped p = me();
     auto toEntity = (void* (*)(const Entity*))(game + 0x526e340);
     auto toSkeleton = (void* (*)(void*))(game + 0x4e258a0);
+    if (!game) return check("bonedbg: the game's base", false, "getGameBase is null");
     void* ent = toEntity(&p);
+    stInfo("bonedbg: step", ent ? "entity found" : "no entity");
     void* skel = ent ? toSkeleton(ent) : nullptr;
     snprintf(d, sizeof(d), "game %llx entity %p skeleton %p", (unsigned long long)game, ent, skel);
     stInfo("bonedbg: the player", d);
@@ -2071,11 +2074,13 @@ void selftestBoneDbg() {
     }
     if (k < 0) return check("bonedbg: the forearm has a pose entry", false, d);
     // who writes them
+    stInfo("bonedbg: step", "arming the debug registers");
     PVOID h = AddVectoredExceptionHandler(1, onStep);
     const int threads = arm((uintptr_t)local, (uintptr_t)object);
     pump(1500);
     arm(0, 0);
     RemoveVectoredExceptionHandler(h);
+    stInfo("bonedbg: step", "disarmed");
     snprintf(d, sizeof(d), "%d threads armed, %d hits:", threads, g_hits.load());
     for (int i = 0, m = std::min<int>(g_n.load(), 24); i < m; i++) {
         size_t at = strlen(d);
