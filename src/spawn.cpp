@@ -387,7 +387,10 @@ VH_API BOOL outfitApply(Ped ped, uint32_t outfit) {
     }
     nativeInit(kApplyItemToPed);
     for (uint64_t v : {ped.a, ped.b, req[0], req[1], uint64_t{0}}) nativePush64(v);
-    return (nativeCall()[0] & 0xFF) ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
+    pedDressOwn(true);  // not one the game made itself (pedsDressed)
+    const bool on = nativeCall()[0] & 0xFF;
+    pedDressOwn(false);
+    return on ? TRUE : (vhLog("%s: the game did not put outfit 0x%08X on the ped", what, outfit), FALSE);
 }
 
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out) {

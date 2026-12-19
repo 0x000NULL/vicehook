@@ -115,6 +115,7 @@ VH_API BOOL gameImageSet(void* base, uint64_t size) { simCalled("gameImageSet");
 VH_API uint32_t outfitSave(Ped ped) { simCalled("outfitSave"); return {}; }
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit) { simCalled("outfitApply"); return {}; }
 VH_API void outfitRelease(uint32_t outfit) { simCalled("outfitRelease"); }
+VH_API int pedsDressed(Ped* out, int cap) { simCalled("pedsDressed"); return {}; }
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) { simCalled("timecycleSet"); return {}; }
 VH_API void timecycleClear() { simCalled("timecycleClear"); }
 VH_API BOOL timecycleVarGet(uint32_t var, float* value) { simCalled("timecycleVarGet"); return {}; }

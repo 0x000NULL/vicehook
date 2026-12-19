@@ -876,6 +876,7 @@ void onTick() {
     asScript(audioTick);
     timecycleTick();
     asScript(bonePosesTick);
+    asScript(pedDressTick);
     updatesTick();
     overlayToasts();
     inputEndFrame();
