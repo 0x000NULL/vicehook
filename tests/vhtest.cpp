@@ -1405,10 +1405,13 @@ void selftest() {
 
 // ---- part "drive": G14, driving styles and pilot task arguments (docs/DRIVING.md). A car with a driver on a road near
 // the W10 spot, one driving style per step, each read back from the game: wander with the scripts' most common style,
-// reverse (0x400) against forward, top speed with and without 0x4000, distance with and without 0x100000, then a heli
-// given mission 4 to a point at a height. The numbers go to the log as INFO lines for the docs table.
+// reverse (0x400) against forward, top speed with and without 0x4000, distance with and without 0x100000, a parked
+// car and a standing ped in the way (0x1, 0x2, 0x4), GPS (0x4000000), then a heli, a plane and a boat each given
+// mission 4. The player is stood at the road by tools/live.py's onfoot fixture. The numbers go to the log as INFO
+// lines for the docs table.
 namespace drive {
 constexpr uint64_t kCar = 0x4892BE1F9E76DE37ull, kHeli = 0x7261F9EAA39B720Eull;  // banshee, maverick
+constexpr uint64_t kPlane = 0xA44599A225B944EEull, kBoat = 0xCA0D7CD291657C2Aull;  // duster, dinghy
 constexpr uint64_t kDriver = 0x05FE32FB3876D61Dull;
 Vector3 g_node;
 float g_heading;
@@ -1441,6 +1444,42 @@ Run watch(Entity car, int ms) {
     r.moved = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
     return r;
 }
+// How far along the road from the node, ahead positive.
+float along(Vector3 at) {
+    const float r = g_heading * 3.14159265f / 180.f;
+    return (at.x - g_node.x) * -sinf(r) + (at.y - g_node.y) * cosf(r);
+}
+// tools/live.py sets the fixture up through the pipe: NAME.done when it took, NAME.none with why not.
+bool fixture(const char* ask, const wchar_t* name, std::string* why) {
+    logLine((std::string("selftest: fixture ") + ask).c_str());
+    const std::wstring done = besideMe(L"shots\\") + name + L".done", none = besideMe(L"shots\\") + name + L".none";
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW(done.c_str())) return true;
+        if (GetFileAttributesW(none.c_str()) != INVALID_FILE_ATTRIBUTES) {
+            bool read = false;
+            *why = readFileText(none, &read);
+            DeleteFileW(none.c_str());
+            return false;
+        }
+    }
+    *why = "no answer within 60 s";
+    return false;
+}
+// Drive to a point 50 m ahead at 8 m/s with something in the way 25 m ahead. How far along the car got, and whether
+// it touched what was in the way (moved it, or hurt it).
+struct Blocked { float reached, top; bool touched; };
+Blocked blocked(Entity driver, Entity car, Entity thing, int style) {
+    place(car);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(thing, vec(ahead(25.f).x, ahead(25.f).y, g_node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+    ENTITY::SET_ENTITY_HEADING(thing, g_heading);
+    pump(1000);
+    const Vector3 was = ENTITY::GET_ENTITY_COORDS(thing, FALSE);
+    const int health = ENTITY::GET_ENTITY_HEALTH(thing);
+    TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, ahead(50.f), 8.f, 0, 0, style, 4.f, -1.f);
+    Run r = watch(car, 10000);
+    return {along(ENTITY::GET_ENTITY_COORDS(car, FALSE)), r.top,
+            flat(was, ENTITY::GET_ENTITY_COORDS(thing, FALSE)) > 0.5f || ENTITY::GET_ENTITY_HEALTH(thing) < health};
+}
 }  // namespace drive
 
 void selftestDrive() {
@@ -1448,28 +1487,13 @@ void selftestDrive() {
     char d[400];
     Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);  // W10's spot: its collision is known to load
-    // The save sits the player on the penthouse stool, and a move made too soon after loading can leave it there,
-    // so the player is let go and moved again until it is really at the spot.
-    pump(5000);
-    int tries = 0;
-    for (; tries < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; tries++) {
-        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
-        if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
-        STREAMING::NEW_LOAD_SCENE_STOP();
-        STREAMING::CLEAR_FOCUS();
-        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
-        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
-        pump(500);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
-        STREAMING::REQUEST_COLLISION_AT_COORD(spot);
-        pump(2000);
-    }
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
-    snprintf(d, sizeof(d), "at %.1f %.1f %.1f after %d moves, %.1f m from the spot", at.x, at.y, at.z, tries, flat(at, spot));
-    check("drive: the player is at the road spot", flat(at, spot) < 50.f, d);
-    if (flat(at, spot) >= 50.f) return;
-    for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
-    pump(3000);  // settled on the ground
+    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f, %.1f m from the spot", ready ? "took" : why.c_str(), at.x,
+             at.y, at.z, flat(at, spot));
+    check("drive: the player is at the road spot", ready && flat(at, spot) < 50.f, d);
+    if (!ready || flat(at, spot) >= 50.f) return;
     // The nearest road node and its heading. Out values as the game writes them: a vector of two cells, then a float.
     alignas(16) Vector3 node{};
     alignas(16) float heading[4] = {};
@@ -1534,6 +1558,53 @@ void selftestDrive() {
              with14.top, no20.moved, no20.top);
     stInfo("drive: 0x100000", d);
 
+    // Something in the way 25 m ahead on a drive to 50 m: a parked car, then a standing ped.
+    Entity parked{}, walker{};
+    spawnVehicle(kCar, ahead(25.f), g_heading, &parked);
+    if (parked.valid()) {
+        const Blocked stop = blocked(driver, car, parked, 0x1), swerve = blocked(driver, car, parked, 0x4),
+                      none = blocked(driver, car, parked, 0);
+        snprintf(d, sizeof(d),
+                 "a parked car 25 m ahead: with 0x1 the car got to %.1f m (top %.1f m/s, touched %d); 0x4 %.1f m (top %.1f, "
+                 "touched %d); 0 %.1f m (top %.1f, touched %d)",
+                 stop.reached, stop.top, stop.touched, swerve.reached, swerve.top, swerve.touched, none.reached, none.top,
+                 none.touched);
+        stInfo("drive: 0x1 and 0x4", d);
+        check("drive: 0x1 stops behind a parked car", stop.reached < 22.f && !stop.touched, d);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&parked));
+    } else {
+        check("drive: a parked car", false, "spawnVehicle gave none");
+    }
+    spawnPed(kDriver, ahead(25.f), 0.f, &walker);
+    if (walker.valid()) {
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(walker, TRUE);
+        const Blocked stop = blocked(driver, car, walker, 0x2), none = blocked(driver, car, walker, 0);
+        snprintf(d, sizeof(d), "a ped 25 m ahead: with 0x2 the car got to %.1f m (top %.1f m/s, touched %d); 0 %.1f m (top %.1f, "
+                 "touched %d)", stop.reached, stop.top, stop.touched, none.reached, none.top, none.touched);
+        stInfo("drive: 0x2", d);
+        check("drive: 0x2 stops before a ped", stop.reached < 22.f && !stop.touched, d);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&walker));
+    } else {
+        check("drive: a ped in the road", false, "spawnPed gave none");
+    }
+
+    // 0x4000000 (GPS): to a point 150 m ahead and 80 m to the side, with and without it.
+    {
+        const float r = g_heading * 3.14159265f / 180.f;
+        const Vector3 down = ahead(150.f), side = vec(down.x + cosf(r) * 80.f, down.y + sinf(r) * 80.f, down.z);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x4104087, 6.f, -1.f);
+        Run gps = watch(car, 15000);
+        const float gpsLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+        place(car);
+        TASK::TASK_VEHICLE_DRIVE_TO_COORD(driver, car, side, 12.f, 0, 0, 0x104087, 6.f, -1.f);
+        Run plain = watch(car, 15000);
+        const float plainLeft = flat(ENTITY::GET_ENTITY_COORDS(car, FALSE), side);
+        snprintf(d, sizeof(d), "to a point %.0f m away off the road: with 0x4000000 moved %.1f m, %.1f m left; without %.1f m, %.1f m left",
+                 flat(g_node, side), gps.moved, gpsLeft, plain.moved, plainLeft);
+        stInfo("drive: 0x4000000", d);
+    }
+
     // A heli: mission 4 to a point 200 m ahead at height 40; the two vectors GTA V doesn't have are left at 0.
     Entity heli{}, pilot{};
     const Vector3 up = vec(node.x, node.y, node.z + 50.f), target = ahead(200.f);
@@ -1556,7 +1627,66 @@ void selftestDrive() {
         snprintf(d, sizeof(d), "heli %d, pilot %d", heli.valid(), pilot.valid());
         check("drive: a heli and a pilot", false, d);
     }
-    for (Entity e : {driver, car, pilot, heli})
+    // A plane: mission 4 to a point 1,500 m ahead at height 100, started 150 m up at 40 m/s.
+    Entity plane{}, flyer{};
+    const Vector3 high = vec(node.x, node.y, node.z + 150.f), runway = ahead(1500.f);
+    spawnVehicle(kPlane, high, g_heading, &plane);
+    spawnPed(kDriver, vec(node.x + 5.f, node.y, node.z + 0.5f), 0.f, &flyer);
+    if (plane.valid() && flyer.valid()) {
+        PED::SET_PED_INTO_VEHICLE(flyer, plane, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(flyer, TRUE);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(plane, TRUE, TRUE, FALSE);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(plane, 40.f, FALSE);
+        TASK::TASK_PLANE_MISSION(flyer, plane, Entity{}, Entity{}, vec(runway.x, runway.y, runway.z + 100.f), 4, 40.f, 50.f, -1.f,
+                                 100, vec(0, 0, 0), vec(0, 0, 0));
+        const float start = flat(high, runway);
+        pump(20000);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(plane, FALSE);
+        const float up = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(plane, TRUE), left = flat(at, runway);
+        snprintf(d, sizeof(d), "after 20 s: %.1f m above the ground, %.1f of %.1f m left to the target", up, left, start);
+        stInfo("drive: plane mission 4", d);
+        check("drive: a plane given mission 4 flies toward its target and stays up", up > 30.f && left < start * 0.6f, d);
+    } else {
+        snprintf(d, sizeof(d), "plane %d, pilot %d", plane.valid(), flyer.valid());
+        check("drive: a plane and a pilot", false, d);
+    }
+
+    // A boat: the first water within 400 m of the road, then mission 4 to the water 120 m further out the same way.
+    Entity boat{}, skipper{};
+    Vector3 sea{}, out{};
+    bool wet = false;
+    for (int ring = 100; ring <= 400 && !wet; ring += 50)
+        for (int k = 0; k < 16 && !wet; k++) {
+            const float t = k * 3.14159265f / 8.f;
+            const Vector3 a = vec(node.x + cosf(t) * ring, node.y + sinf(t) * ring, 0.f),
+                          b = vec(node.x + cosf(t) * (ring + 120), node.y + sinf(t) * (ring + 120), 0.f);
+            float ha = 0.f, hb = 0.f;
+            if (WATER::GET_WATER_HEIGHT(vec(a.x, a.y, 50.f), reinterpret_cast<Any>(&ha)) &&
+                WATER::GET_WATER_HEIGHT(vec(b.x, b.y, 50.f), reinterpret_cast<Any>(&hb)))
+                sea = vec(a.x, a.y, ha), out = vec(b.x, b.y, hb), wet = true;
+        }
+    if (!wet) {
+        check("drive: water for a boat within 400 m", false, "GET_WATER_HEIGHT found none");
+    } else {
+        spawnVehicle(kBoat, vec(sea.x, sea.y, sea.z + 1.f), 0.f, &boat);
+        spawnPed(kDriver, vec(node.x + 6.f, node.y, node.z + 0.5f), 0.f, &skipper);
+        if (boat.valid() && skipper.valid()) {
+            PED::SET_PED_INTO_VEHICLE(skipper, boat, -1);
+            PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(skipper, TRUE);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(boat, TRUE, TRUE, FALSE);
+            TASK::TASK_BOAT_MISSION(skipper, boat, Entity{}, Entity{}, out, 4, 10.f, 0x104087, 5.f, 7);
+            pump(20000);
+            const Vector3 at = ENTITY::GET_ENTITY_COORDS(boat, FALSE);
+            snprintf(d, sizeof(d), "water at %.0f %.0f: after 20 s %.1f m from the start, %.1f of 120 m left, in water %d",
+                     sea.x, sea.y, flat(at, sea), flat(at, out), ENTITY::IS_ENTITY_IN_WATER(boat));
+            stInfo("drive: boat mission 4", d);
+            check("drive: a boat given mission 4 heads to its target", flat(at, out) < 72.f, d);
+        } else {
+            snprintf(d, sizeof(d), "boat %d, skipper %d", boat.valid(), skipper.valid());
+            check("drive: a boat and a skipper", false, d);
+        }
+    }
+    for (Entity e : {driver, car, pilot, heli, flyer, plane, skipper, boat})
         if (e.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&e));
 }
 
