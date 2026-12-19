@@ -210,6 +210,17 @@ script presses BACK (the map, picture NAME-map), LEFT and RIGHT (the index on it
 through the other tabs (NAME-02 on) until the first comes round again, and B twice back to the game. It writes
 `shots\NAME.done`, or `shots\NAME.none` with the reason. It tells each screen from the picture and tries each press
 up to 3 times. All of this is pad state through the pipe, no Windows key presses.
+A part that needs the game in a known state first asks for a fixture: `selftest: fixture NAME [PLACE]`. The script
+sets it up through the pipe and checks it took, then writes `shots\NAME.done`, or `shots\NAME.none` with what didn't
+take:
+
+- `onfoot`: lets go of any seat, stool, scenario or vehicle (tasks cleared at once, detached, the load scene and
+  focus cleared, unfrozen), and stands the player at PLACE when given, once the world there has loaded
+- `penthouse` and `keys`: `onfoot` at those places (where the test save starts, and the Keys billboard's road)
+- `car`: `onfoot`, then the driver's seat of a car spawned beside the player
+- `pausemap`: the pause map open. The pause menu holds the part's own script until it closes, at the part's end
+
+PLACE is one of those names or `x,y,z`. Each takes about 3 s. The MCP server has the same as its `fixture` tool.
 Once the part is done, `tools/shotcheck.py` compares its pictures with their specs in `tests/shots` (`--specs`
 picks another folder). A picture that fails its spec, never came or has no spec fails the part.
 It exits 0 when the part passed. Plugins load from copies, so the file in the mods folder can be overwritten while the
@@ -259,8 +270,9 @@ claude mcp add vicehook -- python C:\path\to\vicehook\tools\mcp.py
 
 Its tools: `console` (any console line), `native` (one native by name), `lua` (with `mod`, inside a running Lua
 mod), `log`, `menu` (the menu tree), `picture` (the overlay, the
-presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload) and `run_part` (one part
-of a test plugin's self-test, as `tools/live.py` runs it). `python tools/mcp.py selftest` checks it against a stand-in
+presented frame or the game window as a PNG), `reload` (copy new `.asi` files in and reload), `run_part` (one part
+of a test plugin's self-test, as `tools/live.py` runs it) and `fixture` (a named ready state, as a part's
+`selftest: fixture`). `python tools/mcp.py selftest` checks it against a stand-in
 for the game.
 
 vicerpf has an MCP server too, for the game's archives. Add both and one client can read a file out of an archive,

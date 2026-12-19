@@ -25,6 +25,13 @@ the part asks of a run script, as the boot-per-run script does:
     selftest: pausepic NAME                the pause menu opened with the pad (START through the pipe, up to 5 tries,
                                            told open by its list's panel), a window picture, then closed again: the
                                            pause menu holds the scripts, so a part can't do these steps itself
+    selftest: fixture NAME [PLACE]         a ready state set up through the pipe and checked before the part goes on:
+                                           onfoot (let go of any seat, stool or scenario and out of any vehicle;
+                                           at PLACE when given), penthouse and keys (onfoot at those places), car
+                                           (onfoot, then in a spawned car's driver seat), pausemap (the pause map
+                                           open: the part's own script waits until it closes at the part's end).
+                                           PLACE is a name in PLACES or x,y,z. Writes MODS/shots/NAME.done, or
+                                           NAME.none with what didn't take
     selftest: pausemappic NAME             the map's index (its filter list) opened with the pad: BACK opens the map
                                            (picture NAME-map), LEFT then RIGHT open the index on its first tab
                                            (NAME-01), DOWN goes through the other tabs (NAME-02, ...) until the first
@@ -64,6 +71,11 @@ ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
+ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
+# Named places for fixtures: x, y, z of the ground. penthouse is where the test save starts (on a stool); keys is the
+# Keys billboard's old spot, W10's road.
+PLACES = {"penthouse": (-5.9, -937.3, 194.0), "keys": (-2328.35, -5819.51, 1.24)}
+CAR = "0x4892BE1F9E76DE37"  # banshee
 ASK_FIXED = re.compile(r"selftest: fixedpic (\S+)(?: (window|frame|overlay))?(?: (\d+(?:\.\d+)?))?\s*$")
 CHECK = re.compile(r"(?:selftest|live|shot) (PASS|FAIL)\b")
 DONE = re.compile(r"selftest: done")
@@ -371,12 +383,10 @@ def window_picture(pid, path):
 
 
 # ---- run a part
-class FixedCamera:
-    """The one scripted camera of a part's fixedpic pictures, through console lines on the pipe."""
-    FIRST_WAIT = 4.0  # the session's first scripted camera still showed black after 1.5 s (T1, 2026-12-17)
-
+class Game:
+    """Console lines to the game through the pipe, with their answers read."""
     def __init__(self, pipe):
-        self.pipe, self.cam = pipe, None
+        self.pipe = pipe
 
     def line(self, text):
         a = pipe_send(text, name=self.pipe)
@@ -390,6 +400,26 @@ class FixedCamera:
         if len(v) != 3:
             raise RuntimeError("%s gave no vector" % text)
         return v
+
+    def truth(self, text):
+        return self.line(text).strip().lower() in ("true", "1")
+
+    def ref(self, text):
+        """The $n the console gave the line's result, for a later line to use (an entity prints as two cells)."""
+        a = pipe_send(text, name=self.pipe)
+        m = re.search(r'"(\$\d+) = ', a)
+        if '"ok":true' not in a or not m:
+            raise RuntimeError("%s -> %s" % (text, a))
+        return m.group(1)
+
+
+class FixedCamera(Game):
+    """The one scripted camera of a part's fixedpic pictures, through console lines on the pipe."""
+    FIRST_WAIT = 4.0  # the session's first scripted camera still showed black after 1.5 s (T1, 2026-12-17)
+
+    def __init__(self, pipe):
+        Game.__init__(self, pipe)
+        self.cam = None
 
     def up(self):
         """Makes the camera at the part's first fixedpic; later ones keep it. Says what it did."""
@@ -413,6 +443,69 @@ class FixedCamera:
             cam, self.cam = self.cam, None
             self.line("RENDER_SCRIPT_CAMS false false 0 true false 0")
             self.line("DESTROY_CAM %s false" % cam)
+
+
+FIXTURE_WAIT = 1.0  # times each wait in a fixture (the selftest makes it short)
+
+
+def fixture(name, place=None, pipe=PIPE, pid=0, shots=None):
+    """Sets up a named ready state through the pipe and checks it took. Returns (ok, what it did or what failed)."""
+    g, did = Game(pipe), []
+    wait = lambda s: time.sleep(s * FIXTURE_WAIT)  # noqa: E731
+    if name == "pausemap":
+        shots = shots or tempfile.gettempdir()
+        probe = os.path.join(shots, "fixture-pausemap.png")
+        for _ in range(3):
+            pipe_send("pad CONNECT", name=pipe)
+            pipe_send("pad BACK 200", name=pipe)
+            wait(2.5)
+            if window_picture(pid or game_pid(), probe) and map_screen(probe) in ("map", "index"):
+                return True, "the pause map is open"
+        return False, "the pause map didn't open after 3 BACK presses"
+    if name not in ("onfoot", "penthouse", "keys", "car"):
+        return False, "no fixture %r (onfoot, penthouse, keys, car, pausemap)" % name
+    spot = place or (name if name in PLACES else None)
+    if spot:
+        try:
+            spot = PLACES[spot] if spot in PLACES else tuple(float(v) for v in spot.split(","))[:3]
+        except ValueError:
+            return False, "the place %r is neither a name (%s) nor x,y,z" % (place, ", ".join(PLACES))
+    # Let go first, or the player stays on the penthouse stool (G14 try 1); each line is tried, a missing one noted
+    for ln in ("CLEAR_PED_TASKS_IMMEDIATELY me false false", "DETACH_ENTITY me true true", "NEW_LOAD_SCENE_STOP", "CLEAR_FOCUS",
+               "CLEAR_ROOM_FOR_ENTITY me", "FREEZE_ENTITY_POSITION me false"):
+        try:
+            g.line(ln)
+        except RuntimeError as e:
+            did.append("(%s)" % e)
+    if not spot and g.truth("IS_PED_IN_ANY_VEHICLE me false false false"):
+        spot = tuple(g.vector("GET_ENTITY_COORDS me false"))  # a teleport takes the player out of a vehicle
+    if spot:
+        x, y, z = spot
+        g.line("SET_ENTITY_COORDS me %.2f %.2f %.2f false false false false -1.0" % (x, y, z + 1.5))
+        for _ in range(20):  # the world around the spot loaded, up to 10 s
+            g.line("REQUEST_COLLISION_AT_COORD %.2f %.2f %.2f" % (x, y, z))
+            if g.truth("HAS_COLLISION_LOADED_AROUND_ENTITY me"):
+                break
+            wait(0.5)
+        else:
+            did.append("collision not loaded after 10 s")
+    wait(1)
+    if name == "car":
+        g.line("SET_PED_INTO_VEHICLE me %s -1" % g.ref("spawn vehicle " + CAR))
+        wait(1)
+    fails = []
+    inside = g.truth("IS_PED_IN_ANY_VEHICLE me false false false")
+    if inside != (name == "car"):
+        fails.append("in a vehicle" if inside else "not in the car")
+    if name != "car" and g.truth("IS_PED_USING_ANY_SCENARIO me false"):
+        fails.append("still in a scenario")
+    at = g.vector("GET_ENTITY_COORDS me false")
+    if spot:
+        far = ((at[0] - spot[0]) ** 2 + (at[1] - spot[1]) ** 2 + (at[2] - spot[2]) ** 2) ** 0.5
+        if far > 50:
+            fails.append("%.0f m from the place" % far)
+    did.append("at %.1f %.1f %.1f" % tuple(at))
+    return not fails, "; ".join(fails + did)
 
 
 def take_picture(kind, png, mods, pid, pipe):
@@ -452,7 +545,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
     tail = LogTail(os.path.join(mods, "ViceHook.log"))
     word = os.path.join(mods, plugin + ".selftest")
     res = {"verdict": "", "passes": 0, "fails": 0, "lines": [], "asks": [], "seconds": 0.0, "out": out}
-    camera = FixedCamera(pipe)
+    camera, paused = FixedCamera(pipe), False
     with open(word, "w") as f:
         f.write(part)
     try:
@@ -511,6 +604,20 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                         open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
                     else:
                         open(os.path.join(shots, m.group(1) + ".missing"), "w").close()
+                    continue
+                m = ASK_FIXTURE.search(line)
+                if m:
+                    try:
+                        ok, how = fixture(m.group(1), m.group(2), pipe, pid, shots)
+                    except (RuntimeError, OSError) as e:
+                        ok, how = False, "failed: %s" % e
+                    paused = paused or (ok and m.group(1) == "pausemap")
+                    res["asks"].append("fixture %s%s -> %s" % (m.group(1), " " + m.group(2) if m.group(2) else "", how))
+                    if ok:
+                        open(os.path.join(asks_dir, m.group(1) + ".done"), "w").close()
+                    else:
+                        with open(os.path.join(asks_dir, m.group(1) + ".none"), "w") as f:
+                            f.write(how)
                     continue
                 m = ASK_PAUSEMAP.search(line)
                 if m:
@@ -572,6 +679,10 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
             camera.down()  # the player's own camera back, whatever happened
         except (RuntimeError, OSError) as e:
             res["asks"].append("fixedpic camera not taken away: %s" % e)
+        if paused:  # a pausemap fixture: B closes the index and the map
+            for _ in range(2):
+                pipe_send("pad B 200", name=pipe)
+                time.sleep(2 * FIXTURE_WAIT)
         with open(word, "w") as f:  # a later reload runs nothing
             f.write("hold")
         res["seconds"] = time.time() - t0
@@ -596,6 +707,7 @@ class FakeGame:
 
     def __init__(self, mods, name, script):
         self.mods, self.name, self.script, self.got = mods, name, script, []
+        self.at, self.seated, self.stubborn, self.driving = (100.0, -200.0, 10.0), False, False, False
         self.log = os.path.join(mods, "ViceHook.log")
         with open(self.log, "a") as f:
             f.write("ViceHook started\nselftest: hold: in the world, no checks\n")
@@ -632,7 +744,21 @@ class FakeGame:
         elif line == "overlayshot":
             write_png(os.path.join(self.mods, "ViceOverlay.png"), 2, 2, b"\xff\x00\x00\xff" * 4)
         elif line == "GET_ENTITY_COORDS me false":
-            return '{"ok":true,"lines":["$1 = (100.00, -200.00, 10.00)"]}'
+            return '{"ok":true,"lines":["$1 = (%.2f, %.2f, %.2f)"]}' % self.at
+        elif line.startswith("SET_ENTITY_COORDS me "):
+            self.at, self.driving = tuple(float(v) for v in line.split()[2:5]), False
+        elif line == "CLEAR_PED_TASKS_IMMEDIATELY me false false" and not self.stubborn:
+            self.seated = False
+        elif line == "IS_PED_USING_ANY_SCENARIO me false":
+            return '{"ok":true,"lines":["$4 = %s"]}' % ("true" if self.seated else "false")
+        elif line == "IS_PED_IN_ANY_VEHICLE me false false false":
+            return '{"ok":true,"lines":["$5 = %s"]}' % ("true" if self.driving else "false")
+        elif line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
+            return '{"ok":true,"lines":["$6 = true"]}'
+        elif line.startswith("spawn vehicle "):
+            return '{"ok":true,"lines":["$7 = entity 4242:1"]}'
+        elif line == "SET_PED_INTO_VEHICLE me $7 -1":
+            self.driving = True
         elif line == "GET_ENTITY_FORWARD_VECTOR me":
             return '{"ok":true,"lines":["$2 = (0.00, 1.00, 0.00)"]}'
         elif line.startswith("CREATE_CAMERA_WITH_PARAMS"):
@@ -793,6 +919,33 @@ def selftest():
                    os.path.exists(none) and "didn't open" in open(none).read(), "; ".join(res["asks"]))
         finally:
             globals()["PAD_SETTLE"], globals()["window_picture"] = 1.0, was_shoot
+
+        # fixtures: a player seated on a stool lets go and stands at the place; a car; a scenario that won't let go
+        globals()["FIXTURE_WAIT"] = 0.0
+        try:
+            game.seated, game.got = True, []
+            game.script = [("fixture", "onfoot keys"), ("fixture", "car"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            res = run_part(mods, "fx", plugin="MyTest", out=os.path.join(tmp, "r11"), minutes=0.5, pipe=name, specs="")
+            first = [l for l in game.got if l.startswith(("CLEAR_PED_TASKS_IMMEDIATELY", "SET_ENTITY_COORDS"))]
+            expect("fixture onfoot keys: let go of the stool first, then stood 1.5 m over the keys spot, checked",
+                   first[:2] == ["CLEAR_PED_TASKS_IMMEDIATELY me false false", "SET_ENTITY_COORDS me -2328.35 -5819.51 2.74 false false false false -1.0"]
+                   and any(a.startswith("fixture onfoot keys -> at -2328.") for a in res["asks"]), "%r; %s" % (first, res["asks"]))
+            expect("fixture car: a spawned car's driver seat, checked",
+                   "SET_PED_INTO_VEHICLE me $7 -1" in game.got and any(a.startswith("fixture car -> at") for a in res["asks"]),
+                   "; ".join(res["asks"]))
+            game.script = [("fixture", "onfoot"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]  # out of that car
+            res = run_part(mods, "fx3", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name, specs="")
+            expect("fixture onfoot after car: out of the car by a teleport on the spot", not game.driving and
+                   any(a.startswith("fixture onfoot -> at") for a in res["asks"]), "; ".join(res["asks"]))
+            game.seated, game.stubborn, game.driving = True, True, False
+            game.script = [("fixture", "onfoot"), ("fixture", "onfoot nowhere"), "selftest: done (part): 0 PASS (0 accepted), 0 FAIL"]
+            res = run_part(mods, "fx2", plugin="MyTest", out=os.path.join(tmp, "r12"), minutes=0.5, pipe=name, specs="")
+            none = os.path.join(mods, "shots", "onfoot.none")
+            expect("fixture onfoot: a scenario that won't let go, and a place that isn't one, go to NAME.none",
+                   os.path.exists(none) and "neither a name" in open(none).read() and
+                   any("still in a scenario" in a for a in res["asks"]), "; ".join(res["asks"]))
+        finally:
+            globals()["FIXTURE_WAIT"], game.stubborn, game.seated, game.at = 1.0, False, False, (100.0, -200.0, 10.0)
 
         game.script = ["selftest FAIL [strict]: three (it broke)", "selftest: done (part): 0 PASS, 1 FAIL"]
         game.got = []

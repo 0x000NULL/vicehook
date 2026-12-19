@@ -88,6 +88,14 @@ TOOLS = [
          "plugin": {"type": "string", "enum": ["ViceHookTest", "ViceMenu"], "default": "ViceHookTest"},
          "asi": {"type": "array", "items": {"type": "string"}, "default": []},
          "minutes": {"type": "number", "default": 5}}, "required": ["part"]}},
+    {"name": "fixture",
+     "description": "Set the game up in a named ready state and check it took: onfoot (out of any seat, scenario or "
+                    "vehicle; at place when given), penthouse and keys (on foot there), car (in a spawned car's "
+                    "driver seat), pausemap (the pause map open; B twice closes it). place is a name (penthouse, "
+                    "keys) or x,y,z. An error says what didn't take.",
+     "inputSchema": {"type": "object", "properties": {
+         "name": {"type": "string", "enum": ["onfoot", "penthouse", "keys", "car", "pausemap"]},
+         "place": {"type": "string"}}, "required": ["name"]}},
 ]
 
 
@@ -185,6 +193,12 @@ def call(name, a):
         if res["verdict"] != "PASS":
             out["isError"] = True
         return out
+    if name == "fixture":
+        ok, how = live.fixture(a["name"], a.get("place"), PIPE, live.game_pid(), tempfile.gettempdir())
+        out = text(how)
+        if not ok:
+            out["isError"] = True
+        return out
     raise ToolError("no tool " + name)
 
 
@@ -269,6 +283,8 @@ def selftest():
                     return j(False, ["no native NOPE"])
                 if line == "GET_ENTITY_COORDS me false":
                     return j(True, ["$1 = (-5.43, -938.07, 193.52)"])
+                if line == "HAS_COLLISION_LOADED_AROUND_ENTITY me":
+                    return j(True, ["$2 = true"])
                 if line == "reload":
                     threading.Thread(target=self.play, daemon=True).start()
                 elif line == "overlayshot":
@@ -298,8 +314,8 @@ def selftest():
                r["result"]["serverInfo"]["name"] == "vicehook" and "tools" in r["result"]["capabilities"])
         rpc("notifications/initialized", notify=True)
         names = [t["name"] for t in rpc("tools/list")["result"]["tools"]]
-        expect("tools/list has the eight tools",
-               names == ["console", "native", "lua", "log", "menu", "picture", "reload", "run_part"], repr(names))
+        expect("tools/list has the nine tools",
+               names == ["console", "native", "lua", "log", "menu", "picture", "reload", "run_part", "fixture"], repr(names))
 
         def tool(name_, args):
             return rpc("tools/call", {"name": name_, "arguments": args})["result"]
@@ -343,6 +359,12 @@ def selftest():
                not r.get("isError"), r["content"][0]["text"][:300])
         r = rpc("tools/call", {"name": "console", "arguments": {}})["result"]
         expect("a missing argument is an error, not a crash", r.get("isError") and "line" in r["content"][0]["text"])
+        r = tool("fixture", {"name": "onfoot", "place": "penthouse"})
+        expect("fixture onfoot at the penthouse lets go, moves there and checks it", not r.get("isError") and
+               "SET_ENTITY_COORDS me -5.90 -937.30 195.50 false false false false -1.0" in game.got and
+               "at -5.4 -938.1 193.5" in r["content"][0]["text"], r["content"][0]["text"])
+        r = tool("fixture", {"name": "sofa"})
+        expect("a fixture that doesn't exist is an error that lists them", r.get("isError") and "onfoot" in r["content"][0]["text"])
         expect("an unknown method is a JSON-RPC error", "error" in rpc("resources/list"))
         p.stdin.close()
         p.wait(10)
