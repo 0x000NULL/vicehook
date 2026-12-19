@@ -2039,10 +2039,10 @@ void selftestScripts() {
 }
 
 // ---- part "pools": B27, room left in the pools. poolCapacity reads each pool (pickups have none); the vehicles' used
-// count follows ten spawns and their deletes (within a few: the game's own traffic comes and goes meanwhile); then
-// vehicles are spawned until one is refused, which must happen with the pool full, and they're all deleted.
+// count follows ten spawns and their deletes once the game's own traffic has settled; then vehicles of several models
+// are spawned until one is refused, and what the pool looks like there is logged (probe, try 2).
 void selftestPools() {
-    char d[600];
+    char d[900];
     int used[3] = {}, max[3] = {};
     BOOL read[3];
     for (int k = 0; k < 3; k++) read[k] = poolCapacity(k, &used[k], &max[k]);
@@ -2053,46 +2053,61 @@ void selftestPools() {
     check("B27: poolCapacity reads the ped, vehicle and object pools, and not pickups",
           read[0] && read[1] && read[2] && !pick && max[0] > 0 && max[1] > 0 && max[2] > 0 && used[0] <= max[0] && used[1] <= max[1] &&
               used[2] <= max[2], d);
-    const SpawnModel* car = findModel("banshee");
-    if (!car) return check("B27: a car to spawn", false, "banshee not in the model list");
+    const char* names[] = {"banshee", "comet2", "infernus", "sultan", "buffalo", "bullet", "zentorno", "adder"};
+    std::vector<const SpawnModel*> cars;
+    for (const char* n : names)
+        if (const SpawnModel* m = findModel(n)) cars.push_back(m);
+    if (cars.empty()) return check("B27: a car to spawn", false, "none of the models is in the model list");
     std::vector<Vehicle> made;
     auto spawnAt = [&](int i) {
         Vehicle v{};
-        const BOOL ok = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-24.f + (i % 9) * 6.f, 15.f + (i / 9) * 7.f, 0)),
-                                     0.f, &v);
+        const BOOL ok = spawnVehicle(cars[i % cars.size()]->key,
+                                     ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-24.f + (i % 9) * 6.f, 15.f + (i / 9) * 7.f, 0)), 0.f, &v);
         if (ok && v.valid()) made.push_back(v);
         return ok;
     };
     auto deleteAll = [&] {
         for (Vehicle& v : made) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
         made.clear();
-        WAIT(0);
     };
-    int u0 = 0, u1 = 0, u2 = 0, m = 0;
-    poolCapacity(VH_WORLD_VEHICLES, &u0, &m);
+    // the used count moves by itself while the game streams its traffic in: wait for three steady seconds
+    int u = 0, m = 0, steady = 0, last = -1;
+    for (int i = 0; i < 400 && steady < 30; i++) {
+        WAIT(100);
+        poolCapacity(VH_WORLD_VEHICLES, &u, &m);
+        steady = std::abs(u - last) <= 1 ? steady + 1 : 0;
+        last = u;
+    }
+    const int u0 = u;
     for (int i = 0; i < 10; i++) spawnAt(i);
+    int u1 = 0;
     poolCapacity(VH_WORLD_VEHICLES, &u1, &m);
     const int spawned = static_cast<int>(made.size());
     deleteAll();
+    WAIT(1500);
+    int u2 = 0;
     poolCapacity(VH_WORLD_VEHICLES, &u2, &m);
-    snprintf(d, sizeof(d), "vehicles %d, %d spawned -> %d, deleted -> %d (of %d)", u0, spawned, u1, u2, m);
+    snprintf(d, sizeof(d), "vehicles %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 30, spawned, u1, u2, m);
     check("B27: the vehicles' used count follows ten spawns and their deletes",
-          spawned == 10 && std::abs(u1 - u0 - 10) <= 4 && std::abs(u2 - u0) <= 4, d);
-    int before = 0, at = 0, room = 0, n = 0;
-    poolCapacity(VH_WORLD_VEHICLES, &before, &m);
+          steady >= 30 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+    int at = 0, room = 0, n = 0;
     BOOL refused = FALSE;
-    for (; n < 200 && !refused; n++) {
-        if (!spawnAt(n)) {
-            refused = TRUE;
-            poolCapacity(VH_WORLD_VEHICLES, &at, &room);
-        }
-    }
+    for (; n < 200 && !refused; n++)
+        if (!spawnAt(n)) refused = TRUE;
+    poolCapacity(VH_WORLD_VEHICLES, &at, &room);
     const int filled = static_cast<int>(made.size());
+    // what else the game still makes at that point: another model, a ped
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped other{};
+    const BOOL pedOk = amb ? spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(3, 3, 0)), 0.f, &other) : FALSE;
+    const BOOL carOk = cars.size() > 1 ? spawnAt(300) : FALSE;
+    if (other.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&other));
     deleteAll();
+    WAIT(2000);
     int after = 0;
     poolCapacity(VH_WORLD_VEHICLES, &after, &m);
-    snprintf(d, sizeof(d), "vehicles %d of %d; %d spawned, then refused %d with the pool at %d of %d; after the deletes %d", before, m,
-             filled, refused, at, room, after);
+    snprintf(d, sizeof(d), "vehicles %d of %d; %d spawned of %zu models, then refused %d with the pool at %d of %d; then a ped %d, a car %d; "
+             "2 s after the deletes %d", u0, m, filled, cars.size(), refused, at, room, pedOk, carOk, after);
     check("B27: a spawn into a full vehicle pool is refused as no room", refused && at == room && room == m, d);
 }
 

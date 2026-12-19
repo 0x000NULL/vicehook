@@ -823,6 +823,17 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
 VH_API BOOL poolCapacity(int kind, int* used, int* max) {
     PoolHeader h{};
     if (!poolHeader(kind, &h)) return FALSE;
+    if (h.used + 60 >= h.capacity) {  // shortcut: probe of what a nearly full pool looks like (B27), out before a merge
+        std::vector<uint32_t> flags(h.capacity);
+        uint32_t freeSlots = 0, firstFree = 0xFFFFFFFF;
+        if (memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4))
+            for (uint32_t i = 0; i < h.capacity; i++)
+                if ((flags[i] & h.mask) != h.mask) freeSlots++, firstFree = std::min(firstFree, i);
+        static int said;
+        if (said++ < 40)
+            vhLog("poolCapacity probe: %s used %u of %u, reserved word %u, free list head %llX, %u slots free by flags (first %u), mask %X", kPoolName[kind],
+                  h.used, h.capacity, h.reserved, static_cast<unsigned long long>(h.freeHead), freeSlots, firstFree, h.mask);
+    }
     if (used) *used = static_cast<int>(h.used);
     if (max) *max = static_cast<int>(h.capacity);
     return TRUE;
