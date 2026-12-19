@@ -621,6 +621,27 @@ void selftestHelpers() {
              static_cast<long long>(cashBalance()), static_cast<long long>(stash), static_cast<long long>(checking), static_cast<long long>(savings));
     check("B18: moneyGet reads the wallet, the stash and both bank accounts", wallet >= 0 && wallet == cashBalance() && stash >= 0 &&
               checking >= 0 && savings >= 0, d);
+    // The console's `money` line, through the pipe (selftest: pipeask), must say what moneyGet says: checking as
+    // "not open" when the save has no account stack, else its dollars
+    {
+        const int64_t w2 = moneyGet(VH_MONEY_WALLET), s2 = moneyGet(VH_MONEY_STASH), c2 = moneyGet(VH_MONEY_CHECKING), v2 = moneyGet(VH_MONEY_SAVINGS);
+        logLine("selftest: pipeask money-1 money");
+        const std::wstring dir = besideMe(L"shots\\");
+        bool answered = false;
+        for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && !answered;)
+            WAIT(100), answered = DeleteFileW((dir + L"money-1.done").c_str()) != 0;
+        bool readOk = false;
+        const std::string reply = answered ? readFileText(dir + L"money-1.txt", &readOk) : "";
+        char want[200];
+        snprintf(want, sizeof(want), "wallet $%lld, stash $%lld, checking ", static_cast<long long>(w2), static_cast<long long>(s2));
+        char tail[64];
+        snprintf(tail, sizeof(tail), ", savings $%lld", static_cast<long long>(v2));
+        const bool has = reply.find(want) != std::string::npos && reply.find(tail) != std::string::npos;
+        const bool checkingOk = reply.find(std::string("checking $") + std::to_string(c2)) != std::string::npos || (c2 == 0 && reply.find("checking not open") != std::string::npos);
+        snprintf(d, sizeof(d), "the console's money line: %s; moneyGet: wallet %lld, stash %lld, checking %lld, savings %lld", reply.substr(0, 300).c_str(),
+                 static_cast<long long>(w2), static_cast<long long>(s2), static_cast<long long>(c2), static_cast<long long>(v2));
+        check("B18: the console's money line says what moneyGet does, checking as not open before the account is", answered && has && checkingOk, d);
+    }
     // Give an item (B24): one weapon the player hasn't got from each of the first groups that have one, up to three,
     // the Baseball Bat (which the game turned down in the 2026-12-18 runs), then the first one again. giveItem is TRUE exactly when the ped got a weapon it hadn't
     // had, every time, and both answers come up. Then currency_cash, to see what a give of cash does.

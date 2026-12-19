@@ -1111,6 +1111,11 @@ VH_API int hudObjectiveGet(char* out, int cap) {
     return objectiveReadGuarded(f, out, cap);
 }
 
+int checkingStacks() {
+    uint32_t stacks = 0;
+    return knownBuild() && onScriptThread() && bucketCash(VH_MONEY_CHECKING, &stacks) >= 0 ? static_cast<int>(stacks) : -1;
+}
+
 // Money as the game keeps it in build 1.0.2.1: the wallet is the player's own inventory's count of currency_cash; the
 // stash and the bank accounts are the cash stacks of their buckets (bucketCash), else, when those can't be read, the
 // stats the game keeps of them (a stat id is the stat's hash and the character's scope: Jason 25350e5c, Lucia b3634b85).

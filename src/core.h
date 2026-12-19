@@ -200,6 +200,7 @@ struct PatternResult {
 void timecycleTick();       // spawn.cpp: the set time-cycle variables, listed for the game each frame
 void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
+int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload

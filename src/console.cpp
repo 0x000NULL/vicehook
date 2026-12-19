@@ -407,6 +407,16 @@ void pin(const std::vector<std::string>& t) {
     print(b, static_cast<uint32_t>(g_pins[k][0]) ? kOk : kErr);
 }
 
+// "money": the four balances on one line; checking says "not open" for a save whose account the game hasn't opened yet
+// (its bucket has no cash stack, so $0 would be a guess) and "unreadable" when it can't be read
+void money() {
+    auto dollars = [](int64_t v) { return v < 0 ? std::string("unreadable") : "$" + std::to_string(v); };
+    std::string checking = "unreadable";
+    if (const int stacks = checkingStacks(); stacks == 0) checking = "not open";
+    else if (stacks > 0) checking = dollars(moneyGet(VH_MONEY_CHECKING));
+    print("wallet " + dollars(moneyGet(VH_MONEY_WALLET)) + ", stash " + dollars(moneyGet(VH_MONEY_STASH)) + ", checking " + checking +
+          ", savings " + dollars(moneyGet(VH_MONEY_SAVINGS)), kOk);
+}
 void unpin(const std::vector<std::string>& t) {
     uint64_t k = 0;
     if (t.size() < 2) {  // list them
@@ -559,6 +569,7 @@ void help() {
              "call 0xID cells...    any native id with raw cells (ints, 1.5f floats, \"text\", &0)",
              "peek ADDR|$n|&n [bytes]   memory as 64-bit words (a task object a native returned, a buffer)",
              "pin ADDR|$n           hold a task object strongly so it isn't reclaimed; unpin [N] lists/releases",
+             "money                 wallet, stash, checking and savings; checking says not open before the save has the account",
              "tasktypes [token]     this script program's task type ranges, or the record a token selects",
              "spawn object|vehicle|ped KEY  create one 3 m in front of you (KEY: a 64-bit model key or $n)",
              "find TEXT             natives whose name contains TEXT",
@@ -1013,6 +1024,7 @@ void run(const std::string& line) {
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);
     if (cmd == "UNPIN") return unpin(t);
+    if (cmd == "MONEY") return money();
     if (cmd == "CALL") {
         uint64_t id;
         if (t.size() < 2 || !parseInt(t[1], id)) return print("call 0x<id> cells...", kErr);
