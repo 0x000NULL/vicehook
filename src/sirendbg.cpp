@@ -1,7 +1,8 @@
 // W25 research only, never for main: does the game's own make-way test run, and say yes, for the cars around a car in
 // the siren list (vh-reach's work/w25-siren-research.md, build 1.0.2.1 RVAs). sirenDbg(1) hooks the per-car siren test
 // 0x2F1690(vehicle) and the pair test 0x513B330(ambient, siren car), sirenDbg(2) reports the calls since the last report
-// (calls, how many said yes, how many cars), sirenDbg(0) unhooks.
+// (calls, how many said yes, how many cars), sirenDbg(3) hands over the cars the pair test said yes for, sirenDbg(0)
+// unhooks.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -22,7 +23,7 @@ Test2 g_o2;
 bool g_on;
 std::mutex g_lock;
 int g_calls[2], g_yes[2];
-std::set<uint64_t> g_cars[2], g_sirens;
+std::set<uint64_t> g_cars[2], g_sirens, g_yesCars;  // g_yesCars: ambient cars the pair test said yes for, until op 3 takes them
 
 uint64_t __fastcall h1(uint64_t v) {
     const uint64_t r = g_o1(v);
@@ -34,6 +35,7 @@ uint64_t __fastcall h2(uint64_t a, uint64_t s) {
     const uint64_t r = g_o2(a, s);
     std::lock_guard<std::mutex> l(g_lock);
     g_calls[1]++, g_yes[1] += (r & 0xFF) != 0, g_cars[1].insert(a), g_sirens.insert(s);
+    if (r & 0xFF) g_yesCars.insert(a);
     return r;
 }
 }  // namespace
@@ -57,6 +59,13 @@ VH_API int sirenDbg(int op, char* out, int cap) {
         s = b;
         g_calls[0] = g_calls[1] = g_yes[0] = g_yes[1] = 0;
         g_cars[0].clear(), g_cars[1].clear(), g_sirens.clear();
+    } else if (op == 3) {  // the yes cars as raw pointers (uint64) into OUT, CAP bytes; returns how many
+        std::lock_guard<std::mutex> l(g_lock);
+        int n = 0;
+        for (uint64_t a : g_yesCars)
+            if (out && (n + 1) * 8 <= cap) reinterpret_cast<uint64_t*>(out)[n++] = a;
+        g_yesCars.clear();
+        return n;
     } else if (op == 0 && g_on) {
         MH_DisableHook((void*)(base + kTest1)), MH_RemoveHook((void*)(base + kTest1));
         MH_DisableHook((void*)(base + kTest2)), MH_RemoveHook((void*)(base + kTest2));
