@@ -62,6 +62,8 @@ inline const ExportLine kExports[] = {
     {"drawBlur", "next"},
     {"catalogGet", "next"},
     {"catalogGetError", "next"},
+    {"vehicleModFits", "next"},
+    {"vehiclePartValue", "next"},
     {"pedBoneRotationSet", "0.20.0"},
     {"pedBoneRotationClear", "0.20.0"},
     {"spawnObject", "0.3.0"},

@@ -129,6 +129,10 @@ extern "C" {
     pub fn catalogGet(kind: *const c_char, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook next.
     pub fn catalogGetError(out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn vehicleModFits(vehicle: Entity, part: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn vehiclePartValue(part: u32, field: u32, out: *mut f32) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.

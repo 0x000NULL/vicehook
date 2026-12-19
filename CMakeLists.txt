@@ -379,6 +379,7 @@ add_executable(rpfmodtest tests/rpfmodtest.cpp src/rpfmods.cpp)
 target_compile_options(rpfmodtest PRIVATE /EHsc /utf-8)
 # catalogGet (src/catalog.cpp) against the same stand-in: catalogtest build\Release\fakevicerpf.exe
 add_executable(catalogtest tests/catalogtest.cpp src/catalog.cpp src/rpfmods.cpp)
+target_link_libraries(catalogtest PRIVATE gamepictures)
 target_compile_options(catalogtest PRIVATE /EHsc /utf-8)
 
 add_executable(picturetest tests/picturetest.cpp)

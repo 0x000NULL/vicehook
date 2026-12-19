@@ -32,7 +32,9 @@ int wmain(int argc, wchar_t** argv) {
                       "    \"name\": \"Kozlov Hind\"\n  },\n  {\"id\": \"\", \"key\": \"117c38e9\", \"kind\": \"weapon\", \"label\": \"117c38e9\", "
                       "\"name\": \"\"}\n]\n", f);
             else if (!wcscmp(k, L"part"))
-                fputs("[{\"id\": \"\", \"key\": \"00022ae1\", \"kind\": \"part\", \"label\": \"17b2eb72\", \"name\": \"\", \"slot\": \"45080836\"}]", f);
+                fputs("[{\"id\": \"\", \"key\": \"00022ae1\", \"kind\": \"part\", \"label\": \"17b2eb72\", \"models\": [\"deviant\"], \"name\": \"\", \"slot\": \"45080836\"},"
+                      " {\"id\": \"\", \"key\": \"3459b82d\", \"kind\": \"part\", \"label\": \"ed96fa1b\", \"models\": [], \"name\": \"\", \"slot\": \"39d5e253\","
+                      " \"values\": {\"3d37e0df\": 0.7, \"af61c6da\": 0}}]", f);
             else if (!wcscmp(k, L"vehicle"))
                 fputs("[{\"id\": \"deviant\", \"key\": \"a6476a758597b199\", \"kind\": \"vehicle\", \"label\": \"4135760f\", \"name\": \"'72 Deviant \\\"x\\\"\"}]", f);
             else

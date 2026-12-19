@@ -5,8 +5,10 @@
 // next start with no vicerpf run; and a vicerpf that fails gives -1 with its reason.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
+#include "../src/ttpf.h"
 
 #include <windows.h>
+#include <cmath>
 #include <cstdarg>
 #include <cstdio>
 #include <cstring>
@@ -32,6 +34,9 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap) {
     snprintf(out, cap, "%s", t);
     return static_cast<int>(strlen(t));
 }
+
+int catalogPartFits(uint64_t model, uint32_t part);
+bool catalogPartValue(uint32_t part, uint32_t field, float* out);
 
 static int g_fail = 0;
 #define CHECK(c)                                                            \
@@ -107,7 +112,17 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(v == "[{\"kind\":\"vehicle\",\"key\":\"a6476a758597b199\",\"id\":\"deviant\",\"label\":\"4135760f\",\"name\":\"'72 Deviant\"}]");
     const std::string p = get("part");
     printf("part: %s\n", p.c_str());
-    CHECK(p == "[{\"kind\":\"part\",\"key\":\"00022ae1\",\"id\":\"\",\"label\":\"17b2eb72\",\"name\":\"\",\"slot\":\"45080836\"}]");
+    CHECK(p == "[{\"kind\":\"part\",\"key\":\"00022ae1\",\"id\":\"\",\"label\":\"17b2eb72\",\"name\":\"\",\"slot\":\"45080836\"},"
+               "{\"kind\":\"part\",\"key\":\"3459b82d\",\"id\":\"\",\"label\":\"ed96fa1b\",\"name\":\"\",\"slot\":\"39d5e253\"}]");
+    // W24: a part named by one model fits that model only; a part no model names fits any; unknown ones can't tell
+    const uint64_t deviant = ttpf::name64("deviant"), banshee = ttpf::name64("banshee");
+    CHECK(deviant == 0xa6476a758597b199ull);
+    CHECK(catalogPartFits(deviant, 0x00022ae1) == 1 && catalogPartFits(banshee, 0x00022ae1) == 0);
+    CHECK(catalogPartFits(banshee, 0x3459b82d) == 1 && catalogPartFits(banshee, 0x12345678) == -1 && catalogPartFits(0, 0x00022ae1) == -1);
+    float f = -1;
+    CHECK(catalogPartValue(0x3459b82d, VH_PART_RIM_SIZE, &f) && fabsf(f - 0.7f) < 1e-6f);
+    CHECK(catalogPartValue(0x3459b82d, 0xAF61C6DA, &f) && f == 0.f);
+    CHECK(!catalogPartValue(0x3459b82d, VH_PART_WHEEL_SIZE, &f) && !catalogPartValue(0x00022ae1, VH_PART_RIM_SIZE, &f));
     CHECK(get("ped") == "[]" && get("shopitem") == "[]");
     const std::wstring cache = root + L"\\ViceHook\\cache\\catalog\\1794606036\\vehicle.json";
     CHECK(GetFileAttributesW(cache.c_str()) != INVALID_FILE_ATTRIBUTES);

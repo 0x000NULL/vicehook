@@ -52,6 +52,9 @@ const std::wstring& vhDir();       // folder of ViceHook.dll
 // rpfmods.cpp: vicerpf.exe run with ARGS and waited for (its output in OUTPUT, the game's folder in GAME, empty when not
 // found). The exit code, or -1 when there is no vicerpf.exe or it didn't start.
 int vicerpfRunNow(const std::vector<std::wstring>& args, std::string* output, std::wstring* game);
+// catalog.cpp: does a part suit a model (1, 0, -1 can't tell), and a wheel step's value by field hash
+int catalogPartFits(uint64_t model, uint32_t part);
+bool catalogPartValue(uint32_t part, uint32_t field, float* out);
 void requestReload();              // plugins reload at the end of this tick
 // Runs FN(ARG) on the tick thread as MODULE's script (null: ViceHook's own), so it may call natives but not wait.
 void asScriptOf(HMODULE module, void (*fn)(void*), void* arg);
