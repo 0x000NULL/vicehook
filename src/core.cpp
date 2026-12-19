@@ -933,6 +933,7 @@ struct PluginEntry {
     std::wstring file;
     DWORD error;
     float avgMs = -1, maxMs = -1;  // getPluginTime: -1 for one that isn't loaded
+    std::string needs;             // VH_PLUGIN_NEEDS: what its manifest asks for that isn't here
 };
 std::vector<PluginEntry> g_pluginList;
 std::mutex g_pluginListLock;
@@ -1103,6 +1104,12 @@ size_t loadPlugins() {
         // ViceHook itself is never one of them: a copy named other than ViceHook.dll stays off (DllMain).
         if (GetModuleHandleW(path.c_str())) {
             vhLog("plugin %s is already loaded (by the layer or an ASI loader): not loaded again", name);
+            continue;
+        }
+        if (const std::string needs = pluginNeeds(g_dir, fd.cFileName, kHookVersion, g_self); !needs.empty()) {
+            vhLog("plugin %s not loaded: it %s", name, needs.c_str());
+            showNotification((std::string(name) + " not loaded: it " + needs).c_str());
+            list.push_back({fd.cFileName, VH_PLUGIN_NEEDS, -1, -1, needs});
             continue;
         }
         if (!copies.empty()) {
@@ -1831,6 +1838,82 @@ VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error) {
     }
     if (error) *error = err;
     return copyOutUtf8(file, name, cap);
+}
+
+VH_API int getPluginNeeds(int index, char* out, int cap) {
+    std::string needs;
+    {
+        std::lock_guard<std::mutex> lock(g_pluginListLock);
+        if (index >= 0 && index < static_cast<int>(g_pluginList.size())) needs = g_pluginList[index].needs;
+    }
+    if (out && cap > 0) {
+        const size_t n = std::min(needs.size(), static_cast<size_t>(cap - 1));
+        memcpy(out, needs.data(), n), out[n] = 0;
+    }
+    return static_cast<int>(needs.size());
+}
+
+// ---- B33: a plugin's manifest, <name>.manifest.ini beside its .asi:
+//   [plugin]
+//   min_vicehook = 0.21.0
+//   exports = textStyleCreate, layerDraw
+//   tools = vicerpf.exe
+// A tool is found as ViceHook finds it (vicerpf.exe as the vicerpf mods do), else in the mods folder, beside
+// ViceHook.dll or on PATH.
+std::string pluginNeeds(const std::wstring& dir, const std::wstring& file, uint32_t hook, HMODULE self) {
+    const size_t dot = file.rfind(L'.');
+    const std::wstring ini = dir + L"\\" + file.substr(0, dot) + L".manifest.ini";
+    if (GetFileAttributesW(ini.c_str()) == INVALID_FILE_ATTRIBUTES) return "";
+    auto get = [&](const wchar_t* key) {
+        wchar_t w[2048] = L"";
+        GetPrivateProfileStringW(L"plugin", key, L"", w, 2048, ini.c_str());
+        char u[4096] = "";
+        WideCharToMultiByte(CP_UTF8, 0, w, -1, u, sizeof(u), nullptr, nullptr);
+        return std::string(u);
+    };
+    auto list = [](const std::string& s) {
+        std::vector<std::string> out;
+        for (size_t at = 0; at <= s.size();) {
+            size_t end = s.find(',', at);
+            if (end == std::string::npos) end = s.size();
+            std::string w = s.substr(at, end - at);
+            w.erase(0, w.find_first_not_of(" \t"));
+            w.erase(w.find_last_not_of(" \t") + 1);
+            if (!w.empty()) out.push_back(w);
+            at = end + 1;
+        }
+        return out;
+    };
+    std::vector<std::string> why;
+    if (const std::string min = get(L"min_vicehook"); !min.empty()) {
+        unsigned a = 0, b = 0, c = 0;
+        if (sscanf_s(min.c_str(), "%u.%u.%u", &a, &b, &c) < 2) why.push_back("has a min_vicehook that isn't a version (" + min + ")");
+        else if ((a << 16 | b << 8 | c) > hook) {
+            char v[96];
+            snprintf(v, sizeof(v), "needs ViceHook %u.%u.%u or newer (this is %u.%u.%u)", a, b, c, hook >> 16, (hook >> 8) & 255, hook & 255);
+            why.push_back(v);
+        }
+    }
+    std::vector<std::string> missing;
+    for (const std::string& e : list(get(L"exports")))
+        if (!GetProcAddress(self, e.c_str())) missing.push_back(e);
+    if (!missing.empty()) {
+        std::string t = "needs " + std::string(missing.size() > 1 ? "exports" : "the export") + " ";
+        for (size_t i = 0; i < missing.size(); i++) t += (i ? ", " : "") + missing[i];
+        why.push_back(t + ", which this ViceHook doesn't have");
+    }
+    for (const std::string& tool : list(get(L"tools"))) {
+        std::wstring w(tool.begin(), tool.end());
+        bool found = _stricmp(tool.c_str(), "vicerpf.exe") == 0 && !vicerpfExe().empty();
+        for (const std::wstring& at : {dir, vhDir()})
+            found = found || GetFileAttributesW((at + L"\\" + w).c_str()) != INVALID_FILE_ATTRIBUTES;
+        wchar_t buf[MAX_PATH];
+        found = found || SearchPathW(nullptr, w.c_str(), nullptr, MAX_PATH, buf, nullptr) != 0;
+        if (!found) why.push_back("needs " + tool + ", which isn't here (the mods folder, beside ViceHook.dll or on PATH)");
+    }
+    std::string out;
+    for (size_t i = 0; i < why.size(); i++) out += (i ? "; it " : "") + why[i];
+    return out;
 }
 
 VH_API float getPluginTime(int index, float* most) {

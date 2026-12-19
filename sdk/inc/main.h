@@ -949,6 +949,18 @@ VH_API float getPluginTime(int index, float* most);
 // handler, a menu callback or a native watcher): its scripts end and its handlers, pages and hooks are gone until the
 // next reload. Since ViceHook 0.12.0.
 #define VH_PLUGIN_SWITCHED_OFF 0x20564801u
+// A plugin's manifest (B33): MyPlugin.manifest.ini beside MyPlugin.asi says what the plugin needs, so a player with an
+// older ViceHook or without a tool is told what's missing instead of the plugin failing. Its [plugin] section:
+//   min_vicehook = 0.21.0               the oldest ViceHook it runs on
+//   exports = textStyleCreate, layerDraw ViceHook exports it calls
+//   tools = vicerpf.exe                  programs it runs: found as ViceHook finds vicerpf.exe, else in the mods folder,
+//                                        beside ViceHook.dll or on PATH
+// A plugin that needs something missing isn't loaded: ViceHook.log and a notification name it and every reason, its
+// ERROR is VH_PLUGIN_NEEDS, and getPluginNeeds gives the reason ("needs ViceHook 0.22.0 or newer (this is 0.21.0); it
+// needs vicerpf.exe, which isn't here ..."), returning its whole length (0 for a plugin that loaded or failed for
+// another reason). install.bat -Doctor checks the same. Newer than 0.20.0.
+#define VH_PLUGIN_NEEDS 0x20564802u
+VH_API int getPluginNeeds(int index, char* out, int cap);
 VH_API int getPluginInfo(int index, char* name, int cap, uint32_t* error);
 
 // Since ViceHook 0.9.1 (GetProcAddress for older ones): this build, such as "0.9.1 release 1a2b3c4": the version,

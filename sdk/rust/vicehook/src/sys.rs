@@ -413,6 +413,8 @@ extern "C" {
     pub fn getPluginCount() -> i32;
     /// Since ViceHook 0.12.0.
     pub fn getPluginTime(index: i32, most: *mut f32) -> f32;
+    /// Since ViceHook next.
+    pub fn getPluginNeeds(index: i32, out: *mut c_char, cap: i32) -> i32;
     /// Since ViceHook 0.9.0.
     pub fn getPluginInfo(index: i32, name: *mut c_char, cap: i32, error: *mut u32) -> i32;
     /// Since ViceHook 0.9.1.

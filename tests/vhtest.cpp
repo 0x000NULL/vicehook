@@ -20,7 +20,8 @@
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
 // ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
-// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "crash" vh-crash.asi crashing the game for its crash report,
+// entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
@@ -1225,6 +1226,7 @@ void selftestTextStyle();
 void selftestLayers();
 void selftestOwners();
 void selftestEntityOwner();
+void selftestManifest();
 void selftestStream();
 void selftestAnim();
 void selftestPicture();
@@ -1445,7 +1447,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
                                   {"fields", selftestFields}, {"drive", selftestDrive},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -3438,6 +3440,27 @@ void selftestEntityOwner() {
     const int left = entitiesOwnedBy(nullptr, nullptr, 0), after = entityOwnerGet(car, owner, sizeof(owner));
     snprintf(d, sizeof(d), "%d tagged left, the car's tag %d bytes", left, after);
     check("B32: the car deleted, its tag is gone", left == 0 && after == 0, d);
+}
+
+// ---- part "manifest": B33, a plugin's manifest. The run puts two copies of a stand-in plugin in the mods folder:
+// Needs.asi, whose Needs.manifest.ini asks for an export ViceHook hasn't (noSuchExport) and a tool that isn't there,
+// and Fine.asi, whose Fine.manifest.ini asks only for what is there. After the plugins load, the list says Needs.asi
+// wasn't loaded, with the reason, and Fine.asi was; ViceHook.log names Needs.asi and why.
+void selftestManifest() {
+    char d[700], name[64], why[512] = "";
+    int needs = -1, fine = -1;
+    uint32_t needsErr = 0, fineErr = 1;
+    for (int i = 0; i < getPluginCount(); i++) {
+        uint32_t err = 0;
+        if (getPluginInfo(i, name, sizeof(name), &err) <= 0) continue;
+        if (!_stricmp(name, "Needs.asi")) needs = i, needsErr = err;
+        if (!_stricmp(name, "Fine.asi")) fine = i, fineErr = err;
+    }
+    const int len = needs >= 0 ? getPluginNeeds(needs, why, sizeof(why)) : 0;
+    snprintf(d, sizeof(d), "Needs.asi #%d error 0x%08X: %s; Fine.asi #%d error %u", needs, needsErr, why, fine, fineErr);
+    check("B33: a plugin whose manifest needs a missing export and tool isn't loaded, and the list says why; one whose manifest is met loads",
+          needs >= 0 && needsErr == VH_PLUGIN_NEEDS && len > 0 && strstr(why, "noSuchExport") && strstr(why, "no-such-tool.exe") && fine >= 0 &&
+              fineErr == 0, d);
 }
 
 // ---- part "keys": B26, keys in use. ViceHookTest claims F7 and F10 (larp's menu key), then the Lua mod scripts\vh-keys

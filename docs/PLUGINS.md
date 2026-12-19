@@ -181,6 +181,24 @@ or why it's unavailable. Lua has the same as `vh.game_field`, `vh.game_field_set
 
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
+## A plugin's manifest
+
+Put `MyPlugin.manifest.ini` beside `MyPlugin.asi` to say what your plugin needs. A player with an older ViceHook, or
+without a tool you run, is then told what's missing instead of the plugin failing in some odd way.
+
+```ini
+[plugin]
+min_vicehook = 0.21.0
+exports = textStyleCreate, layerDraw
+tools = vicerpf.exe
+```
+
+`min_vicehook` is the oldest ViceHook it runs on, `exports` the ViceHook exports it calls, and `tools` the programs it
+runs. A tool is found where ViceHook finds vicerpf.exe, in the mods folder, beside ViceHook.dll or on PATH. When
+something is missing, ViceHook doesn't load the plugin. ViceHook.log and a notification name the plugin and each
+reason, and `getPluginInfo` gives it the error `VH_PLUGIN_NEEDS` (`getPluginNeeds` has the text). `install.bat -Doctor`
+checks the same and lists the plugin as a problem.
+
 ## When a plugin crashes
 
 Since 0.12.0 a fault in a plugin's code stops only that piece: a script that faults ends, a keyboard handler, event

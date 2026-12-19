@@ -204,6 +204,7 @@ inline const ExportLine kExports[] = {
     {"unloadHandlerRegister", "0.10.0"},
     {"getPluginCount", "0.9.0"},
     {"getPluginTime", "0.12.0"},
+    {"getPluginNeeds", "next"},
     {"getPluginInfo", "0.9.0"},
     {"getHookBuild", "0.9.1"},
     {"supportBundle", "next"},

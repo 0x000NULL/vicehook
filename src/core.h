@@ -219,6 +219,10 @@ std::string keyName(int vk);              // core.cpp: "F7", "Insert", "`"
 void inputClaimsDrop(HMODULE module);
 // keyclaims.cpp, the input owners (B30): the top owner's VH_BLOCK_* (0 with none), whether MODULE has an owner in the
 // stack but not the top one (its key presses and input reads are held back), and a plugin's owners on reload
+std::wstring vicerpfExe();  // rpfmods.cpp: where vicerpf.exe is, as the vicerpf mods find it ("" for nowhere)
+// core.cpp: what a plugin's manifest (B33, <name>.manifest.ini beside FILE in DIR) asks for that isn't here, as
+// "needs ..." text; "" for none or no manifest. HOOK is this ViceHook's version (0xMMmmpp), SELF its module.
+std::string pluginNeeds(const std::wstring& dir, const std::wstring& file, uint32_t hook, HMODULE self);
 void entityOwnersTick();  // entityowners.cpp: once a second, the tags of entities that are gone go (B32)
 uint32_t inputOwnersBlock();
 bool inputOwnerWithheld(HMODULE module);

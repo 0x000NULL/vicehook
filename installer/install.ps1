@@ -63,7 +63,9 @@
 #   -Uninstall               remove what this installer put in each folder (ViceHook-installed.json; before 0.12.0,
 #                            the official builds there). A file changed since is kept, so are ViceMenu.ini and scripts\
 #   -Doctor                  check each folder and say what is wrong: a missing or unknown ViceHook.dll, a ViceMenu.asi
-#                            from another release, a second ViceHook, the loader in a mods folder, files turned off
+#                            from another release, a second ViceHook, the loader in a mods folder, files turned off,
+#                            and a plugin whose manifest (<name>.manifest.ini) asks for an export, a newer ViceHook or
+#                            a tool that isn't here
 #   -Toggle <files>          turn these files off in each folder (<file>.off, as VODKA's launcher does), or back on
 #   -Menu <name>             Kerosene, ViceMenu or None, for every folder (see above)
 #   -Mod <zips>              install these Lua mods or mod packages instead of ViceHook (VISE's .vmod too)
@@ -1207,6 +1209,32 @@ function Doctor-Here([string]$dir) {
     }
     foreach ($o in @(Get-ChildItem -LiteralPath $dir -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '\.(asi|dll)\.(off|disabled)$' })) {
         Say $o.Name 'turned off'
+    }
+    # A plugin's manifest (<name>.manifest.ini beside <name>.asi): what it needs, as ViceHook checks it before it loads one
+    $hookPe = $(if (($hb = Read-Bytes (Join-Path $dir 'ViceHook.dll'))) { Get-PeInfo $hb })
+    foreach ($m in @(Get-ChildItem -LiteralPath $dir -File -Filter '*.manifest.ini' -ErrorAction SilentlyContinue)) {
+        $asi = $m.Name -replace '\.manifest\.ini$', '.asi'
+        if (-not [IO.File]::Exists((Join-Path $dir $asi))) { continue }
+        $vals = @{}
+        $inPlugin = $false
+        foreach ($line in [IO.File]::ReadAllLines($m.FullName)) {
+            if ($line -match '^\s*\[(.+)\]\s*$') { $inPlugin = $Matches[1].Trim() -eq 'plugin'; continue }
+            if ($inPlugin -and $line -match '^\s*([A-Za-z_]+)\s*=\s*(.*?)\s*$') { $vals[$Matches[1].ToLower()] = $Matches[2] }
+        }
+        $why = @()
+        if ($vals.min_vicehook -and $hookPe -and $hookPe.Version -ne 'unknown') {
+            if ([version]($vals.min_vicehook) -gt [version]($hookPe.Version)) { $why += "needs ViceHook $($vals.min_vicehook) or newer (this is $($hookPe.Version))" }
+        }
+        $missing = @(@($vals.exports -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) | Where-Object { $hookPe -and $hookPe.Names -notcontains $_ })
+        if ($missing) { $why += "needs $(if ($missing.Count -gt 1) { 'exports' } else { 'the export' }) $($missing -join ', '), which this ViceHook doesn't have" }
+        foreach ($t in @($vals.tools -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })) {
+            $at = @((Join-Path $dir $t))
+            if ($t -eq 'vicerpf.exe') { $at += @((Join-Path $env:LOCALAPPDATA 'ViceHook\vicerpf\vicerpf.exe'), (Join-Path $dir 'vicerpf\vicerpf.exe')) }
+            if (-not (@($at | Where-Object { [IO.File]::Exists($_) }) -or (Get-Command $t -CommandType Application -ErrorAction SilentlyContinue))) {
+                $why += "needs $t, which isn't here (the mods folder, beside ViceHook.dll or on PATH)"
+            }
+        }
+        if ($why) { Say $asi "won't load: it $($why -join '; it ')" $true } else { Say $asi 'has what its manifest needs' }
     }
     $script:doctorProblems
 }
