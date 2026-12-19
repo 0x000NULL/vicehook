@@ -650,7 +650,7 @@ VH_API void outfitRelease(uint32_t outfit);
 // frame, as it makes them or streams them in, or as its scripts change them (a ped outfitApply dresses isn't counted
 // for 3 s after), into OUT (at most CAP): their count, or -1 when this build can't tell. The first call starts watching,
 // so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
-// some. Script thread. Newer than 0.22.0.
+// some. Script thread. Newer than 0.23.0.
 VH_API int pedsDressed(Ped* out, int cap);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
@@ -871,10 +871,10 @@ VH_API int phoneAppShown(uint32_t id);
 // Colours blend as anywhere else, so a box that isn't opaque lets the game's screen show through. Record the layer again
 // and the screen changes (a few ms later). LAYER 0 gives the game's own screen back. FALSE for a layer that isn't there,
 // or when the game's phone can't be drawn on here (the first call puts the hooks in, and ViceHook.log says what it
-// found). One layer at a time: the last call wins. Any thread. Newer than 0.22.0.
+// found). One layer at a time: the last call wins. Any thread. Newer than 0.23.0.
 VH_API BOOL phoneScreenShow(int layer);
 // Whether the phone's screen was drawn in the last moments, so whether the phone is open. FALSE until the phone has been
-// seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Newer than 0.22.0.
+// seen after the first call to this or to phoneScreenShow (that call starts the looking). Any thread. Newer than 0.23.0.
 VH_API BOOL phoneScreenOpen();
 
 // ---- Sound ----------------------------------------------------------------
