@@ -2696,6 +2696,7 @@ void selftestScriptCounts() {
         snprintf(one, sizeof(one), "%s mission %d thread %llu; ", step, mission, static_cast<unsigned long long>(nativeCall()[0]));
         trail += one;
     };
+    std::string ownedTrail;
     // every ped this thread owns now: pool index (from the handle), model, whether the player's, at each step
     auto ownedPeds = [&](const char* step) {
         const uint32_t myThread = vh::invoke<uint32_t>(0x9410969FAAADA3CBull);
@@ -2715,7 +2716,6 @@ void selftestScriptCounts() {
         }
         ownedTrail += one + "; ";
     };
-    std::string ownedTrail;
     playerOwn("start");
     ownedPeds("start");
     int c0 = -1, l0 = -1, p0 = -1, pl0 = -1;
