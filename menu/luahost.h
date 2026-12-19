@@ -361,6 +361,7 @@ private:
     Game& game_;
     std::vector<std::unique_ptr<Mod>> mods_;
     std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
+    // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
