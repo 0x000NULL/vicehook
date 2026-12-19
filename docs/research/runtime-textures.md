@@ -88,8 +88,20 @@ hook on the queue's EnqueueRequest is the same on every runner. A request carrie
 | +0x30 | source size (u32) |
 | +0x40 | a name |
 
-(larp's `Request` in larp-hle `modules/dstorage.rs`, read from the game's call sites. Check it against one live
-request before code depends on it.)
+(larp's `Request` in larp-hle `modules/dstorage.rs`, read from the game's call sites.)
+
+Checked live under larp on 2026-12-19 with a probe that hooks both, 300 requests after a car was spawned:
+
+- larp empties the game's import table once it has filled it, so the factory is found through the import's slot
+  (1.0.2.1: RVA 0x6793FB8), not by walking the imports.
+- The layout above holds. Options are 1 (zlib) or 2 (BCPack), and a few are 0. The bytes at the file offset inflate to
+  exactly the destination size (three requests from `ttdb_vehicles_loose_1_1.ttpf` checked: 8192, 131072 and 32768).
+- Texture reads come from the split pools (`data\ttdb\vehicles\ttdb_vehicles_loose_1_1.ttpf`,
+  `ttdb_maps_1_7.ttpf`, `ttdb_terrain_0_7.ttpf` and so on). The rest come from the RPFs (`levels.rpf`, `anim.rpf`,
+  `packs.rpf`, `navmeshes.rpf`, `pack\core_bvh4\core_bvh4.rpf`).
+- Texture reads land in larp's own buffers (host addresses), and world data in title memory. A swapped source leaves
+  the destination alone, so both work the same.
+- Every file was opened before the probe was on. So the swap's OpenFile hook has to go in at ViceHook's start.
 
 The plan:
 
