@@ -395,6 +395,15 @@ VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap);
 #define VH_WORLD_OBJECTS 2
 #define VH_WORLD_PICKUPS 3
 VH_API int worldGetAll(int kind, Entity* out, int cap);
+// How full the ped, vehicle or object pool is (VH_WORLD_PEDS, _VEHICLES, _OBJECTS): the entities in it now and how
+// many it holds, from the pool's own count (peds 130 of 600 and vehicles 306 of 700 in one run). FALSE for pickups or
+// when the pool can't be read. Any thread. Newer than 0.19.0.
+// A pool being full is not the limit a script meets first. What a script makes it owns, and in game on build 1.0.2.1
+// spawnVehicle stopped after 98 cars and spawnPed after 120 peds (the spawn then waits and fails: "not done after 300
+// frames"), the ped pool then with about 370 of 600 slots free. Letting each one go as it is made
+// (SET_VEHICLE_AS_NO_LONGER_NEEDED, SET_PED_AS_NO_LONGER_NEEDED) moved the stop: 180 cars (the vehicle pool at about
+// 655 of 700, where the game's own traffic keeps it), and 300 peds with no stop yet.
+VH_API BOOL poolCapacity(int kind, int* used, int* max);
 // Spawns a ped as spawnPed does, then puts OUTFIT (from outfitSave) on it. FALSE when either failed (*OUT is set when
 // the ped was made). Script fiber only. Since ViceHook 0.14.0.
 VH_API BOOL spawnPedOutfit(uint64_t modelKey, Vector3 pos, float heading, uint32_t outfit, Ped* out);

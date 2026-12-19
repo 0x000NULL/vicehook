@@ -1146,6 +1146,7 @@ void selftestLoose();
 void selftestDebugLink();
 void selftestPictureLua();
 void selftestScripts();
+void selftestPools();
 void selftestCube();
 void selftestTcVar();
 void selftestMap();
@@ -1380,7 +1381,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2208,6 +2209,48 @@ void selftestScripts() {
           ran && static_cast<uint32_t>(r) == hashes[other] && after == myHash, d);
     const BOOL refused = !scriptFunctionCall(0x12345678u, 0, nullptr, 0, nullptr, 0);
     check("B19: scriptFunctionCall refuses a program the script ViceHook runs in doesn't import", refused != FALSE, "");
+}
+
+// ---- part "pools": B27, room left in the pools. poolCapacity reads each pool (pickups have none), and the peds' used
+// count follows ten spawns and their deletes once it has held still. (A script's spawns stop at 98 cars and 120 peds, well
+// before a pool is full; that is in docs/PLUGINS.md, not checked here.)
+void selftestPools() {
+    char d[600];
+    int used[3] = {}, max[3] = {};
+    BOOL read[3];
+    for (int k = 0; k < 3; k++) read[k] = poolCapacity(k, &used[k], &max[k]);
+    int pu = -1, pm = -1;
+    const BOOL pick = poolCapacity(VH_WORLD_PICKUPS, &pu, &pm);
+    snprintf(d, sizeof(d), "peds %d of %d (%d), vehicles %d of %d (%d), objects %d of %d (%d); pickups %d", used[0], max[0], read[0],
+             used[1], max[1], read[1], used[2], max[2], read[2], pick);
+    check("B27: poolCapacity reads the ped, vehicle and object pools, and not pickups",
+          read[0] && read[1] && read[2] && !pick && max[0] > 0 && max[1] > 0 && max[2] > 0 && used[0] <= max[0] && used[1] <= max[1] &&
+              used[2] <= max[2], d);
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    if (!amb) return check("B27: a ped to spawn", false, "not in the model list");
+    int u = 0, m = 0, steady = 0, last = -1;
+    for (int i = 0; i < 300 && steady < 20; i++) {  // the game's own population moves the count: wait for two steady seconds
+        WAIT(100);
+        poolCapacity(VH_WORLD_PEDS, &u, &m);
+        steady = std::abs(u - last) <= 1 ? steady + 1 : 0;
+        last = u;
+    }
+    const int u0 = u;
+    std::vector<Ped> peds;
+    for (int i = 0; i < 10; i++) {
+        Ped p{};
+        if (spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 1.5f, 6, 0)), 0.f, &p) && p.valid()) peds.push_back(p);
+    }
+    int u1 = 0;
+    poolCapacity(VH_WORLD_PEDS, &u1, &m);
+    const int spawned = static_cast<int>(peds.size());
+    for (Ped& p : peds) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+    WAIT(1500);
+    int u2 = 0;
+    poolCapacity(VH_WORLD_PEDS, &u2, &m);
+    snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
+    check("B27: the peds' used count follows ten spawns and their deletes",
+          steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
 }
 
 void scriptMain() {

@@ -204,6 +204,26 @@ bool ready(const char* what) {
     return off.empty();
 }
 
+// The entity pools (B5, B27). A pool's global points at a header: +0x00 the entities, +0x08 u32 stride, +0x0C u32
+// capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30 u32 mask. Entity +0x30 is its type (2 vehicle,
+// 3 ped, 4 object). Layout seen in VISE (MIT).
+struct PoolHeader {
+    uint64_t storage;
+    uint32_t stride, capacity, used, reserved;
+    uint64_t pages, freeHead, slots;
+    uint32_t mask, pad;
+};
+const char* const kPoolName[] = {"peds", "vehicles", "objects"};
+// KIND's header (VH_WORLD_PEDS, _VEHICLES or _OBJECTS), checked; false when the pattern is missing or it doesn't
+// read as a pool
+bool poolHeader(int kind, PoolHeader* h) {
+    static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
+    if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || !pattern(kPool[kind]).at) return false;
+    uint64_t at = 0;
+    return memRead(pattern(kPool[kind]).at, &at, 8) && at && memRead(reinterpret_cast<void*>(at), h, sizeof(*h)) &&
+           h->storage >= 0x10000 && h->slots >= 0x10000 && h->stride >= 0x40 && h->stride <= 0x4000 && h->capacity &&
+           h->capacity <= 65536 && h->mask && h->used <= h->capacity;
+}
 }  // namespace
 
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) {
@@ -695,16 +715,8 @@ VH_API BOOL moneyAdd(int which, int64_t amount) {
     return TRUE;
 }
 
-// ---- B5: every ped, vehicle and object the game has, from its entity pools. A pool's global points at a header:
-// +0x00 the entities, +0x08 u32 stride, +0x0C u32 capacity, +0x10 u32 used, +0x28 one u32 of flags per slot, +0x30
-// u32 mask. Entity +0x30 is its type (2 vehicle, 3 ped, 4 object). Layout seen in VISE (MIT).
+// ---- B5: every ped, vehicle and object the game has, from its entity pools (poolHeader above)
 namespace {
-struct PoolHeader {
-    uint64_t storage;
-    uint32_t stride, capacity, used, reserved;
-    uint64_t pages, freeHead, slots;
-    uint32_t mask, pad;
-};
 // The 16-byte handle natives take, under a guard; false when it faulted or the entity has none. Mode 0 only looks it
 // up: mode 2 makes one for an entity without, and a walk of the objects that way filled a pool of the game's and
 // stopped it (seen in game 2026-12-17).
@@ -767,15 +779,12 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     }
     static const EnginePattern kPool[] = {P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL};
     static const uint8_t kType[] = {3, 2, 4};
-    static const char* const kName[] = {"peds", "vehicles", "objects"};
+    const char* const* kName = kPoolName;
     if (kind < VH_WORLD_PEDS || kind > VH_WORLD_OBJECTS || cap < 0 || (cap && !out)) return -1;
     std::string off = patternNeed({kPool[kind], P_ENTITY_HANDLE});
     if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), -1;
-    uint64_t at = 0;
     PoolHeader h{};
-    if (!memRead(pattern(kPool[kind]).at, &at, 8) || !at || !memRead(reinterpret_cast<void*>(at), &h, sizeof(h)) ||
-        h.storage < 0x10000 || h.slots < 0x10000 || h.stride < 0x40 || h.stride > 0x4000 || !h.capacity || h.capacity > 65536 || !h.mask)
-        return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
+    if (!poolHeader(kind, &h)) return vhLog("%s: the %s pool can't be read", what, kName[kind]), -1;
     std::vector<uint32_t> flags(h.capacity);
     if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
     std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
@@ -799,6 +808,15 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     if (!said[kind]) said[kind] = true, vhLog("%s: %s pool: capacity %u, %u used, mask 0x%X: %d slots used, %d of the kind, %d with a handle",
                                        what, kName[kind], h.capacity, h.used, h.mask, full, typed, n);
     return n;
+}
+
+// B27: how full a pool is, from its own header (the counts worldGetAll logs once)
+VH_API BOOL poolCapacity(int kind, int* used, int* max) {
+    PoolHeader h{};
+    if (!poolHeader(kind, &h)) return FALSE;
+    if (used) *used = static_cast<int>(h.used);
+    if (max) *max = static_cast<int>(h.capacity);
+    return TRUE;
 }
 
 // ---- B11: the game's own HUD. The objective line: the game's objective manager, its set_text, print and clear and

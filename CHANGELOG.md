@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Room left in the pools.** `poolCapacity` says how many peds, vehicles or objects the game has now and how many
+  each pool holds. A script's own spawns stop sooner than a full pool (98 cars, 120 peds) until it lets each one go:
+  `docs/PLUGINS.md` has the numbers.
 - **A script that doesn't wait is named in the log.** A plugin's script holds up the frame until it waits, and after
   about 25 s the game's own hang watchdog ends the game. ViceHook.log now names the plugin after 2 s and again after
   15 s, and writes the log out at once in case the game goes. The docs for `WAIT` and `vh.wait` say how to split long
