@@ -4253,6 +4253,12 @@ void spawnSeen(const char*, const char* json, void*) {
     if (sscanf_s(json, VH_SPAWNED_JSON, &a, &b, &m) == 3)
         g_spawnSeen.push_back({Entity{a, b}, m});
 }
+uint64_t modelOf64(Entity e) { return vh::invoke<uint64_t>(0x6DEF2C9A2589560Cull, e); }
+bool nearLand(Entity v, uint64_t model) {
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(v, FALSE), here = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    const float dx = at.x - here.x, dy = at.y - here.y;
+    return dx * dx + dy * dy < 150.f * 150.f && at.z > 1.f && !vh::invoke<BOOL>(0xA48BC4EA86630383ull, model);
+}
 bool inWorld(int kind, Entity e) {
     static std::vector<Entity> all(2048);
     const int n = std::min(worldGetAll(kind, all.data(), 2048), 2048);
@@ -4268,7 +4274,7 @@ void selftestSpawn() {
         std::map<uint64_t, int> n;
         for (const Entity& v : *cars) {
             const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(v, -1);
-            if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) n[ENTITY::GET_ENTITY_MODEL(v)]++;
+            if (driver.valid() && driver != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) n[modelOf64(v)]++;
         }
         return n;
     };
@@ -4279,14 +4285,17 @@ void selftestSpawn() {
     g_spawnSeen.clear();
     const int sub = eventSubscribe(g_module, "vehicle_spawned", spawnSeen, nullptr);
     for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end;) {
-        VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
         WAIT(2000);
         for (const SpawnSeen& s : g_spawnSeen) {
-            if (s.model == to || !inWorld(VH_WORLD_VEHICLES, s.e)) continue;
+            if (s.model == to || !inWorld(VH_WORLD_VEHICLES, s.e)) continue;  // asked only of one in the world
             const Entity driver = VEHICLE::GET_PED_IN_VEHICLE_SEAT(s.e, -1);
             // moving, with a driver or not yet (the rule waits for the game's driver): parked cars of a model are swapped
             // too, but stay parked (try 7)
-            if (driver != me() && ENTITY::GET_ENTITY_SPEED(s.e) > 2.f && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e)) models[s.model]++;
+            // and on land near the player: cars swapped far off are cleared by the game, and boats move with no one in
+            // them (a live run, 2026-12-19: 300 m off, at the water's level)
+            if (driver != me() && ENTITY::GET_ENTITY_SPEED(s.e) > 2.f && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(s.e) &&
+                nearLand(s.e, s.model))
+                models[s.model]++;
         }
         g_spawnSeen.clear();
     }
@@ -4296,8 +4305,8 @@ void selftestSpawn() {
         cars.resize(std::max(0, worldGetAll(VH_WORLD_VEHICLES, cars.data(), 1024)));
         for (const Entity& c : cars)
             if (ENTITY::GET_ENTITY_SPEED(c) > 2.f && VEHICLE::GET_PED_IN_VEHICLE_SEAT(c, -1) != me() && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(c) &&
-                ENTITY::GET_ENTITY_MODEL(c) != to)
-                models[ENTITY::GET_ENTITY_MODEL(c)]++;
+                modelOf64(c) != to && nearLand(c, modelOf64(c)))
+                models[modelOf64(c)]++;
     }
     uint64_t from = 0;
     int most = 0;
@@ -4312,7 +4321,6 @@ void selftestSpawn() {
     // Until a car the rule made has a driver and moves (the rule swaps parked cars of the model too: those stay parked)
     int swaps = 0, made = 0, there = 0, driven = 0, moving = 0;
     for (ULONGLONG end = GetTickCount64() + 150000; GetTickCount64() < end && !moving;) {
-        VEHICLE::INSTANTLY_FILL_VEHICLE_POPULATION();
         WAIT(2000);
         swaps = spawnRuleCount(rule);
         made = there = driven = moving = 0;
@@ -4335,7 +4343,7 @@ void selftestSpawn() {
     models = traffic(&cars);
     Entity other{};
     for (const Entity& v : cars) {
-        const uint64_t m = ENTITY::GET_ENTITY_MODEL(v);
+        const uint64_t m = modelOf64(v);
         if (m != to && m != from && models.count(m) && !ENTITY::IS_ENTITY_A_MISSION_ENTITY(v)) { other = v; break; }
     }
     const BOOL swapped = other.valid() ? spawnSwap(other, to) : FALSE;

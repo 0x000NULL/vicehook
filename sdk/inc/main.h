@@ -532,7 +532,7 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // Spawn rules: a new traffic vehicle or ambient ped of model FROM (VH_WORLD_VEHICLES or VH_WORLD_PEDS; 64-bit model
 // keys) is swapped for model TO where it stands; a vehicle gets a new driver of its old driver's model, its speed and a
 // drive-around task. TO 0 blocks FROM (for vehicles the game's own suppression too, and ones that still come are
-// deleted). Mission and script entities are left alone. ViceHook's own script checks about four times a second, so a
+// deleted). Mission and script entities are left alone, and so are parked cars (a parking spot makes its car again). ViceHook's own script checks about four times a second, so a
 // swapped one can show for a moment. One rule per model. Its id, or 0; spawnRuleRemove takes it off; spawnRuleCount: how
 // many it swapped or blocked (-1 for an unknown id). A plugin's rules go when it is unloaded. spawnSwap does the same to
 // one entity now (from a script: it waits for the new model): FALSE when it isn't in the world's list, is the player or

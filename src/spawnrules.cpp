@@ -219,6 +219,10 @@ void act(int kind, Entity e, const Rule& r) {
         if (x.id == r.id) x.swaps++;
 }
 bool movingEmpty(Entity v) { return cellFloat(kGetEntitySpeed, v) > 2.f && !seat(v, -1).valid(); }
+// Standing with no one in it. The game's parking spots make their car again when it goes, so swapping or deleting one
+// starts a loop (a live run, 2026-12-19: the same few spots swapped every 2 s): rules leave parked cars alone.
+bool parked(Entity v) { return cellFloat(kGetEntitySpeed, v) < 0.5f && !seat(v, -1).valid(); }
+constexpr int kMaxActs = 4;  // swaps or deletions in one look at the world (about four a second)
 
 void step(int kind, bool events) {
     static std::vector<Entity> now;
@@ -237,6 +241,7 @@ void step(int kind, bool events) {
         for (const Rule& r : g_rules)
             if (r.kind == kind) rules.push_back(r);
     }
+    int acted = 0;
     auto ruleOf = [&](int id) { return std::find_if(rules.begin(), rules.end(), [&](const Rule& r) { return r.id == id; }); };
     if (kind == VH_WORLD_VEHICLES)
         for (size_t i = 0; i < g_waiting.size();) {
@@ -249,6 +254,7 @@ void step(int kind, bool events) {
             }
             if (movingEmpty(w.e) && GetTickCount64() - w.since < kWaitMs) { i++; continue; }
             g_waiting.erase(g_waiting.begin() + i);
+            if (parked(w.e) || acted++ >= kMaxActs) continue;  // it stopped with no one in it: a parked car now
             act(kind, w.e, *r);
         }
     for (const Entity& e : now) {
@@ -260,10 +266,12 @@ void step(int kind, bool events) {
             if (r.from != model) continue;
             g_lastPopulation = static_cast<int>(cell(kGetPopulationType, e) & 0xFF);
             if (!ambient(e)) break;
+            if (kind == VH_WORLD_VEHICLES && parked(e)) break;  // a parking spot makes its car again when it goes: left alone
             if (kind == VH_WORLD_VEHICLES && r.to && movingEmpty(e)) {
                 if (g_waiting.size() < kMaxWaiting) g_waiting.push_back({e, r.id, GetTickCount64()});
                 break;
             }
+            if (acted++ >= kMaxActs) break;  // the rest of this list stay as they are: a flood of new ones isn't chased
             act(kind, e, r);
             break;
         }
