@@ -36,7 +36,7 @@ The scripts' most common styles for a wander are 0x104087 (73 calls), 0x104083 (
 | 16 | 0x10000 | 15 | | from the game's scripts |
 | 17 | 0x20000 | 17 | | from the game's scripts |
 | 19 | 0x80000 | 13 | | from the game's scripts |
-| 20 | 0x100000 | 280 | in most styles; GTA V doesn't have it; no clear change in a short wander | checked in game, effect unknown |
+| 20 | 0x100000 | 280 | in most styles; GTA V doesn't have it; our runs of it weren't at the same speed, so no reading | from the game's scripts |
 | 23 | 0x800000 | 6 | | from the game's scripts |
 | 25 | 0x2000000 | 2 | | from the game's scripts |
 | 26 | 0x4000000 | 0 | **with no route set, a drive to a point doesn't move the car at all** | checked in game |
