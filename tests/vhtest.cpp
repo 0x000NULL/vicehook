@@ -3267,6 +3267,29 @@ std::vector<EntryPlace> entryPlaces2(uint32_t hash, uint32_t argb, const void* s
     }
     return out;
 }
+// Run 9: the colour alone (no hash needed), in every private read/write page: the 4, 8 and 12 bytes before each hit are kept for the log
+struct ColourPlace { uintptr_t at; uint32_t before[3]; };
+std::vector<ColourPlace> colourPlaces(uint32_t argb) {
+    static std::vector<uint8_t> buf(1 << 20);
+    std::vector<ColourPlace> out;
+    int reads = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        if (mbi.State != MEM_COMMIT || mbi.Type != MEM_PRIVATE || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || (mbi.Protect & 0xFF) != PAGE_READWRITE) continue;
+        for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), (size_t)std::min<uintptr_t>(buf.size(), e - p), &got)) continue;
+            if (++reads % 8 == 0) WAIT(0);
+            for (size_t o = 12; o + 4 <= got; o += 4) {
+                if (*(uint32_t*)(buf.data() + o) != argb) continue;
+                const uintptr_t where = p + o;
+                if ((where >= (uintptr_t)buf.data() && where < (uintptr_t)buf.data() + buf.size()) || out.size() >= 64) continue;
+                out.push_back({where, {*(uint32_t*)(buf.data() + o - 4), *(uint32_t*)(buf.data() + o - 8), *(uint32_t*)(buf.data() + o - 12)}});
+            }
+        }
+    }
+    return out;
+}
 // A picture from the run script's one fixed camera: "selftest: fixedpic NAME KIND S", then wait for shots\NAME.done (or .none)
 bool fixedShot(const char* name, const char* kind, int secs) {
     char b[120];
@@ -3309,20 +3332,19 @@ void selftestPaintDbg() {
     CAM::POINT_CAM_AT_COORD(cam, cp);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(4000);  // the first scripted camera of a session shows black for a while
-    const uint32_t kPaint = 0x0062CA27u, kOther = 0xABB22305u, kHash = 0x71CAEC60u, kArgb = 0xFF371BB3u, kGreen = 0xFF00FF00u;
+    // Paint 1 (the body colour slot, ViceMenu's Looks): Pink (#b31b37) is the colour 0xFF371BB3 as a u32 (R in the low byte); Harbor Grey is the other one
+    const uint32_t kPaint = 0xC2526BAEu, kOther = 0x1E999670u, kArgb = 0xFF371BB3u, kGreen = 0xFF00FF00u;
     addVehiclePart(car, kPaint);
     pump(2500);
     shot("w22-paint-1", "frame");
-    const std::vector<EntryPlace> places = entryPlaces2(kHash, kArgb, nullptr, 0);
+    const std::vector<ColourPlace> places = colourPlaces(kArgb);
     std::string list;
     std::vector<uintptr_t> writable;
-    for (const EntryPlace& pl : places) {
-        const bool w = (pl.prot == PAGE_READWRITE || pl.prot == PAGE_EXECUTE_READWRITE) && pl.hashBefore <= 12;
-        char b[140];
-        snprintf(b, sizeof(b), " [%p %s prot %02lX hash %d before%s]", (void*)pl.at, pl.type == MEM_PRIVATE ? "private" : pl.type == MEM_MAPPED ? "mapped" : "image", pl.prot, pl.hashBefore,
-                 w ? ", written" : ", read only");
+    for (const ColourPlace& pl : places) {
+        char b[160];
+        snprintf(b, sizeof(b), " [%p before %08X %08X %08X]", (void*)pl.at, pl.before[0], pl.before[1], pl.before[2]);
         list += b;
-        if (w) writable.push_back(pl.at);
+        writable.push_back(pl.at);
     }
     for (uintptr_t a : writable) *(volatile uint32_t*)a = kGreen;
     pump(1500);
@@ -3339,7 +3361,7 @@ void selftestPaintDbg() {
     addVehiclePart(car, kPaint);
     pump(2500);
     shot("w22-paint-back", "frame");
-    snprintf(d, sizeof(d), "entry %08X: %zu places, green written at %zu:%s; pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kHash, places.size(),
+    snprintf(d, sizeof(d), "colour %08X: %zu places in private read/write pages, green written at %zu:%s; pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kArgb, places.size(),
              writable.size(), list.c_str());
     stInfo("paintdbg: a palette entry turned green", d);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
