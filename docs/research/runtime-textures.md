@@ -57,20 +57,52 @@ pixels written over its stored bytes. vicerpf already makes those bytes from a P
 encodes level 0 and every mip level, BC blocks included, retiles). So the plugin gives a PNG of the texture's own size,
 the bytes are made as vicerpf makes them, and ViceHook writes them at +0x18.
 
-Whether the picture on screen then changes is up to the runner, since the GPU is emulated:
+Read live under larp on 2026-12-19 (a banshee spawned, then the slot table walked): this doesn't work under larp.
+A loaded texture's +0x18 holds no address. It holds a handle like `0x4000000001002437`, and every loaded texture has
+one. That is larp's mip handle (larp-gpu `mips.rs`): bit 62, a 16-bit generation in bits 24 to 39 and a 24-bit index
+below. larp replaces the game's mip streaming functions whole. The levels' bytes land in a buffer of larp's, are
+detiled on the CPU and are copied into a host texture. No copy stays in title memory, so there's nothing to write over.
+The object's +0x68 points at larp's view record for it (tag `vVIE`, kind MIP, in larp-gpu `descriptor.rs`).
 
-- larp: its host copies of title GPU memory are refreshed from write watching (larp-gpu `watch.rs`: "Which title memory
-  the title wrote since a host copy took it"). Every GPU reservation is write-watched, 64 KiB at a time, so a write
-  into a texture's stored bytes is seen and the host texture is made again before its next use. Streamed resources
-  sit in the layer's own arena, write-watched the same way (`pager.rs`).
-- VIctory and the other runners: not read yet.
+What the live read also settled:
 
-Mid-frame: the runner copies what it sees as written when the texture is next used. A copy taken while ViceHook is
-still writing could show part of the old picture for one frame; the next write-watch pass sees the rest written and
-copies again. Writing from the script thread between frames makes that unlikely, not impossible.
+- The format byte at +0x3F is a DXGI format: 71 and 72 are BC1, 83 is BC5, 98 and 99 are BC7. Tile mode is 5 or 9.
+- A texture object is 0x70 bytes, and objects sit side by side. The slot table had 17,213 loaded objects out of
+  44,096 slots, most of them 128 to 2048 pixels square.
 
-Going back on reload: keep the stored bytes that were overwritten and write them back (a reload, or the dictionary
-leaving memory: then nothing is written).
+So under larp a texture changes only where its bytes come in: the game's storage reads.
+
+### The storage route
+
+The game reads its texture pools through the console's DirectStorage (XCRDAPI): `DStorageGetFactory`, a factory that
+opens files, and queues whose EnqueueRequest the game calls through the queue's table. Each runner supplies these, so a
+hook on the queue's EnqueueRequest is the same on every runner. A request carries:
+
+| offset | what |
+|---|---|
+| +0x00 | options: bit 0 zlib, bits 1 to 4 BCPack, bit 21 a page destination, bit 22 a memory source |
+| +0x08 | destination address |
+| +0x18 | destination size (u32) |
+| +0x20 | the source: the runner's file object, or an address with bit 22 |
+| +0x28 | offset in the file |
+| +0x30 | source size (u32) |
+| +0x40 | a name |
+
+(larp's `Request` in larp-hle `modules/dstorage.rs`, read from the game's call sites. Check it against one live
+request before code depends on it.)
+
+The plan:
+
+1. Hook the factory's OpenFile to learn which file object is which pool (`ttdb_vehicles.ttpf` and the others).
+2. Hook EnqueueRequest. When a request reads the chunk of a pool texture a plugin replaced (src/ttpf.cpp maps chunks
+   to textures), make it a memory request: options with only bit 22, source our bytes, source size the destination's.
+   The destination stays, so the runner lands, detiles and uploads our bytes as it would the file's.
+3. Our bytes are the level bytes as the game stores them, tiled and not compressed: `vicerpf texture encode`.
+
+That works for a texture as it streams in. One that's already loaded needs the game to stream it again. So the first
+test is a car whose model isn't loaded yet: register the texture, spawn the car, and it should show ours. Going back on
+reload: drop the swap, let the model leave memory, and the next load reads the file again. Making a loaded texture
+stream again is still open (the slot's two level bytes, +0x0C and +0x0E, are the likeliest way in).
 
 ## Adding a texture
 
@@ -81,7 +113,7 @@ the model's textures does the job; adding comes later, if at all.
 ## Still to find, in game
 
 - A dictionary of a model to try (the banshee's), found through the store, and its texture list read live.
-- That a write into a texture's bytes shows on the model under larp, and how long that takes.
-- The same under VIctory-NVIDIA.
+- One live storage request for a vehicle pool texture, to check the request layout above.
+- That a swapped request shows on the model under larp, then under VIctory-NVIDIA.
 - Where to make the bytes: vicerpf.exe called by ViceHook with the texture's header and the PNG (a small command to
   agree with rpf-improve), or the encoder in ViceHook itself.
