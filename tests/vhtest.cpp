@@ -2944,7 +2944,7 @@ void selftestCatalog() {
 }
 
 // ---- part "handdbg": W21 research only, never for main. Where a vehicle's handling values are (vh-reach's
-// work/w21-w24-vehicle-research.md, build 1.0.2.1): two banshees, each one's entity (game+0x526E340), its handling
+// work/w21-w24-vehicle-research.md, build 1.0.2.1): two banshees, each one's entity (game+0xD35050), its handling
 // component c = f_5056860(entity[+0x9C]), and c[+0x18]; the floats near the banshee's mass 1565, top speed 74.35 and
 // centre of mass -0.085/0.075 are looked for in c, in c[+0x18] and one pointer further. Reads only.
 namespace handdbg {
@@ -2981,7 +2981,7 @@ void selftestHandDbg() {
     const uint8_t* hs[2] = {};
     for (int i = 0; i < 2; i++) {
         if (!car[i].valid()) { stInfo("handdbg: a car", "not made"); continue; }
-        uint8_t* e = ((RefFn)(game + 0x526E340))(&car[i]);
+        uint8_t* e = ((RefFn)(game + 0xD35050))(&car[i]);  // any entity, as vehparts.cpp resolves a vehicle (0x526E340 takes peds only)
         uint8_t* c = e && readable(e + 0x9C, 4) ? ((CompFn)(game + 0x5056860))(*(const uint32_t*)(e + 0x9C)) : nullptr;
         const uint8_t* h = c && readable(c + 0x18, 8) ? *(const uint8_t* const*)(c + 0x18) : nullptr;
         hs[i] = h;
