@@ -1,19 +1,22 @@
 # Changelog
 
-## Unreleased
+## 0.23.0 (2026-12-19)
 
 - **Mac, through WinMac (preview, untested on a Mac).** WinMac runs the game on Apple Silicon Macs and loads
   ViceHook from the `mods` folder beside its `winmac.exe` (with `WINMAC_MODS=1`). `install.sh` now works on macOS and
   finds that folder. In WinMac's Metal mode ViceHook draws its overlay through WinMac's `winmac_overlay_*` calls when
   WinMac has them, and without them runs with no overlay. ViceHook.log says which GPU mode WinMac is in and how the
   overlay is drawn. docs/INSTALL.md has the steps.
-
-## 0.22.0 (2026-12-19)
-
+- **The console's `pad` presses LT and RT too.**
+- **`thumbGetError` says why `thumbGet` refused**: a kind with no pictures yet, a key that isn't one `catalogGet` gives,
+  or a size outside 16 to 1024.
 - **When the game dresses a ped.** `pedsDressed` lists the peds the game dressed itself in the last frame, as it
   makes them, streams them in or changes them in its scripts, and the event `ped_dressed` says how many. With
   `outfitSave` and `outfitApply` a plugin can keep a look on a ped. A saved look comes back piece for piece, pieces
   with no catalogue name included.
+
+## 0.22.0 (2026-12-19)
+
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
   on your PC from your own game files the first time (a few seconds) and kept after that. Weapons work the same way. It
   needs a vicerpf newer than 0.7.0. Peds and clothing come later. Lua has `vh.thumb(kind, key, size)`, which gives the

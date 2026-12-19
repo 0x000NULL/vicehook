@@ -633,6 +633,13 @@ VH_API uint32_t outfitSave(Ped ped);
 // game build lacks the loader ViceHook calls). The outfit stays saved.
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit);
 VH_API void outfitRelease(uint32_t outfit);
+// A ped's whole look: outfitSave keeps every piece the ped wears, those no catalogue names too, and outfitApply of it
+// gives the same pieces back (seen in game, 26 of 26). pedsDressed: the peds the game dressed itself during the last
+// frame, as it makes them or streams them in, or as its scripts change them (a ped outfitApply dresses isn't counted
+// for 3 s after), into OUT (at most CAP): their count, or -1 when this build can't tell. The first call starts watching,
+// so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
+// some. Script thread. Newer than 0.22.0.
+VH_API int pedsDressed(Ped* out, int cap);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
 // it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.
@@ -723,7 +730,7 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // ViceHook raises these itself, with "{}" unless said: player_spawned (a new player ped, or alive again),
 // player_died, entered_vehicle, left_vehicle, wanted_changed ({"level":N,"was":M}), mission_started and
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
-// free-roam autosave; not a save from the pause menu). ViceMenu raises menu_opened and menu_closed, and its Lua host
+// free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
