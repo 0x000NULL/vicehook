@@ -148,13 +148,15 @@ vh.on("vhlua.start", function()
     local cleared = vh.bone_rotation_clear(me)
     frames(3)
     local back = elbow()
+    frames(27)
+    local back30 = elbow()  -- the last turn given back too: back near the first given-back reading, 30 frames on
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
       okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
-        and math.abs(backs[2] - backs[1]) < 15,
+        and math.abs(backs[2] - backs[1]) < 15 and math.abs(back30 - backs[1]) < 15,
       string.format("set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left elbow given back>turned %s; turned %.1f, "
-        .. "given back %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
+        .. "given back %.1f, 30 frames on %.1f", tostring(okName), tostring(okTag), tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
-        table.concat(seen, ", "), turnedNow, back))
+        table.concat(seen, ", "), turnedNow, back, back30))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)
