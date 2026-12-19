@@ -3099,6 +3099,7 @@ void selftestSprite() {
 // entry). Run 2: the part component as a second root, page-safe reads, and the blocks read counted. Run 3: run 2 found
 // the paint3 preset's record as the last record in the component's list (parts>308>4B0, id at +0x20) and hit the
 // 40000-block cap before reaching any colour, so the search now starts from that record alone, 6 deep, 8000 blocks.
+// Run 4 adds the whole-memory search for each paint's albedo palette entry (findEntry).
 namespace {
 struct Want { uint32_t v; const char* what; };
 struct ColourHit { std::string path; const char* form; };
@@ -3157,6 +3158,46 @@ std::vector<ColourHit> findColour(const std::vector<std::pair<uint8_t*, const ch
 }
 }  // namespace
 
+// Run 4: every readable committed region of the game, in 1 MB reads (yielding every 8), searched for a palette entry:
+// its ARGB with its hash 0x40 bytes or less before it. Logs each hit's address, its region's kind and the gap.
+namespace {
+std::string findEntry(uint32_t hash, uint32_t argb) {
+    static std::vector<uint8_t> buf(1 << 20);
+    std::string out;
+    int colours = 0, entries = 0, reads = 0;
+    uint64_t scanned = 0;
+    MEMORY_BASIC_INFORMATION mbi;
+    for (uintptr_t at = 0x10000; at < 0x7FFFFFFFFFFFull && VirtualQuery((void*)at, &mbi, sizeof(mbi)); at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize) {
+        const DWORD prot = mbi.Protect & 0xFF;
+        if (mbi.State != MEM_COMMIT || (mbi.Protect & (PAGE_GUARD | PAGE_NOCACHE | PAGE_WRITECOMBINE)) || !(prot == PAGE_READWRITE || prot == PAGE_READONLY || prot == PAGE_WRITECOPY)) continue;
+        for (uintptr_t p = (uintptr_t)mbi.BaseAddress, e = p + mbi.RegionSize; p < e; p += buf.size()) {
+            const size_t want = (size_t)std::min<uintptr_t>(buf.size(), e - p);
+            SIZE_T got = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)p, buf.data(), want, &got)) continue;
+            scanned += got;
+            if (++reads % 8 == 0) WAIT(0);
+            for (size_t o = 0; o + 4 <= got; o += 4) {
+                if (*(uint32_t*)(buf.data() + o) != argb) continue;
+                colours++;
+                for (size_t back = 4; back <= 0x40 && back <= o; back += 4)
+                    if (*(uint32_t*)(buf.data() + o - back) == hash) {
+                        if (++entries <= 8) {
+                            char h[160];
+                            snprintf(h, sizeof(h), "%s%p (%s, hash %zu bytes before)", out.empty() ? "" : "; ", (void*)(p + o),
+                                     mbi.Type == MEM_IMAGE ? "image" : mbi.Type == MEM_MAPPED ? "mapped" : "private", back);
+                            out += h;
+                        }
+                        break;
+                    }
+            }
+        }
+    }
+    char s[160];
+    snprintf(s, sizeof(s), "%llu MB scanned, the colour %d times, with its hash before it %d times: ", (unsigned long long)(scanned >> 20), colours, entries);
+    return s + out;
+}
+}  // namespace
+
 void selftestPaintDbg() {
     using namespace drive;
     char d[1900];
@@ -3202,6 +3243,11 @@ void selftestPaintDbg() {
         snprintf(d, sizeof(d), "paint %08X (albedo %08X): added %d, listed among the car's %d parts %d, list count %u, last record %p id %08X, %d blocks read, %zu hits: %s",
                  pt.part, pt.argb, added, n, listed, count, (void*)rec, recId, read, hits.size(), list.substr(0, 1400).c_str());
         stInfo("paintdbg: a paint", d);
+    }
+    for (auto& [hash, argb] : {std::pair<uint32_t, uint32_t>{0x71CAEC60u, 0xFF371BB3u}, {0xD4A7B41Bu, 0xFFC23706u}}) {
+        const std::string r = findEntry(hash, argb);
+        snprintf(d, sizeof(d), "entry %08X colour %08X: %s", hash, argb, r.c_str());
+        stInfo("paintdbg: the palette entry", d);
     }
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("paintdbg: ran to the end (see the INFO lines)", true, "");
