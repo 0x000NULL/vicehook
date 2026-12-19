@@ -360,6 +360,7 @@ add_executable(animtest tests/animtest.cpp)
 # The game's glyphs and button icons drawn into one picture (src/gameatlas.h) from a movie made in the test; with the
 # two game movies given, the real one to atlastest.png: build/Release/atlastest.exe [fonts.gfx icons.gfx]
 add_executable(atlastest tests/atlastest.cpp)
+add_executable(thumbtest tests/thumbtest.cpp)
 
 # Native preview lookup and both overlay backends. An optional game folder enables the full catalog check.
 # The vicerpf mod exports (src/rpfmods.cpp) against a stand-in vicerpf.exe: rpfmodtest build\Release\fakevicerpf.exe
