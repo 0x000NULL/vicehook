@@ -1201,6 +1201,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestScriptCounts();
 void selftestVehMods();
 void selftestUpdates();
 void selftestBundle();
@@ -1444,7 +1445,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"scriptcounts", selftestScriptCounts}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2675,6 +2676,84 @@ void selftestVehMods() {
     check("W24: a siren part added with the game's add routine is listed, and removeVehiclePart takes it off",
           added && listed && removed && !hasPart(gone, ng, kRoofSiren), d);
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
+// ---- part "scriptcounts": B27 reworked, what a script owns against the game's limit. scriptSpawnCount reads how many vehicles and
+// peds this script owns (mission entities it made) and the limit (98 cars, 120 peds); three of each make the count three more, letting one go
+// makes it one less, scriptSpawnCounts lists this script among those that own something; then cars are made until the game's limit and
+// the spawn refuses at once (not after 300 frames) with the count at 98 of 98; everything is deleted after and the count is back.
+void selftestScriptCounts() {
+    char d[900];
+    const SpawnModel *car = findModel("banshee"), *ped = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    if (!car || !ped) return check("B27: a car and a ped to spawn", false, "not in the model list");
+    int c0 = -1, l0 = -1, p0 = -1, pl0 = -1;
+    const BOOL okV = scriptSpawnCount(VH_WORLD_VEHICLES, &c0, &l0), okP = scriptSpawnCount(VH_WORLD_PEDS, &p0, &pl0);
+    int objCount = -1, objLimit = -1;
+    const BOOL okO = scriptSpawnCount(VH_WORLD_OBJECTS, &objCount, &objLimit);
+    snprintf(d, sizeof(d), "vehicles %d (limit %d), peds %d (limit %d), objects %d (limit %d)", c0, l0, p0, pl0, objCount, objLimit);
+    check("B27: scriptSpawnCount reads what this script owns and the limits (98 cars, 120 peds, none seen for objects)",
+          okV && okP && okO && l0 == 98 && pl0 == 120 && objLimit == 0 && c0 >= 0 && p0 >= 0, d);
+    std::vector<Vehicle> cars;
+    std::vector<Ped> peds;
+    for (int i = 0; i < 3; i++) {
+        Vehicle v{};
+        if (spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 3.f, 12, 0)), 0.f, &v) && v.valid()) cars.push_back(v);
+        Ped p{};
+        if (spawnPed(ped->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-6.f + i * 3.f, 7, 0)), 0.f, &p) && p.valid()) peds.push_back(p);
+    }
+    WAIT(500);
+    int c1 = 0, p1 = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &c1, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &p1, nullptr);
+    snprintf(d, sizeof(d), "3 cars and 3 peds made (%zu, %zu): vehicles %d -> %d, peds %d -> %d", cars.size(), peds.size(), c0, c1, p0, p1);
+    check("B27: three spawns make the script's count three more", cars.size() == 3 && peds.size() == 3 && c1 == c0 + 3 && p1 == p0 + 3, d);
+    if (cars.size() < 3 || peds.size() < 3) return;
+    ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&cars[0]));
+    ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&peds[0]));
+    WAIT(500);
+    int c2 = 0, p2 = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &c2, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &p2, nullptr);
+    VhScriptSpawns list[64] = {};
+    const int n = scriptSpawnCounts(list, 64);
+    const uint32_t myHash = vh::invoke<uint32_t>(0xA3D9B69F43D36D80ull);
+    const VhScriptSpawns* mine = nullptr;
+    for (int i = 0; i < n && i < 64; i++)
+        if (list[i].script == myHash) mine = &list[i];
+    snprintf(d, sizeof(d), "after letting one car and one ped go: vehicles %d, peds %d; %d scripts own something, this one (%08X): %d cars, %d peds", c2, p2, n, myHash, mine ? mine->vehicles : -1,
+             mine ? mine->peds : -1);
+    check("B27: letting one go makes the count one less, and scriptSpawnCounts lists this script",
+          c2 == c1 - 1 && p2 == p1 - 1 && n >= 1 && mine && mine->vehicles == c2 && mine->peds == p2, d);
+    // up to the limit
+    int made = 0;
+    ULONGLONG slowest = 0;
+    bool refusedFast = false;
+    std::vector<Vehicle> all = cars;
+    for (int i = 0; i < 130; i++) {
+        Vehicle v{};
+        const ULONGLONG t0 = GetTickCount64();
+        const BOOL ok = spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(-30.f + (i % 20) * 3.f, 20.f + (i / 20) * 6.f, 0)), 0.f, &v);
+        const ULONGLONG took = GetTickCount64() - t0;
+        if (!ok) {
+            refusedFast = took < 1500;
+            slowest = std::max(slowest, took);
+            break;
+        }
+        made++;
+        all.push_back(v);
+    }
+    int cl = 0, lim = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &cl, &lim);
+    snprintf(d, sizeof(d), "made %d more cars until a spawn failed; count %d of %d; the failing call took %llu ms", made, cl, lim, static_cast<unsigned long long>(slowest));
+    check("B27: at the limit the count reads 98 of 98 and the next spawn is refused at once", cl == 98 && lim == 98 && refusedFast, d);
+    for (Vehicle& v : all) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+    for (Ped& p : peds) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&p));
+    WAIT(1500);
+    int cf = 0, pf = 0;
+    scriptSpawnCount(VH_WORLD_VEHICLES, &cf, nullptr);
+    scriptSpawnCount(VH_WORLD_PEDS, &pf, nullptr);
+    snprintf(d, sizeof(d), "after deleting them all: vehicles %d (was %d), peds %d (was %d)", cf, c0, pf, p0);
+    check("B27: the count is back after the deletes", cf <= c0 && pf <= p0, d);
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,

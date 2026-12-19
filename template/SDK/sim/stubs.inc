@@ -184,6 +184,8 @@ VH_API int rpfModJobState(int job) { simCalled("rpfModJobState"); return {}; }
 VH_API int rpfModJobOutput(int job, char* out, int cap) { simCalled("rpfModJobOutput"); return {}; }
 VH_API int rpfModInfo(char* out, int cap) { simCalled("rpfModInfo"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
+VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
+VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
 VH_API int updatesState() { simCalled("updatesState"); return {}; }

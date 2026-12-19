@@ -194,6 +194,10 @@ extern "C" {
     /// Since ViceHook next.
     pub fn poolCapacity(kind: i32, used: *mut i32, max: *mut i32) -> BOOL;
     /// Since ViceHook next.
+    pub fn scriptSpawnCount(kind: i32, count: *mut i32, limit: *mut i32) -> BOOL;
+    /// Since ViceHook next. `out` points at VhScriptSpawns records (see sdk/inc/main.h).
+    pub fn scriptSpawnCounts(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
     pub fn vehiclePlateGet(v: Entity, out: *mut i8, cap: i32) -> BOOL;
     /// Since ViceHook next.
     pub fn vehiclePlateSet(v: Entity, text: *const i8) -> BOOL;
