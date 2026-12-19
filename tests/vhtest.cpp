@@ -3357,8 +3357,13 @@ void selftestPaintDbg() {
     const float yaw = ENTITY::GET_ENTITY_HEADING(p) * 3.14159265f / 180.f;
     const float fx = -sinf(yaw), fy = cosf(yaw);
     Entity car{};
-    spawnVehicle(kCar, vec(at.x + fx * 7.f, at.y + fy * 7.f, at.z + 0.5f), ENTITY::GET_ENTITY_HEADING(p) + 90.f, &car);
-    snprintf(d, sizeof(d), "fixture %s; banshee %d; player at %.1f %.1f %.1f heading %.0f", ready ? "took" : why.c_str(), car.valid(), at.x, at.y, at.z, ENTITY::GET_ENTITY_HEADING(p));
+    // on the nearest road node, not in the boat yard (a boat or trailer can be where the car is put, and it moves from run to run)
+    alignas(16) Vector3 node{};
+    alignas(16) float nodeHeading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, at, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(nodeHeading), 1, 3.0f, FALSE);
+    const Vector3 put = found ? vec(node.x, node.y, node.z + 0.5f) : vec(at.x + fx * 7.f, at.y + fy * 7.f, at.z + 0.5f);
+    spawnVehicle(kCar, put, found ? nodeHeading[0] : ENTITY::GET_ENTITY_HEADING(p) + 90.f, &car);
+    snprintf(d, sizeof(d), "fixture %s; banshee %d; player at %.1f %.1f %.1f heading %.0f; road node %d at %.1f %.1f %.1f", ready ? "took" : why.c_str(), car.valid(), at.x, at.y, at.z, ENTITY::GET_ENTITY_HEADING(p), found, node.x, node.y, node.z);
     stInfo("paintdbg: setup", d);
     if (!car.valid()) return check("paintdbg: a banshee", false, d);
     VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
@@ -3368,7 +3373,7 @@ void selftestPaintDbg() {
     snprintf(d, sizeof(d), "car at %.1f %.1f %.1f exists %d visible %d", cp.x, cp.y, cp.z, ENTITY::DOES_ENTITY_EXIST(car), ENTITY::IS_ENTITY_VISIBLE(car));
     stInfo("paintdbg: the car", d);
     // from above (9 m up, 2 m back): a boat or a wall between the camera and the car can't hide its roof
-    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(cp.x - fx * 2.f, cp.y - fy * 2.f, cp.z + 9.f), vec(0, 0, 0), 50.f, TRUE, 2);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(cp.x, cp.y - 1.5f, cp.z + 9.f), vec(0, 0, 0), 50.f, TRUE, 2);
     CAM::POINT_CAM_AT_COORD(cam, cp);
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     pump(4000);  // the first scripted camera of a session shows black for a while
