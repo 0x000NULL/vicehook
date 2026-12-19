@@ -418,6 +418,14 @@ local function api()
     nums("layer", dx or 0, dy or 0)
     if fake.layers[layer] then drew({kind = "layer", layer = layer, dx = dx or 0, dy = dy or 0}) end
   end
+  function vh.draw.gradient(x, y, w, h, from, to, across, radius, line)
+    nums("gradient", x, y, w, h, radius or 0, line or 0)
+    rgba(from, "gradient")
+    rgba(to, "gradient")
+    if not (w > 0) or not (h > 0) then return end
+    drew({kind = "gradient", x = x, y = y, w = w, h = h, from = from, to = to, across = across and true or false,
+      radius = radius or 0, line = line or 0})
+  end
   function vh.draw.blur(x, y, w, h, strength, c)
     nums("blur", x, y, w, h, strength)
     if c ~= nil then rgba(c, "blur") end
