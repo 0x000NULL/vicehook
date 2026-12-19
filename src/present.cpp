@@ -691,6 +691,7 @@ int shotAsk(const std::wstring& given, bool overlay) {
 bool frameShot() { return shotAsk(L"ViceFrame.png", true) != 0; }
 // shortcut: the probe's console side (see hkExecute): K -1 reads the counts, else sets the call to take the next frameshot after
 std::string probeFrame(int k) {
+    ensureHooks();  // the counts need the swap chain and the queue hooked; the first call starts them
     ThreadCalls* best = nullptr;
     std::string s;
     for (auto& t : g_tc) {
