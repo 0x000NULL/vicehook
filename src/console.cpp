@@ -1024,6 +1024,66 @@ void run(const std::string& line) {
     if (cmd == "SPAWN") return spawn(t);
     if (cmd == "PIN") return pin(t);
     if (cmd == "UNPIN") return unpin(t);
+    if (cmd == "STRSCAN") {  // shortcut: W23 research: strscan ADDR LEN [MIN]: runs of printable ASCII (and UTF-16) in memory
+        uint64_t addr = 0, len = 0, min = 4;
+        if (t.size() < 3 || !parseInt(t[1], addr) || !parseInt(t[2], len) || len > (1u << 20)) return print("strscan ADDR LEN [MIN]", kErr);
+        if (t.size() > 3) parseInt(t[3], min);
+        std::vector<uint8_t> buf(static_cast<size_t>(len));
+        if (!memRead(reinterpret_cast<void*>(addr), buf.data(), buf.size())) return print("strscan: not readable", kErr);
+        int shown = 0;
+        for (size_t i = 0; i < buf.size() && shown < 60;) {
+            size_t j = i;
+            while (j < buf.size() && buf[j] >= 0x20 && buf[j] < 0x7F) j++;
+            if (j - i >= min) {
+                char b[160];
+                snprintf(b, sizeof(b), "+%04zX  %.*s", i, static_cast<int>(std::min<size_t>(j - i, 100)), reinterpret_cast<const char*>(&buf[i]));
+                print(b, kOk), shown++;
+            }
+            size_t k = i;  // UTF-16: every other byte 0
+            while (k + 1 < buf.size() && buf[k] >= 0x20 && buf[k] < 0x7F && buf[k + 1] == 0) k += 2;
+            if (k - i >= min * 2) {
+                std::string s;
+                for (size_t q = i; q < k && s.size() < 100; q += 2) s += static_cast<char>(buf[q]);
+                print("+" + std::to_string(i) + "  (utf-16) " + s, kOk), shown++;
+            }
+            i = std::max(j, i + 1);
+        }
+        return print(std::to_string(shown) + " runs", kDim);
+    }
+    if (cmd == "PTRSCAN") {  // shortcut: W23 research: ptrscan ADDR LEN: text (ASCII or UTF-16, 4+) in what each pointer in the range points at
+        uint64_t addr = 0, len = 0;
+        if (t.size() < 3 || !parseInt(t[1], addr) || !parseInt(t[2], len) || len > 0x10000) return print("ptrscan ADDR LEN", kErr);
+        int shown = 0;
+        for (uint64_t off = 0; off + 8 <= len && shown < 60; off += 8) {
+            uint64_t p = 0;
+            if (!memRead(reinterpret_cast<void*>(addr + off), &p, 8) || p < 0x10000 || p > 0x7FFFFFFFFFFFull) continue;
+            uint8_t buf[0x200];
+            if (!memRead(reinterpret_cast<void*>(p), buf, sizeof(buf))) continue;
+            for (size_t i = 0; i + 4 <= sizeof(buf); i++) {
+                size_t j = i, k = i;
+                while (j < sizeof(buf) && buf[j] >= 0x20 && buf[j] < 0x7F) j++;
+                while (k + 1 < sizeof(buf) && buf[k] >= 0x20 && buf[k] < 0x7F && buf[k + 1] == 0) k += 2;
+                if (j - i >= 4 || k - i >= 8) {
+                    std::string s;
+                    if (j - i >= 4) s.assign(reinterpret_cast<const char*>(&buf[i]), std::min<size_t>(j - i, 60));
+                    else for (size_t q = i; q < k && s.size() < 60; q += 2) s += static_cast<char>(buf[q]);
+                    char b[200];
+                    snprintf(b, sizeof(b), "+%04llX -> %llX +%zX%s  %s", static_cast<unsigned long long>(off), static_cast<unsigned long long>(p), i, j - i >= 4 ? "" : " (utf-16)", s.c_str());
+                    print(b, kOk), shown++;
+                    i = std::max(j, k);
+                }
+            }
+        }
+        return print(std::to_string(shown) + " runs", kDim);
+    }
+    if (cmd == "ENTADDR") {  // shortcut: W23 research, see spawn.cpp entityPointer
+        if (t.size() < 2) return print("entaddr $n", kErr);
+        uint64_t cells[2] = {0, 0};
+        if (!lookup(t[1], 'e', cells)) return print("entaddr: no such result", kErr);
+        char b[64];
+        snprintf(b, sizeof(b), "entity at 0x%llX", static_cast<unsigned long long>(entityPointer(cells[0], cells[1])));
+        return print(b, kOk);
+    }
     if (cmd == "MONEY") return money();
     if (cmd == "CALL") {
         uint64_t id;
