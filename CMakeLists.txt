@@ -216,6 +216,10 @@ target_include_directories(ViceHookNET PRIVATE ${VH_NETHOST_DIR})
 target_compile_definitions(ViceHookNET PRIVATE NETHOST_USE_AS_STATIC _CRT_SECURE_NO_WARNINGS)
 target_link_libraries(ViceHookNET PRIVATE ViceHook ${VH_NETHOST_DIR}/libnethost.lib)
 set_target_properties(ViceHookNET PROPERTIES OUTPUT_NAME "ViceHook.NET" SUFFIX ".asi")
+# libnethost.lib is built with the static release CRT, so this target uses it in Debug too (a Debug build otherwise
+# fails to link it: _ITERATOR_DEBUG_LEVEL and RuntimeLibrary mismatch).
+set_target_properties(ViceHookNET PROPERTIES MSVC_RUNTIME_LIBRARY "MultiThreaded")
+target_compile_definitions(ViceHookNET PRIVATE _ITERATOR_DEBUG_LEVEL=0)
 target_compile_options(ViceHookNET PRIVATE /W4 /utf-8)
 add_custom_target(ViceHookNETManaged ALL
   COMMAND dotnet publish ${CMAKE_SOURCE_DIR}/dotnet/ViceHook.NET/ViceHook.NET.csproj -c Release --nologo -v q
