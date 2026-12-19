@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Luau scripts can emit with no payload.** A script that called `vise.events.emit(name)` with no second argument was
+  turned off with "a no value can't be JSON". It now sends `null`, as an explicit `nil` already did, and the script goes
+  on. Leonida Patrol v1.1.6 does this.
+
 ## 0.21.0 (2026-12-19)
 
 - **The newest vicerpf wins.** When ViceHook finds more than one vicerpf.exe (in `%LOCALAPPDATA%\ViceHook\vicerpf`, beside
