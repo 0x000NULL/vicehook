@@ -1980,8 +1980,8 @@ void scriptMain() {
 // over: the player's own animation hardly moves in three frames, the turn moves the elbow by tens of degrees. The
 // middle of the eight differences must be over 30 degrees. Pictures, turned and given back, from a camera on the
 // forearm (tests/shots/bone-*.json). The turn is then set again and left for the reload. After the reload (part
-// bonegone) the same pairs, first reading untouched: turning must change it by over 30 degrees again, and the
-// untouched reading must match the given-back ones, so the reload had given the forearm back.
+// bonegone) a reading untouched, then the same pairs: turning must change it by over 30 degrees again, and the
+// untouched reading must match the first given-back one three frames later, so the reload had given the forearm back.
 constexpr int kUpperArm = 0x93F1, kForearm = 0xD1AB, kHand = 0x872E;
 Vector3 boneAt(int tag) { return ENTITY::GET_WORLD_POSITION_OF_ENTITY_BONE(me(), PED::GET_PED_BONE_INDEX(me(), tag)); }
 float elbowAngle() {
@@ -2072,17 +2072,11 @@ void selftestBoneGone() {
     std::string pairs;
     const float mid = turnPairs(z, &pairs);
     pedBoneRotationClear(me(), kForearm);
-    float backSum = 0;
-    for (size_t at = 0; at < pairs.size();) {  // the given-back readings' mean, from "back>turned ..."
-        backSum += strtof(pairs.c_str() + at, nullptr);
-        at = pairs.find(' ', at);
-        at = at == std::string::npos ? pairs.size() : at + 1;
-    }
-    const float backMean = backSum / 8;
-    snprintf(d, sizeof(d), "after the reload: untouched %.1f degrees; given back>turned: %s; middle difference %.1f; given back on average %.1f", untouched,
-             pairs.c_str(), mid, backMean);
-    check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back, and turning it moves it over 30)",
-          mid > 30.f && fabsf(untouched - backMean) < 15.f, d);
+    const float firstBack = strtof(pairs.c_str(), nullptr);  // the first given-back reading, three frames after the untouched one
+    snprintf(d, sizeof(d), "after the reload: untouched %.1f degrees, given back three frames later %.1f; given back>turned: %s; middle difference %.1f", untouched,
+             firstBack, pairs.c_str(), mid);
+    check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30)",
+          mid > 30.f && fabsf(untouched - firstBack) < 15.f, d);
 }
 }  // namespace
 
