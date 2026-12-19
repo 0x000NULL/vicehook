@@ -3379,9 +3379,9 @@ void selftestPaintDbg() {
     pump(4000);  // the first scripted camera of a session shows black for a while
     // Paint 1 (the body colour slot, ViceMenu's Looks): Pink (#b31b37) is the colour 0xFF371BB3 as a u32 (R in the low byte); Harbor Grey is the other one
     const uint32_t kPaint = 0xC2526BAEu, kOther = 0x1E999670u, kArgb = 0xFF371BB3u, kGreen = 0xFF00FF00u;
-    addVehiclePart(car, kPaint);
-    pump(2500);
-    shot("w22-paint-1", "frame");
+    // Run 12: run 11 wrote green into 72 places after the first paint and the car stayed red, repainted or not. The colour may be read when a
+    // paint is first applied and kept, so here the green goes in BEFORE the first Pink of this boot, and the car is pictured with it.
+    shot("w22-paint-1", "frame");  // no paint yet
     const std::vector<FormPlace> places = colourForms(0xB3, 0x1B, 0x37);  // Pink (#b31b37)
     static const char* const kFormName[] = {"", "ARGB", "RGBA", "BGRA", "srgb-f", "linear-f", "bgr-f"};
     std::string list;
@@ -3409,19 +3409,19 @@ void selftestPaintDbg() {
         for (size_t i = 0; i < places.size(); i++) memcpy((void*)places[i].at, kept[i].data(), places[i].form <= 3 ? 4 : 12);
     };
     paintGreen();
-    pump(1500);
+    pump(500);
+    addVehiclePart(car, kPaint);  // the first Pink of this boot, with green in every place found
+    pump(2500);
     shot("w22-paint-green", "frame");
-    addVehiclePart(car, kOther);
-    pump(2500);
-    addVehiclePart(car, kPaint);
-    pump(2500);
-    shot("w22-paint-green-repainted", "frame");
     putBack();
     addVehiclePart(car, kOther);
     pump(2500);
     addVehiclePart(car, kPaint);
     pump(2500);
-    shot("w22-paint-back", "frame");
+    shot("w22-paint-green-repainted", "frame");  // the original bytes are back: Pink as ever
+    addVehiclePart(car, kOther);
+    pump(2500);
+    shot("w22-paint-back", "frame");  // Harbor Grey
     for (size_t at = 0, n = 1; at < list.size(); at += 900, n++) stInfo(("paintdbg: the places, part " + std::to_string(n)).c_str(), list.substr(at, 900).c_str());
     snprintf(d, sizeof(d), "colour %08X in other forms: %zu places in read/write pages, green written at %zu (listed above); pictures w22-paint-1, w22-paint-green, w22-paint-green-repainted, w22-paint-back", kArgb, places.size(),
              writable.size());
