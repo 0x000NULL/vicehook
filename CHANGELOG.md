@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Radio stations of a plugin's own.** `radioStationAdd("radio_my_fm", "My FM", folder)` puts a station on the game's
+  radio and plays the sound files in `folder` one after another while the player listens to it. `radioStationTune`
+  puts the player's car radio on any station, ours or the game's, and `radioStationNow` says which one plays.
+  `radioStationIcon` and `radioStationRemove` change or take it off. In a test the game counted the new station, the
+  car's radio stayed on it and its three files played in order. Picking it on the radio wheel isn't checked yet.
+
 ## 0.23.0 (2026-12-19)
 
 - **Mac, through WinMac (preview, untested on a Mac).** WinMac runs the game on Apple Silicon Macs and loads

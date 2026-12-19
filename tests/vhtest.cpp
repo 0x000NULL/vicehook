@@ -22,7 +22,8 @@
 // ViceHook.ini [overlay] in_frame=1), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
-// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
+// own (B13), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
@@ -1243,6 +1244,7 @@ void selftestAtlasSize();
 void selftestSdf();
 void selftestBone();
 void selftestDrive();
+void selftestRadio();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1470,7 +1472,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"radio", selftestRadio}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4316,6 +4318,61 @@ void selftestKeys() {
               strstr(list, "F7: lua: spawn a car (ViceHookTest key checks), also ViceHookTest.asi: test: spawn a car\n") &&
               strstr(list, "F10: its menu (larp, this runner)\n"),
           "the list's lines");
+}
+// ---- part "radio": B13, a radio station of a plugin's own. Three short tones are written as WAV files beside the plugin,
+// a station is added with them, the player sits in a car outdoors, the car's radio is tuned to it, and ViceHook plays
+// the tones while the radio is on it (its "radio: ... plays on" lines). Then the car gets its own station back and the
+// station is removed.
+void writeTone(const std::wstring& path, float hz, float seconds) {
+    const int rate = 22050, n = static_cast<int>(rate * seconds);
+    std::vector<int16_t> pcm(static_cast<size_t>(n));
+    for (int i = 0; i < n; i++) pcm[i] = static_cast<int16_t>(8000 * sinf(6.2831853f * hz * i / rate));
+    struct { char riff[4]; uint32_t size; char wave[4], fmt[4]; uint32_t fmtSize; uint16_t tag, ch; uint32_t rate, bytes;
+             uint16_t align, bits; char data[4]; uint32_t dataSize; } h = {{'R', 'I', 'F', 'F'}, 36 + 2u * n, {'W', 'A', 'V', 'E'},
+             {'f', 'm', 't', ' '}, 16, 1, 1, rate, rate * 2, 2, 16, {'d', 'a', 't', 'a'}, 2u * n};
+    if (FILE* f = _wfopen(path.c_str(), L"wb")) fwrite(&h, sizeof(h), 1, f), fwrite(pcm.data(), 2, pcm.size(), f), fclose(f);
+}
+void selftestRadio() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const int before = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    WAIT(2000);
+    const int after = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+    snprintf(d, sizeof(d), "hash 0x%08X; unlocked %d -> %d; a second add of the same id %u", ours, before, after,
+             radioStationAdd("radio_vicehook_test", "again", dir.c_str()));
+    check("B13: radioStationAdd adds a station the game counts", ours == 0x5CF9AF69u && after == before + 1, d);
+    if (!ours) return;
+    // outdoors in a car: the save starts in the penthouse, where a car can't stand (probe try 1); a seated player isn't
+    // moved (try 2)
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+    WAIT(5000);
+    Vehicle v;
+    if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                     ENTITY::GET_ENTITY_HEADING(me()), &v))
+        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+    WAIT(3000);
+    const uint32_t own = radioStationNow();
+    const BOOL tuned = radioStationTune(ours);
+    uint32_t seen[3] = {};
+    for (int i = 0; i < 3; i++) WAIT(4000), seen[i] = radioStationNow();
+    snprintf(d, sizeof(d), "in a car %d; the car's own station 0x%08X; tune %d; then 0x%08X 0x%08X 0x%08X",
+             PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), own, tuned, seen[0], seen[1], seen[2]);
+    check("B13: radioStationTune puts the car's radio on it, and it stays there (ViceHook plays its files: radio: lines)",
+          tuned && seen[0] == ours && seen[1] == ours && seen[2] == ours, d);
+    radioStationTune(0);
+    WAIT(3000);
+    const uint32_t back = radioStationNow();
+    const BOOL removed = radioStationRemove(ours);
+    WAIT(2000);
+    snprintf(d, sizeof(d), "after tune 0: 0x%08X (the car's own 0x%08X); removed %d, unlocked %d (was %d), a second remove %d",
+             back, own, removed, AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS(), before, radioStationRemove(ours));
+    check("B13: tune 0 gives the car its own station back, and radioStationRemove takes ours off",
+          back != ours && back != 0 && removed && AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS() == before, d);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 }  // namespace
 

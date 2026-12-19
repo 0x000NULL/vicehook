@@ -201,7 +201,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_PROMPT_SET_TEXT, P_BLIP_POOL, P_TEXT_LOOKUP, P_TEXT_OF_LABEL, P_INVENTORY_FOR_EACH, P_ITEM_LOOKUP, P_INVENTORY_READY,
                      P_TC_VARS, P_TC_MANAGER, P_TC_PUSH, P_NEW_ARRAY, P_SHOP_CATALOG,
                      P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL,
-                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_PLATE_SETUP, P_COUNT };
+                     P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD, P_PLATE_SETUP,
+                     P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -220,6 +221,8 @@ void updatesTick();           // updates.cpp, each frame: the update check, when
 void bonePosesDrop();      // pose.cpp: every turned bone back to its animation, on reload
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
+void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
+void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp

@@ -529,6 +529,18 @@ typedef struct VhScriptSpawns {
 } VhScriptSpawns;
 VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit);
 VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
+// Radio stations of a plugin's own. radioStationAdd makes one named NAME (UTF-8) on the radio wheel, keyed
+// joaat(lower-case ID) (its hash, returned; 0 when it can't: ViceHook.log says why), with the icon of the game's Symphony
+// FM until radioStationIcon gives it another (a UI picture's name64). While the player's radio plays it, ViceHook plays
+// the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
+// plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
+// its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
+// it is unloaded. Script thread. Newer than 0.23.0.
+VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
+VH_API BOOL radioStationRemove(uint32_t station);
+VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
+VH_API BOOL radioStationTune(uint32_t station);
+VH_API uint32_t radioStationNow();
 // The 8 characters of a vehicle's plate, then a NUL (OUT needs room for 9): the game's own plates read like "AH3  76Y", the
 // two blanks in the middle sitting under the plate's logo. FALSE when the vehicle has no plate object yet (made a moment
 // ago) or the build isn't known (getHookFeature("vehiclePlateGet")). Script thread. Newer than 0.20.0.
