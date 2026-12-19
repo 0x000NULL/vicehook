@@ -1235,6 +1235,7 @@ void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
 void selftestCatalog();
+void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestAtlas();
@@ -1468,7 +1469,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -3689,6 +3690,88 @@ void selftestThumbs() {
     };
     for (int i = 0; i < 10; i++) draw();
     shot("thumbs-drawn", "overlay", draw);
+}
+
+// ---- part "dressed": W20, a ped's look saved and given back, and the peds the game dresses itself. pedsDressed is
+// started, then two peds are spawned (the game dresses each as it makes it): both show up in pedsDressed within 3 s
+// and ped_dressed is raised. Ped A's look is saved, ped B's put on it and A's own put back: outfitApply's own changes
+// aren't in pedsDressed, and an outfit saved again holds the same pieces as the first (the outfit store's record,
+// read here as research w20dbg-24dae8d did: game+0x78A34D8 + index*0x80, {key, value} entries at +0x50).
+namespace {
+int g_dressedEvents;
+bool inList(const Entity* v, int n, Entity e) {
+    for (int i = 0; i < n; i++)
+        if (v[i] == e) return true;
+    return false;
+}
+std::vector<std::pair<uint32_t, uint32_t>> outfitEntries(uint32_t handle) {
+    std::vector<std::pair<uint32_t, uint32_t>> out;
+    const uintptr_t rec = (uintptr_t)getGameBase() + 0x78A34D8 + (handle & 0xFFFF) * 0x80;
+    uint16_t gen = 0;
+    uint32_t n = 0;
+    uintptr_t arr = 0;
+    SIZE_T got = 0;
+    const HANDLE me = GetCurrentProcess();
+    if (!ReadProcessMemory(me, (void*)(rec + 0x78), &gen, 2, &got) || gen != (handle >> 16)) return out;
+    if (!ReadProcessMemory(me, (void*)(rec + 0x4C), &n, 4, &got) || n > 512 || !ReadProcessMemory(me, (void*)(rec + 0x50), &arr, 8, &got)) return out;
+    for (uint32_t i = 0; i < n; i++) {
+        uint32_t kv[2];
+        if (ReadProcessMemory(me, (void*)(arr + i * 8), kv, 8, &got)) out.push_back({kv[0], kv[1]});
+    }
+    std::sort(out.begin(), out.end());
+    return out;
+}
+}  // namespace
+
+void selftestDressed() {
+    char d[600];
+    static Entity seen[256];
+    const int started = pedsDressed(seen, 256);
+    const int sub = eventSubscribe(g_module, "ped_dressed", [](const char*, const char*, void*) { g_dressedEvents++; }, nullptr);
+    WAIT(500);
+    const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    Ped a{}, b{};
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), 0.f, &a);
+    if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(2, 3, 0)), 0.f, &b);
+    bool gotA = false, gotB = false;
+    int frames = 0;
+    for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000 && !(gotA && gotB); frames++) {
+        WAIT(0);
+        const int n = std::min(pedsDressed(seen, 256), 256);
+        gotA |= inList(seen, n, a), gotB |= inList(seen, n, b);
+    }
+    snprintf(d, sizeof(d), "first call %d; peds spawned %d %d; in pedsDressed: A %d, B %d (after %d frames); ped_dressed raised %d times", started, a.valid(), b.valid(),
+             gotA, gotB, frames, g_dressedEvents);
+    check("W20: the peds the game dresses as it makes them show up in pedsDressed, and ped_dressed is raised",
+          started == 0 && a.valid() && b.valid() && gotA && gotB && g_dressedEvents > 0, d);
+    WAIT(1500);
+    const uint32_t sa = outfitSave(a), sb = outfitSave(b);
+    const auto first = outfitEntries(sa);
+    bool ownSeen = false;
+    const BOOL on = sb && outfitApply(a, sb);
+    for (int f = 0; f < 30; f++) {
+        WAIT(0);
+        const int n = std::min(pedsDressed(seen, 256), 256);
+        ownSeen |= inList(seen, n, a);
+    }
+    const BOOL back = sa && outfitApply(a, sa);
+    for (int f = 0; f < 30; f++) {
+        WAIT(0);
+        const int n = std::min(pedsDressed(seen, 256), 256);
+        ownSeen |= inList(seen, n, a);
+    }
+    WAIT(1000);
+    const uint32_t sa2 = outfitSave(a);
+    const auto again = outfitEntries(sa2);
+    snprintf(d, sizeof(d), "outfits %08X %08X; B's on A %d, A's own back %d; A in pedsDressed after those %d; A's outfit %zu pieces, saved again %zu, %s",
+             sa, sb, on, back, ownSeen, first.size(), again.size(), first == again ? "the same" : "NOT the same");
+    check("W20: a ped's saved look comes back piece for piece, and outfitApply's own changes aren't counted as the game's",
+          on && back && !ownSeen && first.size() > 5 && first == again, d);
+    eventUnsubscribe(sub);
+    for (uint32_t o : {sa, sb, sa2})
+        if (o) outfitRelease(o);
+    for (Ped* p : {&a, &b})
+        if (p->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(p));
 }
 
 // ---- part "catalog": W18, catalogGet. Each kind is waited for (vicerpf makes the files the first time, a few
