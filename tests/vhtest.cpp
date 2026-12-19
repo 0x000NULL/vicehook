@@ -2301,11 +2301,12 @@ void selftestCatDbg() {
         std::string first;
         for (int i = 0; i < n && arr && readable(arr + i * 0x68, 0x68); i++) {
             const uint8_t* e = arr + i * 0x68;
-            const uint32_t key = *(const uint32_t*)e, group = *(const uint32_t*)(e + 8 + 8);
+            const uint32_t key = *(const uint32_t*)e, group = *(const uint32_t*)(e + 0x18);  // vh-reach's second pass
             groups[group]++;
             if (group == 0xE68A4A98 && first.size() < 900) {
                 char b[160];
-                snprintf(b, sizeof(b), "%08X [%s] ", key, text(key).c_str());
+                const uint32_t u14 = *(const uint32_t*)(e + 0x14), u1c = *(const uint32_t*)(e + 0x1C);
+                snprintf(b, sizeof(b), "%08X [%s] +14 %08X [%s] +1C %08X; ", key, text(key).c_str(), u14, text(u14).c_str(), u1c);
                 first += b;
             }
         }
@@ -2317,7 +2318,36 @@ void selftestCatDbg() {
             snprintf(b, sizeof(b), "%08X:%d ", k, c);
             g += b;
         }
-        stInfo("catdbg: item groups (record+8)", g.substr(0, 1200).c_str());
+        stInfo("catdbg: item groups (entry+0x18)", g.substr(0, 1200).c_str());
+        {  // vh-reach: a second sorted array at manager+0x110, 0x30-byte entries, key at +0, u16 count at +0x118
+            const uint8_t* ui = *(const uint8_t* const*)(mgr + 0x110);
+            const int un = *(const uint16_t*)(mgr + 0x118);
+            std::string out;
+            int shown = 0;
+            for (int i = 0; i < n && arr && shown < 6; i++) {
+                const uint8_t* e = arr + i * 0x68;
+                if (*(const uint32_t*)(e + 0x18) != 0xE68A4A98) continue;
+                const uint32_t key = *(const uint32_t*)e;
+                for (int j = 0; j < un && ui && readable(ui + j * 0x30, 0x30); j++) {
+                    const uint8_t* u = ui + j * 0x30;
+                    if (*(const uint32_t*)u != key) continue;
+                    char b[120];
+                    snprintf(b, sizeof(b), "%08X:", key);
+                    out += b;
+                    for (int k = 4; k < 0x30; k += 4) {
+                        const uint32_t v = *(const uint32_t*)(u + k);
+                        snprintf(b, sizeof(b), " %08X", v);
+                        out += b;
+                        if (v && text(v) != "-") out += "[" + text(v) + "]";
+                    }
+                    out += "; ";
+                    shown++;
+                    break;
+                }
+            }
+            snprintf(d, sizeof(d), "%d entries; weapons' entries, each u32 with its text: %s", un, out.substr(0, 1300).c_str());
+            stInfo("catdbg: item ui data (manager+0x110)", d);
+        }
         if (n > 0 && arr) {
             std::string raw;
             for (int i = 0; i < 0x68; i += 4) {
