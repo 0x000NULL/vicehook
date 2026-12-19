@@ -1220,6 +1220,7 @@ void selftestHandDbg3();
 void selftestMassDbg();
 void selftestMassDbg2();
 void selftestMassDbg3();
+void selftestCopyDbg();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1442,7 +1443,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2}, {"massdbg3", selftestMassDbg3},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"handling", selftestHandling}, {"handdbg3", selftestHandDbg3}, {"massdbg", selftestMassDbg}, {"massdbg2", selftestMassDbg2}, {"massdbg3", selftestMassDbg3}, {"copydbg", selftestCopyDbg},
                                   {"keys", selftestKeys}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3379,6 +3380,87 @@ void selftestMassDbg3() {
         pump(1000);
     }
     check("massdbg3: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "copydbg": W21 research run 9 (owner, 2026-12-19: gears, torque, drag and the rest, one at a time). Where
+// does a car keep its own copies of its model's handling values? A banshee's handling block (component+0x18, the
+// floats +0x14 to +0xA8) is read, then the memory reachable from its handling component and from its physics
+// (component+0x8), pointers followed 3 deep, 0x600 bytes a block (inside one page), is searched for each field's exact
+// value. Logged per field: its value and up to 4 places it was found, outside the block itself.
+void selftestCopyDbg() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[1800];
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{}, drv{};
+    spawnVehicle(kCar, vec(at.x + 6.f, at.y, at.z + 0.5f), 0.f, &car);
+    spawnPed(kDriver, vec(at.x + 3.f, at.y + 3.f, at.z + 0.5f), 0.f, &drv);
+    if (!car.valid()) return check("copydbg: a banshee", false, "");
+    if (drv.valid()) PED::SET_PED_INTO_VEHICLE(drv, car, -1), VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+    pump(2000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&car);
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    uint8_t* block = c ? *(uint8_t**)(c + 0x18) : nullptr;
+    if (!block) return check("copydbg: the handling block", false, "");
+    float vals[38];
+    memcpy(vals, block + 0x14, sizeof(vals));
+    std::vector<std::string> found(38);
+    std::vector<int> hits(38);
+    std::set<uintptr_t> seen;
+    std::vector<std::pair<uintptr_t, std::string>> todo{{(uintptr_t)c, "c"}, {(uintptr_t)obj, "obj"}}, next;
+    if (uintptr_t ph = *(uintptr_t*)(c + 8)) todo.push_back({ph, "c>8"});
+    static uint8_t buf[0x600];
+    int blocks = 0;
+    for (int depth = 0; depth < 4 && !todo.empty(); depth++, todo.swap(next), next.clear())
+        for (auto& [a, path] : todo) {
+            if (blocks >= 20000 || !seen.insert(a).second) continue;
+            if (a >= (uintptr_t)block && a < (uintptr_t)block + 0xF8) continue;
+            const size_t want = std::min<size_t>(sizeof(buf), 0x1000 - (a & 0xFFF));
+            SIZE_T got = 0;
+            if (want < 16 || !ReadProcessMemory(GetCurrentProcess(), (void*)a, buf, want, &got) || got < 16) continue;
+            if (++blocks % 400 == 0) WAIT(0);
+            for (size_t o = 0; o + 4 <= got; o += 4) {
+                const float f = *(float*)(buf + o);
+                for (int k = 0; k < 38; k++) {
+                    const float v = vals[k];
+                    if (v == 0.f || v == 1.f || v == -1.f || v == 0.5f || f != v) continue;
+                    if (++hits[k] <= 4) {
+                        char e[48];
+                        snprintf(e, sizeof(e), " %s+%zX", path.c_str(), o);
+                        found[k] += e;
+                    }
+                }
+            }
+            if (depth < 3)
+                for (size_t o = 0; o + 8 <= got; o += 8) {
+                    const uintptr_t q = *(uintptr_t*)(buf + o);
+                    if (q > 0x10000 && q < 0x7FFFFFFFFFFFull && (q & 7) == 0 && !seen.count(q)) {
+                        char s[24];
+                        snprintf(s, sizeof(s), ">%zX", o);
+                        next.push_back({q, path + s});
+                    }
+                }
+        }
+    std::string line;
+    for (int k = 0; k < 38; k++) {
+        char e[200];
+        snprintf(e, sizeof(e), "+%02X=%g: %d%s; ", 0x14 + 4 * k, vals[k], hits[k], found[k].substr(0, 140).c_str());
+        line += e;
+        if (line.size() > 1400 || k == 37) {
+            snprintf(d, sizeof(d), "%d blocks read: %s", blocks, line.c_str());
+            stInfo("copydbg: where the handling values sit", d);
+            line.clear();
+        }
+    }
+    if (drv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("copydbg: ran to the end (see the INFO lines)", true, "");
 }
 
 }  // namespace
