@@ -335,11 +335,35 @@ void drawOverlay(Chain& c) {
     c.c11->Flush();
 }
 
-// ---- frameshot (the console and the control pipe): the frame as it goes out, the overlay in it, as ViceFrame.png
-std::atomic<bool> g_shotAsked{false};
+// ---- captureScreen, and frameshot (the console and the control pipe): the frame as it goes out, as a PNG. A request waits
+// for the next frame; one that overlay is FALSE for is taken before ViceHook's overlay and the plugins' present
+// callbacks draw, so it is the game's picture alone
+struct ShotRequest {
+    int id;
+    std::wstring path;
+    bool overlay;
+    ULONGLONG asked;
+};
+std::mutex g_shotLock;
+std::vector<ShotRequest> g_shots;                 // waiting, oldest first
+std::vector<std::pair<int, int>> g_shotResults;   // (id, 1 saved or -1 failed), the last 64
+int g_shotNext = 1;
+constexpr ULONGLONG kShotWaitMs = 10000;          // a request no frame took in this long failed
 
-void writePng(std::vector<uint32_t> px, UINT w, UINT h) {  // on a thread of its own: COM, and the present goes on
-    const std::wstring path = vhDir() + L"\\ViceFrame.png";
+void shotDone(int id, bool ok) {
+    std::lock_guard<std::mutex> lock(g_shotLock);
+    g_shotResults.emplace_back(id, ok ? 1 : -1);
+    if (g_shotResults.size() > 64) g_shotResults.erase(g_shotResults.begin());
+}
+// The oldest waiting request of this kind, if there is one: one a frame, as each waits for the GPU
+bool takeShot(bool overlay, ShotRequest* out) {
+    std::lock_guard<std::mutex> lock(g_shotLock);
+    for (auto it = g_shots.begin(); it != g_shots.end(); ++it)
+        if (it->overlay == overlay) return *out = *it, g_shots.erase(it), true;
+    return false;
+}
+
+void writePng(std::vector<uint32_t> px, UINT w, UINT h, std::wstring path, int id) {  // on a thread of its own: COM, and the present goes on
     const HRESULT co = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     IWICImagingFactory* wic = nullptr;
     IWICBitmap* bmp = nullptr;
@@ -358,25 +382,30 @@ void writePng(std::vector<uint32_t> px, UINT w, UINT h) {  // on a thread of its
         SUCCEEDED(fr->WriteSource(bmp, nullptr)) && SUCCEEDED(fr->Commit()) && SUCCEEDED(enc->Commit());
     drop(fr), drop(enc), drop(st), drop(bmp), drop(wic);
     if (SUCCEEDED(co)) CoUninitialize();
-    vhLog(ok ? "frame: saved ViceFrame.png, %ux%u" : "frame: ViceFrame.png not saved (%ux%u)", w, h);
+    shotDone(id, ok);
+    vhLog(ok ? "frame: saved %ls, %ux%u" : "frame: %ls not saved (%ux%u)", path.c_str(), w, h);
 }
 
-// Copies back buffer I as it is now (the overlay drawn) and writes it, opaque, 8 bits a channel
-void saveFrame(Chain& c, UINT i) {
+// Copies back buffer I as it is now and writes it as the request says, opaque, 8 bits a channel
+void saveFrame(Chain& c, UINT i, const ShotRequest& r) {
+    const auto fail = [&](const char* why) {
+        shotDone(r.id, false);
+        vhLog("frame: %ls not saved: %s", r.path.c_str(), why);
+    };
     const DXGI_FORMAT f = c.format;
     const bool bgra = f == DXGI_FORMAT_B8G8R8A8_UNORM || f == DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
     const bool rgba = f == DXGI_FORMAT_R8G8B8A8_UNORM || f == DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
     const bool ten = f == DXGI_FORMAT_R10G10B10A2_UNORM;
-    if (!bgra && !rgba && !ten) return vhLog("frame: ViceFrame.png not saved: back buffer format %d", static_cast<int>(f));
+    if (!bgra && !rgba && !ten) return fail(("back buffer format " + std::to_string(static_cast<int>(f))).c_str());
     if (!c.shotList &&
         (FAILED(c.dev->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&c.shotAlloc))) ||
          FAILED(c.dev->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, c.shotAlloc, nullptr, IID_PPV_ARGS(&c.shotList))) ||
          FAILED(c.shotList->Close()))) {
         drop(c.shotList);
-        return vhLog("frame: ViceFrame.png not saved: no command list");
+        return fail("no command list");
     }
     ID3D12Resource* bb = nullptr;
-    if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return;
+    if (FAILED(c.sc->GetBuffer(i, IID_PPV_ARGS(&bb)))) return fail("no back buffer");
     const D3D12_RESOURCE_DESC d = bb->GetDesc();
     D3D12_PLACED_SUBRESOURCE_FOOTPRINT fp{};
     UINT64 total = 0;
@@ -386,8 +415,10 @@ void saveFrame(Chain& c, UINT i) {
                                  D3D12_TEXTURE_LAYOUT_ROW_MAJOR, D3D12_RESOURCE_FLAG_NONE};
     ID3D12Resource* rb = nullptr;
     if (FAILED(c.dev->CreateCommittedResource(&hp, D3D12_HEAP_FLAG_NONE, &bd, D3D12_RESOURCE_STATE_COPY_DEST, nullptr,
-                                              IID_PPV_ARGS(&rb))))
-        return drop(bb);
+                                              IID_PPV_ARGS(&rb)))) {
+        drop(bb);
+        return fail("no memory to read the frame back");
+    }
     waitIdle(c);  // the allocator's last list is done
     c.shotAlloc->Reset();
     c.shotList->Reset(c.shotAlloc, nullptr);
@@ -420,7 +451,9 @@ void saveFrame(Chain& c, UINT i) {
             }
         }
         rb->Unmap(0, nullptr);
-        std::thread(writePng, std::move(px), w, h).detach();
+        std::thread(writePng, std::move(px), w, h, r.path, r.id).detach();
+    } else {
+        fail("the frame could not be read back");
     }
     drop(rb);
     drop(bb);
@@ -449,9 +482,11 @@ void beforePresent(IDXGISwapChain* sc, UINT flags) {
         std::lock_guard<std::mutex> lock(g_chainLock);
         if (attach(g_chain, sc3)) {
             const UINT i = sc3->GetCurrentBackBufferIndex();
+            ShotRequest shot;
+            if (takeShot(false, &shot)) saveFrame(g_chain, i, shot);  // the game's frame alone
             runCallbacks(g_chain);
             if (g_inFrame) drawOverlay(g_chain);
-            if (g_shotAsked.exchange(false)) saveFrame(g_chain, i);
+            if (takeShot(true, &shot)) saveFrame(g_chain, i, shot);
         }
     }
     sc3->Release();
@@ -592,10 +627,28 @@ void framePicture(const uint32_t* px, int bw, int bh, RECT box, int cw, int ch) 
     }
     g_picSerial++;
 }
-bool frameShot() {
-    if (ensureHooks()) g_shotAsked = true;
-    return g_hooked;
+// A request for PATH (absolute, or relative to ViceHook's folder); its id, or 0 when it is refused: no hooked swap chain,
+// a path that isn't a .png in a folder that exists, or 8 requests waiting already
+int shotAsk(const std::wstring& given, bool overlay) {
+    if (given.empty() || given.size() >= MAX_PATH * 2) return 0;
+    std::wstring path = given;
+    if (path.size() < 2 || (path[1] != L':' && path[0] != L'\\' && path[0] != L'/')) path = vhDir() + L"\\" + path;
+    const size_t dot = path.rfind(L'.'), slash = path.find_last_of(L"\\/");
+    if (dot == std::wstring::npos || slash == std::wstring::npos || dot < slash || _wcsicmp(path.c_str() + dot, L".png") != 0) return 0;
+    const DWORD dir = GetFileAttributesW(path.substr(0, slash).c_str());
+    if (dir == INVALID_FILE_ATTRIBUTES || !(dir & FILE_ATTRIBUTE_DIRECTORY)) return 0;
+    if (!ensureHooks() || !g_hooked) return 0;
+    std::lock_guard<std::mutex> lock(g_shotLock);
+    const ULONGLONG now = GetTickCount64();
+    for (auto it = g_shots.begin(); it != g_shots.end();)  // a request no frame took has failed
+        if (now - it->asked > kShotWaitMs) g_shotResults.emplace_back(it->id, -1), it = g_shots.erase(it);
+        else ++it;
+    if (g_shots.size() >= 8) return 0;
+    const int id = g_shotNext++;
+    g_shots.push_back({id, path, overlay, now});
+    return id;
 }
+bool frameShot() { return shotAsk(L"ViceFrame.png", true) != 0; }
 void frameDrop(HMODULE module) {
     std::lock_guard<std::recursive_mutex> lock(g_cbLock);
     g_callbacks.erase(std::remove_if(g_callbacks.begin(), g_callbacks.end(),
@@ -619,5 +672,30 @@ VH_API BOOL presentUnregister(int id) {
     for (auto it = g_callbacks.begin(); it != g_callbacks.end(); ++it)
         if (it->id == id) return g_callbacks.erase(it), TRUE;
     return FALSE;
+}
+VH_API int captureScreen(const char* utf8Path, BOOL overlay) {
+    if (!utf8Path || !*utf8Path) return 0;
+    const int n = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Path, -1, nullptr, 0);
+    if (n <= 1) return 0;
+    std::wstring w(static_cast<size_t>(n), L'\0');
+    MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, utf8Path, -1, w.data(), n);
+    w.resize(static_cast<size_t>(n) - 1);
+    const int id = shotAsk(w, overlay != FALSE);
+    if (!id) vhLog("captureScreen: refused for %s (a .png in a folder that exists, a swap chain ViceHook hooks, and fewer than 8 waiting)", utf8Path);
+    return id;
+}
+VH_API int captureScreenState(int id) {
+    std::lock_guard<std::mutex> lock(g_shotLock);
+    for (const auto& r : g_shotResults)
+        if (r.first == id) return r.second;
+    const ULONGLONG now = GetTickCount64();
+    for (auto it = g_shots.begin(); it != g_shots.end(); ++it)
+        if (it->id == id) {
+            if (now - it->asked <= kShotWaitMs) return 0;
+            g_shotResults.emplace_back(id, -1);
+            g_shots.erase(it);
+            return -1;
+        }
+    return -1;
 }
 VH_API BOOL presentSeen() { return g_hooked && GetTickCount64() - g_lastPresent.load() < 2000; }

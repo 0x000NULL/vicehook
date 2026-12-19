@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Screenshots.** `captureScreen(path, overlay)` saves the game's frame as a PNG wherever you say, the game's
+  picture alone or with the overlay in it, and `captureScreenState` tells when the file is written. The console's
+  `frameshot` uses it.
 - **Test fixtures.** A self-test part asks `tools/live.py` for a ready state by name (`onfoot`, `penthouse`, `keys`,
   `car`, `pausemap`) and gets it set up and checked first, in about 3 s; the MCP server has it as `fixture`.
 - **`money` in the console.** It prints the wallet, stash, checking and savings on one line, and checking says "not open"

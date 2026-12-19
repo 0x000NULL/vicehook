@@ -22,6 +22,8 @@
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
+#include <wincodec.h>
+#pragma comment(lib, "windowscodecs.lib")
 
 #include <algorithm>
 #include <atomic>
@@ -822,6 +824,28 @@ void selftestHelpers() {
 // through the control pipe: PrintWindow pictures of larp's window come back black) must show both. Off: the swap
 // chain isn't hooked, and the frame has no magenta box (the overlay is in its own window).
 int g_frameCalls;
+// A PNG read back with Windows' imaging: its size, and the pixel at (X, Y) as 0xAARRGGBB; false when it can't be read
+bool pngPixel(const std::wstring& path, int x, int y, uint32_t* argb, int* w, int* h) {
+    CoInitializeEx(nullptr, COINIT_MULTITHREADED);  // a different mode already set is fine
+    IWICImagingFactory* f = nullptr;
+    IWICBitmapDecoder* dec = nullptr;
+    IWICBitmapFrameDecode* fr = nullptr;
+    IWICFormatConverter* conv = nullptr;
+    bool ok = false;
+    UINT pw = 0, ph = 0;
+    if (SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&f))) &&
+        SUCCEEDED(f->CreateDecoderFromFilename(path.c_str(), nullptr, GENERIC_READ, WICDecodeMetadataCacheOnDemand, &dec)) &&
+        SUCCEEDED(dec->GetFrame(0, &fr)) && SUCCEEDED(fr->GetSize(&pw, &ph)) && SUCCEEDED(f->CreateFormatConverter(&conv)) &&
+        SUCCEEDED(conv->Initialize(fr, GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, nullptr, 0, WICBitmapPaletteTypeCustom)) &&
+        x >= 0 && y >= 0 && x < static_cast<int>(pw) && y < static_cast<int>(ph)) {
+        const WICRect r{x, y, 1, 1};
+        ok = SUCCEEDED(conv->CopyPixels(&r, 4, 4, reinterpret_cast<BYTE*>(argb)));
+    }
+    for (IUnknown* u : {static_cast<IUnknown*>(conv), static_cast<IUnknown*>(fr), static_cast<IUnknown*>(dec), static_cast<IUnknown*>(f)})
+        if (u) u->Release();
+    *w = static_cast<int>(pw), *h = static_cast<int>(ph);
+    return ok;
+}
 void frameCyan(const VhPresent* p, void*) {
     g_frameCalls++;
     const float cyan[4] = {0, 1, 1, 1};
@@ -851,6 +875,31 @@ void selftestFrame() {
     snprintf(b, sizeof(b), "id %d, %d calls in 1 s", id, g_frameCalls);
     check("presentRegister: its callback runs each frame", id > 0 && g_frameCalls >= 10, b);
     shot("frame-in", "frame", magenta);
+    // B31: captureScreen. With the overlay the saved frame has the callback's cyan corner and the magenta box; without it
+    // it has neither (the game's own picture alone). Both are asked while the box is drawn every frame.
+    {
+        const std::wstring dir = besideMe(L"shots\\");
+        const std::string game = narrow(dir + L"capture-game.png"), full = narrow(dir + L"capture-overlay.png");
+        DeleteFileW((dir + L"capture-game.png").c_str()), DeleteFileW((dir + L"capture-overlay.png").c_str());
+        const int idGame = captureScreen(game.c_str(), FALSE), idFull = captureScreen(full.c_str(), TRUE);
+        int sGame = 0, sFull = 0;
+        for (ULONGLONG end = GetTickCount64() + 8000; GetTickCount64() < end && (!sGame || !sFull);) {
+            magenta();
+            sGame = captureScreenState(idGame), sFull = captureScreenState(idFull);
+        }
+        uint32_t gCorner = 0, gMid = 0, fCorner = 0, fMid = 0;
+        int gw = 0, gh = 0, fw = 0, fh = 0, dw = 0, dh = 0;
+        const bool readOk = pngPixel(dir + L"capture-game.png", 5, 5, &gCorner, &gw, &gh) && pngPixel(dir + L"capture-game.png", gw / 2, gh / 2, &gMid, &dw, &dh) &&
+                            pngPixel(dir + L"capture-overlay.png", 5, 5, &fCorner, &fw, &fh) && pngPixel(dir + L"capture-overlay.png", fw / 2, fh / 2, &fMid, &dw, &dh);
+        const auto rgb = [](uint32_t v) { return v & 0xFFFFFF; };
+        snprintf(b, sizeof(b), "ids %d %d, states %d %d, %dx%d and %dx%d; corner: game %06X, with overlay %06X; middle: game %06X, with overlay %06X",
+                 idGame, idFull, sGame, sFull, gw, gh, fw, fh, rgb(gCorner), rgb(fCorner), rgb(gMid), rgb(fMid));
+        check("B31: captureScreen saves the game's frame alone, or with the overlay and the callbacks drawn in it",
+              idGame > 0 && idFull > 0 && sGame == 1 && sFull == 1 && readOk && gw > 0 && gw == fw && gh == fh && rgb(fCorner) == 0x00FFFF &&
+                  rgb(fMid) == 0xFF00FF && rgb(gCorner) != 0x00FFFF && rgb(gMid) != 0xFF00FF, b);
+        check("B31: captureScreen refuses a path that isn't a .png in a folder that exists", captureScreen("C:\\no-such-folder\\x.png", FALSE) == 0 &&
+              captureScreen((dir.size() ? narrow(dir + L"x.txt") : std::string("x.txt")).c_str(), FALSE) == 0 && captureScreen("", FALSE) == 0, "");
+    }
     const bool gone = presentUnregister(id) != FALSE;
     WAIT(200);
     const int after = g_frameCalls;
