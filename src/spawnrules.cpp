@@ -198,7 +198,7 @@ bool swapPed(Entity old, uint64_t to) {
 
 void emitSpawned(int kind, Entity e, uint64_t model) {
     char json[160];
-    snprintf(json, sizeof(json), "{\"entity\":[\"0x%llX\",\"0x%llX\"],\"model\":\"0x%llX\"}",
+    snprintf(json, sizeof(json), VH_SPAWNED_JSON,
              static_cast<unsigned long long>(e.a), static_cast<unsigned long long>(e.b), static_cast<unsigned long long>(model));
     eventEmit(kind == VH_WORLD_PEDS ? "ped_spawned" : "vehicle_spawned", json);
 }

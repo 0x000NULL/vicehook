@@ -355,6 +355,7 @@ public:
 
     // For the Lua functions (luahost.cpp).
     void spawnEvent(int kind, const std::string& json);  // B16: the mods' spawn rules and callbacks for one new entity
+    void spawnDrain();                                    // B16: one queued swap a frame
     bool run(Mod& m, int nargs, int nresults = 0);  // NRESULTS stay on the stack when it worked; calls the function under its NARGS arguments; turns the mod off when it fails
     void start(Mod& m, int fn);   // runs the function FN (a registry ref) in a coroutine of its own, where vh.wait works
     void markDirty() { dirty_ = true; }
@@ -389,6 +390,10 @@ private:
     bool down_[256] = {}, pressed_[256] = {};
     std::vector<std::pair<int, bool>> keyQueue_;  // for vh.on_key, until the next frame
     std::vector<std::pair<std::string, std::string>> eventQueue_;
+    // B16: swaps the spawn rules and callbacks decided, done one a frame (a swap waits for the new model). FOLDER is the
+    // deciding mod's, for its count; the oldest go when there are more than 32.
+    struct SpawnSwap { Entity e; uint64_t to; std::string folder; };
+    std::vector<SpawnSwap> spawnSwaps_;
     std::wstring libDir_;
     std::map<std::string, std::map<std::string, std::string>> kept_;
     uint64_t watchedAt_ = 0;

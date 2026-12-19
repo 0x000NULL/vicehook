@@ -739,6 +739,8 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
 // Newer than 0.22.0 also ped_spawned and vehicle_spawned ({"entity":["0x..","0x.."],"model":"0x.."}: a ped or vehicle new
 // in the world, seen about four times a second), raised only while something subscribes to them by name.
+// VH_SPAWNED_JSON is their payload's exact format (printf and scanf: two 64-bit cells of the entity, then its model key).
+#define VH_SPAWNED_JSON "{\"entity\":[\"0x%llX\",\"0x%llX\"],\"model\":\"0x%llX\"}"
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);
 VH_API BOOL eventUnsubscribe(int id);

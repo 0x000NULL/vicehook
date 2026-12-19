@@ -4250,7 +4250,7 @@ struct SpawnSeen { Entity e; uint64_t model; };
 std::vector<SpawnSeen> g_spawnSeen;  // the handler runs on ViceHook's script, this part on ours: both on the game's thread
 void spawnSeen(const char*, const char* json, void*) {
     unsigned long long a = 0, b = 0, m = 0;
-    if (sscanf_s(json, "{\"entity\":[\"0x%llX\",\"0x%llX\"],\"model\":\"0x%llX\"", &a, &b, &m) == 3)
+    if (sscanf_s(json, VH_SPAWNED_JSON, &a, &b, &m) == 3)
         g_spawnSeen.push_back({Entity{a, b}, m});
 }
 bool inWorld(int kind, Entity e) {

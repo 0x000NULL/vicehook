@@ -2256,12 +2256,12 @@ int vhShopClear(lua_State* L) { return lua_pushboolean(L, undoShop(gameOf(L), mo
 // vh.spawn_* (B16, on spawnRuleAdd and spawnSwap; VISE's spawn functions). A rule ViceHook can run itself goes to it;
 // the rest, and callbacks, run in Host::spawnEvent on the ped_spawned and vehicle_spawned events.
 constexpr size_t kMaxSpawnRules = 64, kMaxSpawnModels = 256;
-int spawnKindArg(lua_State* L, int i, const char* dflt) {
-    const char* k = luaL_optstring(L, i, dflt);
-    if (!strcmp(k, "ped")) return 0;
-    if (!strcmp(k, "vehicle")) return 1;
-    if (!strcmp(k, "any")) return 2;
-    return luaL_argerror(L, i, "\"ped\", \"vehicle\" or \"any\"");
+int spawnKindArg(lua_State* L, int i, const char* dflt, const char* where) {
+    const char* k = lua_isnoneornil(L, i) ? dflt : lua_tostring(L, i);
+    if (k && !strcmp(k, "ped")) return 0;
+    if (k && !strcmp(k, "vehicle")) return 1;
+    if (k && !strcmp(k, "any")) return 2;
+    return luaL_error(L, "%s: kind is \"ped\", \"vehicle\" or \"any\"", where);
 }
 uint64_t spawnModel(lua_State* L, int i) {  // a model key, "0x..." or a model name
     if (lua_type(L, i) == LUA_TNUMBER) return static_cast<uint64_t>(luaL_checkinteger(L, i));
@@ -2296,11 +2296,18 @@ std::vector<uint64_t> spawnModels(lua_State* L, int t, const char* field) {  // 
 bool spawnEngineRule(const Mod::SpawnRule& r) {
     return r.fn == LUA_NOREF && r.kind != 2 && !r.match.empty() && r.chance >= 1.0 && (r.block || r.pool.size() == 1);
 }
-void spawnEngineOn(Game& g, Mod::SpawnRule& r) {
+// All of its models or none: ViceHook may refuse one (a model with a rule already); then the ones taken go again
+bool spawnEngineOn(Game& g, Mod::SpawnRule& r) {
     for (uint64_t from : r.match) {
         const int id = g.spawnRuleAdd(r.kind, from, r.block ? 0 : r.pool[0]);
-        if (id) r.engine.push_back(id);
+        if (!id) {
+            for (int taken : r.engine) g.spawnRuleRemove(taken);
+            r.engine.clear();
+            return false;
+        }
+        r.engine.push_back(id);
     }
+    return true;
 }
 void spawnEngineOff(Game& g, Mod::SpawnRule& r, Mod& m) {
     for (int id : r.engine) {
@@ -2329,7 +2336,10 @@ int vhSpawnRule(lua_State* L) {
     lua_getfield(L, 1, "action");
     lua_getfield(L, 1, "chance");
     lua_getfield(L, 1, "priority");
-    Mod::SpawnRule r{m.nextTimer++, spawnKindArg(L, 2, "any"), LUA_NOREF, static_cast<int>(luaL_optinteger(L, 5, 0)), false,
+    if (!lua_isnoneornil(L, 3) && !lua_isstring(L, 3)) return luaL_error(L, "vh.spawn_rule: action is \"block\" or \"replace\"");
+    if (!lua_isnoneornil(L, 4) && !lua_isnumber(L, 4)) return luaL_error(L, "vh.spawn_rule: chance is a number");
+    if (!lua_isnoneornil(L, 5) && !lua_isinteger(L, 5)) return luaL_error(L, "vh.spawn_rule: priority is a whole number");
+    Mod::SpawnRule r{m.nextTimer++, spawnKindArg(L, 2, "any", "vh.spawn_rule"), LUA_NOREF, static_cast<int>(luaL_optinteger(L, 5, 0)), false,
                      luaL_optnumber(L, 4, 1.0), {}, {}, {}};
     const char* action = luaL_optstring(L, 3, "replace");
     lua_pop(L, 4);
@@ -2339,17 +2349,15 @@ int vhSpawnRule(lua_State* L) {
     r.pool = spawnModels(L, 1, "replace_with");
     if (!r.block && r.pool.empty()) return lua_pushnil(L), lua_pushstring(L, "a replace rule needs replace_with"), 2;
     if (!(r.chance > 0.0)) return lua_pushnil(L), lua_pushstring(L, "chance is over 0, up to 1"), 2;
-    if (spawnEngineRule(r) && !m.spawnOff) {
-        spawnEngineOn(g, r);
-        if (r.engine.empty()) return lua_pushnil(L), lua_pushstring(L, "ViceHook took none of its models (ViceHook.log says why)"), 2;
-    }
+    if (spawnEngineRule(r) && !m.spawnOff && !spawnEngineOn(g, r))
+        return lua_pushnil(L), lua_pushstring(L, "ViceHook refused one of its models (ViceHook.log says why)"), 2;
     m.spawnRules.push_back(std::move(r));
     lua_pushinteger(L, m.spawnRules.back().id);
     return 1;
 }
 int vhSpawnOn(lua_State* L) {  // vh.spawn_on(kind, fn, priority)
     Mod& m = modOf(L);
-    const int kind = spawnKindArg(L, 1, "any");
+    const int kind = spawnKindArg(L, 1, "any", "vh.spawn_on");
     luaL_checktype(L, 2, LUA_TFUNCTION);
     if (!gameOf(L).spawnThere()) return lua_pushnil(L), lua_pushstring(L, "this ViceHook has no spawn rules"), 2;
     if (m.spawnRules.size() >= kMaxSpawnRules) return luaL_error(L, "a mod has at most %d spawn rules and callbacks", static_cast<int>(kMaxSpawnRules));
@@ -2383,8 +2391,13 @@ int vhSpawnEnabled(lua_State* L) {  // vh.spawn_enabled() reads, vh.spawn_enable
         const bool on = lua_toboolean(L, 1) != 0;
         if (on == m.spawnOff) {
             m.spawnOff = !on;
+            bool all = true;
             for (auto& r : m.spawnRules)
-                if (spawnEngineRule(r)) on ? spawnEngineOn(gameOf(L), r) : spawnEngineOff(gameOf(L), r, m);
+                if (spawnEngineRule(r)) {
+                    if (!on) spawnEngineOff(gameOf(L), r, m);
+                    else if (!spawnEngineOn(gameOf(L), r)) all = false;
+                }
+            if (!all) return lua_pushboolean(L, 1), lua_pushstring(L, "ViceHook refused a model of one of its rules, which stays off (ViceHook.log says why)"), 2;
         }
     }
     return lua_pushboolean(L, !m.spawnOff), 1;
@@ -3158,32 +3171,37 @@ bool Host::wantsSpawned(int kind) const {
     return false;
 }
 
-// One new ped or vehicle ({"entity":["0x..","0x.."],"model":"0x.."}): the mods' callbacks and rules that run here, by
-// priority (highest first), until one decides. A callback returns false to block it, a model to swap it for, or
-// nothing to leave it to the next. One decision per entity, whichever mod makes it.
+// One new ped or vehicle ({"entity":["0x..","0x.."],"model":"0x.."}, VH_SPAWNED_JSON): the mods' callbacks and rules
+// that run here, by priority (highest first), until one decides. A callback returns false to block it, a model to swap
+// it for, or nothing to leave it to the next. One decision per entity, whichever mod makes it; the swap itself is
+// queued for frame(). A callback may add or remove rules, or fail and turn its mod off: each pick is looked up again
+// by its mod's folder and the rule's id before it is used.
 void Host::spawnEvent(int kind, const std::string& json) {
     unsigned long long a = 0, b = 0, model = 0;
-    if (sscanf_s(json.c_str(), "{\"entity\":[\"0x%llX\",\"0x%llX\"],\"model\":\"0x%llX\"", &a, &b, &model) != 3) return;
+    if (sscanf_s(json.c_str(), VH_SPAWNED_JSON, &a, &b, &model) != 3) return;
     const Entity e{a, b};
-    struct Pick { Mod* m; const Mod::SpawnRule* r; };
+    struct Pick { std::string folder; int id, priority; };
     std::vector<Pick> picks;
     for (auto& mp : mods_) {
         if (!mp->on || mp->spawnOff) continue;
         bool any = false;
         for (auto& r : mp->spawnRules)
-            if (!spawnEngineRule(r) && (r.kind == kind || r.kind == 2)) picks.push_back({mp.get(), &r}), any = true;
+            if (!spawnEngineRule(r) && (r.kind == kind || r.kind == 2)) picks.push_back({mp->folder, r.id, r.priority}), any = true;
         if (any) mp->spawnSeen++;
     }
-    std::stable_sort(picks.begin(), picks.end(), [](const Pick& x, const Pick& y) { return x.r->priority > y.r->priority; });
+    std::stable_sort(picks.begin(), picks.end(), [](const Pick& x, const Pick& y) { return x.priority > y.priority; });
     static uint64_t rng = 0x9E3779B97F4A7C15ull ^ GetTickCount64();
     auto roll = [] { rng ^= rng << 13, rng ^= rng >> 7, rng ^= rng << 17; return rng; };
     for (const Pick& p : picks) {
-        Mod& m = *p.m;
-        const Mod::SpawnRule r = *p.r;  // a callback may remove its own rule
+        Mod* mod = find(p.folder);
+        if (!mod || !mod->on || mod->spawnOff) continue;
+        Mod& m = *mod;
+        auto it = std::find_if(m.spawnRules.begin(), m.spawnRules.end(), [&](const Mod::SpawnRule& r) { return r.id == p.id; });
+        if (it == m.spawnRules.end()) continue;
         int decided = 0;  // 1 block, 2 swap
         uint64_t to = 0;
-        if (r.fn != LUA_NOREF) {
-            lua_rawgeti(m.L, LUA_REGISTRYINDEX, r.fn);
+        if (it->fn != LUA_NOREF) {
+            lua_rawgeti(m.L, LUA_REGISTRYINDEX, it->fn);  // it isn't used after the call: the call may change the list
             lua_createtable(m.L, 0, 3);
             pushEntity(m.L, e), lua_setfield(m.L, -2, "entity");
             lua_pushinteger(m.L, static_cast<lua_Integer>(model)), lua_setfield(m.L, -2, "model");
@@ -3199,6 +3217,7 @@ void Host::spawnEvent(int kind, const std::string& json) {
             }
             lua_pop(m.L, 1);
         } else {
+            const Mod::SpawnRule& r = *it;
             if (!r.match.empty() && std::find(r.match.begin(), r.match.end(), model) == r.match.end()) continue;
             if (r.chance < 1.0 && static_cast<double>(roll() % 1000000) / 1e6 >= r.chance) continue;
             if (r.block) decided = 1;
@@ -3206,9 +3225,19 @@ void Host::spawnEvent(int kind, const std::string& json) {
             if (!decided) break;  // its pick was the model it already is: left as it is
         }
         if (!decided) continue;
-        if (game_.spawnSwap(e, decided == 1 ? 0 : to)) (decided == 1 ? m.spawnBlocked : m.spawnSwapped)++;
+        if (spawnSwaps_.size() >= 32) spawnSwaps_.erase(spawnSwaps_.begin());
+        spawnSwaps_.push_back({e, decided == 1 ? 0 : to, m.folder});
         break;
     }
+}
+
+// One queued swap a frame: spawnSwap waits for the new model, and checks the entity is still in the world first
+void Host::spawnDrain() {
+    if (spawnSwaps_.empty()) return;
+    const SpawnSwap sw = spawnSwaps_.front();
+    spawnSwaps_.erase(spawnSwaps_.begin());
+    const bool done = game_.spawnSwap(sw.e, sw.to);
+    if (Mod* m = find(sw.folder); m && done) (sw.to ? m->spawnSwapped : m->spawnBlocked)++;
 }
 
 bool Host::reloadMod(size_t index) {
@@ -3290,6 +3319,7 @@ void Host::frame() {
             }
         }
     }
+    spawnDrain();
     std::vector<std::pair<int, bool>> keys;
     keys.swap(keyQueue_);
     for (auto& mp : mods_) {

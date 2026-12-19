@@ -1377,6 +1377,7 @@ vh.notify(string.format("shop %d %s %s %s %s %s %s %d", before, tostring(vh.shop
         int next = 10;
         bool spawnThere() override { return true; }
         int spawnRuleAdd(int kind, uint64_t from, uint64_t to) override {
+            if (from == 0x78) return 0;  // ViceHook refuses this one
             char b[96];
             snprintf(b, sizeof(b), "add %d %llX %llX", kind, (unsigned long long)from, (unsigned long long)to);
             return did.push_back(b), next++;
@@ -1396,6 +1397,10 @@ local b = vh.spawn_rule({kind = "vehicle", action = "replace", replace_with = {0
 local c = vh.spawn_on("ped", function(req) if req.model == 0x55 then return false end end, 5)
 local d = vh.spawn_rule({kind = "ped", action = "block", match = {0x66}, chance = 0.5})
 local bad = vh.spawn_rule({kind = "vehicle", action = "replace"})
+local half, why = vh.spawn_rule({kind = "vehicle", match = {"0x76", "0x78"}, replace_with = 0x88})
+vh.notify("half " .. tostring(half) .. " " .. tostring(why))
+local ok, err = pcall(vh.spawn_rule, {kind = "boat"})
+vh.notify("kind " .. tostring(ok) .. " " .. tostring(err):gsub("^.-: ", "", 1))
 vh.notify(string.format("spawn %s %s %s %s %s %s %s", tostring(vh.spawn_available()), tostring(a), tostring(b), tostring(c),
   tostring(d), tostring(bad), tostring(vh.spawn_enabled())))
 vh.on("vehicle_spawned", function() end)
@@ -1412,16 +1417,28 @@ end)
         sh.loadAll(g_root + L"\\spawns");
         check("spawn: rules and a callback are taken, a replace rule with nothing to swap to is not",
               sg.noted("spawn true 1 2 3 4 nil true"), sg.notes.empty() ? "" : sg.notes[0]);
-        check("spawn: only the rule ViceHook can run (one kind, its models, one model, every time) reaches it",
-              sg.did == std::vector<std::string>{"add 1 77 88"}, sg.did.empty() ? "" : sg.did[0]);
+        check("spawn: a rule ViceHook takes only some models of is refused, and the ones it took go again",
+              sg.noted("half nil ViceHook refused one of its models (ViceHook.log says why)") &&
+                  sg.did == std::vector<std::string>{"add 1 77 88", "add 1 76 88", "remove 11"},
+              [&] { std::string t; for (auto& x : sg.did) t += x + "; "; for (auto& x : sg.notes) t += x + "; "; return t; }());
+        check("spawn: a bad kind names the field", sg.noted("kind false kind is \"ped\", \"vehicle\" or \"any\""),
+              [&] { std::string t; for (auto& x : sg.notes) t += x + "; "; return t; }());
         check("spawn: the host wants vehicle_spawned (an \"any model\" rule) and ped_spawned (a callback)",
               sh.wantsSpawned(1) && sh.wantsSpawned(0));
         sg.did.clear();
-        sh.event("vehicle_spawned", R"({"entity":["0xA1","0xB1"],"model":"0x123"})");
-        sh.event("ped_spawned", R"({"entity":["0xA2","0xB2"],"model":"0x55"})");
-        sh.event("ped_spawned", R"({"entity":["0xA3","0xB3"],"model":"0x56"})");
+        auto spawned = [&](const char* name, uint64_t a, uint64_t b, uint64_t model) {
+            char j[160];  // the payload exactly as ViceHook writes it
+            snprintf(j, sizeof(j), VH_SPAWNED_JSON, (unsigned long long)a, (unsigned long long)b, (unsigned long long)model);
+            sh.event(name, j);
+        };
+        spawned("vehicle_spawned", 0xA1, 0xB1, 0x123);
+        spawned("ped_spawned", 0xA2, 0xB2, 0x55);
+        spawned("ped_spawned", 0xA3, 0xB3, 0x56);
         sg.now += 16, sh.frame();
-        check("spawn: a vehicle is swapped from the pool, the callback blocks its ped, and leaves the other alone",
+        check("spawn: a swap a frame (it waits for the model): the vehicle first, from the pool",
+              sg.did == std::vector<std::string>{"swap A1 99"}, [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+        sg.now += 16, sh.frame(), sh.frame();
+        check("spawn: then the ped the callback blocked; the other ped is left alone",
               sg.did == std::vector<std::string>{"swap A1 99", "swap A2 0"}, [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
         sg.did.clear();
         sg.now += 2000, sh.frame(), sh.frame();
@@ -1435,12 +1452,33 @@ end)
         sg.now += 16, sh.frame();
         check("spawn: while off, nothing is swapped", sg.did.empty(), sg.did.empty() ? "" : sg.did[0]);
         sh.loadAll(g_root + L"\\spawns");  // reload: the old rules go, the new ones come
-        check("spawn: a reload adds ViceHook's rule again", !sg.did.empty() && sg.did.back() == "add 1 77 88",
+        check("spawn: a reload adds ViceHook's rule again", std::find(sg.did.begin(), sg.did.end(), "add 1 77 88") != sg.did.end(),
               [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
         sg.did.clear();
         sh.close();
-        check("spawn: a close takes ViceHook's rule off", sg.did == std::vector<std::string>{"remove 11"},
+        check("spawn: a close takes ViceHook's rule off", sg.did == std::vector<std::string>{"remove 12"},
               [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
+    }
+
+    CreateDirectoryW((g_root + L"\\spawns2").c_str(), nullptr);
+    put(L"spawns2\\a\\main.lua", R"(
+vh.spawn_on("vehicle", function(req)
+  for i = 1, 20 do vh.spawn_on("ped", function() end) end  -- its rule list grows (moves) while it is being walked
+  return nil
+end, 9)
+vh.spawn_on("vehicle", function(req) error("broken callback") end, 8)
+vh.spawn_on("vehicle", function(req) return "0x42" end, 7)
+)");
+    {
+        SpawnGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\spawns2");
+        char j[160];
+        snprintf(j, sizeof(j), VH_SPAWNED_JSON, 0xC1ull, 0xD1ull, 0x123ull);
+        sh.event("vehicle_spawned", j);
+        sg.now += 16, sh.frame(), sh.frame();
+        check("spawn: a callback that adds rules, and one that fails and turns its mod off, leave the host standing; the "
+              "mod's later callbacks don't run", sg.did.empty(), [&] { std::string t; for (auto& x : sg.did) t += x + "; "; return t; }());
     }
 
     // ---- the loader's loose streamed files (W15): by type, a page at a time, nil without the loader's list
