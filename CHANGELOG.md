@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A warning when a save starts with mods on.** When the game's autosave starts and a plugin or Lua mod is on, ViceMenu
+  shows a short notice naming up to three of them: the save may not load without them. Misc has a toggle to turn it off
+  (`saveWarning` in ViceMenu.ini). A save from the pause menu is not seen.
+
 ## 0.22.0 (2026-12-19)
 
 - **Pictures of vehicles and weapons.** `thumbGet("vehicle", key, 256)` gives a texture of the car for `drawImage`, made
