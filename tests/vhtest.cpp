@@ -3289,7 +3289,7 @@ std::vector<std::pair<uint32_t, uint32_t>> collectionEntries(uint32_t handle, st
 std::string listOf(const std::vector<std::pair<uint32_t, uint32_t>>& v) {
     std::string s;
     char b[32];
-    for (size_t i = 0; i < v.size() && i < 16; i++) snprintf(b, sizeof(b), " %08X=%08X", v[i].first, v[i].second), s += b;
+    for (size_t i = 0; i < v.size() && i < 40; i++) snprintf(b, sizeof(b), " %08X=%08X", v[i].first, v[i].second), s += b;
     return s;
 }
 }  // namespace
@@ -3333,6 +3333,18 @@ void selftestLookDbg() {
              w0.c_str(), listOf(p0).c_str(), on, w1.c_str(), p1 == p0 ? "the same as" : "not the same as", back, w2.c_str(), p2 == p0 ? "the same as" : "NOT the same as",
              sa, wc0.c_str(), listOf(c0).c_str(), sa2, wc2.c_str(), c2 == c0 ? "the same as" : "NOT the same as");
     stInfo("lookdbg: worn pieces and the saved outfit", d);
+    // run 6: which worn pieces differ after the round trip, both ways
+    {
+        std::string gone, added;
+        char e[40];
+        for (auto& x : p0)
+            if (!std::binary_search(p2.begin(), p2.end(), x)) snprintf(e, sizeof(e), " %08X=%08X", x.first, x.second), gone += e;
+        for (auto& x : p2)
+            if (!std::binary_search(p0.begin(), p0.end(), x)) snprintf(e, sizeof(e), " %08X=%08X", x.first, x.second), added += e;
+        snprintf(d, sizeof(d), "before, not after:%s | after, not before:%s | the saved outfit's entries before:%s", gone.substr(0, 900).c_str(),
+                 added.substr(0, 900).c_str(), listOf(c0).c_str());
+        stInfo("lookdbg: the round trip's difference", d);
+    }
     if (sa2) outfitRelease(sa2);
     look(2, r, sizeof(r));
     stInfo("lookdbg: during the round trip", r);
