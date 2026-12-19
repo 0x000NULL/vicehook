@@ -265,6 +265,17 @@ VH_API BOOL gameAtlasSdfGlyph(const char* atlasFont, const char* font, uint32_t 
 // field's reach in the picture's pixels (gameAtlasSdf's). The overlay makes the part at that size once and keeps it, so
 // drawing the same text at the same size each frame costs no more than drawImage. Any thread. Newer than 0.19.0.
 VH_API void drawImagePartSdf(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, uint32_t rgba, float spread);
+// The game's catalogues as JSON (W18): KIND is "weapon", "vehicle", "ped", "clothing", "kit", "part", "paint" or
+// "shopitem". The answer is one JSON array of objects {"kind","key","id","label","name"} ("slot" too for part and paint):
+// KEY stays the same across runs, lower-case hex, 8 digits for a joaat (an item's key, a part's id) and 16 for a name64
+// (a model); LABEL is the text label (hex) and NAME its text in the language the game shows now, or "" when the game has
+// none. vicerpf (0.7.0 or newer, found as the vicerpf mods find it) reads them from the player's game files once per
+// game build, into %LOCALAPPDATA%\ViceHook\cache\catalog. Returns the JSON's length in bytes and writes it with its 0
+// when CAP holds both (call with OUT null to size it); 0 while vicerpf makes the files (the first call starts it, a
+// few seconds); -1 for an unknown kind, or when making them failed: catalogGetError says why (its length, 0 while not
+// failed). Any thread; names are read from the game's text when asked. Newer than 0.20.0.
+VH_API int catalogGet(const char* kind, char* out, int cap);
+VH_API int catalogGetError(char* out, int cap);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow

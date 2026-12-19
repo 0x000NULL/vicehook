@@ -1,5 +1,6 @@
 // A stand-in vicerpf.exe for rpfmodtest: prints each argument it got on a line of its own ("arg: ..."), as UTF-8, then
-// for `mod list` one JSON line. FAKE_VICERPF_SLEEP (ms) makes it wait first; FAKE_VICERPF_EXIT is its exit code.
+// for `mod list` one JSON line. `catalog export GAME -o DIR` also writes the eight catalogue files into DIR, two
+// weapons and one entry of each other kind, as vicerpf 0.7.0 does (catalogtest). FAKE_VICERPF_SLEEP (ms) makes it wait first; FAKE_VICERPF_EXIT is its exit code.
 #include <windows.h>
 #include <cstdio>
 #include <cstdlib>
@@ -21,6 +22,24 @@ int wmain(int argc, wchar_t** argv) {
     for (int i = 1; i < argc; ++i) out(L"arg: " + std::wstring(argv[i]) + L"\n");
     if (argc > 2 && std::wstring(argv[1]) == L"mod" && std::wstring(argv[2]) == L"list")
         out(L"{\"name\":\"fake-mod\",\"version\":\"1.0.0\"}\n");
+    if (argc > 5 && std::wstring(argv[1]) == L"catalog" && std::wstring(argv[2]) == L"export" && std::wstring(argv[4]) == L"-o") {
+        const wchar_t* kinds[] = {L"weapon", L"vehicle", L"ped", L"clothing", L"kit", L"part", L"paint", L"shopitem"};
+        for (const wchar_t* k : kinds) {
+            FILE* f = nullptr;
+            if (_wfopen_s(&f, (std::wstring(argv[5]) + L"\\" + k + L".json").c_str(), L"wb") || !f) return 3;
+            if (!wcscmp(k, L"weapon"))
+                fputs("[\n  {\n    \"id\": \"\",\n    \"key\": \"01b42dd9\",\n    \"kind\": \"weapon\",\n    \"label\": \"01b42dd9\",\n"
+                      "    \"name\": \"Kozlov Hind\"\n  },\n  {\"id\": \"\", \"key\": \"117c38e9\", \"kind\": \"weapon\", \"label\": \"117c38e9\", "
+                      "\"name\": \"\"}\n]\n", f);
+            else if (!wcscmp(k, L"part"))
+                fputs("[{\"id\": \"\", \"key\": \"00022ae1\", \"kind\": \"part\", \"label\": \"17b2eb72\", \"name\": \"\", \"slot\": \"45080836\"}]", f);
+            else if (!wcscmp(k, L"vehicle"))
+                fputs("[{\"id\": \"deviant\", \"key\": \"a6476a758597b199\", \"kind\": \"vehicle\", \"label\": \"4135760f\", \"name\": \"'72 Deviant \\\"x\\\"\"}]", f);
+            else
+                fputs("[]", f);
+            fclose(f);
+        }
+    }
     fflush(stdout);
     fprintf(stderr, "on stderr\n");
     if (GetEnvironmentVariableW(L"FAKE_VICERPF_EXIT", buf, 64)) return _wtoi(buf);

@@ -12,6 +12,9 @@
 - **Screenshots.** `captureScreen(path, overlay)` saves the game's frame as a PNG wherever you say, the game's
   picture alone or with the overlay in it, and `captureScreenState` tells when the file is written. The console's
   `frameshot` uses it.
+- **The game's catalogues.** `catalogGet("weapon")` gives every weapon as JSON, and the same for vehicles, peds,
+  clothing, kits, vehicle parts, paints and shop items. Each has a key that stays the same, and a name in the language
+  the game shows. vicerpf (0.7.0 or newer) reads them from your own game files once per game build.
 
 ## 0.20.0 (2026-12-18)
 
