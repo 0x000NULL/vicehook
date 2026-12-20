@@ -221,6 +221,12 @@ number: the type's place in the game's weather list, or -1 for none.
 
 The relationship fields are in an object the game makes when the story starts: before then they read as unavailable (`gameFieldGet` FALSE). A write is the raw field, so the range and the block are not checked.
 
+| `inventory.weapon_carry_limit.long` | none | an int: how many long guns the player's weapon inventory has room for (2 for Jason and Lucia). `INVENTORY::_SET_LONGARM_CARRY_LIMIT` sets it. Newer than 0.27.1 | the code that sets the long gun limit |
+| `inventory.weapon_carry_limit.short` | none | an int: the same for handguns (2). Newer than 0.27.1 | the code that sets the handgun limit |
+| `inventory.weapon_carry_limit.third` | none | an int: how many weapons of the third, limited kind (1). Newer than 0.27.1 | the game's room check |
+
+The carry limits are the three numbers the game's room check counts the weapons the player carries against. They are in the player's own inventory (no entity), so before there is a player they read as unavailable. A write takes 0 to 50 and is the raw number: it takes no weapon away, where the game's own setter does when a limit drops below what is carried. In a test on 2026-12-05 raising them added no place to carry another weapon, because each weapon sits at a fixed place on the body, so a raised limit changes what the room check counts and little else.
+
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
 ## A plugin's manifest

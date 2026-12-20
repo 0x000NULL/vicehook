@@ -23,6 +23,11 @@
 // weather.season_count +0xAB46540 (word), weather.season +0xAB46548 (int), weather.season_part +0xAB4654C (int).
 // relationship.* are fields of an object the global at +0xA94B7A8 points to (null until the story has made it): value +0x17C
 // (0 to 100), range_high +0x188, range_low +0x18C (the range the story allows now), blocked +0x191 (1: the game ignores a set).
+// inventory.weapon_carry_limit.* are the three numbers the game's room check counts the weapons the player carries against: the
+// weapon part (+0x190) of the player's own inventory (the function of P_LOCAL_INVENTORY), long guns at +0x234, handguns at +0x238
+// and the third, limited kind at +0x244 (2, 2 and 1 for Jason and Lucia). The offsets are read out of the game's code: the setters
+// of the long gun and handgun numbers store them, the room check subtracts the third. They are ints, 0 to 50 (the game's most).
+// A raw write takes no weapon away, as the game's own setter does when a limit drops below what is carried.
 #define VICEHOOK_BUILDING
 
 #include <windows.h>
@@ -88,6 +93,7 @@ struct Field {
     uint32_t offset;
     uint8_t* global;     // "world": the global itself
     bool deref;          // "world": the global points to an object and the field is at offset in it
+    bool inv;            // "world": the field is a weapon carry limit, in the weapon part of the player's own inventory
 };
 
 using LookupFn = uint8_t* (*)(const Entity*);
@@ -214,6 +220,34 @@ bool decodeRelHigh(Field& f, const char** why) { return decodeRelObject(f, 0x188
 bool decodeRelLow(Field& f, const char** why) { return decodeRelObject(f, 0x18C, why); }
 bool decodeRelBlocked(Field& f, const char** why) { return decodeRelObject(f, 0x191, why); }
 
+// The weapon carry limits. kWeaponPart is where the part is in an inventory (the game's set-limit native passes inventory+0x190 to the
+// setter). The offsets and the "most" numbers come out of the bytes the three patterns found; the part is used only when its defaults
+// are as the game fills them (see carryPart).
+constexpr uint32_t kWeaponPart = 0x190, kCarryMost = 50;
+uint32_t g_carryAt[3], g_carryMost[2];  // long, short, third; the most of long and short
+// which 0 long, 1 short: the setter's `mov eax, [rcx+most]` at +20 and `mov [rsi+limit], ecx` at +55. 2 third: `sub edi, [rsi+limit]` at +25.
+bool decodeCarry(Field& f, EnginePattern p, int which, const char** why) {
+    *why = "the code that sets it isn't in this game (ViceHook.log says which pattern)";
+    const uint8_t* c = pattern(p).at;
+    if (!c) return false;
+    *why = "the code that sets it has changed";
+    if (which == 2) {
+        if (c[25] != 0x2B || c[26] != 0xBE) return false;
+        f.offset = u32at(c + 27);
+    } else {
+        if (c[20] != 0x8B || c[21] != 0x81 || c[55] != 0x89 || c[56] != 0x8E) return false;
+        g_carryMost[which] = u32at(c + 22);
+        f.offset = u32at(c + 57);
+    }
+    if (f.offset < 0x200 || f.offset > 0x300) return false;
+    g_carryAt[which] = f.offset;
+    f.inv = true, f.global = const_cast<uint8_t*>(c);
+    return true;
+}
+bool decodeCarryLong(Field& f, const char** why) { return decodeCarry(f, P_CARRY_LONG, 0, why); }
+bool decodeCarryShort(Field& f, const char** why) { return decodeCarry(f, P_CARRY_SHORT, 1, why); }
+bool decodeCarryThird(Field& f, const char** why) { return decodeCarry(f, P_CARRY_ROOM, 2, why); }
+
 Field g_fields[] = {
     {"vehicle.top_speed_modifier", "vehicle", F_FLOAT, 0, decodeTopSpeed},
     {"vehicle.siren.state", "vehicle", F_BYTE, 0, decodeSiren},
@@ -236,6 +270,9 @@ Field g_fields[] = {
     {"relationship.range_high", "world", F_INT, 0, decodeRelHigh},
     {"relationship.range_low", "world", F_INT, 0, decodeRelLow},
     {"relationship.blocked", "world", F_BYTE, 0, decodeRelBlocked},
+    {"inventory.weapon_carry_limit.long", "world", F_INT, 0, decodeCarryLong},
+    {"inventory.weapon_carry_limit.short", "world", F_INT, 0, decodeCarryShort},
+    {"inventory.weapon_carry_limit.third", "world", F_INT, 0, decodeCarryThird},
 };
 constexpr int kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
 bool g_ok[kFieldCount];
@@ -276,9 +313,32 @@ bool rightKind(const Field& f, Entity e) {
     return (nativeCall()[0] & 0xFF) != 0;
 }
 
+// The weapon part of the player's own inventory, or null: no inventory yet, or what is there is not the part the limits are in. The
+// part counts as one when it holds the numbers the game fills it from: the defaults after the long gun, handgun and third limits
+// (2, 2, 1) and the most of the long guns and handguns (50, 50).
+uint8_t* carryPart() {
+    __try {
+        uint8_t* fn = pattern(P_LOCAL_INVENTORY).at;
+        if (!fn || !g_carryMost[0] || !g_carryMost[1]) return nullptr;
+        uint8_t* inv = reinterpret_cast<uint8_t* (*)()>(fn)();
+        if (reinterpret_cast<uintptr_t>(inv) < 0x10000) return nullptr;
+        uint8_t* part = inv + kWeaponPart;
+        if (u32at(part + g_carryAt[0] + 8) != 2 || u32at(part + g_carryAt[1] + 8) != 2 || u32at(part + g_carryAt[2] + 4) != 1 ||
+            u32at(part + g_carryMost[0]) != kCarryMost || u32at(part + g_carryMost[1]) != kCarryMost)
+            return nullptr;
+        return part;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+
 // The field's address in E's object, or null. Calls the game's own lookups: script thread.
 uint8_t* fieldAt(const Field& f, Entity e) {
     if (isWorld(f)) {
+        if (f.inv) {
+            uint8_t* part = carryPart();
+            return part ? part + f.offset : nullptr;
+        }
         if (!f.deref) return f.global;
         __try {
             uint8_t* obj = *reinterpret_cast<uint8_t**>(f.global);
@@ -363,7 +423,8 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     const Field& f = g_fields[i];
     char what[160];
     const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_WORD ? "a word" : f.type == F_BYTE ? "a byte" : "bits";
-    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type, f.deref ? "relationship object" : "weather state");
+    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type,
+                             f.inv ? "weapon carry limits (the player's inventory)" : f.deref ? "relationship object" : "weather state");
     else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", type, f.entity, f.offset);
     say(out, cap, what);
     return 1;
@@ -383,6 +444,8 @@ VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     if (i < 0) return FALSE;
     decodeAll();
     if (!g_ok[i]) return FALSE;
+    if (g_fields[i].inv && !(value >= 0 && value <= kCarryMost))
+        return vhLog("game field %s: %g is not 0 to %u", g_fields[i].name, value, kCarryMost), FALSE;
     uint8_t* at = fieldAt(g_fields[i], e);
     return at && writeField(g_fields[i], at, value) ? TRUE : FALSE;
 }

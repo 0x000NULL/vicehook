@@ -141,6 +141,30 @@ vh.on("vhfields.relationship", function()
   vh.emit("vhfields.rready", "")
 end)
 
+-- B38: the weapon carry limits
+vh.on("vhfields.carry", function()
+  local names = {"inventory.weapon_carry_limit.long", "inventory.weapon_carry_limit.short", "inventory.weapon_carry_limit.third"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the three weapon carry limits", conf == 3, conf .. " of 3. " .. bad)
+  local long = vh.game_field(nil, names[1])
+  local short = vh.game_field(nil, names[2])
+  local third = vh.game_field(nil, names[3])
+  local w = vh.game_field_set(nil, names[2], (short or 0) + 1)
+  local short2 = vh.game_field(nil, names[2])
+  local bad2 = vh.game_field_set(nil, names[2], 99)
+  vh.game_field_set(nil, names[2], short or 0)
+  local short3 = vh.game_field(nil, names[2])
+  report("B38 lua: vh.game_field reads the carry limits with no entity, takes a write and refuses 99",
+    long ~= nil and short ~= nil and third ~= nil and w and short2 == short + 1 and not bad2 and short3 == short,
+    string.format("long guns %s, handguns %s, third %s; handguns written +1 read %s, 99 taken %s; put back %s",
+      tostring(long), tostring(short), tostring(third), tostring(short2), tostring(bad2), tostring(short3)))
+  vh.emit("vhfields.cready", "")
+end)
+
 -- B38: what a ped wears
 vh.on("vhfields.worn", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

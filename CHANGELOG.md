@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Three weapon carry limit fields for `gameFieldGet` and `gameFieldSet`.** `inventory.weapon_carry_limit.long`,
+  `.short` and `.third` are the numbers the game's room check counts the weapons the player carries against (2, 2 and 1).
+  They take no entity (Lua: nil), read as unavailable until the player's inventory is there, and a write takes 0 to 50.
+  Tested in the game against the game's own long gun setter, from a plugin and from a Lua mod (B38).
 - **Fixed: the game froze on a black screen at save load under Wine on macOS.** ViceHook read the running fiber
   through `GetCurrentFiber`, which reads a slot that Wine on macOS (WinMac) doesn't fill. So scripts never gave the
   thread back. It now reads the fiber through the thread's TEB, which works on Windows and Wine alike, and CI fails

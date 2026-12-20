@@ -351,6 +351,21 @@ const Pattern kPatterns[P_COUNT] = {
     // 0x28; mov ebx, r8d; mov esi, edx; mov ebp, ecx; call; test rax, rax; je; mov ecx, ebp; mov rdi, rax. Build 1.0.2.1 game+0x19E50C0.
     {"metaped_remove_item", "56 57 55 53 48 83 EC 28 44 89 C3 89 D6 89 CD E8 ? ? ? ? 48 85 C0 74 23 89 E9 48 89 C7", -1,
      "pedWornRemove"},
+    // carry_long: the code that sets how many long guns the player's weapon inventory holds (what the game's own set-limit native
+    // calls). It keeps the most (mov eax, [rcx+0x24C]) and stores the limit (mov [rsi+0x234], ecx); the fields read both offsets out
+    // of these bytes: push r15/r14/r12/rsi/rdi/rbp/rbx; sub rsp, 0x50; vmovaps [rsp+0x40], xmm6; mov eax, [rcx+0x24C]; mov rsi, rcx;
+    // mov r8b, 1; mov r9d, -1; cmp edx, eax; cmovl eax, edx; xor ecx, ecx; test edx, edx; mov edx, 3; cmovns ecx, eax;
+    // mov [rsi+0x234], ecx. Build 1.0.2.1 game+0x1AAC8D0.
+    {"carry_long", "41 57 41 56 41 54 56 57 55 53 48 83 EC 50 C5 F8 29 74 24 40 8B 81 4C 02 00 00 48 89 CE 41 B0 01 41 B9 FF FF FF FF 39 C2 0F 4C C2 31 C9 85 D2 BA 03 00 00 00 0F 49 C8 89 8E 34 02 00 00", -1,
+     "game fields inventory.weapon_carry_limit.long"},
+    // carry_short: the same for handguns, most at +0x250, limit at +0x238, the kind number 2. Build 1.0.2.1 game+0x1AACA00.
+    {"carry_short", "41 57 41 56 41 54 56 57 55 53 48 83 EC 50 C5 F8 29 74 24 40 8B 81 50 02 00 00 48 89 CE 41 B0 01 41 B9 FF FF FF FF 39 C2 0F 4C C2 31 C9 85 D2 BA 02 00 00 00 0F 49 C8 89 8E 38 02 00 00", -1,
+     "game fields inventory.weapon_carry_limit.short"},
+    // carry_room: the part of the game's room check that takes the third kind's number off the free count (the one weapon of a
+    // limited kind): mov rcx, [rsi+8]; mov edx, 1; xor r8d, r8d; mov r9d, -1; call; mov edi, eax; sub edi, [rsi+0x244]. Not the start
+    // of a function. Build 1.0.2.1 game+0x1614CBB (the room check is game+0x1614B50).
+    {"carry_room", "48 8B 4E 08 BA 01 00 00 00 45 31 C0 41 B9 FF FF FF FF E8 ? ? ? ? 89 C7 2B BE 44 02 00 00", -1,
+     "game fields inventory.weapon_carry_limit.third"},
 };
 
 PatternResult g_found[P_COUNT];

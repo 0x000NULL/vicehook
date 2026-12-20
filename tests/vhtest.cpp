@@ -1277,6 +1277,7 @@ void selftestWeather();
 void selftestWeather2();
 void selftestWeather3();
 void selftestRelationship();
+void selftestCarry();
 void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
@@ -1505,7 +1506,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5002,6 +5003,73 @@ void selftestRelationship() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the relationship fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "carry": B38, the weapon carry limits (how many long guns, handguns and weapons of a third, limited kind the player
+// may carry): inventory.weapon_carry_limit.long, .short and .third. The long gun number is checked against the game's own setter
+// (_SET_LONGARM_CARRY_LIMIT, 0x8534B36C6846E0EF: inventory id, limit): raised by one through it and read, then put back through it.
+// The handgun and third numbers take a raw write and give it back. A value outside 0 to 50 is refused. Nothing is lowered below
+// what it was, so no weapon is taken. With ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.carry").
+void selftestCarry() {
+    char d[900], info[3][200] = {};
+    const char* names[3] = {"inventory.weapon_carry_limit.long", "inventory.weapon_carry_limit.short", "inventory.weapon_carry_limit.third"};
+    int confirmed = 0;
+    for (int i = 0; i < 3; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s", info[0], info[1], info[2]);
+    check("B38: each weapon carry limit field is confirmed for this build", confirmed == 3, d);
+    if (confirmed != 3) return;
+    auto get = [&](int i) { double v = -999; return gameFieldGet(Entity{}, names[i], &v) ? v : -999.0; };
+    auto set = [&](int i, double v) { return gameFieldSet(Entity{}, names[i], v) == TRUE; };
+    const double l0 = get(0), s0 = get(1), t0 = get(2);
+    snprintf(d, sizeof(d), "long guns %.0f, handguns %.0f, third kind %.0f", l0, s0, t0);
+    check("B38: the carry limits read as small whole numbers (the game gives Jason and Lucia 2, 2 and 1)",
+          l0 >= 0 && l0 <= 50 && s0 >= 0 && s0 <= 50 && t0 >= 0 && t0 <= 50, d);
+    if (!(l0 >= 0 && s0 >= 0 && t0 >= 0 && l0 <= 50 && s0 <= 50 && t0 <= 50)) return;
+
+    // the game's own setter for long guns: up by one, then back to what it was
+    const int inv = vh::invoke<int>(0x5C09919CEC2DCB5Dull, me());  // INVENTORY::_INVENTORY_GET_INVENTORY_ID_FROM_PED
+    vh::invoke<BOOL>(0x8534B36C6846E0EFull, inv, static_cast<int>(l0) + 1);
+    pump(300);
+    const double l1 = get(0);
+    vh::invoke<BOOL>(0x8534B36C6846E0EFull, inv, static_cast<int>(l0));
+    pump(300);
+    const double l2 = get(0), s2 = get(1), t2 = get(2);
+    snprintf(d, sizeof(d), "inventory %08X: the game's setter to %.0f, the field reads %.0f; back to %.0f, reads %.0f (handguns %.0f, third %.0f untouched)",
+             static_cast<unsigned>(inv), l0 + 1, l1, l0, l2, s2, t2);
+    check("B38: inventory.weapon_carry_limit.long is the number the game's own setter changes", l1 == l0 + 1 && l2 == l0 && s2 == s0 && t2 == t0, d);
+
+    // raw writes of the other two, and the put-back
+    const bool ws = set(1, s0 + 1), wt = set(2, t0 + 1);
+    const double s1 = get(1), t1 = get(2), l3 = get(0);
+    set(1, s0);
+    set(2, t0);
+    const double s3 = get(1), t3 = get(2);
+    snprintf(d, sizeof(d), "written %.0f and %.0f: %d %d, read %.0f and %.0f (long guns still %.0f); put back %.0f and %.0f", s0 + 1, t0 + 1, ws, wt, s1, t1, l3, s3, t3);
+    check("B38: the handgun and third kind limits take a write and give it back", ws && wt && s1 == s0 + 1 && t1 == t0 + 1 && l3 == l0 && s3 == s0 && t3 == t0, d);
+
+    // out of range is refused and changes nothing
+    const bool lo = set(1, -1), hi = set(2, 51), nan = set(0, std::nan(""));
+    snprintf(d, sizeof(d), "-1 %d, 51 %d, not a number %d; now %.0f, %.0f, %.0f", lo, hi, nan, get(0), get(1), get(2));
+    check("B38: a carry limit outside 0 to 50 is refused and nothing changes", !lo && !hi && !nan && get(0) == l0 && get(1) == s0 && get(2) == t0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.cready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.carry", "{}");
+    const bool done = luaEvent("vhfields.cready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and wrote the weapon carry limits under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 
 // ---- part "worn": B38, what a ped wears, piece by piece: pedWorn, pedWornRemove and pedWornRemoveCategories. The player's list is
