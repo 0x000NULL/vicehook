@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Known issue: a mod's radio station can play in a car whose radio is off.** In a car whose radio nobody has
+  switched on or off yet, `radioStationTune` to a mod's station plays its files even though the car's radio row says
+  OFF. Once the player switches the radio on or off, the station follows it. This has been there since 0.27.0's fix
+  for the radio being off. A fix is coming.
 - **`thumbGet` makes pictures of animals.** `thumbGet("ped", key, size)` draws an animal the same way as a vehicle or
   a weapon, with a vicerpf newer than 0.8.0. For a person vicerpf says why it can't yet, and `thumbGetError` gives
   that. Clothing comes later.
