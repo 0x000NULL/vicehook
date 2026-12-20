@@ -20,7 +20,7 @@
 // for the Lua checks), "keys" keys in use (B26; with ViceLua.asi and scripts\vh-keys), "textstyle" styled text (B28;
 // with ViceLua.asi and scripts\vh-textstyle for the Lua half), "layers" cached layers and blur (B29; the blur with
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
-// scripts\vh-shapes for the Lua half), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
+// scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
@@ -1257,6 +1257,7 @@ void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
 void selftestShapes();
+void selftestFramegen();
 void selftestOwners();
 void selftestEntityOwner();
 void selftestManifest();
@@ -1480,7 +1481,7 @@ void selftest() {
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"handling", selftestHandling},
-                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
+                                  {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
             part.run();
@@ -4451,6 +4452,50 @@ void selftestShapes() {
     shot("shapes-drawn", "overlay", draw);
     if (lua) eventEmit("vhshapes.stop", "{}");
     layerFree(canvas);
+}
+
+// ---- part "framegen": B37, the overlay with frame generation on (run under VIctory-NVIDIA started with DLSS frame
+// generation, or without it to compare). A magenta square is drawn in the top right every frame. For 5 s the presents
+// ViceHook's hook sees are counted against the game's own frames (GET_FRAME_COUNT): about 2 to 1 when the hook is on
+// the swap chain that shows the generated frames too, 1 to 1 when it sees only the game's. Then 8 window pictures
+// (PrintWindow: whichever frame was shown last, generated or not) at uneven times: tests/shots/framegen-w*.json want
+// the square in each, so a square drawn only on the game's own frames shows up as missing in some.
+// Then 8 more with the square changing colour every game frame, which a generator that blends frames turns grey.
+std::atomic<int> g_fgPresents{0};
+void fgCount(const VhPresent*, void*) { g_fgPresents++; }
+void fgSquare() { drawRect(0.88f, 0.04f, 0.08f, 0.10f, 0xFF00FFFF); }
+void selftestFramegen() {
+    char d[300];
+    const bool inFrame = GetPrivateProfileIntW(L"overlay", L"in_frame", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const int id = presentRegister(fgCount, nullptr);
+    for (int i = 0; i < 60; i++) fgSquare(), WAIT(0);
+    g_fgPresents = 0;
+    const int f0 = MISC::GET_FRAME_COUNT();
+    const ULONGLONG t0 = GetTickCount64();
+    while (GetTickCount64() - t0 < 5000) fgSquare(), WAIT(0);
+    const int frames = MISC::GET_FRAME_COUNT() - f0, presents = g_fgPresents.load();
+    presentUnregister(id);
+    snprintf(d, sizeof(d), "in_frame %d; over 5 s the hook saw %d presents for %d game frames (%.2f to 1)", inFrame, presents, frames,
+             frames > 0 ? double(presents) / frames : 0.0);
+    check("B37: the present hook runs while the game shows frames", id > 0 && presents > 0 && frames > 0, d);
+    for (int i = 1; i <= 8; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "framegen-w%d", i);
+        for (int k = 0; k < 3 + i % 4; k++) fgSquare(), WAIT(0);  // uneven, so the pictures don't all land on one kind of frame
+        shot(name, "window", [] { fgSquare(); WAIT(0); });
+    }
+    if (inFrame) shot("framegen-frame", "frame", [] { fgSquare(); WAIT(0); });
+    // The square now changes colour every game frame, magenta then green. Drawn on each shown frame after frame
+    // generation, a picture has one or the other; a square the generator blended from two frames comes out grey
+    // between them (tests/shots/framegen-flip*.json: almost no grey).
+    static int flip = 0;
+    auto flipSquare = [] { drawRect(0.88f, 0.04f, 0.08f, 0.10f, (flip++ & 1) ? 0x00FF00FF : 0xFF00FFFF); };
+    for (int i = 1; i <= 8; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "framegen-flip%d", i);
+        for (int k = 0; k < 3 + i % 4; k++) flipSquare(), WAIT(0);
+        shot(name, "window", [&] { flipSquare(); WAIT(0); });
+    }
 }
 
 // ---- part "owners": B30, one stack of who has input, with ViceMenu.asi loaded beside this plugin. F4 opens ViceMenu
