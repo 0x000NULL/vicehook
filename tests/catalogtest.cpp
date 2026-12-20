@@ -145,11 +145,11 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!catalogPartValue(0x3459b82d, VH_PART_WHEEL_SIZE, &f) && !catalogPartValue(0x00022ae1, VH_PART_RIM_SIZE, &f));
     CHECK(get("ped") == "[]" && get("shopitem") == "[]");
     // W19: thumbGet refuses what it can't make, then draws vicerpf's model (a red box) once and keeps it
-    CHECK(thumbGet("ped", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
+    CHECK(thumbGet("clothing", "01b42dd9", 64) == -1 && thumbGet("weapon", "01B42DD9", 64) == -1 && thumbGet("weapon", "01b42dd9", 8) == -1 &&
           thumbGet(nullptr, "01b42dd9", 64) == -1 && thumbGet("weapon", nullptr, 64) == -1);
     char refused[300] = "";
-    thumbGet("ped", "01b42dd9", 64);
-    CHECK(thumbGetError(refused, sizeof(refused)) > 0 && strstr(refused, "ped 01b42dd9: no pictures of that kind"));  // a reason for Lua's vh.thumb too
+    thumbGet("clothing", "01b42dd9", 64);
+    CHECK(thumbGetError(refused, sizeof(refused)) > 0 && strstr(refused, "clothing 01b42dd9: no pictures of that kind"));  // a reason for Lua's vh.thumb too
     CHECK(thumbGet("weapon", "01b42dd9", 64) == -2);  // the first call starts it and doesn't wait
     const int tex = thumb("weapon", "01b42dd9", 64);
     int red = 0, clear = 0;
@@ -160,6 +160,7 @@ int wmain(int argc, wchar_t** argv) {
     const std::wstring thumbs = root + L"\\ViceHook\\cache\\thumbs\\1794606036\\";
     CHECK(GetFileAttributesW((thumbs + L"weapon-01b42dd9-64.thumb").c_str()) != INVALID_FILE_ATTRIBUTES);
     CHECK(GetFileAttributesW((thumbs + L"weapon-01b42dd9.glb").c_str()) == INVALID_FILE_ATTRIBUTES);  // the model isn't kept
+    CHECK(thumb("ped", "01b42dd9", 64) == 1 && g_textures == 2);  // a ped: vicerpf's model drawn the same way, its own texture
     CHECK(thumb("weapon", "ffffffff", 64) == -1);
     char twhy[300] = "";
     CHECK(thumbGetError(twhy, sizeof(twhy)) > 0 && strstr(twhy, "error: no weapon with key ffffffff"));

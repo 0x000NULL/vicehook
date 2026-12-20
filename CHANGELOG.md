@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **`thumbGet` makes pictures of animals.** `thumbGet("ped", key, size)` draws an animal the same way as a vehicle or
+  a weapon, with a vicerpf newer than 0.8.0. For a person vicerpf says why it can't yet, and `thumbGetError` gives
+  that. Clothing comes later.
+
 ## 0.27.1 (2026-12-20)
 
 - **Fixed: the installer put a second hook next to VISE.** A layer with VISE beside its program (vise_core.dll) runs

@@ -4112,10 +4112,11 @@ void selftestSprite() {
 // `catalog glb` ([vicerpf] exe= in ViceHook.ini).
 void selftestThumbs() {
     char d[600];
-    const struct { const char* kind; const char* key; } want[2] = {{"vehicle", "4892be1f9e76de37"}, {"weapon", "01b42dd9"}};
-    int tex[2] = {}, first[2] = {};
-    ULONGLONG took[2] = {};
-    for (int i = 0; i < 2; i++) {
+    // W19: and an animal, the bengal tiger (vicerpf 50cda14 writes animals; people are refused with its reason)
+    const struct { const char* kind; const char* key; } want[3] = {{"vehicle", "4892be1f9e76de37"}, {"weapon", "01b42dd9"}, {"ped", "e7f7f58dc54686d9"}};
+    int tex[3] = {}, first[3] = {};
+    ULONGLONG took[3] = {};
+    for (int i = 0; i < 3; i++) {
         const ULONGLONG t0 = GetTickCount64();
         first[i] = thumbGet(want[i].kind, want[i].key, 256);
         while ((tex[i] = thumbGet(want[i].kind, want[i].key, 256)) == -2 && GetTickCount64() - t0 < 60000) WAIT(100);
@@ -4123,13 +4124,15 @@ void selftestThumbs() {
     }
     char why[300] = "";
     thumbGetError(why, sizeof(why));
-    snprintf(d, sizeof(d), "vehicle %s: first %d, then texture %d in %llu ms; weapon %s: first %d, then texture %d in %llu ms; a ped refused %d; last error '%s'",
-             want[0].key, first[0], tex[0], took[0], want[1].key, first[1], tex[1], took[1], thumbGet("ped", "01b42dd9", 256) == -1, why);
-    check("W19: thumbGet makes a vehicle's and a weapon's picture from the game's files (-2 first, then a texture)",
-          first[0] == -2 && first[1] == -2 && tex[0] >= 0 && tex[1] >= 0 && tex[0] != tex[1], d);
+    snprintf(d, sizeof(d), "vehicle %s: first %d, then texture %d in %llu ms; weapon %s: first %d, then texture %d in %llu ms; ped %s: first %d, then texture %d in %llu ms; clothing refused %d; last error '%s'",
+             want[0].key, first[0], tex[0], took[0], want[1].key, first[1], tex[1], took[1], want[2].key, first[2], tex[2], took[2],
+             thumbGet("clothing", "01b42dd9", 256) == -1, why);
+    check("W19: thumbGet makes a vehicle's, a weapon's and an animal's picture from the game's files (-2 first, then a texture)",
+          first[0] == -2 && first[1] == -2 && first[2] == -2 && tex[0] >= 0 && tex[1] >= 0 && tex[2] >= 0 && tex[0] != tex[1] && tex[2] != tex[0] && tex[2] != tex[1], d);
     auto draw = [&]() {
         drawImage(tex[0], 0.10f, 0.20f, 0.20f, 0.f, 1.f);
         drawImage(tex[1], 0.40f, 0.20f, 0.20f, 0.f, 1.f);
+        drawImage(tex[2], 0.70f, 0.20f, 0.20f, 0.f, 1.f);
         pump(1);
     };
     for (int i = 0; i < 10; i++) draw();

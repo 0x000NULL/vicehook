@@ -29,7 +29,7 @@ std::mutex g_lock;
 std::map<std::string, Thumb> g_thumbs;
 std::string g_error;
 
-bool knownKind(const char* k) { return k && (!strcmp(k, "vehicle") || !strcmp(k, "weapon")); }
+bool knownKind(const char* k) { return k && (!strcmp(k, "vehicle") || !strcmp(k, "weapon") || !strcmp(k, "ped")); }
 
 // a key as catalogGet gives it: 8 or 16 lower-case hex digits
 bool goodKey(const char* k) {
@@ -150,7 +150,7 @@ void make(std::string id, std::string kind, std::string key, int size) {
 // starts it), as createTexture's game pictures say -2 while they open; -1 for a kind or key
 // it doesn't take, or when making it failed (thumbGetError says why).
 VH_API int thumbGet(const char* kind, const char* key, int size) {
-    const char* refused = !knownKind(kind) ? "no pictures of that kind (vehicle and weapon so far)"
+    const char* refused = !knownKind(kind) ? "no pictures of that kind (vehicle, weapon and ped so far)"
                           : !goodKey(key)  ? "a key is 8 or 16 lower-case hex digits, as catalogGet gives it"
                           : size < 16 || size > 1024 ? "a size is 16 to 1024 pixels" : nullptr;
     if (refused) {
