@@ -27,6 +27,7 @@
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
+#include <psapi.h>
 #include <d3d12.h>
 #include <wincodec.h>
 #pragma comment(lib, "windowscodecs.lib")
@@ -5022,28 +5023,59 @@ void selftestGripBlock() {
     check("gripblock: ran to the end (see the INFO lines)", true, "");
 }
 // ---- part "hblockscan": W21 research. The block at component+0x18 is the handling data's gearbox block (its floats
-// follow the data's field order from +0x08), so grip and brakes live in the other blocks. Spawn one car and look for
-// them: a walk of pointers from the entity and its component (three deep, 0x400 bytes a node), then a scan of all
-// readable memory, for a few floats in a row from each block. Each hit is logged with the nearest walked pointer below it.
-// The next index at or after FROM where PAT's NP floats start in F[0..NF), or -1; -2 if the region went while read.
-long long findFloats(const float* f, size_t nf, size_t from, const float* pat, size_t np) {
-    __try {
-        for (size_t i = from; i + np <= nf; i++) {
-            if (f[i] != pat[0]) continue;
-            size_t k = 1;
-            while (k < np && fabsf(f[i + k] - pat[k]) <= 1e-4f) k++;
-            if (k == np) return (long long)i;
-        }
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        return -2;
+// follow the data's field order from +0x08), so grip and brakes live in the other blocks. Run 1 (w21dbg-a3c5503) found
+// the tyre, axle and physics floats near the gearbox block, then stalled the game in a 1.2 GB region. Run 2: memory is
+// copied out 4 MB at a time (resident pages only), with a frame after each copy. Pass 1 finds a few floats in a row
+// from each block; pass 2 finds the pointers to just before each hit and to the gearbox block, with their place
+// relative to the component, the entity and the gearbox block.
+namespace hscan {
+constexpr size_t kChunk = 4u << 20;
+alignas(16) uint8_t g_buf[kChunk];
+PSAPI_WORKING_SET_EX_INFORMATION g_ws[kChunk / 4096];
+// Copies [A, A+kChunk) into g_buf, its pages not in memory (or not readable) as zeros. Returns the bytes copied.
+size_t copyResident(const uint8_t* a) {
+    for (size_t i = 0; i < kChunk / 4096; i++) g_ws[i].VirtualAddress = const_cast<uint8_t*>(a + i * 4096);
+    if (!K32QueryWorkingSetEx(GetCurrentProcess(), g_ws, sizeof(g_ws))) return 0;
+    size_t got = 0;
+    for (size_t i = 0; i < kChunk / 4096; i++) {
+        SIZE_T n = 0;
+        if (!g_ws[i].VirtualAttributes.Valid || !ReadProcessMemory(GetCurrentProcess(), a + i * 4096, g_buf + i * 4096, 4096, &n) || n != 4096)
+            memset(g_buf + i * 4096, 0, 4096);
+        else
+            got += 4096;
     }
-    return -1;
+    return got;
 }
+bool closeTo(float a, float b) { return fabsf(a - b) <= 1e-4f; }  // false for NaN
+// Calls FN(chunk address, bytes copied) for every 4 MB of read-write memory outside this plugin, a frame after each.
+template <class Fn> unsigned long long eachChunk(HMODULE self, Fn fn) {
+    unsigned long long scanned = 0;
+    MEMORY_BASIC_INFORMATION mi;
+    for (uint8_t* a = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(a, &mi, sizeof(mi)) == sizeof(mi); a = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < a) break;
+        if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_WRITECOPY)) || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || mi.AllocationBase == self) continue;
+        for (size_t off = 0; off < mi.RegionSize; off += kChunk) {
+            const uint8_t* at = static_cast<const uint8_t*>(mi.BaseAddress) + off;
+            const size_t len = (std::min)(kChunk, mi.RegionSize - off);
+            if (copyResident(at)) fn(at, len);
+            scanned += len;
+            WAIT(0);
+        }
+    }
+    return scanned;
+}
+std::string rel(const char* name, uintptr_t p, uintptr_t base) {
+    const long long dlt = (long long)(p - base);
+    char s[48];
+    snprintf(s, sizeof(s), "%s%s0x%llX", name, dlt < 0 ? "-" : "+", (unsigned long long)(dlt < 0 ? -dlt : dlt));
+    return llabs(dlt) < 0x100000 ? std::string(s) + " " : std::string();
+}
+}  // namespace hscan
 void selftestHBlockScan() {
     using namespace drive;
+    using namespace hscan;
     using LookupFn = uint8_t* (*)(const Entity*);
     using CompFn = uint8_t* (*)(uint32_t);
-    using catalogcheck::readable;
     char d[900];
     Ped p = me();
     pump(5000);
@@ -5056,85 +5088,65 @@ void selftestHBlockScan() {
     const uintptr_t game = (uintptr_t)getGameBase();
     uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
     uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
-    if (!c) return check("hblockscan: a car and its component", false, car.valid() ? "no component" : "no car");
+    uintptr_t g = 0;
+    SIZE_T got = 0;
+    if (!c || !ReadProcessMemory(GetCurrentProcess(), c + 0x18, &g, sizeof(g), &got) || !g)
+        return check("hblockscan: a car, its component and gearbox block", false, car.valid() ? "no component" : "no car");
+    snprintf(d, sizeof(d), "entity %p, component %p, gearbox block %p", obj, c, (void*)g);
+    stInfo("hblockscan: the car", d);
     struct Pat { const char* name; std::vector<float> f; };
-    const Pat pats[] = {{"gearbox (control, expect c+0x18>+0x14)", {0.9f, 3.5f, 0.f, 0.f, 1.8f, 2.8f}},
+    const Pat pats[] = {{"gearbox (control, expect gearbox+0x14)", {0.9f, 3.5f, 0.f, 0.f, 1.8f, 2.8f}},
                         {"chassis _0xEDF48412", {0.735f, 0.f, 30.f, 0.75f, 0.75f, 0.35f, 0.8f, 135.f, 135.f}},
                         {"axle _0xBDAF2DC0", {0.26f, 0.775f, -1.f, -1.f}},
                         {"tyre _0xCCF2259C", {-0.01f, -0.01f, -0.01f, -0.01f, 0.f, 0.f, 2.08f, 1.79f}},
                         {"physics _0xB4E0F8B0", {1565.f, 0.00051f}}};
-    auto matchAt = [](const float* q, const std::vector<float>& f) {
-        for (size_t i = 0; i < f.size(); i++)
-            if (fabsf(q[i] - f[i]) > 1e-4f) return false;
-        return true;
-    };
-    // the walk: path -> node address
-    struct Node { const uint8_t* a; std::string path; };
-    std::vector<Node> nodes{{obj, "obj"}, {c, "c"}};
-    std::set<const uint8_t*> seen{obj, c};
-    for (size_t i = 0, depthEnd = nodes.size(), depth = 0; i < nodes.size() && nodes.size() < 6000; i++) {
-        if (i == depthEnd) depth++, depthEnd = nodes.size();
-        if (depth >= 3) break;
-        const uint8_t* n = nodes[i].a;
-        if (!readable(n, 0x400)) continue;
-        for (uint32_t o = 0; o < 0x400; o += 8) {
-            const uint8_t* q = *reinterpret_cast<const uint8_t* const*>(n + o);
-            if ((uintptr_t)q < 0x10000 || ((uintptr_t)q & 7) || seen.count(q) || !readable(q, 0x40)) continue;
-            seen.insert(q);
-            char s[24];
-            snprintf(s, sizeof(s), "+0x%X>", o);
-            nodes.push_back({q, nodes[i].path + s});
-        }
-        if ((i & 255) == 0) WAIT(0);
-    }
-    int walkHits = 0;
-    for (const auto& n : nodes) {
-        if (!readable(n.a, 0x400)) continue;
-        for (uint32_t o = 0; o + 64 <= 0x400; o += 4)
-            for (const auto& pt : pats)
-                if (matchAt(reinterpret_cast<const float*>(n.a + o), pt.f) && walkHits < 40) {
-                    snprintf(d, sizeof(d), "%s at %s+0x%X (%p)", pt.name, n.path.c_str(), o, n.a + o);
-                    stInfo("hblockscan: found in the walk", d), walkHits++;
-                }
-    }
-    snprintf(d, sizeof(d), "%zu nodes walked, %d hits", nodes.size(), walkHits);
-    stInfo("hblockscan: the walk", d);
-    // the scan: every readable committed region, yielding every 32 MB
-    int hits[5] = {};
-    unsigned long long scanned = 0, sinceWait = 0;
-    MEMORY_BASIC_INFORMATION mi;
     HMODULE self = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&findFloats), &self);
-    for (uint8_t* a = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(a, &mi, sizeof(mi)) == sizeof(mi); a = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
-        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < a) break;
-        if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY)) || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) continue;
-        if (mi.AllocationBase == self) continue;  // this plugin's own copies of the patterns
-        const float* f = static_cast<const float*>(mi.BaseAddress);
-        const size_t all = mi.RegionSize / 4;
-        for (size_t from = 0; from < all; from += (8u << 20)) {  // 32 MB at a time, then a frame
-        const size_t nf = (std::min)(all, from + (8u << 20) + 16);
-        for (int k = 1; k < 5; k++)
-            for (long long i = (long long)from; (i = findFloats(f, nf, (size_t)i, pats[k].f.data(), pats[k].f.size())) >= 0 && (size_t)i < from + (8u << 20); i++) {
-                const uint8_t* h = reinterpret_cast<const uint8_t*>(f + i);
-                bool ours = false;
-                for (const auto& pt : pats) ours |= h >= reinterpret_cast<const uint8_t*>(pt.f.data()) && h < reinterpret_cast<const uint8_t*>(pt.f.data() + pt.f.size());
-                if (ours || hits[k]++ >= 12) continue;
-                // the nearest walked pointer at or below the hit, within 0x1000
-                const Node* best = nullptr;
-                for (const auto& n : nodes)
-                    if (n.a <= h && h - n.a < 0x1000 && (!best || n.a > best->a)) best = &n;
-                snprintf(d, sizeof(d), "%s at %p (region %p, %zu KB)%s%s+0x%X", pats[k].name, h, mi.BaseAddress, mi.RegionSize / 1024,
-                         best ? ", walked: " : ", no walked pointer near", best ? best->path.c_str() : "", best ? (unsigned)(h - best->a) : 0u);
-                stInfo("hblockscan: found in memory", d);
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&copyResident), &self);
+    auto where = [&](uintptr_t a) { return rel("c", a, (uintptr_t)c) + rel("entity", a, (uintptr_t)obj) + rel("gearbox", a, g); };
+    // pass 1: the floats (a hit across a 4 MB edge is missed)
+    struct Hit { int kind; uintptr_t a; };
+    std::vector<Hit> hits;
+    int perKind[5] = {};
+    const unsigned long long mb = eachChunk(self, [&](const uint8_t* base, size_t len) {
+        const float* f = reinterpret_cast<const float*>(g_buf);
+        for (size_t i = 0; i + 9 < len / 4; i++)
+            for (int k = 0; k < 5; k++) {
+                const auto& pf = pats[k].f;
+                if (f[i] != pf[0]) continue;
+                size_t m = 1;
+                while (m < pf.size() && closeTo(f[i + m], pf[m])) m++;
+                if (m == pf.size() && perKind[k]++ < 16) hits.push_back({k, (uintptr_t)(base + i * 4)});
             }
-        if ((sinceWait += (nf - from) * 4) > (32ull << 20)) WAIT(0), sinceWait = 0;
-        }
-        scanned += mi.RegionSize;
+    }) >> 20;
+    for (const auto& h : hits) {
+        snprintf(d, sizeof(d), "%s at %p %s", pats[h.kind].name, (void*)h.a, where(h.a).c_str());
+        stInfo("hblockscan: floats found", d);
     }
-    snprintf(d, sizeof(d), "%llu MB scanned; hits chassis %d, axle %d, tyre %d, physics %d", scanned >> 20, hits[1], hits[2], hits[3], hits[4]);
-    stInfo("hblockscan: the scan", d);
+    snprintf(d, sizeof(d), "%llu MB read; hits gearbox %d, chassis %d, axle %d, tyre %d, physics %d", mb, perKind[0], perKind[1], perKind[2], perKind[3], perKind[4]);
+    stInfo("hblockscan: pass 1", d);
+    // pass 2: pointers to [hit-0x40, hit] (a block starts a little before its first matched float) and to the gearbox block
+    struct Want { const char* name; uintptr_t lo, hi, hit; int n; };
+    std::vector<Want> wants{{"the gearbox block", g, g + 8, g, 0}};
+    for (const auto& h : hits)
+        if (h.kind) wants.push_back({pats[h.kind].name, h.a - 0x40, h.a, h.a, 0});
+    int ptrs = 0;
+    eachChunk(self, [&](const uint8_t* base, size_t len) {
+        const uintptr_t* q = reinterpret_cast<const uintptr_t*>(g_buf);
+        for (size_t i = 0; i < len / 8; i++) {
+            const uintptr_t v = q[i];
+            if (v < 0x10000) continue;
+            for (auto& w : wants)
+                if (v >= w.lo && v <= w.hi && w.n++ < 8 && ptrs < 120) {
+                    const uintptr_t a = (uintptr_t)(base + i * 8);
+                    snprintf(d, sizeof(d), "to %s (hit %p, pointer hit-0x%llX) at %p %s", w.name, (void*)w.hit, (unsigned long long)(w.hit - v), (void*)a, where(a).c_str());
+                    stInfo("hblockscan: pointer found", d), ptrs++;
+                }
+        }
+    });
+    snprintf(d, sizeof(d), "%d pointers logged for %zu targets", ptrs, wants.size());
+    stInfo("hblockscan: pass 2", d);
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
-    check("hblockscan: ran to the end (see the INFO lines)", walkHits > 0, "");
+    check("hblockscan: ran to the end (see the INFO lines)", perKind[0] > 0, "");
 }
 }  // namespace
 
