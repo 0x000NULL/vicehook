@@ -1,0 +1,32 @@
+B38: a vehicle's gearbox and engine as ten game fields (vehicle.gearbox.gear_count, current_gear, target_gear, first_forward_gear, reverse_gear, final_drive, cvt and vehicle.engine.speed, idle_speed, redline_speed), ViceHookTest parts gear and gear2 (five fields a try), larp on the second game PC (homePC), 2026-12-20, ViceHook dev build e56ea4b (branch b38-gear; the code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. Two runs (homePC b38l-e56ea4b part gear 9 PASS, 0 FAIL; b38m-e56ea4b part gear2 8 PASS, 0 FAIL; one fresh boot each). No native reads these fields, so the checks are that they read like a gearbox and an engine do, on a banshee with a driver on the road at the onfoot fixture spot that the driver wanders off in. Shown: the gearbox has 7 gears, first forward gear 1, reverse 0, and the car is in gear 1 at a standstill; over 35 reads in 14 s the current and the target gear stayed inside the box (gear 1 to 3, top speed 15.4 m/s); the final drive is 5.844 and cvt 0; the engine idles at 800 rpm (83.8 rad/s), its redline is 5700 rpm (596.9 rad/s) and it ran 800 to 3977 rpm while the car drove (top speed 13.6 m/s); a write of the same gear count and of 300 rad/s to the engine speed read back (the game overwrites the speed on the next frame); a ped is refused; and the same reads from a Lua mod.
+
+== part gear, ViceHook.log
+[06:54:35.473] selftest: waiting for the player ped
+[06:54:35.474] selftest: player ped found, checking in 1 s (loaded into a running world)
+[06:54:35.474] selftest: the start: 12:00, weather sunny
+[06:54:36.523] selftest PASS [strict]: B38: each gearbox field is confirmed for this build (an int of a vehicle, at +0xE4 of its component | an int of a vehicle, at +0xD4 of its component | an int of a vehicle, at +0xDC of its component | an int of a vehicle, at +0xF8 of its component | an int of a vehicle, at +0xF4 of its component)
+[06:54:41.521] selftest: fixture onfoot -2328.3533,-5819.5137,1.24108
+[06:54:48.653] selftest PASS [strict]: B38: a car with a driver to read (a banshee with a driver in seat -1: 1, on the road at -2333.7 -5799.9 3.3)
+[06:54:48.653] selftest PASS [strict]: B38: the gearbox reads like one (1 to 16 gears, the first forward gear below the count, reverse -1 or below the first forward) (7 gears, first forward 1, reverse 0, in gear 1 at a standstill)
+[06:55:03.474] selftest PASS [strict]: B38: the current and the target gear stay inside the gearbox while the car drives (top speed 15.4 m/s; current gear 1 to 3, target 1 to 3; 35 reads, 0 unavailable)
+[06:55:03.474] selftest PASS [strict]: B38: the car got up to speed and the gear went up with it (top speed 15.4 m/s; current gear 1 to 3, target 1 to 3; 35 reads, 0 unavailable)
+[06:55:03.474] selftest PASS [strict]: B38: a gearbox field takes a write and a ped is refused (a write of the same count 1, read back 1; a ped is not a car 0)
+[06:55:03.842] selftest PASS [strict]: B38 lua: vh.game_field_info confirms the five gearbox fields (5 of 5. )
+[06:55:03.842] selftest PASS [strict]: B38 lua: vh.game_field reads a car's gearbox like a gearbox (1 to 16 gears, first forward below the count, reverse -1 or below it) (7.0 gears, in gear 1.0, target 1.0, first forward 1.0, reverse 0.0)
+[06:55:03.842] selftest PASS [strict]: B38: the Lua mod read the vehicle fields under ViceLua (scripts\vh-fields), the gearbox fields (2 checks reported)
+[06:55:03.842] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev e56ea4b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== part gear2, ViceHook.log
+[06:56:33.949] selftest: waiting for the player ped
+[06:56:33.955] selftest: player ped found, checking in 1 s (loaded into a running world)
+[06:56:33.955] selftest: the start: 12:00, weather sunny
+[06:56:35.022] selftest PASS [strict]: B38: the final drive, cvt and engine speed fields are confirmed for this build (a float of a vehicle, at +0x88 of its component | a byte of a vehicle, at +0x105 of its component | a float of a vehicle, at +0x34 of its engine object | a float of a vehicle, at +0x74 of its engine object | a float of a vehicle, at +0x70 of its engine object)
+[06:56:40.052] selftest: fixture onfoot -2328.3533,-5819.5137,1.24108
+[06:56:47.045] selftest PASS [strict]: B38: a car with a driver to read (a banshee with a driver in seat -1: 1, on the road at -2333.7 -5799.9 3.3)
+[06:56:47.045] selftest PASS [strict]: B38: the final drive is a ratio, cvt is 0 or 1, idle is below redline and both are engine speeds (idle 300 to 3000 rpm, redline 2000 to 20000) (final drive 5.844, cvt 0, engine 83.8 rad/s (800 rpm) at a standstill, idle 83.8 (800 rpm), redline 596.9 (5700 rpm))
+[06:57:02.080] selftest PASS [strict]: B38: the engine speed runs above idle while the car drives and stays under the redline (top speed 13.6 m/s; engine 800 to 3977 rpm (idle 800, redline 5700); 35 reads, 0 unavailable)
+[06:57:02.080] selftest PASS [strict]: B38: the engine speed takes a write (the game overwrites it next frame) (wrote 300 rad/s: 1, read back 1 (300.00))
+[06:57:02.502] selftest PASS [strict]: B38 lua: vh.game_field_info confirms the five final drive and engine fields (5 of 5. )
+[06:57:02.502] selftest PASS [strict]: B38 lua: vh.game_field reads a car's final drive and engine speeds (idle below redline, both engine speeds) (final drive 5.8443417549133, cvt 0.0, engine 0.0 rad/s, idle 83.775802612305, redline 596.90264892578)
+[06:57:02.502] selftest PASS [strict]: B38: the Lua mod read the vehicle fields under ViceLua (scripts\vh-fields), the final drive and engine fields (2 checks reported)
+[06:57:02.502] selftest: done (part): 8 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev e56ea4b; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
