@@ -741,6 +741,8 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                     loaded = True
                 if not loaded:  # the last part's unload handler check comes before the reload
                     continue
+                if "the layer read XInput slot 0 0 times and SDL buttons 0 times" in line:  # a press the game never read
+                    res["unread"] = res.get("unread", 0) + 1
                 if "pads wait until it's in view" in line:  # covered during the part: what by, said and kept
                     m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
                     res["view"] = m.group(1) if m else "view: held"
@@ -891,8 +893,19 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
 
 
 def summary(res, part):
-    return "live: %s part %s: %d PASS, %d FAIL, %d asks answered; %.1f s from reload to done; results %s" % (
-        res["verdict"], part, res["passes"], res["fails"], len(res["asks"]), res["seconds"], res["out"])
+    """The part's one line. When it didn't pass, the likely causes ViceHook logged: pad presses the layer never read
+    (larp polls an empty pad slot only now and then: a ViceHook older than pad CONNECT, 2026-12-17), and the game
+    covered during the part (a player's pad waits then; the script's own presses don't)."""
+    why = []
+    if res["verdict"] != "PASS":
+        if res.get("unread"):
+            why.append("%d pad press%s the game never read" % (res["unread"], "" if res["unread"] == 1 else "es"))
+        covered = [a[len("during the part: "):] for a in res["asks"] if a.startswith("during the part: ")]
+        if covered:
+            why.append("covered during the part (%s)" % covered[-1])
+    return "live: %s part %s: %d PASS, %d FAIL, %d asks answered; %.1f s from reload to done; results %s%s" % (
+        res["verdict"], part, res["passes"], res["fails"], len(res["asks"]), res["seconds"], res["out"],
+        "; likely: " + ", ".join(why) if why else "")
 
 
 # ---- the stand-in for the game, for selftest
@@ -1258,6 +1271,12 @@ def selftest():
                res["verdict"] == "PASS" and any("during the part: view: held: Teams.exe" in a for a in res["asks"]),
                summary(res, "midway") + "; " + "; ".join(res["asks"]))
         game.view = "view: the game is in front (pads reach it)"
+        game.script = ["pad press over: the layer read XInput slot 0 0 times and SDL buttons 0 times while it was down",
+                       "selftest FAIL [strict]: the pause menu opened", "selftest: done (part): 0 PASS (0 accepted), 1 FAIL"]
+        res = run_part(mods, "unread", plugin="MyTest", out=os.path.join(tmp, "r13"), minutes=0.5, pipe=name)
+        expect("a failed part names pad presses the game never read as the likely cause",
+               res["verdict"] == "FAIL" and "likely: 1 pad press the game never read" in summary(res, "unread"),
+               summary(res, "unread"))
         res = run_part(mods, "x", plugin="MyTest", out=os.path.join(tmp, "r4"), minutes=0.05, pipe=name + "none")
         expect("no game on the pipe says so", res["verdict"] == "RELOAD FAILED", "; ".join(res["asks"]))
         game.stop = True
