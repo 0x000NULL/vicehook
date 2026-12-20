@@ -5641,14 +5641,19 @@ void selftestWornKey() {
         uint64_t lo = 0;
         uint32_t hi = 0;
         if (pick >= 0) memcpy(&lo, keys[pick].key, 8), memcpy(&hi, keys[pick].key + 8, 4);
-        if (pick >= 0 && gone) vh::invoke<BOOL>(0x33E80177B03DA5B6ull, pedB, lo, hi, TRUE);
+        // the take-off queues a rebuild of the ped's look: let it finish before the piece goes on
+        if (pick >= 0 && gone) pump(2000);
+        BOOL took = FALSE;
+        if (pick >= 0 && gone) took = vh::invoke<BOOL>(0x33E80177B03DA5B6ull, pedB, lo, hi, TRUE);
         bool onAgain = false;
+        std::string seen;
         for (int t = 0; t < 8 && !onAgain; t++) {
             pump(1000);
             const int now = pedWorn(pedB, plain, 512);
             for (int i = 0; i < now; i++) onAgain |= plain[i].item == item;
+            seen += (t ? ", " : "") + std::to_string(now);
         }
-        snprintf(d, sizeof(d), "item %08X, in both peds' lists: %d; taken off the second ped: %d (%d pieces left, gone from the list %d); put on again by the first ped's key: %d", item, pick >= 0, off, mid, gone, onAgain);
+        snprintf(d, sizeof(d), "item %08X, in both peds' lists: %d; taken off the second ped: %d (%d pieces left, gone from the list %d); the equip command said %d; pieces worn each second after it: %s; put on again by the first ped's key: %d", item, pick >= 0, off, mid, gone, took, seen.c_str(), onAgain);
         check("B38: a piece taken off a ped is put back on it by the key pedWornKeys gave for it (the game's own equip command)", pick >= 0 && gone && onAgain, d);
     }
 
