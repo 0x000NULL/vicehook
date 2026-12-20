@@ -89,8 +89,8 @@ bool (*g_pluginCode)(const void*) = visePluginCode;
 // The first few times a plugin is handed a key, ViceHook.log says which plugin, which key and from where, and whether the game's window is
 // in front (a plugin that wants the game in front, like Modmee's editor, ignores a key when it is not).
 void saySeen(int vk, const void* caller) {
-    static std::atomic<int> said{0};
-    if (said.fetch_add(1) >= 8) return;
+    static std::atomic<int> said[2];  // the key line, and a [padkeys] combo: each gets its own eight
+    if (said[keyPressedNow(vk) ? 0 : 1].fetch_add(1) >= 8) return;
     wchar_t path[MAX_PATH] = L"";
     if (const HMODULE m = moduleOf(caller)) GetModuleFileNameW(m, path, MAX_PATH);
     const wchar_t* name = wcsrchr(path, L'\\');
