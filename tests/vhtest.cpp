@@ -4616,7 +4616,9 @@ void selftestSteerBlock() {
 // twice for each. Run 2: w21dbg-72c9ff1 went off from +0x54's second round (stock B slow, then cars that didn't move,
 // A read at the map's origin, then the GPU device lost), so each round now stops holding the copy when the car is gone,
 // 60 m off or over 50 m/s, checks each car is really deleted, and the part ends early when stock B fails to drive twice
-// running. +0x5C and +0x60 wait for a run of their own; +0x58 again, then the rest.
+// running. +0x5C and +0x60 wait for a run of their own; +0x58 again, then the rest. Run 3: run 2 (w21dbg-39f247f) went
+// through clean and +0x58..+0x74 stayed in the control's spread, so now only +0x5C and +0x60, at half (milder than the
+// quarter of run 1, where the run went off), between two controls.
 void selftestDriveBlock() {
     using namespace drive;
     using LookupFn = uint8_t* (*)(const Entity*);
@@ -4647,7 +4649,8 @@ void selftestDriveBlock() {
         return reinterpret_cast<uint8_t**>(c + 0x18);
     };
     alignas(16) static uint8_t copy[0x200];
-    const uint32_t fields[] = {0, 0x58, 0x68, 0x6C, 0x70, 0x74, 0};  // 0: the control
+    const uint32_t fields[] = {0, 0x5C, 0x60, 0};  // 0: the control
+    const float scale = 0.5f;
     int bBad = 0, left = 0;
     bool off = false;
     for (uint32_t at : fields) {
@@ -4671,7 +4674,7 @@ void selftestDriveBlock() {
                         shared = *slot;
                         SIZE_T got = 0;
                         if (ReadProcessMemory(GetCurrentProcess(), shared, copy, sizeof(copy), &got) && got == sizeof(copy)) {
-                            if (at) stock = *reinterpret_cast<float*>(copy + at), *reinterpret_cast<float*>(copy + at) = stock * 0.25f;
+                            if (at) stock = *reinterpret_cast<float*>(copy + at), *reinterpret_cast<float*>(copy + at) = stock * scale;
                             found = true;
                         } else
                             slot = nullptr;
@@ -4718,8 +4721,8 @@ void selftestDriveBlock() {
                 off = true;
             }
             if (at)
-                snprintf(d, sizeof(d), "+0x%02X (%g) at a quarter, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
-                         at, stock, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
+                snprintf(d, sizeof(d), "+0x%02X (%g) at %g times, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
+                         at, stock, scale, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
             else
                 snprintf(d, sizeof(d), "control: the copy unchanged, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
                          round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
