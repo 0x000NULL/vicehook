@@ -1,6 +1,6 @@
 # ViceHook：GTA VI 脚本钩子、.asi 加载器和修改器（中文说明）
 
-![ViceHook：GTA VI 故事模式的脚本钩子和 .asi 加载器，附带完整的作弊菜单](assets/social-preview.png)
+![ViceHook：GTA VI 故事模式的脚本钩子和模组菜单](assets/social-preview.png)
 
 [![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)

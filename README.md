@@ -1,6 +1,6 @@
 # ViceHook: GTA VI script hook, .asi loader and trainer
 
-![ViceHook: script hook and .asi loader for GTA VI story mode, with a full cheat menu](assets/social-preview.png)
+![ViceHook: a script hook and mod menu for GTA VI story mode](assets/social-preview.png)
 
 [![Release](https://img.shields.io/github/v/release/0x000NULL/vicehook?color=ff3e9a)](https://github.com/0x000NULL/vicehook/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
