@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`worldGetAll` works under VODKA 0.8.1.** The peds and objects pools failed there with "the pool's entities
+  can't be read", because the pool isn't readable in one piece. ViceHook now reads it region by region when that
+  happens and leaves out only slots it can't read (vicehook #83).
 - **The console's `pad` holds the sticks too**, for test scripts: `pad LX=-1 RT 3000` steers fully left with the
   throttle down for 3 seconds. `LX=`, `LY=`, `RX=` and `RY=` take -1 to 1.
 - **Reading the phone's home screen.** `phoneHomeApps` lists the ids of the game's tiles on it, `phoneFocusedApp` says which

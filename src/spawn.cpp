@@ -851,7 +851,37 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
     std::vector<uint32_t> flags(h.capacity);
     if (!memRead(reinterpret_cast<void*>(h.slots), flags.data(), flags.size() * 4)) return vhLog("%s: the %s pool's slots can't be read", what, kName[kind]), -1;
     std::vector<uint8_t> items(static_cast<size_t>(h.capacity) * h.stride);  // one read, not one per slot
-    if (!memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size())) return vhLog("%s: the %s pool's entities can't be read", what, kName[kind]), -1;
+    // Under VODKA 0.8.1 part of the storage block isn't readable in one piece (vicehook #83): then it's read region by
+    // region, each readable region in one go, and slots in a region that can't be read are left out. Not slot by slot:
+    // each read asks Windows about its pages, which took about 0.7 ms a read under larp (3.4 s for the objects pool).
+    // ViceHook.ini [debug] pool_bulk_fail=1 makes that read fail on purpose, so the slot-by-slot path runs in a test
+    static const bool drill = GetPrivateProfileIntW(L"debug", L"pool_bulk_fail", 0, (vhDir() + L"\\ViceHook.ini").c_str()) != 0;
+    static bool saidDrill;
+    if (drill && !saidDrill)
+        saidDrill = true, vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] pool_bulk_fail=1): worldGetAll's one read of a pool fails on purpose. For ViceHook's own tests only: take that line out of ViceHook.ini");
+    const bool bulk = !drill && memRead(reinterpret_cast<void*>(h.storage), items.data(), items.size()) != FALSE;
+    std::vector<std::pair<size_t, size_t>> readable;  // [from, to) offsets into items, when not read in one piece
+    if (!bulk) {
+        const uintptr_t start = static_cast<uintptr_t>(h.storage), end = start + items.size();
+        for (uintptr_t a = start; a < end;) {
+            MEMORY_BASIC_INFORMATION mi{};
+            if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+            const uintptr_t to = std::min<uintptr_t>(end, reinterpret_cast<uintptr_t>(mi.BaseAddress) + mi.RegionSize);
+            if (to <= a) break;
+            if (mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) &&
+                memRead(reinterpret_cast<void*>(a), items.data() + (a - start), to - a))
+                readable.push_back({a - start, to - start});
+            a = to;
+        }
+    }
+    static bool saidRegions[3];
+    if (!bulk && !saidRegions[kind])
+        saidRegions[kind] = true, vhLog("%s: the %s pool's storage isn't readable in one piece: read region by region, %zu readable", what, kName[kind], readable.size());
+    auto inReadable = [&](size_t off) {
+        for (const auto& r : readable)
+            if (off >= r.first && off < r.second) return true;
+        return false;
+    };
     int n = 0, typed = 0, full = 0;
     for (uint32_t i = 0; i < h.capacity; i++) {
         // a full mask is a used slot in all three pools: in the vehicle pool too, where VISE's vehicle code read it as
@@ -860,7 +890,11 @@ VH_API int worldGetAll(int kind, Entity* out, int cap) {
         full++;
         const uint64_t e = h.storage + static_cast<uint64_t>(i) * h.stride;
         // peds and objects carry their type at +0x30; vehicles carry several (cars, bikes, boats...): not checked
-        if (kind != VH_WORLD_VEHICLES && items[static_cast<size_t>(i) * h.stride + 0x30] != kType[kind]) continue;
+        if (kind != VH_WORLD_VEHICLES) {
+            const size_t at = static_cast<size_t>(i) * h.stride + 0x30;
+            if (!bulk && !inReadable(at)) continue;
+            if (items[at] != kType[kind]) continue;
+        }
         typed++;
         Entity ent;
         if (!handleGuarded(pattern(P_ENTITY_HANDLE).at, e, &ent)) continue;
