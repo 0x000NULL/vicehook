@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.27.1 (2026-12-20)
 
 - **Fixed: the installer put a second hook next to VISE.** A layer with VISE beside its program (vise_core.dll) runs
   VISE's own ViceHook.dll, and our ViceHook.dll in mods\ made two hooks, so the game crashed at start. install.bat
