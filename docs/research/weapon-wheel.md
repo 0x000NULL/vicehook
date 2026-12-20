@@ -269,6 +269,19 @@ that was one of them. In the earlier boot the stand-up held and the copy stayed.
 that point, or be made an owned, stored item, or it is lost the same way. The next run gives the copy after the notice,
 then presses RT.
 
+## RT on the copy crashes the game (2026-12-20)
+
+Given after the session start, the copy stayed: a Lua read of slot `0x1D2757A5` showed it (GUID `0xF55B1B59E72848D8`,
+item `0xC00C2F64`), and the held wheel showed Unarmed's "1 / 2" again. The first RT press moved the tile to the copy,
+and the game stopped at once on an access violation reading `0x2700100010` at the game image's `+0x1A87E61`.
+
+That code walks a list of 24-byte entries (count at `+0x10` of its object, array at `+8`). For each entry with a
+non-zero `+0x10` it reads a 32-bit value through the pointer at `+8`. One entry's pointer was `0x2700100010`, which
+looks like two packed small numbers rather than an address. So a field of the copied record that the game uses as a
+pointer was never turned into one: the copy is fine as long as the wheel only lists it, and breaks when the wheel
+shows it. The next step is on the copy itself: which field of the Easter Egg record holds that list, and whether the
+copy points it at the original's data or leaves it unresolved.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
