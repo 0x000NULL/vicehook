@@ -456,6 +456,12 @@ add_library(proxynext SHARED tests/proxynext.cpp)
 add_dependencies(loadertest loaderhost ViceHookLoader fakehook_lean proxyhost proxynext
   ViceHookLoader_version ViceHookLoader_winmm ViceHookLoader_dinput8 ViceHookLoader_dxgi)
 
+# ViceHook loaded before the game, as under VODKA and larp, with no game: build/Release/earlyhost.exe
+# build/Release/ViceHook.dll [vise_core.dll]. CI also runs it on 0.26.0's ViceHook.dll, which must fail (#87).
+add_executable(earlyhost tests/earlyhost.cpp)
+target_compile_options(earlyhost PRIVATE /W4)
+add_dependencies(earlyhost ViceHook)
+
 # The site's native database page, build/natives.html: made again whenever the NativeDB or the script changes.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_custom_command(OUTPUT ${CMAKE_BINARY_DIR}/natives.html

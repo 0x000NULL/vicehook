@@ -98,6 +98,31 @@ jobs:
       # ViceHook.dll loaded from mods, nothing with none; and it is not in build\Release.
       - name: loadertest
         run: build\Release\loadertest.exe build\loader\Release\xinput1_4.dll build\Release\fakehook_lean.dll
+      # ViceHook loaded before the game, as under VODKA and larp: it scans the layer's exe, waits, then gets a made-up
+      # game image. It must still run, log and leave no crash file. 0.26.0 crashed there (#87), so it must fail on it.
+      - name: earlyhost
+        run: build\Release\earlyhost.exe build\Release\ViceHook.dll
+      - name: earlyhost on 0.26.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: pwsh -NoProfile -File tests\earlyold.ps1 0.26.0 build\Release\earlyhost.exe
+      # The same with VISE's core beside ViceHook and loaded first, as VISE's loader does. VISE (MIT) is built here
+      # from its source at a fixed commit; no VISE binary is downloaded.
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          repository: letilav0/VISE
+          ref: 9fea479fcf67e9f4b1d04b67640e50acb59873b8
+          path: vise-src
+      - name: VISE core
+        run: |
+          cmake -S vise-src -B vise-src\build -G "Visual Studio 17 2022" -A x64 -DVISE_BUILD_ADAPTERS=ON -DVISE_BUILD_MENU_PLUGIN=OFF -DVISE_ENABLE_IMGUI_OVERLAY=OFF
+          if ($LASTEXITCODE) { exit 1 }
+          cmake --build vise-src\build --config Release --target vise_core_dll
+      - name: earlyhost beside VISE
+        run: |
+          $core = Get-ChildItem vise-src\build -Recurse -Filter vise_core.dll | Select-Object -First 1
+          if (-not $core) { throw "vise_core.dll was not built" }
+          build\Release\earlyhost.exe build\Release\ViceHook.dll $core.FullName
       # tools/release.ps1 with stand-ins for git and gh: Run passes flags on; -Publish and -Finish stop on their checks.
       - name: releasetest
         run: pwsh -NoProfile -File tests\releasetest.ps1
