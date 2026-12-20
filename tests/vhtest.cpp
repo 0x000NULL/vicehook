@@ -5307,9 +5307,12 @@ void selftestRadioRow() {
         snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
         menuPress(name, "RIGHT 120");
         settle();
-        menuHeld(2000);  // steps 1.3 s apart jam the row on one tile (2026-12-20 12:05); 3.3 s apart they step
         snprintf(d, sizeof(d), "step %d: 0x%08X, on %d, index %d", steps + 1, radioStationNow(), isOn(), AUDIO::GET_PLAYER_RADIO_STATION_INDEX());
         stInfo("B13 row", d);
+        // a picture of each step: without them the row jammed on one tile for all 34 steps (2026-12-20 12:05 and 12:11,
+        // also with a 2 s hold instead), with them it steps (every research run)
+        snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
+        shot(name, "frame", [] { menuHeld(16); });
         if (radioStationNow() != prev) still = 0;
         else if (++still >= 2 && presses < 4) {
             snprintf(name, sizeof(name), "radiorow-a-%02d", steps + 1);
