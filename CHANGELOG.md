@@ -6,19 +6,19 @@
   flags: bit 0 is the red notification dot. Lua has `vh.phone.home_status()`. The wallpaper is the UI picture with key
   `c58e8a5d46542b25`, which `uiPictureSwap` replaces like any other; `vh.phone.wallpaper_set(dictionary, texture)` and
   `vh.phone.wallpaper_restore()` do that and give it back when the mod closes.
-- **Known issue: switching the car radio on or off can crash the game after `radioStationTune`.** Once a plugin has
-  tuned the player's car radio with `radioStationTune`, switching that radio on or off from the car's menu can end the
-  game. This happens with the game's own stations too, not only a mod's. Until the fix (B13), call `radioStationTune(0)`
-  before the player can reach the car's menu.
+- **Fixed: switching the car radio on or off could crash the game after `radioStationTune`.** It put a request of
+  ViceHook's own in the car radio's list, and the game hit a breakpoint on it when the car's menu switched the radio,
+  with any station tuned. `radioStationTune` now retunes the car's own request in place, and `radioStationTune(0)` gives
+  it back. Tested by switching the radio off and on from the car's menu after tuning, and by three tunes in a row (B13).
+- **Fixed: a mod's radio station kept playing with the radio off.** A station from `radioStationAdd` played its files
+  while it was the car radio's selected station, even with the radio switched off. It now plays only while the radio is
+  on, and stops when the player switches it off (B13).
 - **The installer brings vicerpf 0.8.0.** When no vicerpf is on the PC, install.bat now puts in 0.8.0, not 0.7.0.
   Texture swaps (`textureReplace`) need 0.8.0 or later, and vehicle and weapon pictures (`thumbGet`) need a vicerpf
   newer than 0.7.0.
 - **ViceHook.log says what a covered game holds back.** When another program covers the game, the line now reads
   "a player's own pad waits until the game is in view; pipe presses still pass", and the console's `view` says
   "covered" in place of "held". The old wording made it look as if test scripts' presses waited too.
-- **Known issue: a mod's radio station keeps playing when the radio is switched off.** A station from
-  `radioStationAdd` plays its files while it is the car radio's selected station, even with the radio off, and it keeps
-  playing after the player switches the radio off. A fix is coming (B13).
 - **How fast a car can turn.** `vehicleHandlingSet(car, VH_HANDLING_TURN_CAP, radiansPerSecond)` caps one car's
   turning and leaves the others of its model alone. A banshee's is 6.28, one full turn a second. In tests, a banshee
   capped at 0.5 turned 25 to 30 degrees in a second with the stick held fully left, and the other one 68 to 86.

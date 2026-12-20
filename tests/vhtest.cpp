@@ -24,7 +24,7 @@
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
@@ -1252,6 +1252,7 @@ void selftestBone();
 void selftestDrive();
 void selftestDetourDrill();
 void selftestRadio();
+void selftestRadioOff();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1481,7 +1482,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4920,6 +4921,79 @@ void selftestDetourDrill() {
     const int through = at == std::string::npos ? -1 : atoi(log.c_str() + at + sizeof(kLine) - 1);
     snprintf(d, sizeof(d), "log read %d; bound through a patch %d", read, through);
     check("B39: the detoured handlers were bound from the game file's bytes (ViceHook.log)", through == 4, d);
+}
+// ---- part "radiooff": B13, a mod station plays only while the car radio is on. Our station tuned as in part "radio";
+// the car's menu (held open by INPUT_VEH_OPEN_VEHICLE_MENU, its RADIO tab) and A through the pipe's pad switch the
+// radio on if ViceHook isn't playing yet, then off: ViceHook.log must then say our station stopped as the radio is off.
+uint32_t radioJoaat(const char* s) {
+    uint32_t h = 0;
+    for (; *s; s++) h += static_cast<uint8_t>(tolower(static_cast<unsigned char>(*s))), h += h << 10, h ^= h >> 6;
+    h += h << 3, h ^= h >> 11, h += h << 15;
+    return h;
+}
+void menuHeld(int ms) {
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, radioJoaat("INPUT_VEH_OPEN_VEHICLE_MENU"), 1.0f);
+        WAIT(0);
+    }
+}
+void menuPress(const char* name, const char* buttons) {  // the menu stays held while the run script presses
+    char line[96];
+    snprintf(line, sizeof(line), "selftest: pipeask %s pad %s", name, buttons);
+    logLine(line);
+    const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+    for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) menuHeld(50);
+}
+int logCount(const char* text) {
+    bool read = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+    int n = 0;
+    for (size_t at = log.find(text); at != std::string::npos; at = log.find(text, at + 1)) n++;
+    return n;
+}
+void selftestRadioOff() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+    WAIT(5000);
+    Vehicle v;
+    if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                     ENTITY::GET_ENTITY_HEADING(me()), &v))
+        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+    WAIT(3000);
+    const BOOL tuned = radioStationTune(ours);
+    WAIT(3000);
+    const int plays0 = logCount("plays on 0x5CF9AF69");
+    int plays = plays0;
+    if (!plays) {  // the car's radio was off: on from its menu
+        menuHeld(1500);
+        menuPress("radiooff-on", "A 120");
+        menuHeld(500);
+        WAIT(4000);
+        plays = logCount("plays on 0x5CF9AF69");
+    }
+    snprintf(d, sizeof(d), "tune %d; the radio on ours 0x%08X; ViceHook's 'plays on' lines %d (before the menu %d)", tuned,
+             radioStationNow(), plays, plays0);
+    check("B13: with the radio on, ViceHook plays our station's files", tuned && radioStationNow() == ours && plays > 0, d);
+    const int stops0 = logCount("0x5CF9AF69 stops (the radio is off)");
+    menuHeld(1500);
+    menuPress("radiooff-off", "A 120");
+    menuHeld(500);
+    shot("radiooff-off", "frame");
+    WAIT(3000);
+    const int stops = logCount("0x5CF9AF69 stops (the radio is off)"), after = logCount("plays on 0x5CF9AF69");
+    WAIT(5000);
+    snprintf(d, sizeof(d), "'stops (the radio is off)' lines %d (was %d); 'plays on' lines %d, then %d 5 s later; the selected station 0x%08X",
+             stops, stops0, after, logCount("plays on 0x5CF9AF69"), radioStationNow());
+    check("B13: switched off from the car's menu, our station stops and plays no more", stops > stops0 &&
+          logCount("plays on 0x5CF9AF69") == after, d);
+    radioStationTune(0);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
 }  // namespace
 

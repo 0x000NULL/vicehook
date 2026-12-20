@@ -553,9 +553,8 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
 // its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded. Script thread. Newer than 0.23.0. Known issue: a mod station keeps playing when the radio is
-// switched off; fix coming (B13). Known issue: after radioStationTune, switching the car radio on or off from the
-// car's menu can crash the game; call radioStationTune(0) first. Fix coming (B13).
+// it is unloaded. Script thread. Newer than 0.23.0. A station's files play only while the radio is switched on
+// (newer than 0.26.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);

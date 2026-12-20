@@ -221,14 +221,29 @@ VH_API uint32_t radioStationNow() {
     return radio && memRead(radio + 0x1C0, &cur, 8) ? hashOf(cur) : 0;
 }
 
-// Each frame, on the script thread: while the player's radio is on one of ours, its files play one after another
+// Whether the player's radio is switched on. Its station at +0x1C0 stays the selected one when it's off; the u32 at
+// +0x200 is 1 while it's on and 2 while it's off (B13: read before and after the car menu's TURN ON / TURN OFF, live
+// larp 2026-12-19). shortcut: one on-off-on sequence seen; anything but 1 is taken as off.
+bool radioOn() {
+    uint8_t* mgr = manager();
+    uint8_t* radio = mgr && pattern(P_RADIO_EMITTER).at ? radioOf(mgr) : nullptr;
+    uint32_t state = 0;
+    return radio && memRead(radio + 0x200, &state, 4) && state == 1;
+}
+
+// Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another
 void radioTick() {
     if (g_stations.empty() && !g_sound) return;
-    const uint32_t now = radioStationNow();
+    const bool on = radioOn();
+    const uint32_t now = on ? radioStationNow() : 0;
     std::lock_guard<std::mutex> lock(g_lock);
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == now; });
     if (it == g_stations.end() || it->tracks.empty()) {
-        if (g_sound) audioStop(g_sound), g_sound = 0, g_hearing = 0;
+        if (g_sound) {
+            audioStop(g_sound), g_sound = 0;
+            vhLog("radio: 0x%08X stops (%s)", g_hearing, on ? "another station" : "the radio is off");
+            g_hearing = 0;
+        }
         return;
     }
     if (g_hearing != now) g_track = 0, g_hearing = now, g_sound ? (audioStop(g_sound), g_sound = 0) : 0;
