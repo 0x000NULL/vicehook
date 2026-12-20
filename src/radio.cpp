@@ -230,14 +230,16 @@ VH_API uint32_t radioStationNow() {
     return radio && memRead(radio + 0x1C0, &cur, 8) ? hashOf(cur) : 0;
 }
 
-// Whether the player's radio is switched on. Its station at +0x1C0 stays the selected one when it's off; the u32 at
-// +0x200 is 1 while it's on and 2 while it's off (B13: read before and after the car menu's TURN ON / TURN OFF, live
-// larp 2026-12-19). shortcut: one on-off-on sequence seen; anything but 1 is taken as off.
+// Whether the player's radio is switched on. Its station at +0x1C0 stays the selected one when it's off. The u32 at
+// +0x200 is 1 while it's on and 2 while it's off, but 1 too in a car whose radio nobody has switched yet, with it off
+// (B46). The byte at +0x3d8 is 1 only while it's on, fresh cars included: read against the car menu's TURN ON / TURN
+// OFF in five cars of four models, fresh and switched (homePC b46a-7a853d0). shortcut: both must say on.
 bool radioOn() {
     uint8_t* mgr = manager();
     uint8_t* radio = mgr && pattern(P_RADIO_EMITTER).at ? radioOf(mgr) : nullptr;
     uint32_t state = 0;
-    return radio && memRead(radio + 0x200, &state, 4) && state == 1;
+    uint8_t playing = 0;
+    return radio && memRead(radio + 0x200, &state, 4) && state == 1 && memRead(radio + 0x3d8, &playing, 1) && playing == 1;
 }
 
 // Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another

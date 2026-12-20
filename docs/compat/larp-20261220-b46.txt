@@ -1,0 +1,29 @@
+larp, 2026-12-20, test PC job b46d-781103c (branch b46-radio 781103c): 3 fresh boots through rt.ps1. Row B46: a mod station played in a fresh car with its radio off. radioOn now needs the car radio's +0x3d8 byte to be 1 as well as +0x200 (sampled against the car menu's TURN ON / TURN OFF in job b46a-7a853d0). Runs 1-2: part radiofreshoff (a fresh car seated outdoors, its radio off right before the tune and 6 s after, our station tuned: no 'plays on' line; then the radio on from the car's menu and ours tuned again). Run 3: part radiooff (the radio on plays ours, off stops it).
+Result: 3 of 3 launches on, 7 PASS 0 FAIL; no crash, no device loss. In runs 1-2 ours played only a moment after being tuned again before the game went back to the station the car's row showed; run 3 shows ours playing with the radio on and stopping when it's switched off.
+
+== b46d-01-larp-nomenu-radiofreshoff-20261220-032219-run1
+[03:23:06.005] radioStationAdd: radio_vicehook_test (0x5CF9AF69) "ViceHook Test FM", 3 tracks
+[03:23:26.229] selftest INFO: B46 freshoff (car 0: in a car 1 at 652 375 5, fresh-off 1)
+[03:23:38.295] selftest PASS [strict]: B46: tuned into a fresh car with its radio off, a mod station stays silent (off right before 1 and 6 s after 1; tuned 1 to 0x5CF9AF69; 'plays on' lines 0 -> 0 over 6 s)
+[03:23:48.840] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[03:23:48.878] radio: 0x5CF9AF69 stops (another station)
+[03:23:53.803] selftest PASS [strict]: B46: switched on from the car's menu, it plays (after 2 A, on 1; tuned again 1: the station 0xA7E557A1; 'plays on' lines 0 -> 1)
+[03:23:53.803] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 781103c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b46d-02-larp-nomenu-radiofreshoff-20261220-032405-run1
+[03:24:52.390] radioStationAdd: radio_vicehook_test (0x5CF9AF69) "ViceHook Test FM", 3 tracks
+[03:25:13.255] selftest INFO: B46 freshoff (car 0: in a car 1 at 652 375 5, fresh-off 1)
+[03:25:25.557] selftest PASS [strict]: B46: tuned into a fresh car with its radio off, a mod station stays silent (off right before 1 and 6 s after 1; tuned 1 to 0x5CF9AF69; 'plays on' lines 0 -> 0 over 6 s)
+[03:25:31.901] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[03:25:31.940] radio: 0x5CF9AF69 stops (another station)
+[03:25:36.885] selftest PASS [strict]: B46: switched on from the car's menu, it plays (after 1 A, on 1; tuned again 1: the station 0xA7E557A1; 'plays on' lines 0 -> 1)
+[03:25:36.886] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 781103c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b46d-03-larp-nomenu-radiooff-20261220-032548-run1
+[03:26:32.869] radioStationAdd: radio_vicehook_test (0x5CF9AF69) "ViceHook Test FM", 3 tracks
+[03:26:51.161] selftest PASS [strict]: B13: the player sits in a car outdoors (in a car 1 at 652 375 5)
+[03:26:51.161] selftest INFO: B13 radiooff (tuned to ours)
+[03:26:56.136] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\1 low.wav plays on 0x5CF9AF69
+[03:27:00.169] radio: E:\GTA6\layers\larp\src\target\release\mods\radio-test\2 mid.wav plays on 0x5CF9AF69
+[03:27:00.570] selftest PASS [strict]: B13: with the radio on, ViceHook plays our station's files (tune 1; the radio on ours 0x5CF9AF69; ViceHook's 'plays on' lines 2 (before the menu 0))
+[03:27:02.357] radio: 0x5CF9AF69 stops (the radio is off)
+[03:27:10.812] selftest PASS [strict]: B13: switched off from the car's menu, our station stops and plays no more ('stops (the radio is off)' lines 1 (was 0); 'plays on' lines 2, then 2 5 s later; the selected station 0x5CF9AF69)
+[03:27:10.812] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 781103c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

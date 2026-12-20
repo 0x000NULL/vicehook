@@ -42,10 +42,11 @@
   exists, then hands it a made-up game image. It must keep running and write no crash file, also with VISE's core
   (built from its source) loaded first. The same test on 0.26.0's ViceHook.dll must fail, as 0.26.0 crashed there
   (#87). Fixes for crashes players report now come with a check like this one.
-- **Known issue: a mod's radio station can play in a car whose radio is off.** In a car whose radio nobody has
-  switched on or off yet, `radioStationTune` to a mod's station plays its files even though the car's radio row says
-  OFF. Once the player switches the radio on or off, the station follows it. This has been there since 0.27.0's fix
-  for the radio being off. A fix is coming.
+- **Fixed: a mod's radio station played in a car whose radio was off.** In a car whose radio nobody had switched on
+  or off yet, `radioStationTune` to a mod's station played its files even though the car's radio row said OFF. It had
+  been there since 0.27.0's fix for the radio being off. ViceHook now reads a second field of the car's radio that is
+  right in fresh cars too. Tested by tuning a mod station into a fresh car with its radio off, which stays silent,
+  and by switching the radio on and off from the car's menu (B46).
 - **`thumbGet` makes pictures of animals.** `thumbGet("ped", key, size)` draws an animal the same way as a vehicle or
   a weapon, with a vicerpf newer than 0.8.0. For a person vicerpf says why it can't yet, and `thumbGetError` gives
   that. Clothing comes later.
