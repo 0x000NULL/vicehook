@@ -1432,14 +1432,16 @@ int wmain(int argc, wchar_t** argv) {
         const uint64_t blips = 0x6D1CC0F2D54799BBull, mine = 0x1122334455667788ull;
         memcpy(rec, &blips, 8);  // a vtable that happens to hold the same bytes is not touched
         memcpy(rec + 0x10, &blips, 8);
-        const uint32_t bank = 0x8A7166BC, tex = 0xCAFEF00D;
+        const uint32_t bank = 0x8A7166BC, tail = 0x22C21F9A, bg = 0x5DAB3933, tex = 0xCAFEF00D;
         memcpy(rec + 0x1C, &bank, 4);
+        memcpy(rec + 0x54, &bg, 4), memcpy(rec + 0x5C, &tail, 4);  // as blip_location_bank's record has them (B43)
         int d = 0, t = 0;
         uint64_t v0 = 0, v10 = 0;
-        uint32_t v1c = 0;
+        uint32_t v1c = 0, v54 = 0, v5c = 0;
         const bool ok = spriteRecordRewrite(rec, sizeof(rec), mine, tex, &d, &t);
-        memcpy(&v0, rec, 8), memcpy(&v10, rec + 0x10, 8), memcpy(&v1c, rec + 0x1C, 4);
+        memcpy(&v0, rec, 8), memcpy(&v10, rec + 0x10, 8), memcpy(&v1c, rec + 0x1C, 4), memcpy(&v54, rec + 0x54, 4), memcpy(&v5c, rec + 0x5C, 4);
         expect(ok && d == 1 && t == 1 && v0 == blips && v10 == mine && v1c == tex, "W12: the sprite record's dictionary and texture swapped");
+        expect(v5c == tex && v54 == bg, "B43: the record's tail picture (the pause map's) swapped for the mod's texture too, the background kept");
         uint8_t two[0x70] = {};
         memcpy(two + 0x10, &blips, 8), memcpy(two + 0x20, &blips, 8), memcpy(two + 0x2C, &bank, 4);
         expect(!spriteRecordRewrite(two, sizeof(two), mine, tex, &d, &t) && d == 2 && t == 1, "W12: a record with \"blips\" twice is refused");
