@@ -1412,6 +1412,29 @@ int wmain(int argc, wchar_t** argv) {
     consoleLineTests();
     audioTests();
     promptTests();
+    {  // B49 (#89): currentFiber() reads the fiber through the TEB, and on Windows it agrees with the macro, in a thread
+       // made a fiber and inside a second fiber (a thread of its own, so this thread stays as the other tests want it)
+        struct T {
+            void* main = nullptr;
+            void* other = nullptr;
+            bool asMain = false, inOther = false;
+        } t;
+        HANDLE h = CreateThread(nullptr, 0, [](LPVOID p) -> DWORD {
+            T& t = *static_cast<T*>(p);
+            t.main = ConvertThreadToFiber(nullptr);
+            t.asMain = t.main && currentFiber() == t.main && currentFiber() == GetCurrentFiber();
+            t.other = CreateFiber(0, [](LPVOID p) {
+                T& t = *static_cast<T*>(p);
+                t.inOther = currentFiber() == t.other && currentFiber() == GetCurrentFiber();
+                SwitchToFiber(t.main);
+            }, &t);
+            if (t.other) SwitchToFiber(t.other), DeleteFiber(t.other);
+            ConvertFiberToThread();
+            return 0;
+        }, &t, 0, nullptr);
+        if (h) WaitForSingleObject(h, 5000), CloseHandle(h);
+        expect(t.asMain && t.inOther, "B49: currentFiber() is the running fiber, in a thread made a fiber and in a second fiber");
+    }
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

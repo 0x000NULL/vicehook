@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fixed: the game froze on a black screen at save load under Wine on macOS.** ViceHook read the running fiber
+  through `GetCurrentFiber`, which reads a slot that Wine on macOS (WinMac) doesn't fill. So scripts never gave the
+  thread back. It now reads the fiber through the thread's TEB, which works on Windows and Wine alike, and CI fails
+  on any `GetCurrentFiber` call in ViceHook's source. Thanks to LakshanSivakumar for tracking this down and showing
+  the fix (#89).
 - **What a ped wears, piece by piece: `pedWorn`, `pedWornRemove` and `pedWornRemoveCategories`.** `pedWorn(ped, out, cap)` lists
   the pieces of a ped's look as an item and a category each; `pedWornRemove(ped, item)` takes one off and
   `pedWornRemoveCategories(ped, categories, count)` takes every piece of some categories off, through the game's own removal.

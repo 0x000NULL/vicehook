@@ -25,6 +25,11 @@
 #include "crash.h"
 #include "../sdk/inc/main.h"
 
+// The running fiber, read through the TEB. The Windows macro GetCurrentFiber reads gs:[0x20], which Wine on macOS
+// doesn't fill, so scriptWait never yielded there and the game froze at save load (#89). gs:[0x30], the TEB itself,
+// works on both. CI fails on any direct call of the macro in src.
+static void* currentFiber() { return reinterpret_cast<NT_TIB*>(NtCurrentTeb())->FiberData; }
+
 // The build's identity, from CMakeLists.txt: the commit CMake configured at, and VH_RELEASE when tools/release.ps1
 // built it. The tests that #include this file get these.
 #ifndef VH_COMMIT
@@ -776,7 +781,7 @@ void runScripts() {
         for (auto s : g_pending) g_scripts.push_back(s);
         g_pending.clear();
     }
-    g_tickFiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(nullptr);
+    g_tickFiber = IsThreadAFiber() ? currentFiber() : ConvertThreadToFiber(nullptr);
     if (!g_tickFiber) return;
     ULONGLONG now = GetTickCount64();
     for (auto s : g_scripts) {
@@ -1590,7 +1595,7 @@ VH_API void unloadHandlerRegister(HMODULE module, void (*handler)()) {
 
 VH_API void scriptWait(DWORD ms) {
     Script* s = g_current;
-    if (!s || !s->fiber || GetCurrentFiber() != s->fiber) return;  // not inside a script fiber (an unload handler: no fiber)
+    if (!s || !s->fiber || currentFiber() != s->fiber) return;  // not inside a script fiber (an unload handler: no fiber)
     s->wakeAt = GetTickCount64() + ms;
     SwitchToFiber(g_tickFiber);
 }

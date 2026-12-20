@@ -15,6 +15,18 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: sh tests/installtest.sh
+  # Wine on macOS doesn't fill gs:[0x20], which the GetCurrentFiber macro reads, so src reads the fiber through the
+  # TEB (core.cpp's currentFiber, #89). A direct call of the macro in src fails the build.
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: no GetCurrentFiber in src
+        run: |
+          if grep -rnE 'GetCurrentFiber[[:space:]]*\(' src; then
+            echo "Read the fiber with currentFiber() in src/core.cpp, not GetCurrentFiber (#89)."
+            exit 1
+          fi
   windows:
     runs-on: windows-2022
     steps:
