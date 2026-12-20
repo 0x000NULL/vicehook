@@ -5073,6 +5073,19 @@ void selftestCarry() {
     check("B38: the Lua mod read and wrote the weapon carry limits under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 
+// A scripted camera 2.8 m in front of the player at chest height, looking at him, the other peds near him hidden (the window picture then
+// shows the body); boneCameraOff gives it back.
+static int bodyCamera() {
+    Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE), fw = ENTITY::GET_ENTITY_FORWARD_VECTOR(p);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(at.x + fw.x * 2.8f, at.y + fw.y * 2.8f, at.z + 0.4f), vec(0, 0, 0), 45.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, vec(at.x, at.y, at.z + 0.1f));
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    boneHideOthers(true);
+    pump(4000);  // the first scripted camera of a session shows black for a while
+    return cam;
+}
+
 // ---- part "body": B38, a ped's body controls (pedBody lists them, pedBodySet sets one through the game's own setter). The player's
 // list is read (ids and values); every control is moved by 0.4 in turn with a picture before and after, then put back. A spawned ped is
 // tried too. With ViceLua.asi and scripts\\vh-fields beside it, the same list and one set from Lua ("vhfields.body").
@@ -5098,6 +5111,7 @@ void selftestBody() {
           !pedBodySet(me(), 0x13572468, 0.0f) && !pedBodySet(me(), first[0].id, 11.0f) && !pedBodySet(me(), first[0].id, std::nanf("")) && !pedBodySet(me(), 0, 0.0f), "");
 
     // every control by 0.4, a picture, and back
+    const int cam = bodyCamera();
     shot("body-before", "window", [] { WAIT(0); });
     int took = 0;
     for (int i = 0; i < n0; i++) took += pedBodySet(me(), first[i].id, first[i].value + 0.4f) == TRUE;
@@ -5119,6 +5133,7 @@ void selftestBody() {
             if (now[i].id == first[j].id) back += std::fabs(now[i].value - first[j].value) < 0.01f;
     snprintf(d, sizeof(d), "%d of %d controls are back at their own value (the game drives the others)", back, n0);
     check("B38: the controls put back read as they were (nine in ten)", m == n0 && back * 10 >= n0 * 9, d);
+    boneCameraOff(cam);
 
     const SpawnModel* mod = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     const Entity ped = mod ? spawnModel(SPAWN_PED, *mod) : Entity{};
