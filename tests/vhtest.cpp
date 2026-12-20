@@ -1257,6 +1257,7 @@ void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioRow();
 void selftestRadioFresh();
+void selftestRadioDiff();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1487,7 +1488,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5363,6 +5364,81 @@ void selftestRadioFresh() {
              *reinterpret_cast<uint32_t*>(snap[0] + 0x200), *reinterpret_cast<uint32_t*>(snap[1] + 0x200),
              *reinterpret_cast<uint32_t*>(snap[2] + 0x200), *reinterpret_cast<uint32_t*>(snap[3] + 0x200));
     stInfo("B13 fresh", d);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "radiodiff": B13 research (shortcut: research only, out before a merge). The row skips our station ~2 s
+// after it's picked even with Symphony FM's whole record (run 00:27): our 0x660-byte station object against Symphony's,
+// at rest and each while it's the car's tuned station, the offsets where one is zero and the other not logged.
+void selftestRadioDiff() {
+    char d[1400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str()), stock = 0x52D5C2C4u;
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    auto objectOf = [&](uint32_t hash) -> uint8_t* {
+        const int32_t count = mgr ? *reinterpret_cast<int32_t*>(mgr + 0x840) : 0;
+        for (int i = 0; i < count; i++) {
+            uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
+            uint8_t* rec = nullptr;
+            uint32_t h = 0;
+            if (s && memRead(s + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) && h == hash) {
+                snprintf(d, sizeof(d), "station 0x%08X at index %d of %d (unlocked %d)", hash, i, count, *reinterpret_cast<int32_t*>(mgr + 0x964));
+                stInfo("B13 diff", d);
+                return s;
+            }
+        }
+        return nullptr;
+    };
+    uint8_t* a = objectOf(stock);
+    uint8_t* b = objectOf(ours);
+    if (!a || !b) return check("B13 diff: both stations", false, "not found"), (void)radioStationRemove(ours);
+    static uint8_t sa[0x660], sb[0x660];
+    auto diff = [&](const char* when) {
+        memRead(a, sa, sizeof(sa)), memRead(b, sb, sizeof(sb));
+        std::string line;
+        int shown = 0;
+        for (size_t o = 0; o + 4 <= sizeof(sa) && shown < 60; o += 4) {
+            const uint32_t x = *reinterpret_cast<uint32_t*>(sa + o), y = *reinterpret_cast<uint32_t*>(sb + o);
+            if (x != y && (!x || !y || x == 0xFFFFFFFF || y == 0xFFFFFFFF)) {
+                char t[40];
+                snprintf(t, sizeof(t), " +%03zx:%08x/%08x", o, x, y);
+                line += t, shown++;
+            }
+        }
+        snprintf(d, sizeof(d), "%s (Symphony/ours, zero or -1 on one side):%s", when, line.c_str());
+        stInfo("B13 diff", d);
+    };
+    diff("at rest");
+    menuPress("radiodiff-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
+    if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) {
+        radioStationTune(stock);
+        WAIT(4000);
+        memRead(a, sa, sizeof(sa));
+        static uint8_t tunedA[0x660];
+        memcpy(tunedA, sa, sizeof(sa));
+        radioStationTune(ours);
+        WAIT(1000);
+        memRead(b, sb, sizeof(sb));
+        std::string line;
+        int shown = 0;
+        for (size_t o = 0; o + 4 <= sizeof(sa) && shown < 60; o += 4) {
+            const uint32_t x = *reinterpret_cast<uint32_t*>(tunedA + o), y = *reinterpret_cast<uint32_t*>(sb + o);
+            if (x != y && (!x || !y || x == 0xFFFFFFFF || y == 0xFFFFFFFF)) {
+                char t[40];
+                snprintf(t, sizeof(t), " +%03zx:%08x/%08x", o, x, y);
+                line += t, shown++;
+            }
+        }
+        snprintf(d, sizeof(d), "each tuned (Symphony 4 s, ours 1 s):%s", line.c_str());
+        stInfo("B13 diff", d);
+        radioStationTune(0);
+    }
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
