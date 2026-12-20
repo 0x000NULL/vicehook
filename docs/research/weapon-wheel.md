@@ -229,6 +229,26 @@ What would settle it: the count by GUID (`_INVENTORY_GET_INVENTORY_ITEM_COUNT_WI
 wheel's slot reads after the give (the same trace as on 2026-12-20, with the wheel actually open), and a save where the
 player stands, as on the main PC.
 
+## The Easter Egg copy, third run (homePC, 2026-12-20)
+
+The same build and package as the second run, with the player stood up from the penthouse stool first and every step
+in one script, so the wheel's slots could be read before and after the give and while LB held the wheel open.
+
+- Before the give, slot `0x7A78C04D` of the wheel's parent item (GUID `0xBF370DB056C8D3CB`) held 5 tiles: Unarmed
+  `0x5595784F` and four others. Slots `0x1D2757A5`, `0x2AE8F328` and `0xB0D77466` were empty.
+- `vh.give_weapon` of `0xC00C2F64` returned true. The game made an inventory item for it with GUID
+  `0xAF11F93F4DDB1839`, a new GUID each run.
+- The count by GUID (`_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID`) reads 1 for it. The count by item id still reads
+  0, so that native doesn't count this kind of item. It reads 0 for Easter Egg too, and 1 for Unarmed.
+- After the give, slot `0x1D2757A5` of the parent held one item: the new one (`0xAF11F93F4DDB1839`, item
+  `0xC00C2F64`). That's the slot a given bat went to before: the second item of the first tile.
+- With LB held, the game's own wheel code read all four slots of the parent (thread 8, 20 slot counts and 36 slot
+  reads). Its read of slot `0x1D2757A5` returned the new item. So the wheel's own code sees the plugin's item, in
+  the same place as a given weapon.
+- Neither picture showed the wheel. The player stood in the penthouse, and the frame was taken 1.5 s after the 5 s
+  hold started. Whether the wheel draws the item, with what name and icon, still needs a picture with the wheel on
+  screen.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
