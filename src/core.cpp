@@ -1602,7 +1602,8 @@ DWORD WINAPI start(void*) {
     if (tickDrill) vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_drill=1): the PLAYER_PED_ID tick is off, so only the fallback tick runs. For ViceHook's own tests only: take that line out of ViceHook.ini");
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
-    vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    vhLog("%s PLAYER_PED_ID at game+0x%llX", tickDrill ? "tick hook made but left off (drill) on" : "tick on",
+          static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
     if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
     texturesStart();

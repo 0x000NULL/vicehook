@@ -10,7 +10,8 @@
 - **Plugins start even when no game script calls PLAYER_PED_ID.** ViceHook runs plugins and Lua mods on the game's script
   ticks, which come from that call. A runner could run the game without any script making it, and then nothing started.
   If no tick has come 20 s after the hook goes in, `GET_GAME_TIMER` ticks as well, on the same game script thread, once a
-  frame, and `ViceHook.log` says so. It's harmless when the game is just still loading.
+  frame, and `ViceHook.log` says so. It's harmless when the game is just still loading. In a test with only the fallback,
+  plugins ticked about 15 times a second, not 30, as the script ViceHook picks calls `GET_GAME_TIMER` every other frame.
 
 - **A ped's ammo: `pedAmmo` and `pedAmmoSet`.** They read and set the rounds in the magazine and the total of the weapons a ped has
   out on it, in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. The records are found through the pool
