@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.25.0 (2026-12-20)
 
 - **Fixed: ViceHook stayed off beside a mod that detours native handlers (#75).** A mod that writes a jump over the
   start of a game native, as bbc-mods does to four timer natives, hid that native from ViceHook. If it was one ViceHook

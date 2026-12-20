@@ -277,6 +277,14 @@ extern "C" {
     pub fn textLabelClear(label: u32);
     /// Since ViceHook 0.16.0.
     pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapRemove(id: i32) -> BOOL;
+    /// Since ViceHook 0.25.0.
+    pub fn textureReplace(store: *const c_char, key: u64, png: *const c_char) -> i32;
+    /// Since ViceHook 0.25.0.
+    pub fn textureSwapReads(id: i32) -> i32;
     /// Since ViceHook 0.17.0.
     pub fn gameImageSet(base: *mut c_void, size: u64) -> BOOL;
     /// Since ViceHook 0.14.0.
