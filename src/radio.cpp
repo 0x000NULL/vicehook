@@ -199,6 +199,8 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
             order = std::max(order, o);
     }
     order += 1000;
+    // shortcut: B13 research ([radio] order, out before a merge): a row place of the test's choosing
+    if (const UINT o = GetPrivateProfileIntW(L"radio", L"order", 0, (vhDir() + L"\\ViceHook.ini").c_str())) order = o;
     memcpy(record + 0x0C, &order, 4);
     // The game streams a station's track lists or the row skips it (B13), so ours keeps Symphony FM's, turned down by
     // the record's volume offset (+0x10, dB): ViceHook's own files are what the player hears.

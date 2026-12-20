@@ -5313,6 +5313,8 @@ void selftestRadioRow() {
         for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16), watch("settle");
     };
     menuHeld(1500);
+    // shortcut: B13 research ([radio] wait_s): time between adding ours and stepping the row
+    if (const UINT w = GetPrivateProfileIntW(L"radio", L"wait_s", 0, besideMe(L"ViceHook.ini").c_str())) WAIT(w * 1000), menuHeld(1500);
     const bool wasOn = isOn();
     shot("radiorow-start", "frame", [] { menuHeld(16); });  // the row's hint (TURN ON / TURN OFF) against +0x200
     for (int i = 0; i < 2 && !isOn(); i++) {
