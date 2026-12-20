@@ -82,6 +82,7 @@ int g_focused = -1;
 bool g_listNew;  // the last list found was not the one before it
 void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
 uint64_t g_page;  // our alert page's handle, 0 when none
+ULONGLONG g_pageClosedAt;  // when the page last closed (tick): the A that closed it can reach the list's router too, and must not open the page again
 
 void turnOff(const char* why) {
     if (!g_off) vhLog("pause rows: %s; off until the game restarts", why);
@@ -601,6 +602,11 @@ int hkRoute(void* router, void* event) {
                         if (g_probe) vhLog("pause probe: an accept reached the router with our page %llX up: closing it", static_cast<unsigned long long>(g_page));
                         if (mgr) g_alertRemove(mgr, g_page);
                         g_page = 0;
+                        g_pageClosedAt = GetTickCount64();
+                    } else if (GetTickCount64() - g_pageClosedAt < 500) {
+                        // The A that closed the page (its Back) comes to the list as well, after the page has gone: it opened the page again.
+                        // Taken as that A: nothing opens and the row's function does not run.
+                        if (g_probe) vhLog("pause probe: an accept reached the router just after the page closed: ignored");
                     } else {
                         id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
                         r.opened++;
@@ -627,6 +633,7 @@ void hkButton(void* manager, void* payload) {
     if (g_probe && handle) vhLog("pause probe: alert button: handle %llX (ours %llX)", static_cast<unsigned long long>(handle), static_cast<unsigned long long>(g_page));
     if (handle && handle == g_page) {
         g_page = 0;
+        g_pageClosedAt = GetTickCount64();
         g_alertRemove(manager, handle);
         return;
     }
