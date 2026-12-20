@@ -4028,9 +4028,32 @@ void selftestSdf() {
 // part reloads the plugins itself and, run again (sprite-reloaded.txt beside the plugin says so), makes the same
 // marker sprite and tile again: both must show the game's own now, not the magenta.
 constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
-// The game's idle camera hides the HUD, minimap and all, once the player has stood still a while (b43-fe766e9's minimap
-// pictures were the idle camera's view of the loft): a pad press through the run script ends it, as in part markers (B15).
-// Returns whether it was on, for the check lines.
+// The save starts on the penthouse stool, a scene with the HUD hidden (b43-fe766e9 and b43-864ee86: the minimap pictures
+// showed the loft, no minimap). So the part first lets go of the stool and moves to W10's spot outdoors, as part drive
+// does; returns the number of moves (0: already away from the penthouse).
+int spriteOutdoors() {
+    const Ped p = me();
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    int moves = 0;
+    for (; moves < 5 && drive::flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; moves++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+        STREAMING::NEW_LOAD_SCENE_STOP();
+        STREAMING::CLEAR_FOCUS();
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+        pump(500);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+        pump(2000);
+    }
+    if (moves)
+        for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    pump(2000);  // the HUD back and the player settled
+    return moves;
+}
+// The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press through the
+// run script ends it, as in part markers (B15). Returns whether it was on, for the check lines.
 bool spriteEndIdleCam() {
     if (!CAM::IS_CINEMATIC_IDLE_CAM_RENDERING()) return false;
     logLine("selftest: pipeask idle-cam pad LB 100");
@@ -4070,6 +4093,7 @@ void selftestSprite() {
     char d[300];
     const std::wstring flag = besideMe(L"sprite-reloaded.txt");
     const bool after = GetFileAttributesW(flag.c_str()) != INVALID_FILE_ATTRIBUTES;
+    const int moves = after ? 0 : spriteOutdoors();
     const Vector3 p = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     const uint32_t tile = 0x56485402;  // "VHT" 2
     if (!after) {
@@ -4092,8 +4116,8 @@ void selftestSprite() {
         pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
         VhMarkerInfo info{};
         mapMarkerInfo(marker, &info);
-        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X; idle camera ended first %d", sprite,
-                 marker, on, info.sprite, idle);
+        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X; moved outdoors %d time(s), idle camera ended first %d",
+                 sprite, marker, on, info.sprite, moves, idle);
         check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
