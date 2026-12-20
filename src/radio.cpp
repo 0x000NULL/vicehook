@@ -169,6 +169,9 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* record = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRecord, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!record || !memRead(srcRecord, record, kRecord)) return vhLog("radioStationAdd: Symphony FM's record unreadable"), 0;
     memcpy(record + 8, &hash, 4);
+    // shortcut: B13 research only ([radio] order, out before a merge): the record's wheel order (+0x0C, unique per
+    // station in the game's data, 1000 steps; Symphony FM's 16000)
+    if (const UINT order = GetPrivateProfileIntW(L"radio", L"order", 0, (vhDir() + L"\\ViceHook.ini").c_str())) memcpy(record + 0x0C, &order, 4);
     // shortcut: B13 research only ([radio] init in ViceHook.ini, out before a merge). 0: as before; 1: as before, then
     // the game's per-station init (game+0x242ECB0); 2: only +0x14 kept and no track lists (+0x3C = 0), then the init;
     // 3: Symphony's whole record (its music), then the init.
