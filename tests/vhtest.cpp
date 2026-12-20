@@ -5283,10 +5283,31 @@ void selftestRadioRow() {
         uint32_t s = 0;
         return r && memRead(r + 0x200, &s, 4) && s == 1;
     };
-    auto settle = [] {
-        menuHeld(600);
-        for (int k = 0; k < 50 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(100);
-        menuHeld(600);
+    // shortcut: B13 research: while settling, every change of the car radio's state (+0x38C, 3 = retuning), current
+    // (+0x1C0) and pending (+0x1D0) station, by frame
+    auto watchHash = [&](uint8_t* r, uint64_t off) -> uint32_t {
+        uint8_t* st = nullptr;
+        uint8_t* rec = nullptr;
+        uint32_t h = 0;
+        return r && memRead(r + off, &st, 8) && st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) ? h : 0;
+    };
+    uint32_t seen[3] = {1, 1, 1};
+    auto watch = [&](const char* when) {
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        uint32_t state = 0;
+        if (r) memRead(r + 0x38C, &state, 4);
+        const uint32_t now[3] = {state, watchHash(r, 0x1C0), watchHash(r, 0x1D0)};
+        if (memcmp(now, seen, sizeof(now))) {
+            char line[160];
+            snprintf(line, sizeof(line), "%s %llu: state %u, current %08X, pending %08X", when, static_cast<unsigned long long>(GetTickCount64() % 100000), now[0], now[1], now[2]);
+            stInfo("B13 watch", line);
+            memcpy(seen, now, sizeof(now));
+        }
+    };
+    auto settle = [&] {
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16), watch("settle");
+        for (int k = 0; k < 300 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(16), watch("retune");
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16), watch("settle");
     };
     menuHeld(1500);
     const bool wasOn = isOn();
@@ -5302,7 +5323,6 @@ void selftestRadioRow() {
     // A step retunes only while the radio is on, and +0x200 read 1 through 22 steps that never retuned (homePC
     // b13e-545036b, the row's picture saying OFF): two steps with no retune mean it's off, so A, as research run 19:18 did
     // shortcut: B13 research: every native a game script calls with Symphony's or our hash, from here to 3 s after landing
-    pipeAsk("radiorow-find", "trace find 0x52D5C2C4 0x5CF9AF69");
     int steps = 0, still = 0, presses = 0;
     for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
@@ -5325,6 +5345,7 @@ void selftestRadioRow() {
         }
     }
     const bool landed = radioStationNow() == ours && isOn();
+    for (ULONGLONG t = GetTickCount64() + 4000; GetTickCount64() < t;) WAIT(0), watch("landed");
     shot("radiorow-landed", "frame", [] { menuHeld(16); });
     auto streams = [&](const char* when) {  // shortcut: B13 research, ours and Symphony's stream fields
         if (!mgr) return;
@@ -5377,7 +5398,6 @@ void selftestRadioRow() {
             WAIT(0);
         }
     }
-    pipeAsk("radiorow-untrace", "untrace");
     {
         bool ok = false;
         const std::string log = readFileText(besideMe(L"ViceTrace.log"), &ok);
