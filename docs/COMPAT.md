@@ -82,7 +82,7 @@ VODKA or the game, not ViceHook.
 
 When it happens, in our boots on 2026-12-20 on the console:
 
-- right after a larp game (LarpCity's build) had run and closed, 6 of 8 VODKA starts froze, 1 of them with no ViceHook
+- right after a larp game had run and closed, 6 of 8 VODKA starts froze, 1 of them with no ViceHook
 - after another VODKA start, or after the PC sat idle for 10 minutes, 0 of 9 froze
 
 In the freeze, the game's main thread waits for its window thread to say it's ready, and the window thread keeps
