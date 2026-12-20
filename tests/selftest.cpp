@@ -812,6 +812,11 @@ void buildTests() {
         consolePress("pad LX=2", &said2, &okBad);
         expect(sy.Gamepad.sThumbLX == 0 && !okBad && said2.find("-1 to 1") != std::string::npos,
                "pad sticks: back at rest once the time is up, and LX=2 is refused");
+        std::string view;
+        bool viewOk = false;
+        const bool viewAnswered = consolePress("view", &view, &viewOk);  // before the message is built from VIEW
+        expect(viewAnswered && viewOk && view.rfind("view: ", 0) == 0,
+               ("view: answered on the pipe's own thread, one line saying whether pads reach the game (" + view + ")").c_str());
         expect(consolePress("pad connect", &said2, &ok2) && ok2 && said2.find("connected pad") != std::string::npos,
                "pad CONNECT: answered, slot 0 a connected pad from then on");
         keyPress(VK_F4, 200);

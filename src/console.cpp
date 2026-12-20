@@ -608,6 +608,7 @@ void help() {
              "   sticks too: LX= LY= RX= RY= from -1 to 1, up and right positive (pad LX=-1 RT 3000: steer left, throttle)",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
+             "view                  whether pads reach the game now: in front, in plain view, or held (and by what)",
              "where                 the mods folder and ViceHook.log's path",
              "log [N] [TEXT]        the last N (20) lines of ViceHook.log, only those with TEXT when given",
              "lua [@MOD] CODE       run CODE in the Lua host (ViceLua.asi, or ViceMenu with Lua mods), in a fresh",
@@ -989,6 +990,7 @@ void run(const std::string& line) {
         return print(s, kOk);
     }
     if (cmd == "RELOAD") { requestReload(); return print("reloading the plugins", kOk); }
+    if (cmd == "VIEW") return print(overlayViewText(), kOk);  // pads reach the game, or held and by what (test scripts)
     if (cmd == "WHERE") {
         print("mods folder: " + utf8(vhDir()), kOk);
         return print("log: " + utf8(vhDir() + L"\\ViceHook.log"), kOk);
@@ -1277,6 +1279,7 @@ void consoleToggle() {
 }
 bool consolePress(const std::string& line, std::string* text, bool* ok) {
     const std::vector<std::string> t = consoleTokens(line);
+    if (t.size() == 1 && upper(t[0]) == "VIEW") return *text = overlayViewText(), *ok = true, true;  // window state only, any thread
     if (t.empty() || (upper(t[0]) != "PAD" && upper(t[0]) != "KEY")) return false;
     *text = pressCommand(t, ok);
     return true;

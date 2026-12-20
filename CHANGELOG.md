@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The console's `view` line says whether pads reach the game**: in front, in plain view behind another program, or
+  held, with the program that covers it. It answers on the pipe's own thread. tools/live.py asks it at each part's start
+  and fails a part at once, with that reason, when the pads are held.
 - **`worldGetAll` works under VODKA 0.8.1.** The peds and objects pools failed there with "the pool's entities
   can't be read", because the pool isn't readable in one piece. ViceHook now reads it region by region when that
   happens and leaves out only slots it can't read (vicehook #83).

@@ -3449,6 +3449,34 @@ bool overlayGameInView() {
     return g_view;
 }
 
+// The console's view line, for test scripts: where the game stands for pads now, and which program is in its way.
+std::string overlayViewText() {
+    auto who = [](HWND h) {
+        if (!h) return std::string("nothing");
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        wchar_t path[MAX_PATH] = L"?";
+        DWORD n = MAX_PATH;
+        if (HANDLE p = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid)) {
+            if (!QueryFullProcessImageNameW(p, 0, path, &n)) wcscpy_s(path, L"?");
+            CloseHandle(p);
+        }
+        const wchar_t* name = wcsrchr(path, L'\\') ? wcsrchr(path, L'\\') + 1 : path;
+        char out[MAX_PATH * 3];
+        WideCharToMultiByte(CP_UTF8, 0, name, -1, out, sizeof(out), nullptr, nullptr);
+        return std::string(out);
+    };
+    HWND fg = GetForegroundWindow();
+    DWORD pid = 0;
+    if (fg) GetWindowThreadProcessId(fg, &pid);
+    if (fg && pid == GetCurrentProcessId()) return "view: the game is in front (pads reach it)";
+    const HWND game = biggestOwnWindow();
+    if (!game) return "view: no game window";
+    if (IsIconic(game)) return "view: held: the game is minimized (pads wait until it's in view)";
+    if (inPlainView(game)) return "view: in plain view, " + who(fg) + " in front (pads reach it)";
+    return "view: held: " + who(g_coveredBy) + " covers the game (pads wait until it's in view)";
+}
+
 
 // ---- Styled text (B28) -----------------------------------------------------------------------------
 // drawTextStyled and drawGameText make the text with its style into a picture once, on the calling thread, and draw it

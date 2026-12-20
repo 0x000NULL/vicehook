@@ -144,6 +144,7 @@ void overlayPreloadStop(); // ends preloadTextures' worker and waits for it (a p
 void overlayBeginFrame();  // script thread, before scripts run
 void overlayToasts();      // script thread: adds the notifications still showing to this frame
 void overlayEndFrame();    // script thread, after: publishes the frame's draw list
+std::string overlayViewText();  // the console's view line: in front, in plain view or held, and by what
 bool overlayGameInView();  // ours in front, or the game in plain view with another program in front (pads count then)
 
 // input.cpp
