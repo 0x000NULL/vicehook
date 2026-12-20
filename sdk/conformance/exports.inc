@@ -188,6 +188,7 @@ inline const ExportLine kExports[] = {
     {"phoneAppShown", "0.10.0"},
     {"phoneHomeApps", "0.26.0"},
     {"phoneHomeStatus", "0.27.0"},
+    {"phoneHomeGeneration", "next"},
     {"phoneFocusedApp", "0.26.0"},
     {"phoneScreenShow", "0.24.0"},
     {"phoneScreenOpen", "0.24.0"},

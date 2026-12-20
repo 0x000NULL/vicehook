@@ -774,6 +774,31 @@ int vhPhoneHomeStatus(lua_State* L) {
     }
     return 1;
 }
+// vh.phone.state(): a snapshot of the phone, built from what the other vh.phone calls read, nothing kept in the host: open (the screen was drawn
+// in the last moments), focused_app (the tile that last had focus on the home screen, nil for none), focused_slot (its place in home_apps, 1 up, nil
+// when it is not one of the game's tiles), focused_kind ("none", "stock_app" for one of the game's tiles, "mod_app" for a tile a plugin added with
+// phoneAppAdd: decided from the list of added tiles, which is for every plugin, not from the id) and generation (changes when the grid is rebuilt
+// or a tile's badge changes). nil and a reason only when an export is missing.
+int vhPhoneState(lua_State* L) {
+    Game& g = gameOf(L);
+    int gen = 0;
+    uint32_t focus = 0;
+    std::vector<uint32_t> ids;
+    const int ro = g.phoneOpen(), rg = g.phoneGeneration(&gen), rf = g.phoneFocused(&focus);
+    if (ro < 0 || rg < 0 || rf < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    g.phoneHome(&ids);
+    int slot = 0;
+    for (size_t i = 0; i < ids.size() && !slot; i++)
+        if (focus && ids[i] == focus) slot = static_cast<int>(i + 1);
+    const char* kind = !focus ? "none" : slot ? "stock_app" : g.phoneShown(focus) >= 0 ? "mod_app" : "none";
+    lua_createtable(L, 0, 5);
+    lua_pushboolean(L, ro > 0), lua_setfield(L, -2, "open");
+    if (focus && strcmp(kind, "none")) lua_pushinteger(L, focus), lua_setfield(L, -2, "focused_app");
+    if (slot) lua_pushinteger(L, slot), lua_setfield(L, -2, "focused_slot");
+    lua_pushstring(L, kind), lua_setfield(L, -2, "focused_kind");
+    lua_pushinteger(L, gen), lua_setfield(L, -2, "generation");
+    return 1;
+}
 int vhPhoneSelectedApp(lua_State* L) {
     uint32_t id = 0;
     const int r = gameOf(L).phoneFocused(&id);
@@ -2814,7 +2839,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list

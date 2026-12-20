@@ -929,6 +929,10 @@ VH_API int phoneHomeApps(uint32_t* out, int cap);
 // media notice); the other bits are not known. 0 and -1 as phoneHomeApps. Script thread for the first call. Newer than 0.26.0.
 #define VH_PHONE_TILE_BADGE 1
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
+// A counter that changes each time the phone's home list is rebuilt (the phone was opened again) or one of its tiles changes (a badge came or
+// went), so a plugin can tell a new grid from the same one. 0 and up; -1 when this game build's phone isn't known or this isn't the script thread
+// for the first call (it starts the looking, as phoneHomeApps). Newer than 0.27.1.
+VH_API int phoneHomeGeneration();
 // The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
 // It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
 // emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone

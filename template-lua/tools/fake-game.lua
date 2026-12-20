@@ -420,6 +420,15 @@ local function api()
     return out
   end
   function vh.phone.selected_app() return fake.phone_focus end
+  -- vh.phone.state: from fake.phone_open, fake.phone_focus, fake.phone_home, fake.phone_mod_apps = {[id] = true} and fake.phone_generation
+  function vh.phone.state()
+    local slot, kind = nil, "none"
+    local focus = fake.phone_focus
+    for i, id in ipairs(fake.phone_home or {}) do if id == focus then slot = i end end
+    if focus and slot then kind = "stock_app" elseif focus and (fake.phone_mod_apps or {})[focus] then kind = "mod_app" end
+    return {open = fake.phone_open == true, focused_app = kind ~= "none" and focus or nil, focused_slot = slot, focused_kind = kind,
+      generation = fake.phone_generation or 0}
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -1546,7 +1555,7 @@ function fake.restart(noLoad)
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
-  fake.phone_badges, fake.phone_wallpaper = nil, nil
+  fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

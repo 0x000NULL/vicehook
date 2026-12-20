@@ -1427,6 +1427,41 @@ vh.notify(string.format("phonestat %s %s|%s", st and ("#" .. #st) or "nil", tost
               pg.noted(wantStat), pg.notes.size() > 1 ? pg.notes[1] : "");
     }
 
+    // ---- vh.phone.state: the snapshot, from what the other calls read; kind from the list of tiles plugins added, not from the id
+    struct PhoneStateGame : FakeGame {
+        int mode = 1;  // 1 the phone open with a tile focused, 0 not opened yet, -1 not in this ViceHook
+        uint32_t focus = 0xA4FEB6F7u;
+        int phoneOpen() override { return mode == -1 ? -1 : mode == 1; }
+        int phoneGeneration(int* g) override { return mode == -1 ? -1 : (*g = mode == 1 ? 7 : 0, 1); }
+        int phoneFocused(uint32_t* id) override { return mode == -1 ? -1 : mode == 1 ? (*id = focus, 1) : 0; }
+        int phoneHome(std::vector<uint32_t>* ids) override { return mode == -1 ? -1 : mode == 1 ? (*ids = {0x11111111u, 0xA4FEB6F7u}, 1) : 0; }
+        int phoneShown(uint32_t id) override { return id == 0x56485401u ? 3 : -1; }  // a plugin's tile, shown 3 times
+    };
+    CreateDirectoryW((g_root + L"\\phonestate").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\phonestate\\p").c_str(), nullptr);
+    put(L"phonestate\\p\\main.lua", R"(
+local s, why = vh.phone.state()
+if not s then vh.notify("phonestate nil " .. tostring(why)) return end
+vh.notify(string.format("phonestate open=%s app=%s slot=%s kind=%s gen=%d", tostring(s.open), s.focused_app and string.format("%X", s.focused_app) or "nil", tostring(s.focused_slot), s.focused_kind, s.generation))
+)");
+    {
+        struct Case { int mode; uint32_t focus; const char* want; const char* what; };
+        const Case cases[] = {
+            {1, 0xA4FEB6F7u, "phonestate open=true app=A4FEB6F7 slot=2 kind=stock_app gen=7", "one of the game's tiles: its slot and stock_app"},
+            {1, 0x56485401u, "phonestate open=true app=56485401 slot=nil kind=mod_app gen=7", "a tile a plugin added: mod_app, decided from the added list"},
+            {1, 0x99999999u, "phonestate open=true app=nil slot=nil kind=none gen=7", "a focus on a tile that is neither: none, not a guess"},
+            {0, 0, "phonestate open=false app=nil slot=nil kind=none gen=0", "before the phone has been opened: a table with open false and nothing focused"},
+            {-1, 0, "phonestate nil needs a newer ViceHook", "a ViceHook without the exports: nil and a reason"},
+        };
+        for (const Case& c : cases) {
+            PhoneStateGame sg;
+            sg.mode = c.mode, sg.focus = c.focus;
+            lh::Host sh(sg);
+            sh.loadAll(g_root + L"\\phonestate");
+            check((std::string("phone: vh.phone.state, ") + c.what).c_str(), sg.noted(c.want), sg.notes.empty() ? "" : sg.notes[0]);
+        }
+    }
+
     // ---- the phone's wallpaper: vh.phone.wallpaper_set and wallpaper_restore are the UI picture swap on one key, by the same rules
     struct WallGame : FakeGame {
         std::vector<std::string> did;

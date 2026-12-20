@@ -100,6 +100,25 @@ test("phone: home_apps is {} until the phone has been seen, selected_app is nil 
   eq(vh.phone.home_apps()[2], 0xA4FEB6F7, "the second is settings")
   eq(vh.phone.selected_app(), 0xA4FEB6F7, "focus")
 end)
+test("phone: state says what is focused and what kind of tile it is", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  local s = vh.phone.state()
+  eq(s.open, false, "closed")
+  eq(s.focused_kind, "none", "nothing focused")
+  eq(s.focused_app, nil, "no app")
+  fake.phone_open, fake.phone_home, fake.phone_focus, fake.phone_generation = true, {0x11111111, 0xA4FEB6F7}, 0xA4FEB6F7, 4
+  fake.phone_mod_apps = {[0x56485401] = true}
+  s = vh.phone.state()
+  eq(s.open, true, "open")
+  eq(s.focused_slot, 2, "second tile")
+  eq(s.focused_kind, "stock_app", "one of the game's")
+  eq(s.generation, 4, "generation")
+  fake.phone_focus = 0x56485401
+  s = vh.phone.state()
+  eq(s.focused_kind, "mod_app", "a tile a mod added")
+  eq(s.focused_slot, nil, "no slot")
+end)
 test("phone: home_status gives each tile's badge, the wallpaper is set and given back", function()
   fake.load("mod")
   local vh = fake.mod_vh

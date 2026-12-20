@@ -3540,6 +3540,7 @@ void selftestPhoneRead() {
     char d[400];
     constexpr uint32_t kSettings = 0xA4FEB6F7;  // joaat("settings")
     const int first = phoneHomeApps(nullptr, 0);   // starts the looking
+    const int gen0 = phoneHomeGeneration();
     snprintf(d, sizeof(d), "the first call said %d (0 = nothing seen yet, -1 = not known here)", first);
     check("B14: phoneHomeApps starts the looking and has nothing to say before the phone opens", first == 0, d);
     if (first < 0) return;
@@ -3581,6 +3582,9 @@ void selftestPhoneRead() {
     }
     snprintf(d, sizeof(d), "%d tiles (phoneHomeApps said %d), the same ids %d, %d with the badge: %s", nf, n, same, badges, fl.c_str());
     check("B14: phoneHomeStatus gives the same tiles as phoneHomeApps, each with its flags word", same && nf >= 5, d);
+    const int gen1 = phoneHomeGeneration();
+    snprintf(d, sizeof(d), "generation %d before the phone opened, %d with its grid built", gen0, gen1);
+    check("B14: phoneHomeGeneration changes when the home grid is built", gen0 >= 0 && gen1 > gen0, d);
     // the focus follows the controls: move right until Settings has it
     auto press = [](const char* control) {
         for (int pad = 0; pad < 3; pad++)

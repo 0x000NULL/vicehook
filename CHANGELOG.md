@@ -19,6 +19,9 @@
 - **`thumbGet` makes pictures of animals.** `thumbGet("ped", key, size)` draws an animal the same way as a vehicle or
   a weapon, with a vicerpf newer than 0.8.0. For a person vicerpf says why it can't yet, and `thumbGetError` gives
   that. Clothing comes later.
+- **A snapshot of the phone for Lua, and a counter for the home grid.** `vh.phone.state()` says whether the phone is open, which tile
+  last had focus, its place in the list, whether it is one of the game's or a tile a mod added, and a number that changes when the grid is
+  rebuilt. The number is the new `phoneHomeGeneration()`.
 
 - **Five weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.snow_level`, `weather.forced_type`,
   `weather.frozen`, `weather.change_type` and `weather.override_type` are the game's own weather state: the snow level, the

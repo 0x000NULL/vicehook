@@ -345,6 +345,12 @@ struct HookGame : lh::Game {
         ids->resize(got), flags->resize(got);
         return got ? 1 : 0;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
     }
+    int phoneGeneration(int* gen) override {
+        static auto fn = hookProc<decltype(::phoneHomeGeneration)>("phoneHomeGeneration");
+        if (!fn) return -1;
+        const int v = fn();
+        return *gen = v < 0 ? 0 : v, 1;  // an export that can't tell (a game build it doesn't know) says -1: no grid seen, 0
+    }
     int phoneFocused(uint32_t* id) override {
         static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
         if (!fn) return -1;

@@ -146,6 +146,13 @@ function vh.phone.wallpaper_set(dictionary, texture) end
 ---Gives the phone's own wallpaper back. false when this mod doesn't hold the swap (another mod swapped it since, or it never did).
 ---@return boolean
 function vh.phone.wallpaper_restore() end
+---A snapshot of the phone: open (the phone's screen was drawn in the last moments), focused_app (the tile that last had focus on the home screen, nil
+---for none), focused_slot (its place in vh.phone.home_apps, counting from 1, nil when it is not one of the game's tiles), focused_kind ("stock_app" for
+---one of the game's tiles, "mod_app" for a tile a mod added with vh.phone_app_add, "none") and generation (a number that changes when the home grid
+---is rebuilt, as the phone is opened again, or a tile's badge comes or goes). Before the phone has been opened: open false, nothing focused. The first
+---call starts the looking, as home_apps. nil and a reason without it in this ViceHook.
+---@return {open: boolean, focused_app: integer?, focused_slot: integer?, focused_kind: string, generation: integer}?, string?
+function vh.phone.state() end
 ---The app id of the tile that last had focus on the phone's home screen (it stays on it while the phone is in an app), nil when none has been seen. The first call starts the looking, and from then
 ---on the event "phone_select" (vh.on) carries {focused = id, item = n, home = bool} each time the player chooses an item of the phone.
 ---@return integer?, string?

@@ -342,6 +342,12 @@ vh.on("vhlua.start", function()
       type(stat) == "table" and #stat == 0 and wset == true and wback == true and wback2 == false,
       string.format("home_status %s (%s tiles) %s; wallpaper_set %s %s, restore %s then %s", type(stat), type(stat) == "table" and tostring(#stat) or "-",
         tostring(statWhy), tostring(wset), tostring(wsetWhy), tostring(wback), tostring(wback2)))
+    -- B14 from Lua, the snapshot: before the phone has been opened it is a table with open false and nothing focused
+    local ps, psWhy = vh.phone.state()
+    report("lua: vh.phone.state is a table with open false and nothing focused before the phone has been opened",
+      type(ps) == "table" and ps.open == false and ps.focused_app == nil and ps.focused_kind == "none" and math.type(ps.generation) == "integer",
+      string.format("state %s %s; open %s, app %s, kind %s, generation %s", type(ps), tostring(psWhy), type(ps) == "table" and tostring(ps.open) or "-",
+        type(ps) == "table" and tostring(ps.focused_app) or "-", type(ps) == "table" and tostring(ps.focused_kind) or "-", type(ps) == "table" and tostring(ps.generation) or "-"))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

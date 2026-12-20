@@ -812,6 +812,8 @@ constexpr uint64_t kPollEvent = 0x0D8086C86FDC8EFCull;  // the UI's "next event"
 constexpr uint32_t kCellphoneChannel = 0xC44A10D7, kItemFocused = 0x984750E7, kItemSelected = 0xB841988C;
 constexpr int kHomeMax = 64;
 std::atomic<bool> g_phoneRead{false};
+std::atomic<uint32_t> g_homeGen{0};  // changes when the home list is rebuilt or one of its tiles changes
+uint64_t g_homeSig = 0;
 uint32_t g_homeIds[kHomeMax], g_homeFlags[kHomeMax];  // the game's tiles of the list last seen and their flags words, under g_phoneMx
 int g_homeN = 0;
 std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
@@ -916,6 +918,9 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
         for (int a = 0; a < g_phoneAppN; a++) ours |= g_phoneApps[a].id == s.ids[i];
         if (!ours) g_homeFlags[g_homeN] = s.flags[i], g_homeIds[g_homeN++] = s.ids[i];
     }
+    uint64_t sig = 1469598103934665603ull ^ s.list;  // the list's object and its tiles: a new list or a changed tile makes a new generation
+    for (int i = 0; i < g_homeN; i++) sig = (sig ^ g_homeIds[i] ^ (static_cast<uint64_t>(g_homeFlags[i]) << 32)) * 1099511628211ull;
+    if (sig != g_homeSig) g_homeSig = sig, g_homeGen++;
     if (!g_phoneAppN) return;  // only reading: nothing to add
     if (s.lastId != kSettingsApp) g_phoneBuilding = true;
     if (!g_phoneBuilding || s.ours || s.lastId != kSettingsApp) return;
@@ -1429,6 +1434,15 @@ VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) {
     return g_homeN;
 }
 
+// A counter that changes each time the phone's home list is rebuilt (the phone was opened again) or one of its tiles changes (a badge came or
+// went), so a mod can tell a new grid from the same one. -1 as phoneHomeApps (which also starts the looking on the script thread).
+VH_API int phoneHomeGeneration() {
+    if (!storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
+    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
+    g_phoneRead = true;
+    return static_cast<int>(g_homeGen.load() & 0x7FFFFFFF);
+}
+
 // The tile that has focus on the phone's home screen (its app id), 0 when none has been seen. The first call starts the
 // looking; -1 values are not used: 0 also means this build's phone is not known.
 VH_API uint32_t phoneFocusedApp() {
@@ -1441,7 +1455,7 @@ VH_API uint32_t phoneFocusedApp() {
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);
-    g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false;
+    g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false, g_homeSig = 0;
     g_phoneAppN = 0, g_phoneAnnounce = 0, g_phoneNotices = 0;
 }
 
