@@ -87,7 +87,7 @@ std::string readFileText(const std::wstring& path, bool* ok) {
 // ViceHook.log since the plugins were last loaded: from the last "plugins unloaded" line (a reload, as in a live game,
 // tools/live.py), else all of it (a fresh boot). A check that looks for a line in the log reads only this, so a line an
 // earlier run left can't pass it. Read from the end: a live game's log can pass readFileText's 1 MB.
-std::string logSinceLoad() {
+std::string logSinceLoad(bool whole = false) {  // WHOLE: this game's whole log, for lines ViceHook writes at its start
     char path[MAX_PATH * 3] = "";
     getLogPath(path, sizeof(path));
     std::string text;
@@ -99,7 +99,7 @@ std::string logSinceLoad() {
         text.resize(fread(text.data(), 1, text.size(), f));
         fclose(f);
     }
-    const size_t at = text.rfind("plugins unloaded");
+    const size_t at = whole ? std::string::npos : text.rfind("plugins unloaded");
     return at == std::string::npos ? text : text.substr(at);
 }
 std::string narrow(const std::wstring& w) {
@@ -3555,7 +3555,7 @@ void selftestPhoneScreen() {
 // ViceHook.log says each. Run it only with those lines: on a normal boot its checks fail.
 void selftestB48Off() {
     char d[300];
-    const std::string atStart = logSinceLoad();
+    const std::string atStart = logSinceLoad(true);  // ViceHook's start is before the part's reload
     const bool startSaid = atStart.find("textures: the storage hooks are off ([textures] storage_hook=0)") != std::string::npos;
     const bool openHooked = atStart.find("textures: the storage factory's OpenFile") != std::string::npos;
     check("B48: [textures] storage_hook=0 leaves the storage alone at startup, and the log says so", startSaid && !openHooked, "");
