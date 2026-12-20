@@ -1256,10 +1256,6 @@ void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioRow();
-void selftestRadioFresh();
-void selftestRadioDiff();
-void selftestRadioSlots();
-void selftestRadioMeta();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1490,7 +1486,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"radioslots", selftestRadioSlots}, {"radiometa", selftestRadioMeta}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5233,17 +5229,14 @@ void selftestRadioOff() {
 }
 // ---- part "radiorow": B13, our station picked on the car's radio row by the pad, as a player would. The car's menu
 // held open on its RADIO row, the radio switched on with A if it's off, then RIGHT one step at a time, each step let
-// settle (a retune lags the highlight, and a step retunes only while the radio is on), until the radio is on ours. No A
-// after that: A on the row switches the radio off. Then the menu let go: ours must stay on, with the radio on, for 12 s,
-// and ViceHook must play its files.
+// settle (a retune lags the highlight, and a step retunes only while the radio is on), until the radio is on ours. Then
+// the menu let go: ours must stay on, with the radio on, for 12 s, ViceHook must play its files, and the row's title
+// must be the playing file's name.
 void selftestRadioRow() {
     char d[400];
-    // shortcut: B13 research ([radio] listen=1): ours with no files of its own, held 25 s for a person to listen for the
-    // game's stream under it, then Symphony FM itself for 15 s to compare
-    const bool listen = GetPrivateProfileIntW(L"radio", L"listen", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
-    const std::wstring dir = besideMe(listen ? L"radio-empty" : L"radio-test");
+    const std::wstring dir = besideMe(L"radio-test");
     CreateDirectoryW(dir.c_str(), nullptr);
-    if (!listen) writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
     menuPress("radiorow-connect", "CONNECT");
     Vehicle v{};
@@ -5286,35 +5279,15 @@ void selftestRadioRow() {
         uint32_t s = 0;
         return r && memRead(r + 0x200, &s, 4) && s == 1;
     };
-    // shortcut: B13 research: while settling, every change of the car radio's state (+0x38C, 3 = retuning), current
-    // (+0x1C0) and pending (+0x1D0) station, by frame
-    auto watchHash = [&](uint8_t* r, uint64_t off) -> uint32_t {
-        uint8_t* st = nullptr;
-        uint8_t* rec = nullptr;
-        uint32_t h = 0;
-        return r && memRead(r + off, &st, 8) && st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) ? h : 0;
+    auto settle = [] {  // the menu held a frame at a time while the radio retunes
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
+        for (int k = 0; k < 300 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(16);
+        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
     };
-    uint32_t seen[3] = {1, 1, 1};
-    auto watch = [&](const char* when) {
-        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
-        uint32_t state = 0;
-        if (r) memRead(r + 0x38C, &state, 4);
-        const uint32_t now[3] = {state, watchHash(r, 0x1C0), watchHash(r, 0x1D0)};
-        if (memcmp(now, seen, sizeof(now))) {
-            char line[160];
-            snprintf(line, sizeof(line), "%s %llu: state %u, current %08X, pending %08X", when, static_cast<unsigned long long>(GetTickCount64() % 100000), now[0], now[1], now[2]);
-            stInfo("B13 watch", line);
-            memcpy(seen, now, sizeof(now));
-        }
-    };
-    auto settle = [&] {
-        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16), watch("settle");
-        for (int k = 0; k < 300 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(16), watch("retune");
-        for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16), watch("settle");
-    };
+    // A station picked within about 10 s of being added gets no stream and the game switches the radio off; a minute
+    // after, it streams (B13, 2026-12-20): the documented wait
+    WAIT(60000);
     menuHeld(1500);
-    // shortcut: B13 research ([radio] wait_s): time between adding ours and stepping the row
-    if (const UINT w = GetPrivateProfileIntW(L"radio", L"wait_s", 0, besideMe(L"ViceHook.ini").c_str())) WAIT(w * 1000), menuHeld(1500);
     const bool wasOn = isOn();
     shot("radiorow-start", "frame", [] { menuHeld(16); });  // the row's hint (TURN ON / TURN OFF) against +0x200
     for (int i = 0; i < 2 && !isOn(); i++) {
@@ -5325,9 +5298,8 @@ void selftestRadioRow() {
     }
     snprintf(d, sizeof(d), "on at the start %d, now %d; the station 0x%08X", wasOn, isOn(), radioStationNow());
     stInfo("B13 row", d);
-    // A step retunes only while the radio is on, and +0x200 read 1 through 22 steps that never retuned (homePC
-    // b13e-545036b, the row's picture saying OFF): two steps with no retune mean it's off, so A, as research run 19:18 did
-    // shortcut: B13 research: every native a game script calls with Symphony's or our hash, from here to 3 s after landing
+    // A step retunes only while the radio is on, and the game's own stations go off now and then as the row steps: two
+    // steps with no retune mean it's off, so A
     int steps = 0, still = 0, presses = 0;
     for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
@@ -5337,479 +5309,38 @@ void selftestRadioRow() {
         settle();
         snprintf(d, sizeof(d), "step %d: 0x%08X, on %d, index %d", steps + 1, radioStationNow(), isOn(), AUDIO::GET_PLAYER_RADIO_STATION_INDEX());
         stInfo("B13 row", d);
-        snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
-        shot(name, "frame", [] { menuHeld(16); });
         if (radioStationNow() != prev) still = 0;
         else if (++still >= 2 && presses < 4) {
             snprintf(name, sizeof(name), "radiorow-a-%02d", steps + 1);
             menuPress(name, "A 120");
             settle();
             presses++, still = 0;
-            snprintf(d, sizeof(d), "A after step %d: 0x%08X, on %d", steps + 1, radioStationNow(), isOn());
-            stInfo("B13 row", d);
         }
     }
-    // The game's own stations too go off now and then as the row steps (state 0 in the frame watch, B13): on ours with
-    // the radio off, A once switches it on, as a player would
-    if (radioStationNow() == ours && !isOn()) {
+    if (radioStationNow() == ours && !isOn()) {  // landed on ours with the radio off: A once, as a player would
         menuPress("radiorow-a-landed", "A 120");
         settle();
-        snprintf(d, sizeof(d), "A on ours with the radio off: 0x%08X, on %d", radioStationNow(), isOn());
-        stInfo("B13 row", d);
     }
-    auto trackText = [&](const char* when) {  // shortcut: B13 research: the two natives the row calls for its track text
-        const Vehicle car = v;
-        const int a = vh::invoke<int>(0x2698153DBC2B0B9Aull, car), b = vh::invoke<int>(0x4561E0BA4D1CE9CAull, car),
-                  st = vh::invoke<int>(0x383462BD52AD0E50ull, car);
-        char ta[160] = {}, tb[160] = {};
-        textLabelGet(static_cast<uint32_t>(a), ta, sizeof(ta)), textLabelGet(static_cast<uint32_t>(b), tb, sizeof(tb));
-        snprintf(d, sizeof(d), "%s: station %08X; 2698153D -> %08X \"%s\"; 4561E0BA -> %08X \"%s\"", when, static_cast<uint32_t>(st),
-                 static_cast<uint32_t>(a), ta, static_cast<uint32_t>(b), tb);
-        stInfo("B13 track", d);
-    };
-    trackText("landed");
     const bool landed = radioStationNow() == ours && isOn();
-    for (ULONGLONG t = GetTickCount64() + 4000; GetTickCount64() < t;) WAIT(0), watch("landed");
-    shot("radiorow-landed", "frame", [] { menuHeld(16); });
-    auto streams = [&](const char* when) {  // shortcut: B13 research, ours and Symphony's stream fields
-        if (!mgr) return;
-        int32_t count = 0;
-        uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);  // the array is in the manager
-        memRead(mgr + 0x840, &count, 4);
-        for (int i = 0; arr && i < count && i < 256; i++) {
-            uint8_t* st = nullptr;
-            uint8_t* rec = nullptr;
-            uint32_t h = 0;
-            if (!memRead(arr + i, &st, 8) || !st || !memRead(st + 0x360, &rec, 8) || !rec || !memRead(rec + 8, &h, 4)) continue;
-            if (h != ours && h != 0x52D5C2C4) continue;
-            uint64_t s608 = 0, s610 = 0;
-            int32_t slot = 0;
-            uint8_t b639 = 0;
-            memRead(st + 0x608, &s608, 8), memRead(st + 0x610, &s610, 8), memRead(st + 0x61C, &slot, 4), memRead(st + 0x639, &b639, 1);
-            // the station's current track (game+0x5103000, what the row's title and artist natives read), build 1.0.2.1
-            MEMORY_BASIC_INFORMATION mi{};
-            VirtualQuery(reinterpret_cast<void*>(radioOf), &mi, sizeof(mi));
-            auto trackOf = reinterpret_cast<void* (*)(void*)>(static_cast<uint8_t*>(mi.AllocationBase) + 0x5103000);
-            const void* track = radioOf ? trackOf(st) : nullptr;
-            snprintf(d, sizeof(d), "%s: 0x%08X at %d: +0x608 %llX +0x610 %llX +0x61C %d +0x639 %u, track %p", when, h, i,
-                     static_cast<unsigned long long>(s608), static_cast<unsigned long long>(s610), slot, b639, track);
-            stInfo("B13 stream", d);
-            if (h == ours) {  // research: the object's tail as floats, to find a level that follows the record's +0x10
-                float f[40] = {};
-                memRead(st + 0x5C0, f, sizeof(f));
-                std::string line;
-                for (int k = 0; k < 40; k++) {
-                    char t[32];
-                    snprintf(t, sizeof(t), " +%03X:%g", 0x5C0 + 4 * k, f[k]);
-                    line += t;
-                }
-                float g = 0;
-                memRead(rec + 0x10, &g, 4);
-                char big[1400];
-                snprintf(big, sizeof(big), "%s: ours, record +0x10 %g;%s", when, g, line.c_str());
-                stInfo("B13 level", big);
-            }
-        }
-    };
-    if (GetPrivateProfileIntW(L"radio", L"count", 0, besideMe(L"ViceHook.ini").c_str())) {
-        // shortcut: B13 research ([radio] count=1): every native the game's scripts call over 3 s with the radio row
-        // open on ours (its track text showing), then 3 s with it closed, into ViceTrace.log, to find the track text's
-        auto countFor = [&](const char* name, bool open) {
-            char line[96];
-            snprintf(line, sizeof(line), "selftest: pipeask %s trace count 3", name);
-            logLine(line);
-            const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
-            for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end;) open ? menuHeld(16) : WAIT(0);
-            for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(50);
-        };
-        menuHeld(1500);
-        countFor("radiorow-count-open", true);
-        WAIT(3000);
-        countFor("radiorow-count-closed", false);
-        stInfo("B13 count", "two counts in ViceTrace.log: the row open on ours, then closed");
-    }
-    streams("landed");
+    shot("radiorow-landed", "frame", [] { menuHeld(16); });  // the row: our name, the file's name as the title
     const int plays0 = logCount("plays on 0x5CF9AF69");
-    {  // shortcut: B13 research: the car radio's current (+0x1C0), +0x1C8 and pending (+0x1D0) stations for 3 s, every
-       // change, and the radio's vtable as an offset into its module (the game's radio update switches +0x1C0 to +0x1D0)
-        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
-        auto hashAt = [&](uint64_t off) -> uint32_t {
-            uint8_t* st = nullptr;
-            uint8_t* rec = nullptr;
-            uint32_t h = 0;
-            return r && memRead(r + off, &st, 8) && st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) ? h : 0;
-        };
-        if (r) {
-            uint64_t vt = 0;
-            memRead(r, &vt, 8);
-            MEMORY_BASIC_INFORMATION mi{};
-            VirtualQuery(reinterpret_cast<void*>(vt), &mi, sizeof(mi));
-            snprintf(d, sizeof(d), "radio %p, vtable module offset 0x%llX", static_cast<void*>(r),
-                     static_cast<unsigned long long>(vt - reinterpret_cast<uint64_t>(mi.AllocationBase)));
-            stInfo("B13 pending", d);
-        }
-        uint32_t last[3] = {1, 1, 1};
-        for (ULONGLONG t0 = GetTickCount64(), t = t0; t < t0 + 3000; t = GetTickCount64()) {
-            const uint32_t now[3] = {hashAt(0x1C0), hashAt(0x1C8), hashAt(0x1D0)};
-            if (memcmp(now, last, sizeof(now))) {
-                snprintf(d, sizeof(d), "+%llu ms: +0x1C0 %08X +0x1C8 %08X +0x1D0 %08X", static_cast<unsigned long long>(t - t0), now[0], now[1], now[2]);
-                stInfo("B13 pending", d);
-                memcpy(last, now, sizeof(now));
-            }
-            WAIT(0);
-        }
-    }
-    {
-        bool ok = false;
-        const std::string log = readFileText(besideMe(L"ViceTrace.log"), &ok);
-        std::vector<std::string> lines;
-        for (size_t p = log.rfind("trace find on:"); p != std::string::npos && p < log.size();) {
-            const size_t e = log.find('\n', p);
-            lines.push_back(log.substr(p, std::min<size_t>(e == std::string::npos ? std::string::npos : e - p, 400)));
-            p = e == std::string::npos ? e : e + 1;
-        }
-        snprintf(d, sizeof(d), "%zu ViceTrace lines since trace find; the last 150 follow", lines.size());
-        stInfo("B13 find", d);
-        for (size_t i = lines.size() > 150 ? lines.size() - 150 : 0; i < lines.size(); i++) stInfo("B13 find", lines[i].c_str());
-    }
+    WAIT(2000);  // the menu let go
     uint32_t later[3] = {};
     bool on[3] = {};
     for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
-    if (listen) {
-        snprintf(d, sizeof(d), "LISTEN NOW: the car radio is on ours (0x%08X now, on %d) for 25 s; ViceHook plays nothing on it", radioStationNow(), isOn());
-        stInfo("B13 listen", d);
-        WAIT(25000);
-        radioStationTune(0x52D5C2C4u);
-        WAIT(2000);
-        snprintf(d, sizeof(d), "LISTEN NOW: Symphony FM at its own volume for 15 s (0x%08X now, on %d)", radioStationNow(), isOn());
-        stInfo("B13 listen", d);
-        WAIT(15000);
-    }
-    streams("12 s later");
     const int plays = logCount("plays on 0x5CF9AF69");
+    char title[64] = {};
+    textLabelGet(joaat(("vh_radio_title_" + std::to_string(ours)).c_str()), title, sizeof(title));
     shot("radiorow-after", "frame", [] { WAIT(0); });
-    snprintf(d, sizeof(d), "after %d steps on ours %d; 4, 8, 12 s later 0x%08X/%d 0x%08X/%d 0x%08X/%d (ours 0x%08X); 'plays on' lines %d -> %d",
-             steps, landed, later[0], on[0], later[1], on[1], later[2], on[2], ours, plays0, plays);
-    check("B13: picked on the car's radio row with the pad, the radio on, our station stays and ViceHook plays it",
-          landed && later[0] == ours && later[1] == ours && later[2] == ours && on[0] && on[1] && on[2] && plays > 0, d);
+    snprintf(d, sizeof(d), "after %d steps on ours %d; 4, 8, 12 s later 0x%08X/%d 0x%08X/%d 0x%08X/%d (ours 0x%08X); 'plays on' lines %d -> %d; the row's title \"%s\"",
+             steps, landed, later[0], on[0], later[1], on[1], later[2], on[2], ours, plays0, plays, title);
+    const bool titled = !strcmp(title, "1 low") || !strcmp(title, "2 mid") || !strcmp(title, "3 high");
+    check("B13: picked on the car's radio row with the pad, the radio on, our station stays, ViceHook plays it and the row names the file",
+          landed && later[0] == ours && later[1] == ours && later[2] == ours && on[0] && on[1] && on[2] && plays > plays0 && titled, d);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
-}
-// ---- part "radiofresh": B13 research (shortcut: research only, out before a merge). A fresh car's radio reads +0x200 = 1
-// with its row saying OFF (run 23:56). Tuned to ours there: does ViceHook play with the radio off? Then A three times
-// (on, off, on) with the radio object read before and after each, and the offsets that follow the row's ON/OFF logged.
-void selftestRadioFresh() {
-    char d[900];
-    const std::wstring dir = besideMe(L"radio-test");
-    CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
-    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-    menuPress("radiofresh-connect", "CONNECT");
-    Vehicle v{};
-    seatInCar(v);
-    int n = 0;
-    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
-    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
-    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
-    uint8_t* radio = nullptr;
-    for (int i = 0; i < 150 && mgr && radioOf && !(radio = radioOf(mgr)); i++) WAIT(100);
-    if (!radio) return check("B13 fresh: radio object", false, "none"), (void)radioStationRemove(ours);
-    constexpr size_t kSize = 0x800;
-    static uint8_t snap[4][kSize];
-    menuHeld(1500);
-    memRead(radio, snap[0], kSize);
-    shot("fresh-0", "frame", [] { menuHeld(16); });
-    const int plays0 = logCount("plays on 0x5CF9AF69");
-    const BOOL tuned = radioStationTune(ours);
-    WAIT(5000);
-    snprintf(d, sizeof(d), "fresh car, row OFF expected: +0x200 %u; tuned %d, now 0x%08X; ViceHook 'plays on' lines %d -> %d",
-             *reinterpret_cast<uint32_t*>(snap[0] + 0x200), tuned, radioStationNow(), plays0, logCount("plays on 0x5CF9AF69"));
-    stInfo("B13 fresh", d);
-    menuHeld(1500);
-    shot("fresh-tuned", "frame", [] { menuHeld(16); });
-    radioStationTune(0);
-    WAIT(2000);
-    for (int i = 1; i <= 3; i++) {
-        char name[32];
-        menuHeld(1500);
-        snprintf(name, sizeof(name), "fresh-a-%d", i);
-        menuPress(name, "A 120");
-        menuHeld(2500);
-        memRead(radio, snap[i], kSize);
-        snprintf(name, sizeof(name), "fresh-%d", i);
-        shot(name, "frame", [] { menuHeld(16); });
-    }
-    // off states 0 and 2, on states 1 and 3 (if the row's pictures agree): offsets equal within each and different across
-    std::string flips;
-    for (size_t o = 0; o < kSize; o++)
-        if (snap[0][o] == snap[2][o] && snap[1][o] == snap[3][o] && snap[0][o] != snap[1][o]) {
-            char b[32];
-            snprintf(b, sizeof(b), " +%03zx:%02x/%02x", o, snap[0][o], snap[1][o]);
-            flips += b;
-        }
-    snprintf(d, sizeof(d), "off (fresh, after A 2) vs on (after A 1, 3):%s; +0x200 %u %u %u %u", flips.empty() ? " none" : flips.c_str(),
-             *reinterpret_cast<uint32_t*>(snap[0] + 0x200), *reinterpret_cast<uint32_t*>(snap[1] + 0x200),
-             *reinterpret_cast<uint32_t*>(snap[2] + 0x200), *reinterpret_cast<uint32_t*>(snap[3] + 0x200));
-    stInfo("B13 fresh", d);
-    radioStationRemove(ours);
-    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
-}
-// ---- part "radiodiff": B13 research (shortcut: research only, out before a merge). The row skips our station ~2 s
-// after it's picked even with Symphony FM's whole record (run 00:27): our 0x660-byte station object against Symphony's,
-// at rest and each while it's the car's tuned station, the offsets where one is zero and the other not logged.
-// ---- part "radioslots": B13 research (shortcut: research only, out before a merge). Which stations hold a stream
-// slot (+0x61C, state bits in +0x639) at rest, and how the slots move when the car is tuned to Symphony FM, AfroBank FM,
-// then ours: every change within 4 s of each tune, read every 100 ms. Reads only, besides radioStationTune.
-void selftestRadioSlots() {
-    char d[1800];
-    const std::wstring dir = besideMe(L"radio-test");
-    CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
-    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-    int n = 0;
-    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
-    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
-    if (!mgr) return check("B13 slots: the radio manager", false, "not found"), (void)radioStationRemove(ours);
-    struct S { uint32_t hash; int32_t slot; uint8_t state; };
-    auto read = [&](std::vector<S>& out) {
-        out.clear();
-        const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
-        for (int i = 0; i < count && i < 256; i++) {
-            uint8_t* st = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
-            uint8_t* rec = nullptr;
-            S x{};
-            if (st && memRead(st + 0x360, &rec, 8) && rec) memRead(rec + 8, &x.hash, 4), memRead(st + 0x61C, &x.slot, 4), memRead(st + 0x639, &x.state, 1);
-            out.push_back(x);
-        }
-    };
-    auto snapshot = [&](const char* when) {
-        std::vector<S> v;
-        read(v);
-        std::string line;
-        int with = 0;
-        for (size_t i = 0; i < v.size(); i++)
-            if (v[i].slot != -1 || v[i].state || v[i].hash == ours) {
-                char t[48];
-                snprintf(t, sizeof(t), " [%zu]%08X:%d/%02X", i, v[i].hash, v[i].slot, v[i].state);
-                line += t, with += v[i].slot != -1;
-            }
-        snprintf(d, sizeof(d), "%s: %zu stations, %d with a slot (index, hash, +0x61C, +0x639):%s", when, v.size(), with, line.c_str());
-        stInfo("B13 slots", d);
-    };
-    snapshot("before the car");
-    menuPress("radioslots-connect", "CONNECT");
-    Vehicle v{};
-    seatInCar(v);
-    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13 slots: in a car", false, "not seated"), (void)radioStationRemove(ours);
-    WAIT(3000);
-    snapshot("in the car");
-    for (uint32_t target : {0x52D5C2C4u, 0xF3992334u, ours}) {
-        std::vector<S> prev, now;
-        read(prev);
-        uint32_t lastStation = radioStationNow();
-        radioStationTune(target);
-        const ULONGLONG t0 = GetTickCount64();
-        for (ULONGLONG t = t0; t < t0 + 4000; t = GetTickCount64()) {
-            WAIT(100);
-            read(now);
-            std::string line;
-            for (size_t i = 0; i < now.size() && i < prev.size(); i++)
-                if (now[i].slot != prev[i].slot || now[i].state != prev[i].state) {
-                    char x[64];
-                    snprintf(x, sizeof(x), " [%zu]%08X %d/%02X->%d/%02X", i, now[i].hash, prev[i].slot, prev[i].state, now[i].slot, now[i].state);
-                    line += x;
-                }
-            const uint32_t st = radioStationNow();
-            if (!line.empty() || st != lastStation) {
-                snprintf(d, sizeof(d), "tune 0x%08X +%llu ms: radio on 0x%08X;%s", target, GetTickCount64() - t0, st, line.c_str());
-                stInfo("B13 slots", d);
-            }
-            prev = now, lastStation = st;
-        }
-        snprintf(d, sizeof(d), "after tune 0x%08X", target);
-        snapshot(d);
-    }
-    radioStationRemove(ours);
 }
 
-// ---- part "radiometa": B13 research (shortcut: research only, out before a merge). Where the game keeps the loaded
-// radiostationmetadata items (type 0x12ABB913, 0x18 bytes: station hash twice, u64, u32): the private read-write memory
-// searched for Symphony FM's hash twice in a row, 4 MB at a time with a frame between, then who points at each hit's
-// array (an atArray {pointer, u16 count, u16 room}). Reads only.
-uint8_t* g_metaGrown;
-uint64_t g_metaStart;
-int g_metaCount;
-void selftestRadioMeta() {
-    char d[1200];
-    const uint32_t sym = 0x52D5C2C4u;
-    std::vector<uint8_t> buf(32u << 20);  // 32 MB a frame: 20 GB took 315 s at 4 MB (live 09:41)
-    std::vector<uint64_t> hits;
-    uint64_t scanned = 0;
-    MEMORY_BASIC_INFORMATION mi{};
-    const ULONGLONG t0 = GetTickCount64();
-    for (uint8_t* p = nullptr; hits.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
-        if (mi.State != MEM_COMMIT || mi.Type != MEM_PRIVATE || !(mi.Protect & (PAGE_READWRITE)) || (mi.Protect & PAGE_GUARD)) continue;
-        for (SIZE_T off = 0; off < mi.RegionSize && hits.size() < 8; off += buf.size()) {
-            const SIZE_T n = std::min<SIZE_T>(buf.size(), mi.RegionSize - off);
-            uint8_t* at = static_cast<uint8_t*>(mi.BaseAddress) + off;
-            if (!memRead(at, buf.data(), n)) continue;
-            scanned += n;
-            for (SIZE_T i = 0; i + 8 <= n; i += 4)
-                if (*reinterpret_cast<uint32_t*>(&buf[i]) == sym && *reinterpret_cast<uint32_t*>(&buf[i + 4]) == sym) hits.push_back(reinterpret_cast<uint64_t>(at + i));
-            WAIT(0);
-        }
-    }
-    snprintf(d, sizeof(d), "%zu hits in %llu MB of private read-write memory, %llu ms", hits.size(), static_cast<unsigned long long>(scanned >> 20),
-             static_cast<unsigned long long>(GetTickCount64() - t0));
-    stInfo("B13 meta", d);
-    for (uint64_t h : hits) {
-        // the item's neighbours: 3 items before and after, as {hash, hash, u64, u32}
-        std::string line;
-        for (int k = -3; k <= 3; k++) {
-            uint32_t w[6] = {};
-            if (!memRead(reinterpret_cast<void*>(h + 0x18ll * k), w, sizeof(w))) continue;
-            char t[96];
-            snprintf(t, sizeof(t), " [%d]%08X %08X %08X%08X %08X", k, w[0], w[1], w[3], w[2], w[4]);
-            line += t;
-        }
-        snprintf(d, sizeof(d), "hit %llX:%s", static_cast<unsigned long long>(h), line.c_str());
-        stInfo("B13 meta", d);
-    }
-    // for the first hit, find the array's start (items whose two hashes match, going back) and who points at it
-    if (!hits.empty()) {
-        uint64_t start = hits[0];
-        for (int k = 0; k < 64; k++) {
-            uint32_t w[2] = {};
-            if (!memRead(reinterpret_cast<void*>(start - 0x18), w, 8) || !w[0] || !w[1]) break;
-            start -= 0x18;
-        }
-        int count = 0;
-        for (uint32_t w[6]; count < 256 && memRead(reinterpret_cast<void*>(start + 0x18ull * count), w, sizeof(w)) && w[0] && w[1] && !w[4];) count++;
-        // shortcut: research ([radio] meta=1): ours added as a 25th item (Symphony's u64), in a new buffer, through every
-        // {pointer, u16 count 24, u16 room 24} that points at the array; then the row is tried as in radiorow
-        if (GetPrivateProfileIntW(L"radio", L"meta", 0, besideMe(L"ViceHook.ini").c_str()) && count > 0 && count < 255) {
-            static uint8_t* grown = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
-            memRead(reinterpret_cast<void*>(start), grown, 0x18ull * count);
-            const uint32_t oursKey = 0x5CF9AF69u;
-            uint8_t* item = grown + 0x18ull * count;
-            memcpy(item, reinterpret_cast<void*>(hits[0]), 0x18), memcpy(item, &oursKey, 4), memcpy(item + 4, &oursKey, 4);
-            g_metaGrown = grown, g_metaStart = start, g_metaCount = count;
-        }
-        std::vector<uint64_t> refs;
-        MEMORY_BASIC_INFORMATION own{};
-        VirtualQuery(reinterpret_cast<void*>(start), &own, sizeof(own));
-        for (int pass = 0; pass < 2 && refs.empty(); pass++)  // the array's own allocation first, then everything
-        for (uint8_t* p = pass ? nullptr : static_cast<uint8_t*>(own.AllocationBase); refs.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)) &&
-             (pass || mi.AllocationBase == own.AllocationBase); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
-            if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY)) || (mi.Protect & PAGE_GUARD)) continue;
-            for (SIZE_T off = 0; off < mi.RegionSize && refs.size() < 8; off += buf.size()) {
-                const SIZE_T n = std::min<SIZE_T>(buf.size(), mi.RegionSize - off);
-                uint8_t* at = static_cast<uint8_t*>(mi.BaseAddress) + off;
-                if (!memRead(at, buf.data(), n)) continue;
-                for (SIZE_T i = 0; i + 8 <= n; i += 8)
-                    if (*reinterpret_cast<uint64_t*>(&buf[i]) == start) refs.push_back(reinterpret_cast<uint64_t>(at + i));
-                WAIT(0);
-            }
-        }
-        std::string line;
-        for (uint64_t r : refs) {
-            uint64_t w[3] = {};
-            memRead(reinterpret_cast<void*>(r), w, sizeof(w));
-            char t[96];
-            snprintf(t, sizeof(t), " %llX={%llX %llX %llX}", static_cast<unsigned long long>(r), static_cast<unsigned long long>(w[0]),
-                     static_cast<unsigned long long>(w[1]), static_cast<unsigned long long>(w[2]));
-            line += t;
-        }
-        int swapped = 0;
-        for (uint64_t r : refs) {
-            uint16_t cn[2] = {};
-            if (g_metaGrown && memRead(reinterpret_cast<void*>(r + 8), cn, 4) && cn[0] == g_metaCount && cn[1] == g_metaCount) {
-                *reinterpret_cast<uint8_t**>(r) = g_metaGrown;
-                reinterpret_cast<uint16_t*>(r + 8)[0] = static_cast<uint16_t>(g_metaCount + 1), reinterpret_cast<uint16_t*>(r + 8)[1] = static_cast<uint16_t>(g_metaCount + 1);
-                swapped++;
-            }
-        }
-        snprintf(d, sizeof(d), "ours added through %d array headers", swapped);
-        if (g_metaGrown) stInfo("B13 meta", d);
-        snprintf(d, sizeof(d), "array at %llX, %d items; pointed at from%s", static_cast<unsigned long long>(start), count,
-                 line.empty() ? " nowhere found" : line.c_str());
-        stInfo("B13 meta", d);
-        if (swapped) selftestRadioRow();  // the row with ours in the table
-    }
-}
-
-void selftestRadioDiff() {
-    char d[1400];
-    const std::wstring dir = besideMe(L"radio-test");
-    CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
-    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str()), stock = 0x52D5C2C4u;
-    int n = 0;
-    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
-    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
-    auto objectOf = [&](uint32_t hash) -> uint8_t* {
-        const int32_t count = mgr ? *reinterpret_cast<int32_t*>(mgr + 0x840) : 0;
-        for (int i = 0; i < count; i++) {
-            uint8_t* s = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
-            uint8_t* rec = nullptr;
-            uint32_t h = 0;
-            if (s && memRead(s + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) && h == hash) {
-                snprintf(d, sizeof(d), "station 0x%08X at index %d of %d (unlocked %d)", hash, i, count, *reinterpret_cast<int32_t*>(mgr + 0x964));
-                stInfo("B13 diff", d);
-                return s;
-            }
-        }
-        return nullptr;
-    };
-    uint8_t* a = objectOf(stock);
-    uint8_t* b = objectOf(ours);
-    if (!a || !b) return check("B13 diff: both stations", false, "not found"), (void)radioStationRemove(ours);
-    static uint8_t sa[0x660], sb[0x660];
-    auto diff = [&](const char* when) {
-        memRead(a, sa, sizeof(sa)), memRead(b, sb, sizeof(sb));
-        std::string line;
-        int shown = 0;
-        for (size_t o = 0; o + 4 <= sizeof(sa) && shown < 60; o += 4) {
-            const uint32_t x = *reinterpret_cast<uint32_t*>(sa + o), y = *reinterpret_cast<uint32_t*>(sb + o);
-            if (x != y && (!x || !y || x == 0xFFFFFFFF || y == 0xFFFFFFFF)) {
-                char t[40];
-                snprintf(t, sizeof(t), " +%03zx:%08x/%08x", o, x, y);
-                line += t, shown++;
-            }
-        }
-        snprintf(d, sizeof(d), "%s (Symphony/ours, zero or -1 on one side):%s", when, line.c_str());
-        stInfo("B13 diff", d);
-    };
-    diff("at rest");
-    menuPress("radiodiff-connect", "CONNECT");
-    Vehicle v{};
-    seatInCar(v);
-    if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) {
-        radioStationTune(stock);
-        WAIT(4000);
-        memRead(a, sa, sizeof(sa));
-        static uint8_t tunedA[0x660];
-        memcpy(tunedA, sa, sizeof(sa));
-        radioStationTune(ours);
-        WAIT(1000);
-        memRead(b, sb, sizeof(sb));
-        std::string line;
-        int shown = 0;
-        for (size_t o = 0; o + 4 <= sizeof(sa) && shown < 60; o += 4) {
-            const uint32_t x = *reinterpret_cast<uint32_t*>(tunedA + o), y = *reinterpret_cast<uint32_t*>(sb + o);
-            if (x != y && (!x || !y || x == 0xFFFFFFFF || y == 0xFFFFFFFF)) {
-                char t[40];
-                snprintf(t, sizeof(t), " +%03zx:%08x/%08x", o, x, y);
-                line += t, shown++;
-            }
-        }
-        snprintf(d, sizeof(d), "each tuned (Symphony 4 s, ours 1 s):%s", line.c_str());
-        stInfo("B13 diff", d);
-        radioStationTune(0);
-    }
-    radioStationRemove(ours);
-    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
-}
 // ---- part "radiotune2": B13, radioStationTune after its in-place fix. Tuned three times in a row (ours, the stock
 // Symphony FM, ours) then back with 0, nothing may be left half-swapped: the car's own station back. Then the radio
 // switched off from the car's menu and tuned while off, on again, and back with 0. The car's own request count is logged
