@@ -4613,7 +4613,10 @@ void selftestSteerBlock() {
 // at a quarter on A's own copy, A held 11.2 m/s through the turn where B held 12.0. So each of that group's ten floats
 // alone at a quarter on A's copy, judged by acceleration: the player in the seat, the car still on the road, no speed
 // cap, pad RT for 2 s; the distance, the speed at the end and the top speed. A control first (the copy unchanged). A B
-// twice for each.
+// twice for each. Run 2: w21dbg-72c9ff1 went off from +0x54's second round (stock B slow, then cars that didn't move,
+// A read at the map's origin, then the GPU device lost), so each round now stops holding the copy when the car is gone,
+// 60 m off or over 50 m/s, checks each car is really deleted, and the part ends early when stock B fails to drive twice
+// running. +0x5C and +0x60 wait for a run of their own; +0x58 again, then the rest.
 void selftestDriveBlock() {
     using namespace drive;
     using LookupFn = uint8_t* (*)(const Entity*);
@@ -4644,12 +4647,16 @@ void selftestDriveBlock() {
         return reinterpret_cast<uint8_t**>(c + 0x18);
     };
     alignas(16) static uint8_t copy[0x200];
-    const uint32_t fields[] = {0, 0x48, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x68, 0x6C, 0x70, 0x74};  // 0: the control
+    const uint32_t fields[] = {0, 0x58, 0x68, 0x6C, 0x70, 0x74, 0};  // 0: the control
+    int bBad = 0, left = 0;
+    bool off = false;
     for (uint32_t at : fields) {
+        if (off) break;
         for (int round = 0; round < 2; round++) {
+            if (off) break;
             float moved[2] = {}, end[2] = {}, top[2] = {}, stock = 0;
             int rewrites = 0;
-            bool found = false;
+            bool found = false, thrown[2] = {};
             for (int i = 0; i < 2; i++) {
                 Entity car{};
                 spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
@@ -4679,13 +4686,36 @@ void selftestDriveBlock() {
                 for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 800;) hold(), WAIT(0);
                 const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
                 pipeAsk(i == 0 ? "driveb-a" : "driveb-b", "pad RT 2000");
-                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2000;) hold(), WAIT(0), top[i] = std::max(top[i], ENTITY::GET_ENTITY_SPEED(car));
-                moved[i] = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE)), end[i] = ENTITY::GET_ENTITY_SPEED(car);
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2000;) {
+                    hold(), WAIT(0);
+                    const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                    const float v = ENTITY::GET_ENTITY_SPEED(car);
+                    if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 60.f || !(v < 50.f)) {
+                        thrown[i] = true;
+                        break;
+                    }
+                    top[i] = std::max(top[i], v);
+                }
                 if (slot && *slot == copy) *slot = shared;  // the shared block back before anything else
+                slot = nullptr;
+                if (!thrown[i]) moved[i] = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE)), end[i] = ENTITY::GET_ENTITY_SPEED(car);
                 ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
                 pump(800);
+                const Entity was = car;  // DELETE_ENTITY clears the handle it's given
                 ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
                 pump(800);
+                if (ENTITY::DOES_ENTITY_EXIST(was)) left++;
+            }
+            if (thrown[0] || thrown[1]) {
+                snprintf(d, sizeof(d), "round %d of +0x%02X: a car gone, 60 m off or over 50 m/s (A %d, B %d); the copy let go at once", round + 1, at,
+                         thrown[0], thrown[1]);
+                stInfo("driveblock: stopped a round", d);
+            }
+            bBad = top[1] < 10.f ? bBad + 1 : 0;
+            if (bBad >= 2 || left) {
+                snprintf(d, sizeof(d), "stock B under 10 m/s %d rounds running, cars left after delete %d: the part ends here", bBad, left);
+                stInfo("driveblock: the run went off", d);
+                off = true;
             }
             if (at)
                 snprintf(d, sizeof(d), "+0x%02X (%g) at a quarter, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
