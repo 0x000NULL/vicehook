@@ -149,7 +149,7 @@ added entry, what draws its name and icon, and what choosing it does.
 
 ## Adding an item to the catalog (2026-12-20): not possible with vicerpf 0.8.0 yet
 
-The test: copy the pistol's records (key `0x5595784F`) under a new key, `0x21BEDAE7` (joaat `vh_wheel_test`), in a
+The test: copy the records of key `0x5595784F` (Unarmed, the fists: first taken for the pistol, whose key is `0x7F0243FE`) under a new key, `0x21BEDAE7` (joaat `vh_wheel_test`), in a
 mod folder at `pack/story000/story000.rpf/data/itemdatabase/catalog_sp.rpf/catalog_sp.zmt.xml`, and pack it for the mod
 loader. An item has two records: a definition (type `0x101`, in table `_0xC53812FF`, 27,114 items) and a record with a
 texture dictionary and ids (type `0x106`, in table `_0x50B297C8`, 22,412 items), likely its name and icon.
@@ -165,20 +165,34 @@ So an item of a plugin's own waits on vicerpf learning to add such items. Nothin
 
 ## A new catalog item in game (2026-12-20)
 
-vicerpf's V36 build added the item: the pistol's two records copied whole under `0x21BEDAE7`, each at its sorted place
+vicerpf's V36 build added the item: the two records of `0x5595784F` (Unarmed) copied whole under `0x21BEDAE7`, each at its sorted place
 (the tables are sorted by key), packed for the mod loader as a rebuilt `pack/story000/story000.rpf` and put in larp's
 mods folder. The loader served it.
 
-- `ITEMDATABASE_FILLOUT_ITEM_INFO 0x21BEDAE7 &0 0` is true and fills the pistol's data under the new key;
-  `_ITEMDATABASE_IS_KEY_VALID` is true. The pistol and the two keys either side of the new one read their own data,
+- `ITEMDATABASE_FILLOUT_ITEM_INFO 0x21BEDAE7 &0 0` is true and fills Unarmed's data under the new key;
+  `_ITEMDATABASE_IS_KEY_VALID` is true. Unarmed and the two keys either side of the new one read their own data,
   and a made-up key reads false. So the game takes an added catalog item.
 - Giving it (`vh.give_weapon(ped, 0x21BEDAE7)`) returned true and logged "gave", but
-  `_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID` then reads 0 for it (1 for the pistol), and the wheel's slots didn't
+  `_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID` then reads 0 for it (1 for Unarmed), and the wheel's slots didn't
   change. The item is known but the weapon give didn't put it in the inventory, most likely because a weapon item also
   needs weapon data that a catalog copy doesn't add. Also, ViceMenu's give said it gave an item that never arrived.
 
 Next: copy an item that isn't a weapon (one in the ITEMS tab), and add it with an inventory native instead of the
 weapon give.
+
+## What an item of the wheel needs (offline, from vicerpf's refs, 2026-12-20)
+
+- Each item's `_0x7A5C560D` is its class, a key in catalog_sp's first table (1,499 classes). The class lists the
+  slots in `_0x8EA5D8A6`, so the four wheel slots come from the class, not from the item record.
+- All 126 items whose class has the wheel's slots are in group "weapon". No consumable or tool has them. Class
+  `0x5C94FFA2` has the wheel's four plus ten item slots: Football `0x300AEA9F`, Basketball `0x665A20B5`, Wheee Disc
+  `0x48281305`, Tennis Racket `0x7B806ACE`, Easter Egg `0xB77A8708`, two golf clubs, Volleyball and Mini Football. Easter
+  Egg has the fewest records, so it's the template to copy.
+- A working copy needs: the item record and the record with its icon (`Dict` and `ID`) in catalog_sp; the class
+  (reused); one `_0xBC92474A` record in `packs.rpf/packs/base/data/weapons/weapon_metadata.rpf/weapon_sports_american_football/weaponinfo.zmt`
+  pointing at the shared one; its name in `idb_weapon.zldbmt` (13 languages); and one key in `catalog_unlocks_sp.zmt`.
+- The weapon info is the hard part: packs.rpf (4.8 GB) has no mount in any loader log, so it takes a rebuilt
+  packs.rpf. A copy shows the template's icon; a new icon would need a texture added to that dictionary.
 
 ## Not known yet
 
