@@ -1454,6 +1454,12 @@ void selftestPause() {
     snprintf(d, sizeof(d), "pauseRowAdd id %d; ready %d", id, in.ready);
     check("B12: pauseRowAdd takes a row and its hooks are ready", id > 0 && in.ready, d);
     if (!id || !in.ready) return;
+    // The drive presses Start: not while the game's intro camera still runs (a boot on a slower PC showed the city from above, and no menu came).
+    int waited = 0;
+    while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
+    WAIT(2000);
+    snprintf(d, sizeof(d), "the gameplay camera rendered and the screen faded in after %d ms%s", waited, waited >= 60000 ? " (gave up waiting)" : "");
+    stInfo("B12: the world before the drive", d);
     const std::string name = "pausedrive-1";
     logLine(("selftest: pausedrive " + name + " " + std::to_string(id)).c_str());
     const std::wstring dir = besideMe(L"shots\\"), done = dir + L"pausedrive-1.done", txt = dir + L"pausedrive-1.txt";
