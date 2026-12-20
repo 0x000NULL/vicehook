@@ -130,6 +130,20 @@ Test-Release '-Finish, no digest, other bytes' @{ Finish = $true ; Pass = $good 
 $digests = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-ChildItem $draft | ForEach-Object { @{ name = $_.Name; digest = "sha256:$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" } }) | ConvertTo-Json -Compress)
 Test-Release '-Finish, with digests, an empty page before' @{ Finish = $true ; Pass = $good } ($digests + $finish) 'stopped at the release before'
 Check '-Finish, with digests: no download' (-not ($global:said -match '^gh release download'))
+# -PassWaived: a vodka setup the record says was not run goes only with a reason; a setup that ran and failed never does
+$vodkaLine = 'setup vodka: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0'
+$noVodka = Pass 'vodkanotrun' -swap @{ $vodkaLine = 'setup vodka: not run; Remote Desktop session'; 'result: CLEAN' = 'result: CLEAN, NOT RUN: vodka' }
+Test-Release '-Finish, vodka not run, no -PassWaived' @{ Finish = $true; Pass = $noVodka } ($digests + $finish) 'needs -PassWaived'
+Test-Release '-Finish, vodka not run, -PassWaived' @{ Finish = $true; Pass = $noVodka; PassWaived = 'Remote Desktop session' } ($digests + $finish) 'stopped at the release before'
+$vodkaFailed = Pass 'vodkafailed' -swap @{ $vodkaLine = 'setup vodka: NOT CLEAN; runs 2, finished with 0 FAIL 0, failed 2, flaky 0, crash files 0'; 'result: CLEAN' = 'result: NOT CLEAN' }
+Test-Release '-Finish, vodka failed, no -PassWaived' @{ Finish = $true; Pass = $vodkaFailed } ($digests + $finish) "lacks 'result: CLEAN'"
+Test-Release '-Finish, vodka failed, -PassWaived' @{ Finish = $true; Pass = $vodkaFailed; PassWaived = 'Remote Desktop session' } ($digests + $finish) "lacks 'result: CLEAN'"
+$menuLine = 'setup menu: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0'
+$noMenu = Pass 'menunotrun' -swap @{ $menuLine = 'setup menu: not run; no time'; 'result: CLEAN' = 'result: CLEAN, NOT RUN: menu' }
+Test-Release '-Finish, menu not run, -PassWaived' @{ Finish = $true; Pass = $noMenu; PassWaived = 'no time' } ($digests + $finish) "can't be waived: menu"
+Test-Release '-Finish, -PassWaived with no reason' @{ Finish = $true; Pass = $noVodka; PassWaived = ' ' } ($digests + $finish) 'needs a short reason'
+Test-Release '-Finish, -PassWaived with a long reason' @{ Finish = $true; Pass = $noVodka; PassWaived = ('x' * 81) } ($digests + $finish) 'needs a short reason'
+Test-Release '-Finish, -PassWaived with no -Pass' @{ Finish = $true; PassWaived = 'Remote Desktop session' } ($digests + $finish) 'needs -Pass'
 # -Pass relative to the folder release.ps1 is started in, not to the repository it moves to
 New-Item -ItemType Directory "$root\elsewhere" | Out-Null
 Copy-Item $good "$root\elsewhere\pass-9.9.9.txt"

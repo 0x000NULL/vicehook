@@ -16,13 +16,17 @@
 #                                            release before as older, add bin's two SHA-256 to installer/install.ps1's
 #                                            table on main and push, and push template/ and template-lua/ to their
 #                                            template repos (made on first use)
+#   pwsh tools/release.ps1 0.6.0 -Finish -Pass <file> -PassWaived "<reason>"
+#                                            the same, for a pass whose record says the vodka setup was not run (it
+#                                            can't run on a Remote Desktop session). Every setup that ran must still be
+#                                            clean, and the reason goes into the installer commit's message
 #
 # A dry run of the release workflow itself, from main, with no tag: gh workflow run release.yml -f version=0.6.0. It
 # makes the draft dryrun-v0.6.0, titled DRY RUN, to delete after a look.
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
-param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass)
+param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived)
 $ErrorActionPreference = 'Stop'
 # -Pass as given, from the folder this was started in: the line after moves to the repository
 if ($Pass) { $Pass = [IO.Path]::GetFullPath($Pass, (Get-Location).Path) }
@@ -329,12 +333,30 @@ if ($Finish) {
     if (-not (Test-Path $Pass)) { throw "no pass file $Pass" }
     $record = @(Get-Content $Pass)
     $dll = (Get-BinHash "$draft\$zip")['ViceHook.dll']
-    foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', 'result: CLEAN') {
+    # -PassWaived lets a setup the record says was not run go; only vodka, which needs the console session. A setup
+    # that ran and failed is never waived.
+    $waivable = @('vodka')
+    if ($PSBoundParameters.ContainsKey('PassWaived')) {
+        if (-not $PassWaived.Trim() -or $PassWaived.Length -gt 80 -or $PassWaived -match '[\r\n]') {
+            throw '-PassWaived needs a short reason on one line (80 characters at most) for the installer commit'
+        }
+    }
+    $notRun = @($record | Where-Object { $_ -match '^setup (\S+): not run; ' } | ForEach-Object { ($_ -split ':')[0].Substring(6) })
+    $result = 'result: CLEAN'
+    if ($notRun) {
+        if (-not $PassWaived) { throw "the pass file $Pass has setups not run ($($notRun -join ', ')): -Finish needs -PassWaived `"<reason>`" for that" }
+        $bad = @($notRun | Where-Object { $_ -notin $waivable })
+        if ($bad) { throw "the pass file $Pass has setups not run that can't be waived: $($bad -join ', ')" }
+        $result = "result: CLEAN, NOT RUN: $($notRun -join ', ')"
+    }
+    foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', $result) {
         if ($record -notcontains $line) { throw "the pass file $Pass lacks '$line': -Finish publishes only files whose release pass was clean" }
     }
     foreach ($setup in 'nomenu', 'kerosene', 'menu', 'vodka') {
+        if ($setup -in $notRun) { continue }
         if (-not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
     }
+    $waived = if ($notRun) { " (release pass: $($notRun -join ', ') not run: $($PassWaived.Trim()))" } else { '' }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId
     $assets = Run gh api "repos/0x000NULL/vicehook/releases/$id/assets" | ConvertFrom-Json
@@ -377,7 +399,7 @@ if ($Finish) {
     $binHash = Get-BinHash "$draft\$zip"
     & tools/add-official.ps1 installer/install.ps1 $Version $binHash['ViceHook.dll'] $binHash['ViceMenu.asi']
     git diff --quiet installer/install.ps1
-    if ($LASTEXITCODE) { Run git commit -q -m "Installer: $Version's files are official builds" installer/install.ps1 }
+    if ($LASTEXITCODE) { Run git commit -q -m "Installer: $Version's files are official builds$waived" installer/install.ps1 }
     Run git push origin HEAD:main
 
     # Each template goes to its own GitHub template repo as one commit per release. ViceHook keeps the originals:

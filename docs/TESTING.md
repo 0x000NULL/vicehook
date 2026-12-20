@@ -29,6 +29,10 @@ Before a release is published, its own files run in the game, two fresh boots pe
 A run fails on any FAIL line, on a result that differs between the two boots, and on any `ViceHook-crash.txt` it
 leaves behind. A release goes out only when every run is clean.
 
+VODKA can't draw on a Remote Desktop session, so its setup is sometimes not run. A release can still go out then,
+but only when the other three setups are clean, and the installer commit's message says VODKA wasn't run and why.
+A setup that ran and failed always holds the release back.
+
 ## Which setup is checked by what
 
 "untested" means no check covers it today. Those are the setups most likely to break without anyone noticing.
