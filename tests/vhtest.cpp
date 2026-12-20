@@ -5287,51 +5287,24 @@ void selftestRadioRow() {
     // A station picked within about 10 s of being added gets no stream and the game switches the radio off; a minute
     // after, it streams (B13, 2026-12-20): the documented wait ([radio] wait_s in ViceHook.ini to try another)
     WAIT(1000 * GetPrivateProfileIntW(L"radio", L"wait_s", 60, besideMe(L"ViceHook.ini").c_str()));
+    // The row picked as a player would, one step: the car on the row's first station (index 0) with the menu closed,
+    // then the menu opened and one RIGHT, which wraps to the last, ours. Long runs of steps with a picture each jammed
+    // the row or stepped past ours (a picture blocks the pipe while a menu is open, so a press can land late); this way
+    // 10 landings of 10 held (2026-12-20 13:26).
+    radioStationTune(static_cast<uint32_t>(AUDIO::GET_RADIO_STATION_NAME(0)));
+    WAIT(3000);
+    shot("radiorow-start", "frame", [] { WAIT(0); });
     menuHeld(1500);
-    const bool wasOn = isOn();
-    shot("radiorow-start", "frame", [] { menuHeld(16); });  // the row's hint (TURN ON / TURN OFF) against +0x200
-    for (int i = 0; i < 2 && !isOn(); i++) {
-        char name[32];
-        snprintf(name, sizeof(name), "radiorow-on-%d", i);
-        menuPress(name, "A 120");
+    menuPress("radiorow-right", "RIGHT 120");
+    settle();
+    if (radioStationNow() == ours && !isOn()) {  // on ours with the radio off: A, as a player would
+        menuPress("radiorow-a", "A 120");
         settle();
     }
-    snprintf(d, sizeof(d), "on at the start %d, now %d; the station 0x%08X", wasOn, isOn(), radioStationNow());
+    snprintf(d, sizeof(d), "after one RIGHT from index 0: 0x%08X, on %d", radioStationNow(), isOn());
     stInfo("B13 row", d);
-    // A step retunes only while the radio is on, and the game's own stations go off now and then as the row steps: two
-    // steps with no retune mean it's off, so A
-    int steps = 0, still = 0, presses = 0;
-    for (; steps < 34 && radioStationNow() != ours; steps++) {
-        char name[32];
-        const uint32_t prev = radioStationNow();
-        snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
-        menuPress(name, "RIGHT 120");
-        settle();
-        snprintf(d, sizeof(d), "step %d: 0x%08X, on %d, index %d", steps + 1, radioStationNow(), isOn(), AUDIO::GET_PLAYER_RADIO_STATION_INDEX());
-        stInfo("B13 row", d);
-        // a picture of each step: without them the row jammed on one tile for all 34 steps (2026-12-20 12:05 and 12:11,
-        // also with a 2 s hold instead), with them it steps (every research run)
-        // [radio] step_wait_ms in ViceHook.ini: a plain wait (the menu not held) in place of the picture, to try
-        if (const UINT ms = GetPrivateProfileIntW(L"radio", L"step_wait_ms", 0, besideMe(L"ViceHook.ini").c_str())) {
-            WAIT(ms);
-        } else {
-            snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
-            shot(name, "frame", [] { menuHeld(16); });
-        }
-        if (radioStationNow() != prev) still = 0;
-        else if (++still >= 2 && presses < 4) {
-            snprintf(name, sizeof(name), "radiorow-a-%02d", steps + 1);
-            menuPress(name, "A 120");
-            settle();
-            presses++, still = 0;
-        }
-    }
-    if (radioStationNow() == ours && !isOn()) {  // landed on ours with the radio off: A once, as a player would
-        menuPress("radiorow-a-landed", "A 120");
-        settle();
-    }
+    const int steps = 1;
     const bool landed = radioStationNow() == ours && isOn();
-    shot("radiorow-landed", "frame", [] { menuHeld(16); });  // the row: our name, the file's name as the title
     const int plays0 = logCount("plays on 0x5CF9AF69");
     WAIT(2000);  // the menu let go
     uint32_t later[3] = {};
