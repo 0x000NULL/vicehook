@@ -1632,6 +1632,77 @@ int wmain(int argc, wchar_t** argv) {
                "puts the car's own back, and a car that's gone never has its old ratios written");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
     }
+    {  // W21: the wheel functions read out of IS_VEHICLE_TYRE_BURST's handler (its shape in build 1.0.2.1, the calls'
+       // targets in a small buffer): vmovaps [rcx], xmm0; call body. In the body, mov ecx, [rax+0x9C]; call the wheel
+       // component; then mov rcx, rax; call the wheel by tag, which starts by taking 0x1E from the tag
+        std::vector<uint8_t> code(0x200, 0x90);
+        auto call = [&](size_t at, size_t to) { int32_t r = static_cast<int32_t>(to - (at + 5)); code[at] = 0xE8, memcpy(&code[at + 1], &r, 4); };
+        const uint8_t vmov[] = {0xC5, 0xF8, 0x29, 0x01};
+        memcpy(&code[0x10], vmov, 4), call(0x14, 0x40);
+        const uint8_t movEcx[] = {0x8B, 0x88, 0x9C, 0x00, 0x00, 0x00};
+        memcpy(&code[0x50], movEcx, 6), call(0x56, 0x100);
+        const uint8_t movRcx[] = {0x48, 0x89, 0xC1};
+        memcpy(&code[0x68], movRcx, 3), call(0x6B, 0x140);
+        const uint8_t of[] = {0x41, 0x89, 0xD0, 0x41, 0x8D, 0x40, 0xE2};
+        memcpy(&code[0x140], of, 7);
+        uint8_t *wc = nullptr, *wo = nullptr;
+        const char* why = "";
+        const bool ok = wheelsDecode(code.data(), &wc, &wo, &why) && wc == code.data() + 0x100 && wo == code.data() + 0x140;
+        code[0x146] = 0xE0;  // the wheel-by-tag function no longer takes 0x1E: refused
+        const bool refused = !wheelsDecode(code.data(), &wc, &wo, &why) && !wheelsDecode(nullptr, &wc, &wo, &why);
+        expect(ok && refused, "W21: the wheel functions are read out of the tyre-burst native, and a changed one is refused");
+    }
+    {  // W21: a car's grip read from its first wheel, set on all four and held each frame, refused out of range or on a
+       // wheel that doesn't read right, put back on reset, and let go once the car is gone
+        struct Fake {
+            alignas(16) uint8_t obj[0x100] = {}, comp[0x100] = {}, w[0x100] = {};
+            alignas(16) uint8_t wheel[4][0xC00] = {};
+        };
+        static Fake car;
+        static bool alive;
+        static const Vehicle v{0x5555, 0x6666};
+        *reinterpret_cast<uint32_t*>(car.obj + 0x9C) = 11;
+        float* grip[4];
+        for (int i = 0; i < 4; i++) grip[i] = reinterpret_cast<float*>(car.wheel[i] + 0xB08), *grip[i] = 1.f;
+        using LookupFn = uint8_t* (*)(const Entity*);
+        using HasFn = bool (*)(uint32_t);
+        using CompFn = uint8_t* (*)(uint32_t);
+        using WheelOfFn = uint8_t* (*)(uint8_t*, uint32_t);
+        LookupFn lookup = [](const Entity* e) -> uint8_t* { return alive && *e == v ? car.obj : nullptr; };
+        HasFn hasFn = [](uint32_t id) { return id == 11; };
+        CompFn compFn = [](uint32_t id) -> uint8_t* { return id == 11 ? car.comp : nullptr; };
+        CompFn wheelComp = [](uint32_t id) -> uint8_t* { return id == 11 ? car.w : nullptr; };
+        WheelOfFn wheelOf = [](uint8_t* w, uint32_t tag) -> uint8_t* { return w == car.w && tag >= 0x1E && tag <= 0x21 ? car.wheel[tag - 0x1E] : nullptr; };
+        alive = true;
+        handlingFakeForTest(reinterpret_cast<uint8_t*>(lookup), reinterpret_cast<uint8_t*>(hasFn), reinterpret_cast<uint8_t*>(compFn), 0x9C, 0x18,
+                            [](uint64_t a, uint64_t b) { return alive && a == v.a && b == v.b; });
+        handlingWheelsFakeForTest(reinterpret_cast<uint8_t*>(wheelComp), reinterpret_cast<uint8_t*>(wheelOf));
+        OnScriptThread on;
+        float got = 0;
+        const bool read = vehicleHandlingGet(v, VH_HANDLING_GRIP, &got) && got == 1.f;
+        const bool refused = !vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.f) && !vehicleHandlingSet(v, VH_HANDLING_GRIP, 10.f) && *grip[0] == 1.f;
+        const bool set = vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.5f) && *grip[0] == 0.5f && *grip[1] == 0.5f && *grip[2] == 0.5f && *grip[3] == 0.5f;
+        *grip[2] = 1.f;  // the game puts one back
+        handlingTick();
+        const bool held = *grip[2] == 0.5f;
+        vehicleHandlingReset(v);
+        const bool back = *grip[0] == 1.f && *grip[1] == 1.f && *grip[2] == 1.f && *grip[3] == 1.f;
+        vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.5f);
+        alive = false;  // the car deleted
+        handlingTick();
+        for (float* g : grip) *g = 1.f;
+        alive = true;
+        handlingTick();
+        const bool letGo = *grip[0] == 1.f && *grip[3] == 1.f;
+        *grip[1] = 50.f;  // a wheel that doesn't read as grip: nothing read or written
+        const bool odd = !vehicleHandlingGet(v, VH_HANDLING_GRIP, &got) && !vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.5f) && *grip[0] == 1.f;
+        *grip[1] = 1.f;
+        expect(read && refused && set && held && back && letGo && odd,
+               "W21: a car's grip is read from its first wheel, set on every wheel and held each frame, refused out of range or "
+               "on a wheel that doesn't read right, put back on reset, and let go once the car is gone");
+        handlingWheelsFakeForTest(nullptr, nullptr);
+        handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
+    }
     {  // B56: skip_intro presses A on pad slot 0 (what the game's pad read then sees) until the game's scripts run, and
        // stops then; slot 0 is left connected or not as it was before (an earlier check here left it connected)
         static std::atomic<int> polls;

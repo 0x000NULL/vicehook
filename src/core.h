@@ -280,6 +280,8 @@ void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
 void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);
+bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why);  // handling.cpp: the tyre-burst native's wheel functions
+void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
 void patternsResolve(uint8_t* base);  // searches the image at BASE; logs each result

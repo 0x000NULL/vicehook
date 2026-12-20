@@ -26,6 +26,13 @@
 // alone, and that a car with its forward ratios at 0.6 times gains speed far slower). So they're written in place, the
 // car's own ratios kept to put back on reset. Those offsets aren't read out of code either, so the ratios are used only
 // where they look right: a count of 2 to 16, reverse below 0, first gear above it.
+//
+// The tyre grip (VH_HANDLING_GRIP) is each wheel's own, and a car's wheels are its own. They're found the way
+// IS_VEHICLE_TYRE_BURST finds them (its handler _0x0522993D57192214 gives its body; the body calls the wheel component
+// function with the entity's +0x9C id, then the function that gives a wheel by tag, the tags from 0x1E on). A wheel's
+// +0xB08 is its grip, 1 on each of a banshee's four (seen in game 2026-12-20: w21dbg-c79d30a, wheelgrip runs: at half
+// the car slid at 17.6 m/s where a stock one slid at 3.1, and took 7.6 m to stop against 4.9). That offset isn't read
+// out of code, so a wheel counts only when its grip reads above 0 and below 10. A set grip is written again each frame.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -33,6 +40,7 @@
 #include <windows.h>
 #include <cmath>
 #include <cstring>
+#include <algorithm>
 #include <atomic>
 #include <map>
 #include <mutex>
@@ -116,6 +124,25 @@ bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** looku
     return true;
 }
 
+// Reads the wheel functions out of IS_VEHICLE_TYRE_BURST's handler at H. False, with WHY, when it isn't the shape.
+bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char** why) {
+    *why = "the tyre-burst native is not there";
+    if (!h) return false;
+    *why = "the tyre-burst native's handler has changed";
+    uint8_t* p = FIND(h, 0x60, "\xC5\xF8\x29\x01\xE8");  // vmovaps [rcx], xmm0; call body
+    if (!p) return false;
+    uint8_t* body = rel32(p + 4, 5);
+    *why = "the tyre-burst function has changed";
+    p = FIND(body, 0x60, "\x8B\x88\x9C\x00\x00\x00\xE8");  // mov ecx, [rax + 0x9C]; call wheel component
+    if (!p) return false;
+    *wheelComp = rel32(p + 6, 5);
+    p = FIND(p + 11, 0x30, "\x48\x89\xC1\xE8");  // mov rcx, rax; call wheel by tag
+    if (!p) return false;
+    *wheelOf = rel32(p + 3, 5);
+    if (memcmp(*wheelOf, "\x41\x89\xD0\x41\x8D\x40\xE2", 7)) return *why = "the wheel-by-tag function has changed", false;  // tags from 0x1E
+    return true;
+}
+
 namespace {
 bool ready() {
     if (!g_state) {
@@ -145,6 +172,45 @@ int offsetOf(uint32_t field) {
     return -1;
 }
 uint8_t** dataOf(uint8_t* comp) { return reinterpret_cast<uint8_t**>(comp + g_c.data); }
+using WheelCompFn = uint8_t* (*)(uint32_t);
+using WheelOfFn = uint8_t* (*)(uint8_t*, uint32_t);
+constexpr uint64_t kTyreBurst = 0x0522993D57192214ull;
+constexpr uint32_t kGripAt = 0xB08, kMaxWheels = 8;
+uint8_t *g_wheelComp, *g_wheelOf;
+int g_wheelState;  // 0 not decoded, 1 ready, -1 unavailable
+bool wheelsReady() {
+    if (!g_wheelState) {
+        const char* why = "";
+        g_wheelState = wheelsDecode(static_cast<uint8_t*>(nativeHandler(kTyreBurst)), &g_wheelComp, &g_wheelOf, &why) ? 1 : -1;
+        if (g_wheelState < 0) vhLog("vehicle handling: the grip is unavailable: %s", why);
+    }
+    return g_wheelState > 0;
+}
+bool gripOk(float v) { return std::isfinite(v) && v > 0.f && v < 10.f; }
+// The car's wheels (up to 8, each once), or 0 when there are none or one's grip doesn't read right
+int wheelsOf(Vehicle v, float* out[kMaxWheels]) {
+    uint8_t* obj = reinterpret_cast<LookupFn>(g_c.lookup)(&v);
+    uint8_t* w = obj ? reinterpret_cast<WheelCompFn>(g_wheelComp)(*reinterpret_cast<uint32_t*>(obj + g_c.objId)) : nullptr;
+    if (!w) return 0;
+    int n = 0;
+    for (uint32_t tag = 0x1E; tag < 0x1E + kMaxWheels; tag++) {
+        uint8_t* wheel = reinterpret_cast<WheelOfFn>(g_wheelOf)(w, tag);
+        if (!wheel) continue;
+        float* g = reinterpret_cast<float*>(wheel + kGripAt);
+        if (std::find(out, out + n, g) != out + n) continue;
+        if (!gripOk(*g)) return 0;
+        out[n++] = g;
+    }
+    return n;
+}
+struct Grip {
+    Vehicle car;
+    float value;
+    int count;
+    float* at[kMaxWheels];
+    float stock[kMaxWheels];
+};
+std::map<uint8_t*, Grip> g_grips;  // by handling component: cars with a grip set, written again each frame
 bool isPhysics(uint32_t field) { return field == VH_HANDLING_MASS || field == VH_HANDLING_SPEED_CAP || field == VH_HANDLING_TURN_CAP; }
 // A value in the car's physics (the mass, the speed cap, the turn cap), or null when the pointers, the mass and its inverse, or the
 // value don't look right. PAIR: the mass and its inverse must match. Asked once, before the first write; a held value
@@ -312,6 +378,11 @@ void writePhysics(float* p, uint32_t field, float v) {
 }  // namespace
 
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
+    if (field == VH_HANDLING_GRIP) {
+        if (!out || !onScriptThread() || !ready() || !wheelsReady()) return FALSE;
+        float* w[kMaxWheels];
+        return wheelsOf(vehicle, w) ? (*out = *w[0], TRUE) : FALSE;
+    }
     if (isGear(field)) {
         if (!out || !onScriptThread() || !ready()) return FALSE;
         uint32_t n = 0;
@@ -336,6 +407,24 @@ VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
 }
 
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
+    if (field == VH_HANDLING_GRIP) {
+        if (!gripOk(value)) return vhLog("vehicleHandlingSet: a grip of %g is refused", value), FALSE;
+        if (!onScriptThread() || !ready() || !wheelsReady()) return FALSE;
+        uint8_t* comp = componentOf(vehicle);
+        float* w[kMaxWheels];
+        const int n = comp ? wheelsOf(vehicle, w) : 0;
+        if (!n) return vhLog("vehicleHandlingSet: no vehicle with wheels ViceHook can read"), FALSE;
+        std::lock_guard<std::mutex> lk(g_lock);
+        auto it = g_grips.find(comp);
+        if (it == g_grips.end()) {  // the car's own grips, kept to put back
+            Grip k{vehicle, value, n, {}, {}};
+            for (int i = 0; i < n; i++) k.at[i] = w[i], k.stock[i] = *w[i];
+            it = g_grips.emplace(comp, k).first;
+        }
+        it->second.value = value;
+        for (int i = 0; i < n; i++) *w[i] = value;
+        return TRUE;
+    }
     if (isGear(field)) {
         if (field == VH_HANDLING_GEAR_COUNT) return vhLog("vehicleHandlingSet: the gear count can't be set"), FALSE;
         if (!(fabsf(value) > 0.f && fabsf(value) < 100.f)) return vhLog("vehicleHandlingSet: a gear ratio of %g is refused", value), FALSE;
@@ -403,6 +492,15 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
             if (float* p = physicsOf(it->first.first, it->first.second, false)) writePhysics(p, it->first.second, it->second.stock);
         it = g_held.erase(it);
     }
+    for (auto it = g_grips.begin(); it != g_grips.end();) {
+        if (only && it->first != only) { ++it; continue; }
+        float* w[kMaxWheels];
+        const int n = componentOf(it->second.car) == it->first ? wheelsOf(it->second.car, w) : 0;
+        for (int i = 0; i < n; i++)  // only the wheels it had, at the places they were
+            for (int k = 0; k < it->second.count; k++)
+                if (w[i] == it->second.at[k]) *w[i] = it->second.stock[k];
+        it = g_grips.erase(it);
+    }
     for (auto it = g_gears.begin(); it != g_gears.end();) {
         if (only && it->first != only) { ++it; continue; }
         uint32_t n = 0;
@@ -431,6 +529,7 @@ void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t 
     std::lock_guard<std::mutex> g(g_lock);
     g_held.clear();
     g_gears.clear();
+    g_grips.clear();
 }  // a reload: every vehicle back on its model's
 
 // Each frame on the game's thread: a set mass or speed cap written again where the game put its own back. A car that's
@@ -439,6 +538,18 @@ void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
     for (auto it = g_gears.begin(); it != g_gears.end();)  // a car gone: its ratios are let go, never written again
         it = carExists(it->second.car) && componentOf(it->second.car) == it->first ? std::next(it) : g_gears.erase(it);
+    for (auto it = g_grips.begin(); it != g_grips.end();) {  // a set grip written again; a car gone is let go
+        float* w[kMaxWheels];
+        const int n = carExists(it->second.car) && componentOf(it->second.car) == it->first ? wheelsOf(it->second.car, w) : 0;
+        if (!n) {
+            vhLog("vehicle handling: a held grip let go: the car is gone, has another component or no wheels that read right");
+            it = g_grips.erase(it);
+            continue;
+        }
+        for (int i = 0; i < n; i++)
+            if (*w[i] != it->second.value) *w[i] = it->second.value;
+        ++it;
+    }
     if (g_held.empty()) {
         if (g_archUsed) publishArch({});
         return;
@@ -463,3 +574,4 @@ void handlingTick() {
 }
 
 float handlingMassForTest(uint8_t* arch, float mass) { return massFor(arch, mass); }
+void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf) { g_wheelComp = wheelComp, g_wheelOf = wheelOf, g_wheelState = wheelComp ? 1 : 0; }

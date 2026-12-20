@@ -390,11 +390,15 @@ VH_API int thumbGetError(char* out, int cap);
 // VH_HANDLING_GEAR_RATIO(n) is gear n's ratio, from 0, reverse (-3.06 on a banshee), to the count less 1 (0.58): the
 // car's own, so nothing is copied. Lower forward ratios gain speed slower: at 0.6 times a banshee reached 14.3 m/s
 // in 3 s where a stock one reached 18.6. Higher ones pull harder off the line and run out of revs sooner.
+// VH_HANDLING_GRIP is the car's tyre grip (1 for a banshee), the car's own on each wheel: set, it goes on every wheel
+// and is held each frame; read, it's the first wheel's. Lower slides more and stops later: at 0.5 a banshee slid
+// at 17.6 m/s in a turn at 22 m/s where a stock one slid at 3.1, and took 7.6 m to stop from 13 m/s against 4.9.
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
 // field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less, a cap of 0 or less, a gear past
-// the car's count, a gear ratio of 0 or one of 100 or more either way, or the gear count. Script
+// the car's count, a gear ratio of 0 or one of 100 or more either way, the gear count, or a grip of 0 or less or of
+// 10 or more. Script
 // thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0; VH_HANDLING_TURN_CAP: newer than 0.26.0;
-// VH_HANDLING_UPSHIFT: newer than 0.28.1, and its hash, 0x138D6563, works on older ones; the gear fields: newer than 0.28.1).
+// VH_HANDLING_UPSHIFT: newer than 0.28.1, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: newer than 0.28.1).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
@@ -402,6 +406,7 @@ VH_API int thumbGetError(char* out, int cap);
 #define VH_HANDLING_UPSHIFT 0x138D6563u
 #define VH_HANDLING_GEAR_COUNT 0xF74439D3u
 #define VH_HANDLING_GEAR_RATIO(n) (0x1A356EF1u + (uint32_t)(n))
+#define VH_HANDLING_GRIP 0x6FAD1258u
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);

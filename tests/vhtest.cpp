@@ -2207,6 +2207,44 @@ void selftestHandling() {
           gcA == 7.f && gcB == 7.f && fabsf(g1a0 - 2.36f) < 0.01f && fabsf(g1b0 - g1a0) < 0.001f && gearsSet == 6 && !countSet && !pastSet &&
               fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gv1[1] > 5.f && gv1[0] < gv1[1] * 0.8f && fabsf(g1a2 - g1a0) < 0.001f,
           d);
+    // the grip, each wheel's own: A's at half, then the player brakes each car from 14 m/s with the pad (LT 2 s), B stock
+    // (research w21dbg-6793363-3a: A stopped in 1.16 s and 7.6 m, B in 0.74 s and 4.9 m)
+    freshPair();
+    float gr0 = -1, grB0 = -1, gr1 = -1, grB1 = -1, gr2 = -1, stopT[2] = {-1, -1}, stopD[2] = {}, from[2] = {};
+    vehicleHandlingGet(fc[0], VH_HANDLING_GRIP, &gr0), vehicleHandlingGet(fc[1], VH_HANDLING_GRIP, &grB0);
+    const BOOL gripHalf = vehicleHandlingSet(fc[0], VH_HANDLING_GRIP, gr0 * 0.5f), gripZero = vehicleHandlingSet(fc[0], VH_HANDLING_GRIP, 0.f);
+    vehicleHandlingGet(fc[0], VH_HANDLING_GRIP, &gr1), vehicleHandlingGet(fc[1], VH_HANDLING_GRIP, &grB1);
+    for (int i = 0; i < 2; i++) {
+        if (!fc[i].valid()) continue;
+        VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
+        pump(800);
+        place(fc[i]);
+        pump(800);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 14.f, FALSE);
+        pump(200);
+        from[i] = ENTITY::GET_ENTITY_SPEED(fc[i]);
+        const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+        pipeAsk(i == 0 ? "w21-grip-a" : "w21-grip-b", "pad LT 2000");
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
+            WAIT(0);
+            if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
+                stopT[i] = (GetTickCount64() - t0) / 1000.f, stopD[i] = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+                break;
+            }
+        }
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+    }
+    vehicleHandlingReset(fc[0]);
+    vehicleHandlingGet(fc[0], VH_HANDLING_GRIP, &gr2);
+    snprintf(d, sizeof(d), "grip A %.2f B %.2f; A to half: %d (a grip of 0: %d), now A %.2f B %.2f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s and %.1f m, B from %.1f in %.2f s and %.1f m (-1: not in 2.5 s); A after vehicleHandlingReset %.2f",
+             gr0, grB0, gripHalf, gripZero, gr1, grB1, from[0], stopT[0], stopD[0], from[1], stopT[1], stopD[1], gr2);
+    check("W21: the grip set on one banshee makes it slide and stop later while the other stops as before, and reset gives it back",
+          gripHalf && !gripZero && fabsf(gr0 - 1.f) < 0.01f && fabsf(grB0 - gr0) < 0.001f && fabsf(gr1 - gr0 * 0.5f) < 0.001f && fabsf(grB1 - grB0) < 0.001f &&
+              stopT[1] > 0.f && stopD[1] > 1.f && (stopT[0] < 0.f || stopD[0] > stopD[1] * 1.3f) && fabsf(gr2 - gr0) < 0.001f,
+          d);
     for (auto& f : fc)
         if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made

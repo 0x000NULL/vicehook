@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A car's tyre grip.** `vehicleHandlingSet(car, VH_HANDLING_GRIP, value)` sets the grip on every wheel of one car (1 for
+  a banshee), and the other cars of its model keep theirs. At 0.5 a banshee slid at 17.6 m/s in a turn at 22 m/s where a
+  stock one slid at 3.1, and took 7.6 m to stop from 13 m/s against 4.9. It's held each frame, and reset and a plugin reload
+  put the car's own back. The handling test part brakes a car at half grip against a stock one (W21).
 - **A VISE plugin that reads the keyboard itself now sees the pipe's keys and a pad combo.** Modmee's F5 editor asks Windows
   for the key, so a press from the `key` line (pipe or console) never reached it, and a pad player had no key to press. Now,
   for code of a VISE plugin only, `GetAsyncKeyState` also says down for a key the `key` line holds and for a key a
