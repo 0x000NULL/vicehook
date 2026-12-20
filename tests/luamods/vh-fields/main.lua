@@ -116,3 +116,27 @@ vh.on("vhfields.weather3", function()
       tostring(off), tostring(off2), tostring(count), tostring(season), tostring(part), tostring(part2)))
   vh.emit("vhfields.w3ready", "")
 end)
+
+-- B38: the relationship fields
+vh.on("vhfields.relationship", function()
+  local names = {"relationship.value", "relationship.range_high", "relationship.range_low", "relationship.blocked"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the four relationship fields", conf == 4, conf .. " of 4. " .. bad)
+  local value = vh.game_field(nil, "relationship.value")
+  local high = vh.game_field(nil, "relationship.range_high")
+  local low = vh.game_field(nil, "relationship.range_low")
+  local blocked = vh.game_field(nil, "relationship.blocked")
+  local w = vh.game_field_set(nil, "relationship.value", 55)
+  local value2 = vh.game_field(nil, "relationship.value")
+  vh.game_field_set(nil, "relationship.value", value or 0)
+  local value3 = vh.game_field(nil, "relationship.value")
+  report("B38 lua: vh.game_field reads the relationship fields with no entity and takes a write",
+    value ~= nil and high ~= nil and low ~= nil and blocked ~= nil and low <= high and high <= 100 and w and value2 == 55 and value3 == value,
+    string.format("value %s, range %s to %s, blocked %s; written 55 read %s; put back %s",
+      tostring(value), tostring(low), tostring(high), tostring(blocked), tostring(value2), tostring(value3)))
+  vh.emit("vhfields.rready", "")
+end)

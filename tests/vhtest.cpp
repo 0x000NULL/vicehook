@@ -1274,6 +1274,7 @@ void selftestFields();
 void selftestWeather();
 void selftestWeather2();
 void selftestWeather3();
+void selftestRelationship();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1501,7 +1502,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4912,6 +4913,70 @@ void selftestWeather3() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the four more weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "relationship": B38, the relationship fields (Jason and Lucia's value and the range the story allows): the
+// object the game keeps is read through relationship.value (0 to 100), relationship.range_high, relationship.range_low and
+// relationship.blocked. The value is checked against the game's own native that reads it (_0x90E741FD01D39097), and the
+// game's own set (_0xE511D254B392363D, points) is made with the range widened to 0 to 100 and unblocked, which it then takes;
+// everything is put back. With ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.relationship").
+void selftestRelationship() {
+    char d[900], info[4][200] = {};
+    const char* names[4] = {"relationship.value", "relationship.range_high", "relationship.range_low", "relationship.blocked"};
+    int confirmed = 0;
+    for (int i = 0; i < 4; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s", info[0], info[1], info[2], info[3]);
+    check("B38: each relationship field is confirmed for this build", confirmed == 4, d);
+    if (confirmed != 4) return;
+    auto get = [&](const char* n) { double v = -999; return gameFieldGet(Entity{}, n, &v) ? v : -999.0; };
+    auto set = [&](const char* n, double v) { return gameFieldSet(Entity{}, n, v) == TRUE; };
+    auto nativeValue = [&] { return vh::invoke<float>(0x90E741FD01D39097ull); };
+    const double v0 = get(names[0]), h0 = get(names[1]), l0 = get(names[2]), b0 = get(names[3]);
+    const float n0 = nativeValue();
+    snprintf(d, sizeof(d), "value %.0f (the game's own read %.0f), range %.0f to %.0f, blocked %.0f", v0, n0, l0, h0, b0);
+    check("B38: the relationship fields read sane (0 <= low <= high <= 100, blocked 0 or 1) and the value is the one the game reads",
+          v0 >= 0 && v0 <= 100 && l0 >= 0 && l0 <= h0 && h0 <= 100 && (b0 == 0 || b0 == 1) && std::fabs(n0 - v0) < 0.5, d);
+    if (!(v0 >= 0 && l0 >= 0 && l0 <= h0 && h0 <= 100)) return;
+
+    // the game's own set, with the range widened and the block off: it takes the points
+    const bool wh = set(names[1], 100), wl = set(names[2], 0), wb = set(names[3], 0);
+    const int target = v0 == 41 ? 42 : 41;
+    vh::invoke<void>(0xE511D254B392363Dull, target, 0);
+    pump(300);
+    const double v1 = get(names[0]);
+    const float n1 = nativeValue();
+    snprintf(d, sizeof(d), "range widened %d %d %d; the game's set to %d: the field reads %.0f, the game's own read %.0f", wh, wl, wb, target, v1, n1);
+    check("B38: relationship.value follows the game's own set when the range allows it", wh && wl && wb && v1 == target && std::fabs(n1 - target) < 0.5, d);
+
+    // a raw write and the put-back
+    const bool wv = set(names[0], 63);
+    const double v2 = get(names[0]);
+    set(names[0], v0);
+    set(names[2], l0);
+    set(names[1], h0);
+    set(names[3], b0);
+    const double v3 = get(names[0]), h3 = get(names[1]), l3 = get(names[2]), b3 = get(names[3]);
+    snprintf(d, sizeof(d), "written 63: %d, read %.0f; put back: value %.0f range %.0f to %.0f blocked %.0f (was %.0f, %.0f to %.0f, %.0f)", wv, v2, v3, l3, h3, b3, v0, l0, h0, b0);
+    check("B38: the relationship fields take a write and give it back", wv && v2 == 63 && v3 == v0 && h3 == h0 && l3 == l0 && b3 == b0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.rready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.relationship", "{}");
+    const bool done = luaEvent("vhfields.rready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and wrote the relationship fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 }  // namespace
 

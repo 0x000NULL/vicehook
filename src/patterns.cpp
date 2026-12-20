@@ -328,6 +328,13 @@ const Pattern kPatterns[P_COUNT] = {
     // weather_season_part: the active part of the season (0 early, 1 late), the second read of the same code. The global is
     // game+0xAB4654C.
     {"weather_season_part", kWeatherSeason, 16, "game fields weather.season_part"},
+    // relationship: the global pointing at the relationship object (Jason and Lucia's value, 0 to 100, and the range the story
+    // allows). Found in the code that sets the value (game+0x2851BD0), which reads +0x190 and +0x191 (blocked), +0x18C (low) and
+    // +0x188 (high) and writes +0x17C (the value): push r14/rsi/rdi/rbx; sub rsp, 0xD8; mov eax, ecx; mov rcx, [object]; test; je;
+    // cmp byte [rcx+0x190], 0; jne; cmp byte [rcx+0x191], 0; jne; mov r8d, [rcx+0x18C]; ... mov [rcx+0x17C], edi. The global
+    // is game+0xA94B7A8.
+    {"relationship", "41 56 56 57 53 48 81 EC D8 00 00 00 89 C8 48 8B 0D ? ? ? ? 48 85 C9 0F 84 ? ? ? ? 80 B9 90 01 00 00 00 0F 85 ? ? ? ? 80 B9 91 01 00 00 00 75 ? 44 8B 81 8C 01 00 00 85 D2 BE A5 B1 01 C4 BF 64 00 00 00 0F 45 F2 8B 91 88 01 00 00 44 39 C0 44 0F 4F C0 41 39 D0 44 0F 4D C2 41 83 F8 64 41 0F 4C F8 89 B9 7C 01 00 00", 17,
+     "game fields relationship.*"},
 };
 
 PatternResult g_found[P_COUNT];

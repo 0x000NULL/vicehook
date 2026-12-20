@@ -1120,7 +1120,8 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0xAB5CDF8, 0x19843AC, 0x4FD4560,
                                           0xAB46408, 0xAB461CC, 0xAB461B0, 0xAB461D0, 0xAB46418,
                                           0xAB461C5, 0xAB461C6, 0xAB461C8, 0xAB461E8, 0xAB46140,
-                                          0xAB46144, 0xAB46540, 0xAB46548, 0xAB4654C};
+                                          0xAB46144, 0xAB46540, 0xAB46548, 0xAB4654C,
+                                          0xA94B7A8};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1418,7 +1419,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 64 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 65 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1672,7 +1673,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "64 of 64 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "65 of 65 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
@@ -1717,13 +1718,15 @@ int wmain(int argc, wchar_t** argv) {
                            static_cast<unsigned long long>(lookup - g_base) == w.lookup, what);
             }
             // B38: the weather fields are globals, found by the code that uses them (patterns.cpp), no entity
-            struct { const char* name; unsigned long long global; } world[] = {
+            struct { const char* name; unsigned long long global; uint32_t offset; } world[] = {
                 {"weather.snow_level", 0xAB46408}, {"weather.forced_type", 0xAB461CC}, {"weather.frozen", 0xAB461D0},
                 {"weather.change_type", 0xAB461B0}, {"weather.override_type", 0xAB46418},
                 {"weather.stay_after_change", 0xAB461C5}, {"weather.releasing", 0xAB461C6}, {"weather.hold_until", 0xAB461C8},
                 {"weather.scripted_type", 0xAB461E8}, {"weather.day_offset", 0xAB46140},
                 {"weather.time_offset", 0xAB46144}, {"weather.season_count", 0xAB46540}, {"weather.season", 0xAB46548},
                 {"weather.season_part", 0xAB4654C},
+                {"relationship.value", 0xA94B7A8, 0x17C}, {"relationship.range_high", 0xA94B7A8, 0x188},
+                {"relationship.range_low", 0xA94B7A8, 0x18C}, {"relationship.blocked", 0xA94B7A8, 0x191},
             };
             for (auto& w : world) {
                 uint32_t off = 0;
@@ -1733,7 +1736,7 @@ int wmain(int argc, wchar_t** argv) {
                 char what[200];
                 snprintf(what, sizeof(what), "game field %s decoded (%s): the global at +0x%llX", w.name, why,
                          static_cast<unsigned long long>(getter - g_base));
-                expect(ok && !lookup && static_cast<unsigned long long>(getter - g_base) == w.global, what);
+                expect(ok && !lookup && off == w.offset && static_cast<unsigned long long>(getter - g_base) == w.global, what);
             }
             uint32_t off = 0;
             uint8_t *getter = nullptr, *lookup = nullptr;

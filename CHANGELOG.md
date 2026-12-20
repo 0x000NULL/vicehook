@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Four relationship fields for `gameFieldGet` and `gameFieldSet`.** `relationship.value` (0 to 100), `relationship.range_high`,
+  `relationship.range_low` (the range the story allows now) and `relationship.blocked`. They take no entity (Lua: nil), and
+  read as unavailable until the story has made the relationship object. Tested in the game against the game's own read and
+  set, from a plugin and from a Lua mod (B38).
+
 - **Fixed: `giveWeapon` and `vh.give_weapon` said true for a give that never arrived.** The game finishes the give task for a
   key it makes no item of (a catalog-only copy of the pistol, 0x21BEDAE7, in a test run), and `giveWeapon` took that for
   success while the ped's count stayed 0. It now looks at the ped after the give: true only when the ped has the weapon (one it

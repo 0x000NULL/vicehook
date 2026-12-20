@@ -214,6 +214,12 @@ number: the type's place in the game's weather list, or -1 for none.
 | `weather.season` | none | an int: the active season, 0 winter to 3 autumn. The game's own season call (`_0xA1AFF1EBFAAD1345`, the name hashes of a season and its part) sets it. Newer than 0.27.1 | the code that gives the active season's name |
 | `weather.season_part` | none | an int: the active part of the season, 0 early or 1 late. Set with the season. Newer than 0.27.1 | the code that gives the active season's name |
 
+| `relationship.value` | none | an int: Jason and Lucia's relationship, 0 to 100, the value the game's own read gives. Newer than 0.27.1 | the code that sets the relationship |
+| `relationship.range_high`, `relationship.range_low` | none | ints: the range of values the story allows now. The game's own set ignores a value outside it. Newer than 0.27.1 | the code that sets the relationship |
+| `relationship.blocked` | none | a byte: 1 when the game ignores a set of the value. Newer than 0.27.1 | the code that sets the relationship |
+
+The relationship fields are in an object the game makes when the story starts: before then they read as unavailable (`gameFieldGet` FALSE). A write is the raw field, so the range and the block are not checked.
+
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
 ## A plugin's manifest

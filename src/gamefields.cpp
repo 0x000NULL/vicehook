@@ -21,6 +21,8 @@
 // weather.stay_after_change +0xAB461C5 (byte), weather.releasing +0xAB461C6 (byte), weather.hold_until +0xAB461C8 (int),
 // weather.scripted_type +0xAB461E8 (int), weather.day_offset +0xAB46140 (int), weather.time_offset +0xAB46144 (float),
 // weather.season_count +0xAB46540 (word), weather.season +0xAB46548 (int), weather.season_part +0xAB4654C (int).
+// relationship.* are fields of an object the global at +0xA94B7A8 points to (null until the story has made it): value +0x17C
+// (0 to 100), range_high +0x188, range_low +0x18C (the range the story allows now), blocked +0x191 (1: the game ignores a set).
 #define VICEHOOK_BUILDING
 
 #include <windows.h>
@@ -85,6 +87,7 @@ struct Field {
     uint8_t* getter;     // -> the component the field is in
     uint32_t offset;
     uint8_t* global;     // "world": the global itself
+    bool deref;          // "world": the global points to an object and the field is at offset in it
 };
 
 using LookupFn = uint8_t* (*)(const Entity*);
@@ -201,6 +204,15 @@ bool decodeTimeOffset(Field& f, const char** why) { return decodeGlobal(f, P_WEA
 bool decodeSeasonCount(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON_COUNT, why); }
 bool decodeSeason(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON, why); }
 bool decodeSeasonPart(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON_PART, why); }
+// A field in the relationship object (the offsets are in the pattern's own bytes)
+bool decodeRelObject(Field& f, uint32_t offset, const char** why) {
+    f.deref = true, f.offset = offset;
+    return decodeGlobal(f, P_RELATIONSHIP, why);
+}
+bool decodeRelValue(Field& f, const char** why) { return decodeRelObject(f, 0x17C, why); }
+bool decodeRelHigh(Field& f, const char** why) { return decodeRelObject(f, 0x188, why); }
+bool decodeRelLow(Field& f, const char** why) { return decodeRelObject(f, 0x18C, why); }
+bool decodeRelBlocked(Field& f, const char** why) { return decodeRelObject(f, 0x191, why); }
 
 Field g_fields[] = {
     {"vehicle.top_speed_modifier", "vehicle", F_FLOAT, 0, decodeTopSpeed},
@@ -220,6 +232,10 @@ Field g_fields[] = {
     {"weather.season_count", "world", F_WORD, 0, decodeSeasonCount},
     {"weather.season", "world", F_INT, 0, decodeSeason},
     {"weather.season_part", "world", F_INT, 0, decodeSeasonPart},
+    {"relationship.value", "world", F_INT, 0, decodeRelValue},
+    {"relationship.range_high", "world", F_INT, 0, decodeRelHigh},
+    {"relationship.range_low", "world", F_INT, 0, decodeRelLow},
+    {"relationship.blocked", "world", F_BYTE, 0, decodeRelBlocked},
 };
 constexpr int kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
 bool g_ok[kFieldCount];
@@ -262,7 +278,15 @@ bool rightKind(const Field& f, Entity e) {
 
 // The field's address in E's object, or null. Calls the game's own lookups: script thread.
 uint8_t* fieldAt(const Field& f, Entity e) {
-    if (isWorld(f)) return f.global;
+    if (isWorld(f)) {
+        if (!f.deref) return f.global;
+        __try {
+            uint8_t* obj = *reinterpret_cast<uint8_t**>(f.global);
+            return reinterpret_cast<uintptr_t>(obj) >= 0x10000 ? obj + f.offset : nullptr;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            return nullptr;
+        }
+    }
     if (!rightKind(f, e)) return nullptr;
     __try {
         uint8_t* obj = reinterpret_cast<LookupFn>(f.lookup)(&e);
@@ -339,7 +363,7 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     const Field& f = g_fields[i];
     char what[160];
     const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_WORD ? "a word" : f.type == F_BYTE ? "a byte" : "bits";
-    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's weather state (no entity), found by its code", type);
+    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type, f.deref ? "relationship object" : "weather state");
     else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", type, f.entity, f.offset);
     say(out, cap, what);
     return 1;
