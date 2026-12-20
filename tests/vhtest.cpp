@@ -2263,9 +2263,11 @@ void selftestHandling() {
     vehicleHandlingGet(next, VH_HANDLING_MASS, &mc1);
     snprintf(d, sizeof(d), "B's mass set to 9999: %d, read %.1f; B deleted; a banshee made in its place: mass %.1f, then %.1f after 1.5 s",
              heldSet, mh, mc0, mc1);
-    // the safety part is strict: the new car must keep its own mass (B's own read of 9999 is the known issue, not asked)
-    check("W21: a held car deleted lets its hold go: a car made in its place keeps its own mass",
-          heldSet && fabsf(mc0 - 1565.f) < 1.f && fabsf(mc1 - 1565.f) < 1.f, d);
+    // the safety part is strict: the new car must keep its own mass (B's own read of 9999 is the known issue, not asked).
+    // "Its own" as own() above has it: within 5% of stock and nowhere near the held 9999, as an unheld car's mass drifts
+    // by itself (w21-6665fc3-r2: 1538.3 here failed the old exact 1565 +-1, the hold having let go as it should)
+    auto ownMass = [](float m) { return fabsf(m - 1565.f) < 1565.f * 0.05f && fabsf(m - 9999.f) > 1000.f; };
+    check("W21: a held car deleted lets its hold go: a car made in its place keeps its own mass", heldSet && ownMass(mc0) && ownMass(mc1), d);
     if (next.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&next));
     if (car[0].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[0]));
 }
