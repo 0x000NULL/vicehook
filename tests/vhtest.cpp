@@ -4649,15 +4649,18 @@ void selftestDriveBlock() {
         return reinterpret_cast<uint8_t**>(c + 0x18);
     };
     alignas(16) static uint8_t copy[0x200];
-    const uint32_t fields[] = {0, 0x5C, 0x60, 0};  // 0: the control
-    const float scale = 0.5f;
+    // run 4: +0x5C alone, lower and higher, over 4 s with the speed each second (run 3: at half A topped 10.0 m/s in 2 s
+    // where stock cars top 14.3, which looks like a gear's limit, so drive force or something in the gearbox?)
+    const struct { uint32_t at; float scale; } runs[] = {{0, 1.f}, {0x5C, 0.75f}, {0x5C, 1.5f}, {0x5C, 2.f}, {0x5C, 0.5f}, {0, 1.f}};
     int bBad = 0, left = 0;
     bool off = false;
-    for (uint32_t at : fields) {
+    for (const auto& r : runs) {
+        const uint32_t at = r.at;
+        const float scale = r.scale;
         if (off) break;
         for (int round = 0; round < 2; round++) {
             if (off) break;
-            float moved[2] = {}, end[2] = {}, top[2] = {}, stock = 0;
+            float moved[2] = {}, end[2] = {}, top[2] = {}, stock = 0, each[2][4] = {};
             int rewrites = 0;
             bool found = false, thrown[2] = {};
             for (int i = 0; i < 2; i++) {
@@ -4688,16 +4691,19 @@ void selftestDriveBlock() {
                 place(car);
                 for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 800;) hold(), WAIT(0);
                 const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
-                pipeAsk(i == 0 ? "driveb-a" : "driveb-b", "pad RT 2000");
-                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2000;) {
+                pipeAsk(i == 0 ? "driveb-a" : "driveb-b", "pad RT 4000");
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
                     hold(), WAIT(0);
                     const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
                     const float v = ENTITY::GET_ENTITY_SPEED(car);
-                    if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 60.f || !(v < 50.f)) {
+                    if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 150.f || !(v < 70.f)) {
                         thrown[i] = true;
                         break;
                     }
                     top[i] = std::max(top[i], v);
+                    const ULONGLONG el = GetTickCount64() - t0;
+                    for (int k = 0; k < 4; k++)
+                        if (el >= ULONGLONG(k + 1) * 1000 - 20 && each[i][k] == 0) each[i][k] = v;
                 }
                 if (slot && *slot == copy) *slot = shared;  // the shared block back before anything else
                 slot = nullptr;
@@ -4710,7 +4716,7 @@ void selftestDriveBlock() {
                 if (ENTITY::DOES_ENTITY_EXIST(was)) left++;
             }
             if (thrown[0] || thrown[1]) {
-                snprintf(d, sizeof(d), "round %d of +0x%02X: a car gone, 60 m off or over 50 m/s (A %d, B %d); the copy let go at once", round + 1, at,
+                snprintf(d, sizeof(d), "round %d of +0x%02X: a car gone, 150 m off or over 70 m/s (A %d, B %d); the copy let go at once", round + 1, at,
                          thrown[0], thrown[1]);
                 stInfo("driveblock: stopped a round", d);
             }
@@ -4721,11 +4727,15 @@ void selftestDriveBlock() {
                 off = true;
             }
             if (at)
-                snprintf(d, sizeof(d), "+0x%02X (%g) at %g times, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
-                         at, stock, scale, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
+                snprintf(d, sizeof(d), "+0x%02X (%g) at %g times, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 4 s, speed each second %.1f %.1f %.1f %.1f, top %.1f; "
+                         "B moved %.1f m, speed each second %.1f %.1f %.1f %.1f, top %.1f",
+                         at, stock, scale, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], each[0][0], each[0][1], each[0][2],
+                         each[0][3], top[0], moved[1], each[1][0], each[1][1], each[1][2], each[1][3], top[1]);
             else
-                snprintf(d, sizeof(d), "control: the copy unchanged, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
-                         round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
+                snprintf(d, sizeof(d), "control: the copy unchanged, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 4 s, speed each second %.1f %.1f %.1f %.1f, top %.1f; "
+                         "B moved %.1f m, speed each second %.1f %.1f %.1f %.1f, top %.1f",
+                         round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], each[0][0], each[0][1], each[0][2], each[0][3],
+                         top[0], moved[1], each[1][0], each[1][1], each[1][2], each[1][3], top[1]);
             stInfo("driveblock: a field on A's own copy, full throttle from rest", d);
         }
     }
