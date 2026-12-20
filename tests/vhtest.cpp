@@ -1258,6 +1258,7 @@ void selftestRadioTune2();
 void selftestRadioRow();
 void selftestRadioFresh();
 void selftestRadioDiff();
+void selftestRadioSlots();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1488,7 +1489,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"radioslots", selftestRadioSlots}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5420,6 +5421,81 @@ void selftestRadioFresh() {
 // ---- part "radiodiff": B13 research (shortcut: research only, out before a merge). The row skips our station ~2 s
 // after it's picked even with Symphony FM's whole record (run 00:27): our 0x660-byte station object against Symphony's,
 // at rest and each while it's the car's tuned station, the offsets where one is zero and the other not logged.
+// ---- part "radioslots": B13 research (shortcut: research only, out before a merge). Which stations hold a stream
+// slot (+0x61C, state bits in +0x639) at rest, and how the slots move when the car is tuned to Symphony FM, AfroBank FM,
+// then ours: every change within 4 s of each tune, read every 100 ms. Reads only, besides radioStationTune.
+void selftestRadioSlots() {
+    char d[1800];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    if (!mgr) return check("B13 slots: the radio manager", false, "not found"), (void)radioStationRemove(ours);
+    struct S { uint32_t hash; int32_t slot; uint8_t state; };
+    auto read = [&](std::vector<S>& out) {
+        out.clear();
+        const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
+        for (int i = 0; i < count && i < 256; i++) {
+            uint8_t* st = reinterpret_cast<uint8_t**>(mgr + 0x40)[i];
+            uint8_t* rec = nullptr;
+            S x{};
+            if (st && memRead(st + 0x360, &rec, 8) && rec) memRead(rec + 8, &x.hash, 4), memRead(st + 0x61C, &x.slot, 4), memRead(st + 0x639, &x.state, 1);
+            out.push_back(x);
+        }
+    };
+    auto snapshot = [&](const char* when) {
+        std::vector<S> v;
+        read(v);
+        std::string line;
+        int with = 0;
+        for (size_t i = 0; i < v.size(); i++)
+            if (v[i].slot != -1 || v[i].state || v[i].hash == ours) {
+                char t[48];
+                snprintf(t, sizeof(t), " [%zu]%08X:%d/%02X", i, v[i].hash, v[i].slot, v[i].state);
+                line += t, with += v[i].slot != -1;
+            }
+        snprintf(d, sizeof(d), "%s: %zu stations, %d with a slot (index, hash, +0x61C, +0x639):%s", when, v.size(), with, line.c_str());
+        stInfo("B13 slots", d);
+    };
+    snapshot("before the car");
+    menuPress("radioslots-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13 slots: in a car", false, "not seated"), (void)radioStationRemove(ours);
+    WAIT(3000);
+    snapshot("in the car");
+    for (uint32_t target : {0x52D5C2C4u, 0xF3992334u, ours}) {
+        std::vector<S> prev, now;
+        read(prev);
+        uint32_t lastStation = radioStationNow();
+        radioStationTune(target);
+        const ULONGLONG t0 = GetTickCount64();
+        for (ULONGLONG t = t0; t < t0 + 4000; t = GetTickCount64()) {
+            WAIT(100);
+            read(now);
+            std::string line;
+            for (size_t i = 0; i < now.size() && i < prev.size(); i++)
+                if (now[i].slot != prev[i].slot || now[i].state != prev[i].state) {
+                    char x[64];
+                    snprintf(x, sizeof(x), " [%zu]%08X %d/%02X->%d/%02X", i, now[i].hash, prev[i].slot, prev[i].state, now[i].slot, now[i].state);
+                    line += x;
+                }
+            const uint32_t st = radioStationNow();
+            if (!line.empty() || st != lastStation) {
+                snprintf(d, sizeof(d), "tune 0x%08X +%llu ms: radio on 0x%08X;%s", target, GetTickCount64() - t0, st, line.c_str());
+                stInfo("B13 slots", d);
+            }
+            prev = now, lastStation = st;
+        }
+        snprintf(d, sizeof(d), "after tune 0x%08X", target);
+        snapshot(d);
+    }
+    radioStationRemove(ours);
+}
+
 void selftestRadioDiff() {
     char d[1400];
     const std::wstring dir = besideMe(L"radio-test");
