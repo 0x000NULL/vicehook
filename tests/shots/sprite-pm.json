@@ -2,7 +2,7 @@
  "kind": "window",
  "regions": [
   {
-   "name": "the pause map with the marker on the game's blip_location_bank sprite (B43)",
+   "name": "the map's index tab, pictured with the two markers (B43)",
    "box": [
     0,
     0,

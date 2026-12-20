@@ -4085,18 +4085,20 @@ void selftestSprite() {
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
         shot("sprite-marker");
-        // B43 (vicehook #86): the pause map draws the mod's sprite too, not the bank icon its record was copied from. The
-        // same marker with the game's own blip_location_bank sprite, then with the mod's: the two pause map pictures
-        // must differ where the marker is (sprite-pm-mod-map.json); with the bank's tail picture left in the record they
-        // were the same bank icon
-        mapMarkerSprite(marker, 0x8A7166BC);
+        // B43 (vicehook #86): the pause map draws the mod's sprite too, not the bank icon its record was copied from. In
+        // one picture of the pause map: this marker (8 m east) with the mod's sprite, and a second one 8 m west with the
+        // game's own blip_location_bank sprite, both purple. The mod's white square shows as a filled purple square, the
+        // bank as a pin with a white sign; with the bank's tail picture left in the record both were the bank's pin
+        // (sprite-pm-map.json). Two pictures don't do: the map's view moves a little between them (b43-920269d).
+        const int bankMarker = mapMarkerAdd(vec(p.x - 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
+        mapMarkerColour(bankMarker, VH_MARKER_COLOUR_PURPLE);
+        const BOOL bankOn = bankMarker && mapMarkerSprite(bankMarker, 0x8A7166BC);
         pump(1500);
-        const bool pmBank = pauseMapPicture("sprite-pm-bank");
-        mapMarkerSprite(marker, sprite);
-        pump(1500);
-        const bool pmMod = pauseMapPicture("sprite-pm-mod");
-        snprintf(d, sizeof(d), "the pause map pictured with the bank's sprite %d, with the mod's %d (sprite-pm-bank-map, sprite-pm-mod-map)", pmBank, pmMod);
-        check("B43: the pause map pictured with the marker's bank sprite and with the mod's (the pictures must differ at the marker)", pmBank && pmMod, d);
+        const bool pm = pauseMapPicture("sprite-pm");
+        snprintf(d, sizeof(d), "the mod's sprite on the marker 8 m east %d, the bank's on one 8 m west %d, the pause map pictured %d (sprite-pm-map)",
+                 on, bankOn, pm);
+        check("B43: the pause map pictured with the mod's sprite and the game's bank sprite side by side", on && bankOn && pm, d);
+        mapMarkerRemove(bankMarker);
         mapMarkerRemove(marker);
         const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "player_status_danger");
         const bool added = phoneAppAdd(tile, kAppIconDefault);
