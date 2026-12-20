@@ -1251,6 +1251,7 @@ void selftestHBlockScan();
 void selftestHBlockMap();
 void selftestHBlockDump();
 void selftestHBlockWheels();
+void selftestGearBlock();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1496,7 +1497,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5411,6 +5412,98 @@ void selftestHBlockWheels() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("hblockwheels: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "gearblock": W21 research, after hblockwheels (w21dbg-c7fea6b). The component's +0x38 points at the 7 gear
+// ratios (-3.06 2.36 1.44 1.1 0.86 0.69 0.58 on a banshee), with two per-gear arrays at +0x48 and +0x58. Are they the
+// car's own (A and B at different addresses)? And does scaling A's forward ratios change how it gains speed? The player
+// at full throttle from standing for 4 s, A then stock B, with A's forward ratios at 1, 0.6 and 1.6 times, written once
+// before the drive and read back after it; the +0x48 and +0x58 arrays logged before and after.
+void selftestGearBlock() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[1200];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("gearblock: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("gear-connect", "pad CONNECT");
+    const uintptr_t game = (uintptr_t)getGameBase();
+    Entity car[2]{};
+    float* ratios[2] = {};
+    const float* arr48[2] = {};
+    const float* arr58[2] = {};
+    SIZE_T got = 0;
+    for (int i = 0; i < 2; i++) {
+        spawnVehicle(kCar, vec(node.x - 8.f * i, node.y, node.z + 0.5f), g_heading, &car[i]);
+        pump(500);
+        uint8_t* obj = car[i].valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car[i]) : nullptr;
+        uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        uintptr_t q[3] = {};
+        if (c && ReadProcessMemory(GetCurrentProcess(), c + 0x38, &q[0], 8, &got) && ReadProcessMemory(GetCurrentProcess(), c + 0x48, &q[1], 8, &got) &&
+            ReadProcessMemory(GetCurrentProcess(), c + 0x58, &q[2], 8, &got)) {
+            float f[7];
+            if (q[0] && ReadProcessMemory(GetCurrentProcess(), (void*)q[0], f, sizeof(f), &got) && fabsf(f[0] + 3.06f) < 0.01f && fabsf(f[1] - 2.36f) < 0.01f)
+                ratios[i] = reinterpret_cast<float*>(q[0]), arr48[i] = reinterpret_cast<const float*>(q[1]), arr58[i] = reinterpret_cast<const float*>(q[2]);
+        }
+    }
+    auto seven = [&](const float* a) {
+        static char s[160];
+        float f[7] = {};
+        if (!a || !ReadProcessMemory(GetCurrentProcess(), a, f, sizeof(f), &got)) return "not readable";
+        snprintf(s, sizeof(s), "%.3g %.3g %.3g %.3g %.3g %.3g %.3g", f[0], f[1], f[2], f[3], f[4], f[5], f[6]);
+        return (const char*)s;
+    };
+    snprintf(d, sizeof(d), "ratios A %p B %p (%s); A: %s", (void*)ratios[0], (void*)ratios[1], ratios[0] && ratios[0] != ratios[1] ? "each its own" : "SHARED or not found", seven(ratios[0]));
+    stInfo("gearblock: the cars", d);
+    snprintf(d, sizeof(d), "+0x48 A %p %s; B %p; +0x58 A %p %s; B %p", (void*)arr48[0], seven(arr48[0]), (void*)arr48[1], (void*)arr58[0], seven(arr58[0]), (void*)arr58[1]);
+    stInfo("gearblock: the per-gear arrays", d);
+    if (!ratios[0] || ratios[0] == ratios[1]) {
+        for (auto& c : car) if (c.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&c));
+        return check("gearblock: each car has its own gear ratios", false, d);
+    }
+    float stock[7];
+    memcpy(stock, ratios[0], sizeof(stock));
+    for (float scale : {1.f, 0.6f, 1.6f, 1.f}) {
+        for (int g = 1; g < 7; g++) ratios[0][g] = stock[g] * scale;
+        float each[2][4] = {}, top[2] = {};
+        for (int i = 0; i < 2; i++) {
+            if (!car[i].valid()) continue;
+            PED::SET_PED_INTO_VEHICLE(p, car[i], -1);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+            pump(800);
+            place(car[i]);
+            pump(800);
+            pipeAsk(i == 0 ? "gear-a" : "gear-b", "pad RT 4000");
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
+                WAIT(0);
+                const float v = ENTITY::GET_ENTITY_SPEED(car[i]);
+                if (!(v < 70.f)) break;
+                top[i] = std::max(top[i], v);
+                const ULONGLONG el = GetTickCount64() - t0;
+                for (int k = 0; k < 4; k++)
+                    if (el >= ULONGLONG(k + 1) * 1000 - 20 && each[i][k] == 0) each[i][k] = v;
+            }
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+            pump(800);
+        }
+        char after[160];
+        snprintf(after, sizeof(after), "%s", seven(ratios[0]));
+        snprintf(d, sizeof(d), "A's forward ratios at %.1f times: A %.1f %.1f %.1f %.1f top %.1f | B %.1f %.1f %.1f %.1f top %.1f; A's ratios after the drives %s; A's +0x48 %s; +0x58 %s",
+                 scale, each[0][0], each[0][1], each[0][2], each[0][3], top[0], each[1][0], each[1][1], each[1][2], each[1][3], top[1], after, seven(arr48[0]), seven(arr58[0]));
+        stInfo("gearblock: 4 s at full throttle from standing, speed at 1 2 3 4 s", d);
+    }
+    memcpy(ratios[0], stock, sizeof(stock));
+    for (auto& c : car) if (c.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&c));
+    check("gearblock: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
