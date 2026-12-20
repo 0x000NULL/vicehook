@@ -13,6 +13,7 @@
 #include "core.h"
 
 #include <algorithm>
+#include <atomic>
 #include <cstring>
 #include <mutex>
 #include <string>
@@ -32,6 +33,7 @@ struct Station {
     std::vector<std::wstring> tracks;
     uint8_t* object;  // shortcut: never freed (the game's radio may still point at it), a few KB per station added
     uint8_t* record;
+    uint32_t title;   // the row's title label: the playing file's name ("" until one plays)
 };
 std::mutex g_lock;  // the list; the game's structures are touched on the script thread only
 std::vector<Station> g_stations;
@@ -43,6 +45,30 @@ struct Tuned { uint8_t* radio; uint8_t* request; uint8_t* was; uint8_t* object; 
 int g_sound;
 size_t g_track;
 uint32_t g_hearing;
+// The car radio row's track text: the game's scripts read the title and the artist through two natives on the car
+// (game+0x4C0BC70 / +0x4C0BDA0 on the station's current track). Ours streams Symphony FM's tracks, turned down, so
+// while the player's radio is on one of ours the row would show those: ViceHook gives its own labels instead (B13).
+constexpr uint64_t kRowTitle = 0x2698153DBC2B0B9Aull, kRowArtist = 0x4561E0BA4D1CE9CAull;
+std::atomic<uint32_t> g_rowTitle{0}, g_rowArtist{0};
+void rowTitle(uint64_t, const uint64_t*, int, const uint64_t* ret) {
+    // ViceHook's own watcher, not a plugin's: the result is rewritten, which nativeWatch tells plugins not to do
+    if (const uint32_t l = g_rowTitle.load(std::memory_order_relaxed); l && ret) const_cast<uint64_t*>(ret)[0] = l;
+}
+void rowArtist(uint64_t, const uint64_t*, int, const uint64_t* ret) {
+    if (const uint32_t l = g_rowArtist.load(std::memory_order_relaxed); l && ret) const_cast<uint64_t*>(ret)[0] = l;
+}
+std::string utf8(const std::wstring& w) {
+    const int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, nullptr, 0, nullptr, nullptr);
+    std::string s(n > 0 ? n - 1 : 0, '\0');
+    if (n > 1) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), -1, s.data(), n, nullptr, nullptr);
+    return s;
+}
+// A track's title for the row: its file name, without the folder and the extension
+std::string titleOf(const std::wstring& path) {
+    std::wstring f = path.substr(path.find_last_of(L"\\/") + 1);
+    if (const size_t dot = f.find_last_of(L'.'); dot != std::wstring::npos && dot) f.resize(dot);
+    return utf8(f);
+}
 
 uint32_t joaatLower(const std::string& s) {
     uint32_t h = 0;
@@ -209,7 +235,9 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
                   *reinterpret_cast<int32_t*>(mgr + 0x964), object);
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
-    g_stations.push_back({hash, module, tracksIn(folder), object, record});
+    const uint32_t title = joaatLower("vh_radio_title_" + std::to_string(hash));
+    textLabelSetFor(module, title, "");
+    g_stations.push_back({hash, module, tracksIn(folder), object, record, title});
     vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks, row place %u", id, hash, name, g_stations.back().tracks.size(), order);
     return hash;
 }
@@ -275,11 +303,15 @@ bool radioOn() {
 
 // Each frame, on the script thread: while the player's radio is on and on one of ours, its files play one after another
 void radioTick() {
-    if (g_stations.empty() && !g_sound) return;
+    if (g_stations.empty() && !g_sound) return g_rowTitle = 0, g_rowArtist = 0, void();
+    static ULONGLONG watched;  // a plugin reload drops every watcher, ours too: put them back now and then
+    if (GetTickCount64() - watched > 1000) watched = GetTickCount64(), nativeWatch(kRowTitle, &rowTitle), nativeWatch(kRowArtist, &rowArtist);
     const bool on = radioOn();
     const uint32_t now = on ? radioStationNow() : 0;
     std::lock_guard<std::mutex> lock(g_lock);
     auto it = std::find_if(g_stations.begin(), g_stations.end(), [&](const Station& s) { return s.hash == now; });
+    if (it == g_stations.end()) g_rowTitle = 0, g_rowArtist = 0;
+    else g_rowArtist = it->hash, g_rowTitle = it->title;  // the station's name label; the playing file's, set below
     if (it == g_stations.end() || it->tracks.empty()) {
         if (g_sound) {
             audioStop(g_sound), g_sound = 0;
@@ -291,6 +323,7 @@ void radioTick() {
     if (g_hearing != now) g_track = 0, g_hearing = now, g_sound ? (audioStop(g_sound), g_sound = 0) : 0;
     if (g_sound && audioPlaying(g_sound) == 1) return;
     g_sound = audioPlay(it->tracks[g_track % it->tracks.size()].c_str(), 1.0f, FALSE);
+    textLabelSetFor(it->module, it->title, titleOf(it->tracks[g_track % it->tracks.size()]).c_str());
     vhLog("radio: %ls plays on 0x%08X", it->tracks[g_track % it->tracks.size()].c_str(), now);
     g_track++;
 }
