@@ -5355,6 +5355,17 @@ void selftestRadioRow() {
         snprintf(d, sizeof(d), "A on ours with the radio off: 0x%08X, on %d", radioStationNow(), isOn());
         stInfo("B13 row", d);
     }
+    auto trackText = [&](const char* when) {  // shortcut: B13 research: the two natives the row calls for its track text
+        const Vehicle car = v;
+        const int a = vh::invoke<int>(0x2698153DBC2B0B9Aull, car), b = vh::invoke<int>(0x4561E0BA4D1CE9CAull, car),
+                  st = vh::invoke<int>(0x383462BD52AD0E50ull, car);
+        char ta[160] = {}, tb[160] = {};
+        textLabelGet(static_cast<uint32_t>(a), ta, sizeof(ta)), textLabelGet(static_cast<uint32_t>(b), tb, sizeof(tb));
+        snprintf(d, sizeof(d), "%s: station %08X; 2698153D -> %08X \"%s\"; 4561E0BA -> %08X \"%s\"", when, static_cast<uint32_t>(st),
+                 static_cast<uint32_t>(a), ta, static_cast<uint32_t>(b), tb);
+        stInfo("B13 track", d);
+    };
+    trackText("landed");
     const bool landed = radioStationNow() == ours && isOn();
     for (ULONGLONG t = GetTickCount64() + 4000; GetTickCount64() < t;) WAIT(0), watch("landed");
     shot("radiorow-landed", "frame", [] { menuHeld(16); });
