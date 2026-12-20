@@ -1,0 +1,23 @@
+B38: the on-foot camera's view (cameraViewMode and cameraViewModeSet, Lua vh.camera_view_mode and vh.camera_view_mode_set), ViceHookTest part camview, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build 42407f5 (branch b38-camera, the code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. One run (homePC b38x-42407f5, 12 checks in the part, 0 FAIL, harness 14 PASS with the two pictures, one fresh boot). What it shows: (B45) before anything asked, the game's camera call at game+0x4224457 was its own E8 to the view switch at game+0xAA00F0 and ViceHook.log had no camera view mode line; when the part pointed that call at a stub of its own (as another mod's redirect would be), cameraViewMode said -2, cameraViewModeSet(2) said FALSE, the stub's bytes stayed in place and the log said another mod had changed the call and named the memory it went to; the part put its own bytes back; then the first call said -1 (not caught yet), ViceHook redirected the call only while catching the camera component and the call was the game's own again 16 ms after, the view read 0; asking for first person made it read 2, giving it back (-1) made it read 0, and the call was the game's own throughout; a view that isn't 0, 2 or -1 is refused; and the same from a Lua mod. The two window pictures show the same skyline, no player, and look alike (the third a little brighter): they do not show first against third person, so the reads of the game's own view value (2 then 0) and the call-byte lines carry the result, not the pictures.
+
+== ViceHook.log (homePC b38x-42407f5)
+[11:02:57.162] selftest: waiting for the player ped
+[11:02:57.167] selftest: player ped found, checking in 1 s (loaded into a running world)
+[11:02:57.167] selftest: the start: 12:00, weather sunny
+[11:02:58.167] selftest PASS [strict]: B45: before anything asks, the game's camera call is its own and ViceHook.log has no camera view mode line (the call at game+0x4224457 is E8 and goes to game+0xAA00F0 (the game's switch is game+0xAA00F0))
+[11:02:58.167] selftest PASS [strict]: B38: getHookFeature has cameraViewMode (getHookFeature)
+[11:02:59.688] selftest PASS [strict]: B38: a camera call another mod redirected is refused cleanly (-2 and FALSE, the call left as it was, the log says why) (a stub at 00007FFA9E1F0000, the call redirected to it: cameraViewMode -2, cameraViewModeSet(2) 0, the stub's bytes still in place 1, the log says another mod 1)
+[11:02:59.688] selftest PASS [strict]: B38: the part's own change is taken back and the call is the game's again (the call at game+0x4224457 is E8 and goes to game+0xAA00F0 (the game's switch is game+0xAA00F0))
+[11:02:59.980] selftest PASS [strict]: B38: the first call starts catching the camera component and the view reads 0 or 2 once it is (the first call said -1 (not caught yet), the view reads 0 once the component is caught)
+[11:02:59.981] selftest PASS [strict]: B38: once the component is caught the game's camera call is its own again (the call at game+0x4224457 is E8 and goes to game+0xAA00F0 (the game's switch is game+0xAA00F0))
+[11:03:00.063] selftest: picture camview-first window
+[11:03:02.090] selftest PASS [strict]: B38: asking for first person puts the on-foot view in first person (it reads 2) (the view was 0, asked for 2: 1, now 2)
+[11:03:02.142] selftest: picture camview-third window
+[11:03:04.300] selftest PASS [strict]: B38: giving the request back puts the view in third person (given back (-1): 1, the view now 0)
+[11:03:05.323] selftest PASS [strict]: B38: the game's own camera call is still its own after the request (the call at game+0x4224457 is E8 and goes to game+0xAA00F0 (the game's switch is game+0xAA00F0))
+[11:03:05.323] selftest PASS [strict]: B38: a view that isn't 0, 2 or -1 is refused ()
+[11:03:05.428] selftest PASS [strict]: B38 lua: vh.camera_view_mode reads 0 or 2, vh.camera_view_mode_set asks for a view and gives it back, and a view that isn't one is an error (view 0 (nil); asked for 2: true, then 0; given back true; a view of 1 an error true)
+[11:03:05.428] selftest PASS [strict]: B38: the Lua mod read and set the view under ViceLua (scripts\vh-fields) (1 checks reported)
+[11:03:05.428] selftest: done (part): 12 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 42407f5; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS camview-first: the game drew the player, the on-foot view in first person (spread 607)
+shot PASS camview-third: the game drew the player, the on-foot view in third person (spread 614)
