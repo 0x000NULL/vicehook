@@ -33,6 +33,11 @@ gets checked in game. ViceHook's own exports: put `ViceHookTest.asi` and an empt
 PASS/FAIL lines to `ViceHook.log` ([docs/BUILDING.md](docs/BUILDING.md#vicehooks-self-test)). Say in the pull request
 what you ran in game, and on which layer and build.
 
+A fix for a crash a player reported comes with a check that fails before the fix and passes after it. Make it a CI
+test when it can run without the game (like `earlyhost` for #87), or a self-test part when it needs the game. The
+release note's line for the fix names that check. [docs/TESTING.md](docs/TESTING.md) lists what each setup is
+checked by.
+
 Releases are built by GitHub Actions from the tag (`.github/workflows/release.yml`), and every file is attested.
 On a PC, `tools/release.ps1 X.Y.Z` is a dry run of the same build, and its files are never shipped.
 
