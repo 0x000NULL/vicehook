@@ -370,7 +370,7 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // game pictures); -1 for another kind, a key
 // that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. "ped" takes
 // the animals so far (vicerpf newer than 0.8.0): for a person vicerpf says why it can't yet, and that's the reason.
-// Clothing comes later. Any thread. Newer than 0.21.1 ("ped": newer than 0.27.0).
+// Clothing comes later. Any thread. Newer than 0.21.1 ("ped": newer than 0.27.1).
 VH_API int thumbGet(const char* kind, const char* key, int size);
 VH_API int thumbGetError(char* out, int cap);
 // One vehicle's handling, not its model's (W21). VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
