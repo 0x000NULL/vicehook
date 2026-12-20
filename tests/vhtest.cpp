@@ -5322,11 +5322,33 @@ void selftestRadioRow() {
     }
     const bool landed = radioStationNow() == ours && isOn();
     shot("radiorow-landed", "frame", [] { menuHeld(16); });
+    auto streams = [&](const char* when) {  // shortcut: B13 research, ours and Symphony's stream fields
+        if (!mgr) return;
+        int32_t count = 0;
+        uint8_t** arr = nullptr;
+        memRead(mgr + 0x840, &count, 4), memRead(mgr + 0x40, &arr, 8);
+        for (int i = 0; arr && i < count && i < 256; i++) {
+            uint8_t* st = nullptr;
+            uint8_t* rec = nullptr;
+            uint32_t h = 0;
+            if (!memRead(arr + i, &st, 8) || !st || !memRead(st + 0x360, &rec, 8) || !rec || !memRead(rec + 8, &h, 4)) continue;
+            if (h != ours && h != 0x52D5C2C4) continue;
+            uint64_t s608 = 0, s610 = 0;
+            int32_t slot = 0;
+            uint8_t b639 = 0;
+            memRead(st + 0x608, &s608, 8), memRead(st + 0x610, &s610, 8), memRead(st + 0x61C, &slot, 4), memRead(st + 0x639, &b639, 1);
+            snprintf(d, sizeof(d), "%s: 0x%08X at %d: +0x608 %llX +0x610 %llX +0x61C %d +0x639 %u", when, h, i,
+                     static_cast<unsigned long long>(s608), static_cast<unsigned long long>(s610), slot, b639);
+            stInfo("B13 stream", d);
+        }
+    };
+    streams("landed");
     const int plays0 = logCount("plays on 0x5CF9AF69");
     WAIT(2000);  // the menu let go
     uint32_t later[3] = {};
     bool on[3] = {};
     for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
+    streams("12 s later");
     const int plays = logCount("plays on 0x5CF9AF69");
     shot("radiorow-after", "frame", [] { WAIT(0); });
     snprintf(d, sizeof(d), "after %d steps on ours %d; 4, 8, 12 s later 0x%08X/%d 0x%08X/%d 0x%08X/%d (ours 0x%08X); 'plays on' lines %d -> %d",
