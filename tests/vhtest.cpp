@@ -4028,6 +4028,17 @@ void selftestSdf() {
 // part reloads the plugins itself and, run again (sprite-reloaded.txt beside the plugin says so), makes the same
 // marker sprite and tile again: both must show the game's own now, not the magenta.
 constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
+// The game's idle camera hides the HUD, minimap and all, once the player has stood still a while (b43-fe766e9's minimap
+// pictures were the idle camera's view of the loft): a pad press through the run script ends it, as in part markers (B15).
+// Returns whether it was on, for the check lines.
+bool spriteEndIdleCam() {
+    if (!CAM::IS_CINEMATIC_IDLE_CAM_RENDERING()) return false;
+    logLine("selftest: pipeask idle-cam pad LB 100");
+    const std::wstring done = besideMe(L"shots\\idle-cam.done");
+    for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(100);
+    WAIT(1500);
+    return true;
+}
 // The pause map pictured by the run script (pausemappic: NAME-map.png the map, then the index's tabs); true once done
 bool pauseMapPicture(const char* name) {
     logLine((std::string("selftest: pausemappic ") + name).c_str());
@@ -4075,15 +4086,18 @@ void selftestSprite() {
         const int marker = mapMarkerAdd(vec(p.x + 8.f, p.y, p.z), VH_MARKER_SAFEHOUSE);
         mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);  // a colour little else on the minimap has
         pump(2000);
+        const bool idle = spriteEndIdleCam();
         shot("sprite-marker-stock");  // the safehouse icon in purple, before the mod's sprite
         const BOOL on = sprite && marker && mapMarkerSprite(marker, sprite);
         pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
         VhMarkerInfo info{};
         mapMarkerInfo(marker, &info);
-        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X", sprite, marker, on, info.sprite);
+        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X; idle camera ended first %d", sprite,
+                 marker, on, info.sprite, idle);
         check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
+        spriteEndIdleCam();
         shot("sprite-marker");
         // B43 (vicehook #86): the pause map draws the mod's sprite too, not the bank icon its record was copied from. In
         // one picture of the pause map: this marker (8 m east) with the mod's sprite, and a second one 8 m west with the
@@ -4120,10 +4134,12 @@ void selftestSprite() {
     mapMarkerColour(marker, VH_MARKER_COLOUR_PURPLE);
     if (marker && sprite) mapMarkerSprite(marker, sprite);
     pump(2000);
+    const bool idle = spriteEndIdleCam();
     shot("sprite-marker-gone");
     mapMarkerRemove(marker);
     const bool added = phoneAppAdd(tile, kAppIconDefault), open = added && spritePhoneOpen(tile);
-    snprintf(d, sizeof(d), "after the reload: sprite %08X on a new marker %d; tile added %d, phone open %d", sprite, marker, added, open);
+    snprintf(d, sizeof(d), "after the reload: sprite %08X on a new marker %d; tile added %d, phone open %d; idle camera ended first %d", sprite,
+             marker, added, open, idle);
     check("W12: after the reload the same sprite is on a new marker and the tile is shown again (the pictures must show the game's own, not the mod's)",
           sprite && marker && open, d);
     shot("sprite-phone-gone");

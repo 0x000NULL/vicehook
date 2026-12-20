@@ -12,7 +12,7 @@
    "expect": "drawn"
   },
   {
-   "name": "east of the player: the mod's sprite, a filled purple square (B43; measured, threshold to come)",
+   "name": "east of the player: the mod's sprite, a filled square in the marker's flat purple (B43; b43-fe766e9 had 1.4% at tol 6, the bank pin's shades none)",
    "box": [
     0.55,
     0.38,
@@ -21,11 +21,11 @@
    ],
    "expect": "colour",
    "colour": "#AA81DE",
-   "tol": 40,
-   "min": 0.0
+   "tol": 6,
+   "min": 0.008
   },
   {
-   "name": "west of the player: the game's bank sprite, a purple pin (B43; measured)",
+   "name": "west of the player: the game's bank pin keeps its own darker purples, not the mod's flat square (B43; b43-fe766e9 had 0.1% at tol 6)",
    "box": [
     0.35,
     0.38,
@@ -34,8 +34,8 @@
    ],
    "expect": "colour",
    "colour": "#AA81DE",
-   "tol": 40,
-   "min": 0.0
+   "tol": 6,
+   "max": 0.003
   }
  ]
 }
