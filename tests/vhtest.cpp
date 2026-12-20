@@ -5039,6 +5039,36 @@ void selftestWorn() {
     check("B38: removing from no ped is FALSE", !pedWornRemove(Ped{}, first.item) && !pedWornRemoveCategories(Ped{}, cats, 1), "");
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&const_cast<Entity&>(ped)));
 
+    // The player's own look (on the test's save copy): saved with outfitSave, one piece taken off by its item, then two categories,
+    // the list read again each time, and the saved look put back with outfitApply (which gives the same pieces back).
+    {
+        const uint32_t saved = outfitSave(me());
+        static VhWornPiece own[512];
+        const int p0 = pedWorn(me(), own, 512);
+        VhWornPiece pick = p0 > 0 ? own[0] : VhWornPiece{};
+        for (int i = 0; i < p0; i++)
+            if (std::count_if(own, own + p0, [&](const VhWornPiece& p) { return p.category == own[i].category; }) == 1) { pick = own[i]; break; }
+        const BOOL pr1 = p0 > 0 ? pedWornRemove(me(), pick.item) : FALSE;
+        const int p1 = pedWorn(me(), now, 512);
+        uint32_t pc[2] = {};
+        int pn = 0;
+        for (int i = 0; i < p1 && pn < 2; i++) {
+            bool have = false;
+            for (int c = 0; c < pn; c++) have |= pc[c] == now[i].category;
+            if (!have) pc[pn++] = now[i].category;
+        }
+        const BOOL pr2 = pn ? pedWornRemoveCategories(me(), pc, pn) : FALSE;
+        const int p2 = pedWorn(me(), now, 512);
+        const BOOL back = saved ? outfitApply(me(), saved) : FALSE;
+        pump(1500);
+        const int p3 = pedWorn(me(), now, 512);
+        if (saved) outfitRelease(saved);
+        snprintf(d, sizeof(d), "the player wore %d pieces (saved look %08X); item %08X off: %d, now %d; categories %08X and %08X off: %d, now %d; outfitApply %d: %d pieces",
+                 p0, saved, pick.item, pr1, p1, pc[0], pc[1], pr2, p2, back, p3);
+        check("B38: pedWornRemove and pedWornRemoveCategories work on the player's own look, and outfitApply of the saved look puts it back",
+              saved && p0 > 1 && pr1 && p1 < p0 && pn >= 1 && pr2 && p2 < p1 && back && p3 == p0, d);
+    }
+
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
     for (const char* ev : {"vhfields.check", "vhfields.wornready"})
         eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
