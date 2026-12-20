@@ -1259,6 +1259,7 @@ void selftestRadioRow();
 void selftestRadioFresh();
 void selftestRadioDiff();
 void selftestRadioSlots();
+void selftestRadioMeta();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1489,7 +1490,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"radioslots", selftestRadioSlots}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"radiodiff", selftestRadioDiff}, {"radioslots", selftestRadioSlots}, {"radiometa", selftestRadioMeta}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5494,6 +5495,108 @@ void selftestRadioSlots() {
         snapshot(d);
     }
     radioStationRemove(ours);
+}
+
+// ---- part "radiometa": B13 research (shortcut: research only, out before a merge). Where the game keeps the loaded
+// radiostationmetadata items (type 0x12ABB913, 0x18 bytes: station hash twice, u64, u32): the private read-write memory
+// searched for Symphony FM's hash twice in a row, 4 MB at a time with a frame between, then who points at each hit's
+// array (an atArray {pointer, u16 count, u16 room}). Reads only.
+uint8_t* g_metaGrown;
+uint64_t g_metaStart;
+int g_metaCount;
+void selftestRadioMeta() {
+    char d[1200];
+    const uint32_t sym = 0x52D5C2C4u;
+    std::vector<uint8_t> buf(4u << 20);
+    std::vector<uint64_t> hits;
+    uint64_t scanned = 0;
+    MEMORY_BASIC_INFORMATION mi{};
+    const ULONGLONG t0 = GetTickCount64();
+    for (uint8_t* p = nullptr; hits.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (mi.State != MEM_COMMIT || mi.Type != MEM_PRIVATE || !(mi.Protect & (PAGE_READWRITE)) || (mi.Protect & PAGE_GUARD)) continue;
+        for (SIZE_T off = 0; off < mi.RegionSize && hits.size() < 8; off += buf.size()) {
+            const SIZE_T n = std::min<SIZE_T>(buf.size(), mi.RegionSize - off);
+            uint8_t* at = static_cast<uint8_t*>(mi.BaseAddress) + off;
+            if (!memRead(at, buf.data(), n)) continue;
+            scanned += n;
+            for (SIZE_T i = 0; i + 8 <= n; i += 4)
+                if (*reinterpret_cast<uint32_t*>(&buf[i]) == sym && *reinterpret_cast<uint32_t*>(&buf[i + 4]) == sym) hits.push_back(reinterpret_cast<uint64_t>(at + i));
+            WAIT(0);
+        }
+    }
+    snprintf(d, sizeof(d), "%zu hits in %llu MB of private read-write memory, %llu ms", hits.size(), static_cast<unsigned long long>(scanned >> 20),
+             static_cast<unsigned long long>(GetTickCount64() - t0));
+    stInfo("B13 meta", d);
+    for (uint64_t h : hits) {
+        // the item's neighbours: 3 items before and after, as {hash, hash, u64, u32}
+        std::string line;
+        for (int k = -3; k <= 3; k++) {
+            uint32_t w[6] = {};
+            if (!memRead(reinterpret_cast<void*>(h + 0x18ll * k), w, sizeof(w))) continue;
+            char t[96];
+            snprintf(t, sizeof(t), " [%d]%08X %08X %08X%08X %08X", k, w[0], w[1], w[3], w[2], w[4]);
+            line += t;
+        }
+        snprintf(d, sizeof(d), "hit %llX:%s", static_cast<unsigned long long>(h), line.c_str());
+        stInfo("B13 meta", d);
+    }
+    // for the first hit, find the array's start (items whose two hashes match, going back) and who points at it
+    if (!hits.empty()) {
+        uint64_t start = hits[0];
+        for (int k = 0; k < 64; k++) {
+            uint32_t w[2] = {};
+            if (!memRead(reinterpret_cast<void*>(start - 0x18), w, 8) || !w[0] || !w[1]) break;
+            start -= 0x18;
+        }
+        int count = 0;
+        for (uint32_t w[6]; count < 256 && memRead(reinterpret_cast<void*>(start + 0x18ull * count), w, sizeof(w)) && w[0] && w[1] && !w[4];) count++;
+        // shortcut: research ([radio] meta=1): ours added as a 25th item (Symphony's u64), in a new buffer, through every
+        // {pointer, u16 count 24, u16 room 24} that points at the array; then the row is tried as in radiorow
+        if (GetPrivateProfileIntW(L"radio", L"meta", 0, besideMe(L"ViceHook.ini").c_str()) && count > 0 && count < 255) {
+            static uint8_t* grown = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+            memRead(reinterpret_cast<void*>(start), grown, 0x18ull * count);
+            const uint32_t oursKey = 0x5CF9AF69u;
+            uint8_t* item = grown + 0x18ull * count;
+            memcpy(item, reinterpret_cast<void*>(hits[0]), 0x18), memcpy(item, &oursKey, 4), memcpy(item + 4, &oursKey, 4);
+            g_metaGrown = grown, g_metaStart = start, g_metaCount = count;
+        }
+        std::vector<uint64_t> refs;
+        for (uint8_t* p = nullptr; refs.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+            if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY)) || (mi.Protect & PAGE_GUARD)) continue;
+            for (SIZE_T off = 0; off < mi.RegionSize && refs.size() < 8; off += buf.size()) {
+                const SIZE_T n = std::min<SIZE_T>(buf.size(), mi.RegionSize - off);
+                uint8_t* at = static_cast<uint8_t*>(mi.BaseAddress) + off;
+                if (!memRead(at, buf.data(), n)) continue;
+                for (SIZE_T i = 0; i + 8 <= n; i += 8)
+                    if (*reinterpret_cast<uint64_t*>(&buf[i]) == start) refs.push_back(reinterpret_cast<uint64_t>(at + i));
+                WAIT(0);
+            }
+        }
+        std::string line;
+        for (uint64_t r : refs) {
+            uint64_t w[3] = {};
+            memRead(reinterpret_cast<void*>(r), w, sizeof(w));
+            char t[96];
+            snprintf(t, sizeof(t), " %llX={%llX %llX %llX}", static_cast<unsigned long long>(r), static_cast<unsigned long long>(w[0]),
+                     static_cast<unsigned long long>(w[1]), static_cast<unsigned long long>(w[2]));
+            line += t;
+        }
+        int swapped = 0;
+        for (uint64_t r : refs) {
+            uint16_t cn[2] = {};
+            if (g_metaGrown && memRead(reinterpret_cast<void*>(r + 8), cn, 4) && cn[0] == g_metaCount && cn[1] == g_metaCount) {
+                *reinterpret_cast<uint8_t**>(r) = g_metaGrown;
+                reinterpret_cast<uint16_t*>(r + 8)[0] = static_cast<uint16_t>(g_metaCount + 1), reinterpret_cast<uint16_t*>(r + 8)[1] = static_cast<uint16_t>(g_metaCount + 1);
+                swapped++;
+            }
+        }
+        snprintf(d, sizeof(d), "ours added through %d array headers", swapped);
+        if (g_metaGrown) stInfo("B13 meta", d);
+        snprintf(d, sizeof(d), "array at %llX, %d items; pointed at from%s", static_cast<unsigned long long>(start), count,
+                 line.empty() ? " nowhere found" : line.c_str());
+        stInfo("B13 meta", d);
+        if (swapped) selftestRadioRow();  // the row with ours in the table
+    }
 }
 
 void selftestRadioDiff() {
