@@ -498,6 +498,57 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.mem_string(address) -> text or nil` | Since 0.16.0. Text in the game's memory up to its first 0 byte, at most 4,096 bytes. nil when it can't be read. |
 | `vh.game_base() -> address` | Where the game's image starts in memory. |
 
+## The phone: its pictures, and opening an app
+
+The phone's home screen asks the UI store for 14 pictures each time it opens. `vh.ui_picture_swap(key, dictionary, texture)` answers
+any of them with a picture of your own, so set the swap before the phone is opened. These are the keys on build 1.0.2.1 (found by logging
+what the home screen asks for; the app ids are the same ones `vh.phone.home_apps()` gives):
+
+| Key | What it is |
+|---|---|
+| `c58e8a5d46542b25` | The wallpaper (`vh.phone.wallpaper_set` does this one) |
+| `6f2f359f5d2f6df1` | The icon in the Reminders widget |
+| `5c0dc10e0ab7fd04` | The weather icon in the corner (by elimination, not seen) |
+| `f152f2fbae7e30ce` | The round background of a tile, asked for once for each tile |
+| `cd6d915afe40b53a` | Text messenger (app id `DE4C1007`) |
+| `904f71e17be02ffc` | Contacts (`DAAF4950`) |
+| `c25d6a6b7ca1e49f` | Camera (`25584DB6`) |
+| `69daf42e4bec0869` | Fitness (`00945AD8`) |
+| `fbc21c2fec307055` | Gallery (`1A7E17BC`) |
+| `2f76ee0de2c140a5` | Social media (`590C3B27`) |
+| `7b83e24910c3369e` | News (`6EAF6B7D`) |
+| `45259314ed0862b0` | Weather (`5E18DE2B`) |
+| `f697bdd61881d527` | The tile with app id `C55F9698` (not named yet) |
+| `6fc7906f07ce87ba` | Settings (`A4FEB6F7`) |
+
+A picture is answered when the UI asks for it, which for these is as the phone opens. How a picture is sized was measured only for the
+wallpaper, where a small texture showed in the middle of a plain grey.
+
+There is no call that opens an app. The game opens the tile that has focus when the player chooses it, so a mod moves the focus and chooses.
+This is what the part `phoneread` does with the controls, as a function of your own (the phone has to be open at its home screen):
+
+```lua
+local function press(control)
+  for _ = 1, 3 do
+    for pad = 0, 2 do vh.native("PAD::SET_CONTROL_VALUE_NEXT_FRAME", pad, vh.joaat(control), 1.0) end
+    vh.wait(0)
+  end
+  vh.wait(400)
+end
+
+-- Moves the focus right until the tile with app id ID has it (at most 16 moves), then chooses it. false when it never gets focus.
+local function open_app(id)
+  for _ = 1, 16 do
+    if vh.phone.selected_app() == id then return press("INPUT_GAME_MENU_ACCEPT") or true end
+    press("INPUT_GAME_MENU_RIGHT")
+  end
+  return false
+end
+```
+
+`vh.on("phone_select", fn)` says when the choice has gone through: `{focused = id, item = n, home = true}`, with `item` `E15DE0A1` on the home
+screen. The first call of `vh.phone.selected_app()` starts the looking, so call it before the phone is opened.
+
 ## Animations
 
 Since 0.16.0. A clip of one of the game's animation dictionaries, as ViceMenu's Animations > Clips plays it. Names
