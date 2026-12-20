@@ -5347,6 +5347,14 @@ void selftestRadioRow() {
             stInfo("B13 row", d);
         }
     }
+    // The game's own stations too go off now and then as the row steps (state 0 in the frame watch, B13): on ours with
+    // the radio off, A once switches it on, as a player would
+    if (radioStationNow() == ours && !isOn()) {
+        menuPress("radiorow-a-landed", "A 120");
+        settle();
+        snprintf(d, sizeof(d), "A on ours with the radio off: 0x%08X, on %d", radioStationNow(), isOn());
+        stInfo("B13 row", d);
+    }
     const bool landed = radioStationNow() == ours && isOn();
     for (ULONGLONG t = GetTickCount64() + 4000; GetTickCount64() < t;) WAIT(0), watch("landed");
     shot("radiorow-landed", "frame", [] { menuHeld(16); });
