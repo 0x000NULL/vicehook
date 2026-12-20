@@ -1243,6 +1243,7 @@ void selftestWardrobeAfter();
 void selftestSprite();
 void selftestSpriteDbg();
 void selftestSteerBlock();
+void selftestDriveBlock();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1488,7 +1489,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4606,6 +4607,96 @@ void selftestSteerBlock() {
     }
     stInfo("steerblock: the shared block's floats", values.substr(0, 1400).c_str());
     check("steerblock: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "driveblock": W21 research, after steerblock (w21dbg-c147f6b): with +0x48..+0x74 of the shared handling block
+// at a quarter on A's own copy, A held 11.2 m/s through the turn where B held 12.0. So each of that group's ten floats
+// alone at a quarter on A's copy, judged by acceleration: the player in the seat, the car still on the road, no speed
+// cap, pad RT for 2 s; the distance, the speed at the end and the top speed. A control first (the copy unchanged). A B
+// twice for each.
+void selftestDriveBlock() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("driveblock: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("driveb-connect", "pad CONNECT");
+    const uintptr_t game = (uintptr_t)getGameBase();
+    auto slotOf = [&](Entity& car) -> uint8_t** {
+        uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+        uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        uint8_t* s = nullptr;
+        float top = 0;
+        SIZE_T got = 0;
+        if (!c || !ReadProcessMemory(GetCurrentProcess(), c + 0x18, &s, sizeof(s), &got) || got != sizeof(s) || !s) return nullptr;
+        if (!ReadProcessMemory(GetCurrentProcess(), s + 0x9C, &top, sizeof(top), &got) || got != sizeof(top) || fabsf(top - 74.35f) > 0.01f) return nullptr;
+        return reinterpret_cast<uint8_t**>(c + 0x18);
+    };
+    alignas(16) static uint8_t copy[0x200];
+    const uint32_t fields[] = {0, 0x48, 0x50, 0x54, 0x58, 0x5C, 0x60, 0x68, 0x6C, 0x70, 0x74};  // 0: the control
+    for (uint32_t at : fields) {
+        for (int round = 0; round < 2; round++) {
+            float moved[2] = {}, end[2] = {}, top[2] = {}, stock = 0;
+            int rewrites = 0;
+            bool found = false;
+            for (int i = 0; i < 2; i++) {
+                Entity car{};
+                spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+                if (!car.valid()) continue;
+                VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+                PED::SET_PED_INTO_VEHICLE(p, car, -1);
+                pump(800);
+                uint8_t** slot = nullptr;
+                uint8_t* shared = nullptr;
+                if (i == 0)
+                    if ((slot = slotOf(car))) {
+                        shared = *slot;
+                        SIZE_T got = 0;
+                        if (ReadProcessMemory(GetCurrentProcess(), shared, copy, sizeof(copy), &got) && got == sizeof(copy)) {
+                            if (at) stock = *reinterpret_cast<float*>(copy + at), *reinterpret_cast<float*>(copy + at) = stock * 0.25f;
+                            found = true;
+                        } else
+                            slot = nullptr;
+                    }
+                auto hold = [&] {
+                    if (slot && *slot != copy) {
+                        if (*slot != shared) rewrites++;
+                        *slot = copy;
+                    }
+                };
+                place(car);
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 800;) hold(), WAIT(0);
+                const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                pipeAsk(i == 0 ? "driveb-a" : "driveb-b", "pad RT 2000");
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2000;) hold(), WAIT(0), top[i] = std::max(top[i], ENTITY::GET_ENTITY_SPEED(car));
+                moved[i] = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE)), end[i] = ENTITY::GET_ENTITY_SPEED(car);
+                if (slot && *slot == copy) *slot = shared;  // the shared block back before anything else
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+                pump(800);
+                ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+                pump(800);
+            }
+            if (at)
+                snprintf(d, sizeof(d), "+0x%02X (%g) at a quarter, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
+                         at, stock, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
+            else
+                snprintf(d, sizeof(d), "control: the copy unchanged, round %d (%s, pointer put back by the game %d times): A moved %.1f m in 2 s, speed %.1f, top %.1f; B moved %.1f m, speed %.1f, top %.1f",
+                         round + 1, found ? "A on its own copy" : "block NOT found, A left alone", rewrites, moved[0], end[0], top[0], moved[1], end[1], top[1]);
+            stInfo("driveblock: a field on A's own copy, full throttle from rest", d);
+        }
+    }
+    check("driveblock: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
