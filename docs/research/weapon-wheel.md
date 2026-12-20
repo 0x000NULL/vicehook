@@ -194,6 +194,22 @@ weapon give.
 - The weapon info is the hard part: packs.rpf (4.8 GB) has no mount in any loader log, so it takes a rebuilt
   packs.rpf. A copy shows the template's icon; a new icon would need a texture added to that dictionary.
 
+## The Easter Egg copy, first run (2026-12-20)
+
+vicerpf's package copied Easter Egg (`0xB77A8708`) as `0xC00C2F64` (joaat `vh_test_egg`) with all five pieces: the two
+catalog records and the unlock entry as loose files under `story000:`, the name "VH Test Egg" as 13 loose language
+archives under `platform:/data/lang`, and the weapon-info record in a rebuilt `packs.rpf` through the loader's `rpf\`
+route.
+
+The game crashed about 16 s into the boot: an unhandled breakpoint (0x80000003) in the game image. The loader had
+served `packs.rpf` through `rpf\` and the game read it. The last thing it served was the loose
+`platform:/data/lang/american_final.rpf`. That makes two crashes right after a loose read through `platform:`: vicerpf's
+V39 test crashed right after the game's own, unchanged `weapon_metadata.rpf` was served loose there. So the loose
+`platform:` route itself is the suspect, not the egg's records. larp then hung writing its crash dump.
+
+Next form: the same egg without the language archives (no name label), to test the give, the inventory count and the
+wheel.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
