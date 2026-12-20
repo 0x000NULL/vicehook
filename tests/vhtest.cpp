@@ -5260,9 +5260,15 @@ void selftestRadioRow() {
         WAIT(500);
         look(names[2], &unlocked[2], &now[2], &index[2]);
         bool same = unlocked[1] == unlocked[0] - 1 && unlocked[2] == unlocked[0] && again == ours;
-        for (int i = 0; i < 64; i++) same = same && names[2][i] == names[0][i] && (i >= unlocked[1] || names[1][i] == names[0][i]);
-        snprintf(d, sizeof(d), "unlocked %d, without ours %d, with it again %d; the car's station 0x%08X/0x%08X/0x%08X at index %d/%d/%d",
-                 unlocked[0], unlocked[1], unlocked[2], now[0], now[1], now[2], index[0], index[1], index[2]);
+        int first = -1;
+        for (int i = 0; i < 64; i++)
+            if (names[2][i] != names[0][i] || (i < unlocked[1] && names[1][i] != names[0][i])) {
+                if (first < 0) first = i;
+                same = false;
+            }
+        snprintf(d, sizeof(d), "unlocked %d, without ours %d, with it again %d (added again 0x%08X); the car's station 0x%08X/0x%08X/0x%08X at index %d/%d/%d; first name that moved: index %d (0x%08X / 0x%08X / 0x%08X)",
+                 unlocked[0], unlocked[1], unlocked[2], again, now[0], now[1], now[2], index[0], index[1], index[2], first,
+                 first < 0 ? 0 : names[0][first], first < 0 ? 0 : names[1][first], first < 0 ? 0 : names[2][first]);
         check("B13: ours in and out of the game's unlocked stations moves none of theirs, nor the car's station",
               same && now[0] == now[1] && now[1] == now[2] && index[0] == index[1] && index[1] == index[2], d);
     }
