@@ -86,10 +86,29 @@ bool visePluginCode(const void* code) {
     return wcschr(path + dir.size() + 1, L'\\') != nullptr;
 }
 bool (*g_pluginCode)(const void*) = visePluginCode;
+// The first few times a plugin is handed a key, ViceHook.log says which plugin, which key and from where, and whether the game's window is
+// in front (a plugin that wants the game in front, like Modmee's editor, ignores a key when it is not).
+void saySeen(int vk, const void* caller) {
+    static std::atomic<int> said{0};
+    if (said.fetch_add(1) >= 8) return;
+    wchar_t path[MAX_PATH] = L"";
+    if (const HMODULE m = moduleOf(caller)) GetModuleFileNameW(m, path, MAX_PATH);
+    const wchar_t* name = wcsrchr(path, L'\\');
+    char file[260] = "?";
+    WideCharToMultiByte(CP_UTF8, 0, name ? name + 1 : path, -1, file, sizeof(file), nullptr, nullptr);
+    DWORD pid = 0;
+    const HWND front = GetForegroundWindow();
+    if (front) GetWindowThreadProcessId(front, &pid);
+    vhLog("keys: 0x%02X read as down by %s (%s); the window in front is %s", vk, file, keyPressedNow(vk) ? "the key line" : "a [padkeys] combo",
+          pid == GetCurrentProcessId() ? "the game's" : "another program's");
+}
 SHORT keyFor(int vk, const void* caller) {
     if (blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk)) return 0;
     const SHORT s = g_key(vk);
-    if (s >= 0 && vk > 0 && vk < 256 && (keyPressedNow(vk) || padKeyHeld(vk)) && g_pluginCode(caller)) return static_cast<SHORT>(0x8001);
+    if (s >= 0 && vk > 0 && vk < 256 && (keyPressedNow(vk) || padKeyHeld(vk)) && g_pluginCode(caller)) {
+        saySeen(vk, caller);
+        return static_cast<SHORT>(0x8001);
+    }
     return s;
 }
 SHORT WINAPI hkKey(int vk) { return keyFor(vk, _ReturnAddress()); }

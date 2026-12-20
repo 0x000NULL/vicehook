@@ -1082,7 +1082,7 @@ void selftestOthers() {
 
 // ---- part "modmeekeys" (B57): Modmee's F5 editor on ViceHook's VISE host opens from the key line (as the pipe sends it) and from a pad combo
 // that ViceHook.ini's [padkeys] maps to F5, with no real key or pad. Modmee polls GetAsyncKeyState itself and logs "creator: opened" and
-// "creator: closed" in modmee_core\modmee.log. Run it with -Extra of a folder holding modmee.asi and modmee_core\ (built from source, not
+// "creator: closed" in modmee.log beside its .asi. Run it with -Extra of a folder holding modmee.asi and modmee_core\ (built from source, not
 // the release) and -HookIni '[padkeys]|F5=LB+Y'. A combo that is not mapped (LB+X) must not open it. The pad lines go through the control pipe.
 int g_askN;
 bool pipeAsk(const std::string& line, std::string* reply = nullptr) {
@@ -1104,7 +1104,7 @@ int countOf(const std::string& text, const char* what) {
 void selftestModmeeKeys() {
     char d[700];
     bool ok = false;
-    auto modmeeLog = [&] { return readFileText(besideMe(L"modmee_core\\modmee.log"), &ok); };
+    auto modmeeLog = [&] { return readFileText(besideMe(L"modmee.log"), &ok); };
     const std::string log = logSinceLoad();
     const size_t at = log.find("VISE plugin modmee.asi");
     snprintf(d, sizeof(d), "%s", at == std::string::npos ? "no VISE plugin line for modmee.asi" : log.substr(at, log.find('\n', at) - at).c_str());
@@ -1116,6 +1116,10 @@ void selftestModmeeKeys() {
     pump(2500);  // the editor stays open for as short as the check needs (its keyboard hook is system-wide while it is open)
     int o1 = countOf(modmeeLog(), "creator: opened");
     snprintf(d, sizeof(d), "the key line answered %d (%.80s); opened lines %d -> %d", k1, reply.c_str(), opened, o1);
+    const std::string vlog = logSinceLoad();
+    const size_t seen = vlog.find("keys: 0x74 read as down by ");
+    snprintf(d, sizeof(d), "%s", seen == std::string::npos ? "no such line in ViceHook.log" : vlog.substr(seen, vlog.find('\n', seen) - seen).c_str());
+    check("modmeekeys: ViceHook handed F5 to a VISE plugin's code as down (the hook works, whatever the plugin does with it)", seen != std::string::npos, d);
     check("modmeekeys: a key line's F5 opens Modmee's editor (no real keyboard)", k1 && o1 == opened + 1, d);
     pipeAsk("key F5 600");
     pump(2000);
