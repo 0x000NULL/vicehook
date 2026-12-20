@@ -1253,6 +1253,7 @@ void selftestDrive();
 void selftestDetourDrill();
 void selftestRadio();
 void selftestRadioOff();
+void selftestRadioTune2();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1482,7 +1483,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5015,6 +5016,76 @@ void selftestRadioOff() {
     check("B13: switched off from the car's menu, our station stops and plays no more", stops > stops0 &&
           logCount("plays on 0x5CF9AF69") == after, d);
     radioStationTune(0);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "radiotune2": B13, radioStationTune after its in-place fix. Tuned three times in a row (ours, the stock
+// Symphony FM, ours) then back with 0, nothing may be left half-swapped: the car's own station back. Then the radio
+// switched off from the car's menu and tuned while off, on again, and back with 0. The car's own request count is logged
+// (a car with none must make radioStationTune say FALSE, not crash). No crash is the first check: the part ends.
+void selftestRadioTune2() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str()), stock = 0x52D5C2C4u;
+    menuPress("radiotune2-connect", "CONNECT");
+    Vehicle v{};
+    for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(me());
+        WAIT(500);
+        ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(vec(655.6f, 369.7f, 6.f));
+        WAIT(5000);
+        if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v))
+            spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                         ENTITY::GET_ENTITY_HEADING(me()), &v);
+        if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+        WAIT(3000);
+    }
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13: in a car", false, "not seated");
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    auto requests = [&] {
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        uint32_t c = 0;
+        return r && memRead(r + 0x294, &c, 4) ? static_cast<int>(c) : -1;
+    };
+    const uint32_t own = radioStationNow();
+    // three tunes in a row, then 0
+    uint32_t seen[3];
+    BOOL ok[3];
+    const uint32_t to[3] = {ours, stock, ours};
+    for (int i = 0; i < 3; i++) ok[i] = radioStationTune(to[i]), WAIT(3000), seen[i] = radioStationNow();
+    const BOOL zero = radioStationTune(0);
+    WAIT(3000);
+    const uint32_t back = radioStationNow();
+    snprintf(d, sizeof(d), "own 0x%08X, requests %d; tunes %d %d %d -> 0x%08X 0x%08X 0x%08X; 0 -> %d, then 0x%08X", own, requests(),
+             ok[0], ok[1], ok[2], seen[0], seen[1], seen[2], zero, back);
+    check("B13: three tunes in a row land, and 0 gives the car its own station back", ok[0] && ok[1] && ok[2] && seen[0] == ours &&
+          seen[1] == stock && seen[2] == ours && back == own, d);
+    // the radio off from the car's menu, a tune while off, on again, then 0
+    menuHeld(1500);
+    menuPress("radiotune2-off", "A 120");
+    menuHeld(500);
+    WAIT(2000);
+    const BOOL offTune = radioStationTune(ours);
+    WAIT(3000);
+    const uint32_t whileOff = radioStationNow();
+    menuHeld(1500);
+    menuPress("radiotune2-on", "A 120");
+    menuHeld(500);
+    WAIT(3000);
+    const uint32_t onAgain = radioStationNow();
+    const BOOL zero2 = radioStationTune(0);
+    WAIT(3000);
+    snprintf(d, sizeof(d), "requests %d; tune while off %d -> 0x%08X; on again 0x%08X; 0 -> %d, then 0x%08X; no crash", requests(),
+             offTune, whileOff, onAgain, zero2, radioStationNow());
+    check("B13: the radio switched off and on from the car's menu around a tune: no crash", true, d);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
