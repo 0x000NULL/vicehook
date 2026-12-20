@@ -1250,6 +1250,7 @@ void selftestGripBlock();
 void selftestHBlockScan();
 void selftestHBlockMap();
 void selftestHBlockDump();
+void selftestHBlockWheels();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1495,7 +1496,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5333,6 +5334,83 @@ void selftestHBlockDump() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("hblockdump: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "hblockwheels": W21 research, after hblockdump (w21dbg-f47ef98). The component is one 0x108-byte pool slot:
+// +0x18 the gearbox block, then arrays of 7 (one a gear?) at +0x20, +0x28, +0x38, +0x48, +0x58, the first leading to
+// torque curves. Grip and brakes are likelier on the wheels, which hang off the entity. So: the 7-arrays dumped, and the
+// entity's first 0x2000 bytes searched for 4 pointers in a row into one region at a fixed stride or to equal-sized
+// objects (a wheel list), each candidate's 4 targets dumped as 96 floats.
+void selftestHBlockWheels() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[1800];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    if (!c) return check("hblockwheels: a car and its component", false, car.valid() ? "no component" : "no car");
+    SIZE_T got = 0;
+    auto rd = [&](uintptr_t a, void* out, size_t n) { return a >= 0x10000 && ReadProcessMemory(GetCurrentProcess(), (void*)a, out, n, &got) && got == n; };
+    auto floats = [&](const char* what, uintptr_t a, int n) {
+        float f[96] = {};
+        n = (std::min)(n, 96);
+        if (!rd(a, f, n * 4)) {
+            snprintf(d, sizeof(d), "%s %p: not readable", what, (void*)a);
+            return stInfo("hblockwheels: floats", d);
+        }
+        int k = snprintf(d, sizeof(d), "%s %p:", what, (void*)a);
+        for (int i = 0; i < n && k < (int)sizeof(d) - 16; i++) k += snprintf(d + k, sizeof(d) - k, " %.4g", f[i]);
+        stInfo("hblockwheels: floats", d);
+    };
+    // the component's arrays: each element's first 0x40 bytes as pointers, and the floats at the first element
+    for (uint32_t o : {0x20u, 0x28u, 0x38u, 0x48u, 0x58u}) {
+        uintptr_t arr = 0, el[7] = {};
+        if (!rd((uintptr_t)c + o, &arr, 8) || !rd(arr, el, sizeof(el))) continue;
+        int k = snprintf(d, sizeof(d), "c+0x%X -> %p:", o, (void*)arr);
+        for (int i = 0; i < 7; i++) k += snprintf(d + k, sizeof(d) - k, " %llX", (unsigned long long)el[i]);
+        stInfo("hblockwheels: a component array (7 pointers)", d);
+        char what[48];
+        snprintf(what, sizeof(what), "c+0x%X[0], 64 floats", o);
+        floats(what, el[0], 64);
+        snprintf(what, sizeof(what), "c+0x%X itself, 32 floats", o);
+        floats(what, arr, 32);
+    }
+    // the entity: 4 pointers in a row, all readable, at a fixed stride or into one 1 MB span
+    static uintptr_t q[0x400];
+    if (!rd((uintptr_t)obj, q, sizeof(q))) return check("hblockwheels: the entity reads", false, "");
+    int lists = 0;
+    for (int i = 0; i + 4 <= 0x400 && lists < 8; i++) {
+        bool ok = true;
+        for (int k = 0; k < 4 && ok; k++) {
+            uint8_t b;
+            ok = q[i + k] >= 0x10000 && !(q[i + k] & 7) && rd(q[i + k], &b, 1) && (k == 0 || q[i + k] != q[i + k - 1]);
+        }
+        if (!ok) continue;
+        const long long s1 = (long long)(q[i + 1] - q[i]), s2 = (long long)(q[i + 2] - q[i + 1]), s3 = (long long)(q[i + 3] - q[i + 2]);
+        uintptr_t lo = q[i], hi = q[i];
+        for (int k = 1; k < 4; k++) lo = (std::min)(lo, q[i + k]), hi = (std::max)(hi, q[i + k]);
+        if (!((s1 == s2 && s2 == s3) || hi - lo < 0x10000)) continue;
+        snprintf(d, sizeof(d), "entity+0x%X: %llX %llX %llX %llX (strides %lld %lld %lld)", i * 8, (unsigned long long)q[i], (unsigned long long)q[i + 1],
+                 (unsigned long long)q[i + 2], (unsigned long long)q[i + 3], s1, s2, s3);
+        stInfo("hblockwheels: 4 pointers in a row", d);
+        for (int k = 0; k < 4; k++) {
+            char what[48];
+            snprintf(what, sizeof(what), "entity+0x%X[%d], 96 floats", i * 8, k);
+            floats(what, q[i + k], 96);
+        }
+        lists++, i += 3;
+        WAIT(0);
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("hblockwheels: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
