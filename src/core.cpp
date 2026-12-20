@@ -318,7 +318,6 @@ uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_
 // written a jump over a handler's first bytes (#75: a mod detours four timer handlers, GET_FRAME_COUNT among them),
 // and then the handler is matched on these bytes and bound at its live address. Null when the image has no file.
 std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
-std::vector<uint32_t> g_drillCovered;  // the detour drill's handlers (below), read as covered by a jump
 const uint8_t* cleanImage() {
     static const uint8_t* clean = nullptr;
     static bool tried = false;
@@ -341,26 +340,66 @@ const uint8_t* cleanImage() {
 }
 size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the last scan
 
-// The #75 drill: ViceHook.ini [debug] detour_drill=1 puts pass-through detours (MinHook: a jump over the first bytes, as
-// another program's would be) on four handlers before the natives are bound for good, as a mod that compensates script
-// pauses does to its timers: GET_GAME_TIMER, GET_FRAME_COUNT and GET_FRAME_TIME, and GET_ID_OF_THIS_THREAD (two of the
-// three ViceHook can't run without; PLAYER_PED_ID is left out: ViceHook's own MinHook can't hook a target twice, where
-// another program's can). They stay for the whole run.
+// The #75 drill: ViceHook.ini [debug] detour_drill=1 writes a far jump (FF 25 00000000 and an 8-byte address: 14 bytes,
+// as a detour from a DLL far from the game's code is written) over four handlers before the natives are bound for good,
+// to a pass-through stub, as a mod that compensates script pauses does to its timers: GET_GAME_TIMER, GET_FRAME_COUNT,
+// GET_FRAME_TIME and GET_ID_OF_THIS_THREAD (two of the three ViceHook can't run without). The jump covers each one's
+// argument-count compare, which the scan looks for. They stay for the whole run. Test only: never in a player's ini.
 constexpr uint64_t kDrillIds[4] = {0x582C0998B0981713ull, 0x030EFF3E882056A7ull, 0xEB31C3C7A18DFDD6ull, 0x9410969FAAADA3CBull};
 Handler g_drillOrig[4];
-// MinHook's jump is 5 bytes and leaves these handlers' compare in place, where a far detour's 14-byte jump covers it:
-// the drill has the scan read them as covered (g_drillCovered, their RVAs), so they bind through the game file's bytes
 template <int I> void drillDetour(NativeContext* c) { g_drillOrig[I](c); }
 const Handler kDrillDetours[4] = {drillDetour<0>, drillDetour<1>, drillDetour<2>, drillDetour<3>};
+void farJump(uint8_t* at, const void* to) {
+    at[0] = 0xFF, at[1] = 0x25, memset(at + 2, 0, 4);
+    memcpy(at + 6, &to, 8);
+}
+// The instructions these handlers start with, and their lengths: pushes, sub rsp, the compare, mov r64, r64, and a jcc
+// (rewritten in the copy as an inverse jcc over a far jump). 0 for anything else: that handler is left alone.
+int drillLength(const uint8_t* p, bool* jcc8, bool* jcc32) {
+    *jcc8 = *jcc32 = false;
+    if (p[0] >= 0x50 && p[0] <= 0x57) return 1;
+    if (p[0] == 0x41 && p[1] >= 0x50 && p[1] <= 0x57) return 2;
+    if (p[0] == 0x48 && p[1] == 0x83 && p[2] == 0xEC) return 4;
+    if (p[0] == 0x48 && p[1] == 0x81 && p[2] == 0xEC) return 7;
+    if (p[0] == 0x83 && p[1] == 0x79 && p[2] == 0x10 && p[3] == 0x00) return 4;
+    if ((p[0] == 0x48 || p[0] == 0x49 || p[0] == 0x4C || p[0] == 0x4D) && p[1] == 0x89 && (p[2] & 0xC0) == 0xC0) return 3;
+    if (p[0] >= 0x70 && p[0] <= 0x7F) return *jcc8 = true, 2;
+    if (p[0] == 0x0F && p[1] >= 0x80 && p[1] <= 0x8F) return *jcc32 = true, 6;
+    return 0;
+}
+bool drillOne(uint8_t* target, int i) {
+    uint8_t* tramp = static_cast<uint8_t*>(VirtualAlloc(nullptr, 128, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE));
+    if (!tramp) return false;
+    int n = 0, t = 0;
+    while (n < 14) {
+        bool j8, j32;
+        const int len = drillLength(target + n, &j8, &j32);
+        if (!len) return VirtualFree(tramp, 0, MEM_RELEASE), false;
+        if (j8 || j32) {  // jcc rel: the inverse jcc over a far jump to where it went
+            const uint8_t cc = (j8 ? target[n] : target[n + 1]) & 0x0F;
+            const uint8_t* dest = target + n + len + (j8 ? static_cast<int8_t>(target[n + 1]) : *reinterpret_cast<const int32_t*>(target + n + 2));
+            tramp[t++] = static_cast<uint8_t>(0x70 | (cc ^ 1)), tramp[t++] = 14;
+            farJump(tramp + t, dest), t += 14;
+        } else {
+            memcpy(tramp + t, target + n, len), t += len;
+        }
+        n += len;
+    }
+    farJump(tramp + t, target + n);  // back to the rest of the handler
+    g_drillOrig[i] = reinterpret_cast<Handler>(tramp);
+    DWORD old;
+    if (!VirtualProtect(target, n, PAGE_EXECUTE_READWRITE, &old)) return false;
+    farJump(target, reinterpret_cast<const void*>(kDrillDetours[i]));
+    memset(target + 14, 0xCC, n - 14);  // the rest of the last instruction it covers
+    VirtualProtect(target, n, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), target, n);
+    return true;
+}
 int detourDrill() {
     int placed = 0;
-    if (MH_Initialize() != MH_OK) return 0;  // ViceHook's own MH_Initialize below then says MH_ERROR_ALREADY_INITIALIZED
     for (int i = 0; i < 4; i++) {
         auto it = g_natives.find(kDrillIds[i]);
-        if (it == g_natives.end()) continue;
-        if (MH_CreateHook(it->second, reinterpret_cast<void*>(kDrillDetours[i]), reinterpret_cast<void**>(&g_drillOrig[i])) == MH_OK &&
-            MH_EnableHook(it->second) == MH_OK)
-            placed++, g_drillCovered.push_back(static_cast<uint32_t>(static_cast<uint8_t*>(it->second) - g_base));
+        if (it != g_natives.end() && drillOne(static_cast<uint8_t*>(it->second), i)) placed++;
     }
     return placed;
 }
@@ -378,11 +417,10 @@ size_t scanNatives() {
         uint32_t begin = funcs[i].BeginAddress, end = funcs[i].EndAddress;
         if (begin < t0 || end > t1 || end - begin < 0x10) continue;
         uint8_t* f = g_base + begin;
-        const bool covered = std::find(g_drillCovered.begin(), g_drillCovered.end(), begin) != g_drillCovered.end();
-        uint64_t id = covered ? 0 : handlerId(g_base, f, end - begin, t0, t1);
+        uint64_t id = handlerId(g_base, f, end - begin, t0, t1);
         if (!id) {  // patched over? the same function in the clean image, when its first bytes differ
             const uint8_t* c = cleanImage();
-            if (!c || (!covered && !memcmp(c + begin, f, 16)) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
+            if (!c || !memcmp(c + begin, f, 16) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
             g_nativesThroughDetour++;
         }
         if (++seen[id] == 1) g_natives[id] = f;
@@ -1434,7 +1472,7 @@ DWORD WINAPI start(void*) {
         const int placed = detourDrill();
         g_natives.clear();
         natives = scanNatives();
-        vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): %d of 4 game handlers detoured by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini", placed);
+        vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): %d of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini", placed);
     }
     size_t remapped = known && known->remaps ? applyNativeRemap(known->remap, known->remaps) : 0;
     // larp-more-better sometimes finishes its handlers after the game image is mapped, and then the scan misses a few,
@@ -1463,7 +1501,6 @@ DWORD WINAPI start(void*) {
     g_thisThread = reinterpret_cast<Handler>(thread->second);
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
-    if (st == MH_ERROR_ALREADY_INITIALIZED) st = MH_OK;  // the detour drill started it
     if (st != MH_OK) { vhLog("MinHook did not start (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
     if (st == MH_OK) st = MH_EnableHook(target);
