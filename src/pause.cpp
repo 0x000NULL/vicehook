@@ -727,7 +727,13 @@ VH_API BOOL pauseRowRemove(int id) {
     return FALSE;
 }
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) {
-    if (!out) return FALSE;
+    if (!out || !id) return FALSE;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        bool known = false;
+        for (const Row& r : g_rows) known |= r.id == id;
+        if (!known) return FALSE;  // an id that isn't a row must not put the hooks in
+    }
     ensureHooks();
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (int i = 0; i < kRows; i++) {
