@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the map's index tab, pictured with the bank sprite's marker (B43)",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

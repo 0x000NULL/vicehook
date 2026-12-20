@@ -4028,6 +4028,16 @@ void selftestSdf() {
 // part reloads the plugins itself and, run again (sprite-reloaded.txt beside the plugin says so), makes the same
 // marker sprite and tile again: both must show the game's own now, not the magenta.
 constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
+// The pause map pictured by the run script (pausemappic: NAME-map.png the map, then the index's tabs); true once done
+bool pauseMapPicture(const char* name) {
+    logLine((std::string("selftest: pausemappic ") + name).c_str());
+    const std::wstring base = besideMe(L"shots\\") + std::wstring(name, name + strlen(name));
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end; WAIT(250)) {
+        if (DeleteFileW((base + L".done").c_str())) return pump(2000), true;
+        if (DeleteFileW((base + L".none").c_str())) return pump(2000), false;
+    }
+    return false;
+}
 bool spritePhoneOpen(uint32_t id) {
     auto press = [](int pad, const char* control) {
         for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
@@ -4075,6 +4085,18 @@ void selftestSprite() {
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
         shot("sprite-marker");
+        // B43 (vicehook #86): the pause map draws the mod's sprite too, not the bank icon its record was copied from. The
+        // same marker with the game's own blip_location_bank sprite, then with the mod's: the two pause map pictures
+        // must differ where the marker is (sprite-pm-mod-map.json); with the bank's tail picture left in the record they
+        // were the same bank icon
+        mapMarkerSprite(marker, 0x8A7166BC);
+        pump(1500);
+        const bool pmBank = pauseMapPicture("sprite-pm-bank");
+        mapMarkerSprite(marker, sprite);
+        pump(1500);
+        const bool pmMod = pauseMapPicture("sprite-pm-mod");
+        snprintf(d, sizeof(d), "the pause map pictured with the bank's sprite %d, with the mod's %d (sprite-pm-bank-map, sprite-pm-mod-map)", pmBank, pmMod);
+        check("B43: the pause map pictured with the marker's bank sprite and with the mod's (the pictures must differ at the marker)", pmBank && pmMod, d);
         mapMarkerRemove(marker);
         const BOOL swapped = uiPictureSwap(kAppIconDefault, "vh_w12", "player_status_danger");
         const bool added = phoneAppAdd(tile, kAppIconDefault);
