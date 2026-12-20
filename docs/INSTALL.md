@@ -277,6 +277,14 @@ written a jump over a native's first bytes, ViceHook matches that native on the 
 (added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops
 before "natives bound". Natives that another program patched are then not found.
 
+`[textures] storage_hook=0` leaves the game's storage alone. ViceHook hooks the storage's file opens at startup
+(added in 0.25.0), and its reads once a plugin swaps a texture. With this line neither happens, and texture swaps
+(`textureReplace`, `textureSwapAdd`) do nothing and say so in `ViceHook.log`. It is on by default.
+
+`[phone] read=0` keeps ViceHook from reading the phone's home screen. It only starts reading when a plugin asks
+(`phoneHomeApps`, `phoneHomeStatus`, `phoneFocusedApp`; added in 0.26.0), and `ViceHook.log` then says "phone:
+reading the home screen". With this line those give nothing back. Plugins' own phone apps (`phoneAppAdd`) still work.
+
 ViceHook reads the file at startup. A plugin can move a key while the game is running with `setHookKey`. The new key
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you

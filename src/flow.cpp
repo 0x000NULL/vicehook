@@ -1409,13 +1409,28 @@ VH_API int phoneAppShown(uint32_t id) {
     return -1;
 }
 
+// Reading the home screen starts at a plugin's first call (the watchers on the script thread), once; ViceHook.ini [phone]
+// read=0 keeps it off, so phoneHomeApps, phoneHomeStatus and phoneHomeGeneration give -1 and phoneFocusedApp 0.
+static bool phoneReadOn() {
+    if (g_phoneRead) return true;
+    static const bool off = GetPrivateProfileIntW(L"phone", L"read", 1, (vhDir() + L"\\ViceHook.ini").c_str()) == 0;
+    static bool said;
+    if (off) {
+        if (!said) said = true, vhLog("phone: a plugin asked to read the home screen; off ([phone] read=0 in ViceHook.ini)");
+        return false;
+    }
+    if (!(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return false;
+    g_phoneRead = true;
+    vhLog("phone: reading the home screen, for a plugin that asked ([phone] read=0 in ViceHook.ini turns it off)");
+    return true;
+}
+
 // The ids of the game's tiles on the phone's home screen, as the list was last seen (the game builds it each time the phone
 // opens): up to CAP of them into OUT, and the number there are (count with CAP 0). 0 until the phone has been opened, -1 when
 // this build's phone is not known or this is not the script thread (the first call starts the looking).
 VH_API int phoneHomeApps(uint32_t* out, int cap) {
     if (cap < 0 || (cap && !out) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
-    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
-    g_phoneRead = true;
+    if (!phoneReadOn()) return -1;
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int i = 0; i < cap && i < g_homeN; i++) out[i] = g_homeIds[i];
     return g_homeN;
@@ -1427,8 +1442,7 @@ VH_API int phoneHomeApps(uint32_t* out, int cap) {
 // not known. As phoneHomeApps otherwise.
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) {
     if (cap < 0 || (cap && (!ids || !flags)) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
-    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
-    g_phoneRead = true;
+    if (!phoneReadOn()) return -1;
     std::lock_guard<std::mutex> lock(g_phoneMx);
     for (int i = 0; i < cap && i < g_homeN; i++) ids[i] = g_homeIds[i], flags[i] = g_homeFlags[i];
     return g_homeN;
@@ -1438,8 +1452,7 @@ VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) {
 // went), so a mod can tell a new grid from the same one. -1 as phoneHomeApps (which also starts the looking on the script thread).
 VH_API int phoneHomeGeneration() {
     if (!storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
-    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
-    g_phoneRead = true;
+    if (!phoneReadOn()) return -1;
     return static_cast<int>(g_homeGen.load() & 0x7FFFFFFF);
 }
 
@@ -1447,8 +1460,7 @@ VH_API int phoneHomeGeneration() {
 // looking; -1 values are not used: 0 also means this build's phone is not known.
 VH_API uint32_t phoneFocusedApp() {
     if (!storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return 0;
-    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return 0;
-    g_phoneRead = true;
+    if (!phoneReadOn()) return 0;
     return g_phoneFocus;
 }
 

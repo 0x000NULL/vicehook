@@ -201,11 +201,18 @@ void* factoryOf(void* get) {
     return factory;
 }
 
+// ViceHook.ini [textures] storage_hook=0: no hook on the game's storage (no OpenFile, no EnqueueRequest), so no texture swaps.
+bool storageHooksOff() {
+    static const bool off = GetPrivateProfileIntW(L"textures", L"storage_hook", 1, (vhDir() + L"\\ViceHook.ini").c_str()) == 0;
+    return off;
+}
+
 // The queue's EnqueueRequest hooked, once.
 bool hookQueue() {
     std::lock_guard<std::mutex> lock(g_hookLock);
     if (g_hookTried) return g_enqueue != nullptr;
     g_hookTried = true;
+    if (storageHooksOff()) return g_hookSays = "off ([textures] storage_hook=0 in ViceHook.ini)", false;
     void* get = factoryGetter();
     if (!get) return g_hookSays = "the game's DStorageGetFactory import wasn't found", false;
     void* enqueue = enqueueOf(get);
@@ -234,6 +241,7 @@ int add(HMODULE owner, const char* store, uint64_t offset, uint32_t storedSize, 
 
 // At ViceHook's start: the factory's OpenFile hooked, so later swaps know each file object's path.
 void texturesStart() {
+    if (storageHooksOff()) return vhLog("textures: the storage hooks are off ([textures] storage_hook=0): no texture swaps");
     void* get = factoryGetter();
     void* factory = get ? factoryOf(get) : nullptr;
     if (!factory) return vhLog("textures: no storage factory yet: swaps will match by offset and sizes alone");

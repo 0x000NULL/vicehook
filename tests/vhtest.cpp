@@ -1237,6 +1237,7 @@ void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
+void selftestB48Off();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1499,7 +1500,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3547,6 +3548,28 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
+}
+
+// ---- part "b48off": issue 90's two switches, on a boot with ViceHook.ini [textures] storage_hook=0 and [phone] read=0.
+// The storage is left alone at startup and a texture swap is refused; reading the phone's home screen stays off; and
+// ViceHook.log says each. Run it only with those lines: on a normal boot its checks fail.
+void selftestB48Off() {
+    char d[300];
+    const std::string atStart = logSinceLoad();
+    const bool startSaid = atStart.find("textures: the storage hooks are off ([textures] storage_hook=0)") != std::string::npos;
+    const bool openHooked = atStart.find("textures: the storage factory's OpenFile") != std::string::npos;
+    check("B48: [textures] storage_hook=0 leaves the storage alone at startup, and the log says so", startSaid && !openHooked, "");
+    static const uint8_t bytes[16] = {};
+    const int swap = textureSwapAdd(nullptr, 0x1000, 16, 16, bytes);
+    if (swap > 0) textureSwapRemove(swap);
+    const bool swapSaid = logSinceLoad().find("textures: no swap: off ([textures] storage_hook=0") != std::string::npos;
+    snprintf(d, sizeof(d), "textureSwapAdd gave %d", swap);
+    check("B48: a texture swap is refused with storage_hook=0, and the log says why", swap == 0 && swapSaid, d);
+    const int apps = phoneHomeApps(nullptr, 0);
+    const uint32_t focus = phoneFocusedApp();
+    const bool phoneSaid = logSinceLoad().find("phone: a plugin asked to read the home screen; off ([phone] read=0") != std::string::npos;
+    snprintf(d, sizeof(d), "phoneHomeApps %d, phoneFocusedApp %u", apps, focus);
+    check("B48: [phone] read=0 keeps the home screen unread, and the log says so", apps == -1 && focus == 0 && phoneSaid, d);
 }
 
 // ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the

@@ -7,6 +7,12 @@
   thread back. It now reads the fiber through the thread's TEB, which works on Windows and Wine alike, and CI fails
   on any `GetCurrentFiber` call in ViceHook's source. Thanks to LakshanSivakumar for tracking this down and showing
   the fix (#89).
+
+- **Two more switches in ViceHook.ini, to find a crash beside other mods (issue 90).** `[textures] storage_hook=0`
+  leaves the game's storage alone: no hook on its file opens at startup, and no texture swaps. `[phone] read=0` keeps
+  ViceHook from reading the phone's home screen when a plugin asks. `ViceHook.log` now says when a plugin starts that
+  reading. docs/INSTALL.md has both.
+
 - **What a ped wears, piece by piece: `pedWorn`, `pedWornRemove` and `pedWornRemoveCategories`.** `pedWorn(ped, out, cap)` lists
   the pieces of a ped's look as an item and a category each; `pedWornRemove(ped, item)` takes one off and
   `pedWornRemoveCategories(ped, categories, count)` takes every piece of some categories off, through the game's own removal.
