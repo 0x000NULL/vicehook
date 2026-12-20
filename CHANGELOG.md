@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: the installer put a second hook next to VISE.** A layer with VISE beside its program (vise_core.dll) runs
+  VISE's own ViceHook.dll, and our ViceHook.dll in mods\ made two hooks, so the game crashed at start. install.bat
+  now asks: Enter skips that layer, Y installs ViceHook there anyway and says VISE's plugins may stop working. A run
+  that can't ask skips it. VISE's files are never touched.
 - **Fixed: a crash at startup under larp on Wine (#87).** Since 0.25.0, ViceHook could crash about a second after
   it loaded, before the game's first frame. The first scan for natives ran over larp's own exe, before larp had
   mapped the game. ViceHook kept that exe's file and then read the game's offsets in it. It now maps the game's own

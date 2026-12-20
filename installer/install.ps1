@@ -14,8 +14,9 @@
 #   another project's build,     the folder is left as it is: Leonida Undead needs that ViceHook.dll
 #   beside ZombieMode.asi
 #   VISE's own ViceHook.dll      the folder is left as it is: VISE runs its plugins (and its Kerosene) on it
-# -Replace replaces those last four too. VISE installed beside a layer's program (vise_core.dll) is named and left as
-# it is. A replaced file that isn't an official build (an unknown ViceMenu.asi too)
+# -Replace replaces those last four too. VISE installed beside a layer's program (vise_core.dll) brings its own
+# ViceHook.dll, and two hooks in one layer crash the game: install.bat asks whether to skip that layer (Enter) or
+# install ViceHook there anyway (Y), and a run that can't ask skips it. VISE's files are never touched. A replaced file that isn't an official build (an unknown ViceMenu.asi too)
 # is first copied to the ViceHook-backup folder beside the mods folder, and left as it is when that copy can't be
 # made. A file turned off in VODKA's launcher (<file>.disabled or <file>.off beside it) is not added again.
 #
@@ -761,10 +762,25 @@ function Add-Order([string]$layer, [string[]]$order) {
         Add-Target $label $m
     }
 }
-function Write-LoaderNote([string]$dir) {
-    if ([IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) {
-        Write-Host "VISE is installed in $dir, with its own ViceHook.dll: left as it is. Only one ViceHook can run in a layer, and VISE says a ViceHook.dll in mods\ can load before its own: if VISE's plugins or ViceHook's stop loading, keep one of the two."
+# A layer with VISE beside its program (vise_core.dll): VISE loads its own ViceHook.dll, so ours in mods\ makes two hooks
+# and the game crashes. TRUE to install there anyway: the user typed Y. A run that can't ask skips it. Uninstall and
+# -Doctor always go on (they only remove or read ViceHook's own files). VICEHOOK_INSTALL_TEST_ANSWER stands in for the
+# typed answer in tests/installtest.ps1.
+$viseAnswers = @{}  # folder -> the answer already given, so a folder is asked once
+function Test-Vise([string]$dir) {
+    if ($Uninstall -or $Doctor -or -not [IO.File]::Exists((Join-Path $dir 'vise_core.dll'))) { return $true }
+    if ($viseAnswers.Contains($dir)) { return $viseAnswers[$dir] }
+    $q = "VISE is in $dir. Enter skips this layer, or type Y to install ViceHook anyway"
+    $a = if ($null -ne $env:VICEHOOK_INSTALL_TEST_ANSWER) { Write-Host "$q`: $env:VICEHOOK_INSTALL_TEST_ANSWER"; $env:VICEHOOK_INSTALL_TEST_ANSWER }
+         elseif ($ask) { Read-Host $q }
+    if ("$a" -match '^\s*y') {
+        Write-Host "Installing ViceHook in $dir anyway. VISE's own ViceHook.dll loads there too, so VISE's plugins may stop working in this layer, and the game can crash at start. Run install.bat -Uninstall to take ViceHook out again."
+        return ($viseAnswers[$dir] = $true)
     }
+    Write-Host "Skipped $dir`: VISE is installed there with its own ViceHook.dll, and two hooks in one layer crash the game. Nothing of VISE's was changed."
+    ($viseAnswers[$dir] = $false)
+}
+function Write-LoaderNote([string]$dir) {
     if (Test-Loader (Read-Bytes (Join-Path $dir 'xinput1_4.dll'))) {
         Write-Host "$dir has the ViceHook loader (xinput1_4.dll). It loads mods\ViceHook.dll, so it starts this ViceHook as well; a layer that loads its own mods doesn't need it (install.bat -RemoveLoader `"$dir`")."
     }
@@ -784,7 +800,7 @@ $larpHome = $null  # larp's own mods folder, the last in every larp.exe's order
 $vodkas = 0
 if (Test-Dir $LocalAppData) {
     # VIctory keeps its data in VICTORY_HOME when that is set
-    if (-not (Test-Dir $VictoryHome) -and (Test-Dir (Join-Path $LocalAppData 'victory'))) {
+    if (-not (Test-Dir $VictoryHome) -and (Test-Dir (Join-Path $LocalAppData 'victory')) -and (Test-Vise (Join-Path $LocalAppData 'victory'))) {
         Add-Target 'VIctory' (Join-Path $LocalAppData 'victory\mods')
         Write-LoaderNote (Join-Path $LocalAppData 'victory')
     }
@@ -794,14 +810,14 @@ if (Test-Dir $LocalAppData) {
     if (Test-Dir (Join-Path $LocalAppData 'larp')) { $larpHome = Join-Path $LocalAppData 'larp\mods' }
     # VODKA's setup installs it here, where the search below doesn't look (it skips AppData). VODKA loads the extra
     # folder first; a new install goes beside vodka.exe, where Kerosene's loader looks too.
-    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe'))) {
+    if ([IO.File]::Exists((Join-Path $LocalAppData 'VODKA\vodka.exe')) -and (Test-Vise (Join-Path $LocalAppData 'VODKA'))) {
         Add-Order 'VODKA' (Join-Path $LocalAppData 'VODKA\mods'), $extra, $lmd
         Write-LoaderNote (Join-Path $LocalAppData 'VODKA')
         $vodkas++
     }
 }
 if (Test-Dir $DarnerHome) { Add-Target 'darner' (Join-Path $DarnerHome 'mods') }
-if (Test-Dir $VictoryHome) { Add-Target 'VIctory' (Join-Path $VictoryHome 'mods') }
+if ((Test-Dir $VictoryHome) -and (Test-Vise $VictoryHome)) { Add-Target 'VIctory' (Join-Path $VictoryHome 'mods') }
 
 # larp.exe and vodka.exe: a breadth-first walk, skipping system folders and links.
 if (-not $SearchRoot) {
@@ -822,6 +838,7 @@ while ($queue.Count) {
         $exe = Join-Path $dir $name
         if (-not [IO.File]::Exists($exe)) { continue }
         $layer = if ($name -eq 'vodka.exe') { 'VODKA' } else { 'larp' }
+        if (-not (Test-Vise $dir)) { continue }
         # The mods folder beside the exe and, for an exe in bin\ (larp's layout), the one beside bin\, which larp loads
         # first. Only where that mods folder exists: copies of the exe (backups, build folders) have none.
         $beside = @(Join-Path $dir 'mods')
@@ -855,6 +872,11 @@ if ($files -and -not $larps -and (Test-Dir $LocalAppData) -and (Test-Dir (Join-P
     Write-Host "No larp.exe found. larp loads the mods folders beside its program first: if a mod put a ViceHook.dll there, run install.bat -ModsFolder <that folder>."
 }
 
+if (-not $targets.Count -and @($viseAnswers.Values | Where-Object { -not $_ }).Count) {
+    Write-Host ""
+    Write-Host "Nothing installed: the layers found have VISE, and they were skipped (see above)."
+    exit 0
+}
 if (-not $targets.Count) {
     Write-Host ""
     Write-Host "No layer found. Run the game once under your layer, or name the mods folder: install.bat -ModsFolder <folder>"

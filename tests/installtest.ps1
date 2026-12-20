@@ -671,9 +671,16 @@ $put = @{}
 foreach ($f in $theirs) { $put[$f] = $vise }
 $r = New-Tree $put
 $same = { -not @($theirs | Where-Object { -not (Test-Path "$r\$_") -or (Get-Hash "$r\$_") -ne (Get-Hash $vise) }).Count }
+# VISE beside the program brings its own ViceHook.dll: a run that can't ask skips the layer, Enter skips it, Y installs
 Invoke-Install $r
-Assert-Run 'other projects beside it: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
-Assert-Run 'other projects beside it: VISE is named and left as it is' 0 '^VISE is installed in .*: left as it is\.'
+Assert-Run 'VISE beside it, no one to ask: the layer is skipped' 0 '^Skipped .*: VISE is installed there' ((& $same) -and -not (Test-Path "$r\$vh"))
+$env:VICEHOOK_INSTALL_TEST_ANSWER = ' '
+try { Invoke-Install $r } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
+Assert-Run 'VISE beside it, Enter: the layer is skipped' 0 '^Skipped .*: VISE is installed there' ((& $same) -and -not (Test-Path "$r\$vh"))
+$env:VICEHOOK_INSTALL_TEST_ANSWER = 'Y'
+try { Invoke-Install $r } finally { Remove-Item Env:VICEHOOK_INSTALL_TEST_ANSWER }
+Assert-Run 'VISE beside it, Y: ViceHook added' 0 '^  ViceHook\.dll +added$' ((& $same) -and (Test-Path "$r\$vh"))
+Assert-Run 'VISE beside it, Y: says VISE plugins may stop' 0 "^Installing ViceHook in .* anyway\. VISE's own ViceHook\.dll loads there too, so VISE's plugins may stop working"
 Invoke-Install $r @('-Doctor')
 Assert-Run 'other projects beside it: -Doctor changes none of their files' $script:code '.' (& $same)
 Invoke-Install $r @('-Uninstall')
