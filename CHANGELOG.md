@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Fixed: a mod's map sprite showed as the bank icon on the pause map.** `mapSpriteAdd` sprites showed right on the
+  minimap, but the pause map drew the bank icon the sprite was copied from. The pause map now draws the mod's picture
+  too (#86).
 - **Four more weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.time_offset`, `weather.season_count`,
   `weather.season` and `weather.season_part`: the weather schedule's time offset, how many seasons there are, and the active
   season and its part. They take no entity (Lua: nil). Tested in the game against the game's own season call, from a

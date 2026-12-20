@@ -1,0 +1,44 @@
+B43 (vicehook #86: a mod's map sprite showed as the bank icon on the pause map), self-test part sprite at 6b10c30 under larp, 2026-12-20
+
+A live run (homePC job b43-6b10c30), the third try. mapSpriteAdd makes a sprite by copying the record of the game's
+blip_location_bank sprite and putting the mod's dictionary and picture in it. That record also names a tail picture,
+blip_location_bank_tail, which the pause map draws for the marker. The copy kept it, so the pause map showed the bank
+icon for every mod sprite while the minimap showed the mod's. mapSpriteAdd now puts the mod's picture there too, and
+keeps the record's background.
+
+The part puts two purple markers 8 m either side of the player and pictures the pause map once with both: east the
+mod's sprite (a plain white square, so a flat purple square once the map tints it), west the game's own bank sprite.
+The east box has to hold at least 0.8% of the marker's flat purple, and the west box at most 0.3%. The bank pin is
+drawn in darker purples, so if the fix breaks, both boxes show the pin and the east line fails.
+
+By eye (sprite-pm-map): the map with the player's arrow in the middle, a purple pin to the west and a flat purple square
+to the east.
+
+Tries 1 and 2 had the same pause map result and passed both lines. They failed on W12's minimap pictures in the same
+part: the save starts with the player on the penthouse stool, where the game hides the HUD. The part now moves the
+player off the stool first, as part drive does, and waits 6 s for the HUD to come back. By eye, both minimap pictures
+now show the HUD, the stock safehouse tile before and the mod's square after.
+
+== Self-test lines
+[00:58:13.118] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[00:58:28.220] selftest PASS [strict]: W12: getHookFeature has mapSpriteAdd and uiPictureSwap (getHookFeature)
+[00:58:28.440] selftest PASS [strict]: W12: the loose dictionary loads, and one the game hasn't is refused (pictureDictionaryLoad(vh_w12) 1; a dictionary the game hasn't: -1)
+[00:58:34.745] selftest PASS [strict]: W12: a marker takes the mod's sprite (sprite 3EFF534A, marker 16642, mapMarkerSprite 1, the game holds sprite 3EFF534A; moved outdoors 1 time(s), the phone put away after -1 ms (-1 none), idle camera ended first 0)
+[00:59:03.102] selftest PASS [strict]: B43: the pause map pictured with the mod's sprite and the game's bank sprite side by side (the mod's sprite on the marker 8 m east 1, the bank's on one 8 m west 1, the pause map pictured 1 (sprite-pm-map))
+[00:59:05.453] selftest PASS [strict]: W12: the stock phone icon is answered with the mod's picture, on a tile in the open phone (uiPictureSwap 1, tile added 1, phone open (the tile shown) 1)
+[00:59:09.671] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.9 -937.3 194.0)
+[00:59:17.116] selftest PASS [strict]: W12: after the reload the same sprite is on a new marker and the tile is shown again (the pictures must show the game's own, not the mod's) (after the reload: sprite 3EFF534A on a new marker 15363; tile added 1, phone open 1; idle camera ended first 0)
+[00:59:21.156] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 6b10c30; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Picture lines
+shot PASS sprite-marker-gone: after the reload: no square, the default shape again (0.0% within 40 of #AA81DE)
+shot PASS sprite-marker-stock: the safehouse icon in purple, before the mod's sprite (0.4% within 40 of #AA81DE)
+shot PASS sprite-marker: the mod's square sprite in purple on the minimap (0.5% within 40 of #AA81DE)
+shot PASS sprite-marker: the icon changed from the safehouse's to the mod's square (6.9% differs from sprite-marker-stock)
+shot PASS sprite-phone-gone: no magenta on the phone after the reload (0.0% within 50 of #D000C0)
+shot PASS sprite-phone: the mod's magenta picture on the phone (1.4% within 50 of #D000C0)
+shot PASS sprite-pm-01: the map's index tab, pictured with the two markers (B43) (spread 498)
+shot PASS sprite-pm-02: the map's index tab, pictured with the two markers (B43) (spread 481)
+shot PASS sprite-pm-map: the pause map drawn (spread 482)
+shot PASS sprite-pm-map: east of the player: the mod's sprite, a filled square in the marker's flat purple (B43; b43-fe766e9 had 1.4% at tol 6, the bank pin's shades none) (1.4% within 6 of #AA81DE)
+shot PASS sprite-pm-map: west of the player: the game's bank pin keeps its own darker purples, not the mod's flat square (B43; b43-fe766e9 had 0.1% at tol 6) (0.1% within 6 of #AA81DE)

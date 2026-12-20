@@ -4037,10 +4037,10 @@ void selftestSdf() {
 constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
 // The save starts on the penthouse stool, a scene with the HUD hidden (b43-fe766e9 and b43-864ee86: the minimap pictures
 // showed the loft, no minimap). So the part first lets go of the stool and moves to W10's spot outdoors, as part drive
-// does; returns the number of moves (0: already away from the penthouse). The HUD comes back only once the stool scene's
-// phone is put away (b43-40e1200: the picture 4 s after the move still had the phone and no HUD, the one 8 s after had
-// the minimap), so it then waits for the phone task to end and settles 6 s; g_spritePhoneMs says how long the phone took
-// (-1: no phone task at all).
+// does; returns the number of moves (0: already away from the penthouse). The HUD takes a while to come back after that
+// (b43-40e1200: the picture 4 s after the move had the phone out and no HUD, the one 8 s after had the minimap), so it
+// waits for a phone task to end and then settles 6 s. In b43-6b10c30 the game reported no phone task (-1) and the 6 s
+// were what brought the HUD back; g_spritePhoneMs says how long a phone took (-1: no phone task at all).
 int g_spritePhoneMs = -1;
 int spriteOutdoors() {
     const Ped p = me();
