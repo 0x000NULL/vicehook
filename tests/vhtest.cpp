@@ -5285,8 +5285,8 @@ void selftestRadioRow() {
         for (ULONGLONG t = GetTickCount64() + 600; GetTickCount64() < t;) menuHeld(16);
     };
     // A station picked within about 10 s of being added gets no stream and the game switches the radio off; a minute
-    // after, it streams (B13, 2026-12-20): the documented wait
-    WAIT(60000);
+    // after, it streams (B13, 2026-12-20): the documented wait ([radio] wait_s in ViceHook.ini to try another)
+    WAIT(1000 * GetPrivateProfileIntW(L"radio", L"wait_s", 60, besideMe(L"ViceHook.ini").c_str()));
     menuHeld(1500);
     const bool wasOn = isOn();
     shot("radiorow-start", "frame", [] { menuHeld(16); });  // the row's hint (TURN ON / TURN OFF) against +0x200
