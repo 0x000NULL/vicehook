@@ -1245,6 +1245,7 @@ void selftestSpriteDbg();
 void selftestSteerBlock();
 void selftestDriveBlock();
 void selftestBrakeBlock();
+void selftestGripBlock();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1490,7 +1491,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4870,6 +4871,144 @@ void selftestBrakeBlock() {
         }
     }
     check("brakeblock: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "gripblock": W21 research. The shared block at component+0x18 showed only +0x5C so far (steering at 12 m/s,
+// acceleration, braking). Grip shows near its limit, so cornering faster: speed cap 22 m/s, the car set going at 22,
+// pad LX=-1 RT for 1 s; the turn summed from the forward vector, and the most sideways slip (the frame's movement across
+// the forward vector, in m/s). Groups at a quarter on A's own copy (+0x5C and +0x60 left out), between two controls;
+// A B twice each; driveblock's guards.
+void selftestGripBlock() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("gripblock: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("gripb-connect", "pad CONNECT");
+    const uintptr_t game = (uintptr_t)getGameBase();
+    auto slotOf = [&](Entity& car) -> uint8_t** {
+        uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+        uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        uint8_t* s = nullptr;
+        float top = 0;
+        SIZE_T got = 0;
+        if (!c || !ReadProcessMemory(GetCurrentProcess(), c + 0x18, &s, sizeof(s), &got) || got != sizeof(s) || !s) return nullptr;
+        if (!ReadProcessMemory(GetCurrentProcess(), s + 0x9C, &top, sizeof(top), &got) || got != sizeof(top) || fabsf(top - 74.35f) > 0.01f) return nullptr;
+        return reinterpret_cast<uint8_t**>(c + 0x18);
+    };
+    alignas(16) static uint8_t copy[0x200];
+    const struct { uint32_t from, to; const char* what; } groups[] = {
+        {0, 0, "control"}, {0x14, 0x44, "+0x14..+0x44 at a quarter"}, {0x48, 0x74, "+0x48..+0x74 at a quarter (not +0x5C, +0x60)"},
+        {0x78, 0xA8, "+0x78..+0xA8 at a quarter"}, {0, 0, "control"}};
+    int left = 0;
+    bool off = false;
+    for (const auto& g : groups) {
+        if (off) break;
+        for (int round = 0; round < 2; round++) {
+            if (off) break;
+            float total[2] = {}, slip[2] = {}, v0[2] = {}, v1[2] = {};
+            int rewrites = 0, scaled = 0;
+            bool found = false, thrown[2] = {};
+            for (int i = 0; i < 2; i++) {
+                Entity car{};
+                spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+                if (!car.valid()) continue;
+                VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+                PED::SET_PED_INTO_VEHICLE(p, car, -1);
+                vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, 22.f);
+                pump(800);
+                uint8_t** slot = nullptr;
+                uint8_t* shared = nullptr;
+                if (i == 0)
+                    if ((slot = slotOf(car))) {
+                        shared = *slot;
+                        SIZE_T got = 0;
+                        if (ReadProcessMemory(GetCurrentProcess(), shared, copy, sizeof(copy), &got) && got == sizeof(copy)) {
+                            scaled = 0;
+                            for (uint32_t at = g.from; g.to && at <= g.to; at += 4) {
+                                if (at == 0x5C || at == 0x60) continue;
+                                float* f = reinterpret_cast<float*>(copy + at);
+                                if (std::isfinite(*f) && fabsf(*f) > 1e-4f && fabsf(*f) < 1e5f) *f *= 0.25f, scaled++;
+                            }
+                            found = true;
+                        } else
+                            slot = nullptr;
+                    }
+                auto hold = [&] {
+                    if (slot && *slot != copy) {
+                        if (*slot != shared) rewrites++;
+                        *slot = copy;
+                    }
+                };
+                place(car);
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 500;) hold(), WAIT(0);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 22.f, FALSE);
+                for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 200;) hold(), WAIT(0);
+                v0[i] = ENTITY::GET_ENTITY_SPEED(car);
+                const Vector3 start = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                pipeAsk(i == 0 ? "gripb-a" : "gripb-b", "pad LX=-1 RT 1200");
+                auto angle = [&] { const Vector3 fv = ENTITY::GET_ENTITY_FORWARD_VECTOR(car); return atan2f(fv.y, fv.x) * 57.29578f; };
+                float last = angle(), sum = 0;
+                Vector3 was = start;
+                ULONGLONG t0 = GetTickCount64(), lastAt = t0;
+                while (GetTickCount64() - t0 < 1000) {
+                    hold(), WAIT(0);
+                    const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                    const float v = ENTITY::GET_ENTITY_SPEED(car);
+                    if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(start, now) > 60.f || !(v < 50.f)) {
+                        thrown[i] = true;
+                        break;
+                    }
+                    const ULONGLONG at = GetTickCount64();
+                    const float a = angle();
+                    sum += fmodf(a - last + 540.f, 360.f) - 180.f;
+                    if (at > lastAt + 8) {
+                        const Vector3 fv = ENTITY::GET_ENTITY_FORWARD_VECTOR(car);
+                        const float side = fabsf(-(now.x - was.x) * fv.y + (now.y - was.y) * fv.x) * 1000.f / static_cast<float>(at - lastAt);
+                        slip[i] = std::max(slip[i], side);
+                    }
+                    last = a, lastAt = at, was = now;
+                }
+                total[i] = fabsf(sum), v1[i] = thrown[i] ? -1.f : ENTITY::GET_ENTITY_SPEED(car);
+                if (slot && *slot == copy) *slot = shared;  // the shared block back before anything else
+                slot = nullptr;
+                vehicleHandlingReset(car);
+                ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+                pump(800);
+                const Entity gone = car;  // DELETE_ENTITY clears the handle it's given
+                ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+                pump(800);
+                if (ENTITY::DOES_ENTITY_EXIST(gone)) left++;
+            }
+            if (thrown[0] || thrown[1]) {
+                snprintf(d, sizeof(d), "round %d of %s: a car gone, 60 m off or over 50 m/s (A %d, B %d); the copy let go at once", round + 1, g.what, thrown[0], thrown[1]);
+                stInfo("gripblock: stopped a round", d);
+            }
+            if (left) {
+                snprintf(d, sizeof(d), "cars left after delete %d: the part ends here", left);
+                stInfo("gripblock: the run went off", d);
+                off = true;
+            }
+            snprintf(d, sizeof(d),
+                     "%s, round %d (%s, %d floats scaled, pointer put back by the game %d times): A from %.1f m/s turned %.1f degrees in 1 s, most slip %.1f m/s, "
+                     "speed after %.1f; B from %.1f turned %.1f, most slip %.1f, speed after %.1f",
+                     g.what, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", scaled, rewrites, v0[0], total[0], slip[0], v1[0], v0[1],
+                     total[1], slip[1], v1[1]);
+            stInfo("gripblock: a group on A's own copy, cornering at 22 m/s", d);
+        }
+    }
+    check("gripblock: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
