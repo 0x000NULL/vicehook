@@ -80,6 +80,7 @@ bool frameShot();  // the next frame presented, the overlay in it, goes to ViceF
 void frameDrop(HMODULE module);
 void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
 void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
+void padProbeStart();             // input.cpp: ViceHook.ini [debug] pad_probe=1
 std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded

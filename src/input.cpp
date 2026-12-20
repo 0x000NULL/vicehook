@@ -76,10 +76,25 @@ std::atomic<bool> g_pressToSay;
 // polls a slot it sees as empty only now and then (2026-12-17: half the 500 ms presses were never read).
 std::atomic<bool> g_padPresent;
 
+// Research (B12, 2026-12-20): ViceHook.ini [debug] pad_probe=1 says, at most every 250 ms and 60 times, when the pad the game reads shows A down and
+// no ViceHook press holds it: whether the stray accepts seen every 10 s in the pause menu on homePC come from this layer.
+std::atomic<bool> g_padProbe;
+std::atomic<ULONGLONG> g_padProbeAt;
+std::atomic<int> g_padProbeSaid;
+void padProbeSay(const char* where) {
+    if (!g_padProbe.load(std::memory_order_relaxed) || g_padProbeSaid.load(std::memory_order_relaxed) >= 60) return;
+    const ULONGLONG now = GetTickCount64();
+    ULONGLONG last = g_padProbeAt.load(std::memory_order_relaxed);
+    if (now - last < 250 || !g_padProbeAt.compare_exchange_strong(last, now)) return;
+    g_padProbeSaid.fetch_add(1, std::memory_order_relaxed);
+    vhLog("pad probe: %s reads A down with no ViceHook press held", where);
+}
+
 DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
     if (slot == 0 && state) {
         const WORD p = pressedNow();
+        if (r == ERROR_SUCCESS && !p && (state->Gamepad.wButtons & XINPUT_GAMEPAD_A)) padProbeSay("XInput slot 0");
         const bool axes = axesNow();
         if (p || axes) g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
         else padPressSay();
@@ -191,6 +206,7 @@ bool sdlNav(int b) { return b == kSdlSouth || b == kSdlEast || (b >= kSdlUp && b
 
 bool __cdecl hkSdlButton(void* pad, int b) {
     bool down = g_sdlButton(pad, b);
+    if (down && b == kSdlSouth && !pressedNow()) padProbeSay("SDL");
     if (const WORD p = pressedNow()) {
         g_pressSdlReads.fetch_add(1, std::memory_order_relaxed);
         for (const auto& k : kSdlButtons)
@@ -466,6 +482,7 @@ bool pointerStep(bool active, LONG w, LONG h, float* x, float* y) {
     return true;
 }
 
+void padProbeStart() { g_padProbe = true; }
 void inputStart() {
     if (!hook(reinterpret_cast<void*>(GetProcAddress(GetModuleHandleW(L"user32.dll"), "GetAsyncKeyState")),
               reinterpret_cast<void*>(&hkKey), &g_key))

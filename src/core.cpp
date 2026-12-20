@@ -1539,6 +1539,7 @@ DWORD WINAPI start(void*) {
     texturesStart();
     inputStart();
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
+    if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
     overlayStart();
     consoleStart();
     wchar_t temp[MAX_PATH];
