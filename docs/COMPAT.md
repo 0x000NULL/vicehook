@@ -73,6 +73,22 @@ Other layers built here:
 - foxhound 5e44415: no run counted. It uses `%LOCALAPPDATA%\victory` for its mods and saves even when given another home,
   so a test run would use your own saves.
 
+### VODKA 0.8.1: the first start after another larp game can freeze
+
+Sometimes VODKA 0.8.1 never draws its first frame. Its log says `stall: no frame begun for 20 s (frame 1)`, and about
+30 s later the game ends itself with an access violation writing address 0 at its image's +0x2215C35. That's the
+game's own hang watchdog, not a crash in a mod. It happens with no ViceHook and an empty mods folder too, so it's
+VODKA or the game, not ViceHook.
+
+When it happens, in our boots on 2026-12-20 on the console:
+
+- right after a larp game (LarpCity's build) had run and closed, 6 of 8 VODKA starts froze, 1 of them with no ViceHook
+- after another VODKA start, or after the PC sat idle for 10 minutes, 0 of 9 froze
+
+In the freeze, the game's main thread waits for its window thread to say it's ready, and the window thread keeps
+handling its window messages without getting there. If you hit it, start VODKA again: the second start has worked
+every time. Our release pass now does one VODKA start first that isn't counted, for the same reason.
+
 To add a runner, run the self-test under it (Add a run, below) and open a **Compatibility report** issue.
 
 ## How the 2026-12-13 runs were made
