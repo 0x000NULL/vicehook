@@ -2230,6 +2230,37 @@ int vhVehiclePlateSet(lua_State* L) {
     return lua_pushboolean(L, r), 1;
 }
 
+// vh.paint_nearest(slot, rgb) and vh.vehicle_paint_nearest(vehicle, slot, rgb) (W28): the paint part of Paint SLOT (1 to 5) whose colour is nearest
+// to RGB (a number 0xRRGGBB, or "#rrggbb"), and with a vehicle put on it. part, the colour it stands for and how far it is (CIE76 delta E).
+uint32_t rgbArg(lua_State* L, int i) {
+    if (lua_type(L, i) == LUA_TNUMBER) {
+        const lua_Integer n = luaL_checkinteger(L, i);
+        if (n < 0 || n > 0xFFFFFF) luaL_argerror(L, i, "a colour is 0xRRGGBB, 0 to 0xFFFFFF");
+        return static_cast<uint32_t>(n);
+    }
+    const char* s = luaL_checkstring(L, i);
+    if (*s == '#') s++;
+    char* end = nullptr;
+    const unsigned long v = strtoul(s, &end, 16);
+    if (strlen(s) != 6 || *end) luaL_argerror(L, i, "a colour is a number 0xRRGGBB or a string \"#rrggbb\"");
+    return static_cast<uint32_t>(v);
+}
+int paintNearestLua(lua_State* L, bool apply) {
+    const int at = apply ? 2 : 1;
+    const Entity v = apply ? checkEntity(L, 1) : Entity{};
+    const lua_Integer slot = luaL_checkinteger(L, at);
+    const uint32_t rgb = rgbArg(L, at + 1);
+    if (slot < 1 || slot > 5) return lua_pushnil(L), lua_pushliteral(L, "slot is 1 to 5 (Paint 1 to Paint 5)"), 2;
+    Game::PaintPick pick;
+    const int r = gameOf(L).paintNearest(apply, v, static_cast<int>(slot), rgb, &pick);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (!r) return lua_pushnil(L), lua_pushstring(L, apply ? "the game would not put that part on this vehicle" : "no colour found"), 2;
+    lua_pushinteger(L, pick.part), lua_pushinteger(L, pick.colour), lua_pushnumber(L, pick.distance);
+    return 3;
+}
+int vhPaintNearest(lua_State* L) { return paintNearestLua(L, false); }
+int vhVehiclePaintNearest(lua_State* L) { return paintNearestLua(L, true); }
+
 // vh.thumb (W19): a picture of a vehicle or a weapon from the game's files, for vh.draw.image. The export checks the size
 int vhThumb(lua_State* L) {
     const char* kind = luaL_checkstring(L, 1);
@@ -2744,7 +2775,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
-        {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"thumb", vhThumb},
+        {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
         {"item_count", vhItemCount},  {"item_award", vhItemAward},

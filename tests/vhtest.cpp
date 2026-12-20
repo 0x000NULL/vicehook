@@ -1219,6 +1219,7 @@ void selftestPictureLua();
 void selftestScripts();
 void selftestPools();
 void selftestPlates();
+void selftestPaintNearest();
 void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
@@ -1475,7 +1476,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3037,6 +3038,74 @@ bool plateLooksReal(const char* t) {  // 3 of A-Z 0-9, 2 spaces, 3 of A-Z 0-9
         if (!((t[i] >= 'A' && t[i] <= 'Z') || (t[i] >= '0' && t[i] <= '9'))) return false;
     return true;
 }
+// ---- part "paintnearest": W28, paint by RGB to the nearest colour the game has. paintNearest finds the part of the game's
+// palette nearest to an RGB, in slots 1 to 5, and says which colour it is and how far it is (CIE76 delta E); vehiclePaintNearest puts
+// it on a car. The lookups are checked against colours known from the game's files (Paint 1's Pink #b31b37 is part 0xC2526BAE), then
+// a banshee on the nearest road node, seen from a camera above it, is painted green and then red and pictured each time.
+void selftestPaintNearest() {
+    using namespace drive;
+    char d[600];
+    uint32_t part = 0, colour = 0;
+    float dist = -1.f;
+    const BOOL pink = paintNearest(1, 0xB31B37, &part, &colour, &dist);
+    snprintf(d, sizeof(d), "ok %d, part %08X, colour %06X, distance %.3f", pink, part, colour, dist);
+    check("W28: an RGB the game has is found exactly (Pink #b31b37 is Paint 1's part C2526BAE)", pink && part == 0xC2526BAEu && colour == 0xB31B37u && dist < 0.01f, d);
+    uint32_t gp = 0, gc = 0;
+    float gd = -1.f;
+    const BOOL green = paintNearest(1, 0x00FF00, &gp, &gc, &gd);
+    const unsigned r = (gc >> 16) & 255, g = (gc >> 8) & 255, b = gc & 255;
+    snprintf(d, sizeof(d), "ok %d, part %08X, colour %06X (r %u g %u b %u), distance %.1f", green, gp, gc, r, g, b, gd);
+    check("W28: a colour the game lacks gets a near one, and says how far it is (pure green: a green one)", green && g > r + 40 && g > b + 40 && gd > 1.f && gd < 80.f, d);
+    uint32_t keep = 0x1234;
+    float keepD = 9.f;
+    const BOOL bad0 = paintNearest(0, 0xFFFFFF, &keep, nullptr, &keepD), bad6 = paintNearest(6, 0xFFFFFF, &keep, nullptr, &keepD), nulls = paintNearest(3, 0x808080, nullptr, nullptr, nullptr);
+    snprintf(d, sizeof(d), "slot 0 %d, slot 6 %d (outputs %X %.0f), nulls ok %d", bad0, bad6, keep, keepD, nulls);
+    check("W28: a slot outside 1 to 5 is refused and leaves the outputs alone; null outputs are fine", !bad0 && !bad6 && keep == 0x1234 && keepD == 9.f && nulls, d);
+    int ok5 = 0;
+    for (int slot = 1; slot <= 5; slot++) {
+        uint32_t p = 0, c = 0;
+        float dd = -1.f;
+        if (paintNearest(slot, 0x336699, &p, &c, &dd) && p && dd >= 0.f && dd < 60.f) ok5++;
+    }
+    check("W28: every slot has a colour near a mid blue", ok5 == 5, "");
+    // in game: a car painted through the call
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    pump(2000);
+    const Ped p = me();
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, at, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, found ? vec(node.x, node.y, node.z + 0.5f) : vec(at.x, at.y + 7.f, at.z + 0.5f), found ? heading[0] : 0.f, &car);
+    snprintf(d, sizeof(d), "fixture %s; road node %d; banshee %d", ready ? "took" : why.c_str(), found, car.valid());
+    check("W28: a banshee to paint", car.valid(), d);
+    if (!car.valid()) return;
+    VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
+    pump(1500);
+    const Vector3 cp = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+    int cam = CAM::CREATE_CAMERA_WITH_PARAMS(joaat("DEFAULT_SCRIPTED_CAMERA"), vec(cp.x, cp.y - 1.5f, cp.z + 9.f), vec(0, 0, 0), 50.f, TRUE, 2);
+    CAM::POINT_CAM_AT_COORD(cam, cp);
+    CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
+    pump(4000);  // the first scripted camera of a session shows black for a while
+    shot("pn-before", "frame");
+    uint32_t p1 = 0, c1 = 0, p2 = 0, c2 = 0;
+    float d1 = -1.f, d2 = -1.f;
+    const BOOL a1 = vehiclePaintNearest(car, 1, 0x00B020, &p1, &c1, &d1);
+    pump(2500);
+    shot("pn-green", "frame");
+    const BOOL a2 = vehiclePaintNearest(car, 1, 0xE01010, &p2, &c2, &d2);
+    pump(2500);
+    shot("pn-red", "frame");
+    snprintf(d, sizeof(d), "green: applied %d, part %08X, colour %06X, distance %.1f; red: applied %d, part %08X, colour %06X, distance %.1f", a1, p1, c1, d1, a2, p2, c2, d2);
+    check("W28: vehiclePaintNearest puts the nearest colour on the car and says which (pictures pn-before, pn-green, pn-red)", a1 && a2 && p1 && p2 && p1 != p2, d);
+    CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
+    CAM::DESTROY_CAM(cam, FALSE);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+}
+
 void selftestPlates() {
     char d[500], t[16] = {};
     check("W23: the plate calls are known on this build", getHookFeature("vehiclePlateSet") != 0 && getHookFeature("vehiclePlateGet") != 0, "");

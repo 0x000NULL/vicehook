@@ -305,6 +305,13 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::vehiclePlateSet)>("vehiclePlateSet");
         return fn ? fn(v, text.c_str()) != FALSE : -1;
     }
+    int paintNearest(bool apply, Entity v, int slot, uint32_t rgb, PaintPick* out) override {
+        static auto look = hookProc<decltype(::paintNearest)>("paintNearest");
+        static auto put = hookProc<decltype(::vehiclePaintNearest)>("vehiclePaintNearest");
+        if (apply ? !put : !look) return -1;
+        const BOOL ok = apply ? put(v, slot, rgb, &out->part, &out->colour, &out->distance) : look(slot, rgb, &out->part, &out->colour, &out->distance);
+        return ok != FALSE;
+    }
     int phoneShow(int layer) override {
         static auto fn = hookProc<decltype(::phoneScreenShow)>("phoneScreenShow");
         return fn ? fn(layer) != FALSE : -1;

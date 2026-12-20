@@ -80,6 +80,11 @@
 - **A warning when a save starts with mods on.** When the game's autosave starts and a plugin or Lua mod is on, ViceMenu
   shows a short notice naming up to three of them: the save may not load without them. Misc has a toggle to turn it off
   (`saveWarning` in ViceMenu.ini). A save from the pause menu is not seen.
+- **Paint by RGB, to the nearest colour the game has.** `paintNearest(slot, rgb, ...)` finds the paint part whose colour is nearest to
+  an RGB, and `vehiclePaintNearest(car, slot, rgb, ...)` puts it on a car, saying which colour it used and how far off it is.
+  The game has no custom RGB, only its palette's 250 colours in each of Paint slots 1 to 3 (slot 1 colours the body), 59 in slot
+  4 and 21 in slot 5. Lua has `vh.paint_nearest` and `vh.vehicle_paint_nearest`. docs/PAINT.md has the route to an exact colour
+  of your own, through vicerpf's mod loader.
 
 ## 0.23.0 (2026-12-19)
 

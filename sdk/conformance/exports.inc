@@ -155,6 +155,8 @@ inline const ExportLine kExports[] = {
     {"getVehicleParts", "0.9.0"},
     {"addVehiclePart", "0.9.0"},
     {"removeVehiclePart", "0.9.0"},
+    {"paintNearest", "next"},
+    {"vehiclePaintNearest", "next"},
     {"addStoryCash", "0.5.0"},
     {"flowRun", "0.6.0"},
     {"getFlowState", "0.10.0"},

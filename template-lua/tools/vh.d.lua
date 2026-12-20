@@ -482,6 +482,21 @@ function vh.vehicle_plate(vehicle) end
 ---@param text string
 ---@return boolean?, string?
 function vh.vehicle_plate_set(vehicle, text) end
+---The paint part of Paint SLOT (1 to 5) whose colour is nearest to RGB (a number 0xRRGGBB, or "#rrggbb"), without touching a car:
+---its part id, the colour it stands for (0xRRGGBB) and how far that is from RGB as CIE76 delta E (0 the same colour, about 2 the least
+---an eye tells apart, 100 black against white). This game has no custom RGB, only its palette's named colours (docs/PAINT.md has the
+---route to a colour of your own). nil and "slot is 1 to 5" for another slot, nil and "needs a newer ViceHook" without it.
+---@param slot integer
+---@param rgb integer|string
+---@return integer?, integer|string?, number?
+function vh.paint_nearest(slot, rgb) end
+---As vh.paint_nearest, and puts that part on the car (as vh.add_part does). Slot 1 colours the body; what the other slots colour
+---is not named. nil and the reason when the game would not put the part on this vehicle.
+---@param vehicle Entity
+---@param slot integer
+---@param rgb integer|string
+---@return integer?, integer|string?, number?
+function vh.vehicle_paint_nearest(vehicle, slot, rgb) end
 ---Loads a texture dictionary the mod streams as a loose file (docs/PACKAGE.md): true once it is loaded; nil and "loading"
 ---(call again on a later frame), "no such dictionary" or "needs a newer ViceHook".
 ---@return boolean?, string?

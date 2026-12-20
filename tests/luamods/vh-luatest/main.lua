@@ -278,6 +278,19 @@ vh.on("vhlua.start", function()
           tostring(first), tostring(drawn), tostring(second), tostring(after)))
       pcall(vh.native, "ENTITY::DELETE_ENTITY", car)
     end
+    -- W28 from Lua: the nearest colour of Paint 1 to Pink (#b31b37) is Pink itself, found exactly, and on a banshee it goes on
+    do
+      local what2 = "lua: vh.paint_nearest finds a game colour exactly, and vh.vehicle_paint_nearest puts the part on a car"
+      local part, colour, dist = vh.paint_nearest(1, "#b31b37")
+      local badSlot, badWhy = vh.paint_nearest(0, 0)
+      local paintCar = vh.spawn_vehicle(0x4892BE1F9E76DE37, ahead, 0)
+      local ap, ac, ad
+      if paintCar then ap, ac, ad = vh.vehicle_paint_nearest(paintCar, 1, 0x00B020) end
+      report(what2, part == 0xC2526BAE and colour == 0xB31B37 and dist < 0.01 and badSlot == nil and ap ~= nil and ac ~= nil and ad ~= nil and ad > 0,
+        string.format("Pink: part %s colour %s distance %s; slot 0: %s %s; green on a car: part %s colour %s distance %s", tostring(part),
+          tostring(colour), tostring(dist), tostring(badSlot), tostring(badWhy), tostring(ap), tostring(ac), tostring(ad)))
+      if paintCar then pcall(vh.native, "ENTITY::DELETE_ENTITY", paintCar) end
+    end
     -- W19 from Lua, as W19's own part: vh.thumb makes the banshee's picture from the game's files (the first call starts it: nil and
     -- "pending", or the picture at once from the cache), then a texture (0 is one); a kind it doesn't take is nil and a reason
     local firstTex, firstWhy = vh.thumb("vehicle", "4892be1f9e76de37", 256)

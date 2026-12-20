@@ -733,6 +733,18 @@ VH_API BOOL moneyAdd(int which, int64_t amount);
 VH_API int getVehicleParts(Vehicle vehicle, uint32_t* out, int cap);
 VH_API BOOL addVehiclePart(Vehicle vehicle, uint32_t part);
 VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part);
+// Paint by RGB, to the nearest colour the game has. This game has no custom RGB: a car's paint is a part that stands for one
+// colour of the game's palette, and a colour of your own is a palette entry of your own added through vicerpf's mod loader
+// (docs/PAINT.md). paintNearest finds, in SLOT (1 to 5: Paint 1 to Paint 5, as ViceMenu's Looks names them), the paint part
+// whose colour is nearest to RGB (0xRRGGBB) and touches nothing; vehiclePaintNearest then puts that part on VEHICLE as
+// addVehiclePart does. *PART gets the part's id, *COLOUR the colour it stands for (0xRRGGBB) and *DISTANCE how far that is from
+// RGB, as CIE76 delta E (0 is the same colour, about 2 the least an eye tells apart, 100 black against white); each may be
+// null. Slots 1 to 3 hold 250 colours each, slot 4 59 and slot 5 21 (build 1.0.2.1; the table is the game's own data, ViceHook
+// carries it). Slot 1 colours the body (seen in game 2026-12-19); what the other slots colour is not named here. FALSE for a slot
+// outside 1 to 5 (the outputs are left alone); vehiclePaintNearest is also FALSE when addVehiclePart is (the outputs are
+// set whenever a colour was found). paintNearest any thread; vehiclePaintNearest script thread only. Newer than 0.23.0.
+VH_API BOOL paintNearest(int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
+VH_API BOOL vehiclePaintNearest(Vehicle vehicle, int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
 
 // ---- Story ----------------------------------------------------------------
 // Runs the story cheat "playercash" (+$250,000; the carried cash stops at its cap). From a script fiber (off the script thread: FALSE). FALSE when

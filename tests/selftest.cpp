@@ -1541,6 +1541,19 @@ int wmain(int argc, wchar_t** argv) {
                    gameFieldInfo("vehicle.nothing", why, sizeof(why)) == -1 && gameFieldInfo(nullptr, nullptr, 0) == -1,
                "game fields on a stand-in: unavailable with the reason, get and set FALSE, an unknown name -1");
     }
+    {   // W28: paintNearest needs no game: the table is ViceHook's own
+        uint32_t part = 0, colour = 0;
+        float dist = -1.f;
+        const bool exact = paintNearest(1, 0xB31B37, &part, &colour, &dist) && part == 0xC2526BAEu && colour == 0xB31B37u && dist < 0.01f;
+        uint32_t gp = 0, gc = 0;
+        float gd = -1.f;
+        const bool green = paintNearest(1, 0x00FF00, &gp, &gc, &gd) && ((gc >> 8) & 255) > ((gc >> 16) & 255) + 40 && ((gc >> 8) & 255) > (gc & 255) + 40 && gd > 1.f;
+        uint32_t keep = 77;
+        float keepD = 5.f;
+        const bool slots = !paintNearest(0, 0, &keep, nullptr, &keepD) && !paintNearest(6, 0, &keep, nullptr, &keepD) && keep == 77 && keepD == 5.f && paintNearest(5, 0x808080, nullptr, nullptr, nullptr);
+        printf("  paintNearest: Pink in Paint 1 -> part %08X colour %06X distance %.3f; pure green -> %06X at %.1f\n", part, colour, dist, gc, gd);
+        expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
+    }
     if (argc >= 2) {
         g_base = reinterpret_cast<uint8_t*>(LoadLibraryExW(argv[1], nullptr, LOAD_LIBRARY_AS_IMAGE_RESOURCE)) - 2;
         if (reinterpret_cast<uintptr_t>(g_base) < 0x1000) { fprintf(stderr, "cannot map %ls\n", argv[1]); return 2; }

@@ -1233,6 +1233,60 @@ vh.notify(string.format("plate [%s] %s|%s %s|%s", tostring(p), tostring(why), to
         check("plates: a ViceHook without the calls gives nil and \"needs a newer ViceHook\"",
               pg.noted("plate [nil] needs a newer ViceHook|nil needs a newer ViceHook|false"), pg.notes.empty() ? "" : pg.notes[0]);
     }
+    // W28: vh.paint_nearest and vh.vehicle_paint_nearest
+    struct PaintGame : FakeGame {
+        bool old = false, refuse = false;
+        std::vector<std::string> did;
+        int paintNearest(bool apply, Entity, int slot, uint32_t rgb, PaintPick* out) override {
+            did.push_back(std::string(apply ? "put " : "look ") + std::to_string(slot) + " " + std::to_string(rgb));
+            if (old) return -1;
+            if (apply && refuse) return 0;
+            out->part = 0xC2526BAEu, out->colour = 0xB31B37u, out->distance = 2.5f;
+            return 1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\paint").c_str(), nullptr);
+    put(L"paint\\p\\main.lua", R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local a, b, c = vh.paint_nearest(1, 0xB31B37)
+local d, e = vh.paint_nearest(1, "#b31b37")
+local f, g = vh.paint_nearest(6, 0)
+local h, i, j = vh.vehicle_paint_nearest(car, 3, "ff00ff")
+local ok, err = pcall(vh.paint_nearest, 1, 0x1000000)
+local ok2, err2 = pcall(vh.paint_nearest, 1, "pink")
+vh.notify(string.format("paint %s %s %.1f|%s %s|%s %s|%s %s %.1f|%s|%s", tostring(a), tostring(b), c or -1, tostring(d), tostring(e), tostring(f), tostring(g), tostring(h), tostring(i), j or -1, tostring(ok), tostring(ok2)))
+)");
+    {
+        PaintGame pg;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\paint");
+        check("paint: vh.paint_nearest gives the part, the colour and the distance for a number or a #rrggbb string, a slot outside 1 to 5 is nil and a reason "
+              "without asking the game, vh.vehicle_paint_nearest puts it on a car, and a colour out of range or not a colour is an error",
+              pg.noted("paint 3260181422 11737911 2.5|3260181422 11737911|nil slot is 1 to 5 (Paint 1 to Paint 5)|3260181422 11737911 2.5|false|false") &&
+                  pg.did == std::vector<std::string>{"look 1 11737911", "look 1 11737911", "put 3 16711935"},
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PaintGame pg;
+        pg.old = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\paint");
+        check("paint: a ViceHook without the calls gives nil and \"needs a newer ViceHook\"",
+              pg.noted("paint nil needs a newer ViceHook -1.0|nil needs a newer ViceHook|nil slot is 1 to 5 (Paint 1 to Paint 5)|nil needs a newer ViceHook -1.0|false|false"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
+    {
+        PaintGame pg;
+        pg.refuse = true;
+        pg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\paint");
+        check("paint: a car the game won't take the part for is nil and a reason, the lookup still works",
+              pg.noted("paint 3260181422 11737911 2.5|3260181422 11737911|nil slot is 1 to 5 (Paint 1 to Paint 5)|nil the game would not put that part on this vehicle -1.0|false|false"),
+              pg.notes.empty() ? "" : pg.notes[0]);
+    }
 
     // ---- thumbnails (W19): the export's answer is the Lua answer: an id (0 is one), nil and "pending", nil and the export's
     // reason, nil and "needs a newer ViceHook"; the size defaults to 256 and the range is the export's to check

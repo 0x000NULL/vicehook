@@ -315,6 +315,10 @@ extern "C" {
     pub fn addVehiclePart(vehicle: Entity, part: u32) -> BOOL;
     /// Since ViceHook 0.9.0.
     pub fn removeVehiclePart(vehicle: Entity, part: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn paintNearest(slot: i32, rgb: u32, part: *mut u32, colour: *mut u32, distance: *mut f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn vehiclePaintNearest(v: Entity, slot: i32, rgb: u32, part: *mut u32, colour: *mut u32, distance: *mut f32) -> BOOL;
     /// Since ViceHook 0.5.0.
     pub fn addStoryCash() -> BOOL;
     /// Since ViceHook 0.6.0.
