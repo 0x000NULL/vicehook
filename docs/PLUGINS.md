@@ -372,7 +372,7 @@ int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x758e5f199a59e
 textureSwapRemove(id);
 ```
 
-- `textureReplace(store, key, png)` runs vicerpf's `texture encode` (vicerpf newer than 0.6.0), which takes a second
+- `textureReplace(store, key, png)` runs vicerpf's `texture encode` (vicerpf 0.8.0 or later), which takes a second
   or more. Call it at load or from a thread of your own, not every frame. It returns an id, or 0 (ViceHook.log says
   why). `vicerpf refs <game> <model>` lists a model's textures and the store each one is in.
 - `textureSwapAdd(store, offset, storedSize, size, bytes)` is the same for one piece whose bytes you made yourself.

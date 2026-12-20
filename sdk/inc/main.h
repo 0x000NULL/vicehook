@@ -662,8 +662,8 @@ VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSiz
 VH_API BOOL textureSwapRemove(int id);
 // The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
 // store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
-// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
-// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf 0.8.0
+// or later), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
 // for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.24.0.
 VH_API int textureReplace(const char* store, uint64_t key, const char* png);
 // How often the game has read a swap's pieces (all of textureReplace's), or -1 when no swap has that id (removed, or
