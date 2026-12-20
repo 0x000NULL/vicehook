@@ -1,0 +1,20 @@
+B38: what a ped wears, piece by piece: pedWorn, pedWornRemove and pedWornRemoveCategories (and vh.ped_worn, vh.ped_worn_remove, vh.ped_worn_remove_categories), ViceHookTest part worn, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build c2eff8c (branch b38-looks, the code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. One run (homePC b38h-c2eff8c, 13 PASS, 0 FAIL, one fresh boot). What it shows: the player wears 38 pieces, each with an item and a category; on a spawned ped (not the player), pedWornRemove took one piece off by its item (31 pieces to 30) and pedWornRemoveCategories took every piece of two categories off (30 to 28, none of those categories left), each read again from the list; a piece not worn, an unknown item, a category not worn, none or 65 categories, and no ped are FALSE or -1; and the Lua mod got the player's list and FALSE for unknowns. The removals were tried on a spawned ped only, so what a removal looks like on the player's own save is not shown.
+
+== ViceHook.log
+[02:56:16.888] selftest: waiting for the player ped
+[02:56:16.889] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:56:16.889] selftest: the start: 12:00, weather sunny
+[02:56:17.971] selftest PASS [strict]: B38: the ped look calls are known on this build ()
+[02:56:17.971] selftest PASS [strict]: B38: pedWorn lists the player's pieces, each with an item and a category (the player wears 38 pieces (0 with no item or category); first: item 025F155A category 7C50AD43)
+[02:56:17.971] selftest PASS [strict]: B38: pedWorn with a short list still says how many; with room for none it counts (38, 38)
+[02:56:17.971] selftest PASS [strict]: B38: no ped, or a bad capacity, is -1 ()
+[02:56:20.592] selftest PASS [strict]: B38: a ped to take pieces off (spawned)
+[02:56:23.131] selftest PASS [strict]: B38: a spawned ped has a look with pieces (the spawned ped wears 31 pieces)
+[02:56:23.179] selftest PASS [strict]: B38: pedWornRemove takes a piece off by its item, and the list no longer has it (removed item 9D41F263 (category EA24B45E): 1; the ped wears 30 pieces (was 31), still has it 0)
+[02:56:23.179] selftest PASS [strict]: B38: pedWornRemove is FALSE for a piece not worn and for an unknown item (0, 0)
+[02:56:23.226] selftest PASS [strict]: B38: pedWornRemoveCategories takes every piece of those categories off (removed categories 96EDAE5C and F87BA513: 1; the ped wears 28 pieces (was 30), 0 of those categories left)
+[02:56:23.226] selftest PASS [strict]: B38: pedWornRemoveCategories is FALSE for a category not worn, no categories, or 65 of them ()
+[02:56:23.226] selftest PASS [strict]: B38: removing from no ped is FALSE ()
+[02:56:23.323] selftest PASS [strict]: B38 lua: vh.ped_worn lists the player's pieces as {item, category}, and the removals say false for what isn't worn (38 pieces, first item 39785818 category 2085662019 (nil); remove unknown item false, unknown category false; 38 pieces after)
+[02:56:23.323] selftest PASS [strict]: B38: the Lua mod read the worn list and was told FALSE for what isn't worn under ViceLua (scripts\vh-fields) (1 checks reported)
+[02:56:23.323] selftest: done (part): 13 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev c2eff8c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
