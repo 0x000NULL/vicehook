@@ -51,6 +51,17 @@ no inventory item, by its weapon's name. The next step in game: write the name64
 (`vicerpf hash name64 weapon_tool_binoculars`) into an empty slot's +0x10, open the wheel and see whether it shows that
 weapon's name and icon.
 
+## Writing a key into a slot (in game, 2026-12-19)
+
+I wrote the bat's key (`weapon_melee_bat`, `0x29D1281C37302C3F`) into the empty slot 1 object's +0x10 twice:
+
+1. With the wheel closed. Opening the wheel put the key back to 0, and the wheel looked the same as before.
+2. With the wheel open, during a held LB. The key stayed in memory, but the wheel didn't change.
+
+So the wheel rebuilds these slot objects from the inventory each time it opens, and it doesn't draw from them while
+open. A key poked into a slot object adds nothing. A plugin's item has to go in where the wheel reads from: the
+player's inventory, or the list the script builds the slots from.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
