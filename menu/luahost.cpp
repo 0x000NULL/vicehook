@@ -2469,6 +2469,39 @@ int boneClearWhat(lua_State* L, bool rot) {
 }
 int vhBoneRotationClear(lua_State* L) { return boneClearWhat(L, true); }
 int vhBoneTransformClear(lua_State* L) { return boneClearWhat(L, false); }
+// vh.weapon_stat, vh.weapon_stat_set and vh.weapon_stat_clear (B38): a weapon type's aim numbers, for everyone who holds the weapon
+int vhWeaponStat(lua_State* L) {
+    const uint32_t weapon = hashArg(L, 1);
+    double v = 0;
+    const int r = gameOf(L).weaponStatGet(weapon, luaL_checkstring(L, 2), &v);
+    if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "no such weapon or stat (ViceHook.log says which), or a game build ViceHook doesn't know"), 2;
+    return lua_pushnumber(L, v), 1;
+}
+int vhWeaponStatSet(lua_State* L) {
+    const uint32_t weapon = hashArg(L, 1);
+    const std::string name = luaL_checkstring(L, 2);
+    const double v = luaL_checknumber(L, 3);
+    luaL_argcheck(L, v >= 0 && v <= 100, 3, "a number from 0 to 100");
+    const int r = gameOf(L).weaponStatSet(weapon, name.c_str(), v);
+    if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    auto& mine = modOf(L).weaponStats;
+    if (r == 1 && std::none_of(mine.begin(), mine.end(), [&](const Mod::Stat& s) { return s.weapon == weapon && s.name == name; })) mine.push_back({weapon, name});
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhWeaponStatClear(lua_State* L) {  // one of the mod's own, or with no stat all of its own of that weapon
+    const uint32_t weapon = hashArg(L, 1);
+    const bool all = lua_isnoneornil(L, 2);
+    const std::string name = all ? "" : luaL_checkstring(L, 2);
+    auto& mine = modOf(L).weaponStats;
+    bool any = false;
+    for (auto it = mine.begin(); it != mine.end();) {
+        if (it->weapon != weapon || (!all && it->name != name)) { ++it; continue; }
+        gameOf(L).weaponStatClear(weapon, it->name.c_str());
+        it = mine.erase(it), any = true;
+    }
+    return lua_pushboolean(L, any), 1;
+}
 // vh.camera_view_mode and vh.camera_view_mode_set (B38): the on-foot camera's view, 0 third person, 2 first person
 int vhCameraViewMode(lua_State* L) {
     const int m = gameOf(L).cameraViewMode();
@@ -3070,6 +3103,7 @@ void openApi(lua_State* L, Mod& m) {
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
         {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear},
         {"camera_view_mode", vhCameraViewMode}, {"camera_view_mode_set", vhCameraViewModeSet},
+        {"weapon_stat", vhWeaponStat}, {"weapon_stat_set", vhWeaponStatSet}, {"weapon_stat_clear", vhWeaponStatClear},
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
@@ -3352,6 +3386,8 @@ void Host::dropGameThings(Mod& m) {
     m.inputOwners.clear();
     undoShop(game_, m);
     if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
+    for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
+    m.weaponStats.clear();
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) {
             if (b.rot) game_.boneClear(b.ped, b.tag);

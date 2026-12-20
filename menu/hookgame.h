@@ -353,6 +353,21 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneTransformSet)>("pedBoneTransformSet");
         return fn ? fn(ped, tag, t[0], t[1], t[2], s[0], s[1], s[2]) != FALSE : -1;
     }
+    int weaponStatGet(uint32_t weapon, const char* stat, double* v) override {
+        static auto fn = hookProc<decltype(::weaponStatGet)>("weaponStatGet");
+        if (!fn) return -3;
+        float f = 0;
+        if (!fn(weapon, stat, &f)) return 0;
+        return *v = f, 1;
+    }
+    int weaponStatSet(uint32_t weapon, const char* stat, double v) override {
+        static auto fn = hookProc<decltype(::weaponStatSet)>("weaponStatSet");
+        return fn ? (fn(weapon, stat, static_cast<float>(v)) != FALSE) : -3;
+    }
+    int weaponStatClear(uint32_t weapon, const char* stat) override {
+        static auto fn = hookProc<decltype(::weaponStatClear)>("weaponStatClear");
+        return fn && fn(weapon, stat) != FALSE;
+    }
     int cameraViewMode() override {
         static auto fn = hookProc<decltype(::cameraViewMode)>("cameraViewMode");
         return fn ? fn() : -3;

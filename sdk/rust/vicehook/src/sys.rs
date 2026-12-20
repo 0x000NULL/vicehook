@@ -161,6 +161,12 @@ extern "C" {
     pub fn cameraViewMode() -> i32;
     /// Since ViceHook next.
     pub fn cameraViewModeSet(mode: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn weaponStatGet(weapon: u32, stat: *const c_char, value: *mut f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn weaponStatSet(weapon: u32, stat: *const c_char, value: f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn weaponStatClear(weapon: u32, stat: *const c_char) -> BOOL;
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.3.0.

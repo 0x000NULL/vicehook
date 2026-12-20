@@ -1274,6 +1274,37 @@ local function api()
     if fake.camera_view.refuse then return nil, "refused: " .. fake.camera_view.refuse end
     return fake.camera_view.mode
   end
+  -- fake.weapon_stats[weapon][stat] = number: the stand-in's aim numbers (nil: a weapon the stand-in doesn't know); the mod's changes are kept in
+  -- fake.weapon_stat_orig so a clear gives them back
+  fake.weapon_stats = fake.weapon_stats or {}
+  fake.weapon_stat_orig = fake.weapon_stat_orig or {}
+  local statNames = {accuracy_spread = true, recoil_accuracy_max = true, recoil_error_time = true, recoil_recovery_rate = true}
+  local function weaponKey(w) return type(w) == "string" and vh.joaat(w) or w end
+  function vh.weapon_stat(weapon, stat)
+    local w = fake.weapon_stats[weaponKey(weapon)]
+    if not w or not statNames[stat] then return nil, "no such weapon or stat" end
+    return w[stat]
+  end
+  function vh.weapon_stat_set(weapon, stat, value)
+    if type(value) ~= "number" or value ~= value or value < 0 or value > 100 then fail("vh.weapon_stat_set: a number from 0 to 100") end
+    local key = weaponKey(weapon)
+    local w = fake.weapon_stats[key]
+    if not w or not statNames[stat] then return false end
+    fake.weapon_stat_orig[key] = fake.weapon_stat_orig[key] or {}
+    if fake.weapon_stat_orig[key][stat] == nil then fake.weapon_stat_orig[key][stat] = w[stat] end
+    w[stat] = value
+    return true
+  end
+  function vh.weapon_stat_clear(weapon, stat)
+    local key = weaponKey(weapon)
+    local orig = fake.weapon_stat_orig[key]
+    if not orig then return false end
+    local any = false
+    for name, was in pairs(orig) do
+      if stat == nil or stat == name then fake.weapon_stats[key][name] = was; orig[name] = nil; any = true end
+    end
+    return any
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end

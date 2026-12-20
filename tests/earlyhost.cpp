@@ -127,6 +127,11 @@ int child(const std::wstring& dir, bool vise) {
     auto camera = reinterpret_cast<int (*)()>(GetProcAddress(vh, "cameraViewMode"));
     if (!camera) return 17;
     if (camera() != -2) return 18;
+    // a weapon number with no game and off the script thread: FALSE, nothing read or written
+    auto weaponStat = reinterpret_cast<BOOL (*)(uint32_t, const char*, float*)>(GetProcAddress(vh, "weaponStatGet"));
+    if (!weaponStat) return 19;
+    float stat = 0.f;
+    if (weaponStat(0x298D4E30u, "accuracy_spread", &stat)) return 20;
     Sleep(INFINITE);
     return 0;
 }

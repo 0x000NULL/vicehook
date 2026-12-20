@@ -1297,6 +1297,7 @@ void selftestRadioTune2();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
+void selftestWStats();
 void selftestCamView();
 void selftestFields();
 void selftestWeather();
@@ -1650,7 +1651,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4481,6 +4482,75 @@ void selftestCamView() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and set the view under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "wstats": B38, a weapon type's aim numbers (weaponStatGet, weaponStatSet, weaponStatClear): the player is given the assault rifle
+// (298D4E30, the weapon Kerosene's research read the numbers of: spread 2.5, recoil accuracy max 1, error time 0, recovery rate 1, no attachments),
+// the four numbers are read (finite, 0 to 100) and compared with those as an INFO line, each is changed, read back, held over 30 frames and given back
+// by weaponStatClear (the game's own value again), a weapon the game hasn't, a name that isn't one and a number out of range are refused, and a
+// number is changed after the Lua half and left for the plugins' reload to give back. No shot is fired: that the game reads the changed number is Kerosene's result.
+// With ViceLua.asi and scripts\\vh-fields beside it, the same from Lua ("vhfields.wstats").
+void selftestWStats() {
+    char d[900];
+    const uint32_t rifle = 0x298D4E30u;
+    check("B38: getHookFeature has weaponStatGet", getHookFeature("weaponStatGet") == 1, "getHookFeature");
+    const char* names[4] = {"accuracy_spread", "recoil_accuracy_max", "recoil_error_time", "recoil_recovery_rate"};
+    float orig[4] = {-1, -1, -1, -1};
+    int read = 0, sane = 0;
+    for (int i = 0; i < 4; i++) {
+        if (weaponStatGet(rifle, names[i], &orig[i])) read++, sane += std::isfinite(orig[i]) && orig[i] >= 0.f && orig[i] <= 100.f;
+    }
+    snprintf(d, sizeof(d), "the assault rifle's numbers: spread %g, recoil accuracy max %g, error time %g, recovery rate %g (Kerosene's research read 2.5, 1, 0, 1)", orig[0], orig[1], orig[2], orig[3]);
+    check("B38: weaponStatGet reads the four numbers of a weapon the game has, each a number from 0 to 100", read == 4 && sane == 4, d);
+    const bool same = orig[0] == 2.5f && orig[1] == 1.f && orig[2] == 0.f && orig[3] == 1.f;
+    stInfo("B38 weapon stats, against Kerosene's research", same ? "the same four numbers" : d);
+    float v = 0;
+    check("B38: a weapon the game hasn't and a name that isn't one are refused",
+          !weaponStatGet(0x12345678u, names[0], &v) && !weaponStatGet(rifle, "no_such_stat", &v) && !weaponStatGet(rifle, nullptr, &v) && !weaponStatGet(rifle, names[0], nullptr), "");
+    check("B38: weaponStatSet refuses a number out of range or not a number",
+          !weaponStatSet(rifle, names[0], -1.f) && !weaponStatSet(rifle, names[0], 101.f) && !weaponStatSet(rifle, names[0], std::nanf("")), "");
+    if (read != 4) return;
+    float now[4] = {};
+    bool set[4] = {}, held[4] = {};
+    for (int i = 0; i < 4; i++) set[i] = weaponStatSet(rifle, names[i], orig[i] + 0.5f) == TRUE;
+    pump(500);
+    for (int i = 0; i < 4; i++) held[i] = weaponStatGet(rifle, names[i], &now[i]) && now[i] == orig[i] + 0.5f;
+    snprintf(d, sizeof(d), "each raised by 0.5: set %d %d %d %d, held half a second %d %d %d %d (now %g %g %g %g)", set[0], set[1], set[2], set[3], held[0], held[1], held[2], held[3], now[0], now[1], now[2], now[3]);
+    check("B38: weaponStatSet changes each of the four numbers and the change holds", set[0] && set[1] && set[2] && set[3] && held[0] && held[1] && held[2] && held[3], d);
+    const BOOL one = weaponStatClear(rifle, names[0]);
+    float spread = 0, error = 0;
+    weaponStatGet(rifle, names[0], &spread), weaponStatGet(rifle, names[2], &error);
+    snprintf(d, sizeof(d), "cleared the spread: %d, spread %g (was %g), error time still %g", one, spread, orig[0], error);
+    check("B38: weaponStatClear gives one number back and leaves the others", one && spread == orig[0] && error == orig[2] + 0.5f, d);
+    const BOOL all = weaponStatClear(0, nullptr);
+    float back[4] = {};
+    int ok = 0;
+    for (int i = 0; i < 4; i++) ok += weaponStatGet(rifle, names[i], &back[i]) && back[i] == orig[i];
+    snprintf(d, sizeof(d), "cleared everything: %d; numbers back %d of 4, nothing left to clear: %d", all, ok, weaponStatClear(0, nullptr));
+    check("B38: weaponStatClear with no weapon gives everything back, once", all && ok == 4 && !weaponStatClear(0, nullptr), d);
+    // the Lua half and then one change left for the plugins' reload to give back (a change left now would be what Lua reads first)
+    struct Leave {
+        float to;
+        ~Leave() { weaponStatSet(0x298D4E30u, "accuracy_spread", to); }
+    } leave{orig[0] + 1.f};
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.sready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.wstats", "{}");
+    const bool done = luaEvent("vhfields.sready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read, changed and gave back a weapon number under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

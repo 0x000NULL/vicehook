@@ -593,6 +593,27 @@ function vh.camera_view_mode() end
 ---@return boolean? ok
 ---@return string? why
 function vh.camera_view_mode_set(mode) end
+---A weapon type's aim number by the weapon (its hash or name, as `vh.give_weapon` takes it) and the stat: `"accuracy_spread"`,
+---`"recoil_accuracy_max"`, `"recoil_error_time"` or `"recoil_recovery_rate"`. nil and a reason for no such weapon or stat or without that in
+---this ViceHook (newer than 0.28.1).
+---@param weapon integer|string
+---@param stat string
+---@return number? value
+---@return string? why
+function vh.weapon_stat(weapon, stat) end
+---Sets one of them, 0 to 100. THE NUMBER BELONGS TO THE WEAPON TYPE: the change is for everyone who holds that weapon, until `vh.weapon_stat_clear`
+---or the mod closes or reloads (the game's own value is kept from the first change). It takes effect on the next shot. true when it reads back.
+---@param weapon integer|string
+---@param stat string
+---@param value number
+---@return boolean? ok
+---@return string? why
+function vh.weapon_stat_set(weapon, stat, value) end
+---Gives back one of this mod's stats of a weapon, or with no stat all of its own of that weapon. false for one it never set.
+---@param weapon integer|string
+---@param stat? string
+---@return boolean
+function vh.weapon_stat_clear(weapon, stat) end
 ---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
 ---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
 ---@return string?, string?

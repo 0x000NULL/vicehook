@@ -237,6 +237,11 @@ struct Game {
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
     virtual int cameraViewMode() { return -3; }
     virtual int cameraViewModeSet(int) { return -3; }
+    // B38: a weapon type's aim numbers by the weapon's hash and the stat's name. weaponStatGet: 1 read, 0 refused (no such weapon or stat, or a build ViceHook
+    // doesn't know), -3 not in this ViceHook. weaponStatSet: 1 set and read back, 0 refused, -3 not in this ViceHook. weaponStatClear: 1 gave something back, 0 nothing.
+    virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }
+    virtual int weaponStatSet(uint32_t, const char*, double) { return -3; }
+    virtual int weaponStatClear(uint32_t, const char*) { return 0; }
     // W23: vehiclePlateGet: 1 read (the 8 characters, the blanks kept), 0 no plate yet, -1 not in this ViceHook.
     // vehiclePlateSet: 1 set, 0 refused (the text isn't 1 to 8 of A-Z 0-9 space, no such vehicle, or the plate is
     // drawn already), -1 not in this ViceHook. Script thread.
@@ -334,6 +339,8 @@ struct Mod {
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; bool rot, xform; };
+    struct Stat { uint32_t weapon; std::string name; };
+    std::vector<Stat> weaponStats;          // vh.weapon_stat_set: the numbers it changed, given back when the mod closes or reloads
     bool cameraView = false;                // vh.camera_view_mode_set: the view it asked for is given back the same way
     std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
     struct Swap { bool ui; uint64_t key; };

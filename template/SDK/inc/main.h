@@ -433,6 +433,17 @@ VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 // "cameraViewMode" is 1 where ViceHook found the code.
 VH_API int cameraViewMode();
 VH_API BOOL cameraViewModeSet(int mode);
+// A weapon type's aim numbers (newer than 0.28.1), plain floats the game reads from the weapon's stats block: "accuracy_spread" (how far the
+// bullets scatter), "recoil_accuracy_max" (how wide the aim circle can bloom), "recoil_error_time" and "recoil_recovery_rate" (how the circle
+// recovers). WEAPON is the weapon's hash, as giveWeapon takes it. Script thread. THE NUMBERS BELONG TO THE WEAPON TYPE: a change is for everyone
+// who holds that weapon, the player and every ped, until it is given back with weaponStatClear (WEAPON 0: every weapon, STAT null: every stat of
+// it) or the plugins reload, and the game's own value is kept from the first change. A change takes effect on the next shot. weaponStatGet is
+// TRUE with the number in VALUE; weaponStatSet takes 0 to 100 and is TRUE when it reads back; FALSE for a hash the game has no weapon for, a name
+// that isn't one of the four, a number out of range, or a build ViceHook can't find the game's code in (getHookFeature "weaponStatGet").
+// weaponStatClear is TRUE when it gave something back.
+VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value);
+VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value);
+VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

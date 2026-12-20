@@ -453,6 +453,18 @@ const Pattern kPatterns[P_COUNT] = {
     // [rsp+0xB8]; mov rdi, rcx; mov rcx, [rsp+0xB0]; mov rsi, rdx; lea rdx, [rsp+0x50]; vmovups xmm0, [r9]. It gives back the key in OUT when it
     // took the request. Build 1.0.2.1 game+0x7A0E80.
     {"asset_request", "56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24 B8 00 00 00 48 89 CF 48 8B 8C 24 B0 00 00 00 48 89 D6 48 8D 54 24 50 C4 C1 7C 10 01", -1, "pedWornEquip"},
+    // item_def_by_hash: the game's item definition from a weapon's hash, uint8_t*(uint32_t): push r15, r14, r12, rsi, rdi, rbx; sub rsp, 0x28; test ecx, ecx;
+    // je; mov rdx, [rip+..]; test rdx, rdx. Build 1.0.2.1 game+0x81790.
+    {"item_def_by_hash", "41 57 41 56 41 54 56 57 53 48 83 EC 28 85 C9 0F 84 ? ? ? ? 48 8B 15 ? ? ? ? 48 85 D2", -1, "weaponStatGet, weaponStatSet"},
+    // wstat_spread, wstat_rmax, wstat_rerr, wstat_rrec: the game's getters of a weapon's AccuracySpread, RecoilAccuracyMax, RecoilErrorTime and
+    // RecoilRecoveryRate. Each loads the weapon object's +0x28 (the item definition), that's +0x28, then +0x68 (the stats block), and a float in it; each
+    // passes its field's name hash (0xC580A49F, 0x648541A7, 0xFE789124, 0xF2E05687, as GTA V's joaat of the names), which tells them apart. The matches
+    // start at the first load: game+0xC91A15, game+0xB1D72C, game+0xC918BC, game+0xC9182C (the getters are game+0xC919F0, game+0xB1D720, game+0xC918B0,
+    // game+0xC91820). The stats numbers' offsets (+0x24, +0x50, +0x54, +0x58) are read out of these bytes.
+    {"wstat_spread", "48 8B 46 28 48 8D 7C 24 48 BA 9F A4 80 C5 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 24", -1, "weaponStatGet, weaponStatSet"},
+    {"wstat_rmax", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA A7 41 85 64 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 50", -1, "weaponStatGet, weaponStatSet"},
+    {"wstat_rerr", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA 24 91 78 FE 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 54", -1, "weaponStatGet, weaponStatSet"},
+    {"wstat_rrec", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA 87 56 E0 F2 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 58", -1, "weaponStatGet, weaponStatSet"},
 };
 
 PatternResult g_found[P_COUNT];

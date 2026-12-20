@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A weapon type's aim numbers: `weaponStatGet`, `weaponStatSet` and `weaponStatClear`.** They read and change the spread of a
+  weapon's bullets and how its aim circle blooms and recovers (`accuracy_spread`, `recoil_accuracy_max`, `recoil_error_time`,
+  `recoil_recovery_rate`). The numbers belong to the weapon type, so a change is for everyone who holds that weapon, the player
+  and every ped, until it is given back or the plugins reload. Lua has `vh.weapon_stat`, `vh.weapon_stat_set` and
+  `vh.weapon_stat_clear` (B38).
+
 - **The on-foot camera's view: `cameraViewMode` and `cameraViewModeSet`.** They read whether the game is in third person (0) or
   first person (2), and ask for one of them until it is given back. Nothing in the game changes until a plugin asks: ViceHook then
   points the game's one call of its view switch at a stub of its own only until it has caught the camera component, and puts the

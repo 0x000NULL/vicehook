@@ -117,6 +117,24 @@ vh.on("vhfields.weather3", function()
   vh.emit("vhfields.w3ready", "")
 end)
 
+-- B38: a weapon type's aim numbers
+vh.on("vhfields.wstats", function()
+  local w = "weapon_assaultrifle"
+  local rifle = 0x298D4E30
+  local a, why = vh.weapon_stat(rifle, "accuracy_spread")
+  local set = a and vh.weapon_stat_set(rifle, "accuracy_spread", a + 0.5)
+  local b = vh.weapon_stat(rifle, "accuracy_spread")
+  local unknown = vh.weapon_stat(0x12345678, "accuracy_spread")
+  local cleared = vh.weapon_stat_clear(rifle, "accuracy_spread")
+  local c = vh.weapon_stat(rifle, "accuracy_spread")
+  local again = vh.weapon_stat_clear(rifle, "accuracy_spread")
+  local bad = pcall(vh.weapon_stat_set, rifle, "accuracy_spread", 101)
+  report("B38 lua: vh.weapon_stat reads a weapon's number, vh.weapon_stat_set changes it and the clear gives it back (once); a weapon the game hasn't is nil and a number over 100 is an error",
+    a ~= nil and set == true and b ~= nil and math.abs(b - (a + 0.5)) < 0.001 and unknown == nil and cleared == true and c ~= nil and math.abs(c - a) < 0.001 and again == false and bad == false,
+    string.format("spread %s (%s), set %s, read %s, unknown weapon %s, cleared %s then %s, a second clear %s, 101 an error %s", tostring(a), tostring(why), tostring(set), tostring(b), tostring(unknown), tostring(cleared), tostring(c), tostring(again), tostring(not bad)))
+  vh.emit("vhfields.sready", "")
+end)
+
 -- B38: the on-foot camera's view (the C++ part has caught the component by now)
 vh.on("vhfields.camview", function()
   local m, why = vh.camera_view_mode()

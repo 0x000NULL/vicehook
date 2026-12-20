@@ -1241,6 +1241,69 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               bg.notes.empty() ? "" : bg.notes[0]);
     }
 
+    // ---- a weapon type's aim numbers (B38): vh.weapon_stat by weapon (a name or a hash) and stat; the set reads back and is given back when the mod
+    // closes; a number out of range is an error; nil and the reason for an old ViceHook (-3)
+    struct StatGame : FakeGame {
+        std::vector<std::string> did;
+        double spread = 2.5;
+        int mode = 0;
+        int weaponStatGet(uint32_t w, const char* s, double* v) override {
+            if (mode) return mode;
+            if (w != 0x298D4E30u || strcmp(s, "accuracy_spread") != 0) return 0;
+            return *v = spread, 1;
+        }
+        int weaponStatSet(uint32_t w, const char* s, double v) override {
+            did.push_back("set " + std::to_string(w) + " " + s + " " + std::to_string(static_cast<int>(v * 100)));
+            if (mode) return mode;
+            if (w != 0x298D4E30u || strcmp(s, "accuracy_spread") != 0) return 0;
+            return spread = v, 1;
+        }
+        int weaponStatClear(uint32_t w, const char* s) override {
+            did.push_back(std::string("clear ") + std::to_string(w) + " " + s);
+            spread = 2.5;
+            return 1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\wstat").c_str(), nullptr);
+    put(L"wstat\\w\\main.lua", R"(
+local a = vh.weapon_stat(0x298D4E30, "accuracy_spread")
+local set = vh.weapon_stat_set(0x298D4E30, "accuracy_spread", 0.5)
+local b = vh.weapon_stat(0x298D4E30, "accuracy_spread")
+local no = vh.weapon_stat_set(0x298D4E30, "recoil_error_time", 1)
+local unknown, why = vh.weapon_stat(0x12345678, "accuracy_spread")
+local bad = pcall(vh.weapon_stat_set, 0x298D4E30, "accuracy_spread", 101)
+local c = vh.weapon_stat_clear(0x298D4E30, "accuracy_spread")
+local d = vh.weapon_stat_clear(0x298D4E30, "accuracy_spread")
+vh.notify(string.format("stat %s %s %s %s %s %s %s %s", tostring(a), tostring(set), tostring(b), tostring(no), tostring(unknown), tostring(bad), tostring(c), tostring(d)))
+vh.weapon_stat_set(0x298D4E30, "accuracy_spread", 0.25)
+)");
+    {
+        StatGame sg;
+        {
+            lh::Host sh(sg);
+            sh.loadAll(g_root + L"\\wstat");
+            check("weapon stats: vh.weapon_stat reads a weapon's number, vh.weapon_stat_set changes it and says false for a weapon or stat the game refuses, a number over 100 is an error, the clear gives back only the mod's own",
+                  sg.noted("stat 2.5 true 0.5 false nil false true false"), sg.notes.empty() ? "" : sg.notes[0]);
+            sh.close();
+        }
+        check("weapon stats: a number still changed when the mod closes is given back", sg.did.size() >= 4 && sg.did.back() == "clear 697126448 accuracy_spread",
+              sg.did.empty() ? "" : sg.did.back());
+    }
+    {
+        StatGame sg;
+        sg.mode = -3;
+        CreateDirectoryW((g_root + L"\\wstat2").c_str(), nullptr);
+        put(L"wstat2\\w\\main.lua", R"(
+local a, why = vh.weapon_stat(0x298D4E30, "accuracy_spread")
+local s, why2 = vh.weapon_stat_set(0x298D4E30, "accuracy_spread", 1)
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(s), tostring(why2)))
+)");
+        lh::Host oh(sg);
+        oh.loadAll(g_root + L"\\wstat2");
+        check("weapon stats: nil and 'needs a newer ViceHook' when ViceHook has no export", sg.noted("nil|needs a newer ViceHook|nil|needs a newer ViceHook"),
+              sg.notes.empty() ? "" : sg.notes[0]);
+    }
+
     // ---- the on-foot camera view (B38): vh.camera_view_mode reads 0 or 2 (nil and a reason for not yet, refused and an old ViceHook), the set asks for
     // a view and gives it back, a view that isn't one is an error, and a request still on when the mod closes is given back
     struct CamGame : FakeGame {
