@@ -1279,6 +1279,8 @@ void selftestWeather3();
 void selftestRelationship();
 void selftestCarry();
 void selftestBody();
+void selftestGear();
+void selftestGear2();
 void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
@@ -1507,7 +1509,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5084,6 +5086,165 @@ static int bodyCamera() {
     boneHideOthers(true);
     pump(4000);  // the first scripted camera of a session shows black for a while
     return cam;
+}
+
+// ---- parts "gear" and "gear2": B38, a vehicle's gearbox and engine as game fields. A banshee with a driver is set on the road at
+// W10's spot as part drive does, the driver told to wander at speed, and the fields are read every 400 ms for 14 s. "gear" is the five
+// gearbox ones (gear_count, current_gear, target_gear, first_forward_gear, reverse_gear), "gear2" the five that are left
+// (final_drive, cvt, and the engine's speed, idle_speed and redline_speed), at most five fields a try. No native reads any of these,
+// so the checks are that they read like a gearbox and an engine do: the structure is sane, the gear goes up as the car speeds up, the
+// engine runs above idle when it moves and below its redline. With ViceLua.asi and scripts\\vh-fields beside it, a car made from
+// Lua is read the same way ("vhfields.gear", "vhfields.gear2").
+static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap) {
+    using namespace drive;
+    Ped p = me();
+    const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
+    pump(5000);
+    std::string why;
+    const bool ready = fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    int moves = 0;
+    for (; moves < 5 && flat(ENTITY::GET_ENTITY_COORDS(p, FALSE), spot) > 50.f; moves++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(p)) ENTITY::DETACH_ENTITY(p, TRUE, TRUE);
+        STREAMING::NEW_LOAD_SCENE_STOP();
+        STREAMING::CLEAR_FOCUS();
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+        pump(500);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, spot.z + 1.5f), FALSE, FALSE, FALSE, 0.f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+        pump(2000);
+    }
+    if (moves)
+        for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
+    pump(moves ? 3000 : 0);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL found = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, at, reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    snprintf(d, cap, "fixture %s, %d moves of our own; at %.1f %.1f %.1f, %.1f m from the spot; road node %d", ready ? "took" : why.c_str(), moves,
+             at.x, at.y, at.z, flat(at, spot), found);
+    if (flat(at, spot) >= 50.f || !found) return false;
+    g_node = node, g_heading = heading[0];
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, car);
+    spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, driver);
+    if (!driver->valid() || !car->valid()) return snprintf(d, cap, "car %d, driver %d", car->valid(), driver->valid()), false;
+    PED::SET_PED_INTO_VEHICLE(*driver, *car, -1);
+    PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(*driver, TRUE);
+    VEHICLE::SET_VEHICLE_ENGINE_ON(*car, TRUE, TRUE, FALSE);
+    pump(1000);
+    const bool seated = VEHICLE::GET_PED_IN_VEHICLE_SEAT(*car, -1) == *driver;
+    snprintf(d, cap, "a banshee with a driver in seat -1: %d, on the road at %.1f %.1f %.1f", seated, node.x, node.y, node.z);
+    return seated;
+}
+
+static void gearLuaCheck(const char* what, const char* start, const char* ready) {
+    char d[200];
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo(what, "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", ready})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit(start, "{}");
+    const bool done = luaEvent(ready, &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check((std::string("B38: the Lua mod read the vehicle fields under ViceLua (scripts\\vh-fields), ") + what).c_str(), done && checks == 2, d);
+}
+
+// Reads the fields NAMES (5) of CAR every 400 ms for 14 s while the driver wanders at speed: per field its lowest and highest value, and
+// the car's top speed.
+struct GearTrace { double lo[5], hi[5], top; int reads, missing; };
+static GearTrace gearTrace(Entity car, Entity driver, const char* const names[5]) {
+    GearTrace t{};
+    for (int i = 0; i < 5; i++) t.lo[i] = 1e30, t.hi[i] = -1e30;
+    TASK::TASK_VEHICLE_DRIVE_WANDER(driver, car, 30.f, 0x104087, FALSE);
+    for (int ms = 0; ms < 14000; ms += 400) {
+        pump(400);
+        t.top = std::max(t.top, static_cast<double>(ENTITY::GET_ENTITY_SPEED(car)));
+        for (int i = 0; i < 5; i++) {
+            double v = 0;
+            if (!gameFieldGet(car, names[i], &v)) { t.missing++; continue; }
+            t.lo[i] = std::min(t.lo[i], v), t.hi[i] = std::max(t.hi[i], v);
+        }
+        t.reads++;
+    }
+    return t;
+}
+
+void selftestGear() {
+    char d[900], info[5][200] = {};
+    const char* names[5] = {"vehicle.gearbox.gear_count", "vehicle.gearbox.current_gear", "vehicle.gearbox.target_gear",
+                            "vehicle.gearbox.first_forward_gear", "vehicle.gearbox.reverse_gear"};
+    int confirmed = 0;
+    for (int i = 0; i < 5; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s | %s", info[0], info[1], info[2], info[3], info[4]);
+    check("B38: each gearbox field is confirmed for this build", confirmed == 5, d);
+    if (confirmed != 5) return;
+    Entity car{}, driver{};
+    const bool scene = gearScene(&car, &driver, d, sizeof(d));
+    check("B38: a car with a driver to read", scene, d);
+    if (!scene) return;
+    auto get = [&](const char* n) { double v = -999; return gameFieldGet(car, n, &v) ? v : -999.0; };
+    const double count = get(names[0]), now0 = get(names[1]), first = get(names[3]), rev = get(names[4]);
+    snprintf(d, sizeof(d), "%.0f gears, first forward %.0f, reverse %.0f, in gear %.0f at a standstill", count, first, rev, now0);
+    check("B38: the gearbox reads like one (1 to 16 gears, the first forward gear below the count, reverse -1 or below the first forward)",
+          count >= 1 && count <= 16 && first >= 0 && first < count && rev >= -1 && rev < first, d);
+    const GearTrace t = gearTrace(car, driver, names);
+    snprintf(d, sizeof(d), "top speed %.1f m/s; current gear %.0f to %.0f, target %.0f to %.0f; %d reads, %d unavailable", t.top, t.lo[1], t.hi[1], t.lo[2], t.hi[2], t.reads, t.missing);
+    check("B38: the current and the target gear stay inside the gearbox while the car drives", t.missing == 0 && t.lo[1] >= 0 && t.hi[1] < count && t.lo[2] >= -1 && t.hi[2] < count, d);
+    check("B38: the car got up to speed and the gear went up with it", t.top > 8.0 && t.hi[1] > t.lo[1], d);
+    const bool same = gameFieldSet(car, names[0], count) == TRUE;
+    double v = -1;
+    const bool back = gameFieldGet(car, names[0], &v) && v == count;
+    double pv = 0;
+    snprintf(d, sizeof(d), "a write of the same count %d, read back %d; a ped is not a car %d", same, back, gameFieldGet(me(), names[0], &pv));
+    check("B38: a gearbox field takes a write and a ped is refused", same && back && !gameFieldGet(me(), names[0], &pv), d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
+    gearLuaCheck("the gearbox fields", "vhfields.gear", "vhfields.gready");
+}
+
+void selftestGear2() {
+    char d[900], info[5][200] = {};
+    const char* names[5] = {"vehicle.gearbox.final_drive", "vehicle.gearbox.cvt", "vehicle.engine.speed", "vehicle.engine.idle_speed",
+                            "vehicle.engine.redline_speed"};
+    int confirmed = 0;
+    for (int i = 0; i < 5; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s | %s", info[0], info[1], info[2], info[3], info[4]);
+    check("B38: the final drive, cvt and engine speed fields are confirmed for this build", confirmed == 5, d);
+    if (confirmed != 5) return;
+    Entity car{}, driver{};
+    const bool scene = gearScene(&car, &driver, d, sizeof(d));
+    check("B38: a car with a driver to read", scene, d);
+    if (!scene) return;
+    auto get = [&](const char* n) { double v = -999; return gameFieldGet(car, n, &v) ? v : -999.0; };
+    const double fd = get(names[0]), cvt = get(names[1]), idle = get(names[3]), red = get(names[4]), speed0 = get(names[2]);
+    const double rpm = 60.0 / 6.283185307179586;
+    snprintf(d, sizeof(d), "final drive %.3f, cvt %.0f, engine %.1f rad/s (%.0f rpm) at a standstill, idle %.1f (%.0f rpm), redline %.1f (%.0f rpm)", fd, cvt, speed0, speed0 * rpm, idle, idle * rpm, red, red * rpm);
+    check("B38: the final drive is a ratio, cvt is 0 or 1, idle is below redline and both are engine speeds (idle 300 to 3000 rpm, redline 2000 to 20000)",
+          fd > 0.1 && fd < 50 && (cvt == 0 || cvt == 1) && idle * rpm >= 300 && idle * rpm <= 3000 && red * rpm >= 2000 && red * rpm <= 20000 && idle < red, d);
+    const char* trace[5] = {names[2], "vehicle.gearbox.current_gear", names[3], names[4], names[0]};
+    const GearTrace t = gearTrace(car, driver, trace);
+    snprintf(d, sizeof(d), "top speed %.1f m/s; engine %.0f to %.0f rpm (idle %.0f, redline %.0f); %d reads, %d unavailable", t.top, t.lo[0] * rpm, t.hi[0] * rpm, idle * rpm, red * rpm, t.reads, t.missing);
+    check("B38: the engine speed runs above idle while the car drives and stays under the redline", t.missing == 0 && t.top > 8.0 && t.hi[0] > idle * 1.2 && t.hi[0] <= red * 1.1 && t.lo[0] >= 0, d);
+    const bool w = gameFieldSet(car, names[2], 300.0) == TRUE;
+    double v = -1;
+    const bool back = gameFieldGet(car, names[2], &v) && std::fabs(v - 300.0) < 0.01;
+    snprintf(d, sizeof(d), "wrote 300 rad/s: %d, read back %d (%.2f)", w, back, v);
+    check("B38: the engine speed takes a write (the game overwrites it next frame)", w && back, d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
+    gearLuaCheck("the final drive and engine fields", "vhfields.gear2", "vhfields.g2ready");
 }
 
 // ---- part "body": B38, a ped's body controls (pedBody lists them, pedBodySet sets one through the game's own setter). The player's

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Ten gearbox and engine fields for `gameFieldGet` and `gameFieldSet`.** `vehicle.gearbox.gear_count`, `.current_gear`,
+  `.target_gear`, `.first_forward_gear`, `.reverse_gear`, `.final_drive` and `.cvt`, and `vehicle.engine.speed`, `.idle_speed`
+  and `.redline_speed` (radians per second). No native reads these, so ViceHook finds the game's own getters of a vehicle's
+  transmission and drive and only uses a field when the gearbox looks like one. Tested in the game on a car that drives
+  off, from a plugin and from a Lua mod (B38).
+
 - **A ped's body controls: `pedBody` and `pedBodySet`.** `pedBody(ped, out, cap)` lists the named values the game shapes a
   body with (fat and muscle of each part, breasts, hips) as an id and a value each, and `pedBodySet(ped, id, value)` sets one
   through the game's own setter. Lua has `vh.ped_body` and `vh.ped_body_set`. Tested in the game on the player: the list, a move

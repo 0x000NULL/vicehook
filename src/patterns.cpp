@@ -390,6 +390,15 @@ const Pattern kPatterns[P_COUNT] = {
     // component's +0xC0 table and its pointer at +0x10 + index * 8). The globals are game+0xABC3B18 and game+0xA95DF30.
     {"comp_type_a", kCompWalk, 3, "pedBody, pedBodySet"},
     {"comp_type_b", kCompWalk, 62, "pedBody, pedBodySet"},
+    // veh_trans and veh_drive: the game's getters of a vehicle's transmission component and drive component from the vehicle's entity
+    // id (the object's +0x9C), uint64_t(uint32_t). Each is the same pool lookup (mov eax, ecx; and eax, 0x3E0000; cmp eax, 0x40000;
+    // and ecx, 0x1FFFF; imul; add ecx, N; movzx eax, word [..]; cmp rax, 0xFFFF; imul rax, [rcx+A]; add rax, [rcx+B]; ret) with its own
+    // N and A and B, so each is told apart by those constants. Build 1.0.2.1 game+0x5056860 (transmission: N 0x10, A 0x108, B 0x100)
+    // and game+0x50572A0 (drive: N 0x12, A 0x128, B 0x120).
+    {"veh_trans", "89 C8 25 00 00 3E 00 3D 00 00 04 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 10 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 08 01 00 00 48 03 81 00 01 00 00 C3 31 C0 C3 CC CC CC", -1,
+     "game fields vehicle.gearbox.*"},
+    {"veh_drive", "89 C8 25 00 00 3E 00 3D 00 00 04 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 12 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 28 01 00 00 48 03 81 20 01 00 00 C3 31 C0 C3 CC CC CC", -1,
+     "game fields vehicle.engine.*"},
 };
 
 PatternResult g_found[P_COUNT];

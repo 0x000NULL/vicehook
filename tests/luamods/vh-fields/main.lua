@@ -141,6 +141,53 @@ vh.on("vhfields.relationship", function()
   vh.emit("vhfields.rready", "")
 end)
 
+-- B38: a vehicle's gearbox and engine, on a car made from Lua (the game fields have no native to compare with, so they are read
+-- like a gearbox and an engine are)
+local function gearCar()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 8, z = 0})
+  return vh.spawn_vehicle(0x4892BE1F9E76DE37, at, 0)  -- banshee
+end
+vh.on("vhfields.gear", function()
+  local names = {"vehicle.gearbox.gear_count", "vehicle.gearbox.current_gear", "vehicle.gearbox.target_gear",
+    "vehicle.gearbox.first_forward_gear", "vehicle.gearbox.reverse_gear"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the five gearbox fields", conf == 5, conf .. " of 5. " .. bad)
+  local car = gearCar()
+  if not car then report("B38 lua: a car to read", false, "vh.spawn_vehicle gave nil") return vh.emit("vhfields.gready", "") end
+  local count, now, target, first, rev = vh.game_field(car, names[1]), vh.game_field(car, names[2]), vh.game_field(car, names[3]),
+    vh.game_field(car, names[4]), vh.game_field(car, names[5])
+  report("B38 lua: vh.game_field reads a car's gearbox like a gearbox (1 to 16 gears, first forward below the count, reverse -1 or below it)",
+    count ~= nil and now ~= nil and target ~= nil and first ~= nil and rev ~= nil and count >= 1 and count <= 16 and first >= 0 and first < count
+      and rev >= -1 and rev < first and now >= 0 and now < count,
+    string.format("%s gears, in gear %s, target %s, first forward %s, reverse %s", tostring(count), tostring(now), tostring(target), tostring(first), tostring(rev)))
+  vh.emit("vhfields.gready", "")
+end)
+vh.on("vhfields.gear2", function()
+  local names = {"vehicle.gearbox.final_drive", "vehicle.gearbox.cvt", "vehicle.engine.speed", "vehicle.engine.idle_speed",
+    "vehicle.engine.redline_speed"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the five final drive and engine fields", conf == 5, conf .. " of 5. " .. bad)
+  local car = gearCar()
+  if not car then report("B38 lua: a car to read", false, "vh.spawn_vehicle gave nil") return vh.emit("vhfields.g2ready", "") end
+  local fd, cvt, speed, idle, red = vh.game_field(car, names[1]), vh.game_field(car, names[2]), vh.game_field(car, names[3]),
+    vh.game_field(car, names[4]), vh.game_field(car, names[5])
+  local rpm = 60 / (2 * math.pi)
+  report("B38 lua: vh.game_field reads a car's final drive and engine speeds (idle below redline, both engine speeds)",
+    fd ~= nil and cvt ~= nil and speed ~= nil and idle ~= nil and red ~= nil and fd > 0.1 and fd < 50 and (cvt == 0 or cvt == 1)
+      and idle * rpm >= 300 and idle * rpm <= 3000 and red * rpm >= 2000 and red * rpm <= 20000 and idle < red,
+    string.format("final drive %s, cvt %s, engine %s rad/s, idle %s, redline %s", tostring(fd), tostring(cvt), tostring(speed), tostring(idle), tostring(red)))
+  vh.emit("vhfields.g2ready", "")
+end)
+
 -- B38: a ped's body controls
 vh.on("vhfields.body", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

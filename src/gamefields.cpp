@@ -23,6 +23,14 @@
 // weather.season_count +0xAB46540 (word), weather.season +0xAB46548 (int), weather.season_part +0xAB4654C (int).
 // relationship.* are fields of an object the global at +0xA94B7A8 points to (null until the story has made it): value +0x17C
 // (0 to 100), range_high +0x188, range_low +0x18C (the range the story allows now), blocked +0x191 (1: the game ignores a set).
+// vehicle.gearbox.* and vehicle.engine.* (B38) are in the vehicle's transmission and drive components, which no native reads: each
+// component comes from a typed getter found by byte pattern (P_VEH_TRANS game+0x5056860, P_VEH_DRIVE game+0x50572A0) from the vehicle
+// object's entity id (+0x9C), the object from the same lookup vehicle.siren.state reads out of its native (game+0xD35050). The gearbox
+// is at +0x10 of the transmission component: count +0xD4, current gear +0xC4, target gear +0xCC, first forward gear +0xE8, reverse
+// gear +0xE4 (-1 when there is none), final drive +0x78 (float), cvt +0xF5; the offsets below add the 0x10. The engine is the object
+// the drive component points to at +0xF0: speed +0x34, idle +0x74, redline +0x70 (floats, radians per second; x 9.549 is rpm). A field
+// is used only when its component looks right (the gear count is 1 to 16, the first forward gear is below it and the reverse gear
+// below that), and says unavailable otherwise.
 // inventory.weapon_carry_limit.* are the three numbers the game's room check counts the weapons the player carries against: the
 // weapon part (+0x190) of the player's own inventory (the function of P_LOCAL_INVENTORY), long guns at +0x234, handguns at +0x238
 // and the third, limited kind at +0x244 (2, 2 and 1 for Jason and Lucia). The offsets are read out of the game's code: the setters
@@ -94,6 +102,8 @@ struct Field {
     uint8_t* global;     // "world": the global itself
     bool deref;          // "world": the global points to an object and the field is at offset in it
     bool inv;            // "world": the field is a weapon carry limit, in the weapon part of the player's own inventory
+    uint32_t via;        // entity fields: when not 0, the component's pointer at +via is the object the offset is in
+    bool (*check)(const uint8_t* comp);  // entity fields: the component is what the field expects (null: no check)
 };
 
 using LookupFn = uint8_t* (*)(const Entity*);
@@ -158,6 +168,42 @@ bool decodeSiren(Field& f, const char** why) {
     if (st[0] != 0xF6 || st[1] != 0xC1 || memcmp(st + 3, "\x0F\x95\xC0\xC3", 4) != 0) return false;  // test cl, M; setne
     return true;
 }
+
+// A vehicle's component through one of the typed getters (P_VEH_*), which no native uses: the vehicle's lookup and the place of its
+// entity id are read out of the siren native's code as vehicle.siren.state does.
+bool decodeVehicleComponent(Field& f, EnginePattern getter, uint32_t offset, uint32_t via, bool (*check)(const uint8_t*), const char** why) {
+    Field s = f;
+    if (!decodeSiren(s, why)) return false;
+    *why = "the code that finds the component isn't in this game (ViceHook.log says which pattern)";
+    if (!pattern(getter).at) return false;
+    f.lookup = s.lookup, f.objId = s.objId, f.kind = G_BY_ID, f.getter = pattern(getter).at;
+    f.offset = offset, f.via = via, f.check = check;
+    return true;
+}
+// The gearbox is at +0x10 of the transmission component; it holds what a gearbox does when its gear count is 1 to 16, the first
+// forward gear is one of them and the reverse gear is -1 or below the first forward gear.
+bool gearboxOk(const uint8_t* comp) {
+    int32_t count, first, reverse;
+    memcpy(&count, comp + 0x10 + 0xD4, 4), memcpy(&first, comp + 0x10 + 0xE8, 4), memcpy(&reverse, comp + 0x10 + 0xE4, 4);
+    return count >= 1 && count <= 16 && first >= 0 && first < count && reverse >= -1 && reverse < first;
+}
+bool engineOk(const uint8_t* comp) {
+    uint64_t p;
+    memcpy(&p, comp + 0xF0, 8);
+    return p >= 0x10000 && p < 0x800000000000ull;
+}
+bool decodeGear(Field& f, uint32_t boxOffset, const char** why) { return decodeVehicleComponent(f, P_VEH_TRANS, 0x10 + boxOffset, 0, gearboxOk, why); }
+bool decodeEngine(Field& f, uint32_t offset, const char** why) { return decodeVehicleComponent(f, P_VEH_DRIVE, offset, 0xF0, engineOk, why); }
+bool decodeGearCount(Field& f, const char** why) { return decodeGear(f, 0xD4, why); }
+bool decodeGearNow(Field& f, const char** why) { return decodeGear(f, 0xC4, why); }
+bool decodeGearTarget(Field& f, const char** why) { return decodeGear(f, 0xCC, why); }
+bool decodeGearFirst(Field& f, const char** why) { return decodeGear(f, 0xE8, why); }
+bool decodeGearReverse(Field& f, const char** why) { return decodeGear(f, 0xE4, why); }
+bool decodeFinalDrive(Field& f, const char** why) { return decodeGear(f, 0x78, why); }
+bool decodeCvt(Field& f, const char** why) { return decodeGear(f, 0xF5, why); }
+bool decodeEngineSpeed(Field& f, const char** why) { return decodeEngine(f, 0x34, why); }
+bool decodeEngineIdle(Field& f, const char** why) { return decodeEngine(f, 0x74, why); }
+bool decodeEngineRedline(Field& f, const char** why) { return decodeEngine(f, 0x70, why); }
 
 bool decodeKnockOff(Field& f, const char** why) {
     auto* h = static_cast<uint8_t*>(nativeHandler(0xE4B883B7859ACA96ull));  // SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE
@@ -270,6 +316,16 @@ Field g_fields[] = {
     {"relationship.range_high", "world", F_INT, 0, decodeRelHigh},
     {"relationship.range_low", "world", F_INT, 0, decodeRelLow},
     {"relationship.blocked", "world", F_BYTE, 0, decodeRelBlocked},
+    {"vehicle.gearbox.gear_count", "vehicle", F_INT, 0, decodeGearCount},
+    {"vehicle.gearbox.current_gear", "vehicle", F_INT, 0, decodeGearNow},
+    {"vehicle.gearbox.target_gear", "vehicle", F_INT, 0, decodeGearTarget},
+    {"vehicle.gearbox.first_forward_gear", "vehicle", F_INT, 0, decodeGearFirst},
+    {"vehicle.gearbox.reverse_gear", "vehicle", F_INT, 0, decodeGearReverse},
+    {"vehicle.gearbox.final_drive", "vehicle", F_FLOAT, 0, decodeFinalDrive},
+    {"vehicle.gearbox.cvt", "vehicle", F_BYTE, 0, decodeCvt},
+    {"vehicle.engine.speed", "vehicle", F_FLOAT, 0, decodeEngineSpeed},
+    {"vehicle.engine.idle_speed", "vehicle", F_FLOAT, 0, decodeEngineIdle},
+    {"vehicle.engine.redline_speed", "vehicle", F_FLOAT, 0, decodeEngineRedline},
     {"inventory.weapon_carry_limit.long", "world", F_INT, 0, decodeCarryLong},
     {"inventory.weapon_carry_limit.short", "world", F_INT, 0, decodeCarryShort},
     {"inventory.weapon_carry_limit.third", "world", F_INT, 0, decodeCarryThird},
@@ -353,7 +409,12 @@ uint8_t* fieldAt(const Field& f, Entity e) {
         if (!obj) return nullptr;
         uint8_t* comp = f.kind == G_BY_ID ? reinterpret_cast<ById>(f.getter)(u32at(obj + f.objId))
                                           : reinterpret_cast<ByObject>(f.getter)(obj);
-        return comp ? comp + f.offset : nullptr;
+        if (!comp || (f.check && !f.check(comp))) return nullptr;
+        if (f.via) {
+            comp = *reinterpret_cast<uint8_t**>(comp + f.via);
+            if (reinterpret_cast<uintptr_t>(comp) < 0x10000) return nullptr;
+        }
+        return comp + f.offset;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return nullptr;
     }
@@ -425,7 +486,7 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_WORD ? "a word" : f.type == F_BYTE ? "a byte" : "bits";
     if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type,
                              f.inv ? "weapon carry limits (the player's inventory)" : f.deref ? "relationship object" : "weather state");
-    else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", type, f.entity, f.offset);
+    else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its %s", type, f.entity, f.offset, f.via ? "engine object" : "component");
     say(out, cap, what);
     return 1;
 }
