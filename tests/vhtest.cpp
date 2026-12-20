@@ -1955,6 +1955,42 @@ void selftestHandling() {
           turnCapped && !turnZero && ta0 > 1.f && fabsf(tb0 - ta0) < 0.01f && fabsf(ta1 - 0.5f) < 0.001f && turnedBy[0] < 40.f &&
               turnedBy[1] > 55.f && fabsf(ta2 - 0.5f) < 0.001f && fabsf(ta3 - ta0) < 0.01f,
           d);
+    // the upshift point, in the car's own copy of its model's gearbox block: the player at full throttle from standing
+    // for 4 s, A at half (0.45) and then at 1.5 times (1.35), B stock each time (research w21dbg-3813db3: stock 18.5 m/s
+    // at 3 s and 20.6 at most; at half 13.8 and 16.1; at 1.5 times 16.2 and 16.3, stuck in its gear)
+    float ua0 = -1, ub0 = -1, ua1 = -1, ub1 = -1, ua2 = -1, at3[2][2] = {}, topOf[2][2] = {};
+    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua0), vehicleHandlingGet(car[1], VH_HANDLING_UPSHIFT, &ub0);
+    auto pull = [&](int i, float* v3, float* vTop) {
+        *v3 = 0, *vTop = 0;
+        if (!car[i].valid()) return;
+        PED::SET_PED_INTO_VEHICLE(me0, car[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+        pump(800);
+        place(car[i]);
+        pump(800);
+        pipeAsk(i == 0 ? "w21-up-a" : "w21-up-b", "pad RT 4000");
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
+            WAIT(0);
+            const float v = ENTITY::GET_ENTITY_SPEED(car[i]);
+            *vTop = std::max(*vTop, v);
+            if (*v3 == 0 && GetTickCount64() - t0 >= 2980) *v3 = v;
+        }
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+    };
+    const BOOL upHalf = vehicleHandlingSet(car[0], VH_HANDLING_UPSHIFT, ua0 * 0.5f);
+    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua1), vehicleHandlingGet(car[1], VH_HANDLING_UPSHIFT, &ub1);
+    pull(0, &at3[0][0], &topOf[0][0]), pull(1, &at3[0][1], &topOf[0][1]);
+    const BOOL upHigh = vehicleHandlingSet(car[0], VH_HANDLING_UPSHIFT, ua0 * 1.5f);
+    pull(0, &at3[1][0], &topOf[1][0]), pull(1, &at3[1][1], &topOf[1][1]);
+    vehicleHandlingReset(car[0]);
+    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua2);
+    snprintf(d, sizeof(d), "upshift A %.3f B %.3f; A to half: %d, now A %.3f B %.3f; 4 s at full throttle from standing (speed at 3 s, most): A at half %.1f, %.1f, B %.1f, %.1f; A at 1.5 times (set: %d) %.1f, %.1f, B %.1f, %.1f; A after vehicleHandlingReset %.3f",
+             ua0, ub0, upHalf, ua1, ub1, at3[0][0], topOf[0][0], at3[0][1], topOf[0][1], upHigh, at3[1][0], topOf[1][0], at3[1][1], topOf[1][1], ua2);
+    check("W21: the upshift point set on one banshee changes how it gains speed while the other drives as before, and reset gives it back",
+          upHalf && upHigh && fabsf(ua0 - 0.9f) < 0.01f && fabsf(ub0 - ua0) < 0.001f && fabsf(ua1 - ua0 * 0.5f) < 0.001f && fabsf(ub1 - ub0) < 0.001f &&
+              at3[0][1] > 12.f && at3[0][0] < at3[0][1] * 0.85f && topOf[1][1] > 15.f && topOf[1][0] < topOf[1][1] * 0.9f && fabsf(ua2 - ua0) < 0.001f,
+          d);
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     float mh = -1, mc0 = -1, mc1 = -1;

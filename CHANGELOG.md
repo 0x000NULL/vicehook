@@ -17,6 +17,11 @@
   Swap: "VirtualProtect failed"). ViceHook now unmaps the copy as soon as the natives are found. The self-test checks the
   game is mapped once. With 0.25.0 to 0.28.0, `[natives] file_bytes=0` in ViceHook.ini avoids the copy.
 
+- **A car's upshift point.** `vehicleHandlingSet(car, VH_HANDLING_UPSHIFT, value)` sets where one car's gearbox shifts up
+  (0.9 for a banshee), and the other cars of its model keep theirs. Lower, the car shifts up sooner and gains speed slower.
+  At 1.35 it stays in its gear: in a 4 s pull from standing it tops out about 16 m/s, where a stock banshee reaches 20.
+  It's the handling file's field `0x138D6563`, so the hash already worked, but it's the first of the file's fields shown
+  to change the driving. The handling test part drives a car at half and at 1.5 times against a stock one (W21).
 - **The warning for a script that doesn't wait gives the real limit.** The game ends itself 30 s after its last frame, not
   about 25 s as the warning said. ViceHook.log now names the script at 2 s, 15 s and 25 s, with the seconds left. PLUGINS.md
   and the Lua API say what the limit counts: any stall, a slow console line included. A test part runs a script that holds
