@@ -4986,8 +4986,10 @@ void selftestRadioOff() {
     bool readWord = false;
     const bool stock = readFileText(besideMe(kWordFile), &readWord).find("stock") != std::string::npos;
     const uint32_t tuneTo = stock ? 0x52D5C2C4u : ours;
-    stInfo("B13 radiooff", stock ? "tuned to Symphony FM (stock)" : "tuned to ours");
-    const BOOL tuned = radioStationTune(tuneTo);
+    // "radiooff notune": no radioStationTune at all, the car's own station: whether the A press alone ends the game
+    const bool noTune = readFileText(besideMe(kWordFile), &readWord).find("notune") != std::string::npos;
+    stInfo("B13 radiooff", noTune ? "not tuned (the car's own)" : stock ? "tuned to Symphony FM (stock)" : "tuned to ours");
+    const BOOL tuned = noTune ? TRUE : radioStationTune(tuneTo);
     WAIT(3000);
     const int plays0 = logCount("plays on 0x5CF9AF69");
     int plays = plays0;
