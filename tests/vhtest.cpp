@@ -1285,6 +1285,7 @@ void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
+void selftestCursor();
 void selftestMassReload();
 void selftestAtlas();
 void selftestAtlasSize();
@@ -1695,7 +1696,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5254,6 +5255,67 @@ void selftestSpriteDbg() {
         stInfo("spritedbg: a blip's record", d);
     }
     check("spritedbg: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "cursor": B56, run with ViceHook.ini [ui] hide_cursor=1 (-HookIni "[ui]|hide_cursor=1"). The test can't move
+// the mouse (the PC may be in use), so it checks the window procedure in place and answering: ViceHook's procedure is in
+// front of the game window's own; with the cursor kept hidden ("cursor hide"), a WM_SETCURSOR over the client area is
+// answered and the window's own thread then has no cursor; "cursor off" puts the game's procedure back.
+void selftestCursor() {
+    char d[600];
+    pump(3000);
+    HWND game = nullptr;
+    long best = 0;
+    struct Find { HWND* h; long* area; } f{&game, &best};
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        wchar_t cls[64] = L"";
+        GetClassNameW(h, cls, 64);
+        if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || !wcscmp(cls, L"ViceHookOverlay") || !wcscmp(cls, L"ConsoleWindowClass")) return TRUE;
+        RECT r{};
+        GetClientRect(h, &r);
+        auto* fp = reinterpret_cast<Find*>(p);
+        if (long a = (r.right - r.left) * (r.bottom - r.top); a > *fp->area) *fp->area = a, *fp->h = h;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&f));
+    const std::string state = pipeAsk("cursor-state", "cursor");
+    HMODULE vh = GetModuleHandleW(L"ViceHook.dll"), owner = nullptr;
+    auto procOwner = [&] {
+        owner = nullptr;
+        const LONG_PTR proc = game ? (IsWindowUnicode(game) ? GetWindowLongPtrW(game, GWLP_WNDPROC) : GetWindowLongPtrA(game, GWLP_WNDPROC)) : 0;
+        if (proc) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(proc), &owner);
+        return owner;
+    };
+    const bool inFront = game && vh && procOwner() == vh;
+    snprintf(d, sizeof(d), "the game window %p; its procedure in %s; %s", static_cast<void*>(game), owner == vh ? "ViceHook.dll" : "another module", state.c_str());
+    check("B56: with hide_cursor=1, ViceHook's procedure is in front of the game window's own", inFront, d);
+    const UINT ask = RegisterWindowMessageW(L"ViceHookCursorAsk");
+    // with a time limit: the window's thread may be waiting on this one (an answer of -1 then)
+    auto send = [&](UINT m, WPARAM w, LPARAM l) -> LRESULT {
+        DWORD_PTR r = 0;
+        return game && SendMessageTimeoutW(game, m, w, l, SMTO_ABORTIFHUNG, 2000, &r) ? static_cast<LRESULT>(r) : -1;
+    };
+    const LPARAM client = MAKELPARAM(HTCLIENT, WM_MOUSEMOVE);
+    pipeAsk("cursor-hide", "cursor hide 4000");
+    pump(500);
+    const std::string hiddenState = pipeAsk("cursor-state2", "cursor");
+    const LRESULT answer = send(WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
+    const LRESULT cursorNow = send(ask, 0, 0);
+    snprintf(d, sizeof(d), "kept hidden: WM_SETCURSOR answered %lld, the window thread's cursor then %p; %s", static_cast<long long>(answer),
+             reinterpret_cast<void*>(cursorNow), hiddenState.c_str());
+    check("B56: hidden, ViceHook answers the game window's WM_SETCURSOR and the window's thread has no cursor", inFront && answer == TRUE && cursorNow == 0, d);
+    pipeAsk("cursor-show", "cursor hide 0");
+    pump(500);
+    const LRESULT answer2 = send(WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
+    const LRESULT cursorNow2 = send(ask, 0, 0);
+    snprintf(d, sizeof(d), "not kept hidden: WM_SETCURSOR answered %lld, the window thread's cursor then %p (the game's own choice, or none if the mouse is still over the window 3 s); %s",
+             static_cast<long long>(answer2), reinterpret_cast<void*>(cursorNow2), pipeAsk("cursor-state3", "cursor").c_str());
+    stInfo("cursor: the game's own answer", d);
+    const std::string off = pipeAsk("cursor-off", "cursor off");
+    pump(300);
+    procOwner();
+    snprintf(d, sizeof(d), "after \"cursor off\": the game window's procedure in %s; %s", owner == vh ? "ViceHook.dll" : owner ? "another module (the game's)" : "no module", off.c_str());
+    check("B56: \"cursor off\" (as a stand-down does) puts the game window's own procedure back", game && owner && owner != vh, d);
 }
 }  // namespace
 

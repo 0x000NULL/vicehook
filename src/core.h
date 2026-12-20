@@ -163,6 +163,7 @@ bool cursorHiddenNow();
 bool cursorPutInFrontForTest(HWND h);
 void cursorHideForTest(bool on);
 void cursorStandDown();   // input.cpp: the game window's own procedure back
+std::string cursorCommand(const std::vector<std::string>& t);  // input.cpp: the console's cursor line
 LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*) = nullptr);  // selftest: the mouse hook's rules
 bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseState's own pointer (selftest)
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)

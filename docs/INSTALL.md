@@ -272,6 +272,11 @@ the screen, instead of in a window of its own over the game. So a game capture i
 menu. It is off by default. It needs the game's frames to go through `dxgi.dll`'s swap chain: when none is seen for
 2 s, the overlay goes back to its window. HDR pictures (a 16-bit back buffer) show it too dark.
 
+`[ui] hide_cursor=1` hides the mouse cursor over the game once the mouse has been still for 3 s with the game in
+front, so it doesn't sit in the middle of the picture while you play on a pad. It comes back as soon as you move the
+mouse. It stays shown while a plugin uses the mouse pointer (ViceMenu's). It is off by default. The console's `cursor`
+line says what it is doing.
+
 `[natives] file_bytes=0` turns off one step of how ViceHook finds the game's natives. When another program has
 written a jump over a native's first bytes, ViceHook matches that native on the game file's own bytes instead
 (added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops

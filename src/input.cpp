@@ -471,9 +471,13 @@ constexpr ULONGLONG kCursorStillMs = 3000;
 std::atomic<bool> g_hideCursorOn, g_cursorHidden;
 std::atomic<WNDPROC> g_gameProc;
 bool g_gameProcAnsi;
-HWND g_cursorWnd;  // the window ViceHook's procedure is in front of (script thread)
+std::atomic<HWND> g_cursorWnd;          // the window ViceHook's procedure is in front of
+std::atomic<ULONGLONG> g_cursorForceUntil;  // the console's "cursor hide MS" (test scripts): hidden until then
+// A test asks the window's own thread which cursor it shows now (the self-test's cursor part)
+const UINT kCursorAsk = RegisterWindowMessageW(L"ViceHookCursorAsk");
 LRESULT CALLBACK cursorProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == WM_SETCURSOR && LOWORD(l) == HTCLIENT && g_cursorHidden.load(std::memory_order_relaxed)) return SetCursor(nullptr), TRUE;
+    if (m == kCursorAsk && kCursorAsk) return reinterpret_cast<LRESULT>(GetCursor());
     const WNDPROC prev = g_gameProc.load();
     if (!prev) return g_gameProcAnsi ? DefWindowProcA(h, m, w, l) : DefWindowProcW(h, m, w, l);
     return g_gameProcAnsi ? CallWindowProcA(prev, h, m, w, l) : CallWindowProcW(prev, h, m, w, l);
@@ -509,18 +513,19 @@ void cursorTick() {
     const ULONGLONG now = GetTickCount64();
     if (now - lastAt < 100) return;
     lastAt = now;
-    if (g_cursorWnd && !IsWindow(g_cursorWnd)) g_cursorWnd = nullptr, g_cursorHidden = false;  // the window was made again
+    if (g_cursorWnd.load() && !IsWindow(g_cursorWnd.load())) g_cursorWnd = nullptr, g_cursorHidden = false;  // the window was made again
     HWND game = gameWindowInFront();
     if (game && !g_cursorWnd && !putInFront(game)) g_hideCursorOn = false;
     POINT pt{};
     RECT cr{};
-    const bool over = game && game == g_cursorWnd && GetCursorPos(&pt) && ScreenToClient(game, &pt) && GetClientRect(game, &cr) &&
+    const bool over = game && game == g_cursorWnd.load() && GetCursorPos(&pt) && ScreenToClient(game, &pt) && GetClientRect(game, &cr) &&
                       pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
-    const bool hide = over && now - g_mouseMovedAt.load(std::memory_order_relaxed) >= kCursorStillMs && !blocked(VH_BLOCK_MOUSE_POINTER);
-    if (hide != g_cursorHidden.load() && g_cursorWnd) {
+    const bool forced = now < g_cursorForceUntil.load(std::memory_order_relaxed);
+    const bool hide = forced || (over && now - g_mouseMovedAt.load(std::memory_order_relaxed) >= kCursorStillMs && !blocked(VH_BLOCK_MOUSE_POINTER));
+    if (const HWND w = g_cursorWnd.load(); hide != g_cursorHidden.load() && w) {
         g_cursorHidden = hide;
         // ask the window again now, so the change shows without waiting for a move
-        PostMessageW(g_cursorWnd, WM_SETCURSOR, reinterpret_cast<WPARAM>(g_cursorWnd), MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
+        PostMessageW(w, WM_SETCURSOR, reinterpret_cast<WPARAM>(w), MAKELPARAM(HTCLIENT, WM_MOUSEMOVE));
     }
 }
 bool cursorHiddenNow() { return g_cursorHidden.load(); }
@@ -530,12 +535,34 @@ void cursorHideForTest(bool on) { g_cursorHidden = on; }
 // The game's procedure back, if ViceHook's is still the one in front (another program may have put its own there since)
 void cursorStandDown() {
     g_cursorHidden = false;
-    if (!g_cursorWnd || !IsWindow(g_cursorWnd)) return;
-    const LONG_PTR now = g_gameProcAnsi ? GetWindowLongPtrA(g_cursorWnd, GWLP_WNDPROC) : GetWindowLongPtrW(g_cursorWnd, GWLP_WNDPROC);
+    const HWND w = g_cursorWnd.load();
+    if (!w || !IsWindow(w)) return;
+    const LONG_PTR now = g_gameProcAnsi ? GetWindowLongPtrA(w, GWLP_WNDPROC) : GetWindowLongPtrW(w, GWLP_WNDPROC);
     if (now != reinterpret_cast<LONG_PTR>(&cursorProc) || !g_gameProc.load()) return;
-    g_gameProcAnsi ? SetWindowLongPtrA(g_cursorWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_gameProc.load()))
-                   : SetWindowLongPtrW(g_cursorWnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_gameProc.load()));
+    g_gameProcAnsi ? SetWindowLongPtrA(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_gameProc.load()))
+                   : SetWindowLongPtrW(w, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_gameProc.load()));
     g_cursorWnd = nullptr;
+}
+// The console's cursor line (any thread): "cursor" says the state; "cursor hide MS" (0 to 10000) keeps it hidden that
+// long, for test scripts that can't move the mouse; "cursor off" puts the game's procedure back for good.
+std::string cursorCommand(const std::vector<std::string>& t) {
+    if (t.size() >= 2 && (t[1] == "off" || t[1] == "OFF")) {
+        g_hideCursorOn = false;
+        cursorStandDown();
+        return "cursor: hide_cursor off, the game window's own procedure back";
+    }
+    if (t.size() == 3 && (t[1] == "hide" || t[1] == "HIDE")) {
+        const long ms = atol(t[2].c_str());
+        if (ms < 0 || ms > 10000) return "cursor hide MS: 0 to 10000";
+        g_cursorForceUntil = ms ? GetTickCount64() + ms : 0;
+        return "cursor: kept hidden for " + std::to_string(ms) + " ms";
+    }
+    char s[200];
+    const HWND w = g_cursorWnd.load();
+    snprintf(s, sizeof(s), "cursor: hide_cursor %s; in front of the game window %p: %s; hidden %d; mouse still %llu ms", g_hideCursorOn.load() ? "on" : "off",
+             static_cast<void*>(w), w ? "yes" : "not yet", g_cursorHidden.load() ? 1 : 0,
+             static_cast<unsigned long long>(GetTickCount64() - g_mouseMovedAt.load()));
+    return s;
 }
 
 // For selftest: the hook's message handling without a real mouse, and where the game's window is
