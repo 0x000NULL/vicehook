@@ -1,0 +1,22 @@
+W21 (one car's handling, not its model's): VH_HANDLING_UPSHIFT, self-test part handling at 13d6f77 under larp, 2026-12-20
+
+A live run (homePC job w21-13d6f77). The car's handling component points at its model's gearbox block, the handling
+file's block _0x6FDD2F18, and a value set on one car gives that car its own copy. Field 0x138D6563, at +0x5C in it, is
+the first of the block's fields shown to change how the car drives: it acts as the point the gearbox shifts up at.
+
+The new check, after the turn cap's: the player at full throttle from standing for 4 s (ViceHook's own pad injection),
+car A with the upshift point at half, then at 1.5 times, and stock car B each time. At half A gains speed slower (13.7
+m/s at 3 s against B's 18.0). At 1.5 times it stays in its gear and tops out at 16.3 m/s, where B reaches 22.2.
+vehicleHandlingReset gives 0.9 back. The part's other checks are unchanged and all passed.
+
+== Self-test lines
+[09:21:24.792] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[09:21:39.094] selftest PASS [strict]: W21: the top speed set on one banshee reads back on it, the other keeps the model's, and the game's estimate follows (top speed A 74.35 B 74.35; set A to 8: 1 (an unknown field: 0); now A 8.00 B 74.35; the game's estimate A 66.92 -> 7.20, B 66.92 -> 66.92)
+[09:21:39.127] selftest PASS [strict]: W21: the mass set on one banshee reads back on it and the other keeps its own (mass A 1565.0 B 1565.0; A times 4: 1 (a mass of 0: 0); now A 6260.0 B 1565.0)
+[09:21:55.784] selftest PASS [strict]: W21: pushed up the same, the heavier banshee rises far less than the other, its mass is still held, and the other keeps its own (the same upward impulse (12000, at the centre of mass) from standing: A (mass 6260) lifted 0.24 m, B (mass 1565) 2.87 m; after it A's mass 6260.0, B's 1564.2)
+[09:22:20.658] selftest PASS [strict]: W21: driven by AI, the heavier banshee covers clearly less road than the other; A's mass is still held and B keeps its own (driven by AI for 10 s from standing: A (mass 6260) moved 41.6 m, top 7.2 m/s; B (mass 1565) moved 104.7 m, top 15.7 m/s; after the drives A's mass 6260.0, B's 1564.2)
+[09:22:20.658] selftest PASS [strict]: W21: vehicleHandlingReset gives the car its model's values back (A after vehicleHandlingReset: top speed 74.35, mass 1565.0)
+[09:22:45.455] selftest PASS [strict]: W21: the speed cap set on one banshee holds it to 8 m/s while the other drives faster, and reset gives the cap back (speed cap A 150.0 B 150.0; A to 8: 1 (a cap of 0: 0); now A 8.0 B 150.0; driven 10 s: A top 8.00 m/s, moved 74.6 m, B top 15.59, moved 109.2; A's cap after the drive 8.0, after vehicleHandlingReset 150.0)
+[09:22:54.482] selftest PASS [strict]: W21: the turn cap set on one banshee slows how fast it turns while the other turns as before, and reset gives the cap back (turn cap A 6.28 B 6.28; A to 0.5: 1 (a cap of 0: 0); now A 0.50; the player steering fully left for 1 s at 12 m/s: A turned 28.7 degrees, B 80.3; A's cap after 0.50, after vehicleHandlingReset 6.28)
+[09:23:25.118] selftest PASS [strict]: W21: the upshift point set on one banshee changes how it gains speed while the other drives as before, and reset gives it back (upshift A 0.900 B 0.900; A to half: 1, now A 0.450 B 0.900; 4 s at full throttle from standing (speed at 3 s, most): A at half 13.7, 16.5, B 18.0, 20.5; A at 1.5 times (set: 1) 16.2, 16.3, B 18.9, 22.2; A after vehicleHandlingReset 0.900)
+[09:23:28.654] selftest PASS [strict]: W21: a held car deleted lets its hold go: a car made in its place keeps its own mass (B's mass set to 9999: 1, read 9999.0; B deleted; a banshee made in its place: mass 1565.0, then 1565.0 after 1.5 s)
