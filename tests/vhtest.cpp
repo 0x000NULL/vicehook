@@ -2059,6 +2059,27 @@ void selftestHandling() {
           upHalf && upHigh && fabsf(ua0 - 0.9f) < 0.01f && fabsf(ub0 - ua0) < 0.001f && fabsf(ua1 - ua0 * 0.5f) < 0.001f && fabsf(ub1 - ub0) < 0.001f &&
               at3[0][1] > 12.f && at3[0][0] < at3[0][1] * 0.85f && topOf[1][1] > 15.f && topOf[1][0] < topOf[1][1] * 0.9f && fabsf(ua2 - ua0) < 0.001f,
           d);
+    // the gear ratios, each car's own: A's forward ratios at 0.6 times, the same pull from standing, B stock (research
+    // w21dbg-60cb860: A 14.3 m/s at 3 s against B's 18.6)
+    float gcA = -1, gcB = -1, g1a0 = -1, g1b0 = -1, g1a1 = -1, g1b1 = -1, g1a2 = -1, gv3[2] = {}, gTop[2] = {};
+    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_COUNT, &gcA), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_COUNT, &gcB);
+    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a0), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_RATIO(1), &g1b0);
+    int gearsSet = 0;
+    for (int g = 1; g < (int)gcA; g++) {
+        float r = 0;
+        if (vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(g), &r) && vehicleHandlingSet(car[0], VH_HANDLING_GEAR_RATIO(g), r * 0.6f)) gearsSet++;
+    }
+    const BOOL countSet = vehicleHandlingSet(car[0], VH_HANDLING_GEAR_COUNT, 3.f), pastSet = vehicleHandlingSet(car[0], VH_HANDLING_GEAR_RATIO((int)gcA), 1.f);
+    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a1), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_RATIO(1), &g1b1);
+    pull(0, &gv3[0], &gTop[0]), pull(1, &gv3[1], &gTop[1]);
+    vehicleHandlingReset(car[0]);
+    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a2);
+    snprintf(d, sizeof(d), "gears A %.0f B %.0f; first gear A %.2f B %.2f; A's %d forward ratios at 0.6 times (setting the count: %d, a gear past it: %d), now first gear A %.3f B %.2f; 4 s at full throttle from standing (speed at 3 s, most): A %.1f, %.1f, B %.1f, %.1f; A's first gear after vehicleHandlingReset %.2f",
+             gcA, gcB, g1a0, g1b0, gearsSet, countSet, pastSet, g1a1, g1b1, gv3[0], gTop[0], gv3[1], gTop[1], g1a2);
+    check("W21: lower gear ratios set on one banshee make it gain speed slower while the other drives as before, and reset gives them back",
+          gcA == 7.f && gcB == 7.f && fabsf(g1a0 - 2.36f) < 0.01f && fabsf(g1b0 - g1a0) < 0.001f && gearsSet == 6 && !countSet && !pastSet &&
+              fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gv3[1] > 12.f && gv3[0] < gv3[1] * 0.85f && fabsf(g1a2 - g1a0) < 0.001f,
+          d);
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     float mh = -1, mc0 = -1, mc1 = -1;

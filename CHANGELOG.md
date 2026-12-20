@@ -9,7 +9,10 @@
   functions, so it works without the pause rows' patterns. Lua has `vh.alert.open`, `update`, `poll`, `state` and `close`. Tested
   against a stand-in game: the limits, a press read once, update after a press, close then poll, a reload and a close of the mod,
   and a ViceHook without the exports.
-
+- **A car's gear ratios.** `vehicleHandlingGet(car, VH_HANDLING_GEAR_COUNT, &n)` reads how many gears one car has, reverse
+  included, and `VH_HANDLING_GEAR_RATIO(n)` reads or sets each one, reverse first. They're the car's own, so the other cars of
+  its model keep theirs. At 0.6 times a banshee reached 14.3 m/s in 3 s where a stock one reached 18.6. Reset and a plugin
+  reload put the car's own back. The handling test part drives a car with lower ratios against a stock one (W21).
 - **A car's upshift point.** `vehicleHandlingSet(car, VH_HANDLING_UPSHIFT, value)` sets where one car's gearbox shifts up
   (0.9 for a banshee), and the other cars of its model keep theirs. Lower, the car shifts up sooner and gains speed slower.
   At 1.35 it stays in its gear: in a 4 s pull from standing it tops out about 16 m/s, where a stock banshee reaches 20.

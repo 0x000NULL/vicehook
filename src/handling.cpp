@@ -19,6 +19,13 @@
 // reads right, and it's held each frame the same way. So is the turn cap (VH_HANDLING_TURN_CAP), +0x248: 2 pi rad/s
 // on a banshee; at 0.5 the player at 12 m/s with the stick full left turned it 26 and 30 degrees in 1 s, the other
 // 82 and 75 (w21dbg-e90a0c3).
+//
+// The gear ratios (VH_HANDLING_GEAR_RATIO(n)) are each car's own already: component+0x38 points at them, reverse first,
+// and +0x40 holds their count (seen in game 2026-12-20: w21dbg-c7fea6b found -3.06 2.36 1.44 1.1 0.86 0.69 0.58 and 7 on a
+// banshee, w21dbg-60cb860 that two banshees have them at different addresses, that the game leaves a written ratio
+// alone, and that a car with its forward ratios at 0.6 times gains speed far slower). So they're written in place, the
+// car's own ratios kept to put back on reset. Those offsets aren't read out of code either, so the ratios are used only
+// where they look right: a count of 2 to 16, reverse below 0, first gear above it.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -153,6 +160,22 @@ float* physicsOf(uint8_t* comp, uint32_t field, bool pair = true) {
     return *cap > 0.f && *cap < 1e4f ? cap : nullptr;
 }
 bool physicsOk(uint32_t field, float v) { return field == VH_HANDLING_MASS ? v > 1.f && v < 1e6f : v > 0.f && v < 1e4f; }
+constexpr uint32_t kMaxGears = 16;
+bool isGear(uint32_t field) { return field == VH_HANDLING_GEAR_COUNT || field - VH_HANDLING_GEAR_RATIO(0) < kMaxGears; }
+// The car's own gear ratios and their count, or null when they don't look right.
+float* gearsOf(uint8_t* comp, uint32_t* count) {
+    float* g = comp ? *reinterpret_cast<float**>(comp + 0x38) : nullptr;
+    const uint32_t n = comp ? *reinterpret_cast<uint32_t*>(comp + 0x40) : 0;
+    if (!g || n < 2 || n > kMaxGears || !(g[0] < 0.f && g[0] > -100.f) || !(g[1] > 0.f && g[1] < 100.f)) return nullptr;
+    return *count = n, g;
+}
+struct Gears {
+    Vehicle car;   // a car that's gone is dropped, and its old array never written
+    float* at;     // the ratios, as they were found
+    uint32_t count;
+    float stock[kMaxGears];
+};
+std::map<uint8_t*, Gears> g_gears;  // by component: cars with a ratio set
 // The game sets a car's mass through its physics archetype's setter (build 1.0.2.1: game+0x53808B0, vmovss
 // [rcx+0x4C], xmm1, then 1/mass at +0x5C), and with a driver in it does so every frame, after scripts and before the
 // physics (seen 2026-12-20: a guard-page trace, w21 research gptrace; massdbg4 read the set mass back 0 of 52 frames).
@@ -289,6 +312,15 @@ void writePhysics(float* p, uint32_t field, float v) {
 }  // namespace
 
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
+    if (isGear(field)) {
+        if (!out || !onScriptThread() || !ready()) return FALSE;
+        uint32_t n = 0;
+        const float* g = gearsOf(componentOf(vehicle), &n);
+        if (!g) return FALSE;
+        if (field == VH_HANDLING_GEAR_COUNT) return *out = static_cast<float>(n), TRUE;
+        const uint32_t i = field - VH_HANDLING_GEAR_RATIO(0);
+        return i < n ? (*out = g[i], TRUE) : FALSE;
+    }
     if (isPhysics(field)) {
         if (!out || !onScriptThread() || !ready()) return FALSE;
         const float* p = physicsOf(componentOf(vehicle), field);
@@ -304,6 +336,26 @@ VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
 }
 
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
+    if (isGear(field)) {
+        if (field == VH_HANDLING_GEAR_COUNT) return vhLog("vehicleHandlingSet: the gear count can't be set"), FALSE;
+        if (!(fabsf(value) > 0.f && fabsf(value) < 100.f)) return vhLog("vehicleHandlingSet: a gear ratio of %g is refused", value), FALSE;
+        if (!onScriptThread() || !ready()) return FALSE;
+        uint8_t* comp = componentOf(vehicle);
+        uint32_t n = 0;
+        float* g = gearsOf(comp, &n);
+        const uint32_t i = field - VH_HANDLING_GEAR_RATIO(0);
+        if (!g) return vhLog("vehicleHandlingSet: no vehicle with gear ratios ViceHook can read"), FALSE;
+        if (i >= n) return vhLog("vehicleHandlingSet: gear %u, but the car has %u", i, n), FALSE;
+        std::lock_guard<std::mutex> lk(g_lock);
+        auto it = g_gears.find(comp);
+        if (it == g_gears.end() || it->second.at != g) {  // the car's own ratios, kept to put back
+            Gears k{vehicle, g, n, {}};
+            memcpy(k.stock, g, n * sizeof(float));
+            g_gears[comp] = k;
+        }
+        g[i] = value;
+        return TRUE;
+    }
     if (isPhysics(field)) {
         const char* what = field == VH_HANDLING_MASS ? "a mass" : field == VH_HANDLING_SPEED_CAP ? "a speed cap" : "a turn cap";
         if (!physicsOk(field, value)) return vhLog("vehicleHandlingSet: %s of %g is refused", what, value), FALSE;
@@ -351,6 +403,13 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
             if (float* p = physicsOf(it->first.first, it->first.second, false)) writePhysics(p, it->first.second, it->second.stock);
         it = g_held.erase(it);
     }
+    for (auto it = g_gears.begin(); it != g_gears.end();) {
+        if (only && it->first != only) { ++it; continue; }
+        uint32_t n = 0;
+        if (componentOf(it->second.car) == it->first && gearsOf(it->first, &n) == it->second.at && n == it->second.count)
+            memcpy(it->second.at, it->second.stock, n * sizeof(float));
+        it = g_gears.erase(it);
+    }
     for (auto it = g_copies.begin(); it != g_copies.end();) {
         if (only && it->first != only) { ++it; continue; }
         // only when the component still points at our copy: a vehicle gone and its component reused is left alone
@@ -371,12 +430,15 @@ void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t 
     g_state = lookup ? 1 : 0, g_aliveForTest = alive;
     std::lock_guard<std::mutex> g(g_lock);
     g_held.clear();
+    g_gears.clear();
 }  // a reload: every vehicle back on its model's
 
 // Each frame on the game's thread: a set mass or speed cap written again where the game put its own back. A car that's
 // gone (its handle no longer leads to the same component, or the value no longer reads) is dropped.
 void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
+    for (auto it = g_gears.begin(); it != g_gears.end();)  // a car gone: its ratios are let go, never written again
+        it = carExists(it->second.car) && componentOf(it->second.car) == it->first ? std::next(it) : g_gears.erase(it);
     if (g_held.empty()) {
         if (g_archUsed) publishArch({});
         return;

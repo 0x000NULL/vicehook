@@ -1547,6 +1547,56 @@ int wmain(int argc, wchar_t** argv) {
                "inverse), and let go for good once the car is gone, so nothing is written through its old component");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
     }
+    {  // W21: a car's own gear ratios set in place, the count read only, a gear past the count refused, reset puts the car's
+       // own back, and once the car is gone its old array is never written
+        struct Fake {
+            alignas(16) uint8_t obj[0x100] = {}, comp[0x100] = {};
+            float ratios[7] = {-3.06f, 2.36f, 1.44f, 1.1f, 0.86f, 0.69f, 0.58f};
+        };
+        static Fake car;
+        static bool alive;
+        static const Vehicle v{0x3333, 0x4444};
+        *reinterpret_cast<uint32_t*>(car.obj + 0x9C) = 9;
+        *reinterpret_cast<float**>(car.comp + 0x38) = car.ratios;
+        *reinterpret_cast<uint32_t*>(car.comp + 0x40) = 7, *reinterpret_cast<uint32_t*>(car.comp + 0x44) = 7;
+        using LookupFn = uint8_t* (*)(const Entity*);
+        using HasFn = bool (*)(uint32_t);
+        using CompFn = uint8_t* (*)(uint32_t);
+        LookupFn lookup = [](const Entity* e) -> uint8_t* { return alive && *e == v ? car.obj : nullptr; };
+        HasFn hasFn = [](uint32_t id) { return id == 9; };
+        CompFn compFn = [](uint32_t id) -> uint8_t* { return id == 9 ? car.comp : nullptr; };
+        alive = true;
+        handlingFakeForTest(reinterpret_cast<uint8_t*>(lookup), reinterpret_cast<uint8_t*>(hasFn), reinterpret_cast<uint8_t*>(compFn), 0x9C, 0x18,
+                            [](uint64_t a, uint64_t b) { return alive && a == v.a && b == v.b; });
+        OnScriptThread on;
+        float count = 0, rev = 0, top = 0, past = -9;
+        const bool read = vehicleHandlingGet(v, VH_HANDLING_GEAR_COUNT, &count) && count == 7.f && vehicleHandlingGet(v, VH_HANDLING_GEAR_RATIO(0), &rev) &&
+                          rev == -3.06f && vehicleHandlingGet(v, VH_HANDLING_GEAR_RATIO(6), &top) && top == 0.58f &&
+                          !vehicleHandlingGet(v, VH_HANDLING_GEAR_RATIO(7), &past) && past == -9.f;
+        const bool refused = !vehicleHandlingSet(v, VH_HANDLING_GEAR_COUNT, 5.f) && !vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(7), 1.f) &&
+                             !vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(1), 0.f) && !vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(1), 150.f) &&
+                             car.ratios[1] == 2.36f;
+        const bool set = vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(1), 1.4f) && vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(1), 1.2f) &&
+                         car.ratios[1] == 1.2f;
+        handlingTick();
+        vehicleHandlingReset(v);
+        const bool back = car.ratios[1] == 2.36f;  // the car's own, not the 1.4 set in between
+        vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(2), 1.f);
+        alive = false;  // the car deleted: its hold goes on the next tick
+        handlingTick();
+        car.ratios[2] = 5.f;  // the memory reused by someone else
+        alive = true;
+        vehicleHandlingReset(Vehicle{});
+        const bool untouched = car.ratios[2] == 5.f;
+        car.ratios[2] = 1.44f;
+        car.ratios[0] = 3.f;  // reverse not below 0: not the gear list, so nothing is read or written
+        const bool odd = !vehicleHandlingGet(v, VH_HANDLING_GEAR_COUNT, &count) && !vehicleHandlingSet(v, VH_HANDLING_GEAR_RATIO(1), 1.f);
+        car.ratios[0] = -3.06f;
+        expect(read && refused && set && back && untouched && odd,
+               "W21: a car's gear ratios are set in place and the count is read only, a gear past the count is refused, reset "
+               "puts the car's own back, and a car that's gone never has its old ratios written");
+        handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
+    }
     {  // W21: the game's mass setter patched on a copy of its bytes: one 5-byte jump to the stub, the 3 bytes after it kept,
        // the original back on restore; refused when not 8-byte aligned or when another program already changed it
         static const uint8_t setter[21] = {0xC5, 0xFA, 0x11, 0x49, 0x4C, 0xE9, 0x06, 0x00, 0x00, 0x00, 0xCC, 0xCC, 0xCC,
