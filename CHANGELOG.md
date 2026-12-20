@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fixed: `giveWeapon` and `vh.give_weapon` said true for a give that never arrived.** The game finishes the give task for a
+  key it makes no item of (a catalog-only copy of the pistol, 0x21BEDAE7, in a test run), and `giveWeapon` took that for
+  success while the ped's count stayed 0. It now looks at the ped after the give: true only when the ped has the weapon (one it
+  already had counts), false otherwise, and ViceMenu says "The game refused" for it. `giveItem` already did this. A new check
+  gives a key that can't arrive and expects false (B47).
+
 - **Fixed: a mod's map sprite showed as the bank icon on the pause map.** `mapSpriteAdd` sprites showed right on the
   minimap, but the pause map drew the bank icon the sprite was copied from. The pause map now draws the mod's picture
   too (#86).

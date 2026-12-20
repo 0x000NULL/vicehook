@@ -695,6 +695,19 @@ void selftestHelpers() {
     }
     snprintf(d, sizeof(d), "%s (%d TRUE, %d FALSE, %d not what happened)", gives.c_str(), yes, no, wrong);
     check("B24: giveItem is TRUE when the game gave the item and FALSE when it didn't", n == 5 && yes && no && !wrong, d);
+    // B47: a give that can't arrive is FALSE. 0x21BEDAE7 is a catalog-only copy of the pistol (W26 run, 2026-12-20: the give
+    // logged "gave" and the ped's count stayed 0); 0x13572468 is no item at all. A real weapon the ped now has is TRUE.
+    {
+        const int countBefore = itemCount(me(), 0x21BEDAE7);
+        const BOOL w1 = giveWeapon(me(), 0x21BEDAE7), i1 = giveItem(me(), 0x21BEDAE7, 1), w2 = giveWeapon(me(), 0x13572468);
+        const int countAfter = itemCount(me(), 0x21BEDAE7);
+        const BOOL real = giveWeapon(me(), 0x63701876);
+        const BOOL realHas = WEAPON::HAS_PED_GOT_WEAPON(me(), 0x63701876, 0, FALSE);
+        snprintf(d, sizeof(d), "catalog-only pistol 0x21BEDAE7: giveWeapon %d, giveItem %d, count %d -> %d; unknown key: giveWeapon %d; the Duke 1922: giveWeapon %d, has %d",
+                 w1, i1, countBefore, countAfter, w2, real, realHas);
+        check("B47: giveWeapon and giveItem are FALSE for a key that can't arrive, and giveWeapon is TRUE for a weapon the ped has after it",
+              !w1 && !i1 && !w2 && countAfter <= countBefore && real && realHas, d);
+    }
     const int64_t before = moneyGet(VH_MONEY_WALLET);
     const BOOL cash = giveItem(me(), 0x7C407083, 100);
     WAIT(500);

@@ -477,7 +477,8 @@ VH_API void uiPictureRestore(uint64_t key);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
-// game refused it or this build is unknown; ViceHook.log says why. Since ViceHook 0.6.0.
+// game refused it, the ped hasn't got it after the give (a key the game makes no item of; through 0.27.1 that was TRUE) or this build is unknown;
+// ViceHook.log says why. Since ViceHook 0.6.0.
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey);
 // Gives a ped COUNT (1 to 65535) of an inventory item, by the 32-bit joaat of its name, the same way: only from a
 // script fiber. TRUE only when the ped got it: a weapon by that key it hadn't had, or more of the item than before;

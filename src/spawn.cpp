@@ -362,9 +362,25 @@ BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amoun
     vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
     return TRUE;
 }
+bool pedHasWeapon(Ped ped, uint32_t key) {
+    constexpr uint64_t kHasWeapon = 0x770BD74372134FD0ull;  // HAS_PED_GOT_WEAPON
+    nativeInit(kHasWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(key), nativePush64(0), nativePush64(0);
+    return (nativeCall()[0] & 0xFF) != 0;
+}
 }  // namespace
 
-VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { return give("giveWeapon", ped, weaponKey, 2, 0xFFFFFFFF); }
+// TRUE only when the ped has the weapon after the give (a weapon it had already counts), or has more of the item than
+// before: the game finishes the give task for a key it makes no item of (a catalog-only copy of a weapon, found 2026-12-20:
+// giveWeapon said TRUE and the ped's count stayed 0), so the ped's own state decides, as giveItem's does.
+VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) {
+    const int before = itemCount(ped, weaponKey);
+    if (!give("giveWeapon", ped, weaponKey, 2, 0xFFFFFFFF)) return FALSE;
+    const bool has = pedHasWeapon(ped, weaponKey);
+    const int after = itemCount(ped, weaponKey);
+    if (has || after > before) return TRUE;
+    vhLog("giveWeapon: the game finished the give of 0x%08X but the ped hasn't got it (count %d -> %d)", weaponKey, before, after);
+    return FALSE;
+}
 
 // The same request with mode 1 (exactly this amount) at +0x18 and the count at +0x1C. Since 0.14.0.
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
@@ -372,11 +388,7 @@ VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) {
     // The ped's own state decides: the game can make the item and still not leave it with the ped (seen 2026-12-18:
     // weapons made but never held, cash that never reached the wallet). It got the item if it now has a weapon by
     // that key it hadn't had, or the item's count went up.
-    constexpr uint64_t kHasWeapon = 0x770BD74372134FD0ull;
-    auto hasWeapon = [&] {
-        nativeInit(kHasWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(itemKey), nativePush64(0), nativePush64(0);
-        return (nativeCall()[0] & 0xFF) != 0;
-    };
+    auto hasWeapon = [&] { return pedHasWeapon(ped, itemKey); };
     const bool had = hasWeapon();
     const int before = itemCount(ped, itemKey);
     Entity item{};

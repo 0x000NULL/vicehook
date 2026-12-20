@@ -467,7 +467,7 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.missions() -> {missions}` | Since 0.16.0. The story's missions in story order: `node` (its flow node, for `vh.flow`), `title` (empty where it isn't known), `id`, `kind`, `chapter`, `order`, and `self_start` (it starts by itself once its node comes on). |
 | `vh.hold_saves(ms) -> bits or nil` | Holds the game's own saves `ms` longer (call it every frame while they must wait). The bits say which saves wait. nil when ViceHook can't hold them. |
 | `vh.autosave_running() -> bool or nil` | The free-roam autosave is being written. nil when ViceHook can't tell. |
-| `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. |
+| `vh.give_weapon(ped, weapon)` | Gives a weapon by name (`"weapon_pistol"`) or hash. true when the ped has the weapon after the give, false when the game refused it or made no item of that key (through 0.27.1 that case was true). |
 | `vh.mem_read(address, size) -> bytes or nil` | Up to 4,096 bytes of the game's memory as a string (unpack it with `string.unpack`). nil, never a crash, for an address that can't be read. |
 | `vh.text_label(label, text) -> bool` | Since 0.16.0. The text the game shows for a label, given by its hash or name (`vh.joaat`'d), up to 511 bytes. The game's own labels too, and it changes while it shows. Given back when the mod closes or reloads. |
 | `vh.timecycle_var(var) -> number or nil` | Newer than 0.18.0. One of the game's time-cycle values this frame, by name (`"postfx_exposure"`, as in the game's timecycle files) or its hash. nil for a name the game doesn't have. While the mod holds it, this reads the held value. |
