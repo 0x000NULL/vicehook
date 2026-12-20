@@ -4981,7 +4981,13 @@ void selftestRadioOff() {
     snprintf(d, sizeof(d), "in a car %d at %.0f %.0f %.0f", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), at.x, at.y, at.z);
     check("B13: the player sits in a car outdoors", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) != FALSE, d);
     if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return (void)radioStationRemove(ours);
-    const BOOL tuned = radioStationTune(ours);
+    // "radiooff stock": the same with the game's own Symphony FM tuned instead of ours, to tell whether a crash at the
+    // radio-off press (homePC b13c-fa4543b: a breakpoint in the game under native 0x334FA1E99A0A0520) is our station's
+    bool readWord = false;
+    const bool stock = readFileText(besideMe(kWordFile), &readWord).find("stock") != std::string::npos;
+    const uint32_t tuneTo = stock ? 0x52D5C2C4u : ours;
+    stInfo("B13 radiooff", stock ? "tuned to Symphony FM (stock)" : "tuned to ours");
+    const BOOL tuned = radioStationTune(tuneTo);
     WAIT(3000);
     const int plays0 = logCount("plays on 0x5CF9AF69");
     int plays = plays0;
