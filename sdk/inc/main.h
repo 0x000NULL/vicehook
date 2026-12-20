@@ -681,6 +681,22 @@ VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, voi
 VH_API BOOL pauseRowRemove(int id);
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
 
+// The game's alert page with text of the plugin's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks
+// allowed) and BUTTONS, one label per line, 1 to 4 lines of 1 to 63 bytes (null or empty: one Back button). No other
+// control characters. It shows over the game and over the pause menu. Returns an id, or 0 (ViceHook.log says why); 8
+// pages can be open at once, from all plugins. alertUpdate changes a page (a null HEADING or BUTTONS keeps what it has,
+// and the page shows again if a press closed it). alertPoll gives the slot of the last press, 1 to 4 in the order of the
+// buttons, or 0 for none, and clears it; -1 means there is no such page. A press closes the page, and its id stays until
+// alertClose (when all 8 are in use, alertOpen takes over the oldest page that a press closed and alertPoll has read).
+// alertState: -1 no such page, else bit 0 set while the game holds the page and bit 1 while a press waits for alertPoll.
+// Nothing calls into the plugin: ask from the script tick. A page goes when its plugin is unloaded. Newer than 0.28.1
+// (GetProcAddress).
+VH_API int alertOpen(const char* heading, const char* body, const char* buttons);
+VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons);
+VH_API int alertPoll(int id);
+VH_API int alertState(int id);
+VH_API BOOL alertClose(int id);
+
 // Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
 // game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
 // bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode

@@ -326,6 +326,26 @@ vh.on("vhlua.start", function()
       string.format("open %s; show %s %s; a layer it doesn't have %s %s; hide %s then %s; show again %s, freed %s, hide after %s; screen %sx%s",
         tostring(closedNow), tostring(shown), tostring(shownWhy), tostring(fakeOk), tostring(fakeWhy), tostring(hidden), tostring(hiddenAgain),
         tostring(back), tostring(freed), tostring(afterFree), tostring(scr.w), tostring(scr.h)))
+    -- B12 from Lua: the game's alert pages. A page opens and the game holds it, update changes it, close takes it out, a closed id is "no such page"
+    -- (not an error), and a mod holds at most 4 pages open
+    local aid, aWhy = vh.alert.open("Lua test page", "A page from a Lua mod.", {"Yes", "No"})
+    local aState = aid and vh.alert.state(aid)
+    local aPoll = aid and vh.alert.poll(aid)
+    local aUpd = aid and vh.alert.update(aid, nil, "New text.")
+    local aClose = aid and vh.alert.close(aid)
+    local aGone, aGoneWhy = vh.alert.poll(aid or 0)
+    local aIds, aCapWhy = {}, nil
+    for i = 1, 5 do
+      local id, w = vh.alert.open("Cap " .. i, "One of five.")
+      if id then aIds[#aIds + 1] = id else aCapWhy = w break end
+    end
+    for _, id in ipairs(aIds) do vh.alert.close(id) end
+    report("lua: vh.alert opens the game's alert page, updates and closes it, answers a closed id with no such page, and holds a mod to 4 open",
+      aid ~= nil and aState ~= nil and aState.open == true and aState.pressed == false and aPoll == 0 and aUpd == true and aClose == true
+        and aGone == nil and aGoneWhy == "no such page" and #aIds == 4 and type(aCapWhy) == "string",
+      string.format("open %s %s; state %s; poll %s; update %s; close %s; poll after %s %s; opened %d before %s", tostring(aid), tostring(aWhy),
+        aState and (tostring(aState.open) .. "/" .. tostring(aState.pressed)) or "nil", tostring(aPoll), tostring(aUpd), tostring(aClose),
+        tostring(aGone), tostring(aGoneWhy), #aIds, tostring(aCapWhy)))
     -- B14 from Lua, reading the phone: before the phone has been opened home_apps is a list (empty) and selected_app is nil, with no error
     local home, homeWhy = vh.phone.home_apps()
     local picked, pickedWhy = vh.phone.selected_app()

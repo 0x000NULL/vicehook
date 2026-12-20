@@ -1782,6 +1782,145 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .
         check("pause: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" and holds no row", pg.noted("add nil needs a newer ViceHook") && pg.rows.empty(), "");
     }
 
+    // ---- B12: the game's alert pages. The engine holds a page; a press shows only to vh.alert.poll and state, on the mod's own call.
+    struct AlertGame : FakeGame {
+        int mode = 1;  // -1: not in this ViceHook
+        int nextId = 20, room = 2;
+        struct Page {
+            int id;
+            bool open;
+            int pressed;
+            std::string heading, body, buttons;
+            bool buttonsNull;
+        };
+        std::vector<Page> pages;  // what the "engine" holds
+        Page* find(int id) {
+            for (auto& p : pages)
+                if (p.id == id) return &p;
+            return nullptr;
+        }
+        int alertOpen(const char* h, const char* b, const char* btn) override {
+            if (mode < 0) return -1;
+            if (static_cast<int>(pages.size()) >= room) return 0;
+            pages.push_back({nextId, true, 0, h, b, btn ? btn : "", btn == nullptr});
+            return nextId++;
+        }
+        int alertUpdate(int id, const char* h, const char* b, const char* btn) override {
+            if (mode < 0) return -1;
+            Page* p = find(id);
+            if (!p) return 0;
+            if (h) p->heading = h;
+            p->body = b;
+            if (btn) p->buttons = btn;
+            p->open = true;
+            return 1;
+        }
+        int alertPoll(int id) override {
+            if (mode < 0) return -2;
+            Page* p = find(id);
+            if (!p) return -1;
+            const int s = p->pressed;
+            return p->pressed = 0, s;
+        }
+        int alertState(int id) override {
+            if (mode < 0) return -2;
+            Page* p = find(id);
+            return p ? (p->open ? 1 : 0) | (p->pressed ? 2 : 0) : -1;
+        }
+        bool alertClose(int id) override {
+            for (size_t i = 0; i < pages.size(); i++)
+                if (pages[i].id == id) return pages.erase(pages.begin() + i), true;
+            return false;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\alert").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\alert\\p").c_str(), nullptr);
+    put(L"alert\\p\\main.lua", R"(
+local id, why = vh.alert.open("Heading", "Body\nline", {"Yes", "No", "Maybe"})
+vh.notify("open " .. tostring(id) .. " " .. tostring(why))
+vh.notify("noheading " .. tostring(select(2, vh.alert.open("", "Body", {"A"}))))
+vh.notify("nobody " .. tostring(select(2, vh.alert.open("H", "", {"A"}))))
+vh.notify("longbody " .. tostring(select(2, vh.alert.open("H", ("x"):rep(4096), {"A"}))))
+vh.notify("nobuttons " .. tostring(select(2, vh.alert.open("H", "B", {}))))
+vh.notify("five " .. tostring(select(2, vh.alert.open("H", "B", {"1", "2", "3", "4", "5"}))))
+vh.notify("linebreak " .. tostring(select(2, vh.alert.open("H", "B", {"a\nb"}))))
+vh.notify("notstring " .. tostring(select(2, vh.alert.open("H", "B", {1}))))
+local id2 = vh.alert.open("Two", "Body")
+vh.notify("two " .. tostring(id2))
+local id3, why3 = vh.alert.open("Three", "Body")
+vh.notify("third " .. tostring(id3) .. " " .. tostring(why3))
+local st = vh.alert.state(id)
+vh.notify("state " .. tostring(st.open) .. " " .. tostring(st.pressed))
+vh.on("poll", function()
+  local a, b = vh.alert.poll(id)
+  local c = vh.alert.poll(id)
+  local s = vh.alert.state(id)
+  vh.notify("poll " .. tostring(a) .. " " .. tostring(b) .. " " .. tostring(c) .. " " .. tostring(s.open) .. " " .. tostring(s.pressed))
+end)
+vh.on("upd", function()
+  vh.notify("upd " .. tostring(vh.alert.update(id, nil, "New body")) .. " " .. tostring(vh.alert.update(id, "New", "B2", {"Only"})) .. " " .. tostring(select(2, vh.alert.update(id, nil, ""))) .. " " .. tostring(select(2, vh.alert.update(777, nil, "x"))))
+end)
+vh.on("close", function()
+  vh.notify("close " .. tostring(vh.alert.close(id)) .. " " .. tostring(vh.alert.close(id)) .. " " .. tostring(select(2, vh.alert.poll(id))) .. " " .. tostring(select(2, vh.alert.state(id))))
+end)
+vh.on("cap", function()
+  local n, why = 0, nil
+  for i = 1, 6 do
+    local id, w = vh.alert.open("Cap", "Body")
+    if id then n = n + 1 else why = w break end
+  end
+  vh.notify("cap " .. n .. " " .. tostring(why))
+end)
+vh.on("other", function() vh.notify("other " .. tostring(vh.alert.close(1)) .. " " .. tostring(select(2, vh.alert.poll(1)))) end)
+)");
+    {
+        AlertGame ag;
+        lh::Host ah(ag);
+        ah.loadAll(g_root + L"\\alert");
+        check("alert: open gives the engine's id with the buttons one per line, and nil with a reason for a bad heading, body or buttons",
+              ag.noted("open 20 nil") && ag.pages.size() == 2 && ag.pages[0].buttons == "Yes\nNo\nMaybe" && ag.pages[0].body == "Body\nline" &&
+                  ag.noted("noheading the heading is 1 to 127 bytes") && ag.noted("nobody the text is 1 to 4095 bytes") && ag.noted("longbody the text is 1 to 4095 bytes") &&
+                  ag.noted("nobuttons a page has 1 to 4 buttons") && ag.noted("five a page has 1 to 4 buttons") &&
+                  ag.noted("linebreak a button label is 1 to 63 bytes, with no line break") && ag.noted("notstring every button is a string"),
+              ag.notes.empty() ? "" : ag.notes[0]);
+        check("alert: no buttons given reaches the engine as none (it adds Back), and a page the engine refuses gives nil and a reason",
+              ag.noted("two 21") && ag.pages[1].buttonsNull && ag.noted("third nil the game took no page"), "");
+        check("alert: state says the game holds the page and no press waits", ag.noted("state true false"), "");
+        ag.pages[0].open = false, ag.pages[0].pressed = 2;  // the player pressed No: the game closed the page
+        ah.event("poll", "{}");
+        ah.frame();
+        check("alert: poll gives the slot of a press once, then 0, and state shows the page closed", ag.noted("poll 2 nil 0 false false"), "");
+        ah.event("upd", "{}");
+        ah.frame();
+        check("alert: update keeps what is nil, changes the rest and shows a closed page again, and refuses an empty text or another page's id",
+              ag.noted("upd true true the text is 1 to 4095 bytes no such page") && ag.pages[0].heading == "New" && ag.pages[0].body == "B2" && ag.pages[0].buttons == "Only" && ag.pages[0].open, "");
+        ah.event("close", "{}");
+        ah.frame();
+        check("alert: close takes the page out once, and poll and state of that id then say no such page",
+              ag.noted("close true false no such page no such page") && ag.pages.size() == 1, "");
+        ah.event("other", "{}");
+        ah.frame();
+        check("alert: another mod's page, or one never opened, is not this mod's to close or poll", ag.noted("other false no such page"), "");
+        ag.room = 8;  // the new script loads before the old one's pages are taken away, so both sets are held for a moment
+        ah.reloadMod(0);
+        ah.event("cap", "{}");
+        ah.frame();
+        check("alert: a mod holds at most 4 pages open, and the ninth refusal says why", ag.noted("cap 1 a mod has at most 4 pages open or unread") && ag.pages.size() == 4, "");
+        std::string held;
+        for (auto& pg : ag.pages) held += std::to_string(pg.id) + " ";
+        check("alert: a reload closes the pages the old mod opened (page 21 was still held), and the new script's three and the cap's one are open",
+              ag.pages.size() == 4 && ag.pages[0].id == 22 && ag.pages[2].id == 24 && !ag.find(21), "held " + held);
+        ah.close();
+        check("alert: a close takes every page of the mod out", ag.pages.empty(), "");
+    }
+    {
+        AlertGame ag;
+        ag.mode = -1;
+        lh::Host ah(ag);
+        ah.loadAll(g_root + L"\\alert");
+        check("alert: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" and holds no page", ag.noted("open nil needs a newer ViceHook") && ag.pages.empty(), "");
+    }
+
     // ---- the phone's wallpaper: vh.phone.wallpaper_set and wallpaper_restore are the UI picture swap on one key, by the same rules
     struct WallGame : FakeGame {
         std::vector<std::string> did;
@@ -2526,7 +2665,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause" or k == "alert") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

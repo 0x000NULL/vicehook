@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1511,6 +1511,74 @@ void selftestPause() {
     check("B12: pauseRowRemove takes the row out", pauseRowRemove(id) && !pauseRowInfo(id, &in), "removed");
 }
 
+// ---- part "alert": B12, the game's alert pages for plugins (alertOpen). Every check that needs no pad: the limits, a page the
+// game holds, update, close, and a table of 8. A press is driven by the run script and by hand (tools/live.ps1), not by this part.
+void selftestAlert() {
+    char d[200];
+    const std::string longBody(4096, 'x');
+    check("alert: an empty heading or body, a body of 4096 bytes, 5 buttons and an empty button line are refused",
+          alertOpen("", "Body", nullptr) == 0 && alertOpen("H", "", nullptr) == 0 && alertOpen("H", longBody.c_str(), nullptr) == 0 &&
+              alertOpen("H", "B", "1\n2\n3\n4\n5") == 0 && alertOpen("H", "B", "a\n\nb") == 0,
+          "all five refused");
+    const int id = alertOpen("ViceHook test page", "A page from a plugin.\nA second line.", "Yes\nNo\nMaybe");
+    snprintf(d, sizeof(d), "alertOpen id %d, state %d", id, id > 0 ? alertState(id) : -9);
+    check("alert: alertOpen takes a page and the game holds it", id > 0 && (alertState(id) & 1) == 1, d);
+    pump(1500);
+    snprintf(d, sizeof(d), "poll %d, state %d", alertPoll(id), alertState(id));
+    check("alert: after a moment alertPoll says no press and the page is still held", alertPoll(id) == 0 && alertState(id) == 1, d);
+    check("alert: alertUpdate changes the text and refuses an empty one", alertUpdate(id, nullptr, "New text.", nullptr) && !alertUpdate(id, nullptr, "", nullptr), "updated");
+    pump(1000);
+    check("alert: alertClose takes the page out, once, and its id is gone", alertClose(id) && !alertClose(id) && alertState(id) == -1 && alertPoll(id) == -1, "closed");
+    int ids[8] = {};
+    int got = 0;
+    for (int i = 0; i < 8; i++) {
+        char h[32];
+        snprintf(h, sizeof(h), "Page %d", i + 1);
+        ids[i] = alertOpen(h, "One of eight.", nullptr);
+        got += ids[i] > 0;
+    }
+    const int ninth = alertOpen("Page 9", "Too many.", nullptr);
+    snprintf(d, sizeof(d), "%d of 8 opened, the ninth gave %d", got, ninth);
+    check("alert: 8 pages can be open at once and a ninth is refused", got == 8 && ninth == 0, d);
+    pump(1000);
+    bool closed = true;
+    for (int i = 0; i < 8; i++) closed &= ids[i] > 0 && alertClose(ids[i]) && alertState(ids[i]) == -1;
+    check("alert: all 8 close", closed, "closed");
+}
+
+// ---- part "alertpress": which slot a press on an alert page gives. A page of four buttons; the run script presses pad A, B, X, Y and the
+// others one at a time (selftest: alertdrive), each press closes the page, the part reads the slot with alertPoll and shows the page again.
+// The game's UI sometimes takes a stray accept every 10 s (seen in b12u too), which reads as slot 1 now and then: the check is on the order
+// in which the slots first show.
+void selftestAlertPress() {
+    char d[200];
+    int waited = 0;
+    while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
+    WAIT(2000);
+    const int id = alertOpen("Press test two", "Press A.", "Aa\nBb\nCc\nDd");
+    snprintf(d, sizeof(d), "alertOpen id %d, state %d", id, id > 0 ? alertState(id) : -9);
+    check("alertpress: the page opens", id > 0 && (alertState(id) & 1), d);
+    if (id <= 0) return;
+    logLine("selftest: alertdrive 1");
+    int seq[32] = {};
+    int n = 0;
+    int first[6] = {};  // the position in seq where slot 1 to 5 first showed, 1 based
+    for (ULONGLONG end = GetTickCount64() + 40000; GetTickCount64() < end && n < 32;) {
+        WAIT(100);
+        const int got = alertPoll(id);
+        if (!got) continue;
+        seq[n++] = got;
+        if (got >= 1 && got <= 5 && !first[got]) first[got] = n;
+        snprintf(d, sizeof(d), "selftest: alertdrive saw slot %d (read %d), state %d", got, n, alertState(id));
+        logLine(d);
+        alertUpdate(id, nullptr, "Press the next one.", nullptr);  // the press closed the page: shows it again
+    }
+    snprintf(d, sizeof(d), "%d reads: ", n);
+    for (int i = 0; i < n; i++) snprintf(d + strlen(d), sizeof(d) - strlen(d), "%d ", seq[i]);
+    check("alertpress: pad A, B, X and Y show as slots 1, 2, 3 and 4, in that order", first[1] && first[2] > first[1] && first[3] > first[2] && first[4] > first[3], d);
+    check("alertpress: alertClose takes the page out", alertClose(id) && alertState(id) == -1, "closed");
+}
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -1570,7 +1638,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},

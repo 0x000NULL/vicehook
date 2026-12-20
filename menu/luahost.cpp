@@ -1569,6 +1569,104 @@ int vhPauseRowState(lua_State* L) {
     lua_pushboolean(L, v[4]), lua_setfield(L, -2, "page_open");
     return 1;
 }
+// B12: the game's alert pages for a mod. A press shows only through vh.alert.poll (or state), when the mod asks on its tick: nothing
+// from the game's thread reaches Lua. The mod keeps the ids it opened; the engine holds the page, so a page of another mod is not its own.
+constexpr size_t kMaxAlertHeading = 127, kMaxAlertBody = 4095, kMaxAlertButton = 63;  // bytes, as alertOpen takes them
+constexpr size_t kMaxAlerts = 4;  // pages a mod holds open or unread at once (the engine has 8 in all): one mod must not take every slot
+// The buttons table as the engine takes it, one label per line. False: a refusal, WHY says what.
+bool alertButtons(lua_State* L, int idx, std::string* out, const char** why) {
+    const size_t n = lua_rawlen(L, idx);
+    if (n < 1 || n > 4) return *why = "a page has 1 to 4 buttons", false;
+    out->clear();
+    for (size_t i = 1; i <= n; i++) {
+        lua_rawgeti(L, idx, static_cast<lua_Integer>(i));
+        size_t len = 0;
+        const char* s = lua_type(L, -1) == LUA_TSTRING ? lua_tolstring(L, -1, &len) : nullptr;
+        lua_pop(L, 1);  // the table still holds the string
+        if (!s) return *why = "every button is a string", false;
+        if (!len || len > kMaxAlertButton || memchr(s, '\n', len) || strlen(s) != len) return *why = "a button label is 1 to 63 bytes, with no line break", false;
+        if (i > 1) out->push_back('\n');
+        out->append(s, len);
+    }
+    return true;
+}
+bool alertMine(const Mod& m, int id) { return std::find(m.alerts.begin(), m.alerts.end(), id) != m.alerts.end(); }
+void alertForget(Mod& m, int id) { m.alerts.erase(std::remove(m.alerts.begin(), m.alerts.end(), id), m.alerts.end()); }
+int vhAlertOpen(lua_State* L) {
+    Mod& m = modOf(L);
+    size_t hl = 0, bl = 0;
+    const char* heading = luaL_checklstring(L, 1, &hl);
+    const char* body = luaL_checklstring(L, 2, &bl);
+    if (!lua_isnoneornil(L, 3)) luaL_checktype(L, 3, LUA_TTABLE);
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!hl || hl > kMaxAlertHeading || strlen(heading) != hl) return refuse("the heading is 1 to 127 bytes");
+    if (!bl || bl > kMaxAlertBody || strlen(body) != bl) return refuse("the text is 1 to 4095 bytes");
+    std::string buttons;
+    const char* why = nullptr;
+    if (!lua_isnoneornil(L, 3) && !alertButtons(L, 3, &buttons, &why)) return refuse(why);
+    Game& game = gameOf(L);
+    size_t live = 0;  // open, or closed by a press nobody has read: a page that was closed and read can be taken over, so it does not count
+    for (const int id : std::vector<int>(m.alerts)) {
+        const int s = game.alertState(id);
+        if (s == -1) alertForget(m, id);  // the game has dropped it since (taken over by another open)
+        else if (s > 0) live++;
+    }
+    if (live >= kMaxAlerts) return refuse("a mod has at most 4 pages open or unread (8 at a time from every plugin): close one first");
+    const int id = game.alertOpen(heading, body, buttons.empty() ? nullptr : buttons.c_str());
+    if (id < 0) return refuse("needs a newer ViceHook");
+    if (id == 0) return refuse("the game took no page: 8 are open already from every plugin, or a text has a control character other than a line break (ViceHook.log says which)");
+    m.alerts.push_back(id);
+    return lua_pushinteger(L, id), 1;
+}
+int vhAlertUpdate(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    size_t hl = 0, bl = 0;
+    const char* heading = lua_isnoneornil(L, 2) ? nullptr : luaL_checklstring(L, 2, &hl);
+    const char* body = luaL_checklstring(L, 3, &bl);
+    if (!lua_isnoneornil(L, 4)) luaL_checktype(L, 4, LUA_TTABLE);
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!alertMine(m, id)) return refuse("no such page");
+    if (heading && (!hl || hl > kMaxAlertHeading || strlen(heading) != hl)) return refuse("the heading is 1 to 127 bytes");
+    if (!bl || bl > kMaxAlertBody || strlen(body) != bl) return refuse("the text is 1 to 4095 bytes");
+    std::string buttons;
+    const char* why = nullptr;
+    if (!lua_isnoneornil(L, 4) && !alertButtons(L, 4, &buttons, &why)) return refuse(why);
+    Game& game = gameOf(L);
+    if (game.alertState(id) == -1) return alertForget(m, id), refuse("no such page");
+    const int r = game.alertUpdate(id, heading, body, lua_isnoneornil(L, 4) ? nullptr : buttons.c_str());
+    if (r < 0) return refuse("needs a newer ViceHook");
+    if (r == 0) return refuse("the game would not take the page (ViceHook.log says why)");
+    return lua_pushboolean(L, 1), 1;
+}
+int vhAlertPoll(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!alertMine(m, id)) return refuse("no such page");
+    const int s = gameOf(L).alertPoll(id);
+    if (s == -2) return refuse("needs a newer ViceHook");
+    if (s < 0) return alertForget(m, id), refuse("no such page");
+    return lua_pushinteger(L, s), 1;  // 1 to 4 for the button pressed since the last call, 0 for none
+}
+int vhAlertState(lua_State* L) {
+    const Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    const int s = alertMine(m, id) ? gameOf(L).alertState(id) : -1;
+    if (s == -2) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (s < 0) return lua_pushnil(L), lua_pushstring(L, "no such page"), 2;
+    lua_createtable(L, 0, 2);
+    lua_pushboolean(L, s & 1), lua_setfield(L, -2, "open");
+    lua_pushboolean(L, s & 2), lua_setfield(L, -2, "pressed");
+    return 1;
+}
+int vhAlertClose(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    if (!alertMine(m, id)) return lua_pushboolean(L, 0), lua_pushstring(L, "no such page"), 2;
+    alertForget(m, id);
+    return lua_pushboolean(L, gameOf(L).alertClose(id)), 1;
+}
 int vhFlowState(lua_State* L) {
     VhFlow f{};
     if (!gameOf(L).flowState(&f)) return lua_pushnil(L), 1;
@@ -2990,6 +3088,9 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {nullptr, nullptr}};
     luaL_newlib(L, pause);
     lua_setfield(L, -2, "pause");
+    static const luaL_Reg alert[] = {{"open", vhAlertOpen}, {"update", vhAlertUpdate}, {"poll", vhAlertPoll}, {"state", vhAlertState}, {"close", vhAlertClose}, {nullptr, nullptr}};
+    luaL_newlib(L, alert);
+    lua_setfield(L, -2, "alert");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -3237,6 +3338,8 @@ void Host::dropGameThings(Mod& m) {
     m.phoneApps.clear();
     for (auto& r : m.pauseRows) game_.pauseRowRemove(r.id);  // the Lua refs go with the state
     m.pauseRows.clear();
+    for (const int id : m.alerts) game_.alertClose(id);
+    m.alerts.clear();
     m.sounds.clear();
 }
 

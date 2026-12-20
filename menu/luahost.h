@@ -265,6 +265,14 @@ struct Game {
     virtual bool pauseRowRemove(int) { return false; }
     virtual int pauseRowInfo(int, int* /*out*/) { return -1; }
     virtual int pauseRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
+    // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
+    // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),
+    // 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such page, else bit 0 the game holds the page, bit 1 a press waits.
+    virtual int alertOpen(const char* /*heading*/, const char* /*body*/, const char* /*buttons*/) { return -1; }
+    virtual int alertUpdate(int, const char* /*heading*/, const char* /*body*/, const char* /*buttons*/) { return -1; }
+    virtual int alertPoll(int) { return -2; }
+    virtual int alertState(int) { return -2; }
+    virtual bool alertClose(int) { return false; }
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).
@@ -306,6 +314,7 @@ struct Mod {
     int uid = 0;                            // this load's number (not reused: a row picked before a reload finds no mod)
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
+    std::vector<int> alerts;                // vh.alert.open: the ids of its pages, closed the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way

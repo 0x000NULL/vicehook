@@ -462,6 +462,74 @@ local function api()
     r.opened = r.opened + 1
     if r.fn then r.fn(id) end
   end
+  -- vh.alert: the game's alert pages are kept in fake.alerts = {[id] = {heading, body, buttons, open, pressed}}; fake.alert_press(id, slot) is the
+  -- player pressing a button (it closes the page and leaves the slot for vh.alert.poll). The limits are the game's: 1 to 4 buttons, a text up to
+  -- 4095 bytes, 4 pages open or unread per mod and 8 in all (a full table gives the oldest page that a press closed and poll read to the next open).
+  vh.alert = {}
+  local alert_next = 1
+  local function alert_check(heading, body, buttons, keep)
+    if heading == nil and keep then
+    elseif type(heading) ~= "string" or #heading < 1 or #heading > 127 then return "the heading is 1 to 127 bytes" end
+    if type(body) ~= "string" or #body < 1 or #body > 4095 then return "the text is 1 to 4095 bytes" end
+    if buttons ~= nil then
+      if type(buttons) ~= "table" or #buttons < 1 or #buttons > 4 then return "a page has 1 to 4 buttons" end
+      for _, b in ipairs(buttons) do
+        if type(b) ~= "string" then return "every button is a string" end
+        if #b < 1 or #b > 63 or b:find("\n", 1, true) then return "a button label is 1 to 63 bytes, with no line break" end
+      end
+    end
+  end
+  function vh.alert.open(heading, body, buttons)
+    fake.alerts = fake.alerts or {}
+    local why = alert_check(heading, body, buttons, false)
+    if why then return nil, why end
+    local n, live, oldest = 0, 0, nil
+    for id, a in pairs(fake.alerts) do
+      n = n + 1
+      if a.open or a.pressed then live = live + 1 end
+      if not a.open and not a.pressed and (not oldest or id < oldest) then oldest = id end
+    end
+    if live >= 4 then return nil, "a mod has at most 4 pages open or unread (8 at a time from every plugin): close one first" end
+    if n >= 8 then
+      if not oldest then return nil, "the game took no page: 8 are open already from every plugin, or a text has a control character other than a line break (ViceHook.log says which)" end
+      fake.alerts[oldest] = nil
+    end
+    local id = alert_next
+    alert_next = alert_next + 1
+    fake.alerts[id] = {heading = heading, body = body, buttons = buttons or {"Back"}, open = true}
+    return id
+  end
+  function vh.alert.update(id, heading, body, buttons)
+    local a = (fake.alerts or {})[id]
+    if not a then return nil, "no such page" end
+    local why = alert_check(heading, body, buttons, true)
+    if why then return nil, why end
+    a.heading, a.body, a.buttons, a.open = heading or a.heading, body, buttons or a.buttons, true
+    return true
+  end
+  function vh.alert.poll(id)
+    local a = (fake.alerts or {})[id]
+    if not a then return nil, "no such page" end
+    local s = a.pressed or 0
+    a.pressed = nil
+    return s
+  end
+  function vh.alert.state(id)
+    local a = (fake.alerts or {})[id]
+    if not a then return nil, "no such page" end
+    return {open = a.open, pressed = a.pressed ~= nil}
+  end
+  function vh.alert.close(id)
+    local a = (fake.alerts or {})[id]
+    if not a then return false, "no such page" end
+    fake.alerts[id] = nil
+    return true
+  end
+  function fake.alert_press(id, slot)
+    local a = (fake.alerts or {})[id]
+    if not a or not a.open or slot < 1 or slot > #a.buttons then return end
+    a.open, a.pressed = false, slot
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}

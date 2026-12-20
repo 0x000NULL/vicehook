@@ -7,6 +7,10 @@
 // Four game functions are hooked, only once a plugin adds a row: the layout array parser (puts the copies in), the
 // widget tree attach (relabels them), a widget's message send (which row has the focus) and the input router (A on our
 // row). The labels go through textlabel.cpp's labels. The alert page's button handler closes our page.
+//
+// The same game alert page is open to plugins on its own (alertOpen): a heading, a body and up to four buttons (pad A, B, X and Y), a
+// press kept as a slot for alertPoll. That needs only the alert functions and the button hook, so it does not wait for
+// the pause rows' patterns.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -14,10 +18,13 @@
 #include <algorithm>
 #include <MinHook.h>
 
+#include <intrin.h>  // _ReturnAddress: the plugin that opens a page
+
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
+#include <string>
 
 namespace {
 constexpr int kRows = 4;
@@ -84,6 +91,23 @@ bool g_listNew;  // the last list found was not the one before it
 void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
 uint64_t g_page;  // our alert page's handle, 0 when none
 ULONGLONG g_pageClosedAt;  // when the page last closed (tick): the A that closed it can reach the list's router too, and must not open the page again
+
+// ---- alert pages of plugins (alertOpen)
+constexpr int kPages = 8, kButtons = 5, kMaxButtons = 4;  // kButtons: the game's record holds 5 labels; no pad button was found for the fifth (A, B, X, Y are the four)
+constexpr uint32_t kAlertBase = 0x56484130;  // "VHA0": page N's heading label is kAlertBase + N * 8, its button labels follow (+1 to +5)
+struct Page {
+    int id;  // 0: free
+    HMODULE module;
+    uint64_t handle;  // the game's handle of the page as last pushed
+    bool up;          // the game still holds it (a press closes it)
+    int pressed;      // slot of the last press, 1 to 4, 0 none
+    int count;        // buttons
+    std::string heading, body, button[kButtons];
+};
+Page g_pages[kPages];
+int g_nextPage = 1;
+bool g_alertHooked;
+ULONGLONG g_alertTried;
 
 void turnOff(const char* why) {
     if (!g_off) vhLog("pause rows: %s; off until the game restarts", why);
@@ -635,16 +659,87 @@ uint64_t handleGuarded(void* payload) {
         return 0;
     }
 }
+void removeRaw(void* mgr, uint64_t handle);
+// What the payload of a press holds after the handle (a dword at +0x10): a number of the game's own for the button, the same on every press of it.
+// Read in the 2026-12-20 probes, the same on pages of other handles and labels: pad A 0xBECD815A, B 0x946F81F8, X 0x2C7A6CD3, Y 0x8980CFAB. LB, RB, LT, RT and
+// the d-pad's Up gave no press on a page of four; the fifth button of the record has no pad button found, so a page takes four.
+constexpr uint32_t kPressDword[kButtons] = {0xBECD815A, 0x946F81F8, 0x2C7A6CD3, 0x8980CFAB, 0};
+int buttonGuarded(void* payload) {  // the dword after the handle in the button's payload
+    __try {
+        return static_cast<int>(at<uint32_t>(payload, 0x10));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+bool pageHeld(void* manager, uint64_t handle) {  // the game's page table (entries of 0x58 bytes, count at +0x14, table at +0x18)
+    __try {
+        const uint32_t n = at<uint32_t>(manager, 0x14);
+        const uint8_t* e = at<const uint8_t*>(manager, 0x18);
+        for (uint32_t i = 0; e && i < n && i < 256; i++, e += 0x58)
+            if (*reinterpret_cast<const uint64_t*>(e) == handle) return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return false;
+}
+void entryDump(void* manager, uint64_t handle, char* out, size_t cap) {  // research (B12): the page's 0x58-byte record as hex, and the payload's 0x18 bytes
+    out[0] = 0;
+    __try {
+        const uint32_t n = at<uint32_t>(manager, 0x14);
+        const uint8_t* e = at<const uint8_t*>(manager, 0x18);
+        for (uint32_t i = 0; e && i < n && i < 256; i++, e += 0x58) {
+            if (*reinterpret_cast<const uint64_t*>(e) != handle) continue;
+            size_t w = 0;
+            for (int k = 0; k < 0x58 && w + 3 < cap; k++) w += snprintf(out + w, cap - w, "%02X%s", e[k], (k & 7) == 7 ? " " : "");
+            return;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+void payloadDump(void* payload, char* out, size_t cap) {
+    out[0] = 0;
+    __try {
+        const uint8_t* p = static_cast<const uint8_t*>(payload);
+        size_t w = 0;
+        for (int k = 0; k < 0x18 && w + 3 < cap; k++) w += snprintf(out + w, cap - w, "%02X%s", p[k], (k & 7) == 7 ? " " : "");
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
 void hkButton(void* manager, void* payload) {
     const uint64_t handle = payload ? handleGuarded(payload) : 0;
-    if (g_probe && handle) vhLog("pause probe: alert button: handle %llX (ours %llX)", static_cast<unsigned long long>(handle), static_cast<unsigned long long>(g_page));
+    const int button = handle ? buttonGuarded(payload) : -1;
+    if (g_probe && handle) {
+        char entry[256], load[96];
+        entryDump(manager, handle, entry, sizeof(entry)), payloadDump(payload, load, sizeof(load));
+        vhLog("pause probe: alert button: handle %llX (ours %llX) button dword %d; payload %s; entry %s", static_cast<unsigned long long>(handle),
+              static_cast<unsigned long long>(g_page), button, load, entry);
+    }
     if (handle && handle == g_page) {
         g_page = 0;
         g_pageClosedAt = GetTickCount64();
         g_alertRemove(manager, handle);
         return;
     }
-    g_button(manager, payload);
+    int slot = -1;
+    bool pressed = false;
+    if (handle) {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        for (int i = 0; i < kPages; i++) {
+            Page& p = g_pages[i];
+            if (!p.id || p.handle != handle) continue;
+            slot = i;
+            for (int k = 0; k < p.count; k++)
+                if (kPressDword[k] && static_cast<uint32_t>(button) == kPressDword[k]) p.pressed = k + 1, pressed = true;
+            break;
+        }
+    }
+    g_button(manager, payload);  // a press always goes on to the game
+    if (slot >= 0) {
+        // The game keeps a page after a press (its record's flag byte is 0 for a page pushed this way), so a press of a button of the page closes it here
+        bool held = pageHeld(manager, handle);
+        if (pressed && held) removeRaw(manager, handle), held = false;
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        if (g_pages[slot].handle == handle) g_pages[slot].up = held;
+    }
 }
 
 
@@ -659,8 +754,34 @@ const Target kTargets[] = {
     {P_UI_ATTACH, reinterpret_cast<void*>(&hkAttach), reinterpret_cast<void**>(&g_attach)},
     {P_UI_SEND, reinterpret_cast<void*>(&hkSend), reinterpret_cast<void**>(&g_send)},
     {P_UI_ROUTE, reinterpret_cast<void*>(&hkRoute), reinterpret_cast<void**>(&g_route)},
-    {P_ALERT_BUTTON, reinterpret_cast<void*>(&hkButton), reinterpret_cast<void**>(&g_button)},
 };
+
+// The alert page's own functions and its button hook: all that alertOpen needs, and what the rows' page rests on (g_hookLock held)
+bool installAlertHooks() {
+    if (g_alertHooked) return true;
+    const std::string need = patternNeed({P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON});
+    if (!need.empty()) return vhLog("alert pages: %s", need.c_str()), false;
+    void* const target = pattern(P_ALERT_BUTTON).at;
+    const MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&hkButton), reinterpret_cast<void**>(&g_button));
+    if (s != MH_OK) return vhLog("alert pages: hooking the button handler failed (%s)", MH_StatusToString(s)), false;  // tried again later
+    if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), false;
+    g_alertManager = reinterpret_cast<void* (*)()>(pattern(P_ALERT_MANAGER).at);
+    g_alertPush = reinterpret_cast<uint64_t (*)(void*, uint32_t, const char*, const void*, uint8_t, uint32_t)>(pattern(P_ALERT_PUSH).at);
+    g_alertRemove = reinterpret_cast<void (*)(void*, uint64_t)>(pattern(P_ALERT_REMOVE).at);
+    textLabelSetFor(nullptr, kBackText, "Back");  // the pause row's page button, and the button of a page given none
+    g_alertHooked = true;
+    vhLog("alert pages: ready");
+    return true;
+}
+bool ensureAlertHooks() {
+    if (g_alertHooked) return true;
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    if (g_alertHooked) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (g_alertTried && now - g_alertTried < 5000) return false;
+    g_alertTried = now;
+    return installAlertHooks();
+}
 
 bool installHooks() {
     const std::string need = patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
@@ -668,13 +789,10 @@ bool installHooks() {
                                           P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                                           P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
     if (!need.empty()) return turnOff(need.c_str()), false;
-    textLabelSetFor(nullptr, kBackText, "Back");  // our alert page's button
+    if (!installAlertHooks()) return false;
     g_copy = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_COPY_ELEMENT).at);
     g_insertAfter = reinterpret_cast<void (*)(void*, void*)>(pattern(P_UI_INSERT_AFTER).at);
     g_isPanel = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_IS_PANEL).at);
-    g_alertManager = reinterpret_cast<void* (*)()>(pattern(P_ALERT_MANAGER).at);
-    g_alertPush = reinterpret_cast<uint64_t (*)(void*, uint32_t, const char*, const void*, uint8_t, uint32_t)>(pattern(P_ALERT_PUSH).at);
-    g_alertRemove = reinterpret_cast<void (*)(void*, uint64_t)>(pattern(P_ALERT_REMOVE).at);
     g_vtRow = pattern(P_VT_UI_ROW).at, g_vtFocusIn = pattern(P_VT_FOCUS_IN).at, g_vtFocusOut = pattern(P_VT_FOCUS_OUT).at;
     g_vtAccept = pattern(P_VT_ACCEPT).at, g_vtText1 = pattern(P_VT_TEXT1).at, g_vtText2 = pattern(P_VT_TEXT2).at;
     int made = 0;
@@ -711,6 +829,78 @@ bool textOk(const char* t, size_t max) {
         if (*p < 0x20 || *p == 0x7F) return false;
     return true;
 }
+bool bodyOk(const char* t, size_t max) {  // a page's body may break lines
+    if (!t || !*t || strlen(t) >= max) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(t); *p; p++)
+        if ((*p < 0x20 && *p != '\n') || *p == 0x7F) return false;
+    return true;
+}
+bool splitButtons(const char* s, std::string* out, int* n) {  // one label per line, 1 to 4, 1 to 63 bytes each
+    *n = 0;
+    std::string rest = s;
+    if (!rest.empty() && rest.back() == '\n') rest.pop_back();
+    size_t from = 0;
+    for (;;) {
+        const size_t nl = rest.find('\n', from);
+        std::string line = rest.substr(from, nl == std::string::npos ? nl : nl - from);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (*n == kMaxButtons || line.empty() || !textOk(line.c_str(), 64)) return false;
+        out[(*n)++] = line;
+        if (nl == std::string::npos) return true;
+        from = nl + 1;
+    }
+}
+uint64_t pushRaw(void* mgr, uint32_t heading, const char* body, const uint32_t* labels) {
+    struct Buttons {
+        uint32_t labels[5];
+        uint8_t hold, pad[3];
+    } b;
+    memcpy(b.labels, labels, sizeof(b.labels)), b.hold = 0, memset(b.pad, 0, sizeof(b.pad));
+    static_assert(sizeof(Buttons) == 0x18, "the game's alert button record");
+    __try {
+        return g_alertPush(mgr, heading, body, &b, 0, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("alert pages: the game faulted opening a page");
+        return 0;
+    }
+}
+void removeRaw(void* mgr, uint64_t handle) {  // a handle the game does not hold changes nothing
+    __try {
+        g_alertRemove(mgr, handle);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("alert pages: the game faulted closing a page");
+    }
+}
+uint64_t pushPage(int i) {  // g_lock held: the page's labels, then the page; its handle, 0 if the game would not take it
+    const Page& p = g_pages[i];
+    const uint32_t base = kAlertBase + static_cast<uint32_t>(i) * 8;
+    uint32_t labels[kButtons] = {};
+    textLabelSetFor(nullptr, base, p.heading.c_str());
+    for (int k = 0; k < kButtons; k++) {
+        if (k < p.count)
+            textLabelSetFor(nullptr, base + 1 + k, p.button[k].c_str()), labels[k] = base + 1 + k;
+        else
+            textLabelClearFor(base + 1 + k);
+    }
+    void* mgr = g_alertManager();
+    return mgr ? pushRaw(mgr, base, p.body.c_str(), labels) : 0;
+}
+void freePage(int i) {  // g_lock held
+    Page& p = g_pages[i];
+    if (g_alertHooked && p.handle) {
+        void* mgr = g_alertManager();
+        if (mgr) removeRaw(mgr, p.handle);
+    }
+    const uint32_t base = kAlertBase + static_cast<uint32_t>(i) * 8;
+    for (int k = 0; k <= kButtons; k++) textLabelClearFor(base + k);
+    p = Page{};
+}
+int findPage(int id) {  // g_lock held
+    if (id)
+        for (int i = 0; i < kPages; i++)
+            if (g_pages[i].id == id) return i;
+    return -1;
+}
 }  // namespace
 
 std::string pauseRowLine(int id) {
@@ -733,6 +923,8 @@ void pauseDrop(HMODULE module) {
     for (auto& r : g_rows)
         if (r.id && r.module == module)
             textLabelClearFor(kTextBase + static_cast<uint32_t>(&r - g_rows) + 1), r.id = 0, r.fn = nullptr, r.widget = nullptr, g_active--;
+    for (int i = 0; i < kPages; i++)
+        if (g_pages[i].id && g_pages[i].module == module) freePage(i);
 }
 
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) {
@@ -785,4 +977,91 @@ VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) {
         return TRUE;
     }
     return FALSE;
+}
+
+// ---- alert pages of plugins. alertOpen(heading, body, buttons): the game's alert page with the plugin's own text, buttons
+// one per line. Each page has its own labels (kAlertBase + slot * 8), so two pages never share a handle. A press goes on to
+// the game, which closes the page, and the slot is kept for alertPoll: nothing here calls into the plugin.
+VH_API int alertOpen(const char* heading, const char* body, const char* buttons) {
+    if (!textOk(heading, 128) || !*heading) return vhLog("alertOpen: the heading is 1 to 127 bytes, no control characters"), 0;
+    if (!bodyOk(body, 4096)) return vhLog("alertOpen: the text is 1 to 4095 bytes, no control characters but line breaks"), 0;
+    std::string b[kButtons];
+    int n = 0;
+    if (buttons && *buttons) {
+        if (!splitButtons(buttons, b, &n)) return vhLog("alertOpen: the buttons are 1 to 4 lines of 1 to 63 bytes, no control characters"), 0;
+    } else {
+        b[0] = "Back", n = 1;  // none given: a page the player can close
+    }
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    if (!ensureAlertHooks()) return vhLog("alertOpen: alert pages are not ready (see above in ViceHook.log)"), 0;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    int slot = -1;
+    for (int i = 0; i < kPages && slot < 0; i++)
+        if (!g_pages[i].id) slot = i;
+    if (slot < 0)  // all in use: the oldest page that a press closed and alertPoll read is no use any more
+        for (int i = 0; i < kPages; i++)
+            if (!g_pages[i].up && !g_pages[i].pressed && (slot < 0 || g_pages[i].id < g_pages[slot].id)) slot = i;
+    if (slot >= 0) {
+        const int i = slot;
+        if (g_pages[i].id) freePage(i);
+        Page& p = g_pages[i];
+        p = Page{};
+        p.id = g_nextPage++, p.module = m, p.heading = heading, p.body = body, p.count = n;
+        for (int k = 0; k < n; k++) p.button[k] = b[k];
+        const uint64_t h = pushPage(i);
+        if (!h) return freePage(i), vhLog("alertOpen: the game would not take the page"), 0;
+        p.handle = h, p.up = true;
+        return p.id;
+    }
+    return vhLog("alertOpen: %d pages are in use, close one first", kPages), 0;
+}
+// A null heading or buttons keeps what the page has. Shows the page again if a press closed it.
+VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons) {
+    if (heading && (!textOk(heading, 128) || !*heading)) return vhLog("alertUpdate: the heading is 1 to 127 bytes, no control characters"), FALSE;
+    if (!bodyOk(body, 4096)) return vhLog("alertUpdate: the text is 1 to 4095 bytes, no control characters but line breaks"), FALSE;
+    std::string b[kButtons];
+    int n = 0;
+    if (buttons && !splitButtons(buttons, b, &n)) return vhLog("alertUpdate: the buttons are 1 to 4 lines of 1 to 63 bytes, no control characters"), FALSE;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    const int i = findPage(id);
+    if (i < 0 || !ensureAlertHooks()) return FALSE;
+    Page& p = g_pages[i];
+    if (p.handle) {
+        void* mgr = g_alertManager();
+        if (mgr) removeRaw(mgr, p.handle);
+    }
+    if (heading) p.heading = heading;
+    p.body = body;
+    if (buttons) {
+        p.count = n;
+        for (int k = 0; k < kButtons; k++) p.button[k] = k < n ? b[k] : std::string();
+    }
+    const uint64_t h = pushPage(i);
+    p.handle = h, p.up = h != 0;
+    if (!h) vhLog("alertUpdate: the game would not take the page");
+    return h != 0;
+}
+// The slot of the last press (1 to 4, the buttons in order), 0 for none, -1 when there is no such page. A press is taken once.
+VH_API int alertPoll(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    const int i = findPage(id);
+    if (i < 0) return -1;
+    const int s = g_pages[i].pressed;
+    g_pages[i].pressed = 0;
+    return s;
+}
+// -1 when there is no such page; else bit 0: the game still holds the page, bit 1: a press is waiting for alertPoll.
+VH_API int alertState(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    const int i = findPage(id);
+    return i < 0 ? -1 : (g_pages[i].up ? 1 : 0) | (g_pages[i].pressed ? 2 : 0);
+}
+VH_API BOOL alertClose(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    const int i = findPage(id);
+    if (i < 0) return FALSE;
+    freePage(i);
+    return TRUE;
 }

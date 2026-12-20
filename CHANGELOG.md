@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Alert pages for plugins and Lua mods.** `alertOpen(heading, body, buttons)`, `alertUpdate`, `alertPoll`, `alertState` and
+  `alertClose`, newer than 0.28.1: the game's alert page with text of your own. A heading, a body of up to 4095 bytes and 1 to 4
+  buttons (pad A, B, X and Y). A press closes the page and `alertPoll` gives the slot of the last press once. Nothing calls into the plugin, so ask from
+  your tick. 8 pages at a time from all plugins, and a plugin's pages go when it is unloaded. The page only needs the game's alert
+  functions, so it works without the pause rows' patterns. Lua has `vh.alert.open`, `update`, `poll`, `state` and `close`. Tested
+  against a stand-in game: the limits, a press read once, update after a press, close then poll, a reload and a close of the mod,
+  and a ViceHook without the exports.
+
 - **A car's upshift point.** `vehicleHandlingSet(car, VH_HANDLING_UPSHIFT, value)` sets where one car's gearbox shifts up
   (0.9 for a banshee), and the other cars of its model keep theirs. Lower, the car shifts up sooner and gains speed slower.
   At 1.35 it stays in its gear: in a 4 s pull from standing it tops out about 16 m/s, where a stock banshee reaches 20.

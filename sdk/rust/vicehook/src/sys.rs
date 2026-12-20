@@ -287,6 +287,16 @@ extern "C" {
     pub fn pauseRowRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pauseRowInfo(id: i32, out: *mut c_void) -> BOOL;
+    /// Since ViceHook next.
+    pub fn alertOpen(heading: *const c_char, body: *const c_char, buttons: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn alertUpdate(id: i32, heading: *const c_char, body: *const c_char, buttons: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn alertPoll(id: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn alertState(id: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn alertClose(id: i32) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
     /// Since ViceHook 0.25.0.

@@ -46,6 +46,7 @@ vh.hud = {}
 vh.anim = {}
 vh.phone = {}
 vh.pause = {}
+vh.alert = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -174,6 +175,32 @@ function vh.pause.row_remove(id) end
 ---@param id integer
 ---@return {ready: boolean, in_list: boolean, focused: boolean, opened: integer, page_open: boolean}?, string?
 function vh.pause.row_state(id) end
+---The game's alert page with text of the mod's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks allowed) and BUTTONS, 1 to 4 strings of 1 to 63 bytes, with no line break
+---(nil: one Back button). Its id, or nil and a reason. A mod can have 4 pages open or unread at once, and 8 are open from every plugin. A press closes the page; see vh.alert.poll. The mod's pages go when it unloads or reloads.
+---@param heading string
+---@param body string
+---@param buttons string[]?
+---@return integer?, string?
+function vh.alert.open(heading, body, buttons) end
+---Changes a page. A nil HEADING or BUTTONS keeps what the page has. Shows the page again if a press closed it. true, or nil and a reason (another mod's id, an empty text).
+---@param id integer
+---@param heading string?
+---@param body string
+---@param buttons string[]?
+---@return boolean?, string?
+function vh.alert.update(id, heading, body, buttons) end
+---The slot of the last press, 1 to 4 in the order of the buttons, 0 for none. Reading it clears it. It shows on the mod's next call: nothing runs when the player presses. nil and "no such page" for an id that is closed or not this mod's.
+---@param id integer
+---@return integer?, string?
+function vh.alert.poll(id) end
+---Where a page is: open (the game still shows it) and pressed (a press waits for vh.alert.poll). nil and "no such page" for any other id, and for a page that another open took over: it reads as gone.
+---@param id integer
+---@return {open: boolean, pressed: boolean}?, string?
+function vh.alert.state(id) end
+---Takes a page away: true when it did, false and a reason for an id that is not one of this mod's pages or already closed.
+---@param id integer
+---@return boolean, string?
+function vh.alert.close(id) end
 ---@return boolean
 function vh.key_down(key) end
 ---@return boolean

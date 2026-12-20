@@ -427,6 +427,26 @@ struct HookGame : lh::Game {
         return 1;
     }
     int pauseRowFires(std::vector<std::pair<int, int>>* out) override { return pauseFires().take(out); }
+    int alertOpen(const char* heading, const char* body, const char* buttons) override {
+        static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");
+        return fn ? fn(heading, body, buttons) : -1;
+    }
+    int alertUpdate(int id, const char* heading, const char* body, const char* buttons) override {
+        static auto fn = hookProc<decltype(::alertUpdate)>("alertUpdate");
+        return fn ? (fn(id, heading, body, buttons) != FALSE) : -1;
+    }
+    int alertPoll(int id) override {
+        static auto fn = hookProc<decltype(::alertPoll)>("alertPoll");
+        return fn ? fn(id) : -2;
+    }
+    int alertState(int id) override {
+        static auto fn = hookProc<decltype(::alertState)>("alertState");
+        return fn ? fn(id) : -2;
+    }
+    bool alertClose(int id) override {
+        static auto fn = hookProc<decltype(::alertClose)>("alertClose");
+        return fn && fn(id) != FALSE;
+    }
     int phoneFocused(uint32_t* id) override {
         static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
         if (!fn) return -1;
