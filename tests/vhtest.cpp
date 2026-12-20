@@ -1252,6 +1252,7 @@ void selftestHBlockMap();
 void selftestHBlockDump();
 void selftestHBlockWheels();
 void selftestGearBlock();
+void selftestTyreDiff();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1497,7 +1498,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5504,6 +5505,85 @@ void selftestGearBlock() {
     memcpy(ratios[0], stock, sizeof(stock));
     for (auto& c : car) if (c.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&c));
     check("gearblock: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "tyrediff": W21 research. Grip and brakes aren't in the gearbox block or the component, and no wheel list sat in
+// the entity's first bytes. So find wheel 0 by what changes when its tyre bursts: the entity's first 0x2000 bytes and
+// everything they point to, two deep (0x400 bytes each), read three times: twice 0.5 s apart standing still (the
+// control: what moves by itself), then after SET_VEHICLE_TYRE_BURST on wheel 0. Floats that changed only with the burst
+// are logged with their path, then whether SET_VEHICLE_TYRE_FIXED puts them back.
+void selftestTyreDiff() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
+    pump(3000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    if (!obj) return check("tyrediff: a car", false, "no car");
+    SIZE_T got = 0;
+    struct Node { uintptr_t a; uint32_t len; std::string path; };
+    std::vector<Node> nodes{{(uintptr_t)obj, 0x2000, "entity"}};
+    std::set<uintptr_t> seen{(uintptr_t)obj};
+    for (size_t i = 0, depthEnd = 1, depth = 0; i < nodes.size() && nodes.size() < 4000; i++) {
+        if (i == depthEnd) depth++, depthEnd = nodes.size();
+        if (depth >= 2) break;
+        std::vector<uintptr_t> q(nodes[i].len / 8);
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)nodes[i].a, q.data(), q.size() * 8, &got)) continue;
+        for (size_t o = 0; o < q.size(); o++) {
+            const uintptr_t v = q[o];
+            uint8_t b;
+            if (v < 0x10000 || (v & 7) || seen.count(v) || !ReadProcessMemory(GetCurrentProcess(), (void*)v, &b, 1, &got)) continue;
+            seen.insert(v);
+            char s[24];
+            snprintf(s, sizeof(s), "+0x%zX>", o * 8);
+            nodes.push_back({v, 0x400, nodes[i].path + s});
+        }
+        if ((i & 63) == 0) WAIT(0);
+    }
+    auto snap = [&](std::vector<std::vector<float>>& out) {
+        out.assign(nodes.size(), {});
+        for (size_t i = 0; i < nodes.size(); i++) {
+            out[i].resize(nodes[i].len / 4);
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)nodes[i].a, out[i].data(), nodes[i].len, &got)) out[i].clear();
+        }
+    };
+    std::vector<std::vector<float>> s0, s1, s2, s3;
+    snap(s0);
+    pump(500);
+    snap(s1);
+    const BOOL burst0 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
+    VEHICLE::SET_VEHICLE_TYRE_BURST(car, 0, FALSE, 1000.f);
+    pump(500);
+    snap(s2);
+    const BOOL burst1 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
+    VEHICLE::SET_VEHICLE_TYRE_FIXED(car, 0);
+    pump(500);
+    snap(s3);
+    const BOOL burst2 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
+    snprintf(d, sizeof(d), "%zu objects read; tyre 0 burst before %d, after the burst %d, after the fix %d", nodes.size(), burst0, burst1, burst2);
+    stInfo("tyrediff: setup", d);
+    int shown = 0;
+    for (size_t i = 0; i < nodes.size() && shown < 80; i++) {
+        if (s0[i].empty() || s1[i].size() != s0[i].size() || s2[i].size() != s0[i].size() || s3[i].size() != s0[i].size()) continue;
+        for (size_t k = 0; k < s0[i].size() && shown < 80; k++) {
+            const uint32_t* u0 = reinterpret_cast<const uint32_t*>(&s0[i][k]);
+            const uint32_t* u1 = reinterpret_cast<const uint32_t*>(&s1[i][k]);
+            const uint32_t* u2 = reinterpret_cast<const uint32_t*>(&s2[i][k]);
+            const uint32_t* u3 = reinterpret_cast<const uint32_t*>(&s3[i][k]);
+            if (*u0 != *u1 || *u2 == *u1) continue;  // moved by itself, or not by the burst
+            snprintf(d, sizeof(d), "%s+0x%zX: %g -> %g (bits %08X -> %08X), after the fix %g (%s)", nodes[i].path.c_str(), k * 4, s1[i][k], s2[i][k], *u1, *u2,
+                     s3[i][k], *u3 == *u1 ? "back" : "not back");
+            stInfo("tyrediff: changed with the burst", d), shown++;
+        }
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("tyrediff: ran to the end (see the INFO lines)", burst1 && !burst0, "");
 }
 }  // namespace
 
