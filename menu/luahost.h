@@ -200,6 +200,9 @@ struct Game {
     virtual int phoneHome(std::vector<uint32_t>*) { return -1; }
     // The app that has focus on the phone's home screen into ID (1), none seen (0), not in this ViceHook (-1).
     virtual int phoneFocused(uint32_t*) { return -1; }
+    // The game's tiles on the phone's home screen and their flags words (bit 0 is the badge), the same count and order, copied in one
+    // pass: 1, none seen yet (0), not in this ViceHook (-1).
+    virtual int phoneStatus(std::vector<uint32_t>*, std::vector<uint32_t>*) { return -1; }
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).

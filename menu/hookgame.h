@@ -325,6 +325,19 @@ struct HookGame : lh::Game {
         ids->resize(n > 0 ? std::min(static_cast<size_t>(n), ids->size()) : 0);
         return ids->empty() ? 0 : 1;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
     }
+    int phoneStatus(std::vector<uint32_t>* ids, std::vector<uint32_t>* flags) override {
+        static auto fn = hookProc<decltype(::phoneHomeStatus)>("phoneHomeStatus");
+        if (!fn) return -1;
+        ids->clear(), flags->clear();
+        int n = fn(nullptr, nullptr, 0);  // the count first; the list may grow before the read, so read again when it did
+        for (int tries = 0; tries < 3 && n > static_cast<int>(ids->size()); tries++) {
+            ids->resize(static_cast<size_t>(n)), flags->resize(static_cast<size_t>(n));
+            n = fn(ids->data(), flags->data(), n);  // both arrays from one pass: an id has its own flags
+        }
+        const size_t got = n > 0 ? std::min(static_cast<size_t>(n), ids->size()) : 0;
+        ids->resize(got), flags->resize(got);
+        return got ? 1 : 0;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
+    }
     int phoneFocused(uint32_t* id) override {
         static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
         if (!fn) return -1;

@@ -420,6 +420,22 @@ local function api()
     return out
   end
   function vh.phone.selected_app() return fake.phone_focus end
+  -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
+  function vh.phone.home_status()
+    local out = {}
+    for i, id in ipairs(fake.phone_home or {}) do out[i] = {id = id, badge = (fake.phone_badges or {})[id] == true} end
+    return out
+  end
+  function vh.phone.wallpaper_set(dictionary, texture)
+    if type(dictionary) ~= "string" or type(texture) ~= "string" then fail("vh.phone.wallpaper_set: a dictionary and a texture name") end
+    fake.phone_wallpaper = {dictionary, texture}
+    return true
+  end
+  function vh.phone.wallpaper_restore()
+    if not fake.phone_wallpaper then return false end
+    fake.phone_wallpaper = nil
+    return true
+  end
   function vh.draw.layer(layer, dx, dy)
     if math.type(layer) ~= "integer" then fail("layer: a number from vh.layer_begin") end
     nums("layer", dx or 0, dy or 0)
@@ -1500,6 +1516,7 @@ function fake.restart(noLoad)
   fake.plate_ms, fake.plate = 1000, "FAKE  01"
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
+  fake.phone_badges, fake.phone_wallpaper = nil, nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Badges on the phone's home screen, and its wallpaper.** `phoneHomeStatus` gives the game's tiles on the home screen with their
+  flags: bit 0 is the red notification dot. Lua has `vh.phone.home_status()`. The wallpaper is the UI picture with key
+  `c58e8a5d46542b25`, which `uiPictureSwap` replaces like any other; `vh.phone.wallpaper_set(dictionary, texture)` and
+  `vh.phone.wallpaper_restore()` do that and give it back when the mod closes.
 - **Known issue: switching the car radio on or off can crash the game after `radioStationTune`.** Once a plugin has
   tuned the player's car radio with `radioStationTune`, switching that radio on or off from the car's menu can end the
   game. This happens with the game's own stations too, not only a mod's. Until the fix (B13), call `radioStationTune(0)`

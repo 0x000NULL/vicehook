@@ -1335,6 +1335,10 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
             return mode;
         }
         int phoneFocused(uint32_t* id) override { return mode == 1 ? (*id = 0xA4FEB6F7u, 1) : mode; }
+        int phoneStatus(std::vector<uint32_t>* ids, std::vector<uint32_t>* flags) override {
+            if (mode == 1) *ids = {0x11111111u, 0xA4FEB6F7u}, *flags = {0x101u, 0x100u};
+            return mode;
+        }
     };
     CreateDirectoryW((g_root + L"\\phoneread").c_str(), nullptr);
     put(L"phoneread\\p\\main.lua", R"(
@@ -1343,6 +1347,10 @@ local sel, selWhy = vh.phone.selected_app()
 local list = {}
 if apps then for i, id in ipairs(apps) do list[i] = string.format("%X", id) end end
 vh.notify(string.format("phoneread %s %s|%s %s|%s", apps and ("#" .. #apps) or "nil", tostring(why), sel and string.format("%X", sel) or "nil", tostring(selWhy), table.concat(list, ",")))
+local st, stWhy = vh.phone.home_status()
+local rows = {}
+if st then for i, t in ipairs(st) do rows[i] = string.format("%X=%s", t.id, tostring(t.badge)) end end
+vh.notify(string.format("phonestat %s %s|%s", st and ("#" .. #st) or "nil", tostring(stWhy), table.concat(rows, ",")))
 )");
     for (int mode : {1, 0, -1}) {
         PhoneReadGame pg;
@@ -1356,6 +1364,63 @@ vh.notify(string.format("phoneread %s %s|%s %s|%s", apps and ("#" .. #apps) or "
               : mode == 0 ? "phone: nothing seen yet is {} for home_apps and nil for selected_app, with no reason"
                           : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for both",
               pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
+        const char* wantStat = mode == 1   ? "phonestat #2 nil|11111111=true,A4FEB6F7=false"
+                               : mode == 0 ? "phonestat #0 nil|"
+                                           : "phonestat nil needs a newer ViceHook|";
+        check(mode == 1   ? "phone: vh.phone.home_status gives each tile's id with its own badge (bit 0 of its flags)"
+              : mode == 0 ? "phone: nothing seen yet is {} for home_status, with no reason"
+                          : "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for home_status",
+              pg.noted(wantStat), pg.notes.size() > 1 ? pg.notes[1] : "");
+    }
+
+    // ---- the phone's wallpaper: vh.phone.wallpaper_set and wallpaper_restore are the UI picture swap on one key, by the same rules
+    struct WallGame : FakeGame {
+        std::vector<std::string> did;
+        bool old = false;
+        int uiPictureSwap(uint64_t k, const std::string& d, const std::string& t) override {
+            if (old) return -1;
+            return did.push_back("ui " + std::to_string(k) + " " + d + " " + t), 1;
+        }
+        void uiPictureRestore(uint64_t k) override { did.push_back("uirestore " + std::to_string(k)); }
+    };
+    CreateDirectoryW((g_root + L"\\wall").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\wall\\a").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\wall\\b").c_str(), nullptr);
+    put(L"wall\\a\\main.lua", R"(
+local a, aWhy = vh.phone.wallpaper_set("vh", "magenta")
+local r1, r2 = vh.phone.wallpaper_restore(), vh.phone.wallpaper_restore()
+local c = vh.phone.wallpaper_set("vh", "white")
+vh.notify(string.format("wall a %s %s|%s %s|%s", tostring(a), tostring(aWhy), tostring(r1), tostring(r2), tostring(c)))
+local done = false
+vh.on_frame(function()
+  if not done then done = true vh.notify("wall a restores after b " .. tostring(vh.phone.wallpaper_restore())) end
+end)
+)");
+    put(L"wall\\b\\main.lua", R"(
+vh.notify("wall b sets " .. tostring(vh.phone.wallpaper_set("vh", "cyan")))
+)");
+    {
+        WallGame wg;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\wall");
+        const std::string key = std::to_string(0xC58E8A5D46542B25ull);
+        check("wallpaper: wallpaper_set gives true, wallpaper_restore true and then false, and a second set is held until the mod closes",
+              wg.noted("wall a true nil|true false|true"), wg.notes.empty() ? "" : wg.notes[0]);
+        check("wallpaper: a mod can only restore what it swapped last (another mod's set takes it over)", wg.noted("wall b sets true"), "");
+        wg.did.clear();
+        wh.frame();
+        check("wallpaper: the first mod's restore after the second took the key says false and leaves the game alone",
+              wg.noted("wall a restores after b false") && wg.did.empty(), wg.did.empty() ? "" : wg.did[0]);
+        wh.close();
+        const std::vector<std::string> wantClose = {"uirestore " + key};
+        check("wallpaper: a mod's close gives back the wallpaper it holds, once", wg.did == wantClose, wg.did.empty() ? "none" : wg.did[0]);
+    }
+    {
+        WallGame wg;
+        wg.old = true;
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\wall");
+        check("wallpaper: a ViceHook without the export gives nil and \"needs a newer ViceHook\"", wg.noted("wall a nil needs a newer ViceHook|false false|nil"), wg.notes.empty() ? "" : wg.notes[0]);
     }
 
     // ---- picture swaps (W12): a dictionary loads, sprites by name or hash, the same swap twice is one entry, a mod gives

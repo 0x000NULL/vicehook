@@ -320,6 +320,15 @@ vh.on("vhlua.start", function()
       type(home) == "table" and #home == 0 and picked == nil and pickedWhy == nil,
       string.format("home_apps %s (%s tiles) %s; selected_app %s %s", type(home), type(home) == "table" and tostring(#home) or "-", tostring(homeWhy),
         tostring(picked), tostring(pickedWhy)))
+    -- B14 from Lua, the badges and the wallpaper: home_status is a list before the phone has been opened; the wallpaper is swapped for a picture of
+    -- the game's own phone dictionary and given back (the swap says true; the restore says true once and then false)
+    local stat, statWhy = vh.phone.home_status()
+    local wset, wsetWhy = vh.phone.wallpaper_set("phone", "phone_ib09")
+    local wback, wback2 = vh.phone.wallpaper_restore(), vh.phone.wallpaper_restore()
+    report("lua: vh.phone.home_status is a list before the phone has been opened, and the wallpaper is set and given back",
+      type(stat) == "table" and #stat == 0 and wset == true and wback == true and wback2 == false,
+      string.format("home_status %s (%s tiles) %s; wallpaper_set %s %s, restore %s then %s", type(stat), type(stat) == "table" and tostring(#stat) or "-",
+        tostring(statWhy), tostring(wset), tostring(wsetWhy), tostring(wback), tostring(wback2)))
     -- W5 from Lua, as W5's own part: the owned starting piece counts, the locked one doesn't until its award
     local owned, locked = vh.item_count(me, 0x28B9713F), vh.item_count(me, 0xE3C07CEB)
     local tx = vh.item_award(0xA7328FCC)

@@ -132,6 +132,20 @@ function vh.phone.screen() end
 ---starts the looking. nil and a reason without it in this ViceHook.
 ---@return integer[]?, string?
 function vh.phone.home_apps() end
+---The game's tiles on the phone's home screen, as last seen, each {id = n, badge = bool}, in the order of vh.phone.home_apps. badge is the red
+---notification dot on a tile (a new text, fitness or social media notice). {} until the phone has been opened. The first call starts the
+---looking, as home_apps. nil and a reason without it in this ViceHook.
+---@return {id: integer, badge: boolean}[]?, string?
+function vh.phone.home_status() end
+---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
+---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
+---@param dictionary string
+---@param texture string
+---@return boolean?, string?
+function vh.phone.wallpaper_set(dictionary, texture) end
+---Gives the phone's own wallpaper back. false when this mod doesn't hold the swap (another mod swapped it since, or it never did).
+---@return boolean
+function vh.phone.wallpaper_restore() end
 ---The app id of the tile that last had focus on the phone's home screen (it stays on it while the phone is in an app), nil when none has been seen. The first call starts the looking, and from then
 ---on the event "phone_select" (vh.on) carries {focused = id, item = n, home = bool} each time the player chooses an item of the phone.
 ---@return integer?, string?

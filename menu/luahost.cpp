@@ -760,6 +760,20 @@ int vhPhoneHomeApps(lua_State* L) {
     for (size_t i = 0; i < ids.size(); i++) lua_pushinteger(L, ids[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     return 1;
 }
+// vh.phone.home_status(): the game's tiles on the home screen as {id = n, badge = bool}, in the order of home_apps ({} until the phone has
+// been opened). Bit 0 of a tile's flags word is the red notification badge; the other bits are not named, so badge is all Lua sees.
+int vhPhoneHomeStatus(lua_State* L) {
+    std::vector<uint32_t> ids, flags;
+    if (gameOf(L).phoneStatus(&ids, &flags) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    lua_createtable(L, static_cast<int>(ids.size()), 0);
+    for (size_t i = 0; i < ids.size(); i++) {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, ids[i]), lua_setfield(L, -2, "id");
+        lua_pushboolean(L, flags[i] & 1), lua_setfield(L, -2, "badge");  // VH_PHONE_TILE_BADGE
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
 int vhPhoneSelectedApp(lua_State* L) {
     uint32_t id = 0;
     const int r = gameOf(L).phoneFocused(&id);
@@ -2403,12 +2417,22 @@ int vhMapSpriteRestore(lua_State* L) {  // one sprite of the mod's own, or with 
     const uint32_t sprite = spriteArg(L, 1);
     return lua_pushboolean(L, giveBack(gameOf(L), modOf(L), false, sprite)), 1;
 }
-int vhUiPictureSwap(lua_State* L) {
-    const uint64_t key = pictureKeyArg(L, 1);
-    const int r = gameOf(L).uiPictureSwap(key, luaL_checkstring(L, 2), luaL_checkstring(L, 3));
+// One UI store picture answered with a picture of the mod's: KEY's swap, the dictionary and texture in arguments DICT and TEX. Shared by
+// vh.ui_picture_swap and vh.phone.wallpaper_set, so a mod's close, reload or turn-off gives either back by the same rule.
+int uiPictureSwapKey(lua_State* L, uint64_t key, int dict, int tex) {
+    const int r = gameOf(L).uiPictureSwap(key, luaL_checkstring(L, dict), luaL_checkstring(L, tex));
     if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     if (r) noteSwap(modOf(L), true, key);
     return lua_pushboolean(L, r), 1;
+}
+int vhUiPictureSwap(lua_State* L) { return uiPictureSwapKey(L, pictureKeyArg(L, 1), 2, 3); }
+// The phone's wallpaper is the UI store picture with this key (build 1.0.2.1). Found by swapping each of the three pictures the home screen asks
+// for once that are no tile's icon and looking at the phone (homePC l2pw-0bfacbb, 2026-12-20): c58e8a5d46542b25 changed the wallpaper,
+// 6f2f359f5d2f6df1 is the Reminders widget's icon. A game build that renames it is one edit here.
+constexpr uint64_t kPhoneWallpaperKey = 0xC58E8A5D46542B25ull;
+int vhPhoneWallpaperSet(lua_State* L) { return uiPictureSwapKey(L, kPhoneWallpaperKey, 1, 2); }
+int vhPhoneWallpaperRestore(lua_State* L) {
+    return lua_pushboolean(L, giveBack(gameOf(L), modOf(L), true, kPhoneWallpaperKey)), 1;
 }
 int vhUiPictureRestore(lua_State* L) {
     if (lua_isnoneornil(L, 1)) return lua_pushboolean(L, giveBackKind(gameOf(L), modOf(L), 1)), 1;
@@ -2759,7 +2783,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"selected_app", vhPhoneSelectedApp}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list

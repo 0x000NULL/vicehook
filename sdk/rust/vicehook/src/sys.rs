@@ -375,6 +375,8 @@ extern "C" {
     pub fn phoneAppShown(id: u32) -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneHomeApps(out: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneHomeStatus(ids: *mut u32, flags: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneFocusedApp() -> u32;
     /// Since ViceHook 0.24.0.

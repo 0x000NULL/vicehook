@@ -909,6 +909,12 @@ VH_API int phoneAppShown(uint32_t id);
 // the script thread (the first call starts the looking, so it needs the script thread). The ids are the joaat of names
 // such as "camera" and "settings". A reload stops the looking: call again from ScriptMain. Newer than 0.25.0.
 VH_API int phoneHomeApps(uint32_t* out, int cap);
+// The game's own tiles on the phone's home screen with their flags words, copied together so an id always has its own flags:
+// up to CAP of each into IDS and FLAGS (the order of phoneHomeApps), and how many tiles there are (call it with CAP 0 to
+// count). Bit 0, VH_PHONE_TILE_BADGE, is set when the tile carries the red notification badge (a new text, fitness or social
+// media notice); the other bits are not known. 0 and -1 as phoneHomeApps. Script thread for the first call. Newer than 0.26.0.
+#define VH_PHONE_TILE_BADGE 1
+VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
 // The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
 // It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
 // emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone

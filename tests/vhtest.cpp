@@ -3491,6 +3491,20 @@ void selftestPhoneRead() {
     }
     snprintf(d, sizeof(d), "open %d, %d tiles: %s", open, n, list.c_str());
     check("B14: phoneHomeApps lists the game's tiles once the phone is open, Settings among them", open && n >= 5 && n <= 64 && hasSettings, d);
+    uint32_t ids2[64] = {}, flags[64] = {};
+    const int nf = phoneHomeStatus(ids2, flags, 64);
+    std::string fl;
+    int badges = 0;
+    bool same = nf == n;
+    for (int i = 0; i < nf && i < 64; i++) {
+        char b[24];
+        snprintf(b, sizeof(b), "%s%08X=%X", i ? "," : "", ids2[i], flags[i]);
+        fl += b;
+        badges += (flags[i] & VH_PHONE_TILE_BADGE) != 0;
+        same = same && ids2[i] == ids[i];
+    }
+    snprintf(d, sizeof(d), "%d tiles (phoneHomeApps said %d), the same ids %d, %d with the badge: %s", nf, n, same, badges, fl.c_str());
+    check("B14: phoneHomeStatus gives the same tiles as phoneHomeApps, each with its flags word", same && nf >= 5, d);
     // the focus follows the controls: move right until Settings has it
     auto press = [](const char* control) {
         for (int pad = 0; pad < 3; pad++)
