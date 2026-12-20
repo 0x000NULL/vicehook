@@ -47,6 +47,11 @@ ULONGLONG g_hookTried = 0;
 // swapped for the mod's, and the lookup answers the new sprite with it. Records are kept for good: the map may hold
 // one after a reload, which only takes them out of the lookup.
 constexpr uint32_t kBankSprite = 0x8A7166BC;              // joaat("blip_location_bank"), its texture's too
+// The record also names the icon's tail picture at +0x5C, joaat("blip_location_bank_tail"), which the pause map draws
+// (vicehook #86: with the bank's tail kept, the pause map showed the bank icon in the marker's colour; the record read
+// in game 2026-12-20, b43dbg-58b374b: +0x54 blip_gang_bg, the background, +0x5C the tail). It's swapped for the mod's
+// texture too, so both maps draw the mod's picture.
+constexpr uint32_t kBankTail = 0x22C21F9A;
 constexpr uint64_t kBlipsDictionary = 0x6D1CC0F2D54799BBull; // name64("blips")
 constexpr size_t kRecordSize = 0x70;
 std::map<uint32_t, void*> g_records;  // a sprite of mapSpriteAdd -> its record (guarded by g_lock)
@@ -158,9 +163,13 @@ bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint
     *dict = *tex = 0;
     for (size_t at = 8; at + 8 <= size; at += 8)
         if (*reinterpret_cast<uint64_t*>(record + at) == kBlipsDictionary) *reinterpret_cast<uint64_t*>(record + at) = dictionary, ++*dict;
-    for (size_t at = 8; at + 4 <= size; at += 4)
-        if (*reinterpret_cast<uint32_t*>(record + at) == kBankSprite) *reinterpret_cast<uint32_t*>(record + at) = texture, ++*tex;
-    return *dict == 1 && *tex == 1;
+    int tails = 0;
+    for (size_t at = 8; at + 4 <= size; at += 4) {
+        uint32_t& v = *reinterpret_cast<uint32_t*>(record + at);
+        if (v == kBankSprite) v = texture, ++*tex;
+        else if (v == kBankTail) v = texture, ++tails;
+    }
+    return *dict == 1 && *tex == 1 && tails <= 1;
 }
 
 void picturesDrop() {  // script thread, a reload: every answer gone and the dictionaries let go
