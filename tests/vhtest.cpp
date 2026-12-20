@@ -5296,8 +5296,10 @@ void selftestRadioRow() {
     shot("radiorow-start", "frame", [] { WAIT(0); });
     menuHeld(3000);  // the first open of the car menu in a game takes longer (one RIGHT right after 1.5 s was lost, 13:39)
     const uint32_t first = radioStationNow();
-    for (int k = 0; k < 2 && radioStationNow() == first; k++) {
-        menuPress(k ? "radiorow-right-2" : "radiorow-right", "RIGHT 120");
+    for (int k = 0; k < 5 && radioStationNow() == first; k++) {  // the first presses after the menu opens can be lost
+        char name[32];
+        snprintf(name, sizeof(name), "radiorow-right-%d", k);
+        menuPress(name, "RIGHT 120");
         settle();
     }
     if (radioStationNow() == ours && !isOn()) {  // on ours with the radio off: A, as a player would
