@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Fixed: ViceHook stayed off beside a mod that detours native handlers (#75).** A mod that writes a jump over the
+  start of a game native, as bbc-mods does to four timer natives, hid that native from ViceHook. If it was one ViceHook
+  needs for its tick, ViceHook stayed off. ViceHook now reads those natives from the game file's own bytes and binds
+  them anyway. ViceHook.log says how many it bound that way. Tested in 10 launches under larp with four natives
+  detoured first.
 - **Texture swaps while the game runs.** `textureReplace` gives a store texture a PNG's picture with no rebuild or
   restart. It shows from the next time the game streams the texture in, and goes when the plugin removes it or
   reloads. `textureSwapAdd`, `textureSwapRemove` and `textureSwapReads` are the parts. docs/PLUGINS.md "Texture swaps".
