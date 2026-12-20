@@ -1,0 +1,16 @@
+B38 batch 3: four more weather fields (weather.time_offset, season_count, season, season_part) read and written by name, ViceHookTest part weather3, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build 103212f (branch b38-weather3, the code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. One run (homePC b38f-103212f, 9 PASS, 0 FAIL, one fresh boot). What it shows: the game has 4 seasons; the season and part fields follow the game's own season call (_0xA1AFF1EBFAAD1345 with the name hashes of a season and its part, read from the game's season table): from season 3 part 0 the call for season 0 part 0 gave season 0, part 0, and the call with the first hashes put season 3, part 0 back; the time offset, season, part and count take a write and are put back, from the plugin and from a Lua mod. The day offset read 0 before and after the season call, so whether the call resets it is not shown.
+
+== ViceHook.log
+[01:04:10.729] selftest: waiting for the player ped
+[01:04:10.734] selftest: player ped found, checking in 1 s (loaded into a running world)
+[01:04:10.734] selftest: the start: 12:00, weather sunny
+[01:04:11.945] selftest PASS [strict]: B38: each of the four more weather fields is confirmed for this build (a float of the game's weather state (no entity), found by its code | a word of the game's weather state (no entity), found by its code | an int of the game's weather state (no entity), found by its code | an int of the game's weather state (no entity), found by its code)
+[01:04:11.945] selftest PASS [strict]: B38: the four more fields read: 4 seasons, the season 0 to 3, the part 0 or 1, the time offset in 0 to 1 (at the start: time offset 0.0000, seasons 4, season 3, part 0)
+[01:04:11.945] selftest PASS [strict]: B38: weather.time_offset takes a write and gives it back (written 0.25: 1, read 0.2500; put back 0.0000, read 0.0000)
+[01:04:13.060] selftest PASS [strict]: B38: weather.season and weather.season_part follow the game's season call (the game's season table read; was season 3 part 0 (hashes 6C51F409 B0F34E0C), day offset 0; the call with season 0 part 0 (3EAC282A B0DCB669): season 0, part 0, day offset 0)
+[01:04:13.574] selftest PASS [strict]: B38: the game's season call puts the first season and part back (the first season put back with the same call: season 3, part 0 (was 3, 0))
+[01:04:13.574] selftest PASS [strict]: B38: weather.season, weather.season_part and weather.season_count take a write and give it back (written season 2: 1, read 2; part 1: 1, read 1; count 4: 1, read 4; put back)
+[01:04:13.782] selftest PASS [strict]: B38 lua: vh.game_field_info confirms the four more weather fields (4 of 4. )
+[01:04:13.782] selftest PASS [strict]: B38 lua: vh.game_field reads the four more weather fields and takes writes with no entity (time offset 0.0 then 0.5, seasons 4.0, season 3.0, part 0.0 then 1.0)
+[01:04:13.782] selftest PASS [strict]: B38: the Lua mod read and wrote the four more weather fields under ViceLua (scripts\vh-fields) (2 checks reported)
+[01:04:13.782] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 103212f; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
