@@ -1241,6 +1241,61 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               bg.notes.empty() ? "" : bg.notes[0]);
     }
 
+    // ---- a ped's ammo (B38): vh.ped_ammo lists {weapon, magazine_size, rounds, total}, vh.ped_ammo_set reaches the game with the ped, the weapon and both numbers, a
+    // weapon the game has no object for is false, numbers out of range are an error, and nil and the reason for a ped it can't tell (-1) and an old ViceHook (-2)
+    struct AmmoGame : FakeGame {
+        std::vector<std::string> did;
+        int mode = 0;
+        int pedAmmo(Entity e, std::vector<Ammo>* out) override {
+            if (mode) return mode;
+            if (e.a != 5) return -1;
+            out->push_back({0x298D4E30u, 30, 30, 97});
+            out->push_back({0xF2FB85F4u, 100, 20, 25000});
+            return 2;
+        }
+        int pedAmmoSet(Entity e, uint32_t w, int rounds, int total) override {
+            did.push_back("set " + std::to_string(e.a) + " " + std::to_string(w) + " " + std::to_string(rounds) + " " + std::to_string(total));
+            if (mode) return mode;
+            return e.a == 5 && w == 0x298D4E30u;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\ammo").c_str(), nullptr);
+    put(L"ammo\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local list = vh.ped_ammo(me)
+local set = vh.ped_ammo_set(me, 0x298D4E30, 10, 50)
+local no = vh.ped_ammo_set(me, 0x12345678, 1, 2)
+local bad = pcall(vh.ped_ammo_set, me, 0x298D4E30, 5, 4)
+local big = pcall(vh.ped_ammo_set, me, 0x298D4E30, 1, 100001)
+vh.notify(string.format("ammo %d %d %d %d %d %s %s %s %s", #list, list[1].weapon, list[1].magazine_size, list[1].rounds, list[1].total, tostring(set), tostring(no), tostring(bad), tostring(big)))
+)");
+    {
+        AmmoGame ag;
+        ag.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host ah(ag);
+        ah.loadAll(g_root + L"\\ammo");
+        check("ped ammo: vh.ped_ammo lists a ped's weapons with the magazine size, rounds and total, vh.ped_ammo_set says true for a weapon the game has an object for and false for one it hasn't, a total below the rounds or over 100000 is an error",
+              ag.noted("ammo 2 697126448 30 30 97 true false false false"), ag.notes.empty() ? "" : ag.notes[0]);
+        check("ped ammo: the ped, the weapon and both numbers reach the game, and the errors never do", ag.did.size() == 2 && ag.did[0] == "set 5 697126448 10 50", ag.did.empty() ? "" : ag.did[0]);
+    }
+    for (int mode : {-1, -2}) {
+        AmmoGame ag;
+        ag.mode = mode;
+        ag.results[0x6471F11FF69D8A77ull] = {5, 6};
+        const std::wstring dir = L"ammo" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.ped_ammo(me)
+local s, why2 = vh.ped_ammo_set(me, 0x298D4E30, 1, 2)
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(s), tostring(why2)))
+)");
+        lh::Host oh(ag);
+        oh.loadAll(g_root + L"\\" + dir);
+        const char* want = mode == -2 ? "nil|needs a newer ViceHook|nil|needs a newer ViceHook" : "nil|can't tell: not a ped, or a game build ViceHook doesn't know|false|nil";
+        check(mode == -2 ? "ped ammo: nil and 'needs a newer ViceHook' when ViceHook has no export" : "ped ammo: nil and the reason when ViceHook can't tell for the ped", ag.noted(want), ag.notes.empty() ? "" : ag.notes[0]);
+    }
+
     // ---- a weapon type's aim numbers (B38): vh.weapon_stat by weapon (a name or a hash) and stat; the set reads back and is given back when the mod
     // closes; a number out of range is an error; nil and the reason for an old ViceHook (-3)
     struct StatGame : FakeGame {

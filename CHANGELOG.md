@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A ped's ammo: `pedAmmo` and `pedAmmoSet`.** They read and set the rounds in the magazine and the total of the weapons a ped has
+  out on it, in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. The records are found through the pool
+  the game makes its weapon objects from, so nothing scans memory, and a weapon the game has no object for isn't listed. A write
+  changes each number only if it is still what was read. Lua has `vh.ped_ammo` and `vh.ped_ammo_set` (B38).
+
 - **A weapon type's aim numbers: `weaponStatGet`, `weaponStatSet` and `weaponStatClear`.** They read and change the spread of a
   weapon's bullets and how its aim circle blooms and recovers (`accuracy_spread`, `recoil_accuracy_max`, `recoil_error_time`,
   `recoil_recovery_rate`). The numbers belong to the weapon type, so a change is for everyone who holds that weapon, the player

@@ -364,6 +364,21 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::weaponStatSet)>("weaponStatSet");
         return fn ? (fn(weapon, stat, static_cast<float>(v)) != FALSE) : -3;
     }
+    int pedAmmo(Entity ped, std::vector<Ammo>* out) override {
+        static auto fn = hookProc<decltype(::pedAmmo)>("pedAmmo");
+        if (!fn) return -2;
+        const int n = fn(ped, nullptr, 0);
+        if (n < 0) return -1;
+        std::vector<VhAmmo> v(static_cast<size_t>(n) + 8);
+        const int got = fn(ped, v.data(), static_cast<int>(v.size()));
+        if (got < 0) return -1;
+        for (int i = 0; i < got && i < static_cast<int>(v.size()); i++) out->push_back({v[i].weapon, v[i].magazineSize, v[i].rounds, v[i].total});
+        return got;
+    }
+    int pedAmmoSet(Entity ped, uint32_t weapon, int rounds, int total) override {
+        static auto fn = hookProc<decltype(::pedAmmoSet)>("pedAmmoSet");
+        return fn ? (fn(ped, weapon, rounds, total) != FALSE) : -2;
+    }
     int weaponStatClear(uint32_t weapon, const char* stat) override {
         static auto fn = hookProc<decltype(::weaponStatClear)>("weaponStatClear");
         return fn && fn(weapon, stat) != FALSE;

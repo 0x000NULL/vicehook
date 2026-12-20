@@ -465,6 +465,15 @@ const Pattern kPatterns[P_COUNT] = {
     {"wstat_rmax", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA A7 41 85 64 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 50", -1, "weaponStatGet, weaponStatSet"},
     {"wstat_rerr", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA 24 91 78 FE 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 54", -1, "weaponStatGet, weaponStatSet"},
     {"wstat_rrec", "48 8B 41 28 48 8D 7C 24 48 48 89 CE BA 87 56 E0 F2 48 89 F9 48 8B 40 28 48 8B 40 68 C5 FA 10 70 58", -1, "weaponStatGet, weaponStatSet"},
+    // ammo_pool: the global of the pool the game allocates weapon objects from (B38), found in the pool's allocator: push r15, r14, r12, rsi, rdi, rbp, rbx;
+    // sub rsp, 0x40; cmp qword [rcx], 0; je; mov r14, rcx; mov rcx, [rip+pool] (the global is this disp); mov bpl, [rsp+0xA8]; mov r15, [rsp+0xA0]; mov edi, r8d; mov ebx, edx;
+    // xor esi, esi; movabs r8, 0xFFFFFFFF00000000; mov rax, [rcx+0x20]; cmp eax, 0x1FFFE. The pool's storage is at +0, its element size at +8 and its capacity at +0xC.
+    // Build 1.0.2.1: the allocator is game+0x1016B00, the global game+0xABBE940 (0x11D0 bytes a slot, 450 slots).
+    {"ammo_pool", "41 57 41 56 41 54 56 57 55 53 48 83 EC 40 48 83 39 00 0F 84 ? ? ? ? 49 89 CE 48 8B 0D ? ? ? ? 40 8A AC 24 A8 00 00 00 4C 8B BC 24 A0 00 00 00 44 89 C7 89 D3 31 F6 49 B8 00 00 00 00 FF FF FF FF 48 8B 41 20 3D FE FF", 30, "pedAmmo, pedAmmoSet"},
+    // ammo_vt: the vtable of the class the weapon object has at +0x350 in a pool slot: the constructor of that part (push rsi, rdi; sub rsp, 0x28; mov rsi, rcx; call
+    // the base; lea rax, [rip+vtable] (the result); lea rcx, [rsi+0x150]; vxorps xmm0, xmm0, xmm0; mov [rsi], rax; ...). Build 1.0.2.1: the constructor is game+0x1018110,
+    // the vtable game+0x65FB960.
+    {"ammo_vt", "56 57 48 83 EC 28 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 8E 50 01 00 00 C5 F8 57 C0 48 89 06 C5 F8 29 86 30 01 00 00 C7 86 40 01 00 00 01 00 00 00 E8 ? ? ? ?", 17, "pedAmmo, pedAmmoSet"},
 };
 
 PatternResult g_found[P_COUNT];

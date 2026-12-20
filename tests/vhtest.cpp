@@ -1297,6 +1297,7 @@ void selftestRadioTune2();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
+void selftestAmmo();
 void selftestWStats();
 void selftestCamView();
 void selftestFields();
@@ -1651,7 +1652,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4551,6 +4552,87 @@ void selftestWStats() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read, changed and gave back a weapon number under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "ammo": B38, a ped's ammo records (pedAmmo, pedAmmoSet), read through the pool the game makes weapon objects from: the player's weapons are listed (each a
+// weapon, a magazine size above 0 and rounds no more than the total), the list is the same a second time and a short buffer still says how many, one weapon's rounds and
+// total are changed by one (both read back, the other weapons untouched) and put back, a total below the rounds, over 100000, a weapon the ped has no object of and no ped
+// are refused, and a ped spawned and given a weapon is read as an INFO line (a weapon not out on the body has no object). The layout is Kerosene's research (Gamen0ut,
+// issue #115), and its numbers are compared with the natives' as INFO. With ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.ammo").
+void selftestAmmo() {
+    char d[900];
+    const bool known = getHookFeature("pedAmmo") != 0;
+    check("B38: the ammo call is known on this build", known, "");
+    if (!known) return;
+    static VhAmmo list[64], again[64];
+    const int n = pedAmmo(me(), list, 64);
+    int sane = 0;
+    std::string seen;
+    for (int i = 0; i < n && i < 64; i++) {
+        sane += list[i].weapon != 0 && list[i].magazineSize > 0 && list[i].rounds >= 0 && list[i].total >= list[i].rounds && list[i].total <= 100000;
+        char h[80];
+        snprintf(h, sizeof(h), "%s%08X %d/%d/%d", i ? ", " : "", list[i].weapon, list[i].magazineSize, list[i].rounds, list[i].total);
+        seen += h;
+    }
+    snprintf(d, sizeof(d), "the player has %d weapons with an object, %d read sensibly (hash magazine/rounds/total): %s", n, sane, seen.c_str());
+    check("B38: pedAmmo lists the player's weapons, each with a magazine size above 0 and rounds no more than the total", n >= 1 && sane == n, d);
+    const int n2 = pedAmmo(me(), again, 64);
+    check("B38: the list reads the same a second time, a short buffer or none still says how many, no ped or a bad capacity is -1",
+          n2 == n && memcmp(list, again, sizeof(VhAmmo) * std::min(n, 64)) == 0 && pedAmmo(me(), nullptr, 0) == n && pedAmmo(me(), again, 1) == n && pedAmmo(Ped{}, again, 5) == -1 &&
+              pedAmmo(me(), nullptr, 5) == -1 && pedAmmo(me(), again, -1) == -1,
+          "");
+    if (n < 1) return;
+    // One weapon's numbers changed by one and put back.
+    const VhAmmo w = list[0];
+    const int toRounds = w.total > w.rounds ? w.rounds : w.rounds - 1, toTotal = w.total - 1;
+    const BOOL set = pedAmmoSet(me(), w.weapon, toRounds, toTotal);
+    static VhAmmo now[64];
+    const int nn = pedAmmo(me(), now, 64);
+    int idx = -1, others = 0;
+    for (int i = 0; i < nn && i < 64; i++) {
+        if (now[i].weapon == w.weapon) idx = i;
+        else for (int j = 0; j < n && j < 64; j++) others += list[j].weapon == now[i].weapon && memcmp(&list[j], &now[i], sizeof(VhAmmo)) == 0;
+    }
+    snprintf(d, sizeof(d), "weapon %08X %d/%d -> %d/%d: set %d, reads %d/%d, the other weapons untouched %d of %d", w.weapon, w.rounds, w.total, toRounds, toTotal, set, idx >= 0 ? now[idx].rounds : -1,
+             idx >= 0 ? now[idx].total : -1, others, n - 1);
+    check("B38: pedAmmoSet changes one weapon's rounds and total, both read back, and the others are untouched", set && nn == n && idx >= 0 && now[idx].rounds == toRounds && now[idx].total == toTotal && others == n - 1, d);
+    const BOOL back = pedAmmoSet(me(), w.weapon, w.rounds, w.total);
+    const int nb = pedAmmo(me(), now, 64);
+    int bi = -1;
+    for (int i = 0; i < nb && i < 64; i++) if (now[i].weapon == w.weapon) bi = i;
+    snprintf(d, sizeof(d), "put back %d, reads %d/%d (was %d/%d)", back, bi >= 0 ? now[bi].rounds : -1, bi >= 0 ? now[bi].total : -1, w.rounds, w.total);
+    check("B38: pedAmmoSet puts the numbers back", back && bi >= 0 && now[bi].rounds == w.rounds && now[bi].total == w.total, d);
+    check("B38: pedAmmoSet refuses a total below the rounds, a total over 100000, a negative number, a weapon the ped has no object of and no ped",
+          !pedAmmoSet(me(), w.weapon, 5, 4) && !pedAmmoSet(me(), w.weapon, 1, 100001) && !pedAmmoSet(me(), w.weapon, -1, 4) && !pedAmmoSet(me(), 0x12345678u, 1, 2) && !pedAmmoSet(Ped{}, w.weapon, 1, 2), "");
+    // A spawned ped given a weapon: whether the game made an object for it is an INFO line (a weapon not out on the body has none).
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    if (ped.valid()) {
+        const BOOL gave = giveWeapon(ped, 0x298D4E30u);
+        pump(1500);
+        const int sn = pedAmmo(ped, again, 64);
+        snprintf(d, sizeof(d), "a spawned ped, given the rifle (%d): %d weapon objects%s", gave, sn, sn > 0 ? ", the first " : "");
+        std::string s2 = d;
+        if (sn > 0) snprintf(d, sizeof(d), "%08X %d/%d/%d", again[0].weapon, again[0].magazineSize, again[0].rounds, again[0].total), s2 += d;
+        stInfo("B38 ammo, a spawned ped", s2.c_str());
+    }
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.sready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.ammo", "{}");
+    const bool done = luaEvent("vhfields.sready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and set a ped's ammo under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

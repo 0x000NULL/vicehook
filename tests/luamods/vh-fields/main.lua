@@ -117,6 +117,27 @@ vh.on("vhfields.weather3", function()
   vh.emit("vhfields.w3ready", "")
 end)
 
+-- B38: a ped's ammo
+vh.on("vhfields.ammo", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local list, why = vh.ped_ammo(me)
+  local w = list and list[1]
+  local sane = w ~= nil and w.weapon ~= 0 and w.magazine_size > 0 and w.rounds >= 0 and w.total >= w.rounds
+  local to_rounds = w and (w.total > w.rounds and w.rounds or w.rounds - 1)
+  local set = sane and vh.ped_ammo_set(me, w.weapon, to_rounds, w.total - 1)
+  local mid = vh.ped_ammo(me)
+  local read = false
+  for _, a in ipairs(mid or {}) do if w and a.weapon == w.weapon then read = a.rounds == to_rounds and a.total == w.total - 1 end end
+  local back = sane and vh.ped_ammo_set(me, w.weapon, w.rounds, w.total)
+  local unknown = vh.ped_ammo_set(me, 0x12345678, 1, 2)
+  local bad = pcall(vh.ped_ammo_set, me, w and w.weapon or 1, 5, 4)
+  report("B38 lua: vh.ped_ammo lists the player's weapons, vh.ped_ammo_set changes one and puts it back, a weapon with no object is false and a total below the rounds is an error",
+    sane and set == true and read and back == true and unknown == false and bad == false,
+    string.format("%d weapons (%s); first %s: %s/%s/%s; set %s, read back %s, put back %s, unknown weapon %s, bad numbers an error %s", list and #list or -1, tostring(why), w and string.format("%X", w.weapon) or "nil",
+      w and w.magazine_size or "nil", w and w.rounds or "nil", w and w.total or "nil", tostring(set), tostring(read), tostring(back), tostring(unknown), tostring(not bad)))
+  vh.emit("vhfields.sready", "")
+end)
+
 -- B38: a weapon type's aim numbers
 vh.on("vhfields.wstats", function()
   local w = "weapon_assaultrifle"

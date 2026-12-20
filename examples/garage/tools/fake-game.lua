@@ -1305,6 +1305,27 @@ local function api()
     end
     return any
   end
+  -- fake.ammo[ped] = {{weapon = hash, magazine_size = n, rounds = n, total = n}, ...}: the stand-in ped's weapon objects (nil: not a ped the stand-in knows)
+  fake.ammo = fake.ammo or {}
+  function vh.ped_ammo(ped)
+    local list = fake.ammo[ped]
+    if not list then return nil, "can't tell: not a ped, or a game build ViceHook doesn't know" end
+    local out = {}
+    for i, a in ipairs(list) do out[i] = {weapon = a.weapon, magazine_size = a.magazine_size, rounds = a.rounds, total = a.total} end
+    return out
+  end
+  function vh.ped_ammo_set(ped, weapon, rounds, total)
+    if math.type(rounds) ~= "integer" or math.type(total) ~= "integer" or rounds < 0 or rounds > total or total > 100000 then fail("vh.ped_ammo_set: 0 <= rounds <= total <= 100000") end
+    weapon = type(weapon) == "string" and vh.joaat(weapon) or weapon
+    for _, a in ipairs(fake.ammo[ped] or {}) do
+      if a.weapon == weapon then
+        if rounds > a.magazine_size and rounds > a.rounds then return false end
+        a.rounds, a.total = rounds, total
+        return true
+      end
+    end
+    return false
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end

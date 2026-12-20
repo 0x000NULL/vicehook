@@ -81,6 +81,8 @@ inline const ExportLine kExports[] = {
     {"weaponStatGet", "next"},
     {"weaponStatSet", "next"},
     {"weaponStatClear", "next"},
+    {"pedAmmo", "next"},
+    {"pedAmmoSet", "next"},
     {"spawnObject", "0.3.0"},
     {"spawnVehicle", "0.3.0"},
     {"spawnPed", "0.3.0"},

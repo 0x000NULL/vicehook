@@ -614,6 +614,22 @@ function vh.weapon_stat_set(weapon, stat, value) end
 ---@param stat? string
 ---@return boolean
 function vh.weapon_stat_clear(weapon, stat) end
+---The weapons a ped has out on it, each with the ammo the game keeps for it: `weapon` (the hash, as `vh.give_weapon` takes it), `magazine_size`, `rounds` in the
+---magazine and `total` (the magazine and the spare rounds: the HUD shows rounds / total - rounds). Only a weapon the game has an object for is listed. nil and a
+---reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).
+---@param ped integer
+---@return {weapon: integer, magazine_size: integer, rounds: integer, total: integer}[]? list
+---@return string? why
+function vh.ped_ammo(ped) end
+---Sets one weapon's rounds in the magazine and total, 0 <= rounds <= total <= 100000 (anything else is an error). true when both read back, false for a weapon the ped
+---has no object of or a value that changed meanwhile.
+---@param ped integer
+---@param weapon integer|string
+---@param rounds integer
+---@param total integer
+---@return boolean? ok
+---@return string? why
+function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
 ---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
 ---@return string?, string?

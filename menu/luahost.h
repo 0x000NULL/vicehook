@@ -242,6 +242,11 @@ struct Game {
     virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }
     virtual int weaponStatSet(uint32_t, const char*, double) { return -3; }
     virtual int weaponStatClear(uint32_t, const char*) { return 0; }
+    // B38: a ped's ammo, one entry per weapon the game has an object for: {weapon, magazine size, rounds, total}. pedAmmo gives how many (-1 ViceHook can't tell for
+    // this ped or build, -2 not in this ViceHook); pedAmmoSet: 1 both read back as set, 0 not, -2 not in this ViceHook.
+    struct Ammo { uint32_t weapon; int magazineSize, rounds, total; };
+    virtual int pedAmmo(Entity, std::vector<Ammo>*) { return -2; }
+    virtual int pedAmmoSet(Entity, uint32_t, int, int) { return -2; }
     // W23: vehiclePlateGet: 1 read (the 8 characters, the blanks kept), 0 no plate yet, -1 not in this ViceHook.
     // vehiclePlateSet: 1 set, 0 refused (the text isn't 1 to 8 of A-Z 0-9 space, no such vehicle, or the plate is
     // drawn already), -1 not in this ViceHook. Script thread.

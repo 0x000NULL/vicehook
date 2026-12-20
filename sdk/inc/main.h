@@ -444,6 +444,21 @@ VH_API BOOL cameraViewModeSet(int mode);
 VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value);
 VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value);
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat);
+// A ped's ammo (newer than 0.28.1), read and written in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. Script thread. pedAmmo lists the
+// weapons PED has out on it as the weapon's hash (as giveWeapon takes it), the magazine's size, the rounds in the magazine and the total (the magazine and the spare
+// rounds: the HUD shows ROUNDS / TOTAL - ROUNDS) into OUT (at most CAP) and returns how many there are (more than CAP when OUT is short; with CAP 0 it only counts), or -1
+// when it can't tell (no such ped, a build ViceHook can't find the game's code in: getHookFeature "pedAmmo"). Only a weapon the game has an object for is listed: one
+// a ped carries without it out on the body isn't. pedAmmoSet sets one weapon's ROUNDS and TOTAL (0 <= ROUNDS <= TOTAL <= 100000, ROUNDS no more than the magazine
+// holds, or what it holds now), changing each only if it is still what was read; TRUE when both read back. FALSE for a weapon the ped has no object of, a number out
+// of range, or a value that changed meanwhile.
+typedef struct VhAmmo {
+    uint32_t weapon;
+    int32_t magazineSize;
+    int32_t rounds;
+    int32_t total;
+} VhAmmo;
+VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
+VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

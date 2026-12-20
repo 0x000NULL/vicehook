@@ -1744,6 +1744,31 @@ int vhPedWornEquip(lua_State* L) {
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r == 1), 1;
 }
+int vhPedAmmo(lua_State* L) {  // vh.ped_ammo(ped): the weapons the game has an object for, each {weapon, magazine_size, rounds, total}
+    std::vector<Game::Ammo> list;
+    const int n = gameOf(L).pedAmmo(checkEntity(L, 1), &list);
+    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "can't tell: not a ped, or a game build ViceHook doesn't know"), 2;
+    lua_createtable(L, static_cast<int>(list.size()), 0);
+    for (size_t i = 0; i < list.size(); i++) {
+        lua_createtable(L, 0, 4);
+        lua_pushinteger(L, list[i].weapon), lua_setfield(L, -2, "weapon");
+        lua_pushinteger(L, list[i].magazineSize), lua_setfield(L, -2, "magazine_size");
+        lua_pushinteger(L, list[i].rounds), lua_setfield(L, -2, "rounds");
+        lua_pushinteger(L, list[i].total), lua_setfield(L, -2, "total");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhPedAmmoSet(lua_State* L) {  // vh.ped_ammo_set(ped, weapon, rounds, total)
+    const Entity e = checkEntity(L, 1);
+    const uint32_t weapon = hashArg(L, 2);
+    const lua_Integer rounds = luaL_checkinteger(L, 3), total = luaL_checkinteger(L, 4);
+    luaL_argcheck(L, rounds >= 0 && rounds <= total && total <= 100000, 4, "0 <= rounds <= total <= 100000");
+    const int r = gameOf(L).pedAmmoSet(e, weapon, static_cast<int>(rounds), static_cast<int>(total));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhPedWornRemove(lua_State* L) {
     const Entity e = checkEntity(L, 1);
     const int r = gameOf(L).pedWornRemove(e, hashArg(L, 2));
@@ -3091,7 +3116,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},

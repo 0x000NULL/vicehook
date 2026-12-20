@@ -167,6 +167,10 @@ extern "C" {
     pub fn weaponStatSet(weapon: u32, stat: *const c_char, value: f32) -> BOOL;
     /// Since ViceHook next.
     pub fn weaponStatClear(weapon: u32, stat: *const c_char) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pedAmmo(ped: Entity, out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pedAmmoSet(ped: Entity, weapon: u32, rounds: i32, total: i32) -> BOOL;
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.3.0.
