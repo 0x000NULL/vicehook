@@ -1599,6 +1599,39 @@ int wmain(int argc, wchar_t** argv) {
                "puts the car's own back, and a car that's gone never has its old ratios written");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
     }
+    {  // B56: hide_cursor's window procedure in front of a window's own: WM_SETCURSOR answered "no cursor" (TRUE, the
+       // window's own procedure not asked) only while hidden, everything else passed on, and the window's own put back on
+       // a stand-down
+        static int asked;
+        WNDCLASSW wc{};
+        wc.lpfnWndProc = [](HWND h, UINT m, WPARAM w, LPARAM l) -> LRESULT {
+            if (m == WM_SETCURSOR || m == WM_USER + 7) asked++;
+            return m == WM_USER + 7 ? 77 : DefWindowProcW(h, m, w, l);
+        };
+        wc.hInstance = GetModuleHandleW(nullptr);
+        wc.lpszClassName = L"VhB56Test";
+        RegisterClassW(&wc);
+        HWND h = CreateWindowW(L"VhB56Test", L"b56", WS_OVERLAPPEDWINDOW, 0, 0, 100, 100, nullptr, nullptr, wc.hInstance, nullptr);
+        const LONG_PTR own = GetWindowLongPtrW(h, GWLP_WNDPROC);
+        const bool inFront = h && cursorPutInFrontForTest(h) && GetWindowLongPtrW(h, GWLP_WNDPROC) != own;
+        const LPARAM client = MAKELPARAM(HTCLIENT, WM_MOUSEMOVE);
+        asked = 0;
+        cursorHideForTest(true);
+        const LRESULT hiddenAnswer = SendMessageW(h, WM_SETCURSOR, reinterpret_cast<WPARAM>(h), client);
+        const int askedHidden = asked;
+        const LRESULT other = SendMessageW(h, WM_USER + 7, 0, 0);  // anything else still reaches the window's own
+        cursorHideForTest(false);
+        asked = 0;
+        SendMessageW(h, WM_SETCURSOR, reinterpret_cast<WPARAM>(h), client);
+        const int askedShown = asked;
+        cursorStandDown();
+        const bool back = GetWindowLongPtrW(h, GWLP_WNDPROC) == own;
+        DestroyWindow(h);
+        UnregisterClassW(L"VhB56Test", wc.hInstance);
+        expect(inFront && hiddenAnswer == TRUE && askedHidden == 0 && other == 77 && askedShown == 1 && back,
+               "B56: hide_cursor answers the window's WM_SETCURSOR with no cursor only while hidden, passes everything else to "
+               "the window's own procedure, and a stand-down puts the window's own back");
+    }
     {  // W21: the game's mass setter patched on a copy of its bytes: one 5-byte jump to the stub, the 3 bytes after it kept,
        // the original back on restore; refused when not 8-byte aligned or when another program already changed it
         static const uint8_t setter[21] = {0xC5, 0xFA, 0x11, 0x49, 0x4C, 0xE9, 0x06, 0x00, 0x00, 0x00, 0xCC, 0xCC, 0xCC,

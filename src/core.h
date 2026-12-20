@@ -157,6 +157,12 @@ bool keyDownRaw(int vk);   // never blocked
 WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the layer's SDL 3), never blocked
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
+void cursorStart();       // input.cpp: ViceHook.ini [ui] hide_cursor=1 (B56)
+void cursorTick();        // input.cpp, script thread: the cursor hidden or shown
+bool cursorHiddenNow();
+bool cursorPutInFrontForTest(HWND h);
+void cursorHideForTest(bool on);
+void cursorStandDown();   // input.cpp: the game window's own procedure back
 LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*) = nullptr);  // selftest: the mouse hook's rules
 bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseState's own pointer (selftest)
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)

@@ -985,6 +985,7 @@ void onTick() {
             g_stoodDown = true;
             MH_DisableHook(MH_ALL_HOOKS);
             handlingStandDown();  // its patch isn't a MinHook hook
+            cursorStandDown();    // nor is the game window's procedure
             vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
             return;
         }
@@ -1023,6 +1024,7 @@ void onTick() {
     updatesTick();
     overlayToasts();
     inputEndFrame();
+    cursorTick();
     overlayEndFrame();
     pluginTimesTick();
     if (perf) {
@@ -1610,6 +1612,7 @@ DWORD WINAPI start(void*) {
     inputStart();
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
     if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
+    if (GetPrivateProfileIntW(L"ui", L"hide_cursor", 0, hookIniPath().c_str())) cursorStart();
     overlayStart();
     consoleStart();
     wchar_t temp[MAX_PATH];
