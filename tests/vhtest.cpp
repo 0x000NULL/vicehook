@@ -1249,6 +1249,7 @@ void selftestBrakeBlock();
 void selftestGripBlock();
 void selftestHBlockScan();
 void selftestHBlockMap();
+void selftestHBlockDump();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1494,7 +1495,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5270,6 +5271,68 @@ void selftestHBlockMap() {
     stInfo("hblockmap: summary", d);
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("hblockmap: ran to the end (see the INFO lines)", !toG.empty(), "");
+}
+// ---- part "hblockdump": W21 research, after hblockmap (w21dbg-9081e7c). The car's component reaches blocks near the
+// chassis floats through c+0x20>+0x8 (pointers every 0x30 from +0xE0), c+0x128>+0x8 and c+0x338. Dump what those point
+// at, 64 floats from 0x40 before each, and the component's first 0x200 bytes as pointers, to match by hand against the
+// handling data's axle, tyre and chassis fields.
+void selftestHBlockDump() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[1600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    if (!c) return check("hblockdump: a car and its component", false, car.valid() ? "no component" : "no car");
+    SIZE_T got = 0;
+    auto rd = [&](uintptr_t a, void* out, size_t n) { return a >= 0x10000 && ReadProcessMemory(GetCurrentProcess(), (void*)a, out, n, &got) && got == n; };
+    auto follow = [&](std::initializer_list<uint32_t> offs) -> uintptr_t {  // c, then [x + off] for each but the last, + the last
+        uintptr_t x = (uintptr_t)c;
+        size_t i = 0;
+        for (uint32_t o : offs) {
+            if (++i == offs.size()) return x + o;
+            if (!rd(x + o, &x, 8)) return 0;
+        }
+        return x;
+    };
+    {
+        uintptr_t q[0x40] = {};
+        rd((uintptr_t)c, q, sizeof(q));
+        int n = snprintf(d, sizeof(d), "component %p:", c);
+        for (int i = 0; i < 0x40 && n < (int)sizeof(d) - 24; i++) n += snprintf(d + n, sizeof(d) - n, " %X:%llX", i * 8, (unsigned long long)q[i]);
+        stInfo("hblockdump: the component's first 0x200 bytes", d);
+    }
+    const struct { const char* name; std::initializer_list<uint32_t> path; } paths[] = {
+        {"c+0x18 (gearbox, control)", {0x18, 0}},
+        {"c+0x20>+0x8>+0xE0", {0x20, 0x8, 0xE0, 0}}, {"c+0x20>+0x8>+0x110", {0x20, 0x8, 0x110, 0}},
+        {"c+0x20>+0x8>+0x140", {0x20, 0x8, 0x140, 0}}, {"c+0x20>+0x8>+0x170", {0x20, 0x8, 0x170, 0}},
+        {"c+0x20>+0x8>+0x1A0", {0x20, 0x8, 0x1A0, 0}}, {"c+0x20>+0x8>+0x1D0", {0x20, 0x8, 0x1D0, 0}},
+        {"c+0x120", {0x120, 0}}, {"c+0x128>+0x8>+0x1A0", {0x128, 0x8, 0x1A0, 0}},
+        {"c+0x338>+0x8>+0x20", {0x338, 0x8, 0x20, 0}}, {"c+0x338>+0x8>+0x3B0", {0x338, 0x8, 0x3B0, 0}},
+        {"c+0x338>+0x18>+0x8", {0x338, 0x18, 0x8, 0}}};
+    for (const auto& pa : paths) {
+        const uintptr_t t = follow(pa.path);
+        float f[64] = {};
+        if (!t || !rd(t - 0x40, f, sizeof(f))) {
+            snprintf(d, sizeof(d), "%s: not readable (%p)", pa.name, (void*)t);
+            stInfo("hblockdump: a target", d);
+            continue;
+        }
+        int n = snprintf(d, sizeof(d), "%s -> %p, 64 floats from -0x40:", pa.name, (void*)t);
+        for (int i = 0; i < 64 && n < (int)sizeof(d) - 16; i++) n += snprintf(d + n, sizeof(d) - n, " %.4g", f[i]);
+        stInfo("hblockdump: a target", d);
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("hblockdump: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
