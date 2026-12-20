@@ -47,6 +47,7 @@ int g_nextId = 1;
 std::atomic<int> g_active{0};  // rows in use
 bool g_probe;  // ViceHook.ini [debug] pause_probe=1: hooked from the start, and what the parser and attach see is logged
 std::atomic<int> g_parses, g_attaches;
+std::atomic<int> g_rowGains;  // focus gained by a widget of the pause list's rows: the pause menu opens on the page it was last left on (the map), where Down moves no row
 
 using ParseFn = void (*)(void*, void*, void*);
 using AttachFn = void (*)(void*, void*, uint8_t);
@@ -541,6 +542,7 @@ void hkSend(void* widget, void* message) {
     if (g_active.load() && message) {
         void* vt = vtableGuarded(message);
         if (vt && (vt == g_vtFocusIn || vt == g_vtFocusOut)) {
+            if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) g_rowGains++;
             // The pause list is built again from its layout as the menu is used, so the row widget recorded when the list was found isn't the one
             // that gets the focus (probe 2026-12-19: 14 different widgets in 5 s, none the recorded one). A row is ours when its own text is the label
             // we gave it, so that is looked at when the focus message comes.
@@ -709,9 +711,9 @@ bool textOk(const char* t, size_t max) {
 std::string pauseRowLine(int id) {
     VhPauseRowInfo in{};
     if (!pauseRowInfo(id, &in)) return "pauserow " + std::to_string(id) + ": no such row";
-    char b[160];
-    snprintf(b, sizeof(b), "pauserow %d: ready %d list %d focus %d opened %d page %d", id, in.ready, in.inList, in.focused,
-             in.opened, in.pageOpen);
+    char b[192];
+    snprintf(b, sizeof(b), "pauserow %d: ready %d list %d focus %d opened %d page %d rowgains %d", id, in.ready, in.inList, in.focused,
+             in.opened, in.pageOpen, g_rowGains.load());
     return b;
 }
 
