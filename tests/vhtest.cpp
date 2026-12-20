@@ -1113,12 +1113,12 @@ void selftestModmeeKeys() {
     std::string reply;
     int opened = countOf(modmeeLog(), "creator: opened"), closed = countOf(modmeeLog(), "creator: closed");
     const bool k1 = pipeAsk("key F5 600", &reply);
-    pump(4000);
+    pump(2500);  // the editor stays open for as short as the check needs (its keyboard hook is system-wide while it is open)
     int o1 = countOf(modmeeLog(), "creator: opened");
     snprintf(d, sizeof(d), "the key line answered %d (%.80s); opened lines %d -> %d", k1, reply.c_str(), opened, o1);
     check("modmeekeys: a key line's F5 opens Modmee's editor (no real keyboard)", k1 && o1 == opened + 1, d);
     pipeAsk("key F5 600");
-    pump(3000);
+    pump(2000);
     int c1 = countOf(modmeeLog(), "creator: closed");
     snprintf(d, sizeof(d), "closed lines %d -> %d", closed, c1);
     check("modmeekeys: the key line's F5 closes it again", c1 == closed + 1, d);
@@ -1128,13 +1128,13 @@ void selftestModmeeKeys() {
     snprintf(d, sizeof(d), "pad LB X answered %d; opened lines %d -> %d", p0, o1, o2);
     check("modmeekeys: a pad combo that is not in [padkeys] does not open it", p0 && o2 == o1, d);
     const bool p1 = pipeAsk("pad LB Y 800", &reply);  // F5=LB+Y in [padkeys]
-    pump(4000);
+    pump(2500);
     int o3 = countOf(modmeeLog(), "creator: opened");
     snprintf(d, sizeof(d), "pad LB Y answered %d (%.80s); opened lines %d -> %d; [padkeys] line in ViceHook.log: %s", p1, reply.c_str(), o2, o3,
              logSinceLoad().find("padkeys: F5 reads as down") != std::string::npos ? "yes" : "no");
     check("modmeekeys: the pad combo set in [padkeys] opens Modmee's editor (no real pad)", p1 && o3 == o2 + 1, d);
     pipeAsk("key F5 600");  // close it
-    pump(2000);
+    pump(1500);
 }
 
 std::atomic<int> g_timerWatched;
