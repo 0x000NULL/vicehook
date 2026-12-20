@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Known issue: switching the car radio on or off can crash the game after `radioStationTune`.** Once a plugin has
+  tuned the player's car radio with `radioStationTune`, switching that radio on or off from the car's menu can end the
+  game. This happens with the game's own stations too, not only a mod's. Until the fix (B13), call `radioStationTune(0)`
+  before the player can reach the car's menu.
 - **The installer brings vicerpf 0.8.0.** When no vicerpf is on the PC, install.bat now puts in 0.8.0, not 0.7.0.
   Texture swaps (`textureReplace`) need 0.8.0 or later, and vehicle and weapon pictures (`thumbGet`) need a vicerpf
   newer than 0.7.0.
