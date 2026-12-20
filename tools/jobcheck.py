@@ -61,6 +61,52 @@ def git(repo, *args):
     return p.returncode, p.stdout
 
 
+# Offline jobs (kind "offline"): one command with no game, run by layers\offline.ps1 in runner\offline\<job>, at
+# BelowNormal, under a time cap and a RAM figure. Only our own tools from the second PC's folders: no downloads, no game.
+OFFLINE_RUN = re.compile(r"^&\s*'E:\\GTA6\\layers\\offline\.ps1'\s", re.I)
+OFFLINE_HOMES = ("E:\\GTA6\\src\\", "E:\\GTA6\\research-scratch\\", "E:\\GTA6\\layers\\")
+OFFLINE_PROGRAMS = re.compile(r"^(?:python|py|powershell(?:\.exe)?\s+(?:-\w+\s+)*-File|cargo\s+\S+.*--offline)\b", re.I)
+DOWNLOADS = re.compile(r"\b(?:curl|wget|Invoke-WebRequest|Invoke-RestMethod|iwr|irm|Start-BitsTransfer|gh|"
+                       r"git\s+(?:clone|fetch|pull|submodule)|pip3?\s+install|npm\s+(?:install|ci)|cargo\s+install)\b", re.I)
+STARTS_GAME = re.compile(r"\b(?:rt\.ps1|live\.ps1|larp\.exe|vodka\.exe|victory|darner|game_scarlett\w*)\b", re.I)
+
+
+def offline_findings(job, lines):
+    """What's wrong with an offline job: its fields, and each run line's wrapper and command."""
+    out = []
+    for f in ("from", "repo", "run", "timeout_minutes", "ram_gb"):
+        if f not in job:
+            out.append("ERROR: an offline job needs %s (from, repo, run, timeout_minutes, ram_gb)" % f)
+    if job.get("repo") not in ("vicehook", "vicerpf", "re-map"):
+        out.append("ERROR: repo is %r: vicehook, vicerpf or re-map" % job.get("repo"))
+    t, r = job.get("timeout_minutes"), job.get("ram_gb")
+    if t is not None and not (isinstance(t, int) and 1 <= t <= 720):
+        out.append("ERROR: timeout_minutes is %r: a whole number of minutes, 1 to 720" % t)
+    if r is not None and not (isinstance(r, int) and 1 <= r <= 48):
+        out.append("ERROR: ram_gb is %r: a whole number of GB, 1 to 48 (a game job beside it needs its own 45)" % r)
+    for ln in lines:
+        if not OFFLINE_RUN.search(ln):
+            out.append("ERROR: an offline run line is & 'E:\\GTA6\\layers\\offline.ps1' -Job ... -Command '...', not %r" % ln[:80])
+            continue
+        cmd = arg(ln, "Command") or ""
+        if not cmd:
+            out.append("ERROR: no -Command in %r" % ln[:80])
+            continue
+        if DOWNLOADS.search(cmd) or (re.search(r"\bcargo\b", cmd, re.I) and "--offline" not in cmd):
+            out.append("ERROR: %r downloads (or may): an offline job uses only what's on the second PC" % cmd[:80])
+        if STARTS_GAME.search(cmd):
+            out.append("ERROR: %r starts a game: that's a game job, not an offline one" % cmd[:80])
+        program = cmd.split()[0].strip("'\"&") if cmd.split() else ""
+        own = program.lower().startswith(tuple(h.lower() for h in OFFLINE_HOMES))
+        if not own and not OFFLINE_PROGRAMS.search(cmd):
+            out.append("ERROR: %r: an offline command runs python, powershell -File, cargo --offline or a program under "
+                       "E:\\GTA6\\src, research-scratch or layers" % cmd[:80])
+        for script in re.findall(r"-File\s+'?([^'\s]+)", cmd, re.I):
+            if not script.lower().startswith(tuple(h.lower() for h in OFFLINE_HOMES)):
+                out.append("ERROR: %s isn't under E:\\GTA6\\src, research-scratch or layers" % script)
+    return out
+
+
 def check(job_path, home=HOME, repo=None, git=git):
     """The findings for one job file: a list of "ERROR: ..." and "WARN: ..." lines."""
     out = []
@@ -71,6 +117,14 @@ def check(job_path, home=HOME, repo=None, git=git):
     except (OSError, ValueError) as e:
         return ["ERROR: not a job file (%s)" % e]
     name = os.path.splitext(os.path.basename(job_path))[0]
+    if job.get("kind") == "offline":
+        out += offline_findings(job, run_lines(job))
+        if home and os.path.isdir(os.path.join(home, "runner")):
+            jobs, results = os.path.join(home, "runner", "jobs"), os.path.join(home, "runner", "results")
+            if os.path.isdir(os.path.join(results, name)) or any(
+                    os.path.exists(os.path.join(jobs, name + m)) for m in (".done", ".failed", ".cancelled")):
+                err("the name %s is taken: use a new name" % name)
+        return out
     missing = [f for f in FIELDS if f not in job]
     if missing:
         err("missing " + ", ".join(missing) + " (the second PC reads from, repo, commit, run, layers, boots)")
@@ -263,6 +317,33 @@ def selftest():
         pushed.discard("new")
         f = job("unpushed", "new", [start])
         expect("a commit that isn't on GitHub", has(f, "isn't on GitHub"), "; ".join(f))
+        def offline(name, command, **more):
+            p = os.path.join(tmp, name + ".json")
+            json.dump(dict({"kind": "offline", "from": "tester", "repo": "re-map", "timeout_minutes": 300, "ram_gb": 40,
+                            "run": [r"& 'E:\GTA6\layers\offline.ps1' -Job %s -Minutes 300 -RamGb 40 -Command '%s'" % (name, command)]},
+                            **more), open(p, "w"))
+            return check(p, home, "repo", fake_git)
+        ghidra = r"powershell -File E:\GTA6\research-scratch\re-map\tools\ghidra\build.ps1 -Mode analyze"
+        f = offline("ghidra", ghidra)
+        expect("an offline Ghidra run of our own script is fine", f == [], "; ".join(f))
+        f = offline("java", r"E:\GTA6\research-scratch\re-map\jdk\bin\java.exe -jar x.jar")
+        expect("a program under research-scratch (Temurin's java.exe) is fine", f == [], "; ".join(f))
+        f = offline("cargo", r"cargo test --manifest-path E:\GTA6\src\vicerpf\Cargo.toml --offline")
+        g = offline("cargo2", r"cargo test --manifest-path E:\GTA6\src\vicerpf\Cargo.toml")
+        expect("cargo --offline is fine, cargo without it may download", f == [] and has(g, "downloads"), "; ".join(g))
+        f = offline("dl", r"powershell -File E:\GTA6\layers\x.ps1; curl https://example.com")
+        expect("a download is refused", has(f, "downloads"), "; ".join(f))
+        f = offline("game", r"powershell -File E:\GTA6\layers\rt.ps1 -Layer larp")
+        expect("starting a game is refused", has(f, "starts a game"), "; ".join(f))
+        f = offline("elsewhere", r"C:\Tools\x.exe")
+        g = offline("elsewhere2", r"powershell -File C:\Users\x\y.ps1")
+        expect("a program or script outside our folders is refused", has(f, "an offline command runs") and has(g, "isn't under"), "; ".join(f + g))
+        f = offline("big", ghidra, ram_gb=64, timeout_minutes=2000)
+        expect("ram_gb over 48 and a cap over 720 minutes are refused", has(f, "ram_gb is 64") and has(f, "timeout_minutes is 2000"), "; ".join(f))
+        p = os.path.join(tmp, "bare.json")
+        json.dump({"kind": "offline", "from": "x", "repo": "re-map", "run": [r"python E:\GTA6\layers\x.py"]}, open(p, "w"))
+        f = check(p, home, "repo", fake_git)
+        expect("an offline line without the wrapper, and missing fields", has(f, "offline.ps1' -Job") and has(f, "needs timeout_minutes"), "; ".join(f))
         p = os.path.join(tmp, "short.json")
         json.dump({"from": "x", "repo": "vicehook"}, open(p, "w"))
         expect("missing fields", has(check(p, home, "repo", fake_git), "missing commit, run, layers, boots"))
