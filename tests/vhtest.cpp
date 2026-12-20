@@ -4957,6 +4957,9 @@ void selftestRadioOff() {
     CreateDirectoryW(dir.c_str(), nullptr);
     writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    // the pipe's virtual pad plugged in first: on a fresh boot nothing has, and the layer polls an empty slot only now and
+    // then, so a first press can go unread (vh-test, from b13b-24d6187)
+    menuPress("radiooff-connect", "CONNECT");
     // Outdoors in a car, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A seated
     // player isn't moved, and the save can start in the penthouse, where a car can't stand.
     Vehicle v{};
