@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **tools/live.py only says the view now.** In 0.26.0 it failed a part when another program covered the game. But
+  its own pad presses reach the game whatever covers it, so a terminal in front failed whole runs for nothing. It still
+  says the view at each part's start, and what covers the game if that changes during the part.
+
 ## 0.26.0 (2026-12-20)
 
 - **The console's `view` line says whether pads reach the game**: in front, in plain view behind another program, or
