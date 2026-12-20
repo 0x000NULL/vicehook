@@ -1257,6 +1257,7 @@ void selftestRadioOff();
 void selftestRadioTune2();
 void selftestBoneGone();
 void selftestFields();
+void selftestWeather();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1484,7 +1485,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4466,6 +4467,139 @@ void selftestFields() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B25: the Lua mod read and wrote game fields under ViceLua (scripts\\vh-fields)", ready && checks == 3, d);
+}
+
+// ---- part "weather": B38 batch 1, the weather fields. They are globals of the game's weather state, so no entity:
+// weather.snow_level, weather.forced_type, weather.frozen, weather.change_type and weather.override_type. Each is read
+// after the game's own weather natives set it, then written. The forced and the timed type are the type's place in the
+// game's weather list, checked against what _GET_FORCED_WEATHER says (the hashes of the forced and the timed type) and
+// the snow level against GET_SNOW_LEVEL. CLEAR_WEATHER_TYPE_PERSIST starts handing the weather back to the cycle, so
+// the forced type is waited for, not read at once. Everything is put back. With ViceLua.asi and scripts\vh-fields
+// beside it, the same from Lua ("vhfields.weather").
+void selftestWeather() {
+    char d[700], info[5][200] = {};
+    const char* names[5] = {"weather.snow_level", "weather.forced_type", "weather.frozen", "weather.change_type", "weather.override_type"};
+    int confirmed = 0;
+    for (int i = 0; i < 5; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s | %s", info[0], info[1], info[2], info[3], info[4]);
+    check("B38: each weather field is confirmed for this build", confirmed == 5, d);
+    if (confirmed != 5) return;
+    auto get = [&](int i) { double v = -999; return gameFieldGet(Entity{}, names[i], &v) ? v : -999.0; };
+    auto set = [&](int i, double v) { return gameFieldSet(Entity{}, names[i], v) == TRUE; };
+    auto hashes = [&](uint32_t* forced, uint32_t* timed) { *forced = *timed = 0; MISC::_GET_FORCED_WEATHER(reinterpret_cast<Any>(forced), reinterpret_cast<Any>(timed)); };
+    // CLEAR_WEATHER_TYPE_PERSIST: the forced type goes to -1 when the game has handed the weather back; seconds waited, or -1
+    auto release = [&]() {
+        MISC::CLEAR_WEATHER_TYPE_PERSIST();
+        const ULONGLONG t0 = GetTickCount64();
+        while (get(1) != -1 && GetTickCount64() - t0 < 120000) pump(250);
+        return get(1) == -1 ? static_cast<double>(GetTickCount64() - t0) / 1000.0 : -1.0;
+    };
+    const double snow0 = get(0), forced0 = get(1), frozen0 = get(2), change0 = get(3), over0 = get(4);
+    snprintf(d, sizeof(d), "at the start: snow %.3f, forced %.0f, frozen %.0f, change %.0f, override %.0f", snow0, forced0, frozen0, change0, over0);
+    check("B38: the five fields read", snow0 > -999 && forced0 > -999 && frozen0 > -999 && change0 > -999 && over0 > -999, d);
+
+    MISC::CLEAR_OVERRIDE_WEATHER();
+    MISC::_SET_WEATHER_TYPE_FROZEN(FALSE);
+    const double ovr = get(4), frz = get(2);
+    const double secs = release();
+    snprintf(d, sizeof(d), "override %.0f and frozen %.0f at once; the forced type %.0f %s", ovr, frz, get(1), secs >= 0 ? ("after " + std::to_string(secs) + " s").c_str() : "(never within 120 s)");
+    check("B38: CLEAR_OVERRIDE_WEATHER and a thawed weather read -1 and 0 at once; CLEAR_WEATHER_TYPE_PERSIST takes the forced type to -1 within 120 s",
+          ovr == -1 && frz == 0 && secs >= 0, d);
+
+    MISC::_SET_WEATHER_TYPE_FROZEN(TRUE);
+    const double fr1 = get(2);
+    MISC::_SET_WEATHER_TYPE_FROZEN(FALSE);
+    const double fr0 = get(2);
+    const bool w1 = set(2, 1);
+    const double fw1 = get(2);
+    set(2, 0);
+    const double fw0 = get(2);
+    snprintf(d, sizeof(d), "frozen by the native %.0f, thawed %.0f; written 1: %d, read %.0f; written 0, read %.0f", fr1, fr0, w1, fw1, fw0);
+    check("B38: weather.frozen follows _SET_WEATHER_TYPE_FROZEN and takes a write", fr1 == 1 && fr0 == 0 && w1 && fw1 == 1 && fw0 == 0, d);
+
+    const Hash clear = joaat("am_clear"), shower = joaat("am_shower");
+    uint32_t pa = 0, ta = 0, pb = 0, tb = 0;
+    MISC::SET_WEATHER_TYPE(clear, TRUE, TRUE, FALSE, 0.f, FALSE, FALSE);
+    pump(300);
+    const double fa = get(1);
+    hashes(&pa, &ta);
+    MISC::SET_WEATHER_TYPE(shower, TRUE, TRUE, FALSE, 0.f, FALSE, FALSE);
+    pump(300);
+    const double fb = get(1);
+    hashes(&pb, &tb);
+    snprintf(d, sizeof(d), "am_clear forced: %.0f (the game's forced weather %08X, wanted %08X); am_shower: %.0f (%08X, wanted %08X)", fa, pa, clear, fb, pb, shower);
+    check("B38: weather.forced_type is the forced weather's place in the game's weather list (SET_WEATHER_TYPE now and kept): its type is what _GET_FORCED_WEATHER says",
+          fa >= 0 && fb >= 0 && fa != fb && pa == clear && pb == shower, d);
+    const double secs2 = release();
+    snprintf(d, sizeof(d), "the forced type after CLEAR_WEATHER_TYPE_PERSIST: %.0f %s", get(1), secs2 >= 0 ? ("after " + std::to_string(secs2) + " s").c_str() : "(never within 120 s)");
+    check("B38: after SET_WEATHER_TYPE now and kept (am_shower is forced), CLEAR_WEATHER_TYPE_PERSIST takes the forced type back to -1 within 120 s", secs2 >= 0 && fb >= 0, d);
+
+    const bool wa = set(1, fa);
+    const double ra = get(1);
+    uint32_t pw = 0, tw = 0;
+    hashes(&pw, &tw);
+    set(1, -1);
+    const double rb = get(1);
+    snprintf(d, sizeof(d), "wrote %.0f: %d, read %.0f, the game's forced weather %08X (am_clear %08X); wrote -1, read %.0f", fa, wa, ra, pw, clear, rb);
+    check("B38: weather.forced_type takes a write, and the game's forced weather follows it", wa && ra == fa && pw == clear && rb == -1, d);
+    MISC::SET_WEATHER_TYPE(shower, FALSE, FALSE, TRUE, 120.f, FALSE, FALSE);
+    const double ch = get(3), fo = get(1);
+    uint32_t pc = 0, tc = 0;
+    hashes(&pc, &tc);
+    const bool wc = set(3, -1);
+    const double chAfter = get(3);
+    snprintf(d, sizeof(d), "a timed change to am_shower over 120 s: change %.0f (the game's timed weather %08X, wanted %08X), forced %.0f; written -1: %d, read %.0f", ch, tc, shower, fo, wc, chAfter);
+    check("B38: weather.change_type is the type of a timed change in progress (SET_WEATHER_TYPE over time): its type is what _GET_FORCED_WEATHER says, and it takes a write",
+          ch >= 0 && tc == shower && wc && chAfter == -1, d);
+    release();
+
+    const double shIdx = fb;
+    const bool wo = set(4, shIdx);
+    const double ro = get(4);
+    pump(1500);
+    const Hash nextO = MISC::GET_NEXT_WEATHER_TYPE_HASH_NAME(), prevO = MISC::GET_PREV_WEATHER_TYPE_HASH_NAME();
+    const double stillO = get(4);
+    MISC::CLEAR_OVERRIDE_WEATHER();
+    const double clearedO = get(4);
+    snprintf(d, sizeof(d), "wrote %.0f: %d, read %.0f; a second and a half later prev %08X next %08X, override %.0f; CLEAR_OVERRIDE_WEATHER: %.0f", shIdx, wo, ro, prevO, nextO, stillO, clearedO);
+    check("B38: weather.override_type takes a write, and CLEAR_OVERRIDE_WEATHER puts it back to -1", wo && ro == shIdx && clearedO == -1, d);
+
+    const bool ws = set(0, 0.75);
+    const double s1 = get(0);
+    pump(500);
+    const float game1 = MISC::GET_SNOW_LEVEL();
+    set(0, 0.25);
+    pump(500);
+    const float game2 = MISC::GET_SNOW_LEVEL();
+    set(0, snow0);
+    const double s2 = get(0);
+    pump(500);
+    const float game3 = MISC::GET_SNOW_LEVEL();
+    snprintf(d, sizeof(d), "wrote 0.75: %d, read %.3f, GET_SNOW_LEVEL %.3f; wrote 0.25, GET_SNOW_LEVEL %.3f; put back %.3f, read %.3f, GET_SNOW_LEVEL %.3f", ws, s1, game1, game2, snow0, s2, game3);
+    check("B38: weather.snow_level takes a write, GET_SNOW_LEVEL follows it, and it gives it back", ws && s1 == 0.75 && std::fabs(game1 - 0.75f) < 0.01f && std::fabs(game2 - 0.25f) < 0.01f && std::fabs(s2 - snow0) < 1e-6, d);
+    set(3, -1);
+    MISC::CLEAR_OVERRIDE_WEATHER();
+    MISC::_SET_WEATHER_TYPE_FROZEN(frozen0 != 0 ? TRUE : FALSE);
+    release();
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.wready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.weather", "{}");
+    const bool done = luaEvent("vhfields.wready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and wrote the weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 }  // namespace
 

@@ -13,6 +13,11 @@
 //                               -> component +0x4E9DBE0): byte at +0x60; the game counts the siren on when (byte & 0x38)
 //   ped.knock_off_vehicle       SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE: handler +0x4BF8DA0 (entity -> ped +0x526E340)
 //                               -> +0x4C034C0 -> +0x4C03500 (ped -> component +0x1B61240): bits 0-2 of the dword at +0xB08
+//
+// A world field (B38, "weather.*") belongs to no entity: it is a global of the game's weather state, found by the byte
+// pattern of code that uses it (patterns.cpp, P_WEATHER_*), so the entity given to gameFieldGet and gameFieldSet is
+// ignored. 1.0.2.1: weather.snow_level +0xAB46408 (float), weather.forced_type +0xAB461CC (int), weather.frozen
+// +0xAB461D0 (byte), weather.change_type +0xAB461B0 (int), weather.override_type +0xAB46418 (int).
 #define VICEHOOK_BUILDING
 
 #include <windows.h>
@@ -61,12 +66,12 @@ constexpr FnName kFns[] = {
 
 // ---- fields
 
-enum FieldType { F_FLOAT, F_BYTE, F_BITS };
+enum FieldType { F_FLOAT, F_BYTE, F_BITS, F_INT };
 enum GetterKind { G_BY_ID, G_BY_OBJECT };  // the component from the object's id (at objId), or from the object itself
 
 struct Field {
     const char* name;
-    const char* entity;  // "vehicle" or "ped": what gameFieldGet takes
+    const char* entity;  // "vehicle" or "ped": what gameFieldGet takes; "world": none, the field is a global
     FieldType type;
     uint32_t mask;       // F_BITS: the bits it is
     bool (*decode)(Field& f, const char** why);
@@ -76,6 +81,7 @@ struct Field {
     GetterKind kind;
     uint8_t* getter;     // -> the component the field is in
     uint32_t offset;
+    uint8_t* global;     // "world": the global itself
 };
 
 using LookupFn = uint8_t* (*)(const Entity*);
@@ -172,10 +178,27 @@ bool decodeKnockOff(Field& f, const char** why) {
     return true;
 }
 
+// A world field: the global the engine pattern P finds (it matches exactly once in the image, or it is null)
+bool decodeGlobal(Field& f, EnginePattern p, const char** why) {
+    *why = "the code that uses it isn't in this game (ViceHook.log says which pattern)";
+    f.global = pattern(p).at;
+    return f.global != nullptr;
+}
+bool decodeSnow(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SNOW, why); }
+bool decodeForced(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_FORCED, why); }
+bool decodeFrozen(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_FROZEN, why); }
+bool decodeChange(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_OVER, why); }
+bool decodeOverride(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_OVERRIDE, why); }
+
 Field g_fields[] = {
     {"vehicle.top_speed_modifier", "vehicle", F_FLOAT, 0, decodeTopSpeed},
     {"vehicle.siren.state", "vehicle", F_BYTE, 0, decodeSiren},
     {"ped.knock_off_vehicle", "ped", F_BITS, 0, decodeKnockOff},
+    {"weather.snow_level", "world", F_FLOAT, 0, decodeSnow},
+    {"weather.forced_type", "world", F_INT, 0, decodeForced},
+    {"weather.frozen", "world", F_BYTE, 0, decodeFrozen},
+    {"weather.change_type", "world", F_INT, 0, decodeChange},
+    {"weather.override_type", "world", F_INT, 0, decodeOverride},
 };
 constexpr int kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
 bool g_ok[kFieldCount];
@@ -207,6 +230,8 @@ int fieldIndex(const char* name) {
     return -1;
 }
 
+bool isWorld(const Field& f) { return strcmp(f.entity, "world") == 0; }
+
 // True when E is the kind of entity F belongs to, as the game's IS_ENTITY_A_PED or IS_ENTITY_A_VEHICLE says
 bool rightKind(const Field& f, Entity e) {
     nativeInit(strcmp(f.entity, "ped") == 0 ? 0xD225B15A307E896Eull : 0xA03313B33C26950Bull);
@@ -216,6 +241,7 @@ bool rightKind(const Field& f, Entity e) {
 
 // The field's address in E's object, or null. Calls the game's own lookups: script thread.
 uint8_t* fieldAt(const Field& f, Entity e) {
+    if (isWorld(f)) return f.global;
     if (!rightKind(f, e)) return nullptr;
     __try {
         uint8_t* obj = reinterpret_cast<LookupFn>(f.lookup)(&e);
@@ -231,6 +257,7 @@ uint8_t* fieldAt(const Field& f, Entity e) {
 bool readField(const Field& f, uint8_t* at, double* v) {
     __try {
         if (f.type == F_FLOAT) { float x; memcpy(&x, at, 4); *v = x; }
+        else if (f.type == F_INT) { int32_t x; memcpy(&x, at, 4); *v = x; }
         else if (f.type == F_BYTE) *v = at[0];
         else *v = u32at(at) & f.mask;
         return true;
@@ -242,6 +269,7 @@ bool readField(const Field& f, uint8_t* at, double* v) {
 bool writeField(const Field& f, uint8_t* at, double v) {
     __try {
         if (f.type == F_FLOAT) { const float x = static_cast<float>(v); memcpy(at, &x, 4); }
+        else if (f.type == F_INT) { const int32_t x = static_cast<int32_t>(v); memcpy(at, &x, 4); }
         else if (f.type == F_BYTE) at[0] = static_cast<uint8_t>(v);
         else { const uint32_t w = (u32at(at) & ~f.mask) | (static_cast<uint32_t>(v) & f.mask); memcpy(at, &w, 4); }
         return true;
@@ -265,7 +293,7 @@ bool gameFieldDecode(const char* name, uint32_t* offset, uint8_t** getter, uint8
     Field f = g_fields[i];
     const bool ok = f.decode(f, why);
     if (ok) *why = "confirmed";
-    *offset = f.offset, *getter = f.getter, *lookup = f.lookup;
+    *offset = f.offset, *getter = isWorld(f) ? f.global : f.getter, *lookup = f.lookup;
     return ok;
 }
 
@@ -287,8 +315,9 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     }
     const Field& f = g_fields[i];
     char what[160];
-    snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", f.type == F_FLOAT ? "a float" : f.type == F_BYTE ? "a byte" : "bits",
-             f.entity, f.offset);
+    const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_BYTE ? "a byte" : "bits";
+    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's weather state (no entity), found by its code", type);
+    else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", type, f.entity, f.offset);
     say(out, cap, what);
     return 1;
 }

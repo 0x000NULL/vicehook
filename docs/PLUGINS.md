@@ -185,11 +185,22 @@ checks the bytes around it. `gameFieldGet(e, name, &value)` reads it into a doub
 write is the raw field, so the game's own checks for that value don't run. `gameFieldInfo` says what the field is,
 or why it's unavailable. Lua has the same as `vh.game_field`, `vh.game_field_set` and `vh.game_field_info`.
 
+A world field belongs to no entity: it is a value in the game's own state, such as the weather. ViceHook finds it by
+the bytes of code that uses it, and checks that those bytes occur once in the game. The entity you pass to
+`gameFieldGet` and `gameFieldSet` is ignored for these (give `Entity{}`; in Lua, nil). The weather type fields are a
+number: the type's place in the game's weather list, or -1 for none.
+
 | Field | Entity | What it is | Read from |
 |---|---|---|---|
 | `vehicle.top_speed_modifier` | vehicle | a float: what `MODIFY_VEHICLE_TOP_SPEED` sets, without the clamp the native puts on it | `MODIFY_VEHICLE_TOP_SPEED` |
 | `vehicle.siren.state` | vehicle | a byte: the siren's state. The game counts the siren on when `(state & 0x38) != 0` | `IS_VEHICLE_SIREN_ON` |
 | `ped.knock_off_vehicle` | ped | 0 to 4: what `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` sets (bits 0 to 2 of its word). Setting 4 through the native also runs more of the game's code, so use the native for 4 | `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` |
+
+| `weather.snow_level` | none | a float: the snow level the game works out each frame, which `GET_SNOW_LEVEL` gives. -0.01 is the game's own, which follows the weather; 0 to 1 sets that much. Newer than 0.27.0 | the code that works out the snow each frame |
+| `weather.forced_type` | none | an int: the weather type that is forced and kept, -1 when none is. `SET_WEATHER_TYPE` with now and kept sets it. `CLEAR_WEATHER_TYPE_PERSIST` starts handing the weather back to the cycle, and the game makes this -1 when that is done, not at once. While one is forced the game doesn't run its weather cycle. Newer than 0.27.0 | the code that reads the forced and the timed type |
+| `weather.frozen` | none | a byte: 1 when the weather is frozen (what `_SET_WEATHER_TYPE_FROZEN` sets). The game then skips its weather update. Newer than 0.27.0 | the top of the game's weather update |
+| `weather.change_type` | none | an int: the type of a timed change in progress, -1 when there is none. `SET_WEATHER_TYPE` over a number of seconds starts one. Newer than 0.27.0 | the code that reads the forced and the timed type |
+| `weather.override_type` | none | an int: the override weather, -1 when none. `CLEAR_OVERRIDE_WEATHER` makes it -1. Newer than 0.27.0 | the code that clears the override |
 
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 

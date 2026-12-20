@@ -448,12 +448,12 @@ function vh.entities_owned(owner) end
 function vh.input_release(id) end
 ---@return string
 function vh.input_claims() end
----@param entity integer
+---@param entity integer? nil for a field of the world, such as "weather.snow_level"
 ---@param name string
 ---@return number? value
 ---@return string? why
 function vh.game_field(entity, name) end
----@param entity integer
+---@param entity integer? nil for a field of the world
 ---@param name string
 ---@param value number
 ---@return boolean

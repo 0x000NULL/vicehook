@@ -6,6 +6,13 @@
   a weapon, with a vicerpf newer than 0.8.0. For a person vicerpf says why it can't yet, and `thumbGetError` gives
   that. Clothing comes later.
 
+- **Five weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.snow_level`, `weather.forced_type`,
+  `weather.frozen`, `weather.change_type` and `weather.override_type` are the game's own weather state: the snow level, the
+  forced weather, the frozen flag, the type of a timed change and the override. They belong to no entity, so the entity
+  you pass is ignored (Lua: `vh.game_field(nil, "weather.snow_level")`). ViceHook finds each by the bytes of code that
+  uses it, so a build whose code differs says "unavailable" and why. Tested in the game against the weather natives,
+  from a plugin and from a Lua mod (B38).
+
 ## 0.27.1 (2026-12-20)
 
 - **Fixed: the installer put a second hook next to VISE.** A layer with VISE beside its program (vise_core.dll) runs

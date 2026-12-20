@@ -32,3 +32,32 @@ vh.on("vhfields.start", function()
     string.format("%s, set %s, %s; the ped field: %s (%s)", tostring(a), tostring(wrote), tostring(b), tostring(n), tostring(why)))
   vh.emit("vhfields.ready", "")
 end)
+
+-- B38: the weather fields belong to no entity, so the entity is nil
+vh.on("vhfields.weather", function()
+  local names = {"weather.snow_level", "weather.forced_type", "weather.frozen", "weather.change_type", "weather.override_type"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the five weather fields", conf == 5, conf .. " of 5. " .. bad)
+  local before = vh.game_field(nil, "weather.forced_type")
+  vh.native("MISC::SET_WEATHER_TYPE", vh.joaat("am_clear"), 1, 1, 0, 0.0, 0, 0)
+  local forced = vh.game_field(nil, "weather.forced_type")
+  vh.native("MISC::_SET_WEATHER_TYPE_FROZEN", 1)
+  local frozen = vh.game_field(nil, "weather.frozen")
+  local wrote = vh.game_field_set(nil, "weather.frozen", 0)
+  local thawed = vh.game_field(nil, "weather.frozen")
+  local snow = vh.game_field(nil, "weather.snow_level")
+  local wsnow = vh.game_field_set(nil, "weather.snow_level", 0.5)
+  local snow2 = vh.game_field(nil, "weather.snow_level")
+  vh.game_field_set(nil, "weather.snow_level", snow or -0.01)
+  local wnone = vh.game_field_set(nil, "weather.forced_type", -1)
+  local after = vh.game_field(nil, "weather.forced_type")
+  report("B38 lua: vh.game_field with no entity reads what the weather natives set and takes writes",
+    before ~= nil and forced ~= nil and forced >= 0 and frozen == 1 and wrote and thawed == 0 and wsnow and snow2 == 0.5 and wnone and after == -1,
+    string.format("forced before %s, after am_clear %s, frozen %s then %s, snow %s then %s, forced after a write of -1 %s",
+      tostring(before), tostring(forced), tostring(frozen), tostring(thawed), tostring(snow), tostring(snow2), tostring(after)))
+  vh.emit("vhfields.wready", "")
+end)

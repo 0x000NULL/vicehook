@@ -1056,6 +1056,7 @@ VH_API void* getGameImage(size_t* size);
 // and returns 1, or 0 with the reason when this build's code differs ("unavailable: ..."), or -1 for a name that isn't
 // a field. Any thread. gameFieldGet and gameFieldSet read and write it in entity E (a vehicle or a ped, as its name
 // says); FALSE when the field is unavailable or E isn't one. A write is the raw field: the game's own checks don't run.
+// A field of the world ("weather.snow_level") belongs to no entity: E is ignored, give Entity{}.
 // Script thread (they call the game's lookups).
 VH_API void* gameFn(const char* name);
 VH_API int gameFieldInfo(const char* name, char* out, int cap);

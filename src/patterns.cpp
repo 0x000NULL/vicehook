@@ -31,12 +31,19 @@ constexpr char kTcApply[] =
     "56 85 C9 0F 8E ? ? ? ? C5 FA 10 05 ? ? ? ? 48 8B 05 ? ? ? ? 89 C9 45 31 C0 4C 8D 0D ? ? ? ? 4C 8D 15 ? ? ? ? C5 F0 57 C9 "
     "48 C1 E1 02 48 8D 0C 49 C5 FA 5C C2 EB 26 C5 E2 59 DA C5 DA 59 E0 C5 DA 5F DB 0F 1F 80 00 00 00 00 C4 81 7A 11 9C 99 80 24 00 00";
 
+// The weather code that reads the forced weather's and the timed change's type (B38): both globals come from this one
+// match (weather_forced at +9, weather_over at +37), so it is searched once.
+constexpr char kWeatherTypes[] =
+    "31 C0 89 01 89 02 48 63 05 ? ? ? ? 48 85 C0 78 11 4C 8B 05 ? ? ? ? 48 6B C0 38 41 8B 04 00 89 01 8B 05 ? ? ? ?";
+
 struct Pattern {
     const char* name;
     const char* bytes;
     int disp;          // -1: the match is the result (a function); else the result is where the rip-relative disp32 at
                        // match + disp points (a global)
     const char* uses;  // the features that turn off without it
+    int tail = 0;      // bytes of the same instruction after its disp32 (an immediate): the target is counted from the
+                       // end of the instruction
 };
 // Indexed by EnginePattern (core.h).
 const Pattern kPatterns[P_COUNT] = {
@@ -250,6 +257,29 @@ const Pattern kPatterns[P_COUNT] = {
     // radio_emitter: the player's radio from the manager, radio*(manager): push rsi; sub rsp, 0x20; mov rsi, rcx; mov
     // ecx, [rcx+0xFA0]; mov rdx, [rsi+0xFA8]; call. Build 1.0.2.1 game+0x4FD4560.
     {"radio_emitter", "56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", -1, "radioStationTune, radioStationNow"},
+    // The weather state (B38, game fields "weather.*"). Each global comes from code that uses it, in build 1.0.2.1.
+    // weather_snow: the snow level override, a float the game starts at -0.01 (none) and reads every frame in
+    // game+0x1F6D020: sub rsp, 0x28; vmovss xmm0, [snow]; vxorps; vucomiss; jae; mov ecx, [..]; mov rax, [..]. The
+    // global is game+0xAB46408.
+    {"weather_snow", "48 83 EC 28 C5 FA 10 05 ? ? ? ? C5 F0 57 C9 C5 F8 2E C1 73 5E 8B 0D ? ? ? ? 48 8B 05 ? ? ? ?", 8,
+     "game fields weather.snow_level"},
+    // weather_forced: the forced (persistent) weather's type, an int, -1 none. game+0x3EAF180 gives the hash of the
+    // forced type and of the timed change's type: xor eax, eax; mov [rcx], eax; mov [rdx], eax; movsxd rax, [forced];
+    // test; js; mov r8, [types]; imul rax, 0x38; mov eax, [r8+rax]; mov [rcx], eax; mov eax, [over]; ... The global is
+    // game+0xAB461CC.
+    {"weather_forced", kWeatherTypes, 9, "game fields weather.forced_type"},
+    // weather_over: the type of a timed change in progress, an int, -1 none; the same code, the second read.
+    // The global is game+0xAB461B0.
+    {"weather_over", kWeatherTypes, 37, "game fields weather.change_type"},
+    // weather_frozen: _SET_WEATHER_TYPE_FROZEN's byte, tested at the top of the weather update (game+0x2370F50): push
+    // rsi; sub rsp, 0x50; cmp dword [..], 0; jne; cmp byte [frozen], 0; jne. The global is game+0xAB461D0.
+    {"weather_frozen", "56 48 83 EC 50 83 3D ? ? ? ? 00 0F 85 ? ? ? ? 80 3D ? ? ? ? 00 0F 85 ? ? ? ?", 20,
+     "game fields weather.frozen", 1},
+    // weather_override: SET_OVERRIDE_WEATHER's type, an int, -1 none, as CLEAR_OVERRIDE_WEATHER's code has it
+    // (game+0x2372030): cmp dword [override], 0; js; mov dword [..], -1; mov ecx, [..]; test; js; mov edx, 1. The
+    // global is game+0xAB46418.
+    {"weather_override", "83 3D ? ? ? ? 00 78 5E C7 05 ? ? ? ? FF FF FF FF 8B 0D ? ? ? ? 85 C9 78 0A BA 01 00 00 00", 2,
+     "game fields weather.override_type", 1},
 };
 
 PatternResult g_found[P_COUNT];
@@ -310,26 +340,20 @@ std::vector<uint8_t*> matches(uint8_t* base, const char* bytes) {
 void patternsResolve(uint8_t* base) {
     auto nt = reinterpret_cast<IMAGE_NT_HEADERS64*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
     uint8_t* end = base + nt->OptionalHeader.SizeOfImage;
-    std::vector<uint8_t*> gc;  // kGcCheck's matches, searched once for both globals
-    bool gcDone = false;
+    const char* lastBytes = nullptr;  // patterns that share their bytes (kGcCheck, kWeatherTypes) sit side by side and are
+    std::vector<uint8_t*> m;          // searched once
     for (int i = 0; i < P_COUNT; i++) {
         const Pattern& p = kPatterns[i];
         PatternResult& r = g_found[i];
         r = PatternResult{p.name, nullptr, 0};
-        std::vector<uint8_t*> m;
-        if (p.bytes == kGcCheck) {
-            if (!gcDone) gc = matches(base, kGcCheck), gcDone = true;
-            m = gc;
-        } else {
-            m = matches(base, p.bytes);
-        }
+        if (p.bytes != lastBytes) m = matches(base, p.bytes), lastBytes = p.bytes;
         r.matches = static_cast<int>(m.size());
         if (m.size() == 1) {
             uint8_t* at = m[0];
             if (p.disp >= 0) {
                 int32_t d;
                 memcpy(&d, at + p.disp, 4);
-                at = at + p.disp + 4 + d;
+                at = at + p.disp + 4 + p.tail + d;
             }
             if (at >= base && at < end) r.at = at;
         }
