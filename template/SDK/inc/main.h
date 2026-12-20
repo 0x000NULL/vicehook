@@ -735,8 +735,9 @@ VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int cou
 // The pieces a ped wears with each one's asset key (newer than 0.28.1; the plain list is pedWorn). Script thread. pedWornKeys lists
 // PED's pieces into OUT (at most CAP) as the item, the category and the key the game keeps for the piece, and returns how many it
 // wears (more than CAP when OUT is short; with CAP 0 it only counts), or -1 when it can't tell, as pedWorn does. The key is the 12
-// bytes the game loads and equips a piece by, as the game's own key builder makes it for this ped's body from the piece's item and
-// pack (the high nibble of byte 8, counting from 0, is the gender); HASKEY is 1 when there is one (it starts with the item and ends
+// bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of byte 8, counting
+// from 0, is the gender; it is the key the game's asset requests and its equip command for one piece take, and that command also wants the
+// piece's asset requested first); HASKEY is 1 when there is one (it starts with the item and ends
 // in 0xFF) and 0 when the builder has no version of the item for this body, with KEY all zero. The same list in the same order as
 // pedWorn.
 typedef struct VhWornKey {

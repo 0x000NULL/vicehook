@@ -3,8 +3,8 @@
 ## Unreleased
 
 - **The key of each piece a ped wears: `pedWornKeys`.** It lists the pieces `pedWorn` lists, in the same order, and adds the
-  12-byte asset key for each piece (what the game loads and equips it by), made by the game's own key builder for the ped's
-  body, with a flag for a piece the builder has no version of. Lua has `vh.ped_worn_keys`. `pedWorn` is unchanged. Tested in
+  12-byte asset key for each piece, made by the game's own key builder for the ped's body, with a flag for a piece
+  the builder has no version of. Lua has `vh.ped_worn_keys`. `pedWorn` is unchanged. Tested in
   the game on the player and on spawned peds (B38).
 
 ## 0.28.1 (2026-12-20)

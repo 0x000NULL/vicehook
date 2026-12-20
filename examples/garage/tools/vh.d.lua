@@ -272,8 +272,8 @@ function vh.give_weapon(ped, weapon) end
 ---@return string? why
 function vh.ped_worn(ped) end
 ---What a ped wears with each piece's asset key: a list of {item = hash, category = hash, key = string}, in the order of `vh.ped_worn`. The
----key is the 12 bytes the game loads and equips a piece by, as the game's own key builder makes it for this ped's body from the piece's item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a
----piece the builder has no version of for that body. nil and a reason as for `vh.ped_worn` (newer than 0.28.1).
+---key is the 12 bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a piece the builder has no version of for that body. It is the key
+---the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (newer than 0.28.1).
 ---@param ped integer
 ---@return table[]? pieces
 ---@return string? why
