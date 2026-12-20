@@ -62,6 +62,32 @@ So the wheel rebuilds these slot objects from the inventory each time it opens, 
 open. A key poked into a slot object adds nothing. A plugin's item has to go in where the wheel reads from: the
 player's inventory, or the list the script builds the slots from.
 
+## Reading the scripts offline (2026-12-19)
+
+vicerpf 0.8.0 reads the scripts without the game:
+
+1. `vicerpf refs-native <game> <native id> --json` lists every call of a native in every script, with its arguments.
+2. `vicerpf convert <game>/<path of a .zscript> -o <folder>` writes that script's listing (`.zscript.asm`). Natives in
+   it are named by their handler's address, which `data/natives-1794606036.json` maps to a name (its `rva`).
+
+The UI field native `0x635B9DBEC306DF1D` has 5532 calls in 70 scripts, most in `gamemodes.zscript` (2297) and
+`shared.zscript` (1546). The inventory natives are called almost only from `shared.zscript` (story000's copy):
+`_INVENTORY_GET_ITEM_FROM_COLLECTION_INDEX` 7 times, `_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT` 6 times,
+`_INVENTORY_EQUIP_ITEM_WITH_GUID` once there and 4 times in `gamemodes.zscript`. `HUD_QUICK_SELECT` (joaat
+`0x2C790E9C`) is pushed 5 times in `shared.zscript`, in three functions (0x24DB98, 0x24DDB8, 0x536D05).
+
+78 functions of `shared.zscript` announce 3 or more UI fields and reach an inventory or item database native within
+two calls. Most are item screens of other kinds (shops, costs). The ones that also read the item equipped in a slot are
+the wheel's best candidates: 0x88F611 (17 fields, item collection and FIT_SLOT), 0x967970 (16, COMPATIBLE_SLOTS and
+EQUIPPED_IN_SLOT), 0x95D522 (12, EQUIPPED_IN_SLOT), 0x8379ED (15) and 0x9A91C8 (8). These native names are third-party
+guide names, not checked against the code.
+
+The lead this gives: the wheel's eight slots may be the player inventory's equip slots, and a slot's key an item's GUID
+in that inventory (which fits the pistol's and knife's keys matching no weapon name). If so, a plugin's item would go
+into the wheel by equipping an inventory item into a slot (`_INVENTORY_EQUIP_ITEM_WITH_GUID`), not by writing UI data.
+Still to check: which of the candidates runs when the wheel opens, and what the slot constants
+(`0x9FD13851`, `0x7A78C04D`, `0xE4DF46D5`, no name found for any) are.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
