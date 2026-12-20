@@ -1390,6 +1390,8 @@ void stallTests() {
            "a script that doesn't wait is named in the log at 2 s and at 15 s, once each");
 }
 
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station);  // src/radio.cpp
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station);
 int wmain(int argc, wchar_t** argv) {
     if (argc >= 3 && wcscmp(argv[1], L"--report") == 0)
         return report(argv[2], argc >= 4 ? argv[3] : L"data\\natives-1794606036.json", argc >= 5 ? argv[4] : nullptr);
@@ -1585,6 +1587,27 @@ int wmain(int argc, wchar_t** argv) {
         const bool slots = !paintNearest(0, 0, &keep, nullptr, &keepD) && !paintNearest(6, 0, &keep, nullptr, &keepD) && keep == 77 && keepD == 5.f && paintNearest(5, 0x808080, nullptr, nullptr, nullptr);
         printf("  paintNearest: Pink in Paint 1 -> part %08X colour %06X distance %.3f; pure green -> %06X at %.1f\n", part, colour, dist, gc, gd);
         expect(exact && green && slots, "paintNearest with no game: Pink is found exactly, green gets a green one with a distance, slots 0 and 6 are refused");
+    }
+    {  // B13: a station of ours goes in at the end of the game's unlocked ones (it tunes only those), and comes out again
+        uint8_t* arr[40] = {};
+        uint8_t* was[40] = {};
+        uint8_t names[40];
+        for (int i = 0; i < 30; i++) arr[i] = was[i] = names + i;
+        int32_t count = 30, unlocked = 22;
+        uint8_t ours = 0, other = 0;
+        stationInsert(arr, count, unlocked, &ours);
+        bool ok = count == 31 && unlocked == 23 && arr[22] == &ours && arr[30] == was[29];
+        for (int i = 0; i < 22; i++) ok = ok && arr[i] == was[i];  // every unlocked station keeps its index
+        stationInsert(arr, count, unlocked, &other);  // another plugin's after ours
+        ok = ok && arr[22] == &ours && arr[23] == &other && unlocked == 24 && count == 32;
+        ok = ok && stationErase(arr, count, unlocked, &ours) && stationErase(arr, count, unlocked, &other) && count == 30 &&
+             unlocked == 22 && !stationErase(arr, count, unlocked, &ours);
+        for (int i = 0; i < 40; i++) ok = ok && arr[i] == was[i];  // the order exactly as it was
+        int32_t c2 = 3, u2 = 9;  // a count past the array: clamped
+        uint8_t* small[5] = {names, names + 1, names + 2};
+        stationInsert(small, c2, u2, &ours);
+        ok = ok && small[3] == &ours && c2 == 4 && u2 == 4;
+        expect(ok, "radio: a station goes in after the game's unlocked ones, which keep their places, and comes out leaving the order as it was");
     }
     if (argc >= 2) {
         // #87: under a layer the first scan can be of the layer's own exe, before the game is mapped. That scan maps

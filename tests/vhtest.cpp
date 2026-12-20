@@ -5244,6 +5244,28 @@ void selftestRadioRow() {
     Vehicle v{};
     seatInCar(v);
     if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13: in a car", false, "not seated"), (void)radioStationRemove(ours);
+    {  // ours goes in after the game's unlocked stations: none of theirs may change index, nor the car's own station
+        auto look = [](uint32_t* names, int* unlocked, uint32_t* now, int* index) {
+            *unlocked = AUDIO::GET_NUM_UNLOCKED_RADIO_STATIONS();
+            for (int i = 0; i < 64; i++) names[i] = i < *unlocked ? static_cast<uint32_t>(AUDIO::GET_RADIO_STATION_NAME(i)) : 0;
+            *now = radioStationNow(), *index = AUDIO::GET_PLAYER_RADIO_STATION_INDEX();
+        };
+        uint32_t names[3][64], now[3];
+        int unlocked[3], index[3];
+        look(names[0], &unlocked[0], &now[0], &index[0]);
+        radioStationRemove(ours);
+        WAIT(500);
+        look(names[1], &unlocked[1], &now[1], &index[1]);
+        const uint32_t again = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+        WAIT(500);
+        look(names[2], &unlocked[2], &now[2], &index[2]);
+        bool same = unlocked[1] == unlocked[0] - 1 && unlocked[2] == unlocked[0] && again == ours;
+        for (int i = 0; i < 64; i++) same = same && names[2][i] == names[0][i] && (i >= unlocked[1] || names[1][i] == names[0][i]);
+        snprintf(d, sizeof(d), "unlocked %d, without ours %d, with it again %d; the car's station 0x%08X/0x%08X/0x%08X at index %d/%d/%d",
+                 unlocked[0], unlocked[1], unlocked[2], now[0], now[1], now[2], index[0], index[1], index[2]);
+        check("B13: ours in and out of the game's unlocked stations moves none of theirs, nor the car's station",
+              same && now[0] == now[1] && now[1] == now[2] && index[0] == index[1] && index[1] == index[2], d);
+    }
     int n = 0;
     const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
     auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));

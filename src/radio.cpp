@@ -17,6 +17,9 @@
 #include <string>
 #include <vector>
 
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station);
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station);
+
 namespace {
 constexpr uint32_t kSymphony = 0x52D5C2C4;  // joaat("radio_symphony_fm"): the record ours are copies of
 constexpr size_t kRecord = 0x200, kEntry = 0x18, kListRoom = 64;
@@ -105,15 +108,8 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
     if (it == g_stations.end()) return false;
     if (g_tuned.radio && g_tuned.object == it->object) untune();
     if (g_hearing == hash && g_sound) audioStop(g_sound), g_sound = 0, g_hearing = 0;
-    uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);
-    int32_t& n = *reinterpret_cast<int32_t*>(mgr + 0x840);
-    for (int i = 0; i < n; i++)
-        if (arr[i] == it->object) {
-            if (int32_t& unlocked = *reinterpret_cast<int32_t*>(mgr + 0x964); i < unlocked) unlocked--;
-            memmove(arr + i, arr + i + 1, sizeof(*arr) * (n - i - 1));
-            arr[--n] = nullptr;
-            break;
-        }
+    stationErase(reinterpret_cast<uint8_t**>(mgr + 0x40), *reinterpret_cast<int32_t*>(mgr + 0x840),
+                 *reinterpret_cast<int32_t*>(mgr + 0x964), it->object);
     uint16_t& ln = *reinterpret_cast<uint16_t*>(mgr + 0x10);
     for (int i = 0; i < ln; i++)
         if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == hash) {
@@ -127,6 +123,25 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
     return true;
 }
 }  // namespace
+
+// The game's station array (+0x40) holds its unlocked stations first, UNLOCKED of them (+0x964): STATION goes in at the
+// end of those, so every unlocked one keeps its place, and stationErase takes it out and puts the order back exactly
+void stationInsert(uint8_t** arr, int32_t& count, int32_t& unlocked, uint8_t* station) {
+    const int32_t at = std::clamp(unlocked, 0, count);
+    memmove(arr + at + 1, arr + at, sizeof(*arr) * (count - at));
+    arr[at] = station;
+    unlocked = at + 1, count++;
+}
+bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_t* station) {
+    for (int32_t i = 0; i < count; i++)
+        if (arr[i] == station) {
+            if (i < unlocked) unlocked--;
+            memmove(arr + i, arr + i + 1, sizeof(*arr) * (count - i - 1));
+            arr[--count] = nullptr;
+            return true;
+        }
+    return false;
+}
 
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder) {
     if (!id || !*id || !name || !*name) return vhLog("radioStationAdd: an id and a name"), 0;
@@ -176,13 +191,8 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     // Among the unlocked stations: the game tunes only the first +0x964 of its array (the unlocked ones, counted when it
     // sorts them), and moves the car's radio on from any station past them, ours too when picked on the car's radio row
     // (B13). The game doesn't sort again after it starts, so ours goes in at the end of the unlocked ones.
-    uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);
-    int32_t& unlocked = *reinterpret_cast<int32_t*>(mgr + 0x964);
-    const int32_t at = std::clamp(unlocked, 0, count);
-    memmove(arr + at + 1, arr + at, sizeof(*arr) * (count - at));
-    arr[at] = object;
-    unlocked = at + 1;
-    *reinterpret_cast<int32_t*>(mgr + 0x840) = count + 1;
+    stationInsert(reinterpret_cast<uint8_t**>(mgr + 0x40), *reinterpret_cast<int32_t*>(mgr + 0x840),
+                  *reinterpret_cast<int32_t*>(mgr + 0x964), object);
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
     g_stations.push_back({hash, module, tracksIn(folder), object, record});
