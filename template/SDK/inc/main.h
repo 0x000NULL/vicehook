@@ -707,6 +707,19 @@ typedef struct VhWornPiece {
 VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap);
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item);
 VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count);
+// A ped's body controls: the named values the game shapes a body with (fat and muscle of each part, breasts, hips and so on),
+// newer than 0.28.0. Script thread. pedBody lists PED's controls into OUT (at most CAP) as an id (the joaat of the control's name)
+// and its value now, and returns how many the ped has (more than CAP when OUT is short; with CAP 0 it only counts), or -1 when it
+// can't tell: not a ped, a ped with no controls, or a game build ViceHook doesn't know (ViceHook.log says which). pedBodySet sets
+// one by its id through the game's own setter and is TRUE when the control reads back as set; FALSE when the ped has no such
+// control, the value is not a number from -10 to 10 (ViceHook's own limit), or the game didn't keep it. The game puts back a
+// control that its animation drives, so a value may not last.
+typedef struct VhBodyControl {
+    uint32_t id;
+    float value;
+} VhBodyControl;
+VH_API int pedBody(Ped ped, VhBodyControl* out, int cap);
+VH_API BOOL pedBodySet(Ped ped, uint32_t id, float value);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
 // it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.

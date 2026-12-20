@@ -148,6 +148,8 @@ inline const ExportLine kExports[] = {
     {"pedWorn", "0.28.0"},
     {"pedWornRemove", "0.28.0"},
     {"pedWornRemoveCategories", "0.28.0"},
+    {"pedBody", "next"},
+    {"pedBodySet", "next"},
     {"timecycleSet", "0.14.0"},
     {"timecycleClear", "0.14.0"},
     {"timecycleVarGet", "0.18.0"},

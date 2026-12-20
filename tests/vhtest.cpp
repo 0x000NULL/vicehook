@@ -1278,6 +1278,7 @@ void selftestWeather2();
 void selftestWeather3();
 void selftestRelationship();
 void selftestCarry();
+void selftestBody();
 void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
@@ -1506,7 +1507,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5070,6 +5071,82 @@ void selftestCarry() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the weapon carry limits under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "body": B38, a ped's body controls (pedBody lists them, pedBodySet sets one through the game's own setter). The player's
+// list is read (ids and values); every control is moved by 0.4 in turn with a picture before and after, then put back. A spawned ped is
+// tried too. With ViceLua.asi and scripts\\vh-fields beside it, the same list and one set from Lua ("vhfields.body").
+void selftestBody() {
+    char d[900];
+    const bool known = getHookFeature("pedBody") != 0 && getHookFeature("pedBodySet") != 0;
+    check("B38: the ped body control calls are known on this build", known, "");
+    if (!known) return;
+    static VhBodyControl first[2048], now[2048];
+    const int n0 = pedBody(me(), first, 2048);
+    int dup = 0, bad = 0;
+    for (int i = 0; i < n0 && i < 2048; i++) {
+        bad += !std::isfinite(first[i].value) || first[i].id == 0;
+        for (int j = 0; j < i; j++) dup += first[j].id == first[i].id;
+    }
+    snprintf(d, sizeof(d), "the player has %d body controls (%d duplicate ids, %d bad); first: id %08X value %g", n0, dup, bad, n0 > 0 ? first[0].id : 0, n0 > 0 ? first[0].value : 0.0f);
+    check("B38: pedBody lists the player's body controls, each an id and a finite value", n0 > 0 && n0 <= 2048 && dup == 0 && bad == 0, d);
+    if (n0 <= 0 || n0 > 2048) return;
+    const int shortN = pedBody(me(), now, 2), noneN = pedBody(me(), nullptr, 0);
+    check("B38: pedBody with a short list still says how many; with room for none it counts", shortN == n0 && noneN == n0, (std::to_string(shortN) + ", " + std::to_string(noneN)).c_str());
+    check("B38: no ped, a vehicle or a bad capacity is -1", pedBody(Ped{}, now, 5) == -1 && pedBody(me(), nullptr, 5) == -1 && pedBody(me(), now, -1) == -1, "");
+    check("B38: pedBodySet refuses an id the ped doesn't have, a value out of range and a value that is not a number",
+          !pedBodySet(me(), 0x13572468, 0.0f) && !pedBodySet(me(), first[0].id, 11.0f) && !pedBodySet(me(), first[0].id, std::nanf("")) && !pedBodySet(me(), 0, 0.0f), "");
+
+    // every control by 0.4, a picture, and back
+    shot("body-before", "window", [] { WAIT(0); });
+    int took = 0;
+    for (int i = 0; i < n0; i++) took += pedBodySet(me(), first[i].id, first[i].value + 0.4f) == TRUE;
+    pump(500);
+    shot("body-moved", "window", [] { WAIT(0); });
+    int held = 0, m = pedBody(me(), now, 2048);
+    for (int i = 0; i < m && i < 2048; i++)
+        for (int j = 0; j < n0; j++)
+            if (now[i].id == first[j].id) held += std::fabs(now[i].value - (first[j].value + 0.4f)) < 0.01f;
+    snprintf(d, sizeof(d), "of %d controls the game took %d at once and %d still held half a second later", n0, took, held);
+    check("B38: pedBodySet moves body controls through the game's setter (at least one took it at once)", took >= 1, d);
+    int back = 0;
+    for (int i = 0; i < n0; i++) pedBodySet(me(), first[i].id, first[i].value);
+    pump(500);
+    shot("body-back", "window", [] { WAIT(0); });
+    m = pedBody(me(), now, 2048);
+    for (int i = 0; i < m && i < 2048; i++)
+        for (int j = 0; j < n0; j++)
+            if (now[i].id == first[j].id) back += std::fabs(now[i].value - first[j].value) < 0.01f;
+    snprintf(d, sizeof(d), "%d of %d controls are back at their own value (the game drives the others)", back, n0);
+    check("B38: the controls put back read as they were (nine in ten)", m == n0 && back * 10 >= n0 * 9, d);
+
+    const SpawnModel* mod = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity ped = mod ? spawnModel(SPAWN_PED, *mod) : Entity{};
+    if (ped.valid()) {
+        pump(1500);
+        const int ns = pedBody(ped, now, 2048);
+        snprintf(d, sizeof(d), "the spawned ped has %d body controls", ns);
+        stInfo("B38 body, spawned ped", d);
+    }
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.bready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.body", "{}");
+    const bool done = luaEvent("vhfields.bready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and set the body controls under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 
 // ---- part "worn": B38, what a ped wears, piece by piece: pedWorn, pedWornRemove and pedWornRemoveCategories. The player's list is

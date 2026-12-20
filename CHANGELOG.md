@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **A ped's body controls: `pedBody` and `pedBodySet`.** `pedBody(ped, out, cap)` lists the named values the game shapes a
+  body with (fat and muscle of each part, breasts, hips) as an id and a value each, and `pedBodySet(ped, id, value)` sets one
+  through the game's own setter. Lua has `vh.ped_body` and `vh.ped_body_set`. Tested in the game on the player: the list, a move
+  of every control with pictures before and after, and the controls put back, from a plugin and from a Lua mod (B38).
+
 ## 0.28.0 (2026-12-20)
 
 - **Three weapon carry limit fields for `gameFieldGet` and `gameFieldSet`.** `inventory.weapon_carry_limit.long`,

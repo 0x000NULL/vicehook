@@ -136,6 +136,8 @@ VH_API int pedsDressed(Ped* out, int cap) { simCalled("pedsDressed"); return {};
 VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap) { simCalled("pedWorn"); return {}; }
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item) { simCalled("pedWornRemove"); return {}; }
 VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count) { simCalled("pedWornRemoveCategories"); return {}; }
+VH_API int pedBody(Ped ped, VhBodyControl* out, int cap) { simCalled("pedBody"); return {}; }
+VH_API BOOL pedBodySet(Ped ped, uint32_t id, float value) { simCalled("pedBodySet"); return {}; }
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) { simCalled("timecycleSet"); return {}; }
 VH_API void timecycleClear() { simCalled("timecycleClear"); }
 VH_API BOOL timecycleVarGet(uint32_t var, float* value) { simCalled("timecycleVarGet"); return {}; }

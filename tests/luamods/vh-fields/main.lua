@@ -141,6 +141,25 @@ vh.on("vhfields.relationship", function()
   vh.emit("vhfields.rready", "")
 end)
 
+-- B38: a ped's body controls
+vh.on("vhfields.body", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local list, why = vh.ped_body(me)
+  local ok = type(list) == "table" and #list > 0
+  local first = ok and list[1] or {}
+  local want = (first.value or 0) + 0.1
+  local r1 = ok and vh.ped_body_set(me, first.id, want)
+  local after = vh.ped_body(me)
+  local got = ok and after and after[1] and after[1].value
+  if ok then vh.ped_body_set(me, first.id, first.value) end
+  local r2 = vh.ped_body_set(me, 0x13572468, 0)
+  report("B38 lua: vh.ped_body lists the player's controls as {id, value}, vh.ped_body_set moves one and says false for a control the ped does not have",
+    ok and first.id ~= nil and first.id ~= 0 and r1 == true and got ~= nil and math.abs(got - want) < 0.001 and r2 == false,
+    string.format("%s controls (%s), first id %s value %s; set %s read %s; unknown id %s",
+      tostring(list and #list), tostring(why), tostring(first.id), tostring(first.value), tostring(r1), tostring(got), tostring(r2)))
+  vh.emit("vhfields.bready", "")
+end)
+
 -- B38: the weapon carry limits
 vh.on("vhfields.carry", function()
   local names = {"inventory.weapon_carry_limit.long", "inventory.weapon_carry_limit.short", "inventory.weapon_carry_limit.third"}

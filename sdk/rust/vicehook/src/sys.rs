@@ -301,6 +301,10 @@ extern "C" {
     pub fn pedWornRemove(ped: Entity, item: u32) -> BOOL;
     /// Since ViceHook 0.28.0.
     pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pedBody(ped: Entity, out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pedBodySet(ped: Entity, id: u32, value: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;
     /// Since ViceHook 0.14.0.

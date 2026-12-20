@@ -174,6 +174,20 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedWornRemoveCategories)>("pedWornRemoveCategories");
         return fn ? (fn(ped, cats.data(), static_cast<int>(cats.size())) != FALSE) : -2;
     }
+    int pedBody(Entity ped, std::vector<std::pair<uint32_t, float>>* out) override {
+        static auto fn = hookProc<decltype(::pedBody)>("pedBody");
+        if (!fn) return -2;
+        const int n = fn(ped, nullptr, 0);
+        if (n < 0) return -1;
+        std::vector<VhBodyControl> v(static_cast<size_t>(n));
+        if (n && fn(ped, v.data(), n) < 0) return -1;
+        for (const VhBodyControl& c : v) out->push_back({c.id, c.value});
+        return n;
+    }
+    int pedBodySet(Entity ped, uint32_t id, float value) override {
+        static auto fn = hookProc<decltype(::pedBodySet)>("pedBodySet");
+        return fn ? (fn(ped, id, value) != FALSE) : -2;
+    }
     bool memRead(uint64_t at, void* out, size_t n) override {
         static auto fn = hookProc<decltype(::memRead)>("memRead");
         return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;

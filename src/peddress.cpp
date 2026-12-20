@@ -19,6 +19,8 @@
 
 #include <MinHook.h>
 #include <windows.h>
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 #include <initializer_list>
 #include <map>
@@ -313,4 +315,128 @@ VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int cou
         scriptWait(0);
     }
     return vhLog("%s: the game did not take those categories off the ped", what), FALSE;
+}
+
+// ---- B38: a ped's body controls. The game shapes a ped's body with named controls (fat and muscle of each part, breasts, hips),
+// each a float in a parameter store. The store is found from the ped's entity id: the id (the ped object's +0x9C) gives an entity
+// (ecs_entity); the entity's component of type a (comp_type_a, six candidate slots at +0x18 + type * 6, 0x1E for none, the pointer at
+// +0xA0 + slot * 8) holds an object at +8; comp_by_type of that object gives a table whose byte at +0xC0 + type b (comp_type_b)
+// says which of its pointers (+0x10 + index * 8, 0xFF for none) is the store. The store's control list is at +0x20 (entries of 12
+// bytes: the id, the control's type, 2 bytes, then at +0xA the slot, a u16), its count at +0x50 and the values at +0x68 (a float per
+// slot). The body controls are the entries of type 0x2DEEFADD. The game's own set (param_set) writes one value. Each step was read
+// in the game's code (game+0xB49660 and game+0x4DB7870, notes in the roadmap work folder); the last steps and the list are confirmed
+// by part "body" in game. Build 1.0.2.1.
+namespace {
+constexpr uint32_t kBodyType = 0x2DEEFADD, kStoreList = 0x20, kStoreCount = 0x50, kStoreValues = 0x68, kEntrySlotAt = 0xA;
+constexpr uint32_t kMaxStoreEntries = 50000;
+
+uint64_t componentOf(uint64_t obj, uint8_t type) {
+    for (int k = 0; k < 6; k++) {
+        const uint8_t slot = *reinterpret_cast<const uint8_t*>(obj + 0x18 + uint64_t(type) * 6 + k);
+        if (slot != 0x1E) return *reinterpret_cast<const uint64_t*>(obj + 0xA0 + uint64_t(slot) * 8);
+    }
+    return 0;
+}
+
+bool isPedEntity(Ped ped) {
+    nativeInit(0xD225B15A307E896Eull);  // IS_ENTITY_A_PED
+    nativePush64(ped.a), nativePush64(ped.b);
+    return (nativeCall()[0] & 0xFF) != 0;
+}
+
+// The ped's store, 0 when it has none; false when reading one step faulted.
+bool storeOf(Ped ped, uint64_t* store) {
+    *store = 0;
+    __try {
+        const uint64_t obj = reinterpret_cast<uint64_t (*)(const Entity*)>(pattern(P_ENTITY_REF).at)(&ped);
+        const uint32_t ecs = obj ? *reinterpret_cast<const uint32_t*>(obj + kEcsOff) : 0;
+        const uint64_t entity = ecs ? reinterpret_cast<uint64_t (*)(uint32_t)>(pattern(P_ECS_ENTITY).at)(ecs) : 0;
+        const uint64_t part = entity ? componentOf(entity, *pattern(P_COMP_TYPE_A).at) : 0;
+        const uint64_t inner = part ? *reinterpret_cast<const uint64_t*>(part + 8) : 0;
+        const uint64_t table = inner ? reinterpret_cast<uint64_t (*)(uint64_t)>(pattern(P_COMP_BY_TYPE).at)(inner) : 0;
+        if (!table) return true;
+        const uint8_t index = *reinterpret_cast<const uint8_t*>(table + 0xC0 + *pattern(P_COMP_TYPE_B).at);
+        if (index != 0xFF) *store = *reinterpret_cast<const uint64_t*>(table + 0x10 + uint64_t(index) * 8);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The store's body controls into OUT (at most CAP) and how many there are; -1 when the list can't be read. A control named by
+// ID (when not 0) is the one looked for: its value goes to *ONE and the count is 1 or 0.
+int readControls(uint64_t store, VhBodyControl* out, int cap, uint32_t id = 0, float* one = nullptr) {
+    __try {
+        const uint64_t list = *reinterpret_cast<const uint64_t*>(store + kStoreList);
+        const uint32_t n = *reinterpret_cast<const uint32_t*>(store + kStoreCount);
+        const uint64_t values = *reinterpret_cast<const uint64_t*>(store + kStoreValues);
+        if (!n) return 0;
+        if (n > kMaxStoreEntries || !list || !values) return -1;
+        int count = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            const uint64_t entry = list + uint64_t(i) * 12;
+            if (*reinterpret_cast<const uint32_t*>(entry + 4) != kBodyType) continue;
+            const uint32_t eid = *reinterpret_cast<const uint32_t*>(entry);
+            const float value = *reinterpret_cast<const float*>(values + uint64_t(*reinterpret_cast<const uint16_t*>(entry + kEntrySlotAt)) * 4);
+            if (id) {
+                if (eid != id) continue;
+                if (one) *one = value;
+                return 1;
+            }
+            if (count < cap) out[count] = VhBodyControl{eid, value};
+            count++;
+        }
+        return count;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+bool callParamSet(uint64_t store, uint32_t id, float value) {
+    __try {
+        reinterpret_cast<void (*)(uint64_t, uint32_t, float)>(pattern(P_PARAM_SET).at)(store, id, value);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The ped's store, or false with the reason in ViceHook.log. Script thread, a build with the patterns in NEED.
+bool bodyFor(const char* what, Ped ped, std::initializer_list<EnginePattern> need, uint64_t* store) {
+    if (!onScriptThread()) return vhLog("%s: refused off the script thread", what), false;
+    const std::string off = patternNeed(need);
+    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), false;
+    if (!ped.valid() || !isPedEntity(ped)) return vhLog("%s: that is not a ped", what), false;
+    if (!storeOf(ped, store)) return vhLog("%s: reading the ped faulted", what), false;
+    if (!*store) return vhLog("%s: the ped has no body controls", what), false;
+    return true;
+}
+}  // namespace
+
+VH_API int pedBody(Ped ped, VhBodyControl* out, int cap) {
+    const char* what = "pedBody";
+    if (cap < 0 || (cap && !out)) return -1;
+    uint64_t store = 0;
+    if (!bodyFor(what, ped, {P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B}, &store)) return -1;
+    const int n = readControls(store, out, cap);
+    if (n < 0) vhLog("%s: the ped's control list can't be read", what);
+    return n;
+}
+
+VH_API BOOL pedBodySet(Ped ped, uint32_t id, float value) {
+    const char* what = "pedBodySet";
+    if (!(value >= -10.0f && value <= 10.0f)) return vhLog("%s: a value is a number from -10 to 10, not %g", what, static_cast<double>(value)), FALSE;
+    if (!id) return vhLog("%s: no control id", what), FALSE;
+    uint64_t store = 0;
+    if (!bodyFor(what, ped, {P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET}, &store)) return FALSE;
+    float before = 0;
+    const int has = readControls(store, nullptr, 0, id, &before);
+    if (has < 0) return vhLog("%s: the ped's control list can't be read", what), FALSE;
+    if (!has) return vhLog("%s: the ped has no body control 0x%08X", what, id), FALSE;
+    if (!callParamSet(store, id, value)) return vhLog("%s: the game's setter faulted", what), FALSE;
+    float now = 0;
+    if (readControls(store, nullptr, 0, id, &now) != 1) return vhLog("%s: the control can't be read after the set", what), FALSE;
+    if (std::fabs(now - value) > 1e-4f * std::max(1.0f, std::fabs(value)))
+        return vhLog("%s: the game kept %g for 0x%08X (set %g, was %g)", what, static_cast<double>(now), id, static_cast<double>(value), static_cast<double>(before)), FALSE;
+    return TRUE;
 }

@@ -45,6 +45,11 @@ constexpr char kWeatherSchedule[] =
 constexpr char kWeatherSeason[] =
     "8B 05 ? ? ? ? 48 8B 15 ? ? ? ? 44 8B 05 ? ? ? ? 48 8D 04 40 48 8B 44 C2 08 4B 8D 14 80";
 
+// The code that walks from a ped's entity to its body control store: the component-type index of the ped's object component
+// (comp_type_a, at +3) and of the store's table (comp_type_b, at +62), read in one match.
+constexpr char kCompWalk[] =
+    "0F B6 05 ? ? ? ? 01 C0 48 8D 04 40 8A 4C 07 18 80 F9 1E 0F 84 ? ? ? ? 0F B6 C1 48 8B 94 C7 A0 00 00 00 48 85 D2 74 09 48 8B 06 48 89 F1 FF 50 60 48 89 F9 E8 ? ? ? ? 0F B6 0D ? ? ? ? 0F B6 8C 08 C0 00 00 00 48 81 F9 FF 00 00 00";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -366,6 +371,25 @@ const Pattern kPatterns[P_COUNT] = {
     // of a function. Build 1.0.2.1 game+0x1614CBB (the room check is game+0x1614B50).
     {"carry_room", "48 8B 4E 08 BA 01 00 00 00 45 31 C0 41 B9 FF FF FF FF E8 ? ? ? ? 89 C7 2B BE 44 02 00 00", -1,
      "game fields inventory.weapon_carry_limit.third"},
+    // ecs_entity: the game's entity from an entity id (the ped object's +0x9C), uint64_t(uint32_t): sub rsp, 0x28; call; test rax, rax;
+    // je; mov rax, [rax+0x30]; add rsp, 0x28; ret; xor eax, eax; jmp; then int3 padding and the next function's first bytes (the
+    // same few bytes stand for other kinds of id). Build 1.0.2.1 game+0x4D9FA40.
+    {"ecs_entity", "48 83 EC 28 E8 ? ? ? ? 48 85 C0 74 09 48 8B 40 30 48 83 C4 28 C3 31 C0 EB F7 CC CC CC CC CC B8 11 05 00 00", -1,
+     "pedBody, pedBodySet"},
+    // param_set: the game's set of one value in a parameter store, void(store, uint32_t id, float value): push r15, r14, r13, r12, rsi,
+    // rdi, rbp, rbx; sub rsp, 0x58; vmovaps [rsp+0x40], xmm7; vmovaps [rsp+0x30], xmm6; cmp byte [rcx+0xE8], 1. Build 1.0.2.1 game+0x4F95310.
+    {"param_set", "41 57 41 56 41 55 41 54 56 57 55 53 48 83 EC 58 C5 F8 29 7C 24 40 C5 F8 29 74 24 30 80 B9 E8 00 00 00 01", -1,
+     "pedBodySet"},
+    // comp_by_type: the component of an object of one type, uint64_t(object): the game keeps six candidate slots at +0x18 + type * 6
+    // (0x1E for none) and the component's pointer at +0xA0 + slot * 8; this one gives the type's component's +0x18. Build 1.0.2.1
+    // game+0x4DB7870.
+    {"comp_by_type", "0F B6 05 ? ? ? ? BA 00 00 00 FF 01 C0 48 8D 44 40 01 41 89 D0 81 C2 00 00 00 01 41 C1 F8 18 4D 63 C0 49 01 C0 46 0F B6 44 01 18 49 83 F8 1E 74 E1 4A 8B 84 C1 A0 00 00 00 48 8B 40 18 C3", -1,
+     "pedBody, pedBodySet"},
+    // comp_type_a and comp_type_b: the two component-type indexes (bytes) the store walk reads, in the code that touches a ped's
+    // store (build 1.0.2.1 game+0xB49682: entity from id, the component of type a, comp_by_type, then the index of type b into the
+    // component's +0xC0 table and its pointer at +0x10 + index * 8). The globals are game+0xABC3B18 and game+0xA95DF30.
+    {"comp_type_a", kCompWalk, 3, "pedBody, pedBodySet"},
+    {"comp_type_b", kCompWalk, 62, "pedBody, pedBodySet"},
 };
 
 PatternResult g_found[P_COUNT];

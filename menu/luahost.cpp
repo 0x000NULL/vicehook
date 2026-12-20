@@ -1598,6 +1598,30 @@ int vhPedWornRemoveCategories(lua_State* L) {
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r == 1), 1;
 }
+// vh.ped_body and vh.ped_body_set (B38): a ped's body controls, by the joaat of their names
+int vhPedBody(lua_State* L) {
+    std::vector<std::pair<uint32_t, float>> controls;
+    const int n = gameOf(L).pedBody(checkEntity(L, 1), &controls);
+    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "can't tell: not a ped, a ped with no body controls, or a game build ViceHook doesn't know"), 2;
+    lua_createtable(L, static_cast<int>(controls.size()), 0);
+    for (size_t i = 0; i < controls.size(); i++) {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, controls[i].first), lua_setfield(L, -2, "id");
+        lua_pushnumber(L, controls[i].second), lua_setfield(L, -2, "value");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhPedBodySet(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const uint32_t id = hashArg(L, 2);
+    const double v = luaL_checknumber(L, 3);
+    luaL_argcheck(L, v >= -10 && v <= 10, 3, "a number from -10 to 10");
+    const int r = gameOf(L).pedBodySet(e, id, static_cast<float>(v));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhMemRead(lua_State* L) {
     const uint64_t at = static_cast<uint64_t>(luaL_checkinteger(L, 1));
     const lua_Integer n = luaL_checkinteger(L, 2);
@@ -2828,7 +2852,7 @@ void openApi(lua_State* L, Mod& m) {
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_remove", vhPedWornRemove},
-        {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
+        {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
         {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},

@@ -220,7 +220,8 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_WEATHER_TIMEOFF, P_WEATHER_SEASON_COUNT, P_WEATHER_SEASON, P_WEATHER_SEASON_PART,
                      P_RELATIONSHIP,
                      P_METAPED, P_METAPED_REMOVE, P_METAPED_REMOVE_ITEM,
-                     P_CARRY_LONG, P_CARRY_SHORT, P_CARRY_ROOM, P_COUNT };
+                     P_CARRY_LONG, P_CARRY_SHORT, P_CARRY_ROOM,
+                     P_ECS_ENTITY, P_PARAM_SET, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once

@@ -267,6 +267,20 @@ function vh.ped_worn_remove(ped, item) end
 ---@return boolean? gone
 ---@return string? why
 function vh.ped_worn_remove_categories(ped, categories) end
+---A ped's body controls: a list of {id = hash, value = number}, the id being the joaat of the control's name. nil and a reason when
+---ViceHook can't tell for this ped or build, or doesn't have it (newer than 0.28.0).
+---@param ped integer
+---@return table[]? controls
+---@return string? why
+function vh.ped_body(ped) end
+---Sets one body control of a ped by its id (a hash or a name), through the game's own setter. true when the control reads back as set,
+---false when the ped has no such control or the game kept another value. The value is a number from -10 to 10.
+---@param ped integer
+---@param id integer|string
+---@param value number
+---@return boolean? ok
+---@return string? why
+function vh.ped_body_set(ped, id, value) end
 ---@return string?
 function vh.mem_read(address, size) end
 ---@return integer

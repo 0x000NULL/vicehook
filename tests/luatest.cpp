@@ -1184,6 +1184,63 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               wg.notes.empty() ? "" : wg.notes[0]);
     }
 
+    // ---- a ped's body controls (B38): the {id, value} list, a set by id (a name or a hash) that reads back, a value out of range
+    // refused by the binding; nil and the reason when ViceHook can't tell (-1) or has no export (-2); the ped and the values reach the game
+    struct BodyGame : FakeGame {
+        std::vector<std::pair<uint32_t, float>> controls{{0x11111111u, 0.0f}, {0x22222222u, 0.5f}};
+        std::vector<std::string> did;
+        int mode = 0;  // 0 works, -1 can't tell, -2 not in this ViceHook
+        int pedBody(Entity e, std::vector<std::pair<uint32_t, float>>* out) override {
+            if (mode) return mode;
+            if (e.a != 5) return -1;
+            *out = controls;
+            return static_cast<int>(controls.size());
+        }
+        int pedBodySet(Entity e, uint32_t id, float v) override {
+            did.push_back("set " + std::to_string(id) + " " + std::to_string(static_cast<int>(v * 100)) + " on " + std::to_string(e.a));
+            if (mode) return mode;
+            for (auto& c : controls)
+                if (c.first == id) return c.second = v, 1;
+            return 0;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\body").c_str(), nullptr);
+    put(L"body\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.ped_body(me)
+local r1 = vh.ped_body_set(me, 0x22222222, -0.25)
+local r2 = vh.ped_body_set(me, 0x33333333, 0.1)
+local b = vh.ped_body(me)
+local bad, why = pcall(vh.ped_body_set, me, 0x22222222, 11)
+vh.notify(string.format("body %d %d %.2f|%s %s|%.2f|%s", #a, a[2].id, a[2].value, tostring(r1), tostring(r2), b[2].value, tostring(bad)))
+)");
+    {
+        BodyGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host bh(bg);
+        bh.loadAll(g_root + L"\\body");
+        check("ped body: vh.ped_body lists {id, value}, vh.ped_body_set sets one by id and says false for a control the ped does not have; a value over 10 is refused",
+              bg.noted("body 2 572662306 0.50|true false|-0.25|false"), bg.notes.empty() ? "" : bg.notes[0]);
+        check("ped body: the ped, the id and the value reach the game", bg.did.size() == 2 && bg.did[0] == "set 572662306 -25 on 5",
+              bg.did.empty() ? "" : bg.did[0]);
+    }
+    {
+        BodyGame bg;
+        bg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        CreateDirectoryW((g_root + L"\\body2").c_str(), nullptr);
+        put(L"body2\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.ped_body(me)
+local r, why2 = vh.ped_body_set(me, "x", 0)
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), tostring(why2)))
+)");
+        bg.mode = -2;
+        lh::Host oh(bg);
+        oh.loadAll(g_root + L"\\body2");
+        check("ped body: nil and 'needs a newer ViceHook' when ViceHook has no export", bg.noted("nil|needs a newer ViceHook|nil|needs a newer ViceHook"),
+              bg.notes.empty() ? "" : bg.notes[0]);
+    }
+
     // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
     // own given back on reload, a ped that is gone left alone
     struct BoneGame : FakeGame {

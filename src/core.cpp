@@ -2094,6 +2094,8 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "pedWorn")) return found({P_ENTITY_REF, P_METAPED});
     if (!strcmp(name, "pedWornRemove")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM});
     if (!strcmp(name, "pedWornRemoveCategories")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE});
+    if (!strcmp(name, "pedBody")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B});
+    if (!strcmp(name, "pedBodySet")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "uiPicture", 9)) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});
     if (!strncmp(name, "vehiclePlate", 12)) return found({P_PLATE_SETUP, P_VEHICLE_POOL, P_ENTITY_HANDLE});

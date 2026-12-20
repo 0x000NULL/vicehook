@@ -912,6 +912,23 @@ local function api()
     end
     return gone
   end
+  -- fake.body[ped] = {{id = hash, value = number}, ...}: the stand-in ped's body controls (none: a ped with no body controls)
+  fake.body = fake.body or {}
+  function vh.ped_body(ped)
+    local list = fake.body[ped]
+    if not list then return nil, "can't tell: not a ped, a ped with no body controls, or a game build ViceHook doesn't know" end
+    local out = {}
+    for i, c in ipairs(list) do out[i] = {id = c.id, value = c.value} end
+    return out
+  end
+  function vh.ped_body_set(ped, id, value)
+    if type(value) ~= "number" or value ~= value or value < -10 or value > 10 then fail("vh.ped_body_set: a number from -10 to 10") end
+    id = type(id) == "string" and vh.joaat(id) or id
+    for _, c in ipairs(fake.body[ped] or {}) do
+      if c.id == id then c.value = value return true end
+    end
+    return false
+  end
   function vh.mem_read(at, n)
     if math.type(n) ~= "integer" or n < 1 or n > 4096 then fail("vh.mem_read reads 1 to 4096 bytes") end
     local b = fake.memory[at]

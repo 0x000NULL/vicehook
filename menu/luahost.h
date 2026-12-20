@@ -87,6 +87,11 @@ struct Game {
     virtual int pedWorn(Entity, std::vector<std::pair<uint32_t, uint32_t>>*) { return -2; }
     virtual int pedWornRemove(Entity, uint32_t) { return -2; }
     virtual int pedWornRemoveCategories(Entity, const std::vector<uint32_t>&) { return -2; }
+    // B38: a ped's body controls. pedBody gives the {id, value} pairs into OUT and how many (-1 ViceHook can't tell for this ped or
+    // build, -2 not in this ViceHook). pedBodySet: 1 the control reads back as set, 0 not (no such control, or the game kept another
+    // value), -2 not in this ViceHook.
+    virtual int pedBody(Entity, std::vector<std::pair<uint32_t, float>>*) { return -2; }
+    virtual int pedBodySet(Entity, uint32_t, float) { return -2; }
     virtual bool memRead(uint64_t, void*, size_t) { return false; }
     virtual uint64_t gameBase() { return 0; }
     // vh.audio: ViceHook's audioPlay (AT null) or audioPlayAt (sdk/inc/main.h). An id > 0, or 0 with WHY. The
