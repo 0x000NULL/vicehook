@@ -541,9 +541,43 @@ $viseJson = '{"schema": "vise.mod_package.v1", "id": "car-shop", "name": "Car Sh
 $r = New-Tree
 Invoke-Install $r (@('-Mod', (New-Zip "$t\vise.zip" @{ 'mods.json' = $viseJson; 'plugins/CarShop.asi' = 'the shop plugin' })) + $pkg)
 Assert-Run "VISE mods.json: a plugin goes into the mods folder" 0 '^  CarShop\.asi +added' (Test-Path "$r\$mods\CarShop.asi")
+# A Luau mod in mods.json: its scripts/*.luau and scripts/lib/*.luau go into scripts\ for ViceLuau, and -RemoveMod
+# takes them out; a .luau file outside scripts/ is refused
+$luauJson = $viseJson.Replace('"plugin"', '"luau"').Replace('["plugins/CarShop.asi"]', '["scripts/shop.luau", "scripts/lib/shop_math.luau"]')
 $r = New-Tree
-Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau.zip" @{ 'mods.json' = $viseJson.Replace('"plugin"', '"luau"').Replace('plugins/CarShop.asi', 'scripts/shop.luau'); 'scripts/shop.luau' = 'x' })) + $pkg)
-Assert-Run "VISE mods.json: a Luau mod is refused (it needs VISE's Luau runtime)" 1 "is a Luau mod, which needs VISE's Luau runtime" (-not (Test-Path "$r\$mods\scripts"))
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau.zip" @{ 'mods.json' = $luauJson; 'scripts/shop.luau' = 'vise.log("shop")'; 'scripts/lib/shop_math.luau' = 'return {}'; 'README.md' = 'about' })) + $pkg)
+Assert-Run 'VISE mods.json: a Luau mod goes into scripts\ for ViceLuau' 0 '^  scripts +2 of 2 files written' `
+    ((Test-Path "$r\$mods\scripts\shop.luau") -and (Test-Path "$r\$mods\scripts\lib\shop_math.luau") -and (Test-Path "$r\$mods\ViceHook-mods\car-shop.json"))
+Invoke-Install $r @('-RemoveMod', 'car-shop', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'VISE mods.json: -RemoveMod takes the Luau mod out' 0 '.' (-not (Test-Path "$r\$mods\scripts\shop.luau") -and -not (Test-Path "$r\$mods\scripts\lib\shop_math.luau"))
+$r = New-Tree
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-luau-out.zip" @{ 'mods.json' = $luauJson.Replace('scripts/shop.luau', 'shop.luau'); 'shop.luau' = 'x'; 'scripts/lib/shop_math.luau' = 'y' })) + $pkg)
+Assert-Run 'VISE mods.json: a .luau file outside scripts/ is refused' 1 'shop\.luau is not a scripts/<name>\.luau or scripts/lib/<name>\.luau' (-not (Test-Path "$r\$mods\scripts"))
+
+# VISE's one-folder package (vise.mod.json, docs/modding-guide.md): a made-up one. The folder goes to packages\<id>\
+# for ViceLuau, its listed .asi into the mods folder, its .so stays out; -RemoveMod takes it all out. An id that isn't
+# the folder's name and a plugin named like one of VISE's bridges are refused
+$oneJson = '{"schema": "vise.mod.v1", "id": "vise_trailer", "name": "Trailer", "version": "0.4.4", "entry": "scripts/main.luau", "plugins": ["plugins/trailer-cash.asi", "plugins/libtrailer-cash.so"], "load_order": 0}'
+$oneFiles = @{ 'vise_trailer/vise.mod.json' = $oneJson; 'vise_trailer/scripts/main.luau' = 'local c = require("@/core")'
+    'vise_trailer/scripts/lib/core.luau' = 'return {}'; 'vise_trailer/assets/logo.png' = 'png'; 'vise_trailer/plugins/trailer-cash.asi' = 'the cash plugin'
+    'vise_trailer/plugins/libtrailer-cash.so' = 'for Linux' }
+$r = New-Tree; $pk = "$r\$mods\packages\vise_trailer"
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-folder.zip" $oneFiles)) + $pkg)
+Assert-Run 'vise.mod.json: the package goes to packages\<id>\, its .asi into the mods folder' 0 '^  trailer-cash\.asi +added' `
+    ((Test-Path "$r\$mods\trailer-cash.asi") -and (Test-Path "$pk\vise.mod.json") -and (Test-Path "$pk\scripts\main.luau") -and
+     (Test-Path "$pk\scripts\lib\core.luau") -and (Test-Path "$pk\assets\logo.png") -and -not (Test-Path "$pk\plugins") -and
+     (Test-Path "$r\$mods\ViceHook-mods\vise_trailer.json"))
+Invoke-Install $r @('-RemoveMod', 'vise_trailer', '-NoPrompt', '-GameProcess', 'no-such-game')
+Assert-Run 'vise.mod.json: -RemoveMod takes the package and its plugin out' 0 '.' `
+    (-not (Test-Path "$r\$mods\trailer-cash.asi") -and -not (Test-Path "$pk\scripts\main.luau") -and -not (Test-Path "$pk\vise.mod.json"))
+$r = New-Tree
+$wrong = @{}; foreach ($k in $oneFiles.Keys) { $wrong[$k.Replace('vise_trailer/', 'other_name/')] = $oneFiles[$k] }
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-folder-wrong.zip" $wrong)) + $pkg)
+Assert-Run "vise.mod.json: an id that isn't the folder's name is refused" 1 "the folder is other_name and vise\.mod\.json's id is vise_trailer" (-not (Test-Path "$r\$mods\packages"))
+$r = New-Tree
+$bridge = @{}; foreach ($k in $oneFiles.Keys) { $bridge[$k.Replace('trailer-cash', 'vise-menu')] = $oneFiles[$k].Replace('trailer-cash', 'vise-menu') }
+Invoke-Install $r (@('-Mod', (New-Zip "$t\vise-folder-bridge.zip" $bridge)) + $pkg)
+Assert-Run "vise.mod.json: a plugin named like a VISE bridge is refused" 1 "has the name of one of VISE's own bridges" (-not (Test-Path "$r\$mods\vise-menu.asi"))
 
 # VISE's .vmod (vise.vmod.v1): a made-up package. Its plugins/ goes in once every file's SHA-256 is the listed one; a
 # Luau script, a wrong hash, and Nerr's .vmod (same name, no vmod.json of VISE's) are refused

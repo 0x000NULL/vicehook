@@ -10,6 +10,13 @@ Luau itself comes from outside (Roblox's, MIT, see [NOTICE.md](../NOTICE.md)).
 2. If it uses modules (`require("ui_kit")`), put them in `scripts\lib\`.
 3. Start the game. `ViceHook.log` says `ViceLuau: Luau scripts: 3 of 3 running`, or why one didn't load.
 
+A VISE package (a folder with `vise.mod.json`) goes in `packages\<id>\` in the mods folder, beside `scripts\`.
+ViceLuau runs its `entry` after the plain scripts, in `load_order`, then id order. In it, `require("@/core")` reads the
+package's own `scripts\lib\core.luau`, a plain `require` still reads `scripts\lib\`, `"@/assets/..."` names a file in
+the package, and `vise.mod` gives its id, name, version and entry. A package whose id isn't its folder's name, or whose
+entry isn't a `.luau` file inside it, is left out, and the log says why. One under `packages\.disabled\` is off.
+`install.bat -Mod` puts both kinds in place ([PACKAGE.md](PACKAGE.md)). Newer than 0.27.1.
+
 Save the file while the game runs and it reloads by itself. An edit that doesn't load leaves the script off, and the
 log says why. Lua mods (`scripts\<mod>\main.lua`) and Luau scripts (`scripts\*.luau`) share the folder and don't get
 in each other's way.

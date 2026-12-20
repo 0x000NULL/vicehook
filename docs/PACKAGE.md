@@ -128,20 +128,27 @@ beside it.
 
 ## Other formats
 
-`install.bat -Mod` also takes two other launchers' packages, for the plugins in them:
+`install.bat -Mod` also takes other launchers' packages:
 
 - **Keystone's `mod.json`** (at the top of the zip, or in one folder): a `plugin` mod for `vicehook`, `scripthook-vi`
   or `vise`. Its `entry` goes into the mods folder, since ViceHook runs all three kinds of plugin.
-- **VISE's `mods.json`** (`"schema": "vise.mod_package.v1"`): the `.asi` files its `files` list names.
+- **VISE's `mods.json`** (`"schema": "vise.mod_package.v1"`): the `.asi` files its `files` list names. A Luau mod's
+  `scripts/<name>.luau` and `scripts/lib/<name>.luau` go into `scripts\` in the mods folder, where `ViceLuau.asi` runs
+  them ([luau.md](luau.md)). Newer than 0.27.1.
+- **VISE's one-folder package** (`vise.mod.json`, `"schema": "vise.mod.v1"`, in a folder named by its `id`): the
+  folder goes to `packages\<id>\` in the mods folder, where `ViceLuau.asi` runs its `entry`. The `.asi` files its
+  `plugins` list names go into the mods folder itself; `.so` files are for Linux and stay out. A plugin named like one
+  of VISE's own bridges (`vise-menu`, `vise-luau`, `vise-vfs`, `vise-mnk`) is refused, as VISE refuses it. Newer
+  than 0.27.1.
 - **VISE's `.vmod`** (`vmod.json` on top, `"schema": "vise.vmod.v1"`): the `.asi` and `.dll` files in its
   `plugins/` folder. Every file's SHA-256 must be the one `vmod.json` lists. Since 0.15.0.
 
 The installer refuses, and says why: a Keystone `script`, `framework` or `data` mod, a `native` plugin (that needs
-Keystone's own loader), a VISE Luau mod (that needs VISE's Luau runtime), a `.vmod` with Luau scripts, files for
+Keystone's own loader), a `.luau` file outside `scripts/` in a `mods.json`, a `.vmod` with Luau scripts, files for
 VISE's file overlay, menu translations or other mods it depends on, and a package with other files beside the
 plugin (this installer places only the plugin). A README, LICENSE or `.md` and `.txt` files are fine. The install is
 recorded under `ViceHook-mods` like any package, so `-RemoveMod <id>` takes it out. A Keystone id's dot becomes `_`
 there (`someone.horn` is `someone_horn`).
 
-VISE's `vise.mod.json` and Nerr's `.vmod` are not read yet. Neither format is published anywhere this installer could
-be checked against. A `.vmod` without VISE's `vmod.json` is taken as Nerr's and refused.
+Nerr's `.vmod` is not read: its format isn't published. A `.vmod` without VISE's `vmod.json` is taken as Nerr's and
+refused.

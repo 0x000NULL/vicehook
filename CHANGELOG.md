@@ -8,6 +8,10 @@
   change and the schedule's day offset. Like the other weather fields they take no entity (Lua: nil). Tested in the game
   against the weather natives, from a plugin and from a Lua mod (B38).
 
+- **VISE's packages with Luau install for ViceLuau.** `install.bat -Mod` now takes VISE's one-folder package
+  (`vise.mod.json`): it goes to `packages\<id>\`, its listed `.asi` plugins into the mods folder. A Luau mod in VISE's
+  `mods.json` goes into `scripts\` instead of being refused. `ViceLuau.asi` runs a package's entry after the plain
+  scripts, with `require("@/...")` for its own modules, `"@/..."` files, and `vise.mod`.
 - **Tested: ViceHook loaded before the game.** CI now loads ViceHook.dll the way VODKA and larp do, before the game
   exists, then hands it a made-up game image. It must keep running and write no crash file, also with VISE's core
   (built from its source) loaded first. The same test on 0.26.0's ViceHook.dll must fail, as 0.26.0 crashed there

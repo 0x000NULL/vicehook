@@ -17,8 +17,12 @@ struct lua_State;
 namespace lu {
 
 struct Script {
-    std::string name;   // the file's stem: what the log names, and its .data\<name>.json
+    std::string name;   // the file's stem: what the log names, and its .data\<name>.json (a package's id)
     std::wstring path;
+    // A VISE package (packages\<id>\vise.mod.json): its folder, for require("@/x") and "@/..." files, and the
+    // vise.mod table. Empty for a plain scripts\*.luau.
+    std::wstring pkg;
+    std::string modName, modVersion, modEntry;
     uint64_t stamp = 0;  // size and time of the file: a change reloads it
     lua_State* L = nullptr;
     bool on = false;
@@ -59,7 +63,8 @@ public:
     Host(const Host&) = delete;
     Host& operator=(const Host&) = delete;
 
-    // Loads every *.luau in DIR (modules for require in DIR\lib). Returns how many run.
+    // Loads every *.luau in DIR (modules for require in DIR\lib), then each VISE package's entry from the packages
+    // folder beside DIR (packages\<id>\vise.mod.json, by load_order then id). Returns how many run.
     int loadAll(const std::wstring& dir);
     void addBuiltin(const std::string& name, Builtin fn) { builtins_[name] = std::move(fn); }
     void frame();                                       // reloads edited files, events, timers, ticks, ui
@@ -74,6 +79,9 @@ public:
     Builtin* builtin(const std::string& name) { auto it = builtins_.find(name); return it == builtins_.end() ? nullptr : &it->second; }
     std::map<std::string, std::string>& kept() { return kept_; }  // vise.hot.keep, by script, as JSON
     std::map<std::string, std::pair<Script*, int>>& exportsByName() { return exports_; }
+
+    // The VISE packages beside DIR, checked as VISE checks them; a package that fails is logged and left out.
+    std::vector<std::unique_ptr<Script>> packages(const std::wstring& dir);
 
     // For the bindings (luauhost.cpp).
     bool run(Script& s, lua_State* L, int nargs);  // calls the function under its args; turns the script off on error

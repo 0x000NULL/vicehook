@@ -859,9 +859,12 @@ int storageKeys(lua_State* L) {
 std::wstring scriptsFile(lua_State* L, int i) {
     std::string rel = luaL_checkstring(L, i);
     std::replace(rel.begin(), rel.end(), '/', '\\');
+    const Script& s = scriptOf(L);
+    const bool local = rel.rfind("@\\", 0) == 0 && !s.pkg.empty();  // "@/assets/x.wav": in the package's own folder
+    if (local) rel = rel.substr(2);
     if (rel.empty() || rel[0] == '\\' || rel.find(':') != std::string::npos || rel.find("..") != std::string::npos)
         luaL_error(L, "\"%s\" is not a path under the scripts folder", lua_tostring(L, i));
-    return scriptOf(L).host->dir() + L"\\" + wide(rel);
+    return (local ? s.pkg : s.host->dir()) + L"\\" + wide(rel);
 }
 int audioPlay(lua_State* L) {
     Script& s = scriptOf(L);
@@ -1425,21 +1428,27 @@ bool compileInto(lua_State* L, const std::string& source, const std::string& chu
     return true;
 }
 int viseRequire(lua_State* L) {
-    const std::string name = luaL_checkstring(L, 1);
+    std::string name = luaL_checkstring(L, 1);
+    // "@/x" in a package entry: <package>\scripts\lib\x.luau (VISE's package-local form); anything else: scripts\lib
+    const Script& sc = scriptOf(L);
+    const bool local = name.rfind("@/", 0) == 0 && !sc.pkg.empty();
+    const std::string key = name;
+    if (local) name = name.substr(2);
     for (char c : name)
         if (!(isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-' || c == '.'))
             return LERR(L, "require: \"%s\" is not a module name (scripts/lib/<name>.luau)", name.c_str());
     if (name.find("..") != std::string::npos) return LERR(L, "require: \"%s\" is not a module name", name.c_str());
     lua_getfield(L, LUA_REGISTRYINDEX, "vise.modules");
-    lua_getfield(L, -1, name.c_str());
+    lua_getfield(L, -1, key.c_str());
     if (!lua_isnil(L, -1)) return 1;
     lua_pop(L, 1);
     std::string rel = name;
     std::replace(rel.begin(), rel.end(), '.', '\\');
     std::string text, why;
-    if (!readAll(scriptOf(L).host->dir() + L"\\lib\\" + wide(rel) + L".luau", &text))
-        return LERR(L, "require: no scripts/lib/%s.luau", name.c_str());
-    lua_pushboolean(L, 1), lua_setfield(L, -2, name.c_str());  // a module that requires itself gets true, not a loop
+    const std::wstring base = local ? sc.pkg + L"\\scripts\\lib\\" : sc.host->dir() + L"\\lib\\";
+    if (!readAll(base + wide(rel) + L".luau", &text))
+        return LERR(L, local ? "require: no scripts/lib/%s.luau in the package" : "require: no scripts/lib/%s.luau", name.c_str());
+    lua_pushboolean(L, 1), lua_setfield(L, -2, key.c_str());  // a module that requires itself gets true, not a loop
     if (!compileInto(L, text, "=lib/" + name, &why)) return LERR(L, "%s", why.c_str());
     // its own environment, reading the script's globals
     lua_newtable(L);
@@ -1451,7 +1460,7 @@ int viseRequire(lua_State* L) {
     lua_call(L, 0, 1);
     if (lua_isnil(L, -1)) lua_pop(L, 1), lua_pushboolean(L, 1);
     lua_pushvalue(L, -1);
-    lua_setfield(L, -3, name.c_str());
+    lua_setfield(L, -3, key.c_str());
     return 1;
 }
 
@@ -1707,6 +1716,16 @@ bool Host::load(Script& s) {
     lua_callbacks(L)->interrupt = interrupt;
     luaL_openlibs(L);
     openVise(L);
+    if (!s.pkg.empty()) {  // vise.mod, in package entries only (sandboxed below with the rest of vise)
+        lua_getglobal(L, "vise");
+        lua_createtable(L, 0, 4);
+        lua_pushstring(L, s.name.c_str()), lua_setfield(L, -2, "id");
+        lua_pushstring(L, s.modName.c_str()), lua_setfield(L, -2, "name");
+        lua_pushstring(L, s.modVersion.c_str()), lua_setfield(L, -2, "version");
+        lua_pushstring(L, s.modEntry.c_str()), lua_setfield(L, -2, "entry");
+        lua_setfield(L, -2, "mod");
+        lua_pop(L, 1);
+    }
     lua_newtable(L), lua_setfield(L, LUA_REGISTRYINDEX, "vise.modules");
     s.budget = kBudget;
     if (!compileInto(L, kPrelude, "=prelude", &why)) return s.error = "prelude: " + why, false;
@@ -1760,6 +1779,85 @@ void Host::close(const char* reason) {
     held_.clear();
 }
 
+// One field of a decoded JSON object at the top of L's stack: a string (or DEF when absent), or "" when it's another type.
+std::string jsonString(lua_State* L, const char* key, const std::string& def, bool* bad) {
+    lua_getfield(L, -1, key);
+    std::string v = def;
+    if (lua_isstring(L, -1) && lua_type(L, -1) == LUA_TSTRING) v = lua_tostring(L, -1);
+    else if (!lua_isnil(L, -1)) *bad = true;
+    lua_pop(L, 1);
+    return v;
+}
+// VISE's rule for a package id (docs/modding-guide.md, "One-folder packages"): [A-Za-z0-9][A-Za-z0-9._-]{0,63}, not
+// lib, examples, .data or .disabled, not a Windows device name, no "..", not ending in ".".
+bool packageId(const std::string& id) {
+    if (id.empty() || id.size() > 64 || !isalnum(static_cast<unsigned char>(id[0])) || id.back() == '.' ||
+        id.find("..") != std::string::npos)
+        return false;
+    for (char c : id)
+        if (!(isalnum(static_cast<unsigned char>(c)) || c == '.' || c == '_' || c == '-')) return false;
+    std::string low = id;
+    for (char& c : low) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    const std::string stem = low.substr(0, low.find('.'));
+    static const char* kNo[] = {"lib", "examples", "con", "prn", "aux", "nul"};
+    for (const char* n : kNo)
+        if (low == n || stem == n) return false;
+    if (stem.size() == 4 && (stem.rfind("com", 0) == 0 || stem.rfind("lpt", 0) == 0) && stem[3] >= '1' && stem[3] <= '9') return false;
+    return true;
+}
+
+std::vector<std::unique_ptr<Script>> Host::packages(const std::wstring& dir) {
+    std::vector<std::pair<double, std::unique_ptr<Script>>> found;
+    const std::wstring root = dir.substr(0, dir.find_last_of(L'\\')) + L"\\packages";
+    WIN32_FIND_DATAW fd;
+    HANDLE h = FindFirstFileW((root + L"\\*").c_str(), &fd);
+    if (h != INVALID_HANDLE_VALUE) {
+        do {
+            const std::wstring folder = fd.cFileName;
+            if (!(fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || folder[0] == L'.') continue;  // .disabled too
+            const std::wstring at = root + L"\\" + folder;
+            std::string text, why;
+            if (!readAll(at + L"\\vise.mod.json", &text)) continue;  // not a package
+            lua_State* L = luaL_newstate();
+            bool bad = false;
+            double order = 0;
+            auto s = std::make_unique<Script>();
+            if (!L) why = "no memory";
+            else if (!decode(L, text) || !lua_istable(L, -1)) why = "vise.mod.json is not a JSON object";
+            else {
+                const std::string schema = jsonString(L, "schema", "", &bad);
+                s->name = jsonString(L, "id", "", &bad);
+                s->modName = jsonString(L, "name", s->name, &bad);
+                s->modVersion = jsonString(L, "version", "", &bad);
+                s->modEntry = jsonString(L, "entry", "", &bad);
+                lua_getfield(L, -1, "load_order");
+                if (lua_isnumber(L, -1)) order = lua_tonumber(L, -1);
+                lua_pop(L, 1);
+                std::string e = s->modEntry;
+                std::replace(e.begin(), e.end(), '/', '\\');
+                if (schema != "vise.mod.v1") why = "its schema is not vise.mod.v1";
+                else if (bad) why = "a field that should be text isn't";
+                else if (!packageId(s->name)) why = "its id isn't one VISE takes";
+                else if (wide(s->name) != folder) why = "its id isn't its folder's name";
+                else if (e.size() < 6 || e.compare(e.size() - 5, 5, ".luau") || e[0] == '\\' ||
+                         e.find(':') != std::string::npos || e.find("..") != std::string::npos)
+                    why = "its entry isn't a .luau file in the package";
+                else s->path = at + L"\\" + wide(e), s->pkg = at;
+            }
+            if (L) lua_close(L);
+            if (!why.empty()) game_.log("Luau package " + narrow(folder) + " not loaded: " + why);
+            else found.emplace_back(order, std::move(s));
+        } while (FindNextFileW(h, &fd));
+        FindClose(h);
+    }
+    std::stable_sort(found.begin(), found.end(), [](const auto& a, const auto& b) {
+        return a.first != b.first ? a.first < b.first : a.second->name < b.second->name;
+    });
+    std::vector<std::unique_ptr<Script>> out;
+    for (auto& f : found) out.push_back(std::move(f.second));
+    return out;
+}
+
 int Host::loadAll(const std::wstring& dir) {
     close(scripts_.empty() ? nullptr : "reload");
     dir_ = dir;
@@ -1773,11 +1871,16 @@ int Host::loadAll(const std::wstring& dir) {
         FindClose(h);
     }
     std::sort(files.begin(), files.end());
-    int running = 0;
+    std::vector<std::unique_ptr<Script>> todo;
     for (auto& f : files) {
         auto s = std::make_unique<Script>();
         s->name = narrow(f.substr(0, f.size() - 5));
         s->path = dir + L"\\" + f;
+        todo.push_back(std::move(s));
+    }
+    for (auto& p : packages(dir)) todo.push_back(std::move(p));  // after the plain scripts, as VISE loads them
+    int running = 0;
+    for (auto& s : todo) {
         s->host = this;
         scripts_.push_back(std::move(s));
         Script& sc = *scripts_.back();

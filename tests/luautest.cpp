@@ -51,7 +51,8 @@ struct FakeGame : lh::Game {
     void drawText(const std::string&, float, float, float, uint32_t, int, int) override {}
     void drawImage(int, float, float, float, float, float) override {}
     float textWidth(const std::string& s, float size) override { return static_cast<float>(s.size()) * size; }
-    int texture(const std::wstring&) override { return -1; }
+    std::wstring lastTexture;
+    int texture(const std::wstring& path) override { lastTexture = path; return -1; }
     bool pad(VhPad*) override { return false; }
     bool mouse(float*, float*, bool*, int*) override { return false; }
     void block(uint32_t, int) override {}
@@ -90,7 +91,8 @@ struct FakeGame : lh::Game {
 std::wstring g_root;
 void put(const std::wstring& rel, const std::string& text) {
     const std::wstring path = g_root + L"\\" + rel;
-    CreateDirectoryW(path.substr(0, path.rfind(L'\\')).c_str(), nullptr);
+    for (size_t i = g_root.size() + 1; (i = path.find(L'\\', i)) != std::wstring::npos; i++)  // every folder on the way
+        CreateDirectoryW(path.substr(0, i).c_str(), nullptr);
     FILE* f = _wfopen(path.c_str(), L"wb");
     fwrite(text.data(), 1, text.size(), f);
     fclose(f);
@@ -212,6 +214,39 @@ int wmain(int argc, wchar_t** argv) {
         text = b;
     }
     check("storage: kept in .data\\<script>.json", text.find("\"k\":{\"a\":1}") != std::string::npos, text);
+
+    // VISE packages (packages\<id>\vise.mod.json beside scripts\): the entry loads after the plain scripts, require("@/x")
+    // reads the package's own scripts\lib, a bare require the shared one, vise.mod names it; bad ones are left out
+    {
+        put(L"pk\\scripts\\plain.luau", "vise.log(\"plain \" .. tostring(vise.mod))\n");
+        put(L"pk\\scripts\\lib\\shared.luau", "return {n = \"shared\"}\n");
+        put(L"pk\\packages\\vise_demo\\vise.mod.json",
+            "{\"schema\": \"vise.mod.v1\", \"id\": \"vise_demo\", \"name\": \"Demo\", \"version\": \"0.4.4\", "
+            "\"entry\": \"scripts/main.luau\", \"plugins\": [\"plugins/demo.asi\"], \"load_order\": 0}");
+        put(L"pk\\packages\\vise_demo\\scripts\\main.luau",
+            "local core = require(\"@/core\")\nlocal shared = require(\"shared\")\n"
+            "vise.ui.draw_image(\"@/assets/logo.png\", 0, 0, 1, 1)\n"
+            "vise.log(\"pkg \" .. vise.mod.id .. \" \" .. vise.mod.name .. \" \" .. vise.mod.version .. \" \" .. vise.mod.entry .. \" \" .. core.n .. \" \" .. shared.n)\n");
+        put(L"pk\\packages\\vise_demo\\scripts\\lib\\core.luau", "return {n = \"core\"}\n");
+        put(L"pk\\packages\\wrong\\vise.mod.json", "{\"schema\": \"vise.mod.v1\", \"id\": \"other\", \"entry\": \"main.luau\"}");
+        put(L"pk\\packages\\wrong\\main.luau", "vise.log(\"wrong ran\")\n");
+        put(L"pk\\packages\\up\\vise.mod.json", "{\"schema\": \"vise.mod.v1\", \"id\": \"up\", \"entry\": \"../scripts/plain.luau\"}");
+        put(L"pk\\packages\\.disabled\\off\\vise.mod.json", "{\"schema\": \"vise.mod.v1\", \"id\": \"off\", \"entry\": \"main.luau\"}");
+        put(L"pk\\packages\\.disabled\\off\\main.luau", "vise.log(\"off ran\")\n");
+        FakeGame pg;
+        lu::Host ph(pg);
+        const int n = ph.loadAll(g_root + L"\\pk\\scripts");
+        check("packages: the plain script and the package's entry run, after one another", n == 2 && ph.scripts().size() == 2 &&
+              ph.scripts()[1]->name == "vise_demo", std::to_string(n));
+        check("packages: vise.mod in the entry only; require \"@/x\" reads its own lib, a bare one the shared lib",
+              pg.logged("plain nil") && pg.logged("pkg vise_demo Demo 0.4.4 scripts/main.luau core shared"));
+        check("packages: an id that isn't the folder's name, and an entry outside the package, are left out and logged",
+              pg.logged("Luau package wrong not loaded: its id isn't its folder's name") &&
+              pg.logged("Luau package up not loaded: its entry isn't a .luau file in the package") && !pg.logged("wrong ran"));
+        check("packages: one under packages\\.disabled doesn't load", !pg.logged("off ran"));
+        check("packages: an \"@/\" file is in the package's own folder",
+              pg.lastTexture == g_root + L"\\pk\\packages\\vise_demo\\assets\\logo.png");
+    }
 
     // vise.gameui.group and a HUD message with answers: a prompt per choice, a poll that gives the one pressed
     {
