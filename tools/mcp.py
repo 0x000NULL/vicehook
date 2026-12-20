@@ -304,9 +304,10 @@ def call(name, a):
         out = os.path.join(tempfile.gettempdir(), "vicehook-live", time.strftime("%Y%m%d-%H%M%S-") +
                            "".join(c if c.isalnum() or c in "-_" else "_" for c in a["part"]))
         res = live.run_part(mods, a["part"], a.get("plugin", "ViceHookTest"), a.get("asi") or [], out=out,
-                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(), pipe=PIPE)
+                            minutes=float(a.get("minutes", 5)), pid=live.game_pid(), pipe=PIPE,
+                            say=lambda s: None)  # stdout is this server's JSON-RPC: the view goes in the answer instead
         keep = [l for l in res["lines"] if live.CHECK.search(l) or "selftest: done" in l]
-        out = text("\n".join(keep + [live.summary(res, a["part"])]))
+        out = text("\n".join(([res["view"]] if res.get("view") else []) + keep + [live.summary(res, a["part"])]))
         if res["verdict"] != "PASS":
             out["isError"] = True
         return out
