@@ -277,6 +277,12 @@ extern "C" {
     pub fn textLabelClear(label: u32);
     /// Since ViceHook 0.16.0.
     pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pauseRowAdd(label: *const c_char, text: *const c_char, fn_: *mut c_void, ctx: *mut c_void) -> i32;
+    /// Since ViceHook next.
+    pub fn pauseRowRemove(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pauseRowInfo(id: i32, out: *mut c_void) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
     /// Since ViceHook 0.25.0.

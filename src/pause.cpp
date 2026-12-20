@@ -1,0 +1,744 @@
+// Rows of a plugin's own in the game's pause menu (pauseRowAdd; docs/PLUGINS.md). A row is a copy of the pause list's
+// Settings row, put into the list's layout before the game reads it, given the plugin's label once the list is built,
+// and when the player picks it the game's own alert page opens with the row's label and text, and the plugin's
+// callback runs. Every function and vtable is found by pattern; patterns.cpp says what each one does, as read in the
+// 1.0.2.1 exe.
+//
+// Four game functions are hooked, only once a plugin adds a row: the layout array parser (puts the copies in), the
+// widget tree attach (relabels them), a widget's message send (which row has the focus) and the input router (A on our
+// row). The labels go through textlabel.cpp's labels. The alert page's button handler closes our page.
+#define VICEHOOK_BUILDING
+#include "../sdk/inc/main.h"
+#include "core.h"
+
+#include <algorithm>
+#include <MinHook.h>
+
+#include <atomic>
+#include <cstdio>
+#include <cstring>
+#include <mutex>
+
+namespace {
+constexpr int kRows = 4;
+constexpr uint32_t kTextBase = 0x56485030;           // "VHP0": row N's label is kTextBase + N + 1
+constexpr uint32_t kBackText = kTextBase + 0x10;      // "Back", on our alert page's button
+constexpr uint32_t kSettingsLabel = 0x2226FB22;       // the text label of the pause list's Settings row
+// Layout source nodes: first child, next sibling, and the flag of a plain value array (its bytes are no children)
+constexpr size_t kFirstChild = 0x48, kNextSibling = 0x30, kFlags = 0x1A;
+constexpr uint8_t kValueArray = 0x20;
+// Widgets: a container's child count and array; a text widget's label hash and the text it resolved
+constexpr size_t kChildCount = 0x16C, kChildren = 0x170, kLabel = 0x198, kResolved = 0x190;
+
+
+struct Row {
+    int id;  // 0: free
+    HMODULE module;
+    VhPauseRowFn fn;
+    void* ctx;
+    char label[128];
+    char body[512];
+    void* widget;  // the row in the pause list as last built
+    int opened;
+};
+Row g_rows[kRows];
+std::recursive_mutex g_lock;
+int g_nextId = 1;
+std::atomic<int> g_active{0};  // rows in use
+bool g_probe;  // ViceHook.ini [debug] pause_probe=1: hooked from the start, and what the parser and attach see is logged
+std::atomic<int> g_parses, g_attaches;
+
+using ParseFn = void (*)(void*, void*, void*);
+using AttachFn = void (*)(void*, void*, uint8_t);
+using SendFn = void (*)(void*, void*);
+using RouteFn = int (*)(void*, void*);
+using ButtonFn = void (*)(void*, void*);
+ParseFn g_parse;
+// The UI resource reader's hook: the file being parsed is known by its size while the call runs
+uint64_t (*g_read)(void*, void*, const uint8_t*, int, uint64_t, uint64_t);
+thread_local int g_fileSize = 0;  // 0 outside a read
+thread_local uint32_t g_fileHead = 0;
+thread_local int g_fileHolds = 0;  // bit 0: the buffer holds the Settings row's name, bit 1: its text key (plain text in the file)
+int g_reads = 0;
+AttachFn g_attach;
+SendFn g_send;
+RouteFn g_route;
+ButtonFn g_button;
+void* (*g_copy)(void*);
+void (*g_insertAfter)(void*, void*);
+void* (*g_isPanel)(void*);
+void* (*g_alertManager)();
+uint64_t (*g_alertPush)(void*, uint32_t, const char*, const void*, uint8_t, uint32_t);
+void (*g_alertRemove)(void*, uint64_t);
+void *g_vtRow, *g_vtFocusIn, *g_vtFocusOut, *g_vtAccept, *g_vtText1, *g_vtText2;
+
+std::mutex g_hookLock;
+bool g_hooked, g_off;  // g_off: a fault or a list that wasn't the pause list; off until the game restarts
+ULONGLONG g_hookTried;
+void* g_sources[8];  // layout elements given rows since the last attach (the parser reads each one twice)
+int g_sourceN, g_inserted;
+int g_focused = -1;
+void* g_listNode;  // the pause list's panel when it was found (research: only read under pause_probe)
+uint64_t g_page;  // our alert page's handle, 0 when none
+
+void turnOff(const char* why) {
+    if (!g_off) vhLog("pause rows: %s; off until the game restarts", why);
+    g_off = true;
+}
+
+template <class T>
+T at(void* p, size_t off) {
+    return *reinterpret_cast<T*>(static_cast<uint8_t*>(p) + off);
+}
+bool isArray(void* el) { return (at<uint8_t>(el, kFlags) & kValueArray) != 0; }
+void* firstChild(void* el) { return isArray(el) ? nullptr : at<void*>(el, kFirstChild); }
+
+// ---- the layout: the pause list's source has 7 children: 6 rows (each with children), Settings the 6th, and a
+// panel last. The copies of Settings go in after it.
+int g_probes[10];  // layouts the parser read, by child count (9: 9 or more): said in the log at an attach
+// Whether the Settings row's label hash is in a node of this subtree: in a node's own bytes, or in the 64 bytes a
+// pointer in its first 0x60 bytes points at (a value array's data). Shape alone matched 166 layouts at boot, so the
+// copies went into menus that aren't the pause list.
+int g_labelled;  // layouts of the pause list's shape that also hold the Settings label
+// The layout keeps the row's text key as text (<Text>PM_INDX_SET</Text>, whose joaat is kSettingsLabel): only two
+// layouts hold it, pause_menu_main and the options_root_index prefab (vh-reach's reading of data.rpf)
+constexpr char kSettingsKey[] = "PM_INDX_SET";
+// The row's Name (<Name>PREFAB_List_Item_Settings</Name>), held as text or as its joaat (as written or lower case)
+constexpr char kSettingsName[] = "PREFAB_List_Item_Settings";
+constexpr uint32_t joaat(const char* t, bool lower) {
+    uint32_t h = 0;
+    for (; *t; t++) {
+        h += static_cast<uint8_t>(lower && *t >= 'A' && *t <= 'Z' ? *t + 32 : *t);
+        h += h << 10;
+        h ^= h >> 6;
+    }
+    h += h << 3;
+    h ^= h >> 11;
+    return h + (h << 15);
+}
+constexpr uint32_t kNameHash = joaat(kSettingsName, false), kNameHashLower = joaat(kSettingsName, true);
+bool holds(const uint8_t* p, size_t n) {
+    for (size_t o = 0; o + 4 <= n; o += 4) {
+        const uint32_t v = *reinterpret_cast<const uint32_t*>(p + o);
+        if (v == kSettingsLabel || v == kNameHash || v == kNameHashLower) return true;
+    }
+    for (size_t o = 0; o + sizeof(kSettingsKey) <= n; o++)
+        if (!memcmp(p + o, kSettingsKey, sizeof(kSettingsKey))) return true;  // with its NUL: not a longer key
+    for (size_t o = 0; o + sizeof(kSettingsName) - 1 <= n; o++)
+        if (!memcmp(p + o, kSettingsName, sizeof(kSettingsName) - 1)) return true;
+    return false;
+}
+bool hasSettingsLabel(void* node, int depth, int* budget) {
+    for (void* c = node; c && --*budget > 0; c = at<void*>(c, kNextSibling)) {
+        auto b = static_cast<const uint8_t*>(c);
+        if (holds(b, 0x60)) return true;
+        for (size_t o = 0; o < 0x60; o += 8) {
+            const uintptr_t q = *reinterpret_cast<const uintptr_t*>(b + o);
+            if (q > 0x10000 && q < 0x7FFFFFFFFFFF && !IsBadReadPtr(reinterpret_cast<void*>(q), 64) &&
+                holds(reinterpret_cast<const uint8_t*>(q), 64))
+                return true;
+        }
+        if (depth > 0 && firstChild(c) && hasSettingsLabel(firstChild(c), depth - 1, budget)) return true;
+        if (depth == 4) break;  // the row itself, not its siblings
+    }
+    return false;
+}
+bool probeAndInsert(void* element, int wanted) {
+    __try {
+        void* kids[10];
+        int n = 0;
+        for (void* c = firstChild(element); c && n < 10; c = at<void*>(c, kNextSibling)) kids[n++] = c;
+        g_probes[n > 9 ? 9 : n]++;
+        // 7 children: the game's own list. 8 under larp, whose boot patch puts its LARP settings row after Settings
+        // (larp-hle settings/pause/resources.rs). Settings is the 6th either way.
+        if ((n != 7 && n != 8) || !wanted) return false;
+        for (int i = 0; i < 6; i++)
+            if (!firstChild(kids[i])) return false;
+        // The parsed nodes don't carry the row's name, so the file says it: the layout is in a read of an RBF0 buffer that holds the row's name and its
+        // text key (the pause menu's own file; read once, at the first pause open of a session; probe on 2026-12-19).
+        if (g_fileHolds != 3) return false;
+        g_labelled++;
+        void* prev = kids[5];
+        for (int i = 0; i < wanted; i++) {
+            void* copy = g_copy(kids[5]);
+            if (!copy) return false;
+            g_insertAfter(copy, prev);
+            prev = copy;
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        turnOff("reading a layout faulted");
+        return false;
+    }
+}
+// Research (B12 try 1): does the parser object know which file it parses? pause_menu/screens/root/pause_menu_main has hash64
+// 5e9d2ab23d800c3a and joaat ec2120be (vicerpf info). For the first 40 layouts of 7 or 8 children, the parser's first 0x200 bytes and
+// 0x80 bytes behind each pointer in its first 0x100 are searched for either value, and the answer is logged with the offsets.
+int g_parserDumps = 0;
+// The game's code is in larp's image, not the exe: the module that holds ui_parse_array
+void* gameImageBase() {
+    void* base = nullptr;
+    RtlPcToFileHeader(pattern(P_UI_PARSE_ARRAY).at, &base);
+    return base;
+}
+struct FnSeen { uint64_t begin; int seen, outer, inner; };
+FnSeen g_fn[96];
+int g_fnN = 0;
+void scanFor(const uint8_t* p, size_t len, const char* where, char* hits, size_t cap) {
+    constexpr uint64_t k64 = 0x5E9D2AB23D800C3Aull;
+    constexpr uint32_t k32 = 0xEC2120BE;
+    for (size_t o = 0; o + 4 <= len; o += 4) {
+        const size_t n = strlen(hits);
+        if (n + 48 >= cap) return;
+        if (*reinterpret_cast<const uint32_t*>(p + o) == k32) snprintf(hits + n, cap - n, " %s+%zX=joaat", where, o);
+        if (o + 8 <= len && *reinterpret_cast<const uint64_t*>(p + o) == k64) snprintf(hits + strlen(hits), cap - strlen(hits), " %s+%zX=hash64", where, o);
+    }
+}
+// 0: not a layout of 7 or 8 children (or enough dumps), 1: searched, -1: unreadable, -2: faulted. No C++ objects here: it has a __try.
+int probeParserRaw(void* parser, void* element, int* children, char* hits, size_t cap, char* words, size_t wcap) {
+    __try {
+        int n = 0;
+        for (void* c = firstChild(element); c && n < 12; c = at<void*>(c, kNextSibling)) n++;
+        *children = n;
+        if ((n != 7 && n != 8) || !parser) return 0;
+        if (g_parserDumps >= 40) return 2;  // counted by file size only
+        g_parserDumps++;
+        const uint8_t* pp = static_cast<const uint8_t*>(parser);
+        if (IsBadReadPtr(pp, 0x200)) return -1;
+        scanFor(pp, 0x200, "p", hits, cap);
+        for (size_t o = 0; o < 0x100; o += 8) {
+            const uintptr_t q = *reinterpret_cast<const uintptr_t*>(pp + o);
+            if (q > 0x10000 && q < 0x7FFFFFFFFFFF && !IsBadReadPtr(reinterpret_cast<void*>(q), 0x80)) {
+                char where[24];
+                snprintf(where, sizeof(where), "p[%zX]->", o);
+                scanFor(reinterpret_cast<const uint8_t*>(q), 0x80, where, hits, cap);
+            }
+        }
+        void* frames[62];
+        const USHORT nf = CaptureStackBackTrace(1, 62, frames, nullptr);  // who called ui_parse_array, outwards
+        const uintptr_t base = reinterpret_cast<uintptr_t>(gameImageBase());
+        for (USHORT i = 0; i < nf; i++) {
+            DWORD64 image = 0;
+            const auto rf = RtlLookupFunctionEntry(reinterpret_cast<DWORD64>(frames[i]), &image, nullptr);
+            if (!rf || image != base) continue;  // the game image's own functions only
+            const DWORD64 begin = image + rf->BeginAddress;
+            int k = 0;
+            for (; k < g_fnN; k++) if (g_fn[k].begin == begin) break;
+            if (k == g_fnN && g_fnN < 96) g_fn[g_fnN++] = {begin, 0, 0, 0};
+            if (k < g_fnN) g_fn[k].seen++, g_fn[k].outer = g_fn[k].outer > i ? g_fn[k].outer : i, g_fn[k].inner = g_fn[k].seen == 1 ? i : (g_fn[k].inner < i ? g_fn[k].inner : i);
+        }
+        if (g_parserDumps <= 0)
+            for (int i = 0; i < 16; i++) {
+                const size_t w = strlen(words);
+                snprintf(words + w, wcap - w, " %016llX", static_cast<unsigned long long>(*reinterpret_cast<const uint64_t*>(pp + 8 * i)));
+            }
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -2;
+    }
+}
+void probeParser(void* parser, void* element) {
+    char hits[1500] = "", words[600] = "";
+    int n = 0;
+    const int r = probeParserRaw(parser, element, &n, hits, sizeof(hits), words, sizeof(words));
+    if (!r) return;
+    if (r == 2 || r == 1) {  // 7 or 8 children: which file's read is it in? A line the first time for each size, and for pause_menu_main's every time
+        static int sizes[32], counts[32], sizeN = 0;
+        int k = 0;
+        for (; k < sizeN; k++) if (sizes[k] == g_fileSize) break;
+        if (k == sizeN && sizeN < 32) sizes[sizeN] = g_fileSize, counts[sizeN++] = 0;
+        if (k < 32) counts[k]++;
+        if ((k == sizeN - 1 && counts[k] == 1) || g_fileSize == 106766)
+            vhLog("pause probe: a layout of %d children (%p) in a read of %d bytes (head %08X, holds %d), the %d%s of that size", n, element, g_fileSize, g_fileHead, g_fileHolds, k < 32 ? counts[k] : 0, k < 32 ? (counts[k] == 1 ? "st" : "th") : "");
+        if (g_fileHolds) vhLog("pause probe: THIS layout of %d children (%p) is in a read that holds the Settings row (holds %d)", n, element, g_fileHolds);
+        if (r == 2) return;
+    }
+    if (r == -1) return vhLog("pause probe: parser %p (element %p, %d children) unreadable", parser, element, n);
+    if (r == -2) return vhLog("pause probe: reading the parser faulted");
+    vhLog("pause probe: parse %d parser %p element %p, %d children, in a read of %d bytes: %s", g_parserDumps, parser, element, n, g_fileSize, hits[0] ? hits : " neither value found");
+    if (words[0]) vhLog("pause probe: parser words:%s", words);
+    if (g_parserDumps == 40) {  // every function the 40 stacks passed through, with how many stacks and how far out; the first bytes for patterns
+        const uintptr_t base = reinterpret_cast<uintptr_t>(gameImageBase());
+        for (int k = 0; k < g_fnN; k++) {
+            char b[200];
+            const uint8_t* p = reinterpret_cast<const uint8_t*>(g_fn[k].begin);
+            snprintf(b, sizeof(b), "pause probe: fn game+%llX in %d of 40 stacks, depth %d to %d: %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X %02X",
+                     static_cast<unsigned long long>(g_fn[k].begin - base), g_fn[k].seen, g_fn[k].inner, g_fn[k].outer, p[0], p[1], p[2], p[3], p[4], p[5], p[6], p[7], p[8], p[9], p[10], p[11], p[12], p[13], p[14], p[15], p[16], p[17], p[18], p[19]);
+            vhLog("%s", b);
+        }
+    }
+}
+// Every UI resource read: while it runs the size of the file is known, and in probe mode the first 120 are logged with their first bytes.
+uint64_t hkRead(void* loader, void* out, const uint8_t* buf, int size, uint64_t a5, uint64_t a6) {
+    const int was = g_fileSize, wasHolds = g_fileHolds;
+    const uint32_t wasHead = g_fileHead;
+    g_fileHolds = 0;
+    g_fileSize = size;
+    g_fileHead = 0;
+    if (buf && size >= 16 && !IsBadReadPtr(buf, 16)) g_fileHead = *reinterpret_cast<const uint32_t*>(buf);
+    if (buf && size >= 32 && size < (64 << 20) && !IsBadReadPtr(buf, static_cast<size_t>(size)) && *reinterpret_cast<const uint32_t*>(buf) == 0x30464252) {  // an RBF0 file keeps its names as text
+        const char* b = reinterpret_cast<const char*>(buf);
+        const char* end = b + size;
+        if (std::search(b, end, kSettingsName, kSettingsName + sizeof(kSettingsName) - 1) != end) g_fileHolds |= 1;
+        if (std::search(b, end, kSettingsKey, kSettingsKey + sizeof(kSettingsKey) - 1) != end) g_fileHolds |= 2;
+        if (g_fileHolds && g_probe) vhLog("pause probe: a read of %d bytes (head %02X%02X%02X%02X) holds %s%s", size, buf[0], buf[1], buf[2], buf[3],
+                                          g_fileHolds & 1 ? "the Settings row's name " : "", g_fileHolds & 2 ? "its text key" : "");
+    }
+    if (g_probe && g_reads < 120 && buf && size >= 16 && !IsBadReadPtr(buf, 16)) {
+        g_reads++;
+        vhLog("pause probe: read %d size %d head %02X %02X %02X %02X %02X %02X %02X %02X%s", g_reads, size, buf[0], buf[1], buf[2], buf[3], buf[4], buf[5], buf[6], buf[7],
+              size == 106766 ? "  <- pause_menu_main's size" : "");
+    }
+    const uint64_t r = g_read(loader, out, buf, size, a5, a6);
+    g_fileSize = was, g_fileHead = wasHead, g_fileHolds = wasHolds;
+    return r;
+}
+void hkParse(void* parser, void* element, void* dest) {
+    const int wanted = g_active.load();
+    g_parses++;
+    if (g_probe && element) {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        probeParser(parser, element);
+    }
+    if ((wanted || g_probe) && !g_off && element) {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        bool seen = false;
+        for (int i = 0; i < g_sourceN; i++) seen |= g_sources[i] == element;
+        if (!seen && probeAndInsert(element, wanted)) {
+            g_sources[g_sourceN++ % 8] = element;
+            if (g_sourceN > 8) g_sourceN = 8;
+            g_inserted++;
+        }
+    }
+    g_parse(parser, element, dest);
+}
+
+// ---- the widgets: find the pause list (6 rows or more, the 6th holding the Settings label) and relabel ours
+bool hasLabel(void* node, uint32_t label, int depth, uint32_t relabel) {
+    if (depth > 8 || !node) return false;
+    void* vt = at<void*>(node, 0);
+    bool found = false;
+    if ((vt == g_vtText1 || vt == g_vtText2) && at<uint32_t>(node, kLabel) == label) {
+        if (relabel) {
+            *reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(node) + kLabel) = relabel;
+            *reinterpret_cast<void**>(static_cast<uint8_t*>(node) + kResolved) = nullptr;
+        }
+        found = true;
+    }
+    if (g_isPanel(node)) {
+        const uint32_t n = at<uint32_t>(node, kChildCount);
+        void** kids = at<void**>(node, kChildren);
+        for (uint32_t i = 0; i < n && i < 512 && kids; i++) found |= hasLabel(kids[i], label, depth + 1, relabel);
+    }
+    return found;
+}
+bool findList(void* node, int depth, int* budget) {
+    if (!node || depth > 32 || --*budget < 0 || !g_isPanel(node)) return false;
+    const uint32_t n = at<uint32_t>(node, kChildCount);
+    void** kids = at<void**>(node, kChildren);
+    if (!kids || n > 512) return false;
+    void* rows[16];
+    int r = 0;
+    for (uint32_t i = 0; i < n && r < 16; i++)
+        if (kids[i] && at<void*>(kids[i], 0) == g_vtRow) rows[r++] = kids[i];
+    if (r >= 6 && hasLabel(rows[5], kSettingsLabel, 0, 0)) {
+        g_listNode = node;
+        for (auto& row : g_rows) row.widget = nullptr;
+        int k = 0;
+        for (int i = 6; i < r; i++) {
+            while (k < kRows && !g_rows[k].id) k++;
+            if (k >= kRows) break;
+            if (hasLabel(rows[i], kSettingsLabel, 0, kTextBase + k + 1)) g_rows[k].widget = rows[i];
+            k++;
+        }
+        return true;
+    }
+    for (uint32_t i = 0; i < n; i++)
+        if (findList(kids[i], depth + 1, budget)) return true;
+    return false;
+}
+bool relabelGuarded(void* root) {
+    __try {
+        int budget = 4096;
+        return findList(root, 0, &budget);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause rows: the widget walk faulted; this list is left as it is");
+        return false;
+    }
+}
+// Research (B12 try 7, pause_probe only): what a focus message's row carries. The first text label in a subtree, 0 for none.
+uint32_t firstLabel(void* node, int* budget, int depth) {
+    if (!node || depth > 8 || --*budget < 0) return 0;
+    void* vt = at<void*>(node, 0);
+    if (vt == g_vtText1 || vt == g_vtText2) return at<uint32_t>(node, kLabel);
+    if (!g_isPanel(node)) return 0;
+    const uint32_t n = at<uint32_t>(node, kChildCount);
+    void** kids = at<void**>(node, kChildren);
+    for (uint32_t i = 0; i < n && i < 16 && kids; i++)
+        if (const uint32_t l = firstLabel(kids[i], budget, depth + 1)) return l;
+    return 0;
+}
+void dumpListGuarded(const char* when) {
+    __try {
+        void* list = g_listNode;
+        if (!list) {
+            vhLog("pause probe: %s: no list recorded", when);
+            return;
+        }
+        const uint32_t n = at<uint32_t>(list, kChildCount);
+        void** kids = at<void**>(list, kChildren);
+        vhLog("pause probe: %s: list %p has %u children", when, list, n);
+        for (uint32_t i = 0; i < n && i < 16 && kids; i++) {
+            int budget = 256;
+            void* k = kids[i];
+            vhLog("pause probe:   child %u: %p vt %p%s label %08X", i, k, k ? at<void*>(k, 0) : nullptr, k && at<void*>(k, 0) == g_vtRow ? " (row)" : "",
+                  k ? firstLabel(k, &budget, 0) : 0u);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause probe: %s: reading the list faulted", when);
+    }
+}
+// Walked only while rows went into a layout and the list they made hasn't been found yet
+void hkAttach(void* node, void* root, uint8_t first) {
+    static ULONGLONG saidAt;
+    g_attaches++;
+    if ((g_active.load() || g_probe) && GetTickCount64() - saidAt > 2000) {
+        saidAt = GetTickCount64();
+        vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; with the Settings label %d; rows went into %d",
+              g_parses.load(), g_attaches.load(), g_probes[6], g_probes[7], g_probes[8], g_labelled, g_inserted);
+    }
+    if (g_inserted && !g_off && root) {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        if (relabelGuarded(root)) {
+            int found = 0;
+            for (auto& r : g_rows) found += r.id && r.widget;
+            vhLog("pause rows: the pause list has %d of our %d rows", found, g_active.load());
+            g_sourceN = 0, g_inserted = 0, g_focused = -1;
+            if (g_probe) dumpListGuarded("found");
+        }
+    }
+    g_attach(node, root, first);
+}
+
+// ---- focus and A: the focus messages say which row has it; A on ours opens its page and runs the plugin's callback
+void* vtableGuarded(void* p) {
+    __try {
+        return at<void*>(p, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+void rowProbe(void* widget, bool in) {
+    static int logged;
+    if (logged >= 100) return;
+    bool row = false;
+    __try {
+        row = widget && at<void*>(widget, 0) == g_vtRow;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    if (!row) return;
+    logged++;
+    __try {
+        int budget = 256;
+        const uint32_t label = firstLabel(widget, &budget, 0);
+        void* parent = at<void*>(widget, 0x78);
+        int idx = -1;
+        uint32_t pn = 0;
+        if (parent) {
+            pn = at<uint32_t>(parent, kChildCount);
+            void** kids = at<void**>(parent, kChildren);
+            for (uint32_t i = 0; i < pn && i < 64 && kids; i++)
+                if (kids[i] == widget) {
+                    idx = static_cast<int>(i);
+                    break;
+                }
+        }
+        vhLog("pause probe: focus %s a row %p: label %08X (ours %08X, Settings %08X); parent %p with %u children, the row is child %d; list %p", in ? "in to" : "out of", widget, label,
+              static_cast<uint32_t>(kTextBase + 1), static_cast<uint32_t>(kSettingsLabel), parent, pn, idx, g_listNode);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause probe: reading a focused row faulted");
+    }
+    if (in && (logged == 1 || logged % 8 == 0)) dumpListGuarded("at a focus");
+}
+// Research (B12 try 5): what reaches our row. Every message sent to a row's widget, and the first focus messages with the widget's parent chain.
+void sendProbe(void* widget, void* message, void* vt) {
+    static int focusMsgs = 0, kinds = 0;
+    static void* seen[16];
+    if (vt == g_vtFocusIn || vt == g_vtFocusOut) rowProbe(widget, vt == g_vtFocusIn);
+    bool ours = false;
+    for (int i = 0; i < kRows; i++) ours |= g_rows[i].id && g_rows[i].widget == widget;
+    if (ours && kinds < 16) {  // each kind of message our row widget gets, once
+        bool known = false;
+        for (int k = 0; k < kinds; k++) known |= seen[k] == vt;
+        if (!known) {
+            seen[kinds++] = vt;
+            vhLog("pause probe: a new kind of message vt %p%s reaches OUR row widget %p", vt, vt == g_vtFocusIn ? " (focus in)" : vt == g_vtFocusOut ? " (focus out)" : vt == g_vtAccept ? " (accept)" : "", widget);
+        }
+    }
+    if ((vt == g_vtFocusIn || vt == g_vtFocusOut) && focusMsgs < 60) {
+        focusMsgs++;
+        void* chain[6] = {widget};
+        __try {
+            for (int i = 1; i < 6; i++) chain[i] = chain[i - 1] ? at<void*>(chain[i - 1], 0x78) : nullptr;
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        bool inRow = false;
+        for (int i = 0; i < 6; i++)
+            for (int r = 0; r < kRows; r++) inRow |= chain[i] && g_rows[r].id && g_rows[r].widget == chain[i];
+        if (focusMsgs == 1 && g_rows[0].widget) {  // once: how our recorded row widget relates to what the focus goes to
+            void* mine = g_rows[0].widget;
+            __try {
+                void* mp = at<void*>(mine, 0x78);
+                void* mp2 = mp ? at<void*>(mp, 0x78) : nullptr;
+                void* kidsP = at<void*>(mine, kChildren);
+                vhLog("pause probe: our row widget %p: vt %p, parent %p (vt %p), grandparent %p, %u children, children array %p; the focused widget %p: vt %p; a parent %p: vt %p, children %u",
+                      mine, at<void*>(mine, 0), mp, mp ? at<void*>(mp, 0) : nullptr, mp2, at<uint32_t>(mine, kChildCount), kidsP, widget, at<void*>(widget, 0), chain[1],
+                      chain[1] ? at<void*>(chain[1], 0) : nullptr, chain[1] ? at<uint32_t>(chain[1], kChildCount) : 0u);
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                vhLog("pause probe: reading our row widget faulted");
+            }
+        }
+        vhLog("pause probe: %s to widget %p (parents %p %p %p %p %p), in OUR row: %d (our row widget %p)", vt == g_vtFocusIn ? "focus in" : "focus out", widget, chain[1], chain[2], chain[3], chain[4],
+              chain[5], inRow, g_rows[0].widget);
+    }
+}
+// Whether a row widget (a focus message's target) holds a text widget with LABEL: false for anything else, and for a pointer that can't be read.
+// hasLabel with a budget: a focus message comes at every step of the menu and must never walk far
+bool holdsLabel(void* node, uint32_t label, int* budget, int depth) {
+    if (!node || depth > 8 || --*budget < 0) return false;  // as deep as hasLabel found the text
+    void* vt = at<void*>(node, 0);
+    if ((vt == g_vtText1 || vt == g_vtText2) && at<uint32_t>(node, kLabel) == label) return true;
+    if (!g_isPanel(node)) return false;
+    const uint32_t n = at<uint32_t>(node, kChildCount);
+    void** kids = at<void**>(node, kChildren);
+    for (uint32_t i = 0; i < n && i < 16 && kids; i++)
+        if (holdsLabel(kids[i], label, budget, depth + 1)) return true;
+    return false;
+}
+bool rowCarries(void* widget, uint32_t label) {
+    __try {
+        int budget = 256;
+        return widget && at<void*>(widget, 0) == g_vtRow && holdsLabel(widget, label, &budget, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+void hkSend(void* widget, void* message) {
+    if (g_probe && message) {
+        void* vtp = vtableGuarded(message);
+        if (vtp) sendProbe(widget, message, vtp);
+    }
+    if (g_active.load() && message) {
+        void* vt = vtableGuarded(message);
+        if (vt && (vt == g_vtFocusIn || vt == g_vtFocusOut)) {
+            // The pause list is built again from its layout as the menu is used, so the row widget recorded when the list was found isn't the one
+            // that gets the focus (probe 2026-12-19: 14 different widgets in 5 s, none the recorded one). A row is ours when its own text is the label
+            // we gave it, so that is looked at when the focus message comes.
+            int which = -1;
+            for (int i = 0; i < kRows && which < 0; i++)
+                if (g_rows[i].id && rowCarries(widget, kTextBase + static_cast<uint32_t>(i) + 1)) which = i;  // read-only, outside the lock
+            if (which >= 0) {
+                std::lock_guard<std::recursive_mutex> lock(g_lock);
+                if (vt == g_vtFocusIn) g_focused = which;
+                else if (g_focused == which) g_focused = -1;
+            }
+        }
+    }
+    g_send(widget, message);
+}
+void callGuarded(VhPauseRowFn fn, int id, void* ctx, HMODULE module) {
+    __try {
+        fn(id, ctx);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        vhLog("pause rows: the callback of row %d faulted", id);
+        pluginFaultLater(module);
+    }
+}
+uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
+    struct Buttons {
+        uint32_t labels[5];
+        uint8_t hold, pad[3];
+    } buttons{{kBackText, 0, 0, 0, 0}, 0, {}};
+    static_assert(sizeof(Buttons) == 0x18, "the game's alert button record");
+    __try {
+        return g_alertPush(mgr, heading, body, &buttons, 0, 0);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        turnOff("opening the alert page faulted");
+        return 0;
+    }
+}
+int hkRoute(void* router, void* event) {
+    if (g_active.load() && event && g_focused >= 0 && !g_off) {
+        if (vtableGuarded(event) == g_vtAccept) {
+            VhPauseRowFn fn = nullptr;
+            void* ctx = nullptr;
+            HMODULE module = nullptr;
+            int id = 0;
+            {
+                std::lock_guard<std::recursive_mutex> lock(g_lock);
+                Row& r = g_rows[g_focused];
+                if (r.id) {
+                    id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
+                    r.opened++;
+                    void* mgr = g_alertManager();
+                    if (mgr && !g_page) g_page = pushGuarded(mgr, kTextBase + g_focused + 1, r.body);
+                }
+            }
+            if (id) {
+                if (fn) callGuarded(fn, id, ctx, module);
+                return 1;  // the copied Settings row's own action never runs
+            }
+        }
+    }
+    return g_route(router, event);
+}
+uint64_t handleGuarded(void* payload) {
+    __try {
+        return at<uint64_t>(payload, 8);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+void hkButton(void* manager, void* payload) {
+    const uint64_t handle = payload ? handleGuarded(payload) : 0;
+    if (handle && handle == g_page) {
+        g_page = 0;
+        g_alertRemove(manager, handle);
+        return;
+    }
+    g_button(manager, payload);
+}
+
+
+struct Target {
+    EnginePattern p;
+    void* detour;
+    void** orig;
+};
+const Target kTargets[] = {
+    {P_UI_PARSE_ARRAY, reinterpret_cast<void*>(&hkParse), reinterpret_cast<void**>(&g_parse)},
+    {P_UI_READ_RESOURCE, reinterpret_cast<void*>(&hkRead), reinterpret_cast<void**>(&g_read)},
+    {P_UI_ATTACH, reinterpret_cast<void*>(&hkAttach), reinterpret_cast<void**>(&g_attach)},
+    {P_UI_SEND, reinterpret_cast<void*>(&hkSend), reinterpret_cast<void**>(&g_send)},
+    {P_UI_ROUTE, reinterpret_cast<void*>(&hkRoute), reinterpret_cast<void**>(&g_route)},
+    {P_ALERT_BUTTON, reinterpret_cast<void*>(&hkButton), reinterpret_cast<void**>(&g_button)},
+};
+
+bool installHooks() {
+    const std::string need = patternNeed({P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND,
+                                          P_UI_ROUTE, P_UI_IS_PANEL, P_TEXT_LOOKUP, P_ALERT_MANAGER, P_ALERT_PUSH,
+                                          P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
+                                          P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE});
+    if (!need.empty()) return turnOff(need.c_str()), false;
+    textLabelSetFor(nullptr, kBackText, "Back");  // our alert page's button
+    g_copy = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_COPY_ELEMENT).at);
+    g_insertAfter = reinterpret_cast<void (*)(void*, void*)>(pattern(P_UI_INSERT_AFTER).at);
+    g_isPanel = reinterpret_cast<void* (*)(void*)>(pattern(P_UI_IS_PANEL).at);
+    g_alertManager = reinterpret_cast<void* (*)()>(pattern(P_ALERT_MANAGER).at);
+    g_alertPush = reinterpret_cast<uint64_t (*)(void*, uint32_t, const char*, const void*, uint8_t, uint32_t)>(pattern(P_ALERT_PUSH).at);
+    g_alertRemove = reinterpret_cast<void (*)(void*, uint64_t)>(pattern(P_ALERT_REMOVE).at);
+    g_vtRow = pattern(P_VT_UI_ROW).at, g_vtFocusIn = pattern(P_VT_FOCUS_IN).at, g_vtFocusOut = pattern(P_VT_FOCUS_OUT).at;
+    g_vtAccept = pattern(P_VT_ACCEPT).at, g_vtText1 = pattern(P_VT_TEXT1).at, g_vtText2 = pattern(P_VT_TEXT2).at;
+    int made = 0;
+    for (const Target& t : kTargets) {
+        const MH_STATUS s = MH_CreateHook(pattern(t.p).at, t.detour, t.orig);
+        if (s != MH_OK) {
+            vhLog("pause rows: hooking %s failed (%s)", pattern(t.p).name, MH_StatusToString(s));
+            break;
+        }
+        made++;
+    }
+    bool ok = made == static_cast<int>(sizeof(kTargets) / sizeof(kTargets[0]));
+    for (int i = 0; ok && i < made; i++) ok = MH_EnableHook(pattern(kTargets[i].p).at) == MH_OK;
+    if (!ok) {
+        for (int i = 0; i < made; i++) MH_DisableHook(pattern(kTargets[i].p).at), MH_RemoveHook(pattern(kTargets[i].p).at);
+        return false;  // tried again later: MinHook may not run yet
+    }
+    vhLog("pause rows: ready (%d hooks)", made);
+    return true;
+}
+bool ensureHooks() {
+    if (g_hooked) return true;
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    if (g_hooked || g_off) return g_hooked;
+    const ULONGLONG now = GetTickCount64();
+    if (g_hookTried && now - g_hookTried < 5000) return false;
+    g_hookTried = now;
+    g_hooked = installHooks();
+    return g_hooked;
+}
+bool textOk(const char* t, size_t max) {
+    if (!t || strlen(t) >= max) return false;
+    for (const unsigned char* p = reinterpret_cast<const unsigned char*>(t); *p; p++)
+        if (*p < 0x20 || *p == 0x7F) return false;
+    return true;
+}
+}  // namespace
+
+std::string pauseRowLine(int id) {
+    VhPauseRowInfo in{};
+    if (!pauseRowInfo(id, &in)) return "pauserow " + std::to_string(id) + ": no such row";
+    char b[160];
+    snprintf(b, sizeof(b), "pauserow %d: ready %d list %d focus %d opened %d page %d", id, in.ready, in.inList, in.focused,
+             in.opened, in.pageOpen);
+    return b;
+}
+
+void pauseProbeStart() {
+    g_probe = true;
+    vhLog("pause rows: [debug] pause_probe=1: hooked from the start, the parser and attach logged");
+    ensureHooks();
+}
+
+void pauseDrop(HMODULE module) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (auto& r : g_rows)
+        if (r.id && r.module == module)
+            textLabelClearFor(kTextBase + static_cast<uint32_t>(&r - g_rows) + 1), r.id = 0, r.fn = nullptr, r.widget = nullptr, g_active--;
+}
+
+VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) {
+    if (!textOk(label, sizeof(Row::label)) || !*label) return vhLog("pauseRowAdd: a label is 1 to 127 bytes, no control characters"), 0;
+    if (text && !textOk(text, sizeof(Row::body))) return vhLog("pauseRowAdd: the text is up to 511 bytes, no control characters"), 0;
+    HMODULE m = nullptr;
+    if (fn)
+        GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(fn), &m);
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (g_off) return vhLog("pauseRowAdd: pause rows are off (ViceHook.log says why)"), 0;
+    for (auto& r : g_rows) {
+        if (r.id) continue;
+        r = Row{};
+        r.id = g_nextId++, r.module = m, r.fn = fn, r.ctx = ctx;
+        snprintf(r.label, sizeof(r.label), "%s", label);
+        snprintf(r.body, sizeof(r.body), "%s", text ? text : "");
+        textLabelSetFor(nullptr, kTextBase + static_cast<uint32_t>(&r - g_rows) + 1, r.label);  // the row's label (textlabel.cpp)
+        g_active++;
+        ensureHooks();
+        return r.id;
+    }
+    return vhLog("pauseRowAdd: the pause menu takes %d rows of plugins, all in use", kRows), 0;
+}
+VH_API BOOL pauseRowRemove(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (auto& r : g_rows)
+        if (id && r.id == id)
+            return textLabelClearFor(kTextBase + static_cast<uint32_t>(&r - g_rows) + 1), r.id = 0, r.fn = nullptr, r.widget = nullptr, g_active--, TRUE;
+    return FALSE;
+}
+VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) {
+    if (!out) return FALSE;
+    ensureHooks();
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (int i = 0; i < kRows; i++) {
+        const Row& r = g_rows[i];
+        if (!id || r.id != id) continue;
+        out->ready = g_hooked && !g_off;
+        out->inList = r.widget != nullptr;
+        out->focused = g_focused == i;
+        out->opened = r.opened;
+        out->pageOpen = g_page != 0;
+        return TRUE;
+    }
+    return FALSE;
+}

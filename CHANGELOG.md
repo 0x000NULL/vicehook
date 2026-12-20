@@ -55,6 +55,13 @@
   `weather.season` and `weather.season_part`: the weather schedule's time offset, how many seasons there are, and the active
   season and its part. They take no entity (Lua: nil). Tested in the game against the game's own season call, from a
   plugin and from a Lua mod (B38).
+- **A row of a plugin's own in the pause menu.** `pauseRowAdd`, `pauseRowRemove` and `pauseRowInfo`, newer than 0.27.1.
+  The row sits below Settings. Picking it opens the game's own alert page with the plugin's label and text, and runs the plugin's
+  function. Up to 4 rows in all, and a plugin's rows go when it is unloaded. A row shows the next time the game reads the pause
+  menu's layout, which is when the pause menu first opens in a run, so add it from `ViceHookOnLoad`. The console's `PAUSEROW`
+  line gives a row's state while the pause menu holds the scripts, and `[debug] pause_probe=1` in ViceHook.ini turns on logging of
+  what the pause list holds. Tested in the game under larp: the row is in the list, Down gives it the focus, A opens its page and
+  runs the function, A on Back closes the page (B12).
 
 - **Five more weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.stay_after_change`, `weather.releasing`,
   `weather.hold_until`, `weather.scripted_type` and `weather.day_offset`: whether a timed change stays when it ends, the flag the

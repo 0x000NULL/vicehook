@@ -652,6 +652,22 @@ VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
 
+// A row of the plugin's own in the game's pause menu, below Settings (up to 4 rows from all plugins). LABEL (UTF-8, 1 to
+// 127 bytes) is what the row says; when the player picks it, the game's own alert page opens with LABEL as its heading,
+// TEXT (up to 511 bytes, or null) as its body and a Back button, and FN(id, ctx) runs, on the game's UI thread: keep it
+// short. Both texts: no control characters. A row shows the next time the game reads the pause menu's layout, which it
+// does when the pause menu first opens in a run (not for every opening): add it from ViceHookOnLoad to have it from the
+// start. Its id, or 0 (ViceHook.log says why). pauseRowRemove takes it out; a plugin's rows go when it is unloaded.
+// pauseRowInfo: whether pause rows are ready, the row is in the list the game built last, has the focus, how often it was
+// picked, and whether its page is open. Newer than 0.27.1 (GetProcAddress).
+typedef void (*VhPauseRowFn)(int id, void* ctx);
+typedef struct VhPauseRowInfo {
+    int ready, inList, focused, opened, pageOpen;
+} VhPauseRowInfo;
+VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx);
+VH_API BOOL pauseRowRemove(int id);
+VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
+
 // Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
 // game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
 // bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode

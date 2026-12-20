@@ -1,0 +1,15 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's alert page with the row's text",
+   "box": [
+    0.0,
+    0.0,
+    1.0,
+    1.0
+   ],
+   "expect": "drawn"
+  }
+ ]
+}

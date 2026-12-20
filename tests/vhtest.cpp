@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
@@ -1438,6 +1438,46 @@ void selftestNofilter() {
     if (had != std::string::npos) stInfo("nofilter: its report", log.substr(had, log.find('\n', had) - had).c_str());
 }
 
+// ---- part "pause": B12, a row of a plugin's own in the game's pause menu. The pause menu holds the scripts, so the run
+// script drives it (selftest: pausedrive): pad Start opens it, Down until the game gives the row the focus, A opens the
+// row's page (the game's alert page) and runs its callback, A on Back closes it, B closes the menu (a Start after it would open it again, and the scripts stay held). After each
+// step it asks ViceHook for the row's state on the control pipe (PAUSEROW) and writes the lines to shots\NAME.txt.
+int g_pauseCalls;
+void pauseRowCb(int, void*) { g_pauseCalls++; }
+int addPauseRow() { return pauseRowAdd("ViceHook test row", "A page from a plugin's row in the pause menu.", pauseRowCb, nullptr); }
+void selftestPause() {
+    char d[600];
+    g_pauseCalls = 0;
+    const int id = addPauseRow();
+    VhPauseRowInfo in{};
+    pauseRowInfo(id, &in);
+    snprintf(d, sizeof(d), "pauseRowAdd id %d; ready %d", id, in.ready);
+    check("B12: pauseRowAdd takes a row and its hooks are ready", id > 0 && in.ready, d);
+    if (!id || !in.ready) return;
+    const std::string name = "pausedrive-1";
+    logLine(("selftest: pausedrive " + name + " " + std::to_string(id)).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), done = dir + L"pausedrive-1.done", txt = dir + L"pausedrive-1.txt";
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && !answered;) WAIT(200), answered = DeleteFileW(done.c_str()) != 0;
+    bool ok = false;
+    const std::string lines = answered ? readFileText(txt, &ok) : "";
+    auto stepHas = [&](const char* step, const char* want) {
+        const size_t at = lines.find(std::string(step) + " ->");
+        if (at == std::string::npos) return false;
+        const size_t eol = lines.find('\n', at);
+        return lines.substr(at, eol == std::string::npos ? std::string::npos : eol - at).find(want) != std::string::npos;
+    };
+    std::string flat = lines;
+    for (char& c : flat) if (c == '\r' || c == '\n') c = ' ';
+    snprintf(d, sizeof(d), "%s", answered ? flat.substr(0, 560).c_str() : "the run script never answered (no pausedrive in it?)");
+    check("B12: the row is in the pause menu's list the game built", stepHas("START", "list 1"), d);
+    check("B12: Down reaches the row (the game tells it it has the focus)", lines.find("focus 1") != std::string::npos, d);
+    snprintf(d + strlen(d), sizeof(d) - strlen(d), "; callback ran %d time(s)", g_pauseCalls);
+    check("B12: A on the row opens its page and runs its callback", stepHas("A on the row", "opened 1 page 1") && g_pauseCalls == 1, d);
+    check("B12: A on Back closes the page", stepHas("A on Back", "page 0"), d);
+    check("B12: pauseRowRemove takes the row out", pauseRowRemove(id) && !pauseRowInfo(id, &in), "removed");
+}
+
 void selftest() {
     // Checked when the plugins are reloaded (Insert) after the self-test: natives work in an unload handler.
     unloadHandlerRegister(g_module, [] {
@@ -1497,7 +1537,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},

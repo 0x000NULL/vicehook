@@ -124,6 +124,9 @@ VH_API void hudPromptDelete(int handle) { simCalled("hudPromptDelete"); }
 VH_API BOOL textLabelSet(uint32_t label, const char* text) { simCalled("textLabelSet"); return {}; }
 VH_API void textLabelClear(uint32_t label) { simCalled("textLabelClear"); }
 VH_API int textLabelGet(uint32_t label, char* out, int cap) { simCalled("textLabelGet"); return {}; }
+VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) { simCalled("pauseRowAdd"); return {}; }
+VH_API BOOL pauseRowRemove(int id) { simCalled("pauseRowRemove"); return {}; }
+VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) { simCalled("pauseRowInfo"); return {}; }
 VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) { simCalled("textureSwapAdd"); return {}; }
 VH_API BOOL textureSwapRemove(int id) { simCalled("textureSwapRemove"); return {}; }
 VH_API int textureReplace(const char* store, uint64_t key, const char* png) { simCalled("textureReplace"); return {}; }

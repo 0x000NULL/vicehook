@@ -78,6 +78,9 @@ std::string phoneScreenStatus();                          // present.cpp: the co
 bool phoneScreenLayer(int layer);                         // overlay.cpp: which recorded layer is the phone's screen, 0 none
 bool frameShot();  // the next frame presented, the overlay in it, goes to ViceFrame.png (hooks Present if not yet)
 void frameDrop(HMODULE module);
+void pauseDrop(HMODULE module);   // pause.cpp: a plugin's pause rows go with it
+void pauseProbeStart();           // pause.cpp: ViceHook.ini [debug] pause_probe=1
+std::string pauseRowLine(int id);  // pause.cpp: the console's PAUSEROW: a row's state on one line
 void menuDrop(HMODULE module);     // menuapi.cpp: a plugin's menu pages, when it is unloaded
 void hooksDrop(HMODULE module);    // hooks.cpp: a plugin's hooks, when it is unloaded
 // textlabel.cpp: text labels at run time. OWNER null is ViceHook's own (its labels stay through a reload).
@@ -222,7 +225,10 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_METAPED, P_METAPED_REMOVE, P_METAPED_REMOVE_ITEM,
                      P_CARRY_LONG, P_CARRY_SHORT, P_CARRY_ROOM,
                      P_ECS_ENTITY, P_PARAM_SET, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B,
-                     P_VEH_TRANS, P_VEH_DRIVE, P_COUNT };
+                     P_VEH_TRANS, P_VEH_DRIVE,
+                     P_UI_PARSE_ARRAY, P_UI_COPY_ELEMENT, P_UI_INSERT_AFTER, P_UI_ATTACH, P_UI_SEND, P_UI_ROUTE, P_UI_IS_PANEL,
+                     P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
+                     P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
