@@ -1,0 +1,26 @@
+larp, 2026-12-19, test PC job b42a-8459188 (branch b42-wine 8459188): 3 fresh boots through rt.ps1. Row B42, vicehook #87. Runs 1 and 2: part drill75 with ViceHook.ini [debug] detour_drill=1, to check the natives scan still matches patched handlers on the game file's bytes after the fix. Run 3: part scriptcounts with ViceHook.ini [natives] file_bytes=0, the new off switch.
+Result: 3 of 3 launches on, 9 PASS 0 FAIL; no crash, no device loss. No 'is not the mapped image' line in any run.
+
+== b42a-01-larp-nomenu-drill75-20261219-222330-run1
+[22:23:31.058] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[22:23:31.058] natives bound: 6820
+[22:23:31.058] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[22:24:15.917] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 781 -> 804, GET_GAME_TIMER 27278 -> 28161 over 1 s; this thread
+[22:24:15.924] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[22:24:15.924] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.27.0 dev 8459188; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b42a-02-larp-nomenu-drill75-20261219-222427-run1
+[22:24:27.867] WARNING: TEST DRILL ON (ViceHook.ini [debug] detour_drill=1): 4 of 4 game handlers given a far jump by ViceHook itself before the natives are bound. For ViceHook's own tests only: take that line out of ViceHook.ini
+[22:24:27.867] natives bound: 6820
+[22:24:27.867] natives bound through another program's patch on their first bytes: 4 (matched on the game file's bytes)
+[22:25:13.999] selftest PASS [strict]: B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work (drill 1; natives bound 6820; GET_FRAME_COUNT 786 -> 804, GET_GAME_TIMER 27436 -> 28117 over 1 s; this thread
+[22:25:14.006] selftest PASS [strict]: B39: the detoured handlers were bound from the game file's bytes (ViceHook.log) (log read 1; bound through a patch 4)
+[22:25:14.006] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.27.0 dev 8459188; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+== b42a-03-larp-nomenu-scriptcounts-20261219-222524-run1
+[22:25:25.187] natives: file_bytes=0: a handler another program patched is not matched on the game file's bytes (ViceHook.ini [natives])
+[22:25:25.683] natives bound: 6820
+[22:26:11.659] selftest PASS [strict]: B27: scriptSpawnCount reads what this script owns and the limits (98 cars, 120 peds, none seen for objects) (vehicles 0 (limit 98), peds 0 (limit 120), objects 0 (limit 0))
+[22:26:17.893] selftest PASS [strict]: B27: three spawns make the script's count three more (3 cars and 3 peds made (3, 3): vehicles 0 -> 3, peds 0 -> 3)
+[22:26:18.541] selftest PASS [strict]: B27: letting one go makes the count one less, and scriptSpawnCounts lists this script (after letting one car and one ped go: vehicles 2, peds 2; 5 script threads own something, this one (thread 7, script 5B5EEFFE, listed 
+[22:26:48.112] selftest PASS [strict]: B27: at the limit the count reads 98 of 98 and the next spawn is refused at once (made 96 more cars until a spawn failed; count 98 of 98; the failing call took 63 ms)
+[22:26:49.737] selftest PASS [strict]: B27: the count is back after the deletes (the peds this part made are off it) (after deleting them all: vehicles 0 (was 0), peds 1 (was 0); of the 1 peds the thread owns, 0 are this part's and 1 are others (not made here)
+[22:26:49.747] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.27.0 dev 8459188; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
