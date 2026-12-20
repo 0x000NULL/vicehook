@@ -5507,7 +5507,7 @@ int g_metaCount;
 void selftestRadioMeta() {
     char d[1200];
     const uint32_t sym = 0x52D5C2C4u;
-    std::vector<uint8_t> buf(4u << 20);
+    std::vector<uint8_t> buf(32u << 20);  // 32 MB a frame: 20 GB took 315 s at 4 MB (live 09:41)
     std::vector<uint64_t> hits;
     uint64_t scanned = 0;
     MEMORY_BASIC_INFORMATION mi{};
@@ -5561,7 +5561,11 @@ void selftestRadioMeta() {
             g_metaGrown = grown, g_metaStart = start, g_metaCount = count;
         }
         std::vector<uint64_t> refs;
-        for (uint8_t* p = nullptr; refs.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        MEMORY_BASIC_INFORMATION own{};
+        VirtualQuery(reinterpret_cast<void*>(start), &own, sizeof(own));
+        for (int pass = 0; pass < 2 && refs.empty(); pass++)  // the array's own allocation first, then everything
+        for (uint8_t* p = pass ? nullptr : static_cast<uint8_t*>(own.AllocationBase); refs.size() < 8 && VirtualQuery(p, &mi, sizeof(mi)) &&
+             (pass || mi.AllocationBase == own.AllocationBase); p = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
             if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READWRITE | PAGE_READONLY | PAGE_WRITECOPY)) || (mi.Protect & PAGE_GUARD)) continue;
             for (SIZE_T off = 0; off < mi.RegionSize && refs.size() < 8; off += buf.size()) {
                 const SIZE_T n = std::min<SIZE_T>(buf.size(), mi.RegionSize - off);
