@@ -4129,9 +4129,10 @@ void selftestBoneXform() {
 
     // a ped deleted while its bone is set, then the player's again
     const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    const Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    const bool spawned = ped.valid();  // DELETE_ENTITY clears the handle it is given
     bool onPed = false;
-    if (ped.valid()) {
+    if (spawned) {
         pump(2500);
         onPed = pedBoneTransformSet(ped, kForearm, 0.1f, 0.f, 0.f, 1.5f, 1.5f, 1.5f) == TRUE;
         pump(500);
@@ -4141,8 +4142,8 @@ void selftestBoneXform() {
     const bool again = pedBoneTransformSet(p, kForearm, 0.05f, 0.f, 0.f, 1.f, 1.f, 1.f) == TRUE;
     pedBoneTransformClear(p, 0);
     pump(500);
-    snprintf(d, sizeof(d), "a spawned ped %d, its bone set %d, then deleted; the player's bone set again %d", ped.valid(), onPed, again);
-    check("B38: a ped deleted while its bone is changed leaves the hook working", ped.valid() && onPed && again, d);
+    snprintf(d, sizeof(d), "a spawned ped %d, its bone set %d, then deleted (its handle is %d now); the player's bone set again %d", spawned, onPed, ped.valid(), again);
+    check("B38: a ped deleted while its bone is changed leaves the hook working", spawned && onPed && again, d);
     boneCameraOff(cam);
 
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
