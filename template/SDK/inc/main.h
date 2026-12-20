@@ -659,7 +659,7 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap);
 // does when the pause menu first opens in a run (not for every opening): add it from ViceHookOnLoad to have it from the
 // start. Its id, or 0 (ViceHook.log says why). pauseRowRemove takes it out; a plugin's rows go when it is unloaded.
 // pauseRowInfo: whether pause rows are ready, the row is in the list the game built last, has the focus, how often it was
-// picked, and whether its page is open. Newer than 0.27.1 (GetProcAddress).
+// picked, and whether its page is open. Newer than 0.28.0 (GetProcAddress).
 typedef void (*VhPauseRowFn)(int id, void* ctx);
 typedef struct VhPauseRowInfo {
     int ready, inList, focused, opened, pageOpen;
