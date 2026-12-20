@@ -5260,9 +5260,11 @@ void selftestSpriteDbg() {
 // ---- part "cursor": B56, run with ViceHook.ini [ui] hide_cursor=1 (-HookIni "[ui]|hide_cursor=1"). The test can't move
 // the mouse (the PC may be in use), so it checks the window procedure in place and answering: ViceHook's procedure is in
 // front of the game window's own; with the cursor kept hidden ("cursor hide"), a WM_SETCURSOR over the client area is
-// answered and the window's own thread then has no cursor; "cursor off" puts the game's procedure back.
+// answered and the window's own thread then has no cursor; "cursor off" puts the game's procedure back. Everything to
+// the window is posted, not sent: in try 1 (b56-3340811b) a sent message waited out its 2 s, the window's thread
+// waiting on this one.
 void selftestCursor() {
-    char d[600];
+    char d[700];
     pump(3000);
     HWND game = nullptr;
     long best = 0;
@@ -5279,7 +5281,6 @@ void selftestCursor() {
         if (long a = (r.right - r.left) * (r.bottom - r.top); a > *fp->area) *fp->area = a, *fp->h = h;
         return TRUE;
     }, reinterpret_cast<LPARAM>(&f));
-    const std::string state = pipeAsk("cursor-state", "cursor");
     HMODULE vh = GetModuleHandleW(L"ViceHook.dll"), owner = nullptr;
     auto procOwner = [&] {
         owner = nullptr;
@@ -5287,36 +5288,42 @@ void selftestCursor() {
         if (proc) GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(proc), &owner);
         return owner;
     };
-    const bool inFront = game && vh && procOwner() == vh;
-    snprintf(d, sizeof(d), "the game window %p; its procedure in %s; %s", static_cast<void*>(game), owner == vh ? "ViceHook.dll" : "another module", state.c_str());
+    for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 5000 && procOwner() != vh;) pump(250);
+    const bool inFront = game && vh && owner == vh;
+    snprintf(d, sizeof(d), "the game window %p (in front: %d); its procedure in %s; %s", static_cast<void*>(game), GetForegroundWindow() == game,
+             owner == vh ? "ViceHook.dll" : "another module", pipeAsk("cursor-state", "cursor").c_str());
     check("B56: with hide_cursor=1, ViceHook's procedure is in front of the game window's own", inFront, d);
     const UINT ask = RegisterWindowMessageW(L"ViceHookCursorAsk");
-    // with a time limit: the window's thread may be waiting on this one (an answer of -1 then)
-    auto send = [&](UINT m, WPARAM w, LPARAM l) -> LRESULT {
-        DWORD_PTR r = 0;
-        return game && SendMessageTimeoutW(game, m, w, l, SMTO_ABORTIFHUNG, 2000, &r) ? static_cast<LRESULT>(r) : -1;
+    static std::atomic<long long> answer[3];  // the window thread's cursor, WM_SETCURSORs answered with none, written
+    auto askWindow = [&] {
+        answer[0] = -1, answer[1] = -1, answer[2] = 0;
+        if (!game || !PostMessageW(game, ask, 0x56484341, reinterpret_cast<LPARAM>(answer))) return false;
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000 && !answer[2].load();) WAIT(0);
+        return answer[2].load() == 1;
     };
     const LPARAM client = MAKELPARAM(HTCLIENT, WM_MOUSEMOVE);
+    askWindow();
+    const long long answeredBefore = answer[1].load();
     pipeAsk("cursor-hide", "cursor hide 4000");
     pump(500);
-    const std::string hiddenState = pipeAsk("cursor-state2", "cursor");
-    const LRESULT answer = send(WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
-    const LRESULT cursorNow = send(ask, 0, 0);
-    snprintf(d, sizeof(d), "kept hidden: WM_SETCURSOR answered %lld, the window thread's cursor then %p; %s", static_cast<long long>(answer),
-             reinterpret_cast<void*>(cursorNow), hiddenState.c_str());
-    check("B56: hidden, ViceHook answers the game window's WM_SETCURSOR and the window's thread has no cursor", inFront && answer == TRUE && cursorNow == 0, d);
+    if (game) PostMessageW(game, WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
+    const bool asked = askWindow();
+    snprintf(d, sizeof(d), "kept hidden: the window's thread answered %d, its cursor %p, WM_SETCURSORs answered with none %lld (before %lld); %s", asked,
+             reinterpret_cast<void*>(answer[0].load()), answer[1].load(), answeredBefore, pipeAsk("cursor-state2", "cursor").c_str());
+    check("B56: hidden, ViceHook answers the game window's WM_SETCURSOR and the window's thread has no cursor",
+          inFront && asked && answer[0].load() == 0 && answer[1].load() > answeredBefore, d);
     pipeAsk("cursor-show", "cursor hide 0");
     pump(500);
-    const LRESULT answer2 = send(WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
-    const LRESULT cursorNow2 = send(ask, 0, 0);
-    snprintf(d, sizeof(d), "not kept hidden: WM_SETCURSOR answered %lld, the window thread's cursor then %p (the game's own choice, or none if the mouse is still over the window 3 s); %s",
-             static_cast<long long>(answer2), reinterpret_cast<void*>(cursorNow2), pipeAsk("cursor-state3", "cursor").c_str());
+    if (game) PostMessageW(game, WM_SETCURSOR, reinterpret_cast<WPARAM>(game), client);
+    const bool asked2 = askWindow();
+    snprintf(d, sizeof(d), "not kept hidden: the window's thread answered %d, its cursor %p (the game's own, or none if the mouse is still over the window 3 s); %s",
+             asked2, reinterpret_cast<void*>(answer[0].load()), pipeAsk("cursor-state3", "cursor").c_str());
     stInfo("cursor: the game's own answer", d);
     const std::string off = pipeAsk("cursor-off", "cursor off");
     pump(300);
     procOwner();
     snprintf(d, sizeof(d), "after \"cursor off\": the game window's procedure in %s; %s", owner == vh ? "ViceHook.dll" : owner ? "another module (the game's)" : "no module", off.c_str());
-    check("B56: \"cursor off\" (as a stand-down does) puts the game window's own procedure back", game && owner && owner != vh, d);
+    check("B56: \"cursor off\" (as a stand-down does) puts the game window's own procedure back", inFront && owner && owner != vh, d);
 }
 // ---- part "introskip": B56, run with ViceHook.ini [ui] skip_intro=1 and the layer's own start-up presses off (the
 // harness's input script plays nothing), so the only presses are ViceHook's. The game reaching the world at all shows

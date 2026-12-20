@@ -6,7 +6,7 @@
   the game's scripts run, which gets past the "ACCOUNT PICKER / PLAYER" screen the game waits on at start-up. The presses
   go into the game's own pad reads, so the window can be in the background. Off by default (B56).
 - **Hide the mouse cursor in play: `[ui] hide_cursor=1` in ViceHook.ini.** The cursor goes away over the game once the
-  mouse has been still for 3 s with the game in front, and comes back at the next move. Off by default. It stays shown
+  mouse has been still over it for 3 s, and comes back at the next move. Off by default. It stays shown
   while a plugin uses the mouse pointer. The console's `cursor` line says what it is doing (B56).
 - **A pause row can hand the press on to the game: `pauseRowPass`.** `pauseRowPass(id, TRUE)` makes a pick of the row go on to
   the game instead of opening the row's page. The row is a copy of Settings, so what the game does is open Settings. The row's

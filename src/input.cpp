@@ -461,7 +461,7 @@ DWORD WINAPI mouseThread(void*) {
 }  // namespace
 
 // ---- B56: ViceHook.ini [ui] hide_cursor=1, off by default. The mouse cursor is hidden over the game's window once the
-// mouse has been still for 3 s with the game in front, and comes back at the mouse's next move, so a player on a pad
+// mouse has been still for 3 s over it, and comes back at the mouse's next move, so a player on a pad
 // doesn't see it in play. Windows asks the window under the cursor which cursor to show (WM_SETCURSOR), on that window's
 // own thread, so the game's window gets a window procedure of ViceHook's in front of its own: it answers "no cursor"
 // while hidden and hands everything else to the game's. Not while a plugin keeps the mouse pointer
@@ -473,23 +473,40 @@ std::atomic<WNDPROC> g_gameProc;
 bool g_gameProcAnsi;
 std::atomic<HWND> g_cursorWnd;          // the window ViceHook's procedure is in front of
 std::atomic<ULONGLONG> g_cursorForceUntil;  // the console's "cursor hide MS" (test scripts): hidden until then
-// A test asks the window's own thread which cursor it shows now (the self-test's cursor part)
+std::atomic<int> g_cursorAnswered;  // WM_SETCURSORs answered with no cursor
+// A test asks the window's own thread which cursor it shows now: the message is posted (the window's thread may be
+// waiting on the asker's), and the answer goes into the VhCursorAnswer its lParam points at.
 const UINT kCursorAsk = RegisterWindowMessageW(L"ViceHookCursorAsk");
 LRESULT CALLBACK cursorProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_SETCURSOR && LOWORD(l) == HTCLIENT && g_cursorHidden.load(std::memory_order_relaxed)) return SetCursor(nullptr), TRUE;
-    if (m == kCursorAsk && kCursorAsk) return reinterpret_cast<LRESULT>(GetCursor());
+    if (m == WM_SETCURSOR && LOWORD(l) == HTCLIENT && g_cursorHidden.load(std::memory_order_relaxed))
+        return SetCursor(nullptr), g_cursorAnswered.fetch_add(1), TRUE;
+    if (m == kCursorAsk && kCursorAsk && l && w == 0x56484341) {  // 'VHCA', so a stray message with that number is ignored
+        auto* a = reinterpret_cast<std::atomic<long long>*>(l);
+        a[0].store(reinterpret_cast<long long>(GetCursor())), a[1].store(g_cursorAnswered.load()), a[2].store(1);
+        return 1;
+    }
     const WNDPROC prev = g_gameProc.load();
     if (!prev) return g_gameProcAnsi ? DefWindowProcA(h, m, w, l) : DefWindowProcW(h, m, w, l);
     return g_gameProcAnsi ? CallWindowProcA(prev, h, m, w, l) : CallWindowProcW(prev, h, m, w, l);
 }
-// The game's window when it is in front: a window of this process, not ViceHook's overlay or a console
-HWND gameWindowInFront() {
-    HWND fg = GetForegroundWindow();
-    DWORD pid = 0;
-    GetWindowThreadProcessId(fg, &pid);
-    wchar_t cls[64] = L"";
-    if (!fg || pid != GetCurrentProcessId() || !GetClassNameW(fg, cls, 64)) return nullptr;
-    return wcscmp(cls, L"ViceHookOverlay") && wcscmp(cls, L"ConsoleWindowClass") ? fg : nullptr;
+// The game's window: the largest visible window of this process that isn't ViceHook's overlay or a console. In front
+// or not: Windows asks the window under the cursor either way (homePC's game sits under another program's window).
+HWND gameWindow() {
+    struct Best { HWND h; long area; } best{nullptr, 0};
+    EnumWindows([](HWND h, LPARAM p) -> BOOL {
+        DWORD pid = 0;
+        GetWindowThreadProcessId(h, &pid);
+        wchar_t cls[64] = L"";
+        if (pid != GetCurrentProcessId() || !IsWindowVisible(h) || !GetClassNameW(h, cls, 64) || !wcscmp(cls, L"ViceHookOverlay") ||
+            !wcscmp(cls, L"ConsoleWindowClass"))
+            return TRUE;
+        RECT r{};
+        GetClientRect(h, &r);
+        auto* b = reinterpret_cast<Best*>(p);
+        if (const long a = (r.right - r.left) * (r.bottom - r.top); a > b->area) *b = {h, a};
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&best));
+    return best.h;
 }
 bool putInFront(HWND h) {
     const bool ansi = !IsWindowUnicode(h);
@@ -514,12 +531,17 @@ void cursorTick() {
     if (now - lastAt < 100) return;
     lastAt = now;
     if (g_cursorWnd.load() && !IsWindow(g_cursorWnd.load())) g_cursorWnd = nullptr, g_cursorHidden = false;  // the window was made again
-    HWND game = gameWindowInFront();
-    if (game && !g_cursorWnd && !putInFront(game)) g_hideCursorOn = false;
+    static ULONGLONG lookedAt;
+    if (!g_cursorWnd.load() && now - lookedAt >= 1000) {
+        lookedAt = now;
+        if (HWND found = gameWindow(); found && !putInFront(found)) g_hideCursorOn = false;
+    }
+    const HWND game = g_cursorWnd.load();
     POINT pt{};
     RECT cr{};
-    const bool over = game && game == g_cursorWnd.load() && GetCursorPos(&pt) && ScreenToClient(game, &pt) && GetClientRect(game, &cr) &&
-                      pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
+    // the cursor over the game's client area, with no other window on top of it there
+    const bool over = game && GetCursorPos(&pt) && GetAncestor(WindowFromPoint(pt), GA_ROOT) == game && ScreenToClient(game, &pt) &&
+                      GetClientRect(game, &cr) && pt.x >= 0 && pt.y >= 0 && pt.x < cr.right && pt.y < cr.bottom;
     const bool forced = now < g_cursorForceUntil.load(std::memory_order_relaxed);
     const bool hide = forced || (over && now - g_mouseMovedAt.load(std::memory_order_relaxed) >= kCursorStillMs && !blocked(VH_BLOCK_MOUSE_POINTER));
     if (const HWND w = g_cursorWnd.load(); hide != g_cursorHidden.load() && w) {
