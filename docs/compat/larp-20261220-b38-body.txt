@@ -1,0 +1,20 @@
+B38: a ped's body controls (pedBody lists them, pedBodySet sets one through the game's own setter), ViceHookTest part body, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build 913937c (branch b38-body, the engine code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. One run (homePC b38k-913937c, 9 PASS, 0 FAIL, one fresh boot). What it shows: the walk from the player's entity to the game's parameter store (entity from the id at the ped object +0x9C, the component of type a, its object at +8, the table of type b and its store) finds a store of 175 body controls, each an id and a finite value, no id twice; with room for none pedBody counts them; a ped that isn't one, no ped and a bad capacity are -1; an id the ped doesn't have, a value out of range and a value that is not a number are refused; every one of the 175 controls was moved by 0.4 through the game's setter and the game took all 175 at once and still held them half a second later, and after the controls were put back all 175 read as they had; a spawned ped has 201 body controls; and the same list and a set from a Lua mod. The three window pictures of this run showed the city skyline and had no spec files: this commit has a scripted camera in front of the player and the specs tests/shots/body-*.json, and a second run (b38q) is for the pictures. The code is the same.
+
+== ViceHook.log
+[06:50:05.657] selftest: waiting for the player ped
+[06:50:05.658] selftest: player ped found, checking in 1 s (loaded into a running world)
+[06:50:05.658] selftest: the start: 12:00, weather sunny
+[06:50:06.659] selftest PASS [strict]: B38: the ped body control calls are known on this build ()
+[06:50:06.659] selftest PASS [strict]: B38: pedBody lists the player's body controls, each an id and a finite value (the player has 175 body controls (0 duplicate ids, 0 bad); first: id 03C7FCDD value 0)
+[06:50:06.659] selftest PASS [strict]: B38: pedBody with a short list still says how many; with room for none it counts (175, 175)
+[06:50:06.659] selftest PASS [strict]: B38: no ped, a vehicle or a bad capacity is -1 ()
+[06:50:06.659] selftest PASS [strict]: B38: pedBodySet refuses an id the ped doesn't have, a value out of range and a value that is not a number ()
+[06:50:06.659] selftest: picture body-before window
+[06:50:09.285] selftest: picture body-moved window
+[06:50:11.303] selftest PASS [strict]: B38: pedBodySet moves body controls through the game's setter (at least one took it at once) (of 175 controls the game took 175 at once and 175 still held half a second later)
+[06:50:11.818] selftest: picture body-back window
+[06:50:14.036] selftest PASS [strict]: B38: the controls put back read as they were (nine in ten) (175 of 175 controls are back at their own value (the game drives the others))
+[06:50:16.091] selftest INFO: B38 body, spawned ped (the spawned ped has 201 body controls)
+[06:50:16.191] selftest PASS [strict]: B38 lua: vh.ped_body lists the player's controls as {id, value}, vh.ped_body_set moves one and says false for a control the ped does not have (175 controls (nil), first id 63438045 value 0.0; set true read 0.10000000149012; unknown id false)
+[06:50:16.191] selftest PASS [strict]: B38: the Lua mod read and set the body controls under ViceLua (scripts\vh-fields) (1 checks reported)
+[06:50:16.191] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 913937c; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
