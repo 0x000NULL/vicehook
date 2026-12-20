@@ -35,6 +35,10 @@ what you ran in game, and on which layer and build.
 
 A fix for a crash a player reported comes with a check that fails before the fix and passes after it. Make it a CI
 test when it can run without the game (like `earlyhost` for #87), or a self-test part when it needs the game. The
+release note's line for the fix names that check.
+
+A fix for a crash a player reported comes with a check that fails before the fix and passes after it. Make it a CI
+test when it can run without the game (like `earlyhost` for #87), or a self-test part when it needs the game. The
 release note's line for the fix names that check. [docs/TESTING.md](docs/TESTING.md) lists what each setup is
 checked by.
 

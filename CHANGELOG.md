@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Tested: ViceHook loaded before the game.** CI now loads ViceHook.dll the way VODKA and larp do, before the game
+  exists, then hands it a made-up game image. It must keep running and write no crash file, also with VISE's core
+  (built from its source) loaded first. The same test on 0.26.0's ViceHook.dll must fail, as 0.26.0 crashed there
+  (#87). Fixes for crashes players report now come with a check like this one.
 - **Known issue: a mod's radio station can play in a car whose radio is off.** In a car whose radio nobody has
   switched on or off yet, `radioStationTune` to a mod's station plays its files even though the car's radio row says
   OFF. Once the player switches the radio on or off, the station follows it. This has been there since 0.27.0's fix
