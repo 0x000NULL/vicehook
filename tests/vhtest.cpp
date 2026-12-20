@@ -5519,10 +5519,21 @@ void selftestTyreDiff() {
     pump(5000);
     std::string why;
     fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
-    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    // run 2: run 1's car drifted 40 m while read and its tyre never burst, so the car stands on the road node, frozen,
+    // its tyres allowed to burst, and the burst is onto the rim, on the first of wheels 0, 1, 4, 5 that reads burst
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("tyrediff: a road", false, "no node");
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
     Entity car{};
-    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
-    pump(3000);
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), heading[0], &car);
+    pump(1000);
+    if (car.valid()) VEHICLE::SET_VEHICLE_ON_GROUND_PROPERLY(car, FALSE, 0, FALSE);
+    pump(2000);
+    if (car.valid()) ENTITY::FREEZE_ENTITY_POSITION(car, TRUE), VEHICLE::SET_VEHICLE_TYRES_CAN_BURST(car, TRUE);
+    pump(1000);
     const uintptr_t game = (uintptr_t)getGameBase();
     uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
     if (!obj) return check("tyrediff: a car", false, "no car");
@@ -5557,16 +5568,21 @@ void selftestTyreDiff() {
     snap(s0);
     pump(500);
     snap(s1);
-    const BOOL burst0 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
-    VEHICLE::SET_VEHICLE_TYRE_BURST(car, 0, FALSE, 1000.f);
-    pump(500);
+    int wheel = -1;
+    BOOL burst0 = FALSE, burst1 = FALSE;
+    for (int w : {0, 1, 4, 5}) {
+        burst0 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, w, FALSE);
+        VEHICLE::SET_VEHICLE_TYRE_BURST(car, w, TRUE, 1000.f);
+        pump(500);
+        burst1 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, w, FALSE);
+        if (burst1) { wheel = w; break; }
+    }
     snap(s2);
-    const BOOL burst1 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
-    VEHICLE::SET_VEHICLE_TYRE_FIXED(car, 0);
+    VEHICLE::SET_VEHICLE_TYRE_FIXED(car, wheel < 0 ? 0 : wheel);
     pump(500);
     snap(s3);
-    const BOOL burst2 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, 0, FALSE);
-    snprintf(d, sizeof(d), "%zu objects read; tyre 0 burst before %d, after the burst %d, after the fix %d", nodes.size(), burst0, burst1, burst2);
+    const BOOL burst2 = VEHICLE::IS_VEHICLE_TYRE_BURST(car, wheel < 0 ? 0 : wheel, FALSE);
+    snprintf(d, sizeof(d), "%zu objects read; the first wheel that burst: %d; burst before %d, after the burst %d, after the fix %d", nodes.size(), wheel, burst0, burst1, burst2);
     stInfo("tyrediff: setup", d);
     int shown = 0;
     for (size_t i = 0; i < nodes.size() && shown < 80; i++) {
