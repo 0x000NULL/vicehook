@@ -1255,6 +1255,8 @@ void selftestGearBlock();
 void selftestTyreDiff();
 void selftestWheelDump();
 void selftestWheelGrip();
+void selftestWheelGrip2a();
+void selftestWheelGrip2b();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1500,7 +1502,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5687,7 +5689,24 @@ void selftestWheelDump() {
 // values. A group at a quarter on all of car A's wheels, written again each frame, against stock B: cornering at 22 m/s
 // (pad LX=-1 RT 1 s: the turn and the most sideways slip, as gripblock) and braking from 14 m/s (pad LT 2 s: the time
 // and distance to stop, as brakeblock). Fresh cars each round, the values put back before a car is deleted.
+struct WheelGroup { uint32_t from, to; const char* what; };
+void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups);
 void selftestWheelGrip() {
+    wheelGripRun("wheelgrip", {{0, 0, "control"}, {0xA7C, 0xA94, "+0xA7C..+0xA94"}, {0xB00, 0xB10, "+0xB00..+0xB10"}, {0xB70, 0xBBC, "+0xB70..+0xBBC"},
+                               {0xBC0, 0xBE8, "+0xBC0..+0xBE8"}, {0x1090, 0x10A0, "+0x1090..+0x10A0"}, {0x1284, 0x12A4, "+0x1284..+0x12A4"}, {0, 0, "control"}});
+}
+// wheelgrip run 1 (w21dbg-9449e04): +0xB00..+0xB10 at a quarter cut A's turn to 27 degrees and it didn't stop in 2 s;
+// +0xB70..+0xBBC doubled its stopping (1.59 s, 11.1 m against 0.69, 4.9) and its slip (15 m/s against 4). So each one
+// by itself, in two shorter runs (run 1's last two rounds lost the steering).
+void selftestWheelGrip2a() {
+    wheelGripRun("wheelgrip2a", {{0, 0, "control"}, {0xB00, 0xB00, "+0xB00"}, {0xB04, 0xB04, "+0xB04"}, {0xB08, 0xB08, "+0xB08"},
+                                 {0xB0C, 0xB0C, "+0xB0C"}, {0xB10, 0xB10, "+0xB10"}, {0, 0, "control"}});
+}
+void selftestWheelGrip2b() {
+    wheelGripRun("wheelgrip2b", {{0, 0, "control"}, {0xB70, 0xB7C, "+0xB70..+0xB7C"}, {0xB80, 0xB8C, "+0xB80..+0xB8C"}, {0xB90, 0xBAC, "+0xB90..+0xBAC"},
+                                 {0xBB0, 0xBBC, "+0xBB0..+0xBBC"}, {0, 0, "control"}});
+}
+void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
     using LookupFn = uint8_t* (*)(const Entity*);
     using CompFn = uint8_t* (*)(uint32_t);
@@ -5716,9 +5735,6 @@ void selftestWheelGrip() {
         for (uint32_t i = 0; list && i < n && i < 8; i++)
             if (list[i]) out.push_back(list[i]);
     };
-    const struct { uint32_t from, to; const char* what; } groups[] = {
-        {0, 0, "control"}, {0xA7C, 0xA94, "+0xA7C..+0xA94"}, {0xB00, 0xB10, "+0xB00..+0xB10"}, {0xB70, 0xBBC, "+0xB70..+0xBBC"},
-        {0xBC0, 0xBE8, "+0xBC0..+0xBE8"}, {0x1090, 0x10A0, "+0x1090..+0x10A0"}, {0x1284, 0x12A4, "+0x1284..+0x12A4"}, {0, 0, "control"}};
     int left = 0;
     for (const auto& g : groups) {
         float turn[2] = {}, slip[2] = {}, v0[2] = {}, stopT[2] = {}, stopD[2] = {}, b0[2] = {};
@@ -5814,13 +5830,13 @@ void selftestWheelGrip() {
                  "%s (%d wheels, %d floats at a quarter on A): cornering from %.1f m/s, A turned %.1f degrees, slip %.1f; B from %.1f turned %.1f, slip %.1f | braking from about 14: A from %.1f stopped in %.2f s, %.1f m; B from %.1f in %.2f s, %.1f m%s",
                  g.what, wheels, scaled, v0[0], turn[0], slip[0], v0[1], turn[1], slip[1], b0[0], stopT[0], stopD[0], b0[1], stopT[1], stopD[1],
                  thrown[0] || thrown[1] ? " (a car went off: a gone car, 60 m away or over 50 m/s)" : "");
-        stInfo("wheelgrip: a group on A's wheels", d);
+        stInfo((std::string(name) + ": a group on A's wheels").c_str(), d);
         if (left || ENTITY::IS_ENTITY_DEAD(p)) {
-            stInfo("wheelgrip: the run went off", left ? "a car left after delete" : "the player dead");
+            stInfo((std::string(name) + ": the run went off").c_str(), left ? "a car left after delete" : "the player dead");
             break;
         }
     }
-    check("wheelgrip: ran to the end (see the INFO lines)", true, "");
+    check((std::string(name) + ": ran to the end (see the INFO lines)").c_str(), true, "");
 }
 }  // namespace
 
