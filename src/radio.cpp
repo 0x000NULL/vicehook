@@ -172,6 +172,15 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     // shortcut: B13 research only ([radio] order, out before a merge): the record's wheel order (+0x0C, unique per
     // station in the game's data, 1000 steps; Symphony FM's 16000)
     if (const UINT order = GetPrivateProfileIntW(L"radio", L"order", 0, (vhDir() + L"\\ViceHook.ini").c_str())) memcpy(record + 0x0C, &order, 4);
+    {  // shortcut: B13 research ([radio] gain, dB, out before a merge): the record's +0x10 float, likely the station's volume offset
+        wchar_t g[32] = {};
+        GetPrivateProfileStringW(L"radio", L"gain", L"", g, 32, (vhDir() + L"\\ViceHook.ini").c_str());
+        if (*g) {
+            const float gain = static_cast<float>(_wtof(g));
+            memcpy(record + 0x10, &gain, 4);
+            vhLog("radioStationAdd: research gain %.1f at record +0x10", gain);
+        }
+    }
     // shortcut: B13 research only ([radio] init in ViceHook.ini, out before a merge). 0: as before; 1: as before, then
     // the game's per-station init (game+0x242ECB0); 2: only +0x14 kept and no track lists (+0x3C = 0), then the init;
     // 3: Symphony's whole record (its music), then the init.
