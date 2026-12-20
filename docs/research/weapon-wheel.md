@@ -163,6 +163,23 @@ texture dictionary and ids (type `0x106`, in table `_0x50B297C8`, 22,412 items),
 
 So an item of a plugin's own waits on vicerpf learning to add such items. Nothing was written into the game's archives.
 
+## A new catalog item in game (2026-12-20)
+
+vicerpf's V36 build added the item: the pistol's two records copied whole under `0x21BEDAE7`, each at its sorted place
+(the tables are sorted by key), packed for the mod loader as a rebuilt `pack/story000/story000.rpf` and put in larp's
+mods folder. The loader served it.
+
+- `ITEMDATABASE_FILLOUT_ITEM_INFO 0x21BEDAE7 &0 0` is true and fills the pistol's data under the new key;
+  `_ITEMDATABASE_IS_KEY_VALID` is true. The pistol and the two keys either side of the new one read their own data,
+  and a made-up key reads false. So the game takes an added catalog item.
+- Giving it (`vh.give_weapon(ped, 0x21BEDAE7)`) returned true and logged "gave", but
+  `_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID` then reads 0 for it (1 for the pistol), and the wheel's slots didn't
+  change. The item is known but the weapon give didn't put it in the inventory, most likely because a weapon item also
+  needs weapon data that a catalog copy doesn't add. Also, ViceMenu's give said it gave an item that never arrived.
+
+Next: copy an item that isn't a weapon (one in the ITEMS tab), and add it with an inventory native instead of the
+weapon give.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
