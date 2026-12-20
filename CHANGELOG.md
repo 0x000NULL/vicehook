@@ -4,6 +4,9 @@
 
 - **The console's `pad` holds the sticks too**, for test scripts: `pad LX=-1 RT 3000` steers fully left with the
   throttle down for 3 seconds. `LX=`, `LY=`, `RX=` and `RY=` take -1 to 1.
+- **Reading the phone's home screen.** `phoneHomeApps` lists the ids of the game's tiles on it, `phoneFocusedApp` says which
+  one has focus, and the event `phone_select` says when the player chooses an item. Lua has `vh.phone.home_apps()` and
+  `vh.phone.selected_app()`. Tiles a plugin added with `phoneAppAdd` are not in the list.
 
 ## 0.25.0 (2026-12-20)
 
@@ -15,9 +18,6 @@
 - **Texture swaps while the game runs.** `textureReplace` gives a store texture a PNG's picture with no rebuild or
   restart. It shows from the next time the game streams the texture in, and goes when the plugin removes it or
   reloads. `textureSwapAdd`, `textureSwapRemove` and `textureSwapReads` are the parts. docs/PLUGINS.md "Texture swaps".
-- **Reading the phone's home screen.** `phoneHomeApps` lists the ids of the game's tiles on it, `phoneFocusedApp` says which
-  one has focus, and the event `phone_select` says when the player chooses an item. Lua has `vh.phone.home_apps()` and
-  `vh.phone.selected_app()`. Tiles a plugin added with `phoneAppAdd` are not in the list.
 
 ## 0.24.0 (2026-12-19)
 
