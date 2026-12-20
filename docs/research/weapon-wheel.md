@@ -296,6 +296,17 @@ So a plugin's own catalog item shows in the wheel as an entry of a tile. It show
 the copy keeps the original's label and icon fields; its own name and icon need those fields pointed at the plugin's
 own label and picture.
 
+## Its own icon, not yet its own name (2026-12-20)
+
+A copy whose three picture entries point at textures of our own (added to `ttdb_ui.ttpf` by vicerpf, served loose
+through `g:`), and whose `0xAB4B056D` label entry points at a label of ours, "VH Test Egg":
+
+- the wheel tile shows our grey picture, so the tile draws the picture of the `0x88AA32FB` entry
+- the name above it still reads "EASTER EGG", so the wheel's name doesn't come from the `0xAB4B056D` entry's label
+- letting LB go with the copy picked closes the wheel. Nothing shows in the player's hand, and the game's scripts call
+  no inventory or current-weapon native for it (traced): picking an entry happens in the game's own code, so a choose
+  event has to watch the item the game marks as in hand, not a native call
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
