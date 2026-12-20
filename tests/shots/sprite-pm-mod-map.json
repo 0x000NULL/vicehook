@@ -1,0 +1,27 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the pause map drawn",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn"
+  },
+  {
+   "name": "around the player, where the marker is: the mod's square, not the bank icon (B43)",
+   "box": [
+    0.35,
+    0.3,
+    0.3,
+    0.4
+   ],
+   "expect": "differs",
+   "from": "sprite-pm-bank-map",
+   "min": 0.002
+  }
+ ]
+}
