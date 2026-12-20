@@ -568,26 +568,40 @@ uint64_t pushGuarded(void* mgr, uint32_t heading, const char* body) {
     }
 }
 int hkRoute(void* router, void* event) {
+    if (g_probe && g_page && event) {  // research (B12): what the router sees while our page is up
+        static int seen;
+        if (seen++ < 40)
+            vhLog("pause probe: router event vt %p while our page %llX is up (accept vt %p)", vtableGuarded(event), static_cast<unsigned long long>(g_page), g_vtAccept);
+    }
     if (g_active.load() && event && g_focused >= 0 && !g_off) {
         if (vtableGuarded(event) == g_vtAccept) {
             VhPauseRowFn fn = nullptr;
             void* ctx = nullptr;
             HMODULE module = nullptr;
             int id = 0;
+            bool mine = false;
             {
                 std::lock_guard<std::recursive_mutex> lock(g_lock);
                 Row& r = g_rows[g_focused];
                 if (r.id) {
-                    id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
-                    r.opened++;
+                    mine = true;
                     void* mgr = g_alertManager();
-                    if (mgr && !g_page) g_page = pushGuarded(mgr, kTextBase + g_focused + 1, r.body);
+                    if (g_page) {
+                        // Our page is up and the A still comes to the list: the page is not taking input (seen on a slower PC, where its
+                        // Back never fired), so this A is its Back. The row is not picked again and its function does not run again.
+                        if (g_probe) vhLog("pause probe: an accept reached the router with our page %llX up: closing it", static_cast<unsigned long long>(g_page));
+                        if (mgr) g_alertRemove(mgr, g_page);
+                        g_page = 0;
+                    } else {
+                        id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
+                        r.opened++;
+                        if (mgr) g_page = pushGuarded(mgr, kTextBase + g_focused + 1, r.body);
+                        if (g_probe) vhLog("pause probe: row %d picked, our page %llX", id, static_cast<unsigned long long>(g_page));
+                    }
                 }
             }
-            if (id) {
-                if (fn) callGuarded(fn, id, ctx, module);
-                return 1;  // the copied Settings row's own action never runs
-            }
+            if (id && fn) callGuarded(fn, id, ctx, module);
+            if (mine) return 1;  // the copied Settings row's own action never runs
         }
     }
     return g_route(router, event);
@@ -601,6 +615,7 @@ uint64_t handleGuarded(void* payload) {
 }
 void hkButton(void* manager, void* payload) {
     const uint64_t handle = payload ? handleGuarded(payload) : 0;
+    if (g_probe && handle) vhLog("pause probe: alert button: handle %llX (ours %llX)", static_cast<unsigned long long>(handle), static_cast<unsigned long long>(g_page));
     if (handle && handle == g_page) {
         g_page = 0;
         g_alertRemove(manager, handle);
