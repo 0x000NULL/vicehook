@@ -318,6 +318,7 @@ uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_
 // written a jump over a handler's first bytes (#75: a mod detours four timer handlers, GET_FRAME_COUNT among them),
 // and then the handler is matched on these bytes and bound at its live address. Null when the image has no file.
 std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
+std::vector<uint32_t> g_drillCovered;  // the detour drill's handlers (below), read as covered by a jump
 const uint8_t* cleanImage() {
     static const uint8_t* clean = nullptr;
     static bool tried = false;
@@ -347,6 +348,8 @@ size_t g_nativesThroughDetour;  // bound from the clean image's bytes in the las
 // another program's can). They stay for the whole run.
 constexpr uint64_t kDrillIds[4] = {0x582C0998B0981713ull, 0x030EFF3E882056A7ull, 0xEB31C3C7A18DFDD6ull, 0x9410969FAAADA3CBull};
 Handler g_drillOrig[4];
+// MinHook's jump is 5 bytes and leaves these handlers' compare in place, where a far detour's 14-byte jump covers it:
+// the drill has the scan read them as covered (g_drillCovered, their RVAs), so they bind through the game file's bytes
 template <int I> void drillDetour(NativeContext* c) { g_drillOrig[I](c); }
 const Handler kDrillDetours[4] = {drillDetour<0>, drillDetour<1>, drillDetour<2>, drillDetour<3>};
 int detourDrill() {
@@ -357,7 +360,7 @@ int detourDrill() {
         if (it == g_natives.end()) continue;
         if (MH_CreateHook(it->second, reinterpret_cast<void*>(kDrillDetours[i]), reinterpret_cast<void**>(&g_drillOrig[i])) == MH_OK &&
             MH_EnableHook(it->second) == MH_OK)
-            placed++;
+            placed++, g_drillCovered.push_back(static_cast<uint32_t>(static_cast<uint8_t*>(it->second) - g_base));
     }
     return placed;
 }
@@ -375,10 +378,11 @@ size_t scanNatives() {
         uint32_t begin = funcs[i].BeginAddress, end = funcs[i].EndAddress;
         if (begin < t0 || end > t1 || end - begin < 0x10) continue;
         uint8_t* f = g_base + begin;
-        uint64_t id = handlerId(g_base, f, end - begin, t0, t1);
+        const bool covered = std::find(g_drillCovered.begin(), g_drillCovered.end(), begin) != g_drillCovered.end();
+        uint64_t id = covered ? 0 : handlerId(g_base, f, end - begin, t0, t1);
         if (!id) {  // patched over? the same function in the clean image, when its first bytes differ
             const uint8_t* c = cleanImage();
-            if (!c || !memcmp(c + begin, f, 16) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
+            if (!c || (!covered && !memcmp(c + begin, f, 16)) || !(id = handlerId(c, c + begin, end - begin, t0, t1))) continue;
             g_nativesThroughDetour++;
         }
         if (++seen[id] == 1) g_natives[id] = f;

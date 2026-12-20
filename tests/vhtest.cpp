@@ -4612,6 +4612,14 @@ void selftestDetourDrill() {
              on, bound, f0, f1, t0, t1, SCRIPT::GET_ID_OF_THIS_THREAD());
     check("B39: with four handlers detoured before binding, ViceHook is on, binds every native, and the detoured ones work",
           on && bound == 6820 && f1 > f0 && t1 > t0, d);
+    // and the four went through the game file's bytes, not their live ones: ViceHook.log's line for it
+    bool read = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+    static const char kLine[] = "natives bound through another program's patch on their first bytes: ";
+    const size_t at = log.find(kLine);
+    const int through = at == std::string::npos ? -1 : atoi(log.c_str() + at + sizeof(kLine) - 1);
+    snprintf(d, sizeof(d), "log read %d; bound through a patch %d", read, through);
+    check("B39: the detoured handlers were bound from the game file's bytes (ViceHook.log)", through == 4, d);
 }
 }  // namespace
 
