@@ -90,3 +90,29 @@ vh.on("vhfields.weather2", function()
       tostring(day), tostring(day2), tostring(hold), tostring(hold2), tostring(stay), tostring(stay2), tostring(rel)))
   vh.emit("vhfields.w2ready", "")
 end)
+
+-- B38 batch 3: the time offset and the season fields
+vh.on("vhfields.weather3", function()
+  local names = {"weather.time_offset", "weather.season_count", "weather.season", "weather.season_part"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the four more weather fields", conf == 4, conf .. " of 4. " .. bad)
+  local off = vh.game_field(nil, "weather.time_offset")
+  local count = vh.game_field(nil, "weather.season_count")
+  local season = vh.game_field(nil, "weather.season")
+  local part = vh.game_field(nil, "weather.season_part")
+  local wo = vh.game_field_set(nil, "weather.time_offset", 0.5)
+  local off2 = vh.game_field(nil, "weather.time_offset")
+  vh.game_field_set(nil, "weather.time_offset", off or 0)
+  local wp = vh.game_field_set(nil, "weather.season_part", 1)
+  local part2 = vh.game_field(nil, "weather.season_part")
+  vh.game_field_set(nil, "weather.season_part", part or 0)
+  report("B38 lua: vh.game_field reads the four more weather fields and takes writes with no entity",
+    off ~= nil and count == 4 and season ~= nil and part ~= nil and wo and off2 == 0.5 and wp and part2 == 1,
+    string.format("time offset %s then %s, seasons %s, season %s, part %s then %s",
+      tostring(off), tostring(off2), tostring(count), tostring(season), tostring(part), tostring(part2)))
+  vh.emit("vhfields.w3ready", "")
+end)

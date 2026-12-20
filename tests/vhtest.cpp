@@ -1259,6 +1259,7 @@ void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
 void selftestWeather2();
+void selftestWeather3();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1486,7 +1487,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4709,6 +4710,94 @@ void selftestWeather2() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the five more weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "weather3": B38 batch 3, four more weather fields: weather.time_offset, weather.season_count, weather.season
+// and weather.season_part. The season fields are checked against the game's own season call (_0xA1AFF1EBFAAD1345, the
+// name hashes of a season and of its part, read from the game's season table at game+0xAB46538 of build 1.0.2.1): the
+// season and the part follow it, and the first ones are put back the same way. The time offset is written and put back.
+// With ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.weather3").
+void selftestWeather3() {
+    char d[900], info[4][200] = {};
+    const char* names[4] = {"weather.time_offset", "weather.season_count", "weather.season", "weather.season_part"};
+    int confirmed = 0;
+    for (int i = 0; i < 4; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s", info[0], info[1], info[2], info[3]);
+    check("B38: each of the four more weather fields is confirmed for this build", confirmed == 4, d);
+    if (confirmed != 4) return;
+    auto get = [&](const char* n) { double v = -999; return gameFieldGet(Entity{}, n, &v) ? v : -999.0; };
+    auto set = [&](const char* n, double v) { return gameFieldSet(Entity{}, n, v) == TRUE; };
+    const double off0 = get(names[0]), count0 = get(names[1]), season0 = get(names[2]), part0 = get(names[3]);
+    snprintf(d, sizeof(d), "at the start: time offset %.4f, seasons %.0f, season %.0f, part %.0f", off0, count0, season0, part0);
+    check("B38: the four more fields read: 4 seasons, the season 0 to 3, the part 0 or 1, the time offset in 0 to 1",
+          count0 == 4 && season0 >= 0 && season0 <= 3 && part0 >= 0 && part0 <= 1 && off0 >= 0 && off0 <= 1, d);
+
+    const bool wo = set(names[0], 0.25);
+    const double o1 = get(names[0]);
+    set(names[0], off0);
+    const double o2 = get(names[0]);
+    snprintf(d, sizeof(d), "written 0.25: %d, read %.4f; put back %.4f, read %.4f", wo, o1, off0, o2);
+    check("B38: weather.time_offset takes a write and gives it back", wo && o1 == 0.25 && std::fabs(o2 - off0) < 1e-6, d);
+
+    // the game's season table: a pointer at game+0xAB46538, 0x18 bytes each (+0 the season's name hash, +8 its parts, 0x28
+    // bytes each, the part's name hash first)
+    const uint8_t* base = static_cast<const uint8_t*>(getGameBase());
+    auto readPtr = [&](const uint8_t* at) -> const uint8_t* { return at && !IsBadReadPtr(at, 8) ? *reinterpret_cast<const uint8_t* const*>(at) : nullptr; };
+    auto readU32 = [&](const uint8_t* at) -> uint32_t { return at && !IsBadReadPtr(at, 4) ? *reinterpret_cast<const uint32_t*>(at) : 0; };
+    const uint8_t* sets = base ? readPtr(base + 0xAB46538) : nullptr;
+    auto hashesOf = [&](int season, int part, uint32_t* sh, uint32_t* ph) {
+        const uint8_t* e = sets ? sets + season * 0x18 : nullptr;
+        *sh = readU32(e);
+        *ph = readU32(readPtr(e ? e + 8 : nullptr) ? readPtr(e + 8) + part * 0x28 : nullptr);
+        return *sh && *ph;
+    };
+    uint32_t s0 = 0, p0 = 0, s1 = 0, p1 = 0;
+    const int target = (static_cast<int>(season0) + 1) % 4;
+    const bool haveHashes = season0 >= 0 && hashesOf(static_cast<int>(season0), static_cast<int>(part0), &s0, &p0) && hashesOf(target, 0, &s1, &p1);
+    double seasonAfter = -1, partAfter = -1, dayAfter = -1;
+    const double day0 = get("weather.day_offset");
+    if (haveHashes) {
+        vh::invoke<void>(0xA1AFF1EBFAAD1345ull, static_cast<uint64_t>(s1), static_cast<uint64_t>(p1));
+        pump(500);
+        seasonAfter = get(names[2]), partAfter = get(names[3]), dayAfter = get("weather.day_offset");
+    }
+    snprintf(d, sizeof(d), "the game's season table %s; was season %.0f part %.0f (hashes %08X %08X), day offset %.0f; the call with season %d part 0 (%08X %08X): season %.0f, part %.0f, day offset %.0f",
+             sets ? "read" : "not read", season0, part0, s0, p0, day0, target, s1, p1, seasonAfter, partAfter, dayAfter);
+    check("B38: weather.season and weather.season_part follow the game's season call", haveHashes && seasonAfter == target && partAfter == 0, d);
+    if (haveHashes) {
+        vh::invoke<void>(0xA1AFF1EBFAAD1345ull, static_cast<uint64_t>(s0), static_cast<uint64_t>(p0));
+        pump(500);
+    }
+    const double back = get(names[2]), backPart = get(names[3]);
+    set("weather.day_offset", day0);
+    snprintf(d, sizeof(d), "the first season put back with the same call: season %.0f, part %.0f (was %.0f, %.0f)", back, backPart, season0, part0);
+    check("B38: the game's season call puts the first season and part back", back == season0 && backPart == part0, d);
+    const bool ws = set(names[2], 2), wp = set(names[3], 1), wc = set(names[1], 4);
+    const double r2 = get(names[2]), rp = get(names[3]), rc = get(names[1]);
+    set(names[2], season0);
+    set(names[3], part0);
+    set(names[1], count0);
+    snprintf(d, sizeof(d), "written season 2: %d, read %.0f; part 1: %d, read %.0f; count 4: %d, read %.0f; put back", ws, r2, wp, rp, wc, rc);
+    check("B38: weather.season, weather.season_part and weather.season_count take a write and give it back", ws && r2 == 2 && wp && rp == 1 && wc && rc == 4 && get(names[2]) == season0 && get(names[3]) == part0, d);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.w3ready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.weather3", "{}");
+    const bool done = luaEvent("vhfields.w3ready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and wrote the four more weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 }  // namespace
 

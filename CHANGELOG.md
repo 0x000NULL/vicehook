@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **Four more weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.time_offset`, `weather.season_count`,
+  `weather.season` and `weather.season_part`: the weather schedule's time offset, how many seasons there are, and the active
+  season and its part. They take no entity (Lua: nil). Tested in the game against the game's own season call, from a
+  plugin and from a Lua mod (B38).
+
 - **Five more weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.stay_after_change`, `weather.releasing`,
   `weather.hold_until`, `weather.scripted_type` and `weather.day_offset`: whether a timed change stays when it ends, the flag the
   game's call `_0xB271E5BC174BBA1F` raises for a timed change, the time the weather is held until, the first type of a scripted

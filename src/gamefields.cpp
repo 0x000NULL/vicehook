@@ -19,7 +19,8 @@
 // ignored. 1.0.2.1: weather.snow_level +0xAB46408 (float), weather.forced_type +0xAB461CC (int), weather.frozen
 // +0xAB461D0 (byte), weather.change_type +0xAB461B0 (int), weather.override_type +0xAB46418 (int),
 // weather.stay_after_change +0xAB461C5 (byte), weather.releasing +0xAB461C6 (byte), weather.hold_until +0xAB461C8 (int),
-// weather.scripted_type +0xAB461E8 (int), weather.day_offset +0xAB46140 (int).
+// weather.scripted_type +0xAB461E8 (int), weather.day_offset +0xAB46140 (int), weather.time_offset +0xAB46144 (float),
+// weather.season_count +0xAB46540 (word), weather.season +0xAB46548 (int), weather.season_part +0xAB4654C (int).
 #define VICEHOOK_BUILDING
 
 #include <windows.h>
@@ -68,7 +69,7 @@ constexpr FnName kFns[] = {
 
 // ---- fields
 
-enum FieldType { F_FLOAT, F_BYTE, F_BITS, F_INT };
+enum FieldType { F_FLOAT, F_BYTE, F_BITS, F_INT, F_WORD };
 enum GetterKind { G_BY_ID, G_BY_OBJECT };  // the component from the object's id (at objId), or from the object itself
 
 struct Field {
@@ -196,6 +197,10 @@ bool decodeReleasing(Field& f, const char** why) { return decodeGlobal(f, P_WEAT
 bool decodeHold(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_HOLD, why); }
 bool decodeScripted(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SCRIPTED, why); }
 bool decodeDayOffset(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_DAYOFF, why); }
+bool decodeTimeOffset(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_TIMEOFF, why); }
+bool decodeSeasonCount(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON_COUNT, why); }
+bool decodeSeason(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON, why); }
+bool decodeSeasonPart(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SEASON_PART, why); }
 
 Field g_fields[] = {
     {"vehicle.top_speed_modifier", "vehicle", F_FLOAT, 0, decodeTopSpeed},
@@ -211,6 +216,10 @@ Field g_fields[] = {
     {"weather.hold_until", "world", F_INT, 0, decodeHold},
     {"weather.scripted_type", "world", F_INT, 0, decodeScripted},
     {"weather.day_offset", "world", F_INT, 0, decodeDayOffset},
+    {"weather.time_offset", "world", F_FLOAT, 0, decodeTimeOffset},
+    {"weather.season_count", "world", F_WORD, 0, decodeSeasonCount},
+    {"weather.season", "world", F_INT, 0, decodeSeason},
+    {"weather.season_part", "world", F_INT, 0, decodeSeasonPart},
 };
 constexpr int kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
 bool g_ok[kFieldCount];
@@ -270,6 +279,7 @@ bool readField(const Field& f, uint8_t* at, double* v) {
     __try {
         if (f.type == F_FLOAT) { float x; memcpy(&x, at, 4); *v = x; }
         else if (f.type == F_INT) { int32_t x; memcpy(&x, at, 4); *v = x; }
+        else if (f.type == F_WORD) { uint16_t x; memcpy(&x, at, 2); *v = x; }
         else if (f.type == F_BYTE) *v = at[0];
         else *v = u32at(at) & f.mask;
         return true;
@@ -282,6 +292,7 @@ bool writeField(const Field& f, uint8_t* at, double v) {
     __try {
         if (f.type == F_FLOAT) { const float x = static_cast<float>(v); memcpy(at, &x, 4); }
         else if (f.type == F_INT) { const int32_t x = static_cast<int32_t>(v); memcpy(at, &x, 4); }
+        else if (f.type == F_WORD) { const uint16_t x = static_cast<uint16_t>(v); memcpy(at, &x, 2); }
         else if (f.type == F_BYTE) at[0] = static_cast<uint8_t>(v);
         else { const uint32_t w = (u32at(at) & ~f.mask) | (static_cast<uint32_t>(v) & f.mask); memcpy(at, &w, 4); }
         return true;
@@ -327,7 +338,7 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     }
     const Field& f = g_fields[i];
     char what[160];
-    const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_BYTE ? "a byte" : "bits";
+    const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_WORD ? "a word" : f.type == F_BYTE ? "a byte" : "bits";
     if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's weather state (no entity), found by its code", type);
     else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its component", type, f.entity, f.offset);
     say(out, cap, what);

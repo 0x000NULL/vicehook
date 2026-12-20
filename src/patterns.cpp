@@ -36,6 +36,15 @@ constexpr char kTcApply[] =
 constexpr char kWeatherTypes[] =
     "31 C0 89 01 89 02 48 63 05 ? ? ? ? 48 85 C0 78 11 4C 8B 05 ? ? ? ? 48 6B C0 38 41 8B 04 00 89 01 8B 05 ? ? ? ?";
 
+// The code that works out the weather schedule's time: the day offset and the time offset both come from this one match
+// (weather_dayoff at +11, weather_timeoff at +39), so it is searched once.
+constexpr char kWeatherSchedule[] =
+    "56 48 83 EC 40 C5 FC 10 01 8B 15 ? ? ? ? 48 8D 74 24 20 48 89 F1 C5 FC 11 06 C5 F8 77 E8 ? ? ? ? C5 FA 10 05 ? ? ? ?";
+// The code that gives the active season's and part's name hashes: both indexes come from this one match (weather_season
+// at +2, weather_season_part at +16).
+constexpr char kWeatherSeason[] =
+    "8B 05 ? ? ? ? 48 8B 15 ? ? ? ? 44 8B 05 ? ? ? ? 48 8D 04 40 48 8B 44 C2 08 4B 8D 14 80";
+
 struct Pattern {
     const char* name;
     const char* bytes;
@@ -303,8 +312,22 @@ const Pattern kPatterns[P_COUNT] = {
     // weather_dayoff: the weather schedule's day offset, an int, read where the game works out the schedule's time
     // (game+0x23710A0): push rsi; sub rsp, 0x40; vmovups ymm0, [rcx]; mov edx, [dayoff]; lea rsi; mov rcx, rsi; vmovups;
     // vzeroupper; call; vmovss xmm0, [timeoff]. The global is game+0xAB46140.
-    {"weather_dayoff", "56 48 83 EC 40 C5 FC 10 01 8B 15 ? ? ? ? 48 8D 74 24 20 48 89 F1 C5 FC 11 06 C5 F8 77 E8 ? ? ? ? C5 FA 10 05 ? ? ? ?", 11,
-     "game fields weather.day_offset"},
+    {"weather_dayoff", kWeatherSchedule, 11, "game fields weather.day_offset"},
+    // weather_timeoff: the weather schedule's time-of-day offset, a float (a fraction of a day), the second read of the same
+    // code (vmovss xmm0, [timeoff]). The global is game+0xAB46144.
+    {"weather_timeoff", kWeatherSchedule, 39, "game fields weather.time_offset"},
+    // weather_season_count: how many seasons the weather has, a word (4 in 1.0.2.1). Found in the code that sets a season
+    // (game+0x2370890): push rsi; movzx r9d, word [count]; test r9, r9; je; mov r10, [sets]; xor eax, eax; lea r8; cmp.
+    // The global is game+0xAB46540.
+    {"weather_season_count", "56 44 0F B7 0D ? ? ? ? 4D 85 C9 74 40 4C 8B 15 ? ? ? ? 31 C0 4C 8D 04 40 43 39 0C C2", 5,
+     "game fields weather.season_count"},
+    // weather_season: the active season's index (0 winter to 3 autumn), an int, read by the code that gives its name hash
+    // (game+0x2370910: mov eax, [season]; mov rdx, [sets]; mov r8d, [part]; lea; mov rax, [rdx + rax*8 + 8]...). The global
+    // is game+0xAB46548.
+    {"weather_season", kWeatherSeason, 2, "game fields weather.season"},
+    // weather_season_part: the active part of the season (0 early, 1 late), the second read of the same code. The global is
+    // game+0xAB4654C.
+    {"weather_season_part", kWeatherSeason, 16, "game fields weather.season_part"},
 };
 
 PatternResult g_found[P_COUNT];

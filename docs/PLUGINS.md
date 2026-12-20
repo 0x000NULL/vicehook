@@ -209,6 +209,11 @@ number: the type's place in the game's weather list, or -1 for none.
 | `weather.scripted_type` | none | an int: the first weather type of a scripted change (`SET_CURR_WEATHER_STATE`), -1 when none is in progress. Newer than 0.27.1 | the code that ends a scripted change |
 | `weather.day_offset` | none | an int: the weather schedule's day offset, read where the game works out the schedule's time. Newer than 0.27.1 | the code that works out the schedule's time |
 
+| `weather.time_offset` | none | a float: the weather schedule's time-of-day offset, a fraction of a day. Newer than 0.27.1 | the code that works out the schedule's time |
+| `weather.season_count` | none | a word: how many seasons the weather has (4 in 1.0.2.1). Newer than 0.27.1 | the code that sets a season |
+| `weather.season` | none | an int: the active season, 0 winter to 3 autumn. The game's own season call (`_0xA1AFF1EBFAAD1345`, the name hashes of a season and its part) sets it. Newer than 0.27.1 | the code that gives the active season's name |
+| `weather.season_part` | none | an int: the active part of the season, 0 early or 1 late. Set with the season. Newer than 0.27.1 | the code that gives the active season's name |
+
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
 ## A plugin's manifest
