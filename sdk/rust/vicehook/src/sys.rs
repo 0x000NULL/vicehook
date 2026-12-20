@@ -153,9 +153,9 @@ extern "C" {
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationClear(ped: Entity, boneTag: i32);
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pedBoneTransformSet(ped: Entity, boneTag: i32, tx: f32, ty: f32, tz: f32, sx: f32, sy: f32, sz: f32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pedBoneTransformClear(ped: Entity, boneTag: i32);
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
@@ -281,11 +281,11 @@ extern "C" {
     pub fn textLabelClear(label: u32);
     /// Since ViceHook 0.16.0.
     pub fn textLabelGet(label: u32, out: *mut c_char, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pauseRowAdd(label: *const c_char, text: *const c_char, fn_: *mut c_void, ctx: *mut c_void) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pauseRowRemove(id: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pauseRowInfo(id: i32, out: *mut c_void) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
@@ -311,9 +311,9 @@ extern "C" {
     pub fn pedWornRemove(ped: Entity, item: u32) -> BOOL;
     /// Since ViceHook 0.28.0.
     pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pedBody(ped: Entity, out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.1.
     pub fn pedBodySet(ped: Entity, id: u32, value: f32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;

@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.28.1 (2026-12-20)
+
+0.28.0 was tagged but not released: a test was out of date. Its changes, under 0.28.0 below, come out with 0.28.1.
 
 - **Fixed: another mod's hooks failed because ViceHook kept a second copy of the game mapped (#93).** Since 0.25.0,
   ViceHook mapped a read-only copy of the game's file to find natives another mod had patched, and kept it for the whole
