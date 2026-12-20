@@ -113,6 +113,22 @@ writing a key into the UI's slot object did nothing: the wheel builds those obje
 The way in for a plugin's item: put an inventory item into slot `0x7A78C04D` of that parent
 (`_INVENTORY_EQUIP_ITEM_WITH_GUID` is the candidate), then see whether the wheel shows it and what choosing it does.
 
+## A weapon given in game (2026-12-20)
+
+`vh.give_weapon(PLAYER_PED_ID, "weapon_melee_bat")` (ViceMenu's Lua, which uses giveItem) gave the bat while the
+inventory natives were traced. Then LB opened the wheel:
+
+- The fist's tile showed "1 / 2" with LT and RT beside it: the bat sits in that tile as a second item to cycle to.
+- Slot `0x7A78C04D` of the parent still held 5 items. Slot `0x1D2757A5` of the same parent, empty before, now held
+  one: the bat (GUID `0xF21DCC757B46792F`, item `0x29E48687`). So `0x7A78C04D` holds the tiles, and the other slots the
+  wheel asks about hold more items for a tile.
+- No script called `_INVENTORY_EQUIP_ITEM_WITH_GUID`: the give put the bat in its slot by itself.
+- The ITEMS tab is another parent (`0xBF370DAC...`) and slot `0xC4DE1C03`, which held 6 items.
+- The wheel's script ran on thread 8 this time, not 7: thread numbers change between boots.
+
+So a weapon a plugin gives is in the wheel already. An item of the plugin's own (not a weapon) would need an item the
+game knows (an item database entry) placed in one of these slots: that is the open part of W26.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
