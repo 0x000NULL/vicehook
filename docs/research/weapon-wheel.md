@@ -94,6 +94,25 @@ static call graph doesn't link the quick-select code to the candidates.
 Still to check, in game: trace the inventory natives while the wheel opens, to see which of them thread 7 calls and
 with which slot. The other two constants (`0x9FD13851`, `0x7A78C04D`) have no name found yet.
 
+## What the wheel reads when it opens (in game, 2026-12-20)
+
+A trace of the inventory natives (`trace INVENTORY_*`, `trace _INVENTORY_*`) while LB opened the wheel showed thread 7,
+in the same moment it announced its UI fields:
+
+1. `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT(inventory, parent, 0x7A78C04D)` returns 5. The parent is one item of the
+   player's inventory (its GUID starts `0xBF370DB0`), and `0x7A78C04D` is one of its slots.
+2. `_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT(inventory, parent, 0x7A78C04D, index, out)` for index 0 to 4, each
+   true, each filling `out` with one item's GUID.
+3. `_INVENTORY_GET_FULL_INVENTORY_ITEM_DATA` for each, then `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT` on three more slots
+   (`0x1D2757A5`, `0x2AE8F328`, `0xB0D77466`) and on `0x9FD13851`, all 0.
+
+So the wheel's items are the items equipped in slot `0x7A78C04D` of that parent item, in their order there. That's why
+writing a key into the UI's slot object did nothing: the wheel builds those objects from this list each time it opens.
+`0x7A78C04D` and `0x9FD13851` are the constants the offline reading found beside `_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT`.
+
+The way in for a plugin's item: put an inventory item into slot `0x7A78C04D` of that parent
+(`_INVENTORY_EQUIP_ITEM_WITH_GUID` is the candidate), then see whether the wheel shows it and what choosing it does.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
