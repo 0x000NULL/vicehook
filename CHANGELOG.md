@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.26.0 (2026-12-20)
 
 - **The console's `view` line says whether pads reach the game**: in front, in plain view behind another program, or
   held, with the program that covers it. It answers on the pipe's own thread. tools/live.py asks it at each part's start
