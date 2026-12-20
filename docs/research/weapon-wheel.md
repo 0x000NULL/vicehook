@@ -41,6 +41,16 @@ Each slot object has one type (0xEA7A66940 in that run) and reads:
 The element after the fifth slot held another type, the number 3 and an object of its own: a candidate for the
 focused or selected slot.
 
+## Which key is which (offline, 2026-12-19)
+
+The fist's key, `0xBF0B00687D670C91`, is the name64 of `weapon_unarmed` (vicerpf hash; MurmurHash3 x64, as entry
+names are hashed). The pistol's and the knife's keys (`0xC3FBBA8E28F828C8`, `0x0C1172252AB59C12`) are the name64 of no
+weapon in `packs.rpf/packs/base/data/weapons/weapon_metadata.rpf` (all 113 names tried) and are found by no
+`vicerpf refs`. So an item the player owns most likely sits in the slot by a runtime instance id, and unarmed, which is
+no inventory item, by its weapon's name. The next step in game: write the name64 of a weapon the player doesn't own
+(`vicerpf hash name64 weapon_tool_binoculars`) into an empty slot's +0x10, open the wheel and see whether it shows that
+weapon's name and icon.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
