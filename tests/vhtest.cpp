@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1080,6 +1080,63 @@ void selftestOthers() {
 }
 
 
+// ---- part "modmeekeys" (B57): Modmee's F5 editor on ViceHook's VISE host opens from the key line (as the pipe sends it) and from a pad combo
+// that ViceHook.ini's [padkeys] maps to F5, with no real key or pad. Modmee polls GetAsyncKeyState itself and logs "creator: opened" and
+// "creator: closed" in modmee_core\modmee.log. Run it with -Extra of a folder holding modmee.asi and modmee_core\ (built from source, not
+// the release) and -HookIni '[padkeys]|F5=LB+Y'. A combo that is not mapped (LB+X) must not open it. The pad lines go through the control pipe.
+int g_askN;
+bool pipeAsk(const std::string& line, std::string* reply = nullptr) {
+    char name[32];
+    snprintf(name, sizeof(name), "mkask-%d", ++g_askN);
+    logLine((std::string("selftest: pipeask ") + name + " " + line).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), n(name, name + strlen(name));
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end && !answered;) WAIT(100), answered = DeleteFileW((dir + n + L".done").c_str()) != 0;
+    bool ok = false;
+    if (reply) *reply = answered ? readFileText(dir + n + L".txt", &ok) : "";
+    return answered;
+}
+int countOf(const std::string& text, const char* what) {
+    int n = 0;
+    for (size_t p = text.find(what); p != std::string::npos; p = text.find(what, p + 1)) n++;
+    return n;
+}
+void selftestModmeeKeys() {
+    char d[700];
+    bool ok = false;
+    auto modmeeLog = [&] { return readFileText(besideMe(L"modmee_core\\modmee.log"), &ok); };
+    const std::string log = logSinceLoad();
+    const size_t at = log.find("VISE plugin modmee.asi");
+    snprintf(d, sizeof(d), "%s", at == std::string::npos ? "no VISE plugin line for modmee.asi" : log.substr(at, log.find('\n', at) - at).c_str());
+    check("modmeekeys: Modmee loaded on ViceHook's VISE host", at != std::string::npos && log.find("on ViceHook's", at) != std::string::npos, d);
+    pump(25000);  // its core loads and finds the game
+    std::string reply;
+    int opened = countOf(modmeeLog(), "creator: opened"), closed = countOf(modmeeLog(), "creator: closed");
+    const bool k1 = pipeAsk("key F5 600", &reply);
+    pump(4000);
+    int o1 = countOf(modmeeLog(), "creator: opened");
+    snprintf(d, sizeof(d), "the key line answered %d (%.80s); opened lines %d -> %d", k1, reply.c_str(), opened, o1);
+    check("modmeekeys: a key line's F5 opens Modmee's editor (no real keyboard)", k1 && o1 == opened + 1, d);
+    pipeAsk("key F5 600");
+    pump(3000);
+    int c1 = countOf(modmeeLog(), "creator: closed");
+    snprintf(d, sizeof(d), "closed lines %d -> %d", closed, c1);
+    check("modmeekeys: the key line's F5 closes it again", c1 == closed + 1, d);
+    const bool p0 = pipeAsk("pad LB X 800", &reply);  // not mapped: nothing opens
+    pump(4000);
+    int o2 = countOf(modmeeLog(), "creator: opened");
+    snprintf(d, sizeof(d), "pad LB X answered %d; opened lines %d -> %d", p0, o1, o2);
+    check("modmeekeys: a pad combo that is not in [padkeys] does not open it", p0 && o2 == o1, d);
+    const bool p1 = pipeAsk("pad LB Y 800", &reply);  // F5=LB+Y in [padkeys]
+    pump(4000);
+    int o3 = countOf(modmeeLog(), "creator: opened");
+    snprintf(d, sizeof(d), "pad LB Y answered %d (%.80s); opened lines %d -> %d; [padkeys] line in ViceHook.log: %s", p1, reply.c_str(), o2, o3,
+             logSinceLoad().find("padkeys: F5 reads as down") != std::string::npos ? "yes" : "no");
+    check("modmeekeys: the pad combo set in [padkeys] opens Modmee's editor (no real pad)", p1 && o3 == o2 + 1, d);
+    pipeAsk("key F5 600");  // close it
+    pump(2000);
+}
+
 std::atomic<int> g_timerWatched;
 void timerWatcher(uint64_t, const uint64_t*, int, const uint64_t*) { g_timerWatched++; }
 
@@ -1684,7 +1741,7 @@ void selftest() {
     pump(settle * 1000);
     struct Part { const char* word; void (*run)(); };
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
-                                  {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
+                                  {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
                                   {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
