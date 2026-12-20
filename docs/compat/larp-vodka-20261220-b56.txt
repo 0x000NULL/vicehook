@@ -1,0 +1,51 @@
+B56 (skip the start-up screen and hide the cursor, both opt-in ViceHook.ini lines), self-test parts cursor and introskip under larp and VODKA 0.8.1, 2026-12-20
+
+What each does:
+- [ui] skip_intro=1: the one start-up screen that waits for a press is the dark "ACCOUNT PICKER (Y) / PLAYER (A)"
+  screen (boot pictures every 3 s under larp: with no press the boot stayed on it 2 minutes; after A the loading
+  scenes run into the world by themselves). ViceHook presses A on pad slot 0 every 2 s, through its own pad input
+  (the game's pad reads, so the window can be in the background), from its start until the game's scripts first run.
+  Never Y.
+- [ui] hide_cursor=1: a window procedure of ViceHook's in front of the game window's own answers WM_SETCURSOR with
+  no cursor once the mouse has been still over the window for 3 s; the cursor comes back at the next move. "cursor
+  off", as a stand-down does, puts the game's procedure back. The tests never move the mouse (the PCs may be in
+  use): the cursor part keeps the cursor hidden with the console's "cursor hide" and asks the window's own thread.
+
+introskip runs boot with the layer's own start-up presses off (live.ps1 start -NoPresses), so ViceHook's presses are
+the only ones. A boot that never reached the world would be the failure.
+
+Runs, each a fresh boot, one commit each:
+1. cursor, larp, homePC job b56-3618c46 (3618c46): PASS 3/0. Try 1 (b56-3340811b) failed 1/2: the procedure went
+   in only while the game was the foreground window, and homePC has another program in front; the part's sent
+   messages timed out, the window's thread waiting on the part's. Fixed: the procedure goes on the game's window in
+   front or not, and the part posts its messages and reads the answer a frame later.
+2. introskip, larp, homePC job b56i-b6385df (b6385df): PASS 1/0, in the world 42 s from the start.
+3. cursor, VODKA 0.8.1, this PC (3618c46): PASS 3/0. The mouse sat still over the window, so the cursor was already
+   hidden by itself before the forced step (155 WM_SETCURSORs answered with none, 176 after).
+4. introskip, VODKA 0.8.1, this PC (3618c46): PASS 1/0. The first VODKA boot (introskip, 28 minutes after a larp
+   game) froze at frame 1 and the game's watchdog ended it: B52, the known first-start freeze, which happens with no
+   ViceHook too; it counted as the warm-up and wasn't a test of the part. homePC's VODKA is 0.7.7: introskip passed
+   there too (b56iv-b6385df, 20 presses over 40 s) but isn't counted.
+
+== Self-test lines: cursor, larp (homePC)
+[14:43:58.585] selftest PASS [strict]: B56: with hide_cursor=1, ViceHook's procedure is in front of the game window's own (the game window 00000000000D117C (in front: 1); its procedure in ViceHook.dll; {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 00000000000D117C: yes; hidden 0; mouse still 243938421 ms"]})
+[14:43:59.444] selftest PASS [strict]: B56: hidden, ViceHook answers the game window's WM_SETCURSOR and the window's thread has no cursor (kept hidden: the window's thread answered 1, its cursor 0000000000000000, WM_SETCURSORs answered with none 2 (before 0); {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 00000000000D117C: yes; hidden 1; mouse still 243939343 ms"]})
+[14:44:00.275] selftest INFO: cursor: the game's own answer (not kept hidden: the window's thread answered 1, its cursor 0000000000000000 (the game's own, or none if the mouse is still over the window 3 s); {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 00000000000D117C: yes; hidden 0; mouse still 243940078 ms"]})
+[14:44:00.729] selftest PASS [strict]: B56: "cursor off" (as a stand-down does) puts the game window's own procedure back (after "cursor off": the game window's procedure in another module (the game's); {"ok":true,"lines":["cursor: hide_cursor off, the game window's own procedure back"]})
+
+== Self-test lines: introskip, larp (homePC)
+[14:23:43.914] selftest PASS [strict]: B56: with skip_intro=1 and no other start-up presses, the game got past the account picker into the world, ViceHook pressing A until the scripts ran (ViceHook.log read; skip_intro on: yes; skip_intro: pressed A 19 times over 38 s, until the game's scripts ran
+[14:23:00.680] skip_intro: A pressed every 2 s until the game's scripts run (ViceHook.ini [ui] skip_intro=1)
+[14:23:38.692] skip_intro: pressed A 19 times over 38 s, until the game's scripts ran
+
+== Self-test lines: cursor, VODKA 0.8.1 (this PC)
+[15:16:35.796] selftest PASS [strict]: B56: with hide_cursor=1, ViceHook's procedure is in front of the game window's own (the game window 0000000003E51180 (in front: 1); its procedure in ViceHook.dll; {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 0000000003E51180: yes; hidden 1; mouse still 1003556312 ms"]})
+[15:16:36.630] selftest PASS [strict]: B56: hidden, ViceHook answers the game window's WM_SETCURSOR and the window's thread has no cursor (kept hidden: the window's thread answered 1, its cursor 0000000000000000, WM_SETCURSORs answered with none 176 (before 155); {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 0000000003E51180: yes; hidden 1; mouse still 1003557125 ms"]})
+[15:16:37.561] selftest INFO: cursor: the game's own answer (not kept hidden: the window's thread answered 1, its cursor 0000000000000000 (the game's own, or none if the mouse is still over the window 3 s); {"ok":true,"lines":["cursor: hide_cursor on; in front of the game window 0000000003E51180: yes; hidden 1; mouse still 1003558031 ms"]})
+[15:16:38.019] selftest PASS [strict]: B56: "cursor off" (as a stand-down does) puts the game window's own procedure back (after "cursor off": the game window's procedure in another module (the game's); {"ok":true,"lines":["cursor: hide_cursor off, the game window's own procedure back"]})
+
+== Self-test lines: introskip, VODKA 0.8.1 (this PC)
+[15:17:47.328] selftest PASS [strict]: B56: with skip_intro=1 and no other start-up presses, the game got past the account picker into the world, ViceHook pressing A until the scripts ran (ViceHook.log read; skip_intro on: yes; skip_intro: pressed A 20 times over 40 s, until the game's scripts ran
+[15:17:01.627] skip_intro: A pressed every 2 s until the game's scripts run (ViceHook.ini [ui] skip_intro=1)
+[15:17:41.636] skip_intro: pressed A 20 times over 40 s, until the game's scripts ran
+[15:17:47.328] selftest PASS [strict]: B56: with skip_intro=1 and no other start-up presses, the game got past the account picker into the world, ViceHook pressing A until the scripts ran (ViceHook.log read; skip_intro on: yes; skip_intro: pressed A 20 times over 40 s, until the game's scripts ran)
