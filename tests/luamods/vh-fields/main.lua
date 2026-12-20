@@ -245,6 +245,25 @@ vh.on("vhfields.carry", function()
   vh.emit("vhfields.cready", "")
 end)
 
+-- B38: what a ped wears, with each piece's key
+vh.on("vhfields.wornkey", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local plain = vh.ped_worn(me)
+  local list, why = vh.ped_worn_keys(me)
+  local ok = type(list) == "table" and #list > 0 and plain and #list == #plain
+  local with, bad = 0, 0
+  for i, p in ipairs(ok and list or {}) do
+    if p.item ~= plain[i].item or p.category ~= plain[i].category then bad = bad + 1 end
+    if p.key then
+      with = with + 1
+      if #p.key ~= 12 or string.unpack("<I4", p.key) ~= p.item or p.key:byte(12) ~= 0xFF then bad = bad + 1 end
+    end
+  end
+  report("B38 lua: vh.ped_worn_keys lists the pieces of vh.ped_worn in order, most with a key (at least half), each a 12-byte string that starts with its item and ends in 0xFF",
+    ok and bad == 0 and with * 2 >= #list, string.format("%s pieces (%s), %d with a key, %d bad", tostring(list and #list), tostring(why), with, bad))
+  vh.emit("vhfields.wornkeyready", "")
+end)
+
 -- B38: what a ped wears
 vh.on("vhfields.worn", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

@@ -1291,6 +1291,49 @@ vh.bone_transform(me, "SKEL_L_FOREARM", 0.1, 0, 0, 1, 1, 1)
               xg.did.empty() ? "" : xg.did.back());
     }
 
+    // ---- a ped's pieces with their keys (B38): {item, category, key}, the key a 12-byte string and absent for a piece with none; nil and
+    // the reason when ViceHook can't tell (-1) or has no export (-2)
+    struct WornKeyGame : FakeGame {
+        int mode = 0;  // 0 works, -1 can't tell, -2 not in this ViceHook
+        int pedWornKeys(Entity e, std::vector<WornKey>* out) override {
+            if (mode) return mode;
+            if (e.a != 5) return -1;
+            out->push_back({0x11111111u, 0xAAAA0001u, std::string("\x11\x11\x11\x11\x22\x22\x22\x22\x13\x00\x0F\xFF", 12)});
+            out->push_back({0x33333333u, 0xAAAA0002u, std::string()});
+            return 2;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\wornkey").c_str(), nullptr);
+    put(L"wornkey\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.ped_worn_keys(me)
+local k = a[1].key
+vh.notify(string.format("keys %d %d %d|%d %d %d|%s", #a, a[1].item, a[1].category, #k, k:byte(1), k:byte(12), tostring(a[2].key)))
+)");
+    {
+        WornKeyGame kg;
+        kg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host kh(kg);
+        kh.loadAll(g_root + L"\\wornkey");
+        check("ped worn keys: vh.ped_worn_keys lists {item, category, key} with a 12-byte key, and no key for a piece that has none",
+              kg.noted("keys 2 286331153 2863267841|12 17 255|nil"), kg.notes.empty() ? "" : kg.notes[0]);
+    }
+    {
+        WornKeyGame kg;
+        kg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        CreateDirectoryW((g_root + L"\\wornkey2").c_str(), nullptr);
+        put(L"wornkey2\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.ped_worn_keys(me)
+vh.notify(string.format("%s|%s", tostring(a), tostring(why)))
+)");
+        kg.mode = -2;
+        lh::Host oh(kg);
+        oh.loadAll(g_root + L"\\wornkey2");
+        check("ped worn keys: nil and 'needs a newer ViceHook' when ViceHook has no export", kg.noted("nil|needs a newer ViceHook"),
+              kg.notes.empty() ? "" : kg.notes[0]);
+    }
+
     // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
     // own given back on reload, a ped that is gone left alone
     struct BoneGame : FakeGame {

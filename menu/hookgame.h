@@ -174,6 +174,17 @@ struct HookGame : lh::Game {
         for (int i = 0; i < n && i < static_cast<int>(v.size()); i++) out->push_back({v[i].item, v[i].category});
         return n;
     }
+    int pedWornKeys(Entity ped, std::vector<WornKey>* out) override {
+        static auto fn = hookProc<decltype(::pedWornKeys)>("pedWornKeys");
+        if (!fn) return -2;
+        const int n = fn(ped, nullptr, 0);
+        if (n < 0) return -1;
+        std::vector<VhWornKey> v(static_cast<size_t>(n));
+        if (n && fn(ped, v.data(), n) < 0) return -1;
+        for (const VhWornKey& k : v)
+            out->push_back({k.item, k.category, k.hasKey ? std::string(reinterpret_cast<const char*>(k.key), 12) : std::string()});
+        return n;
+    }
     int pedWornRemove(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::pedWornRemove)>("pedWornRemove");
         return fn ? (fn(ped, item) != FALSE) : -2;

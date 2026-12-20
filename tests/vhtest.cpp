@@ -1302,6 +1302,7 @@ void selftestWeather();
 void selftestWeather2();
 void selftestWeather3();
 void selftestRelationship();
+void selftestWornKey();
 void selftestCarry();
 void selftestBody();
 void selftestGear();
@@ -1581,7 +1582,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5566,6 +5567,111 @@ void selftestBody() {
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and set the body controls under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
+
+// ---- part "wornkey": B38, the key of each piece a ped wears (pedWornKeys). The player's list is read and compared with pedWorn's (the
+// same pieces in the same order); each key must start with its item and end in 0xFF, keys are unique and read the same twice. Then, on two
+// spawned peds of one model, a piece taken off the second is put back on it with the first ped's key for the same item, through the
+// game's own equip command (_0x33E80177B03DA5B6: ped, key bytes 0 to 7, key bytes 8 to 11, TRUE). With ViceLua.asi and scripts\\vh-fields
+// beside it, the same list from Lua.
+void selftestWornKey() {
+    char d[900];
+    const bool known = getHookFeature("pedWornKeys") != 0;
+    check("B38: the worn key call is known on this build", known, "");
+    if (!known) return;
+    static VhWornKey keys[512], again[512], keysB[512];
+    static VhWornPiece plain[512];
+    // What a list of keys looks like: how many pieces have a key, how many keys are not as the game builds them (they start with the
+    // item and end in 0xFF), how many are the same as an earlier one, and how many pieces pedWorn lists the same.
+    struct Stats { int n = 0, with = 0, bad = 0, dup = 0, same = 0, low = 0; };
+    auto stats = [&](Ped ped, VhWornKey* k) {
+        Stats s;
+        s.n = pedWornKeys(ped, k, 512);
+        const int pn = pedWorn(ped, plain, 512);
+        for (int i = 0; i < s.n && i < 512; i++) {
+            s.same += i < pn && k[i].item == plain[i].item && k[i].category == plain[i].category;
+            if (!k[i].hasKey) continue;
+            s.with++;
+            uint32_t first = 0;
+            memcpy(&first, k[i].key, 4);
+            s.bad += first != k[i].item || k[i].key[11] != 0xFF;
+            s.low += (k[i].key[8] & 0x0F) == 1;
+            for (int j = 0; j < i; j++) s.dup += k[j].hasKey && memcmp(k[j].key, k[i].key, 12) == 0;
+        }
+        return s;
+    };
+    // The player: the list is the same as pedWorn's and every key is as the game builds one (it starts with the item and ends in 0xFF).
+    const Stats pl = stats(me(), keys);
+    snprintf(d, sizeof(d), "the player wears %d pieces, %d with a key (%d bad, %d duplicates); same item and category as pedWorn on %d", pl.n, pl.with, pl.bad, pl.dup, pl.same);
+    check("B38: pedWornKeys lists the player's pieces as pedWorn does, most with a key (at least half), each starting with its item and ending in 0xFF, none repeated", pl.n > 0 && pl.same == pl.n && pl.with * 2 >= pl.n && pl.bad == 0 && pl.dup == 0, d);
+    check("B38: pedWornKeys with room for none counts, a short list still says how many, no ped or a bad capacity is -1",
+          pedWornKeys(me(), nullptr, 0) == pl.n && pedWornKeys(me(), again, 2) == pl.n && pedWornKeys(Ped{}, again, 5) == -1 && pedWornKeys(me(), nullptr, 5) == -1 && pedWornKeys(me(), again, -1) == -1, "");
+
+    // Two spawned peds, which the game dresses from its own packs.
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity pedA = m ? spawnModel(SPAWN_PED, *m) : Entity{}, pedB = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    check("B38: two peds to read", pedA.valid() && pedB.valid(), m ? "spawned" : "not in the model list");
+    if (pedA.valid() && pedB.valid()) {
+        pump(2500);
+        const Stats a = stats(pedA, keys);
+        const int n2 = pedWornKeys(pedA, again, 512);
+        snprintf(d, sizeof(d), "the spawned ped wears %d pieces, %d with a key (%d bad, %d duplicates); same item and category as pedWorn on %d; byte 8 low nibble 1 on %d", a.n, a.with, a.bad, a.dup, a.same, a.low);
+        check("B38: a spawned ped's pieces mostly have a key (at least half), each starting with its item and ending in 0xFF, none repeated", a.n > 0 && a.same == a.n && a.with * 2 >= a.n && a.bad == 0 && a.dup == 0, d);
+        check("B38: the keys read the same a second time", n2 == a.n && memcmp(keys, again, sizeof(VhWornKey) * std::min(a.n, 512)) == 0, "");
+        std::string layout;
+        char h[8];
+        for (int i = 0; i < 12 && a.with > 0; i++) {
+            int at = 0;
+            while (at < a.n && !keys[at].hasKey) at++;
+            snprintf(h, sizeof(h), "%02X ", keys[at].key[i]), layout += h;
+        }
+        stInfo("B38 worn keys, a key's 12 bytes", layout.c_str());
+
+        // The use the key is for: a piece taken off the second ped is put back on it by the first ped's key for the same item, through the game's own
+        // equip command (ped, key bytes 0 to 7, key bytes 8 to 11, TRUE).
+        const Stats b = stats(pedB, keysB);
+        int pick = -1;
+        for (int i = 0; i < a.n && pick < 0; i++)
+            for (int j = 0; j < b.n; j++)
+                if (keys[i].hasKey && keysB[j].item == keys[i].item) { pick = i; break; }
+        const uint32_t item = pick >= 0 ? keys[pick].item : 0;
+        const BOOL off = pick >= 0 ? pedWornRemove(pedB, item) : FALSE;
+        const int mid = pedWorn(pedB, plain, 512);
+        bool gone = off && mid >= 0;
+        for (int i = 0; i < mid; i++) gone = gone && plain[i].item != item;
+        uint64_t lo = 0;
+        uint32_t hi = 0;
+        if (pick >= 0) memcpy(&lo, keys[pick].key, 8), memcpy(&hi, keys[pick].key + 8, 4);
+        if (pick >= 0 && gone) vh::invoke<BOOL>(0x33E80177B03DA5B6ull, pedB, lo, hi, TRUE);
+        bool onAgain = false;
+        for (int t = 0; t < 8 && !onAgain; t++) {
+            pump(1000);
+            const int now = pedWorn(pedB, plain, 512);
+            for (int i = 0; i < now; i++) onAgain |= plain[i].item == item;
+        }
+        snprintf(d, sizeof(d), "item %08X, in both peds' lists: %d; taken off the second ped: %d (%d pieces left, gone from the list %d); put on again by the first ped's key: %d", item, pick >= 0, off, mid, gone, onAgain);
+        check("B38: a piece taken off a ped is put back on it by the key pedWornKeys gave for it (the game's own equip command)", pick >= 0 && gone && onAgain, d);
+    }
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.wornkeyready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.wornkey", "{}");
+    const bool done = luaEvent("vhfields.wornkeyready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read the worn keys under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
 
 // ---- part "worn": B38, what a ped wears, piece by piece: pedWorn, pedWornRemove and pedWornRemoveCategories. The player's list is
 // read; on a spawned ped (not the player, whose look the save keeps) one piece is taken off by its item and then the pieces of

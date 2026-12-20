@@ -115,6 +115,10 @@ struct Game {
     virtual int pedWorn(Entity, std::vector<std::pair<uint32_t, uint32_t>>*) { return -2; }
     virtual int pedWornRemove(Entity, uint32_t) { return -2; }
     virtual int pedWornRemoveCategories(Entity, const std::vector<uint32_t>&) { return -2; }
+    // B38: what a ped wears with each piece's asset key: {item, category, key (12 bytes, empty when ViceHook found none)}; how many
+    // pieces (-1 can't tell, -2 not in this ViceHook).
+    struct WornKey { uint32_t item, category; std::string key; };
+    virtual int pedWornKeys(Entity, std::vector<WornKey>*) { return -2; }
     // B38: a ped's body controls. pedBody gives the {id, value} pairs into OUT and how many (-1 ViceHook can't tell for this ped or
     // build, -2 not in this ViceHook). pedBodySet: 1 the control reads back as set, 0 not (no such control, or the game kept another
     // value), -2 not in this ViceHook.

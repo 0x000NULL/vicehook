@@ -1622,6 +1622,21 @@ int vhPedWorn(lua_State* L) {
     }
     return 1;
 }
+int vhPedWornKeys(lua_State* L) {
+    std::vector<Game::WornKey> pieces;
+    const int n = gameOf(L).pedWornKeys(checkEntity(L, 1), &pieces);
+    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "can't tell: not a ped, a ped with no look, or a game build ViceHook doesn't know"), 2;
+    lua_createtable(L, static_cast<int>(pieces.size()), 0);
+    for (size_t i = 0; i < pieces.size(); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushinteger(L, pieces[i].item), lua_setfield(L, -2, "item");
+        lua_pushinteger(L, pieces[i].category), lua_setfield(L, -2, "category");
+        if (!pieces[i].key.empty()) lua_pushlstring(L, pieces[i].key.data(), pieces[i].key.size()), lua_setfield(L, -2, "key");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
 int vhPedWornRemove(lua_State* L) {
     const Entity e = checkEntity(L, 1);
     const int r = gameOf(L).pedWornRemove(e, hashArg(L, 2));
@@ -2919,7 +2934,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},

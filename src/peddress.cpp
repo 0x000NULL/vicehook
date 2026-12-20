@@ -215,6 +215,60 @@ int readPieces(uint64_t meta, VhWornPiece* out, int cap) {
     }
 }
 
+// A piece's key. The record next to its definition (entry +8) can hold one, as the 12 bytes that start with the piece's item and end in
+// 0xFF, in one of its first words; the game's pieces carry a 0x14-byte record of the item, its pack twice and two hashes instead (seen in
+// game 2026-12-20), so the key is then made as the game makes it: its key builder (P_ITEM_KEY) on the item, the ped's gender and the piece's
+// pack (the record's second word, 0 for the item's default), with every level of detail asked for (byte 10 is 0x0F), which is what the
+// game's own equip does. The gender is 1 when the ped's model (the ped object's +0x20) has a value at +0x264 that is neither 0 nor
+// 0xF6A70676. false when the builder has no version of the item for this body (it gives a zeroed key) or something can't be read.
+constexpr uint32_t kRecordOff = 0x08, kRecordScan = 0x20, kModelOff = 0x20, kGenderOff = 0x264, kGenderOther = 0xF6A70676u;
+bool pieceKey(uint64_t ped, uint64_t entry, uint32_t item, uint8_t key[12]) {
+    __try {
+        const uint64_t record = *reinterpret_cast<const uint64_t*>(entry + kRecordOff);
+        if (record >= 0x10000) {
+            for (uint32_t at = 0; at <= kRecordScan; at += 4) {
+                const uint8_t* k = reinterpret_cast<const uint8_t*>(record + at);
+                if (*reinterpret_cast<const uint32_t*>(k) != item || k[11] != 0xFF) continue;
+                memcpy(key, k, 12);
+                return true;
+            }
+        }
+        const uint64_t model = *reinterpret_cast<const uint64_t*>(ped + kModelOff);
+        if (model < 0x10000) return false;
+        const uint32_t g = *reinterpret_cast<const uint32_t*>(model + kGenderOff);
+        const uint32_t pack = record >= 0x10000 ? *reinterpret_cast<const uint32_t*>(record + 4) : 0;
+        alignas(16) uint8_t k[16] = {};
+        reinterpret_cast<void (*)(uint8_t*, uint32_t, uint32_t, uint32_t)>(pattern(P_ITEM_KEY).at)(k, item, g != 0 && g != kGenderOther ? 1u : 0u, pack);
+        k[10] = 0x0F;
+        if (*reinterpret_cast<const uint32_t*>(k) != item || k[11] != 0xFF) return false;
+        memcpy(key, k, 12);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The look's pieces with their keys into OUT (at most CAP): how many it has, -1 when reading one faulted.
+int readKeys(uint64_t meta, uint64_t ped, VhWornKey* out, int cap) {
+    __try {
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(meta + kCountOff);
+        if (count > kMaxPieces) return -1;
+        for (uint32_t i = 0; i < count && static_cast<int>(i) < cap; i++) {
+            const uint64_t block = *reinterpret_cast<const uint64_t*>(meta + kBlocksOff + uint64_t(i / 3) * 8);
+            const uint64_t entry = block + uint64_t(i % 3) * kEntrySize;
+            const uint64_t def = *reinterpret_cast<const uint64_t*>(entry);
+            VhWornKey& k = out[i];
+            memset(&k, 0, sizeof(k));
+            k.item = *reinterpret_cast<const uint32_t*>(def + kItemOff);
+            k.category = *reinterpret_cast<const uint32_t*>(def + kCatOff);
+            k.hasKey = k.item && pieceKey(ped, entry, k.item, k.key) ? 1 : 0;
+        }
+        return static_cast<int>(count);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
 bool callRemoveItem(uint32_t ecs, uint32_t item) {
     __try {
         reinterpret_cast<void (*)(uint32_t, uint32_t, uint32_t)>(pattern(P_METAPED_REMOVE_ITEM).at)(ecs, item, 0);
@@ -265,6 +319,16 @@ VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap) {
     if (!lookFor("pedWorn", ped, {P_ENTITY_REF, P_METAPED}, &obj, &ecs, &meta)) return -1;
     const int n = readPieces(meta, out, cap);
     if (n < 0) vhLog("pedWorn: the ped's look couldn't be read");
+    return n;
+}
+
+VH_API int pedWornKeys(Ped ped, VhWornKey* out, int cap) {
+    if (cap < 0 || (cap && !out)) return -1;
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookFor("pedWornKeys", ped, {P_ENTITY_REF, P_METAPED, P_ITEM_KEY}, &obj, &ecs, &meta)) return -1;
+    const int n = readKeys(meta, obj, out, cap);
+    if (n < 0) vhLog("pedWornKeys: the ped's look couldn't be read");
     return n;
 }
 

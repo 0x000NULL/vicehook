@@ -432,6 +432,11 @@ const Pattern kPatterns[P_COUNT] = {
     // (it tests the header dword against 0x4E495350), r9d its size, two more on the stack; the buffer goes on to game+0x9E00C0, which
     // parses it, and that reaches ui_parse_array. So the buffer's size says which file is being parsed.
     {"ui_read_resource", "41 56 56 57 53 48 81 EC 38 01 00 00 41 81 38 50 53 49 4E", -1, "pause rows"},
+    // item_key: the game's item key builder, void(u8 key[12], u32 item, u32 gender, u32 pack): push rsi, rdi, rbp, rbx; sub rsp, 0x28;
+    // mov eax, r8d; mov ebp, r8d; mov [rcx], edx; mov [rcx+4], r9d; mov word [rcx+9], 0x300; mov rsi, rcx; mov byte [rcx+0xB], 0xFF. It writes
+    // the item, the pack (0 for the item's default), (gender << 4) + 1, 0, 3 and 0xFF, and zeroes the key for an item with no version
+    // for that gender. Build 1.0.2.1 game+0x1A67930.
+    {"item_key", "56 57 55 53 48 83 EC 28 44 89 C0 44 89 C5 89 11 44 89 49 04 66 C7 41 09 00 03 48 89 CE C6 41 0B FF", -1, "pedWornKeys"},
 };
 
 PatternResult g_found[P_COUNT];

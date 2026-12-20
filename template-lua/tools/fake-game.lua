@@ -928,6 +928,14 @@ local function api()
     for i, p in ipairs(list) do out[i] = {item = p.item, category = p.category} end
     return out
   end
+  -- fake.worn_keys[ped] = {[item] = 12-byte string}: the keys of the stand-in ped's pieces (a piece with none has no key)
+  fake.worn_keys = fake.worn_keys or {}
+  function vh.ped_worn_keys(ped)
+    local list, out = vh.ped_worn(ped), {}
+    if not list then return nil, "can't tell: not a ped, a ped with no look, or a game build ViceHook doesn't know" end
+    for i, p in ipairs(list) do out[i] = {item = p.item, category = p.category, key = (fake.worn_keys[ped] or {})[p.item]} end
+    return out
+  end
   function vh.ped_worn_remove(ped, item)
     item = type(item) == "string" and vh.joaat(item) or item
     for i, p in ipairs(fake.worn[ped] or {}) do
