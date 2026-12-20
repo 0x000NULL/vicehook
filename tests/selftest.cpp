@@ -797,6 +797,21 @@ void buildTests() {
                "pad LT RT: both triggers read fully down, and no button with them");
         Sleep(300);
         padPressSay();
+        // sticks: LX=-1 full left, LY=0.5 half up, with RT; a bad value is refused
+        expect(consolePress("pad LX=-1 LY=0.5 RT 200", &said2, &ok2) && ok2, "pad LX= LY= RT: answered");
+        XINPUT_STATE sx{};
+        const DWORD stick = inputPadHookForTest(0, &sx, reinterpret_cast<void*>(noneW));
+        expect(stick == ERROR_SUCCESS && sx.Gamepad.sThumbLX == -32768 && sx.Gamepad.sThumbLY == 16383 && sx.Gamepad.sThumbRX == 0 &&
+                   sx.Gamepad.bRightTrigger == 255 && sx.Gamepad.wButtons == 0,
+               "pad LX=-1 LY=0.5 RT: the left stick reads full left and half up, the throttle down, no button");
+        Sleep(300);
+        padPressSay();
+        XINPUT_STATE sy{};
+        inputPadHookForTest(0, &sy, reinterpret_cast<void*>(noneW));
+        bool okBad = true;
+        consolePress("pad LX=2", &said2, &okBad);
+        expect(sy.Gamepad.sThumbLX == 0 && !okBad && said2.find("-1 to 1") != std::string::npos,
+               "pad sticks: back at rest once the time is up, and LX=2 is refused");
         expect(consolePress("pad connect", &said2, &ok2) && ok2 && said2.find("connected pad") != std::string::npos,
                "pad CONNECT: answered, slot 0 a connected pad from then on");
         keyPress(VK_F4, 200);

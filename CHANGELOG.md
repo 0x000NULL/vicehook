@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **The console's `pad` holds the sticks too**, for test scripts: `pad LX=-1 RT 3000` steers fully left with the
+  throttle down for 3 seconds. `LX=`, `LY=`, `RX=` and `RY=` take -1 to 1.
+
 ## 0.25.0 (2026-12-20)
 
 - **Fixed: ViceHook stayed off beside a mod that detours native handlers (#75).** A mod that writes a jump over the

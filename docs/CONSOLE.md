@@ -42,6 +42,8 @@ Other commands:
   plugins see them. It's for test scripts sending lines through the control pipe, where no keys file reaches.
   After the first press, or after `pad CONNECT`, slot 0 stays a connected pad with nothing pressed. larp polls an
   empty slot only now and then, so send `pad CONNECT` first and a press lands every time.
+  It holds the sticks too: `LX=`, `LY=`, `RX=` and `RY=` take a value from -1 to 1, up and right positive. So
+  `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Newer than 0.25.0.
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.

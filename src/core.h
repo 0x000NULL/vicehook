@@ -157,7 +157,7 @@ bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseS
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
-void padPress(WORD buttons, DWORD ms);
+void padPress(WORD buttons, DWORD ms, const int16_t* axes = nullptr);  // axes: LX, LY, RX, RY, up and right positive
 constexpr WORD kPadLT = 0x0400, kPadRT = 0x0800;  // padPress only: the triggers, on two bits XInput leaves unused
 WORD padPressedNow();               // the buttons padPress holds down now
 void padPressSay();                 // once a press is over: logs how often the layer read the pad meanwhile

@@ -64,6 +64,10 @@ SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk)
 std::atomic<WORD> g_press;
 std::atomic<ULONGLONG> g_pressUntil;
 WORD pressedNow() { return GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed) ? g_press.load(std::memory_order_relaxed) : 0; }
+// The sticks padPress holds (LX, LY, RX, RY, XInput's way: up and right positive), 0 when it holds none.
+std::atomic<int16_t> g_pressAxes[4];
+std::atomic<bool> g_pressHasAxes;
+bool axesNow() { return GetTickCount64() < g_pressUntil.load(std::memory_order_relaxed) && g_pressHasAxes.load(std::memory_order_relaxed); }
 // How often the layer read the pad while a press was down (XInput slot 0, SDL buttons): said once it is over, so a
 // test script can tell a press the game never read from one it read and ignored.
 std::atomic<int> g_pressXinputReads, g_pressSdlReads;
@@ -76,14 +80,21 @@ DWORD WINAPI hkPad(DWORD slot, XINPUT_STATE* state) {
     DWORD r = g_pad(slot, state);
     if (slot == 0 && state) {
         const WORD p = pressedNow();
-        if (p) g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
+        const bool axes = axesNow();
+        if (p || axes) g_pressXinputReads.fetch_add(1, std::memory_order_relaxed);
         else padPressSay();
-        if (r != ERROR_SUCCESS && (p || g_padPresent.load(std::memory_order_relaxed)))
+        if (r != ERROR_SUCCESS && (p || axes || g_padPresent.load(std::memory_order_relaxed)))
             memset(state, 0, sizeof(*state)), r = ERROR_SUCCESS;  // no pad there: one now
-        if (p) {
+        if (p || axes) {
             state->Gamepad.wButtons |= p & ~(kPadLT | kPadRT);
             if (p & kPadLT) state->Gamepad.bLeftTrigger = 255;
             if (p & kPadRT) state->Gamepad.bRightTrigger = 255;
+            if (axes) {
+                state->Gamepad.sThumbLX = g_pressAxes[0].load(std::memory_order_relaxed);
+                state->Gamepad.sThumbLY = g_pressAxes[1].load(std::memory_order_relaxed);
+                state->Gamepad.sThumbRX = g_pressAxes[2].load(std::memory_order_relaxed);
+                state->Gamepad.sThumbRY = g_pressAxes[3].load(std::memory_order_relaxed);
+            }
             state->dwPacketNumber = static_cast<DWORD>(GetTickCount64());  // changed state: a new packet number
         }
     }
@@ -200,6 +211,10 @@ int16_t __cdecl hkSdlAxis(void* pad, int a) {
     int16_t v = g_sdlAxis(pad, a);
     if (const WORD p = pressedNow(); (a == kSdlLeftTrigger && (p & kPadLT)) || (a == kSdlRightTrigger && (p & kPadRT)))
         v = 32767;
+    if (a >= kSdlLeftX && a <= kSdlRightY && axesNow()) {  // SDL's Y is down positive, XInput's up
+        const int16_t x = g_pressAxes[a].load(std::memory_order_relaxed);
+        v = (a == kSdlLeftY || a == kSdlRightY) ? static_cast<int16_t>(x == -32768 ? 32767 : -x) : x;
+    }
     if (a >= 0 && a < kSdlAxes) {
         ULONGLONG now = GetTickCount64();
         if (SdlSeen* s = sdlSlot(pad, now)) {
@@ -519,13 +534,15 @@ void padPressSay() {
 
 void padConnect() { g_padPresent = true; }
 
-void padPress(WORD buttons, DWORD ms) {
+void padPress(WORD buttons, DWORD ms, const int16_t* axes) {
     g_padPresent = true;
     padPressSay();  // the one before, if it wasn't said yet
     g_pressXinputReads = 0, g_pressSdlReads = 0;
     g_pressToSay = true;
     g_pressUntil.store(0, std::memory_order_relaxed);
     g_press.store(buttons, std::memory_order_relaxed);
+    for (int i = 0; i < 4; i++) g_pressAxes[i].store(axes ? axes[i] : 0, std::memory_order_relaxed);
+    g_pressHasAxes.store(axes != nullptr, std::memory_order_relaxed);
     g_pressUntil.store(GetTickCount64() + ms, std::memory_order_relaxed);
 }
 DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {

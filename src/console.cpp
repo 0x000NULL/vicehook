@@ -605,6 +605,7 @@ void help() {
              "pad BUTTON... [ms]    press pad buttons for ms (150) on pad slot 0, for test scripts (A B X Y START BACK",
              "   LB RB LT RT UP DOWN LEFT RIGHT): the game and plugins see them, a pad plugged in or not; after the first, or",
              "   pad CONNECT, slot 0 stays a connected pad, so the layer keeps polling it",
+             "   sticks too: LX= LY= RX= RY= from -1 to 1, up and right positive (pad LX=-1 RT 3000: steer left, throttle)",
              "key NAME... [ms]      press keys for ms (150) as plugins get them, focus or not, for test scripts (F1-F24",
              "   ENTER ESC BACK UP DOWN LEFT RIGHT TAB SPACE DELETE, a letter or digit); the game doesn't get them",
              "where                 the mods folder and ViceHook.log's path",
@@ -664,6 +665,9 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER}, {"UP", XINPUT_GAMEPAD_DPAD_UP}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN},
             {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT}, {"LT", kPadLT}, {"RT", kPadRT}};
         WORD bits = 0;
+        int16_t axes[4] = {};
+        bool anyAxis = false;
+        static const char* const kAxes[] = {"LX=", "LY=", "RX=", "RY="};  // sticks, -1 to 1, up and right positive
         if (t.size() == 2 && upper(t[1]) == "CONNECT") {  // a pad present before the first press: the layer polls it
             padConnect();
             *ok = true;
@@ -674,11 +678,18 @@ std::string pressCommand(const std::vector<std::string>& t, bool* ok) {
             bool known = false;
             for (const auto& b : kButtons)
                 if (w == b.name) bits |= b.bit, known = true;
+            for (int a = 0; a < 4 && !known; a++) {
+                if (w.rfind(kAxes[a], 0) != 0) continue;
+                char* end = nullptr;
+                const double v = strtod(w.c_str() + 3, &end);
+                if (w.size() <= 3 || *end || !(v >= -1.0 && v <= 1.0)) return "pad: " + t[i] + " wants a value from -1 to 1";
+                axes[a] = static_cast<int16_t>(v < 0 ? v * 32768.0 : v * 32767.0), anyAxis = known = true;
+            }
             if (!known && !(parseInt(t[i], ms) && ms > 0 && ms <= 5000))
-                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|UP|DOWN|LEFT|RIGHT ... [ms, 1 to 5000]: what is " + t[i] + "?";
+                return "pad A|B|X|Y|START|BACK|LB|RB|LT|RT|UP|DOWN|LEFT|RIGHT|LX=|LY=|RX=|RY= ... [ms, 1 to 5000]: what is " + t[i] + "?";
         }
-        if (!bits) return "pad: which button? (A, B, X, Y, START, BACK, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT)";
-        padPress(bits, static_cast<DWORD>(ms));
+        if (!bits && !anyAxis) return "pad: which button or stick? (A, B, X, Y, START, BACK, LB, RB, LT, RT, UP, DOWN, LEFT, RIGHT, LX=, LY=, RX=, RY=)";
+        padPress(bits, static_cast<DWORD>(ms), anyAxis ? axes : nullptr);
         *ok = true;
         return "pad: pressed for " + std::to_string(ms) + " ms";
     }
