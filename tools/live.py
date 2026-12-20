@@ -724,6 +724,9 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
         m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
         res["view"] = m.group(1) if m else ""
         say("part %s: %s" % (part, res["view"] or "view: not known (a ViceHook without the view line)"))
+        # Slot 0 a connected pad before the part's first press: larp polls an empty slot only now and then, so a part's
+        # first short press could go unread (b13b-24d6187, 2026-12-19: the first A read 0 times, the next 15 times)
+        pipe_send("pad CONNECT", name=pipe)
         ans = pipe_send("reload", name=pipe)
         if '"ok":true' not in ans:
             res["verdict"] = "RELOAD FAILED"
@@ -1057,7 +1060,7 @@ def selftest():
         expect("only the part's own checks count, and its picture's", res["passes"] == 3 and res["fails"] == 0,
                summary(res, "box"))
         expect("the pipe got reload, overlayshot, the key and the asked line",
-               game.got == ["reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
+               game.got == ["pad CONNECT", "reload", "overlayshot", "key F4", "GET_ENTITY_COORDS me false"], repr(game.got))
         expect("the overlay picture is in the results", os.path.exists(os.path.join(tmp, "r1", "shots", "box.png")))
         with open(os.path.join(mods, "shots", "coords.txt")) as f:
             expect("the pipe ask's answer is written for the part", "$1 = (100.00, -200.00, 10.00)" in f.read())
@@ -1077,7 +1080,7 @@ def selftest():
         game.got = []
         res = run_part(mods, "idle", plugin="MyTest", out=os.path.join(tmp, "r7b"), minutes=0.2, pipe=name, specs="")
         expect("picture: a pad press before a frame picture (the idle camera), none before an overlay one",
-               game.got == ["reload", "pad LB 100", "frameshot"], repr(game.got))
+               game.got == ["pad CONNECT", "reload", "pad LB 100", "frameshot"], repr(game.got))
 
         # fixedpic: one camera for before and after, a pad press before each, the camera gone at the end
         FixedCamera.FIRST_WAIT = 0
@@ -1085,7 +1088,7 @@ def selftest():
                        ("fixedpic", "cam-after overlay 0"), "selftest: done (part): 1 PASS (0 accepted), 0 FAIL"]
         game.got = []
         res = run_part(mods, "cam", plugin="MyTest", out=os.path.join(tmp, "r8"), minutes=0.5, pipe=name, specs=specs)
-        want = ["reload", "pad CONNECT", "GET_ENTITY_COORDS me false", "GET_ENTITY_FORWARD_VECTOR me",
+        want = ["pad CONNECT", "reload", "pad CONNECT", "GET_ENTITY_COORDS me false", "GET_ENTITY_FORWARD_VECTOR me",
                 'CREATE_CAMERA_WITH_PARAMS "DEFAULT_SCRIPTED_CAMERA" 100.00 -203.00 18.20 0 0 0 50 true 2',
                 "POINT_CAM_AT_COORD 77 100.00 -200.00 10.00", "RENDER_SCRIPT_CAMS true false 0 true false 0",
                 "pad LB 100", "overlayshot", "pad LB 100", "overlayshot",
