@@ -10,7 +10,9 @@
 #                                            files to build\release-v0.6.0 and check each one's attestation and
 #                                            .sha256. A tag already made (here or on origin) must be on HEAD. Test
 #                                            those files in the game, then:
-#   pwsh tools/release.ps1 0.6.0 -Finish     publish the draft (only if it still holds exactly those files), mark the
+#   pwsh tools/release.ps1 0.6.0 -Finish -Pass <file>
+#                                            with the in-game release pass's record of those files (docs/TESTING.md):
+#                                            publish the draft (only if it still holds exactly those files), mark the
 #                                            release before as older, add bin's two SHA-256 to installer/install.ps1's
 #                                            table on main and push, and push template/ and template-lua/ to their
 #                                            template repos (made on first use)
@@ -20,7 +22,7 @@
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
-param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish)
+param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass)
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot)
 
@@ -319,6 +321,18 @@ if ($Finish) {
         throw "git config user.email here is not the tagged commit's author ($(git log -1 --format=%ae "v$Version")): set it in this clone first"
     }
     if (-not (Test-Path "$draft\$zip")) { throw "no $draft\${zip}: run tools/release.ps1 $Version -Publish first" }
+    # Only files that passed the in-game release pass go out (docs/TESTING.md). Its record says which ViceHook.dll it
+    # ran, each setup's two runs and every crash file; it must be for this zip's ViceHook.dll, with all four setups clean.
+    if (-not $Pass) { throw "-Finish needs -Pass <file>: the release pass's record of these files (docs/TESTING.md)" }
+    if (-not (Test-Path $Pass)) { throw "no pass file $Pass" }
+    $record = @(Get-Content $Pass)
+    $dll = (Get-BinHash "$draft\$zip")['ViceHook.dll']
+    foreach ($line in "release pass: ViceHook $Version", "ViceHook.dll sha256: $dll", 'crash files: 0', 'result: CLEAN') {
+        if ($record -notcontains $line) { throw "the pass file $Pass lacks '$line': -Finish publishes only files whose release pass was clean" }
+    }
+    foreach ($setup in 'nomenu', 'kerosene', 'menu', 'vodka') {
+        if (-not ($record -match "^setup ${setup}: clean; runs 2,")) { throw "the pass file $Pass has no clean '$setup' setup with 2 runs" }
+    }
     # Only what was tested goes out: a re-run of the workflow puts new bytes in the draft.
     $id = Run gh release view "v$Version" --json databaseId -q .databaseId
     $assets = Run gh api "repos/0x000NULL/vicehook/releases/$id/assets" | ConvertFrom-Json

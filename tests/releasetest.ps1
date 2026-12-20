@@ -26,7 +26,23 @@ New-Item -ItemType Directory "$root\tools", "$root\src", "$root\docs\release-not
 Copy-Item $release "$root\tools\release.ps1"
 Set-Content "$root\src\core.cpp" 'constexpr uint32_t kHookVersion = 0x090909;  // 9.9.9'
 Set-Content "$root\docs\release-notes\9.9.9.md" 'notes'
-Set-Content "$draft\ViceHook-9.9.9-windows-x64.zip" 'the tested zip'
+# A zip with bin's two files, as the release workflow makes it: -Finish reads ViceHook.dll's SHA-256 in it
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$zipped = [IO.Compression.ZipFile]::Open("$draft\ViceHook-9.9.9-windows-x64.zip", 'Create')
+foreach ($f in 'ViceHook.dll', 'ViceMenu.asi') {
+    $w = [IO.StreamWriter]::new($zipped.CreateEntry("bin/$f").Open()); $w.Write("the tested $f"); $w.Dispose()
+}
+$zipped.Dispose()
+$dllHash = (Get-FileHash -InputStream ([IO.MemoryStream]::new([Text.Encoding]::UTF8.GetBytes('the tested ViceHook.dll'))) -Algorithm SHA256).Hash.ToLower()
+# Release pass records (layers' releasepass.ps1 writes them): a clean one, and ones -Finish must refuse
+function Pass([string]$name, [string[]]$drop, [hashtable]$swap) {
+    $lines = @('release pass: ViceHook 9.9.9', "ViceHook.dll sha256: $dllHash", 'bin: x')
+    foreach ($s in 'nomenu', 'kerosene', 'menu', 'vodka') { $lines += "setup ${s}: clean; runs 2, finished with 0 FAIL 2, failed 0, flaky 0, crash files 0" }
+    $lines += 'crash files: 0', 'result: CLEAN', 'finished: now'
+    $lines = $lines | Where-Object { $l = $_; -not ($drop | Where-Object { $l -like "$_*" }) } | ForEach-Object { if ($swap -and $swap[$_]) { $swap[$_] } else { $_ } }
+    Set-Content "$global:root\pass-$name.txt" $lines
+    "$global:root\pass-$name.txt"
+}
 Set-Content "$draft\ViceHook-9.9.9-windows-x64.zip.sha256" 'its hash'
 
 # Each call is logged. The first pattern that matches the command line gives the answer; a script block runs with
@@ -100,12 +116,19 @@ $noDigest = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-Child
 $download = '^gh release download v9\.9\.9 -D ', { New-Item -ItemType Directory $args[-1] | Out-Null; Copy-Item "$global:root\build\release-v9.9.9\*" $args[-1] }
 $check = Join-Path ([IO.Path]::GetTempPath()) 'vicehook-draft-v9.9.9'
 
-Test-Release '-Finish, no digest' @{ Finish = $true } ($noDigest + $download + $finish) 'stopped at the release before'
+$good = Pass 'good'
+Test-Release '-Finish, no pass file' @{ Finish = $true } $finish 'needs -Pass'
+Test-Release '-Finish, a pass of other files' @{ Finish = $true; Pass = (Pass 'other' -swap @{ "ViceHook.dll sha256: $dllHash" = "ViceHook.dll sha256: $('0' * 64)" }) } $finish "lacks 'ViceHook\.dll sha256"
+Test-Release '-Finish, a pass not clean' @{ Finish = $true; Pass = (Pass 'notclean' -swap @{ 'result: CLEAN' = 'result: NOT CLEAN' }) } $finish "lacks 'result: CLEAN'"
+Test-Release '-Finish, a crash file in the pass' @{ Finish = $true; Pass = (Pass 'crash' -swap @{ 'crash files: 0' = 'crash files: 1' }) } $finish "lacks 'crash files: 0'"
+Test-Release '-Finish, no VODKA boots' @{ Finish = $true; Pass = (Pass 'novodka' -drop 'setup vodka') } $finish "no clean 'vodka' setup"
+Check '-Finish refused before any gh call' (-not ($global:said -match '^gh '))
+Test-Release '-Finish, no digest' @{ Finish = $true; Pass = $good } ($noDigest + $download + $finish) 'stopped at the release before'
 Check '-Finish, no digest: downloaded to a temp folder, then removed it' (($global:said -match '^gh release download') -and -not (Test-Path $check))
 $changed = '^gh release download v9\.9\.9 -D ', { New-Item -ItemType Directory $args[-1] | Out-Null; Copy-Item "$global:root\build\release-v9.9.9\*" $args[-1]; Set-Content "$($args[-1])\ViceHook-9.9.9-windows-x64.zip" 'other bytes' }
-Test-Release '-Finish, no digest, other bytes' @{ Finish = $true } ($noDigest + $changed + $finish) "the draft's ViceHook-9\.9\.9-windows-x64\.zip is not the one"
+Test-Release '-Finish, no digest, other bytes' @{ Finish = $true ; Pass = $good } ($noDigest + $changed + $finish) "the draft's ViceHook-9\.9\.9-windows-x64\.zip is not the one"
 $digests = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-ChildItem $draft | ForEach-Object { @{ name = $_.Name; digest = "sha256:$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" } }) | ConvertTo-Json -Compress)
-Test-Release '-Finish, with digests, an empty page before' @{ Finish = $true } ($digests + $finish) 'stopped at the release before'
+Test-Release '-Finish, with digests, an empty page before' @{ Finish = $true ; Pass = $good } ($digests + $finish) 'stopped at the release before'
 Check '-Finish, with digests: no download' (-not ($global:said -match '^gh release download'))
 
 Remove-Item $root -Recurse -Force
