@@ -4957,14 +4957,27 @@ void selftestRadioOff() {
     CreateDirectoryW(dir.c_str(), nullptr);
     writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
-    ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
-    WAIT(5000);
-    Vehicle v;
-    if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
-                     ENTITY::GET_ENTITY_HEADING(me()), &v))
-        PED::SET_PED_INTO_VEHICLE(me(), v, -1);
-    WAIT(3000);
+    // Outdoors in a car, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A seated
+    // player isn't moved, and the save can start in the penthouse, where a car can't stand.
+    Vehicle v{};
+    for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+        if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(me());
+        WAIT(500);
+        ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+        STREAMING::REQUEST_COLLISION_AT_COORD(vec(655.6f, 369.7f, 6.f));
+        WAIT(5000);
+        if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v))
+            spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
+                         ENTITY::GET_ENTITY_HEADING(me()), &v);
+        if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
+        WAIT(3000);
+    }
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    snprintf(d, sizeof(d), "in a car %d at %.0f %.0f %.0f", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), at.x, at.y, at.z);
+    check("B13: the player sits in a car outdoors", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) != FALSE, d);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return (void)radioStationRemove(ours);
     const BOOL tuned = radioStationTune(ours);
     WAIT(3000);
     const int plays0 = logCount("plays on 0x5CF9AF69");
@@ -4983,7 +4996,6 @@ void selftestRadioOff() {
     menuHeld(1500);
     menuPress("radiooff-off", "A 120");
     menuHeld(500);
-    shot("radiooff-off", "frame");
     WAIT(3000);
     const int stops = logCount("0x5CF9AF69 stops (the radio is off)"), after = logCount("plays on 0x5CF9AF69");
     WAIT(5000);
