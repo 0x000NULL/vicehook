@@ -130,6 +130,11 @@ Test-Release '-Finish, no digest, other bytes' @{ Finish = $true ; Pass = $good 
 $digests = '^gh api repos/0x000NULL/vicehook/releases/42/assets$', (@(Get-ChildItem $draft | ForEach-Object { @{ name = $_.Name; digest = "sha256:$((Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower())" } }) | ConvertTo-Json -Compress)
 Test-Release '-Finish, with digests, an empty page before' @{ Finish = $true ; Pass = $good } ($digests + $finish) 'stopped at the release before'
 Check '-Finish, with digests: no download' (-not ($global:said -match '^gh release download'))
+# -Pass relative to the folder release.ps1 is started in, not to the repository it moves to
+New-Item -ItemType Directory "$root\elsewhere" | Out-Null
+Copy-Item $good "$root\elsewhere\pass-9.9.9.txt"
+Push-Location "$root\elsewhere"
+try { Test-Release '-Finish, a relative -Pass' @{ Finish = $true; Pass = 'pass-9.9.9.txt' } ($digests + $finish) 'stopped at the release before' } finally { Pop-Location }
 
 Remove-Item $root -Recurse -Force
 Remove-Item (Join-Path ([IO.Path]::GetTempPath()) 'vicehook-notes-v9.9.8.md') -ErrorAction SilentlyContinue

@@ -24,6 +24,8 @@
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
 param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass)
 $ErrorActionPreference = 'Stop'
+# -Pass as given, from the folder this was started in: the line after moves to the repository
+if ($Pass) { $Pass = [IO.Path]::GetFullPath($Pass, (Get-Location).Path) }
 Set-Location (Split-Path $PSScriptRoot)
 
 # No param block: a named parameter takes any flag that starts its name (-w was read as -what), and CmdletBinding's
