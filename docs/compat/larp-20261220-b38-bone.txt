@@ -1,0 +1,24 @@
+B38: a bone's position offset and scale (pedBoneTransformSet and pedBoneTransformClear) on the pose hook of pedBoneRotationSet, ViceHookTest part bonexform, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build e22914d (branch b38-bone, the code of the commits on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. Two runs: homePC b38o-c31e943 passed every check but one (a test line read the ped handle after DELETE_ENTITY cleared it) and homePC b38r-e22914d, below, passed 9 checks, 0 FAIL, with four window pictures (shotcheck PASS). What it shows: before any bone is set the game's pose code is as the game has it (the pose pass starts 41 57 41 56, no jump, and its call of the pose fetch goes to the game's own fetch at game+0x4DA5A80); values out of range, a bone the ped hasn't and a number that is not a number are refused; a 0.12 m offset on the left forearm moved the forearm 0.123 m and the hand under it 0.123 m (the middle of eight pairs given back and set three frames apart); a scale of 2 on the left upper arm made the shoulder-to-elbow distance 2.00 times as long; the turn still works (80 degrees at the elbow) and a turn and a transform on one bone are given back one at a time (the turn stays when the transform goes: elbow angle 25 given back, 105 turned and moved, 105 with the transform given back, 25 all given back; the forearm came back 0.124 m); a spawned ped deleted while its bone was changed left the hook working for the player's; and the same from a Lua mod. The offline checks also include earlyhost (the new export called with no game and off the script thread is FALSE and the log has no bone poses line) and luatest.
+
+== ViceHook.log (homePC b38r-e22914d)
+[07:50:55.649] selftest: waiting for the player ped
+[07:50:55.653] selftest: player ped found, checking in 1 s (loaded into a running world)
+[07:50:55.653] selftest: the start: 12:00, weather sunny
+[07:50:56.710] selftest PASS [strict]: B45: before any bone is set the game's pose code is as the game has it (no jump at the pass, its call of the fetch is the game's own) (pass starts 41 57 41 56; the fetch call E8 goes to game+0x4DA5A80 (the game's own fetch is game+0x4DA5A80))
+[07:50:56.710] selftest PASS [strict]: B38: getHookFeature has pedBoneTransformSet (getHookFeature)
+[07:51:01.727] selftest PASS [strict]: B38: pedBoneTransformSet refuses a bone the ped hasn't and a value out of range (a bone the ped hasn't 0, an offset of 1.5 m 0, a scale of 5 0, of 0.01 0, not a number 0)
+[07:51:04.074] selftest PASS [strict]: B38: a bone's position offset moves the bone by it and the bones under it follow (0.07 to 0.18 m) (moved 0.12 m: the forearm moved 0.123 m and the hand under it 0.123 m (middle of eight pairs))
+[07:51:06.355] selftest PASS [strict]: B38: a bone's scale scales what is under it (the elbow's distance from the shoulder over 1.5 times with a scale of 2) (upper arm scaled 2: the shoulder-to-elbow distance times 2.00 (middle of eight pairs))
+[07:51:07.364] selftest: picture bonexform-before window
+[07:51:10.523] selftest: picture bonexform-scaled window
+[07:51:13.677] selftest: picture bonexform-moved window
+[07:51:16.737] selftest: picture bonexform-back window
+[07:51:23.935] selftest PASS [strict]: B38: the turn still works, and a turn and a transform on one bone are given back one at a time (the turn stays when the transform goes, and the other way) (the turn alone moves the elbow by 80 degrees (middle of eight pairs: 80 for +80, 30 for -80); elbow angle: given back 25, turned and moved 105, transform given back 105, all given back 25; the forearm moved 0.124 m by the transform and 0.124 m when it was given back)
+[07:51:29.035] selftest PASS [strict]: B38: a ped deleted while its bone is changed leaves the hook working (a spawned ped 1, its bone set 1, then deleted (its handle is 0 now); the player's bone set again 1)
+[07:51:29.142] selftest PASS [strict]: B38 lua: vh.bone_transform sets a bone the ped has, refuses a bone it hasn't and an offset over 1 m, and its clear says false the second time (set true, a bone the ped hasn't false, 2 m false; clear true then false)
+[07:51:29.142] selftest PASS [strict]: B38: the Lua mod set and gave back a bone's transform under ViceLua (scripts\vh-fields) (1 checks reported)
+[07:51:29.142] selftest: done (part): 9 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev e22914d; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+shot PASS bonexform-back: the game drew the player's left side, arm given back (spread 534)
+shot PASS bonexform-before: the game drew the player's left side, arm given back (spread 532)
+shot PASS bonexform-moved: the game drew the player's left side, forearm moved (spread 533)
+shot PASS bonexform-scaled: the game drew the player's left side, upper arm scaled (spread 518)
