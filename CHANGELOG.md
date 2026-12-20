@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Fixed: another mod's hooks failed because ViceHook kept a second copy of the game mapped (#93).** Since 0.25.0,
+  ViceHook mapped a read-only copy of the game's file to find natives another mod had patched, and kept it for the whole
+  run. A mod that finds the game by scanning memory could take that copy for the game, and its hooks failed (Protagonist
+  Swap: "VirtualProtect failed"). ViceHook now unmaps the copy as soon as the natives are found. The self-test checks the
+  game is mapped once. With 0.25.0 to 0.28.0, `[natives] file_bytes=0` in ViceHook.ini avoids the copy.
+
 - **The warning for a script that doesn't wait gives the real limit.** The game ends itself 30 s after its last frame, not
   about 25 s as the warning said. ViceHook.log now names the script at 2 s, 15 s and 25 s, with the seconds left. PLUGINS.md
   and the Lua API say what the limit counts: any stall, a slow console line included. A test part runs a script that holds

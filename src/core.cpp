@@ -327,9 +327,17 @@ uint64_t handlerId(const uint8_t* base, const uint8_t* f, uint32_t size, uint32_
 // and size, and the whole size mapped.
 std::wstring g_imageFile;  // the game image's file; found from the module when empty (selftest sets it)
 bool g_fileBytes = true;   // ViceHook.ini [natives] file_bytes=0 turns the clean image off
+// The view lasts one scan: scanNatives unmaps it at its end (#93: left mapped, it was a second MEM_IMAGE copy of the game
+// that another mod's scan for the game found first, and its VirtualProtect on that read-only copy failed).
+const uint8_t* g_clean = nullptr;
+const uint8_t* g_cleanFor = nullptr;
+void cleanImageRelease() {
+    if (g_clean) UnmapViewOfFile(g_clean);
+    g_clean = nullptr, g_cleanFor = nullptr;
+}
 const uint8_t* cleanImage() {
-    static const uint8_t* clean = nullptr;
-    static const uint8_t* forBase = nullptr;
+    const uint8_t*& clean = g_clean;
+    const uint8_t*& forBase = g_cleanFor;
     if (forBase == g_base) return clean;
     if (clean) UnmapViewOfFile(clean), clean = nullptr;
     forBase = g_base;
@@ -449,6 +457,7 @@ size_t scanNatives() {
         if (++seen[id] == 1) g_natives[id] = f;
         else g_natives.erase(id);  // ambiguous: never bind
     }
+    cleanImageRelease();  // the handlers are bound at their live addresses: the clean copy isn't needed after the scan
     return g_natives.size();
 }
 

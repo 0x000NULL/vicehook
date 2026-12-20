@@ -1671,6 +1671,19 @@ int wmain(int argc, wchar_t** argv) {
             g_natives.clear();
             scanNatives();
         }
+        {  // #93: the clean copy the #75 scan used is unmapped once the scan ends, so the game's file is mapped as an image
+           // once: a mod that scans memory for the game found the extra read-only copy first and couldn't patch it
+            wchar_t want[MAX_PATH * 2] = L"", got[MAX_PATH * 2];
+            K32GetMappedFileNameW(GetCurrentProcess(), g_base, want, MAX_PATH * 2);
+            int views = 0;
+            MEMORY_BASIC_INFORMATION mb{};
+            for (uint8_t* p = nullptr; VirtualQuery(p, &mb, sizeof(mb)); p = static_cast<uint8_t*>(mb.BaseAddress) + mb.RegionSize)
+                if (mb.Type == MEM_IMAGE && mb.BaseAddress == mb.AllocationBase && *want &&
+                    K32GetMappedFileNameW(GetCurrentProcess(), mb.BaseAddress, got, MAX_PATH * 2) && !_wcsicmp(got, want))
+                    views++;
+            printf("  #93: the game file is mapped as an image %d time(s)\n", views);
+            expect(views == 1, "#93: after a scan that used the game file's clean copy, the game file is mapped as an image once");
+        }
         {
             int n = -1, none = -1;
             uint8_t* at = static_cast<uint8_t*>(patternFind("80 3D ?? ?? ?? ?? 00 74 03 31 C0 C3 48 8B 0D ? ? ? ? B0 01 83 79 08 01 74 EE C3", &n));

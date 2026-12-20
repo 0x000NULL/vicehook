@@ -28,6 +28,7 @@
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
+#include <psapi.h>
 #include <d3d12.h>
 #include <wincodec.h>
 #pragma comment(lib, "windowscodecs.lib")
@@ -1181,9 +1182,30 @@ void selftestPlugins() {
     }
 }
 
+// #93: how many times the game image's file is mapped as an image in this process (one allocation each). ViceHook's copy of
+// the game file for its natives scan (#75) stayed mapped from 0.25.0 to 0.28.0, a second read-only MEM_IMAGE copy that a
+// mod scanning memory for the game found first; it must be unmapped once the scan ends.
+int gameImageViews() {
+    size_t size = 0;
+    void* base = getGameImage(&size);
+    wchar_t want[MAX_PATH * 2] = L"", got[MAX_PATH * 2];
+    if (!base || !K32GetMappedFileNameW(GetCurrentProcess(), base, want, MAX_PATH * 2)) return -1;
+    int views = 0;
+    MEMORY_BASIC_INFORMATION mb{};
+    for (uint8_t* p = nullptr; VirtualQuery(p, &mb, sizeof(mb)); p = static_cast<uint8_t*>(mb.BaseAddress) + mb.RegionSize)
+        if (mb.Type == MEM_IMAGE && mb.BaseAddress == mb.AllocationBase &&
+            K32GetMappedFileNameW(GetCurrentProcess(), mb.BaseAddress, got, MAX_PATH * 2) && !_wcsicmp(got, want))
+            views++;
+    return views;
+}
 // ---- the default part: natives, spawning by key, the overlay, nativeWatch, the test plugins, then the story flow
 void selftestCore() {
     char d[300];
+    {
+        const int views = gameImageViews();
+        snprintf(d, sizeof(d), "%d", views);
+        check("#93: the game image's file is mapped as an image once (no second read-only copy)", views == 1, d);
+    }
     Ped p = me();
     Vector3 pos = ENTITY::GET_ENTITY_COORDS(p, FALSE);
     snprintf(d, sizeof(d), "ped %016llx:%016llx at %.1f %.1f %.1f", (unsigned long long)p.a, (unsigned long long)p.b, pos.x, pos.y, pos.z);
@@ -6178,6 +6200,9 @@ void selftestDetourDrill() {
     const int through = at == std::string::npos ? -1 : atoi(log.c_str() + at + sizeof(kLine) - 1);
     snprintf(d, sizeof(d), "log read %d; bound through a patch %d", read, through);
     check("B39: the detoured handlers were bound from the game file's bytes (ViceHook.log)", through == 4, d);
+    const int views = gameImageViews();
+    snprintf(d, sizeof(d), "%d", views);
+    check("#93: after binding through the game file's bytes, its copy is unmapped: the game image is mapped once", views == 1, d);
 }
 // ---- part "radiooff": B13, a mod station plays only while the car radio is on. Our station tuned as in part "radio";
 // the car's menu (held open by INPUT_VEH_OPEN_VEHICLE_MENU, its RADIO tab) and A through the pipe's pad switch the
