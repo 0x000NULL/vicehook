@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The installer brings vicerpf 0.8.0.** When no vicerpf is on the PC, install.bat now puts in 0.8.0, not 0.7.0.
+  Texture swaps (`textureReplace`) need 0.8.0 or later, and vehicle and weapon pictures (`thumbGet`) need a vicerpf
+  newer than 0.7.0.
 - **ViceHook.log says what a covered game holds back.** When another program covers the game, the line now reads
   "a player's own pad waits until the game is in view; pipe presses still pass", and the console's `view` says
   "covered" in place of "held". The old wording made it look as if test scripts' presses waited too.
