@@ -646,6 +646,26 @@ VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
 
+// Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
+// game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
+// bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode
+// writes them for each piece. The texture shows them from the next time the game streams it in (a model not loaded yet,
+// or loaded again). A store texture is often shared by many models (most vehicle textures are), and the swap shows on
+// every model that uses it. Returns the swap's id, or 0 when the game's storage queue couldn't be hooked (ViceHook.log says
+// why). textureSwapRemove takes one away; a plugin's swaps go when it is reloaded. Any thread; newer than 0.24.0
+// (GetProcAddress).
+VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+VH_API BOOL textureSwapRemove(int id);
+// The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
+// store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
+// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.24.0.
+VH_API int textureReplace(const char* store, uint64_t key, const char* png);
+// How often the game has read a swap's pieces (all of textureReplace's), or -1 when no swap has that id (removed, or
+// its plugin reloaded). Newer than 0.24.0.
+VH_API int textureSwapReads(int id);
+
 // For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
 // executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
 // first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the

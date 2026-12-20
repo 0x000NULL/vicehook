@@ -1242,7 +1242,7 @@ void reloadPlugins() {
             return a >= p.lo && a < p.hi;
         }), g_keyboard.end());
     }
-    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module), radioDrop(p.module);
+    for (auto& p : g_plugins) eventsDrop(p.module), menuDrop(p.module), hooksDrop(p.module), frameDrop(p.module), textLabelsDrop(p.module), texturesDrop(p.module), inputClaimsDrop(p.module), inputOwnersDrop(p.module), radioDrop(p.module);
     overlayPreloadStop();  // its queue holds the old plugins' textures (one drawn later is decoded then)
     watchersDrop();
     phoneAppsDrop();
@@ -1402,6 +1402,7 @@ DWORD WINAPI start(void*) {
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
 
+    texturesStart();
     inputStart();
     overlayStart();
     consoleStart();
@@ -1736,7 +1737,7 @@ void pluginFault(HMODULE module, const char* what) {
                 return a >= p.lo && a < p.hi;
             }), g_keyboard.end());
         }
-        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), radioDrop(module);
+        eventsDrop(module), menuDrop(module), hooksDrop(module), frameDrop(module), textLabelsDrop(module), texturesDrop(module), radioDrop(module);
         std::wstring file;
         {
             std::lock_guard<std::mutex> lock(g_pluginListLock);

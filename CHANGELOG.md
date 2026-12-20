@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **Texture swaps while the game runs.** `textureReplace` gives a store texture a PNG's picture with no rebuild or
+  restart. It shows from the next time the game streams the texture in, and goes when the plugin removes it or
+  reloads. `textureSwapAdd`, `textureSwapRemove` and `textureSwapReads` are the parts. docs/PLUGINS.md "Texture swaps".
+
 ## 0.24.0 (2026-12-19)
 
 - **ViceHook.log says when it can't read a PlayStation pad.** A DualSense or DualShock 4 found but not opened for

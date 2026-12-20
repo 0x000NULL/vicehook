@@ -358,6 +358,30 @@ Limits:
 - Not run in the game yet in 0.13.0: the exports were tested against a stand-in vicerpf.exe (`tests/rpfmodtest.cpp`)
   and the real vicerpf 0.4.0 outside the game. The release zip bundles vicerpf 0.7.0 now.
 
+## Texture swaps
+
+Newer than 0.24.0. A plugin can change a texture of the game's texture stores (`data\ttdb\...\*.ttpf`) while the
+game runs, with no rebuild and no restart. The game reads a store texture's pieces from disk when it streams the
+texture in. ViceHook hooks those reads and hands the game the plugin's bytes in place of the file's.
+
+```cpp
+// the banshee's tail lights, magenta: KEY is the texture's 64-bit name, the PNG its own width and height
+int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", 0x758e5f199a59e7bfull, "C:\\mods\\lights.png");
+// later
+textureSwapRemove(id);
+```
+
+- `textureReplace(store, key, png)` runs vicerpf's `texture encode` (vicerpf newer than 0.6.0), which takes a second
+  or more. Call it at load or from a thread of your own, not every frame. It returns an id, or 0 (ViceHook.log says
+  why). `vicerpf refs <game> <model>` lists a model's textures and the store each one is in.
+- `textureSwapAdd(store, offset, storedSize, size, bytes)` is the same for one piece whose bytes you made yourself.
+- `textureSwapReads(id)` says how often the game has read a swap, and -1 once it's gone.
+- A swap shows from the next time the game streams that texture in: a model not loaded yet, or one that loads again.
+  A texture already in memory keeps its look until the game drops it (about a minute away from it, on larp).
+- Removing a swap, or reloading the plugin that made it, gives the game the file's bytes again from the next read.
+- A store texture is often shared by many models. Most vehicle textures are, so a swap shows on every model that
+  uses it. A model's own textures inside its model file are not in a store, and these calls don't reach them.
+
 ## The interface list and the conformance plugin
 
 [sdk/abi/exports.txt](../sdk/abi/exports.txt) lists every export, one per line: its name, the first release that had

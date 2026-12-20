@@ -721,6 +721,49 @@ void buildTests() {
         expect(freed == 2 && free && kept == 2 && left == 1 && other == 0,
                "natives' lock after a fault: this thread's new holds are given back, its earlier one kept, another's never");
     }
+    {  // vicerpf's chunks.json (texture encode), as it writes it
+        const std::string json = "{\n  \"chunks\": [\n    {\n      \"codec\": \"zlib\",\n      \"file\": \"140994560.bin\",\n"
+                                 "      \"levels\": [\n        3,\n        4\n      ],\n      \"offset\": 140994560,\n      \"size\": 131072,\n"
+                                 "      \"start\": 0,\n      \"stored\": 87269,\n      \"word\": 2007\n    },\n    {\n      \"codec\": \"bcpack\",\n"
+                                 "      \"file\": \"141081856.bin\",\n      \"levels\": [\n        2\n      ],\n      \"offset\": 141081856,\n"
+                                 "      \"size\": 262144,\n      \"start\": 131072,\n      \"stored\": 258762,\n      \"word\": 2008\n    }\n  ],\n"
+                                 "  \"key\": \"b779c132fe254f7d\"\n}\n";
+        auto c = textureChunksParse(json);
+        expect(c.size() == 2 && c[0].offset == 140994560 && c[0].stored == 87269 && c[0].size == 131072 && c[0].file == "140994560.bin" &&
+                   c[1].offset == 141081856 && c[1].stored == 258762 && c[1].size == 262144 && c[1].file == "141081856.bin" &&
+                   textureChunksParse("{}").empty(),
+               "texture chunks: each piece's offset, stored size, size and file read from vicerpf's chunks.json");
+    }
+    {  // texture swaps: a read of a swapped piece is handed on as a memory read of the swap's bytes, nothing else is
+        struct Req { uint64_t options; void* dest; uint64_t page; uint32_t destSize; const void* source; uint64_t offset;
+                     uint32_t sourceSize, mid; uint64_t tag; const char* name; };
+        static_assert(sizeof(Req) == 0x48, "the game's read request");
+        const HMODULE owner = reinterpret_cast<HMODULE>(0x1234);
+        std::vector<uint8_t> ours(8192, 0x5A);
+        const int id = textureSwapAddFor(owner, "ttdb_vehicles_loose_1_1.ttpf", 0x1ff83900, 3108, 8192, ours.data());
+        uint8_t dest[16];
+        Req zlib{1, dest, 0, 8192, reinterpret_cast<void*>(0x9999), 0x1ff83900, 3108, 0, 0, nullptr}, copy{};
+        auto got = static_cast<const Req*>(textureSwapForTest(&zlib, &copy));
+        const bool swapped = got == &copy && got->options == (1ull << 22) && got->dest == dest && got->destSize == 8192 &&
+                             got->sourceSize == 8192 && got->offset == 0 && static_cast<const uint8_t*>(got->source)[8191] == 0x5A;
+        Req other = zlib;
+        other.destSize = 4096;
+        const bool otherKept = textureSwapForTest(&other, &copy) == &other;
+        Req page = zlib;
+        page.options |= 1ull << 21;
+        const bool pageKept = textureSwapForTest(&page, &copy) == &page;
+        textureFileForTest(reinterpret_cast<void*>(0x9999), "h:\\game\\data\\ttdb\\vehicles\\ttdb_vehicles_loose_1_1.ttpf");
+        textureFileForTest(reinterpret_cast<void*>(0x8888), "h:\\game\\data\\ttdb\\maps\\ttdb_maps_1_1.ttpf");
+        const bool knownFile = textureSwapForTest(&zlib, &copy) == &copy;
+        Req elsewhere = zlib;
+        elsewhere.source = reinterpret_cast<void*>(0x8888);
+        const bool otherFileKept = textureSwapForTest(&elsewhere, &copy) == &elsewhere;
+        texturesDrop(owner);
+        const bool dropped = textureSwapForTest(&zlib, &copy) == &zlib;
+        expect(id > 0 && swapped && otherKept && pageKept && knownFile && otherFileKept && dropped,
+               "texture swap: a matching read becomes a memory read of ours into the same place; another size, a page "
+               "destination, the same piece of another store file and a dropped plugin's swap leave the read alone");
+    }
     {  // padPress: slot 0 reads as a pad with the buttons down for the time given, even with no pad there
         auto none = [](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; };
         DWORD(WINAPI * noneW)(DWORD, XINPUT_STATE*) = none;

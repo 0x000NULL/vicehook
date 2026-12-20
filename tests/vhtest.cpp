@@ -1220,6 +1220,8 @@ void selftestScripts();
 void selftestPools();
 void selftestPlates();
 void selftestPhoneScreen();
+void selftestTexSwap();
+void selftestTexSwapBack();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1470,7 +1472,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -2824,6 +2826,112 @@ void selftestPools() {
     snprintf(d, sizeof(d), "peds %d (steady %d), %d spawned -> %d, deleted and 1.5 s later -> %d (of %d)", u0, steady >= 20, spawned, u1, u2, m);
     check("B27: the peds' used count follows ten spawns and their deletes",
           steady >= 20 && spawned == 10 && std::abs(u1 - u0 - 10) <= 3 && std::abs(u2 - u0) <= 3, d);
+}
+
+// ---- parts "texswap" and "texswapback": W27, a store texture from a PNG while the game runs. texswap goes 5 km away
+// for 60 s so the banshee's textures leave memory, replaces its tail-light texture (758e5f199a59e7bf, 512 x 256) with a
+// magenta PNG, comes back and makes a banshee: the game reads the swap's pieces (textureSwapReads) and the picture
+// texswap-on shows magenta lights. It leaves the swap in place and writes its id to texswap.id. texswapback runs after
+// the run script reloads the plugins: the swap went with the reload, and after 60 s away the next banshee's lights are
+// the game's own again (picture texswap-back). The pictures are read by hand.
+constexpr uint64_t kTailLights = 0x758e5f199a59e7bfull;
+const Vector3 kRoad = vec(-2328.3f, -5819.5f, 2.7f), kFar = vec(-5.4f, -938.1f, 193.5f);
+bool writePngSolid(const std::wstring& path, int w, int h, uint8_t r, uint8_t g, uint8_t b) {  // stored deflate
+    std::vector<uint8_t> raw;
+    for (int y = 0; y < h; y++) {
+        raw.push_back(0);
+        for (int x = 0; x < w; x++) raw.push_back(r), raw.push_back(g), raw.push_back(b);
+    }
+    std::vector<uint8_t> z{0x78, 0x01};
+    for (size_t at = 0; at < raw.size();) {
+        const size_t n = std::min<size_t>(65535, raw.size() - at);
+        z.push_back(at + n == raw.size() ? 1 : 0);
+        z.push_back(n & 255), z.push_back(n >> 8), z.push_back(~n & 255), z.push_back((~n >> 8) & 255);
+        z.insert(z.end(), raw.begin() + at, raw.begin() + at + n);
+        at += n;
+    }
+    uint32_t a = 1, b2 = 0;
+    for (uint8_t c : raw) a = (a + c) % 65521, b2 = (b2 + a) % 65521;
+    for (int s = 24; s >= 0; s -= 8) z.push_back(static_cast<uint8_t>(((b2 << 16) | a) >> s));
+    auto crc = [](const std::vector<uint8_t>& d) {
+        uint32_t c = 0xFFFFFFFF;
+        for (uint8_t x : d) {
+            c ^= x;
+            for (int k = 0; k < 8; k++) c = (c >> 1) ^ (0xEDB88320u & (0u - (c & 1)));
+        }
+        return ~c;
+    };
+    std::vector<uint8_t> png{0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+    auto chunk = [&](const char* type, const std::vector<uint8_t>& data) {
+        for (int s = 24; s >= 0; s -= 8) png.push_back(static_cast<uint8_t>(data.size() >> s));
+        std::vector<uint8_t> td(type, type + 4);
+        td.insert(td.end(), data.begin(), data.end());
+        png.insert(png.end(), td.begin(), td.end());
+        const uint32_t c = crc(td);
+        for (int s = 24; s >= 0; s -= 8) png.push_back(static_cast<uint8_t>(c >> s));
+    };
+    std::vector<uint8_t> ihdr;
+    for (int v : {w, h})
+        for (int s = 24; s >= 0; s -= 8) ihdr.push_back(static_cast<uint8_t>(v >> s));
+    ihdr.insert(ihdr.end(), {8, 2, 0, 0, 0});
+    chunk("IHDR", ihdr), chunk("IDAT", z), chunk("IEND", {});
+    FILE* f = _wfopen(path.c_str(), L"wb");
+    if (!f) return false;
+    const bool ok = fwrite(png.data(), 1, png.size(), f) == png.size();
+    fclose(f);
+    return ok;
+}
+// 60 s far away (the banshee's textures leave memory), then back at the road with a banshee in front, the player in it
+Vehicle texswapCar() {
+    TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
+    WAIT(1500);
+    ENTITY::SET_ENTITY_COORDS(me(), kFar, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(60000);
+    ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(8000);
+    const SpawnModel* car = findModel("banshee");
+    Vehicle v{};
+    if (car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid()) {
+        WAIT(3000);
+    }
+    return v;
+}
+void selftestTexSwap() {
+    char d[300];
+    check("W27: textureReplace and textureSwapReads are known", getHookFeature("textureReplace") != 0 && getHookFeature("textureSwapReads") != 0, "");
+    const std::wstring png = besideMe(L"texswap-magenta.png");
+    check("W27: a magenta PNG of the texture's size (512 x 256)", writePngSolid(png, 512, 256, 255, 0, 255), "");
+    TASK::TASK_LEAVE_ANY_VEHICLE(me(), 0, 16);
+    WAIT(1500);
+    ENTITY::SET_ENTITY_COORDS(me(), kFar, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(60000);  // away before the swap, so the texture is read again when we come back
+    const ULONGLONG t0 = GetTickCount64();
+    const int id = textureReplace("data/ttdb/vehicles/ttdb_vehicles.ttpf", kTailLights, narrow(png).c_str());
+    snprintf(d, sizeof(d), "id %d, %llu ms (vicerpf texture encode)", id, GetTickCount64() - t0);
+    check("W27: textureReplace swaps the banshee's tail-light texture", id > 0 && textureSwapReads(id) == 0, d);
+    if (id <= 0) return;
+    if (FILE* f = _wfopen(besideMe(L"texswap.id").c_str(), L"wb")) fprintf(f, "%d", id), fclose(f);
+    ENTITY::SET_ENTITY_COORDS(me(), kRoad, FALSE, FALSE, FALSE, FALSE, 0.f);
+    WAIT(8000);
+    const SpawnModel* car = findModel("banshee");
+    Vehicle v{};
+    const bool made = car && spawnVehicle(car->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 5, 0)), 180.f, &v) && v.valid();
+    waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
+    snprintf(d, sizeof(d), "banshee made %d, the swap read %d times", made, textureSwapReads(id));
+    check("W27: the game reads the swap when the banshee comes in", made && textureSwapReads(id) > 0, d);
+    if (made) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);  // the camera behind the car: its tail lights
+    shot("texswap-on");
+}
+void selftestTexSwapBack() {
+    char d[200];
+    bool ok = false;
+    const int id = atoi(readFileText(besideMe(L"texswap.id"), &ok).c_str());
+    snprintf(d, sizeof(d), "id %d from texswap.id, textureSwapReads %d", id, ok ? textureSwapReads(id) : -2);
+    check("W27: the reload took the plugin's swap away", ok && id > 0 && textureSwapReads(id) == -1, d);
+    const Vehicle v = texswapCar();
+    check("W27: a banshee after 60 s away", v.valid(), "");
+    if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1), WAIT(3000);
+    shot("texswap-back");
 }
 
 // ---- part "plates": W23, license plates. vehiclePlateSet gives a car made now its own text before the game draws the
