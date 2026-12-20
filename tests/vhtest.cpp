@@ -1246,6 +1246,7 @@ void selftestSteerBlock();
 void selftestDriveBlock();
 void selftestBrakeBlock();
 void selftestGripBlock();
+void selftestHBlockScan();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1491,7 +1492,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5019,6 +5020,118 @@ void selftestGripBlock() {
         }
     }
     check("gripblock: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "hblockscan": W21 research. The block at component+0x18 is the handling data's gearbox block (its floats
+// follow the data's field order from +0x08), so grip and brakes live in the other blocks. Spawn one car and look for
+// them: a walk of pointers from the entity and its component (three deep, 0x400 bytes a node), then a scan of all
+// readable memory, for a few floats in a row from each block. Each hit is logged with the nearest walked pointer below it.
+// The next index at or after FROM where PAT's NP floats start in F[0..NF), or -1; -2 if the region went while read.
+long long findFloats(const float* f, size_t nf, size_t from, const float* pat, size_t np) {
+    __try {
+        for (size_t i = from; i + np <= nf; i++) {
+            if (f[i] != pat[0]) continue;
+            size_t k = 1;
+            while (k < np && fabsf(f[i + k] - pat[k]) <= 1e-4f) k++;
+            if (k == np) return (long long)i;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -2;
+    }
+    return -1;
+}
+void selftestHBlockScan() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using catalogcheck::readable;
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    if (!c) return check("hblockscan: a car and its component", false, car.valid() ? "no component" : "no car");
+    struct Pat { const char* name; std::vector<float> f; };
+    const Pat pats[] = {{"gearbox (control, expect c+0x18>+0x14)", {0.9f, 3.5f, 0.f, 0.f, 1.8f, 2.8f}},
+                        {"chassis _0xEDF48412", {0.735f, 0.f, 30.f, 0.75f, 0.75f, 0.35f, 0.8f, 135.f, 135.f}},
+                        {"axle _0xBDAF2DC0", {0.26f, 0.775f, -1.f, -1.f}},
+                        {"tyre _0xCCF2259C", {-0.01f, -0.01f, -0.01f, -0.01f, 0.f, 0.f, 2.08f, 1.79f}},
+                        {"physics _0xB4E0F8B0", {1565.f, 0.00051f}}};
+    auto matchAt = [](const float* q, const std::vector<float>& f) {
+        for (size_t i = 0; i < f.size(); i++)
+            if (fabsf(q[i] - f[i]) > 1e-4f) return false;
+        return true;
+    };
+    // the walk: path -> node address
+    struct Node { const uint8_t* a; std::string path; };
+    std::vector<Node> nodes{{obj, "obj"}, {c, "c"}};
+    std::set<const uint8_t*> seen{obj, c};
+    for (size_t i = 0, depthEnd = nodes.size(), depth = 0; i < nodes.size() && nodes.size() < 6000; i++) {
+        if (i == depthEnd) depth++, depthEnd = nodes.size();
+        if (depth >= 3) break;
+        const uint8_t* n = nodes[i].a;
+        if (!readable(n, 0x400)) continue;
+        for (uint32_t o = 0; o < 0x400; o += 8) {
+            const uint8_t* q = *reinterpret_cast<const uint8_t* const*>(n + o);
+            if ((uintptr_t)q < 0x10000 || ((uintptr_t)q & 7) || seen.count(q) || !readable(q, 0x40)) continue;
+            seen.insert(q);
+            char s[24];
+            snprintf(s, sizeof(s), "+0x%X>", o);
+            nodes.push_back({q, nodes[i].path + s});
+        }
+        if ((i & 255) == 0) WAIT(0);
+    }
+    int walkHits = 0;
+    for (const auto& n : nodes) {
+        if (!readable(n.a, 0x400)) continue;
+        for (uint32_t o = 0; o + 64 <= 0x400; o += 4)
+            for (const auto& pt : pats)
+                if (matchAt(reinterpret_cast<const float*>(n.a + o), pt.f) && walkHits < 40) {
+                    snprintf(d, sizeof(d), "%s at %s+0x%X (%p)", pt.name, n.path.c_str(), o, n.a + o);
+                    stInfo("hblockscan: found in the walk", d), walkHits++;
+                }
+    }
+    snprintf(d, sizeof(d), "%zu nodes walked, %d hits", nodes.size(), walkHits);
+    stInfo("hblockscan: the walk", d);
+    // the scan: every readable committed region, yielding every 32 MB
+    int hits[5] = {};
+    unsigned long long scanned = 0, sinceWait = 0;
+    MEMORY_BASIC_INFORMATION mi;
+    HMODULE self = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, reinterpret_cast<LPCWSTR>(&findFloats), &self);
+    for (uint8_t* a = reinterpret_cast<uint8_t*>(0x10000); VirtualQuery(a, &mi, sizeof(mi)) == sizeof(mi); a = static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize) {
+        if (static_cast<uint8_t*>(mi.BaseAddress) + mi.RegionSize < a) break;
+        if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY)) || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) continue;
+        if (mi.AllocationBase == self) continue;  // this plugin's own copies of the patterns
+        const float* f = static_cast<const float*>(mi.BaseAddress);
+        const size_t nf = mi.RegionSize / 4;
+        for (int k = 1; k < 5; k++)
+            for (long long i = 0; (i = findFloats(f, nf, (size_t)i, pats[k].f.data(), pats[k].f.size())) >= 0; i++) {
+                const uint8_t* h = reinterpret_cast<const uint8_t*>(f + i);
+                bool ours = false;
+                for (const auto& pt : pats) ours |= h >= reinterpret_cast<const uint8_t*>(pt.f.data()) && h < reinterpret_cast<const uint8_t*>(pt.f.data() + pt.f.size());
+                if (ours || hits[k]++ >= 12) continue;
+                // the nearest walked pointer at or below the hit, within 0x1000
+                const Node* best = nullptr;
+                for (const auto& n : nodes)
+                    if (n.a <= h && h - n.a < 0x1000 && (!best || n.a > best->a)) best = &n;
+                snprintf(d, sizeof(d), "%s at %p (region %p, %zu KB)%s%s+0x%X", pats[k].name, h, mi.BaseAddress, mi.RegionSize / 1024,
+                         best ? ", walked: " : ", no walked pointer near", best ? best->path.c_str() : "", best ? (unsigned)(h - best->a) : 0u);
+                stInfo("hblockscan: found in memory", d);
+            }
+        scanned += mi.RegionSize, sinceWait += mi.RegionSize;
+        if (sinceWait > (32ull << 20)) WAIT(0), sinceWait = 0;
+    }
+    snprintf(d, sizeof(d), "%llu MB scanned; hits chassis %d, axle %d, tyre %d, physics %d", scanned >> 20, hits[1], hits[2], hits[3], hits[4]);
+    stInfo("hblockscan: the scan", d);
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("hblockscan: ran to the end (see the INFO lines)", walkHits > 0, "");
 }
 }  // namespace
 
