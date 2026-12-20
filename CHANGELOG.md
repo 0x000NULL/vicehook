@@ -17,6 +17,11 @@
   F5 hotkey did not work next to it (issue 85). With no mod loaded it now leaves the keys alone and draws nothing, and
   the log says so.
 
+- **Fixed: a car's set mass now holds while someone drives it** (the known issue in 0.27.0). With a driver in, the
+  game sets a car's mass again every frame, after plugins run, so `VH_HANDLING_MASS` went back to the car's own. ViceHook
+  now hands the game the set mass at that point. In a test, a banshee held at 4 times its mass rose 0.25 m from a push
+  that lifted the other one 2.82 m, and covered 39 m in a 10 s drive against the other's 99.
+
 ## 0.27.0 (2026-12-20)
 
 - **Paint by RGB, to the nearest colour the game has.** `paintNearest(slot, rgb, ...)` finds the paint part whose colour is nearest to

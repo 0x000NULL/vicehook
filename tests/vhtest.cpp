@@ -1245,6 +1245,7 @@ void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
+void selftestMassReload();
 void selftestAtlas();
 void selftestAtlasSize();
 void selftestSdf();
@@ -1483,7 +1484,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -1750,16 +1751,18 @@ void selftestHandling() {
         }
         pump(2000);
     }
-    float maPushed = -1;
-    vehicleHandlingGet(car[0], VH_HANDLING_MASS, &maPushed);
-    snprintf(d, sizeof(d), "the same upward impulse (12000, at the centre of mass) from standing: A (mass %.0f) lifted %.2f m, B (mass %.0f) %.2f m; A's mass after %.1f",
-             ma1, lift[0], mb1, lift[1], maPushed);
-    // strict once the mass holds (W21 research); till then a known issue, said as such
-    const bool pushOk = lift[1] > 1.f && lift[0] < lift[1] * 0.3f && fabsf(maPushed - ma0 * 4.f) < 0.5f;
-    checkAccepted("W21: pushed up the same, the heavier banshee rises far less than the other, and its mass is still held",
-                  true, d, pushOk ? nullptr : "known issue (W21): the game can put its own mass back within a frame, so a set mass may not hold");
+    float maPushed = -1, mbPushed = -1;
+    vehicleHandlingGet(car[0], VH_HANDLING_MASS, &maPushed), vehicleHandlingGet(car[1], VH_HANDLING_MASS, &mbPushed);
+    snprintf(d, sizeof(d), "the same upward impulse (12000, at the centre of mass) from standing: A (mass %.0f) lifted %.2f m, B (mass %.0f) %.2f m; after it A's mass %.1f, B's %.1f",
+             ma1, lift[0], mb1, lift[1], maPushed, mbPushed);
+    // B, the same model and not held, keeps its own mass: the setter hook puts the held mass in only for A's own physics.
+    // "Its own" is the game's: an unheld car's mass drifts a little by itself (1564.2, 1539.2 before the hook existed,
+    // w21-e5dab2e; 1512.9 with it, w21q-c6a23ef), so B must stay within 5% of stock and never come near A's held mass
+    auto own = [&](float mb) { return fabsf(mb - mb0) < mb0 * 0.05f && fabsf(mb - ma0 * 4.f) > mb0; };
+    check("W21: pushed up the same, the heavier banshee rises far less than the other, its mass is still held, and the other keeps its own",
+          lift[1] > 1.f && lift[0] < lift[1] * 0.3f && fabsf(maPushed - ma0 * 4.f) < 0.5f && own(mbPushed), d);
     // driven by AI along the road from standing, one at a time from the node, 10 s each
-    float moved[2] = {}, top[2] = {};
+    float moved[2] = {}, top[2] = {}, mb2 = -1;
     for (int i = 0; i < 2; i++) {
         if (!car[i].valid() || !driver[i].valid()) continue;
         place(car[i]);
@@ -1767,18 +1770,18 @@ void selftestHandling() {
         const Run r = watch(car[i], 10000);
         moved[i] = r.moved, top[i] = r.top;
         if (i == 0) vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma2);
+        else vehicleHandlingGet(car[1], VH_HANDLING_MASS, &mb2);
         TASK::CLEAR_PED_TASKS(driver[i], FALSE, FALSE);
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car[i], vec(node.x - 30.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
         pump(500);
     }
-    snprintf(d, sizeof(d), "driven by AI for 10 s from standing: A (mass %.0f) moved %.1f m, top %.1f m/s; B (mass %.0f) moved %.1f m, top %.1f m/s; A's mass after the drive %.1f",
-             ma1, moved[0], top[0], mb1, moved[1], top[1], ma2);
-    // accepted, not strict: the drive's noise is about 10% (w21dbg-e21b299), so a ratio near 0.9 is chance; the push above
-    // is the strict mass check
-    const bool held = fabsf(ma2 - ma0 * 4.f) < 0.5f, clear = moved[0] < moved[1] * 0.9f;
-    checkAccepted("W21: driven by AI, the heavier banshee covers clearly less road than the other, and its mass is still held after the drive",
-                  moved[1] > 30.f, d,
-                  held && clear ? nullptr : !held ? "known issue (W21): the game can put its own mass back within a frame, so a set mass may not hold" : "the heavier car was slower but within the AI drive's 10% noise; the push check is the strict one");
+    snprintf(d, sizeof(d), "driven by AI for 10 s from standing: A (mass %.0f) moved %.1f m, top %.1f m/s; B (mass %.0f) moved %.1f m, top %.1f m/s; after the drives A's mass %.1f, B's %.1f",
+             ma1, moved[0], top[0], mb1, moved[1], top[1], ma2, mb2);
+    // the masses are strict (A held through its drive, B its own through its drive, with a driver in each: the case the
+    // setter hook is for); the distance is accepted, as the drive's noise is about 10% (w21dbg-e21b299)
+    const bool held = fabsf(ma2 - ma0 * 4.f) < 0.5f && own(mb2), clear = moved[0] < moved[1] * 0.9f;
+    checkAccepted("W21: driven by AI, the heavier banshee covers clearly less road than the other; A's mass is still held and B keeps its own",
+                  moved[1] > 30.f && held, d, clear ? nullptr : "the heavier car covered less road but within the AI drive's 10% noise; the push check is the strict one");
     vehicleHandlingReset(car[0]);
     float a2 = -1, ma3 = -1;
     vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a2), vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma3);
@@ -4312,6 +4315,70 @@ void selftestCatalog() {
     check("W18: a weapon's name is the game's own text for its label", named, d);
 }
 
+
+// ---- part "massreload": W21, a held mass across a plugin reload. The game's mass setter stays patched for the game's
+// life (ViceHook.dll pinned); a reload lets every hold go (handlingDrop). Before: a driven banshee's mass held at 4
+// times. The plugins reload through the pipe; this part goes on in the next instance: the car back on its own mass, and
+// a mass set again held, so the patch still hands the game the held mass after the reload.
+void selftestMassReload() {
+    using namespace drive;
+    char d[600];
+    const std::wstring marker = besideMe(L"shots\\massreload");
+    bool readOk = false;
+    const std::string saved = readFileText(marker, &readOk);
+    if (!readOk || saved.empty()) {
+        Ped p = me();
+        pump(5000);
+        std::string why;
+        fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+        alignas(16) Vector3 node{};
+        alignas(16) float heading[4] = {};
+        if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+            return check("W21 reload: a road", false, "no node");
+        g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+        pump(1500);
+        Entity car{}, drv{};
+        spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+        spawnPed(kDriver, vec(node.x + 3.f, node.y, node.z + 0.5f), 0.f, &drv);
+        if (!car.valid() || !drv.valid()) return check("W21 reload: a car and a driver", false, "");
+        PED::SET_PED_INTO_VEHICLE(drv, car, -1);
+        pump(1000);
+        float m0 = -1, m1 = -1;
+        vehicleHandlingGet(car, VH_HANDLING_MASS, &m0);
+        const BOOL set = vehicleHandlingSet(car, VH_HANDLING_MASS, m0 * 4.f);
+        pump(1500);
+        vehicleHandlingGet(car, VH_HANDLING_MASS, &m1);
+        snprintf(d, sizeof(d), "with a driver in: mass %.1f, set to %.1f: %d, read after 1.5 s %.1f", m0, m0 * 4.f, set, m1);
+        check("W21 reload: before the reload, a driven banshee's set mass holds", set && fabsf(m1 - m0 * 4.f) < 0.5f, d);
+        char keep[200];
+        snprintf(keep, sizeof(keep), "%llx %llx %llx %llx %.1f", (unsigned long long)car.a, (unsigned long long)car.b,
+                 (unsigned long long)drv.a, (unsigned long long)drv.b, m0);
+        if (FILE* f = _wfopen(marker.c_str(), L"w")) fputs(keep, f), fclose(f);
+        logLine("selftest: massreload: the mass held, reloading the plugins");
+        carryOverReload();
+        logLine("selftest: pipeask massreload reload");  // this instance goes; the next one goes on below
+        for (;;) WAIT(1000);
+    }
+    DeleteFileW(marker.c_str());
+    unsigned long long ca = 0, cb = 0, da = 0, db = 0;
+    float m0 = 0;
+    sscanf(saved.c_str(), "%llx %llx %llx %llx %f", &ca, &cb, &da, &db, &m0);
+    Entity car{ca, cb}, drv{da, db};
+    pump(1500);
+    float after = -1, again = -1;
+    vehicleHandlingGet(car, VH_HANDLING_MASS, &after);
+    snprintf(d, sizeof(d), "the same car after the reload: mass %.1f (its own %.1f)", after, m0);
+    check("W21 reload: the reload let the hold go, and the car is back on its own mass", m0 > 1.f && fabsf(after - m0) < 1.f, d);
+    const BOOL set = vehicleHandlingSet(car, VH_HANDLING_MASS, m0 * 4.f);
+    pump(1500);
+    vehicleHandlingGet(car, VH_HANDLING_MASS, &again);
+    snprintf(d, sizeof(d), "set again to %.1f: %d, read after 1.5 s with the driver in %.1f", m0 * 4.f, set, again);
+    check("W21 reload: after the reload a set mass holds again on the driven car", set && fabsf(again - m0 * 4.f) < 0.5f, d);
+    vehicleHandlingReset(car);
+    if (drv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+}
 }  // namespace
 
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {

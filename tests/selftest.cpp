@@ -1491,18 +1491,45 @@ int wmain(int argc, wchar_t** argv) {
         m[0] = 1564.6f, m[7] = 6.28319f;  // the game puts back its mass (not the inverse) and its turn cap
         handlingTick();
         const bool heldAgain = m[0] == 6260.f && fabsf(m[4] * 6260.f - 1.f) < 1e-4f && m[7] == 0.5f;
+        // the game's mass setter, hooked in game, hands the held mass for this car's archetype (the mass less 0x4C)
+        uint8_t* arch = car.phys + 0x22C - 0x4C;
+        const bool setterHeld = handlingMassForTest(arch, 1565.f) == 6260.f && handlingMassForTest(car.a, 1565.f) == 1565.f;
         alive = false;  // the car deleted: DOES_ENTITY_EXIST false, its handle leads nowhere
         stock();
         handlingTick();
         handlingTick();
-        const bool letGo = m[0] == 1565.f && m[7] == 6.28319f;
+        const bool letGo = m[0] == 1565.f && m[7] == 6.28319f && handlingMassForTest(arch, 1565.f) == 1565.f;
         alive = true;  // the slot in use again (the fake handle answers again): the hold is gone for good
         handlingTick();
         const bool staysGone = m[0] == 1565.f && m[7] == 6.28319f;
-        expect(set && capSet && written && heldAgain && letGo && staysGone,
+        expect(set && capSet && written && heldAgain && setterHeld && letGo && staysGone,
                "W21: a held mass and turn cap are written again when the game puts back its own (the mass without its "
                "inverse), and let go for good once the car is gone, so nothing is written through its old component");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
+    }
+    {  // W21: the game's mass setter patched on a copy of its bytes: one 5-byte jump to the stub, the 3 bytes after it kept,
+       // the original back on restore; refused when not 8-byte aligned or when another program already changed it
+        static const uint8_t setter[21] = {0xC5, 0xFA, 0x11, 0x49, 0x4C, 0xE9, 0x06, 0x00, 0x00, 0x00, 0xCC, 0xCC, 0xCC,
+                                           0xCC, 0xCC, 0xCC, 0xC5, 0xFA, 0x10, 0x41, 0x4C};
+        uint8_t* block = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+        uint8_t *f = block + 0x40, *stub = block + 0x400, *odd = block + 0x84, *taken = block + 0x100;
+        memcpy(f, setter, sizeof(setter)), memcpy(odd, setter, sizeof(setter)), memcpy(taken, setter, sizeof(setter));
+        taken[0] = 0xE9;  // someone else's jump already there
+        const char* why = handlingPatchForTest(f, stub);
+        int32_t rel = 0;
+        memcpy(&rel, f + 1, 4);
+        const bool patched = !why && f[0] == 0xE9 && f + 5 + rel == stub && !memcmp(f + 5, setter + 5, 3) && !memcmp(f + 8, setter + 8, 13) &&
+                             stub[0] == 0xFF && stub[1] == 0x25;
+        handlingUnpatchForTest();
+        const bool restored = !memcmp(f, setter, sizeof(setter));
+        const char* whyOdd = handlingPatchForTest(odd, stub);
+        const char* whyTaken = handlingPatchForTest(taken, stub);
+        const bool refused = whyOdd && strstr(whyOdd, "aligned") && !memcmp(odd, setter, sizeof(setter)) && whyTaken &&
+                             strstr(whyTaken, "another program") && taken[0] == 0xE9 && !memcmp(taken + 1, setter + 1, 20);
+        expect(patched && restored && refused,
+               "W21: the mass setter patch is one 5-byte jump to the stub with the bytes after it kept, comes off as it was, "
+               "and isn't made at an address that's not 8-byte aligned or on a setter another program already changed");
+        VirtualFree(block, 0, MEM_RELEASE);
     }
     {  // B21: ViceHook.log's writer thread: lines come out in order and soon, and handing one over doesn't wait for the disk
         const std::wstring path = scratch(L"logwriter.log");

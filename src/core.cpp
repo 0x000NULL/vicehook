@@ -963,6 +963,7 @@ void onTick() {
             // shortcut: hooks off and no more ticks; a plugin's own threads, if any, keep running.
             g_stoodDown = true;
             MH_DisableHook(MH_ALL_HOOKS);
+            handlingStandDown();  // its patch isn't a MinHook hook
             vhLog("anti-cheat %ls loaded: ViceHook stands down (offline story mode only)", ac);
             return;
         }

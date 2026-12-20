@@ -235,6 +235,10 @@ void handlingDrop();       // handling.cpp, script thread: every vehicle back on
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
 // selftest: stands in for the game's lookup, component and DOES_ENTITY_EXIST (a null lookup undoes it)
 void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t objId, uint32_t data, bool (*alive)(uint64_t, uint64_t));
+float handlingMassForTest(uint8_t* arch, float mass);  // selftest: the mass the setter hook hands the game for ARCH
+void handlingStandDown();  // handling.cpp: the game's mass setter back as it was (anti-cheat stand-down)
+const char* handlingPatchForTest(uint8_t* f, uint8_t* stub);  // selftest: the setter patch on test bytes (null: done)
+void handlingUnpatchForTest();
 void radioTick();          // radio.cpp, script thread: the files of the station of ours the player hears
 void radioDrop(HMODULE module);  // radio.cpp: a plugin's stations, when it is unloaded
 bool handlingDecode(uint8_t* h, uint32_t* objId, uint32_t* data, uint8_t** lookup, uint8_t** has, uint8_t** comp, const char** why);

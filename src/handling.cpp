@@ -26,6 +26,7 @@
 #include <windows.h>
 #include <cmath>
 #include <cstring>
+#include <atomic>
 #include <map>
 #include <mutex>
 
@@ -152,6 +153,135 @@ float* physicsOf(uint8_t* comp, uint32_t field, bool pair = true) {
     return *cap > 0.f && *cap < 1e4f ? cap : nullptr;
 }
 bool physicsOk(uint32_t field, float v) { return field == VH_HANDLING_MASS ? v > 1.f && v < 1e6f : v > 0.f && v < 1e4f; }
+// The game sets a car's mass through its physics archetype's setter (build 1.0.2.1: game+0x53808B0, vmovss
+// [rcx+0x4C], xmm1, then 1/mass at +0x5C), and with a driver in it does so every frame, after scripts and before the
+// physics (seen 2026-12-20: a guard-page trace, w21 research gptrace; massdbg4 read the set mass back 0 of 52 frames).
+// So the setter is hooked once a plugin sets a mass, and for a held car's archetype (the mass's address less 0x4C) the
+// held mass goes in instead. The table is read on the game's threads: atomics only, the mass written before the address.
+constexpr int kArchMax = 32;
+std::atomic<uint8_t*> g_arch[kArchMax];
+std::atomic<float> g_archMass[kArchMax];
+int g_archUsed;  // script thread: how many slots were published last
+using InverseFn = void (*)(uint8_t*);
+InverseFn g_inverse;  // the setter's own tail: 1/mass from +0x4C to +0x5C
+int g_hookState;      // 0 not tried, 1 hooked, -1 unavailable
+float massFor(uint8_t* arch, float mass) {
+    for (int i = 0; i < kArchMax; i++)
+        if (g_arch[i].load(std::memory_order_acquire) == arch) return g_archMass[i].load(std::memory_order_relaxed);
+    return mass;
+}
+// Does what the setter does (the mass to +0x4C, then its tail, the inverse), with the held mass for a held car.
+void hkSetMass(uint8_t* arch, float mass) {
+    *reinterpret_cast<float*>(arch + 0x4C) = massFor(arch, mass);
+    g_inverse(arch);
+}
+void publishArch(const std::vector<std::pair<uint8_t*, float>>& held) {
+    const int n = static_cast<int>(std::min<size_t>(held.size(), kArchMax));
+    for (int i = 0; i < n; i++) {
+        g_arch[i].store(nullptr, std::memory_order_release);
+        g_archMass[i].store(held[i].second, std::memory_order_relaxed);
+        g_arch[i].store(held[i].first, std::memory_order_release);
+    }
+    for (int i = n; i < g_archUsed; i++) g_arch[i].store(nullptr, std::memory_order_release);
+    g_archUsed = n;
+}
+// The setter, 16 bytes then its tail (build 1.0.2.1, game+0x53808B0):
+//   +0x00 C5 FA 11 49 4C      vmovss [rcx+0x4C], xmm1     the store the patch replaces
+//   +0x05 E9 06 00 00 00      jmp +0x10                   the tail, which the detour calls instead
+//   +0x0A CC CC CC CC CC CC   padding
+//   +0x10 C5 FA 10 41 4C ...  the tail: 1/[rcx+0x4C] to [rcx+0x5C], ret
+// Found by +0x05 on (unique in the exe), so a setter another program has already patched is found and left alone.
+constexpr uint8_t kSetterHead[5] = {0xC5, 0xFA, 0x11, 0x49, 0x4C};
+uint8_t* findSetMass() {
+    uint8_t* base = gameBase();
+    if (!base) return nullptr;
+    const auto* nt = reinterpret_cast<IMAGE_NT_HEADERS*>(base + reinterpret_cast<IMAGE_DOS_HEADER*>(base)->e_lfanew);
+    const IMAGE_SECTION_HEADER* sec = IMAGE_FIRST_SECTION(nt);
+    for (int i = 0; i < nt->FileHeader.NumberOfSections; i++, sec++)
+        if (sec->Characteristics & IMAGE_SCN_MEM_EXECUTE)
+            if (uint8_t* p = FIND(base + sec->VirtualAddress, sec->Misc.VirtualSize,
+                                  "\xE9\x06\x00\x00\x00\xCC\xCC\xCC\xCC\xCC\xCC\xC5\xFA\x10\x41\x4C"))
+                return p - 5;
+    return nullptr;
+}
+// MinHook can't take the setter (its first instruction is an AVX store, which MinHook's decoder doesn't copy: it said
+// MH_ERROR_UNSUPPORTED_FUNCTION in game, w21-e5dab2e). Nor is one needed: the detour does the setter's whole work. So the
+// setter's first 5 bytes (that store) become a jump to a stub within 2 GB, which jumps on to hkSetMass. The 5 bytes go
+// in with one aligned 8-byte write, so a game thread sees the old instruction or the new, never half of each.
+uint8_t* stubNear(uint8_t* f) {
+    SYSTEM_INFO si;
+    GetSystemInfo(&si);
+    const uintptr_t gran = si.dwAllocationGranularity, at = reinterpret_cast<uintptr_t>(f);
+    for (uintptr_t a = (at > 0x7FF00000 ? at - 0x7FF00000 : gran) / gran * gran; a < at + 0x7FF00000;) {
+        MEMORY_BASIC_INFORMATION mi{};
+        if (!VirtualQuery(reinterpret_cast<void*>(a), &mi, sizeof(mi))) break;
+        if (mi.State == MEM_FREE)
+            if (void* p = VirtualAlloc(reinterpret_cast<void*>((a + gran - 1) / gran * gran), 64, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE))
+                return static_cast<uint8_t*>(p);
+        a = reinterpret_cast<uintptr_t>(mi.BaseAddress) + std::max<SIZE_T>(mi.RegionSize, gran);
+    }
+    return nullptr;
+}
+uint8_t* g_patchedAt;  // the setter, while patched
+uint8_t g_original[8];
+// Why the setter at F can't be patched to jump to STUB, or null with the 8 bytes to write in NOW: F 8-byte aligned (so
+// the 8 bytes sit in one cache line and one page, and one InterlockedExchange64 writes them whole), its first 5 bytes
+// still the store (else another program has patched it), and STUB within a 32-bit jump.
+const char* planPatch(uint8_t* f, uint8_t* stub, uint8_t now[8]) {
+    const uintptr_t a = reinterpret_cast<uintptr_t>(f);
+    if (a & 7 || (a & 63) > 56 || (a & 0xFFF) > 0xFF8) return "not 8-byte aligned";
+    if (memcmp(f, kSetterHead, 5)) return "its first bytes aren't the game's (another program patched it?)";
+    const int64_t rel = reinterpret_cast<int64_t>(stub) - static_cast<int64_t>(a + 5);
+    if (rel != static_cast<int32_t>(rel)) return "the jump can't reach";
+    memcpy(now, f, 8);
+    now[0] = 0xE9;  // jmp stub, in the place of the store; bytes 5..7 (the old jump's first 3) as they were
+    const int32_t r = static_cast<int32_t>(rel);
+    memcpy(now + 1, &r, 4);
+    return nullptr;
+}
+bool swap8(uint8_t* f, const uint8_t bytes[8]) {
+    DWORD old;
+    if (!VirtualProtect(f, 8, PAGE_EXECUTE_READWRITE, &old)) return false;
+    InterlockedExchange64(reinterpret_cast<volatile LONG64*>(f), *reinterpret_cast<const LONG64*>(bytes));
+    VirtualProtect(f, 8, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), f, 8);
+    return true;
+}
+const char* applyPatch(uint8_t* f, uint8_t* stub) {
+    uint8_t now[8];
+    if (const char* why = planPatch(f, stub, now)) return why;
+    static const uint8_t kAbs[6] = {0xFF, 0x25, 0, 0, 0, 0};  // jmp [rip+0], then the address
+    const uint64_t to = reinterpret_cast<uint64_t>(&hkSetMass);
+    DWORD old;
+    VirtualProtect(stub, 14, PAGE_EXECUTE_READWRITE, &old);
+    memcpy(stub, kAbs, 6), memcpy(stub + 6, &to, 8);
+    VirtualProtect(stub, 14, PAGE_EXECUTE_READ, &old);
+    g_inverse = reinterpret_cast<InverseFn>(f + 0x10);
+    memcpy(g_original, f, 8);
+    if (!swap8(f, now)) return "the setter can't be written";
+    g_patchedAt = f;
+    return nullptr;
+}
+// The setter's own bytes back, the same way (anti-cheat stand-down; tests). The stub and ViceHook.dll stay in memory.
+void restorePatch() {
+    if (g_patchedAt && swap8(g_patchedAt, g_original)) g_patchedAt = nullptr;
+}
+bool massHook() {
+    if (g_hookState) return g_hookState > 0;
+    uint8_t* f = findSetMass();
+    const char* why = f ? nullptr : "not found";
+    uint8_t* stub = why ? nullptr : stubNear(f);
+    if (!why && !stub) why = "no memory within 2 GB for a jump";
+    HMODULE self = nullptr;  // pinned: the detour is in ViceHook.dll, which must then never unload under the game
+    if (!why && !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                    reinterpret_cast<LPCWSTR>(&hkSetMass), &self))
+        why = "ViceHook.dll can't be pinned";
+    if (!why) why = applyPatch(f, stub);
+    g_hookState = why ? -1 : 1;
+    if (!why) vhLog("vehicle handling: the game's mass setter hooked at game+0x%llX", (unsigned long long)(f - gameBase()));
+    else vhLog("vehicle handling: the game's mass setter not hooked (%s): a set mass is only written each frame", why);
+    return !why;
+}
 void writePhysics(float* p, uint32_t field, float v) {
     p[0] = v;
     if (field == VH_HANDLING_MASS) p[4] = 1.f / v;
@@ -185,6 +315,7 @@ VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
         auto it = g_held.find({comp, field});
         g_held[{comp, field}] = {vehicle, value, it == g_held.end() ? p[0] : it->second.stock};
         writePhysics(p, field, value);
+        if (field == VH_HANDLING_MASS && gameBase()) massHook();
         return TRUE;
     }
     const int at = offsetOf(field);
@@ -229,6 +360,11 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
 }
 
 void handlingDrop() { vehicleHandlingReset(Vehicle{}); }
+void handlingStandDown() { restorePatch(); }  // with every other hook off
+
+// selftest: the patch on a copy of the setter's bytes at F, jumping to STUB; then the bytes back
+const char* handlingPatchForTest(uint8_t* f, uint8_t* stub) { return applyPatch(f, stub); }
+void handlingUnpatchForTest() { restorePatch(); }
 
 void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t objId, uint32_t data, bool (*alive)(uint64_t, uint64_t)) {
     g_c.lookup = lookup, g_c.has = has, g_c.comp = comp, g_c.objId = objId, g_c.data = data;
@@ -241,7 +377,11 @@ void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t 
 // gone (its handle no longer leads to the same component, or the value no longer reads) is dropped.
 void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
-    if (g_held.empty()) return;
+    if (g_held.empty()) {
+        if (g_archUsed) publishArch({});
+        return;
+    }
+    std::vector<std::pair<uint8_t*, float>> masses;
     for (auto it = g_held.begin(); it != g_held.end();) {
         // the car must still exist and its handle lead to the same component before anything is read through it; the
         // physics pointer is read again from the component each frame, never kept
@@ -254,6 +394,10 @@ void handlingTick() {
             continue;
         }
         if (p[0] != it->second.value) writePhysics(p, it->first.second, it->second.value);
+        if (it->first.second == VH_HANDLING_MASS) masses.push_back({reinterpret_cast<uint8_t*>(p) - 0x4C, it->second.value});
         ++it;
     }
+    publishArch(masses);
 }
+
+float handlingMassForTest(uint8_t* arch, float mass) { return massFor(arch, mass); }
