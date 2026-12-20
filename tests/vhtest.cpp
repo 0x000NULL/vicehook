@@ -5266,14 +5266,28 @@ void selftestRadioRow() {
     }
     snprintf(d, sizeof(d), "on at the start %d, now %d; the station 0x%08X", wasOn, isOn(), radioStationNow());
     stInfo("B13 row", d);
-    int steps = 0;
-    for (; steps < 34 && isOn() && radioStationNow() != ours; steps++) {
+    // A step retunes only while the radio is on, and +0x200 read 1 through 22 steps that never retuned (homePC
+    // b13e-545036b, the row's picture saying OFF): two steps with no retune mean it's off, so A, as research run 19:18 did
+    int steps = 0, still = 0, presses = 0;
+    for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
+        const uint32_t prev = radioStationNow();
         snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
         menuPress(name, "RIGHT 120");
         settle();
-        snprintf(d, sizeof(d), "step %d: 0x%08X, on %d", steps + 1, radioStationNow(), isOn());
+        snprintf(d, sizeof(d), "step %d: 0x%08X, on %d, index %d", steps + 1, radioStationNow(), isOn(), AUDIO::GET_PLAYER_RADIO_STATION_INDEX());
         stInfo("B13 row", d);
+        snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
+        shot(name, "frame", [] { menuHeld(16); });
+        if (radioStationNow() != prev) still = 0;
+        else if (++still >= 2 && presses < 4) {
+            snprintf(name, sizeof(name), "radiorow-a-%02d", steps + 1);
+            menuPress(name, "A 120");
+            settle();
+            presses++, still = 0;
+            snprintf(d, sizeof(d), "A after step %d: 0x%08X, on %d", steps + 1, radioStationNow(), isOn());
+            stInfo("B13 row", d);
+        }
     }
     const bool landed = radioStationNow() == ours && isOn();
     shot("radiorow-landed", "frame", [] { menuHeld(16); });
