@@ -25,6 +25,8 @@ What it checks, each from a run lost on 2026-12-18:
 - every E:\\GTA6\\... path the job names is on the second PC (its own build output aside), and no path is on this PC (H:)
 - a -Loose folder holds one folder per mod: loose\\<mod>\\stream\\..., never loose\\stream\\... (w12-3ff6abb: the loader
   skipped loose\\stream\\vh_w12.ztd, so "pictureDictionaryLoad(vh_w12) -1")
+- vicerpf's `mod loader` gets --from a loader file: without it, it downloads from GitHub, and the second PC holds a
+  download for an OK (rel083-943d66f, 2026-12-20)
 """
 import argparse
 import json
@@ -163,6 +165,12 @@ def check(job_path, home=HOME, repo=None, git=git):
                 if e.lower() in LOOSE_KINDS or os.path.isfile(os.path.join(where, e)):
                     err("-Loose %s has %s at its top: it goes to mods\\loose\\, and the loader reads "
                         "mods\\loose\\<mod>\\%s, so put it in a folder named for the mod" % (loose, e, e))
+
+    # vicerpf mod loader: a download needs an OK on the second PC, so the loader comes from a file
+    for ln in lines:
+        if re.search(r"\bmod\s+loader\b", ln, re.I) and not re.search(r"--from\b", ln):
+            err("'mod loader' without --from downloads the loader from GitHub, which the second PC holds for an OK: "
+                "give it --from <a loader file on the second PC> (rel083-943d66f)")
     return out
 
 
@@ -196,13 +204,14 @@ def selftest():
 
     with tempfile.TemporaryDirectory() as tmp:
         home = os.path.join(tmp, "GTA6")
-        for d in (r"runner\jobs", r"runner\results\w12-b11022f", r"layers", r"src\vicehook", r"src\vicerpf\target\release",
+        for d in (r"runner\jobs", r"runner\results\w12-b11022f", r"layers", r"layers\loader", r"src\vicehook", r"src\vicerpf\target\release",
                   r"GTA6.Xbox.v1.0.2.1", r"research-scratch\c2-stream\loader", r"research-scratch\w12\loose\stream",
                   r"research-scratch\w12ok\loose\w12\stream"):
             os.makedirs(os.path.join(home, d))
         for f in (r"layers\live.ps1", r"layers\rt.ps1", r"src\vicerpf\target\release\vicerpf.exe", r"research-scratch\c2-stream\run.ps1",
                   r"research-scratch\c2-stream\loader\vicerpf_mods-5478185.dll",
-                  r"research-scratch\w12\loose\stream\vh_w12.ztd", r"research-scratch\w12ok\loose\w12\stream\vh_w12.ztd"):
+                  r"research-scratch\w12\loose\stream\vh_w12.ztd", r"research-scratch\w12ok\loose\w12\stream\vh_w12.ztd",
+                  r"layers\loader\vicerpf_mods-0.2.2.dll"):
             open(os.path.join(home, f), "w").close()
         open(os.path.join(home, r"runner\jobs\w12-b11022f.failed"), "w").close()
 
@@ -244,6 +253,11 @@ def selftest():
         g = job("own", "new", [start + r" -Out 'E:\GTA6\runner\results\own' -Ps5 'G:\GTA6-PS5\extracted (2)'"])
         expect("the job's own results folder and a GTA6-PS5 folder aren't faults (v30-9b238e7)", g == [], "; ".join(g))
         expect("a path that isn't on the second PC, and one on this PC", has(f, "nothere isn't on the second PC") and has(f, "a path on this PC"), "; ".join(f))
+        vr = r"& 'E:\GTA6\src\vicerpf\target\release\vicerpf.exe' mod loader --mods 'E:\GTA6\layers'"
+        f = job("rel083-943d66f", "new", [vr + " --yes"])
+        expect("rel083-943d66f: mod loader without --from downloads", has(f, "ERROR: 'mod loader' without --from"), "; ".join(f))
+        f = job("loaderfrom", "new", [vr + r" --from 'E:\GTA6\layers\loader\vicerpf_mods-0.2.2.dll'"])
+        expect("mod loader --from a file on the second PC is fine", f == [], "; ".join(f))
         f = job("local", "notpushed", [start])
         expect("a commit the clone doesn't have is a warning", has(f, "WARN: commit notpushed isn't in"), "; ".join(f))
         pushed.discard("new")
