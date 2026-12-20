@@ -784,6 +784,13 @@ typedef struct VhWornKey {
     uint32_t hasKey;
 } VhWornKey;
 VH_API int pedWornKeys(Ped ped, VhWornKey* out, int cap);
+// Puts a piece on a ped by its key (newer than 0.28.1): what the game's own equip does. Script fiber only (it waits). KEY is the 12 bytes
+// pedWornKeys gave (or any key the game's key builder made for that ped's body). It asks the game to load the piece's asset, waits up to 6 s
+// for it, then runs the game's equip command and waits up to a second for the piece to show in pedWorn's list. TRUE when the ped wears the
+// piece's item afterwards (also when it did already, with nothing done), FALSE for no such ped, a key that isn't one (it starts with the item
+// and ends in 0xFF), a piece the game doesn't load or doesn't put on, or a build ViceHook can't find the game's code in
+// (getHookFeature "pedWornEquip"). It adds to what the ped wears: pedWornRemove and pedWornRemoveCategories take pieces off.
+VH_API BOOL pedWornEquip(Ped ped, const uint8_t* key);
 // A ped's body controls: the named values the game shapes a body with (fat and muscle of each part, breasts, hips and so on),
 // newer than 0.28.0. Script thread. pedBody lists PED's controls into OUT (at most CAP) as an id (the joaat of the control's name)
 // and its value now, and returns how many the ped has (more than CAP when OUT is short; with CAP 0 it only counts), or -1 when it

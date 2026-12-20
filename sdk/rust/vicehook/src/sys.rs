@@ -327,6 +327,8 @@ extern "C" {
     pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
     /// Since ViceHook next.
     pub fn pedWornKeys(ped: Entity, out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pedWornEquip(ped: Entity, key: *const u8) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedBody(ped: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.28.1.
