@@ -1,0 +1,14 @@
+B38: four relationship fields (relationship.value, range_high, range_low, blocked) read and written by name, ViceHookTest part relationship, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build 80083ab (branch b38-relationship, the code of the commit on main), game build 1794606036 (Xbox Series 1.0.2.1), ViceLua.asi beside it with scripts\vh-fields from tests/luamods. One run (homePC b38g-80083ab, 7 PASS, 0 FAIL, one fresh boot). What it shows: the fields are in the relationship object the game's set-value code uses (found by an engine pattern); the value equals the game's own read (69); with the range widened to 0 to 100 and the block off, the game's own set of 41 is followed by the field and by the game's own read; a raw write of 63 reads back; the value, the range and the block are put back; and the same from a Lua mod.
+
+== ViceHook.log
+[02:51:10.207] selftest: waiting for the player ped
+[02:51:10.211] selftest: player ped found, checking in 1 s (loaded into a running world)
+[02:51:10.211] selftest: the start: 12:00, weather sunny
+[02:51:11.343] selftest PASS [strict]: B38: each relationship field is confirmed for this build (an int of the game's relationship object (no entity), found by its code | an int of the game's relationship object (no entity), found by its code | an int of the game's relationship object (no entity), found by its code | a byte of the game's relationship object (no entity), found by its code)
+[02:51:11.343] selftest PASS [strict]: B38: the relationship fields read sane (0 <= low <= high <= 100, blocked 0 or 1) and the value is the one the game reads (value 69 (the game's own read 69), range 0 to 100, blocked 0)
+[02:51:11.749] selftest PASS [strict]: B38: relationship.value follows the game's own set when the range allows it (range widened 1 1 1; the game's set to 41: the field reads 41, the game's own read 41)
+[02:51:11.749] selftest PASS [strict]: B38: the relationship fields take a write and give it back (written 63: 1, read 63; put back: value 69 range 0 to 100 blocked 0 (was 69, 0 to 100, 0))
+[02:51:12.772] selftest PASS [strict]: B38 lua: vh.game_field_info confirms the four relationship fields (4 of 4. )
+[02:51:12.772] selftest PASS [strict]: B38 lua: vh.game_field reads the relationship fields with no entity and takes a write (value 69.0, range 0.0 to 100.0, blocked 0.0; written 55 read 55.0; put back 69.0)
+[02:51:12.772] selftest PASS [strict]: B38: the Lua mod read and wrote the relationship fields under ViceLua (scripts\vh-fields) (2 checks reported)
+[02:51:12.772] selftest: done (part): 7 PASS (0 accepted), 0 FAIL; ViceHook 0.27.1 dev 80083ab; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
