@@ -2023,63 +2023,83 @@ void selftestHandling() {
           turnCapped && !turnZero && ta0 > 1.f && fabsf(tb0 - ta0) < 0.01f && fabsf(ta1 - 0.5f) < 0.001f && turnedBy[0] < 40.f &&
               turnedBy[1] > 55.f && fabsf(ta2 - 0.5f) < 0.001f && fabsf(ta3 - ta0) < 0.01f,
           d);
-    // the upshift point, in the car's own copy of its model's gearbox block: the player at full throttle from standing
-    // for 4 s, A at half (0.45) and then at 1.5 times (1.35), B stock each time (research w21dbg-3813db3: stock 18.5 m/s
-    // at 3 s and 20.6 at most; at half 13.8 and 16.1; at 1.5 times 16.2 and 16.3, stuck in its gear)
-    float ua0 = -1, ub0 = -1, ua1 = -1, ub1 = -1, ua2 = -1, at3[2][2] = {}, topOf[2][2] = {};
-    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua0), vehicleHandlingGet(car[1], VH_HANDLING_UPSHIFT, &ub0);
-    auto pull = [&](int i, float* v3, float* vTop) {
-        *v3 = 0, *vTop = 0;
-        if (!car[i].valid()) return;
-        PED::SET_PED_INTO_VEHICLE(me0, car[i], -1);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(car[i], TRUE, TRUE, FALSE);
+    // the upshift point and the gear ratios, each on a fresh pair of banshees (the part's own two have been driven off the
+    // road's end several times by now, and in w21-1bc64f0 stock B drove 10.0 m/s at 3 s where it had 18.9): the player at
+    // full throttle from standing for 4 s in A, then in stock B, each car repaired and placed first, parked out of the way
+    // (where the part parks its own two, 20 m further on) between pulls
+    Entity fc[2]{};
+    auto freshPair = [&] {
+        for (auto& f : fc)
+            if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
+        pump(500);
+        for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
+        pump(1000);
+    };
+    auto pull = [&](int i, float* v1, float* v3, float* vTop) {
+        *v1 = 0, *v3 = 0, *vTop = 0;
+        if (!fc[i].valid()) return;
+        VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
         pump(800);
-        place(car[i]);
+        place(fc[i]);
         pump(800);
         pipeAsk(i == 0 ? "w21-up-a" : "w21-up-b", "pad RT 4000");
         for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
             WAIT(0);
-            const float v = ENTITY::GET_ENTITY_SPEED(car[i]);
+            const float v = ENTITY::GET_ENTITY_SPEED(fc[i]);
+            const ULONGLONG el = GetTickCount64() - t0;
             *vTop = std::max(*vTop, v);
-            if (*v3 == 0 && GetTickCount64() - t0 >= 2980) *v3 = v;
+            if (*v1 == 0 && el >= 980) *v1 = v;
+            if (*v3 == 0 && el >= 2980) *v3 = v;
         }
         ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
         pump(800);
     };
-    const BOOL upHalf = vehicleHandlingSet(car[0], VH_HANDLING_UPSHIFT, ua0 * 0.5f);
-    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua1), vehicleHandlingGet(car[1], VH_HANDLING_UPSHIFT, &ub1);
-    pull(0, &at3[0][0], &topOf[0][0]), pull(1, &at3[0][1], &topOf[0][1]);
-    const BOOL upHigh = vehicleHandlingSet(car[0], VH_HANDLING_UPSHIFT, ua0 * 1.5f);
-    pull(0, &at3[1][0], &topOf[1][0]), pull(1, &at3[1][1], &topOf[1][1]);
-    vehicleHandlingReset(car[0]);
-    vehicleHandlingGet(car[0], VH_HANDLING_UPSHIFT, &ua2);
+    // the upshift point, in the car's own copy of its model's gearbox block: A at half (0.45), then at 1.5 times (1.35),
+    // B stock each time (research w21dbg-3813db3: stock 18.5 m/s at 3 s and 20.6 at most; at half 13.8 and 16.1; at 1.5
+    // times 16.2 and 16.3, stuck in its gear)
+    freshPair();
+    float ua0 = -1, ub0 = -1, ua1 = -1, ub1 = -1, ua2 = -1, at1[2][2] = {}, at3[2][2] = {}, topOf[2][2] = {};
+    vehicleHandlingGet(fc[0], VH_HANDLING_UPSHIFT, &ua0), vehicleHandlingGet(fc[1], VH_HANDLING_UPSHIFT, &ub0);
+    const BOOL upHalf = vehicleHandlingSet(fc[0], VH_HANDLING_UPSHIFT, ua0 * 0.5f);
+    vehicleHandlingGet(fc[0], VH_HANDLING_UPSHIFT, &ua1), vehicleHandlingGet(fc[1], VH_HANDLING_UPSHIFT, &ub1);
+    pull(0, &at1[0][0], &at3[0][0], &topOf[0][0]), pull(1, &at1[0][1], &at3[0][1], &topOf[0][1]);
+    const BOOL upHigh = vehicleHandlingSet(fc[0], VH_HANDLING_UPSHIFT, ua0 * 1.5f);
+    pull(0, &at1[1][0], &at3[1][0], &topOf[1][0]), pull(1, &at1[1][1], &at3[1][1], &topOf[1][1]);
+    vehicleHandlingReset(fc[0]);
+    vehicleHandlingGet(fc[0], VH_HANDLING_UPSHIFT, &ua2);
     snprintf(d, sizeof(d), "upshift A %.3f B %.3f; A to half: %d, now A %.3f B %.3f; 4 s at full throttle from standing (speed at 3 s, most): A at half %.1f, %.1f, B %.1f, %.1f; A at 1.5 times (set: %d) %.1f, %.1f, B %.1f, %.1f; A after vehicleHandlingReset %.3f",
              ua0, ub0, upHalf, ua1, ub1, at3[0][0], topOf[0][0], at3[0][1], topOf[0][1], upHigh, at3[1][0], topOf[1][0], at3[1][1], topOf[1][1], ua2);
     check("W21: the upshift point set on one banshee changes how it gains speed while the other drives as before, and reset gives it back",
           upHalf && upHigh && fabsf(ua0 - 0.9f) < 0.01f && fabsf(ub0 - ua0) < 0.001f && fabsf(ua1 - ua0 * 0.5f) < 0.001f && fabsf(ub1 - ub0) < 0.001f &&
               at3[0][1] > 12.f && at3[0][0] < at3[0][1] * 0.85f && topOf[1][1] > 15.f && topOf[1][0] < topOf[1][1] * 0.9f && fabsf(ua2 - ua0) < 0.001f,
           d);
-    // the gear ratios, each car's own: A's forward ratios at 0.6 times, the same pull from standing, B stock (research
-    // w21dbg-60cb860: A 14.3 m/s at 3 s against B's 18.6)
-    float gcA = -1, gcB = -1, g1a0 = -1, g1b0 = -1, g1a1 = -1, g1b1 = -1, g1a2 = -1, gv3[2] = {}, gTop[2] = {};
-    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_COUNT, &gcA), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_COUNT, &gcB);
-    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a0), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_RATIO(1), &g1b0);
+    // the gear ratios, each car's own: A's forward ratios at 0.6 times, B stock. Judged at 1 s, where lower gearing shows
+    // most (research w21dbg-60cb860: A 4.5 m/s at 1 s and 14.3 at 3 s, against B's 7.9 and 18.6)
+    freshPair();
+    float gcA = -1, gcB = -1, g1a0 = -1, g1b0 = -1, g1a1 = -1, g1b1 = -1, g1a2 = -1, gv1[2] = {}, gv3[2] = {}, gTop[2] = {};
+    vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_COUNT, &gcA), vehicleHandlingGet(fc[1], VH_HANDLING_GEAR_COUNT, &gcB);
+    vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(1), &g1a0), vehicleHandlingGet(fc[1], VH_HANDLING_GEAR_RATIO(1), &g1b0);
     int gearsSet = 0;
     for (int g = 1; g < (int)gcA; g++) {
         float r = 0;
-        if (vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(g), &r) && vehicleHandlingSet(car[0], VH_HANDLING_GEAR_RATIO(g), r * 0.6f)) gearsSet++;
+        if (vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(g), &r) && vehicleHandlingSet(fc[0], VH_HANDLING_GEAR_RATIO(g), r * 0.6f)) gearsSet++;
     }
-    const BOOL countSet = vehicleHandlingSet(car[0], VH_HANDLING_GEAR_COUNT, 3.f), pastSet = vehicleHandlingSet(car[0], VH_HANDLING_GEAR_RATIO((int)gcA), 1.f);
-    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a1), vehicleHandlingGet(car[1], VH_HANDLING_GEAR_RATIO(1), &g1b1);
-    pull(0, &gv3[0], &gTop[0]), pull(1, &gv3[1], &gTop[1]);
-    vehicleHandlingReset(car[0]);
-    vehicleHandlingGet(car[0], VH_HANDLING_GEAR_RATIO(1), &g1a2);
-    snprintf(d, sizeof(d), "gears A %.0f B %.0f; first gear A %.2f B %.2f; A's %d forward ratios at 0.6 times (setting the count: %d, a gear past it: %d), now first gear A %.3f B %.2f; 4 s at full throttle from standing (speed at 3 s, most): A %.1f, %.1f, B %.1f, %.1f; A's first gear after vehicleHandlingReset %.2f",
-             gcA, gcB, g1a0, g1b0, gearsSet, countSet, pastSet, g1a1, g1b1, gv3[0], gTop[0], gv3[1], gTop[1], g1a2);
+    const BOOL countSet = vehicleHandlingSet(fc[0], VH_HANDLING_GEAR_COUNT, 3.f), pastSet = vehicleHandlingSet(fc[0], VH_HANDLING_GEAR_RATIO((int)gcA), 1.f);
+    vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(1), &g1a1), vehicleHandlingGet(fc[1], VH_HANDLING_GEAR_RATIO(1), &g1b1);
+    pull(0, &gv1[0], &gv3[0], &gTop[0]), pull(1, &gv1[1], &gv3[1], &gTop[1]);
+    vehicleHandlingReset(fc[0]);
+    vehicleHandlingGet(fc[0], VH_HANDLING_GEAR_RATIO(1), &g1a2);
+    snprintf(d, sizeof(d), "gears A %.0f B %.0f; first gear A %.2f B %.2f; A's %d forward ratios at 0.6 times (setting the count: %d, a gear past it: %d), now first gear A %.3f B %.2f; 4 s at full throttle from standing (speed at 1 s, 3 s, most): A %.1f, %.1f, %.1f, B %.1f, %.1f, %.1f; A's first gear after vehicleHandlingReset %.2f",
+             gcA, gcB, g1a0, g1b0, gearsSet, countSet, pastSet, g1a1, g1b1, gv1[0], gv3[0], gTop[0], gv1[1], gv3[1], gTop[1], g1a2);
     check("W21: lower gear ratios set on one banshee make it gain speed slower while the other drives as before, and reset gives them back",
           gcA == 7.f && gcB == 7.f && fabsf(g1a0 - 2.36f) < 0.01f && fabsf(g1b0 - g1a0) < 0.001f && gearsSet == 6 && !countSet && !pastSet &&
-              fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gv3[1] > 12.f && gv3[0] < gv3[1] * 0.85f && fabsf(g1a2 - g1a0) < 0.001f,
+              fabsf(g1a1 - g1a0 * 0.6f) < 0.001f && fabsf(g1b1 - g1b0) < 0.001f && gv1[1] > 5.f && gv1[0] < gv1[1] * 0.8f && fabsf(g1a2 - g1a0) < 0.001f,
           d);
+    for (auto& f : fc)
+        if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     float mh = -1, mc0 = -1, mc1 = -1;
