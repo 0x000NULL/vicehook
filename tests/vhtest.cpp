@@ -4037,7 +4037,11 @@ void selftestSdf() {
 constexpr uint64_t kAppIconDefault = 0x7F76BAFA77B67264ull;
 // The save starts on the penthouse stool, a scene with the HUD hidden (b43-fe766e9 and b43-864ee86: the minimap pictures
 // showed the loft, no minimap). So the part first lets go of the stool and moves to W10's spot outdoors, as part drive
-// does; returns the number of moves (0: already away from the penthouse).
+// does; returns the number of moves (0: already away from the penthouse). The HUD comes back only once the stool scene's
+// phone is put away (b43-40e1200: the picture 4 s after the move still had the phone and no HUD, the one 8 s after had
+// the minimap), so it then waits for the phone task to end and settles 6 s; g_spritePhoneMs says how long the phone took
+// (-1: no phone task at all).
+int g_spritePhoneMs = -1;
 int spriteOutdoors() {
     const Ped p = me();
     const Vector3 spot = vec(-2328.3533f, -5819.5137f, 1.24108f);
@@ -4056,7 +4060,12 @@ int spriteOutdoors() {
     }
     if (moves)
         for (int i = 0; i < 200 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(spot);
-    pump(2000);  // the HUD back and the player settled
+    const ULONGLONG t0 = GetTickCount64();
+    if (PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(p, FALSE)) {
+        while (GetTickCount64() - t0 < 15000 && PED::IS_PED_RUNNING_MOBILE_PHONE_TASK(p, FALSE)) pump(100);
+        g_spritePhoneMs = int(GetTickCount64() - t0);
+    }
+    pump(6000);  // the HUD back and the player settled
     return moves;
 }
 // The game's idle camera hides the HUD, minimap and all, once the player has stood still a while: a pad press through the
@@ -4123,8 +4132,8 @@ void selftestSprite() {
         pump(2000);  // the game applies a new sprite later in the frame, or a frame after (SET_BLIP_SPRITE queues it)
         VhMarkerInfo info{};
         mapMarkerInfo(marker, &info);
-        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X; moved outdoors %d time(s), idle camera ended first %d",
-                 sprite, marker, on, info.sprite, moves, idle);
+        snprintf(d, sizeof(d), "sprite %08X, marker %d, mapMarkerSprite %d, the game holds sprite %08X; moved outdoors %d time(s), the phone put away after %d ms (-1 none), idle camera ended first %d",
+                 sprite, marker, on, info.sprite, moves, g_spritePhoneMs, idle);
         check("W12: a marker takes the mod's sprite", on && info.sprite == sprite, d);
         FILE* f = nullptr;
         if (!_wfopen_s(&f, flag.c_str(), L"w") && f) fprintf(f, "%u\n", sprite), fclose(f);
