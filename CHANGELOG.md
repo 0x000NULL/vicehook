@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **How fast a car can turn.** `vehicleHandlingSet(car, VH_HANDLING_TURN_CAP, radiansPerSecond)` caps one car's
+  turning and leaves the others of its model alone. A banshee's is 6.28, one full turn a second. In tests, a banshee
+  capped at 0.5 turned 25 to 30 degrees in a second with the stick held fully left, and the other one 68 to 86.
+- **A held value lets go of a deleted car.** Each frame ViceHook checks the car still exists and is the same car
+  before it writes a held mass, speed cap or turn cap again, so nothing is written to a car that took its place.
+- **Known issue: `VH_HANDLING_MASS` may not hold.** In some situations the game puts its own mass back within a
+  frame, so a set mass reads and acts as the car's own. Being fixed (W21).
 - **tools/live.py only says the view now.** In 0.26.0 it failed a part when another program covered the game. But
   its own pad presses reach the game whatever covers it, so a terminal in front failed whole runs for nothing. It still
   says the view at each part's start, and what covers the game if that changes during the part.
