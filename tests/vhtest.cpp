@@ -1256,6 +1256,7 @@ void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioRow();
+void selftestRadioFresh();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1486,7 +1487,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"radiofresh", selftestRadioFresh}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5303,6 +5304,65 @@ void selftestRadioRow() {
              steps, landed, later[0], on[0], later[1], on[1], later[2], on[2], ours, plays0, plays);
     check("B13: picked on the car's radio row with the pad, the radio on, our station stays and ViceHook plays it",
           landed && later[0] == ours && later[1] == ours && later[2] == ours && on[0] && on[1] && on[2] && plays > 0, d);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+// ---- part "radiofresh": B13 research (shortcut: research only, out before a merge). A fresh car's radio reads +0x200 = 1
+// with its row saying OFF (run 23:56). Tuned to ours there: does ViceHook play with the radio off? Then A three times
+// (on, off, on) with the radio object read before and after each, and the offsets that follow the row's ON/OFF logged.
+void selftestRadioFresh() {
+    char d[900];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    menuPress("radiofresh-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    uint8_t* radio = nullptr;
+    for (int i = 0; i < 150 && mgr && radioOf && !(radio = radioOf(mgr)); i++) WAIT(100);
+    if (!radio) return check("B13 fresh: radio object", false, "none"), (void)radioStationRemove(ours);
+    constexpr size_t kSize = 0x800;
+    static uint8_t snap[4][kSize];
+    menuHeld(1500);
+    memRead(radio, snap[0], kSize);
+    shot("fresh-0", "frame", [] { menuHeld(16); });
+    const int plays0 = logCount("plays on 0x5CF9AF69");
+    const BOOL tuned = radioStationTune(ours);
+    WAIT(5000);
+    snprintf(d, sizeof(d), "fresh car, row OFF expected: +0x200 %u; tuned %d, now 0x%08X; ViceHook 'plays on' lines %d -> %d",
+             *reinterpret_cast<uint32_t*>(snap[0] + 0x200), tuned, radioStationNow(), plays0, logCount("plays on 0x5CF9AF69"));
+    stInfo("B13 fresh", d);
+    menuHeld(1500);
+    shot("fresh-tuned", "frame", [] { menuHeld(16); });
+    radioStationTune(0);
+    WAIT(2000);
+    for (int i = 1; i <= 3; i++) {
+        char name[32];
+        menuHeld(1500);
+        snprintf(name, sizeof(name), "fresh-a-%d", i);
+        menuPress(name, "A 120");
+        menuHeld(2500);
+        memRead(radio, snap[i], kSize);
+        snprintf(name, sizeof(name), "fresh-%d", i);
+        shot(name, "frame", [] { menuHeld(16); });
+    }
+    // off states 0 and 2, on states 1 and 3 (if the row's pictures agree): offsets equal within each and different across
+    std::string flips;
+    for (size_t o = 0; o < kSize; o++)
+        if (snap[0][o] == snap[2][o] && snap[1][o] == snap[3][o] && snap[0][o] != snap[1][o]) {
+            char b[32];
+            snprintf(b, sizeof(b), " +%03zx:%02x/%02x", o, snap[0][o], snap[1][o]);
+            flips += b;
+        }
+    snprintf(d, sizeof(d), "off (fresh, after A 2) vs on (after A 1, 3):%s; +0x200 %u %u %u %u", flips.empty() ? " none" : flips.c_str(),
+             *reinterpret_cast<uint32_t*>(snap[0] + 0x200), *reinterpret_cast<uint32_t*>(snap[1] + 0x200),
+             *reinterpret_cast<uint32_t*>(snap[2] + 0x200), *reinterpret_cast<uint32_t*>(snap[3] + 0x200));
+    stInfo("B13 fresh", d);
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
