@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **The warning for a script that doesn't wait gives the real limit.** The game ends itself 30 s after its last frame, not
+  about 25 s as the warning said. ViceHook.log now names the script at 2 s, 15 s and 25 s, with the seconds left. PLUGINS.md
+  and the Lua API say what the limit counts: any stall, a slow console line included. A test part runs a script that holds
+  the frame for 20 s and checks the game runs on (B50).
 - **Pause rows for Lua mods.** `vh.pause.row_add(label, text, fn)`, `vh.pause.row_remove(id)` and `vh.pause.row_state(id)`,
   newer than 0.28.0: a row of the mod's own in the pause menu, on the plugin rows (`pauseRowAdd`). A mod has at most 2 rows. The game runs a
   row's function on its UI thread, so the host calls `fn(id)` on its next tick, which is after the pause menu closes. A mod's rows go

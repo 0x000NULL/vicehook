@@ -366,7 +366,7 @@ first frame after it is due.
 | `vh.every(ms, fn) -> id` | Runs `fn()` every `ms` (more than 0) until it is cancelled. A frame that comes late runs it once, not once for each time it missed. |
 | `vh.cancel(id) -> bool` | Stops a timer. false when there is no such timer, or it already ran. |
 | `vh.cancel_all() -> n` | Since 0.16.0. Stops every timer of the mod; gives how many. |
-| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. A mod's code holds up the whole frame until it returns or waits, so do long work (a loop over thousands of items) in a `vh.after` function with a `vh.wait(0)` every few hundred items. After about 25 s without one, the game's own hang watchdog ends the game. ViceHook.log names ViceLua.asi (or ViceMenu.asi) when its script hasn't waited for 2 s. |
+| `vh.wait(ms)` | Pauses the function a timer runs, and goes on `ms` later (0 or left out: in the next frame). The rest of the mod and the game run meanwhile. Only inside a function `vh.after` or `vh.every` runs; anywhere else it is an error. A mod's code holds up the whole frame until it returns or waits, so do long work (a loop over thousands of items) in a `vh.after` function with a `vh.wait(0)` every few hundred items. The game ends itself 30 s after its last frame, and ViceHook can't hold that off. ViceHook.log names ViceLua.asi (or ViceMenu.asi) when its script hasn't waited at 2 s, 15 s and 25 s, with the time left. |
 | `vh.game_time() -> ms` | The game's own clock (`GET_GAME_TIMER`), which stops while the game is paused. |
 
 A step-by-step job with `vh.wait`:

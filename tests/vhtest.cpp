@@ -24,7 +24,8 @@
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
 // Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
-// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
+// own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
+// doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
 // test plugins (B3, B6, B9) and the story flow.
 #include <windows.h>
 #include <d3d12.h>
@@ -1238,6 +1239,7 @@ void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestB48Off();
+void selftestStall();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1552,7 +1554,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3600,6 +3602,32 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
+}
+
+// ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
+// last frame; 20 s stays under that, so the game must run on, and ViceHook.log must have named this plugin at 2 s and
+// 15 s with the time left. A crash here (or a stall past 30 s) is the bug this part is for.
+void selftestStall() {
+    char d[200];
+    const size_t before = logSinceLoad().size();
+    const ULONGLONG t0 = GetTickCount64();
+    volatile uint64_t spin = 0;
+    while (GetTickCount64() - t0 < 20000) spin = spin + 1;  // no WAIT: the whole frame waits on this
+    const ULONGLONG held = GetTickCount64() - t0;
+    const int frame0 = MISC::GET_FRAME_COUNT();
+    pump(2000);
+    const int frames = MISC::GET_FRAME_COUNT() - frame0;
+    snprintf(d, sizeof(d), "held the frame %.1f s, then %d frames in 2 s", held / 1000.0, frames);
+    check("stall: the game runs on after a script that didn't wait for 20 s", frames > 10, d);
+    const std::string log = logSinceLoad().substr(before);
+    const bool at2 = log.find("ViceHookTest.asi has run 2.") != std::string::npos &&
+                     log.find("The game ends itself 30 s after its last frame") != std::string::npos;
+    const bool at15 = log.find("ViceHookTest.asi still hasn't waited after 15.") != std::string::npos &&
+                      log.find("the game ends itself in about 1") != std::string::npos;
+    const bool at25 = log.find("still hasn't waited after 25.") != std::string::npos;
+    snprintf(d, sizeof(d), "2 s line %s, 15 s line %s, 25 s line %s", at2 ? "there" : "MISSING", at15 ? "there" : "MISSING",
+             at25 ? "there (WRONG: the script held only 20 s)" : "not there");
+    check("stall: ViceHook.log named the script at 2 s and 15 s with the time left, and not at 25 s", at2 && at15 && !at25, d);
 }
 
 // ---- part "b48off": issue 90's two switches, on a boot with ViceHook.ini [textures] storage_hook=0 and [phone] read=0.

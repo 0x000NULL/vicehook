@@ -1386,16 +1386,21 @@ void keyClaimTests() {
     inputClaimsDrop(a);
 }
 
-// A script that doesn't wait: named at 2 s and again at 15 s, once each per run, before the game's own watchdog
+// A script that doesn't wait: named at 2 s, 15 s and 25 s, once each per run, with the time left before the game's own
+// watchdog ends it 30 s after its last frame (B50)
 void stallTests() {
     HMODULE k = GetModuleHandleW(L"kernel32.dll");
     int st = 0;
     const std::string early = stallWarning(k, 1500, &st), first = stallWarning(k, 2100, &st), again = stallWarning(k, 9000, &st),
-                      second = stallWarning(k, 15500, &st), after = stallWarning(k, 24000, &st);
-    printf("  %s\n  %s\n", first.c_str(), second.c_str());
+                      second = stallWarning(k, 15600, &st), between = stallWarning(k, 24000, &st),
+                      third = stallWarning(k, 25100, &st), after = stallWarning(k, 40000, &st);
+    printf("  %s\n  %s\n  %s\n", first.c_str(), second.c_str(), third.c_str());
     expect(early.empty() && _strnicmp(first.c_str(), "a script of kernel32.dll has run 2.1 s without waiting", 54) == 0 &&
-               again.empty() && second.find("still hasn't waited after 15.5 s") != std::string::npos && after.empty(),
-           "a script that doesn't wait is named in the log at 2 s and at 15 s, once each");
+               first.find("30 s after its last frame") != std::string::npos && again.empty() &&
+               second.find("still hasn't waited after 15.6 s: the game ends itself in about 14 s") != std::string::npos &&
+               between.empty() && third.find("after 25.1 s: the game ends itself in about 5 s") != std::string::npos &&
+               after.empty(),
+           "a script that doesn't wait is named in the log at 2 s, 15 s and 25 s, once each, with the time left");
 }
 
 int wmain(int argc, wchar_t** argv) {

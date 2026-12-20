@@ -736,27 +736,33 @@ void purgeDead() {
     }
 }
 
-// A script that runs on without waiting holds up the whole frame, and after about 25 s the game's own hang watchdog
-// ends the game on purpose (seen 2026-12-18: a 20,000-record loop with no wait). A thread of ViceHook's own watches
-// the script running now and says so in the log before that, with the log flushed in case the game goes.
+// A script that runs on without waiting holds up the whole frame. The game's hang watchdog (a thread that checks once a
+// second that a frame has gone by) ends the game on purpose after 30 checks with no frame: a write to address 0 from
+// the game image (B50, 2026-12-20; seen with a 20,000-record loop and a long console line). It can't be told apart from
+// a real hang, so ViceHook doesn't hold it off. A thread of ViceHook's own watches the script running now and says so
+// in the log before that, with the log flushed in case the game goes.
 std::atomic<ULONGLONG> g_scriptRunSince{0};  // when the running script was switched to; 0 between scripts
 std::atomic<HMODULE> g_scriptRunModule{nullptr};
 
-// The log line for a script of MODULE that has run MS without waiting: at 2 s, then at 15 s, each once a run (STAGE
+constexpr ULONGLONG kWatchdogMs = 30000;  // the game's limit: 30 one-second checks with no frame
+
+// The log line for a script of MODULE that has run MS without waiting: at 2 s, 15 s and 25 s, each once a run (STAGE
 // keeps where it is); "" otherwise.
 std::string stallWarning(HMODULE module, ULONGLONG ms, int* stage) {
-    if (*stage >= 2 || ms < (*stage ? 15000u : 2000u)) return "";
+    static const ULONGLONG at[] = {2000, 15000, 25000};
+    if (*stage >= 3 || ms < at[*stage]) return "";
     wchar_t path[MAX_PATH] = L"";
     const wchar_t* name = module && GetModuleFileNameW(module, path, MAX_PATH) ? wcsrchr(path, L'\\') : nullptr;
     char who[MAX_PATH * 3] = "a plugin";
     if (name) WideCharToMultiByte(CP_UTF8, 0, name + 1, -1, who, sizeof(who), nullptr, nullptr);
     char line[400];
+    const double left = ms < kWatchdogMs ? (kWatchdogMs - ms) / 1000.0 : 0.0;
     if ((*stage)++ == 0)
         snprintf(line, sizeof(line), "a script of %s has run %.1f s without waiting: long work must call WAIT (vh.wait in "
-                 "Lua) every few hundred items, or the game ends itself after about 25 s", who, ms / 1000.0);
+                 "Lua) every few hundred items. The game ends itself 30 s after its last frame", who, ms / 1000.0);
     else
-        snprintf(line, sizeof(line), "a script of %s still hasn't waited after %.1f s: the game's hang watchdog may end "
-                 "the game soon", who, ms / 1000.0);
+        snprintf(line, sizeof(line), "a script of %s still hasn't waited after %.1f s: the game ends itself in about %.0f s",
+                 who, ms / 1000.0, left);
     return line;
 }
 
