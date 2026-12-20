@@ -5110,9 +5110,11 @@ void selftestHBlockScan() {
         if (mi.State != MEM_COMMIT || !(mi.Protect & (PAGE_READONLY | PAGE_READWRITE | PAGE_WRITECOPY)) || (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS))) continue;
         if (mi.AllocationBase == self) continue;  // this plugin's own copies of the patterns
         const float* f = static_cast<const float*>(mi.BaseAddress);
-        const size_t nf = mi.RegionSize / 4;
+        const size_t all = mi.RegionSize / 4;
+        for (size_t from = 0; from < all; from += (8u << 20)) {  // 32 MB at a time, then a frame
+        const size_t nf = (std::min)(all, from + (8u << 20) + 16);
         for (int k = 1; k < 5; k++)
-            for (long long i = 0; (i = findFloats(f, nf, (size_t)i, pats[k].f.data(), pats[k].f.size())) >= 0; i++) {
+            for (long long i = (long long)from; (i = findFloats(f, nf, (size_t)i, pats[k].f.data(), pats[k].f.size())) >= 0 && (size_t)i < from + (8u << 20); i++) {
                 const uint8_t* h = reinterpret_cast<const uint8_t*>(f + i);
                 bool ours = false;
                 for (const auto& pt : pats) ours |= h >= reinterpret_cast<const uint8_t*>(pt.f.data()) && h < reinterpret_cast<const uint8_t*>(pt.f.data() + pt.f.size());
@@ -5125,8 +5127,9 @@ void selftestHBlockScan() {
                          best ? ", walked: " : ", no walked pointer near", best ? best->path.c_str() : "", best ? (unsigned)(h - best->a) : 0u);
                 stInfo("hblockscan: found in memory", d);
             }
-        scanned += mi.RegionSize, sinceWait += mi.RegionSize;
-        if (sinceWait > (32ull << 20)) WAIT(0), sinceWait = 0;
+        if ((sinceWait += (nf - from) * 4) > (32ull << 20)) WAIT(0), sinceWait = 0;
+        }
+        scanned += mi.RegionSize;
     }
     snprintf(d, sizeof(d), "%llu MB scanned; hits chassis %d, axle %d, tyre %d, physics %d", scanned >> 20, hits[1], hits[2], hits[3], hits[4]);
     stInfo("hblockscan: the scan", d);
