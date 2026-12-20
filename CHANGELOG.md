@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Five more weather fields for `gameFieldGet` and `gameFieldSet`.** `weather.stay_after_change`, `weather.releasing`,
+  `weather.hold_until`, `weather.scripted_type` and `weather.day_offset`: whether a timed change stays when it ends, the flag the
+  game's call `_0xB271E5BC174BBA1F` raises for a timed change, the time the weather is held until, the first type of a scripted
+  change and the schedule's day offset. Like the other weather fields they take no entity (Lua: nil). Tested in the game
+  against the weather natives, from a plugin and from a Lua mod (B38).
+
 - **Tested: ViceHook loaded before the game.** CI now loads ViceHook.dll the way VODKA and larp do, before the game
   exists, then hands it a made-up game image. It must keep running and write no crash file, also with VISE's core
   (built from its source) loaded first. The same test on 0.26.0's ViceHook.dll must fail, as 0.26.0 crashed there

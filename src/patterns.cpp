@@ -280,6 +280,31 @@ const Pattern kPatterns[P_COUNT] = {
     // global is game+0xAB46418.
     {"weather_override", "83 3D ? ? ? ? 00 78 5E C7 05 ? ? ? ? FF FF FF FF 8B 0D ? ? ? ? 85 C9 78 0A BA 01 00 00 00", 2,
      "game fields weather.override_type", 1},
+    // weather_stay: whether a timed change becomes the forced weather when it ends, a byte. The code that starts a timed
+    // change (game+0x2370EB0) stores the type, the length and this flag: cmp ecx, -1; je; cmp [..], ecx; jbe; vmulss;
+    // mov dword [..], 0; mov [over], ecx; vmovss x2; mov byte [..], 0; mov [stay], r8b. The global is game+0xAB461C5.
+    {"weather_stay", "83 F9 FF 74 08 39 0D ? ? ? ? 76 36 C5 F2 59 05 ? ? ? ? C7 05 ? ? ? ? 00 00 00 00 89 0D ? ? ? ? C5 FA 11 05 ? ? ? ? C5 FA 11 05 ? ? ? ? C6 05 ? ? ? ? 00 44 88 05 ? ? ? ?", 63,
+     "game fields weather.stay_after_change"},
+    // weather_releasing: a byte the game's unnamed weather call 0xB271E5BC174BBA1F (a timed change with a second number)
+    // sets to 1 after it starts the change, and any timed change start clears; the code where a timed change ends reads it.
+    // Found at the setter (game+0x2372260): mov byte [releasing], 1; vmovss [..], xmm0; ret; vxorps; vcmpss. The global
+    // is game+0xAB461C6.
+    {"weather_releasing", "C6 05 ? ? ? ? 01 C5 FA 11 05 ? ? ? ? C3 C5 F8 57 C0 C5 FA C2 05 ? ? ? ? 00 C5 F9 7E C0", 2,
+     "game fields weather.releasing", 1},
+    // weather_hold: the time until which the weather slot is held, an int (game seconds since 1970, 0 none). The code that
+    // forces a weather now (game+0x2371E60) puts 0 in it: push rsi; push rdi; sub rsp, 0x28; cmp [..], ecx; jbe; mov esi,
+    // edx; mov edi, ecx; call; mov edx, esi; mov ecx, edi; mov dword [hold], 0. The global is game+0xAB461C8.
+    {"weather_hold", "56 57 48 83 EC 28 39 0D ? ? ? ? 76 4F 89 D6 89 CF E8 ? ? ? ? 89 F2 89 F9 C7 05 ? ? ? ? 00 00 00 00", 29,
+     "game fields weather.hold_until", 4},
+    // weather_scripted: the first type of a scripted weather change, an int, -1 none. The code that ends one (game+0x2370940)
+    // puts -1 in it: mov qword [scripted], -1; mov dword [..], 0; mov qword [..], 0. The global is game+0xAB461E8.
+    {"weather_scripted", "48 C7 05 ? ? ? ? FF FF FF FF C7 05 ? ? ? ? 00 00 00 00 48 C7 05 ? ? ? ? 00 00 00 00", 3,
+     "game fields weather.scripted_type", 4},
+    // weather_dayoff: the weather schedule's day offset, an int, read where the game works out the schedule's time
+    // (game+0x23710A0): push rsi; sub rsp, 0x40; vmovups ymm0, [rcx]; mov edx, [dayoff]; lea rsi; mov rcx, rsi; vmovups;
+    // vzeroupper; call; vmovss xmm0, [timeoff]. The global is game+0xAB46140.
+    {"weather_dayoff", "56 48 83 EC 40 C5 FC 10 01 8B 15 ? ? ? ? 48 8D 74 24 20 48 89 F1 C5 FC 11 06 C5 F8 77 E8 ? ? ? ? C5 FA 10 05 ? ? ? ?", 11,
+     "game fields weather.day_offset"},
 };
 
 PatternResult g_found[P_COUNT];

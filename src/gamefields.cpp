@@ -17,7 +17,9 @@
 // A world field (B38, "weather.*") belongs to no entity: it is a global of the game's weather state, found by the byte
 // pattern of code that uses it (patterns.cpp, P_WEATHER_*), so the entity given to gameFieldGet and gameFieldSet is
 // ignored. 1.0.2.1: weather.snow_level +0xAB46408 (float), weather.forced_type +0xAB461CC (int), weather.frozen
-// +0xAB461D0 (byte), weather.change_type +0xAB461B0 (int), weather.override_type +0xAB46418 (int).
+// +0xAB461D0 (byte), weather.change_type +0xAB461B0 (int), weather.override_type +0xAB46418 (int),
+// weather.stay_after_change +0xAB461C5 (byte), weather.releasing +0xAB461C6 (byte), weather.hold_until +0xAB461C8 (int),
+// weather.scripted_type +0xAB461E8 (int), weather.day_offset +0xAB46140 (int).
 #define VICEHOOK_BUILDING
 
 #include <windows.h>
@@ -189,6 +191,11 @@ bool decodeForced(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER
 bool decodeFrozen(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_FROZEN, why); }
 bool decodeChange(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_OVER, why); }
 bool decodeOverride(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_OVERRIDE, why); }
+bool decodeStay(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_STAY, why); }
+bool decodeReleasing(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_RELEASING, why); }
+bool decodeHold(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_HOLD, why); }
+bool decodeScripted(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_SCRIPTED, why); }
+bool decodeDayOffset(Field& f, const char** why) { return decodeGlobal(f, P_WEATHER_DAYOFF, why); }
 
 Field g_fields[] = {
     {"vehicle.top_speed_modifier", "vehicle", F_FLOAT, 0, decodeTopSpeed},
@@ -199,6 +206,11 @@ Field g_fields[] = {
     {"weather.frozen", "world", F_BYTE, 0, decodeFrozen},
     {"weather.change_type", "world", F_INT, 0, decodeChange},
     {"weather.override_type", "world", F_INT, 0, decodeOverride},
+    {"weather.stay_after_change", "world", F_BYTE, 0, decodeStay},
+    {"weather.releasing", "world", F_BYTE, 0, decodeReleasing},
+    {"weather.hold_until", "world", F_INT, 0, decodeHold},
+    {"weather.scripted_type", "world", F_INT, 0, decodeScripted},
+    {"weather.day_offset", "world", F_INT, 0, decodeDayOffset},
 };
 constexpr int kFieldCount = sizeof(g_fields) / sizeof(g_fields[0]);
 bool g_ok[kFieldCount];

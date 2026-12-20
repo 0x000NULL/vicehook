@@ -1258,6 +1258,7 @@ void selftestRadioTune2();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
+void selftestWeather2();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1485,7 +1486,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4600,6 +4601,110 @@ void selftestWeather() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "weather2": B38 batch 2, five more weather fields: weather.stay_after_change, weather.releasing,
+// weather.hold_until, weather.scripted_type and weather.day_offset. Each is read after the game's own weather natives
+// move it, then written and put back. A timed change from SET_WEATHER_TYPE sets the stay flag; releasing
+// is raised by the game's call 0xB271E5BC174BBA1F and cleared by a plain timed change; SET_CURR_WEATHER_STATE sets
+// the scripted type to the type of its first hash. The hold time and the day offset are written and put back. With
+// ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.weather2").
+void selftestWeather2() {
+    char d[900], info[5][200] = {};
+    const char* names[5] = {"weather.stay_after_change", "weather.releasing", "weather.hold_until", "weather.scripted_type", "weather.day_offset"};
+    int confirmed = 0;
+    for (int i = 0; i < 5; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s | %s", info[0], info[1], info[2], info[3], info[4]);
+    check("B38: each of the five more weather fields is confirmed for this build", confirmed == 5, d);
+    if (confirmed != 5) return;
+    auto get = [&](const char* n) { double v = -999; return gameFieldGet(Entity{}, n, &v) ? v : -999.0; };
+    auto set = [&](const char* n, double v) { return gameFieldSet(Entity{}, n, v) == TRUE; };
+    const double stay0 = get(names[0]), rel0 = get(names[1]), hold0 = get(names[2]), scr0 = get(names[3]), day0 = get(names[4]);
+    snprintf(d, sizeof(d), "at the start: stay %.0f, releasing %.0f, hold %.0f, scripted %.0f, day offset %.0f", stay0, rel0, hold0, scr0, day0);
+    check("B38: the five more fields read", stay0 > -999 && rel0 > -999 && hold0 > -999 && scr0 > -999 && day0 > -999, d);
+
+    // a timed change: SET_WEATHER_TYPE over time sets the stay flag
+    const Hash clear = joaat("am_clear"), shower = joaat("am_shower");
+    MISC::SET_WEATHER_TYPE(shower, FALSE, FALSE, TRUE, 120.f, FALSE, FALSE);
+    const double st1 = get(names[0]), idxShower = get("weather.change_type");
+    const bool w0 = set(names[0], 0);
+    const double st2 = get(names[0]);
+    set(names[0], 1);
+    const double st3 = get(names[0]);
+    set("weather.change_type", -1);
+    set(names[0], stay0);
+    snprintf(d, sizeof(d), "after a timed change to am_shower (type %.0f): stay %.0f; written 0: %d, read %.0f; written 1, read %.0f", idxShower, st1, w0, st2, st3);
+    check("B38: weather.stay_after_change is 1 after SET_WEATHER_TYPE over time, and takes a write", st1 == 1 && w0 && st2 == 0 && st3 == 1, d);
+
+    // releasing: raised by the game's unnamed weather call 0xB271E5BC174BBA1F (a timed change with a second number), cleared
+    // where any timed change starts
+    MISC::SET_WEATHER_TYPE(clear, TRUE, TRUE, FALSE, 0.f, FALSE, FALSE);
+    pump(300);
+    const double idxClear = get("weather.forced_type");
+    set("weather.forced_type", -1);
+    MISC::SET_WEATHER_TYPE(shower, FALSE, FALSE, TRUE, 120.f, FALSE, FALSE);
+    const double relPlain = get(names[1]);
+    vh::invoke<void>(0xB271E5BC174BBA1Full, static_cast<uint64_t>(shower), 30.0f, 0.5f);
+    const double relRaised = get(names[1]), chRaised = get("weather.change_type");
+    const bool wr = set(names[1], 0);
+    const double relWritten = get(names[1]);
+    set(names[1], 1);
+    const double relBack = get(names[1]);
+    MISC::SET_WEATHER_TYPE(clear, FALSE, FALSE, TRUE, 120.f, FALSE, FALSE);
+    const double relCleared = get(names[1]);
+    set("weather.change_type", -1);
+    set(names[1], rel0);
+    snprintf(d, sizeof(d), "a plain timed change: releasing %.0f; after _0xB271E5BC174BBA1F(am_shower, 30, 0.5): %.0f (timed change %.0f, am_shower is %.0f); written 0: %d, read %.0f; written 1, read %.0f; after the next plain timed change: %.0f",
+             relPlain, relRaised, chRaised, idxShower, wr, relWritten, relBack, relCleared);
+    check("B38: weather.releasing is 1 after the game's call 0xB271E5BC174BBA1F (a timed change with a second number), 0 after a plain timed change, and takes a write",
+          relPlain == 0 && relRaised == 1 && chRaised == idxShower && wr && relWritten == 0 && relBack == 1 && relCleared == 0, d);
+
+    // the hold time: written and put back
+    const double h0 = get(names[2]);
+    const bool wh = set(names[2], 123456);
+    const double h1 = get(names[2]);
+    set(names[2], h0);
+    const double h2 = get(names[2]);
+    snprintf(d, sizeof(d), "was %.0f; written 123456: %d, read %.0f; put back, read %.0f", h0, wh, h1, h2);
+    check("B38: weather.hold_until takes a write and gives it back", wh && h1 == 123456 && h2 == h0, d);
+
+    // a scripted change: the scripted type is the type of the first hash
+    MISC::SET_CURR_WEATHER_STATE(clear, shower, 0.5f, FALSE);
+    pump(300);
+    const double sc1 = get(names[3]);
+    const bool wsc = set(names[3], -1);
+    const double sc2 = get(names[3]);
+    snprintf(d, sizeof(d), "SET_CURR_WEATHER_STATE(am_clear, am_shower, 0.5): scripted type %.0f (am_clear is %.0f, am_shower %.0f); written -1: %d, read %.0f", sc1, idxClear, idxShower, wsc, sc2);
+    check("B38: weather.scripted_type is the type of the first weather of SET_CURR_WEATHER_STATE, and takes a write", idxClear >= 0 && sc1 == idxClear && wsc && sc2 == -1, d);
+
+    // the day offset: written and put back
+    const bool wd = set(names[4], day0 + 1);
+    const double dd1 = get(names[4]);
+    set(names[4], day0);
+    const double dd2 = get(names[4]);
+    snprintf(d, sizeof(d), "was %.0f; written %.0f: %d, read %.0f; put back, read %.0f", day0, day0 + 1, wd, dd1, dd2);
+    check("B38: weather.day_offset takes a write and gives it back", wd && dd1 == day0 + 1 && dd2 == day0, d);
+    set(names[3], scr0);
+    set(names[2], hold0);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.w2ready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.weather2", "{}");
+    const bool done = luaEvent("vhfields.w2ready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and wrote the five more weather fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
 }
 }  // namespace
 

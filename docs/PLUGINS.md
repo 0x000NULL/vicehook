@@ -202,6 +202,12 @@ number: the type's place in the game's weather list, or -1 for none.
 | `weather.change_type` | none | an int: the type of a timed change in progress, -1 when there is none. `SET_WEATHER_TYPE` over a number of seconds starts one. Newer than 0.27.0 | the code that reads the forced and the timed type |
 | `weather.override_type` | none | an int: the override weather, -1 when none. `CLEAR_OVERRIDE_WEATHER` makes it -1. Newer than 0.27.0 | the code that clears the override |
 
+| `weather.stay_after_change` | none | a byte: 1 when a timed change becomes the forced weather once it ends. `SET_WEATHER_TYPE` over a number of seconds always sets it to 1, whatever the script asked. Newer than 0.27.1 | the code that starts a timed change |
+| `weather.releasing` | none | a byte: 1 after the game's unnamed weather call `_0xB271E5BC174BBA1F` (a timed change with a second number), 0 after any other timed change. The game reads it where a timed change ends. Newer than 0.27.1 | the code that starts handing the weather back |
+| `weather.hold_until` | none | an int: the game's hold time for the weather slot it is in, 0 for none. It is a time in seconds, from the game's code; it stayed 0 in the tests. Newer than 0.27.1 | the code that forces a weather now |
+| `weather.scripted_type` | none | an int: the first weather type of a scripted change (`SET_CURR_WEATHER_STATE`), -1 when none is in progress. Newer than 0.27.1 | the code that ends a scripted change |
+| `weather.day_offset` | none | an int: the weather schedule's day offset, read where the game works out the schedule's time. Newer than 0.27.1 | the code that works out the schedule's time |
+
 More fields get added as plugins need them. Ask on the issue tracker with the native or the game feature it belongs to.
 
 ## A plugin's manifest

@@ -61,3 +61,32 @@ vh.on("vhfields.weather", function()
       tostring(before), tostring(forced), tostring(frozen), tostring(thawed), tostring(snow), tostring(snow2), tostring(after)))
   vh.emit("vhfields.wready", "")
 end)
+
+-- B38 batch 2: five more weather fields
+vh.on("vhfields.weather2", function()
+  local names = {"weather.stay_after_change", "weather.releasing", "weather.hold_until", "weather.scripted_type", "weather.day_offset"}
+  local conf, bad = 0, ""
+  for _, n in ipairs(names) do
+    local ok, what = vh.game_field_info(n)
+    if ok then conf = conf + 1 else bad = bad .. n .. ": " .. tostring(what) .. "; " end
+  end
+  report("B38 lua: vh.game_field_info confirms the five more weather fields", conf == 5, conf .. " of 5. " .. bad)
+  local day = vh.game_field(nil, "weather.day_offset")
+  local hold = vh.game_field(nil, "weather.hold_until")
+  local stay = vh.game_field(nil, "weather.stay_after_change")
+  local rel = vh.game_field(nil, "weather.releasing")
+  local wd = vh.game_field_set(nil, "weather.day_offset", (day or 0) + 1)
+  local day2 = vh.game_field(nil, "weather.day_offset")
+  vh.game_field_set(nil, "weather.day_offset", day or 0)
+  local wh = vh.game_field_set(nil, "weather.hold_until", 4321)
+  local hold2 = vh.game_field(nil, "weather.hold_until")
+  vh.game_field_set(nil, "weather.hold_until", hold or 0)
+  local ws = vh.game_field_set(nil, "weather.stay_after_change", 0)
+  local stay2 = vh.game_field(nil, "weather.stay_after_change")
+  vh.game_field_set(nil, "weather.stay_after_change", stay or 0)
+  report("B38 lua: vh.game_field reads the five more weather fields and takes writes with no entity",
+    day ~= nil and hold ~= nil and stay ~= nil and rel ~= nil and wd and day2 == day + 1 and wh and hold2 == 4321 and ws and stay2 == 0,
+    string.format("day offset %s then %s, hold %s then %s, stay %s then %s, releasing %s",
+      tostring(day), tostring(day2), tostring(hold), tostring(hold2), tostring(stay), tostring(stay2), tostring(rel)))
+  vh.emit("vhfields.w2ready", "")
+end)
