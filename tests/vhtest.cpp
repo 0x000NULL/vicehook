@@ -5325,8 +5325,8 @@ void selftestRadioRow() {
     auto streams = [&](const char* when) {  // shortcut: B13 research, ours and Symphony's stream fields
         if (!mgr) return;
         int32_t count = 0;
-        uint8_t** arr = nullptr;
-        memRead(mgr + 0x840, &count, 4), memRead(mgr + 0x40, &arr, 8);
+        uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);  // the array is in the manager
+        memRead(mgr + 0x840, &count, 4);
         for (int i = 0; arr && i < count && i < 256; i++) {
             uint8_t* st = nullptr;
             uint8_t* rec = nullptr;
