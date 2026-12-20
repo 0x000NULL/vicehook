@@ -257,6 +257,18 @@ reads "1 / 2" with LT and RT beside it, as it did with the bat. Our item is the 
 pistol, knife and binoculars tiles are as before. What the second entry shows (its name and icon) needs RT pressed
 while LB holds the wheel, which is the next run.
 
+## The copy taken away at the session start (2026-12-20)
+
+A second boot to press RT on that tile. This time the stool scene took the player back after the stand-up, so the
+first LB hold showed no wheel. When the scene let go, the game showed "Unowned vehicles, weapons, or items that weren't
+stored during your last session were lost.", and from then on the Unarmed tile no longer read "1 / 2". RT and LT
+inside the held wheel then changed nothing that showed.
+
+So the game clears items it counts as unowned or not stored once the loaded session starts, and the copy given before
+that was one of them. In the earlier boot the stand-up held and the copy stayed. A plugin's item must be given after
+that point, or be made an owned, stored item, or it is lost the same way. The next run gives the copy after the notice,
+then presses RT.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
