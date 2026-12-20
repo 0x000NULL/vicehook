@@ -118,6 +118,11 @@ int child(const std::wstring& dir, bool vise) {
     if (!gameImageSet) return 13;
     uint8_t* image = makeImage();
     if (!image || !gameImageSet(image, kImageSize)) return 14;
+    // B38/B45: a bone call with no game and off the script thread is FALSE and hooks nothing (the case below checks the log)
+    struct Ref { uint64_t a, b; };
+    auto setBone = reinterpret_cast<BOOL (*)(Ref, int, float, float, float, float, float, float)>(GetProcAddress(vh, "pedBoneTransformSet"));
+    if (!setBone) return 15;
+    if (setBone(Ref{1, 2}, 0xD1AB, 0.f, 0.f, 0.f, 1.f, 1.f, 1.f)) return 16;
     Sleep(INFINITE);
     return 0;
 }
@@ -171,6 +176,7 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     expect(scanned, "ViceHook scanned this exe and waited for the game", scanned ? "" : lastLines(text, 3));
     expect(handed, "the game image was handed over with gameImageSet", handed ? "" : lastLines(text, 3));
     expect(alive, "the process is still running 5 seconds later", alive ? "" : codeText);
+    expect(text.find("bone poses:") == std::string::npos, "no bone poses line: nothing set a bone, so the pose code is not hooked");
     bool crashFile = GetFileAttributesW((dir + L"\\mods\\ViceHook-crash.txt").c_str()) != INVALID_FILE_ATTRIBUTES;
     expect(!crashFile, "no ViceHook-crash.txt", crashFile ? firstLines(readAll(dir + L"\\mods\\ViceHook-crash.txt"), 4) : "");
 }

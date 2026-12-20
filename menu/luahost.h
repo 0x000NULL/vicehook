@@ -195,6 +195,10 @@ struct Game {
     // or bone), -1 not in this ViceHook. pedBoneRotationClear gives the bone back. Script thread.
     virtual int boneSet(Entity, int, float, float, float) { return -1; }
     virtual void boneClear(Entity, int) {}
+    // B38: pedBoneTransformSet (a position offset in metres and a scale, on top of the animation, every frame): 1 set, 0 refused (no
+    // such ped or bone, or a value out of range), -1 not in this ViceHook. pedBoneTransformClear gives the transform back.
+    virtual int boneTransformSet(Entity, int, const float[3], const float[3]) { return -1; }
+    virtual void boneTransformClear(Entity, int) {}
     // W23: vehiclePlateGet: 1 read (the 8 characters, the blanks kept), 0 no plate yet, -1 not in this ViceHook.
     // vehiclePlateSet: 1 set, 0 refused (the text isn't 1 to 8 of A-Z 0-9 space, no such vehicle, or the plate is
     // drawn already), -1 not in this ViceHook. Script thread.
@@ -271,8 +275,8 @@ struct Mod {
     std::vector<int> inputOwners;           // vh.input_owner: popped when the mod closes
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
-    struct Bone { Entity ped; int tag; };
-    std::vector<Bone> bones;                // vh.bone_rotation: one per (ped, tag), given back the same way
+    struct Bone { Entity ped; int tag; bool rot, xform; };
+    std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
     struct Swap { bool ui; uint64_t key; };
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way
     struct Choice { int id; std::vector<int> prompts; int hint; };  // vh.hud.choices: its prompts are in PROMPTS too

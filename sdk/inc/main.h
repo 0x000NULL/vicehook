@@ -403,6 +403,15 @@ VH_API void vehicleHandlingReset(Vehicle vehicle);
 // code in (getHookFeature). pedBoneRotationClear gives a bone back to its animation (BONETAG 0: all of that ped's).
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z);
 VH_API void pedBoneRotationClear(Ped ped, int boneTag);
+// A ped's bone moved and scaled on top of its animation, every frame until it is cleared or the plugins reload (newer than
+// 0.28.0). Script thread. (TX, TY, TZ) is added to the bone's own place in its parent's frame, in metres, and the bone's scale is
+// multiplied by (SX, SY, SZ); the bones under it follow, as they follow a turn. An offset is at most 1 m each way and a scale 0.1 to
+// 4, and FALSE for a value outside that, no such ped or bone, 64 bones changed already, or a build ViceHook can't find the pose code
+// in (getHookFeature "pedBoneTransformSet"). A bone's turn and its transform are separate: setting one leaves the other, and
+// pedBoneRotationClear gives back only the turn, pedBoneTransformClear only the transform (BONETAG 0: all of that ped's). The pose
+// code is hooked only when the first bone is set, so a plugin that never sets one leaves the game's own code as it is.
+VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz);
+VH_API void pedBoneTransformClear(Ped ped, int boneTag);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

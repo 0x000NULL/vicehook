@@ -73,6 +73,8 @@ vehicleHandlingGet  0.22.0  BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t fi
 vehicleHandlingReset  0.22.0  void vehicleHandlingReset(Vehicle vehicle)
 pedBoneRotationSet  0.20.0  BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z)
 pedBoneRotationClear  0.20.0  void pedBoneRotationClear(Ped ped, int boneTag)
+pedBoneTransformSet  next  BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz)
+pedBoneTransformClear  next  void pedBoneTransformClear(Ped ped, int boneTag)
 spawnObject  0.3.0  BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out)
 spawnVehicle  0.3.0  BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out)
 spawnPed  0.3.0  BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out)

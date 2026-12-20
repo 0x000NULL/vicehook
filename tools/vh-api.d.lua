@@ -478,6 +478,17 @@ function vh.bone_rotation(ped, bone, x, y, z) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_rotation_clear(ped, bone) end
+---Moves and scales a bone on top of its animation, every frame, until cleared: `(tx, ty, tz)` metres are added to its place in its parent's
+---frame and its scale is multiplied by `(sx, sy, sz)`; the bones under it follow. An offset is at most 1 m each way and a scale 0.1 to 4:
+---false for more, for a bone the ped hasn't, or for 64 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
+---(`vh.bone_rotation`) and its transform are separate. nil and a reason without that in this ViceHook (newer than 0.28.0).
+---@param bone string|integer
+---@return boolean?, string?
+function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
+---Gives back the transform of one of this mod's bones, or with no bone all of its own on that ped (its turns stay).
+---@param bone? string|integer
+---@return boolean
+function vh.bone_transform_clear(ped, bone) end
 ---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
 ---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
 ---@return string?, string?

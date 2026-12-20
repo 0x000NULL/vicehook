@@ -1241,6 +1241,56 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               bg.notes.empty() ? "" : bg.notes[0]);
     }
 
+    // ---- bone transforms (B38): vh.bone_transform by tag or name, the offsets and scales reach the game, a refusal is false, the clears
+    // give back only the mod's own transform and the turn stays, and the mod's transform is given back when it closes
+    struct XformGame : FakeGame {
+        std::vector<std::string> did;
+        bool native(uint64_t id, const uint64_t* cells, int n, uint64_t* ret, std::string* why) override {
+            if (id != 0xD1F0E9882BD42914ull) return FakeGame::native(id, cells, n, ret, why);
+            return ret[0] = 1, true;  // DOES_ENTITY_EXIST: the ped is there when the mod closes
+        }
+        int boneSet(Entity e, int tag, float, float, float) override { did.push_back("turn " + std::to_string(e.a) + " " + std::to_string(tag)); return 1; }
+        void boneClear(Entity e, int tag) override { did.push_back("unturn " + std::to_string(e.a) + " " + std::to_string(tag)); }
+        int boneTransformSet(Entity e, int tag, const float t[3], const float s[3]) override {
+            did.push_back("xform " + std::to_string(e.a) + " " + std::to_string(tag) + " " + std::to_string(int(t[0] * 100)) + " " + std::to_string(int(s[2] * 100)));
+            return tag == 0xD1AB || tag == 0x93F1 ? ((t[0] < 0 ? -t[0] : t[0]) <= 1.f && s[2] <= 4.f) : 0;
+        }
+        void boneTransformClear(Entity e, int tag) override { did.push_back("unxform " + std::to_string(e.a) + " " + std::to_string(tag)); }
+    };
+    CreateDirectoryW((g_root + L"\\bonex").c_str(), nullptr);
+    put(L"bonex\\b\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+vh.bone_rotation(me, "SKEL_L_FOREARM", 0, 0, 80)
+local a = vh.bone_transform(me, "SKEL_L_FOREARM", 0.1, 0, 0, 1, 1, 2)
+local b = vh.bone_transform(me, 0x93F1, 0, 0, 0, 1, 1, 1)
+local c = vh.bone_transform(me, 0x1234, 0, 0, 0, 1, 1, 1)
+local d = vh.bone_transform(me, 0xD1AB, 2, 0, 0, 1, 1, 1)
+local bad = pcall(vh.bone_transform, me, "SKEL_HEAD", 0, 0, 0, 1, 1)
+local e = vh.bone_transform_clear(me, "SKEL_L_FOREARM")
+local f = vh.bone_transform_clear(me, "SKEL_L_FOREARM")
+local g = vh.bone_rotation_clear(me, "SKEL_L_FOREARM")
+vh.notify(string.format("bonex %s %s %s %s %s|%s %s %s", tostring(a), tostring(b), tostring(c), tostring(d), tostring(bad), tostring(e), tostring(f), tostring(g)))
+vh.bone_transform(me, "SKEL_L_FOREARM", 0.1, 0, 0, 1, 1, 1)
+)");
+    {
+        XformGame xg;
+        xg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        {
+            lh::Host xh(xg);
+            xh.loadAll(g_root + L"\\bonex");
+            const std::string told = xg.notes.empty() ? "" : xg.notes[0];
+            xh.close();
+            check("bone transforms: vh.bone_transform says true for a bone the game took, false for one it refused or a value out of range; a missing scale is an error; the clears give back only the mod's own transform",
+                  told == "bonex true true false false false|true false true", told.c_str());
+        }
+        const std::vector<std::string> want = {"turn 5 53675", "xform 5 53675 10 200", "xform 5 37873 0 100", "xform 5 4660 0 100", "xform 5 53675 200 100",
+                                               "unxform 5 53675", "unturn 5 53675"};
+        bool same = xg.did.size() >= want.size() && std::equal(want.begin(), want.end(), xg.did.begin());
+        check("bone transforms: the bone, the offset and the scale reach the game, the transform clear is not the turn clear", same, xg.did.empty() ? "" : xg.did[0]);
+        check("bone transforms: a transform still set when the mod closes is given back", !xg.did.empty() && xg.did.back() == "unxform 5 53675",
+              xg.did.empty() ? "" : xg.did.back());
+    }
+
     // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
     // own given back on reload, a ped that is gone left alone
     struct BoneGame : FakeGame {

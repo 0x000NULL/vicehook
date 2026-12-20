@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A bone's position and scale: `pedBoneTransformSet` and `pedBoneTransformClear`.** They move a ped's bone and scale it on top
+  of its animation, every frame, as `pedBoneRotationSet` turns it, and the bones under it follow. An offset is at most 1 m each way
+  and a scale 0.1 to 4. A bone's turn and its transform are separate, each with its own clear. Lua has `vh.bone_transform` and
+  `vh.bone_transform_clear`. It uses the same pose hook as the turn, which is still put in only when a plugin first sets a bone:
+  a game where none does keeps its own pose code (B38).
+
 - **Ten gearbox and engine fields for `gameFieldGet` and `gameFieldSet`.** `vehicle.gearbox.gear_count`, `.current_gear`,
   `.target_gear`, `.first_forward_gear`, `.reverse_gear`, `.final_drive` and `.cvt`, and `vehicle.engine.speed`, `.idle_speed`
   and `.redline_speed` (radians per second). No native reads these, so ViceHook finds the game's own getters of a vehicle's

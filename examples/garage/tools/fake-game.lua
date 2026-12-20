@@ -1135,6 +1135,27 @@ local function api()
     mine[tag] = nil
     return had
   end
+  -- The mod's transforms go in fake.bone_xform[ped][tag] = {tx, ty, tz, sx, sy, sz}
+  fake.bone_xform = fake.bone_xform or {}
+  function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz)
+    local tag = boneTag(bone)
+    local v = {tx, ty, tz, sx, sy, sz}
+    for i = 1, 6 do if type(v[i]) ~= "number" then fail("vh.bone_transform: an offset and a scale for x, y and z") end end
+    if not isEntity(ped) or ped.kind ~= "ped" or (fake.bones and not fake.bones[tag]) then return false end
+    for i = 1, 3 do if math.abs(v[i]) > 1 or v[i + 3] < 0.1 or v[i + 3] > 4 then return false end end
+    fake.bone_xform[ped] = fake.bone_xform[ped] or {}
+    fake.bone_xform[ped][tag] = v
+    return true
+  end
+  function vh.bone_transform_clear(ped, bone)
+    local tag = bone ~= nil and boneTag(bone) or nil
+    local mine = fake.bone_xform[ped]
+    if not mine then return false end
+    if tag == nil then fake.bone_xform[ped] = nil return next(mine) ~= nil end
+    local had = mine[tag] ~= nil
+    mine[tag] = nil
+    return had
+  end
   -- A spawned car's plate is drawn fake.plate_ms after it is made (a car from fake.vehicle has none to wait for). Until then
   -- the text can be set, after that a set returns false, as in the game. A plate nobody set reads fake.plate.
   local function plateDrawn(v) return fake.now - (v.made or -math.huge) >= fake.plate_ms end

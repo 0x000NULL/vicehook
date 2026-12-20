@@ -2277,11 +2277,15 @@ int vhBoneRotation(lua_State* L) {
     const int r = gameOf(L).boneSet(ped, tag, x, y, z);
     if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     auto& mine = modOf(L).bones;
-    if (r && std::none_of(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; }))
-        mine.push_back({ped, tag});
+    if (r) {
+        auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; });
+        if (it == mine.end()) mine.push_back({ped, tag, true, false});
+        else it->rot = true;
+    }
     return lua_pushboolean(L, r), 1;
 }
-int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bone all of its own on that ped
+// Takes the mod's own rotation (ROT) or transform off a bone, or with no bone all of its own on that ped; true when it had one.
+int boneClearWhat(lua_State* L, bool rot) {
     const Entity ped = checkEntity(L, 1);
     const bool all = lua_isnoneornil(L, 2);
     const int tag = all ? 0 : boneArg(L, 2);
@@ -2289,11 +2293,30 @@ int vhBoneRotationClear(lua_State* L) {  // one of the mod's own, or with no bon
     auto& mine = modOf(L).bones;
     bool any = false;
     for (auto it = mine.begin(); it != mine.end();) {
-        if (it->ped != ped || (!all && it->tag != tag)) { ++it; continue; }
-        if (pedExists(g, ped)) g.boneClear(ped, it->tag);
-        it = mine.erase(it), any = true;
+        if (it->ped != ped || (!all && it->tag != tag) || !(rot ? it->rot : it->xform)) { ++it; continue; }
+        if (pedExists(g, ped)) rot ? g.boneClear(ped, it->tag) : g.boneTransformClear(ped, it->tag);
+        (rot ? it->rot : it->xform) = false, any = true;
+        it = it->rot || it->xform ? it + 1 : mine.erase(it);
     }
     return lua_pushboolean(L, any), 1;
+}
+int vhBoneRotationClear(lua_State* L) { return boneClearWhat(L, true); }
+int vhBoneTransformClear(lua_State* L) { return boneClearWhat(L, false); }
+// vh.bone_transform (B38): a position offset in metres and a scale on top of the animation, every frame, as vh.bone_rotation turns
+int vhBoneTransform(lua_State* L) {
+    const Entity ped = checkEntity(L, 1);
+    const int tag = boneArg(L, 2);
+    const float t[3] = {static_cast<float>(luaL_checknumber(L, 3)), static_cast<float>(luaL_checknumber(L, 4)), static_cast<float>(luaL_checknumber(L, 5))};
+    const float s[3] = {static_cast<float>(luaL_checknumber(L, 6)), static_cast<float>(luaL_checknumber(L, 7)), static_cast<float>(luaL_checknumber(L, 8))};
+    const int r = gameOf(L).boneTransformSet(ped, tag, t, s);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    auto& mine = modOf(L).bones;
+    if (r) {
+        auto it = std::find_if(mine.begin(), mine.end(), [&](const Mod::Bone& b) { return b.ped == ped && b.tag == tag; });
+        if (it == mine.end()) mine.push_back({ped, tag, false, true});
+        else it->xform = true;
+    }
+    return lua_pushboolean(L, r), 1;
 }
 
 // vh.vehicle_plate and vh.vehicle_plate_set (W23). The game draws a plate once, about a second after the car is made,
@@ -2861,6 +2884,7 @@ void openApi(lua_State* L, Mod& m) {
         {"text_label", vhTextLabel},  {"text_label_clear", vhTextLabelClear}, {"text_label_get", vhTextLabelGet},
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
+        {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear},
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
@@ -3136,7 +3160,10 @@ void Host::dropGameThings(Mod& m) {
     m.inputOwners.clear();
     undoShop(game_, m);
     for (auto& b : m.bones)
-        if (pedExists(game_, b.ped)) game_.boneClear(b.ped, b.tag);
+        if (pedExists(game_, b.ped)) {
+            if (b.rot) game_.boneClear(b.ped, b.tag);
+            if (b.xform) game_.boneTransformClear(b.ped, b.tag);
+        }
     m.bones.clear();
     if (m.host) giveBackKind(game_, m, -1);
     m.prompts.clear();

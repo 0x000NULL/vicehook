@@ -1,5 +1,7 @@
-// Bone poses (pedBoneRotationSet, docs/PLUGINS.md): a ped's bone turned on top of its animation, every frame, until it
-// is cleared or the plugins reload.
+// Bone poses (pedBoneRotationSet and pedBoneTransformSet, docs/PLUGINS.md): a ped's bone turned, moved and scaled on top of its
+// animation, every frame, until it is cleared or the plugins reload. A bone has one entry that holds a rotation, a transform (a
+// position offset and a scale) or both. Nothing is hooked until the first call that sets one (B45: a game where no plugin
+// asks has the game's own pose code untouched), and the hooks do nothing while no entry is on.
 //
 // Once per skeleton per frame the game builds the pose from the animation's output (P_POSE_PASS, build 1.0.2.1
 // game+0x4DA5740: skeleton, animation output, the bones' places in it). For each bone it fetches the local pose
@@ -34,6 +36,8 @@ struct Turn {
     std::atomic<const void*> skeleton{nullptr};  // resolved on the game's thread each frame
     std::atomic<const void*> record{nullptr};
     float q[4] = {0, 0, 0, 1};                   // written only while `on` is false
+    float pos[3] = {0, 0, 0}, scale[3] = {1, 1, 1};
+    bool rot = false, xform = false;             // what the entry has: a rotation, a position offset and a scale
     Entity ped{};
     int tag = 0;
 };
@@ -72,9 +76,14 @@ void __fastcall hkLocal(float* out, const void* output, const uint16_t* places, 
         if (!t.on.load(std::memory_order_acquire) || t.record.load(std::memory_order_relaxed) != record ||
             t.skeleton.load(std::memory_order_relaxed) != skel)
             continue;
-        float q[4];
-        mul(out, t.q, q);
-        memcpy(out, q, sizeof(q));
+        if (t.rot) {
+            float q[4];
+            mul(out, t.q, q);
+            memcpy(out, q, sizeof(q));
+        }
+        // the entry's position is at out[4..6] and its scale at out[8..10]: three 16-byte rows, rotation, position, scale
+        if (t.xform)
+            for (int i = 0; i < 3; i++) out[4 + i] += t.pos[i], out[8 + i] *= t.scale[i];
     }
 }
 
@@ -189,6 +198,16 @@ void quatFromDegrees(float x, float y, float z, float* q) {  // X, then Y, then 
     mul(t, qz, q);
 }
 
+// This bone's entry, or a free one; null when the table is full. g_lock held.
+Turn* slotFor(const Entity& ped, int tag) {
+    Turn* free = nullptr;
+    for (Turn& t : g_turns) {
+        if (t.on && t.ped == ped && t.tag == tag) return &t;
+        if (!free && !t.on) free = &t;
+    }
+    return free;
+}
+
 void recount() {
     int n = 0;
     for (Turn& t : g_turns) n += t.on.load();
@@ -212,27 +231,27 @@ void bonePosesTick() {
 
 void bonePosesDrop() {
     std::lock_guard<std::mutex> lock(g_lock);
-    for (Turn& t : g_turns) t.on = false;
+    for (Turn& t : g_turns) t.on = false, t.rot = t.xform = false;
     g_used = 0;
 }
 
-VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) {
+namespace {
+// Sets one bone's entry: FILL writes the rotation or the transform into it while the hooks skip it.
+template <class Fill>
+BOOL setBone(const char* what, Ped ped, int boneTag, Fill fill) {
     if (!onScriptThread()) return FALSE;
     if (std::string off = patternNeed({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL}); !off.empty())
-        return vhLog("pedBoneRotationSet: %s", off.c_str()), FALSE;
-    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return FALSE;
+        return vhLog("%s: %s", what, off.c_str()), FALSE;
     const void *skel = nullptr, *record = nullptr;
-    if (!resolve(ped, boneTag, &skel, &record)) return vhLog("pedBoneRotationSet: no ped, skeleton or bone 0x%X", boneTag), FALSE;
+    if (!resolve(ped, boneTag, &skel, &record)) return vhLog("%s: no ped, skeleton or bone 0x%X", what, boneTag), FALSE;
     if (!ensureHooks()) return FALSE;
     std::lock_guard<std::mutex> lock(g_lock);
-    Turn* slot = nullptr;
-    for (Turn& t : g_turns)
-        if (t.on && t.ped == ped && t.tag == boneTag) slot = &t;
-    for (Turn& t : g_turns)
-        if (!slot && !t.on) slot = &t;
-    if (!slot) return vhLog("pedBoneRotationSet: %d bones are turned already, the most", kMaxBones), FALSE;
-    slot->on.store(false, std::memory_order_release);  // the hooks skip it while its rotation changes
-    quatFromDegrees(x, y, z, slot->q);
+    Turn* slot = slotFor(ped, boneTag);
+    if (!slot) return vhLog("%s: %d bones are changed already, the most", what, kMaxBones), FALSE;
+    const bool had = slot->on.load() && slot->ped == ped && slot->tag == boneTag;
+    slot->on.store(false, std::memory_order_release);  // the hooks skip it while it changes
+    if (!had) slot->rot = slot->xform = false;
+    fill(*slot);
     slot->ped = ped, slot->tag = boneTag;
     slot->skeleton = skel, slot->record = record;
     slot->on.store(true, std::memory_order_release);
@@ -240,9 +259,39 @@ VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) 
     return TRUE;
 }
 
-VH_API void pedBoneRotationClear(Ped ped, int boneTag) {
+// Takes the rotation (ROTATION true) or the transform off a ped's bones (BONETAG 0: all of the ped's); an entry with neither goes off.
+void dropBone(Ped ped, int boneTag, bool rotation) {
     std::lock_guard<std::mutex> lock(g_lock);
-    for (Turn& t : g_turns)
-        if (t.on && t.ped == ped && (boneTag == 0 || t.tag == boneTag)) t.on = false;
+    for (Turn& t : g_turns) {
+        if (!t.on || !(t.ped == ped) || (boneTag != 0 && t.tag != boneTag)) continue;
+        t.on.store(false, std::memory_order_release);
+        (rotation ? t.rot : t.xform) = false;
+        if (t.rot || t.xform) t.on.store(true, std::memory_order_release);
+    }
     recount();
 }
+}  // namespace
+
+VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) {
+    if (!std::isfinite(x) || !std::isfinite(y) || !std::isfinite(z)) return FALSE;
+    return setBone("pedBoneRotationSet", ped, boneTag, [&](Turn& t) {
+        quatFromDegrees(x, y, z, t.q);
+        t.rot = true;
+    });
+}
+
+VH_API void pedBoneRotationClear(Ped ped, int boneTag) { dropBone(ped, boneTag, true); }
+
+VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz) {
+    const float t[3] = {tx, ty, tz}, s[3] = {sx, sy, sz};
+    for (int i = 0; i < 3; i++)
+        if (!(std::fabs(t[i]) <= 1.0f) || !(s[i] >= 0.1f && s[i] <= 4.0f))
+            return vhLog("pedBoneTransformSet: an offset is at most 1 m each way and a scale 0.1 to 4 (got %g %g %g, %g %g %g)", static_cast<double>(tx),
+                         static_cast<double>(ty), static_cast<double>(tz), static_cast<double>(sx), static_cast<double>(sy), static_cast<double>(sz)), FALSE;
+    return setBone("pedBoneTransformSet", ped, boneTag, [&](Turn& e) {
+        memcpy(e.pos, t, sizeof(t)), memcpy(e.scale, s, sizeof(s));
+        e.xform = true;
+    });
+}
+
+VH_API void pedBoneTransformClear(Ped ped, int boneTag) { dropBone(ped, boneTag, false); }

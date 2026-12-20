@@ -325,6 +325,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneRotationClear)>("pedBoneRotationClear");
         if (fn) fn(ped, tag);
     }
+    int boneTransformSet(Entity ped, int tag, const float t[3], const float s[3]) override {
+        static auto fn = hookProc<decltype(::pedBoneTransformSet)>("pedBoneTransformSet");
+        return fn ? fn(ped, tag, t[0], t[1], t[2], s[0], s[1], s[2]) != FALSE : -1;
+    }
+    void boneTransformClear(Entity ped, int tag) override {
+        static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
+        if (fn) fn(ped, tag);
+    }
     int plateGet(Entity v, std::string* text) override {
         static auto fn = hookProc<decltype(::vehiclePlateGet)>("vehiclePlateGet");
         if (!fn) return -1;

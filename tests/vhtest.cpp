@@ -1272,6 +1272,7 @@ void selftestRadioOff();
 void selftestRadioTune2();
 void selftestRadioFreshOff();
 void selftestBoneGone();
+void selftestBoneXform();
 void selftestFields();
 void selftestWeather();
 void selftestWeather2();
@@ -1555,7 +1556,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4019,6 +4020,149 @@ void selftestBoneGone() {
              firstBack, pairs.c_str(), mid);
     check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30)",
           mid > 30.f && fabsf(untouched - firstBack) < 15.f, d);
+}
+
+// ---- part "bonexform": B38, a bone's position and scale (pedBoneTransformSet, pedBoneTransformClear) on W9's pose hook. First the
+// B45 check that nothing is hooked before a plugin sets a bone: the pose pass doesn't start with a jump and its call of the pose fetch is
+// the game's own (this boot has set no bone yet: a part runs alone). Then, with the player's left arm as in part bone: the forearm moved
+// 0.12 m (pairs given back and moved, three frames apart: the forearm and the hand under it each move about that much), the upper arm
+// scaled 2 (the shoulder-to-elbow distance doubles, pairs again), a turn and a transform on one bone each given back alone, the turn
+// still working (the elbow's angle, as part bone), refusals, a ped deleted while its bone is set, and the given-back arm reads as it
+// did. Pictures from the one camera: before, scaled, moved and back (tests/shots/bonexform-*.json). With ViceLua.asi and
+// scripts\\vh-fields beside it, the same calls from Lua ("vhfields.bonexform").
+static float dist3(Vector3 a, Vector3 b) { return sqrtf((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y) + (a.z - b.z) * (a.z - b.z)); }
+static float middleOf(std::vector<float> v) {
+    std::sort(v.begin(), v.end());
+    return (v[3] + v[4]) / 2;
+}
+void selftestBoneXform() {
+    char d[900];
+    const uint8_t* base = static_cast<const uint8_t*>(getGameBase());
+    uint8_t pass0[8] = {}, call0[5] = {};
+    const bool read = base && memRead(base + 0x4DA5740, pass0, sizeof(pass0)) && memRead(base + 0x4DA5740 + 0x251, call0, sizeof(call0));
+    int32_t rel0 = 0;
+    memcpy(&rel0, call0 + 1, 4);
+    const bool own = read && call0[0] == 0xE8 && base + 0x4DA5740 + 0x251 + 5 + rel0 == base + 0x4DA5A80;
+    const bool jump = read && (pass0[0] == 0xE9 || (pass0[0] == 0xFF && pass0[1] == 0x25));
+    snprintf(d, sizeof(d), "pass starts %02X %02X %02X %02X; the fetch call %02X goes to game+0x%llX (the game's own fetch is game+0x4DA5A80)", pass0[0], pass0[1], pass0[2], pass0[3],
+             call0[0], read ? static_cast<unsigned long long>(base + 0x4DA5740 + 0x251 + 5 + rel0 - base) : 0ull);
+    check("B45: before any bone is set the game's pose code is as the game has it (no jump at the pass, its call of the fetch is the game's own)", read && own && !jump, d);
+    check("B38: getHookFeature has pedBoneTransformSet", getHookFeature("pedBoneTransformSet") == 1, "getHookFeature");
+    Ped p = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    pump(1000);
+    const int cam = boneCamera();
+    const bool noBone = pedBoneTransformSet(p, 0x1234, 0, 0, 0, 1, 1, 1) == TRUE;
+    const bool tooFar = pedBoneTransformSet(p, kForearm, 1.5f, 0, 0, 1, 1, 1) == TRUE, big = pedBoneTransformSet(p, kForearm, 0, 0, 0, 5.f, 1, 1) == TRUE,
+               tiny = pedBoneTransformSet(p, kForearm, 0, 0, 0, 1, 0.01f, 1) == TRUE, nan = pedBoneTransformSet(p, kForearm, std::nanf(""), 0, 0, 1, 1, 1) == TRUE;
+    snprintf(d, sizeof(d), "a bone the ped hasn't %d, an offset of 1.5 m %d, a scale of 5 %d, of 0.01 %d, not a number %d", noBone, tooFar, big, tiny, nan);
+    check("B38: pedBoneTransformSet refuses a bone the ped hasn't and a value out of range", !noBone && !tooFar && !big && !tiny && !nan, d);
+
+    // the forearm moved 0.12 m: the forearm and the hand under it
+    std::vector<float> fore, hand;
+    for (int i = 0; i < 8; i++) {
+        pedBoneTransformClear(p, kForearm);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        const Vector3 f0 = boneAt(kForearm), h0 = boneAt(kHand);
+        pedBoneTransformSet(p, kForearm, 0.12f, 0.f, 0.f, 1.f, 1.f, 1.f);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        fore.push_back(dist3(f0, boneAt(kForearm))), hand.push_back(dist3(h0, boneAt(kHand)));
+    }
+    const float mf = middleOf(fore), mh = middleOf(hand);
+    snprintf(d, sizeof(d), "moved 0.12 m: the forearm moved %.3f m and the hand under it %.3f m (middle of eight pairs)", mf, mh);
+    check("B38: a bone's position offset moves the bone by it and the bones under it follow (0.07 to 0.18 m)", mf > 0.07f && mf < 0.18f && mh > 0.07f && mh < 0.2f, d);
+    pedBoneTransformClear(p, kForearm);
+
+    // the upper arm scaled 2: the shoulder-to-elbow distance
+    std::vector<float> ratio;
+    for (int i = 0; i < 8; i++) {
+        pedBoneTransformClear(p, kUpperArm);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        const float d0 = dist3(boneAt(kUpperArm), boneAt(kForearm));
+        pedBoneTransformSet(p, kUpperArm, 0.f, 0.f, 0.f, 2.f, 2.f, 2.f);
+        for (int f = 0; f < 3; f++) WAIT(0);
+        ratio.push_back(d0 > 0 ? dist3(boneAt(kUpperArm), boneAt(kForearm)) / d0 : 0.f);
+    }
+    const float mr = middleOf(ratio);
+    snprintf(d, sizeof(d), "upper arm scaled 2: the shoulder-to-elbow distance times %.2f (middle of eight pairs)", mr);
+    check("B38: a bone's scale scales what is under it (the elbow's distance from the shoulder over 1.5 times with a scale of 2)", mr > 1.5f && mr < 2.6f, d);
+
+    // pictures: given back, scaled, moved, given back
+    pedBoneTransformClear(p, kUpperArm);
+    pump(1000);
+    shot("bonexform-before");
+    pedBoneTransformSet(p, kUpperArm, 0.f, 0.f, 0.f, 2.f, 2.f, 2.f);
+    pump(1000);
+    shot("bonexform-scaled");
+    pedBoneTransformClear(p, kUpperArm);
+    pedBoneTransformSet(p, kForearm, 0.12f, 0.f, 0.f, 1.f, 1.f, 1.f);
+    pump(1000);
+    shot("bonexform-moved");
+    pedBoneTransformClear(p, 0);
+    pump(1000);
+    shot("bonexform-back");
+
+    // a turn and a transform on one bone, each given back alone
+    std::string said;
+    const float plus = turnPairs(80.f, &said), minus = turnPairs(-80.f, &said);
+    const float z = plus >= minus ? 80.f : -80.f;
+    pedBoneRotationClear(p, 0);
+    for (int f = 0; f < 3; f++) WAIT(0);
+    const float a0 = elbowAngle();
+    const Vector3 f0 = boneAt(kForearm);
+    pedBoneRotationSet(p, kForearm, 0.f, 0.f, z);
+    pedBoneTransformSet(p, kForearm, 0.12f, 0.f, 0.f, 1.f, 1.f, 1.f);
+    for (int f = 0; f < 3; f++) WAIT(0);
+    const float a1 = elbowAngle();
+    const Vector3 f1 = boneAt(kForearm);
+    pedBoneTransformClear(p, kForearm);
+    for (int f = 0; f < 3; f++) WAIT(0);
+    const float a2 = elbowAngle();
+    const Vector3 f2 = boneAt(kForearm);
+    pedBoneRotationClear(p, kForearm);
+    for (int f = 0; f < 3; f++) WAIT(0);
+    const float a3 = elbowAngle();
+    snprintf(d, sizeof(d), "the turn alone moves the elbow by %.0f degrees (middle of eight pairs: %.0f for +80, %.0f for -80); elbow angle: given back %.0f, turned and moved %.0f, transform given back %.0f, all given back %.0f; the forearm "
+             "moved %.3f m by the transform and %.3f m when it was given back", std::max(plus, minus), plus, minus, a0, a1, a2, a3, dist3(f0, f1), dist3(f1, f2));
+    check("B38: the turn still works, and a turn and a transform on one bone are given back one at a time (the turn stays when the transform goes, and the other way)",
+          std::max(plus, minus) > 30.f && fabsf(a2 - a0) > 30.f && dist3(f1, f2) > 0.07f && fabsf(a3 - a0) < 15.f, d);
+
+    // a ped deleted while its bone is set, then the player's again
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    bool onPed = false;
+    if (ped.valid()) {
+        pump(2500);
+        onPed = pedBoneTransformSet(ped, kForearm, 0.1f, 0.f, 0.f, 1.5f, 1.5f, 1.5f) == TRUE;
+        pump(500);
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&ped));
+        pump(1000);
+    }
+    const bool again = pedBoneTransformSet(p, kForearm, 0.05f, 0.f, 0.f, 1.f, 1.f, 1.f) == TRUE;
+    pedBoneTransformClear(p, 0);
+    pump(500);
+    snprintf(d, sizeof(d), "a spawned ped %d, its bone set %d, then deleted; the player's bone set again %d", ped.valid(), onPed, again);
+    check("B38: a ped deleted while its bone is changed leaves the hook working", ped.valid() && onPed && again, d);
+    boneCameraOff(cam);
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.xready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.bonexform", "{}");
+    const bool done = luaEvent("vhfields.xready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod set and gave back a bone's transform under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

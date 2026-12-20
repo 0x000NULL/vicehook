@@ -117,6 +117,20 @@ vh.on("vhfields.weather3", function()
   vh.emit("vhfields.w3ready", "")
 end)
 
+-- B38: a bone's position and scale
+vh.on("vhfields.bonexform", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local a = vh.bone_transform(me, "SKEL_L_FOREARM", 0.05, 0, 0, 1, 1, 1)
+  local b = vh.bone_transform(me, 0x1234, 0, 0, 0, 1, 1, 1)
+  local c = vh.bone_transform(me, "SKEL_L_FOREARM", 2, 0, 0, 1, 1, 1)
+  local d = vh.bone_transform_clear(me, "SKEL_L_FOREARM")
+  local e = vh.bone_transform_clear(me, "SKEL_L_FOREARM")
+  report("B38 lua: vh.bone_transform sets a bone the ped has, refuses a bone it hasn't and an offset over 1 m, and its clear says false the second time",
+    a == true and b == false and c == false and d == true and e == false,
+    string.format("set %s, a bone the ped hasn't %s, 2 m %s; clear %s then %s", tostring(a), tostring(b), tostring(c), tostring(d), tostring(e)))
+  vh.emit("vhfields.xready", "")
+end)
+
 -- B38: the relationship fields
 vh.on("vhfields.relationship", function()
   local names = {"relationship.value", "relationship.range_high", "relationship.range_low", "relationship.blocked"}

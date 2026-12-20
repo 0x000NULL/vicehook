@@ -2092,7 +2092,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
-    if (!strncmp(name, "pedBoneRotation", 15)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
+    if (!strncmp(name, "pedBone", 7)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
     if (!strcmp(name, "pedWorn")) return found({P_ENTITY_REF, P_METAPED});
     if (!strcmp(name, "pedWornRemove")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM});
     if (!strcmp(name, "pedWornRemoveCategories")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE});
