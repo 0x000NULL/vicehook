@@ -5415,9 +5415,14 @@ void selftest() {
     WAIT(100);
     snprintf(d, sizeof(d), "gave %d, HAS_PED_GOT_WEAPON %d", gave, WEAPON::HAS_PED_GOT_WEAPON(me(), 0x63701876, 0, FALSE));
     check("give one weapon (Duke 1922)", gave, d);
+    // The game keeps only as many as the player has room for (2 short weapons by default) and refuses the rest, and since
+    // 0.28.0 giveWeapon says so: the count ViceMenu reports must be what the player really has, at least one.
     int pistols = giveGroups(0, 1);
-    snprintf(d, sizeof(d), "%d of %d %s", pistols, kWeapons[0].count, kWeapons[0].title);
-    check("give a whole weapon group", pistols == kWeapons[0].count, d);
+    WAIT(100);
+    int has = 0;
+    for (int i = 0; i < kWeapons[0].count; i++) has += WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[0].weapons[i].key, 0, FALSE) != FALSE;
+    snprintf(d, sizeof(d), "gave %d of %d %s, the player has %d of them", pistols, kWeapons[0].count, kWeapons[0].title, has);
+    check("give a whole weapon group: the count given is what the player has", pistols >= 1 && pistols == has, d);
     // 0.8.0: saved positions, a landmark, the prop editor and its sets, performance parts. Each is put back after.
     {
         Entity mv = mover();
