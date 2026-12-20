@@ -385,7 +385,7 @@ VH_API int thumbGetError(char* out, int cap);
 // banshee), held the same way: capped at 0.5 a car steered fully left turns about 28 degrees a second.
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
 // field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less or a cap of 0 or less. Script
-// thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0; VH_HANDLING_TURN_CAP: newer than 0.25.0).
+// thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0; VH_HANDLING_TURN_CAP: newer than 0.26.0).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
@@ -553,7 +553,8 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
 // its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded. Script thread. Newer than 0.23.0.
+// it is unloaded. Script thread. Newer than 0.23.0. A station's files play only while the radio is switched on
+// (newer than 0.26.0; before that they also played with it off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
@@ -661,8 +662,8 @@ VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSiz
 VH_API BOOL textureSwapRemove(int id);
 // The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
 // store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
-// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
-// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf 0.8.0
+// or later), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
 // for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.24.0.
 VH_API int textureReplace(const char* store, uint64_t key, const char* png);
 // How often the game has read a swap's pieces (all of textureReplace's), or -1 when no swap has that id (removed, or
@@ -740,7 +741,7 @@ VH_API BOOL removeVehiclePart(Vehicle vehicle, uint32_t part);
 // null. Slots 1 to 3 hold 250 colours each, slot 4 59 and slot 5 21 (build 1.0.2.1; the table is the game's own data, ViceHook
 // carries it). Slot 1 colours the body (seen in game 2026-12-19); what the other slots colour is not named here. FALSE for a slot
 // outside 1 to 5 (the outputs are left alone); vehiclePaintNearest is also FALSE when addVehiclePart is (the outputs are
-// set whenever a colour was found). paintNearest any thread; vehiclePaintNearest script thread only. Newer than 0.23.0.
+// set whenever a colour was found). paintNearest any thread; vehiclePaintNearest script thread only. Newer than 0.26.0.
 VH_API BOOL paintNearest(int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
 VH_API BOOL vehiclePaintNearest(Vehicle vehicle, int slot, uint32_t rgb, uint32_t* part, uint32_t* colour, float* distance);
 
