@@ -295,11 +295,11 @@ extern "C" {
     pub fn outfitRelease(outfit: u32);
     /// Since ViceHook 0.23.0.
     pub fn pedsDressed(out: *mut Entity, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.0.
     pub fn pedWorn(ped: Entity, out: *mut c_void, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.0.
     pub fn pedWornRemove(ped: Entity, item: u32) -> BOOL;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.0.
     pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;
@@ -387,7 +387,7 @@ extern "C" {
     pub fn phoneHomeApps(out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.27.0.
     pub fn phoneHomeStatus(ids: *mut u32, flags: *mut u32, cap: i32) -> i32;
-    /// Since ViceHook next.
+    /// Since ViceHook 0.28.0.
     pub fn phoneHomeGeneration() -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneFocusedApp() -> u32;

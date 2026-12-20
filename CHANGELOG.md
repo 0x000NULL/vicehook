@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.28.0 (2026-12-20)
 
 - **Three weapon carry limit fields for `gameFieldGet` and `gameFieldSet`.** `inventory.weapon_carry_limit.long`,
   `.short` and `.third` are the numbers the game's room check counts the weapons the player carries against (2, 2 and 1).
