@@ -129,6 +129,24 @@ inventory natives were traced. Then LB opened the wheel:
 So a weapon a plugin gives is in the wheel already. An item of the plugin's own (not a weapon) would need an item the
 game knows (an item database entry) placed in one of these slots: that is the open part of W26.
 
+## Where the slots come from (offline, 2026-12-20)
+
+The item database is `pack/story000/story000.rpf/data/itemdatabase/catalog_sp.rpf/catalog_sp.zmt`
+(`vicerpf convert` writes it as XML, 58 MB). Its hashes are written as little-endian bytes there, so `0x7A78C04D` reads
+`4dc0787a`.
+
+- A container item, key `0x08CF90A4`, lists four slots in one array: `0x1D2757A5`, `0x2AE8F328`, `0x7A78C04D` and
+  `0xB0D77466`. They are exactly the four slots the wheel asks about when it opens. So that item is the wheel's parent,
+  `0x7A78C04D` holds its tiles and the other three hold more items in a tile.
+- Every item has an entry with its key (the bat's is `0x29E48687`), a group and a list of the slots it fits, each a
+  slot hash and a count. The bat's lists `0xD7E2D44A`, not one of the wheel's four, yet the give put it in
+  `0x1D2757A5`: so giving a weapon picks the wheel slot by more than that list.
+- `persistentcharacterinventorymetadata.zmt` names none of these slots.
+
+The catalog is plain game data, and vicerpf rebuilds archives, so an item of a plugin's own would be a catalog entry
+added by a mod package, then given or equipped into one of the wheel's slots. Not tried yet: whether the game takes an
+added entry, what draws its name and icon, and what choosing it does.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
