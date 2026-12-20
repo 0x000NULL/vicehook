@@ -1257,6 +1257,8 @@ void selftestWheelDump();
 void selftestWheelGrip();
 void selftestWheelGrip2a();
 void selftestWheelGrip2b();
+void selftestWheelGrip3a();
+void selftestWheelGrip3b();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1502,7 +1504,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5689,7 +5691,7 @@ void selftestWheelDump() {
 // values. A group at a quarter on all of car A's wheels, written again each frame, against stock B: cornering at 22 m/s
 // (pad LX=-1 RT 1 s: the turn and the most sideways slip, as gripblock) and braking from 14 m/s (pad LT 2 s: the time
 // and distance to stop, as brakeblock). Fresh cars each round, the values put back before a car is deleted.
-struct WheelGroup { uint32_t from, to; const char* what; };
+struct WheelGroup { uint32_t from, to; const char* what; float scale = 0.25f; };
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups);
 void selftestWheelGrip() {
     wheelGripRun("wheelgrip", {{0, 0, "control"}, {0xA7C, 0xA94, "+0xA7C..+0xA94"}, {0xB00, 0xB10, "+0xB00..+0xB10"}, {0xB70, 0xBBC, "+0xB70..+0xBBC"},
@@ -5705,6 +5707,18 @@ void selftestWheelGrip2a() {
 void selftestWheelGrip2b() {
     wheelGripRun("wheelgrip2b", {{0, 0, "control"}, {0xB70, 0xB7C, "+0xB70..+0xB7C"}, {0xB80, 0xB8C, "+0xB80..+0xB8C"}, {0xB90, 0xBAC, "+0xB90..+0xBAC"},
                                  {0xBB0, 0xBBC, "+0xBB0..+0xBBC"}, {0, 0, "control"}});
+}
+// wheelgrip2 (w21dbg-d9a6869): at a quarter, +0xB00 (0.99) turned A 34 degrees against 70 and doubled its braking, +0xB08
+// (1) spun it (141 degrees) and it never stopped, +0xB0C (1) turned it only 19 but stopped it in 0.31 s against 0.66;
+// +0xBB0..+0xBBC doubled the braking. So: those three at half (milder, to see a scale and not a cliff), and the last
+// group one float at a time.
+void selftestWheelGrip3a() {
+    wheelGripRun("wheelgrip3a", {{0, 0, "control"}, {0xB08, 0xB08, "+0xB08 at half", 0.5f}, {0xB00, 0xB00, "+0xB00 at half", 0.5f},
+                                 {0xB0C, 0xB0C, "+0xB0C at half", 0.5f}, {0, 0, "control"}});
+}
+void selftestWheelGrip3b() {
+    wheelGripRun("wheelgrip3b", {{0, 0, "control"}, {0xBB0, 0xBB0, "+0xBB0"}, {0xBB4, 0xBB4, "+0xBB4"}, {0xBB8, 0xBB8, "+0xBB8"},
+                                 {0xBBC, 0xBBC, "+0xBBC"}, {0, 0, "control"}});
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
@@ -5740,6 +5754,7 @@ void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
         float turn[2] = {}, slip[2] = {}, v0[2] = {}, stopT[2] = {}, stopD[2] = {}, b0[2] = {};
         bool thrown[2] = {};
         int wheels = 0, scaled = 0;
+        std::string firsts;  // each of A's wheels' own value at the group's first float
         for (int i = 0; i < 2; i++) {
             Entity car{};
             spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
@@ -5753,15 +5768,19 @@ void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
                 std::vector<uint8_t*> ws;
                 wheelsOf(car, ws);
                 wheels = (int)ws.size();
-                for (uint8_t* w : ws)
+                for (uint8_t* w : ws) {
+                    char one[24];
+                    snprintf(one, sizeof(one), "%s%.4g", firsts.empty() ? "" : " ", *reinterpret_cast<float*>(w + g.from));
+                    firsts += one;
                     for (uint32_t at = g.from; at <= g.to; at += 4) {
                         float* f = reinterpret_cast<float*>(w + at);
                         if (std::isfinite(*f) && fabsf(*f) > 1e-4f && fabsf(*f) < 1e5f) held.push_back({f, *f});
                     }
+                }
                 scaled = (int)held.size();
             }
             auto hold = [&] {
-                for (auto& h : held) *h.first = h.second * 0.25f;
+                for (auto& h : held) *h.first = h.second * g.scale;
             };
             auto putBack = [&] {
                 for (auto& h : held) *h.first = h.second;
@@ -5827,8 +5846,8 @@ void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
             if (ENTITY::DOES_ENTITY_EXIST(gone)) left++;
         }
         snprintf(d, sizeof(d),
-                 "%s (%d wheels, %d floats at a quarter on A): cornering from %.1f m/s, A turned %.1f degrees, slip %.1f; B from %.1f turned %.1f, slip %.1f | braking from about 14: A from %.1f stopped in %.2f s, %.1f m; B from %.1f in %.2f s, %.1f m%s",
-                 g.what, wheels, scaled, v0[0], turn[0], slip[0], v0[1], turn[1], slip[1], b0[0], stopT[0], stopD[0], b0[1], stopT[1], stopD[1],
+                 "%s (%d wheels, %d floats scaled on A, each wheel's own first: %s): cornering from %.1f m/s, A turned %.1f degrees, slip %.1f; B from %.1f turned %.1f, slip %.1f | braking from about 14: A from %.1f stopped in %.2f s, %.1f m; B from %.1f in %.2f s, %.1f m%s",
+                 g.what, wheels, scaled, firsts.empty() ? "-" : firsts.c_str(), v0[0], turn[0], slip[0], v0[1], turn[1], slip[1], b0[0], stopT[0], stopD[0], b0[1], stopT[1], stopD[1],
                  thrown[0] || thrown[1] ? " (a car went off: a gone car, 60 m away or over 50 m/s)" : "");
         stInfo((std::string(name) + ": a group on A's wheels").c_str(), d);
         if (left || ENTITY::IS_ENTITY_DEAD(p)) {
