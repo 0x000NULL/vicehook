@@ -5346,7 +5346,35 @@ void selftestRadioRow() {
     };
     streams("landed");
     const int plays0 = logCount("plays on 0x5CF9AF69");
-    WAIT(2000);  // the menu let go
+    {  // shortcut: B13 research: the car radio's current (+0x1C0), +0x1C8 and pending (+0x1D0) stations for 3 s, every
+       // change, and the radio's vtable as an offset into its module (the game's radio update switches +0x1C0 to +0x1D0)
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        auto hashAt = [&](uint64_t off) -> uint32_t {
+            uint8_t* st = nullptr;
+            uint8_t* rec = nullptr;
+            uint32_t h = 0;
+            return r && memRead(r + off, &st, 8) && st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 8, &h, 4) ? h : 0;
+        };
+        if (r) {
+            uint64_t vt = 0;
+            memRead(r, &vt, 8);
+            MEMORY_BASIC_INFORMATION mi{};
+            VirtualQuery(reinterpret_cast<void*>(vt), &mi, sizeof(mi));
+            snprintf(d, sizeof(d), "radio %p, vtable module offset 0x%llX", static_cast<void*>(r),
+                     static_cast<unsigned long long>(vt - reinterpret_cast<uint64_t>(mi.AllocationBase)));
+            stInfo("B13 pending", d);
+        }
+        uint32_t last[3] = {1, 1, 1};
+        for (ULONGLONG t0 = GetTickCount64(), t = t0; t < t0 + 3000; t = GetTickCount64()) {
+            const uint32_t now[3] = {hashAt(0x1C0), hashAt(0x1C8), hashAt(0x1D0)};
+            if (memcmp(now, last, sizeof(now))) {
+                snprintf(d, sizeof(d), "+%llu ms: +0x1C0 %08X +0x1C8 %08X +0x1D0 %08X", static_cast<unsigned long long>(t - t0), now[0], now[1], now[2]);
+                stInfo("B13 pending", d);
+                memcpy(last, now, sizeof(now));
+            }
+            WAIT(0);
+        }
+    }
     uint32_t later[3] = {};
     bool on[3] = {};
     for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
