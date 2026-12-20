@@ -85,8 +85,14 @@ guide names, not checked against the code.
 The lead this gives: the wheel's eight slots may be the player inventory's equip slots, and a slot's key an item's GUID
 in that inventory (which fits the pistol's and knife's keys matching no weapon name). If so, a plugin's item would go
 into the wheel by equipping an inventory item into a slot (`_INVENTORY_EQUIP_ITEM_WITH_GUID`), not by writing UI data.
-Still to check: which of the candidates runs when the wheel opens, and what the slot constants
-(`0x9FD13851`, `0x7A78C04D`, `0xE4DF46D5`, no name found for any) are.
+`0xE4DF46D5` is the joaat of `default`: the scripts pass it to the inventory natives in about 200 functions, so it
+names the inventory (the player's default one), not a slot. In `gamemodes.zscript` the three functions that use
+`HUD_QUICK_SELECT` (0x26BEDC, 0x26D862, 0x27B5B0) read the vehicle the player is in and its decorators, which fits the
+trunk's weapon screen (`subscreen_weapons_trunk`) rather than the wheel. Many calls go through `callvirt`, so the
+static call graph doesn't link the quick-select code to the candidates.
+
+Still to check, in game: trace the inventory natives while the wheel opens, to see which of them thread 7 calls and
+with which slot. The other two constants (`0x9FD13851`, `0x7A78C04D`) have no name found yet.
 
 ## Not known yet
 
