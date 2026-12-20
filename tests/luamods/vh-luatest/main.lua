@@ -241,16 +241,23 @@ vh.on("vhlua.start", function()
     local cleared = vh.bone_rotation_clear(me)
     frames(10)
     local back = elbow()
-    frames(20)
-    local back30 = elbow()  -- the last turn given back: the elbow moved off it, and stays there
+    -- the last turn given back: the elbow moved off it. The player's own animation can move it again after that (112 then 24
+    -- degrees in one run), so it is read once it has held within 3 degrees for 80 frames, as before the turns
+    local back30, backStill, backLooks = elbow(), 0, 0
+    while backStill < 8 and backLooks < 40 do
+      frames(10)
+      local e = elbow()
+      backStill = math.abs(e - back30) < 3 and backStill + 1 or 0
+      back30, backLooks = e, backLooks + 1
+    end
     report("lua: vh.bone_rotation turns the left forearm by name and tag, and vh.bone_rotation_clear gives it back",
       settled and okName == true and okTag == true and none == false and notMine == false and cleared == true and best > 30
-        and math.abs(turnedNow - back30) > 30 and math.abs(back - back30) < 15,
+        and backStill >= 8 and math.abs(turnedNow - back30) > 30,
       string.format("elbow still after %d readings (%s) at %.1f; set %s %s, no such bone %s, not mine %s, clear %s; on screen %s, %d game frames; the left "
-        .. "elbow given back>turned %s; turned %.1f, given back %.1f, 30 frames on %.1f", looks, tostring(settled), lastElbow, tostring(okName), tostring(okTag),
+        .. "elbow given back>turned %s; turned %.1f, given back %.1f, then still at %.1f after %d readings", looks, tostring(settled), lastElbow, tostring(okName), tostring(okTag),
         tostring(none), tostring(notMine), tostring(cleared), tostring(onScreen),
         vh.native("MISC::GET_FRAME_COUNT") - frame0,
-        table.concat(seen, ", "), turnedNow, back, back30))
+        table.concat(seen, ", "), turnedNow, back, back30, backLooks))
     -- W23 from Lua, as W23's own part: a banshee made 9 m ahead gets its text before the game draws its plate (about a
     -- second after the car is made) and reads it back; 4 s on the text is still there and a second set says false
     local ahead = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 9, z = 0})
