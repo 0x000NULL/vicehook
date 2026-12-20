@@ -5130,11 +5130,13 @@ void selftestHBlockScan() {
     for (const auto& h : hits)
         if (h.kind) wants.push_back({pats[h.kind].name, h.a - 0x40, h.a, h.a, 0});
     int ptrs = 0;
+    uintptr_t lo = ~uintptr_t(0), hi = 0;
+    for (const auto& w : wants) lo = (std::min)(lo, w.lo), hi = (std::max)(hi, w.hi);
     eachChunk(self, [&](const uint8_t* base, size_t len) {
         const uintptr_t* q = reinterpret_cast<const uintptr_t*>(g_buf);
         for (size_t i = 0; i < len / 8; i++) {
             const uintptr_t v = q[i];
-            if (v < 0x10000) continue;
+            if (v < lo || v > hi) continue;
             for (auto& w : wants)
                 if (v >= w.lo && v <= w.hi && w.n++ < 8 && ptrs < 120) {
                     const uintptr_t a = (uintptr_t)(base + i * 8);
