@@ -389,7 +389,7 @@ VH_API int thumbGetError(char* out, int cap);
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
 // field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less or a cap of 0 or less. Script
 // thread. Newer than 0.21.1 (VH_HANDLING_SPEED_CAP: newer than 0.23.0; VH_HANDLING_TURN_CAP: newer than 0.26.0;
-// VH_HANDLING_UPSHIFT: newer than 0.28.0, and its hash, 0x138D6563, works on older ones).
+// VH_HANDLING_UPSHIFT: newer than 0.28.1, and its hash, 0x138D6563, works on older ones).
 #define VH_HANDLING_MASS 0x4BC594CBu
 #define VH_HANDLING_TOP_SPEED 0xB52D7A76u
 #define VH_HANDLING_SPEED_CAP 0x03F0E258u
