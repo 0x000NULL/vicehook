@@ -1599,6 +1599,29 @@ int wmain(int argc, wchar_t** argv) {
                "puts the car's own back, and a car that's gone never has its old ratios written");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
     }
+    {  // B56: skip_intro presses A on pad slot 0 (what the game's pad read then sees) until the game's scripts run, and
+       // stops then; slot 0 is left connected or not as it was before (an earlier check here left it connected)
+        static std::atomic<int> polls;
+        static std::atomic<bool> sawA;
+        polls = 0, sawA = false;
+        XINPUT_STATE before{};
+        const DWORD r0 = inputPadHookForTest(0, &before, reinterpret_cast<void*>(+[](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; }));
+        auto started = []() -> bool {  // the "scripts ran" signal comes after three looks; each look checks the pad
+            XINPUT_STATE st{};
+            if (inputPadHookForTest(0, &st, reinterpret_cast<void*>(+[](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; })) == ERROR_SUCCESS &&
+                (st.Gamepad.wButtons & XINPUT_GAMEPAD_A))
+                sawA = true;
+            return ++polls > 3;
+        };
+        const int presses = introSkipRunForTest(started, 10, 5000);
+        Sleep(400);  // the last press over
+        XINPUT_STATE after{};
+        const DWORD r = inputPadHookForTest(0, &after, reinterpret_cast<void*>(+[](DWORD, XINPUT_STATE*) -> DWORD { return ERROR_DEVICE_NOT_CONNECTED; }));
+        const int none = introSkipRunForTest([]() { return true; }, 10, 5000);  // already started: no press
+        expect(presses == 3 && sawA && r == r0 && !(after.Gamepad.wButtons & XINPUT_GAMEPAD_A) && none == 0,
+               "B56: skip_intro presses A on the first pad until the game's scripts run, then stops, and leaves the pad "
+               "connected or not as it was");
+    }
     {  // B56: hide_cursor's window procedure in front of a window's own: WM_SETCURSOR answered "no cursor" (TRUE, the
        // window's own procedure not asked) only while hidden, everything else passed on, and the window's own put back on
        // a stand-down

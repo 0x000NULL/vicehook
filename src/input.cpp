@@ -593,21 +593,29 @@ std::string cursorCommand(const std::vector<std::string>& t) {
 // until the game's scripts first run, A is pressed on pad slot 0 every 2 s, the same way the console's "pad" does: into
 // the game's own pad reads, so the window doesn't have to be in front. Never Y. It gives up after 3 minutes.
 namespace {
-DWORD WINAPI introSkipThread(void*) {
+// The presses: A every EVERY ms while STARTED() is false, for at most LIMIT ms. Gives the number of presses.
+int introSkipRun(bool (*started)(), DWORD every, ULONGLONG limit) {
     const ULONGLONG start = GetTickCount64();
     const bool padWas = g_padPresent.load();
     int presses = 0;
-    while (!scriptsStarted() && !stoodDown() && GetTickCount64() - start < 180000) {
+    while (!started() && !stoodDown() && GetTickCount64() - start < limit) {
         padPress(XINPUT_GAMEPAD_A, 300, nullptr);
         presses++;
-        Sleep(2000);
+        Sleep(every);
     }
     if (!padWas) g_padPresent = false;  // a pad that wasn't there before isn't left connected
+    return presses;
+}
+DWORD WINAPI introSkipThread(void*) {
+    const ULONGLONG start = GetTickCount64();
+    const int presses = introSkipRun(scriptsStarted, 2000, 180000);
     vhLog("skip_intro: pressed A %d times over %llu s, %s", presses, (GetTickCount64() - start) / 1000,
           scriptsStarted() ? "until the game's scripts ran" : stoodDown() ? "until a stand-down" : "and gave up (no game script ran in 3 minutes)");
     return 0;
 }
 }  // namespace
+// selftest: the presses with its own "started" and times
+int introSkipRunForTest(bool (*started)(), DWORD every, ULONGLONG limit) { return introSkipRun(started, every, limit); }
 void introSkipStart() {
     if (HANDLE t = CreateThread(nullptr, 0, introSkipThread, nullptr, 0, nullptr)) CloseHandle(t);
     vhLog("skip_intro: A pressed every 2 s until the game's scripts run (ViceHook.ini [ui] skip_intro=1)");
