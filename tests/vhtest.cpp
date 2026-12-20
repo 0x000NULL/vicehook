@@ -1253,6 +1253,7 @@ void selftestHBlockDump();
 void selftestHBlockWheels();
 void selftestGearBlock();
 void selftestTyreDiff();
+void selftestWheelDump();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1498,7 +1499,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5600,6 +5601,85 @@ void selftestTyreDiff() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("tyrediff: ran to the end (see the INFO lines)", burst1 && !burst0, "");
+}
+// ---- part "wheeldump": W21 research. IS_VEHICLE_TYRE_BURST's code (build 1.0.2.1: handler +0x4A8AAF0, body +0x4AA6B90)
+// gives the wheels: W = f(+0x515D910)(entity+0x9C id), a component of its own pool; wheel = f(+0x52EB880)(W, tag), which
+// is W+0x98's pointer list indexed by the byte at W+0xC8+(tag-0x1E); wheel index n's tag from the table at +0x66CEA50
+// (0x1E 0x1F 0x22 0x23 0x20 0x21); the wheel's tyre at wheel+0x12E8, and the tyre's health is [tyre+8] (else
+// [[tyre]+0x10]+8) less tyre+0x10. Dump W's first 0x100 bytes, wheels 0 and 2 (front and rear on the left?) as floats
+// 64 to a line, and each one's tyre with what it points at, to match against the handling file's axle and tyre values.
+void selftestWheelDump() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using WheelFn = uint8_t* (*)(uint8_t*, uint32_t);
+    char d[1200];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("wheeldump: a road", false, "no node");
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    Entity car{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), heading[0], &car);
+    pump(3000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    if (!w) return check("wheeldump: a car and its wheel component", false, obj ? "no wheel component" : "no car");
+    SIZE_T got = 0;
+    auto rd = [&](uintptr_t a, void* out, size_t n) { return a >= 0x10000 && ReadProcessMemory(GetCurrentProcess(), (void*)a, out, n, &got) && got == n; };
+    auto floats = [&](const char* what, uintptr_t a, uint32_t from, int n) {
+        float f[64] = {};
+        n = (std::min)(n, 64);
+        if (!rd(a + from, f, n * 4)) {
+            snprintf(d, sizeof(d), "%s+0x%X (%p): not readable", what, from, (void*)a);
+            return stInfo("wheeldump: floats", d);
+        }
+        int k = snprintf(d, sizeof(d), "%s+0x%X:", what, from);
+        for (int i = 0; i < n && k < (int)sizeof(d) - 16; i++) k += snprintf(d + k, sizeof(d) - k, " %.4g", f[i]);
+        stInfo("wheeldump: floats", d);
+    };
+    {
+        uintptr_t q[0x20] = {};
+        rd((uintptr_t)w, q, sizeof(q));
+        int k = snprintf(d, sizeof(d), "W %p:", w);
+        for (int i = 0; i < 0x20; i++) k += snprintf(d + k, sizeof(d) - k, " %X:%llX", i * 8, (unsigned long long)q[i]);
+        stInfo("wheeldump: the wheel component's first 0x100 bytes", d);
+    }
+    const uint32_t tags[] = {0x1E, 0x22};
+    for (int n = 0; n < 2; n++) {
+        uint8_t* wheel = reinterpret_cast<WheelFn>(game + 0x52EB880)(w, tags[n]);
+        snprintf(d, sizeof(d), "wheel index %d (tag 0x%X) at %p", n * 2, tags[n], wheel);
+        stInfo("wheeldump: a wheel", d);
+        if (!wheel) continue;
+        char what[32];
+        snprintf(what, sizeof(what), "wheel%d", n * 2);
+        for (uint32_t from = 0; from < 0x1300; from += 0x100) floats(what, (uintptr_t)wheel, from, 64), WAIT(0);
+        uintptr_t tyre = 0, t[4] = {};
+        rd((uintptr_t)wheel + 0x12E8, &tyre, 8);
+        rd(tyre, t, sizeof(t));
+        snprintf(d, sizeof(d), "wheel%d's tyre %p: [0] %llX [8] %llX [0x10] %llX [0x18] %llX", n * 2, (void*)tyre, (unsigned long long)t[0], (unsigned long long)t[1],
+                 (unsigned long long)t[2], (unsigned long long)t[3]);
+        stInfo("wheeldump: a tyre", d);
+        snprintf(what, sizeof(what), "tyre%d", n * 2);
+        floats(what, tyre, 0, 64);
+        snprintf(what, sizeof(what), "[tyre%d]", n * 2);
+        floats(what, t[0], 0, 64);
+        uintptr_t def = 0;
+        if (rd(t[0] + 0x10, &def, 8)) {
+            snprintf(what, sizeof(what), "[[tyre%d]+0x10]", n * 2);
+            floats(what, def, 0, 64);
+        }
+        snprintf(what, sizeof(what), "[tyre%d+8]", n * 2);
+        floats(what, t[1], 0, 16);
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("wheeldump: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
