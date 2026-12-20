@@ -429,6 +429,39 @@ local function api()
     return {open = fake.phone_open == true, focused_app = kind ~= "none" and focus or nil, focused_slot = slot, focused_kind = kind,
       generation = fake.phone_generation or 0}
   end
+  -- vh.pause: a mod's rows in the pause menu are kept in fake.pause_rows = {[id] = {label, text, fn, opened}}; fake.pause_pick(id) is the player
+  -- choosing one (the host calls its function on its next tick, so here it calls it at once)
+  vh.pause = {}
+  local pause_next = 1
+  function vh.pause.row_add(label, text, fn)
+    fake.pause_rows = fake.pause_rows or {}
+    if type(label) ~= "string" or #label < 1 or #label > 127 then return nil, "the label is 1 to 127 bytes" end
+    if text and #text > 511 then return nil, "the text is at most 511 bytes" end
+    local n = 0
+    for _ in pairs(fake.pause_rows) do n = n + 1 end
+    if n >= 2 then return nil, "a mod has at most 2 pause rows" end
+    local id = pause_next
+    pause_next = pause_next + 1
+    fake.pause_rows[id] = {label = label, text = text, fn = fn, opened = 0}
+    return id
+  end
+  function vh.pause.row_remove(id)
+    local rows = fake.pause_rows or {}
+    if not rows[id] then return false end
+    rows[id] = nil
+    return true
+  end
+  function vh.pause.row_state(id)
+    local r = (fake.pause_rows or {})[id]
+    if not r then return nil, "no such row" end
+    return {ready = true, in_list = true, focused = false, opened = r.opened, page_open = false}
+  end
+  function fake.pause_pick(id)
+    local r = (fake.pause_rows or {})[id]
+    if not r then return end
+    r.opened = r.opened + 1
+    if r.fn then r.fn(id) end
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -1620,6 +1653,7 @@ function fake.restart(noLoad)
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
+  fake.pause_rows = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}
   fake.key_claims, fake.next_claim = {}, 1

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Pause rows for Lua mods.** `vh.pause.row_add(label, text, fn)`, `vh.pause.row_remove(id)` and `vh.pause.row_state(id)`,
+  newer than 0.28.0: a row of the mod's own in the pause menu, on the plugin rows (`pauseRowAdd`). A mod has at most 2 rows. The game runs a
+  row's function on its UI thread, so the host calls `fn(id)` on its next tick, which is after the pause menu closes. A mod's rows go
+  when it unloads or reloads, and a pick that comes after its row or its mod is gone is dropped. Tested against a stand-in game: the
+  limits, a pick after the row was removed, after a reload and after the mod closed, and a full queue of picks.
+
 - **A bone's position and scale: `pedBoneTransformSet` and `pedBoneTransformClear`.** They move a ped's bone and scale it on top
   of its animation, every frame, as `pedBoneRotationSet` turns it, and the bones under it follow. An offset is at most 1 m each way
   and a scale 0.1 to 4. A bone's turn and its transform are separate, each with its own clear. Lua has `vh.bone_transform` and

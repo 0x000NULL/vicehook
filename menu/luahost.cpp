@@ -1524,6 +1524,51 @@ int vhPhoneShown(lua_State* L) {
     const int n = gameOf(L).phoneShown(static_cast<uint32_t>(luaL_checkinteger(L, 1)));
     return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
 }
+// B12: rows of a mod's own in the pause menu. The game runs a row's function on its UI thread, so the host calls the Lua function on its
+// own tick (Host::frame), from the picks the engine side queued by mod number and row id.
+constexpr size_t kMaxPauseRows = 2;                          // per mod (the engine takes 4 in all, from every plugin)
+constexpr size_t kMaxPauseLabel = 127, kMaxPauseText = 511;  // bytes, as pauseRowAdd takes them
+int vhPauseRowAdd(lua_State* L) {
+    Mod& m = modOf(L);
+    size_t ll = 0, tl = 0;
+    const char* label = luaL_checklstring(L, 1, &ll);
+    const char* text = lua_isnoneornil(L, 2) ? nullptr : luaL_checklstring(L, 2, &tl);
+    if (!lua_isnoneornil(L, 3)) luaL_checktype(L, 3, LUA_TFUNCTION);
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!ll || ll > kMaxPauseLabel) return refuse("the label is 1 to 127 bytes");
+    if (tl > kMaxPauseText) return refuse("the text is at most 511 bytes");
+    if (m.pauseRows.size() >= kMaxPauseRows) return refuse("a mod has at most 2 pause rows");
+    const int id = gameOf(L).pauseRowAdd(m.uid, label, text);
+    if (id < 0) return refuse("needs a newer ViceHook");
+    if (id == 0) return refuse("the pause menu took no row (4 rows in all from every plugin, no control characters in a text; ViceHook.log says which)");
+    m.pauseRows.push_back({id, lua_isnoneornil(L, 3) ? 0 : ref(L, 3)});
+    return lua_pushinteger(L, id), 1;
+}
+int vhPauseRowRemove(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto it = std::find_if(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == id; });
+    if (it == m.pauseRows.end()) return lua_pushboolean(L, 0), 1;  // not this mod's row
+    if (it->fn) luaL_unref(L, LUA_REGISTRYINDEX, it->fn);
+    m.pauseRows.erase(it);
+    return lua_pushboolean(L, gameOf(L).pauseRowRemove(id)), 1;
+}
+int vhPauseRowState(lua_State* L) {
+    const Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto mine = std::any_of(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == id; });
+    int v[5] = {};
+    const int got = mine ? gameOf(L).pauseRowInfo(id, v) : 0;
+    if (got < 0) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (!got) return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
+    lua_createtable(L, 0, 5);
+    lua_pushboolean(L, v[0]), lua_setfield(L, -2, "ready");
+    lua_pushboolean(L, v[1]), lua_setfield(L, -2, "in_list");
+    lua_pushboolean(L, v[2]), lua_setfield(L, -2, "focused");
+    lua_pushinteger(L, v[3]), lua_setfield(L, -2, "opened");
+    lua_pushboolean(L, v[4]), lua_setfield(L, -2, "page_open");
+    return 1;
+}
 int vhFlowState(lua_State* L) {
     VhFlow f{};
     if (!gameOf(L).flowState(&f)) return lua_pushnil(L), 1;
@@ -2927,6 +2972,9 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
+    static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {nullptr, nullptr}};
+    luaL_newlib(L, pause);
+    lua_setfield(L, -2, "pause");
     lua_newtable(L);  // vh.exports: assignments go to the mod's export list
     lua_createtable(L, 0, 2);
     lua_pushcfunction(L, exportsSet), lua_setfield(L, -2, "__newindex");
@@ -3059,6 +3107,7 @@ int Host::loadAll(const std::wstring& dir) {
 }
 
 bool Host::load(Mod& m) {
+    m.uid = nextUid_++;  // a row picked before a reload names the old number and finds no mod
     std::string text;
     if (m.builtin() ? (text = m.builtinManifest, true) : readAll(m.dir + L"\\manifest.ini", &text)) {
         size_t at = 0;
@@ -3171,6 +3220,8 @@ void Host::dropGameThings(Mod& m) {
     m.timecycleVars.clear();
     m.markers.clear();
     m.phoneApps.clear();
+    for (auto& r : m.pauseRows) game_.pauseRowRemove(r.id);  // the Lua refs go with the state
+    m.pauseRows.clear();
     m.sounds.clear();
 }
 
@@ -3304,6 +3355,23 @@ void Host::frame() {
         for (size_t i = 0; i < mods_.size(); i++)
             if (luaStamp(mods_[i]->dir) != mods_[i]->stamp) reloadMod(i);
     }
+    std::vector<std::pair<int, int>> picks;  // B12: pause rows picked since the last tick, by mod number and row id
+    if (const int dropped = game_.pauseRowFires(&picks); dropped && !pauseDropSaid_) {
+        pauseDropSaid_ = true;
+        game_.log("Lua pause rows: the queue of picked rows was full, " + std::to_string(dropped) + " picks dropped (said once)");
+    }
+    for (auto& pk : picks)
+        for (auto& mp : mods_) {
+            Mod& m = *mp;
+            if (m.uid != pk.first) continue;
+            const auto it = std::find_if(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == pk.second; });
+            if (m.on && it != m.pauseRows.end() && it->fn) {  // a row removed, or a mod gone, before this tick drops the pick
+                lua_rawgeti(m.L, LUA_REGISTRYINDEX, it->fn);
+                lua_pushinteger(m.L, pk.second);
+                run(m, 1);
+            }
+            break;
+        }
     std::vector<std::pair<std::string, std::string>> events;
     events.swap(eventQueue_);
     for (auto& ev : events) {

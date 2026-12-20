@@ -1640,6 +1640,105 @@ vh.notify(string.format("phonestate open=%s app=%s slot=%s kind=%s gen=%d", tost
         }
     }
 
+    // ---- B12: a mod's rows in the pause menu. The game runs a row's function on its UI thread: the host only gets {mod number, row id}
+    // from a bounded queue and calls Lua on its own tick; a pick after the row or the mod is gone is dropped.
+    struct PauseRowGame : FakeGame {
+        int mode = 1;  // 1 the exports are there, -1 not in this ViceHook
+        int nextId = 10, room = 4, lastMod = 0;
+        std::vector<int> rows;  // what the "engine" holds
+        lh::PauseFires fires;
+        int pauseRowAdd(int mod, const char*, const char*) override {
+            lastMod = mod;
+            if (mode < 0) return -1;
+            if (static_cast<int>(rows.size()) >= room) return 0;
+            return rows.push_back(nextId), nextId++;
+        }
+        bool pauseRowRemove(int id) override {
+            auto it = std::find(rows.begin(), rows.end(), id);
+            return it != rows.end() && (rows.erase(it), true);
+        }
+        int pauseRowInfo(int id, int* out) override {
+            if (mode < 0) return -1;
+            if (std::find(rows.begin(), rows.end(), id) == rows.end()) return 0;
+            out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 2, out[4] = 0;
+            return 1;
+        }
+        int pauseRowFires(std::vector<std::pair<int, int>>* o) override { return fires.take(o); }
+        int count(const char* note) const { return static_cast<int>(std::count(notes.begin(), notes.end(), std::string(note))); }
+    };
+    CreateDirectoryW((g_root + L"\\pauserow").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\pauserow\\p").c_str(), nullptr);
+    put(L"pauserow\\p\\main.lua", R"(
+local id, why = vh.pause.row_add("Row one", "Body", function(i) vh.notify("picked " .. i) end)
+vh.notify("add " .. tostring(id) .. " " .. tostring(why))
+local id2 = vh.pause.row_add("Row two", nil, function(i) vh.notify("picked2 " .. i) end)
+local id3, why3 = vh.pause.row_add("Row three")
+vh.notify("third " .. tostring(id3) .. " " .. tostring(why3))
+local idl, whyl = vh.pause.row_add(("x"):rep(128))
+vh.notify("long " .. tostring(idl) .. " " .. tostring(whyl))
+local st = id and vh.pause.row_state(id)
+vh.notify("state " .. (st and (tostring(st.ready) .. " " .. tostring(st.in_list) .. " " .. st.opened) or "none"))
+local nst, nwhy = vh.pause.row_state(9999)
+vh.notify("nostate " .. tostring(nst) .. " " .. tostring(nwhy))
+vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .. " " .. tostring(vh.pause.row_remove(id2))) end)
+)");
+    {
+        PauseRowGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pauserow");
+        const int uid = pg.lastMod;
+        check("pause: row_add gives the engine's ids, two rows per mod, and nil with a reason past that or for a label too long",
+              pg.noted("add 10 nil") && pg.noted("third nil a mod has at most 2 pause rows") && pg.noted("long nil the label is 1 to 127 bytes") && pg.rows.size() == 2,
+              pg.notes.empty() ? "" : pg.notes[0]);
+        check("pause: row_state is a table for the mod's own row, and nil and \"no such row\" for any other id",
+              pg.noted("state true true 2") && pg.noted("nostate nil no such row"), "");
+        pg.fires.push(uid, 10);
+        ph.frame();
+        check("pause: a picked row's function runs on the host's tick with the row's id", pg.count("picked 10") == 1, "");
+        ph.event("rm2", "{}");
+        ph.frame();
+        check("pause: row_remove takes the row out of the engine, true once and false for a row already gone", pg.noted("rm2 true false") && pg.rows.size() == 1, "");
+        pg.fires.push(uid, 11);
+        ph.frame();
+        check("pause: a pick of a row removed before the tick is dropped", pg.count("picked2 11") == 0, "");
+        ph.reloadMod(0);
+        pg.fires.push(uid, 10);
+        ph.frame();
+        check("pause: a pick naming the mod's number from before a reload is dropped, and the reload took its old rows out",
+              pg.count("picked 10") == 1 && pg.rows.size() == 2 && pg.noted("add 12 nil"), "");
+        ph.close();
+        pg.fires.push(pg.lastMod, 12);
+        ph.frame();
+        check("pause: a mod's close takes its rows out, and a pick after the mod is gone is dropped", pg.rows.empty() && pg.count("picked 12") == 0, "");
+    }
+    {
+        lh::PauseFires q;
+        int kept = 0;
+        for (int i = 0; i < 40; i++) kept += q.push(1, i);
+        std::vector<std::pair<int, int>> got;
+        const int dropped = q.take(&got);
+        std::vector<std::pair<int, int>> again;
+        check("pause: the queue of picks holds 32, drops the newest, and says how many it dropped once",
+              kept == 32 && got.size() == 32 && got.front().second == 0 && got.back().second == 31 && dropped == 8 && q.take(&again) == 0 && again.empty(), "");
+        PauseRowGame pg;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pauserow");
+        for (int round = 0; round < 2; round++) {
+            for (int i = 0; i < 40; i++) pg.fires.push(pg.lastMod, 10);
+            ph.frame();
+        }
+        int said = 0;
+        for (auto& l : pg.logs) said += l.find("queue of picked rows was full") != std::string::npos;
+        check("pause: a full queue is logged once, and the picks that fit still run", said == 1 && pg.count("picked 10") == 64, "said " + std::to_string(said));
+    }
+    {
+        PauseRowGame pg;
+        pg.mode = -1;
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\pauserow");
+        check("pause: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" and holds no row", pg.noted("add nil needs a newer ViceHook") && pg.rows.empty(), "");
+    }
+
     // ---- the phone's wallpaper: vh.phone.wallpaper_set and wallpaper_restore are the UI picture swap on one key, by the same rules
     struct WallGame : FakeGame {
         std::vector<std::string> did;
@@ -2384,7 +2483,7 @@ vh.notify("after clear " .. tostring(vh.hud.chosen(id)))
 local names = {}
 for k, v in pairs(vh) do
   if type(v) == "function" then names[#names + 1] = k
-  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone") then
+  elseif type(v) == "table" and (k == "draw" or k == "json" or k == "store" or k == "ui" or k == "audio" or k == "hud" or k == "anim" or k == "phone" or k == "pause") then
     for k2, v2 in pairs(v) do if type(v2) == "function" then names[#names + 1] = k .. "." .. k2 end end
   end
 end

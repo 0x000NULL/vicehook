@@ -45,6 +45,7 @@ vh.audio = {}
 vh.hud = {}
 vh.anim = {}
 vh.phone = {}
+vh.pause = {}
 
 ---@param name vh.NativeName|integer
 ---@return any
@@ -157,6 +158,22 @@ function vh.phone.state() end
 ---on the event "phone_select" (vh.on) carries {focused = id, item = n, home = bool} each time the player chooses an item of the phone.
 ---@return integer?, string?
 function vh.phone.selected_app() end
+---A row of the mod's own in the game's pause menu, below Settings. Picking it opens the game's alert page with LABEL (1 to 127 bytes) as its heading and TEXT (nil for none,
+---up to 511 bytes) as its body, and calls FN(id) on the host's next tick, after the pause menu closes. FN may be nil. At most 2 rows per mod. Add it when the mod loads: a row
+---shows the next time the game reads the pause menu's layout. Its id, or nil and a reason. The mod's rows go when it unloads or reloads.
+---@param label string
+---@param text string?
+---@param fn fun(id: integer)?
+---@return integer?, string?
+function vh.pause.row_add(label, text, fn) end
+---Takes one of the mod's pause rows out: true when it did, false for an id that is not one of this mod's.
+---@param id integer
+---@return boolean
+function vh.pause.row_remove(id) end
+---Where one of the mod's rows is: ready, in_list, focused, opened (how often it was picked) and page_open. nil and a reason for another id, or without the export.
+---@param id integer
+---@return {ready: boolean, in_list: boolean, focused: boolean, opened: integer, page_open: boolean}?, string?
+function vh.pause.row_state(id) end
 ---@return boolean
 function vh.key_down(key) end
 ---@return boolean

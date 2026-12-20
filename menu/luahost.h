@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -16,6 +17,33 @@
 struct lua_State;
 
 namespace lh {
+
+// B12: which rows of a mod's own in the pause menu were picked. The game runs a row's function on its UI thread, so that function
+// only puts {mod number, row id} here, never touching Lua or a Mod; the host takes them on its own tick. Bounded: a full queue drops
+// the newest and says so once, and never waits.
+class PauseFires {
+public:
+    static constexpr size_t kCap = 32;
+    bool push(int mod, int row) {
+        std::lock_guard<std::mutex> lock(m_);
+        if (q_.size() >= kCap) return dropped_++, false;
+        q_.push_back({mod, row});
+        return true;
+    }
+    // Everything queued, oldest first, into OUT; the number of picks dropped (queue full) since the last call.
+    int take(std::vector<std::pair<int, int>>* out) {
+        std::lock_guard<std::mutex> lock(m_);
+        out->insert(out->end(), q_.begin(), q_.end());
+        q_.clear();
+        const int d = dropped_;
+        dropped_ = 0;
+        return d;
+    }
+private:
+    std::mutex m_;
+    std::vector<std::pair<int, int>> q_;
+    int dropped_ = 0;
+};
 
 enum ModelKind { VEHICLE, PED, OBJECT };
 
@@ -225,6 +253,14 @@ struct Game {
     // A counter that changes when the home list is rebuilt or one of its tiles changes (0 and up, 0 when the build's phone isn't known) into GEN (1),
     // not in this ViceHook (-1).
     virtual int phoneGeneration(int*) { return -1; }
+    // B12: a row of a mod's own in the pause menu. pauseRowAdd: the row's id, 0 refused (the engine says why in ViceHook.log: a length,
+    // no room, a control character), -1 not in this ViceHook. MOD is the mod's number (Mod::uid), handed back with the id when the
+    // row is picked. pauseRowInfo: 1 into OUT (ready, in the list, has the focus, times picked, its page is open), 0 no such row, -1 not in
+    // this ViceHook. pauseRowFires gives the {mod number, row id} pairs picked since the last call, oldest first.
+    virtual int pauseRowAdd(int /*mod*/, const char* /*label*/, const char* /*text*/) { return -1; }
+    virtual bool pauseRowRemove(int) { return false; }
+    virtual int pauseRowInfo(int, int* /*out*/) { return -1; }
+    virtual int pauseRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
     // W12: a mod's own pictures where the game shows its own. pictureDictionaryLoad: 1 loaded, 0 loading, -1 no such
     // dictionary, -2 not in this ViceHook. mapSpriteAdd: a sprite id, 0 refused, -1 not in this ViceHook. The swaps:
     // 1 done, 0 refused, -1 not in this ViceHook. The restores take one sprite or key (never 0, which is everyone's).
@@ -263,6 +299,9 @@ struct Mod {
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
+    int uid = 0;                            // this load's number (not reused: a row picked before a reload finds no mod)
+    struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
+    std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way
@@ -398,6 +437,8 @@ private:
     std::map<std::pair<bool, uint64_t>, const Mod*> swapOwners_;
     // Which mod's layer is on the phone's screen. The Mod* is only compared, never dereferenced: the mod may be gone by then.
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
+    int nextUid_ = 1;
+    bool pauseDropSaid_ = false;  // the one log line about picks dropped from a full queue
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
     std::vector<std::string> off_;

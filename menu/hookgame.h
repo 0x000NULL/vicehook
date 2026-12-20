@@ -23,6 +23,14 @@ F* hookProc(const char* name) {
     return host ? reinterpret_cast<F*>(GetProcAddress(host, name)) : nullptr;
 }
 
+// B12: the picks of pause rows. The game calls a row's function on its UI thread: it only queues {mod number, row id} (menu/luahost.h
+// PauseFires), and the host calls Lua on its own tick.
+inline lh::PauseFires& pauseFires() {
+    static lh::PauseFires q;
+    return q;
+}
+inline void pauseRowPicked(int id, void* ctx) { pauseFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
+
 struct HookGame : lh::Game {
     explicit HookGame(const char* who) : who_(who) {}
 
@@ -390,6 +398,24 @@ struct HookGame : lh::Game {
         const int v = fn();
         return *gen = v < 0 ? 0 : v, 1;  // an export that can't tell (a game build it doesn't know) says -1: no grid seen, 0
     }
+    int pauseRowAdd(int mod, const char* label, const char* text) override {
+        static auto fn = hookProc<decltype(::pauseRowAdd)>("pauseRowAdd");
+        if (!fn) return -1;
+        return fn(label, text, &pauseRowPicked, reinterpret_cast<void*>(static_cast<intptr_t>(mod)));
+    }
+    bool pauseRowRemove(int id) override {
+        static auto fn = hookProc<decltype(::pauseRowRemove)>("pauseRowRemove");
+        return fn && fn(id) != FALSE;
+    }
+    int pauseRowInfo(int id, int* out) override {
+        static auto fn = hookProc<decltype(::pauseRowInfo)>("pauseRowInfo");
+        if (!fn) return -1;
+        VhPauseRowInfo in{};
+        if (!fn(id, &in)) return 0;
+        out[0] = in.ready, out[1] = in.inList, out[2] = in.focused, out[3] = in.opened, out[4] = in.pageOpen;
+        return 1;
+    }
+    int pauseRowFires(std::vector<std::pair<int, int>>* out) override { return pauseFires().take(out); }
     int phoneFocused(uint32_t* id) override {
         static auto fn = hookProc<decltype(::phoneFocusedApp)>("phoneFocusedApp");
         if (!fn) return -1;
