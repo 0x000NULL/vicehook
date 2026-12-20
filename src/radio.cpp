@@ -109,6 +109,7 @@ bool removeLocked(uint8_t* mgr, uint32_t hash) {
     int32_t& n = *reinterpret_cast<int32_t*>(mgr + 0x840);
     for (int i = 0; i < n; i++)
         if (arr[i] == it->object) {
+            if (int32_t& unlocked = *reinterpret_cast<int32_t*>(mgr + 0x964); i < unlocked) unlocked--;
             memmove(arr + i, arr + i + 1, sizeof(*arr) * (n - i - 1));
             arr[--n] = nullptr;
             break;
@@ -146,22 +147,10 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* record = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRecord, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!record || !memRead(srcRecord, record, kRecord)) return vhLog("radioStationAdd: Symphony FM's record unreadable"), 0;
     memcpy(record + 8, &hash, 4);
-    {  // shortcut: B13 research only (the row's retune skips ours), out before a merge
-        std::string hex;
-        for (int o = 0; o < 0x90; o++) {
-            char b[4];
-            snprintf(b, sizeof(b), o % 4 ? "%02x" : " %02x", record[o]);
-            hex += b;
-        }
-        vhLog("radioStationAdd: research: Symphony FM's record 0..0x8f:%s", hex.c_str());
-    }
-    const UINT variant = GetPrivateProfileIntW(L"debug", L"radio_variant", 0, (vhDir() + L"\\ViceHook.ini").c_str());
-    if (variant) vhLog("radioStationAdd: research: radio_variant=%u", variant);
     for (int o = 0x14; o < 0x34; o += 4)  // its references to the station's music, emptied (B13 try 5)
-        if (*reinterpret_cast<uint32_t*>(record + o) && variant != 3) *reinterpret_cast<uint32_t*>(record + o) = 0xFFFFFFFF;
-    for (int k = 0; k < 6 && variant != 1 && variant != 3; k++)
+        if (*reinterpret_cast<uint32_t*>(record + o)) *reinterpret_cast<uint32_t*>(record + o) = 0xFFFFFFFF;
+    for (int k = 0; k < 6; k++)
         *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12) = 0xFFFFFFFF, *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12 + 8) = 0;
-    if (variant == 2) record[0x34] = reinterpret_cast<const uint8_t*>(srcRecord)[0x34];
     // the wheel's list: ours from now on, with room; the new entry borrows Symphony FM's icon
     uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
     if (list != g_list) {
@@ -184,7 +173,15 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     memset(e, 0, kEntry);
     memcpy(e, &hash, 4), memcpy(e + 4, &hash, 4), memcpy(e + 8, &icon, 8);
     ln++;
-    reinterpret_cast<uint8_t**>(mgr + 0x40)[count] = object;
+    // Among the unlocked stations: the game tunes only the first +0x964 of its array (the unlocked ones, counted when it
+    // sorts them), and moves the car's radio on from any station past them, ours too when picked on the car's radio row
+    // (B13). The game doesn't sort again after it starts, so ours goes in at the end of the unlocked ones.
+    uint8_t** arr = reinterpret_cast<uint8_t**>(mgr + 0x40);
+    int32_t& unlocked = *reinterpret_cast<int32_t*>(mgr + 0x964);
+    const int32_t at = std::clamp(unlocked, 0, count);
+    memmove(arr + at + 1, arr + at, sizeof(*arr) * (count - at));
+    arr[at] = object;
+    unlocked = at + 1;
     *reinterpret_cast<int32_t*>(mgr + 0x840) = count + 1;
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
