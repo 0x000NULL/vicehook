@@ -5301,6 +5301,8 @@ void selftestRadioRow() {
     stInfo("B13 row", d);
     // A step retunes only while the radio is on, and +0x200 read 1 through 22 steps that never retuned (homePC
     // b13e-545036b, the row's picture saying OFF): two steps with no retune mean it's off, so A, as research run 19:18 did
+    // shortcut: B13 research: every native a game script calls with Symphony's or our hash, from here to 3 s after landing
+    pipeAsk("radiorow-find", "trace find 0x52D5C2C4 0x5CF9AF69");
     int steps = 0, still = 0, presses = 0;
     for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
@@ -5374,6 +5376,20 @@ void selftestRadioRow() {
             }
             WAIT(0);
         }
+    }
+    pipeAsk("radiorow-untrace", "untrace");
+    {
+        bool ok = false;
+        const std::string log = readFileText(besideMe(L"ViceTrace.log"), &ok);
+        std::vector<std::string> lines;
+        for (size_t p = log.rfind("trace find on:"); p != std::string::npos && p < log.size();) {
+            const size_t e = log.find('\n', p);
+            lines.push_back(log.substr(p, std::min<size_t>(e == std::string::npos ? std::string::npos : e - p, 400)));
+            p = e == std::string::npos ? e : e + 1;
+        }
+        snprintf(d, sizeof(d), "%zu ViceTrace lines since trace find; the last 150 follow", lines.size());
+        stInfo("B13 find", d);
+        for (size_t i = lines.size() > 150 ? lines.size() - 150 : 0; i < lines.size(); i++) stInfo("B13 find", lines[i].c_str());
     }
     uint32_t later[3] = {};
     bool on[3] = {};
