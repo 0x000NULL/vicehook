@@ -210,6 +210,25 @@ V39 test crashed right after the game's own, unchanged `weapon_metadata.rpf` was
 Next form: the same egg without the language archives (no name label), to test the give, the inventory count and the
 wheel.
 
+## The Easter Egg copy, second run (homePC, 2026-12-20)
+
+With nothing loose through `platform:` (packs.rpf and data.rpf rebuilt, the catalog parts loose under `story000:`) the
+game booted cleanly and stayed up.
+
+- The item database knows `0xC00C2F64`: `ITEMDATABASE_FILLOUT_ITEM_INFO` fills class `0x5C94FFA2` and group
+  `0xE68A4A98`, the same as Easter Egg. Its neighbours read their own data, and a made-up key is false.
+- `vh.give_weapon(ped, 0xC00C2F64)` returned true. At that moment the game read an inventory item whose key is
+  `0xC00C2F64`, GUID `0xBC5BC323F237EBFD` (`INVENTORY_GET_INVENTORY_ITEM`, thread 6). So the give made an inventory
+  record for the new item.
+- `_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID` still reads 0 for it, and also 0 for Easter Egg (not owned).
+  Unarmed reads 1. That native may count something narrower than "held", for example items in a slot.
+- The wheel didn't open: in homePC's save the player sits with a phone in hand, and LB does nothing then. So the
+  picture says nothing about the wheel.
+
+What would settle it: the count by GUID (`_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID` with `0xBC5BC323F237EBFD`), the
+wheel's slot reads after the give (the same trace as on 2026-12-20, with the wheel actually open), and a save where the
+player stands, as on the main PC.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
