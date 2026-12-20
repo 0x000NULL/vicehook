@@ -153,7 +153,14 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     if (objectOf(mgr, hash)) return vhLog("radioStationAdd: %s is a station already", id), 0;
-    uint8_t* symphony = objectOf(mgr, kSymphony);
+    // shortcut: B13 research only ([radio] copy_from / icon_from, hex station hashes; out before a merge)
+    auto iniHex = [](const wchar_t* key, uint32_t def) {
+        wchar_t b[32] = {};
+        GetPrivateProfileStringW(L"radio", key, L"", b, 32, (vhDir() + L"\\ViceHook.ini").c_str());
+        return *b ? static_cast<uint32_t>(wcstoul(b, nullptr, 16)) : def;
+    };
+    const uint32_t copyFrom = iniHex(L"copy_from", kSymphony), iconFrom = iniHex(L"icon_from", copyFrom);
+    uint8_t* symphony = objectOf(mgr, copyFrom);
     uint8_t* srcRecord = nullptr;
     if (!symphony || !memRead(symphony + 0x360, &srcRecord, 8) || !srcRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
     const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
@@ -187,7 +194,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     }
     uint64_t icon = 0;
     for (int i = 0; i < ln; i++)
-        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == kSymphony) icon = *reinterpret_cast<uint64_t*>(g_list + i * kEntry + 8);
+        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == iconFrom) icon = *reinterpret_cast<uint64_t*>(g_list + i * kEntry + 8);
     const PatternResult& b = pattern(P_RADIO_BUILD);
     auto alloc = reinterpret_cast<void* (*)(size_t)>(b.at + 10 + *reinterpret_cast<const int32_t*>(b.at + 6));
     auto build = reinterpret_cast<void (*)(void*, const void*)>(b.at + 29 + *reinterpret_cast<const int32_t*>(b.at + 25));
@@ -223,7 +230,8 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
     g_stations.push_back({hash, module, tracksIn(folder), object, record});
-    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks", id, hash, name, g_stations.back().tracks.size());
+    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks (record of 0x%08X, icon of 0x%08X)", id, hash, name,
+          g_stations.back().tracks.size(), copyFrom, iconFrom);
     return hash;
 }
 
