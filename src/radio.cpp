@@ -3,8 +3,9 @@
 // function after `mov ecx, 0x660` (the record kept at +0x360), put in the radio manager's array at +0x40 (count +0x840),
 // counted and sorted again when +0x978 is set. The radio wheel's list of names and icons is at manager+0x08 (u16 count
 // +0x10, room +0x12; 0x18 bytes each: {station hash, label hash, icon name64, 0}). A station of ours is a copy of
-// Symphony FM's record under its own hash, with every reference emptied (0xFFFFFFFF, as the game's empty ones), so the
-// game plays nothing on it; ViceHook plays the station's files with audioPlay while the player's radio is on it.
+// Symphony FM's record under its own hash and row place, with its volume offset turned down, given the per-station
+// setup the game runs at boot (radio_init): the game streams it (the radio row skips a station without a stream), and
+// ViceHook plays the station's files with audioPlay while the player's radio is on it.
 // A car's radio takes the first request of its list (+0x294 count, +0x298 data) when it has one: radioStationTune puts
 // one there for our station.
 #define VICEHOOK_BUILDING
@@ -23,6 +24,7 @@ bool stationErase(uint8_t** arr, int32_t& count, int32_t& unlocked, const uint8_
 namespace {
 constexpr uint32_t kSymphony = 0x52D5C2C4;  // joaat("radio_symphony_fm"): the record ours are copies of
 constexpr size_t kRecord = 0x200, kEntry = 0x18, kListRoom = 64;
+constexpr float kQuiet = -60.f;  // our copy's volume offset, dB
 
 struct Station {
     uint32_t hash;
@@ -70,7 +72,7 @@ uint8_t* objectOf(uint8_t* mgr, uint32_t hash) {
 }
 bool ready(const char* what) {
     if (!scriptCanWait()) return vhLog("%s: from a script only", what), false;
-    const std::string off = patternNeed({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER});
+    const std::string off = patternNeed({P_RADIO_MANAGER, P_RADIO_BUILD, P_RADIO_EMITTER, P_RADIO_INIT});
     if (!off.empty()) return vhLog("%s: off on this game build (%s not found)", what, off.c_str()), false;
     if (!manager()) return vhLog("%s: the radio isn't made yet", what), false;
     return true;
@@ -153,14 +155,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* mgr = manager();
     std::lock_guard<std::mutex> lock(g_lock);
     if (objectOf(mgr, hash)) return vhLog("radioStationAdd: %s is a station already", id), 0;
-    // shortcut: B13 research only ([radio] copy_from / icon_from, hex station hashes; out before a merge)
-    auto iniHex = [](const wchar_t* key, uint32_t def) {
-        wchar_t b[32] = {};
-        GetPrivateProfileStringW(L"radio", key, L"", b, 32, (vhDir() + L"\\ViceHook.ini").c_str());
-        return *b ? static_cast<uint32_t>(wcstoul(b, nullptr, 16)) : def;
-    };
-    const uint32_t copyFrom = iniHex(L"copy_from", kSymphony), iconFrom = iniHex(L"icon_from", copyFrom);
-    uint8_t* symphony = objectOf(mgr, copyFrom);
+    uint8_t* symphony = objectOf(mgr, kSymphony);
     uint8_t* srcRecord = nullptr;
     if (!symphony || !memRead(symphony + 0x360, &srcRecord, 8) || !srcRecord) return vhLog("radioStationAdd: Symphony FM's station isn't there"), 0;
     const int32_t count = *reinterpret_cast<int32_t*>(mgr + 0x840);
@@ -169,32 +164,21 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     uint8_t* record = static_cast<uint8_t*>(VirtualAlloc(nullptr, kRecord, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
     if (!record || !memRead(srcRecord, record, kRecord)) return vhLog("radioStationAdd: Symphony FM's record unreadable"), 0;
     memcpy(record + 8, &hash, 4);
-    // shortcut: B13 research only ([radio] order, out before a merge): the record's wheel order (+0x0C, unique per
-    // station in the game's data, 1000 steps; Symphony FM's 16000)
-    if (const UINT order = GetPrivateProfileIntW(L"radio", L"order", 0, (vhDir() + L"\\ViceHook.ini").c_str())) memcpy(record + 0x0C, &order, 4);
-    {  // shortcut: B13 research ([radio] gain, dB, out before a merge): the record's +0x10 float, likely the station's volume offset
-        wchar_t g[32] = {};
-        GetPrivateProfileStringW(L"radio", L"gain", L"", g, 32, (vhDir() + L"\\ViceHook.ini").c_str());
-        if (*g) {
-            const float gain = static_cast<float>(_wtof(g));
-            memcpy(record + 0x10, &gain, 4);
-            vhLog("radioStationAdd: research gain %.1f at record +0x10", gain);
-        }
+    // Its place on the radio row (+0x0C, unique per station, 1000 apart in the game's data): after every other one
+    uint32_t order = 0;
+    for (int i = 0; i < *reinterpret_cast<int32_t*>(mgr + 0x840) && i < 256; i++) {
+        uint8_t* rec = nullptr;
+        uint32_t o = 0;
+        if (uint8_t* st = reinterpret_cast<uint8_t**>(mgr + 0x40)[i]; st && memRead(st + 0x360, &rec, 8) && rec && memRead(rec + 0x0C, &o, 4))
+            order = std::max(order, o);
     }
-    // shortcut: B13 research only ([radio] init in ViceHook.ini, out before a merge). 0: as before; 1: as before, then
-    // the game's per-station init (game+0x242ECB0); 2: only +0x14 kept and no track lists (+0x3C = 0), then the init;
-    // 3: Symphony's whole record (its music), then the init.
-    const UINT initMode = GetPrivateProfileIntW(L"radio", L"init", 0, (vhDir() + L"\\ViceHook.ini").c_str());
-    if (initMode == 2) {
-        for (int o = 0x18; o < 0x34; o += 4)
-            if (*reinterpret_cast<uint32_t*>(record + o)) *reinterpret_cast<uint32_t*>(record + o) = 0xFFFFFFFF;
-        *reinterpret_cast<uint32_t*>(record + 0x3C) = 0;
-    } else if (initMode != 3) {
-        for (int o = 0x14; o < 0x34; o += 4)  // its references to the station's music, emptied (B13 try 5)
-            if (*reinterpret_cast<uint32_t*>(record + o)) *reinterpret_cast<uint32_t*>(record + o) = 0xFFFFFFFF;
-        for (int k = 0; k < 6; k++)
-            *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12) = 0xFFFFFFFF, *reinterpret_cast<uint32_t*>(record + 0x34 + k * 12 + 8) = 0;
-    }
+    order += 1000;
+    memcpy(record + 0x0C, &order, 4);
+    // The game streams a station's track lists or the row skips it (B13), so ours keeps Symphony FM's, turned down by
+    // the record's volume offset (+0x10, dB): ViceHook's own files are what the player hears.
+    // shortcut: -60 dB is the quietest that still streamed (B13, 2026-12-20; -100 is skipped); a silent track list of
+    // our own would need audio in the game's files
+    memcpy(record + 0x10, &kQuiet, 4);
     // the wheel's list: ours from now on, with room; the new entry borrows Symphony FM's icon
     uint8_t* list = *reinterpret_cast<uint8_t**>(mgr + 0x08);
     if (list != g_list) {
@@ -206,30 +190,14 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     }
     uint64_t icon = 0;
     for (int i = 0; i < ln; i++)
-        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == iconFrom) icon = *reinterpret_cast<uint64_t*>(g_list + i * kEntry + 8);
+        if (*reinterpret_cast<uint32_t*>(g_list + i * kEntry) == kSymphony) icon = *reinterpret_cast<uint64_t*>(g_list + i * kEntry + 8);
     const PatternResult& b = pattern(P_RADIO_BUILD);
     auto alloc = reinterpret_cast<void* (*)(size_t)>(b.at + 10 + *reinterpret_cast<const int32_t*>(b.at + 6));
     auto build = reinterpret_cast<void (*)(void*, const void*)>(b.at + 29 + *reinterpret_cast<const int32_t*>(b.at + 25));
     uint8_t* object = static_cast<uint8_t*>(alloc(0x660));
     if (!object) return vhLog("radioStationAdd: the game gave no memory for it"), 0;
     build(object, record);
-    if (initMode) {  // shortcut: research, build 1.0.2.1 only (the function's first bytes checked)
-        static const uint8_t head[] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x81, 0xEC, 0x80, 0x00,
-                                       0x00, 0x00, 0xC5, 0xF9, 0x7F, 0x7C, 0x24, 0x70, 0xC5, 0xF8, 0x29, 0x74, 0x24, 0x60};
-        uint8_t* init = gameBase() ? gameBase() + 0x242ECB0 : nullptr;
-        uint8_t now[sizeof(head)] = {};
-        if (init && memRead(init, now, sizeof(now)) && !memcmp(now, head, sizeof(head))) {
-            reinterpret_cast<void (*)(void*)>(init)(object);
-            uint64_t q380 = 0;
-            uint32_t groups = 0, lists = 0;
-            memcpy(&q380, object + 0x380, 8), memcpy(&groups, object + 0x3C0, 4), memcpy(&lists, object + 0x3D8, 4);
-            vhLog("radioStationAdd: research init %u ran: +0x380 %p, groups %u, lists %u, +0x651 %u, +0x618 %04X, +0x61C %d",
-                  initMode, reinterpret_cast<void*>(q380), groups, lists, object[0x651], *reinterpret_cast<uint16_t*>(object + 0x618),
-                  *reinterpret_cast<int32_t*>(object + 0x61C));
-        } else {
-            vhLog("radioStationAdd: research init %u: the init's bytes don't match, not called", initMode);
-        }
-    }
+    reinterpret_cast<void (*)(void*)>(pattern(P_RADIO_INIT).at)(object);  // the setup the game gives each station at boot
     uint8_t* e = g_list + ln * kEntry;
     memset(e, 0, kEntry);
     memcpy(e, &hash, 4), memcpy(e + 4, &hash, 4), memcpy(e + 8, &icon, 8);
@@ -242,8 +210,7 @@ VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t*
     *reinterpret_cast<uint8_t*>(mgr + 0x978) = 1;  // the game counts and sorts the stations again
     textLabelSetFor(module, hash, name);
     g_stations.push_back({hash, module, tracksIn(folder), object, record});
-    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks (record of 0x%08X, icon of 0x%08X)", id, hash, name,
-          g_stations.back().tracks.size(), copyFrom, iconFrom);
+    vhLog("radioStationAdd: %s (0x%08X) \"%s\", %zu tracks, row place %u", id, hash, name, g_stations.back().tracks.size(), order);
     return hash;
 }
 
