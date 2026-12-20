@@ -5287,28 +5287,28 @@ void selftestRadioRow() {
     // A station picked within about 10 s of being added gets no stream and the game switches the radio off; a minute
     // after, it streams (B13, 2026-12-20): the documented wait ([radio] wait_s in ViceHook.ini to try another)
     WAIT(1000 * GetPrivateProfileIntW(L"radio", L"wait_s", 60, besideMe(L"ViceHook.ini").c_str()));
-    // The row picked as a player would, one step: the car on the row's first station (index 0) with the menu closed,
-    // then the menu opened and one RIGHT, which wraps to the last, ours. Long runs of steps with a picture each jammed
-    // the row or stepped past ours (a picture blocks the pipe while a menu is open, so a press can land late); this way
-    // 10 landings of 10 held (2026-12-20 13:26).
-    radioStationTune(static_cast<uint32_t>(AUDIO::GET_RADIO_STATION_NAME(0)));
-    WAIT(3000);
-    shot("radiorow-start", "frame", [] { WAIT(0); });
-    menuHeld(3000);  // the first open of the car menu in a game takes longer (one RIGHT right after 1.5 s was lost, 13:39)
-    const uint32_t first = radioStationNow();
-    for (int k = 0; k < 5 && radioStationNow() == first; k++) {  // the first presses after the menu opens can be lost
+    // The row stepped as a player would, RIGHT one tile at a time, each step let settle and pictured (the pictures are
+    // the pacing the row needs: without them it jammed on one tile, and with 1.3 s or 3.3 s between presses too), A
+    // after a step that leaves the radio off, until ours. No picture once on ours: a picture blocks the pipe while the
+    // menu is open, and a press landing after it stepped past ours (12:42, 12:44); radiorepeat landed this way and
+    // kept ours 10 times of 10 (13:26).
+    menuHeld(1500);
+    int steps = 0;
+    for (; steps < 34 && radioStationNow() != ours; steps++) {
         char name[32];
-        snprintf(name, sizeof(name), "radiorow-right-%d", k);
+        snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
         menuPress(name, "RIGHT 120");
         settle();
+        if (!isOn()) {
+            snprintf(name, sizeof(name), "radiorow-a-%02d", steps);
+            menuPress(name, "A 120");
+            settle();
+        }
+        if (radioStationNow() == ours) break;
+        snprintf(name, sizeof(name), "radiorow-s-%02d", steps);
+        shot(name, "frame", [] { menuHeld(16); });
     }
-    if (radioStationNow() == ours && !isOn()) {  // on ours with the radio off: A, as a player would
-        menuPress("radiorow-a", "A 120");
-        settle();
-    }
-    snprintf(d, sizeof(d), "after one RIGHT from index 0: 0x%08X, on %d", radioStationNow(), isOn());
-    stInfo("B13 row", d);
-    const int steps = 1;
+    steps++;
     const bool landed = radioStationNow() == ours && isOn();
     const int plays0 = logCount("plays on 0x5CF9AF69");
     WAIT(2000);  // the menu let go
