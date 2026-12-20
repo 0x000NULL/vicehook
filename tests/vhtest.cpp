@@ -1254,6 +1254,7 @@ void selftestHBlockWheels();
 void selftestGearBlock();
 void selftestTyreDiff();
 void selftestWheelDump();
+void selftestWheelGrip();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1499,7 +1500,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5680,6 +5681,146 @@ void selftestWheelDump() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("wheeldump: ran to the end (see the INFO lines)", true, "");
+}
+// ---- part "wheelgrip": W21 research, after wheeldump (w21dbg-c79d30a). Each car has its own wheel objects (the wheel
+// component's +0x98 list, count at +0x90), and wheel 0 holds steady groups of floats that may be its grip, tyre and brake
+// values. A group at a quarter on all of car A's wheels, written again each frame, against stock B: cornering at 22 m/s
+// (pad LX=-1 RT 1 s: the turn and the most sideways slip, as gripblock) and braking from 14 m/s (pad LT 2 s: the time
+// and distance to stop, as brakeblock). Fresh cars each round, the values put back before a car is deleted.
+void selftestWheelGrip() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[900];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("wheelgrip: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("wgrip-connect", "pad CONNECT");
+    const uintptr_t game = (uintptr_t)getGameBase();
+    auto wheelsOf = [&](Entity& car, std::vector<uint8_t*>& out) {
+        out.clear();
+        uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+        uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        if (!w) return;
+        const uint32_t n = *reinterpret_cast<uint32_t*>(w + 0x90);
+        uint8_t** list = *reinterpret_cast<uint8_t***>(w + 0x98);
+        for (uint32_t i = 0; list && i < n && i < 8; i++)
+            if (list[i]) out.push_back(list[i]);
+    };
+    const struct { uint32_t from, to; const char* what; } groups[] = {
+        {0, 0, "control"}, {0xA7C, 0xA94, "+0xA7C..+0xA94"}, {0xB00, 0xB10, "+0xB00..+0xB10"}, {0xB70, 0xBBC, "+0xB70..+0xBBC"},
+        {0xBC0, 0xBE8, "+0xBC0..+0xBE8"}, {0x1090, 0x10A0, "+0x1090..+0x10A0"}, {0x1284, 0x12A4, "+0x1284..+0x12A4"}, {0, 0, "control"}};
+    int left = 0;
+    for (const auto& g : groups) {
+        float turn[2] = {}, slip[2] = {}, v0[2] = {}, stopT[2] = {}, stopD[2] = {}, b0[2] = {};
+        bool thrown[2] = {};
+        int wheels = 0, scaled = 0;
+        for (int i = 0; i < 2; i++) {
+            Entity car{};
+            spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+            if (!car.valid()) continue;
+            VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+            PED::SET_PED_INTO_VEHICLE(p, car, -1);
+            vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, 22.f);
+            pump(800);
+            std::vector<std::pair<float*, float>> held;  // the place and the car's own value
+            if (i == 0 && g.to) {
+                std::vector<uint8_t*> ws;
+                wheelsOf(car, ws);
+                wheels = (int)ws.size();
+                for (uint8_t* w : ws)
+                    for (uint32_t at = g.from; at <= g.to; at += 4) {
+                        float* f = reinterpret_cast<float*>(w + at);
+                        if (std::isfinite(*f) && fabsf(*f) > 1e-4f && fabsf(*f) < 1e5f) held.push_back({f, *f});
+                    }
+                scaled = (int)held.size();
+            }
+            auto hold = [&] {
+                for (auto& h : held) *h.first = h.second * 0.25f;
+            };
+            auto putBack = [&] {
+                for (auto& h : held) *h.first = h.second;
+                held.clear();
+            };
+            auto guard = [&](const Vector3& start) {
+                const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                const float v = ENTITY::GET_ENTITY_SPEED(car);
+                return !ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(start, now) > 60.f || !(v < 50.f);
+            };
+            // cornering
+            place(car);
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 500;) hold(), WAIT(0);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 22.f, FALSE);
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 200;) hold(), WAIT(0);
+            v0[i] = ENTITY::GET_ENTITY_SPEED(car);
+            Vector3 start = ENTITY::GET_ENTITY_COORDS(car, FALSE), was = start;
+            pipeAsk(i == 0 ? "wgrip-a" : "wgrip-b", "pad LX=-1 RT 1200");
+            auto angle = [&] { const Vector3 fv = ENTITY::GET_ENTITY_FORWARD_VECTOR(car); return atan2f(fv.y, fv.x) * 57.29578f; };
+            float last = angle(), sum = 0;
+            ULONGLONG t0 = GetTickCount64(), lastAt = t0;
+            while (GetTickCount64() - t0 < 1000 && !thrown[i]) {
+                hold(), WAIT(0);
+                if (guard(start)) { thrown[i] = true; break; }
+                const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                const ULONGLONG at = GetTickCount64();
+                const float a = angle();
+                sum += fmodf(a - last + 540.f, 360.f) - 180.f;
+                if (at > lastAt + 8) {
+                    const Vector3 fv = ENTITY::GET_ENTITY_FORWARD_VECTOR(car);
+                    slip[i] = std::max(slip[i], fabsf(-(now.x - was.x) * fv.y + (now.y - was.y) * fv.x) * 1000.f / static_cast<float>(at - lastAt));
+                }
+                last = a, lastAt = at, was = now;
+            }
+            turn[i] = fabsf(sum);
+            // braking, if the car is still fine
+            if (!thrown[i]) {
+                pump(1500);
+                place(car);
+                for (ULONGLONG t1 = GetTickCount64(); GetTickCount64() - t1 < 500;) hold(), WAIT(0);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 14.f, FALSE);
+                for (ULONGLONG t1 = GetTickCount64(); GetTickCount64() - t1 < 200;) hold(), WAIT(0);
+                b0[i] = ENTITY::GET_ENTITY_SPEED(car);
+                start = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                pipeAsk(i == 0 ? "wgrip-ba" : "wgrip-bb", "pad LT 2000");
+                stopT[i] = -1.f;
+                for (ULONGLONG t1 = GetTickCount64(); GetTickCount64() - t1 < 2000;) {
+                    hold(), WAIT(0);
+                    if (guard(start)) { thrown[i] = true; break; }
+                    if (ENTITY::GET_ENTITY_SPEED(car) < 0.5f) {
+                        stopT[i] = (GetTickCount64() - t1) / 1000.f, stopD[i] = flat(start, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+                        break;
+                    }
+                }
+            }
+            putBack();
+            vehicleHandlingReset(car);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+            pump(800);
+            const Entity gone = car;
+            ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+            pump(800);
+            if (ENTITY::DOES_ENTITY_EXIST(gone)) left++;
+        }
+        snprintf(d, sizeof(d),
+                 "%s (%d wheels, %d floats at a quarter on A): cornering from %.1f m/s, A turned %.1f degrees, slip %.1f; B from %.1f turned %.1f, slip %.1f | braking from about 14: A from %.1f stopped in %.2f s, %.1f m; B from %.1f in %.2f s, %.1f m%s",
+                 g.what, wheels, scaled, v0[0], turn[0], slip[0], v0[1], turn[1], slip[1], b0[0], stopT[0], stopD[0], b0[1], stopT[1], stopD[1],
+                 thrown[0] || thrown[1] ? " (a car went off: a gone car, 60 m away or over 50 m/s)" : "");
+        stInfo("wheelgrip: a group on A's wheels", d);
+        if (left || ENTITY::IS_ENTITY_DEAD(p)) {
+            stInfo("wheelgrip: the run went off", left ? "a car left after delete" : "the player dead");
+            break;
+        }
+    }
+    check("wheelgrip: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
