@@ -5365,6 +5365,21 @@ void selftestRadioRow() {
             snprintf(d, sizeof(d), "%s: 0x%08X at %d: +0x608 %llX +0x610 %llX +0x61C %d +0x639 %u", when, h, i,
                      static_cast<unsigned long long>(s608), static_cast<unsigned long long>(s610), slot, b639);
             stInfo("B13 stream", d);
+            if (h == ours) {  // research: the object's tail as floats, to find a level that follows the record's +0x10
+                float f[40] = {};
+                memRead(st + 0x5C0, f, sizeof(f));
+                std::string line;
+                for (int k = 0; k < 40; k++) {
+                    char t[32];
+                    snprintf(t, sizeof(t), " +%03X:%g", 0x5C0 + 4 * k, f[k]);
+                    line += t;
+                }
+                float g = 0;
+                memRead(rec + 0x10, &g, 4);
+                char big[1400];
+                snprintf(big, sizeof(big), "%s: ours, record +0x10 %g;%s", when, g, line.c_str());
+                stInfo("B13 level", big);
+            }
         }
     };
     streams("landed");
