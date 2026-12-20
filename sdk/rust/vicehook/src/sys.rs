@@ -157,6 +157,10 @@ extern "C" {
     pub fn pedBoneTransformSet(ped: Entity, boneTag: i32, tx: f32, ty: f32, tz: f32, sx: f32, sy: f32, sz: f32) -> BOOL;
     /// Since ViceHook 0.28.1.
     pub fn pedBoneTransformClear(ped: Entity, boneTag: i32);
+    /// Since ViceHook next.
+    pub fn cameraViewMode() -> i32;
+    /// Since ViceHook next.
+    pub fn cameraViewModeSet(mode: i32) -> BOOL;
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;
     /// Since ViceHook 0.3.0.

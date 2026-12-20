@@ -437,6 +437,14 @@ const Pattern kPatterns[P_COUNT] = {
     // the item, the pack (0 for the item's default), (gender << 4) + 1, 0, 3 and 0xFF, and zeroes the key for an item with no version
     // for that gender. Build 1.0.2.1 game+0x1A67930.
     {"item_key", "56 57 55 53 48 83 EC 28 44 89 C0 44 89 C5 89 11 44 89 49 04 66 C7 41 09 00 03 48 89 CE C6 41 0B FF", -1, "pedWornKeys"},
+    // cam_switch: the game's on-foot view-mode switch, void(camera component): push rsi, rdi, rbx; sub rsp, 0x20; mov rsi, rcx; mov ecx, [rcx+0xA4]
+    // (the one-shot override); mov ebx, [rsi+0xA8] (the requested mode); mov edx, ebx; call; mov rcx, rsi. Its compare of [rsi+0x98] (the current
+    // mode) with 2 is further in. Build 1.0.2.1 game+0xAA00F0.
+    {"cam_switch", "56 57 53 48 83 EC 20 48 89 CE 8B 89 A4 00 00 00 8B 9E A8 00 00 00 89 DA E8 ? ? ? ? 48 89 F1", -1, "cameraViewMode"},
+    // cam_site: the code around the one call of the switch in the camera component's per-frame update: cmp byte [rip+..], 0; jne; call; test al, al;
+    // jne; cmp byte [rip+..], 0; jne; mov rcx, rsi; call rel32 (the switch). The call's E8 is at offset 30 of the match. Build 1.0.2.1 game+0x4224439
+    // (the call at game+0x4224457, in the update at game+0x42240E0).
+    {"cam_site", "80 3D ? ? ? ? 00 75 55 E8 ? ? ? ? 84 C0 75 4C 80 3D ? ? ? ? 00 75 43 48 89 F1 E8 ? ? ? ?", -1, "cameraViewMode"},
 };
 
 PatternResult g_found[P_COUNT];

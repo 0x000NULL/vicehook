@@ -15,6 +15,7 @@
 namespace {
 std::wstring g_path;
 std::string (*g_extra)();
+std::string (*g_extraAt)(const void*);
 LPTOP_LEVEL_EXCEPTION_FILTER g_previous;
 volatile LONG g_writing;
 thread_local bool t_inside;  // a filter that calls back into this one (each took the other's place) ends here
@@ -54,6 +55,7 @@ LONG WINAPI onCrash(EXCEPTION_POINTERS* e) {
             text += line;
         }
         if (g_extra) text += g_extra();
+        if (g_extraAt) text += g_extraAt(r.ExceptionAddress);
         text += "\nPlease attach this file and ViceHook.log to a bug report. The module named above is usually the one to "
                 "report it to.\n";
         if (FILE* f = _wfopen(g_path.c_str(), L"wb")) {
@@ -72,6 +74,8 @@ void crashReportStart(const std::wstring& path, std::string (*extra)()) {
     g_extra = extra;
     crashReportReclaim();
 }
+
+void crashReportExtraAt(std::string (*extra)(const void*)) { g_extraAt = extra; }
 
 bool crashReportReclaim() {
     LPTOP_LEVEL_EXCEPTION_FILTER prev = SetUnhandledExceptionFilter(onCrash);

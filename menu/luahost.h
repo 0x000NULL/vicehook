@@ -231,6 +231,10 @@ struct Game {
     // such ped or bone, or a value out of range), -1 not in this ViceHook. pedBoneTransformClear gives the transform back.
     virtual int boneTransformSet(Entity, int, const float[3], const float[3]) { return -1; }
     virtual void boneTransformClear(Entity, int) {}
+    // B38: the on-foot camera's view mode. cameraViewMode: 0 third person, 2 first person, -1 can't tell yet, -2 refused (an unknown build or
+    // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
+    virtual int cameraViewMode() { return -3; }
+    virtual int cameraViewModeSet(int) { return -3; }
     // W23: vehiclePlateGet: 1 read (the 8 characters, the blanks kept), 0 no plate yet, -1 not in this ViceHook.
     // vehiclePlateSet: 1 set, 0 refused (the text isn't 1 to 8 of A-Z 0-9 space, no such vehicle, or the plate is
     // drawn already), -1 not in this ViceHook. Script thread.
@@ -328,6 +332,7 @@ struct Mod {
     struct ShopChange { uint32_t shop, item, category; bool added; };
     std::vector<ShopChange> shopChanges;    // vh.shop_item_add/remove: only pairs this mod changed, undone the same way
     struct Bone { Entity ped; int tag; bool rot, xform; };
+    bool cameraView = false;                // vh.camera_view_mode_set: the view it asked for is given back the same way
     std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
     struct Swap { bool ui; uint64_t key; };
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way

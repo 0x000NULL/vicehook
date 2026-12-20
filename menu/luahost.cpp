@@ -2460,6 +2460,23 @@ int boneClearWhat(lua_State* L, bool rot) {
 }
 int vhBoneRotationClear(lua_State* L) { return boneClearWhat(L, true); }
 int vhBoneTransformClear(lua_State* L) { return boneClearWhat(L, false); }
+// vh.camera_view_mode and vh.camera_view_mode_set (B38): the on-foot camera's view, 0 third person, 2 first person
+int vhCameraViewMode(lua_State* L) {
+    const int m = gameOf(L).cameraViewMode();
+    if (m == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (m == -2) return lua_pushnil(L), lua_pushliteral(L, "refused: this game build isn't one ViceHook knows, or another mod has changed the game's camera call (ViceHook.log says which)"), 2;
+    if (m == -1) return lua_pushnil(L), lua_pushliteral(L, "not yet: the camera component is being caught (ask again in a few frames)"), 2;
+    return lua_pushinteger(L, m), 1;
+}
+int vhCameraViewModeSet(lua_State* L) {
+    const lua_Integer mode = luaL_checkinteger(L, 1);
+    luaL_argcheck(L, mode == -1 || mode == 0 || mode == 2, 1, "0 (third person), 2 (first person) or -1 (give it back)");
+    const int r = gameOf(L).cameraViewModeSet(static_cast<int>(mode));
+    if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    auto& mine = modOf(L).cameraView;
+    mine = r == 1 && mode != -1;
+    return lua_pushboolean(L, r == 1), 1;
+}
 // vh.bone_transform (B38): a position offset in metres and a scale on top of the animation, every frame, as vh.bone_rotation turns
 int vhBoneTransform(lua_State* L) {
     const Entity ped = checkEntity(L, 1);
@@ -3043,6 +3060,7 @@ void openApi(lua_State* L, Mod& m) {
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
         {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear},
+        {"camera_view_mode", vhCameraViewMode}, {"camera_view_mode_set", vhCameraViewModeSet},
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
         {"map_sprite_restore", vhMapSpriteRestore}, {"ui_picture_swap", vhUiPictureSwap}, {"ui_picture_restore", vhUiPictureRestore},
@@ -3324,6 +3342,7 @@ void Host::dropGameThings(Mod& m) {
     for (int id : m.inputOwners) game_.inputOwnerPop(id);
     m.inputOwners.clear();
     undoShop(game_, m);
+    if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) {
             if (b.rot) game_.boneClear(b.ped, b.tag);

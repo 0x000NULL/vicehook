@@ -117,6 +117,19 @@ vh.on("vhfields.weather3", function()
   vh.emit("vhfields.w3ready", "")
 end)
 
+-- B38: the on-foot camera's view (the C++ part has caught the component by now)
+vh.on("vhfields.camview", function()
+  local m, why = vh.camera_view_mode()
+  local set = vh.camera_view_mode_set(2)
+  local m2 = vh.camera_view_mode()
+  local back = vh.camera_view_mode_set(-1)
+  local bad = pcall(vh.camera_view_mode_set, 1)
+  report("B38 lua: vh.camera_view_mode reads 0 or 2, vh.camera_view_mode_set asks for a view and gives it back, and a view that isn't one is an error",
+    (m == 0 or m == 2) and set == true and (m2 == 0 or m2 == 2) and back == true and bad == false,
+    string.format("view %s (%s); asked for 2: %s, then %s; given back %s; a view of 1 an error %s", tostring(m), tostring(why), tostring(set), tostring(m2), tostring(back), tostring(not bad)))
+  vh.emit("vhfields.camready", "")
+end)
+
 -- B38: a bone's position and scale
 vh.on("vhfields.bonexform", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

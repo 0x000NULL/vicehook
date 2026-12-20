@@ -1014,6 +1014,7 @@ void onTick() {
     asScript(audioTick);
     timecycleTick();
     asScript(bonePosesTick);
+    asScript(camViewTick);
     asScript(handlingTick);
     asScript(pedDressTick);
     asScript(radioTick);
@@ -1389,6 +1390,7 @@ void reloadPlugins() {
     timecycleVarsDrop();
     asScript(shopItemsDrop);
     bonePosesDrop();
+    camViewDrop();
     asScript(picturesDrop);
     asScript(handlingDrop);
     purgeDead();
@@ -1466,6 +1468,7 @@ DWORD WINAPI start(void*) {
         return 0;
     }
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
+    crashReportExtraAt(camViewCrashNote);
     loadHookKeys();
     loadDebug();
     if (!GetPrivateProfileIntW(L"natives", L"file_bytes", 1, hookIniPath().c_str())) {
@@ -2107,6 +2110,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
+    if (!strncmp(name, "cameraViewMode", 14)) return found({P_CAM_SWITCH, P_CAM_SITE});
     if (!strncmp(name, "pedBone", 7)) return found({P_ENTITY_REF, P_SKELETON, P_POSE_PASS, P_POSE_LOCAL});
     if (!strcmp(name, "pedWorn")) return found({P_ENTITY_REF, P_METAPED});
     if (!strcmp(name, "pedWornRemove")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM});

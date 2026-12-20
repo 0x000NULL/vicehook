@@ -76,6 +76,8 @@ inline const ExportLine kExports[] = {
     {"pedBoneRotationClear", "0.20.0"},
     {"pedBoneTransformSet", "0.28.1"},
     {"pedBoneTransformClear", "0.28.1"},
+    {"cameraViewMode", "next"},
+    {"cameraViewModeSet", "next"},
     {"spawnObject", "0.3.0"},
     {"spawnVehicle", "0.3.0"},
     {"spawnPed", "0.3.0"},

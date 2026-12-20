@@ -423,6 +423,16 @@ VH_API void pedBoneRotationClear(Ped ped, int boneTag);
 // code is hooked only when the first bone is set, so a plugin that never sets one leaves the game's own code as it is.
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz);
 VH_API void pedBoneTransformClear(Ped ped, int boneTag);
+// The on-foot camera's view mode (newer than 0.28.1). Script thread. cameraViewMode gives the view the game is in now: 0 third person, 2
+// first person; -1 when it can't tell yet (the camera component isn't caught: the first call starts catching it and it is there a few frames
+// later, once the on-foot camera updates); -2 when this build is not one ViceHook knows or another mod has already changed the game's camera
+// call (ViceHook.log says which). cameraViewModeSet asks for 0 or 2 every frame until it is given back with -1 (the view then goes to third
+// person first, and the game's own request is put back); FALSE for a view that isn't one, or the same refusals as -2. A plugin that closes
+// or reloads gives it back. Nothing in the game is changed until one of these is called: ViceHook then points the game's one call of its view
+// switch at a small stub of its own only until the camera component is caught, and puts the game's own call back. getHookFeature
+// "cameraViewMode" is 1 where ViceHook found the code.
+VH_API int cameraViewMode();
+VH_API BOOL cameraViewModeSet(int mode);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls

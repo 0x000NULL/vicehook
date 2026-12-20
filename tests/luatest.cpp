@@ -1241,6 +1241,55 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               bg.notes.empty() ? "" : bg.notes[0]);
     }
 
+    // ---- the on-foot camera view (B38): vh.camera_view_mode reads 0 or 2 (nil and a reason for not yet, refused and an old ViceHook), the set asks for
+    // a view and gives it back, a view that isn't one is an error, and a request still on when the mod closes is given back
+    struct CamGame : FakeGame {
+        std::vector<std::string> did;
+        int view = 0, mode = 0;  // MODE: what cameraViewMode says when it can't give the view: 0 the view, -1 not yet, -2 refused, -3 old
+        int cameraViewMode() override { return mode ? mode : view; }
+        int cameraViewModeSet(int m) override {
+            did.push_back("set " + std::to_string(m));
+            if (mode == -3) return -3;
+            if (mode == -2) return 0;
+            view = m == -1 ? 0 : m;
+            return 1;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\camview").c_str(), nullptr);
+    put(L"camview\\w\\main.lua", R"(
+local a = vh.camera_view_mode()
+local set = vh.camera_view_mode_set(2)
+local b = vh.camera_view_mode()
+local bad = pcall(vh.camera_view_mode_set, 1)
+vh.notify(string.format("cam %s %s %s %s", tostring(a), tostring(set), tostring(b), tostring(bad)))
+)");
+    {
+        CamGame cg;
+        {
+            lh::Host ch(cg);
+            ch.loadAll(g_root + L"\\camview");
+            check("camera view: vh.camera_view_mode reads the view, vh.camera_view_mode_set asks for one, a view that isn't one is an error",
+                  cg.noted("cam 0 true 2 false"), cg.notes.empty() ? "" : cg.notes[0]);
+            ch.close();
+        }
+        check("camera view: the request still on when the mod closes is given back", cg.did.size() == 2 && cg.did[0] == "set 2" && cg.did[1] == "set -1",
+              cg.did.empty() ? "" : cg.did.back());
+    }
+    {
+        CamGame cg;
+        CreateDirectoryW((g_root + L"\\camview2").c_str(), nullptr);
+        put(L"camview2\\w\\main.lua", R"(
+local a, why = vh.camera_view_mode()
+local set, why2 = vh.camera_view_mode_set(2)
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), tostring(set), tostring(why2)))
+)");
+        cg.mode = -3;
+        lh::Host oh(cg);
+        oh.loadAll(g_root + L"\\camview2");
+        check("camera view: nil and 'needs a newer ViceHook' when ViceHook has no export", cg.noted("nil|needs a new|nil|needs a newer ViceHook"),
+              cg.notes.empty() ? "" : cg.notes[0]);
+    }
+
     // ---- bone transforms (B38): vh.bone_transform by tag or name, the offsets and scales reach the game, a refusal is false, the clears
     // give back only the mod's own transform and the turn stays, and the mod's transform is given back when it closes
     struct XformGame : FakeGame {

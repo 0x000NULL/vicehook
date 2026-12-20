@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The on-foot camera's view: `cameraViewMode` and `cameraViewModeSet`.** They read whether the game is in third person (0) or
+  first person (2), and ask for one of them until it is given back. Nothing in the game changes until a plugin asks: ViceHook then
+  points the game's one call of its view switch at a stub of its own only until it has caught the camera component, and puts the
+  game's call back. If another mod has already changed that call, ViceHook refuses, says in ViceHook.log which module did, and
+  touches nothing. Lua has `vh.camera_view_mode` and `vh.camera_view_mode_set` (B38).
+
 - **Alert pages for plugins and Lua mods.** `alertOpen(heading, body, buttons)`, `alertUpdate`, `alertPoll`, `alertState` and
   `alertClose`, newer than 0.28.1: the game's alert page with text of your own. A heading, a body of up to 4095 bytes and 1 to 4
   buttons (pad A, B, X and Y). A press closes the page and `alertPoll` gives the slot of the last press once. Nothing calls into the plugin, so ask from

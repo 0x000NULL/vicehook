@@ -1256,6 +1256,19 @@ local function api()
     fake.bone_xform[ped][tag] = v
     return true
   end
+  -- fake.camera_view = {mode = 0, refuse = nil}: the stand-in's on-foot view (refuse = "reason": another mod has changed the call)
+  fake.camera_view = fake.camera_view or {mode = 0}
+  function vh.camera_view_mode()
+    if fake.camera_view.refuse then return nil, "refused: " .. fake.camera_view.refuse end
+    return fake.camera_view.mode
+  end
+  function vh.camera_view_mode_set(mode)
+    if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
+    if fake.camera_view.refuse then return false end
+    fake.camera_view.asked = mode ~= -1 and mode or nil
+    fake.camera_view.mode = mode == -1 and 0 or mode
+    return true
+  end
   function vh.bone_transform_clear(ped, bone)
     local tag = bone ~= nil and boneTag(bone) or nil
     local mine = fake.bone_xform[ped]

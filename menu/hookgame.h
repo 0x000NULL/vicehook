@@ -348,6 +348,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::pedBoneTransformSet)>("pedBoneTransformSet");
         return fn ? fn(ped, tag, t[0], t[1], t[2], s[0], s[1], s[2]) != FALSE : -1;
     }
+    int cameraViewMode() override {
+        static auto fn = hookProc<decltype(::cameraViewMode)>("cameraViewMode");
+        return fn ? fn() : -3;
+    }
+    int cameraViewModeSet(int mode) override {
+        static auto fn = hookProc<decltype(::cameraViewModeSet)>("cameraViewModeSet");
+        return fn ? (fn(mode) != FALSE) : -3;
+    }
     void boneTransformClear(Entity ped, int tag) override {
         static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
         if (fn) fn(ped, tag);

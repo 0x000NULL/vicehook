@@ -540,6 +540,18 @@ function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
 ---@param bone? string|integer
 ---@return boolean
 function vh.bone_transform_clear(ped, bone) end
+---The on-foot camera's view: 0 third person, 2 first person. nil and a reason when the game's camera isn't caught yet (the first call starts
+---catching it: ask again in a few frames), when this game build isn't known or another mod has changed the game's camera call, or without
+---that in this ViceHook (newer than 0.28.1).
+---@return integer? view
+---@return string? why
+function vh.camera_view_mode() end
+---Asks for the on-foot view every frame until given back: 0 third person, 2 first person, -1 gives it back (the view goes to third person first).
+---The mod's request is given back when it closes or reloads. false when ViceHook refuses (see `vh.camera_view_mode`'s reasons).
+---@param mode integer
+---@return boolean? ok
+---@return string? why
+function vh.camera_view_mode_set(mode) end
 ---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
 ---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
 ---@return string?, string?

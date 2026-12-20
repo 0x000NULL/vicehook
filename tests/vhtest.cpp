@@ -1297,6 +1297,7 @@ void selftestRadioTune2();
 void selftestRadioFreshOff();
 void selftestBoneGone();
 void selftestBoneXform();
+void selftestCamView();
 void selftestFields();
 void selftestWeather();
 void selftestWeather2();
@@ -1649,7 +1650,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4360,6 +4361,126 @@ void selftestBoneXform() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod set and gave back a bone's transform under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "camview": B38, the on-foot camera's view mode (cameraViewMode, cameraViewModeSet). B45 first: nothing has touched the game's
+// camera call (it is the game's own E8 to the view switch) and ViceHook.log has no "camera view mode:" line, as nothing has asked. Then the
+// refusal: the call's rel32 is pointed at a stub of this part's own (a jump on to the switch, as another mod's redirect would be), and a
+// request must be refused cleanly (-2, FALSE, the stub's bytes still in place, the log naming the call as changed by another mod). The
+// part's own change is taken back, and then the normal path: the first call starts catching the camera component, the view reads, first
+// person is asked for and read back as 2 with a picture, third person is asked for (-1) and read back as 0 with a picture, and the game's
+// call is its own again, caught or not. With ViceLua.asi and scripts\\vh-fields beside it, the Lua calls too ("vhfields.camview").
+static bool camSiteOwn(const uint8_t* base, char* d, size_t cap) {
+    const uint8_t* site = base + 0x4224457;
+    uint8_t b[5] = {};
+    const bool read = memRead(site, b, 5);
+    int32_t rel = 0;
+    memcpy(&rel, b + 1, 4);
+    const bool own = read && b[0] == 0xE8 && site + 5 + rel == base + 0xAA00F0;
+    snprintf(d, cap, "the call at game+0x4224457 is %02X and goes to game+0x%llX (the game's switch is game+0xAA00F0)", b[0], static_cast<unsigned long long>(site + 5 + rel - base));
+    return own;
+}
+static bool camPatch(uint8_t* site, int32_t rel) {
+    DWORD old = 0;
+    if (!VirtualProtect(site, 8, PAGE_EXECUTE_READWRITE, &old)) return false;
+    memcpy(site + 1, &rel, 4);
+    FlushInstructionCache(GetCurrentProcess(), site, 5);
+    DWORD tmp = 0;
+    VirtualProtect(site, 8, old, &tmp);
+    return true;
+}
+void selftestCamView() {
+    char d[900];
+    const uint8_t* base = static_cast<const uint8_t*>(getGameBase());
+    const bool own0 = camSiteOwn(base, d, sizeof(d));
+    const bool said0 = logSinceLoad(true).find("camera view mode:") != std::string::npos;
+    check("B45: before anything asks, the game's camera call is its own and ViceHook.log has no camera view mode line", own0 && !said0, d);
+    check("B38: getHookFeature has cameraViewMode", getHookFeature("cameraViewMode") == 1, "getHookFeature");
+    Ped p = me();
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+    pump(1000);
+
+    // another mod's redirect: a stub within 2 GB that jumps on to the switch
+    uint8_t* site = const_cast<uint8_t*>(base) + 0x4224457;
+    int32_t relOwn = 0;
+    memcpy(&relOwn, site + 1, 4);
+    uint8_t* stub = nullptr;
+    {
+        SYSTEM_INFO si;
+        GetSystemInfo(&si);
+        const uintptr_t gran = si.dwAllocationGranularity, at = reinterpret_cast<uintptr_t>(site);
+        for (uintptr_t dist = gran; dist < 0x70000000u && !stub; dist += gran)
+            for (int sign = 0; sign < 2 && !stub; sign++)
+                stub = static_cast<uint8_t*>(VirtualAlloc(reinterpret_cast<void*>(((sign ? at + dist : at - dist)) & ~(gran - 1)), si.dwPageSize, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+    }
+    bool refused = false;
+    int viewWhile = 999;
+    BOOL setWhile = TRUE;
+    bool stillTheirs = false, logged = false;
+    if (stub) {
+        const uint64_t sw = reinterpret_cast<uint64_t>(base + 0xAA00F0);
+        const uint8_t jmp[6] = {0xFF, 0x25, 0, 0, 0, 0};
+        memcpy(stub, jmp, 6), memcpy(stub + 6, &sw, 8);
+        FlushInstructionCache(GetCurrentProcess(), stub, 14);
+        const int32_t theirs = static_cast<int32_t>(stub - (site + 5));
+        camPatch(site, theirs);
+        viewWhile = cameraViewMode();
+        setWhile = cameraViewModeSet(2);
+        pump(500);
+        int32_t now = 0;
+        memcpy(&now, site + 1, 4);
+        stillTheirs = now == theirs;
+        logged = logSinceLoad(true).find("another mod already changed the game's camera call") != std::string::npos;
+        refused = viewWhile == -2 && !setWhile;
+        camPatch(site, relOwn);  // the part's own change is taken back whatever happened
+    }
+    snprintf(d, sizeof(d), "a stub at %p, the call redirected to it: cameraViewMode %d, cameraViewModeSet(2) %d, the stub's bytes still in place %d, the log says another mod %d", stub, viewWhile, setWhile, stillTheirs, logged);
+    check("B38: a camera call another mod redirected is refused cleanly (-2 and FALSE, the call left as it was, the log says why)", stub && refused && stillTheirs && logged, d);
+    char own[200];
+    const bool ownAgain = camSiteOwn(base, own, sizeof(own));
+    check("B38: the part's own change is taken back and the call is the game's again", ownAgain, own);
+
+    // the normal path
+    int v = cameraViewMode();
+    int firstRead = v;
+    for (int i = 0; i < 360 && v < 0; i++) pump(17), v = cameraViewMode();
+    snprintf(d, sizeof(d), "the first call said %d (not caught yet), the view reads %d once the component is caught", firstRead, v);
+    check("B38: the first call starts catching the camera component and the view reads 0 or 2 once it is", (v == 0 || v == 2), d);
+    const bool ownCaught = camSiteOwn(base, own, sizeof(own));
+    check("B38: once the component is caught the game's camera call is its own again", ownCaught, own);
+    const int before = v;
+    const BOOL ask = cameraViewModeSet(2);
+    int mode = -1;
+    for (int i = 0; i < 360 && mode != 2; i++) pump(17), mode = cameraViewMode();
+    shot("camview-first");
+    snprintf(d, sizeof(d), "the view was %d, asked for 2: %d, now %d", before, ask, mode);
+    check("B38: asking for first person puts the on-foot view in first person (it reads 2)", ask && mode == 2, d);
+    const BOOL give = cameraViewModeSet(-1);
+    for (int i = 0; i < 360 && mode != 0; i++) pump(17), mode = cameraViewMode();
+    shot("camview-third");
+    snprintf(d, sizeof(d), "given back (-1): %d, the view now %d", give, mode);
+    check("B38: giving the request back puts the view in third person", give && mode == 0, d);
+    pump(1000);
+    check("B38: the game's own camera call is still its own after the request", camSiteOwn(base, own, sizeof(own)), own);
+    check("B38: a view that isn't 0, 2 or -1 is refused", cameraViewModeSet(1) == FALSE && cameraViewModeSet(3) == FALSE, "");
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.camready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.camview", "{}");
+    const bool done = luaEvent("vhfields.camready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read and set the view under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

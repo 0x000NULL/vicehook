@@ -123,6 +123,10 @@ int child(const std::wstring& dir, bool vise) {
     auto setBone = reinterpret_cast<BOOL (*)(Ref, int, float, float, float, float, float, float)>(GetProcAddress(vh, "pedBoneTransformSet"));
     if (!setBone) return 15;
     if (setBone(Ref{1, 2}, 0xD1AB, 0.f, 0.f, 0.f, 1.f, 1.f, 1.f)) return 16;
+    // the camera view call with no game and off the script thread: refused, nothing hooked
+    auto camera = reinterpret_cast<int (*)()>(GetProcAddress(vh, "cameraViewMode"));
+    if (!camera) return 17;
+    if (camera() != -2) return 18;
     Sleep(INFINITE);
     return 0;
 }
@@ -177,6 +181,7 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     expect(handed, "the game image was handed over with gameImageSet", handed ? "" : lastLines(text, 3));
     expect(alive, "the process is still running 5 seconds later", alive ? "" : codeText);
     expect(text.find("bone poses:") == std::string::npos, "no bone poses line: nothing set a bone, so the pose code is not hooked");
+    expect(text.find("camera view mode:") == std::string::npos, "no camera view mode line: the view call was refused off the script thread, so the camera call is not touched");
     bool crashFile = GetFileAttributesW((dir + L"\\mods\\ViceHook-crash.txt").c_str()) != INVALID_FILE_ATTRIBUTES;
     expect(!crashFile, "no ViceHook-crash.txt", crashFile ? firstLines(readAll(dir + L"\\mods\\ViceHook-crash.txt"), 4) : "");
 }

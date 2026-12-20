@@ -1127,7 +1127,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x5056860, 0x50572A0,
                                           0x4062610, 0x40786E0, 0x4FB59E0, 0x57E5AB0, 0x591110, 0x22BEE30, 0x593240, 0x53D54B0, 0x23598B0,
                                           0x2358900, 0x2358620, 0x6310470, 0x6317300, 0x6317340, 0x6318160, 0x61A2C90, 0x61A38E0, 0x9DF920,
-                                          0x1A67930};
+                                          0x1A67930, 0xAA00F0, 0x4224439};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1453,7 +1453,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 97 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 99 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1770,7 +1770,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "97 of 97 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "99 of 99 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
@@ -1849,6 +1849,36 @@ int wmain(int argc, wchar_t** argv) {
             const char* why = "";
             expect(!gameFieldDecode("vehicle.no_such_field", &off, &getter, &lookup, &why) && *why,
                    "game fields: a name that isn't one is refused, with the reason");
+            {
+                // B38/B45: the camera call's byte rules on a made-up call: a patch goes in only over the bytes it expects, a restore too, and a
+                // call whose four bytes straddle two aligned stores is refused
+                auto* mem = static_cast<uint8_t*>(VirtualAlloc(nullptr, 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE));
+                bool ok = mem != nullptr;
+                if (ok) {
+                    uint8_t* call = mem + 0x40;  // the four bytes at +0x41 to +0x44: inside one aligned 8-byte store
+                    const uint8_t code[5] = {0xE8, 0x11, 0x22, 0x33, 0x44};
+                    memcpy(call, code, 5);
+                    const bool first = camViewPatchRelForTest(call, 0x44332211, 0x00001000);
+                    int32_t now = 0;
+                    memcpy(&now, call + 1, 4);
+                    const bool foreign = camViewPatchRelForTest(call, 0x44332211, 0x00002000);  // the bytes are not those any more
+                    int32_t still = 0;
+                    memcpy(&still, call + 1, 4);
+                    const bool back = camViewPatchRelForTest(call, 0x00001000, 0x44332211);
+                    int32_t restored = 0;
+                    memcpy(&restored, call + 1, 4);
+                    uint8_t* straddle = mem + 0x80 + 6;  // the four bytes at +7 to +10 of an aligned 8: two stores
+                    memcpy(straddle, code, 5);
+                    const bool split = camViewPatchRelForTest(straddle, 0x44332211, 0x00001000);
+                    uint8_t* notCall = mem + 0xC0;
+                    const uint8_t data[5] = {0x90, 0x11, 0x22, 0x33, 0x44};
+                    memcpy(notCall, data, 5);
+                    const bool nop = camViewPatchRelForTest(notCall, 0x44332211, 0x00001000);
+                    ok = first && now == 0x00001000 && !foreign && still == 0x00001000 && back && restored == 0x44332211 && !split && !nop;
+                    VirtualFree(mem, 0, MEM_RELEASE);
+                }
+                expect(ok, "camera view mode: the call's byte rules (a patch over the expected bytes, none over bytes that are not ours, a restore the same, no store across two, no change to a byte that is not a call)");
+            }
             expect(gameFn("uilog.objective.set") == pattern(P_OBJECTIVE_SET).at && gameFn("uilog.objective.set") &&
                        !gameFn("uilog.no_such_fn") && !gameFn(nullptr),
                    "game functions by name: uilog.objective.set is the objective pattern, an unknown name is null");

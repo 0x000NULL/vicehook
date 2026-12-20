@@ -64,6 +64,8 @@ VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) 
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz) { simCalled("pedBoneTransformSet"); return {}; }
 VH_API void pedBoneTransformClear(Ped ped, int boneTag) { simCalled("pedBoneTransformClear"); }
+VH_API int cameraViewMode() { simCalled("cameraViewMode"); return {}; }
+VH_API BOOL cameraViewModeSet(int mode) { simCalled("cameraViewModeSet"); return {}; }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) { simCalled("spawnVehicle"); return {}; }
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) { simCalled("spawnPed"); return {}; }
