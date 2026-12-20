@@ -553,6 +553,11 @@ void hkSend(void* widget, void* message) {
                 std::lock_guard<std::recursive_mutex> lock(g_lock);
                 if (vt == g_vtFocusIn) g_focused = which;
                 else if (g_focused == which) g_focused = -1;
+            } else if (vt == g_vtFocusIn && vtableGuarded(widget) == g_vtRow) {
+                // Another row of the list has the focus now (after our page closes the game puts it back on Settings, with no focus-out for
+                // our row): an A must open that row, not ours.
+                std::lock_guard<std::recursive_mutex> lock(g_lock);
+                g_focused = -1;
             }
         }
     }
