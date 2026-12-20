@@ -6,6 +6,13 @@
 [![Downloads](https://img.shields.io/github/downloads/0x000NULL/vicehook/total?color=2ee6d6)](https://github.com/0x000NULL/vicehook/releases)
 [![Build](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml/badge.svg)](https://github.com/0x000NULL/vicehook/actions/workflows/build.yml)
 
+<p>
+<img src="assets/menu.png" width="49%" alt="ViceMenu open in the game">
+<img src="assets/spawn.png" width="49%" alt="ViceMenu's Spawn page">
+<img src="assets/lua.png" width="49%" alt="The Lua mods page, with Garage listed">
+<img src="assets/console.png" width="49%" alt="The ViceHook console">
+</p>
+
 [中文说明](README.zh-CN.md)
 
 ViceHook is a script hook for GTA VI. It does what Script Hook V does for GTA V. It loads `.asi` plugins and Lua mods
