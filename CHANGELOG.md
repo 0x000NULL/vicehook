@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A VISE plugin that reads the keyboard itself now sees the pipe's keys and a pad combo.** Modmee's F5 editor asks Windows
+  for the key, so a press from the `key` line (pipe or console) never reached it, and a pad player had no key to press. Now,
+  for code of a VISE plugin only, `GetAsyncKeyState` also says down for a key the `key` line holds and for a key a
+  `[padkeys]` line in `ViceHook.ini` holds while its pad combo is held (`F5=LB+RB+Y`). The game and every other reader get
+  what they got before. Nothing is mapped by default. Newer than 0.28.1.
+
 - **Skip the start-up screen: `[ui] skip_intro=1` in ViceHook.ini.** ViceHook presses A on the first pad every 2 s until
   the game's scripts run, which gets past the "ACCOUNT PICKER / PLAYER" screen the game waits on at start-up. The presses
   go into the game's own pad reads, so the window can be in the background. Off by default (B56).

@@ -13,6 +13,7 @@
 #include <intrin.h>
 #include <map>
 #include <cstring>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <utility>
@@ -61,6 +62,7 @@ struct Sub {
 
 std::recursive_mutex g_lock;  // a callback may register another
 Plugin g_plugins[kMaxPlugins];
+std::atomic<HMODULE> g_pluginModules[kMaxPlugins];  // g_plugins[i].module, for viseIsPlugin: readable from any thread without g_lock
 Script g_scripts[kMaxScripts];
 std::vector<Key> g_keys;
 std::vector<Hook> g_hooks;
@@ -663,6 +665,7 @@ bool viseLoad(HMODULE module, const char* name) {
         Plugin& p = g_plugins[slot];
         p = Plugin{};
         p.module = module, p.name = name;
+        g_pluginModules[slot].store(module);
         p.host = {sizeof(vise_host_api_v1), VISE_ABI_MAJOR, VISE_ABI_MINOR, &p,
                   hLog, hRegisterTick, hUnregisterTick, hQueryCapability, hRegisterUi, hUnregisterUi,
                   hInvokeNative, hInvokeInterface, hResolveNativeName, hIsMenuOpen, hTargetImage,
@@ -697,6 +700,7 @@ void viseUnload(HMODULE module) {
         if (p.module != module) continue;
         auto down = reinterpret_cast<vise_plugin_shutdown_fn>(GetProcAddress(module, "vise_plugin_shutdown"));
         if (down && !guardShutdown(down, &p.host)) vhLog("VISE plugin %s: vise_plugin_shutdown faulted", p.name.c_str());
+        g_pluginModules[&p - g_plugins].store(nullptr);
         p = Plugin{};
     }
     for (auto it = g_menuPages.begin(); it != g_menuPages.end();)  // menuDrop takes the pages themselves
@@ -711,6 +715,13 @@ void viseUnload(HMODULE module) {
     }), g_subs.end());
     g_hooks.erase(std::remove_if(g_hooks.begin(), g_hooks.end(), [&](const Hook& h) { return h.module == module; }),
                   g_hooks.end());  // hooksDrop removes the hooks themselves
+}
+
+bool viseIsPlugin(HMODULE module) {
+    if (!module) return false;
+    for (const auto& m : g_pluginModules)
+        if (m.load() == module) return true;
+    return false;
 }
 
 // Tests: the host table a plugin got, by its module.

@@ -299,3 +299,19 @@ ViceHook reads the file at startup. A plugin can move a key while the game is ru
 gets written into the file. The 0 key is written as `0x30`. Kerosene's Settings > Hotkeys > Reload Plugins does
 this, because OptiScaler's overlay is on Insert too. Kerosene's own ViceHook build reads the same file, so keys you
 set there carry over.
+
+### A pad combo as a key
+
+Some VISE plugins read the keyboard themselves, like Modmee's F5 editor. A pad player can't press that key. The
+`[padkeys]` section makes a pad combo read as a key to those plugins. It is newer than 0.28.1.
+
+```ini
+[padkeys]
+F5=LB+RB+Y
+```
+
+The buttons are A, B, X, Y, START, BACK, LB, RB, UP, DOWN, LEFT, RIGHT, LT and RT, joined with `+`. The key reads as
+down for a VISE plugin's code while the whole combo is held. The game and every other plugin don't see it. There
+are 8 lines at most, and none by default. The combo still does what its buttons do in the game, so pick one the game
+ignores. The `key` line on the pipe and in the console now reaches those plugins the same way. A bad line is ignored
+and `ViceHook.log` says why.

@@ -15,6 +15,7 @@ uint64_t logHistory(uint64_t after, std::vector<std::pair<uint64_t, std::string>
 bool viseLoad(HMODULE module, const char* name);
 void viseUnload(HMODULE module);    // before the module goes: its vise_plugin_shutdown, then its callbacks
 const void* viseHostOf(HMODULE module);  // tests: the vise_host_api_v1 that module got
+bool viseIsPlugin(HMODULE module);        // module is a loaded VISE plugin (any thread, takes no lock)
 // shvihost.cpp: ScriptHook VI plugins (an .asi exporting shvi_plugin_load). shviLoad is false for any other module.
 bool shviLoad(HMODULE module, const char* name);
 void shviUnload(HMODULE module);    // before the module goes: its shvi_plugin_unload, then its callbacks
@@ -171,6 +172,11 @@ LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), boo
 bool pointerStep(bool active, LONG w, LONG h, float* x, float* y);  // getMouseState's own pointer (selftest)
 PerfStat inputPerfTake();  // the pad polling timed since the last call (perf_log)
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int));  // tests only: stands in for the original GetAsyncKeyState
+SHORT inputKeyForTest(int vk, const void* caller, bool (*pluginCode)(const void*));  // tests only: GetAsyncKeyState as code at CALLER reads it (PLUGINCODE: is it a VISE plugin's)
+// B57 ([padkeys] in ViceHook.ini): a pad combo that reads as a keyboard key to VISE plugins that poll GetAsyncKeyState
+void inputPadKeyAdd(int vk, WORD buttons, uint8_t triggers);  // BUTTONS: XINPUT_GAMEPAD_* bits held together; TRIGGERS: bit 0 LT, bit 1 RT
+void inputPadKeysClear();
+void inputPadKeysUpdate(WORD pad, uint8_t triggers);          // the pad as the keyboard poll read it
 // XINPUT_GAMEPAD_* BUTTONS held for MS on pad slot 0 (also where no pad is), for the game, SDL readers and plugins
 void padPress(WORD buttons, DWORD ms, const int16_t* axes = nullptr);  // axes: LX, LY, RX, RY, up and right positive
 constexpr WORD kPadLT = 0x0400, kPadRT = 0x0800;  // padPress only: the triggers, on two bits XInput leaves unused

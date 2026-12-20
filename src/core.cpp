@@ -591,6 +591,58 @@ bool hookKeyUsable(int vk) {  // 0 (none), or a keyboard key: not a mouse button
                        vk != VK_LBUTTON && vk != VK_RBUTTON && vk != VK_MBUTTON);
 }
 std::wstring hookIniPath() { return g_dir + L"\\ViceHook.ini"; }
+// B57: [padkeys] in ViceHook.ini, KEY = BUTTON+BUTTON (F5 = LB+RB+Y): a pad combo that reads as that keyboard key to VISE plugins that poll
+// GetAsyncKeyState themselves. Buttons: A B X Y START BACK LB RB UP DOWN LEFT RIGHT LT RT. At most 8 lines; none by default.
+void loadPadKeys() {
+    inputPadKeysClear();
+    wchar_t sec[4096] = {};
+    GetPrivateProfileSectionW(L"padkeys", sec, 4096, hookIniPath().c_str());
+    static const struct { const char* name; WORD bit; uint8_t trig; } kNames[] = {
+        {"A", XINPUT_GAMEPAD_A, 0}, {"B", XINPUT_GAMEPAD_B, 0}, {"X", XINPUT_GAMEPAD_X, 0}, {"Y", XINPUT_GAMEPAD_Y, 0},
+        {"START", XINPUT_GAMEPAD_START, 0}, {"BACK", XINPUT_GAMEPAD_BACK, 0}, {"LB", XINPUT_GAMEPAD_LEFT_SHOULDER, 0},
+        {"RB", XINPUT_GAMEPAD_RIGHT_SHOULDER, 0}, {"UP", XINPUT_GAMEPAD_DPAD_UP, 0}, {"DOWN", XINPUT_GAMEPAD_DPAD_DOWN, 0},
+        {"LEFT", XINPUT_GAMEPAD_DPAD_LEFT, 0}, {"RIGHT", XINPUT_GAMEPAD_DPAD_RIGHT, 0}, {"LT", 0, 1}, {"RT", 0, 2}};
+    int added = 0;
+    for (const wchar_t* p = sec; *p; p += wcslen(p) + 1) {
+        const std::string line = utf8(p);
+        const size_t eq = line.find('=');
+        if (eq == std::string::npos) continue;
+        const std::string name = line.substr(0, eq), combo = line.substr(eq + 1);
+        const int vk = keyFromText(name);
+        if (vk <= 0 || !hookKeyUsable(vk)) {
+            vhLog("ViceHook.ini: [padkeys] %s is not a keyboard key ViceHook knows: ignored", line.c_str());
+            continue;
+        }
+        WORD bits = 0;
+        uint8_t trig = 0;
+        bool bad = false;
+        size_t from = 0;
+        while (from <= combo.size() && !bad) {
+            size_t plus = combo.find('+', from);
+            if (plus == std::string::npos) plus = combo.size();
+            std::string b = combo.substr(from, plus - from);
+            while (!b.empty() && (b.back() == ' ' || b.back() == '\t' || b.back() == '\r')) b.pop_back();
+            while (!b.empty() && (b.front() == ' ' || b.front() == '\t')) b.erase(0, 1);
+            for (char& c : b) c = char(toupper(static_cast<unsigned char>(c)));
+            bool known = false;
+            for (const auto& n : kNames)
+                if (b == n.name) bits |= n.bit, trig |= n.trig, known = true;
+            bad = !known;
+            from = plus + 1;
+        }
+        if (bad || (!bits && !trig)) {
+            vhLog("ViceHook.ini: [padkeys] %s: the buttons are A B X Y START BACK LB RB UP DOWN LEFT RIGHT LT RT joined by +: ignored", line.c_str());
+            continue;
+        }
+        if (added >= 8) {
+            vhLog("ViceHook.ini: [padkeys] takes 8 lines, %s is ignored", line.c_str());
+            continue;
+        }
+        inputPadKeyAdd(vk, bits, trig);
+        added++;
+        vhLog("padkeys: %s reads as down for VISE plugins while the pad holds %s", keyText(vk).c_str(), combo.c_str());
+    }
+}
 void loadHookKeys() {
     if (FILE* f = _wfsopen(hookIniPath().c_str(), L"rb", _SH_DENYNO)) {  // Windows reads a UTF-8 BOM as text
         unsigned char bom[3] = {};
@@ -675,6 +727,7 @@ void pollKeyboard() {
     WORD pad = (padOk ? padButtonsRaw() : 0) | padPressedNow();  // a test script's press counts without focus too
     padPressSay();
     uint8_t triggers = (padOk ? padTriggersRaw() : 0) | (padPressedNow() >> 10 & 3);  // kPadLT, kPadRT
+    inputPadKeysUpdate(pad, triggers);  // B57: [padkeys] combos
     for (int vk = 1; vk < 255; vk++) {
         bool down;
         if (vk >= VK_GAMEPAD_A && vk <= VK_GAMEPAD_RIGHT_THUMBSTICK_LEFT) {
@@ -1520,6 +1573,7 @@ DWORD WINAPI start(void*) {
     crashReportStart(g_dir + L"\\ViceHook-crash.txt", crashExtra);
     crashReportExtraAt(camViewCrashNote);
     loadHookKeys();
+    loadPadKeys();
     loadDebug();
     if (!GetPrivateProfileIntW(L"natives", L"file_bytes", 1, hookIniPath().c_str())) {
         g_fileBytes = false;

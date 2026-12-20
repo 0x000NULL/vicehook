@@ -57,7 +57,42 @@ bool keyBlocked(int vk) {
            GetTickCount64() - g_blockAt.load() < 500;
 }
 
-SHORT WINAPI hkKey(int vk) { return blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk) ? 0 : g_key(vk); }
+// B57: a VISE plugin that reads the keyboard itself (GetAsyncKeyState, Modmee's F5) also sees the keys the pipe or console "key" line
+// holds and the keys a [padkeys] pad combo holds, so pad players and test scripts can open it. Only for code of VISE plugins: the
+// game, the layers and the other readers get what they got before.
+constexpr int kPadKeys = 8;
+struct PadKey {
+    int vk;
+    WORD buttons;
+    uint8_t triggers;  // bit 0 LT, bit 1 RT
+};
+PadKey g_padKeys[kPadKeys];
+std::atomic<int> g_padKeyCount{0};
+std::atomic<uint64_t> g_padKeyHeld[4];  // one bit per virtual key a combo holds now
+std::atomic<ULONGLONG> g_padKeyAt;      // when the pad was read last: scripts stop in the pause menu, and a combo must not stay held
+bool padKeyHeld(int vk) {
+    return vk > 0 && vk < 256 && (g_padKeyHeld[vk >> 6].load(std::memory_order_relaxed) >> (vk & 63) & 1) &&
+           GetTickCount64() - g_padKeyAt.load(std::memory_order_relaxed) < 500;
+}
+// Code of a VISE plugin: its own module, or a file in a folder below the plugin folder (Modmee's core is loaded from modmee_core\).
+bool visePluginCode(const void* code) {
+    HMODULE m = moduleOf(code);
+    if (!m) return false;
+    if (viseIsPlugin(m)) return true;
+    wchar_t path[MAX_PATH];
+    const DWORD n = GetModuleFileNameW(m, path, MAX_PATH);
+    const std::wstring& dir = vhDir();
+    if (!n || n >= MAX_PATH || _wcsnicmp(path, dir.c_str(), dir.size()) != 0 || path[dir.size()] != L'\\') return false;
+    return wcschr(path + dir.size() + 1, L'\\') != nullptr;
+}
+bool (*g_pluginCode)(const void*) = visePluginCode;
+SHORT keyFor(int vk, const void* caller) {
+    if (blocked(VH_BLOCK_KEYBOARD) || keyBlocked(vk)) return 0;
+    const SHORT s = g_key(vk);
+    if (s >= 0 && vk > 0 && vk < 256 && (keyPressedNow(vk) || padKeyHeld(vk)) && g_pluginCode(caller)) return static_cast<SHORT>(0x8001);
+    return s;
+}
+SHORT WINAPI hkKey(int vk) { return keyFor(vk, _ReturnAddress()); }
 
 // padPress (the console's and the pipe's "pad"): buttons held down for a moment, as if on a pad in slot 0. For test
 // scripts that drive the game and ViceMenu by pad where no keys file reaches (larp); never sent by ViceHook itself.
@@ -732,6 +767,32 @@ DWORD inputPadHookForTest(DWORD slot, void* state, void* original) {
 
 // selftest.exe: the key reader the hook calls through, so blocking is checked with a key held and no key pressed.
 void inputKeySourceForTest(SHORT(WINAPI* fn)(int)) { g_key = fn; }
+SHORT inputKeyForTest(int vk, const void* caller, bool (*pluginCode)(const void*)) {  // tests: what a caller at CALLER reads for VK
+    g_pluginCode = pluginCode ? pluginCode : visePluginCode;
+    return keyFor(vk, caller);
+}
+void inputPadKeyAdd(int vk, WORD buttons, uint8_t triggers) {
+    const int n = g_padKeyCount.load();
+    if (n >= kPadKeys || vk <= 0 || vk >= 256 || (!buttons && !triggers)) return;
+    g_padKeys[n] = {vk, buttons, triggers};
+    g_padKeyCount.store(n + 1);
+}
+void inputPadKeysClear() {
+    g_padKeyCount.store(0);
+    for (auto& w : g_padKeyHeld) w.store(0);
+}
+// Each pad read (the keyboard poll): the keys the combos hold now.
+void inputPadKeysUpdate(WORD pad, uint8_t triggers) {
+    const int n = g_padKeyCount.load();
+    if (!n) return;
+    uint64_t held[4] = {};
+    for (int i = 0; i < n; i++) {
+        const PadKey& k = g_padKeys[i];
+        if ((pad & k.buttons) == k.buttons && (triggers & k.triggers) == k.triggers) held[k.vk >> 6] |= uint64_t(1) << (k.vk & 63);
+    }
+    for (int i = 0; i < 4; i++) g_padKeyHeld[i].store(held[i], std::memory_order_relaxed);
+    g_padKeyAt.store(GetTickCount64(), std::memory_order_relaxed);
+}
 PadSourceForTest inputPadSourceForTest(PadSourceForTest fn) { return std::exchange(g_pad, fn); }
 void inputPadPollForTest(ULONGLONG now) { pollPadsNow(now); }
 

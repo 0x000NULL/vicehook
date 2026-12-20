@@ -415,6 +415,39 @@ void inputTests() {
     blockGameKey(VK_RETURN);
     inputEndFrame();
     expect(game(VK_UP), "a block on another key leaves Up to the game");
+    {   // B57: a VISE plugin that polls GetAsyncKeyState also reads the keys a key line holds and the keys a [padkeys] combo holds
+        inputKeySourceForTest(+[](int) -> SHORT { return 0; });  // no real key is down
+        const auto plugin = +[](const void*) { return true; };
+        const auto other = +[](const void*) { return false; };
+        expect(inputKeyForTest(VK_F5, nullptr, plugin) >= 0, "B57: F5 up: a VISE plugin reads it up");
+        keyPress(VK_F5, 5000);
+        expect(inputKeyForTest(VK_F5, nullptr, plugin) < 0, "B57: a key line's F5 reads down for a VISE plugin");
+        expect(inputKeyForTest(VK_F5, nullptr, other) >= 0 && inputKeyForTest(VK_F6, nullptr, plugin) >= 0,
+               "B57: not for any other caller, and not for another key");
+        expect(inputKeyForTest(VK_F5, reinterpret_cast<const void*>(&inputTests), nullptr) >= 0, "B57: the code of this program is not a VISE plugin's");
+        keyPress(VK_F5, 1);  // the press is over
+        Sleep(20);
+        expect(inputKeyForTest(VK_F5, nullptr, plugin) >= 0, "B57: the press ends with its time");
+        inputPadKeysClear();
+        inputPadKeyAdd(VK_F5, XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_Y, 0);
+        inputPadKeyAdd(VK_F6, 0, 2);  // RT
+        inputPadKeysUpdate(XINPUT_GAMEPAD_LEFT_SHOULDER, 0);
+        expect(inputKeyForTest(VK_F5, nullptr, plugin) >= 0, "B57: half a combo holds nothing");
+        inputPadKeysUpdate(XINPUT_GAMEPAD_LEFT_SHOULDER | XINPUT_GAMEPAD_Y | XINPUT_GAMEPAD_A, 0);
+        expect(inputKeyForTest(VK_F5, nullptr, plugin) < 0 && inputKeyForTest(VK_F5, nullptr, other) >= 0, "B57: LB+Y reads as F5 for a VISE plugin only");
+        inputPadKeysUpdate(0, 2);
+        expect(inputKeyForTest(VK_F6, nullptr, plugin) < 0 && inputKeyForTest(VK_F5, nullptr, plugin) >= 0, "B57: RT reads as F6, and F5 lets go with the combo");
+        blockGameInput(VH_BLOCK_KEYBOARD);
+        inputEndFrame();
+        expect(inputKeyForTest(VK_F6, nullptr, plugin) >= 0, "B57: a keyboard block withholds it too");
+        inputEndFrame();
+        inputPadKeysUpdate(0, 2);
+        Sleep(520);
+        expect(inputKeyForTest(VK_F6, nullptr, plugin) >= 0, "B57: a combo is not held once the pad stops being read (the pause menu)");
+        inputPadKeysClear();
+        inputKeyForTest(VK_F5, nullptr, nullptr);  // the default test of the caller back
+        inputKeySourceForTest(&upHeld);
+    }
     {   // The mouse hook: buttons and wheel kept; VH_BLOCK_MOUSE eats clicks and wheel over the game's window, but not a
         // release whose press the game got
         auto over = +[](POINT) { return true; };
