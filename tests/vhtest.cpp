@@ -1241,6 +1241,7 @@ void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
 void selftestSprite();
+void selftestSpriteDbg();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1483,7 +1484,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -4381,6 +4382,33 @@ void selftestMassReload() {
     vehicleHandlingReset(car);
     if (drv.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&drv));
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+}
+
+// ---- part "spritedbg": B43 research (vicehook #86: a mapSpriteAdd sprite shows on the minimap, but the pause map draws
+// the bank icon). mapSpriteAdd copies blip_location_bank's record (game+0x1CC3750's answer, 0x70 bytes) and swaps its
+// "blips" name64 and its texture joaat. Does the record hold another texture the pause map reads? The records of the
+// bank and four other blips logged as 8-byte words, so the fields that differ, and any hash besides the sprite's own,
+// show. Build 1.0.2.1 only (the address is read off the pattern's log line).
+void selftestSpriteDbg() {
+    using RecordFn = const uint8_t* (*)(uint32_t);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    auto rec = reinterpret_cast<RecordFn>(game + 0x1CC3750);
+    const struct { uint32_t h; const char* name; } blips[] = {{0x8A7166BC, "blip_location_bank"}, {0x2978A1CC, "blip_location_safehouse"},
+        {0xE68E1AB0, "blip_safehouse"}, {0x1B6EE9F1, "blip_location_gym"}, {0x528C1922, "blip_location_garage"}};
+    char d[1100];
+    for (auto& b : blips) {
+        const uint8_t* r = rec(b.h);
+        std::string words;
+        for (int k = 0; r && k < 0x80; k += 8) {
+            char e[40];
+            snprintf(e, sizeof(e), "+%02X %016llX ", k, (unsigned long long)*reinterpret_cast<const uint64_t*>(r + k));
+            words += e;
+        }
+        snprintf(d, sizeof(d), "%s %08X: record %p (game+%llX): %s", b.name, b.h, (const void*)r,
+                 r ? (unsigned long long)((uintptr_t)r - game) : 0ull, words.c_str());
+        stInfo("spritedbg: a blip's record", d);
+    }
+    check("spritedbg: ran to the end (see the INFO lines)", true, "");
 }
 }  // namespace
 
