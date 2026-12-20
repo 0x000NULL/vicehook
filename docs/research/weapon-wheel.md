@@ -282,6 +282,20 @@ pointer was never turned into one: the copy is fine as long as the wheel only li
 shows it. The next step is on the copy itself: which field of the Easter Egg record holds that list, and whether the
 copy points it at the original's data or leaves it unresolved.
 
+## The copy shown in the wheel (2026-12-20)
+
+The crash was in vicerpf's copy: it put the copied records at a 16-byte boundary inside a typed block, 8 bytes past
+its last whole 24-byte record, and the game walks a typed block one record at a time. vicerpf 5523ce2 starts new
+records a whole record on. With the rebuilt catalog files, given after the session start:
+
+- the copy is in slot `0x1D2757A5` before and after (GUID `0x489FA1D3089DF66F`)
+- RT moves the Unarmed tile to "2 / 2", and the wheel shows "EASTER EGG", "IN HAND", the egg's icon, and "DROP" on B
+- the next RT goes back to "1 / 2", Unarmed; no crash, and the game closed cleanly
+
+So a plugin's own catalog item shows in the wheel as an entry of a tile. It shows the original's name and icon, since
+the copy keeps the original's label and icon fields; its own name and icon need those fields pointed at the plugin's
+own label and picture.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
