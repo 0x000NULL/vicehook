@@ -837,6 +837,7 @@ constexpr uint64_t kPlayerPedId = 0x6471F11FF69D8A77ull, kGetFrameCount = 0x030E
 constexpr int64_t kElectFrames = 60, kLostFrames = 90;
 Handler g_origPlayerPedId, g_frameCount, g_thisThread;
 std::atomic<bool> g_ticking{false};
+std::atomic<bool> g_everTicked{false};  // a tick has run (B53: the fallback watchdog)
 int64_t g_lastFrame = -1;
 int64_t g_electStart = -1;
 int64_t g_chosen = -1, g_chosenSeen;
@@ -996,6 +997,7 @@ void onTick() {
     if (thread <= 0 || !elected(frame, thread)) return;
     g_lastFrame = frame;
     g_tickThread = GetCurrentThreadId();
+    g_everTicked = true;
     report(GetTickCount64());
     const bool perf = g_perfLog.load(std::memory_order_relaxed);
     const double t0 = perf ? perfMs() : 0;
@@ -1050,6 +1052,49 @@ void hkPlayerPedId(NativeContext* ctx) {
         g_ticking = false;
     }
     g_origPlayerPedId(ctx);
+}
+
+// B53: the fallback tick. A runner can run the game without any script calling PLAYER_PED_ID (VISE #268: its script hook
+// was in, and no tick ever came), and then no plugin or Lua mod starts. If no tick has come 20 s after the hook went in,
+// GET_GAME_TIMER, which nearly every script calls each frame, ticks as well. It is the same tick: on a game script
+// thread, the elected one, once a frame; so turning it on during a long load, before the scripts run, costs nothing.
+constexpr uint64_t kGetGameTimer = 0x582C0998B0981713ull;
+constexpr DWORD kFallbackMs = 20000;
+Handler g_origGameTimer;
+void hkGameTimer(NativeContext* ctx) {
+    bool idle = false;
+    if (ctx->argc >= 0 && g_ticking.compare_exchange_strong(idle, true)) {
+        t_ours = true;
+        tickGuarded();
+        t_ours = false;
+        g_ticking = false;
+    }
+    g_origGameTimer(ctx);
+}
+DWORD WINAPI tickWatchdog(void*) {
+    Sleep(kFallbackMs);
+    if (g_everTicked) return 0;
+    auto timer = g_natives.find(kGetGameTimer);
+    if (timer == g_natives.end()) {
+        vhLog("no script tick 20 s after the hook went in, and GET_GAME_TIMER isn't bound: no fallback tick");
+        return 0;
+    }
+    void* target = timer->second;
+    MH_STATUS st = MH_CreateHook(target, reinterpret_cast<void*>(&hkGameTimer), reinterpret_cast<void**>(&g_origGameTimer));
+    if (st == MH_OK) st = MH_EnableHook(target);
+    if (st != MH_OK) {
+        vhLog("no script tick 20 s after the hook went in; the fallback tick on GET_GAME_TIMER couldn't be hooked (%s)", MH_StatusToString(st));
+        return 0;
+    }
+    timer->second = reinterpret_cast<void*>(g_origGameTimer);  // plugins' own calls skip the detour
+    vhLog("no script tick 20 s after the hook went in (no game script has called PLAYER_PED_ID yet; still loading, or "
+          "this runner's scripts never call it): GET_GAME_TIMER at game+0x%llX ticks as well from now on (the fallback tick)",
+          static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    Sleep(kFallbackMs);
+    if (!g_everTicked)
+        vhLog("still no script tick 20 s after the fallback: no game script has called PLAYER_PED_ID or GET_GAME_TIMER. "
+              "Plugins and Lua mods start once one does");
+    return 0;
 }
 
 // ---------------------------------------------------------------------------
@@ -1549,11 +1594,16 @@ DWORD WINAPI start(void*) {
     void* target = ped->second;
     MH_STATUS st = MH_Initialize();
     if (st != MH_OK) { vhLog("MinHook did not start (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
+    // [debug] tick_drill=1 (B53's test): the PLAYER_PED_ID hook is made but left off, as on a runner whose scripts never
+    // enter it, so only the fallback tick can start the plugins.
+    const bool tickDrill = GetPrivateProfileIntW(L"debug", L"tick_drill", 0, hookIniPath().c_str()) != 0;
     st = MH_CreateHook(target, reinterpret_cast<void*>(&hkPlayerPedId), reinterpret_cast<void**>(&g_origPlayerPedId));
-    if (st == MH_OK) st = MH_EnableHook(target);
+    if (st == MH_OK && !tickDrill) st = MH_EnableHook(target);
+    if (tickDrill) vhLog("WARNING: TEST DRILL ON (ViceHook.ini [debug] tick_drill=1): the PLAYER_PED_ID tick is off, so only the fallback tick runs. For ViceHook's own tests only: take that line out of ViceHook.ini");
     if (st != MH_OK) { vhLog("hooking the tick failed (%s): ViceHook stays off", MH_StatusToString(st)); return 0; }
     ped->second = reinterpret_cast<void*>(g_origPlayerPedId);  // plugins' own calls skip the detour
     vhLog("tick on PLAYER_PED_ID at game+0x%llX", static_cast<unsigned long long>(static_cast<uint8_t*>(target) - g_base));
+    if (HANDLE w = CreateThread(nullptr, 0, tickWatchdog, nullptr, 0, nullptr)) CloseHandle(w);
 
     texturesStart();
     inputStart();

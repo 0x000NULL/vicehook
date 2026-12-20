@@ -1261,6 +1261,7 @@ void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestB48Off();
+void selftestTickFallback();
 void selftestStall();
 void selftestUpdatesReal();
 void selftestScriptCounts();
@@ -1690,7 +1691,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3841,6 +3842,24 @@ void selftestStall() {
     snprintf(d, sizeof(d), "2 s line %s, 15 s line %s, 25 s line %s", at2 ? "there" : "MISSING", at15 ? "there" : "MISSING",
              at25 ? "there (WRONG: the script held only 20 s)" : "not there");
     check("stall: ViceHook.log named the script at 2 s and 15 s with the time left, and not at 25 s", at2 && at15 && !at25, d);
+}
+
+// ---- part "tickfallback": B53, on a boot with ViceHook.ini [debug] tick_drill=1. The PLAYER_PED_ID tick is left off,
+// as on a runner whose scripts never enter it; that this part runs at all means the fallback tick (GET_GAME_TIMER) started
+// the plugins. ViceHook.log must name the drill and the fallback, and the tick must keep going.
+void selftestTickFallback() {
+    char d[300];
+    const std::string log = logSinceLoad(true);
+    const bool drill = log.find("TEST DRILL ON (ViceHook.ini [debug] tick_drill=1)") != std::string::npos;
+    const bool fallback = log.find("GET_GAME_TIMER at game+0x") != std::string::npos &&
+                          log.find("ticks as well from now on (the fallback tick)") != std::string::npos;
+    snprintf(d, sizeof(d), "drill line %d, fallback line %d", drill, fallback);
+    check("B53: with the PLAYER_PED_ID tick off, ViceHook.log names the fallback tick on GET_GAME_TIMER", drill && fallback, d);
+    const int f0 = MISC::GET_FRAME_COUNT();
+    WAIT(1000);
+    const int f1 = MISC::GET_FRAME_COUNT();
+    snprintf(d, sizeof(d), "GET_FRAME_COUNT %d -> %d over a 1 s WAIT", f0, f1);
+    check("B53: a plugin's script runs and waits on the fallback tick", f1 > f0, d);
 }
 
 // ---- part "b48off": issue 90's two switches, on a boot with ViceHook.ini [textures] storage_hook=0 and [phone] read=0.
