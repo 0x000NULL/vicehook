@@ -5311,8 +5311,13 @@ void selftestRadioRow() {
         stInfo("B13 row", d);
         // a picture of each step: without them the row jammed on one tile for all 34 steps (2026-12-20 12:05 and 12:11,
         // also with a 2 s hold instead), with them it steps (every research run)
-        snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
-        shot(name, "frame", [] { menuHeld(16); });
+        // [radio] step_wait_ms in ViceHook.ini: a plain wait (the menu not held) in place of the picture, to try
+        if (const UINT ms = GetPrivateProfileIntW(L"radio", L"step_wait_ms", 0, besideMe(L"ViceHook.ini").c_str())) {
+            WAIT(ms);
+        } else {
+            snprintf(name, sizeof(name), "radiorow-s-%02d", steps + 1);
+            shot(name, "frame", [] { menuHeld(16); });
+        }
         if (radioStationNow() != prev) still = 0;
         else if (++still >= 2 && presses < 4) {
             snprintf(name, sizeof(name), "radiorow-a-%02d", steps + 1);
