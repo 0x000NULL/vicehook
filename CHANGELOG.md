@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **What a ped wears, piece by piece: `pedWorn`, `pedWornRemove` and `pedWornRemoveCategories`.** `pedWorn(ped, out, cap)` lists
+  the pieces of a ped's look as an item and a category each; `pedWornRemove(ped, item)` takes one off and
+  `pedWornRemoveCategories(ped, categories, count)` takes every piece of some categories off, through the game's own removal.
+  They give TRUE once the pieces are gone from the list. Lua has `vh.ped_worn`, `vh.ped_worn_remove` and
+  `vh.ped_worn_remove_categories`. `outfitSave`, `outfitApply` and `outfitRelease` are as before. Tested in the game: the list on the player
+  and a spawned ped, the removals on a spawned ped, from a plugin and from a Lua mod (B38).
+
 - **Four relationship fields for `gameFieldGet` and `gameFieldSet`.** `relationship.value` (0 to 100), `relationship.range_high`,
   `relationship.range_low` (the range the story allows now) and `relationship.blocked`. They take no entity (Lua: nil), and
   read as unavailable until the story has made the relationship object. Tested in the game against the game's own read and

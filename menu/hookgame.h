@@ -157,6 +157,23 @@ struct HookGame : lh::Game {
     uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
     int autosaveRunning() override { return ::autosaveRunning(); }
     bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
+    int pedWorn(Entity ped, std::vector<std::pair<uint32_t, uint32_t>>* out) override {
+        static auto fn = hookProc<decltype(::pedWorn)>("pedWorn");
+        if (!fn) return -2;
+        std::vector<VhWornPiece> v(512);
+        const int n = fn(ped, v.data(), static_cast<int>(v.size()));
+        if (n < 0) return -1;
+        for (int i = 0; i < n && i < static_cast<int>(v.size()); i++) out->push_back({v[i].item, v[i].category});
+        return n;
+    }
+    int pedWornRemove(Entity ped, uint32_t item) override {
+        static auto fn = hookProc<decltype(::pedWornRemove)>("pedWornRemove");
+        return fn ? (fn(ped, item) != FALSE) : -2;
+    }
+    int pedWornRemoveCategories(Entity ped, const std::vector<uint32_t>& cats) override {
+        static auto fn = hookProc<decltype(::pedWornRemoveCategories)>("pedWornRemoveCategories");
+        return fn ? (fn(ped, cats.data(), static_cast<int>(cats.size())) != FALSE) : -2;
+    }
     bool memRead(uint64_t at, void* out, size_t n) override {
         static auto fn = hookProc<decltype(::memRead)>("memRead");
         return fn && fn(reinterpret_cast<const void*>(at), out, n) != FALSE;

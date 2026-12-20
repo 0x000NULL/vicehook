@@ -693,6 +693,20 @@ VH_API void outfitRelease(uint32_t outfit);
 // so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
 // some. Script thread. Newer than 0.22.0.
 VH_API int pedsDressed(Ped* out, int cap);
+// What a ped wears, piece by piece (newer than 0.27.1). Script thread. pedWorn lists the pieces of PED's look into OUT (at
+// most CAP) and returns how many it wears (more than CAP when OUT is short), or -1 when it can't tell: not a ped, a ped with no
+// look, or a game build ViceHook doesn't know (ViceHook.log says which). A piece is its item (the joaat of its id, what
+// giveItem and itemCount take) and its category (the slot it is worn in: hair, top, trousers and so on). pedWornRemove takes
+// one piece off by its item, pedWornRemoveCategories every piece of up to 64 categories. They are TRUE when the pieces are gone
+// from the list within a second, FALSE when the ped doesn't wear them or the game didn't take them off. They go through the
+// game's own removal, so the ped's look is rebuilt as the game does it. outfitSave, outfitApply and outfitRelease are as before.
+typedef struct VhWornPiece {
+    uint32_t item;
+    uint32_t category;
+} VhWornPiece;
+VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap);
+VH_API BOOL pedWornRemove(Ped ped, uint32_t item);
+VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count);
 // The game's time-cycle modifier (the look of a place or an effect: joaat of its name, such as "EquipmentNightVision")
 // at STRENGTH (1 is full), over the weather, until timecycleClear. From a script fiber it waits until the game has taken
 // it on (a frame or two) and is FALSE when the game has no modifier of that name; off one it is TRUE at once.

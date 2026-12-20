@@ -295,6 +295,12 @@ extern "C" {
     pub fn outfitRelease(outfit: u32);
     /// Since ViceHook 0.23.0.
     pub fn pedsDressed(out: *mut Entity, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pedWorn(ped: Entity, out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn pedWornRemove(ped: Entity, item: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn pedWornRemoveCategories(ped: Entity, categories: *const u32, count: i32) -> BOOL;
     /// Since ViceHook 0.14.0.
     pub fn timecycleSet(modifier: u32, strength: f32) -> BOOL;
     /// Since ViceHook 0.14.0.

@@ -248,6 +248,25 @@ function vh.hold_saves(ms) end
 function vh.autosave_running() end
 ---@return boolean
 function vh.give_weapon(ped, weapon) end
+---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
+---build, or doesn't have it (newer than 0.27.1).
+---@param ped integer
+---@return table[]? pieces
+---@return string? why
+function vh.ped_worn(ped) end
+---Takes one piece off a ped by its item (a hash or a name). true when it is gone, false when the ped doesn't wear it or the game kept it.
+---@param ped integer
+---@param item integer|string
+---@return boolean? gone
+---@return string? why
+function vh.ped_worn_remove(ped, item) end
+---Takes every piece of 1 to 64 categories (hashes or names) off a ped. true when they are gone, false when the ped wears none of them
+---or the game kept them.
+---@param ped integer
+---@param categories (integer|string)[]
+---@return boolean? gone
+---@return string? why
+function vh.ped_worn_remove_categories(ped, categories) end
 ---@return string?
 function vh.mem_read(address, size) end
 ---@return integer

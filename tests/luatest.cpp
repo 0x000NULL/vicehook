@@ -1113,6 +1113,77 @@ vh.notify(string.format("fields %s %s %s %s|%s %s|%s %s %s|%s", tostring(a), tos
               fg.did.empty() ? "" : fg.did[0]);
     }
 
+    // ---- what a ped wears (B38): the pieces as {item, category}, one taken off by its item (a name or a hash), a few by
+    // category; nil and the reason when ViceHook can't tell (-1) or has no export (-2); the ped and the values reach the game
+    struct WornGame : FakeGame {
+        std::vector<std::pair<uint32_t, uint32_t>> worn{{0x11111111u, 0xAAAA0001u}, {0x22222222u, 0xAAAA0002u}, {0x33333333u, 0xAAAA0002u}};
+        std::vector<std::string> did;
+        int mode = 0;  // 0 works, -1 can't tell, -2 not in this ViceHook
+        int pedWorn(Entity e, std::vector<std::pair<uint32_t, uint32_t>>* out) override {
+            if (mode) return mode;
+            if (e.a != 5) return -1;
+            *out = worn;
+            return static_cast<int>(worn.size());
+        }
+        int pedWornRemove(Entity e, uint32_t item) override {
+            did.push_back("item " + std::to_string(item) + " on " + std::to_string(e.a));
+            if (mode) return mode;
+            for (size_t i = 0; i < worn.size(); i++)
+                if (worn[i].first == item) return worn.erase(worn.begin() + i), 1;
+            return 0;
+        }
+        int pedWornRemoveCategories(Entity e, const std::vector<uint32_t>& cats) override {
+            std::string s = "cats";
+            for (uint32_t c : cats) s += " " + std::to_string(c);
+            did.push_back(s + " on " + std::to_string(e.a));
+            if (mode) return mode;
+            bool gone = false;
+            for (size_t i = worn.size(); i-- > 0;)
+                for (uint32_t c : cats)
+                    if (worn[i].second == c) { worn.erase(worn.begin() + i), gone = true; break; }
+            return gone ? 1 : 0;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\worn").c_str(), nullptr);
+    put(L"worn\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a = vh.ped_worn(me)
+local item, cat = a[2].item, a[2].category
+local r1 = vh.ped_worn_remove(me, 0x11111111)
+local r2 = vh.ped_worn_remove(me, 0x11111111)
+local r3 = vh.ped_worn_remove_categories(me, {0xAAAA0002})
+local r4 = vh.ped_worn_remove_categories(me, {0xAAAA0002})
+local b = vh.ped_worn(me)
+local bad, why = pcall(vh.ped_worn_remove_categories, me, {})
+vh.notify(string.format("worn %d %d %d|%s %s %s %s|%d|%s", #a, item, cat, tostring(r1), tostring(r2), tostring(r3), tostring(r4), #b, tostring(bad)))
+)");
+    {
+        WornGame wg;
+        wg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\worn");
+        check("ped worn: vh.ped_worn lists {item, category}, vh.ped_worn_remove takes one off, vh.ped_worn_remove_categories takes a category off; false when nothing was worn",
+              wg.noted("worn 3 572662306 2863267842|true false true false|0|false"), wg.notes.empty() ? "" : wg.notes[0]);
+        check("ped worn: the ped and the values reach the game", wg.did.size() == 4 && wg.did[0] == "item 286331153 on 5",
+              wg.did.empty() ? "" : wg.did[0]);
+    }
+    {
+        WornGame wg;
+        wg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        CreateDirectoryW((g_root + L"\\worn2").c_str(), nullptr);
+        put(L"worn2\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.ped_worn(me)
+local r, why2 = vh.ped_worn_remove(me, "x")
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), tostring(why2)))
+)");
+        wg.mode = -2;
+        lh::Host oh(wg);
+        oh.loadAll(g_root + L"\\worn2");
+        check("ped worn: nil and 'needs a newer ViceHook' when ViceHook has no export", wg.noted("nil|needs a newer ViceHook|nil|needs a newer ViceHook"),
+              wg.notes.empty() ? "" : wg.notes[0]);
+    }
+
     // ---- bone poses (W9): a bone by tag or name (the tags W9 read from the game), one entry per (ped, tag), the mod's
     // own given back on reload, a ped that is gone left alone
     struct BoneGame : FakeGame {

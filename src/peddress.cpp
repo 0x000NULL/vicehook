@@ -20,9 +20,11 @@
 #include <MinHook.h>
 #include <windows.h>
 #include <cstring>
+#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <set>
+#include <string>
 #include <vector>
 
 namespace {
@@ -162,4 +164,153 @@ VH_API int pedsDressed(Ped* out, int cap) {
     const int n = static_cast<int>(g_dressed.size());
     for (int i = 0; i < n && i < cap; i++) out[i] = g_dressed[i];
     return n;
+}
+
+// ---- B38: what a ped wears, piece by piece (pedWorn, pedWornRemove, pedWornRemoveCategories). A ped's look is an object of
+// the game's (found from the ped's entity id by the function the metaped pattern names): a count at +0x160 and, from +0x168,
+// the pieces in blocks of three, 0x28 bytes each, whose first qword points to the piece's definition (+0x50 its item, +0x54 its
+// category). The removals are the game's own: one takes the pieces of some categories off a ped, one a piece by its item.
+// A build whose code differs says "unavailable" in the log, as the other engine patterns do.
+namespace {
+constexpr uint32_t kEcsOff = 0x9C, kCountOff = 0x160, kBlocksOff = 0x168, kEntrySize = 0x28, kItemOff = 0x50, kCatOff = 0x54;
+constexpr uint32_t kMaxPieces = 512;
+constexpr int kMaxCategories = 64;
+struct Slice {
+    const uint32_t* categories;
+    uint32_t count;
+    uint32_t reserved;
+};
+
+// The ped's object, its entity id and its look object: 0 for each that isn't there. False when reading one faulted.
+bool lookOf(Ped ped, uint64_t* obj, uint32_t* ecs, uint64_t* meta) {
+    *obj = *meta = 0, *ecs = 0;
+    __try {
+        *obj = reinterpret_cast<uint64_t (*)(const Entity*)>(pattern(P_ENTITY_REF).at)(&ped);
+        if (*obj) *ecs = *reinterpret_cast<const uint32_t*>(*obj + kEcsOff);
+        if (*ecs) *meta = reinterpret_cast<uint64_t (*)(uint32_t)>(pattern(P_METAPED).at)(*ecs);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The look's pieces into OUT (at most CAP): how many it has, -1 when reading one faulted.
+int readPieces(uint64_t meta, VhWornPiece* out, int cap) {
+    __try {
+        const uint32_t count = *reinterpret_cast<const uint32_t*>(meta + kCountOff);
+        if (count > kMaxPieces) return -1;
+        for (uint32_t i = 0; i < count; i++) {
+            const uint64_t block = *reinterpret_cast<const uint64_t*>(meta + kBlocksOff + uint64_t(i / 3) * 8);
+            const uint64_t def = *reinterpret_cast<const uint64_t*>(block + uint64_t(i % 3) * kEntrySize);
+            if (static_cast<int>(i) < cap) {
+                out[i].item = *reinterpret_cast<const uint32_t*>(def + kItemOff);
+                out[i].category = *reinterpret_cast<const uint32_t*>(def + kCatOff);
+            }
+        }
+        return static_cast<int>(count);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+
+bool callRemoveItem(uint32_t ecs, uint32_t item) {
+    __try {
+        reinterpret_cast<void (*)(uint32_t, uint32_t, uint32_t)>(pattern(P_METAPED_REMOVE_ITEM).at)(ecs, item, 0);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+bool callRemoveCategories(uint64_t obj, const Slice* slice) {
+    __try {
+        reinterpret_cast<void (*)(uint64_t, const Slice*, void*, uint8_t)>(pattern(P_METAPED_REMOVE).at)(obj, slice, nullptr, 0x1D);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+// The ped's look objects, or false with the reason in ViceHook.log. Script thread, a build with the patterns in NEED.
+bool lookFor(const char* what, Ped ped, std::initializer_list<EnginePattern> need, uint64_t* obj, uint32_t* ecs, uint64_t* meta) {
+    if (!onScriptThread()) return vhLog("%s: refused off the script thread", what), false;
+    const std::string off = patternNeed(need);
+    if (!off.empty()) return vhLog("%s: %s", what, off.c_str()), false;
+    if (!ped.valid()) return vhLog("%s: no ped", what), false;
+    if (!lookOf(ped, obj, ecs, meta)) return vhLog("%s: reading the ped faulted", what), false;
+    if (!*obj) return vhLog("%s: that is not a ped the game knows", what), false;
+    if (!*meta) return vhLog("%s: the ped has no look", what), false;
+    return true;
+}
+
+// The ped's pieces now, looked up again (a removal rebuilds the look): false when it can't be read.
+bool piecesNow(Ped ped, std::vector<VhWornPiece>* out) {
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookOf(ped, &obj, &ecs, &meta) || !meta) return false;
+    out->assign(kMaxPieces, VhWornPiece{});
+    const int n = readPieces(meta, out->data(), kMaxPieces);
+    if (n < 0) return false;
+    out->resize(n);
+    return true;
+}
+}  // namespace
+
+VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap) {
+    if (cap < 0 || (cap && !out)) return -1;
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookFor("pedWorn", ped, {P_ENTITY_REF, P_METAPED}, &obj, &ecs, &meta)) return -1;
+    const int n = readPieces(meta, out, cap);
+    if (n < 0) vhLog("pedWorn: the ped's look couldn't be read");
+    return n;
+}
+
+VH_API BOOL pedWornRemove(Ped ped, uint32_t item) {
+    const char* what = "pedWornRemove";
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookFor(what, ped, {P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM}, &obj, &ecs, &meta)) return FALSE;
+    auto wears = [&] {
+        std::vector<VhWornPiece> now;
+        if (!piecesNow(ped, &now)) return -1;
+        for (const VhWornPiece& p : now)
+            if (p.item == item) return 1;
+        return 0;
+    };
+    if (wears() != 1) return vhLog("%s: the ped doesn't wear 0x%08X", what, item), FALSE;
+    if (!callRemoveItem(ecs, item)) return vhLog("%s: the game's removal faulted", what), FALSE;
+    for (int frame = 0; frame < 60; frame++) {  // a second at most: the look is rebuilt in a frame or two
+        if (wears() == 0) return TRUE;
+        scriptWait(0);
+    }
+    return vhLog("%s: the game did not take 0x%08X off the ped", what, item), FALSE;
+}
+
+VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count) {
+    const char* what = "pedWornRemoveCategories";
+    if (!categories || count < 1 || count > kMaxCategories) return vhLog("%s: 1 to %d categories, not %d", what, kMaxCategories, count), FALSE;
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookFor(what, ped, {P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE}, &obj, &ecs, &meta)) return FALSE;
+    uint32_t cats[kMaxCategories];
+    memcpy(cats, categories, sizeof(uint32_t) * count);
+    auto wornIn = [&] {  // how many pieces of those categories the ped wears, -1 when it can't be read
+        std::vector<VhWornPiece> now;
+        if (!piecesNow(ped, &now)) return -1;
+        int n = 0;
+        for (const VhWornPiece& p : now)
+            for (int i = 0; i < count; i++) n += p.category == cats[i];
+        return n;
+    };
+    if (wornIn() < 1) return vhLog("%s: the ped wears nothing of those categories", what), FALSE;
+    const Slice slice{cats, static_cast<uint32_t>(count), 0};
+    if (!callRemoveCategories(obj, &slice)) return vhLog("%s: the game's removal faulted", what), FALSE;
+    for (int frame = 0; frame < 60; frame++) {
+        if (wornIn() == 0) return TRUE;
+        scriptWait(0);
+    }
+    return vhLog("%s: the game did not take those categories off the ped", what), FALSE;
 }

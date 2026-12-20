@@ -1275,6 +1275,7 @@ void selftestWeather();
 void selftestWeather2();
 void selftestWeather3();
 void selftestRelationship();
+void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1502,7 +1503,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"worn", selftestWorn}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4977,6 +4978,85 @@ void selftestRelationship() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and wrote the relationship fields under ViceLua (scripts\\vh-fields)", done && checks == 2, d);
+}
+
+// ---- part "worn": B38, what a ped wears, piece by piece: pedWorn, pedWornRemove and pedWornRemoveCategories. The player's list is
+// read; on a spawned ped (not the player, whose look the save keeps) one piece is taken off by its item and then the pieces of
+// two categories, and each time the list is read again; a piece not worn, a category not worn, no ped and an unknown item are
+// FALSE (or -1). With ViceLua.asi and scripts\vh-fields beside it, the same list and the false answers from Lua.
+void selftestWorn() {
+    char d[900];
+    const bool known = getHookFeature("pedWorn") != 0 && getHookFeature("pedWornRemove") != 0 && getHookFeature("pedWornRemoveCategories") != 0;
+    check("B38: the ped look calls are known on this build", known, "");
+    if (!known) return;
+    static VhWornPiece mine[512], now[512];
+    const int n0 = pedWorn(me(), mine, 512);
+    int zero = 0;
+    for (int i = 0; i < n0 && i < 512; i++) zero += mine[i].item == 0 || mine[i].category == 0;
+    snprintf(d, sizeof(d), "the player wears %d pieces (%d with no item or category); first: item %08X category %08X", n0, zero, n0 > 0 ? mine[0].item : 0, n0 > 0 ? mine[0].category : 0);
+    check("B38: pedWorn lists the player's pieces, each with an item and a category", n0 > 0 && n0 <= 512 && zero == 0, d);
+    const int shortN = pedWorn(me(), mine, 2), noneN = pedWorn(me(), nullptr, 0);
+    check("B38: pedWorn with a short list still says how many; with room for none it counts", shortN == n0 && noneN == n0, (std::to_string(shortN) + ", " + std::to_string(noneN)).c_str());
+    check("B38: no ped, or a bad capacity, is -1", pedWorn(Ped{}, mine, 512) == -1 && pedWorn(me(), nullptr, 5) == -1 && pedWorn(me(), mine, -1) == -1, "");
+
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    check("B38: a ped to take pieces off", ped.valid(), m ? "spawned" : "not in the model list");
+    if (!ped.valid()) return;
+    pump(2500);  // its look streams in
+    const int n1 = pedWorn(ped, now, 512);
+    snprintf(d, sizeof(d), "the spawned ped wears %d pieces", n1);
+    check("B38: a spawned ped has a look with pieces", n1 >= 2, d);
+    if (n1 < 2) return;
+    VhWornPiece first = now[0];
+    for (int i = 0; i < n1; i++)  // a piece whose category no other piece shares: its removal shows in the list at once
+        if (std::count_if(now, now + n1, [&](const VhWornPiece& p) { return p.category == now[i].category; }) == 1) { first = now[i]; break; }
+    const BOOL r1 = pedWornRemove(ped, first.item);
+    const int n2 = pedWorn(ped, now, 512);
+    const bool still = std::any_of(now, now + n2, [&](const VhWornPiece& p) { return p.item == first.item; });
+    snprintf(d, sizeof(d), "removed item %08X (category %08X): %d; the ped wears %d pieces (was %d), still has it %d", first.item, first.category, r1, n2, n1, still);
+    check("B38: pedWornRemove takes a piece off by its item, and the list no longer has it", r1 && !still && n2 < n1, d);
+    const BOOL again = pedWornRemove(ped, first.item), unknown = pedWornRemove(ped, 0xDEADBEEF);
+    check("B38: pedWornRemove is FALSE for a piece not worn and for an unknown item", !again && !unknown, (std::to_string(again) + ", " + std::to_string(unknown)).c_str());
+
+    uint32_t cats[2] = {};
+    int nc = 0;
+    for (int i = 0; i < n2 && nc < 2; i++) {
+        bool have = false;
+        for (int c = 0; c < nc; c++) have |= cats[c] == now[i].category;
+        if (!have) cats[nc++] = now[i].category;
+    }
+    const BOOL r2 = nc ? pedWornRemoveCategories(ped, cats, nc) : FALSE;
+    const int n3 = pedWorn(ped, now, 512);
+    int left = 0;
+    for (int i = 0; i < n3; i++)
+        for (int c = 0; c < nc; c++) left += now[i].category == cats[c];
+    snprintf(d, sizeof(d), "removed categories %08X and %08X: %d; the ped wears %d pieces (was %d), %d of those categories left", cats[0], cats[1], r2, n3, n2, left);
+    check("B38: pedWornRemoveCategories takes every piece of those categories off", nc >= 1 && r2 && left == 0 && n3 < n2, d);
+    const uint32_t nothing[1] = {0xDEADBEEF};
+    check("B38: pedWornRemoveCategories is FALSE for a category not worn, no categories, or 65 of them",
+          !pedWornRemoveCategories(ped, nothing, 1) && !pedWornRemoveCategories(ped, nothing, 0) && !pedWornRemoveCategories(ped, nothing, 65), "");
+    check("B38: removing from no ped is FALSE", !pedWornRemove(Ped{}, first.item) && !pedWornRemoveCategories(Ped{}, cats, 1), "");
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&const_cast<Entity&>(ped)));
+
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.wornready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); },
+                       nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.worn", "{}");
+    const bool done = luaEvent("vhfields.wornready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported", checks);
+    check("B38: the Lua mod read the worn list and was told FALSE for what isn't worn under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
 }
 }  // namespace
 

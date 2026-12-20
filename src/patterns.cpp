@@ -335,6 +335,22 @@ const Pattern kPatterns[P_COUNT] = {
     // is game+0xA94B7A8.
     {"relationship", "41 56 56 57 53 48 81 EC D8 00 00 00 89 C8 48 8B 0D ? ? ? ? 48 85 C9 0F 84 ? ? ? ? 80 B9 90 01 00 00 00 0F 85 ? ? ? ? 80 B9 91 01 00 00 00 75 ? 44 8B 81 8C 01 00 00 85 D2 BE A5 B1 01 C4 BF 64 00 00 00 0F 45 F2 8B 91 88 01 00 00 44 39 C0 44 0F 4F C0 41 39 D0 44 0F 4D C2 41 83 F8 64 41 0F 4C F8 89 B9 7C 01 00 00", 17,
      "game fields relationship.*"},
+    // metaped: the ped's look object from its entity id (a u32, the ped object's +0x9C), uint64_t(uint32_t): mov eax, ecx; and eax,
+    // 0x3E0000; cmp eax, 0x60000; jne; and ecx, 0x1FFFF; imul ecx, [..]; mov rax, [..]; add ecx, 7; movzx eax, word [rax+rcx*2]; cmp rax,
+    // 0xFFFF; je; mov rcx, [..]; imul rax, [rcx+0x78]; add rax, [rcx+0x70]; ret; xor eax, eax; ret. The same code stands for
+    // other kinds of id with another constant, so the int3 padding and the next function's first byte are in the bytes too.
+    // Build 1.0.2.1 game+0xFE83B0.
+    {"metaped", "89 C8 25 00 00 3E 00 3D 00 00 06 00 75 34 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 07 0F B7 04 48 48 3D FF FF 00 00 74 11 48 8B 0D ? ? ? ? 48 0F AF 41 78 48 03 41 70 C3 31 C0 C3 CC CC CC CC CC CC CC CC CC CC CC 56", -1,
+     "pedWorn, pedWornRemove, pedWornRemoveCategories"},
+    // metaped_remove: takes the pieces of some categories off a live ped, void(ped object, {u32* categories, u32 count, u32 pad}*,
+    // null, u8 flags 0x1D): push r14, rsi, rdi, rbp, rbx; sub rsp, 0x30; test rcx, rcx; je; cmp qword [rdx+8], 0; mov rdi, rdx; je;
+    // mov ebp, [rcx+0x9C]. Build 1.0.2.1 game+0x27AB720.
+    {"metaped_remove", "41 56 56 57 55 53 48 83 EC 30 48 85 C9 74 48 83 7A 08 00 48 89 D7 74 3F 8B A9 9C 00 00 00", -1,
+     "pedWornRemoveCategories"},
+    // metaped_remove_item: takes one piece off by its item, void(u32 entity id, u32 item, u32 0): push rsi, rdi, rbp, rbx; sub rsp,
+    // 0x28; mov ebx, r8d; mov esi, edx; mov ebp, ecx; call; test rax, rax; je; mov ecx, ebp; mov rdi, rax. Build 1.0.2.1 game+0x19E50C0.
+    {"metaped_remove_item", "56 57 55 53 48 83 EC 28 44 89 C3 89 D6 89 CD E8 ? ? ? ? 48 85 C0 74 23 89 E9 48 89 C7", -1,
+     "pedWornRemove"},
 };
 
 PatternResult g_found[P_COUNT];

@@ -140,3 +140,19 @@ vh.on("vhfields.relationship", function()
       tostring(value), tostring(low), tostring(high), tostring(blocked), tostring(value2), tostring(value3)))
   vh.emit("vhfields.rready", "")
 end)
+
+-- B38: what a ped wears
+vh.on("vhfields.worn", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local list, why = vh.ped_worn(me)
+  local ok = type(list) == "table" and #list > 0
+  local first = ok and list[1] or {}
+  local r1 = vh.ped_worn_remove(me, 0xDEADBEEF)
+  local r2 = vh.ped_worn_remove_categories(me, {0xDEADBEEF})
+  local again = vh.ped_worn(me)
+  report("B38 lua: vh.ped_worn lists the player's pieces as {item, category}, and the removals say false for what isn't worn",
+    ok and first.item ~= nil and first.item ~= 0 and first.category ~= nil and first.category ~= 0 and r1 == false and r2 == false and #again == #list,
+    string.format("%s pieces, first item %s category %s (%s); remove unknown item %s, unknown category %s; %s pieces after",
+      tostring(list and #list), tostring(first.item), tostring(first.category), tostring(why), tostring(r1), tostring(r2), tostring(again and #again)))
+  vh.emit("vhfields.wornready", "")
+end)

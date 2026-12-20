@@ -81,6 +81,12 @@ struct Game {
     virtual uint32_t holdSaves(uint32_t) { return 0xFFFFFFFF; }
     virtual int autosaveRunning() { return -1; }
     virtual bool giveWeapon(Entity, uint32_t) { return false; }
+    // B38: what a ped wears, piece by piece. pedWorn gives the {item, category} pairs into OUT and how many (-1 ViceHook can't tell for
+    // this ped or build, -2 not in this ViceHook). The removals: 1 the pieces are gone, 0 they are not (not worn, or the game kept
+    // them), -2 not in this ViceHook.
+    virtual int pedWorn(Entity, std::vector<std::pair<uint32_t, uint32_t>>*) { return -2; }
+    virtual int pedWornRemove(Entity, uint32_t) { return -2; }
+    virtual int pedWornRemoveCategories(Entity, const std::vector<uint32_t>&) { return -2; }
     virtual bool memRead(uint64_t, void*, size_t) { return false; }
     virtual uint64_t gameBase() { return 0; }
     // vh.audio: ViceHook's audioPlay (AT null) or audioPlayAt (sdk/inc/main.h). An id > 0, or 0 with WHY. The

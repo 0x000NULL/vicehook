@@ -1562,6 +1562,42 @@ int vhGiveWeapon(lua_State* L) {
     const uint32_t key = hashArg(L, 2);
     return lua_pushboolean(L, gameOf(L).giveWeapon(checkEntity(L, 1), key)), 1;
 }
+// vh.ped_worn, vh.ped_worn_remove and vh.ped_worn_remove_categories (B38): what a ped wears, piece by piece, and taking pieces off
+int vhPedWorn(lua_State* L) {
+    std::vector<std::pair<uint32_t, uint32_t>> pieces;
+    const int n = gameOf(L).pedWorn(checkEntity(L, 1), &pieces);
+    if (n == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (n < 0) return lua_pushnil(L), lua_pushliteral(L, "can't tell: not a ped, a ped with no look, or a game build ViceHook doesn't know"), 2;
+    lua_createtable(L, static_cast<int>(pieces.size()), 0);
+    for (size_t i = 0; i < pieces.size(); i++) {
+        lua_createtable(L, 0, 2);
+        lua_pushinteger(L, pieces[i].first), lua_setfield(L, -2, "item");
+        lua_pushinteger(L, pieces[i].second), lua_setfield(L, -2, "category");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhPedWornRemove(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    const int r = gameOf(L).pedWornRemove(e, hashArg(L, 2));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhPedWornRemoveCategories(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    luaL_checktype(L, 2, LUA_TTABLE);
+    const size_t n = lua_rawlen(L, 2);
+    luaL_argcheck(L, n >= 1 && n <= 64, 2, "1 to 64 categories");
+    std::vector<uint32_t> cats;
+    for (size_t i = 1; i <= n; i++) {
+        lua_rawgeti(L, 2, static_cast<lua_Integer>(i));
+        cats.push_back(hashArg(L, -1));
+        lua_pop(L, 1);
+    }
+    const int r = gameOf(L).pedWornRemoveCategories(e, cats);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhMemRead(lua_State* L) {
     const uint64_t at = static_cast<uint64_t>(luaL_checkinteger(L, 1));
     const lua_Integer n = luaL_checkinteger(L, 2);
@@ -2791,7 +2827,8 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
+        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_remove", vhPedWornRemove},
+        {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
         {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},

@@ -886,6 +886,32 @@ local function api()
     fake.weapons[#fake.weapons + 1] = {ped = ped, key = type(key) == "string" and vh.joaat(key) or key}
     return ped ~= nil
   end
+  -- fake.worn[ped] = {{item = hash, category = hash}, ...}: what the stand-in ped wears (none: a ped with no look)
+  fake.worn = fake.worn or {}
+  function vh.ped_worn(ped)
+    local list = fake.worn[ped]
+    if not list then return nil, "can't tell: not a ped, a ped with no look, or a game build ViceHook doesn't know" end
+    local out = {}
+    for i, p in ipairs(list) do out[i] = {item = p.item, category = p.category} end
+    return out
+  end
+  function vh.ped_worn_remove(ped, item)
+    item = type(item) == "string" and vh.joaat(item) or item
+    for i, p in ipairs(fake.worn[ped] or {}) do
+      if p.item == item then table.remove(fake.worn[ped], i) return true end
+    end
+    return false
+  end
+  function vh.ped_worn_remove_categories(ped, categories)
+    if type(categories) ~= "table" or #categories < 1 or #categories > 64 then fail("vh.ped_worn_remove_categories: 1 to 64 categories") end
+    local want, gone = {}, false
+    for _, c in ipairs(categories) do want[type(c) == "string" and vh.joaat(c) or c] = true end
+    local list = fake.worn[ped] or {}
+    for i = #list, 1, -1 do
+      if want[list[i].category] then table.remove(list, i) gone = true end
+    end
+    return gone
+  end
   function vh.mem_read(at, n)
     if math.type(n) ~= "integer" or n < 1 or n > 4096 then fail("vh.mem_read reads 1 to 4096 bytes") end
     local b = fake.memory[at]
