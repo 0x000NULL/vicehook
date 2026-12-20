@@ -4908,16 +4908,20 @@ void selftestGripBlock() {
         return reinterpret_cast<uint8_t**>(c + 0x18);
     };
     alignas(16) static uint8_t copy[0x200];
+    // run 2: run 1 (w21dbg-9693bd5) went off partway (stock B turned less and less, then cars coasted with no one
+    // steering), but A spun with +0x78..+0xA8 at a quarter (133 degrees, 18.2 m/s slip). So that group first, then its
+    // halves; the player checked in the driver's seat before each press, and a round counts only if stock B turned 40.
     const struct { uint32_t from, to; const char* what; } groups[] = {
-        {0, 0, "control"}, {0x14, 0x44, "+0x14..+0x44 at a quarter"}, {0x48, 0x74, "+0x48..+0x74 at a quarter (not +0x5C, +0x60)"},
-        {0x78, 0xA8, "+0x78..+0xA8 at a quarter"}, {0, 0, "control"}};
-    int left = 0;
+        {0, 0, "control"}, {0x78, 0xA8, "+0x78..+0xA8 at a quarter"}, {0, 0, "control"}, {0x78, 0x8C, "+0x78..+0x8C at a quarter"},
+        {0x90, 0xA8, "+0x90..+0xA8 at a quarter"}, {0, 0, "control"}};
+    int left = 0, bad = 0;
     bool off = false;
     for (const auto& g : groups) {
         if (off) break;
         for (int round = 0; round < 2; round++) {
             if (off) break;
             float total[2] = {}, slip[2] = {}, v0[2] = {}, v1[2] = {};
+            bool seated[2] = {};
             int rewrites = 0, scaled = 0;
             bool found = false, thrown[2] = {};
             for (int i = 0; i < 2; i++) {
@@ -4928,6 +4932,8 @@ void selftestGripBlock() {
                 PED::SET_PED_INTO_VEHICLE(p, car, -1);
                 vehicleHandlingSet(car, VH_HANDLING_SPEED_CAP, 22.f);
                 pump(800);
+                if (VEHICLE::GET_PED_IN_VEHICLE_SEAT(car, -1) != p) PED::SET_PED_INTO_VEHICLE(p, car, -1), pump(800);  // once more
+                seated[i] = VEHICLE::GET_PED_IN_VEHICLE_SEAT(car, -1) == p;
                 uint8_t** slot = nullptr;
                 uint8_t* shared = nullptr;
                 if (i == 0)
@@ -4995,15 +5001,19 @@ void selftestGripBlock() {
                 snprintf(d, sizeof(d), "round %d of %s: a car gone, 60 m off or over 50 m/s (A %d, B %d); the copy let go at once", round + 1, g.what, thrown[0], thrown[1]);
                 stInfo("gripblock: stopped a round", d);
             }
-            if (left) {
-                snprintf(d, sizeof(d), "cars left after delete %d: the part ends here", left);
+            const bool counts = seated[0] && seated[1] && total[1] >= 40.f;
+            bad = counts ? 0 : bad + 1;
+            if (left || bad >= 2 || ENTITY::IS_ENTITY_DEAD(p)) {
+                snprintf(d, sizeof(d), "cars left after delete %d, rounds not counted running %d, the player dead %d: the part ends here", left, bad,
+                         ENTITY::IS_ENTITY_DEAD(p));
                 stInfo("gripblock: the run went off", d);
                 off = true;
             }
             snprintf(d, sizeof(d),
-                     "%s, round %d (%s, %d floats scaled, pointer put back by the game %d times): A from %.1f m/s turned %.1f degrees in 1 s, most slip %.1f m/s, "
+                     "%s, round %d (%s, %d floats scaled, pointer put back by the game %d times, %s): A from %.1f m/s turned %.1f degrees in 1 s, most slip %.1f m/s, "
                      "speed after %.1f; B from %.1f turned %.1f, most slip %.1f, speed after %.1f",
-                     g.what, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", scaled, rewrites, v0[0], total[0], slip[0], v1[0], v0[1],
+                     g.what, round + 1, found ? "A on its own copy" : "block NOT found, A left alone", scaled, rewrites,
+                     counts ? "counts" : (!seated[0] || !seated[1]) ? "NOT counted: the player not in a driver's seat" : "NOT counted: stock B turned under 40", v0[0], total[0], slip[0], v1[0], v0[1],
                      total[1], slip[1], v1[1]);
             stInfo("gripblock: a group on A's own copy, cornering at 22 m/s", d);
         }
