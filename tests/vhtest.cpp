@@ -1286,6 +1286,7 @@ void selftestDressed();
 void selftestThumbs();
 void selftestHandling();
 void selftestCursor();
+void selftestIntroSkip();
 void selftestMassReload();
 void selftestAtlas();
 void selftestAtlasSize();
@@ -1696,7 +1697,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5316,6 +5317,24 @@ void selftestCursor() {
     procOwner();
     snprintf(d, sizeof(d), "after \"cursor off\": the game window's procedure in %s; %s", owner == vh ? "ViceHook.dll" : owner ? "another module (the game's)" : "no module", off.c_str());
     check("B56: \"cursor off\" (as a stand-down does) puts the game window's own procedure back", game && owner && owner != vh, d);
+}
+// ---- part "introskip": B56, run with ViceHook.ini [ui] skip_intro=1 and the layer's own start-up presses off (the
+// harness's input script plays nothing), so the only presses are ViceHook's. The game reaching the world at all shows
+// the account picker was passed; ViceHook.log says how many presses it took and that they stopped when the scripts ran.
+void selftestIntroSkip() {
+    char d[600];
+    pump(2000);
+    bool read = false;
+    const std::string log = readFileText(besideMe(L"ViceHook.log"), &read);
+    const size_t on = log.find("skip_intro: A pressed every 2 s");
+    const size_t at = log.find("skip_intro: pressed A ");
+    const std::string said = at == std::string::npos ? "no skip_intro line" : log.substr(at, log.find('\n', at) - at);
+    int presses = 0;
+    unsigned long secs = 0;
+    if (at != std::string::npos) sscanf_s(log.c_str() + at, "skip_intro: pressed A %d times over %lu s", &presses, &secs);
+    snprintf(d, sizeof(d), "ViceHook.log %s; skip_intro on: %s; %s", read ? "read" : "NOT read", on != std::string::npos ? "yes" : "no", said.c_str());
+    check("B56: with skip_intro=1 and no other start-up presses, the game got past the account picker into the world, ViceHook pressing A until the scripts ran",
+          read && on != std::string::npos && presses >= 1 && said.find("until the game's scripts ran") != std::string::npos && me().valid(), d);
 }
 }  // namespace
 

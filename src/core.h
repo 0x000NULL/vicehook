@@ -158,6 +158,8 @@ WORD padButtonsRaw();      // XINPUT_GAMEPAD_* of every pad (XInput and the laye
 uint8_t padTriggersRaw();  // bit 0 left, bit 1 right trigger pressed
 void inputEndFrame();
 void cursorStart();       // input.cpp: ViceHook.ini [ui] hide_cursor=1 (B56)
+void introSkipStart();    // input.cpp: ViceHook.ini [ui] skip_intro=1 (B56)
+bool scriptsStarted();    // core.cpp: the game's scripts have run (it's in the world)
 void cursorTick();        // input.cpp, script thread: the cursor hidden or shown
 bool cursorHiddenNow();
 bool cursorPutInFrontForTest(HWND h);

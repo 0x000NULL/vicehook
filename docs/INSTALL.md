@@ -277,6 +277,12 @@ front, so it doesn't sit in the middle of the picture while you play on a pad. I
 mouse. It stays shown while a plugin uses the mouse pointer (ViceMenu's). It is off by default. The console's `cursor`
 line says what it is doing.
 
+`[ui] skip_intro=1` gets the game past its start-up screen by itself. The screen that waits for a press is the dark
+one with "ACCOUNT PICKER" and "PLAYER" at the bottom; after it, the loading pictures run into the game on their own.
+ViceHook presses A on the first pad every 2 s from when it starts until the game's scripts run, then stops for good.
+The presses go into the game's own pad reads, so it works with the window in the background. It never presses Y,
+which opens the account picker. It is off by default. `ViceHook.log` says how many presses it took.
+
 `[natives] file_bytes=0` turns off one step of how ViceHook finds the game's natives. When another program has
 written a jump over a native's first bytes, ViceHook matches that native on the game file's own bytes instead
 (added in 0.25.0). It is on by default. Turn it off only if ViceHook crashes at startup and `ViceHook.log` stops

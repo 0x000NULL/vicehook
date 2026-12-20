@@ -565,6 +565,32 @@ std::string cursorCommand(const std::vector<std::string>& t) {
     return s;
 }
 
+// ---- B56: ViceHook.ini [ui] skip_intro=1, off by default. The one start-up screen that waits for a press is the dark
+// "ACCOUNT PICKER (Y) / PLAYER (A)" screen (larp and VODKA, 2026-12-20: with no press the boot stayed on it 2 minutes;
+// after A, the painted loading scene and the loading art run into the world by themselves). So from ViceHook's start
+// until the game's scripts first run, A is pressed on pad slot 0 every 2 s, the same way the console's "pad" does: into
+// the game's own pad reads, so the window doesn't have to be in front. Never Y. It gives up after 3 minutes.
+namespace {
+DWORD WINAPI introSkipThread(void*) {
+    const ULONGLONG start = GetTickCount64();
+    const bool padWas = g_padPresent.load();
+    int presses = 0;
+    while (!scriptsStarted() && !stoodDown() && GetTickCount64() - start < 180000) {
+        padPress(XINPUT_GAMEPAD_A, 300, nullptr);
+        presses++;
+        Sleep(2000);
+    }
+    if (!padWas) g_padPresent = false;  // a pad that wasn't there before isn't left connected
+    vhLog("skip_intro: pressed A %d times over %llu s, %s", presses, (GetTickCount64() - start) / 1000,
+          scriptsStarted() ? "until the game's scripts ran" : stoodDown() ? "until a stand-down" : "and gave up (no game script ran in 3 minutes)");
+    return 0;
+}
+}  // namespace
+void introSkipStart() {
+    if (HANDLE t = CreateThread(nullptr, 0, introSkipThread, nullptr, 0, nullptr)) CloseHandle(t);
+    vhLog("skip_intro: A pressed every 2 s until the game's scripts run (ViceHook.ini [ui] skip_intro=1)");
+}
+
 // For selftest: the hook's message handling without a real mouse, and where the game's window is
 LRESULT mouseHookForTest(WPARAM msg, MSLLHOOKSTRUCT* m, bool (*over)(POINT), bool (*held)(POINT*)) {
     auto was = g_overGame;

@@ -841,6 +841,7 @@ std::atomic<bool> g_everTicked{false};  // a tick has run (B53: the fallback wat
 int64_t g_lastFrame = -1;
 int64_t g_electStart = -1;
 int64_t g_chosen = -1, g_chosenSeen;
+std::atomic<bool> g_scriptsStarted;  // the game's scripts have run (it's in the world): skip_intro stops
 struct Seen { int64_t id, frames, last; };
 std::vector<Seen> g_seen;
 int g_ticks, g_reports;
@@ -884,6 +885,7 @@ bool elected(int64_t frame, int64_t thread) {
     });
     g_chosen = best->id;
     g_chosenSeen = frame;
+    g_scriptsStarted = true;
     vhLog("plugin scripts run in game script thread %lld (calls on %lld of %lld frames, %zu threads seen)",
           static_cast<long long>(g_chosen), static_cast<long long>(best->frames),
           static_cast<long long>(frame - g_electStart), g_seen.size());
@@ -1613,6 +1615,7 @@ DWORD WINAPI start(void*) {
     if (GetPrivateProfileIntW(L"debug", L"pause_probe", 0, hookIniPath().c_str())) pauseProbeStart();
     if (GetPrivateProfileIntW(L"debug", L"pad_probe", 0, hookIniPath().c_str())) padProbeStart();
     if (GetPrivateProfileIntW(L"ui", L"hide_cursor", 0, hookIniPath().c_str())) cursorStart();
+    if (GetPrivateProfileIntW(L"ui", L"skip_intro", 0, hookIniPath().c_str())) introSkipStart();
     overlayStart();
     consoleStart();
     wchar_t temp[MAX_PATH];
@@ -1634,6 +1637,7 @@ DWORD WINAPI start(void*) {
 bool scriptCanWait() { return GetCurrentThreadId() == g_tickThread && g_current && g_current->fiber; }
 bool scriptCanCall() { return GetCurrentThreadId() == g_tickThread && g_current; }
 bool onScriptThread() { return GetCurrentThreadId() == g_tickThread; }
+bool scriptsStarted() { return g_scriptsStarted.load(); }
 
 // ---------------------------------------------------------------------------
 // Exports

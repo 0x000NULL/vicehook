@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Skip the start-up screen: `[ui] skip_intro=1` in ViceHook.ini.** ViceHook presses A on the first pad every 2 s until
+  the game's scripts run, which gets past the "ACCOUNT PICKER / PLAYER" screen the game waits on at start-up. The presses
+  go into the game's own pad reads, so the window can be in the background. Off by default (B56).
 - **Hide the mouse cursor in play: `[ui] hide_cursor=1` in ViceHook.ini.** The cursor goes away over the game once the
   mouse has been still for 3 s with the game in front, and comes back at the next move. Off by default. It stays shown
   while a plugin uses the mouse pointer. The console's `cursor` line says what it is doing (B56).
