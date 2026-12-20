@@ -5307,6 +5307,7 @@ void selftestRadioRow() {
         snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
         menuPress(name, "RIGHT 120");
         settle();
+        menuHeld(2000);  // steps 1.3 s apart jam the row on one tile (2026-12-20 12:05); 3.3 s apart they step
         snprintf(d, sizeof(d), "step %d: 0x%08X, on %d, index %d", steps + 1, radioStationNow(), isOn(), AUDIO::GET_PLAYER_RADIO_STATION_INDEX());
         stInfo("B13 row", d);
         if (radioStationNow() != prev) still = 0;
