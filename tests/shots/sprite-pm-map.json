@@ -1,0 +1,41 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the pause map drawn",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "expect": "drawn"
+  },
+  {
+   "name": "east of the player: the mod's sprite, a filled purple square (B43; measured, threshold to come)",
+   "box": [
+    0.55,
+    0.38,
+    0.1,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#AA81DE",
+   "tol": 40,
+   "min": 0.0
+  },
+  {
+   "name": "west of the player: the game's bank sprite, a purple pin (B43; measured)",
+   "box": [
+    0.35,
+    0.38,
+    0.1,
+    0.18
+   ],
+   "expect": "colour",
+   "colour": "#AA81DE",
+   "tol": 40,
+   "min": 0.0
+  }
+ ]
+}
