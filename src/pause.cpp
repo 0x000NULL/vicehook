@@ -411,7 +411,7 @@ void hkAttach(void* node, void* root, uint8_t first) {
     g_attaches++;
     if ((g_active.load() || g_probe) && GetTickCount64() - saidAt > 2000) {
         saidAt = GetTickCount64();
-        vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; with the Settings label %d; rows went into %d",
+        vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; with the Settings label %d; layouts given a row and not yet found as a list %d",
               g_parses.load(), g_attaches.load(), g_probes[6], g_probes[7], g_probes[8], g_labelled, g_inserted);
     }
     if ((g_inserted || g_layoutHasRows) && !g_off && root) {
