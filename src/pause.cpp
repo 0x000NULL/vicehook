@@ -77,8 +77,10 @@ bool g_hooked, g_off;  // g_off: a fault or a list that wasn't the pause list; o
 ULONGLONG g_hookTried;
 void* g_sources[8];  // layout elements given rows since the last attach (the parser reads each one twice)
 int g_sourceN, g_inserted;
+bool g_layoutHasRows;  // a row went into the pause layout: every list the game builds from it needs its row relabelled, not only the first
 int g_focused = -1;
-void* g_listNode;  // the pause list's panel when it was found (research: only read under pause_probe)
+bool g_listNew;  // the last list found was not the one before it
+void* g_listNode;  // the pause list's panel when it was last found (a pointer to compare, never followed outside the probe)
 uint64_t g_page;  // our alert page's handle, 0 when none
 
 void turnOff(const char* why) {
@@ -308,6 +310,7 @@ void hkParse(void* parser, void* element, void* dest) {
             g_sources[g_sourceN++ % 8] = element;
             if (g_sourceN > 8) g_sourceN = 8;
             g_inserted++;
+            g_layoutHasRows = true;
         }
     }
     g_parse(parser, element, dest);
@@ -342,13 +345,15 @@ bool findList(void* node, int depth, int* budget) {
     for (uint32_t i = 0; i < n && r < 16; i++)
         if (kids[i] && at<void*>(kids[i], 0) == g_vtRow) rows[r++] = kids[i];
     if (r >= 6 && hasLabel(rows[5], kSettingsLabel, 0, 0)) {
+        g_listNew = node != g_listNode;
         g_listNode = node;
         for (auto& row : g_rows) row.widget = nullptr;
         int k = 0;
         for (int i = 6; i < r; i++) {
             while (k < kRows && !g_rows[k].id) k++;
             if (k >= kRows) break;
-            if (hasLabel(rows[i], kSettingsLabel, 0, kTextBase + k + 1)) g_rows[k].widget = rows[i];
+            // a row of a list built just now still has the Settings label (it is relabelled), one of a list seen before has ours
+            if (hasLabel(rows[i], kSettingsLabel, 0, kTextBase + k + 1) || hasLabel(rows[i], kTextBase + k + 1, 0, 0)) g_rows[k].widget = rows[i];
             k++;
         }
         return true;
@@ -407,14 +412,18 @@ void hkAttach(void* node, void* root, uint8_t first) {
         vhLog("pause rows: %d layout arrays parsed, %d attaches; layouts with 6/7/8 children %d/%d/%d; with the Settings label %d; rows went into %d",
               g_parses.load(), g_attaches.load(), g_probes[6], g_probes[7], g_probes[8], g_labelled, g_inserted);
     }
-    if (g_inserted && !g_off && root) {
+    if ((g_inserted || g_layoutHasRows) && !g_off && root) {
+        // The game builds the pause list again from its layout a few seconds after it opens (seen as a second batch of attaches), and the
+        // copy of our row in the new list has the Settings label again: each list built gets the walk, not only the first.
         std::lock_guard<std::recursive_mutex> lock(g_lock);
         if (relabelGuarded(root)) {
             int found = 0;
             for (auto& r : g_rows) found += r.id && r.widget;
-            vhLog("pause rows: the pause list has %d of our %d rows", found, g_active.load());
-            g_sourceN = 0, g_inserted = 0, g_focused = -1;
-            if (g_probe) dumpListGuarded("found");
+            static int said;
+            if (g_listNew && said++ < 12) vhLog("pause rows: the pause list has %d of our %d rows", found, g_active.load());
+            g_sourceN = 0, g_inserted = 0;
+            if (g_listNew) g_focused = -1;  // a new list: the focus starts again
+            if (g_probe && g_listNew) dumpListGuarded("found");
         }
     }
     g_attach(node, root, first);
