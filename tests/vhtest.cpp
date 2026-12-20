@@ -1255,6 +1255,7 @@ void selftestDetourDrill();
 void selftestRadio();
 void selftestRadioOff();
 void selftestRadioTune2();
+void selftestRadioRow();
 void selftestBoneGone();
 void selftestFields();
 void selftestWeather();
@@ -1485,7 +1486,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiorow", selftestRadioRow}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5156,18 +5157,9 @@ int logCount(const char* text) {
     for (size_t at = log.find(text); at != std::string::npos; at = log.find(text, at + 1)) n++;
     return n;
 }
-void selftestRadioOff() {
-    char d[400];
-    const std::wstring dir = besideMe(L"radio-test");
-    CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
-    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
-    // the pipe's virtual pad plugged in first: on a fresh boot nothing has, and the layer polls an empty slot only now and
-    // then, so a first press can go unread (vh-test, from b13b-24d6187)
-    menuPress("radiooff-connect", "CONNECT");
-    // Outdoors in a car, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A seated
-    // player isn't moved, and the save can start in the penthouse, where a car can't stand.
-    Vehicle v{};
+// Outdoors in a car, again until it holds: a run (homePC b13b-24d6187) left the player on foot in the loft. A seated
+// player isn't moved, and the save can start in the penthouse, where a car can't stand.
+void seatInCar(Vehicle& v) {
     for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
         TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
         if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
@@ -5182,6 +5174,18 @@ void selftestRadioOff() {
         if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
         WAIT(3000);
     }
+}
+void selftestRadioOff() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    // the pipe's virtual pad plugged in first: on a fresh boot nothing has, and the layer polls an empty slot only now and
+    // then, so a first press can go unread (vh-test, from b13b-24d6187)
+    menuPress("radiooff-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
     const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
     snprintf(d, sizeof(d), "in a car %d at %.0f %.0f %.0f", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE), at.x, at.y, at.z);
     check("B13: the player sits in a car outdoors", PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) != FALSE, d);
@@ -5223,6 +5227,70 @@ void selftestRadioOff() {
     radioStationRemove(ours);
     if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
 }
+// ---- part "radiorow": B13, our station picked on the car's radio row by the pad, as a player would. The car's menu
+// held open on its RADIO row, the radio switched on with A if it's off, then RIGHT one step at a time, each step let
+// settle (a retune lags the highlight, and a step retunes only while the radio is on), until the radio is on ours. No A
+// after that: A on the row switches the radio off. Then the menu let go: ours must stay on, with the radio on, for 12 s,
+// and ViceHook must play its files.
+void selftestRadioRow() {
+    char d[400];
+    const std::wstring dir = besideMe(L"radio-test");
+    CreateDirectoryW(dir.c_str(), nullptr);
+    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
+    menuPress("radiorow-connect", "CONNECT");
+    Vehicle v{};
+    seatInCar(v);
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13: in a car", false, "not seated"), (void)radioStationRemove(ours);
+    int n = 0;
+    const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
+    auto radioOf = reinterpret_cast<uint8_t* (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 89 CE 8B 89 A0 0F 00 00 48 8B 96 A8 0F 00 00 E8", &n));
+    uint8_t* mgr = impl ? *reinterpret_cast<uint8_t* const*>(impl + 7 + *reinterpret_cast<const int32_t*>(impl + 3)) : nullptr;
+    auto isOn = [&] {  // the car radio's +0x200: 1 on, 2 off
+        uint8_t* r = mgr && radioOf ? radioOf(mgr) : nullptr;
+        uint32_t s = 0;
+        return r && memRead(r + 0x200, &s, 4) && s == 1;
+    };
+    auto settle = [] {
+        menuHeld(600);
+        for (int k = 0; k < 50 && AUDIO::IS_RADIO_RETUNING(); k++) menuHeld(100);
+        menuHeld(600);
+    };
+    menuHeld(1500);
+    const bool wasOn = isOn();
+    for (int i = 0; i < 2 && !isOn(); i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "radiorow-on-%d", i);
+        menuPress(name, "A 120");
+        settle();
+    }
+    snprintf(d, sizeof(d), "on at the start %d, now %d; the station 0x%08X", wasOn, isOn(), radioStationNow());
+    stInfo("B13 row", d);
+    int steps = 0;
+    for (; steps < 34 && isOn() && radioStationNow() != ours; steps++) {
+        char name[32];
+        snprintf(name, sizeof(name), "radiorow-r-%02d", steps);
+        menuPress(name, "RIGHT 120");
+        settle();
+        snprintf(d, sizeof(d), "step %d: 0x%08X, on %d", steps + 1, radioStationNow(), isOn());
+        stInfo("B13 row", d);
+    }
+    const bool landed = radioStationNow() == ours && isOn();
+    shot("radiorow-landed", "frame", [] { menuHeld(16); });
+    const int plays0 = logCount("plays on 0x5CF9AF69");
+    WAIT(2000);  // the menu let go
+    uint32_t later[3] = {};
+    bool on[3] = {};
+    for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
+    const int plays = logCount("plays on 0x5CF9AF69");
+    shot("radiorow-after", "frame", [] { WAIT(0); });
+    snprintf(d, sizeof(d), "after %d steps on ours %d; 4, 8, 12 s later 0x%08X/%d 0x%08X/%d 0x%08X/%d (ours 0x%08X); 'plays on' lines %d -> %d",
+             steps, landed, later[0], on[0], later[1], on[1], later[2], on[2], ours, plays0, plays);
+    check("B13: picked on the car's radio row with the pad, the radio on, our station stays and ViceHook plays it",
+          landed && later[0] == ours && later[1] == ours && later[2] == ours && on[0] && on[1] && on[2] && plays > 0, d);
+    radioStationRemove(ours);
+    if (v.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
 // ---- part "radiotune2": B13, radioStationTune after its in-place fix. Tuned three times in a row (ours, the stock
 // Symphony FM, ours) then back with 0, nothing may be left half-swapped: the car's own station back. Then the radio
 // switched off from the car's menu and tuned while off, on again, and back with 0. The car's own request count is logged
@@ -5235,20 +5303,7 @@ void selftestRadioTune2() {
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str()), stock = 0x52D5C2C4u;
     menuPress("radiotune2-connect", "CONNECT");
     Vehicle v{};
-    for (int i = 0; i < 4 && !PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE); i++) {
-        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
-        if (ENTITY::IS_ENTITY_ATTACHED(me())) ENTITY::DETACH_ENTITY(me(), TRUE, TRUE);
-        INTERIOR::CLEAR_ROOM_FOR_ENTITY(me());
-        WAIT(500);
-        ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
-        STREAMING::REQUEST_COLLISION_AT_COORD(vec(655.6f, 369.7f, 6.f));
-        WAIT(5000);
-        if (!v.valid() || !ENTITY::DOES_ENTITY_EXIST(v))
-            spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)),
-                         ENTITY::GET_ENTITY_HEADING(me()), &v);
-        if (v.valid()) PED::SET_PED_INTO_VEHICLE(me(), v, -1);
-        WAIT(3000);
-    }
+    seatInCar(v);
     if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) return check("B13: in a car", false, "not seated");
     int n = 0;
     const uint8_t* impl = static_cast<const uint8_t*>(patternFind("48 8B 05 ? ? ? ? 8B 80 64 09 00 00 C3", &n));
