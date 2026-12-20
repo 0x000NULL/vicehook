@@ -1,0 +1,23 @@
+L2 (Lua): the phone's state for Lua (B14 follow-up), phoneHomeGeneration and vh.phone.state at 9128263 (565e558 on main) under larp, 2026-12-20
+
+All runs on the second test PC (homePC), ViceHook built there from the commit, the mods folder as in
+larp-20261219-l2-phone-read.txt.
+
+What it is: phoneHomeGeneration() counts changes to the phone's home list. It is 0 until the phone's grid is first built, and
+it goes up when the list is built again or a tile's id or flags change. It is -1 when the build does not know the list or the
+call is not on the script thread. The count comes from a hash of the list's pointer, the ids and the flags, taken each time
+the grid is read. vh.phone.state() puts it with the rest: open, focused_app (nil when nothing is focused), focused_slot (the
+index in the home list), focused_kind ("none", "stock_app" or "mod_app") and generation. It gives nil and "needs a newer
+ViceHook" when the build lacks phoneOpen, phoneGeneration or phoneFocused.
+
+The checks (l2pt-live-9128263 and its rerun l2pt-live2-9128263, same commit): part phoneread. The new check passes both times:
+phoneHomeGeneration is 0 before the phone opened and 11 with its grid built. The first run failed the two focus checks
+(phoneFocusedApp and phone_select): the focus stayed on the first tile for all 16 steps. The rerun on a fresh boot passed 7 of
+7 with nothing changed, so I think it was the pad on that boot, not the commit. The same part passed 6 of 6 with 7807ebd.
+Part lua (l2pt-lua-9128263): 48 strict PASS, 0 FAIL, shots 16/0. The new check: before the phone has been opened
+vh.phone.state() is a table with open false, nothing focused, kind none and a whole-number generation.
+luatest has five cases for what the game can't make there: a stock app (slot and stock_app), a plugin's tile (mod_app, from the
+added list), a focus on a tile that is neither (none), the phone not opened yet, and a ViceHook without the exports.
+
+What it does not cover: the generation while a mod adds or removes tiles in the same frame the grid is rebuilt, and what a
+focus on the Messages screens (not the home grid) reports.
