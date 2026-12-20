@@ -82,6 +82,8 @@ ASK_PRESS = re.compile(r"selftest: press (\S+) (.+?)\s*$")
 ASK_PIPE = re.compile(r"selftest: pipeask (\S+) (.+?)\s*$")
 ASK_PAUSE = re.compile(r"selftest: pausepic (\S+)\s*$")
 ASK_PAUSEMAP = re.compile(r"selftest: pausemappic (\S+)\s*$")
+# ViceHook's line when the game gets covered: 0.26.0's wording and the one after it
+COVERED = re.compile(r"pads wait until it's in view|own pad waits until the game is in view")
 ASK_LEGEND = re.compile(r"selftest: legendpic (\S+)(?: tab=(\d+)| (walk))?\s*$")
 ASK_FIXTURE = re.compile(r"selftest: fixture (\S+)(?: (\S+))?\s*$")
 # Named places for fixtures: x, y, z of the ground. penthouse is where the test save starts (on a stool); keys is the
@@ -746,7 +748,7 @@ def run_part(mods, part, plugin="ViceHookTest", asi=(), out=None, minutes=10.0, 
                     continue
                 if "the layer read XInput slot 0 0 times and SDL buttons 0 times" in line:  # a press the game never read
                     res["unread"] = res.get("unread", 0) + 1
-                if "pads wait until it's in view" in line:  # covered during the part: what by, said and kept
+                if COVERED.search(line):  # covered during the part: what by, said and kept
                     m = re.search(r'"lines":\["([^"]*)"', pipe_send("view", name=pipe))
                     res["view"] = m.group(1) if m else "view: held"
                     res["asks"].append("during the part: " + res["view"])
@@ -1270,6 +1272,10 @@ def selftest():
         game.view = ["view: the game is in front (pads reach it)",
                      "view: held: Teams.exe covers the game (pads wait until it's in view)"]
         res = run_part(mods, "midway", plugin="MyTest", out=os.path.join(tmp, "r12"), minutes=0.5, pipe=name)
+        expect("ViceHook's covered line is known in both wordings (0.26.0's and the one after)",
+               all(COVERED.search(t) for t in ("focus: another program covers the game or it's minimized: pads wait until it's in view",
+                                                "focus: another program covers the game or it's minimized: a player's own pad waits until "
+                                                "the game is in view; pipe presses still pass")), "")
         expect("covered during a part: said with what covers the game, and the part still ends on its done line",
                res["verdict"] == "PASS" and any("during the part: view: held: Teams.exe" in a for a in res["asks"]),
                summary(res, "midway") + "; " + "; ".join(res["asks"]))

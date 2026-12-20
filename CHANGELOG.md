@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **ViceHook.log says what a covered game holds back.** When another program covers the game, the line now reads
+  "a player's own pad waits until the game is in view; pipe presses still pass", and the console's `view` says
+  "covered" in place of "held". The old wording made it look as if test scripts' presses waited too.
 - **Known issue: a mod's radio station keeps playing when the radio is switched off.** A station from
   `radioStationAdd` plays its files while it is the car radio's selected station, even with the radio off, and it keeps
   playing after the player switches the radio off. A fix is coming (B13).
