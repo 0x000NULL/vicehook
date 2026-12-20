@@ -8,6 +8,11 @@
   file for the game, and uses it only when its time stamp and size match the game in memory. `[natives]
   file_bytes=0` in ViceHook.ini turns that step off, if a setup still crashes there.
 
+- **Fixed: `ViceModSdk.asi` opened its F5 panel with no mods to show.** With nothing in `mods\gta6-mod-sdk\`, F5 still
+  drew a "No mods in mods\gta6-mod-sdk" panel and took F5, the arrow keys and Enter from the game, so another mod's
+  F5 hotkey did not work next to it (issue 85). With no mod loaded it now leaves the keys alone and draws nothing, and
+  the log says so.
+
 ## 0.27.0 (2026-12-20)
 
 - **Paint by RGB, to the nearest colour the game has.** `paintNearest(slot, rgb, ...)` finds the paint part whose colour is nearest to

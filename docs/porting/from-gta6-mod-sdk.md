@@ -8,6 +8,7 @@ version 1). `ViceModSdk.asi` runs them under ViceHook, unchanged. You don't need
 3. Start the game. Each mod is named in `ViceHook.log` as it loads:
    `[gta6-mod-sdk] Example Mod 1.0.0 (example_mod.dll): loaded on ViceHook's gta6-mod-sdk host`.
 4. Press F5 for the mods' menu: Up and Down pick a row, Left and Right change it (Shift for a large step), Enter runs it.
+   With no mod in the folder the menu stays off, so F5 stays free for other mods.
 
 If `gta6-mod-sdk.dll` (the SDK's own host) is loaded too, `ViceModSdk.asi` stands aside and logs that, so no mod runs
 twice.

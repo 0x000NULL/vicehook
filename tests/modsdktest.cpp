@@ -31,7 +31,40 @@ bool hasPrefix(const std::string& p) {
 }
 }  // namespace
 
-int main() {
+// The second run (modsdktest.exe empty): no mod in gta6-mod-sdk\, so F5 and the arrow keys stay the player's other mods'.
+int emptyRun() {
+    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    std::wstring here(exe, GetModuleFileNameW(nullptr, exe, MAX_PATH));
+    here = here.substr(0, here.find_last_of(L'\\') + 1);
+    GetTempPathW(MAX_PATH, tmp);
+    const std::wstring dir = std::wstring(tmp) + L"vh-modsdk-empty";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    CreateDirectoryW((dir + L"\\gta6-mod-sdk").c_str(), nullptr);
+    DeleteFileW((dir + L"\\ViceHook.log").c_str());
+    HMODULE vh = CopyFileW((here + L"modsdkvh.dll").c_str(), (dir + L"\\ViceHook.dll").c_str(), FALSE) &&
+                         CopyFileW((here + L"ViceModSdk.asi").c_str(), (dir + L"\\ViceModSdk.asi").c_str(), FALSE)
+                     ? LoadLibraryW((dir + L"\\ViceHook.dll").c_str())
+                     : nullptr;
+    HMODULE asi = vh ? LoadLibraryW((dir + L"\\ViceModSdk.asi").c_str()) : nullptr;
+    expect(asi != nullptr, "empty folder: ViceModSdk.asi loads beside ViceHook.dll");
+    if (!asi) return 1;
+    auto run = reinterpret_cast<void (*)()>(GetProcAddress(vh, "modsdkRun"));
+    auto key = reinterpret_cast<void (*)(DWORD)>(GetProcAddress(vh, "modsdkKey"));
+    auto unload = reinterpret_cast<void (*)()>(GetProcAddress(vh, "modsdkUnload"));
+    run(), run();
+    for (DWORD vk : {VK_F5, VK_DOWN, VK_RETURN}) key(vk), run();
+    unload();
+    std::ifstream in((dir + L"\\ViceHook.log").c_str());
+    for (std::string l; std::getline(in, l);) g_log.push_back(l);
+    for (auto& l : g_log) printf("  | %s\n", l.c_str());
+    expect(hasPrefix("[gta6-mod-sdk] no mods in ") && !hasPrefix("text: "), "empty folder: the log says no mods were loaded, and F5 draws no panel");
+    expect(!hasPrefix("block key "), "empty folder: F5, the arrow keys and Enter are not taken from the game");
+    printf("%s: %d failed\n", g_failed ? "FAIL" : "PASS", g_failed);
+    return g_failed ? 1 : 0;
+}
+
+int main(int argc, char** argv) {
+    if (argc > 1 && !strcmp(argv[1], "empty")) return emptyRun();
     wchar_t exe[MAX_PATH], tmp[MAX_PATH];
     std::wstring here(exe, GetModuleFileNameW(nullptr, exe, MAX_PATH));
     here = here.substr(0, here.find_last_of(L'\\') + 1);
@@ -86,6 +119,21 @@ int main() {
     const size_t unhook = find("unhook 7"), bye = find(t + "on_unload");
     expect(unhook != std::string::npos && bye != std::string::npos && unhook < bye, "a reload takes the hooks off, then on_unload");
     expect(!has("[gta6-mod-sdk] Bad Mod: on_unload"), "a mod turned off gets no on_unload");
+    expect(hasPrefix("block key 116") && hasPrefix("block key 40"), "with mods loaded, the open panel takes F5 and the arrow keys from the game");
+    {  // with no mod loaded the panel stays off (a second run, as the host keeps its state in the process)
+        STARTUPINFOA si{sizeof(si)};
+        PROCESS_INFORMATION pi{};
+        char cmd[] = "modsdktest.exe empty";
+        char self[MAX_PATH];
+        GetModuleFileNameA(nullptr, self, MAX_PATH);
+        DWORD code = 99;
+        if (CreateProcessA(self, cmd, nullptr, nullptr, FALSE, 0, nullptr, nullptr, &si, &pi)) {
+            WaitForSingleObject(pi.hProcess, 30000);
+            GetExitCodeProcess(pi.hProcess, &code);
+            CloseHandle(pi.hThread), CloseHandle(pi.hProcess);
+        }
+        expect(code == 0, "no mod loaded: F5 opens no panel and no key is taken from the game (issue 85)");
+    }
     printf("%s: %d failed\n", g_failed ? "FAIL" : "PASS", g_failed);
     return g_failed ? 1 : 0;
 }

@@ -336,6 +336,8 @@ bool rowVisible(Row& r) {
 }
 
 void menuFrame() {
+    // With no mod loaded there is nothing to show, and F5 and the arrow keys are the player's other mods' (issue 85)
+    if (g_mods.empty()) return;
     if (g_pressed[VK_F5]) g_open = !g_open;
     if (!g_open) return;
     for (int vk : {VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_F5}) blockGameKey(vk);
@@ -369,7 +371,7 @@ void menuFrame() {
     }
     if (shown.empty()) {
         drawRect(x, y, w, line, 0x101018E0);
-        drawText(g_mods.empty() ? "No mods in mods\\gta6-mod-sdk" : "No rows", x + 0.01f, y + 0.006f, text, 0xC8C8D2FF, 0);
+        drawText("No rows", x + 0.01f, y + 0.006f, text, 0xC8C8D2FF, 0);
         y += line;
     }
     std::string desc;
@@ -418,7 +420,7 @@ void loadMods() {
     const std::wstring dir = folder();
     WIN32_FIND_DATAW fd;
     HANDLE h = FindFirstFileW((dir + L"\\*.dll").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return logf("[gta6-mod-sdk] no mods in %s", utf8(dir).c_str());
+    if (h == INVALID_HANDLE_VALUE) return logf("[gta6-mod-sdk] no mods in %s: the F5 panel stays off", utf8(dir).c_str());
     g_mods.reserve(64);  // rows point at mods: never moved
     do {
         if (g_mods.size() == 64) break;
@@ -448,6 +450,7 @@ void loadMods() {
                          d->version ? d->version : "", file.c_str());
     } while (FindNextFileW(h, &fd));
     FindClose(h);
+    if (g_mods.empty()) logf("[gta6-mod-sdk] no mods loaded from %s: the F5 panel stays off", utf8(dir).c_str());
 }
 
 // Before ViceHook unloads this plugin (a reload): the mods' hooks first, then their on_unload, then their DLLs.

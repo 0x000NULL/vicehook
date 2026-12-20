@@ -42,7 +42,7 @@ VH_API uint64_t* nativeCall() {
 VH_API void keyboardHandlerRegister(KeyboardHandler handler) { g_keys = handler; }
 VH_API void keyboardHandlerUnregister(KeyboardHandler) {}
 VH_API void unloadHandlerRegister(HMODULE, void (*handler)()) { g_unload = handler; }
-VH_API void blockGameKey(int) {}
+VH_API void blockGameKey(int vk) { note("block key " + std::to_string(vk)); }
 VH_API void drawRect(float, float, float, float, uint32_t) {}
 VH_API void drawText(const char* utf8, float, float, float, uint32_t, int) { note("text: " + std::string(utf8)); }
 VH_API float getTextWidth(const char* utf8, float size) { return strlen(utf8) * size * 0.5f; }
