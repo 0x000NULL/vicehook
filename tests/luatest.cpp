@@ -1918,6 +1918,12 @@ vh.notify(string.format("phonestate open=%s app=%s slot=%s kind=%s gen=%d", tost
             out[0] = 1, out[1] = 1, out[2] = 0, out[3] = 2, out[4] = 0;
             return 1;
         }
+        int pauseRowPass(int id, bool pass) override {
+            if (mode < 0) return -1;
+            if (std::find(rows.begin(), rows.end(), id) == rows.end()) return 0;
+            return passed[id] = pass, 1;
+        }
+        std::map<int, bool> passed;
         int pauseRowFires(std::vector<std::pair<int, int>>* o) override { return fires.take(o); }
         int count(const char* note) const { return static_cast<int>(std::count(notes.begin(), notes.end(), std::string(note))); }
     };
@@ -1935,6 +1941,9 @@ local st = id and vh.pause.row_state(id)
 vh.notify("state " .. (st and (tostring(st.ready) .. " " .. tostring(st.in_list) .. " " .. st.opened) or "none"))
 local nst, nwhy = vh.pause.row_state(9999)
 vh.notify("nostate " .. tostring(nst) .. " " .. tostring(nwhy))
+local pok = id and vh.pause.row_pass(id, true)
+local pno, pwhy = vh.pause.row_pass(9999, true)
+vh.notify("pass " .. tostring(pok) .. " " .. tostring(pno) .. " " .. tostring(pwhy))
 vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .. " " .. tostring(vh.pause.row_remove(id2))) end)
 )");
     {
@@ -1947,6 +1956,8 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .
               pg.notes.empty() ? "" : pg.notes[0]);
         check("pause: row_state is a table for the mod's own row, and nil and \"no such row\" for any other id",
               pg.noted("state true true 2") && pg.noted("nostate nil no such row"), "");
+        check("pause: row_pass reaches the engine for the mod's own row and gives nil and \"no such row\" for any other id",
+              pg.noted("pass true nil no such row") && pg.passed.count(10) && pg.passed[10] && !pg.passed.count(9999), "");
         pg.fires.push(uid, 10);
         ph.frame();
         check("pause: a picked row's function runs on the host's tick with the row's id", pg.count("picked 10") == 1, "");

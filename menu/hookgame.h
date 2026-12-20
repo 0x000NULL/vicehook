@@ -469,6 +469,11 @@ struct HookGame : lh::Game {
         out[0] = in.ready, out[1] = in.inList, out[2] = in.focused, out[3] = in.opened, out[4] = in.pageOpen;
         return 1;
     }
+    int pauseRowPass(int id, bool pass) override {
+        static auto fn = hookProc<decltype(::pauseRowPass)>("pauseRowPass");
+        if (!fn) return -1;
+        return fn(id, pass ? TRUE : FALSE) ? 1 : 0;
+    }
     int pauseRowFires(std::vector<std::pair<int, int>>* out) override { return pauseFires().take(out); }
     int alertOpen(const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");

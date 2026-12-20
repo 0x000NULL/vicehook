@@ -280,6 +280,8 @@ struct Game {
     virtual int pauseRowAdd(int /*mod*/, const char* /*label*/, const char* /*text*/) { return -1; }
     virtual bool pauseRowRemove(int) { return false; }
     virtual int pauseRowInfo(int, int* /*out*/) { return -1; }
+    // pauseRowPass: 1 done (a pick of the row goes on to the game, or not), 0 no such row, -1 not in this ViceHook.
+    virtual int pauseRowPass(int /*id*/, bool /*pass*/) { return -1; }
     virtual int pauseRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
     // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
     // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),

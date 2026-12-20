@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1514,6 +1514,48 @@ void selftestPause() {
     check("B12: pauseRowRemove takes the row out", pauseRowRemove(id) && !pauseRowInfo(id, &in), "removed");
 }
 
+// ---- part "pausepass": a row whose callback calls pauseRowPass for the pick it runs for. The same drive as "pause" (START, Down to the
+// row, A), but the press goes on to the game: no page of ours opens (page 0), the callback ran, and the game's own action for the Settings row it
+// was copied from runs, so the run script's picture "pause-page" shows the Settings screen. The drive's A on Back then lands in that screen; the part
+// ends with the game closed by the run script, so nothing is checked after it.
+int g_passCalls;
+void pausePassCb(int id, void*) {
+    g_passCalls++;
+    pauseRowPass(id, TRUE);  // for this very pick
+}
+void selftestPausePass() {
+    char d[600];
+    g_passCalls = 0;
+    const int id = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
+    VhPauseRowInfo in{};
+    pauseRowInfo(id, &in);
+    snprintf(d, sizeof(d), "pauseRowAdd id %d; ready %d", id, in.ready);
+    check("pausepass: pauseRowAdd takes a row and its hooks are ready", id > 0 && in.ready, d);
+    if (!id || !in.ready) return;
+    check("pausepass: pauseRowPass takes the row's id and refuses another", pauseRowPass(id, FALSE) && !pauseRowPass(id + 1000, TRUE) && !pauseRowPass(0, TRUE), "an id of a row: TRUE; others: FALSE");
+    int waited = 0;
+    while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
+    WAIT(2000);
+    logLine(("selftest: pausedrive pausedrive-1 " + std::to_string(id)).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), done = dir + L"pausedrive-1.done", txt = dir + L"pausedrive-1.txt";
+    bool answered = false;
+    for (ULONGLONG end = GetTickCount64() + 120000; GetTickCount64() < end && !answered;) WAIT(200), answered = DeleteFileW(done.c_str()) != 0;
+    bool ok = false;
+    const std::string lines = answered ? readFileText(txt, &ok) : "";
+    auto stepLine = [&](const char* step) {
+        const size_t at = lines.find(std::string(step) + " ->");
+        if (at == std::string::npos) return std::string();
+        const size_t eol = lines.find('\n', at);
+        return lines.substr(at, eol == std::string::npos ? std::string::npos : eol - at);
+    };
+    const std::string pick = stepLine("A on the row");
+    std::string flat = lines;
+    for (char& c : flat) if (c == '\r' || c == '\n') c = ' ';
+    snprintf(d, sizeof(d), "%s; callback ran %d time(s)", answered ? flat.substr(0, 520).c_str() : "the run script never answered (no pausedrive in it?)", g_passCalls);
+    check("pausepass: A on the row runs the callback and the press goes on: no page of ours", g_passCalls >= 1 && pick.find("opened ") != std::string::npos && pick.find("opened 0") == std::string::npos && pick.find("page 0") != std::string::npos, d);
+    pauseRowRemove(id);
+}
+
 // ---- part "alert": B12, the game's alert pages for plugins (alertOpen). Every check that needs no pad: the limits, a page the
 // game holds, update, close, and a table of 8. A press is driven by the run script and by hand (tools/live.ps1), not by this part.
 void selftestAlert() {
@@ -1641,7 +1683,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},

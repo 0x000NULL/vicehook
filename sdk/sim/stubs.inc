@@ -136,6 +136,7 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap) { simCalled("textLab
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) { simCalled("pauseRowAdd"); return {}; }
 VH_API BOOL pauseRowRemove(int id) { simCalled("pauseRowRemove"); return {}; }
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) { simCalled("pauseRowInfo"); return {}; }
+VH_API BOOL pauseRowPass(int id, BOOL pass) { simCalled("pauseRowPass"); return {}; }
 VH_API int alertOpen(const char* heading, const char* body, const char* buttons) { simCalled("alertOpen"); return {}; }
 VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons) { simCalled("alertUpdate"); return {}; }
 VH_API int alertPoll(int id) { simCalled("alertPoll"); return {}; }

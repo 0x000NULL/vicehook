@@ -47,6 +47,7 @@ struct Row {
     char body[512];
     void* widget;  // the row in the pause list as last built
     int opened;
+    bool pass;  // pauseRowPass: the press goes on to the game, no page of ours
 };
 Row g_rows[kRows];
 std::recursive_mutex g_lock;
@@ -641,13 +642,28 @@ int hkRoute(void* router, void* event) {
                     } else {
                         id = r.id, fn = r.fn, ctx = r.ctx, module = r.module;
                         r.opened++;
-                        if (mgr) g_page = pushGuarded(mgr, kTextBase + g_focused + 1, r.body);
-                        if (g_probe) vhLog("pause probe: row %d picked, our page %llX", id, static_cast<unsigned long long>(g_page));
+                        if (g_probe) vhLog("pause probe: row %d picked", id);
                     }
                 }
             }
-            if (id && fn) callGuarded(fn, id, ctx, module);
-            if (mine) return 1;  // the copied Settings row's own action never runs
+            if (id) {
+                // The function runs first, so that it can call pauseRowPass for this press; then the page opens, or the press goes on
+                if (fn) callGuarded(fn, id, ctx, module);
+                bool pass = false;
+                {
+                    std::lock_guard<std::recursive_mutex> lock(g_lock);
+                    for (int i = 0; i < kRows; i++) {
+                        Row& r = g_rows[i];
+                        if (r.id != id) continue;  // gone (the function removed it): no page
+                        pass = r.pass;
+                        void* mgr = g_alertManager();
+                        if (!pass && !g_page && mgr) g_page = pushGuarded(mgr, kTextBase + i + 1, r.body);
+                        if (g_probe) vhLog("pause probe: row %d %s, our page %llX", id, pass ? "passed on to the game" : "page opened", static_cast<unsigned long long>(g_page));
+                    }
+                }
+                if (pass) return g_route(router, event);  // the copied Settings row's own action runs: the game's Settings
+            }
+            if (mine) return 1;  // the copied Settings row's own action does not run
         }
     }
     return g_route(router, event);
@@ -954,6 +970,12 @@ VH_API BOOL pauseRowRemove(int id) {
     for (auto& r : g_rows)
         if (id && r.id == id)
             return textLabelClearFor(kTextBase + static_cast<uint32_t>(&r - g_rows) + 1), r.id = 0, r.fn = nullptr, r.widget = nullptr, g_active--, TRUE;
+    return FALSE;
+}
+VH_API BOOL pauseRowPass(int id, BOOL pass) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (auto& r : g_rows)
+        if (id && r.id == id) return r.pass = pass != FALSE, TRUE;
     return FALSE;
 }
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) {

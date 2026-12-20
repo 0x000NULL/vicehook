@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A pause row can hand the press on to the game: `pauseRowPass`.** `pauseRowPass(id, TRUE)` makes a pick of the row go on to
+  the game instead of opening the row's page. The row is a copy of Settings, so what the game does is open Settings. The row's
+  function now runs before the page would open, so it can call `pauseRowPass` for that very pick. It is off until a plugin
+  turns it on, and it stays on until a plugin turns it off. Newer than 0.28.1.
+
 - **A ped's ammo: `pedAmmo` and `pedAmmoSet`.** They read and set the rounds in the magazine and the total of the weapons a ped has
   out on it, in the game's own ammo records, which the ammo natives don't reach on 1.0.2.1. The records are found through the pool
   the game makes its weapon objects from, so nothing scans memory, and a weapon the game has no object for isn't listed. A write

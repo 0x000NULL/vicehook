@@ -302,6 +302,8 @@ extern "C" {
     /// Since ViceHook 0.28.1.
     pub fn pauseRowInfo(id: i32, out: *mut c_void) -> BOOL;
     /// Since ViceHook next.
+    pub fn pauseRowPass(id: i32, pass: BOOL) -> BOOL;
+    /// Since ViceHook next.
     pub fn alertOpen(heading: *const c_char, body: *const c_char, buttons: *const c_char) -> i32;
     /// Since ViceHook next.
     pub fn alertUpdate(id: i32, heading: *const c_char, body: *const c_char, buttons: *const c_char) -> BOOL;

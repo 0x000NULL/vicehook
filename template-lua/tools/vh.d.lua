@@ -175,6 +175,11 @@ function vh.pause.row_remove(id) end
 ---@param id integer
 ---@return {ready: boolean, in_list: boolean, focused: boolean, opened: integer, page_open: boolean}?, string?
 function vh.pause.row_state(id) end
+---A pick of the mod's row goes on to the game (it opens Settings, the row is a copy of it) when ON is true, and opens the row's page when false (the start). The row's fn runs on the host's tick, after the pick, so this holds from the next pick on. true, or nil and a reason for another id or without the export.
+---@param id integer
+---@param on boolean
+---@return boolean?, string?
+function vh.pause.row_pass(id, on) end
 ---The game's alert page with text of the mod's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks allowed) and BUTTONS, 1 to 4 strings of 1 to 63 bytes, with no line break
 ---(nil: one Back button). Its id, or nil and a reason. A mod can have 4 pages open or unread at once, and 8 are open from every plugin. A press closes the page; see vh.alert.poll. The mod's pages go when it unloads or reloads.
 ---@param heading string

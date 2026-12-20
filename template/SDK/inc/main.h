@@ -716,6 +716,9 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap);
 // start. Its id, or 0 (ViceHook.log says why). pauseRowRemove takes it out; a plugin's rows go when it is unloaded.
 // pauseRowInfo: whether pause rows are ready, the row is in the list the game built last, has the focus, how often it was
 // picked, and whether its page is open. Newer than 0.28.0 (GetProcAddress).
+// pauseRowPass(id, TRUE): a pick of the row goes on to the game instead of opening the page. FN still runs, first, so it
+// can call pauseRowPass for that very pick; the row is a copy of Settings, so what the game does is open Settings. FALSE
+// (the start) opens the page again; TRUE stays until it is set to FALSE. Newer than 0.28.1 (GetProcAddress).
 typedef void (*VhPauseRowFn)(int id, void* ctx);
 typedef struct VhPauseRowInfo {
     int ready, inList, focused, opened, pageOpen;
@@ -723,6 +726,7 @@ typedef struct VhPauseRowInfo {
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx);
 VH_API BOOL pauseRowRemove(int id);
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out);
+VH_API BOOL pauseRowPass(int id, BOOL pass);
 
 // The game's alert page with text of the plugin's own: HEADING (1 to 127 bytes), BODY (1 to 4095 bytes, line breaks
 // allowed) and BUTTONS, one label per line, 1 to 4 lines of 1 to 63 bytes (null or empty: one Back button). No other

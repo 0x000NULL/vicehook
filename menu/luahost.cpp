@@ -1569,6 +1569,19 @@ int vhPauseRowState(lua_State* L) {
     lua_pushboolean(L, v[4]), lua_setfield(L, -2, "page_open");
     return 1;
 }
+// A pick of the mod's row goes on to the game (Settings opens), or opens the row's page again. The mod's fn runs on the host's tick, after the pick,
+// so this is a switch that holds from the next pick on.
+int vhPauseRowPass(lua_State* L) {
+    const Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    luaL_checkany(L, 2);
+    const bool on = lua_toboolean(L, 2) != 0;
+    auto mine = std::any_of(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == id; });
+    const int got = mine ? gameOf(L).pauseRowPass(id, on) : 0;
+    if (got < 0) return lua_pushnil(L), lua_pushstring(L, "needs a newer ViceHook"), 2;
+    if (!got) return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
+    return lua_pushboolean(L, 1), 1;
+}
 // B12: the game's alert pages for a mod. A press shows only through vh.alert.poll (or state), when the mod asks on its tick: nothing
 // from the game's thread reaches Lua. The mod keeps the ids it opened; the engine holds the page, so a page of another mod is not its own.
 constexpr size_t kMaxAlertHeading = 127, kMaxAlertBody = 4095, kMaxAlertButton = 63;  // bytes, as alertOpen takes them
@@ -3171,7 +3184,7 @@ void openApi(lua_State* L, Mod& m) {
     static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
-    static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {nullptr, nullptr}};
+    static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {nullptr, nullptr}};
     luaL_newlib(L, pause);
     lua_setfield(L, -2, "pause");
     static const luaL_Reg alert[] = {{"open", vhAlertOpen}, {"update", vhAlertUpdate}, {"poll", vhAlertPoll}, {"state", vhAlertState}, {"close", vhAlertClose}, {nullptr, nullptr}};

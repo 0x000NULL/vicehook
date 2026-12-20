@@ -456,11 +456,19 @@ local function api()
     if not r then return nil, "no such row" end
     return {ready = true, in_list = true, focused = false, opened = r.opened, page_open = false}
   end
+  function vh.pause.row_pass(id, on)
+    local r = (fake.pause_rows or {})[id]
+    if not r then return nil, "no such row" end
+    r.pass = on and true or false
+    return true
+  end
+  -- fake.pause_pick returns true when the pick goes on to the game (row_pass was set), false when the row's page would open
   function fake.pause_pick(id)
     local r = (fake.pause_rows or {})[id]
     if not r then return end
     r.opened = r.opened + 1
     if r.fn then r.fn(id) end
+    return r.pass == true
   end
   -- vh.alert: the game's alert pages are kept in fake.alerts = {[id] = {heading, body, buttons, open, pressed}}; fake.alert_press(id, slot) is the
   -- player pressing a button (it closes the page and leaves the slot for vh.alert.poll). The limits are the game's: 1 to 4 buttons, a text up to

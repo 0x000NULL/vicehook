@@ -148,6 +148,7 @@ inline const ExportLine kExports[] = {
     {"pauseRowAdd", "0.28.1"},
     {"pauseRowRemove", "0.28.1"},
     {"pauseRowInfo", "0.28.1"},
+    {"pauseRowPass", "next"},
     {"alertOpen", "next"},
     {"alertUpdate", "next"},
     {"alertPoll", "next"},
