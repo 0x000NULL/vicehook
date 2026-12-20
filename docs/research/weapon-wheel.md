@@ -147,6 +147,22 @@ The catalog is plain game data, and vicerpf rebuilds archives, so an item of a p
 added by a mod package, then given or equipped into one of the wheel's slots. Not tried yet: whether the game takes an
 added entry, what draws its name and icon, and what choosing it does.
 
+## Adding an item to the catalog (2026-12-20): not possible with vicerpf 0.8.0 yet
+
+The test: copy the pistol's records (key `0x5595784F`) under a new key, `0x21BEDAE7` (joaat `vh_wheel_test`), in a
+mod folder at `pack/story000/story000.rpf/data/itemdatabase/catalog_sp.rpf/catalog_sp.zmt.xml`, and pack it for the mod
+loader. An item has two records: a definition (type `0x101`, in table `_0xC53812FF`, 27,114 items) and a record with a
+texture dictionary and ids (type `0x106`, in table `_0x50B297C8`, 22,412 items), likely its name and icon.
+
+`vicerpf mod check` refuses it before anything is built:
+
+- A copy inserted next to its source shifts the items after it ("holds 1 items, the entry's 2: items cannot be
+  removed"), so new items go at the end of a table.
+- At the end, both tables refuse any new item: "every item of this array holds arrays or references of its own
+  (non-empty), so none can be copied yet". That holds even when the copy's own arrays are all empty.
+
+So an item of a plugin's own waits on vicerpf learning to add such items. Nothing was written into the game's archives.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
