@@ -5258,6 +5258,7 @@ void selftestRadioRow() {
     };
     menuHeld(1500);
     const bool wasOn = isOn();
+    shot("radiorow-start", "frame", [] { menuHeld(16); });  // the row's hint (TURN ON / TURN OFF) against +0x200
     for (int i = 0; i < 2 && !isOn(); i++) {
         char name[32];
         snprintf(name, sizeof(name), "radiorow-on-%d", i);
