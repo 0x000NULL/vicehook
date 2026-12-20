@@ -5393,6 +5393,23 @@ void selftestRadioRow() {
             }
         }
     };
+    if (GetPrivateProfileIntW(L"radio", L"count", 0, besideMe(L"ViceHook.ini").c_str())) {
+        // shortcut: B13 research ([radio] count=1): every native the game's scripts call over 3 s with the radio row
+        // open on ours (its track text showing), then 3 s with it closed, into ViceTrace.log, to find the track text's
+        auto countFor = [&](const char* name, bool open) {
+            char line[96];
+            snprintf(line, sizeof(line), "selftest: pipeask %s trace count 3", name);
+            logLine(line);
+            const std::wstring done = besideMe(L"shots\\") + std::wstring(name, name + strlen(name)) + L".done";
+            for (ULONGLONG end = GetTickCount64() + 5000; GetTickCount64() < end;) open ? menuHeld(16) : WAIT(0);
+            for (ULONGLONG end = GetTickCount64() + 10000; GetTickCount64() < end && !DeleteFileW(done.c_str());) WAIT(50);
+        };
+        menuHeld(1500);
+        countFor("radiorow-count-open", true);
+        WAIT(3000);
+        countFor("radiorow-count-closed", false);
+        stInfo("B13 count", "two counts in ViceTrace.log: the row open on ours, then closed");
+    }
     streams("landed");
     const int plays0 = logCount("plays on 0x5CF9AF69");
     {  // shortcut: B13 research: the car radio's current (+0x1C0), +0x1C8 and pending (+0x1D0) stations for 3 s, every
