@@ -816,6 +816,18 @@ uint32_t g_homeIds[kHomeMax], g_homeFlags[kHomeMax];  // the game's tiles of the
 int g_homeN = 0;
 std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
 std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
+// Label watches (phoneLabelWatch): a phone screen's data-bound text keeps a label hash in a field of the screen's data object, which the
+// script writes and announces. A watch finds that field by the hash (in the announced cell, or 2 or 4 bytes on), and phoneLabelShow writes
+// another hash there and tells the UI, so the screen looks its text up again.
+constexpr int kLabelMax = 8;
+struct LabelWatch { uint32_t hash, shown; uint64_t cell, field; int refs; };  // cell: the announced cell; field: where the hash is
+LabelWatch g_labels[kLabelMax];
+int g_labelN = 0;
+std::atomic<int> g_labelWatching{0};
+uint64_t g_labelAnnounce[kLabelMax];  // cells to tell the UI about from flowTick
+int g_labelAnnounceN = 0;
+std::atomic<uint32_t> g_homeGen{0};  // changes when the home list is rebuilt or its content changes
+uint64_t g_homeSig = 0;
 
 struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax], flags[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
@@ -890,9 +902,9 @@ void phonePoll(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
 // After each "field changed" notice of a game script: find the list next to the announced cell, and when it is
 // complete and has none of ours, add ours. Any check that fails leaves the game's memory as it was.
 void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
-    if ((!g_phoneAppN.load(std::memory_order_relaxed) && !g_phoneRead.load(std::memory_order_relaxed)) || argc < 1 || !heapPtr(args[0])) return;
+    if ((!g_phoneAppN.load(std::memory_order_relaxed) && !g_phoneRead.load(std::memory_order_relaxed) && !g_labelWatching.load(std::memory_order_relaxed)) || argc < 1 || !heapPtr(args[0])) return;
     std::unique_lock<std::mutex> lock(g_phoneMx, std::try_to_lock);
-    if (!lock.owns_lock() || !(g_phoneAppN || g_phoneRead)) return;
+    if (!lock.owns_lock() || !(g_phoneAppN || g_phoneRead || g_labelN)) return;
     PhonePerf perf{g_perfLog.load(std::memory_order_relaxed) ? perfMs() : 0};
     const uint64_t youngAt = reinterpret_cast<uint64_t>(pattern(P_YOUNG_SPACE).at);
     uint64_t around[65], field = 0, young = q64(youngAt);
@@ -900,9 +912,27 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     PhoneList s{};
     // The script announces every field of the UI's objects here, many times a second: only a cell that points into
     // the young space is looked at (a list being built is young), so most notices cost the one read of AROUND.
-    if (rd(args[0] - 0x100, around, sizeof(around)))
-        for (int i = 0; i < 65 && !field; i++)
-            if (isYoung(around[i]) && phoneList(around[i], s)) field = args[0] - 0x100 + 8ull * i;
+    if (rd(args[0] - 0x100, around, sizeof(around))) {
+        const uint64_t cell = around[32];  // the announced cell itself
+        for (int w = 0; w < g_labelN; w++) {
+            LabelWatch& lw = g_labels[w];
+            const int off = static_cast<uint32_t>(cell) == lw.hash ? 0 : static_cast<uint32_t>(cell >> 16) == lw.hash ? 2 : static_cast<uint32_t>(cell >> 32) == lw.hash ? 4 : -1;
+            if (off < 0) continue;
+            lw.cell = args[0], lw.field = args[0] + off;
+            // The script writes this label again as it goes (the home screen's name pill: on every focus change and every few frames). While another
+            // label is shown, ours goes back in at once and the UI is told again, so the shown words stay.
+            uint32_t again = lw.shown;
+            if (lw.shown != lw.hash && wr(lw.field, &again, 4)) {
+                bool queued = false;
+                for (int a = 0; a < g_labelAnnounceN; a++) queued |= g_labelAnnounce[a] == lw.cell;
+                if (!queued && g_labelAnnounceN < kLabelMax) g_labelAnnounce[g_labelAnnounceN++] = lw.cell;
+            } else
+                lw.shown = lw.hash;
+        }
+        if (g_phoneAppN || g_phoneRead)
+            for (int i = 0; i < 65 && !field; i++)
+                if (isYoung(around[i]) && phoneList(around[i], s)) field = args[0] - 0x100 + 8ull * i;
+    }
     if (field && g_phoneField && field != g_phoneField && q64(g_phoneField) == s.list) field = g_phoneField;
     if (!field) {
         if (!g_phoneField && ++g_phoneNotices == kPhoneQuiet)
@@ -916,6 +946,9 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
         for (int a = 0; a < g_phoneAppN; a++) ours |= g_phoneApps[a].id == s.ids[i];
         if (!ours) g_homeFlags[g_homeN] = s.flags[i], g_homeIds[g_homeN++] = s.ids[i];
     }
+    uint64_t sig = 1469598103934665603ull ^ s.list;  // the list's object and its tiles: a new list or a changed tile makes a new generation
+    for (int i = 0; i < g_homeN; i++) sig = (sig ^ g_homeIds[i] ^ (static_cast<uint64_t>(g_homeFlags[i]) << 32)) * 1099511628211ull;
+    if (sig != g_homeSig) g_homeSig = sig, g_homeGen++;
     if (!g_phoneAppN) return;  // only reading: nothing to add
     if (s.lastId != kSettingsApp) g_phoneBuilding = true;
     if (!g_phoneBuilding || s.ours || s.lastId != kSettingsApp) return;
@@ -969,6 +1002,19 @@ void flowTick() {
     if (uint64_t field = g_phoneAnnounce.exchange(0)) {  // tiles were added: tell the UI, as the script does
         uint64_t ret[4] = {};
         NativeContext c{&field, ret, 1, 4};
+        if (void* h = nativeHandler(kFieldChanged)) runHandler(h, &c);
+    }
+    uint64_t cells[kLabelMax];
+    int cellN = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        cellN = g_labelAnnounceN;
+        memcpy(cells, g_labelAnnounce, sizeof(uint64_t) * static_cast<size_t>(cellN));
+        g_labelAnnounceN = 0;
+    }
+    for (int i = 0; i < cellN; i++) {  // a label was shown or given back: tell the UI the field changed, as the script does
+        uint64_t ret[4] = {};
+        NativeContext c{&cells[i], ret, 1, 4};
         if (void* h = nativeHandler(kFieldChanged)) runHandler(h, &c);
     }
     armTick();
@@ -1429,6 +1475,85 @@ VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) {
     return g_homeN;
 }
 
+// A counter that changes each time the phone's home list is rebuilt (the phone opened again) or a tile of it changes (a badge came or went),
+// so a mod can tell a new grid from the same one. -1 when this game build's phone isn't known or this isn't the script thread for the
+// first call, as phoneHomeApps (which also starts the looking).
+VH_API int phoneHomeGeneration() {
+    if (!storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
+    if (!g_phoneRead && !(nativeWatch(kFieldChanged, &phoneWatch) && nativeWatch(kPollEvent, &phonePoll))) return -1;
+    g_phoneRead = true;
+    return static_cast<int>(g_homeGen.load() & 0x7FFFFFFF);
+}
+
+// Label watches. phoneLabelWatch(HASH, TRUE) starts looking for the field where a phone screen's script writes the label hash HASH (the
+// text under a tile, a heading): found when the script next writes it. phoneLabelShow(HASH, SHOWN) then writes the label hash SHOWN there
+// and tells the UI, so the screen shows other words; (HASH, HASH) puts it back. It writes only while the field still holds HASH or the last
+// hash shown, else it forgets the field and says FALSE. phoneLabelWatch(HASH, FALSE) lets go (the label is put back if it is shown).
+// Up to 8 labels; two watches of one hash are counted. Script thread. FALSE when this build's phone isn't known, the label isn't watched
+// or has no field yet, or off the script thread.
+VH_API BOOL phoneLabelWatch(uint32_t hash, BOOL on) {
+    if (!hash || !scriptThread() || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return FALSE;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    int at = -1;
+    for (int i = 0; i < g_labelN; i++)
+        if (g_labels[i].hash == hash) at = i;
+    if (on) {
+        if (at >= 0) return g_labels[at].refs++, TRUE;
+        if (g_labelN == kLabelMax || !nativeWatch(kFieldChanged, &phoneWatch)) return FALSE;
+        g_labels[g_labelN++] = {hash, hash, 0, 0, 1};
+        g_labelWatching = g_labelN;
+        return TRUE;
+    }
+    if (at < 0) return FALSE;
+    if (--g_labels[at].refs > 0) return TRUE;
+    LabelWatch& w = g_labels[at];
+    uint32_t now = 0;
+    if (w.field && w.shown != hash && rd(w.field, &now, 4) && now == w.shown && wr(w.field, &hash, 4) && g_labelAnnounceN < kLabelMax)
+        g_labelAnnounce[g_labelAnnounceN++] = w.cell;  // put the words back
+    g_labels[at] = g_labels[--g_labelN];
+    g_labelWatching = g_labelN;
+    return TRUE;
+}
+
+VH_API BOOL phoneLabelShow(uint32_t hash, uint32_t shown) {
+    if (!hash || !shown || !scriptThread()) return FALSE;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int i = 0; i < g_labelN; i++) {
+        LabelWatch& w = g_labels[i];
+        if (w.hash != hash) continue;
+        uint32_t now = 0;
+        if (!w.field || !rd(w.field, &now, 4) || (now != w.hash && now != w.shown) || !wr(w.field, &shown, 4)) return w.field = 0, FALSE;
+        w.shown = shown;
+        bool queued = false;
+        for (int a = 0; a < g_labelAnnounceN; a++) queued |= g_labelAnnounce[a] == w.cell;
+        if (!queued && g_labelAnnounceN < kLabelMax) g_labelAnnounce[g_labelAnnounceN++] = w.cell;
+        return TRUE;
+    }
+    return FALSE;
+}
+
+// Research: where each label watch found its field and the 12 words around the announced cell, to tell a tile's own label from the screen's data.
+std::string phoneLabelsDump() {
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    std::string out;
+    char b[200];
+    for (int i = 0; i < g_labelN; i++) {
+        const LabelWatch& w = g_labels[i];
+        snprintf(b, sizeof(b), "label %08X shown %08X cell %llX field %llX refs %d\n", w.hash, w.shown, (unsigned long long)w.cell, (unsigned long long)w.field, w.refs);
+        out += b;
+        uint64_t around[17] = {};
+        if (w.cell && rd(w.cell - 8 * 8, around, sizeof(around))) {
+            out += "words from cell-64:";
+            for (int k = 0; k < 17; k++) {
+                snprintf(b, sizeof(b), " %016llX", (unsigned long long)around[k]);
+                out += b;
+            }
+            out += "\n";
+        }
+    }
+    return out.empty() ? "no label watches" : out;
+}
+
 // The tile that has focus on the phone's home screen (its app id), 0 when none has been seen. The first call starts the
 // looking; -1 values are not used: 0 also means this build's phone is not known.
 VH_API uint32_t phoneFocusedApp() {
@@ -1442,6 +1567,7 @@ VH_API uint32_t phoneFocusedApp() {
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);
     g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false;
+    g_labelN = 0, g_labelWatching = 0, g_labelAnnounceN = 0, g_homeSig = 0;
     g_phoneAppN = 0, g_phoneAnnounce = 0, g_phoneNotices = 0;
 }
 

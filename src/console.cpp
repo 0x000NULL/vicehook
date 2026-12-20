@@ -1003,6 +1003,11 @@ void run(const std::string& line) {
     if (cmd == "PHONE") {  // the phone's screen (phoneScreenShow): `phone`, `phone show LAYER`, `phone hide`
         if (t.size() > 2 && t[1] == "show") return print(phoneScreenShow(atoi(t[2].c_str())) ? "that layer is the phone's screen" : "no hooks, or no such layer", kOk);
         if (t.size() > 1 && t[1] == "hide") return print(phoneScreenShow(0) ? "the game's own phone screen again" : "no hooks", kOk);
+        if (t.size() > 1 && t[1] == "labels") {  // research: where the label watches found their fields (also in ViceHook.log)
+            const std::string d = phoneLabelsDump();
+            vhLog("phone labels:\n%s", d.c_str());
+            return print(d, kOk);
+        }
         return print(phoneScreenStatus(), kOk);
     }
     if (cmd == "FRAMESHOT")

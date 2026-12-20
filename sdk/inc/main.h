@@ -917,6 +917,18 @@ VH_API int phoneHomeApps(uint32_t* out, int cap);
 // media notice); the other bits are not known. 0 and -1 as phoneHomeApps. Script thread for the first call. Newer than 0.26.0.
 #define VH_PHONE_TILE_BADGE 1
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
+// The phone's labels. A phone screen's data-bound texts (the name under a tile, a heading) are looked up by a label hash that the screen's script
+// writes into a field of its data object. phoneLabelWatch(HASH, TRUE) looks for that field the next time the script writes HASH there;
+// phoneLabelShow(HASH, SHOWN) then writes the label hash SHOWN into it and tells the UI, so the screen shows other words (SHOWN = HASH puts
+// them back). It writes only while the field still holds HASH or the last hash shown; otherwise it forgets the field and is FALSE. Only
+// texts the script sets from data change, not a layout's own texts. phoneLabelWatch(HASH, FALSE) lets go and puts the words back. Up to 8 labels,
+// counted if two plugins watch one. Script thread. FALSE when this game build's phone isn't known, the label has no field yet, or it isn't
+// the script thread. Newer than 0.26.0.
+VH_API BOOL phoneLabelWatch(uint32_t hash, BOOL on);
+VH_API BOOL phoneLabelShow(uint32_t hash, uint32_t shown);
+// A counter that changes each time the phone's home list is rebuilt (the phone was opened again) or one of its tiles changes (a badge came or
+// went), so a plugin can tell a new grid from the same one. -1 as phoneHomeApps; the first call starts the looking. Newer than 0.26.0.
+VH_API int phoneHomeGeneration();
 // The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
 // It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
 // emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone

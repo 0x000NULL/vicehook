@@ -171,6 +171,9 @@ VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
 VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); return {}; }
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { simCalled("phoneHomeStatus"); return {}; }
+VH_API BOOL phoneLabelWatch(uint32_t hash, BOOL on) { simCalled("phoneLabelWatch"); return {}; }
+VH_API BOOL phoneLabelShow(uint32_t hash, uint32_t shown) { simCalled("phoneLabelShow"); return {}; }
+VH_API int phoneHomeGeneration() { simCalled("phoneHomeGeneration"); return {}; }
 VH_API uint32_t phoneFocusedApp() { simCalled("phoneFocusedApp"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }

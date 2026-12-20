@@ -1223,6 +1223,7 @@ void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
+void selftestPhoneLabel();
 void selftestUpdatesReal();
 void selftestScriptCounts();
 void selftestVehMods();
@@ -1475,7 +1476,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonelabel", selftestPhoneLabel}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3548,6 +3549,59 @@ void selftestPhoneRead() {
     }
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: the phone closes again after the select", closed, d);
+}
+
+// ---- part "phonelabel": B14, a phone screen's label changed from a plugin. The name pill under the home screen's focused tile is a
+// data-bound text whose label hash the phone script writes as the focus moves. The text messenger tile (label 26AEB1E5, "WhatUp") has focus
+// when the phone opens, so phoneLabelWatch on it, before the phone opens, finds the field; phoneLabelShow then writes the Contacts tile's label
+// (B4AF4FAD) there and the pill shows that tile's name; showing the hash itself puts it back. phoneHomeGeneration changes when the phone is
+// opened again. The two pictures are looked at by hand (always-pass specs).
+void selftestPhoneLabel() {
+    char d[300];
+    constexpr uint32_t kMessenger = 0x26AEB1E5, kContacts = 0xB4AF4FAD;
+    const int gen0 = phoneHomeGeneration();  // starts the looking
+    const BOOL watching = phoneLabelWatch(kMessenger, TRUE);
+    snprintf(d, sizeof(d), "generation %d, watch %d", gen0, watching);
+    check("B14: phoneHomeGeneration answers and phoneLabelWatch takes a label before the phone opens", gen0 >= 0 && watching, d);
+    if (gen0 < 0 || !watching) return;
+    const BOOL early = phoneLabelShow(kMessenger, kContacts);
+    pipeAsk("phonelabel-pad", "pad CONNECT");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    WAIT(1500);
+    const int gen1 = phoneHomeGeneration();
+    const BOOL shown = phoneLabelShow(kMessenger, kContacts);
+    WAIT(900);
+    shot("phonelabel-shown", "frame");
+    pipeAsk("phonelabel-dump", "phone labels");
+    const BOOL back = phoneLabelShow(kMessenger, kMessenger);
+    WAIT(900);
+    shot("phonelabel-back", "frame");
+    snprintf(d, sizeof(d), "before the script wrote it %d (no field yet: FALSE); open %d; shown %d, back %d", early, open, shown, back);
+    check("B14: phoneLabelShow has no field before the script writes the label, then shows another label and puts it back", !early && open && shown && back, d);
+    const BOOL off = phoneLabelWatch(kMessenger, FALSE), offAgain = phoneLabelWatch(kMessenger, FALSE);
+    const BOOL nothing = phoneLabelShow(kMessenger, kContacts);
+    snprintf(d, sizeof(d), "let go %d, again %d, show after %d", off, offAgain, nothing);
+    check("B14: phoneLabelWatch FALSE lets go once, and a label that isn't watched can't be shown", off && !offAgain && !nothing, d);
+    for (int c = 0; c < 8 && phoneScreenOpen(); c++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1200);
+    }
+    WAIT(800);
+    for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(0, joaat("INPUT_PHONE"), 1.0f);
+    WAIT(2500);
+    const int gen2 = phoneHomeGeneration();
+    snprintf(d, sizeof(d), "generation %d after the first open, %d after it was opened again", gen1, gen2);
+    check("B14: phoneHomeGeneration changes when the phone is opened again", gen1 >= 0 && gen2 >= 0 && gen2 != gen1, d);
+    for (int c = 0; c < 8 && phoneScreenOpen(); c++) {
+        for (int pad = 0; pad < 3; pad++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1200);
+    }
 }
 
 // ---- part "bundle": B35, the support bundle. supportBundle writes one zip; it holds info.txt (versions, layer, runner,
