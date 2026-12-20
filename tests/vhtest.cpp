@@ -5238,9 +5238,12 @@ void selftestRadioOff() {
 // and ViceHook must play its files.
 void selftestRadioRow() {
     char d[400];
-    const std::wstring dir = besideMe(L"radio-test");
+    // shortcut: B13 research ([radio] listen=1): ours with no files of its own, held 25 s for a person to listen for the
+    // game's stream under it, then Symphony FM itself for 15 s to compare
+    const bool listen = GetPrivateProfileIntW(L"radio", L"listen", 0, besideMe(L"ViceHook.ini").c_str()) != 0;
+    const std::wstring dir = besideMe(listen ? L"radio-empty" : L"radio-test");
     CreateDirectoryW(dir.c_str(), nullptr);
-    writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
+    if (!listen) writeTone(dir + L"\\1 low.wav", 220.f, 4.f), writeTone(dir + L"\\2 mid.wav", 440.f, 4.f), writeTone(dir + L"\\3 high.wav", 880.f, 4.f);
     const uint32_t ours = radioStationAdd("radio_vicehook_test", "ViceHook Test FM", dir.c_str());
     menuPress("radiorow-connect", "CONNECT");
     Vehicle v{};
@@ -5429,6 +5432,16 @@ void selftestRadioRow() {
     uint32_t later[3] = {};
     bool on[3] = {};
     for (int i = 0; i < 3; i++) WAIT(4000), later[i] = radioStationNow(), on[i] = isOn();
+    if (listen) {
+        snprintf(d, sizeof(d), "LISTEN NOW: the car radio is on ours (0x%08X now, on %d) for 25 s; ViceHook plays nothing on it", radioStationNow(), isOn());
+        stInfo("B13 listen", d);
+        WAIT(25000);
+        radioStationTune(0x52D5C2C4u);
+        WAIT(2000);
+        snprintf(d, sizeof(d), "LISTEN NOW: Symphony FM at its own volume for 15 s (0x%08X now, on %d)", radioStationNow(), isOn());
+        stInfo("B13 listen", d);
+        WAIT(15000);
+    }
     streams("12 s later");
     const int plays = logCount("plays on 0x5CF9AF69");
     shot("radiorow-after", "frame", [] { WAIT(0); });
