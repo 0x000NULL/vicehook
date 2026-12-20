@@ -185,6 +185,11 @@ struct HookGame : lh::Game {
             out->push_back({k.item, k.category, k.hasKey ? std::string(reinterpret_cast<const char*>(k.key), 12) : std::string()});
         return n;
     }
+    int pedWornEquip(Entity ped, const std::string& key) override {
+        static auto fn = hookProc<decltype(::pedWornEquip)>("pedWornEquip");
+        if (!fn) return -2;
+        return key.size() == 12 && fn(ped, reinterpret_cast<const uint8_t*>(key.data())) != FALSE;
+    }
     int pedWornRemove(Entity ped, uint32_t item) override {
         static auto fn = hookProc<decltype(::pedWornRemove)>("pedWornRemove");
         return fn ? (fn(ped, item) != FALSE) : -2;

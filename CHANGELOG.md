@@ -19,6 +19,12 @@
   included, and `VH_HANDLING_GEAR_RATIO(n)` reads or sets each one, reverse first. They're the car's own, so the other cars of
   its model keep theirs. At 0.6 times a banshee reached 14.3 m/s in 3 s where a stock one reached 18.6. Reset and a plugin
   reload put the car's own back. The handling test part drives a car with lower ratios against a stock one (W21).
+
+- **Putting a piece on a ped by its key: `pedWornEquip`.** It asks the game to load the piece's asset, waits for it, and runs the game's
+  own equip command, so a key from `pedWornKeys` can put a piece on another ped (the equip command alone returned 0 without the
+  request). TRUE when the ped wears the piece afterwards. Lua has `vh.ped_worn_equip`. It adds pieces: `pedWornRemove` takes them
+  off (B38).
+
 - **A car's upshift point.** `vehicleHandlingSet(car, VH_HANDLING_UPSHIFT, value)` sets where one car's gearbox shifts up
   (0.9 for a banshee), and the other cars of its model keep theirs. Lower, the car shifts up sooner and gains speed slower.
   At 1.35 it stays in its gear: in a 4 s pull from standing it tops out about 16 m/s, where a stock banshee reaches 20.

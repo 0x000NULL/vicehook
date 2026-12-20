@@ -332,6 +332,79 @@ VH_API int pedWornKeys(Ped ped, VhWornKey* out, int cap) {
     return n;
 }
 
+namespace {
+// A delegate as the game copies it (32 bytes); an empty one is all zeros.
+struct Delegate { const void* ctx; uint64_t invoke, copy, destroy; };
+static_assert(sizeof(Delegate) == 32, "the game copies a delegate as 32 bytes");
+
+// Whether the game has the piece's asset loaded: 1 yes, 0 no, -1 the call faulted.
+int assetResident(const uint8_t* key16) {
+    __try {
+        return reinterpret_cast<bool (*)(const uint8_t*)>(pattern(P_ASSET_RESIDENT).at)(key16) ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+// Asks the game to load it: 1 it took the request, 0 not, -1 the call faulted. The position is read with an aligned load.
+int assetRequest(const uint8_t* key16) {
+    alignas(16) uint8_t out[16] = {};
+    alignas(16) float pos[4] = {};
+    alignas(16) Delegate none[2] = {};
+    __try {
+        reinterpret_cast<void* (*)(uint8_t*, const uint8_t*, uint32_t, const float*, const Delegate*, const Delegate*)>(pattern(P_ASSET_REQUEST).at)(
+            out, key16, 0, pos, &none[0], &none[1]);
+        return memcmp(out, key16, 12) == 0 ? 1 : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+bool wearsItem(Ped ped, uint32_t item) {
+    std::vector<VhWornPiece> now;
+    if (!piecesNow(ped, &now)) return false;
+    for (const VhWornPiece& p : now)
+        if (p.item == item) return true;
+    return false;
+}
+}  // namespace
+
+VH_API BOOL pedWornEquip(Ped ped, const uint8_t* key) {
+    const char* what = "pedWornEquip";
+    if (!key) return vhLog("%s: no key", what), FALSE;
+    alignas(16) uint8_t k[16] = {};
+    memcpy(k, key, 12);
+    uint32_t item = 0;
+    memcpy(&item, k, 4);
+    if (!item || k[11] != 0xFF) return vhLog("%s: that is not a piece key (it starts with the item and ends in 0xFF)", what), FALSE;
+    if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;
+    uint64_t obj = 0, meta = 0;
+    uint32_t ecs = 0;
+    if (!lookFor(what, ped, {P_ENTITY_REF, P_METAPED, P_ASSET_RESIDENT, P_ASSET_REQUEST}, &obj, &ecs, &meta)) return FALSE;
+    if (wearsItem(ped, item)) return TRUE;
+    int resident = assetResident(k);
+    if (resident < 0) return vhLog("%s: the game's check of the asset faulted", what), FALSE;
+    if (!resident) {
+        const int r = assetRequest(k);
+        if (r < 0) return vhLog("%s: the game's asset request faulted", what), FALSE;
+        if (!r) return vhLog("%s: the game took no request for that key (a piece it has no version of for this body?)", what), FALSE;
+        for (int frame = 0; frame < 360 && !resident; frame++) {  // up to 6 s at 60 frames a second
+            scriptWait(0);
+            resident = assetResident(k);
+            if (resident < 0) return vhLog("%s: the game's check of the asset faulted", what), FALSE;
+        }
+        if (!resident) return vhLog("%s: the piece's asset did not load in 6 s", what), FALSE;
+    }
+    uint64_t lo = 0, hi = 0;
+    memcpy(&lo, k, 8), memcpy(&hi, k + 8, 4);
+    nativeInit(0x33E80177B03DA5B6ull);  // the game's script command that puts a loaded piece on a ped
+    nativePush64(ped.a), nativePush64(ped.b), nativePush64(lo), nativePush64(hi), nativePush64(1);
+    const bool took = (nativeCall()[0] & 0xFF) != 0;
+    for (int frame = 0; frame < 60; frame++) {
+        if (wearsItem(ped, item)) return TRUE;
+        scriptWait(0);
+    }
+    return vhLog("%s: the game's equip command said %d and the ped does not wear 0x%08X", what, took, item), FALSE;
+}
+
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item) {
     const char* what = "pedWornRemove";
     if (!scriptCanWait()) return vhLog("%s: refused: it waits for the game, so only a script can call it", what), FALSE;

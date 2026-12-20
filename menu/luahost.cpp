@@ -1735,6 +1735,15 @@ int vhPedWornKeys(lua_State* L) {
     }
     return 1;
 }
+int vhPedWornEquip(lua_State* L) {
+    const Entity e = checkEntity(L, 1);
+    size_t n = 0;
+    const char* key = luaL_checklstring(L, 2, &n);
+    luaL_argcheck(L, n == 12, 2, "a piece key is 12 bytes (a string, as vh.ped_worn_keys gives it)");
+    const int r = gameOf(L).pedWornEquip(e, std::string(key, n));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhPedWornRemove(lua_State* L) {
     const Entity e = checkEntity(L, 1);
     const int r = gameOf(L).pedWornRemove(e, hashArg(L, 2));
@@ -3049,7 +3058,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},

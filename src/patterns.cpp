@@ -445,6 +445,14 @@ const Pattern kPatterns[P_COUNT] = {
     // jne; cmp byte [rip+..], 0; jne; mov rcx, rsi; call rel32 (the switch). The call's E8 is at offset 30 of the match. Build 1.0.2.1 game+0x4224439
     // (the call at game+0x4224457, in the update at game+0x42240E0).
     {"cam_site", "80 3D ? ? ? ? 00 75 55 E8 ? ? ? ? 84 C0 75 4C 80 3D ? ? ? ? 00 75 43 48 89 F1 E8 ? ? ? ?", -1, "cameraViewMode"},
+    // asset_resident: whether the game has a metaped piece's asset loaded, bool(const u8 key[12]): push rsi, rdi; sub rsp, 0x28; mov rsi, rcx;
+    // lea rdi, [rsp+0x20]; mov rcx, rdi; mov rdx, rsi; call; mov dl, [rsi+0xA]. Build 1.0.2.1 game+0x19E4DD0.
+    {"asset_resident", "56 57 48 83 EC 28 48 89 CE 48 8D 7C 24 20 48 89 F9 48 89 F2 E8 ? ? ? ? 8A 56 0A", -1, "pedWornEquip"},
+    // asset_request: asks the game to load a piece's asset, void*(u8 out[12], const u8 key[12], u32 0, const float pos[4] (16-byte aligned),
+    // Delegate*, Delegate*) with both delegates empty (the game's own equip does the same): push rsi, rdi; sub rsp, 0x78; mov rax, r9; mov r9,
+    // [rsp+0xB8]; mov rdi, rcx; mov rcx, [rsp+0xB0]; mov rsi, rdx; lea rdx, [rsp+0x50]; vmovups xmm0, [r9]. It gives back the key in OUT when it
+    // took the request. Build 1.0.2.1 game+0x7A0E80.
+    {"asset_request", "56 57 48 83 EC 78 4C 89 C8 4C 8B 8C 24 B8 00 00 00 48 89 CF 48 8B 8C 24 B0 00 00 00 48 89 D6 48 8D 54 24 50 C4 C1 7C 10 01", -1, "pedWornEquip"},
 };
 
 PatternResult g_found[P_COUNT];

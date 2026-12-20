@@ -305,6 +305,14 @@ function vh.ped_worn(ped) end
 ---@return table[]? pieces
 ---@return string? why
 function vh.ped_worn_keys(ped) end
+---Puts a piece on a ped by its key (from `vh.ped_worn_keys`, a 12-byte string), as the game's own equip does: it asks the game to load the
+---piece, waits up to 6 s, then equips it. true when the ped wears the piece afterwards (also when it already did), false for a key that isn't
+---one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (newer than 0.28.1).
+---@param ped integer
+---@param key string
+---@return boolean? worn
+---@return string? why
+function vh.ped_worn_equip(ped, key) end
 ---Takes one piece off a ped by its item (a hash or a name). true when it is gone, false when the ped doesn't wear it or the game kept it.
 ---@param ped integer
 ---@param item integer|string

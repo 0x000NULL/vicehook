@@ -1290,6 +1290,51 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), to
               cg.notes.empty() ? "" : cg.notes[0]);
     }
 
+    // ---- a piece put on by its key (B38): vh.ped_worn_equip takes the 12-byte string of vh.ped_worn_keys; the ped and the key reach the game;
+    // a string of another length is an error; nil and the reason when ViceHook has no export (-2)
+    struct EquipGame : FakeGame {
+        std::vector<std::string> did;
+        int mode = 0;  // 0 works, -2 not in this ViceHook
+        int pedWornEquip(Entity e, const std::string& key) override {
+            did.push_back("equip " + std::to_string(e.a) + " " + std::to_string(static_cast<uint8_t>(key[0])) + " " + std::to_string(key.size()));
+            if (mode) return mode;
+            return static_cast<uint8_t>(key[11]) == 0xFF;
+        }
+    };
+    CreateDirectoryW((g_root + L"\\equip").c_str(), nullptr);
+    put(L"equip\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local key = string.pack("<I4I4I4", 0x11111111, 0x44E21C90, 0xFF000000)
+local a = vh.ped_worn_equip(me, key)
+local b = vh.ped_worn_equip(me, string.pack("<I4I4I4", 0x11111111, 0x44E21C90, 0))
+local bad = pcall(vh.ped_worn_equip, me, "short")
+vh.notify(string.format("equip %s %s %s", tostring(a), tostring(b), tostring(bad)))
+)");
+    {
+        EquipGame eg;
+        eg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        lh::Host eh(eg);
+        eh.loadAll(g_root + L"\\equip");
+        check("ped worn equip: vh.ped_worn_equip says true for a piece the game put on and false for one it did not; a key of another length is an error",
+              eg.noted("equip true false false"), eg.notes.empty() ? "" : eg.notes[0]);
+        check("ped worn equip: the ped and the key reach the game", eg.did.size() == 2 && eg.did[0] == "equip 5 17 12", eg.did.empty() ? "" : eg.did[0]);
+    }
+    {
+        EquipGame eg;
+        eg.results[0x6471F11FF69D8A77ull] = {5, 6};
+        CreateDirectoryW((g_root + L"\\equip2").c_str(), nullptr);
+        put(L"equip2\\w\\main.lua", R"(
+local me = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.ped_worn_equip(me, string.pack("<I4I4I4", 1, 2, 0xFF000000))
+vh.notify(string.format("%s|%s", tostring(a), tostring(why)))
+)");
+        eg.mode = -2;
+        lh::Host oh(eg);
+        oh.loadAll(g_root + L"\\equip2");
+        check("ped worn equip: nil and 'needs a newer ViceHook' when ViceHook has no export", eg.noted("nil|needs a newer ViceHook"),
+              eg.notes.empty() ? "" : eg.notes[0]);
+    }
+
     // ---- bone transforms (B38): vh.bone_transform by tag or name, the offsets and scales reach the game, a refusal is false, the clears
     // give back only the mod's own transform and the turn stays, and the mod's transform is given back when it closes
     struct XformGame : FakeGame {

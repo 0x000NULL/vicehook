@@ -5904,26 +5904,16 @@ void selftestWornKey() {
         const int mid = pedWorn(pedB, plain, 512);
         bool gone = off && mid >= 0;
         for (int i = 0; i < mid; i++) gone = gone && plain[i].item != item;
-        uint64_t lo = 0;
-        uint32_t hi = 0;
-        if (pick >= 0) memcpy(&lo, keys[pick].key, 8), memcpy(&hi, keys[pick].key + 8, 4);
         // the take-off queues a rebuild of the ped's look: let it finish before the piece goes on
         if (pick >= 0 && gone) pump(2000);
-        BOOL took = FALSE;
-        if (pick >= 0 && gone) took = vh::invoke<BOOL>(0x33E80177B03DA5B6ull, pedB, lo, hi, TRUE);
+        const BOOL equipped = pick >= 0 && gone ? pedWornEquip(pedB, keys[pick].key) : FALSE;
+        const int after = pedWorn(pedB, plain, 512);
         bool onAgain = false;
-        std::string seen;
-        for (int t = 0; t < 8 && !onAgain; t++) {
-            pump(1000);
-            const int now = pedWorn(pedB, plain, 512);
-            for (int i = 0; i < now; i++) onAgain |= plain[i].item == item;
-            seen += (t ? ", " : "") + std::to_string(now);
-        }
-        snprintf(d, sizeof(d), "item %08X, in both peds' lists: %d; taken off the second ped: %d (%d pieces left, gone from the list %d); the equip command said %d; pieces worn each second after it: %s; put on again by the first ped's key: %d", item, pick >= 0, off, mid, gone, took, seen.c_str(), onAgain);
-        // The equip command returned 0 on a key made this way in runs b38t and b38u: Kerosene asks the game to load the piece's asset first (its
-        // request function), which ViceHook does not do here, so this is information and not a check of the key.
+        for (int i = 0; i < after; i++) onAgain |= plain[i].item == item;
+        snprintf(d, sizeof(d), "item %08X, in both peds' lists: %d; taken off the second ped: %d (%d pieces left, gone from the list %d); pedWornEquip with the first ped's key said %d; the second ped wears %d pieces and the item is in its list: %d", item, pick >= 0, off, mid, gone, equipped, after, onAgain);
         check("B38: the two spawned peds share a piece, and it can be taken off the second", pick >= 0 && gone, d);
-        stInfo("B38 worn keys, the game's equip command with a key and no asset request", d);
+        check("B38: pedWornEquip puts a taken-off piece back on a ped by the key pedWornKeys gave for it (it asks the game to load the asset first)", pick >= 0 && gone && equipped && onAgain, d);
+        check("B38: pedWornEquip with a key that isn't one, or no ped, is FALSE", pedWornEquip(pedB, nullptr) == FALSE && pedWornEquip(Ped{}, keys[0].key) == FALSE, "");
     }
 
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");

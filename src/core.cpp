@@ -2116,6 +2116,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "pedWornRemove")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE_ITEM});
     if (!strcmp(name, "pedWornRemoveCategories")) return found({P_ENTITY_REF, P_METAPED, P_METAPED_REMOVE});
     if (!strcmp(name, "pedWornKeys")) return found({P_ENTITY_REF, P_METAPED, P_ITEM_KEY});
+    if (!strcmp(name, "pedWornEquip")) return found({P_ENTITY_REF, P_METAPED, P_ASSET_RESIDENT, P_ASSET_REQUEST});
     if (!strcmp(name, "pedBody")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B});
     if (!strcmp(name, "pedBodySet")) return found({P_ENTITY_REF, P_ECS_ENTITY, P_COMP_BY_TYPE, P_COMP_TYPE_A, P_COMP_TYPE_B, P_PARAM_SET});
     if (!strncmp(name, "mapSprite", 9) || !strcmp(name, "pictureDictionaryLoad")) return found({P_TXD_IMAGE, P_UI_STORE_IMAGE, P_SPRITE_RECORD});

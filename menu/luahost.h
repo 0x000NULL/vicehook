@@ -119,6 +119,8 @@ struct Game {
     // pieces (-1 can't tell, -2 not in this ViceHook).
     struct WornKey { uint32_t item, category; std::string key; };
     virtual int pedWornKeys(Entity, std::vector<WornKey>*) { return -2; }
+    // B38: pedWornEquip: 1 the ped wears the piece afterwards, 0 not (refused or not loaded), -2 not in this ViceHook. Waits for the game.
+    virtual int pedWornEquip(Entity, const std::string& /*12-byte key*/) { return -2; }
     // B38: a ped's body controls. pedBody gives the {id, value} pairs into OUT and how many (-1 ViceHook can't tell for this ped or
     // build, -2 not in this ViceHook). pedBodySet: 1 the control reads back as set, 0 not (no such control, or the game kept another
     // value), -2 not in this ViceHook.

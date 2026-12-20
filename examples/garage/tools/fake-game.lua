@@ -1004,6 +1004,18 @@ local function api()
     for i, p in ipairs(list) do out[i] = {item = p.item, category = p.category, key = (fake.worn_keys[ped] or {})[p.item]} end
     return out
   end
+  function vh.ped_worn_equip(ped, key)
+    if type(key) ~= "string" or #key ~= 12 then fail("vh.ped_worn_equip: a piece key is 12 bytes") end
+    local list = fake.worn[ped]
+    if not list then return false end
+    local item = string.unpack("<I4", key)
+    for _, p in ipairs(list) do if p.item == item then return true end end
+    if key:byte(12) ~= 0xFF then return false end
+    list[#list + 1] = {item = item, category = (fake.worn_category or {})[item] or 0}
+    fake.worn_keys[ped] = fake.worn_keys[ped] or {}
+    fake.worn_keys[ped][item] = key
+    return true
+  end
   function vh.ped_worn_remove(ped, item)
     item = type(item) == "string" and vh.joaat(item) or item
     for i, p in ipairs(fake.worn[ped] or {}) do
