@@ -5384,8 +5384,13 @@ void selftestRadioRow() {
             int32_t slot = 0;
             uint8_t b639 = 0;
             memRead(st + 0x608, &s608, 8), memRead(st + 0x610, &s610, 8), memRead(st + 0x61C, &slot, 4), memRead(st + 0x639, &b639, 1);
-            snprintf(d, sizeof(d), "%s: 0x%08X at %d: +0x608 %llX +0x610 %llX +0x61C %d +0x639 %u", when, h, i,
-                     static_cast<unsigned long long>(s608), static_cast<unsigned long long>(s610), slot, b639);
+            // the station's current track (game+0x5103000, what the row's title and artist natives read), build 1.0.2.1
+            MEMORY_BASIC_INFORMATION mi{};
+            VirtualQuery(reinterpret_cast<void*>(radioOf), &mi, sizeof(mi));
+            auto trackOf = reinterpret_cast<void* (*)(void*)>(static_cast<uint8_t*>(mi.AllocationBase) + 0x5103000);
+            const void* track = radioOf ? trackOf(st) : nullptr;
+            snprintf(d, sizeof(d), "%s: 0x%08X at %d: +0x608 %llX +0x610 %llX +0x61C %d +0x639 %u, track %p", when, h, i,
+                     static_cast<unsigned long long>(s608), static_cast<unsigned long long>(s610), slot, b639, track);
             stInfo("B13 stream", d);
             if (h == ours) {  // research: the object's tail as floats, to find a level that follows the record's +0x10
                 float f[40] = {};
