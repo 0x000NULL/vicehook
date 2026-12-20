@@ -249,6 +249,14 @@ in one script, so the wheel's slots could be read before and after the give and 
   hold started. Whether the wheel draws the item, with what name and icon, still needs a picture with the wheel on
   screen.
 
+## The wheel on screen with the copy (2026-12-20)
+
+On the main PC, with the same package: the player stood up, the copy given, then LB held twice, with window pictures
+at 0.6, 1.2, 2, 3 and 4.2 s into each hold. Every picture from 0.6 s on shows the wheel. Its first tile, Unarmed,
+reads "1 / 2" with LT and RT beside it, as it did with the bat. Our item is the second entry of that tile. The
+pistol, knife and binoculars tiles are as before. What the second entry shows (its name and icon) needs RT pressed
+while LB holds the wheel, which is the next run.
+
 ## Not known yet
 
 - Which 64-bit key is which item, and whether the UI takes a name and an icon from the key (a weapon's info) or from
