@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Known issue: a mod's radio station keeps playing when the radio is switched off.** A station from
+  `radioStationAdd` plays its files while it is the car radio's selected station, even with the radio off, and it keeps
+  playing after the player switches the radio off. A fix is coming (B13).
 - **How fast a car can turn.** `vehicleHandlingSet(car, VH_HANDLING_TURN_CAP, radiansPerSecond)` caps one car's
   turning and leaves the others of its model alone. A banshee's is 6.28, one full turn a second. In tests, a banshee
   capped at 0.5 turned 25 to 30 degrees in a second with the stick held fully left, and the other one 68 to 86.
