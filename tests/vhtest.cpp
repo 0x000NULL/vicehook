@@ -1248,6 +1248,7 @@ void selftestDriveBlock();
 void selftestBrakeBlock();
 void selftestGripBlock();
 void selftestHBlockScan();
+void selftestHBlockMap();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1493,7 +1494,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5149,6 +5150,126 @@ void selftestHBlockScan() {
     stInfo("hblockscan: pass 2", d);
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("hblockscan: ran to the end (see the INFO lines)", perKind[0] > 0, "");
+}
+// ---- part "hblockmap": W21 research, after hblockscan run 2 (w21dbg-59ee2ac). The handling store is the heap region
+// that holds the gearbox block; entries there point at the physics block (+0) and the gearbox block (+0x10). Read that
+// region only, 4 MB at a time: the blocks' floats (the chassis block by its middle, since the game may convert some of
+// its fields) and every place that points at the gearbox block, each dumped as 16 pointers with what they point into.
+// Then walk the car itself (entity and component, three deep) for pointers into any of the blocks found.
+void selftestHBlockMap() {
+    using namespace drive;
+    using namespace hscan;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    char d[1500];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+    Entity car{};
+    spawnVehicle(kCar, vec(at.x + 5.f, at.y + 5.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    uintptr_t g = 0;
+    SIZE_T got = 0;
+    MEMORY_BASIC_INFORMATION mi{};
+    if (!c || !ReadProcessMemory(GetCurrentProcess(), c + 0x18, &g, sizeof(g), &got) || !g || !VirtualQuery((void*)g, &mi, sizeof(mi)))
+        return check("hblockmap: a car, its component and gearbox block", false, car.valid() ? "no component" : "no car");
+    snprintf(d, sizeof(d), "entity %p, component %p, gearbox block %p, store region %p (%zu MB)", obj, c, (void*)g, mi.BaseAddress, mi.RegionSize >> 20);
+    stInfo("hblockmap: the car", d);
+    struct Pat { const char* name; std::vector<float> f; };
+    const Pat pats[] = {{"physics", {1565.f, 0.00051f}},
+                        {"axle", {0.26f, 0.775f, -1.f, -1.f}},
+                        {"tyre", {-0.01f, -0.01f, -0.01f, -0.01f, 0.f, 0.f, 2.08f, 1.79f}},
+                        {"chassis(0.735,0)", {0.735f, 0.f}},
+                        {"chassis(0.75,0.75,0.35,0.8)", {0.75f, 0.75f, 0.35f, 0.8f}}};
+    struct Hit { int kind; uintptr_t a; };
+    std::vector<Hit> hits{{-1, g}};
+    std::vector<uintptr_t> toG;
+    int perKind[5] = {};
+    const uint8_t* base = static_cast<const uint8_t*>(mi.BaseAddress);
+    for (size_t off = 0; off < mi.RegionSize; off += kChunk) {
+        const uint8_t* ch = base + off;
+        const size_t len = (std::min)(kChunk, mi.RegionSize - off);
+        if (copyResident(ch)) {
+            const float* f = reinterpret_cast<const float*>(g_buf);
+            for (size_t i = 0; i + 9 < len / 4; i++)
+                for (int k = 0; k < 5; k++) {
+                    const auto& pf = pats[k].f;
+                    if (f[i] != pf[0]) continue;
+                    size_t m = 1;
+                    while (m < pf.size() && closeTo(f[i + m], pf[m])) m++;
+                    if (m == pf.size() && perKind[k]++ < 12) hits.push_back({k, (uintptr_t)(ch + i * 4)});
+                }
+            const uintptr_t* q = reinterpret_cast<const uintptr_t*>(g_buf);
+            for (size_t i = 0; i < len / 8; i++)
+                if (q[i] == g && toG.size() < 12) toG.push_back((uintptr_t)(ch + i * 8));
+        }
+        WAIT(0);
+    }
+    // what a pointer points into: a block found (within 0x40 before its hit to 0x200 after), else nothing
+    auto into = [&](uintptr_t v) -> std::string {
+        for (const auto& h : hits)
+            if (v + 0x40 >= h.a && v < h.a + 0x200) {
+                char s[64];
+                const long long dl = (long long)(v - h.a);
+                snprintf(s, sizeof(s), "%s%s0x%llX", h.kind < 0 ? "gearbox" : pats[h.kind].name, dl < 0 ? "-" : "+", (unsigned long long)llabs(dl));
+                return s;
+            }
+        return "";
+    };
+    for (const auto& h : hits) {
+        if (h.kind < 0) continue;
+        snprintf(d, sizeof(d), "%s at %p (gearbox%s0x%llX)", pats[h.kind].name, (void*)h.a, h.a < g ? "-" : "+", (unsigned long long)(h.a < g ? g - h.a : h.a - g));
+        stInfo("hblockmap: floats in the store", d);
+    }
+    for (uintptr_t a : toG) {
+        int n = snprintf(d, sizeof(d), "at %p:", (void*)a);
+        for (int i = -8; i < 8 && n < (int)sizeof(d) - 80; i++) {
+            uintptr_t v = 0;
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)(a + i * 8), &v, 8, &got)) continue;
+            const std::string w = into(v);
+            n += snprintf(d + n, sizeof(d) - n, " [%+d] %s", i * 8, w.empty() ? (v ? "." : "0") : w.c_str());
+        }
+        stInfo("hblockmap: a place that points at the gearbox block, 16 pointers around it", d);
+    }
+    // the walk from the car, NaN-free since it only compares pointers
+    struct Node { const uint8_t* a; std::string path; };
+    std::vector<Node> nodes{{obj, "entity"}, {c, "c"}};
+    std::set<const uint8_t*> seen{obj, c};
+    int found = 0;
+    for (size_t i = 0, depthEnd = nodes.size(), depth = 0; i < nodes.size() && nodes.size() < 20000; i++) {
+        if (i == depthEnd) depth++, depthEnd = nodes.size();
+        if (depth >= 3) break;
+        const uint8_t* nd = nodes[i].a;
+        uintptr_t slot[0x80];
+        if (!ReadProcessMemory(GetCurrentProcess(), nd, slot, sizeof(slot), &got) || got != sizeof(slot)) continue;
+        for (uint32_t o = 0; o < 0x80; o++) {
+            const uintptr_t v = slot[o];
+            const std::string w = v ? into(v) : std::string();
+            if (!w.empty() && found < 60) {
+                snprintf(d, sizeof(d), "%s+0x%X -> %s", nodes[i].path.c_str(), o * 8, w.c_str());
+                stInfo("hblockmap: the car points into a block", d), found++;
+            }
+            const uint8_t* qq = reinterpret_cast<const uint8_t*>(v);
+            if (v < 0x10000 || (v & 7) || seen.count(qq)) continue;
+            uint8_t probe;
+            if (!ReadProcessMemory(GetCurrentProcess(), qq, &probe, 1, &got)) continue;
+            seen.insert(qq);
+            char s[24];
+            snprintf(s, sizeof(s), "+0x%X>", o * 8);
+            nodes.push_back({qq, nodes[i].path + s});
+        }
+        if ((i & 127) == 0) WAIT(0);
+    }
+    snprintf(d, sizeof(d), "%zu nodes walked, %d pointers into blocks; store hits physics %d, axle %d, tyre %d, chassis %d and %d; %zu places point at the gearbox block",
+             nodes.size(), found, perKind[0], perKind[1], perKind[2], perKind[3], perKind[4], toG.size());
+    stInfo("hblockmap: summary", d);
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("hblockmap: ran to the end (see the INFO lines)", !toG.empty(), "");
 }
 }  // namespace
 
