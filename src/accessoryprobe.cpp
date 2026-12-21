@@ -9,7 +9,7 @@
 #include <cstring>
 
 namespace {
-using CatFn = void(__fastcall*)(uint64_t obj, const uint32_t* slice);
+using CatFn = void(__fastcall*)(uint64_t obj, const uint32_t* slice, void* third, uint8_t flags);  // ViceHook's own call passes nullptr and 0x1D
 using ItemFn = void(__fastcall*)(uint32_t ecs, uint32_t item, uint32_t zero);
 CatFn g_cat;
 ItemFn g_item;
@@ -49,7 +49,7 @@ void __fastcall hkItem(uint32_t ecs, uint32_t item, uint32_t zero) {
     g_item(ecs, item, zero);
 }
 
-void __fastcall hkCat(uint64_t obj, const uint32_t* slice) {
+void __fastcall hkCat(uint64_t obj, const uint32_t* slice, void* third, uint8_t flags) {
     if (InterlockedIncrement(&g_lines) < 400) {
         char c[300], cats[120] = "?";
         uint32_t ecs = 0, count = 0;
@@ -62,9 +62,9 @@ void __fastcall hkCat(uint64_t obj, const uint32_t* slice) {
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
         frames(c, sizeof(c));
-        vhLog("accessory-probe: remove-categories ecs %08X (%s) count %u cats %s thread %lu from %s", ecs, ecs == g_playerEcs ? "the player" : "other", count, cats, GetCurrentThreadId(), c);
+        vhLog("accessory-probe: remove-categories ecs %08X (%s) count %u cats %s thread %lu flags %02X from %s", ecs, ecs == g_playerEcs ? "the player" : "other", count, cats, GetCurrentThreadId(), flags, c);
     }
-    g_cat(obj, slice);
+    g_cat(obj, slice, third, flags);
 }
 }  // namespace
 
