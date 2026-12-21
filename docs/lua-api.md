@@ -750,7 +750,7 @@ The spawn functions return nil when the game refused the model. ViceHook.log say
 `vh.back_to_own` return false when they can't. ViceMenu says why in a notification. Save first, because missions
 expect the player's own character. While the player is a model, the game's autosave waits. ViceMenu takes them back
 to their own character first, then the game saves, then puts them back in the model. That guard covers `vh.change_model` only. A mod that calls
-`CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
+the native ViceHook calls `CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`, not the game's name) itself gets no guard. A save made then may load as the other
 lead.
 
 To make a spawned ped drive or fly, see [DRIVING.md](DRIVING.md): the driving-style flags and pilot task arguments.

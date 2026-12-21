@@ -506,8 +506,9 @@ failed, and why.
   `GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD` did that in ViceMenu on 2026-12-16.
 - Headings are in radians. Model keys are 64-bit.
 - `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads. No game
-  script calls it. When the game switches between the leads it uses `CHANGE_PLAYER_PED`
-  (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). So ViceMenu's Change model
+  script calls it. When the game switches between the leads it uses a native the table does not name
+  (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). ViceHook calls it
+  `CHANGE_PLAYER_PED`, which is not the game's name. So ViceMenu's Change model
   spawns a ped of the model and switches the player into it the same way
   ([research/player-model.md](research/player-model.md)).
 - There's no global array. Shared script state is in module statics.

@@ -31,7 +31,7 @@ and the same calls by name. A mod that needs memory, hooks or patterns ports to 
 | `m.on_game_event(...)` | `vh.on(name, fn)` for ViceHook's events | `eventSubscribe` |
 | `g.emit`, `m.on`, `m.export`, `g.call_export` (the mod bus) | `vh.emit`, `vh.on`, `vh.exports`, `vh.import` | `eventEmit`, `eventSubscribe` |
 | `g.create_texture`, `g.show_image` | `vh.texture`, `vh.draw.image` | `createTextureFromPixels`, `drawImage` |
-| `g.set_player_model(model)` | `vh.change_model(...)` | the `CHANGE_PLAYER_PED` native |
+| `g.set_player_model(model)` | `vh.change_model(...)` | the native ViceHook calls `CHANGE_PLAYER_PED` |
 | `mods/<mod>.toml` settings and `[keys]` | `vh.settings(...)` | your own `.ini` |
 
 ## Things to watch

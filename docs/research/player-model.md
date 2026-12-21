@@ -1,7 +1,7 @@
 # Changing the player model
 
 Status (2026-12-12): **ViceMenu 0.9.0 has Player → Change model, built on `CHANGE_PLAYER_PED`**
-(`_0x0AB768C90340657C`). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
+(`_0x0AB768C90340657C`; the name is ViceHook's own, see below). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
 in game on 2026-12-12 under VIctory and larp (see "In game"). Since 0.9.1 the game's saves wait while the player is a
 model (see "Saves while changed"). Addresses are RVAs in the Xbox Series build 1.0.2.1
 (`game_scarlett_master.exe`, PE timestamp `1794606036`), image-relative.
@@ -61,6 +61,11 @@ So `SET_PLAYER_MODEL` does nothing in 1.0.2.1: it queues a request no code reads
 ## CHANGE_PLAYER_PED
 
 The game changes who the player is by moving the player into another ped, as its own lead switch does.
+
+The game's table has no name for this native. ViceHook calls it `CHANGE_PLAYER_PED` because GTA V's native of that
+name does the same job. The game keeps its natives in order by name, and this one sits after `SET_PLAYER_MODEL`,
+where `CHANGE_PLAYER_PED` would not sort. So its real name is probably another one. `CHANGE_PLAYER_PED` below means
+this native.
 
 | Native | Hash | Handler | Params | NativeDB |
 |---|---|---|---|---|
