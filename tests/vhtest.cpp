@@ -1386,6 +1386,7 @@ void selftestPedal();
 void selftestPhysique();
 void selftestNames();
 void selftestLookups();
+void selftestLookupsLoad();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1939,7 +1940,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5663,7 +5664,7 @@ const int kLk6F91[] = {559207898, -1303165073, 998524656, 1553060320, -153294818
 const int kLk3E87[] = {630256829, -1960018693, -185126871, -2030853216, 1182713325, -1728985582, 1617757390, 599356222, 1063678421, 463874645, -1686066676, -2095233227, -212167840, 2004873900, -1771113992, 668969475, 913121956, -1666981575, -2038650208, -1996982951, 188583069, -2133504210, -1849868836, 612898810};
 const int kLk478C[] = {-1009845119, -1167367475, 417139410, 1306514749, -236811442, 1069741702, 1181103900, 1865447048, -39752853, -1001750485, 2018477527, -1226622544, -707784080, -1486774189, 69274013, -545852433, 709655546, -1904047202, 841589266, 1733118949, 1293293431, -2017293105, -1082367033, 1415613841};
 }  // namespace
-void selftestLookups() {
+static void lookupsScan(const std::string& when) {
     char d[700];
     std::vector<int> all;
     const auto add = [&](const int* a, size_t n) { for (size_t i = 0; i < n; i++) if (std::find(all.begin(), all.end(), a[i]) == all.end()) all.push_back(a[i]); };
@@ -5671,7 +5672,7 @@ void selftestLookups() {
     LK_ADD(kLkEntity); LK_ADD(kLkPerschar); LK_ADD(kLkProp); LK_ADD(kLkVehicle);
     LK_ADD(kLk0C20); LK_ADD(kLk29BD); LK_ADD(kLk6F91); LK_ADD(kLk3E87); LK_ADD(kLk478C);
     snprintf(d, sizeof(d), "%zu distinct hashes from the scripts' calls", all.size());
-    stInfo("B59 lookups: the hashes", d);
+    stInfo(("B59 lookups " + when + ": the hashes").c_str(), d);
     typedef Entity (*Lookup)(Hash);
     struct Row { const char* name; Lookup fn; std::vector<Entity> got; int valid = 0; };
     std::vector<Row> controls = {
@@ -5698,7 +5699,7 @@ void selftestLookups() {
             if (r.got[i].valid() && ++r.valid <= 6) first += " " + std::to_string(all[i]);
         }
         snprintf(d, sizeof(d), "%d of %zu hashes gave a valid entity; the first:%s", r.valid, all.size(), first.c_str());
-        stInfo((std::string(control ? "B59 lookups, named: " : "B59 lookups: ") + r.name).c_str(), d);
+        stInfo((std::string("B59 lookups ") + when + (control ? ", named: " : ": ") + r.name).c_str(), d);
         WAIT(0);
     };
     for (Row& r : controls) scan(r, true);
@@ -5724,7 +5725,7 @@ void selftestLookups() {
                 snprintf(more, sizeof(more), "; at %.1f %.1f %.1f", p.x, p.y, p.z);
             }
             snprintf(d, sizeof(d), "hash %d gave %llx/%llx; DOES_ENTITY_EXIST %d; the same as:%s%s", all[i], (unsigned long long)e.a, (unsigned long long)e.b, (int)exists, same.empty() ? " none of the named" : same.c_str(), more);
-            stInfo((std::string("B59 lookups: ") + r.name).c_str(), d);
+            stInfo((std::string("B59 lookups ") + when + ": " + r.name).c_str(), d);
         }
     }
     // The door lookup takes its own hashes (the ones the scripts pass it) and gives one cell of 64 bits, which the door natives take. So: all of them, each asked twice,
@@ -5742,7 +5743,7 @@ void selftestLookups() {
         const BOOL flag = vh::invoke<BOOL>(0x4F3FC8D791D557F4ull, r, 1);  // _DOOR_SYSTEM_CHECK_ACTION_FLAG
         snprintf(d, sizeof(d), "hash %d gave %llx (again %llx); IS_DOOR_CLOSED %d, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED %d, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) %d",
                  kLkB8F4[i], (unsigned long long)r, (unsigned long long)again, (int)closed, (int)loaded, (int)flag);
-        stInfo("B59 lookups: _0xB8F41C8FCC445A9F", d);
+        stInfo(("B59 lookups " + when + ": _0xB8F41C8FCC445A9F").c_str(), d);
     }
     for (int k = 0; k < 16; k++) {
         char nm[32];
@@ -5752,9 +5753,46 @@ void selftestLookups() {
         if (r != 0) madeValid++;
     }
     snprintf(d, sizeof(d), "%d of %zu script hashes gave a nonzero answer, %d of %zu answered the same twice; %d of 16 made-up hashes gave a nonzero answer", doorValid, nDoor, doorStable, nDoor, madeValid);
-    stInfo("B59 lookups, door: _0xB8F41C8FCC445A9F", d);
+    stInfo(("B59 lookups " + when + ", door: _0xB8F41C8FCC445A9F").c_str(), d);
     snprintf(d, sizeof(d), "%d lookup calls", calls);
-    check("B59: every by-name lookup call came back", true, d);
+    check(("B59: every by-name lookup call came back " + when).c_str(), true, d);
+}
+void selftestLookups() { lookupsScan("at the start"); }
+
+// ---- part "lookupsload": the same scan after another save of the test home is loaded through the pause menu (the drive of part phonereload: vh-loaddrive.txt
+// beside the plugin, else kLoadDrive), once 5 s and once 30 s after the load, because a script registers its names as it runs. Boot with -NoPresses. The saves
+// are copies in the run's test home; the part only reads.
+void selftestLookupsLoad() {
+    char d[300];
+    lookupsScan("before the load");
+    bool ok = false;
+    std::string steps = readFileText(besideMe(L"vh-loaddrive.txt"), &ok);
+    if (!ok) steps = kLoadDrive;
+    std::atomic<bool> driven{false};
+    std::thread drive([&] {
+        int n = 0;
+        std::istringstream in(steps);
+        for (std::string w; in >> w;) {
+            if (w.rfind("pic:", 0) == 0) askOffThread(w.substr(4), "window", "picture");
+            else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
+            else askOffThread("lookups-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
+        }
+        driven = true;
+    });
+    for (ULONGLONG end = GetTickCount64() + 300000; !driven && GetTickCount64() < end;) WAIT(200);
+    drive.join();
+    bool back = false;
+    for (ULONGLONG end = GetTickCount64() + 180000; GetTickCount64() < end; WAIT(1000))
+        if (!CAM::IS_SCREEN_FADED_OUT() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE() && me().valid()) { back = true; break; }
+    const Vector3 at = back ? ENTITY::GET_ENTITY_COORDS(me(), FALSE) : Vector3{};
+    snprintf(d, sizeof(d), "the load %s; the player at %.1f %.1f %.1f", back ? "finished" : "did not finish in 3 minutes", at.x, at.y, at.z);
+    stInfo("B59 lookups load", d);
+    check("B59: the save loaded and the player is back in the world", back, d);
+    if (!back) return;
+    WAIT(5000);
+    lookupsScan("5 s after the load");
+    WAIT(25000);
+    lookupsScan("30 s after the load");
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
