@@ -466,7 +466,7 @@ GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD here &0 &1
 
 ## ViceHook.ini
 
-`ViceHook.dll` 旁边的 `ViceHook.ini`（可选，自 0.9.1 起）可以更改 ViceHook 自己的两个按键，并打开它的耗时日志：
+`ViceHook.dll` 旁边的 `ViceHook.ini`（可选，自 0.9.1 起）可以更改 ViceHook 自己的两个按键，并设置一些选项，例如耗时日志、更新检查和覆盖层的绘制位置（完整列表见 [docs/INSTALL.md](docs/INSTALL.md#vicehookini)）：
 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll

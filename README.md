@@ -85,7 +85,7 @@ What's in it:
 - Spawn: 325 vehicles, 26,566 objects and 2,715 peds (260 animals), with search, favourites, a prop editor and bodyguards
 - A garage, saved positions, 149 landmarks, the map's 1,086 regions, 2,190 activity spots (stunt jumps, shops, gas stations ...) and about 2,590 interiors to teleport to
 - Story: pass a mission that's on offer
-- Time, weather (all 167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
+- Time, weather (167 types, 4,591 time-cycle presets, thermal and night vision) and world settings
 - A hotkey for any toggle or action, and every menu key can be changed
 - Pictures of every prop and vehicle, drawn from your own game files by `tools/previews.py` (with Blender)
 
@@ -215,8 +215,8 @@ seconds. So you can do something in game and see which natives it uses. The rest
 
 ## ViceHook.ini
 
-`ViceHook.ini` next to `ViceHook.dll` is optional. It was added in 0.9.1. It moves ViceHook's two keys. It can also
-turn on the timing log.
+`ViceHook.ini` next to `ViceHook.dll` is optional. It was added in 0.9.1. It moves ViceHook's two keys. It also
+sets a few options, like the timing log, the update check and where the overlay is drawn.
 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll

@@ -232,7 +232,7 @@ works. darner uses F1 for its own settings menu.
 ## ViceHook.ini
 
 `ViceHook.ini` next to `ViceHook.dll` is optional. It was added in 0.9.1. It moves ViceHook's own two keys and
-turns on its timings:
+sets a few options, like the timing log, the update check and the overlay:
 
 ```ini
 ; ViceHook.ini, beside ViceHook.dll
