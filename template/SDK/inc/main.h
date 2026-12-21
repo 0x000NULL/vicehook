@@ -397,10 +397,12 @@ VH_API int thumbGetError(char* out, int cap);
 // model's chassis record, which every car has, so nothing is copied. A lower brake force stops later: at a tenth a banshee
 // braking from 13 m/s took 10.3 m to stop where a stock one took 5.6. The traction bias is the split of grip front to back,
 // 0 to 1: at 0.95 a banshee barely pulled away, 4.9 m in 4 s where a stock one went 28.2.
+// VH_HANDLING_LOW_SPEED_TRACTION_LOSS (0.7 for a banshee), in the same record, is how much the wheels spin pulling away:
+// at 3 times a banshee was at 3.6 m/s 1 s after a full-throttle start where a stock one was at 8.0.
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
 // field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less, a cap of 0 or less, a gear past
 // the car's count, a gear ratio of 0 or one of 100 or more either way, the gear count, or a grip of 0 or less or of
-// 10 or more, a brake force of 0 or less or of 10 or more, or a traction bias outside 0 to 1. Script
+// 10 or more, a brake force or low-speed traction loss of 0 or less or of 10 or more, or a traction bias outside 0 to 1. Script
 // thread. Since 0.22.0 (VH_HANDLING_SPEED_CAP: since 0.24.0; VH_HANDLING_TURN_CAP: since 0.27.0;
 // VH_HANDLING_UPSHIFT: since next, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since next; the chassis fields: since next).
 #define VH_HANDLING_MASS 0x4BC594CBu
@@ -413,6 +415,7 @@ VH_API int thumbGetError(char* out, int cap);
 #define VH_HANDLING_GRIP 0x6FAD1258u
 #define VH_HANDLING_BRAKE_FORCE 0x16AA4AD2u
 #define VH_HANDLING_TRACTION_BIAS 0x5AE5DD39u
+#define VH_HANDLING_LOW_SPEED_TRACTION_LOSS 0x320358FFu
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);

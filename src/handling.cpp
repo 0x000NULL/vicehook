@@ -34,14 +34,16 @@
 // the car slid at 17.6 m/s where a stock one slid at 3.1, and took 7.6 m to stop against 4.9). That offset isn't read
 // out of code, so a wheel counts only when its grip reads above 0 and below 10. A set grip is written again each frame.
 //
-// The brake force and the traction bias (VH_HANDLING_BRAKE_FORCE, VH_HANDLING_TRACTION_BIAS) are each car's own already. A car has a store of its own copies of its model's
+// The brake force, the traction bias and the low-speed traction loss (VH_HANDLING_BRAKE_FORCE, VH_HANDLING_TRACTION_BIAS,
+// VH_HANDLING_LOW_SPEED_TRACTION_LOSS) are each car's own already. A car has a store of its own copies of its model's
 // handling records, made when the car is made (vehicleStoreOf: the component the typed getter P_VEH_STORE gives; its +0x08
 // points back at the car), and one of them is the chassis record (vehiclehandling.zmt's _0xEDF48412). It's picked by its
 // kind: a record's vtable slot 1 loads its parser descriptor (mov rax, [rip+..]; ret), and the chassis descriptor is the
 // one the game's own chassis clone loads (P_CHASSIS_DESC; its +0x68, the kind, is checked once). The values sit at +0xB4
 // and +0x100, and the low-speed traction loss at +0x108 (0.45, 0.5 and 0.7 on a banshee; seen in game 2026-12-21,
-// w21r3-85de56b: at a tenth of the brake force a banshee took 10.3 m to stop from 13 m/s where a stock one took 5.6, and at
-// a traction bias of 0.95 it pulled away 4.9 m in 4 s where a stock one did 28.2). Those offsets aren't read out of code,
+// w21r3-85de56b: at a tenth of the brake force a banshee took 10.3 m to stop from 13 m/s where a stock one took 5.6, at
+// a traction bias of 0.95 it pulled away 4.9 m in 4 s where a stock one did 28.2, and at 3 times the low-speed traction loss
+// it was at 3.6 m/s 1 s into a full-throttle start where a stock one was at 8.0). Those offsets aren't read out of code,
 // so the record counts only when all three read in range. They're written in place, the car's own kept to put back on reset.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
@@ -390,12 +392,11 @@ void writePhysics(float* p, uint32_t field, float v) {
 struct ChassisField {
     uint32_t field, at;
 };
-// the third, the low-speed traction loss, is only checked for now: field 0 is no field
-constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4}, {VH_HANDLING_TRACTION_BIAS, 0x100}, {0, 0x108}};
+constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4}, {VH_HANDLING_TRACTION_BIAS, 0x100}, {VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0x108}};
 constexpr uint32_t kChassisKind = 0xEDF48412;
 int chassisIndex(uint32_t field) {
     for (int i = 0; i < 3; i++)
-        if (field && kChassis[i].field == field) return i;
+        if (kChassis[i].field == field) return i;
     return -1;
 }
 bool chassisOk(int i, float v) {

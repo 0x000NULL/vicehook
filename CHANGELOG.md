@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A car's own low-speed traction loss: `VH_HANDLING_LOW_SPEED_TRACTION_LOSS` for `vehicleHandlingSet` and `vehicleHandlingGet`.**
+  It's in the same chassis record as the brake force, so setting it changes only that car. It's how much the wheels spin pulling
+  away: at 3 times a banshee was at 3.6 m/s 1 s after a full-throttle start where a stock one was at 8.0.
+
 - **Traffic that treats a car as if its siren were on: `vehicleSirenTraffic(vehicle, on)`.** It puts the car on the game's siren
   list, the same list a real siren joins, so ambient drivers close ahead of it run the game's give-way check for it. In our runs that
   check said yes in 8 of 11 rounds with it on and in none of 11 without it, and the cars it said yes for stopped within 5 s. We

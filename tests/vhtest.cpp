@@ -2447,7 +2447,8 @@ void selftestHandling() {
           d);
     // the chassis fields, in each car's own copy of its model's chassis record (W21 research brakecreate2, storeroute): the
     // brake force at a tenth, braked from 14 m/s with the pad as above (research: about 41 m to stop against 10); the traction
-    // bias at 0.95, a 4 s pull from standing (research: 2.4 m against 31.5). B stock each time, a fresh pair for each.
+    // bias at 0.95, a 4 s pull from standing (research: 2.4 m against 31.5); the low-speed traction loss at 3 times, judged by the
+    // speed 1 s into the same pull, where it shows (w21r3-85de56b: 3.6 m/s against 8.0). B stock each time, a fresh pair for each.
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
         *fromV = 0, *t = -1, *dist = 0;
         if (!fc[i].valid()) return;
@@ -2530,6 +2531,22 @@ void selftestHandling() {
     }
     for (auto& f : fc)
         if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
+    {
+        freshPair();
+        float ll0 = -1, llB0 = -1, ll1 = -1, llB1 = -1, ll2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll0), vehicleHandlingGet(fc[1], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &llB0);
+        const BOOL llSet = vehicleHandlingSet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, ll0 * 3.f), llZero = vehicleHandlingSet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0.f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll1), vehicleHandlingGet(fc[1], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &llB1);
+        for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll2);
+        snprintf(d, sizeof(d), "low-speed traction loss A %.3f B %.3f; A to 3 times: %d (0: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m; A after vehicleHandlingReset %.3f",
+                 ll0, llB0, llSet, llZero, ll1, llB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], ll2);
+        check("W21: more low-speed traction loss set on one banshee makes it slower 1 s into a pull from standing while the other pulls away as before, and reset gives it back",
+              llSet && !llZero && fabsf(ll0 - 0.7f) < 0.01f && fabsf(llB0 - ll0) < 0.001f && fabsf(ll1 - ll0 * 3.f) < 0.0001f && fabsf(llB1 - llB0) < 0.001f &&
+                  v1[1] > 5.f && v1[0] < v1[1] * 0.7f && fabsf(ll2 - ll0) < 0.001f,
+              d);
+    }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     float mh = -1, mc0 = -1, mc1 = -1;
