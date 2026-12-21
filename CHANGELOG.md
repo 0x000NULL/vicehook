@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: mods installed as `version.dll` or `winhttp.dll` beside the game's program didn't load.** Since 0.21.0 ViceHook loaded Windows' own copies of both when it started. With ViceHook's loader
+  (`xinput1_4.dll`, which Kerosene ships for larp) that came first, so a mod's `version.dll` there was never used. ViceHook and ViceMenu now load them only when they need them: for the support bundle and
+  the online checks.
+
 - **The player's wardrobe as a list: `wardrobeItems`.** `wardrobeItems(ped, out, cap)` writes the key of each item in the player's wardrobe to `out` (the key `itemCount` takes) and returns how many there are,
   so a plugin can walk the wardrobe instead of asking about one item at a time. It reads the container the game keeps them in, so it also lists an item a mod granted through an award (`awardAdd`,
   `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since next.

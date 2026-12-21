@@ -7,8 +7,8 @@
 //   empty   mods\ViceHook.dll and nothing else
 //   vise    vise_core.dll beside the exe, loaded first, as VISE's loader does (only when it's given)
 // A case passes when the child is still running 5 seconds after the image was handed over, ViceHook.log has its
-// start line and the image's, and there's no ViceHook-crash.txt. One pass/FAIL line per check; the exit code is the
-// number that failed.
+// start line and the image's, there's no ViceHook-crash.txt, and ViceHook brought in none of kProxyNames.
+// One pass/FAIL line per check; the exit code is the number that failed.
 #include <windows.h>
 
 #include <cstdio>
@@ -106,14 +106,24 @@ uint8_t* makeImage() {
     return b;
 }
 
+// DLLs that mods such as MFG Unlocker and OptiScaler stand in for beside the program. Loaded by ViceHook, Windows' copy
+// takes the name and the mod's never loads (0.21.0 to 0.29.1, version.dll). dxgi.dll and d3d12.dll aren't here: ViceHook
+// draws with them, and the layers import them themselves.
+const wchar_t* const kProxyNames[] = {L"version.dll", L"winhttp.dll", L"winmm.dll", L"wininet.dll", L"dbghelp.dll", L"dinput8.dll"};
+
 // The layer's side, in the child: load, wait to be scanned, then hand the game over and keep running
 int child(const std::wstring& dir, bool vise) {
     g_big[0] = 1;
     g_big[sizeof(g_big) - 1] = 1;
     if (vise && !LoadLibraryW((dir + L"\\vise_core.dll").c_str())) return 10;
-    HMODULE vh = LoadLibraryW((dir + L"\\mods\\ViceHook.dll").c_str());
+    bool before[ARRAYSIZE(kProxyNames)];
+    for (int i = 0; i < ARRAYSIZE(kProxyNames); i++) before[i] = GetModuleHandleW(kProxyNames[i]) != nullptr;
+    // as loader/loadvh.h loads it
+    HMODULE vh = LoadLibraryExW((dir + L"\\mods\\ViceHook.dll").c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
     if (!vh) return 11;
     if (!waitFor(dir + L"\\mods\\ViceHook.log", "is not the game", 30000)) return 12;
+    for (int i = 0; i < ARRAYSIZE(kProxyNames); i++)
+        if (!before[i] && GetModuleHandleW(kProxyNames[i])) std::wofstream(dir + L"\\took.txt", std::ios::app) << kProxyNames[i] << L' ';
     auto gameImageSet = reinterpret_cast<BOOL (*)(void*, uint64_t)>(GetProcAddress(vh, "gameImageSet"));
     if (!gameImageSet) return 13;
     uint8_t* image = makeImage();
@@ -150,7 +160,7 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     CreateDirectoryW(root.c_str(), nullptr);
     CreateDirectoryW(dir.c_str(), nullptr);
     CreateDirectoryW((dir + L"\\mods").c_str(), nullptr);
-    for (const wchar_t* f : {L"\\mods\\ViceHook.log", L"\\mods\\ViceHook-crash.txt", L"\\mods\\ViceHook.ini"})
+    for (const wchar_t* f : {L"\\mods\\ViceHook.log", L"\\mods\\ViceHook-crash.txt", L"\\mods\\ViceHook.ini", L"\\took.txt"})
         DeleteFileW((dir + f).c_str());
     std::wstring exe = dir + L"\\earlyhost.exe";
     bool copied = CopyFileW(here().c_str(), exe.c_str(), FALSE) &&
@@ -184,6 +194,8 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
            "ViceHook.log starts with ViceHook's version line");
     expect(scanned, "ViceHook scanned this exe and waited for the game", scanned ? "" : lastLines(text, 3));
     expect(handed, "the game image was handed over with gameImageSet", handed ? "" : lastLines(text, 3));
+    const std::string took = readAll(dir + L"\\took.txt");
+    expect(took.empty(), "ViceHook loaded no DLL that another mod may stand in for", took);
     expect(alive, "the process is still running 5 seconds later", alive ? "" : codeText);
     expect(text.find("bone poses:") == std::string::npos, "no bone poses line: nothing set a bone, so the pose code is not hooked");
     expect(text.find("camera view mode:") == std::string::npos, "no camera view mode line: the view call was refused off the script thread, so the camera call is not touched");

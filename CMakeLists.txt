@@ -102,7 +102,10 @@ add_library(gamepictures STATIC src/ttpf.cpp)
 add_library(ViceHook SHARED src/core.cpp src/events.cpp src/menuapi.cpp src/hooks.cpp src/crash.cpp src/pipe.cpp src/overlay.cpp src/console.cpp src/bundle.cpp src/rpfmods.cpp src/trace.cpp src/input.cpp src/hidpad.cpp src/spawn.cpp src/radio.cpp src/flow.cpp src/patterns.cpp src/vehparts.cpp src/gamefields.cpp src/keyclaims.cpp src/entityowners.cpp src/visehost.cpp src/shvihost.cpp src/audio.cpp src/present.cpp src/textlabel.cpp src/pause.cpp src/textures.cpp src/pose.cpp src/camview.cpp src/weaponstats.cpp src/iteminfo.cpp src/awards.cpp src/costs.cpp src/heatfields.cpp src/wheels.cpp src/pedal.cpp src/ammo.cpp src/peddress.cpp src/plate.cpp src/updates.cpp src/picture.cpp src/catalog.cpp src/gameatlas.cpp src/thumbs.cpp src/handling.cpp
   src/version.rc)
 target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
-target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures)
+target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
+# Loaded at first use, not with ViceHook: frame generation mods stand in for these beside the layer's program. The loader
+# loads ViceHook with its own folder in the program's place, so a plain import got Windows' copy, and a mod's copy never loaded.
+target_link_options(ViceHook PRIVATE /DELAYLOAD:version.dll /DELAYLOAD:winhttp.dll)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 # Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which the release
 # workflow builds from), and "release" only when tools/release.ps1 configures with -DVICEHOOK_RELEASE=ON (then OFF).
@@ -179,7 +182,7 @@ target_include_directories(ViceMenu PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generate
 # ViceHook.dll is delay-loaded: under an older ViceHook.dll, or another project's build, ViceMenu still loads and says
 # what that DLL lacks (menu.cpp, DllMain). A plain import fails the load with Windows error 127, and nothing shows in game.
 target_link_libraries(ViceMenu PRIVATE ViceHook lua54 gamepictures delayimp)  # gamepictures: the zip reader's inflate
-target_link_options(ViceMenu PRIVATE /DELAYLOAD:ViceHook.dll)
+target_link_options(ViceMenu PRIVATE /DELAYLOAD:ViceHook.dll /DELAYLOAD:winhttp.dll)  # winhttp: as for ViceHook above
 set_target_properties(ViceMenu PROPERTIES SUFFIX ".asi")
 target_compile_options(ViceMenu PRIVATE /W4 /bigobj /utf-8)  # /utf-8: the zh-CN strings
 target_compile_definitions(ViceMenu PRIVATE _CRT_SECURE_NO_WARNINGS)
