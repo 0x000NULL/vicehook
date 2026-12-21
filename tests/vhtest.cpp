@@ -2692,11 +2692,17 @@ void selftestHandling() {
     }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
+    // A fresh car for it: the part's own B, driven off the road's end many times by now, had no mass ViceHook could read in
+    // 3 of 6 runs on 2026-12-21 (w29a-12913c7, w29b-a785f41, margin-de43249), so the check never started.
     float mh = -1, mc0 = -1, mc1 = -1;
-    const BOOL heldSet = vehicleHandlingSet(car[1], VH_HANDLING_MASS, 9999.f);
+    if (car[1].valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[1]));
+    Entity fresh{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &fresh);
+    pump(1000);
+    const BOOL heldSet = vehicleHandlingSet(fresh, VH_HANDLING_MASS, 9999.f);
     pump(300);
-    vehicleHandlingGet(car[1], VH_HANDLING_MASS, &mh);
-    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car[1]));
+    vehicleHandlingGet(fresh, VH_HANDLING_MASS, &mh);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&fresh));
     pump(1000);
     Entity next{};
     spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &next);
@@ -2704,7 +2710,7 @@ void selftestHandling() {
     vehicleHandlingGet(next, VH_HANDLING_MASS, &mc0);
     pump(1500);
     vehicleHandlingGet(next, VH_HANDLING_MASS, &mc1);
-    snprintf(d, sizeof(d), "B's mass set to 9999: %d, read %.1f; B deleted; a banshee made in its place: mass %.1f, then %.1f after 1.5 s",
+    snprintf(d, sizeof(d), "a fresh banshee's mass set to 9999: %d, read %.1f; it deleted; a banshee made in its place: mass %.1f, then %.1f after 1.5 s",
              heldSet, mh, mc0, mc1);
     // the safety part is strict: the new car must keep its own mass (B's own read of 9999 is the known issue, not asked).
     // "Its own" as own() above has it: within 5% of stock and nowhere near the held 9999, as an unheld car's mass drifts
