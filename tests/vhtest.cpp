@@ -2809,6 +2809,55 @@ void selftestHandling() {
                   bbT[1] > 0.f && bbD[1] > 1.f && bbD[0] > bbD[1] * 1.2f && fabsf(bb2 - bb0) < 0.001f,
               d);
     }
+    // W29 drive bias research (try 4). Static, 1.0.2.1: at load game+0xEF9B30 turns the chassis's +0x60 (fDriveBias) into the
+    // front and rear shares +0x64/+0x68; when a wheel is set up game+0x5EFD70 copies its axle's share (flag 0x04: a rear wheel)
+    // to +4 and +8 of the record at wheel+0x1188. So a live chassis write is too late, and this writes the wheels' own copies.
+    // Bar, set before the run: with every share 0 the car goes under half as far as stock. Research, never main.
+    {
+        freshPair();
+        const uintptr_t game = (uintptr_t)getGameBase();
+        using LookupFn = uint8_t* (*)(const Entity*);
+        using WheelCompFn = uint8_t* (*)(uint32_t);
+        using WheelOfFn = uint8_t* (*)(uint8_t*, uint32_t);
+        SIZE_T got = 0;
+        auto rd = [&](uintptr_t at, void* out, size_t n) { return at > 0x10000 && ReadProcessMemory(GetCurrentProcess(), (void*)at, out, n, &got) && got == n; };
+        auto wr = [&](uintptr_t at, const void* in, size_t n) { return WriteProcessMemory(GetCurrentProcess(), (void*)at, in, n, &got) && got == n; };
+        const uint8_t* obj = fc[0].valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&fc[0]) : nullptr;
+        uint32_t id = 0;
+        if (obj) rd((uintptr_t)obj + 0x9C, &id, 4);
+        uint8_t* wc = obj ? reinterpret_cast<WheelCompFn>(game + 0x515D910)(id) : nullptr;
+        uintptr_t share[4] = {};
+        float stock[4][2] = {}, now[4][2] = {};
+        bool rear[4] = {}, ok = wc != nullptr;
+        for (int t = 0; ok && t < 4; t++) {
+            const uintptr_t w = (uintptr_t)reinterpret_cast<WheelOfFn>(game + 0x52EB880)(wc, 0x1E + t);
+            uint8_t flags = 0;
+            ok = rd(w + 0x1198, &flags, 1) && rd(w + 0x1188, &share[t], 8) && rd(share[t] + 4, stock[t], 8);
+            rear[t] = flags & 4;
+            ok = ok && stock[t][0] == (rear[t] ? 1.f : 0.f) && stock[t][1] == stock[t][0];  // a banshee is all rear: else not this field
+        }
+        snprintf(d, sizeof(d), "wheels' shares (+4 +8): %g %g, %g %g, %g %g, %g %g; rear %d %d %d %d", stock[0][0], stock[0][1], stock[1][0], stock[1][1],
+                 stock[2][0], stock[2][1], stock[3][0], stock[3][1], rear[0], rear[1], rear[2], rear[3]);
+        stInfo("driveshare: stock", d);
+        const float set[5][2] = {{0, 1}, {0, 0}, {1, 0}, {1, 1}, {0, 1}};  // front, rear
+        float went[5] = {};
+        for (int r = 0; ok && r < 5; r++) {
+            for (int t = 0; t < 4; t++) {
+                const float v[2] = {set[r][rear[t]], set[r][rear[t]]};
+                ok = wr(share[t] + 4, v, 8) && ok;
+            }
+            float v1 = 0, v3 = 0;
+            pullFar(0, &v1, &v3, &went[r]);
+            for (int t = 0; t < 4; t++) rd(share[t] + 4, now[t], 8);
+            snprintf(d, sizeof(d), "front %g rear %g: %.1f m/s at 1 s, %.1f at 3 s, %.1f m; seated %d; the shares after: %g %g %g %g", set[r][0], set[r][1], v1, v3, went[r], sat[0],
+                     now[0][0], now[1][0], now[2][0], now[3][0]);
+            stInfo("driveshare: a pull", d);
+        }
+        for (int t = 0; t < 4; t++)
+            if (share[t] > 0x10000 && ok) wr(share[t] + 4, stock[t], 8);
+        snprintf(d, sizeof(d), "read and written %d; stock %.1f m, every share 0 %.1f m, stock again %.1f m", ok, went[0], went[1], went[4]);
+        check("W29 research: with every wheel's drive share at 0 the car goes under half as far", ok && went[0] > 15.f && went[4] > 15.f && went[1] < went[0] * 0.5f, d);
+    }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     // A fresh car for it: the part's own B, driven off the road's end many times by now, had no mass ViceHook could read in
