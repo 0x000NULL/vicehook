@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **Signed release files.** ViceHook.dll, the .asi files and the loader DLLs in a release now carry a code signature, with Ethan Aldrich as
+  the publisher (Azure Artifact Signing). They are signed before they are zipped, so the .sha256 files and the attestations are of the signed files.
+
 - **An award that puts an item in the wardrobe: `awardAdd`, `awardRemove`, `awardHas`.** The game hands out items through awards, not by key. `awardAdd(newKey, item, like)` publishes a copy of
   the game's awards table with one more award: the award of the clothing piece `like`, with its list cut down to `item` and the unlock flags it sets copied for `item`. `itemAwardGrant(newKey)` then
   gives `item` through the game's own grant, and `giveItem` is not needed. An item made with `itemInfoAdd` can be given this way. `awardRemove` takes one out, and a plugin reload gives the game's own

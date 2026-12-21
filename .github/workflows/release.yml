@@ -102,6 +102,17 @@ jobs:
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
+      - name: Check the signed files
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll'
+          $files = @($names | ForEach-Object { Get-Item "build\Release\$_" }) + @(Get-ChildItem build\loader\Release\*.dll)
+          foreach ($f in $files) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            if ($sig.Status -ne 'Valid') { throw "$($f.FullName) is not signed: $($sig.Status) $($sig.StatusMessage)" }
+            "$($f.Name): signed by $($sig.SignerCertificate.Subject)"
+          }
       # The same build, tests and packing as a dry run on a PC: stage/, the zips and their .sha256, build/release-page.md
       - name: Build, test and pack
         shell: pwsh
