@@ -21,6 +21,10 @@
 - **Docs: reading Jason's and Lucia's weight, muscle and health.** Two natives the game has no name for read a lead's base ranks, and `vh.native` calls
   them by id. The new example in docs/lua-api.md has the ids and the attribute numbers. A part of the self-test checks them in game for both leads (B38).
 
+- **The heap scan reads each part of the script heaps once.** On build 1.0.2.1 both GC spaces sit in one
+  allocation, and the scan walked it once for each, so it read the same memory twice. The mission check behind
+  `mission_started` and `mission_ended`, the story flow calls and the phone's message store read half as much now.
+
 - **Read the phone's text messages.** `phoneThreads` lists the player's message threads from the game's own store, with
   how many messages each holds and the newest one. `phoneMessages` gives a thread's messages, oldest first. A message's
   key is its text label, so `textLabelGet` gives its text. Build 1.0.2.1 only. The order of the threads is the store's,

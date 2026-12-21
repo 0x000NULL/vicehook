@@ -241,16 +241,21 @@ struct Flow {
 };
 
 // fn(address, header) for every 8-byte word of each GC heap's committed read-write regions (the spaces grow in
-// chunks), at most 1 GB in all.
+// chunks), at most 1 GB in all. An allocation both spaces point into is walked once (B41: it was walked twice).
 template <typename F>
 void scanHeaps(F&& fn) {
     static std::vector<uint64_t> buf;
     uint64_t budget = 1ull << 30;
+    void* walked = nullptr;
     for (EnginePattern g : {P_OLD_SPACE, P_YOUNG_SPACE}) {
         uint64_t p = q64(reinterpret_cast<uint64_t>(pattern(g).at));  // 0 when not found: the space is skipped
         MEMORY_BASIC_INFORMATION mi;
         if (!p || !VirtualQuery(reinterpret_cast<void*>(p), &mi, sizeof(mi))) continue;
-        void* alloc = mi.AllocationBase;
+        if (mi.AllocationBase == walked) {
+            if (static bool told; !std::exchange(told, true)) vhLog("scanHeaps: both GC spaces are in one allocation (0x%p), walked once", walked);
+            continue;
+        }
+        void* alloc = walked = mi.AllocationBase;
         for (uint64_t q = reinterpret_cast<uint64_t>(alloc);
              VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) && mi.AllocationBase == alloc && budget;
              q += mi.RegionSize) {
@@ -1231,10 +1236,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
+namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonecache" && t.size() <= 3) {
+        const std::string line = phoneCacheCommand(t.size() == 3 ? t[2] : "");
+        return out.push_back({line, line.rfind("phonecache", 0) == 0}), out;
+    }
     if (sub == "arm" && t.size() <= 3 && (t.size() == 2 || _stricmp(t[2].c_str(), "clear") == 0)) {
         if (t.size() == 3) g_armed.clear();
         std::string line = g_armed.empty() ? "no node armed" : "armed:";
@@ -1527,35 +1537,68 @@ std::vector<PhoneThread> threadsAt(uint64_t entries, uint64_t listRec, std::stri
     }
     return out;
 }
+// The store last found: the Dictionary that owns its entries array, the field that holds the array and the program the
+// types came from. Each call checks them and reads through them; a miss scans the heaps again (85 ms on the test save, b41t), so a
+// mod that reads every thread at once pays one scan, not one a call. A field that now points at another entries
+// array (the dictionary grew) is followed without a scan. shortcut: with no owner found, the entries array itself is
+// kept and checked by its type only, so a grown dictionary is missed until the next scan; seen on no run so far.
+struct StoreCache { uint64_t prog = 0, owner = 0, ownerRec = 0, entries = 0; uint32_t off = 0; int64_t delta = 0; int scans = 0; };
+StoreCache g_store;
+uint64_t storeCached(uint64_t prog, uint64_t entryRec, uint64_t listRec) {
+    const StoreCache& c = g_store;
+    if (!c.entries || c.prog != prog) return 0;
+    if (!c.owner) return is(c.entries, entryRec) && is(q64(c.entries + 24), listRec) ? c.entries : 0;
+    if (!is(c.owner, c.ownerRec)) return 0;
+    const uint64_t e = q64(c.owner + c.off) + c.delta;
+    return is(e, entryRec) ? e : 0;
+}
+// Scans for the store and the Dictionary that holds it: a word in the heaps that points at the entries array (or at
+// its header, up to 0x20 before), in an object up to 0x80 bytes before it that is a Dictionary.
+uint64_t storeScan(uint64_t prog, uint64_t entryRec, uint64_t listRec, std::string* why) {
+    std::vector<uint64_t> stores;
+    scanHeaps([&](uint64_t at, uint64_t h) {
+        if (h == entryRec && is(q64(at + 24), listRec) && stores.size() < 8 && std::find(stores.begin(), stores.end(), at) == stores.end())
+            stores.push_back(at);  // first value a thread list
+    });
+    g_store = {prog, 0, 0, 0, 0, 0, g_store.scans + 1};
+    if (stores.empty()) return *why = "the message store isn't in the script heaps", 0;
+    if (stores.size() > 1) {  // shortcut: the first is taken; one store was seen on every run since the scan stopped walking one allocation twice
+        static size_t told;
+        if (stores.size() != told) vhLog("phoneThreads: %zu message stores in the heaps, the first taken", stores.size()), told = stores.size();
+    }
+    const uint64_t at = stores[0];
+    StoreCache c{prog, 0, 0, at, 0, 0, g_store.scans};
+    scanHeaps([&](uint64_t r, uint64_t v) {  // V: the word itself (its top byte cleared; a heap address has none)
+        if (c.owner || v > at || at - v > 0x20) return;
+        for (uint32_t off = 8; off <= 0x80; off += 8)
+            if (dictionary(r - off)) { c.owner = r - off, c.ownerRec = q64(c.owner) & kHeaderMask, c.off = off, c.delta = static_cast<int64_t>(at - v); return; }
+    });
+    g_store = c;
+    vhLog("phoneThreads: the message store found at 0x%llX (scan %d), %s", static_cast<unsigned long long>(at), c.scans,
+          c.owner ? ("owner Dictionary " + hex(c.owner) + " field +" + std::to_string(c.off) + (c.delta ? " (to the array's header -" + std::to_string(c.delta) + ")" : "")).c_str()
+                  : "no owner found: the array itself is kept");
+    return at;
+}
 std::vector<PhoneThread> phoneThreadsRead(std::string* why) {
     const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
     const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
     if (!entryRec || !listRec) return *why = "program 08D17348 not found", std::vector<PhoneThread>{};
-    std::vector<uint64_t> stores;
-    scanHeaps([&](uint64_t at, uint64_t h) {
-        if (h == entryRec && is(q64(at + 24), listRec) && stores.size() < 8) stores.push_back(at);  // first value a thread list
-    });
-    if (stores.empty()) return *why = "the message store isn't in the script heaps", std::vector<PhoneThread>{};
-    // Two were seen (test run b41o): the heaps can hold an old copy of it. shortcut: the copy with the most messages is
-    // taken, on the guess that messages are only ever added; check it once a new message arrives in a session (slice 2).
-    std::vector<PhoneThread> best;
-    size_t bestN = 0;
-    std::string counts;
-    for (uint64_t at : stores) {
-        std::string w;
-        std::vector<PhoneThread> t = threadsAt(at, listRec, &w);
-        size_t n = 0;
-        for (auto& x : t) n += x.messages.size();
-        counts += " " + hex(at) + ":" + (w.empty() ? std::to_string(t.size()) + " threads/" + std::to_string(n) + " messages" : w);
-        if (w.empty() && (best.empty() || n > bestN)) best = std::move(t), bestN = n;
-        else if (!w.empty() && best.empty()) *why = w;
-    }
-    if (stores.size() > 1) {  // which copy, logged when the set of copies changes
-        static std::string last;
-        if (counts != last) vhLog("phoneThreads: %zu store copies in the heaps, the one with %zu messages taken:%s", stores.size(), bestN, counts.c_str()), last = counts;
-    }
-    if (!best.empty()) why->clear();
-    return best;
+    uint64_t at = storeCached(prog, entryRec, listRec);
+    if (!at && !(at = storeScan(prog, entryRec, listRec, why))) return {};
+    std::vector<PhoneThread> t = threadsAt(at, listRec, why);
+    if (why->empty()) return t;
+    g_store.entries = 0;  // read wrong: scan next time
+    return {};
+}
+// flow phonecache [show|spoil]: the cache's state, or (tests) point the owner's field 8 bytes off, so the next call
+// finds it wrong and scans again
+std::string phoneCacheCommand(const std::string& sub) {
+    StoreCache& c = g_store;
+    if (sub == "spoil") {
+        if (!c.entries) return "nothing cached";
+        if (c.owner) c.off += 8; else c.entries += 8;
+    } else if (!sub.empty() && sub != "show") return "flow phonecache [show|spoil]";
+    return "phonecache scans " + std::to_string(c.scans) + " entries " + hex(c.entries) + " owner " + hex(c.owner) + " field +" + std::to_string(c.off) + (sub == "spoil" ? " (spoiled)" : "");
 }
 }  // namespace
 

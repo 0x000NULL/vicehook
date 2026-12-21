@@ -1,0 +1,57 @@
+B41 slice 2a: phoneThreads and phoneMessages keep where the message store is, self-test parts phonetexts and flow at e5585b1 under larp, 2026-12-20
+
+Before this, each call scanned the script heaps for the store, about 0.18 s, so a mod that read every thread at once
+held the game for 2.7 s (b41q, in docs/compat/larp-20261220-b41-phonetexts.txt). Now the first call finds the store
+and the Dictionary that owns its entries array (a second pass over the heaps for a pointer to the array, a Dictionary
+up to 0x80 bytes before it). Later calls check the program, the owner's type and the field, and read through them.
+When any check fails, the next call scans again.
+
+The scan also walked one allocation twice. Both GC space pointers are in one allocation on this game (0x283440000 in
+every boot), so every heap scan read it twice, the mission check's included. That is why the store showed up as two
+copies at the same address in b41o and b41q. Now an allocation is walked once.
+
+Two boots on the second test PC (job b41t-e5585b1), 9 PASS, 0 FAIL:
+- phonetexts, with ViceLua.asi and a small Lua mod (written for the job, not in the repo) that reads every thread at
+  once. All 16 threads read in one frame from the cache: phoneThreads 3.19 ms, the slowest phoneMessages 3.15 ms,
+  52.1 ms in all, no scan. Then "flow phonecache spoil" points the cached owner's field 8 bytes off. The next call
+  found it wrong, scanned again in 85.1 ms and read the same 16 threads, and the call after that was cached (4.35
+  ms). The Lua mod got all 16 threads from the cache, about 6 ms apart. No "without waiting" line.
+- flow: the story flow exports, which use the same heap scan: the flow status, getFlowState against
+  getFlowActiveNodes, and a stop and start of the flow.
+
+Try 1 (job b41s-c55eee6) found the cache right, but the rescan took 10.7 s: the owner search read each heap word again
+with a checked read. It now uses the word the scan hands over. Its second boot ran the wrong part.
+
+Not shown yet: a save load. The store is checked through the program and its owner, so a load that makes a new store
+should fail the check and scan again. A self-test part for that (phonereload) loads another save of the test home
+through the pause menu. It is waiting, because the test runs pressed A in the pause menu on their own, which hit rows
+the drive didn't choose. The run scripts give larp an input file that presses A every 300 frames (up to frame 5400) to
+get through the intro, and larp presses it on a pad below ViceHook, so ViceHook's press log never shows it. A boot
+with -NoPresses and [ui] skip_intro=1 leaves it out. The spoil key covers a wrong cache for now.
+
+Accept presses the drive didn't send, seen while mapping the pause menu (all from the input file above):
+- b41o2-e5cbfcb: between 20:43:52.2 and 20:43:54.6 (opened Game from the first list), and between 20:44:08.7 and
+  20:44:11.4 (pressed SAVE on an empty slot; the save went to the run's own copy, the backup is untouched).
+- b41l1-a611412: between 21:16:43.9 and 21:16:44.9 (opened Game from the first list).
+- b41m-a5703c3: between 19:33:07.5 and 19:33:11.1 (opened the MAP page from the first list).
+
+Lines, boot 1 and boot 2:
+[20:04:13.447] scanHeaps: both GC spaces are in one allocation (0x0000000283440000), walked once
+[20:04:13.489] scanHeaps: both GC spaces are in one allocation (0x0000000283440000), walked once
+[20:04:13.489] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[20:04:13.496] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[20:04:13.544] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[20:04:13.544] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[20:04:13.549] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[20:04:13.601] selftest INFO: B41 cache (16 threads, 16 agree; phoneThreads 3.19 ms, slowest phoneMessages 3.15 ms, 52.1 ms in all, one frame; scans 1 before, 1 after)
+[20:04:13.601] selftest PASS [strict]: B41: every thread read in one frame from the cache: no scan, each call under 20 ms (16 threads, 16 agree; phoneThreads 3.19 ms, slowest phoneMessages 3.15 ms, 52.1 ms in all, one frame; scans 1 before, 1 after)
+[20:04:13.683] phoneThreads: the message store found at 0x2837DB150 (scan 2), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[20:04:13.690] selftest PASS [strict]: B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached (phonecache scans 1 entries 0x2837DB150 owner 0x283858520 field +24 (spoiled); then 16 threads in 85.1 ms, scans 1 -> 2, the next call 4.35 ms with scans 2; the same threads as before: yes)
+[20:04:13.690] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev e5585b1; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[20:05:09.989] scanHeaps: both GC spaces are in one allocation (0x0000000283440000), walked once
+[20:05:10.079] selftest PASS [strict]: story: flow status (program 0x3024000000  runner type rec 0x3024BDD578 (hash 0x8976664462BD8B56)  state rec 0x3024C5B9D0  provider rec 0x3024BBF428)
+[20:05:10.386] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[20:05:10.934] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[20:05:10.934] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev e5585b1; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit e5585b1; ViceHook.dll DE3BE3C672101100; ViceHookTest.asi EF25FA5ABB49789F (job b41t-e5585b1). No crash lines, no ViceHook-crash.txt, no dump.

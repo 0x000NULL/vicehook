@@ -1766,7 +1766,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4173,6 +4173,65 @@ void selftestB48Off() {
     check("B48: [phone] read=0 keeps the home screen unread, and the log says so", apps == -1 && focus == 0 && phoneSaid, d);
 }
 
+// B41 slice 2a, the store's cache: every thread read in one frame with no scan (time per call logged), then the
+// cache spoiled with "flow phonecache spoil": the next call scans again and reads the same threads.
+static int phoneScans() {
+    const std::string s = flowText("phonecache");
+    const size_t k = s.find("scans ");
+    return k == std::string::npos ? -1 : atoi(s.c_str() + k + 6);
+}
+static std::string phoneDigest(const std::vector<VhPhoneThread>& t) {
+    std::string s;
+    char b[40];
+    for (const VhPhoneThread& th : t) snprintf(b, sizeof(b), "%s%08X:%d:%08X", s.empty() ? "" : ",", th.thread, th.messages, th.newest), s += b;
+    return s;
+}
+static double msSince(LARGE_INTEGER a) {
+    LARGE_INTEGER b, f;
+    QueryPerformanceCounter(&b), QueryPerformanceFrequency(&f);
+    return (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart;
+}
+void phoneCacheChecks(const std::vector<VhPhoneThread>& before) {
+    char d[400];
+    const std::string want = phoneDigest(before);
+    const int s0 = phoneScans();
+    LARGE_INTEGER a;
+    QueryPerformanceCounter(&a);
+    std::vector<VhPhoneThread> t(before.size() + 8);
+    const int n = phoneThreads(t.data(), static_cast<int>(t.size()));
+    t.resize(n > 0 ? n : 0);
+    const double threadsMs = msSince(a);
+    double worst = 0;
+    int agree = 0;
+    std::vector<uint32_t> m(4096);
+    for (const VhPhoneThread& th : t) {  // all in this frame: no WAIT between
+        LARGE_INTEGER c;
+        QueryPerformanceCounter(&c);
+        const int k = phoneMessages(th.thread, m.data(), static_cast<int>(m.size()));
+        worst = (std::max)(worst, msSince(c));
+        agree += k == th.messages && (k == 0 ? th.newest == 0 : m[k - 1] == th.newest);
+    }
+    const double all = msSince(a);
+    const int s1 = phoneScans();
+    snprintf(d, sizeof(d), "%d threads, %d agree; phoneThreads %.2f ms, slowest phoneMessages %.2f ms, %.1f ms in all, one frame; scans %d before, %d after",
+             n, agree, threadsMs, worst, all, s0, s1);
+    stInfo("B41 cache", d);
+    check("B41: every thread read in one frame from the cache: no scan, each call under 20 ms", n > 0 && agree == n && s1 == s0 && s0 > 0 && threadsMs < 20 && worst < 20, d);
+    const std::string spoiled = flowText("phonecache spoil");
+    QueryPerformanceCounter(&a);
+    std::vector<VhPhoneThread> again(before.size() + 8);
+    const int n2 = phoneThreads(again.data(), static_cast<int>(again.size()));
+    const double rescanMs = msSince(a);
+    again.resize(n2 > 0 ? n2 : 0);
+    const int s2 = phoneScans();
+    QueryPerformanceCounter(&a);
+    phoneThreads(nullptr, 0);
+    const double warmMs = msSince(a);
+    snprintf(d, sizeof(d), "%s; then %d threads in %.1f ms, scans %d -> %d, the next call %.2f ms with scans %d; the same threads as before: %s",
+             spoiled.c_str(), n2, rescanMs, s1, s2, warmMs, phoneScans(), phoneDigest(again) == want ? "yes" : "no");
+    check("B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached", s2 == s1 + 1 && rescanMs < 1000 && phoneScans() == s2 && phoneDigest(again) == want, d);
+}
+
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
 // the test save: threads there, each thread's newest key the last of its messages, every key a text label with text,
 // and Joey's text from Coastal Auto Care among the newest (the Messages app's rows on this save, test run b41d). With
@@ -4209,6 +4268,7 @@ void selftestPhoneTexts() {
     check("B41: each thread's newest is the last of phoneMessages, and the keys are text labels", consistent == got && keys > 0 && texted * 100 >= keys * 95, d);
     check("B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save)", joey, d);
     check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
+    phoneCacheChecks(t);
     // the same from Lua, with ViceLua.asi and scripts\vh-fields beside it: the mod's thread list must be the exports'
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B41 lua", "no ViceLua.asi: the Lua checks were not run");
     std::string want;
