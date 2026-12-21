@@ -134,7 +134,19 @@ endif()
 add_library(ViceHookConformance SHARED sdk/conformance/conformance.cpp)
 set_target_properties(ViceHookConformance PROPERTIES SUFFIX ".asi")
 
+# The loaders (xinput1_4 and the four proxies below) are built without the C runtime: they call a handful of Win32
+# functions and nothing else, so the DLL imports only those (the static runtime added about 80 imports they never
+# call). /GS- because the cookie comes from the runtime; /Zl and /NODEFAULTLIB keep it out; the entry point is DllMain
+# itself. Debug keeps the runtime, as its checks (/RTC1) need it.
+function(vh_no_crt target)
+  target_compile_options(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/Zl> $<$<NOT:$<CONFIG:Debug>>:/GS->)
+  target_compile_definitions(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:VH_NO_CRT>)
+  target_link_options(${target} PRIVATE $<$<NOT:$<CONFIG:Debug>>:/NODEFAULTLIB> $<$<NOT:$<CONFIG:Debug>>:/ENTRY:DllMain>
+                      $<$<NOT:$<CONFIG:Debug>>:/SUBSYSTEM:WINDOWS>)
+endfunction()
+
 add_library(ViceHookLoader SHARED loader/xinput1_4.cpp loader/xinput1_4.def loader/xinput1_4.rc)
+vh_no_crt(ViceHookLoader)
 target_include_directories(ViceHookLoader PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 set_target_properties(ViceHookLoader PROPERTIES OUTPUT_NAME xinput1_4  # $<CONFIG>: no second per-config folder
   RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>)
@@ -158,6 +170,7 @@ foreach(proxy version winmm dinput8 dxgi)
   set_target_properties(ViceHookLoader_${proxy} PROPERTIES OUTPUT_NAME ${proxy}
     RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG> ARCHIVE_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/loader/$<CONFIG>/${proxy})
   target_compile_options(ViceHookLoader_${proxy} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:/W4>)
+  vh_no_crt(ViceHookLoader_${proxy})
 endforeach()
 
 # The bundled cheat menu: ViceMenu.asi

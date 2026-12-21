@@ -10,15 +10,17 @@
 //      ViceHook finds the game and loads the .asi plugins beside it, as under VIctory. Without a ViceHook.dll
 //      there it only passes XInput through.
 // It writes one line to ViceHookLoader.log in that mods folder. Taking the file away undoes it.
+//
+// It is built without the C runtime (CMakeLists.txt), so it imports only the Win32 functions it calls.
 #include <windows.h>
-#include <share.h>
 
-#include <cstdio>
-#include <string>
+#include "nocrt.h"
 
 namespace {
 
 HMODULE g_self;
+
+#include "loadvh.h"
 
 // The system's exports, by the ordinal or name they are asked for (the same as the system DLL's).
 enum Fn { kEnable, kAudioIds, kBattery, kCaps, kKeystroke, kState, kSetState,
@@ -34,7 +36,7 @@ BOOL CALLBACK resolve(PINIT_ONCE, void*, void**) {
     wchar_t path[MAX_PATH];
     UINT n = GetSystemDirectoryW(path, MAX_PATH);
     if (n == 0 || n > MAX_PATH - 16) return TRUE;
-    wcscat_s(path, L"\\xinput1_4.dll");
+    if (!wcat(path, MAX_PATH, L"\\xinput1_4.dll")) return TRUE;
     // By its full path: the system's copy, not this one (which already holds the name xinput1_4.dll).
     HMODULE real = LoadLibraryExW(path, nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
     if (!real || real == g_self) return TRUE;
@@ -48,8 +50,6 @@ F real(Fn i) {
     InitOnceExecuteOnce(&g_once, resolve, nullptr, nullptr);
     return reinterpret_cast<F>(g_fn[i]);
 }
-
-#include "loadvh.h"
 
 }  // namespace
 
@@ -110,7 +110,7 @@ DWORD WINAPI vhXInputGetCapabilitiesEx(DWORD one, DWORD user, DWORD flags, void*
 }
 }
 
-BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {
+extern "C" BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void*) {  // the entry point: no C runtime
     if (reason != DLL_PROCESS_ATTACH) return TRUE;
     g_self = inst;
     DisableThreadLibraryCalls(inst);

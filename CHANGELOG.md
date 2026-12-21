@@ -23,6 +23,10 @@
   drops those records, so the heat can't be given back: only 0 is taken for the tier. A 0 on a look hides it, keeping what was there, and 1 gives it back; a plugin reload gives hidden looks back. Lua has them through `vh.game_field` and `vh.game_field_set` (B38). Since next. Kerosene's research notes
   described the record's parts; every offset and the walk were found again in the game's code and in game.
 
+- **The loaders are about 11 KB instead of 185 KB (winmm is 24 KB instead of 203 KB).** `xinput1_4.dll` and the `dinput8`, `dxgi`, `version` and `winmm` loaders no longer
+  carry the C runtime, so each one imports 14 or 15 functions from `KERNEL32.dll` instead of 82 or 83. They export the same names and
+  ordinals, hand calls on the same way and load `ViceHook.dll` from the same folders. `ViceHookLoader.log` has the same lines.
+
 - **A car's own low-speed traction loss: `VH_HANDLING_LOW_SPEED_TRACTION_LOSS` for `vehicleHandlingSet` and `vehicleHandlingGet`.**
   It's in the same chassis record as the brake force, so setting it changes only that car. It's how much the wheels spin pulling
   away: at 3 times a banshee was at 3.6 m/s 1 s after a full-throttle start where a stock one was at 8.0.
