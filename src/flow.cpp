@@ -36,6 +36,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <map>
 #include <unordered_set>
 #include <vector>
 
@@ -1244,11 +1245,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonecomms") {  // research, branch b41-calls-research, not for main
+        for (const std::string& l : phoneCommsResearch()) out.push_back({l, true});
+        return out;
+    }
     if (sub == "phonecache" && t.size() <= 3) {
         const std::string line = phoneCacheCommand(t.size() == 3 ? t[2] : "");
         return out.push_back({line, line.rfind("phonecache", 0) == 0}), out;
@@ -1788,6 +1793,99 @@ bool storeReady() {
 void simLog(const std::string& why) {
     static std::string last;
     if (why != last) vhLog("phoneSims: %s", why.empty() ? "readable again" : why.c_str()), last = why;
+}
+// Research (B41 calls, branch b41-calls-research, not for main): where the phone's calls live. The save's
+// ScriptCellphoneComms block has 8 arrays, empty in every save seen, and no call history; so this lists (1) every
+// native array type of the phone's programs (48391B87, B6CB0CEB, E435BF6C) with how many arrays, items and filled
+// items it has, and (2) every native array of any program whose elements hold one of the save's contact ids (or
+// point at an object whose first 0x60 bytes hold one), the contacts table left out. Read only.
+std::string recLabel(uint64_t rec) {
+    const uint64_t prog = q64(rec + kRecProgram);
+    char b[40];
+    snprintf(b, sizeof(b), "%08X:T%u", prog ? q32(prog + 0x10) : 0u, q32(rec + kRecIndex));
+    return b;
+}
+std::vector<std::string> phoneCommsResearch() {
+    std::vector<std::string> out;
+    std::string why;
+    if (!storeReady()) return {"phonecomms: no store"};
+    const std::vector<uint32_t> cw = simWords(kContacts, &why);
+    std::unordered_set<uint32_t> contacts;
+    for (size_t e = 0; e + 11 <= cw.size(); e += 11)
+        if (cw[e]) contacts.insert(cw[e]);
+    if (contacts.empty()) return {"phonecomms: no contacts: " + why};
+    const uint64_t tag = q64(g_store.entries - 0x20), contactsAt = g_simArrays.at[kContacts];
+    struct Census { uint32_t size = 0; int arrays = 0; uint64_t items = 0, filled = 0, first = 0; };
+    std::map<uint64_t, Census> census;  // by type record
+    std::vector<std::pair<uint64_t, uint64_t>> arrays;  // address, type record
+    scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+        if (v == tag && left >= 5 && arrays.size() < 400000) arrays.push_back({p, w[4]});
+    });
+    int lines = 0, derefs = 0;
+    char c[16];
+    std::vector<uint8_t> items;
+    std::unordered_map<uint64_t, bool> phoneType;
+    for (const auto& [a, rec] : arrays) {
+        const uint32_t count = q32(a + 8), size = q32(a + 0x10);
+        auto pt = phoneType.try_emplace(rec, false);
+        if (pt.second) {
+            const uint64_t prog = q64(rec + kRecProgram);
+            const uint32_t ph = prog ? q32(prog + 0x10) : 0;
+            pt.first->second = ph == kReadStateProgram || ph == kSimProgram || ph == kSimListProgram;
+        }
+        if (!count || count > 4096 || !size || size > 0x80 || size % 4) {
+            if (pt.first->second) { Census& k = census[rec]; k.size = size, k.arrays++; if (!k.first) k.first = a; }
+            continue;
+        }
+        items.resize(static_cast<size_t>(count) * size);
+        if (!rd(a + 0x28, items.data(), items.size())) continue;
+        if (pt.first->second) {
+            Census& k = census[rec];
+            k.size = size, k.arrays++, k.items += count;
+            if (!k.first) k.first = a;
+            for (uint32_t i = 0; i < count; i++) {
+                bool any = false;
+                for (uint32_t off = 0; off < size; off += 4) any |= *reinterpret_cast<const uint32_t*>(items.data() + static_cast<size_t>(i) * size + off) != 0;
+                k.filled += any;
+            }
+        }
+        if (a == contactsAt) continue;
+        for (uint32_t i = 0; i < count && lines < 80; i++) {
+            const uint8_t* e = items.data() + static_cast<size_t>(i) * size;
+            bool hit = false;
+            for (uint32_t off = 0; off < size; off += 4) hit |= contacts.count(*reinterpret_cast<const uint32_t*>(e + off)) > 0;
+            uint64_t obj = 0;
+            uint8_t o[0x60] = {};
+            if (!hit && size == 8 && count <= 512 && derefs < 200000) {
+                obj = *reinterpret_cast<const uint64_t*>(e);
+                if (obj && (obj & 7) == 0 && obj > 0x10000 && (derefs++, rd(obj, o, sizeof(o))))
+                    for (int off = 0; off < 0x60; off += 4) hit |= contacts.count(*reinterpret_cast<uint32_t*>(o + off)) > 0;
+            }
+            if (!hit) continue;
+            lines++;
+            std::string l = "phonecomms " + hex(a) + " count " + std::to_string(count) + " size " + std::to_string(size) + " type " + recLabel(rec) + " [" + std::to_string(i) + "]";
+            if (obj) {
+                l += " -> " + hex(obj) + " (" + recLabel(q64(obj) & kHeaderMask) + "):";
+                for (int off = 0; off < 0x60; off += 4) snprintf(c, sizeof(c), " %08X", *reinterpret_cast<uint32_t*>(o + off)), l += c;
+            } else {
+                l += ":";
+                for (uint32_t off = 0; off < size && off < 0x40; off += 4) snprintf(c, sizeof(c), " %08X", *reinterpret_cast<const uint32_t*>(e + off)), l += c;
+            }
+            out.push_back(l);
+        }
+    }
+    for (const auto& [rec, k] : census) {
+        std::string l = "phonecomms type " + recLabel(rec) + " size " + std::to_string(k.size) + " arrays " + std::to_string(k.arrays) + " items " +
+                        std::to_string(k.items) + " filled " + std::to_string(k.filled) + " first " + hex(k.first) + ":";
+        const uint32_t n = k.first ? q32(k.first + 8) : 0;
+        if (n && k.size && k.size <= 0x80)
+            for (uint32_t off = 0; off < k.size * std::min<uint32_t>(n, 2) && off < 0x40; off += 4) snprintf(c, sizeof(c), " %08X", q32(k.first + 0x28 + off)), l += c;
+        out.push_back(l);
+    }
+    out.push_back("phonecomms: " + std::to_string(arrays.size()) + " native arrays, " + std::to_string(contacts.size()) + " contacts, " + std::to_string(lines) +
+                  " elements with a contact, " + std::to_string(census.size()) + " phone types, " + std::to_string(derefs) + " objects read");
+    for (const std::string& l : out) vhLog("%s", l.c_str());
+    return out;
 }
 }  // namespace
 

@@ -1323,6 +1323,7 @@ void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestPhoneTexts();
 void selftestPhoneReload();
+void selftestPhoneComms();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
@@ -1935,7 +1936,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonecomms", selftestPhoneComms}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4751,6 +4752,16 @@ void selftestPhoneReload() {
     const std::string d2 = phoneDigest(phoneRead());
     snprintf(d, sizeof(d), "%s; then scans %d, the list %s", spoiled.c_str(), phoneScans(), d2 == d1 ? "the same as after the load" : "different");
     check("B41: after the load, a spoiled cache scans again and reads the same threads", phoneScans() == s1 + 1 && d2 == d1, d);
+}
+
+// ---- research part "phonecomms" (B41 calls, branch b41-calls-research, not for main): "flow phonecomms" lists the
+// phone programs' native array types and every array whose elements hold a contact id, with the phone closed.
+void selftestPhoneComms() {
+    pump(5000);
+    bool ok = false;
+    const std::string s = flowText("phonecomms", &ok);
+    stInfo("B41 comms", s.substr(s.size() > 600 ? s.size() - 600 : 0).c_str());
+    check("B41 research: phonecomms ran", ok && s.find("native arrays") != std::string::npos, s.substr(0, 200).c_str());
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
