@@ -199,6 +199,13 @@ def since_next(root, version, files=None):
     return changed
 
 
+def pending_release(changelog, tags):
+    """The version of CHANGELOG.md's top heading when no release tag has it yet: the release commit, before its tag."""
+    m = re.search(r"^## (.+)$", changelog, re.M)
+    v = re.match(r"^(\d+\.\d+\.\d+) \(", m.group(1)) if m else None
+    return v.group(1) if v and "v" + v.group(1) not in tags else None
+
+
 def first_releases(root):
     """({Lua function: first release}, [release versions]) from the luahost.cpp and vh.lua of each release tag; None without the tags."""
     tags = release_tags(root)
@@ -268,6 +275,9 @@ def dry_run(root):
 
 
 def selftest():
+    assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) == "0.29.0"
+    assert pending_release("# Changelog\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
+    assert pending_release("# Changelog\n\n## Unreleased\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
     with tempfile.TemporaryDirectory() as d:
         root = pathlib.Path(d)
         for rel, text in {
@@ -327,6 +337,8 @@ if __name__ == "__main__":
     if args and not release:
         sys.exit("usage: doccheck.py [selftest | since-next X.Y.Z | release X.Y.Z]")
     problems = check(ROOT)
+    if not args:  # the release commit, before its tag, is checked as that release
+        release = pending_release(read(ROOT, "CHANGELOG.md"), release_tags(ROOT))
     v = versions(ROOT, pending=release)
     if v is None:
         print("doccheck: versions skipped (this checkout has no release tags)")
