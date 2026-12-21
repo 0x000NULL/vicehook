@@ -1259,6 +1259,7 @@ void selftestWheelGrip2a();
 void selftestWheelGrip2b();
 void selftestWheelGrip3a();
 void selftestWheelGrip3b();
+void selftestBrakeDiff();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1504,7 +1505,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -5719,6 +5720,87 @@ void selftestWheelGrip3a() {
 void selftestWheelGrip3b() {
     wheelGripRun("wheelgrip3b", {{0, 0, "control"}, {0xBB0, 0xBB0, "+0xBB0"}, {0xBB4, 0xBB4, "+0xBB4"}, {0xBB8, 0xBB8, "+0xBB8"},
                                  {0xBBC, 0xBBC, "+0xBBC"}, {0, 0, "control"}});
+}
+// ---- part "brakediff": W21 research. Grip is +0xB08 of each wheel (on main); brake force isn't in the wheel groups
+// tried. So find what in wheel 0 (and wheel 2, a rear one) moves with the brake: the player rolls the car at 12 m/s,
+// 0.6 s coasting, then 0.6 s with the pad's brake (LT) held, the wheel's 0x1300 bytes read each frame. A float whose
+// range while braking doesn't overlap its range while coasting is logged with both ranges (60 at most a wheel).
+void selftestBrakeDiff() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using WheelFn = uint8_t* (*)(uint8_t*, uint32_t);
+    char d[600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("brakediff: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    pipeAsk("bdiff-connect", "pad CONNECT");
+    Entity car{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
+    if (!car.valid()) return check("brakediff: a car", false, "none");
+    VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+    PED::SET_PED_INTO_VEHICLE(p, car, -1);
+    pump(1000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    uint8_t* obj = reinterpret_cast<LookupFn>(game + 0xD35050)(&car);
+    uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    uint8_t* wheels[2] = {w ? reinterpret_cast<WheelFn>(game + 0x52EB880)(w, 0x1E) : nullptr, w ? reinterpret_cast<WheelFn>(game + 0x52EB880)(w, 0x20) : nullptr};
+    if (!wheels[0]) return check("brakediff: the wheels", false, "none");
+    static constexpr int kN = 0x1300 / 4;
+    static float lo[2][2][kN], hi[2][2][kN];  // [phase][wheel][float]
+    for (auto& a : lo) for (auto& b : a) for (float& f : b) f = 1e30f;
+    for (auto& a : hi) for (auto& b : a) for (float& f : b) f = -1e30f;
+    place(car);
+    pump(500);
+    VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 12.f, FALSE);
+    pump(200);
+    const float v0 = ENTITY::GET_ENTITY_SPEED(car);
+    auto sample = [&](int phase, int ms) {
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < (ULONGLONG)ms;) {
+            WAIT(0);
+            for (int k = 0; k < 2; k++) {
+                if (!wheels[k]) continue;
+                float f[kN];
+                SIZE_T got = 0;
+                if (!ReadProcessMemory(GetCurrentProcess(), wheels[k], f, sizeof(f), &got) || got != sizeof(f)) continue;
+                for (int i = 0; i < kN; i++)
+                    if (std::isfinite(f[i])) lo[phase][k][i] = std::min(lo[phase][k][i], f[i]), hi[phase][k][i] = std::max(hi[phase][k][i], f[i]);
+            }
+        }
+    };
+    sample(0, 600);
+    const float v1 = ENTITY::GET_ENTITY_SPEED(car);
+    pipeAsk("bdiff-brake", "pad LT 900");
+    pump(150);
+    sample(1, 600);
+    const float v2 = ENTITY::GET_ENTITY_SPEED(car);
+    snprintf(d, sizeof(d), "speed %.1f at the start, %.1f after coasting 0.6 s, %.1f after braking 0.6 s; wheels %p and %p", v0, v1, v2, wheels[0], wheels[1]);
+    stInfo("brakediff: the drive", d);
+    for (int k = 0; k < 2; k++) {
+        int shown = 0;
+        for (int i = 0; i < kN && shown < 60; i++) {
+            if (!wheels[k] || lo[0][k][i] > hi[0][k][i] || lo[1][k][i] > hi[1][k][i]) continue;
+            const float span = std::max(fabsf(hi[0][k][i]), fabsf(hi[1][k][i])) * 0.02f + 1e-4f;
+            if (lo[1][k][i] > hi[0][k][i] + span || hi[1][k][i] < lo[0][k][i] - span) {
+                snprintf(d, sizeof(d), "wheel %s +0x%X: coasting %.5g to %.5g, braking %.5g to %.5g", k ? "2 (rear, tag 0x20)" : "0 (tag 0x1E)", i * 4,
+                         lo[0][k][i], hi[0][k][i], lo[1][k][i], hi[1][k][i]);
+                stInfo("brakediff: moves with the brake", d), shown++;
+            }
+        }
+        WAIT(0);
+    }
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(node.x + 6.f, node.y + 6.f, node.z + 1.f), FALSE, FALSE, FALSE, 0.f);
+    pump(800);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("brakediff: ran to the end (see the INFO lines)", v2 < v1, "");
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
