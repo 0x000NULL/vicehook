@@ -1406,6 +1406,8 @@ void selftestHeatFieldsTier();
 void selftestRootLift();
 void selftestWardrobeList();
 void selftestWardrobeListAfter();
+void selftestShopList();
+void selftestShopListAfter();
 void selftestPriceAdd();
 void selftestPriceAfter();
 void selftestPriceHold();
@@ -2040,7 +2042,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5629,6 +5631,85 @@ void selftestWardrobeListAfter() {
     snprintf(d, sizeof(d), "after the reload the wardrobe has %d items, the made item is in the list %d, itemInfoHas of it %d; 240 frames, %d reads differ", n, has, itemInfoHas(kListItem) != FALSE, bad);
     stInfo("B54 wardrobe list after reload", d);
     check("B54 wardrobe list: after the reload the list is read for 240 frames with no fault", n > 0 && bad == 0, d);
+}
+
+// ---- parts "shoplist" and "shoplistafter": B54 S3b (read only apart from the made item and the shop edit, both undone), the store's list and price for a made item, as far as it can be read without a store open.
+// The shop table (the item database's shop catalogue behind the global at game+0xABB8E50: at +0x20 a sorted array of 24-byte records, a u32 shop key at +0, a pair list at +8 and its u16 count at +0x10, the
+// record count a u16 at +0x28) is walked for the shops that list a clothing piece the player wears and that has a price; the made item (itemInfoAdd, itemPriceAdd) is put in the first of them under the same
+// category (shopItemAdd), and the game's own answer to whether the shop offers an item (_0xD790C2F4B1F419C5, as W4 reads it) must say yes for it, no before and no again after it is taken out.
+// The price must be found too. shoplistafter: after the plugin reload the shop does not offer it and the price is gone.
+static const uint32_t kShopItem = 0xB54A5001u;
+struct ShopHit { uint32_t shop, category; int pairs; };
+static int shopsListingRaw(uint32_t item, ShopHit* hits, int cap) {
+    int found = 0;
+    const uint8_t* base = static_cast<const uint8_t*>(getGameBase());
+    __try {
+        const uint8_t* mgr = *reinterpret_cast<const uint8_t* const*>(base + 0xABB8E50);
+        const uint8_t* recs = mgr ? *reinterpret_cast<const uint8_t* const*>(mgr + 0x20) : nullptr;
+        const int n = mgr ? *reinterpret_cast<const uint16_t*>(mgr + 0x28) : 0;
+        for (int i = 0; recs && i < n && i < 4096; i++) {
+            const uint8_t* r = recs + i * 24;
+            const uint32_t* list = *reinterpret_cast<const uint32_t* const*>(r + 8);
+            const int c = *reinterpret_cast<const uint16_t*>(r + 0x10);
+            for (int k = 0; list && k < c && k < 20000; k++)
+                if (list[k * 2] == item) {
+                    if (found < cap) hits[found] = {*reinterpret_cast<const uint32_t*>(r), list[k * 2 + 1], c};
+                    found++;
+                    break;
+                }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        found = 0;
+    }
+    return found;
+}
+static std::vector<ShopHit> shopsListing(uint32_t item) {
+    ShopHit raw[64];
+    const int n = std::min(shopsListingRaw(item, raw, 64), 64);
+    return std::vector<ShopHit>(raw, raw + n);
+}
+void selftestShopList() {
+    char d[600];
+    check("B54 S3b: the price and shop calls are known on this build", getHookFeature("itemPriceAdd") != 0 && getHookFeature("shopItemAdd") == 1, "");
+    const uint32_t like = priceLike();
+    check("B54 S3b: a priced clothing piece the player wears is found", like != 0, "");
+    if (!like) return;
+    const std::vector<ShopHit> hits = shopsListing(like);
+    std::string list;
+    for (size_t i = 0; i < hits.size() && i < 8; i++) list += (i ? "; " : "") + std::string("shop ") + std::to_string(hits[i].shop) + " category " + std::to_string(hits[i].category) + " (" + std::to_string(hits[i].pairs) + " pairs)";
+    snprintf(d, sizeof(d), "the piece %08X is listed by %zu shops: %s", like, hits.size(), list.c_str());
+    stInfo("B54 S3b shops listing the like", d);
+    check("B54 S3b: at least one shop lists the piece", !hits.empty(), d);
+    if (hits.empty()) return;
+    const uint32_t shop = hits[0].shop, cat = hits[0].category;
+    auto offered = [&](uint32_t item) { return vh::invoke<int>(0xD790C2F4B1F419C5ull, item, shop, 0u, cat, 0u) & 0xFF; };
+    check("B54 S3b: the game's own answer says the shop offers the piece and not the made item", offered(like) == 1 && offered(kShopItem) == 0, "");
+    check("B54 S3b: the made item is known and priced", itemInfoAdd(kShopItem, like) && itemPriceAdd(kShopItem, like) && itemPriceHas(kShopItem), "");
+    const int nBefore = shopItems(shop, nullptr, 0);
+    check("B54 S3b: shopItemAdd puts the made item in the shop under the like's category", shopItemAdd(shop, kShopItem, cat), "");
+    WAIT(0);
+    const int nAfter = shopItems(shop, nullptr, 0);
+    snprintf(d, sizeof(d), "shop %u category %u: the list had %d pairs and has %d; the game's answer for the made item %d; priced %d", shop, cat, nBefore, nAfter, offered(kShopItem), itemPriceHas(kShopItem) != FALSE);
+    stInfo("B54 S3b made item in the shop", d);
+    check("B54 S3b: the game's own answer says the shop offers the made item and it has a price", offered(kShopItem) == 1 && nAfter == nBefore + 1 && itemPriceHas(kShopItem), d);
+    int bad = 0;
+    for (int f = 0; f < 240; f++) WAIT(0), bad += offered(kShopItem) != 1 || !itemPriceHas(kShopItem);
+    snprintf(d, sizeof(d), "240 frames: %d reads said no", bad);
+    check("B54 S3b: the offer and the price read the same on every frame", bad == 0, d);
+    check("B54 S3b: taking the item out of the shop makes the answer no again and leaves the like's alone", shopItemRemove(shop, kShopItem, cat) && offered(kShopItem) == 0 && offered(like) == 1, "");
+    check("B54 S3b: the made item goes in again and stays for the reload", shopItemAdd(shop, kShopItem, cat) && offered(kShopItem) == 1, "");
+    snprintf(d, sizeof(d), "%u %u", shop, cat);
+    stInfo("B54 S3b left for the reload", d);
+}
+void selftestShopListAfter() {
+    char d[400];
+    const uint32_t like = priceLike();
+    const std::vector<ShopHit> hits = shopsListing(like);
+    int offeredAny = 0;
+    for (const ShopHit& h : hits) offeredAny += vh::invoke<int>(0xD790C2F4B1F419C5ull, kShopItem, h.shop, 0u, h.category, 0u) & 0xFF;
+    snprintf(d, sizeof(d), "after the reload: %zu shops list the piece, %d of them offer the made item, itemPriceHas of it %d", hits.size(), offeredAny, itemPriceHas(kShopItem) != FALSE);
+    stInfo("B54 S3b after reload", d);
+    check("B54 S3b: after the reload no shop offers the made item and its price is gone", !hits.empty() && offeredAny == 0 && !itemPriceHas(kShopItem), d);
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the

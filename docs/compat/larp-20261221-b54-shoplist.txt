@@ -1,0 +1,14 @@
+B54 S3b: the store's list and price for a made item, as far as they can be read without a store open. ViceHookTest parts shoplist and shoplistafter, larp on homePC, build 1.0.2.1. Run b54sl1.
+
+== What it shows
+A made item can be offered by a shop and priced, with calls that are already on main: itemInfoAdd makes the item known, itemPriceAdd gives it the price of a clothing piece, and shopItemAdd puts it in a shop's list under that piece's category. The game's own answer to whether a shop offers an item says yes for it. No hook is needed.
+The store's list check, IS_SOURCE_LIST_ITEM (game+0x3E9B220), reads the shop table at game+0xABB8E50, the same table shopItemAdd and shopItemRemove edit. The test reads the game's answer through the native _0xD790C2F4B1F419C5 (item, shop, 0, category, 0), as the W4 part does.
+
+== Run b54sl1 (11 strict PASS, no crash)
+The shop table was walked with guarded reads for the shops that list a clothing piece the player wears and that has a price. The piece 0xCA00E972 was listed by one shop, 1356035150, under the category 2569489792 (45 pairs).
+Before: the game said the shop offers the piece and does not offer the made item. The made item was known and priced (itemInfoAdd, itemPriceAdd), and shopItemAdd put it in that shop under the same category: the list had 45 pairs and then 46.
+After: the game's answer for the made item was yes and it had a price, the same on 240 frames in a row. Taking it out made the answer no again and left the piece's own answer alone. It was put in again and left for the reload.
+After the plugin reload one shop still listed the piece, none offered the made item, and its price was gone.
+
+== Not checked
+A store opened with the item in it, its name and price on screen, and a purchase (opening the store from the counter is the next slice and needs its own design). The fit check for the item's kit. Whether the store menu filters by anything this test does not read.
