@@ -103,6 +103,9 @@ uint8_t* build(uint8_t* mgr, const uint8_t* src, uint32_t count, const std::vect
 }
 }  // namespace
 
+// Whether another table swap is allowed after SWAPS (kMaxSwaps in all): the 41st is refused.
+bool itemInfoSwapAllowed(unsigned swaps) { return swaps < kMaxSwaps; }
+
 // Gives the game an item by copying another's record: NEWKEY is the joaat of the new item's id, CLONEKEY the one it is copied from (an item the game has). Script thread.
 VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) {
     const char* what = "itemInfoAdd";
@@ -112,7 +115,7 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) {
     uint8_t* mgr = manager();
     if (!mgr) return vhLog("%s: the item manager is not there yet", what), FALSE;
     const LookupFn look = reinterpret_cast<LookupFn>(pattern(P_ITEM_INFO_LOOKUP).at);
-    if (g_swaps >= kMaxSwaps) return vhLog("%s: refused: %u table swaps this session already (each keeps an array of the whole table)", what, g_swaps), FALSE;
+    if (!itemInfoSwapAllowed(g_swaps)) return vhLog("%s: refused: %u table swaps this session already (each keeps an array of the whole table)", what, g_swaps), FALSE;
     if (callLookup(look, mgr, newKey)) return vhLog("%s: the game already has item 0x%08X", what, newKey), FALSE;
     if (!callLookup(look, mgr, cloneKey)) return vhLog("%s: the game has no item 0x%08X to copy", what, cloneKey), FALSE;
     uint8_t* base = nullptr;
@@ -139,7 +142,7 @@ VH_API BOOL itemInfoRemove(uint32_t key) {
     if (it == g_added.end()) return vhLog("%s: 0x%08X was not added by itemInfoAdd", what, key), FALSE;
     uint8_t* mgr = manager();
     if (!mgr) return FALSE;
-    if (g_swaps >= kMaxSwaps && g_added.size() > 1) return vhLog("%s: refused: %u table swaps this session already", what, g_swaps), FALSE;
+    if (!itemInfoSwapAllowed(g_swaps) && g_added.size() > 1) return vhLog("%s: refused: %u table swaps this session already (the last item can still be taken out)", what, g_swaps), FALSE;
     std::vector<Added> keep = g_added;
     keep.erase(keep.begin() + (it - g_added.begin()));
     uint16_t n = g_origCount;

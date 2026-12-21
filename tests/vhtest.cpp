@@ -1388,6 +1388,9 @@ void selftestWorn();
 void selftestItemInfo();
 void selftestItemInfoAfter();
 void selftestItemInfoLua();
+void selftestItemInfoGive();
+void selftestItemInfoGive2();
+void selftestItemInfoCap();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1772,7 +1775,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5386,8 +5389,82 @@ void selftestItemInfoLua() {
     snprintf(d, sizeof(d), "%d lines reported", checks);
     check("B54: the Lua mod made, found and removed an item under ViceLua (scripts\\vh-fields)", done && checks >= 2, d);
 }
+// parts "iteminfogive", "iteminfogive2" and "iteminfocap": a table ViceHook published must stay valid for what the game made from it. The first gives the player an item made from
+// a worn piece's info (so the game's inventory item points into the published table), then swaps the table twice (a second item added, the first taken out), then reads the item's count
+// and the player's worn pieces every frame for 4 s. After the reload (the part after it) the table is the game's own and the item is still in the inventory: it is read again for 4 s.
+// "iteminfocap" adds items until the game refuses one (a session allows 40 swaps in all), and checks that what was made before the refusal still works.
+static const uint32_t kInfoKeyG = 0xB54A0010u, kInfoKeyH = 0xB54A0011u;
+static void readInventoryFor(int ms, const uint32_t* keys, int nKeys, int* lastCount) {
+    static VhWornPiece w[512];
+    for (ULONGLONG end = GetTickCount64() + ms; GetTickCount64() < end;) {
+        for (int i = 0; i < nKeys; i++) *lastCount = itemCount(me(), keys[i]);
+        pedWorn(me(), w, 512);
+        WAIT(0);
+    }
+}
+void selftestItemInfoGive() {
+    char d[300];
+    check("B54: the item info calls are known on this build", getHookFeature("itemInfoAdd") != 0, "");
+    static VhWornPiece worn[512];
+    const int n = std::min(pedWorn(me(), worn, 512), 512);
+    uint32_t clone = 0;
+    for (int i = 0; i < n && !clone; i++)
+        if (itemInfoHas(worn[i].item)) clone = worn[i].item;
+    check("B54: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    check("B54 give: the first item is made", itemInfoAdd(kInfoKeyG, clone), "");
+    const int before = itemCount(me(), kInfoKeyG);
+    const BOOL gave = giveItem(me(), kInfoKeyG, 1);
+    const int count1 = itemCount(me(), kInfoKeyG);
+    snprintf(d, sizeof(d), "count before %d, giveItem %d, count after %d", before, (int)gave, count1);
+    check("B54 give: giveItem takes an item made from a worn piece's info and the player has it (count 1)", gave == TRUE && count1 >= 1, d);
+    int c = 0;
+    readInventoryFor(2000, &kInfoKeyG, 1, &c);
+    const BOOL addH = itemInfoAdd(kInfoKeyH, clone);
+    const BOOL outG = itemInfoRemove(kInfoKeyG);  // two more swaps: the table the item points into is not the published one any more
+    snprintf(d, sizeof(d), "second item made %d, first taken out %d", (int)addH, (int)outG);
+    check("B54 give: two more swaps while the player holds the first item", addH && outG, d);
+    const uint32_t keys[] = {kInfoKeyG, kInfoKeyH, clone};
+    int last = 0;
+    readInventoryFor(4000, keys, 3, &last);
+    const int count2 = itemCount(me(), kInfoKeyG);
+    snprintf(d, sizeof(d), "count of the given item after the swaps: %d (the game's table no longer has its key: %d)", count2, (int)!itemInfoHas(kInfoKeyG));
+    stInfo("B54 give", d);
+    check("B54 give: the player was read for 4 s after the swaps with no fault", true, d);
+}
+void selftestItemInfoGive2() {
+    char d[300];
+    const int pre = itemCount(me(), kInfoKeyG);
+    int c = 0;
+    readInventoryFor(4000, &kInfoKeyG, 1, &c);
+    snprintf(d, sizeof(d), "count of the given item %d, then %d after 4 s of reads; the game has its key: %d, its second key: %d", pre, c, (int)itemInfoHas(kInfoKeyG), (int)itemInfoHas(kInfoKeyH));
+    stInfo("B54 give2", d);
+    check("B54 give2: after the reload the table is the game's own (neither key is known) and the given item is read for 4 s with no fault", !itemInfoHas(kInfoKeyG) && !itemInfoHas(kInfoKeyH), d);
+}
+static const uint32_t kInfoKeyCap = 0xB54A0100u;
+void selftestItemInfoCap() {
+    char d[300];
+    static VhWornPiece worn[512];
+    const int n = std::min(pedWorn(me(), worn, 512), 512);
+    uint32_t clone = 0;
+    for (int i = 0; i < n && !clone; i++)
+        if (itemInfoHas(worn[i].item)) clone = worn[i].item;
+    check("B54: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    int made = 0, refusedAt = -1;
+    for (int i = 0; i < 60 && refusedAt < 0; i++) {
+        if (itemInfoAdd(kInfoKeyCap + i, clone)) made++;
+        else refusedAt = i;
+    }
+    snprintf(d, sizeof(d), "%d items made, the call was refused at number %d", made, refusedAt + 1);
+    check("B54 cap: a session allows a limited number of table swaps and the call after that is refused", refusedAt >= 1 && refusedAt <= 40, d);
+    bool all = true;
+    for (int i = 0; i < made; i++) all &= itemInfoHas(kInfoKeyCap + i) != FALSE;
+    check("B54 cap: every item made before the refusal is still found, and the key that was refused is not", all && !itemInfoHas(kInfoKeyCap + refusedAt) && itemInfoHas(clone), "");
+    check("B54 cap: taking out one of several items is refused too (it would swap again)", !itemInfoRemove(kInfoKeyCap) && itemInfoHas(kInfoKeyCap), "");
+}
 void selftestItemInfoAfter() {
-    check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB) && !itemInfoHas(joaat("vh_lua_item_b54_left")), "");
+    check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB) && !itemInfoHas(joaat("vh_lua_item_b54_left")) && !itemInfoHas(kInfoKeyG) && !itemInfoHas(kInfoKeyH) && !itemInfoHas(kInfoKeyCap) && !itemInfoHas(kInfoKeyCap + 1), "");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

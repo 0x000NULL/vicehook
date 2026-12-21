@@ -1486,6 +1486,12 @@ int wmain(int argc, wchar_t** argv) {
         if (h) WaitForSingleObject(h, 5000), CloseHandle(h);
         expect(t.asMain && t.inOther, "B49: currentFiber() is the running fiber, in a thread made a fiber and in a second fiber");
     }
+    // B54: a session allows 40 swaps of the item table; the 41st is refused (the call logs why)
+    {
+        unsigned allowed = 0;
+        for (unsigned swaps = 0; swaps < 60; swaps++) allowed += itemInfoSwapAllowed(swaps);
+        expect(allowed == 40 && itemInfoSwapAllowed(39) && !itemInfoSwapAllowed(40) && !itemInfoSwapAllowed(41), "B54: 40 item table swaps are allowed and the 41st is refused");
+    }
     // Before any search (or after one that found nothing) every feature that needs an engine pattern is off, and says
     // which pattern.
     expect(patternNeed({P_PIN, P_UNPIN}) == "off: engine pattern pin, unpin not found in this game (see ViceHook.log)",

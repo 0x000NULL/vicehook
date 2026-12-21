@@ -263,6 +263,7 @@ void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped fo
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written
 void camViewDrop();        // camview.cpp: the view request given back, on reload
 void itemInfoDrop();       // iteminfo.cpp: the item table back as the game had it, on reload
+bool itemInfoSwapAllowed(unsigned swaps);  // iteminfo.cpp: whether another table swap is allowed after SWAPS of them this session (40 in all)
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report
 bool camViewPatchRelForTest(uint8_t* call, int32_t was, int32_t now);  // camview.cpp: the byte rules, for the self-test
