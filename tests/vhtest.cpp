@@ -1387,6 +1387,8 @@ void selftestPhysique();
 void selftestNames();
 void selftestLookups();
 void selftestLookupsLoad();
+void selftestNames3();
+void selftestLoaderInfo();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1951,7 +1953,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -6157,6 +6159,154 @@ void selftestLookupsLoad() {
     lookupsScan("5 s after the load");
     WAIT(25000);
     lookupsScan("30 s after the load");
+}
+
+// ---- part "loaderinfo" (B61): which xinput1_4.dll this process has. Under a layer with no mods loader of its own the program imports xinput1_4.dll
+// and the ViceHook loader (loader/LOADER.md) stands in for it, passing XInput on to the system's. The part says where the loaded one is and how big
+// the file is (the loader built without the C runtime is 11,264 bytes, the old one was 184,320), whether it sits beside the program, and whether
+// XInputGetState answers through it (0 with a controller, 1167 without one). Read only.
+void selftestLoaderInfo() {
+    char d[700];
+    HMODULE m = GetModuleHandleW(L"xinput1_4.dll");
+    wchar_t path[MAX_PATH] = {}, exe[MAX_PATH] = {};
+    if (m) GetModuleFileNameW(m, path, MAX_PATH);
+    GetModuleFileNameW(nullptr, exe, MAX_PATH);
+    auto folder = [](const wchar_t* p) { std::wstring f = p; return f.substr(0, f.find_last_of(L"\\/")); };
+    WIN32_FILE_ATTRIBUTE_DATA a{};
+    const bool sized = path[0] && GetFileAttributesExW(path, GetFileExInfoStandard, &a);
+    const ULONGLONG size = sized ? (static_cast<ULONGLONG>(a.nFileSizeHigh) << 32) | a.nFileSizeLow : 0;
+    const bool beside = path[0] && _wcsicmp(folder(path).c_str(), folder(exe).c_str()) == 0;
+    using GetState = DWORD(WINAPI*)(DWORD, void*);
+    auto get = m ? reinterpret_cast<GetState>(GetProcAddress(m, "XInputGetState")) : nullptr;
+    BYTE state[16] = {};
+    const DWORD rc = get ? get(0, state) : 99999;
+    snprintf(d, sizeof(d), "xinput1_4.dll is %ls (%llu bytes), the program is %ls, beside it %d; XInputGetState(0) answered %lu; ViceHookLoader.log %s", path, size, exe, beside, rc,
+             GetFileAttributesW((folder(path) + L"\\mods\\ViceHookLoader.log").c_str()) != INVALID_FILE_ATTRIBUTES ? "is in mods" : "is not in mods");
+    stInfo("B61 loader", d);
+    check("B61: xinput1_4.dll in this process is a small one beside the program, and XInputGetState answers through it (0 or 1167)",
+          m && beside && size > 0 && size < 65536 && (rc == 0 || rc == 1167), d);
+}
+
+// ---- part "names3" (B59 batch 3): natives ViceHook calls that have no name yet, each read next to a before and an after or a control. Messages: the
+// game's message status (0x333B03B7D4BE2E66: kind, id) while a hint, a tip and a toast are up and after each is cleared (0x028F05B3DB4CB0FA: kind, id).
+// Relationship: the level the story reads (0x1042FF45EADB37E1) at six values of the relationship, put back after. Awards: the game's five checks that
+// the grant runs first (inventory ready, gate, priority, closed, given) for the award the wardrobe part grants and three more of the game's awards, before and after
+// the grant. Outfits: the collection natives one by one (request, copy a ped, the look, loaded, release) for two peds' outfits. The save is a copy in the run's test home.
+void selftestNames3() {
+    char d[900];
+    // ---- messages
+    auto status = [](int kind, int id) { return static_cast<int>(vh::invoke<int>(0x333B03B7D4BE2E66ull, static_cast<uint32_t>(kind), static_cast<uint32_t>(id))); };
+    const int hint = hudHint("ViceHook test", "A hint for the names3 part", 20.f);
+    WAIT(1500);
+    const int hintUp = hint ? status(7, hint) : -1, none = status(7, 9999);
+    if (hint) hudHintClear(hint);
+    WAIT(1500);
+    const int hintDown = hint ? status(7, hint) : -1;
+    snprintf(d, sizeof(d), "kind 7, id %d: status 0x%X while up, 0x%X after the clear; an id nobody made (9999): 0x%X", hint, hintUp, hintDown, none);
+    check("B59: message status reads one value while a hint is up and another after the clear (kind 7)", hint > 0 && hintUp != hintDown, d);
+    for (int kind : {VH_NOTICE_TIP, VH_NOTICE_TOAST}) {
+        const int id = hudNotice(kind, "ViceHook test: a notice for the names3 part", 10.f);
+        WAIT(1500);
+        const int up = id ? status(kind, id) : -1;
+        if (id) hudNoticeClear(kind, id);
+        WAIT(1500);
+        const int down = id ? status(kind, id) : -1;
+        snprintf(d, sizeof(d), "kind %d, id %d: status 0x%X while up, 0x%X after the clear", kind, id, up, down);
+        if (id > 0) check(kind == VH_NOTICE_TIP ? "B59: message status reads one value while a tip is up and another after the clear (kind 4)"
+                                                : "B59: message status reads one value while a toast is up and another after the clear (kind 11)", up != down, d);
+        else stInfo("B59 messages", d);
+    }
+    // ---- the relationship level
+    {
+        const char* names[4] = {"relationship.value", "relationship.range_high", "relationship.range_low", "relationship.blocked"};
+        char info[200];
+        int confirmed = 0;
+        for (int i = 0; i < 4; i++) confirmed += gameFieldInfo(names[i], info, sizeof(info)) == 1;
+        if (confirmed != 4) stInfo("B59 relationship", "the relationship fields are not confirmed for this build: the level was not read");
+        else {
+            auto get = [&](const char* n) { double v = -999; return gameFieldGet(Entity{}, n, &v) ? v : -999.0; };
+            auto set = [&](const char* n, double v) { return gameFieldSet(Entity{}, n, v) == TRUE; };
+            const double v0 = get(names[0]), h0 = get(names[1]), l0 = get(names[2]), b0 = get(names[3]);
+            set(names[1], 100), set(names[2], 0), set(names[3], 0);
+            std::string row;
+            int prev = -1, distinct = 0, lowest = 99, highest = -99;
+            bool order = true;
+            for (int target : {0, 20, 40, 60, 80, 100}) {
+                vh::invoke<void>(0xE511D254B392363Dull, target, 0);
+                pump(300);
+                const int level = vh::invoke<int>(0x1042FF45EADB37E1ull);
+                const double now = get(names[0]);
+                char one[64];
+                snprintf(one, sizeof(one), "%s%d -> %d (field %.0f)", row.empty() ? "" : "; ", target, level, now);
+                row += one;
+                if (level < prev) order = false;
+                if (level != prev) distinct++;
+                prev = level, lowest = std::min(lowest, level), highest = std::max(highest, level);
+            }
+            set(names[0], v0), set(names[2], l0), set(names[1], h0), set(names[3], b0);
+            snprintf(d, sizeof(d), "set value -> level: %s; put back: value %.0f (was %.0f), range %.0f to %.0f (was %.0f to %.0f), blocked %.0f (was %.0f)", row.c_str(),
+                     get(names[0]), v0, get(names[2]), get(names[1]), l0, h0, get(names[3]), b0);
+            check("B59: the story's relationship level never falls as the relationship value rises, and takes more than one value", order && distinct >= 2 && lowest >= 0 && highest <= 4, d);
+        }
+    }
+    // ---- the award checks
+    {
+        const uint32_t kGranted = 0xA7328FCC, kControl[3] = {static_cast<uint32_t>(-1239635988), static_cast<uint32_t>(-2025524925), 943304152u};
+        const int inv = vh::invoke<int>(0x5C09919CEC2DCB5Dull, me());
+        auto ready = [&] { return vh::invoke<int>(0x966C9177B27F5C85ull, static_cast<uint32_t>(inv)) & 0xFF; };
+        auto gate = [&] { return vh::invoke<int>(0xDFD713058BEEB473ull, static_cast<uint32_t>(inv)) & 0xFF; };
+        auto priority = [&](uint32_t a) { return vh::invoke<int>(0xB3F7481910DAB0E5ull, a, 0u) & 0xFF; };
+        auto closed = [&](uint32_t a) { return vh::invoke<int>(0x3E2BAA92DAD86190ull, a, 0u) & 0xFF; };
+        auto given = [&](uint32_t a) { return vh::invoke<int>(0x97EF00AE2929FDB1ull, static_cast<uint32_t>(inv), a) & 0xFF; };
+        auto line = [&](uint32_t a) {
+            char f[120];
+            snprintf(f, sizeof(f), "award %08X: priority %d closed %d given %d", a, priority(a), closed(a), given(a));
+            return std::string(f);
+        };
+        const int r0 = ready(), g0 = gate();
+        const std::string b0 = line(kGranted), c0 = line(kControl[0]) + " | " + line(kControl[1]) + " | " + line(kControl[2]);
+        const int givenBefore = given(kGranted), c0g = given(kControl[0]) + 2 * given(kControl[1]) + 4 * given(kControl[2]);
+        const uint32_t tx = itemAwardGrant(kGranted);
+        pump(3000);
+        const int r1 = ready(), g1 = gate();
+        const std::string b1 = line(kGranted), c1 = line(kControl[0]) + " | " + line(kControl[1]) + " | " + line(kControl[2]);
+        const int givenAfter = given(kGranted), c1g = given(kControl[0]) + 2 * given(kControl[1]) + 4 * given(kControl[2]);
+        snprintf(d, sizeof(d), "inventory %d; before: ready %d gate %d, %s; after the grant (transaction %08X): ready %d gate %d, %s; controls before %s; after %s", inv, r0, g0, b0.c_str(), tx, r1,
+                 g1, b1.c_str(), c0.c_str(), c1.c_str());
+        check("B59: the award checks: the inventory reads ready, the granted award reads not given before and given after, the other awards read the same before and after", r0 == 1 && r1 == 1 && givenBefore == 0 && tx != 0 && givenAfter == 1 && c0g == c1g, d);
+    }
+    // ---- the outfit collections, step by step
+    {
+        auto request = [] { nativeInit(0xF3C87E2F9F2FF6B1ull); return static_cast<uint32_t>(nativeCall()[0]); };
+        auto copy = [](Ped p, uint32_t c) { nativeInit(0xB50C7619AE6B8700ull); for (uint64_t v : {p.a, p.b, uint64_t{c}}) nativePush64(v); return (nativeCall()[0] & 0xFF) != 0; };
+        auto look = [](uint32_t c, uint64_t out[2]) { nativeInit(0xAFA09F8BEEEE7FB7ull); nativePush64(c); const uint64_t* r = nativeCall(); out[0] = r[0], out[1] = r[1] & 0xFFFFFFFFull; };
+        auto loaded = [](const uint64_t r[2]) { nativeInit(0xFCB8DFE9665755DBull); nativePush64(r[0]); nativePush64(r[1]); return (nativeCall()[0] & 0xFF) != 0; };
+        auto release = [](uint32_t c) { nativeInit(0x8D7FC24751107432ull); nativePush64(c); nativeCall(); };
+        auto valid = [](uint32_t c) { return c && (c & 0xFFFF) != 0xFFFF; };
+        const SpawnModel* amb = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+        Ped other{};
+        if (amb) spawnPed(amb->key, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 3, 0)), ENTITY::GET_ENTITY_HEADING(me()) + 180.f, &other);
+        WAIT(1000);
+        if (!other.valid()) return check("B59: the outfit natives step by step", false, "no ped to copy the outfit of");
+        const uint32_t mine = request(), theirs = request(), fresh = request();
+        const bool c1 = valid(mine) && copy(me(), mine), c2 = valid(theirs) && copy(other, theirs);
+        uint64_t lm[2] = {}, lt[2] = {}, lf[2] = {};
+        if (valid(mine)) look(mine, lm);
+        if (valid(theirs)) look(theirs, lt);
+        if (valid(fresh)) look(fresh, lf);
+        const bool differ = lm[0] != lt[0] || lm[1] != lt[1];
+        const bool beforeMine = loaded(lm), beforeFresh = valid(fresh) && loaded(lf);
+        const BOOL onOther = outfitApply(other, mine), onMe = outfitApply(me(), theirs);
+        const bool afterMine = loaded(lm), afterTheirs = loaded(lt);
+        const BOOL back = outfitApply(me(), mine);
+        for (uint32_t c : {mine, theirs, fresh}) if (valid(c)) release(c);
+        snprintf(d, sizeof(d), "handles %08X %08X %08X; copy of the player %d, of the ped %d; the look of each (%llX %llX) (%llX %llX) (%llX %llX), the two differ %d; loaded before an apply: the player's %d, an empty collection %d; "
+                 "after the applies: the player's %d, the ped's %d; applied: mine on the ped %d, theirs on me %d, mine back %d; all released",
+                 mine, theirs, fresh, c1, c2, (unsigned long long)lm[0], (unsigned long long)lm[1], (unsigned long long)lt[0], (unsigned long long)lt[1], (unsigned long long)lf[0],
+                 (unsigned long long)lf[1], differ, beforeMine, beforeFresh, afterMine, afterTheirs, onOther, onMe, back);
+        check("B59: the outfit natives: a collection per request, a copy of each ped, a look that differs, loaded after the apply, and each released",
+              valid(mine) && valid(theirs) && valid(fresh) && mine != theirs && theirs != fresh && c1 && c2 && differ && afterMine && afterTheirs && onOther && onMe && back, d);
+    }
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
