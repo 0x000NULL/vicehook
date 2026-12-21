@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Seven more natives have names.** 35 natives have names now, and 21 are names we gave after running the native in the game
+  (they start with `VI_`). The new ones are `VI_CLEAR_HUD_MESSAGE` and `VI_GET_HUD_MESSAGE_STATUS`,
+  `VI_GET_LEADS_RELATIONSHIP_LEVEL`, `VI_IS_AWARD_GIVEN_TO_INVENTORY`, and `VI_CREATE_OUTFIT_COLLECTION`,
+  `VI_COPY_PED_OUTFIT_TO_COLLECTION` and `VI_IS_OUTFIT_LOOK_LOADED`. The old `_0x` names still work, and so does any name a
+  plugin used before. `docs/NATIVE-NAMES.md` says how a name is checked.
+
 ## 0.29.0 (2026-12-21)
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper

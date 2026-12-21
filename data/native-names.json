@@ -520,6 +520,150 @@
    "sources": [
     "docs/compat/larp-20261221-b59-door-lookup.txt"
    ]
+  },
+  {
+   "id": "0x028F05B3DB4CB0FA",
+   "name": "VI_CLEAR_HUD_MESSAGE",
+   "confidence": "verified-descriptive",
+   "takes": "i, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "takes down a message of the game's HUD, by its kind and id. A hint (kind 7) and a tip (kind 4) each read status 4 while up and 6 after the call, and an id nobody made reads 0. `docs/compat/larp-20261221-b59-batch3.txt`, `docs/compat/larp-20261218-f1.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 169 times in 6 programs with the kinds 1, 3, 4, 7 and 11 and an id they keep in a field."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt",
+    "docs/compat/larp-20261218-f1.txt"
+   ]
+  },
+  {
+   "id": "0x333B03B7D4BE2E66",
+   "name": "VI_GET_HUD_MESSAGE_STATUS",
+   "confidence": "verified-descriptive",
+   "takes": "i, i",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "gives the state of a message of the game's HUD, by its kind and id. A hint (kind 7) and a tip (kind 4) each read 4 while up and 6 after VI_CLEAR_HUD_MESSAGE, and an id nobody made reads 0. `docs/compat/larp-20261221-b59-batch3.txt`, `docs/compat/larp-20261218-f1.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 29 times in 6 programs with the kinds 1, 3, 4 and 11."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt",
+    "docs/compat/larp-20261218-f1.txt"
+   ]
+  },
+  {
+   "id": "0x1042FF45EADB37E1",
+   "name": "VI_GET_LEADS_RELATIONSHIP_LEVEL",
+   "confidence": "verified-descriptive",
+   "takes": "",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "gives the level the story reads from Jason and Lucia's relationship. With the relationship value set to 0, 20, 40, 60, 80 and 100 it read 0, 0, 1, 1, 2 and 2, and the value was put back. `docs/compat/larp-20261221-b59-batch3.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 110 times in 38 programs and compare the answer with 0, 1 and 2."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt"
+   ]
+  },
+  {
+   "id": "0x97EF00AE2929FDB1",
+   "name": "VI_IS_AWARD_GIVEN_TO_INVENTORY",
+   "confidence": "verified-descriptive",
+   "takes": "i, h",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "reads whether an inventory has been given an award. The award A7328FCC read 0 before the game granted it and 1 after. Of three other awards, the one the save already had read 1 before and after, and the two it had not read 0 before and after. `docs/compat/larp-20261221-b59-batch3.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it with an inventory and an award hash and branch on the answer (9 calls in 4 programs)."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt"
+   ]
+  },
+  {
+   "id": "0xF3C87E2F9F2FF6B1",
+   "name": "VI_CREATE_OUTFIT_COLLECTION",
+   "confidence": "verified-descriptive",
+   "takes": "",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "makes an empty outfit collection and gives its handle. Three calls gave three different handles, a ped's outfit could be copied into each of two of them, and the game loaded those two. `docs/compat/larp-20261221-b59-batch3.txt`, `docs/compat/larp-20261218-b18.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 150 times in 28 programs and copy a ped into the result with VI_COPY_PED_OUTFIT_TO_COLLECTION."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt",
+    "docs/compat/larp-20261218-b18.txt"
+   ]
+  },
+  {
+   "id": "0xB50C7619AE6B8700",
+   "name": "VI_COPY_PED_OUTFIT_TO_COLLECTION",
+   "confidence": "verified-descriptive",
+   "takes": "e, i",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "copies what a ped wears into an outfit collection and answers true. The player and an ambient ped gave different looks once the game loaded them, and the player's look was the same in three runs. `docs/compat/larp-20261221-b59-batch3.txt`, `docs/compat/larp-20261218-b18.txt` (one ped's outfit put on another and back)."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 17 times in 8 programs, right after VI_CREATE_OUTFIT_COLLECTION, with the player's ped or a script's entity."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt",
+    "docs/compat/larp-20261218-b18.txt"
+   ]
+  },
+  {
+   "id": "0xFCB8DFE9665755DB",
+   "name": "VI_IS_OUTFIT_LOOK_LOADED",
+   "confidence": "verified-descriptive",
+   "takes": "a, i",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "reads whether the game has loaded the look of an outfit collection (the value the game gives for it). It read 0 for a collection nobody asked the game to load and 1 for two collections after the game loaded them. `docs/compat/larp-20261221-b59-batch3.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts call it 7 times in 3 programs and use the answer as a condition."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-batch3.txt"
+   ]
   }
  ]
 }
