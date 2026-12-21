@@ -329,6 +329,10 @@ extern "C" {
     pub fn alertState(id: i32) -> i32;
     /// Since ViceHook next.
     pub fn alertClose(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn settingsSectionAdd(label: *const c_char) -> i32;
+    /// Since ViceHook next.
+    pub fn settingsSectionRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
     /// Since ViceHook 0.25.0.

@@ -490,6 +490,17 @@ const Pattern kPatterns[P_COUNT] = {
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
     {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
+    // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
+    // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;
+    // lea rdx, [rsp + 0x54]; lea r9, [rsi + 0xE00]; lea rcx, [rsi + 0x1B6C]. Build 1.0.2.1 game+0x23A5590.
+    {"settings_tabs", "56 57 48 83 EC 58 48 89 CE 48 81 C1 D8 0E 00 00 E8 ? ? ? ? E8 ? ? ? ? 48 8D 54 24 54 4C 8D 8E 00 0E 00 00 48 8D 8E 6C 1B 00 00", -1,
+     "settingsSectionAdd, settingsSectionRemove"},
+    // settings_add_tab: AddCategory, void(screen, const u32* key, u32 token, u32 label, u32 layoutStyle): it makes a 0x48-byte tab (key +0x30,
+    // token +0x34, label +0x38 (the text the tab shows), layout style +0x3C, current +0x40) and adds it to the collection. push r15, r14, r12, rsi, rdi, rbp, rbx;
+    // sub rsp, 0x40; mov rax, [rcx + 0xED8]; mov r12d, [rsp + 0xA0]; lea rdi, [rcx + 0xED8]. Build 1.0.2.1 game+0x23A5790.
+    {"settings_add_tab", "41 57 41 56 41 54 56 57 55 53 48 83 EC 40 48 8B 81 D8 0E 00 00 44 8B A4 24 A0 00 00 00 48 8D B9 D8 0E 00 00 49 89 CF 44 89 CE 44 89 C3 49 89 D6", -1,
+     "settingsSectionAdd, settingsSectionRemove"},
 };
 
 PatternResult g_found[P_COUNT];

@@ -162,6 +162,8 @@ inline const ExportLine kExports[] = {
     {"alertPoll", "next"},
     {"alertState", "next"},
     {"alertClose", "next"},
+    {"settingsSectionAdd", "next"},
+    {"settingsSectionRemove", "next"},
     {"textureSwapAdd", "0.25.0"},
     {"textureSwapRemove", "0.25.0"},
     {"textureReplace", "0.25.0"},

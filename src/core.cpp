@@ -2219,6 +2219,7 @@ VH_API int getHookFeature(const char* name) {
     static const char* const kStory[] = {"addStoryCash", "flowRun", "getFlowState", "setFlowRunning", "getFlowActiveNodes"};
     for (const char* s : kSpawn)  // and the task layout of a known build
         if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
+    if (!strncmp(name, "settingsSection", 15)) return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});

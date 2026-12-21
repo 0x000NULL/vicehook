@@ -161,6 +161,8 @@ alertUpdate  next  BOOL alertUpdate(int id, const char* heading, const char* bod
 alertPoll  next  int alertPoll(int id)
 alertState  next  int alertState(int id)
 alertClose  next  BOOL alertClose(int id)
+settingsSectionAdd  next  int settingsSectionAdd(const char* label)
+settingsSectionRemove  next  BOOL settingsSectionRemove(int id)
 textureSwapAdd  0.25.0  int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes)
 textureSwapRemove  0.25.0  BOOL textureSwapRemove(int id)
 textureReplace  0.25.0  int textureReplace(const char* store, uint64_t key, const char* png)

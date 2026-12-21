@@ -792,6 +792,14 @@ VH_API int alertPoll(int id);
 VH_API int alertState(int id);
 VH_API BOOL alertClose(int id);
 
+// A tab of the plugin's own in the game's Settings screen (up to 4 from all plugins), after the stock tabs. LABEL (UTF-8, 1 to
+// 63 bytes, no control characters) is what the tab says. It shows the next time the Settings screen opens, so add it from
+// ViceHookOnLoad to have it from the start. The tab has no rows yet: the player can move to it and back out. Returns an id,
+// or 0 (ViceHook.log says why). settingsSectionRemove takes it out; a plugin's tabs go when it is unloaded. Since next
+// (GetProcAddress; getHookFeature says if this game build is supported).
+VH_API int settingsSectionAdd(const char* label);
+VH_API BOOL settingsSectionRemove(int id);
+
 // Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
 // game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
 // bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode

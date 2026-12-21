@@ -150,6 +150,8 @@ VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const cha
 VH_API int alertPoll(int id) { simCalled("alertPoll"); return {}; }
 VH_API int alertState(int id) { simCalled("alertState"); return {}; }
 VH_API BOOL alertClose(int id) { simCalled("alertClose"); return {}; }
+VH_API int settingsSectionAdd(const char* label) { simCalled("settingsSectionAdd"); return {}; }
+VH_API BOOL settingsSectionRemove(int id) { simCalled("settingsSectionRemove"); return {}; }
 VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) { simCalled("textureSwapAdd"); return {}; }
 VH_API BOOL textureSwapRemove(int id) { simCalled("textureSwapRemove"); return {}; }
 VH_API int textureReplace(const char* store, uint64_t key, const char* png) { simCalled("textureReplace"); return {}; }

@@ -917,6 +917,95 @@ int findPage(int id) {  // g_lock held
             if (g_pages[i].id == id) return i;
     return -1;
 }
+
+// ---- tabs of plugins in the Settings screen (settingsSectionAdd). The screen's object keeps its tabs in a collection that one
+// function fills each time the screen opens, with eight calls of AddCategory (the stock tabs). Ours are added after that function
+// returns, each with a label of ours (kSectionText + slot, set with textLabelSetFor: the fourth argument is the text the tab shows) and
+// the Gameplay tab's third argument, whose job is not known. A tab shows the
+// next time the screen opens. Offsets (build 1.0.2.1): the collection at +0xED8 (count: its vtable +0x78), the current tab's index at +0x1B6C.
+constexpr int kSections = 4;
+constexpr uint32_t kSectionText = 0x56485330;  // "VHS0": section N's label; its key is kSectionKey + N
+constexpr uint32_t kSectionKey = 0x56485340;
+constexpr uint32_t kTabToken = 0x1723E64B;  // the third argument the Gameplay tab is made with (the fourth, 0x614B2D9F, is its text: try 1 showed it)
+constexpr uint32_t kTabStyle = 0xE4DF46D5;  // the layout style six of the eight stock tabs are made with
+constexpr size_t kTabCollection = 0xED8, kTabCurrent = 0x1B6C;
+struct Section {
+    int id;  // 0: free
+    HMODULE module;
+};
+Section g_sections[kSections];
+int g_nextSection = 1;
+using TabsFn = void (*)(void*);
+using AddTabFn = void (*)(void*, const uint32_t*, uint32_t, uint32_t, uint32_t);
+TabsFn g_tabs;
+AddTabFn g_addTab;
+bool g_tabHooked;
+ULONGLONG g_tabTried;
+std::atomic<int> g_tabsBuilt, g_tabsAdded, g_tabsNow;  // screens built, tabs of ours added, tabs in the collection after the last build
+std::atomic<void*> g_screen;                            // the screen object of the last build (read only, never followed after it closes)
+
+bool addTabGuarded(void* screen, uint32_t key, uint32_t label) {
+    __try {
+        g_addTab(screen, &key, kTabToken, label, kTabStyle);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+int tabCountGuarded(void* screen) {
+    __try {
+        void* const coll = static_cast<uint8_t*>(screen) + kTabCollection;
+        auto count = reinterpret_cast<uint32_t (*)(void*)>((*static_cast<void***>(coll))[0x78 / 8]);
+        return static_cast<int>(count(coll));
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+int tabCurrentGuarded(void* screen) {
+    __try {
+        return *reinterpret_cast<volatile int*>(static_cast<uint8_t*>(screen) + kTabCurrent);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -2;
+    }
+}
+void hkTabs(void* screen) {
+    g_tabs(screen);
+    g_screen = screen;
+    g_tabsBuilt++;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (int i = 0; i < kSections; i++) {
+        if (!g_sections[i].id) continue;
+        if (addTabGuarded(screen, kSectionKey + i, kSectionText + i)) g_tabsAdded++;
+        else vhLog("settings tabs: adding the tab of section %d faulted", g_sections[i].id);
+    }
+    g_tabsNow = tabCountGuarded(screen);
+}
+bool installTabHooks() {  // g_hookLock held
+    if (g_tabHooked) return true;
+    const std::string need = patternNeed({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
+    if (!need.empty()) return vhLog("settings tabs: %s", need.c_str()), false;
+    void* const target = pattern(P_SETTINGS_TABS).at;
+    const MH_STATUS s = MH_CreateHook(target, reinterpret_cast<void*>(&hkTabs), reinterpret_cast<void**>(&g_tabs));
+    if (s != MH_OK) return vhLog("settings tabs: hooking the tab function failed (%s)", MH_StatusToString(s)), false;  // tried again later
+    if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), false;
+    g_addTab = reinterpret_cast<AddTabFn>(pattern(P_SETTINGS_ADD_TAB).at);
+    g_tabHooked = true;
+    vhLog("settings tabs: ready");
+    return true;
+}
+bool ensureTabHooks() {
+    if (g_tabHooked) return true;
+    std::lock_guard<std::mutex> lock(g_hookLock);
+    if (g_tabHooked) return true;
+    const ULONGLONG now = GetTickCount64();
+    if (g_tabTried && now - g_tabTried < 5000) return false;
+    g_tabTried = now;
+    return installTabHooks();
+}
+void sectionsDrop(HMODULE module) {  // g_lock held
+    for (int i = 0; i < kSections; i++)
+        if (g_sections[i].id && g_sections[i].module == module) textLabelClearFor(kSectionText + i), g_sections[i] = Section{};
+}
 }  // namespace
 
 std::string pauseRowLine(int id) {
@@ -941,6 +1030,42 @@ void pauseDrop(HMODULE module) {
             textLabelClearFor(kTextBase + static_cast<uint32_t>(&r - g_rows) + 1), r.id = 0, r.fn = nullptr, r.widget = nullptr, g_active--;
     for (int i = 0; i < kPages; i++)
         if (g_pages[i].id && g_pages[i].module == module) freePage(i);
+    sectionsDrop(module);
+}
+
+std::string settingsTabLine() {
+    int sections = 0;
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        for (const Section& s : g_sections) sections += s.id != 0;
+    }
+    void* const screen = g_screen;
+    char b[160];
+    snprintf(b, sizeof(b), "settingstab: ready %d sections %d built %d added %d tabs %d current %d", g_tabHooked ? 1 : 0, sections, g_tabsBuilt.load(),
+             g_tabsAdded.load(), g_tabsNow.load(), screen ? tabCurrentGuarded(screen) : -3);
+    return b;
+}
+
+VH_API int settingsSectionAdd(const char* label) {
+    if (!textOk(label, 64) || !*label) return vhLog("settingsSectionAdd: a label is 1 to 63 bytes, no control characters"), 0;
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    if (!ensureTabHooks()) return vhLog("settingsSectionAdd: Settings tabs are not ready (see above in ViceHook.log)"), 0;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (int i = 0; i < kSections; i++) {
+        if (g_sections[i].id) continue;
+        g_sections[i] = Section{g_nextSection++, m};
+        textLabelSetFor(nullptr, kSectionText + i, label);
+        return g_sections[i].id;
+    }
+    return vhLog("settingsSectionAdd: the Settings screen takes %d tabs of plugins, all in use", kSections), 0;
+}
+VH_API BOOL settingsSectionRemove(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (int i = 0; i < kSections; i++)
+        if (id && g_sections[i].id == id) return textLabelClearFor(kSectionText + i), g_sections[i] = Section{}, TRUE;
+    return FALSE;
 }
 
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) {

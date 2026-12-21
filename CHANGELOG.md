@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A tab of a plugin's own in the Settings screen: `settingsSectionAdd`, `settingsSectionRemove`.** The Settings screen keeps its tabs in a
+  list that it fills each time it opens. A plugin's tab goes on the end of that list, with the label the plugin gives it. It has no rows yet:
+  the player can move to it and back out. Up to 4 tabs from all plugins, and a plugin's tabs go when it is unloaded. The console line
+  `settingstab` says how many tabs were added. Tested in game: the tab is last in the strip, the player moves to it and back out, and every stock tab
+  still opens (B12).
+
 - **An item the game knows, made from another item's info: `itemInfoAdd`, `itemInfoRemove`, `itemInfoHas`.** The game keeps its items in one sorted table.
   `itemInfoAdd(newKey, cloneKey)` publishes a copy of that table with one more record, the record of an item the game has under a new key, so the game's
   own lookup finds the new key. `itemInfoRemove` takes one out again, and a plugin reload gives every item and the game's own table back. Nothing is touched

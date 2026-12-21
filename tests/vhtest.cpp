@@ -22,7 +22,7 @@
 // ViceHook.ini [overlay] in_frame=1), "shapes" gradients, clips and a canvas (B36; with ViceLua.asi and
 // scripts\vh-shapes for the Lua half), "framegen" the overlay with frame generation (B37; under VIctory-NVIDIA), "owners" who has input (B30; with ViceMenu.asi beside it), "entowner"
 // entity owners (B32; with ViceLua.asi and scripts\vh-owner), "manifest" plugin manifests (B33; with Needs.asi and
-// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
+// Fine.asi, two stand-in plugins, and their manifests in the mods folder), "modmeekeys" Modmee's F5 editor opened from a key line and a pad combo (B57; needs Modmee built from source in -Extra and [padkeys] F5=LB+Y), "pause" a plugin's row in the pause menu (B12; needs the run script's pausedrive), "pausepass" a row whose pick goes on to the game (needs the same drive), "settingstab" a tab of a plugin in the Settings screen, opened and walked through by a thread of the part (B12; needs the run script's pipeask and a picture spec), "alert" alert pages of a plugin (B12), "alertpress" the slot a pad press gives (B12; needs the run script's alertdrive), "crash" vh-crash.asi crashing the game for its crash report,
 // "drive" driving styles and a heli mission on a road near the W10 spot (G14), "radio" a radio station of a plugin's
 // own (B13), "radiooff" it stops when the radio is switched off (B13; the run script presses A), "stall" a script that
 // doesn't wait for 20 s and the game runs on (B50), "hold" no checks (for the console and the pipe). With no word: natives, spawning, the overlay, nativeWatch, the
@@ -1639,6 +1639,165 @@ void selftestPausePass() {
     pauseRowRemove(id);
 }
 
+// ---- part "settingstab": B12, a tab of a plugin in the Settings screen (settingsSectionAdd). The screen opens from a pause row that passes its
+// pick on (as in the part "pausepass"), and the pause menu holds the scripts, so a thread of this part does the driving through the run script's
+// pipeask: START, Down to the row, A (the Settings screen opens), RB through every tab (the stock ones, then ours) while the console line
+// "settingstab" says which tab is current, one picture, B out of Settings and B out of the pause menu. Nothing here is checked while paused: the
+// thread keeps what it saw, and the script thread reads it when the game is running again.
+struct TabDrive {
+    int builtBefore = 0, sections = 0, added = 0, tabs = 0, wrapTo = -9, afterPicture = -9;
+    std::vector<int> walk;  // the current tab at the start and after each RB
+    bool opened = false, pictured = false, closed = false, finished = false;
+    std::string backed, closing;
+};
+TabDrive g_tabDrive;
+std::atomic<bool> g_tabScriptBack;  // the script thread runs again: the pause menu is closed
+std::atomic<int> g_tabAsk;
+std::string askFrom(const std::string& line) {  // another thread than the script's: Sleep, never WAIT
+    char name[32];
+    snprintf(name, sizeof(name), "stab-%d", ++g_tabAsk);
+    logLine((std::string("selftest: pipeask ") + name + " " + line).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), n(name, name + strlen(name));
+    for (ULONGLONG end = GetTickCount64() + 15000; GetTickCount64() < end; Sleep(100))
+        if (DeleteFileW((dir + n + L".done").c_str())) {
+            bool ok = false;
+            std::string r = readFileText(dir + n + L".txt", &ok);
+            while (!r.empty() && (r.back() == '\n' || r.back() == '\r' || r.back() == ' ')) r.pop_back();
+            return r;
+        }
+    return "";
+}
+int numAfter(const std::string& s, const char* key, int none) {
+    const size_t at = s.find(std::string(key) + " ");
+    if (at == std::string::npos) return none;
+    return atoi(s.c_str() + at + strlen(key) + 1);
+}
+bool focusOnRow(const std::string& s) {
+    for (size_t at = s.find("focus 1"); at != std::string::npos; at = s.find("focus 1", at + 1))
+        if (at + 7 >= s.size() || !isdigit(static_cast<unsigned char>(s[at + 7]))) return true;
+    return false;
+}
+void tabDriveThread(int rowId) {
+    TabDrive& d = g_tabDrive;
+    const std::string row = "pauserow " + std::to_string(rowId);
+    askFrom("pad CONNECT");
+    Sleep(2500);
+    std::string a;
+    for (int t = 1; t <= 3; t++) {  // the first press after CONNECT can come before the game polls the slot
+        askFrom("pad START");
+        Sleep(3000);
+        a = askFrom(row);
+        if (a.find("list 1") != std::string::npos) break;
+    }
+    int lastRg = numAfter(a, "rowgains", -1), stuck = 0, backs = 0;
+    for (int i = 0; i < 30 && !focusOnRow(a); i++) {  // the pause menu opens on the page it was left on: B goes back when Down moves no row
+        askFrom("pad DOWN");
+        Sleep(500);
+        a = askFrom(row);
+        const int rg = numAfter(a, "rowgains", -1);
+        stuck = rg == lastRg ? stuck + 1 : 0, lastRg = rg;
+        if (stuck >= 2 && backs < 3) askFrom("pad B"), Sleep(800), backs++, stuck = 0;
+    }
+    d.builtBefore = numAfter(askFrom("settingstab"), "built", 0);
+    askFrom("pad A");
+    for (int i = 0; i < 40 && !d.opened; i++) {  // the Settings screen builds its tabs when it opens
+        Sleep(200);
+        d.opened = numAfter(askFrom("settingstab"), "built", 0) > d.builtBefore;
+    }
+    if (d.opened) {
+        Sleep(1500);
+        a = askFrom("settingstab");
+        d.sections = numAfter(a, "sections", -1), d.added = numAfter(a, "added", -1), d.tabs = numAfter(a, "tabs", -1);
+        d.walk.push_back(numAfter(a, "current", -9));
+        for (int i = 0; i < d.tabs - 1 && i < 12; i++) {  // RB through every tab to the last, which is ours
+            askFrom("pad RB");
+            Sleep(900);
+            d.walk.push_back(numAfter(askFrom("settingstab"), "current", -9));
+        }
+        Sleep(1500);  // on our tab with nothing under it: the game must keep running
+        askFrom("pad RB");  // one more: it either wraps to the first tab or stays
+        Sleep(900);
+        d.wrapTo = numAfter(askFrom("settingstab"), "current", -9);
+        if (GetFileAttributesW(besideMe(L"shots\\.on").c_str()) != INVALID_FILE_ATTRIBUTES) {
+            // the run script taps LB before a window picture: from the first tab that wraps to the last, which is ours
+            logLine("selftest: picture settingstab-strip window");
+            const std::wstring done = besideMe(L"shots\\settingstab-strip.done");
+            for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end && !d.pictured; Sleep(100)) d.pictured = DeleteFileW(done.c_str()) != 0;
+        }
+        d.afterPicture = numAfter(askFrom("settingstab"), "current", -9);
+    }
+    askFrom("pad B");  // out of Settings, to the pause menu
+    Sleep(1500);
+    d.backed = askFrom(row);
+    askFrom("pad B");  // out of the pause menu
+    Sleep(2000);
+    d.closing = askFrom(row);
+    d.closed = !d.closing.empty();
+    for (int k = 0; k < 5 && !g_tabScriptBack; k++) {  // a stray accept can leave the pause menu open: B every 3 s until the part runs again
+        Sleep(3000);
+        if (!g_tabScriptBack) askFrom("pad B");
+    }
+    d.finished = true;
+}
+void selftestSettingsTab() {
+    char dt[700];
+    check("settingstab: getHookFeature knows settingsSectionAdd and settingsSectionRemove", getHookFeature("settingsSectionAdd") == 1 && getHookFeature("settingsSectionRemove") == 1,
+          "both 1 on a supported build");
+    const std::string longLabel(64, 'x');
+    check("settingstab: an empty label and a label of 64 bytes are refused", settingsSectionAdd("") == 0 && settingsSectionAdd(longLabel.c_str()) == 0 && settingsSectionAdd(nullptr) == 0,
+          "all three refused");
+    const int id = settingsSectionAdd("ViceHook tab");
+    snprintf(dt, sizeof(dt), "settingsSectionAdd id %d", id);
+    check("settingstab: settingsSectionAdd takes a tab", id > 0, dt);
+    int fill[8], more = 0;
+    for (int i = 0; i < 8; i++) fill[i] = settingsSectionAdd("Filler"), more += fill[i] > 0;
+    check("settingstab: the screen takes 4 tabs of plugins and refuses a fifth", more == 3, (std::to_string(more) + " more taken, 3 expected").c_str());
+    for (int i = 0; i < 8; i++)
+        if (fill[i] > 0) settingsSectionRemove(fill[i]);
+    check("settingstab: settingsSectionRemove takes a tab out once, and refuses another id", settingsSectionRemove(id + 1000) == FALSE && settingsSectionRemove(0) == FALSE,
+          "a made-up id and 0 refused");
+    const int rowId = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
+    g_passCalls = 0;
+    VhPauseRowInfo in{};
+    pauseRowInfo(rowId, &in);
+    snprintf(dt, sizeof(dt), "pauseRowAdd id %d; ready %d", rowId, in.ready);
+    check("settingstab: the pass row for the drive is in and the pause hooks are ready", rowId > 0 && in.ready, dt);
+    if (!id || !rowId || !in.ready) return;
+    int waited = 0;
+    while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
+    WAIT(2000);
+    g_tabDrive = TabDrive{};
+    g_tabScriptBack = false;
+    std::thread drive(tabDriveThread, rowId);
+    bool stalled = false, resumed = false;
+    ULONGLONG last = GetTickCount64();
+    for (ULONGLONG end = last + 180000; GetTickCount64() < end; WAIT(100)) {
+        const ULONGLONG now = GetTickCount64();
+        if (now - last > 1500) stalled = true;  // the pause menu held the scripts
+        else if (stalled && !resumed) resumed = g_tabScriptBack = true;  // and they run again
+        last = now;
+        if (g_tabDrive.finished) break;
+    }
+    g_tabScriptBack = true;  // lets the thread end
+    if (g_tabDrive.finished) drive.join();
+    else drive.detach();
+    const TabDrive& d = g_tabDrive;
+    std::string walk;
+    for (int c : d.walk) walk += (walk.empty() ? "" : " ") + std::to_string(c);
+    snprintf(dt, sizeof(dt), "opened %d, builds before %d, sections %d, added %d, tabs %d, walk [%s], one RB more -> %d, after the picture %d (taken %d)", d.opened, d.builtBefore, d.sections,
+             d.added, d.tabs, walk.c_str(), d.wrapTo, d.afterPicture, d.pictured);
+    check("settingstab: A on the row (its pick goes on to the game) opens the Settings screen, and it builds its tabs again", d.opened && g_passCalls >= 1, dt);
+    check("settingstab: our tab is in the screen's list: one section, at least one tab added, at least 8 tabs (the stock ones and ours)", d.sections == 1 && d.added >= 1 && d.tabs >= 8, dt);
+    bool inOrder = d.walk.size() >= 2 && d.tabs > 0 && static_cast<int>(d.walk.size()) == d.tabs;
+    for (size_t i = 1; i < d.walk.size(); i++) inOrder = inOrder && d.walk[i] == d.walk[i - 1] + 1;
+    inOrder = inOrder && !d.walk.empty() && d.walk.back() == d.tabs - 1;
+    check("settingstab: RB goes through every tab in turn, each stock tab and then ours (one more each time, the last is the tab count minus 1)", inOrder, dt);
+    snprintf(dt, sizeof(dt), "after B out of Settings: %s; after B out of the pause menu: %s", d.backed.substr(0, 160).c_str(), d.closing.substr(0, 160).c_str());
+    check("settingstab: B out of Settings and B out of the pause menu leave a game that answers and runs the scripts again", d.closed && !d.backed.empty() && resumed, dt);
+    check("settingstab: settingsSectionRemove takes the tab out, once", settingsSectionRemove(id) == TRUE && settingsSectionRemove(id) == FALSE, "removed, then refused");
+    pauseRowRemove(rowId);
+}
+
 // ---- part "alert": B12, the game's alert pages for plugins (alertOpen). Every check that needs no pad: the limits, a page the
 // game holds, update, close, and a table of 8. A press is driven by the run script and by hand (tools/live.ps1), not by this part.
 void selftestAlert() {
@@ -1766,7 +1925,7 @@ void selftest() {
     static const Part kParts[] = {{"drill", selftestDrill}, {"lock", selftestLock},       {"frame", selftestFrame},
                                   {"hud", selftestHud},     {"helpers", selftestHelpers}, {"others", selftestOthers}, {"modmeekeys", selftestModmeeKeys},
                                   {"phone", selftestPhone}, {"marker", selftestMarker},   {"draw", selftestDraw},
-                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
+                                  {"pipe", selftestPipe},   {"textlabel", selftestTextLabel}, {"pausemap", selftestPauseMap}, {"pause", selftestPause}, {"pausepass", selftestPausePass}, {"settingstab", selftestSettingsTab}, {"alert", selftestAlert}, {"alertpress", selftestAlertPress},
                                   {"loose", selftestLoose},   {"lua", selftestLua},
                                   {"luau", selftestLuau},   {"picture", selftestPicture}, {"stream", selftestStream},
                                   {"debuglink", selftestDebugLink}, {"picturelua", selftestPictureLua},
