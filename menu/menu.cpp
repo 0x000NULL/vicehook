@@ -4477,6 +4477,8 @@ void selftestNoPlay() {
 // outside every county (open sea around the map) are left out of the sample.
 void goToTestStart();  // below
 VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut);  // B55 probe branch only
+VH_API int accessoryWardrobe(uint32_t* items, int cap);
+VH_API BOOL accessoryKeyFor(Ped ped, uint32_t item, uint8_t* key12);
 void selftestPlaces() {
     char d[300];
     {  // B55 probe branch only: log who takes worn pieces off while the part goes into interiors
@@ -4484,6 +4486,24 @@ void selftestPlaces() {
         static VhWornPiece w0[512];
         const int hooks = accessoryProbe(1, me(), &ecs);
         snprintf(d, sizeof(d), "selftest: B55 probe: %d hooks, the player's entity id %08X, wearing %d pieces", hooks, ecs, pedWorn(me(), w0, 512));
+        logLine(d);
+        // put on what the wardrobe has (a hat among it), then count again
+        static uint32_t items[128];
+        static VhWornPiece w1[512];
+        const int nItems = accessoryWardrobe(items, 128), was = pedWorn(me(), w1, 512);
+        int tried = 0, took = 0;
+        for (int i = 0; i < nItems && tried < 40; i++) {
+            bool worn = false;
+            for (int k = 0; k < was && k < 512; k++) worn |= w1[k].item == items[i];
+            uint8_t key[12];
+            if (worn || !accessoryKeyFor(me(), items[i], key)) continue;
+            tried++;
+            took += pedWornEquip(me(), key) == TRUE;
+        }
+        const int now = pedWorn(me(), w1, 512);
+        bool hat = false;
+        for (int k = 0; k < now && k < 512; k++) hat |= w1[k].category == 0x9925C067u;
+        snprintf(d, sizeof(d), "selftest: B55 probe: dressed: %d wardrobe items, tried %d, the game took %d; wearing %d pieces (was %d); a hat (category 9925C067) is worn: %d", nItems, tried, took, now, was, hat);
         logLine(d);
     }
     goToTestStart();  // the parts before can leave the player up high (22.7 m in an M29 run), a bad spot to come back to
