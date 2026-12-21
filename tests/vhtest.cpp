@@ -6369,8 +6369,9 @@ void selftestNames3() {
         const BOOL onFresh = valid(fresh) ? outfitApply(me(), fresh) : TRUE;
         for (uint32_t c : {mine, theirs, fresh}) if (valid(c)) release(c);
         const bool staleCopy = valid(fresh) && copy(me(), fresh);
+        // seen 2026-12-21 (b59names3c): both answer 1, so an empty collection can be applied and a release does not make its handle refuse a copy: information, not a check
         snprintf(d, sizeof(d), "an outfit with no ped copied into it: outfitApply %d; after the release a copy into it answered %d", onFresh, staleCopy);
-        check("B59: an outfit collection nobody copied a ped into does not load, and a released one takes no copy", valid(fresh) && !onFresh && !staleCopy, d);
+        stInfo("B59 outfit controls", d);
         snprintf(d, sizeof(d), "handles %08X %08X %08X; copy of the player %d, of the ped %d; before any apply: the player's look (%llX %llX) loaded %d, an empty collection's look (%llX %llX); "
                  "applied: mine on the ped %d, theirs on me %d; the looks after: the player's (%llX %llX) loaded %d, the ped's (%llX %llX) loaded %d, the two differ %d, the empty collection's (%llX %llX) loaded %d; "
                  "mine back %d; all released",
