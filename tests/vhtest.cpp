@@ -1321,6 +1321,7 @@ void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
+void selftestPhoneMany();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestStall();
@@ -1754,7 +1755,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3919,6 +3920,87 @@ void selftestPhoneScreen() {
     snprintf(d, sizeof(d), closed ? "closed after %d cancels" : "still open after %d cancels", cancels);
     check("B14: phoneScreenOpen says the phone is closed once it is", closed, d);
     layerFree(layer);
+}
+
+// ---- part "phonemany": B14, more than six tiles. The list's array has room for 16 and the game puts 10 of its own in it,
+// so 16 tiles of ours need a bigger one (ViceHook.log says when it made it). The part adds 16 tiles and a 17th that must be
+// refused, opens the phone, checks that every tile was put in the list, walks the focus with the game's own controls in a
+// snake over a four-wide grid until each of ours has had focus (phoneFocusedApp follows the tiles of the home list, the
+// plugin's too), and takes a picture of the home screen at the start and where the walk ended. Then the tiles go.
+void selftestPhoneMany() {
+    char d[400];
+    constexpr int kN = 16;
+    const uint64_t icon = 0x7F76BAFA77B67264ull;  // the game's placeholder icon
+    uint32_t ids[kN + 1];
+    for (int i = 0; i <= kN; i++) ids[i] = 0x56485420u + i;
+    if (lacks("phoneAppAdd") || lacks("phoneAppShown") || lacks("phoneFocusedApp") || lacks("phoneScreenOpen"))
+        return check("B14: this ViceHook has the phone calls", false, "an older ViceHook.dll");
+    int added = 0;
+    for (int i = 0; i < kN; i++) added += phoneAppAdd(ids[i], icon) != FALSE;
+    const BOOL more = phoneAppAdd(ids[kN], icon);
+    snprintf(d, sizeof(d), "%d of %d added, the 17th gave %d", added, kN, more);
+    check("B14: phoneAppAdd takes 16 tiles and refuses a 17th", added == kN && !more, d);
+    auto removeAll = [&] {
+        for (int i = 0; i <= kN; i++) phoneAppRemove(ids[i]);
+    };
+    if (added != kN) return removeAll();
+    phoneFocusedApp();  // the first call starts the looking
+    phoneScreenOpen();  // the same for the phone being open, which the cancels at the end ask
+    pipeAsk("phonemany-pad", "pad CONNECT");  // as the phone part does: the phone key needs a pad
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    for (int tryN = 0; tryN < 6 && phoneAppShown(ids[kN - 1]) < 1; tryN++) {  // pads 0, 1, 2, twice
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); phoneAppShown(ids[kN - 1]) < 1 && GetTickCount64() < t + 5000;) WAIT(100);
+    }
+    int shown = 0;
+    for (int i = 0; i < kN; i++) shown += phoneAppShown(ids[i]) >= 1;
+    const int game = phoneHomeApps(nullptr, 0);
+    snprintf(d, sizeof(d), "%d of %d tiles put in the list, the game's own %d, opened on pad %d", shown, kN, game, pad);
+    check("B14: all 16 tiles are in the list once the phone is open, and the game's own are still there", shown == kN && game >= 8, d);
+    const bool grew = logSinceLoad().find("phone apps: the list's array is now") != std::string::npos;
+    const bool odd = logSinceLoad().find("phone apps: the bigger array was not as expected") != std::string::npos;
+    snprintf(d, sizeof(d), "grew line %s, refusal line %s", grew ? "there" : "MISSING", odd ? "THERE" : "not there");
+    check("B14: ViceHook.log says the list's array was made bigger, and not that it refused to", grew && !odd, d);
+    if (shown == kN) {
+        WAIT(1500);
+        shot("phone-many-home", "frame");
+        bool seen[kN] = {};
+        int count = 0, presses = 0;
+        auto note = [&] {
+            const uint32_t f = phoneFocusedApp();
+            for (int i = 0; i < kN; i++)
+                if (f == ids[i] && !seen[i]) seen[i] = true, count++;
+        };
+        static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT",
+                                             "INPUT_GAME_MENU_DOWN",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",
+                                             "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+        for (; count < kN && presses < 96; presses++) {
+            press(kSnake[presses % std::size(kSnake)]);
+            note();
+        }
+        std::string missing;
+        for (int i = 0; i < kN; i++)
+            if (!seen[i]) missing += (missing.empty() ? "" : ",") + std::to_string(i);
+        snprintf(d, sizeof(d), "%d of %d had focus after %d presses, last focus %08X%s%s", count, kN, presses, phoneFocusedApp(),
+                 missing.empty() ? "" : ", missing tiles ", missing.c_str());
+        check("B14: every one of the 16 tiles takes focus when the controls walk the home screen", count == kN, d);
+        WAIT(1000);
+        shot("phone-many-end", "frame");
+    }
+    for (int n = 0; n < 6 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
+        for (int p = 0; p < 3; p++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1500);
+    }
+    int gone = 0;
+    for (int i = 0; i < kN; i++) gone += phoneAppRemove(ids[i]) && phoneAppShown(ids[i]) == -1;
+    snprintf(d, sizeof(d), "%d of %d taken off", gone, kN);
+    check("B14: phoneAppRemove takes all 16 off", gone == kN, d);
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its

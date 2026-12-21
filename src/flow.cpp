@@ -39,6 +39,8 @@
 #include "core.h"
 #include "../sdk/inc/main.h"
 
+uint64_t newArrayGuarded(uint32_t length, uint64_t elem);  // defined below, after the phone code that needs it
+
 namespace {
 
 constexpr uint32_t kLib = 0x08D17348;                     // shared runtime program (file 973ba46b8bfc304b)
@@ -792,7 +794,7 @@ bool exportFailed(std::string& last, const char* fn, const std::string& why) {
 // pill and LaunchFocusedApp opens nothing.
 constexpr uint64_t kFieldChanged = 0x635B9DBEC306DF1Dull;
 constexpr uint32_t kSettingsApp = 0xA4FEB6F7;  // joaat("settings")
-constexpr int kMaxPhoneApps = 6;
+constexpr int kMaxPhoneApps = 16;  // the list's own room is 16 with the game's 10 tiles in it; more tiles get a bigger array
 constexpr uint32_t kPhoneQuiet = 20000;  // notices with a tile added and no list seen before the log says so
 struct PhoneApp { uint32_t id; uint64_t icon; int shown; };
 // A watcher runs on the game thread whose script made the call, beside the script thread: g_phoneMx holds all of the
@@ -933,9 +935,14 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
     if (!block || !readable(collections, 8)) return phoneSay("the VM heap's collection count is not readable, nothing added");
     int added = 0;
+    const uint32_t wanted = s.count + static_cast<uint32_t>(g_phoneAppN);  // the list's length when all our tiles are in
     for (int a = 0; a < g_phoneAppN; a++) {
         const uint64_t gc0 = q64(collections);
         uint64_t tile = newObj(tileType), box = tile ? newObj(s.boxType) : 0;
+        // No room for all of ours: a bigger array for the list's data, made now with the tile and box so one check of
+        // the collection count covers all three. Its element is the box's type; the checks below accept it only when
+        // it is made the way the game made the old one.
+        uint64_t arr = (box && !a && wanted > s.cap) ? newArrayGuarded(wanted, s.boxType) : 0;
         young = q64(youngAt);
         if (tile && box && q64(collections) != gc0) {  // the field's young object may have moved too: the next open tries
             phoneSay("a garbage collection ran while a tile was made, nothing added this time");
@@ -944,6 +951,27 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
         // The allocations may have collected and moved things: read the list again through the field. Plain stores
         // are right only while everything written to is young (an old object would need the VM's card mark).
         PhoneList t{};
+        if (arr) {  // the new data: made as the old one was, then the box pointers moved over and the list pointed at it
+            uint64_t oldHead[5], newHead[5];
+            bool ok = isYoung(arr) && q32(arr + 8) == wanted && phoneList(q64(field), t) && t.count == s.count && t.data != arr &&
+                      rd(t.data, oldHead, sizeof(oldHead)) && rd(arr, newHead, sizeof(newHead)) &&
+                      (oldHead[0] & kHeaderMask) == (newHead[0] & kHeaderMask) && oldHead[2] == newHead[2] && oldHead[3] == newHead[3] &&
+                      oldHead[4] == newHead[4];
+            for (uint32_t i = 0; ok && i < t.count; i++) {
+                const uint64_t b = q64(t.data + 0x28 + 8ull * i);
+                ok = wr(arr + 0x28 + 8ull * i, &b, 8);
+            }
+            for (uint32_t i = t.count; ok && i < wanted; i++) ok = q64(arr + 0x28 + 8ull * i) == 0;
+            if (ok && q64(collections) == gc0 && wr(t.list + 8, &arr, 8)) {
+                vhLog("phone apps: the list's array is now %u long (was %u)", wanted, t.cap);
+            } else {
+                vhLog("phone apps: the bigger array was not as expected (length %u, header %llX against %llX, words %llX %llX %llX against %llX %llX %llX), "
+                      "nothing added", q32(arr + 8), static_cast<unsigned long long>(newHead[0]), static_cast<unsigned long long>(oldHead[0]),
+                      static_cast<unsigned long long>(newHead[2]), static_cast<unsigned long long>(newHead[3]), static_cast<unsigned long long>(newHead[4]),
+                      static_cast<unsigned long long>(oldHead[2]), static_cast<unsigned long long>(oldHead[3]), static_cast<unsigned long long>(oldHead[4]));
+                break;
+            }
+        }
         if (!tile || !box || !phoneList(q64(field), t) || t.count != s.count + added || t.count >= t.cap ||
             (box > tile ? box - tile < 0x20 : tile - box < 0x10) || !isYoung(tile) || !isYoung(box) || !isYoung(t.list) ||
             !isYoung(t.data) || (q64(tile) & kHeaderMask) != tileType || (q64(box) & kHeaderMask) != s.boxType) {
