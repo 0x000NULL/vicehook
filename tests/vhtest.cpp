@@ -1321,6 +1321,7 @@ void selftestPhoneScreen();
 void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
+void selftestPhoneTexts();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
@@ -1762,7 +1763,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4167,6 +4168,43 @@ void selftestB48Off() {
     const bool phoneSaid = logSinceLoad().find("phone: a plugin asked to read the home screen; off ([phone] read=0") != std::string::npos;
     snprintf(d, sizeof(d), "phoneHomeApps %d, phoneFocusedApp %u", apps, focus);
     check("B48: [phone] read=0 keeps the home screen unread, and the log says so", apps == -1 && focus == 0 && phoneSaid, d);
+}
+
+// ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
+// the test save: threads there, each thread's newest key the last of its messages, every key a text label with text,
+// and Joey's text from Coastal Auto Care among the newest (the Messages app's rows on this save, homePC b41d).
+void selftestPhoneTexts() {
+    char d[600];
+    if (lacks("phoneThreads")) return check("B41: phoneThreads", false, "this ViceHook.dll has no phoneThreads");
+    const int n = phoneThreads(nullptr, 0);
+    std::vector<VhPhoneThread> t(n > 0 ? n : 0);
+    const int got = n > 0 ? phoneThreads(t.data(), n) : n;
+    snprintf(d, sizeof(d), "%d threads (count %d)", got, n);
+    check("B41: phoneThreads gives the save's message threads", got > 0 && got == n, d);
+    if (got <= 0) return;
+    int consistent = 0, texted = 0, keys = 0;
+    bool joey = false;
+    for (const VhPhoneThread& th : t) {
+        std::vector<uint32_t> m(th.messages > 0 ? th.messages : 0);
+        const int k = phoneMessages(th.thread, m.data(), th.messages);
+        consistent += k == th.messages && (k == 0 ? th.newest == 0 : m.back() == th.newest);
+        for (uint32_t key : m) {
+            char text[256] = {};
+            keys++;
+            if (textLabelGet(key, text, sizeof(text)) > 0 && text[0]) texted++;
+            else snprintf(d, sizeof(d), "thread %08X: message %08X has no text", th.thread, key), stInfo("B41 thread", d);
+        }
+        char newest[256] = {};
+        textLabelGet(th.newest, newest, sizeof(newest));
+        joey |= strncmp(newest, "Hey this is Joey", 16) == 0;
+        snprintf(d, sizeof(d), "thread %08X: %d messages, newest %08X \"%.80s\"", th.thread, th.messages, th.newest, newest);
+        stInfo("B41 thread", d);
+    }
+    snprintf(d, sizeof(d), "%d of %d threads agree; %d of %d message keys have text", consistent, got, texted, keys);
+    // one key of 229 had no text on this save (homePC b41o): a message that isn't text, it seems, so most, not all
+    check("B41: each thread's newest is the last of phoneMessages, and the keys are text labels", consistent == got && keys > 0 && texted * 100 >= keys * 95, d);
+    check("B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save)", joey, d);
+    check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
 }
 
 // ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the

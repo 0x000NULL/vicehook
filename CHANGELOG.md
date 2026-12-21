@@ -15,6 +15,11 @@
 - **Docs: reading Jason's and Lucia's weight, muscle and health.** Two natives the game has no name for read a lead's base ranks, and `vh.native` calls
   them by id. The new example in docs/lua-api.md has the ids and the attribute numbers. A part of the self-test checks them in game for both leads (B38).
 
+- **Read the phone's text messages.** `phoneThreads` lists the player's message threads from the game's own store, with
+  how many messages each holds and the newest one. `phoneMessages` gives a thread's messages, oldest first. A message's
+  key is its text label, so `textLabelGet` gives its text. Build 1.0.2.1 only. The order of the threads is the store's,
+  not the Messages app's. Lua mods get the same as `vh.phone.threads()` and `vh.phone.messages(thread)`. Newer than
+  0.28.1.
 - **A plugin can put up to 14 tiles on the phone's home screen.** It was six. The game's list holds 16 and the game
   uses 10 of them, so more than six needed a longer array, which ViceHook now makes when the phone opens. The home
   screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game

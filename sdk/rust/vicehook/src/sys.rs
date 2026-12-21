@@ -439,6 +439,10 @@ extern "C" {
     pub fn phoneHomeGeneration() -> i32;
     /// Since ViceHook 0.26.0.
     pub fn phoneFocusedApp() -> u32;
+    /// Since ViceHook next.
+    pub fn phoneThreads(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneMessages(thread: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;
     /// Since ViceHook 0.24.0.

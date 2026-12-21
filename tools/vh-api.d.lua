@@ -139,6 +139,15 @@ function vh.phone.home_apps() end
 ---looking, as home_apps. nil and a reason without it in this ViceHook.
 ---@return {id: integer, badge: boolean}[]?, string?
 function vh.phone.home_status() end
+---Newer than 0.28.1. The player's text message threads from the game's own store (what the phone's Messages app shows), each
+---{thread = hash, messages = n, newest = key}. A message's key is its text label. {} when none can be read (a game build whose store ViceHook
+---doesn't know, or before the story has loaded it). The order is the store's, not the app's. nil and a reason without it in this ViceHook.
+---@return {thread: integer, messages: integer, newest: integer}[]?, string?
+function vh.phone.threads() end
+---Newer than 0.28.1. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
+---@param thread integer
+---@return integer[]?, string?
+function vh.phone.messages(thread) end
 ---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
 ---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
 ---@param dictionary string

@@ -190,6 +190,21 @@ test("phone: home_status gives each tile's badge, the wallpaper is set and given
   eq(vh.phone.wallpaper_restore(), false, "and only once")
   fails(function() vh.phone.wallpaper_set(1, 2) end, "a dictionary and a texture")
 end)
+test("phone: threads and messages read the message store; a thread that isn't there is a reason", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(#vh.phone.threads(), 0, "none yet")
+  fake.phone_threads = {{thread = 0xEC065CF0, keys = {0x11111111, 0xE4D917AF}}, {thread = 0x12125E23, keys = {}}}
+  local t = vh.phone.threads()
+  eq(#t, 2, "two threads")
+  eq(t[1].messages, 2, "two messages")
+  eq(t[1].newest, 0xE4D917AF, "the newest is the last")
+  eq(t[2].newest, 0, "an empty thread's newest is 0")
+  eq(vh.phone.messages(0xEC065CF0)[1], 0x11111111, "oldest first")
+  local none, why = vh.phone.messages(0x12345678)
+  eq(none, nil, "no such thread")
+  eq(why, "no such thread", "says so")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh

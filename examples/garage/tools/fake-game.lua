@@ -538,6 +538,19 @@ local function api()
     if not a or not a.open or slot < 1 or slot > #a.buttons then return end
     a.open, a.pressed = false, slot
   end
+  -- fake.phone_threads = {{thread = hash, keys = {key, ...}}, ...}: the message store vh.phone.threads and vh.phone.messages read
+  function vh.phone.threads()
+    local out = {}
+    for i, t in ipairs(fake.phone_threads or {}) do out[i] = {thread = t.thread, messages = #t.keys, newest = t.keys[#t.keys] or 0} end
+    return out
+  end
+  function vh.phone.messages(thread)
+    if math.type(thread) ~= "integer" then fail("vh.phone.messages: a thread's hash") end
+    for _, t in ipairs(fake.phone_threads or {}) do
+      if t.thread == thread then return table.move(t.keys, 1, #t.keys, 1, {}) end
+    end
+    return nil, "no such thread"
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -1834,6 +1847,7 @@ function fake.restart(noLoad)
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
+  fake.phone_threads = nil
   fake.pause_rows = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}

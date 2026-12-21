@@ -1106,6 +1106,19 @@ VH_API int phoneHomeGeneration();
 // emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone
 // (ITEM_SELECTED on the CELLPHONE channel; HOME is true when the item last focused was a home tile), once the looking has started. Script thread for the first call, any thread after. Newer than 0.25.0.
 VH_API uint32_t phoneFocusedApp();
+// The player's text message threads, from the game's own store (the one the phone's Messages app shows): up to CAP into
+// OUT, and how many there are (CAP 0 counts). Each has the thread's hash, how many messages it holds, and the newest
+// one's key. A message's key is its text label: textLabelGet gives its text. phoneMessages: the keys of THREAD's messages,
+// oldest first, up to CAP into OUT, and how many there are; -1 when there's no such thread. Both read the game's script
+// memory: -1 when this game build's store isn't known, off the script thread, or before the story has loaded it
+// (ViceHook.log says why once). The order of the threads is the store's, not the app's. Build 1.0.2.1. Newer than 0.28.1.
+typedef struct VhPhoneThread {
+    uint32_t thread;   // the thread's hash
+    int messages;      // how many messages it holds
+    uint32_t newest;   // the newest message's key (its text label), 0 when it holds none
+} VhPhoneThread;
+VH_API int phoneThreads(VhPhoneThread* out, int cap);
+VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

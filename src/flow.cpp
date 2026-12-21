@@ -1498,6 +1498,93 @@ VH_API uint32_t phoneFocusedApp() {
     return g_phoneFocus;
 }
 
+// ---- The phone's text messages (B41, build 1.0.2.1) ------------------------
+// The player's message history is a Dictionary<int thread, List<int message>> in the shared program 08D17348: its
+// entries are a native array whose element type is T16262 (0x18-byte entries {u32 hash = key & 0x7FFFFFFF, -1 when
+// free; i32 next; u64 key; value}), each value a T6358 list {+8 native array of u32 message keys, +0x10 u32 count}.
+// A native array: {-0x20 its own tag, -0x18 u32 count, u32 room, -0x10 element size, -0x08 flags, +0 element type,
+// items from +8} for the entries; for a list's keys the element type is at +0x20 and the items from +0x28. Found by the
+// element type in the GC spaces (homePC b41k-b41n, 2026-12-20). A message key is the message's text label.
+namespace {
+constexpr uint32_t kThreadEntryType = 16262, kThreadListType = 6358;
+struct PhoneThread { uint32_t thread; std::vector<uint32_t> messages; };
+// One store's threads, from its entries array
+std::vector<PhoneThread> threadsAt(uint64_t entries, uint64_t listRec, std::string* why) {
+    std::vector<PhoneThread> out;
+    const uint32_t count = q32(entries - 0x18), size = q32(entries - 0x10);
+    if (size != 0x18 || count > 4096) return *why = "the message store isn't as expected (entry size " + std::to_string(size) + ")", out;
+    for (uint32_t i = 0; i < count; i++) {
+        const uint64_t e = entries + 8 + 0x18ull * i;
+        if (static_cast<int32_t>(q32(e)) < 0) continue;  // a free entry
+        const uint64_t list = q64(e + 0x10), arr = q64(list + 8);
+        if (!is(list, listRec)) continue;
+        PhoneThread t{static_cast<uint32_t>(q64(e + 8)), {}};
+        const uint32_t n = q32(list + 0x10);
+        if (n > 4096 || n > q32(arr + 8) || q32(arr + 0x10) != 4) continue;
+        t.messages.resize(n);
+        if (n && !rd(arr + 0x28, t.messages.data(), n * 4ull)) continue;
+        out.push_back(std::move(t));
+    }
+    return out;
+}
+std::vector<PhoneThread> phoneThreadsRead(std::string* why) {
+    const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
+    const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
+    if (!entryRec || !listRec) return *why = "program 08D17348 not found", std::vector<PhoneThread>{};
+    std::vector<uint64_t> stores;
+    scanHeaps([&](uint64_t at, uint64_t h) {
+        if (h == entryRec && is(q64(at + 24), listRec) && stores.size() < 8) stores.push_back(at);  // first value a thread list
+    });
+    if (stores.empty()) return *why = "the message store isn't in the script heaps", std::vector<PhoneThread>{};
+    // Two were seen (test run b41o): the heaps can hold an old copy of it. shortcut: the copy with the most messages is
+    // taken, on the guess that messages are only ever added; check it once a new message arrives in a session (slice 2).
+    std::vector<PhoneThread> best;
+    size_t bestN = 0;
+    std::string counts;
+    for (uint64_t at : stores) {
+        std::string w;
+        std::vector<PhoneThread> t = threadsAt(at, listRec, &w);
+        size_t n = 0;
+        for (auto& x : t) n += x.messages.size();
+        counts += " " + hex(at) + ":" + (w.empty() ? std::to_string(t.size()) + " threads/" + std::to_string(n) + " messages" : w);
+        if (w.empty() && (best.empty() || n > bestN)) best = std::move(t), bestN = n;
+        else if (!w.empty() && best.empty()) *why = w;
+    }
+    if (stores.size() > 1) {  // which copy, logged when the set of copies changes
+        static std::string last;
+        if (counts != last) vhLog("phoneThreads: %zu store copies in the heaps, the one with %zu messages taken:%s", stores.size(), bestN, counts.c_str()), last = counts;
+    }
+    if (!best.empty()) why->clear();
+    return best;
+}
+}  // namespace
+
+// The phone's message threads and their messages (sdk/inc/main.h). Script thread; -1 when this build isn't known.
+VH_API int phoneThreads(VhPhoneThread* out, int cap) {
+    if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return -1;
+    std::string why;
+    const std::vector<PhoneThread> t = phoneThreadsRead(&why);
+    if (!why.empty()) {
+        static std::string last;
+        if (why != last) vhLog("phoneThreads: %s", why.c_str()), last = why;
+        return -1;
+    }
+    for (int i = 0; i < cap && i < static_cast<int>(t.size()); i++)
+        out[i] = {t[i].thread, static_cast<int>(t[i].messages.size()), t[i].messages.empty() ? 0 : t[i].messages.back()};
+    return static_cast<int>(t.size());
+}
+
+VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) {
+    if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return -1;
+    std::string why;
+    for (const PhoneThread& t : phoneThreadsRead(&why))
+        if (t.thread == thread) {
+            for (int i = 0; i < cap && i < static_cast<int>(t.messages.size()); i++) out[i] = t.messages[i];
+            return static_cast<int>(t.messages.size());
+        }
+    return -1;
+}
+
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);

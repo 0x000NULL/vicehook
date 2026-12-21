@@ -1,0 +1,66 @@
+B41: phoneThreads and phoneMessages read the phone's text messages, self-test part phonetexts at fb1bc06 under larp, 2026-12-20
+
+A fresh boot on the second test PC (rt.ps1 -NoMenu -Word phonetexts), ViceHook built there from fb1bc06. The part reads
+the message store with phoneThreads, reads each thread with phoneMessages, gets each key's text with textLabelGet, and
+asks for a thread that isn't there. Every check is strict. One run.
+
+What came back: 16 threads holding 229 messages. Each thread's newest matched the newest the Messages app shows on this
+save, Joey's text from Coastal Auto Care among them.
+
+The one message without text: key F3432F01 in thread 64E404B5 (60 messages). textLabelGet has nothing for it. The
+Messages app also has message kinds with no body text (a picture, a voice note, a contact card), so it is most likely
+one of those. That is not checked yet. A later slice that reads each message's kind will say which.
+
+The heaps held one copy of the store this time, so there is no "store copies" line. An earlier run (b41o) saw two, most likely the same one twice (see the second run); the
+copy with the most messages is taken, and that is marked as a shortcut in src/flow.cpp until a later slice checks it.
+
+Self-test lines:
+[18:17:41.477] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[18:17:43.203] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[18:17:43.203] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[18:17:43.312] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[18:17:43.312] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev fb1bc06; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit fb1bc06; ViceHook.dll C1ED874C257C509E; ViceHookTest.asi C688E897AC2B8335 (job b41p-fb1bc06). No crash
+lines, no ViceHook-crash.txt, no dump.
+
+Second run, before the merge, at a11b0a6 (job b41q-a11b0a6): the same part, with ViceLua.asi beside it and a small Lua mod
+(written for that job, not in the repo) that calls vh.phone.threads and vh.phone.messages once the store can be read.
+4 PASS, 0 FAIL. The Lua mod got the same 16 threads as the exports, each with the same message count and newest key,
+vh.phone.messages agreed with every thread, and a missing thread gave nil and "no such thread".
+
+What this run also showed:
+- The store log said 2 copies, but both were the same address (0x2837DB150). The heap scan meets the one store twice.
+  So there is one store, and the "most messages" choice changes nothing on this save. The scan should drop the repeat.
+- The Lua mod read all 16 threads in one go. Each call scans the heaps again, about 0.18 s, so that took 2.7 s and
+  ViceLua warned that a script ran 2.2 s without waiting. The game stayed up. Reading every thread at once needs the
+  store cached, which is not in slice 1.
+
+Self-test and Lua lines:
+[18:43:11.106] phoneThreads: 2 store copies in the heaps, the one with 229 messages taken: 0x2837DB150:16 threads/229 messages 0x2837DB150:16 threads/229 messages
+[18:43:11.196] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[18:43:12.650] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[18:43:12.650] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[18:43:12.741] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[18:43:12.741] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev a11b0a6; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[18:43:13.098] ViceLua: Lua vh-phonecheck: luaphone thread 1A8D14C3: 16 messages, newest 8DA37C8C; messages() 16 keys, last 8DA37C8C
+[18:43:13.278] ViceLua: Lua vh-phonecheck: luaphone thread FFC9F7A5: 30 messages, newest FEE90BDC; messages() 30 keys, last FEE90BDC
+[18:43:13.472] ViceLua: Lua vh-phonecheck: luaphone thread 92498FCA: 5 messages, newest 8B0C88C2; messages() 5 keys, last 8B0C88C2
+[18:43:13.660] ViceLua: Lua vh-phonecheck: luaphone thread 64E404B5: 60 messages, newest 2269695B; messages() 60 keys, last 2269695B
+[18:43:13.841] ViceLua: Lua vh-phonecheck: luaphone thread 020F180B: 18 messages, newest 6206F5E9; messages() 18 keys, last 6206F5E9
+[18:43:14.019] ViceLua: Lua vh-phonecheck: luaphone thread 12125E23: 1 messages, newest 8E59D04D; messages() 1 keys, last 8E59D04D
+[18:43:14.196] ViceLua: Lua vh-phonecheck: luaphone thread C08BC4AA: 6 messages, newest 2597A62E; messages() 6 keys, last 2597A62E
+[18:43:14.379] ViceLua: Lua vh-phonecheck: luaphone thread 0DDCCD3D: 13 messages, newest E4148635; messages() 13 keys, last E4148635
+[18:43:14.556] ViceLua: Lua vh-phonecheck: luaphone thread EC065CF0: 1 messages, newest E4D917AF; messages() 1 keys, last E4D917AF
+[18:43:14.736] ViceLua: Lua vh-phonecheck: luaphone thread A4D5F6AB: 3 messages, newest 90F3961F; messages() 3 keys, last 90F3961F
+[18:43:14.909] a script of ViceLua.asi has run 2.2 s without waiting: long work must call WAIT (vh.wait in Lua) every few hundred items. The game ends itself 30 s after its last frame
+[18:43:14.915] ViceLua: Lua vh-phonecheck: luaphone thread B5A11D21: 8 messages, newest 7C5583C0; messages() 8 keys, last 7C5583C0
+[18:43:15.095] ViceLua: Lua vh-phonecheck: luaphone thread 94FCE3A7: 21 messages, newest 72575C75; messages() 21 keys, last 72575C75
+[18:43:15.275] ViceLua: Lua vh-phonecheck: luaphone thread E0C06D9F: 15 messages, newest 5F570B48; messages() 15 keys, last 5F570B48
+[18:43:15.455] ViceLua: Lua vh-phonecheck: luaphone thread 6D69183A: 9 messages, newest C824AAB8; messages() 9 keys, last C824AAB8
+[18:43:15.634] ViceLua: Lua vh-phonecheck: luaphone thread 32420F57: 1 messages, newest 76783129; messages() 1 keys, last 76783129
+[18:43:15.815] ViceLua: Lua vh-phonecheck: luaphone thread BBD1E072: 22 messages, newest CF924DE3; messages() 22 keys, last CF924DE3
+[18:43:15.905] ViceLua: Lua vh-phonecheck: luaphone: 16 threads, 229 messages, 16 of 16 threads agree with messages(); missing thread gives nil no such thread (after 1 s)
+
+Build: commit a11b0a6; ViceHook.dll 4A785192DE6F1369; ViceHookTest.asi A4BF9943667C3515 (job b41q-a11b0a6). No crash lines, no
+ViceHook-crash.txt, no dump.

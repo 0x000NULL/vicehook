@@ -1529,7 +1529,7 @@ void openVise(lua_State* L) {
         {"text_set", textSet}, {"text_clear", textClear}, {nullptr, nullptr}};
     for (const luaL_Reg* f = gu; f->name; f++) lua_pushcfunction(L, f->func, f->name), lua_setfield(L, -2, f->name);
     static const luaL_Reg phone[] = {{"app_add", phoneAppAdd}, {"app_remove", phoneAppRemove}, {"app_poll", phoneAppPoll},
-        {"home_apps", notYet}, {"unlocked_apps", notYet}, {"home_status", notYet}, {"selected_app", notYet},
+        {"home_apps", notYet}, {"unlocked_apps", notYet}, {"home_status", notYet}, {"threads", notYet}, {"selected_app", notYet},
         {"open_app", notYet}, {"messages", notYet}, {"reminders", notYet}, {"app_lock", notYet}, {"label_watch", notYet},
         {"label_show", notYet}, {"label_rows", notYet}, {"reminder_add", notYet}, {"message_send", notYet},
         {"feed_post", notYet}, {"wallpaper_set", notYet}, {"picture_set", notYet}, {"is_open", returnFalse},

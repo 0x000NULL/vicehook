@@ -202,6 +202,8 @@ VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); r
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { simCalled("phoneHomeStatus"); return {}; }
 VH_API int phoneHomeGeneration() { simCalled("phoneHomeGeneration"); return {}; }
 VH_API uint32_t phoneFocusedApp() { simCalled("phoneFocusedApp"); return {}; }
+VH_API int phoneThreads(VhPhoneThread* out, int cap) { simCalled("phoneThreads"); return {}; }
+VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) { simCalled("phoneMessages"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }
