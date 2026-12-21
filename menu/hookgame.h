@@ -537,6 +537,17 @@ struct HookGame : lh::Game {
         out->resize(std::min(out->size(), static_cast<size_t>(n)));
         return 1;
     }
+    int phoneReminders(std::vector<std::array<uint32_t, 4>>* out) override {
+        static auto fn = hookProc<decltype(::phoneReminders)>("phoneReminders");
+        if (!fn) return -1;
+        out->clear();
+        std::vector<VhPhoneReminder> r;
+        int n = fn(nullptr, 0);  // the count first, then again when it grew between the calls
+        for (int tries = 0; tries < 3 && n > static_cast<int>(r.size()); tries++) r.resize(static_cast<size_t>(n)), n = fn(r.data(), n);
+        if (n < 0) return 0;  // this game build's phone isn't known: none, as phoneContacts
+        for (size_t i = 0; i < r.size() && i < static_cast<size_t>(n); i++) out->push_back({r[i].source, r[i].title, r[i].action, static_cast<uint32_t>(r[i].kind)});
+        return 1;
+    }
     int phoneGeneration(int* gen) override {
         static auto fn = hookProc<decltype(::phoneHomeGeneration)>("phoneHomeGeneration");
         if (!fn) return -1;

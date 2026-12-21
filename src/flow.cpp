@@ -864,6 +864,16 @@ int g_homeN = 0;
 std::atomic<uint32_t> g_phoneFocus{0}, g_phoneRawFocus{0}, g_phoneSelectOn{0}, g_phoneSelect{0};  // focus: the last home tile; raw: the last item of any screen
 std::atomic<bool> g_phoneSelectNew{false}, g_phoneSelectHome{false};
 
+// The home screen's reminders card (B41, build 1.0.2.1, homePC b41h1-b41h3): the word after the app list's field is a list
+// (E435BF6C:T723 {type, data, u32 count}) of nodes (E435BF6C:T2061, +8 the item), each item a 17CA1D94:T4641 {+8 its
+// source: a thread, a social account or a news id; +0x10 its title's text label; +0x20 its action's text label; +0x30 a
+// name64 for its kind}. The game builds them each time the phone opens and drops them when it closes, so the watcher
+// copies the values while it holds the list's field; nothing here is read again later.
+constexpr int kReminderMax = 32;
+constexpr uint64_t kReminderText = 0x3656CF6A2E116706ull, kReminderSocial = 0x7F9823C73700F193ull;  // the kinds' name64s seen
+VhPhoneReminder g_reminders[kReminderMax];  // the copy, under g_phoneMx
+int g_reminderN = 0;
+bool remindersCopy(uint64_t field);
 struct PhoneList { uint64_t list, data, lastTile, boxType, countCell; uint32_t count, cap, lastId; bool ours; uint32_t ids[kHomeMax], flags[kHomeMax]; };
 bool heapPtr(uint64_t v) { return v > 0x10000 && !(v & 7) && !(v >> 47); }
 
@@ -884,6 +894,31 @@ bool phoneList(uint64_t list, PhoneList& s) {
         if (i < kHomeMax) s.ids[i] = s.lastId, s.flags[i] = static_cast<uint32_t>(tile[3]);
         for (int a = 0; a < g_phoneAppN; a++) s.ours |= g_phoneApps[a].id == s.lastId;
     }
+    return true;
+}
+
+bool typeIsRec(uint64_t rec, uint32_t prog, uint32_t idx) { return rec && q32(rec + kRecIndex) == idx && q32(q64(rec + kRecProgram) + 0x10) == prog; }
+// The reminders card's items, copied from the list beside FIELD when every part reads as expected; the copy is kept as it
+// was otherwise. Under g_phoneMx, from the watcher, while the field is the live home object's.
+bool remindersCopy(uint64_t field) {
+    const uint64_t list = q64(field + 8);
+    uint64_t hdr[3];
+    if (!heapPtr(list) || !rd(list, hdr, sizeof(hdr)) || !typeIsRec(hdr[0] & kHeaderMask, 0xE435BF6C, 723) || !heapPtr(hdr[1])) return false;
+    const uint32_t n = static_cast<uint32_t>(hdr[2]);
+    if (n > kReminderMax || n > q32(hdr[1] + 8)) return false;
+    VhPhoneReminder r[kReminderMax] = {};
+    for (uint32_t k = 0; k < n; k++) {
+        const uint64_t node = q64(hdr[1] + 0x28 + 8ull * k), item = heapPtr(node) ? q64(node + 8) : 0;
+        uint32_t w[14];
+        if (!heapPtr(node) || !typeIsRec(q64(node) & kHeaderMask, 0xE435BF6C, 2061) || !heapPtr(item) || !rd(item, w, sizeof(w)) ||
+            !typeIsRec(q64(item) & kHeaderMask, kStoryProgram, 4641))
+            return false;
+        const uint64_t kind = w[12] | static_cast<uint64_t>(w[13]) << 32;
+        r[k] = {w[2], w[4], w[8], kind == kReminderText ? VH_REMINDER_TEXT : kind == kReminderSocial ? VH_REMINDER_SOCIAL : kind == 0 ? VH_REMINDER_NEWS : 0};
+    }
+    std::copy(r, r + n, g_reminders);
+    if (n != static_cast<uint32_t>(g_reminderN)) vhLog("phone: the reminders card holds %u", n);
+    g_reminderN = static_cast<int>(n);
     return true;
 }
 
@@ -957,6 +992,7 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
         return;
     }
     g_phoneField = field;
+    remindersCopy(field);
     g_homeN = 0;  // the game's tiles: not the ones a plugin added
     for (uint32_t i = 0; i < s.count && i < kHomeMax; i++) {
         bool ours = false;
@@ -1556,6 +1592,16 @@ static bool phoneReadOn() {
 // The ids of the game's tiles on the phone's home screen, as the list was last seen (the game builds it each time the phone
 // opens): up to CAP of them into OUT, and the number there are (count with CAP 0). 0 until the phone has been opened, -1 when
 // this build's phone is not known or this is not the script thread (the first call starts the looking).
+// The reminders card of the phone's home screen as it was last seen (sdk/inc/main.h). As phoneHomeApps: the first call starts the
+// looking.
+VH_API int phoneReminders(VhPhoneReminder* out, int cap) {
+    if (cap < 0 || (cap && !out) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
+    if (!phoneReadOn()) return -1;
+    std::lock_guard<std::mutex> lock(g_phoneMx);
+    for (int i = 0; i < cap && i < g_reminderN; i++) out[i] = g_reminders[i];
+    return g_reminderN;
+}
+
 VH_API int phoneHomeApps(uint32_t* out, int cap) {
     if (cap < 0 || (cap && !out) || !storyLayoutKnown() || !patternNeed({P_YOUNG_SPACE}).empty()) return -1;
     if (!phoneReadOn()) return -1;
@@ -2005,6 +2051,7 @@ VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
 // reloadPlugins: the plugins that added the tiles are about to be unloaded (watchersDrop takes the watcher).
 void phoneAppsDrop() {
     std::lock_guard<std::mutex> lock(g_phoneMx);
+    g_reminderN = 0;
     g_phoneRead = false, g_homeN = 0, g_phoneFocus = 0, g_phoneSelectNew = false, g_homeSig = 0;
     g_phoneAppN = 0, g_phoneAnnounce = 0, g_phoneNotices = 0;
 }

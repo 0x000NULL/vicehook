@@ -235,6 +235,7 @@ VH_API int phoneMessageState(uint32_t message) { simCalled("phoneMessageState");
 VH_API int phoneContacts(VhPhoneContact* out, int cap) { simCalled("phoneContacts"); return {}; }
 VH_API int phoneSims(VhPhoneSim* out, int cap) { simCalled("phoneSims"); return {}; }
 VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) { simCalled("phoneSimThreads"); return {}; }
+VH_API int phoneReminders(VhPhoneReminder* out, int cap) { simCalled("phoneReminders"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }

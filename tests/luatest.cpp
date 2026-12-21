@@ -2114,6 +2114,17 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
             if (mode == 1 && sim == 0x87435872u) return *t = {0x32420F57u, 0x12125E23u}, 1;
             return mode == -1 ? -1 : 0;
         }
+        int phoneReminders(std::vector<std::array<uint32_t, 4>>* r) override {
+            if (mode == 1) *r = {{0x32420F57u, 0x21D4D8A8u, 0u, 1u}, {0x1C36C2D2u, 0xC75F82E5u, 0x146B6807u, 2u}, {0xD00A3366u, 0xFFAF9F30u, 0x12345678u, 9u}};
+            return mode;  // 0: this game build's phone isn't known, which Lua sees as {}
+        }
+        bool labelGet(uint32_t id, std::string* out) override {
+            if (id == 0x21D4D8A8u) return *out = "Vinny, Jason, Lucia", true;
+            if (id == 0xC75F82E5u) return *out = "@Cal_zone", true;
+            if (id == 0x146B6807u) return *out = "View recent posts", true;
+            if (id == 0xFFAF9F30u) return *out = "Breaking News!", true;
+            return false;
+        }
     };
     CreateDirectoryW((g_root + L"\\phoneread").c_str(), nullptr);
     put(L"phoneread\\p\\main.lua", R"(
@@ -2147,6 +2158,10 @@ local sr = {}
 if s then for i, x in ipairs(s) do sr[i] = string.format("%X:%s:%X", x.sim, x.lead and string.format("%X", x.lead) or "nil", x.newest) end end
 local st2, stWhy2 = vh.phone.sim_threads(0x87435872)
 local stn, stnWhy = vh.phone.sim_threads(0x12345678)
+local rm, rmWhy = vh.phone.reminders()
+local rr = {}
+if rm then for i, x in ipairs(rm) do rr[i] = string.format("%X:%s:%s:%s:%s", x.source, tostring(x.title), tostring(x.action), tostring(x.action_key and string.format("%X", x.action_key)), tostring(x.kind)) end end
+vh.notify(string.format("phonereminders %s %s|%s", rm and ("#" .. #rm) or "nil", tostring(rmWhy), table.concat(rr, ",")))
 vh.notify(string.format("phonesims %s %s|%s|%s %s|%s|%s %s|%s %s", c and ("#" .. #c) or "nil", tostring(cWhy), table.concat(cr, ","),
   s and ("#" .. #s) or "nil", tostring(sWhy), table.concat(sr, ","),
   st2 and table.concat({string.format("%X", st2[1] or 0), string.format("%X", st2[2] or 0)}, ",") or "nil", tostring(stWhy2), tostring(stn), tostring(stnWhy)))
@@ -2190,7 +2205,14 @@ vh.notify(string.format("phonesims %s %s|%s|%s %s|%s|%s %s|%s %s", c and ("#" ..
         check(mode == 1   ? "phone: vh.phone.contacts gives {contact, sim_count, sims} (sims the first 4), sims {sim, lead, newest} (lead nil when 0) and sim_threads a SIM's threads; a missing SIM is nil and a reason"
               : mode == 0 ? "phone: none readable is {} for contacts and sims, and \"no such SIM\" for sim_threads"
                           : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for contacts, sims and sim_threads",
-              pg.noted(wantSims), pg.notes.size() > 4 ? pg.notes[4] : "");
+              pg.noted(wantSims), pg.notes.size() > 5 ? pg.notes[5] : "");
+        const char* wantRem = mode == 1   ? "phonereminders #3 nil|32420F57:Vinny, Jason, Lucia:nil:nil:text,1C36C2D2:@Cal_zone:View recent posts:146B6807:social,D00A3366:Breaking News!:nil:12345678:nil"
+                              : mode == 0 ? "phonereminders #0 nil|"
+                                          : "phonereminders nil needs a newer ViceHook|";
+        check(mode == 1   ? "phone: vh.phone.reminders gives {source, title, action, kind} with the texts (an action with no text keeps its key; a kind not known is nil)"
+              : mode == 0 ? "phone: no reminders seen yet is {} for reminders"
+                          : "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for reminders",
+              pg.noted(wantRem), pg.notes.size() > 4 ? pg.notes[4] : "");
     }
 
     // ---- vh.phone.state: the snapshot, from what the other calls read; kind from the list of tiles plugins added, not from the id

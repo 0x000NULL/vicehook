@@ -651,6 +651,15 @@ local function api()
     end
     return nil, "no such SIM"
   end
+  -- fake.phone_reminders = {{source = id, title = text, action = text or nil, kind = "text"|"social"|"news"|nil}, ...}: the
+  -- home screen's reminders card as vh.phone.reminders gives it
+  function vh.phone.reminders()
+    local out = {}
+    for i, r in ipairs(fake.phone_reminders or {}) do
+      out[i] = {source = r.source, title = r.title, action = r.action, kind = r.kind, title_key = r.title_key or 0, action_key = r.action_key}
+    end
+    return out
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -2059,6 +2068,7 @@ function fake.restart(noLoad)
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
   fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
+  fake.phone_reminders = nil
   fake.pause_rows = nil
   fake.anim_scenes = nil
   fake.wardrobe = nil

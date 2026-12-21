@@ -250,6 +250,7 @@ inline const ExportLine kExports[] = {
     {"phoneContacts", "0.29.2"},
     {"phoneSims", "0.29.2"},
     {"phoneSimThreads", "0.29.2"},
+    {"phoneReminders", "next"},
     {"phoneScreenShow", "0.24.0"},
     {"phoneScreenOpen", "0.24.0"},
     {"audioPlay", "0.14.0"},

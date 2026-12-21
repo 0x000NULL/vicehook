@@ -534,6 +534,15 @@ vh.on("vhfields.sims", function()
   vh.emit("vhfields.simsready", table.concat(rows, ","))
 end)
 
+-- B41: the home screen's reminders card, as a digest (source:title key:action key:kind) for the phonereminders part
+vh.on("vhfields.reminders", function()
+  local rows = {}
+  for i, r in ipairs(vh.phone.reminders() or {}) do
+    rows[i] = string.format("%08X:%08X:%08X:%s", r.source, r.title_key, r.action_key or 0, r.kind or "nil")
+  end
+  vh.emit("vhfields.remready", table.concat(rows, ","))
+end)
+
 -- W26: a plugin's item in the weapon wheel, the bat (0x29E48687), which the "wheel" part has taken out again first
 vh.on("vhfields.wheel", function()
   local a, why = vh.wheel_item_add(0x29E48687)
