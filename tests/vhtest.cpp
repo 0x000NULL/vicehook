@@ -5998,15 +5998,22 @@ void selftestRecoilScale() {
     pump(500);
     auto pitch = [] { return vh::invoke<float>(0x57FC07D866552144ull); };  // GET_GAMEPLAY_CAM_RELATIVE_PITCH
     // one burst at SCALE: how far the pitch rose over the burst (the highest minus the one before) and where it ended
+    // the first run (b38rs1-79ae537) moved the camera under 0.1 degrees in every burst: the part now also counts the frames the game says the player was aiming and shooting, so a gun that never fired
+    // (pad holds that do not reach the game) is told apart from a camera that did not kick
+    int aimFrames = 0, shootFrames = 0, frames = 0;
     auto burst = [&](float scale, float* climb, float* end) {
         cameraRecoilScale(scale);
         pump(800);
         const float p0 = pitch();
         float top = p0;
         const bool sent = pipeAsk("pad LT RT 2500");
+        const int player = vh::invoke<int>(0x26A8372BB81C7A4Full);  // GET_PLAYER_INDEX
         for (ULONGLONG until = GetTickCount64() + 3200; GetTickCount64() < until;) {
             WAIT(0);
             top = std::max(top, pitch());
+            frames++;
+            aimFrames += vh::invoke<int>(0xB41E31626C906982ull, player) & 0xFF;     // IS_PLAYER_FREE_AIMING
+            shootFrames += vh::invoke<int>(0x32F80E5ECB9E97D7ull, me()) & 0xFF;     // IS_PED_SHOOTING
         }
         *climb = top - p0, *end = pitch() - p0;
         pump(1500);  // the camera settles
@@ -6016,9 +6023,11 @@ void selftestRecoilScale() {
     const bool s1 = burst(1.f, &c1, &e1), s0 = burst(0.f, &c0, &e0), s2 = burst(1.f, &c2, &e2);
     cameraRecoilScale(1.f);
     vh::invoke<void>(0x494358BE0455E1F9ull, me(), FALSE);
-    snprintf(d, sizeof(d), "pad connect %d, holds sent %d %d %d; climb (highest pitch minus the start) / end: scale 1 %.2f / %.2f, scale 0 %.2f / %.2f, scale 1 again %.2f / %.2f degrees", pad, s1, s0, s2, c1, e1, c0, e0, c2, e2);
+    snprintf(d, sizeof(d), "pad connect %d, holds sent %d %d %d; frames %d, the game said aiming on %d and shooting on %d; climb (highest pitch minus the start) / end: scale 1 %.2f / %.2f, scale 0 %.2f / %.2f, scale 1 again %.2f / %.2f degrees", pad, s1, s0, s2,
+             frames, aimFrames, shootFrames, c1, e1, c0, e0, c2, e2);
     stInfo("B38 recoil scale shots", d);
     check("B38 recoil scale: the shots were sent", pad && s1 && s0 && s2, d);
+    check("B38 recoil scale: the game says the player aimed and shot during the bursts", aimFrames > 0 && shootFrames > 0, d);
     check("B38 recoil scale: at scale 1 the camera climbs while the gun fires (more than 0.5 degrees)", c1 > 0.5f && c2 > 0.5f, d);
     check("B38 recoil scale: at scale 0 it climbs less than half as much as at scale 1", c0 < 0.5f * std::min(c1, c2), d);
     check("B38 recoil scale: the detour is off at the end", own(), "");
