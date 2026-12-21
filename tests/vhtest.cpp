@@ -6284,8 +6284,12 @@ void selftestAxleBrake() {
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
         return check("axlebrake: car A's place", false, "not found");
     }
-    const uintptr_t regLo = (uintptr_t)mi.BaseAddress, regHi = regLo + mi.RegionSize;
-    auto inStore = [&](uintptr_t v) { return v >= regLo && v + 0x100 <= regHi && !(v & 3); };
+    // near the gearbox block and readable: run 1 kept to the gearbox block's own region and found one block, the place's
+    // other pointers sitting just below it
+    auto inStore = [&](uintptr_t v) {
+        uint8_t probe[0x80];
+        return v + 0x20000000 > g && v < g + 0x20000000 && !(v & 3) && ReadProcessMemory(GetCurrentProcess(), (void*)v, probe, sizeof(probe), &got) && got == sizeof(probe);
+    };
     auto holds = [&] {
         uintptr_t q = 0;
         return objOf(a) && ReadProcessMemory(GetCurrentProcess(), (void*)spot, &q, sizeof(q), &got) && q == g;
