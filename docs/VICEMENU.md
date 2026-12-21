@@ -522,6 +522,13 @@ Choices:
 Up to 0.11 the Time page's three settings were `[menu]` lines: `clockFrozen`, `clockSync` and `timeScale`. ViceMenu
 moves them once into `scripts\time\store.json`, if that file isn't there yet. The next save leaves them out.
 
+Three more lines are saved besides `[menu]`:
+
+- `[spawn]` `favourites` and `[spawn]` `recent` (since 0.6.0): spawn model keys in hex, joined with commas. Up to 100 favourites
+  and 20 recent ones.
+- `[favourites]` `items` (since 0.12.0): the options you made favourites, by their English names, joined with `|`. These are the
+  same names the `[hotkeys]` lines use. Up to 50. An option that is gone is left out.
+
 A `ViceMenu.ini` from 0.6 works without changes. Its keys stay the way they were, and the second keys get the
 defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works too. Its three `[positions]` slots
 `p1`..`p3` become the saved positions "Position 1".."Position 3". Its hotkeys on "Go to position N" and "Save
