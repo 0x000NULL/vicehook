@@ -475,7 +475,8 @@ VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
 // game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in
 // (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
 // until the first call. It only makes the item known: its model and textures, its place in the wardrobe and its price are not set. itemInfoRemove takes one back out; a plugin reload
-// puts every item and the game's own table back.
+// puts every item and the game's own table back. Each table ViceHook publishes stays in memory until the game closes (items the game makes from one point into it), about 2.8 MB a swap, so a
+// session allows 40 swaps; after that itemInfoAdd says FALSE.
 VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
 // Takes out an item itemInfoAdd made (TRUE), the game's own table when none is left. FALSE for a key itemInfoAdd didn't make. Script thread.
 VH_API BOOL itemInfoRemove(uint32_t key);

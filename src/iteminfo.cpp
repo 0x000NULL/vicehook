@@ -3,6 +3,8 @@
 // publishes a bigger copy of that table with one more record, a copy of another item's under a new hash, and itemInfoRemove / a plugin reload give the
 // game's own table back. Nothing is touched until a plugin first asks. The game's table is never written: our copy is, and it is swapped in by the two
 // fields (the base first when it grows, the count first when it shrinks, with a few spare records after the end so a reader holding the other value stays in range).
+// What was published is never freed: the game's inventory items keep a pointer to their record in the table (giveItem on a made item stores one), so a freed copy would leave
+// them pointing at freed memory. Each swap leaves one array (about 2.8 MB) allocated until the game closes, so the number of swaps is capped.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -15,13 +17,9 @@
 
 namespace {
 constexpr uint32_t kBaseAt = 0x58, kCountAt = 0x60, kRecord = 0x68, kSlack = 8, kHashAt = 0x10;
-constexpr ULONGLONG kRetireMs = 5000;
+constexpr unsigned kMaxSwaps = 40;  // each leaves an array of the whole table behind
 using LookupFn = uint8_t* (*)(uint8_t* mgr, uint32_t hash);
 
-struct Retired {
-    uint8_t* mem;
-    ULONGLONG at;
-};
 struct Added {
     uint32_t key, clone;
 };
@@ -29,7 +27,7 @@ uint8_t* g_origBase;       // the game's own array, kept while ours is published
 uint16_t g_origCount;
 uint8_t* g_ours;           // our array while published
 std::vector<Added> g_added;
-std::vector<Retired> g_retired;
+unsigned g_swaps;           // arrays published so far this session
 
 bool rd(const void* at, void* out, size_t n) {
     __try {
@@ -64,12 +62,6 @@ uint8_t* manager() {
     rd(pattern(P_ITEM_INFO_MGR).at, &m, sizeof(m));
     return m;
 }
-void retireOld() {  // arrays we replaced earlier, freed once no reader can still hold one
-    const ULONGLONG now = GetTickCount64();
-    for (size_t i = 0; i < g_retired.size();)
-        if (now - g_retired[i].at >= kRetireMs) free(g_retired[i].mem), g_retired.erase(g_retired.begin() + i);
-        else i++;
-}
 // Publishes ARR (COUNT records) in place of what the manager points at now. GROWS: the base is written before the count, else the count before the base.
 bool publish(uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows) {
     uint8_t* base = nullptr;
@@ -77,8 +69,8 @@ bool publish(uint8_t* mgr, uint8_t* arr, uint16_t count, bool grows) {
     if (!rd(mgr + kBaseAt, &base, sizeof(base)) || !rd(mgr + kCountAt, &now, sizeof(now))) return false;
     if (!(grows ? wr(mgr + kBaseAt, &arr, sizeof(arr)) && wr(mgr + kCountAt, &count, sizeof(count)) : wr(mgr + kCountAt, &count, sizeof(count)) && wr(mgr + kBaseAt, &arr, sizeof(arr))))
         return false;
-    if (g_ours && g_ours != arr) g_retired.push_back({g_ours, GetTickCount64()});
-    g_ours = arr == g_origBase ? nullptr : arr;
+    g_ours = arr == g_origBase ? nullptr : arr;  // the array it replaces stays allocated (see the top)
+    g_swaps += arr != g_origBase;
     return true;
 }
 // A new array of the records in SRC (COUNT) with every key in ADDED made from its clone's record. Null when a clone is gone or memory is short.
@@ -120,7 +112,7 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) {
     uint8_t* mgr = manager();
     if (!mgr) return vhLog("%s: the item manager is not there yet", what), FALSE;
     const LookupFn look = reinterpret_cast<LookupFn>(pattern(P_ITEM_INFO_LOOKUP).at);
-    retireOld();
+    if (g_swaps >= kMaxSwaps) return vhLog("%s: refused: %u table swaps this session already (each keeps an array of the whole table)", what, g_swaps), FALSE;
     if (callLookup(look, mgr, newKey)) return vhLog("%s: the game already has item 0x%08X", what, newKey), FALSE;
     if (!callLookup(look, mgr, cloneKey)) return vhLog("%s: the game has no item 0x%08X to copy", what, cloneKey), FALSE;
     uint8_t* base = nullptr;
@@ -147,7 +139,7 @@ VH_API BOOL itemInfoRemove(uint32_t key) {
     if (it == g_added.end()) return vhLog("%s: 0x%08X was not added by itemInfoAdd", what, key), FALSE;
     uint8_t* mgr = manager();
     if (!mgr) return FALSE;
-    retireOld();
+    if (g_swaps >= kMaxSwaps && g_added.size() > 1) return vhLog("%s: refused: %u table swaps this session already", what, g_swaps), FALSE;
     std::vector<Added> keep = g_added;
     keep.erase(keep.begin() + (it - g_added.begin()));
     uint16_t n = g_origCount;
@@ -170,13 +162,9 @@ VH_API BOOL itemInfoHas(uint32_t key) {
     return mgr && callLookup(reinterpret_cast<LookupFn>(pattern(P_ITEM_INFO_LOOKUP).at), mgr, key) != nullptr;
 }
 
-// On reload: the game's own table back, then our arrays freed after a moment (a game thread may be in a lookup).
+// On reload: the game's own table back. Our arrays stay allocated: items the game made from them point into them.
 void itemInfoDrop() {
     if (g_origBase && patternNeed({P_ITEM_INFO_MGR}).empty())
         if (uint8_t* mgr = manager()) publish(mgr, g_origBase, g_origCount, false);
-    g_added.clear(), g_origBase = nullptr, g_origCount = 0;
-    if (g_ours) g_retired.push_back({g_ours, GetTickCount64()}), g_ours = nullptr;
-    if (!g_retired.empty()) Sleep(200);
-    for (const Retired& r : g_retired) free(r.mem);
-    g_retired.clear();
+    g_added.clear(), g_origBase = nullptr, g_origCount = 0, g_ours = nullptr;
 }
