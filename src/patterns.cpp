@@ -474,6 +474,10 @@ const Pattern kPatterns[P_COUNT] = {
     // the base; lea rax, [rip+vtable] (the result); lea rcx, [rsi+0x150]; vxorps xmm0, xmm0, xmm0; mov [rsi], rax; ...). Build 1.0.2.1: the constructor is game+0x1018110,
     // the vtable game+0x65FB960.
     {"ammo_vt", "56 57 48 83 EC 28 48 89 CE E8 ? ? ? ? 48 8D 05 ? ? ? ? 48 8D 8E 50 01 00 00 C5 F8 57 C0 48 89 06 C5 F8 29 86 30 01 00 00 C7 86 40 01 00 00 01 00 00 00 E8 ? ? ? ?", 17, "pedAmmo, pedAmmoSet"},
+    // mover: the ped's locomotion object from its entity id (B38, ped.locomotion.* fields): mov eax, ecx; and eax, 0x3E0000; cmp eax, 0x60000 (a ped's id); jne; and ecx, 0x1FFFF;
+    // imul ecx, [rip+..]; mov rax, [rip+..]; add ecx, 0x2C; movzx eax, word [rax+rcx*2]; cmp rax, 0xFFFF; je; mov rcx, [rip+..]; imul rax, [rcx+0x2C8]; add rax, [rcx+0x2C0]; ret;
+    // xor eax, eax; ret. Build 1.0.2.1 game+0x4D9F7C0.
+    {"mover", "89 C8 25 00 00 3E 00 3D 00 00 06 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 2C 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 C8 02 00 00 48 03 81 C0 02 00 00 C3 31 C0 C3", -1, "ped.locomotion.* game fields"},
 };
 
 PatternResult g_found[P_COUNT];

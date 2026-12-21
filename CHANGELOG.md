@@ -7,6 +7,11 @@
   screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game
   ever has more tiles of its own, fewer of a plugin's are put there. Tested in game with 14 tiles (B14). Newer than 0.28.1.
 
+- **A ped's own movement speeds as game fields: `ped.locomotion.low_0` to `low_3` and `high_0` to `high_3`.** Floats in m/s, the four speed
+  bands of the ped's movement (band 3 is the sprint). `gameFieldGet` and `gameFieldSet` read and change them, from plugins and from Lua
+  (`vh.game_field`). They are the ped's own copy, so the game's shared speed tables are untouched, and a set holds until the game
+  recomputes the band (B38).
+
 - **The manifest.ini example in docs/lua-api.md was wrong.** It had notes after the values on the same line. ViceMenu only skips a whole line that starts with `#` or `;`, so a mod that copied the example got the note as part of its name, its `repo` and its `min_vicehook`. The notes are now on their own lines. Docs only, nothing in ViceMenu changed.
 - **A car's tyre grip.** `vehicleHandlingSet(car, VH_HANDLING_GRIP, value)` sets the grip on every wheel of one car (1 for
   a banshee), and the other cars of its model keep theirs. At 0.5 a banshee slid at 17.6 m/s in a turn at 22 m/s where a

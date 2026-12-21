@@ -205,6 +205,33 @@ bool decodeEngineSpeed(Field& f, const char** why) { return decodeEngine(f, 0x34
 bool decodeEngineIdle(Field& f, const char** why) { return decodeEngine(f, 0x74, why); }
 bool decodeEngineRedline(Field& f, const char** why) { return decodeEngine(f, 0x70, why); }
 
+// A ped's own locomotion speed bands (B38): four low and four high speeds in m/s, floats in the ped's locomotion object (the mover), which one function gives from the ped's
+// entity id (P_MOVER). The low bands are at +0x1424, the high bands at +0x1438; the object's +0x14B0 points back at the ped's object. The layout is Kerosene's research
+// (its indoor sprint work); ViceHook finds the function by its own byte pattern and checks the object points back at a ped.
+bool moverOk(const uint8_t* comp) {
+    uint64_t p = 0;
+    memcpy(&p, comp + 0x14B0, 8);
+    if (p < 0x10000 || p >= 0x800000000000ull) return false;
+    uint32_t id = 0;
+    memcpy(&id, reinterpret_cast<const void*>(p + 0x9C), 4);
+    return (id & 0x3E0000) == 0x60000;
+}
+bool decodeBand(Field& f, uint32_t offset, const char** why) {
+    *why = "the code that finds a ped's locomotion object isn't in this game (ViceHook.log says which pattern)";
+    if (!pattern(P_MOVER).at || !pattern(P_ENTITY_REF).at) return false;
+    f.lookup = pattern(P_ENTITY_REF).at, f.objId = 0x9C, f.kind = G_BY_ID, f.getter = pattern(P_MOVER).at;
+    f.offset = offset, f.check = moverOk;
+    return true;
+}
+bool decodeLow0(Field& f, const char** why) { return decodeBand(f, 0x1424, why); }
+bool decodeLow1(Field& f, const char** why) { return decodeBand(f, 0x1428, why); }
+bool decodeLow2(Field& f, const char** why) { return decodeBand(f, 0x142C, why); }
+bool decodeLow3(Field& f, const char** why) { return decodeBand(f, 0x1430, why); }
+bool decodeHigh0(Field& f, const char** why) { return decodeBand(f, 0x1438, why); }
+bool decodeHigh1(Field& f, const char** why) { return decodeBand(f, 0x143C, why); }
+bool decodeHigh2(Field& f, const char** why) { return decodeBand(f, 0x1440, why); }
+bool decodeHigh3(Field& f, const char** why) { return decodeBand(f, 0x1444, why); }
+
 bool decodeKnockOff(Field& f, const char** why) {
     auto* h = static_cast<uint8_t*>(nativeHandler(0xE4B883B7859ACA96ull));  // SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE
     *why = "its native is not there";
@@ -326,6 +353,14 @@ Field g_fields[] = {
     {"vehicle.engine.speed", "vehicle", F_FLOAT, 0, decodeEngineSpeed},
     {"vehicle.engine.idle_speed", "vehicle", F_FLOAT, 0, decodeEngineIdle},
     {"vehicle.engine.redline_speed", "vehicle", F_FLOAT, 0, decodeEngineRedline},
+    {"ped.locomotion.low_0", "ped", F_FLOAT, 0, decodeLow0},
+    {"ped.locomotion.low_1", "ped", F_FLOAT, 0, decodeLow1},
+    {"ped.locomotion.low_2", "ped", F_FLOAT, 0, decodeLow2},
+    {"ped.locomotion.low_3", "ped", F_FLOAT, 0, decodeLow3},
+    {"ped.locomotion.high_0", "ped", F_FLOAT, 0, decodeHigh0},
+    {"ped.locomotion.high_1", "ped", F_FLOAT, 0, decodeHigh1},
+    {"ped.locomotion.high_2", "ped", F_FLOAT, 0, decodeHigh2},
+    {"ped.locomotion.high_3", "ped", F_FLOAT, 0, decodeHigh3},
     {"inventory.weapon_carry_limit.long", "world", F_INT, 0, decodeCarryLong},
     {"inventory.weapon_carry_limit.short", "world", F_INT, 0, decodeCarryShort},
     {"inventory.weapon_carry_limit.third", "world", F_INT, 0, decodeCarryThird},

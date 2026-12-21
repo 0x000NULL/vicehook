@@ -1375,6 +1375,8 @@ void selftestCarry();
 void selftestBody();
 void selftestGear();
 void selftestGear2();
+void selftestLoco();
+void selftestLoco2();
 void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
@@ -1760,7 +1762,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4882,6 +4884,74 @@ void selftestAmmo() {
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
     check("B38: the Lua mod read and set a ped's ammo under ViceLua (scripts\\vh-fields)", done && checks == 1, d);
+}
+
+// ---- part "loco" and "loco2": B38, a ped's own movement speed bands (ped.locomotion.*), at most 5 fields a try: "loco" is low_0 to low_3 and high_3 (the sprint's high speed, in the
+// research this is from), "loco2" is high_0 to high_2. The player's values are read (each 0 to 30 m/s, a low no higher than its high, not all 0), one is changed by 0.5 and read back at
+// once and half a second later (an INFO line whether the game gave its own back), and put back; a spawned ped's are read as INFO; a car is refused. The same from Lua ("vhfields.loco").
+static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap);
+static void gearLuaCheck(const char* what, const char* start, const char* ready);
+static void locoRun(const char* const* names, int n, const char* lua) {
+    char d[900], info[5][200] = {};
+    int confirmed = 0;
+    for (int i = 0; i < n; i++) confirmed += gameFieldInfo(names[i], info[i], sizeof(info[i])) == 1;
+    snprintf(d, sizeof(d), "%s | %s | %s | %s | %s", info[0], info[1], n > 2 ? info[2] : "", n > 3 ? info[3] : "", n > 4 ? info[4] : "");
+    check("B38: each locomotion field is confirmed for this build", confirmed == n, d);
+    if (confirmed != n) return;
+    double v[5] = {};
+    int read = 0, sane = 0;
+    std::string seen;
+    for (int i = 0; i < n; i++) {
+        if (gameFieldGet(me(), names[i], &v[i])) read++, sane += v[i] >= 0.0 && v[i] <= 30.0;
+        char h[80];
+        snprintf(h, sizeof(h), "%s%s %.3f", i ? ", " : "", strrchr(names[i], '.') + 1, v[i]);
+        seen += h;
+    }
+    check("B38: the player's speed bands read, each a speed from 0 to 30 m/s", read == n && sane == n, seen.c_str());
+    stInfo("B38 locomotion, the player's bands (m/s)", seen.c_str());
+    // one changed and put back
+    const double was = v[n - 1];
+    const bool set = gameFieldSet(me(), names[n - 1], was + 0.5) == TRUE;
+    double now = -1, later = -1;
+    const bool atOnce = gameFieldGet(me(), names[n - 1], &now) && std::fabs(now - (was + 0.5)) < 1e-4;
+    pump(500);
+    gameFieldGet(me(), names[n - 1], &later);
+    snprintf(d, sizeof(d), "%s: %.3f, set to %.3f: %d, read at once %.3f, half a second later %.3f (%s)", names[n - 1], was, was + 0.5, set, now, later,
+             std::fabs(later - (was + 0.5)) < 1e-4 ? "it held" : "the game gave its own back");
+    check("B38: a speed band takes a write and reads back at once", set && atOnce, d);
+    gameFieldSet(me(), names[n - 1], was);
+    double back = -1;
+    check("B38: and is put back", gameFieldGet(me(), names[n - 1], &back) && std::fabs(back - was) < 1e-4, "");
+    // a spawned ped and a car
+    const SpawnModel* m = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
+    const Entity ped = m ? spawnModel(SPAWN_PED, *m) : Entity{};
+    if (ped.valid()) {
+        pump(1500);
+        std::string s2;
+        for (int i = 0; i < n; i++) {
+            double x = -1;
+            char h[80];
+            snprintf(h, sizeof(h), "%s%s %s", i ? ", " : "", strrchr(names[i], '.') + 1, gameFieldGet(ped, names[i], &x) ? std::to_string(x).c_str() : "unavailable");
+            s2 += h;
+        }
+        stInfo("B38 locomotion, a spawned ped's bands (m/s)", s2.c_str());
+    }
+    Entity car{}, driver{};
+    if (gearScene(&car, &driver, d, sizeof(d))) {
+        double x = 0;
+        check("B38: a car is refused a ped's locomotion field", !gameFieldGet(car, names[0], &x), "");
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
+    }
+    gearLuaCheck("the locomotion fields", lua, "vhfields.lready");
+}
+void selftestLoco() {
+    const char* names[5] = {"ped.locomotion.low_0", "ped.locomotion.low_1", "ped.locomotion.low_2", "ped.locomotion.low_3", "ped.locomotion.high_3"};
+    locoRun(names, 5, "vhfields.loco");
+}
+void selftestLoco2() {
+    const char* names[3] = {"ped.locomotion.high_0", "ped.locomotion.high_1", "ped.locomotion.high_2"};
+    locoRun(names, 3, "vhfields.loco2");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

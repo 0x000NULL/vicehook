@@ -138,6 +138,29 @@ vh.on("vhfields.ammo", function()
   vh.emit("vhfields.sready", "")
 end)
 
+-- B38: a ped's movement speed bands
+local function locoCheck(names, ready)
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local vals, ok = {}, true
+  for i, n in ipairs(names) do
+    local v, why = vh.game_field(me, n)
+    vals[i] = v
+    ok = ok and v ~= nil and v >= 0 and v <= 30
+  end
+  local last = names[#names]
+  local was = vals[#vals]
+  local set = ok and vh.game_field_set(me, last, was + 0.5)
+  local now = vh.game_field(me, last)
+  vh.game_field_set(me, last, was or 0)
+  local back = vh.game_field(me, last)
+  report("B38 lua: ped.locomotion fields read speeds from 0 to 30 m/s through vh.game_field, one takes a write and is put back",
+    ok and set == true and now ~= nil and math.abs(now - (was + 0.5)) < 1e-3 and back ~= nil and math.abs(back - was) < 1e-3,
+    string.format("%s; set %s, read %s, back %s", table.concat((function() local t = {} for i, v in ipairs(vals) do t[i] = tostring(v) end return t end)(), ", "), tostring(set), tostring(now), tostring(back)))
+  vh.emit("vhfields.lready", "")
+end
+vh.on("vhfields.loco", function() locoCheck({"ped.locomotion.low_0", "ped.locomotion.low_1", "ped.locomotion.low_2", "ped.locomotion.low_3", "ped.locomotion.high_3"}) end)
+vh.on("vhfields.loco2", function() locoCheck({"ped.locomotion.high_0", "ped.locomotion.high_1", "ped.locomotion.high_2"}) end)
+
 -- B38: a weapon type's aim numbers
 vh.on("vhfields.wstats", function()
   local w = "weapon_assaultrifle"
