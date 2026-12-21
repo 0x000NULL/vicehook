@@ -4757,20 +4757,21 @@ void selftestPhoneReload() {
 // ---- research part "phonecomms" (B41 calls, branch b41-calls-research, not for main): "flow phonecomms" lists the
 // phone programs' native array types and every array whose elements hold a contact id, with the phone closed.
 void selftestPhoneComms() {
-    pump(5000);
+    // v5 (b41q4 saw the queue empty for 4 idle minutes; b41q1 had one record ~5 s after the ped): watch the pending comms
+    // queue (48391B87:T2908) from the start, every 100 ms for 90 s, then once a second for 150 s; changes go to
+    // ViceHook.log. The census runs after.
+    int changes = 0, looks = 0;
+    for (int i = 0; i < 900 + 150; i++, looks++) {
+        changes += flowText("phonecommswatch").find("changed") != std::string::npos;
+        pump(i < 900 ? 100 : 1000);
+    }
+    char d[64];
+    snprintf(d, sizeof(d), "%d changes in %d looks", changes, looks);
+    stInfo("B41 comms watch", d);
     bool ok = false;
     const std::string s = flowText("phonecomms", &ok);
     stInfo("B41 comms", s.substr(s.size() > 600 ? s.size() - 600 : 0).c_str());
     check("B41 research: phonecomms ran", ok && s.find("native arrays") != std::string::npos, s.substr(0, 200).c_str());
-    // v4: watch the pending comms queue (48391B87:T2908) once a second for 4 minutes; its changes go to ViceHook.log
-    int changes = 0;
-    for (int i = 0; i < 240; i++) {
-        changes += flowText("phonecommswatch").find("changed") != std::string::npos;
-        pump(1000);
-    }
-    char d[64];
-    snprintf(d, sizeof(d), "%d changes in 240 looks", changes);
-    stInfo("B41 comms watch", d);
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
