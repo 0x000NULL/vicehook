@@ -8,6 +8,12 @@
   haven't shown a clean pull-over to the side yet, so don't count on one. The siren doesn't sound or light up. It's the game's
   `SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON`, and a plugin reload turns it off again for every car that still has it.
 
+- **A car's own brake force and traction bias: `VH_HANDLING_BRAKE_FORCE` and `VH_HANDLING_TRACTION_BIAS` for `vehicleHandlingSet`
+  and `vehicleHandlingGet`.** Every car has its own copy of its model's chassis record, so setting one changes only that car. At a
+  tenth of the brake force a banshee braking from 13 m/s took 10.3 m to stop where a stock one took 5.6. At a traction bias of
+  0.95 it barely pulled away: 4.9 m in 4 s where a stock one went 28.2. `vehicleHandlingReset` and a plugin reload put the car's
+  own values back.
+
 - **A tab of a plugin's own in the Settings screen: `settingsSectionAdd`, `settingsSectionRemove`.** The Settings screen keeps its tabs in a
   list that it fills each time it opens. A plugin's tab goes on the end of that list, with the label the plugin gives it. It has no rows yet:
   the player can move to it and back out. Up to 4 tabs from all plugins, and a plugin's tabs go when it is unloaded. The console line

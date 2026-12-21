@@ -501,6 +501,14 @@ const Pattern kPatterns[P_COUNT] = {
     // sub rsp, 0x40; mov rax, [rcx + 0xED8]; mov r12d, [rsp + 0xA0]; lea rdi, [rcx + 0xED8]. Build 1.0.2.1 game+0x23A5790.
     {"settings_add_tab", "41 57 41 56 41 54 56 57 55 53 48 83 EC 40 48 8B 81 D8 0E 00 00 44 8B A4 24 A0 00 00 00 48 8D B9 D8 0E 00 00 49 89 CF 44 89 CE 44 89 C3 49 89 D6", -1,
      "settingsSectionAdd, settingsSectionRemove"},
+    // veh_store: a vehicle's record store component from its entity id (W21, vehicleHandlingSet's chassis fields), the same shape of typed getter as veh_control:
+    // add ecx, 0x17 and the component at the table's base + index * stride + 0x170 (stride at +0x178). The same code is at two places, so the match runs on into
+    // the int3 padding and the next function's first bytes (push rsi, rdi, rbx), which only the first has. Build 1.0.2.1 game+0x1943A10.
+    {"veh_store", "89 C8 25 00 00 3E 00 3D 00 00 04 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 17 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 78 01 00 00 48 03 81 70 01 00 00 C3 31 C0 C3 CC CC CC CC CC 56 57 53", -1,
+     "vehicleHandlingSet's chassis fields"},
+    // chassis_desc: the global that holds the chassis record's parser descriptor (W21), loaded by the game's own clone of a car's chassis record: mov rax, [rip + global];
+    // mov r15d, ecx; mov rbx, r8; mov r8, r9; mov r14, rdx; mov ecx, [rax + 0x68] (the kind); call. Build 1.0.2.1: the code at game+0xFAD9BC, the global game+0x6DC9BC0.
+    {"chassis_desc", "48 8B 05 ? ? ? ? 41 89 CF 4C 89 C3 4D 89 C8 49 89 D6 8B 48 68 E8", 3, "vehicleHandlingSet's chassis fields"},
 };
 
 PatternResult g_found[P_COUNT];

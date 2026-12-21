@@ -2445,6 +2445,89 @@ void selftestHandling() {
           gripHalf && !gripZero && fabsf(gr0 - 1.f) < 0.01f && fabsf(grB0 - gr0) < 0.001f && fabsf(gr1 - gr0 * 0.5f) < 0.001f && fabsf(grB1 - grB0) < 0.001f &&
               stopT[1] > 0.f && stopD[1] > 1.f && (stopT[0] < 0.f || stopD[0] > stopD[1] * 1.3f) && fabsf(gr2 - gr0) < 0.001f,
           d);
+    // the chassis fields, in each car's own copy of its model's chassis record (W21 research brakecreate2, storeroute): the
+    // brake force at a tenth, braked from 14 m/s with the pad as above (research: about 41 m to stop against 10); the traction
+    // bias at 0.95, a 4 s pull from standing (research: 2.4 m against 31.5). B stock each time, a fresh pair for each.
+    auto brake = [&](int i, float* fromV, float* t, float* dist) {
+        *fromV = 0, *t = -1, *dist = 0;
+        if (!fc[i].valid()) return;
+        VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
+        pump(800);
+        place(fc[i]);
+        pump(800);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 14.f, FALSE);
+        pump(200);
+        *fromV = ENTITY::GET_ENTITY_SPEED(fc[i]);
+        const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+        pipeAsk(i == 0 ? "w21-brake-a" : "w21-brake-b", "pad LT 2000");
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
+            WAIT(0);
+            *dist = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+            if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
+                *t = (GetTickCount64() - t0) / 1000.f;
+                break;
+            }
+        }
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+    };
+    auto pullFar = [&](int i, float* v1, float* v3, float* dist) {
+        *v1 = 0, *v3 = 0, *dist = 0;
+        if (!fc[i].valid()) return;
+        VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
+        pump(800);
+        place(fc[i]);
+        pump(800);
+        const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+        pipeAsk(i == 0 ? "w21-pull-a" : "w21-pull-b", "pad RT 4000");
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 4000;) {
+            WAIT(0);
+            const ULONGLONG el = GetTickCount64() - t0;
+            if (*v1 == 0 && el >= 980) *v1 = ENTITY::GET_ENTITY_SPEED(fc[i]);
+            if (*v3 == 0 && el >= 2980) *v3 = ENTITY::GET_ENTITY_SPEED(fc[i]);
+        }
+        *dist = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+    };
+    {
+        freshPair();
+        float bf0 = -1, bfB0 = -1, bf1 = -1, bfB1 = -1, bf2 = -1, bFrom[2] = {}, bT[2] = {-1, -1}, bD[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB0);
+        const BOOL bfSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, bf0 * 0.1f), bfZero = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 0.f),
+                   bfTen = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_FORCE, 10.f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_FORCE, &bfB1);
+        for (int i = 0; i < 2; i++) brake(i, &bFrom[i], &bT[i], &bD[i]);
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_FORCE, &bf2);
+        snprintf(d, sizeof(d), "brake force A %.3f B %.3f; A to a tenth: %d (0: %d, 10: %d), now A %.4f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (-1: not in 2.5 s, the distance then is how far it went); A after vehicleHandlingReset %.3f",
+                 bf0, bfB0, bfSet, bfZero, bfTen, bf1, bfB1, bFrom[0], bT[0], bD[0], bFrom[1], bT[1], bD[1], bf2);
+        check("W21: a lower brake force set on one banshee makes it stop later while the other stops as before, and reset gives it back",
+              bfSet && !bfZero && !bfTen && fabsf(bf0 - 0.45f) < 0.01f && fabsf(bfB0 - bf0) < 0.001f && fabsf(bf1 - bf0 * 0.1f) < 0.0001f && fabsf(bfB1 - bfB0) < 0.001f &&
+                  bT[1] > 0.f && bD[1] > 1.f && bD[0] > bD[1] * 1.5f && fabsf(bf2 - bf0) < 0.001f,
+              d);
+    }
+    {
+        freshPair();
+        float tb0 = -1, tbB0 = -1, tb1 = -1, tbB1 = -1, tb2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb0), vehicleHandlingGet(fc[1], VH_HANDLING_TRACTION_BIAS, &tbB0);
+        const BOOL tbSet = vehicleHandlingSet(fc[0], VH_HANDLING_TRACTION_BIAS, 0.95f), tbPast = vehicleHandlingSet(fc[0], VH_HANDLING_TRACTION_BIAS, 1.5f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb1), vehicleHandlingGet(fc[1], VH_HANDLING_TRACTION_BIAS, &tbB1);
+        for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb2);
+        snprintf(d, sizeof(d), "traction bias A %.3f B %.3f; A to 0.95: %d (1.5: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m; A after vehicleHandlingReset %.3f",
+                 tb0, tbB0, tbSet, tbPast, tb1, tbB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], tb2);
+        check("W21: a traction bias set on one banshee changes how it pulls away while the other pulls away as before, and reset gives it back",
+              tbSet && !tbPast && fabsf(tb0 - 0.5f) < 0.01f && fabsf(tbB0 - tb0) < 0.001f && fabsf(tb1 - 0.95f) < 0.0001f && fabsf(tbB1 - tbB0) < 0.001f &&
+                  went[1] > 15.f && went[0] < went[1] * 0.5f && fabsf(tb2 - tb0) < 0.001f,
+              d);
+    }
     for (auto& f : fc)
         if (f.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&f));
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made

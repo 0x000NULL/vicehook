@@ -554,6 +554,31 @@ uint8_t* vehicleControlOf(Entity vehicle) {
     return ok ? fieldAt(f, vehicle) : nullptr;
 }
 
+// A vehicle's own handling record store (W21): the vehicle component the typed getter P_VEH_STORE gives, the store inline at its +0x10 (+0x14 the
+// record count, +0x18 the records). Null when the code isn't there, the entity isn't a vehicle or the count or the list don't look right. Script thread.
+bool storeOk(const uint8_t* comp) {
+    int32_t n;
+    uint64_t list;
+    memcpy(&n, comp + 0x24, 4), memcpy(&list, comp + 0x28, 8);
+    return n > 0 && n <= 64 && list >= 0x10000 && list < 0x800000000000ull;
+}
+uint8_t* vehicleStoreOf(Entity vehicle) {
+    static Field f;
+    static bool ok = false;
+    static std::once_flag once;
+    std::call_once(once, [] {
+        f.name = "vehicle.store", f.entity = "vehicle", f.type = F_INT;
+        const char* why = "";
+        __try {
+            ok = decodeVehicleComponent(f, P_VEH_STORE, 0x10, 0, storeOk, &why);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ok = false, why = "reading the siren native's code faulted";
+        }
+        if (!ok) vhLog("vehicle record store: unavailable: %s", why);
+    });
+    return ok ? fieldAt(f, vehicle) : nullptr;
+}
+
 VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     const int i = fieldIndex(name);
     if (i < 0) return FALSE;

@@ -249,7 +249,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
                      P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR,
-                     P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_COUNT };
+                     P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -281,6 +281,7 @@ void bonePosesDrop();      // pose.cpp: every turned bone back to its animation,
 void handlingDrop();       // handling.cpp, script thread: every vehicle back on its model's handling, on reload
 void handlingTick();       // handling.cpp, script thread: set masses written again each frame
 // selftest: stands in for the game's lookup, component and DOES_ENTITY_EXIST (a null lookup undoes it)
+uint8_t* handlingChassisForTest(uint8_t* store, uint8_t* obj, uint8_t* desc);  // selftest: chassisIn
 void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t objId, uint32_t data, bool (*alive)(uint64_t, uint64_t));
 float handlingMassForTest(uint8_t* arch, float mass);  // selftest: the mass the setter hook hands the game for ARCH
 void handlingStandDown();  // handling.cpp: the game's mass setter back as it was (anti-cheat stand-down)
@@ -294,6 +295,7 @@ void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
 struct Entity;
 int handlingWheels(const Entity& vehicle, uint8_t* out[8]);  // handling.cpp, script thread, read only: the car's wheel objects
 // The pointers are good for this frame only, since a deleted car's wheels may be freed with it. Look them up again each frame.
+uint8_t* vehicleStoreOf(Entity vehicle);    // gamefields.cpp, script thread: a vehicle's own handling record store (W21), or null
 uint8_t* vehicleControlOf(Entity vehicle);  // gamefields.cpp, script thread: a vehicle's control component (its driver inputs), or null
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp

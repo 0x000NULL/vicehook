@@ -33,6 +33,16 @@
 // +0xB08 is its grip, 1 on each of a banshee's four (seen in game 2026-12-20: w21dbg-c79d30a, wheelgrip runs: at half
 // the car slid at 17.6 m/s where a stock one slid at 3.1, and took 7.6 m to stop against 4.9). That offset isn't read
 // out of code, so a wheel counts only when its grip reads above 0 and below 10. A set grip is written again each frame.
+//
+// The brake force and the traction bias (VH_HANDLING_BRAKE_FORCE, VH_HANDLING_TRACTION_BIAS) are each car's own already. A car has a store of its own copies of its model's
+// handling records, made when the car is made (vehicleStoreOf: the component the typed getter P_VEH_STORE gives; its +0x08
+// points back at the car), and one of them is the chassis record (vehiclehandling.zmt's _0xEDF48412). It's picked by its
+// kind: a record's vtable slot 1 loads its parser descriptor (mov rax, [rip+..]; ret), and the chassis descriptor is the
+// one the game's own chassis clone loads (P_CHASSIS_DESC; its +0x68, the kind, is checked once). The values sit at +0xB4
+// and +0x100, and the low-speed traction loss at +0x108 (0.45, 0.5 and 0.7 on a banshee; seen in game 2026-12-21,
+// w21r3-85de56b: at a tenth of the brake force a banshee took 10.3 m to stop from 13 m/s where a stock one took 5.6, and at
+// a traction bias of 0.95 it pulled away 4.9 m in 4 s where a stock one did 28.2). Those offsets aren't read out of code,
+// so the record counts only when all three read in range. They're written in place, the car's own kept to put back on reset.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -44,6 +54,7 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace {
@@ -376,9 +387,79 @@ void writePhysics(float* p, uint32_t field, float v) {
     p[0] = v;
     if (field == VH_HANDLING_MASS) p[4] = 1.f / v;
 }
+struct ChassisField {
+    uint32_t field, at;
+};
+// the third, the low-speed traction loss, is only checked for now: field 0 is no field
+constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4}, {VH_HANDLING_TRACTION_BIAS, 0x100}, {0, 0x108}};
+constexpr uint32_t kChassisKind = 0xEDF48412;
+int chassisIndex(uint32_t field) {
+    for (int i = 0; i < 3; i++)
+        if (field && kChassis[i].field == field) return i;
+    return -1;
+}
+bool chassisOk(int i, float v) {
+    if (!std::isfinite(v)) return false;
+    return i == 1 ? v >= 0.f && v <= 1.f : v > 0.f && v < 10.f;  // the bias is a split, front to back
+}
+uint8_t* g_chassisDesc;
+int g_chassisState;  // 0 not tried, 1 ready, -1 unavailable
+uint32_t descKind(uint8_t* global, uint8_t** desc) {
+    __try {
+        *desc = *reinterpret_cast<uint8_t**>(global);
+        return *desc ? *reinterpret_cast<uint32_t*>(*desc + 0x68) : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+bool chassisReady() {
+    if (!g_chassisState) {
+        const std::string off = patternNeed({P_VEH_STORE, P_CHASSIS_DESC});
+        uint32_t kind = 0;
+        if (off.empty()) kind = descKind(pattern(P_CHASSIS_DESC).at, &g_chassisDesc);
+        g_chassisState = off.empty() && kind == kChassisKind ? 1 : -1;
+        if (g_chassisState < 0) vhLog("vehicle handling: the chassis fields are unavailable: %s", off.empty() ? "the chassis kind isn't 0xEDF48412" : off.c_str());
+    }
+    return g_chassisState > 0;
+}
+// The chassis record in the store at STORE, when the store is OBJ's and the record's three values read in range
+uint8_t* chassisIn(uint8_t* store, uint8_t* obj) {
+    __try {
+        if ((*reinterpret_cast<uint64_t*>(store - 8) & ~0xFull) != (reinterpret_cast<uint64_t>(obj) & ~0xFull)) return nullptr;
+        const int32_t n = *reinterpret_cast<int32_t*>(store + 0x14);
+        uint8_t** recs = *reinterpret_cast<uint8_t***>(store + 0x18);
+        for (int32_t i = 0; recs && i < n && i < 64; i++) {
+            uint8_t* r = recs[i];
+            if (!r) continue;
+            const uint8_t* f = (*reinterpret_cast<uint8_t***>(r))[1];
+            if (f[0] != 0x48 || f[1] != 0x8B || f[2] != 0x05 || f[7] != 0xC3) continue;  // mov rax, [rip+..]; ret
+            if (*reinterpret_cast<uint8_t* const*>(f + 7 + *reinterpret_cast<const int32_t*>(f + 3)) != g_chassisDesc) continue;
+            for (int k = 0; k < 3; k++)
+                if (!chassisOk(k, *reinterpret_cast<float*>(r + kChassis[k].at))) return nullptr;
+            return r;
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+    return nullptr;
+}
+uint8_t* chassisOf(Vehicle v) {
+    uint8_t* obj = reinterpret_cast<LookupFn>(g_c.lookup)(&v);
+    uint8_t* store = obj ? vehicleStoreOf(v) : nullptr;
+    return store ? chassisIn(store, obj) : nullptr;
+}
+struct Chassis {
+    Vehicle car;  // a car that's gone is dropped, and its old record never written
+    float stock[3];
+};
+std::map<uint8_t*, Chassis> g_chassis;  // by record: cars with a chassis value set
 }  // namespace
 
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
+    if (const int c = chassisIndex(field); c >= 0) {
+        if (!out || !onScriptThread() || !ready() || !chassisReady()) return FALSE;
+        const uint8_t* r = chassisOf(vehicle);
+        return r ? (memcpy(out, r + kChassis[c].at, 4), TRUE) : FALSE;
+    }
     if (field == VH_HANDLING_GRIP) {
         if (!out || !onScriptThread() || !ready() || !wheelsReady()) return FALSE;
         float* w[kMaxWheels];
@@ -408,6 +489,21 @@ VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) {
 }
 
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
+    if (const int c = chassisIndex(field); c >= 0) {
+        if (!chassisOk(c, value)) return vhLog("vehicleHandlingSet: %g is refused for 0x%08X", value, field), FALSE;
+        if (!onScriptThread() || !ready() || !chassisReady()) return FALSE;
+        uint8_t* r = chassisOf(vehicle);
+        if (!r) return vhLog("vehicleHandlingSet: no vehicle with a chassis record ViceHook can read"), FALSE;
+        std::lock_guard<std::mutex> lk(g_lock);
+        auto it = g_chassis.find(r);
+        if (it == g_chassis.end() || it->second.car != vehicle) {  // the car's own values, kept to put back
+            Chassis k{vehicle, {}};
+            for (int i = 0; i < 3; i++) memcpy(&k.stock[i], r + kChassis[i].at, 4);
+            g_chassis[r] = k;
+        }
+        memcpy(r + kChassis[c].at, &value, 4);
+        return TRUE;
+    }
     if (field == VH_HANDLING_GRIP) {
         if (!gripOk(value)) return vhLog("vehicleHandlingSet: a grip of %g is refused", value), FALSE;
         if (!onScriptThread() || !ready() || !wheelsReady()) return FALSE;
@@ -487,6 +583,12 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     uint8_t* only = vehicle.valid() ? componentOf(vehicle) : nullptr;
     if (vehicle.valid() && !only) return;
     std::lock_guard<std::mutex> g(g_lock);
+    for (auto it = g_chassis.begin(); it != g_chassis.end();) {
+        if (vehicle.valid() && it->second.car != vehicle) { ++it; continue; }
+        if (chassisOf(it->second.car) == it->first)  // the car still there, with the same record
+            for (int i = 0; i < 3; i++) memcpy(it->first + kChassis[i].at, &it->second.stock[i], 4);
+        it = g_chassis.erase(it);
+    }
     for (auto it = g_held.begin(); it != g_held.end();) {
         if (only && it->first.first != only) { ++it; continue; }
         if (componentOf(it->second.car) == it->first.first)  // the car still there
@@ -551,6 +653,12 @@ void handlingStandDown() { restorePatch(); }  // with every other hook off
 const char* handlingPatchForTest(uint8_t* f, uint8_t* stub) { return applyPatch(f, stub); }
 void handlingUnpatchForTest() { restorePatch(); }
 
+// selftest: the chassis record picked out of the store at STORE for the object OBJ, with DESC the chassis descriptor
+uint8_t* handlingChassisForTest(uint8_t* store, uint8_t* obj, uint8_t* desc) {
+    g_chassisDesc = desc;
+    return chassisIn(store, obj);
+}
+
 void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t objId, uint32_t data, bool (*alive)(uint64_t, uint64_t)) {
     g_c.lookup = lookup, g_c.has = has, g_c.comp = comp, g_c.objId = objId, g_c.data = data;
     g_state = lookup ? 1 : 0, g_aliveForTest = alive;
@@ -558,12 +666,15 @@ void handlingFakeForTest(uint8_t* lookup, uint8_t* has, uint8_t* comp, uint32_t 
     g_held.clear();
     g_gears.clear();
     g_grips.clear();
+    g_chassis.clear();
 }  // a reload: every vehicle back on its model's
 
 // Each frame on the game's thread: a set mass or speed cap written again where the game put its own back. A car that's
 // gone (its handle no longer leads to the same component, or the value no longer reads) is dropped.
 void handlingTick() {
     std::lock_guard<std::mutex> g(g_lock);
+    for (auto it = g_chassis.begin(); it != g_chassis.end();)  // a car gone: its record is let go, never written again
+        it = carExists(it->second.car) ? std::next(it) : g_chassis.erase(it);
     for (auto it = g_gears.begin(); it != g_gears.end();)  // a car gone: its ratios are let go, never written again
         it = carExists(it->second.car) && componentOf(it->second.car) == it->first ? std::next(it) : g_gears.erase(it);
     for (auto it = g_grips.begin(); it != g_grips.end();) {  // a set grip written again; a car gone is let go

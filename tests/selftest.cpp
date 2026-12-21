@@ -1210,7 +1210,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
                                           0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0,
-                                          0x23A5590, 0x23A5790};
+                                          0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
     {0x3DE1F10, {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48, 0x83, 0xEC, 0x30, 0x48, 0x8B},
@@ -1542,7 +1542,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 115 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 117 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -1690,6 +1690,37 @@ int wmain(int argc, wchar_t** argv) {
         const bool off = !vehicleSirenTraffic(Vehicle{0x3333, 0x4444}, TRUE);
         OnScriptThread on;
         expect(off && !vehicleSirenTraffic(Vehicle{}, TRUE), "W25: vehicleSirenTraffic refuses off the script thread and a null vehicle");
+    }
+    {  // W21: the chassis record picked out of a car's store by its descriptor: two records, each with a vtable whose slot 1 is
+       // mov rax, [rip+..]; ret, loading another descriptor; the store's +0x08 back at the object (tag bits in the low 4)
+        alignas(16) static uint8_t code[2][16], obj[16], comp[0x40], recs[2][0x200];
+        static uint8_t descs[2][0x80];
+        static const void* vt[2][2];
+        static uint8_t* list[2];
+        for (int i = 0; i < 2; i++) {
+            const uint8_t f[8] = {0x48, 0x8B, 0x05, 0x01, 0x00, 0x00, 0x00, 0xC3};  // the global just after the ret
+            memcpy(code[i], f, 8);
+            uint8_t* d = descs[i];
+            memcpy(code[i] + 8, &d, 8);
+            vt[i][1] = code[i];
+            const void* v = vt[i];
+            memcpy(recs[i], &v, 8);
+            const float vals[3] = {0.45f, 0.5f, 0.7f};
+            memcpy(recs[i] + 0xB4, &vals[0], 4), memcpy(recs[i] + 0x100, &vals[1], 4), memcpy(recs[i] + 0x108, &vals[2], 4);
+            list[i] = recs[i];
+        }
+        const uint64_t owner = reinterpret_cast<uint64_t>(obj) | 3;
+        const int32_t n = 2;
+        uint8_t** l = list;
+        memcpy(comp + 8, &owner, 8), memcpy(comp + 0x24, &n, 4), memcpy(comp + 0x28, &l, 8);
+        uint8_t* store = comp + 0x10;
+        const bool picked = handlingChassisForTest(store, obj, descs[1]) == recs[1] && handlingChassisForTest(store, obj, descs[0]) == recs[0];
+        const bool otherCar = !handlingChassisForTest(store, obj + 16, descs[1]);
+        const float bad = 1.5f;  // a traction bias past 1: not the record ViceHook knows
+        memcpy(recs[1] + 0x100, &bad, 4);
+        const bool odd = !handlingChassisForTest(store, obj, descs[1]);
+        handlingChassisForTest(store, obj, nullptr);
+        expect(picked && otherCar && odd, "W21: the chassis record is picked out of a car's store by its descriptor, only for that car, and only when its values read in range");
     }
     {  // W21: the wheel functions read out of IS_VEHICLE_TYRE_BURST's handler (its shape in build 1.0.2.1, the calls'
        // targets in a small buffer): vmovaps [rcx], xmm0; call body. In the body, mov ecx, [rax+0x9C]; call the wheel
@@ -1993,7 +2024,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "115 of 115 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "117 of 117 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
