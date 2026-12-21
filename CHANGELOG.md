@@ -15,6 +15,10 @@
 - **Animal previews in ViceMenu.** Spawn and Change model now show the game's own pictures for 243 animal models.
   ViceHook keeps the game folder search order and prefers the larger UI store within the same installation.
 
+- **A car's own brake bias: `VH_HANDLING_BRAKE_BIAS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** The split of the brakes
+  front to back, 0 to 1 (0.58 on a banshee), in the same chassis record as the brake force, so setting it changes only that car.
+  At 0.1 a banshee braking from 13 m/s took 7.6 m to stop where it took 5.4 stock.
+
 ## 0.29.1 (2026-12-21)
 
 0.29.0 was tagged but not released: its ViceLua.asi went into the zip unsigned. Its changes, under 0.29.0 below, come out with 0.29.1.

@@ -404,10 +404,12 @@ VH_API int thumbGetError(char* out, int cap);
 // is the handbrake's strength: at a tenth an empty banshee on the handbrake from 13 m/s went 33 m without stopping where
 // a stock one stopped in 14.5. VH_HANDLING_WHEEL_MASS (19) is each wheel's mass in kg: at 10 times a banshee was at
 // 5.8 m/s 1 s after a full-throttle start where a stock one was at 8.2. All three are in the same record.
+// VH_HANDLING_BRAKE_BIAS (0.58 for a banshee) is the split of the brakes front to back, 0 to 1, in the same record: at 0.1
+// a banshee braking from 13 m/s took 7.6 m to stop where it took 5.4 stock.
 // vehicleHandlingReset puts one vehicle (or, given a null vehicle, every one) back on its model's values. FALSE for a
 // field ViceHook doesn't know, a vehicle without handling, a mass of 1 kg or less, a cap of 0 or less, a gear past
 // the car's count, a gear ratio of 0 or one of 100 or more either way, the gear count, or a grip of 0 or less or of
-// 10 or more, a brake force, low-speed traction loss or handbrake force of 0 or less or of 10 or more, a steering lock of 0 or less or of a quarter turn (1.571) or more, a wheel mass of 0 or less or of 1000 or more, or a traction bias outside 0 to 1. Script
+// 10 or more, a brake force, low-speed traction loss or handbrake force of 0 or less or of 10 or more, a brake bias outside 0 to 1, a steering lock of 0 or less or of a quarter turn (1.571) or more, a wheel mass of 0 or less or of 1000 or more, or a traction bias outside 0 to 1. Script
 // thread. Since 0.22.0 (VH_HANDLING_SPEED_CAP: since 0.24.0; VH_HANDLING_TURN_CAP: since 0.27.0;
 // VH_HANDLING_UPSHIFT: since 0.29.1, and its hash, 0x138D6563, works on older ones; the gear fields and VH_HANDLING_GRIP: since 0.29.1; the chassis fields: since 0.29.1).
 #define VH_HANDLING_MASS 0x4BC594CBu
@@ -424,6 +426,7 @@ VH_API int thumbGetError(char* out, int cap);
 #define VH_HANDLING_STEERING_LOCK 0x4E509B0Du
 #define VH_HANDLING_HANDBRAKE_FORCE 0x69876089u
 #define VH_HANDLING_WHEEL_MASS 0x80EFA1C7u
+#define VH_HANDLING_BRAKE_BIAS 0xDE308644u
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);
