@@ -4172,7 +4172,8 @@ void selftestB48Off() {
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
 // the test save: threads there, each thread's newest key the last of its messages, every key a text label with text,
-// and Joey's text from Coastal Auto Care among the newest (the Messages app's rows on this save, homePC b41d).
+// and Joey's text from Coastal Auto Care among the newest (the Messages app's rows on this save, test run b41d). With
+// ViceLua.asi and scripts\vh-fields beside it, the same from Lua ("vhfields.phone"), compared with the exports.
 void selftestPhoneTexts() {
     char d[600];
     if (lacks("phoneThreads")) return check("B41: phoneThreads", false, "this ViceHook.dll has no phoneThreads");
@@ -4201,10 +4202,36 @@ void selftestPhoneTexts() {
         stInfo("B41 thread", d);
     }
     snprintf(d, sizeof(d), "%d of %d threads agree; %d of %d message keys have text", consistent, got, texted, keys);
-    // one key of 229 had no text on this save (homePC b41o): a message that isn't text, it seems, so most, not all
+    // one key of 229 had no text on this save (test run b41o): a message that isn't text, it seems, so most, not all
     check("B41: each thread's newest is the last of phoneMessages, and the keys are text labels", consistent == got && keys > 0 && texted * 100 >= keys * 95, d);
     check("B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save)", joey, d);
     check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
+    // the same from Lua, with ViceLua.asi and scripts\vh-fields beside it: the mod's thread list must be the exports'
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B41 lua", "no ViceLua.asi: the Lua checks were not run");
+    std::string want;
+    for (const VhPhoneThread& th : t) {
+        snprintf(d, sizeof(d), "%s%08X:%d:%08X", want.empty() ? "" : ",", th.thread, th.messages, th.newest);
+        want += d;
+    }
+    for (const char* ev : {"vhfields.check", "vhfields.phready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.phone", "{}");
+    std::string lua;
+    const bool done = luaEvent("vhfields.phready", &cursor, 30000, &lua);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d checks reported; %zu threads from the exports, Lua's list %s", checks, t.size(),
+             !done ? "never came" : lua == want ? "the same" : "different");
+    check("B41: the Lua mod read the threads under ViceLua (scripts\\vh-fields), the same as phoneThreads", done && checks == 1 && lua == want, d);
+    if (done && lua != want) stInfo("B41 lua list", lua.substr(0, 500).c_str());
 }
 
 // ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the

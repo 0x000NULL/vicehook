@@ -440,3 +440,27 @@ vh.on("vhfields.worn", function()
       tostring(list and #list), tostring(first.item), tostring(first.category), tostring(why), tostring(r1), tostring(r2), tostring(again and #again)))
   vh.emit("vhfields.wornready", "")
 end)
+
+-- B41: the phone's text messages. The digest (thread:messages:newest for each thread) goes back with the ready event,
+-- for the phonetexts part to compare with what phoneThreads gives.
+-- Each call scans the game's memory (about 0.2 s), so one thread a step: all 16 at once ran 2.7 s without a frame.
+vh.on("vhfields.phone", function()
+  local th, why = vh.phone.threads()
+  local rows, agree, i = {}, 0, 0
+  local function step()
+    i = i + 1
+    local t = th and th[i]
+    if t then
+      local m = vh.phone.messages(t.thread)
+      if m and #m == t.messages and (m[#m] or 0) == t.newest then agree = agree + 1 end
+      rows[i] = string.format("%08X:%d:%08X", t.thread, t.messages, t.newest)
+      return vh.after(0, step)
+    end
+    local none, noneWhy = vh.phone.messages(0x12345678)
+    report("B41 lua: vh.phone.threads lists the threads, vh.phone.messages agrees with each, and a missing thread is nil and a reason",
+      th ~= nil and #th > 0 and agree == #th and none == nil and noneWhy == "no such thread",
+      string.format("%s threads (%s), %d agree; missing thread: %s %s", tostring(th and #th), tostring(why), agree, tostring(none), tostring(noneWhy)))
+    vh.emit("vhfields.phready", table.concat(rows, ","))
+  end
+  vh.after(0, step)
+end)
