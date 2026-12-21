@@ -595,6 +595,16 @@ VH_API uint32_t itemAwardGrant(uint32_t award);
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
+// An item of the mod's own in the player's weapon wheel, by the 32-bit joaat of its catalogue key (a weapon copy the
+// mod's catalogue adds, docs/research/weapon-wheel.md). wheelItemAdd gives it when the wheel hasn't got it, and TRUE
+// means the wheel has it now; from then on ViceHook gives it again whenever the game takes it away (the game drops
+// items it doesn't count as owned when the session starts, so a mod may call this before then). Only from a script
+// fiber, as giveWeapon. wheelItemRemove takes it out of the wheel and stops that; the plugins' reload takes out every
+// one. An item the player had before wheelItemAdd stays theirs: neither takes it. wheelItemHas says whether the wheel
+// has it now. Script thread. Newer than 0.28.1.
+VH_API BOOL wheelItemAdd(uint32_t key);
+VH_API BOOL wheelItemRemove(uint32_t key);
+VH_API BOOL wheelItemHas(uint32_t key);
 // The loose streamed files the game registered through vicerpf's mod loader (vicerpf_mods.dll under any name, vicerpf-modloader 0.2.2
 // or newer): models, map files, archetype files, clip dictionaries (TYPE 67), each with its name (no folder or
 // extension), the game's hashes, the streaming index it reads it by, and FLAGS (1 it replaced a game file of its name,

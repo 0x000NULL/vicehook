@@ -1341,6 +1341,9 @@ void selftestShop();
 void selftestStreamList();
 void selftestStreamGone();
 void selftestShopKeep();
+void selftestWheel();
+void selftestWheelKeep();
+void selftestWheelReload();
 void selftestShopReload();
 void selftestWardrobeSave();
 void selftestWardrobeAfter();
@@ -1770,7 +1773,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -3068,6 +3071,50 @@ void selftestShopReload() {
              counterOffers(0x01B42DD9, 0x5E35092A), shopItems(0x15812A9B, nullptr, 0));
     check("W4: after a reload the added item is gone from the gun counter, and its own items are there",
           counterOffers(0xF591E1D5, 0x11A918CA) == 0 && counterOffers(0x01B42DD9, 0x5E35092A) == 1, d);
+}
+
+// ---- parts "wheel", "wheelkeep" and "wheelreload": W26, a plugin's item in the weapon wheel, with the bat (item
+// 0x29E48687, which a give puts in the wheel parent's slot 0x1D2757A5). The save must not have a bat. "wheel" adds it,
+// takes it away with the game's own native as the session start does and waits for ViceHook to give it again, then
+// removes it. "wheelkeep" adds it and leaves it; the run script reloads the plugins, and "wheelreload" checks it's gone.
+constexpr uint32_t kWheelBat = 0x29E48687;
+void selftestWheel() {
+    char d[300];
+    const BOOL before = wheelItemHas(kWheelBat), add = wheelItemAdd(kWheelBat), has = wheelItemHas(kWheelBat);
+    snprintf(d, sizeof(d), "before %d; wheelItemAdd %d; after %d; getHookFeature %d", before, add, has, getHookFeature("wheelItemAdd"));
+    check("W26: wheelItemAdd puts the bat in the wheel", !before && add && has && getHookFeature("wheelItemAdd") == 1, d);
+    // take it as the game does: its GUID from the slot, then _REMOVE_WEAPON_FROM_PED_BY_GUID
+    const int inv = vh::invoke<int>(0x5C09919CEC2DCB5Dull, me());
+    uint64_t parent[8] = {0x80000000, 0xBF370DB056C8D3CBull}, guid[8] = {0x80000000, 0};
+    const int n = vh::invoke<int>(0x60C53ABAFCC11B47ull, inv, parent, 0x1D2757A5u);
+    for (int i = 0; i < n && !guid[1]; i++) {
+        uint64_t out[8] = {};
+        vh::invoke<int>(0x4DA0A53541FEDA8Eull, inv, parent, 0x1D2757A5u, i, out);
+        if (static_cast<uint32_t>(out[2]) == kWheelBat) guid[1] = out[1];
+    }
+    if (guid[1]) vh::invoke<int>(0x6E7EEB7AAE3C48EAull, me(), guid, 0xE4DF46D5u);
+    WAIT(0);
+    const BOOL gone = wheelItemHas(kWheelBat);
+    pump(4000);
+    const BOOL back = wheelItemHas(kWheelBat);
+    snprintf(d, sizeof(d), "GUID %llX; after the game's remove %d; 4 s later %d", static_cast<unsigned long long>(guid[1]), gone, back);
+    check("W26: the game takes the bat away and ViceHook gives it back", guid[1] && !gone && back, d);
+    const BOOL remove = wheelItemRemove(kWheelBat);
+    pump(2000);
+    snprintf(d, sizeof(d), "wheelItemRemove %d; 2 s later in the wheel %d", remove, wheelItemHas(kWheelBat));
+    check("W26: wheelItemRemove takes it out and it stays out", remove && !wheelItemHas(kWheelBat), d);
+}
+void selftestWheelKeep() {
+    char d[200];
+    const BOOL add = wheelItemAdd(kWheelBat);
+    snprintf(d, sizeof(d), "wheelItemAdd %d; in the wheel %d", add, wheelItemHas(kWheelBat));
+    check("W26: the bat is in the wheel (left there for the reload)", add && wheelItemHas(kWheelBat), d);
+}
+void selftestWheelReload() {
+    char d[200];
+    pump(2000);
+    snprintf(d, sizeof(d), "after the reload, 2 s on: in the wheel %d", wheelItemHas(kWheelBat));
+    check("W26: after a reload the bat is gone from the wheel and not given again", !wheelItemHas(kWheelBat), d);
 }
 
 // ---- parts "streamlist" and "streamgone": W15, the custom clip dictionaries the loose-file loader registered, through

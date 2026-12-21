@@ -9,6 +9,11 @@
   `vh.item_info_remove` and `vh.item_info_has`, and a mod's items are taken out when it closes (B54). The tables it publishes stay in memory until the game
   closes, because the items the game makes from one point into it: each swap keeps about 2.8 MB, so a session allows 40 swaps.
 
+- **A plugin's own item in the weapon wheel: `wheelItemAdd`, `wheelItemRemove`, `wheelItemHas`.** By its catalogue key,
+  such as a weapon copy the mod's catalogue adds. The game drops items it doesn't count as owned when the session
+  starts, so ViceHook gives the item again whenever it goes missing. Remove and the plugins' reload take it out, but an
+  item the player had already is never taken. The item's own name and an event when it's chosen aren't done yet (W26).
+
 - **A short gas or brake input for a car: `vehiclePedal`.** `VH_PEDAL_GAS` or `VH_PEDAL_BRAKE`, a value from 0 to 1 and a time of 1 to 200 ms,
   sent through the game's own driver input path. It replaces what the driver is doing with that pedal for that long, so a plugin that holds a
   pedal sends it each frame. Lua has `vh.vehicle_pedal` (B38).

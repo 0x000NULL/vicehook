@@ -1348,6 +1348,102 @@ VH_API int itemCount(Ped ped, uint32_t itemKey) {
     return static_cast<int32_t>(nativeCall()[0]);
 }
 
+// W26, a plugin's own item in the weapon wheel (docs/research/weapon-wheel.md). The wheel's tiles are the items equipped
+// in slot 0x7A78C04D of one parent item of the player's inventory, and a given item goes into one of a tile's three
+// slots (a catalogue copy of a weapon into 0x1D2757A5), so the item is there when one of those slots holds its key.
+// Taken away by its GUID, which is new on every give. The game drops items it doesn't count as owned at the session
+// start, so ViceHook's own script gives them again whenever they are missing. Found on larp 2026-12-20.
+namespace {
+constexpr uint64_t kSlotCount = 0x60C53ABAFCC11B47ull, kEquippedInSlot = 0x4DA0A53541FEDA8Eull,
+                   kRemoveByGuid = 0x6E7EEB7AAE3C48EAull, kPlayerPed = 0x6471F11FF69D8A77ull, kWheelParent = 0xBF370DB056C8D3CBull;
+constexpr uint32_t kWheelSlots[] = {0x1D2757A5, 0x2AE8F328, 0xB0D77466, 0x7A78C04D};
+struct WheelItem { uint32_t key; ULONGLONG retryAt; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
+std::vector<WheelItem> g_wheel;  // tick thread: the items wheelItemAdd put in the wheel
+Ped playerPed() {
+    nativeInit(kPlayerPed);
+    const uint64_t* r = nativeCall();
+    return Ped{r[0], r[1]};
+}
+// The GUID of the player's item KEY in the wheel, 0 when it isn't there
+uint64_t wheelGuid(Ped ped, uint32_t key) {
+    nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    uint64_t parent[8] = {0x80000000, kWheelParent};
+    for (uint32_t slot : kWheelSlots) {
+        nativeInit(kSlotCount), nativePush64(inv), nativePush64(reinterpret_cast<uint64_t>(parent)), nativePush64(slot);
+        const int n = static_cast<int32_t>(nativeCall()[0]);
+        for (int i = 0; i < n && i < 64; i++) {
+            uint64_t out[8] = {};
+            nativeInit(kEquippedInSlot), nativePush64(inv), nativePush64(reinterpret_cast<uint64_t>(parent)), nativePush64(slot),
+                nativePush64(static_cast<uint64_t>(i)), nativePush64(reinterpret_cast<uint64_t>(out));
+            nativeCall();
+            if (static_cast<uint32_t>(out[2]) == key && out[1]) return out[1];
+        }
+    }
+    return 0;
+}
+bool wheelTake(Ped ped, uint32_t key) {
+    const uint64_t guid = wheelGuid(ped, key);
+    if (!guid) return false;
+    uint64_t g[8] = {0x80000000, guid};
+    nativeInit(kRemoveByGuid), nativePush64(ped.a), nativePush64(ped.b), nativePush64(reinterpret_cast<uint64_t>(g)), nativePush64(0xE4DF46D5);
+    nativeCall();
+    return !wheelGuid(ped, key);
+}
+}  // namespace
+
+VH_API BOOL wheelItemAdd(uint32_t key) {
+    if (!key || !ready("wheelItemAdd")) return FALSE;
+    const Ped ped = playerPed();
+    const bool had = wheelGuid(ped, key) != 0;  // the player's own: kept in the wheel, never taken
+    if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF);
+    if (!wheelGuid(ped, key)) return vhLog("wheelItemAdd: 0x%08X is not in the wheel after the give (no item of that key, or one the wheel doesn't take)", key), FALSE;
+    auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
+    if (it == g_wheel.end()) g_wheel.push_back({key, 0, false, !had});
+    else it->ours |= !had;
+    return TRUE;
+}
+
+VH_API BOOL wheelItemRemove(uint32_t key) {
+    if (!scriptCanCall()) return FALSE;
+    auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
+    if (it == g_wheel.end()) return FALSE;
+    const bool ours = it->ours;
+    g_wheel.erase(it);
+    if (ours && !wheelTake(playerPed(), key) && wheelGuid(playerPed(), key)) return vhLog("wheelItemRemove: the game kept 0x%08X", key), FALSE;
+    return TRUE;
+}
+
+VH_API BOOL wheelItemHas(uint32_t key) { return scriptCanCall() && key && wheelGuid(playerPed(), key) ? TRUE : FALSE; }
+
+// ViceHook's own script: an item the game took away (the session start, a death) is given again, one try every 5 s
+// while it fails, with one log line for a run of failures
+void wheelItemsMain() {
+    for (;;) {
+        const ULONGLONG now = GetTickCount64();
+        for (size_t i = 0; i < g_wheel.size(); i++) {
+            WheelItem w = g_wheel[i];
+            if (now < w.retryAt || !knownBuild()) continue;
+            const Ped ped = playerPed();
+            if (!ped.valid() || wheelGuid(ped, w.key)) { g_wheel[i].retryAt = now + 1000; continue; }
+            const bool ok = give("wheelItemAdd", ped, w.key, 2, 0xFFFFFFFF) && wheelGuid(ped, w.key);
+            if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);
+            for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
+                if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
+        }
+        scriptWait(250);
+    }
+}
+
+void wheelItemsDrop() {
+    if (g_wheel.empty()) return;
+    const Ped ped = playerPed();
+    int kept = 0;
+    for (const WheelItem& w : g_wheel) kept += w.ours && wheelGuid(ped, w.key) && !wheelTake(ped, w.key);
+    if (kept) vhLog("wheel items: the game kept %d of %zu on the reload", kept, g_wheel.size());
+    g_wheel.clear();
+}
+
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
 // (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where
 // _BLIP_ADD_FOR_STYLE and SET_BLIP_COORDS alone draw nothing (docs/research/peds-blips-mission-flag.md), and

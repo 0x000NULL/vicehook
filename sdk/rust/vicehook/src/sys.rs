@@ -231,6 +231,12 @@ extern "C" {
     pub fn shopItemRemove(shop: u32, item: u32, category: u32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn shopItems(shop: u32, out: *mut u32, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn wheelItemAdd(key: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn wheelItemRemove(key: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn wheelItemHas(key: u32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn streamFiles(type_: u32, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.14.0.

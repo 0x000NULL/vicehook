@@ -1495,6 +1495,7 @@ void reloadPlugins() {
     audioDropAll();
     timecycleVarsDrop();
     asScript(shopItemsDrop);
+    asScript(wheelItemsDrop);
     bonePosesDrop();
     camViewDrop();
     weaponStatsDrop();
@@ -1677,6 +1678,7 @@ DWORD WINAPI start(void*) {
     if (GetPrivateProfileIntW(L"ui", L"skip_intro", 0, hookIniPath().c_str())) introSkipStart();
     overlayStart();
     consoleStart();
+    scriptRegister(g_self, wheelItemsMain);
     wchar_t temp[MAX_PATH];
     if (GetTempPathW(MAX_PATH, temp)) {
         g_shadowRoot = std::wstring(temp) + L"ViceHook";

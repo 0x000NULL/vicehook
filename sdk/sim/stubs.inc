@@ -101,6 +101,9 @@ VH_API uint32_t itemAwardGrant(uint32_t award) { simCalled("itemAwardGrant"); re
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemAdd"); return {}; }
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemRemove"); return {}; }
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) { simCalled("shopItems"); return {}; }
+VH_API BOOL wheelItemAdd(uint32_t key) { simCalled("wheelItemAdd"); return {}; }
+VH_API BOOL wheelItemRemove(uint32_t key) { simCalled("wheelItemRemove"); return {}; }
+VH_API BOOL wheelItemHas(uint32_t key) { simCalled("wheelItemHas"); return {}; }
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
