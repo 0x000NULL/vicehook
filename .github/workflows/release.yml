@@ -22,6 +22,8 @@ jobs:
   release:
     if: github.repository == '0x000NULL/vicehook'  # a fork's tag makes no release build
     runs-on: windows-2022
+    # the signing app's federated credential trusts this environment, since a tag name can't be matched by pattern
+    environment: release
     permissions:
       contents: write  # the draft release
       id-token: write  # the attestations' signing certificate
@@ -59,10 +61,65 @@ jobs:
           if ($old) { gh release delete $tag --yes; if ($LASTEXITCODE) { throw "gh release delete failed" } }
           "VERSION=$v" >> $env:GITHUB_ENV
           "TAG=$tag" >> $env:GITHUB_ENV
+      # Signing with Azure Artifact Signing, once the repo variable ARTIFACT_SIGNING_ACCOUNT is set (with the variables
+      # ARTIFACT_SIGNING_ENDPOINT and ARTIFACT_SIGNING_PROFILE and the secrets AZURE_CLIENT_ID, AZURE_TENANT_ID and
+      # AZURE_SUBSCRIPTION_ID); until then releases go out unsigned, as before. This builds what release.ps1 builds,
+      # with the same flags, and signs ViceHook's own files there; release.ps1 then finds the build up to date, tests
+      # and stages the signed files, so the zips, their .sha256 and the attestations are of signed files.
+      - name: Build to sign
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVICEHOOK_RELEASE=ON
+          if ($LASTEXITCODE) { throw "cmake configure failed" }
+          cmake --build build --config Release
+          if ($LASTEXITCODE) { throw "cmake build failed" }
+      - if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        uses: azure/login@514eba5804f0f7e4d1ff10eb33856fe14bc5f3f2 # v2.3.2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2.0.0
+        with:
+          endpoint: ${{ vars.ARTIFACT_SIGNING_ENDPOINT }}
+          signing-account-name: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+          certificate-profile-name: ${{ vars.ARTIFACT_SIGNING_PROFILE }}
+          files: |
+            ${{ github.workspace }}\build\Release\ViceHook.dll
+            ${{ github.workspace }}\build\Release\ViceMenu.asi
+            ${{ github.workspace }}\build\Release\ViceLua.asi
+            ${{ github.workspace }}\build\Release\ViceLuau.asi
+            ${{ github.workspace }}\build\Release\ViceModSdk.asi
+            ${{ github.workspace }}\build\Release\ViceJS.asi
+            ${{ github.workspace }}\build\Release\ViceHook.NET.asi
+            ${{ github.workspace }}\build\Release\ViceHookConformance.asi
+            ${{ github.workspace }}\build\Release\ViceHookKelvaroq.dll
+          # the loader, xinput1_4.dll and the same loader under its other names
+          files-folder: ${{ github.workspace }}\build\loader\Release
+          files-folder-filter: dll
+          file-digest: SHA256
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+          timestamp-digest: SHA256
       # The same build, tests and packing as a dry run on a PC: stage/, the zips and their .sha256, build/release-page.md
       - name: Build, test and pack
         shell: pwsh
         run: ./tools/release.ps1 $env:VERSION
+      # A relink in release.ps1 would put unsigned files in the zips: every shipped copy of a signed file must still be signed
+      - name: Check the shipped files are signed
+        if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
+        shell: pwsh
+        run: |
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll'
+          $names += (Get-ChildItem build\loader\Release\*.dll).Name
+          $shipped = Get-ChildItem stage, build\loader-stage, build\dotnet-stage, build\Release\ViceHookConformance.asi -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -in $names
+          if (-not ($shipped | Where-Object Name -eq 'ViceHook.dll')) { throw "no ViceHook.dll found in stage" }
+          foreach ($f in $shipped) {
+            $sig = Get-AuthenticodeSignature $f.FullName
+            if ($sig.Status -ne 'Valid') { throw "$($f.FullName) is not signed: $($sig.Status) $($sig.StatusMessage)" }
+            "$($f.FullName): signed by $($sig.SignerCertificate.Subject)"
+          }
       # bin's files and the loader DLL too, so one that another mod ships can be checked: gh attestation verify
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
