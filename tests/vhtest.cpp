@@ -1266,6 +1266,7 @@ void selftestChassisBrake2();
 void selftestAxleBrake();
 void selftestWheelBrake();
 void selftestWheelBrake2();
+void selftestBrakeForce();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1511,7 +1512,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"wheelbrake2", selftestWheelBrake2}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"wheelbrake2", selftestWheelBrake2}, {"brakeforce", selftestBrakeForce}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -6732,6 +6733,230 @@ void selftestWheelBrake2() {
     if (a.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
     if (b.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
     check("wheelbrake2: ran to the end, car A's two fields as they were (see the INFO lines)", back && !off, off ? "the run went off" : back ? "" : "a field differs or the wheels are gone");
+}
+
+// ---- part "brakeforce": W21, fresh try 1 of 5 on rpf-improve's handling map (2026-12-21). The banshee's chassis record
+// _0xEDF48412 in vehiclehandling.zmt has fSteeringLock 0.735 at +0x8 (the car's own chassis block starts the same),
+// fBrakeForce 0.45 at +0xB4 and fBrakeBias 0.58 at +0xB8 (bytes 66 66 E6 3E E1 7A 14 3F). chassisbrake only read
+// the first 0x80 bytes. Here: car A's and car B's own chassis blocks read out to 0x220, the pair found by its bytes
+// (the block first, then 0x3000 bytes around the car's place), then with grip held at 2.0 car A brakes from 20 m/s
+// with the force at a tenth and at 2 times and the bias at a tenth and at 1.7 times, and car B brakes while A keeps
+// the force at a tenth. Each value is put back right after its round, and only written while the car and its place hold.
+void selftestBrakeForce() {
+    using namespace drive;
+    using namespace hscan;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using WheelFn = uint8_t* (*)(uint8_t*, uint32_t);
+    char d[1800];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("brakeforce: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    SIZE_T got = 0;
+    auto objOf = [&](Entity& v) { return v.valid() && ENTITY::DOES_ENTITY_EXIST(v) ? reinterpret_cast<LookupFn>(game + 0xD35050)(&v) : nullptr; };
+    auto gearboxOf = [&](Entity& v) -> uintptr_t {
+        uint8_t* obj = objOf(v);
+        uint8_t* c = obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        uintptr_t g = 0;
+        return c && ReadProcessMemory(GetCurrentProcess(), c + 0x18, &g, sizeof(g), &got) ? g : 0;
+    };
+    auto grips = [&](Entity& v, float* out[4]) {
+        uint8_t* obj = objOf(v);
+        uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        int n = 0;
+        for (uint32_t tag = 0x1E; w && tag < 0x22; tag++)
+            if (uint8_t* wh = reinterpret_cast<WheelFn>(game + 0x52EB880)(w, tag)) {
+                float* gp = reinterpret_cast<float*>(wh + 0xB08);
+                if (std::isfinite(*gp) && *gp > 0.f && *gp < 10.f) out[n++] = gp;
+            }
+        return n;
+    };
+    MEMORY_BASIC_INFORMATION mi{};
+    auto placesOf = [&](uintptr_t g) {
+        std::vector<uintptr_t> out;
+        if (!VirtualQuery((void*)g, &mi, sizeof(mi))) return out;
+        const uint8_t* base = static_cast<const uint8_t*>(mi.BaseAddress);
+        for (size_t off = 0; off < mi.RegionSize && out.size() < 8; off += kChunk) {
+            const size_t len = (std::min)(kChunk, mi.RegionSize - off);
+            if (copyResident(base + off)) {
+                const uintptr_t* q = reinterpret_cast<const uintptr_t*>(g_buf);
+                for (size_t i = 0; i < len / 8; i++)
+                    if (q[i] == g && out.size() < 8) out.push_back((uintptr_t)(base + off + i * 8));
+            }
+            WAIT(0);
+        }
+        return out;
+    };
+    auto blockAt = [&](uintptr_t place) -> uint8_t* {
+        uintptr_t b = 0;
+        float f[2] = {};
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)(place + 0x20), &b, sizeof(b), &got) || !b) return nullptr;
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)(b + 8), f, sizeof(f), &got) || !closeTo(f[0], 0.735f)) return nullptr;
+        return reinterpret_cast<uint8_t*>(b);
+    };
+    Entity a{}, b{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &a);
+    pump(1500);
+    const uintptr_t g = gearboxOf(a);
+    if (!g) return check("brakeforce: car A and its gearbox block", false, a.valid() ? "no component" : "no car");
+    const std::vector<uintptr_t> first = placesOf(g);
+    spawnVehicle(kCar, vec(aside.x + 8.f, aside.y + 8.f, aside.z), 0.f, &b);
+    pump(1500);
+    const std::vector<uintptr_t> second = placesOf(g);
+    uintptr_t spotA = 0, spotB = 0;
+    uint8_t *blkA = nullptr, *blkB = nullptr;
+    for (uintptr_t s : first)
+        if (!blkA && (blkA = blockAt(s))) spotA = s;
+    for (uintptr_t s : second)
+        if (s != spotA && !blkB && (blkB = blockAt(s))) spotB = s;
+    snprintf(d, sizeof(d), "gearbox %p; car A's place %p, chassis block %p; car B's place %p, chassis block %p (places: %zu with A, %zu with both)", (void*)g, (void*)spotA, blkA,
+             (void*)spotB, blkB, first.size(), second.size());
+    stInfo("brakeforce: the cars' blocks", d);
+    auto cleanup = [&] {
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+        if (a.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
+        if (b.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+    };
+    if (!blkA) return cleanup(), check("brakeforce: car A's chassis block (+0x20 of its place, 0.735 at +0x8)", false, "not found");
+    // the dump, nonzero floats only, and the pair by its bytes
+    alignas(16) uint8_t blockA[0x220] = {};
+    ReadProcessMemory(GetCurrentProcess(), blkA, blockA, sizeof(blockA), &got);
+    for (int part = 0; part < 2; part++) {
+        int n = snprintf(d, sizeof(d), "car A's, +0x%X..+0x%X:", part * 0x110, part * 0x110 + 0x10C);
+        for (int o = part * 0x110; o < part * 0x110 + 0x110 && n < (int)sizeof(d) - 40; o += 4) {
+            float f;
+            memcpy(&f, blockA + o, 4);
+            if (f != 0.f && std::isfinite(f) && fabsf(f) > 1e-6f && fabsf(f) < 1e7f) n += snprintf(d + n, sizeof(d) - n, " +0x%X %.5g", o, f);
+        }
+        stInfo("brakeforce: the chassis block (nonzero floats)", d);
+    }
+    const uint8_t pair[8] = {0x66, 0x66, 0xE6, 0x3E, 0xE1, 0x7A, 0x14, 0x3F};
+    float* force = nullptr;
+    std::string where;
+    for (int o = 0; o + 8 <= (int)sizeof(blockA) && !force; o += 4)
+        if (!memcmp(blockA + o, pair, 8)) force = reinterpret_cast<float*>(blkA + o), where = "chassis block +0x" + std::to_string(o);
+    if (!force) {  // around the place
+        static uint8_t win[0x3000];
+        const uintptr_t lo = spotA - 0x1000;
+        if (ReadProcessMemory(GetCurrentProcess(), (void*)lo, win, sizeof(win), &got) && got == sizeof(win))
+            for (int o = 0; o + 8 <= (int)sizeof(win) && !force; o += 4)
+                if (!memcmp(win + o, pair, 8)) {
+                    force = reinterpret_cast<float*>(lo + o);
+                    char s[64];
+                    snprintf(s, sizeof(s), "place%+d", o - 0x1000);
+                    where = s;
+                }
+    }
+    {
+        int n = snprintf(d, sizeof(d), "fBrakeForce then fBrakeBias (0.45 0.58) %s %s", force ? "found at" : "NOT found in the block or 0x3000 bytes around the place;",
+                         force ? where.c_str() : "floats 0.4 to 0.6 in the block:");
+        for (int o = 0; !force && o < (int)sizeof(blockA) && n < (int)sizeof(d) - 30; o += 4) {
+            float f;
+            memcpy(&f, blockA + o, 4);
+            if (f >= 0.4f && f <= 0.6f) n += snprintf(d + n, sizeof(d) - n, " +0x%X %.5g", o, f);
+        }
+        stInfo("brakeforce: the pair", d);
+    }
+    if (!force) return cleanup(), check("brakeforce: fBrakeForce and fBrakeBias by their bytes", false, "not found");
+    const size_t off = reinterpret_cast<uint8_t*>(force) - blkA;  // where B's is, if it's in the block
+    float* forceB = off < 0x220 && blkB ? reinterpret_cast<float*>(blkB + off) : nullptr;
+    const float stockForce = force[0], stockBias = force[1];
+    auto holds = [&](Entity& v, uintptr_t spot) {
+        uintptr_t q = 0;
+        return objOf(v) && ReadProcessMemory(GetCurrentProcess(), (void*)spot, &q, sizeof(q), &got) && q == g;
+    };
+    float* gA[4];
+    const int nA = grips(a, gA);
+    const float gripStock = nA ? *gA[0] : 1.f;
+    pipeAsk("brakef-connect", "pad CONNECT");
+    bool off2 = false;
+    auto round = [&](Entity& car, const char* what, const std::function<void()>& set, const std::function<void()>& unset) -> float {
+        float stopM = -1, stopS = -1, v0 = 0;
+        bool thrown = false;
+        VEHICLE::SET_VEHICLE_FIXED(car);
+        PED::SET_PED_INTO_VEHICLE(p, car, -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        place(car);
+        auto hold = [&] {
+            float* gp[4];
+            for (int i = 0, n = grips(car, gp); i < n; i++) *gp[i] = 2.f;
+        };
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 500;) hold(), WAIT(0);
+        set();
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 300;) hold(), WAIT(0);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 20.f, FALSE);
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 200;) hold(), WAIT(0);
+        const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        v0 = ENTITY::GET_ENTITY_SPEED(car);
+        pipeAsk("brakef-brake", "pad LT 3000");
+        const ULONGLONG t0 = GetTickCount64();
+        while (GetTickCount64() - t0 < 3000) {
+            hold(), WAIT(0);
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            const float v = ENTITY::GET_ENTITY_SPEED(car);
+            if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 90.f || !(v < 60.f)) {
+                thrown = true;
+                break;
+            }
+            if (stopS < 0 && v < 0.3f) stopS = (GetTickCount64() - t0) / 1000.f, stopM = flat(from, now);
+        }
+        unset();
+        if (!thrown && stopS < 0) stopM = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+        if (thrown) off2 = true, stInfo("brakeforce: the run went off", "a car gone, 90 m off or over 60 m/s: nothing more is written");
+        snprintf(d, sizeof(d), "%s: from %.1f m/s, stopped in %.2f s and %.1f m (-1: not in 3 s)", what, v0, stopS, stopM);
+        stInfo("brakeforce: braking from 20 m/s, grip 2.0", d);
+        return stopM;
+    };
+    auto none = [] {};
+    auto setA = [&](int i, float v) {
+        if (holds(a, spotA)) force[i] = v;
+    };
+    auto backA = [&] {
+        if (holds(a, spotA)) force[0] = stockForce, force[1] = stockBias;
+    };
+    for (int r = 0; r < 2 && !off2; r++) round(a, "car A control", none, none);
+    const struct { int i; float k; const char* what; } tries[] = {
+        {0, 0.1f, "fBrakeForce at a tenth"}, {0, 2.f, "fBrakeForce at 2 times"}, {1, 0.1f, "fBrakeBias at a tenth"}, {1, 1.7f, "fBrakeBias at 1.7 times"}};
+    for (const auto& t : tries)
+        for (int r = 0; r < 2 && !off2; r++) {
+            char what[96];
+            snprintf(what, sizeof(what), "car A, %s (%.4g), round %d", t.what, (t.i ? stockBias : stockForce) * t.k, r + 1);
+            round(a, what, [&] { setA(t.i, (t.i ? stockBias : stockForce) * t.k); }, backA);
+        }
+    if (!off2 && b.valid()) {  // the other car, while car A keeps the force at a tenth, parked aside
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(a, vec(aside.x - 8.f, aside.y + 8.f, aside.z), FALSE, FALSE, FALSE, 0.f);
+        pump(300);
+        setA(0, stockForce * 0.1f);
+        for (int r = 0; r < 2 && !off2; r++) {
+            float vb = -1;
+            if (forceB && holds(b, spotB)) ReadProcessMemory(GetCurrentProcess(), forceB, &vb, sizeof(vb), &got);
+            char what[160];
+            snprintf(what, sizeof(what), "car B (its own fBrakeForce %.4g) while car A's is %.4g, round %d", vb, force[0], r + 1);
+            round(b, what, none, none);
+        }
+        backA();
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(b, vec(aside.x + 8.f, aside.y + 8.f, aside.z), FALSE, FALSE, FALSE, 0.f);
+        pump(300);
+    }
+    for (int r = 0; r < 2 && !off2; r++) round(a, "car A control at the end", none, none);
+    const bool back = holds(a, spotA) && force[0] == stockForce && force[1] == stockBias;
+    for (Entity* car : {&a, &b}) {
+        float* gp[4];
+        for (int i = 0, n = grips(*car, gp); i < n; i++) *gp[i] = gripStock;
+    }
+    cleanup();
+    check("brakeforce: ran to the end, car A's brake force and bias as they were (see the INFO lines)", back && !off2, off2 ? "the run went off" : back ? "" : "the values differ or car A went");
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
