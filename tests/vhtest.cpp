@@ -1385,6 +1385,7 @@ void selftestGear2();
 void selftestPedal();
 void selftestPhysique();
 void selftestNames();
+void selftestLookups();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1938,7 +1939,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5642,6 +5643,105 @@ void selftestNames() {
     const BOOL off = VEHICLE::IS_VEHICLE_SIREN_ON(v);
     snprintf(d, sizeof(d), "siren on after SET_VEHICLE_SIREN true: %d, after false: %d", on, off);
     check("B59: SET_VEHICLE_SIREN turns a vehicle's siren on and off", on && !off, d);
+}
+
+// ---- part "lookups" (B59, batch 2): natives that look something up by a name hash. The story scripts pass each of these the hash of a name, and use
+// the answer as the thing itself (a scenario point for TASK_USE_SCENARIO_POINT, a door, a persistent character for _GET_PERSCHAR_PED_INDEX, an entity for
+// FREEZE_ENTITY_POSITION). The lookups only answer for a name the game has registered where it is, so the part first asks the named lookups
+// (VI_GET_SCRIPT_ENTITY_BY_NAME and its kin) which of the hashes the scripts pass most are registered now, then asks each unnamed lookup the same hashes
+// and says what it gave back and what the native that takes the answer made of it. Read only. It logs INFO lines, not PASS or FAIL: the one check is that
+// every call came back.
+namespace {
+const int kLkEntity[] = {-435640643, -1899403556, 715247432, 2007499372, 1840348951, 1509378340, 1664616466, -1972184638, -1813165010, -1485585619, -37359930, 1551685909, -647762264, 1931086883, 1963057731, -1153750723, -864223252, 1834599410, -901484566, 1628941829, -474450026, -1107262675, 902658740, 1379468760};
+const int kLkPerschar[] = {1630897558, -387988207, 894188832, -1821730593, 466209694, -1640246555, 79777385, 166484713, 1711744971, 640949195, 773716662, -152644217, 1365633350, -2049533365, -454854687, -639065801, -1217900533, 806744173, 635321469, 840845631, -375457519, -1201782491, 1225390012, 128510130};
+const int kLkProp[] = {-1304252399, -1534520162, 332324723, -829667740, -806458520, 165329072, 1957340586, -209502203, 33569750, 647267582, -407678480, -1462880568, 73139273, 451075289, -1096208214, -1260373801, 658655437, -1283603562, 936709247, -451325590, -1166228463, 1071425635, 1363320669, 955643492};
+const int kLkVehicle[] = {1516707253, 1556240953, 1719852936, -1126688445, 90060393, 984598324, 513948651, -607418539, -1534326838, 1373245188, 656332336, -1001402771, -1420196679, -106352420, -1394206924, 1687186478, 340632495, 167490907, -1771318380, -625236637, -1473992456, -1927331658, 976016057, 116704940};
+const int kLk0C20[] = {-2015539745, 360446599, -1681931234, -1732220181, -1396484490, 1955050369, 1167834398, -1754481500, 1152666227, -746908316, 965634245, -82881437, -543355076, 1440608145, 244575546, 1329927193, -2033963321, 44348493, -939848959, 1140241507, 1114291557, 565053975, 1843889724, -1557633246};
+const int kLkB8F4[] = {899482546, 549543156, -690409623, 1231363252, 1201639668, -401838913, 629037996, 553811037, -847338286, 479636413, -761933984, 140677799, -165275708, -272716943, 27535042, 277709159, -251723553, 1044549281, -1837743546, -319521437, 803581780, 1000424419, -101071978, 419673362};
+const int kLk29BD[] = {-1764468962, -1783848691, -2112216264, 417614167, -86788608, 823340667, 1701007311, 556933501, -1759710463, -1049564290, 1794083180, 1623255782, 1786051961, -1123992399, -12673436, -972735285, 1780143242, -1318250195, -102420721, -128072080, -1521743328, -1715218191, 853727851, -1344263380};
+const int kLk6F91[] = {559207898, -1303165073, 998524656, 1553060320, -153294818, 1142076429, -968117909, -1248136632, -1564979193, -1911249216, -1163690019, -1478928699, 33696546, 1134737378, -574218216, -728369590, -661965338, -1030562402, 1539006521, -1453734519, 651980313, -532205656, -448128476, -676626717};
+const int kLk3E87[] = {630256829, -1960018693, -185126871, -2030853216, 1182713325, -1728985582, 1617757390, 599356222, 1063678421, 463874645, -1686066676, -2095233227, -212167840, 2004873900, -1771113992, 668969475, 913121956, -1666981575, -2038650208, -1996982951, 188583069, -2133504210, -1849868836, 612898810};
+const int kLk478C[] = {-1009845119, -1167367475, 417139410, 1306514749, -236811442, 1069741702, 1181103900, 1865447048, -39752853, -1001750485, 2018477527, -1226622544, -707784080, -1486774189, 69274013, -545852433, 709655546, -1904047202, 841589266, 1733118949, 1293293431, -2017293105, -1082367033, 1415613841};
+}  // namespace
+void selftestLookups() {
+    char d[700];
+    std::vector<int> all;
+    const auto add = [&](const int* a, size_t n) { for (size_t i = 0; i < n; i++) if (std::find(all.begin(), all.end(), a[i]) == all.end()) all.push_back(a[i]); };
+#define LK_ADD(arr) add(arr, sizeof(arr) / sizeof(arr[0]))
+    LK_ADD(kLkEntity); LK_ADD(kLkPerschar); LK_ADD(kLkProp); LK_ADD(kLkVehicle);
+    LK_ADD(kLk0C20); LK_ADD(kLk29BD); LK_ADD(kLk6F91); LK_ADD(kLk3E87); LK_ADD(kLk478C);
+    snprintf(d, sizeof(d), "%zu distinct hashes from the scripts' calls", all.size());
+    stInfo("B59 lookups: the hashes", d);
+    typedef Entity (*Lookup)(Hash);
+    struct Row { const char* name; Lookup fn; std::vector<Entity> got; int valid = 0; };
+    std::vector<Row> controls = {
+        {"VI_GET_SCRIPT_ENTITY_BY_NAME", [](Hash h) { return SCRIPT::VI_GET_SCRIPT_ENTITY_BY_NAME(h); }},
+        {"VI_GET_SCRIPT_PERSCHAR_BY_NAME", [](Hash h) { return SCRIPT::VI_GET_SCRIPT_PERSCHAR_BY_NAME(h); }},
+        {"VI_GET_SCRIPT_PROP_BY_NAME", [](Hash h) { return SCRIPT::VI_GET_SCRIPT_PROP_BY_NAME(h); }},
+        {"VI_GET_SCRIPT_VEHICLE_BY_NAME", [](Hash h) { return SCRIPT::VI_GET_SCRIPT_VEHICLE_BY_NAME(h); }},
+    };
+    std::vector<Row> lookups = {
+        {"_0x0C201D841C5F1050", [](Hash h) { return _UNNAMED::_0x0C201D841C5F1050(h); }},
+        {"_0x29BD103B42C45009", [](Hash h) { return _UNNAMED::_0x29BD103B42C45009(h); }},
+        {"_0x6F91CCCA2BDFBA5F", [](Hash h) { return _UNNAMED::_0x6F91CCCA2BDFBA5F(h); }},
+        {"_0x3E87DBFD88373C07", [](Hash h) { return _UNNAMED::_0x3E87DBFD88373C07(h); }},
+        {"_0x478CCB452B238A2B", [](Hash h) { return _UNNAMED::_0x478CCB452B238A2B(h); }},
+    };
+    int calls = 0;
+    const auto scan = [&](Row& r, bool control) {
+        logLine((std::string("selftest: lookups: calling ") + r.name).c_str());  // a crash in the lookup shows which one
+        r.got.assign(all.size(), Entity{});
+        std::string first;
+        for (size_t i = 0; i < all.size(); i++) {
+            r.got[i] = r.fn((Hash)all[i]);
+            calls++;
+            if (r.got[i].valid() && ++r.valid <= 6) first += " " + std::to_string(all[i]);
+        }
+        snprintf(d, sizeof(d), "%d of %zu hashes gave a valid entity; the first:%s", r.valid, all.size(), first.c_str());
+        stInfo((std::string(control ? "B59 lookups, named: " : "B59 lookups: ") + r.name).c_str(), d);
+        WAIT(0);
+    };
+    for (Row& r : controls) scan(r, true);
+    for (Row& r : lookups) {
+        scan(r, false);
+        int shown = 0;
+        for (size_t i = 0; i < all.size() && shown < 6; i++) {
+            const Entity e = r.got[i];
+            if (!e.valid()) continue;
+            shown++;
+            std::string same;
+            for (const Row& c : controls) if (c.got[i] == e) same += std::string(" ") + c.name;
+            const BOOL exists = ENTITY::DOES_ENTITY_EXIST(e);
+            char more[200] = "";
+            if (!strcmp(r.name, "_0x0C201D841C5F1050")) {
+                const Vector3 p = TASK::_GET_SCENARIO_POINT_COORDS(e, FALSE);
+                snprintf(more, sizeof(more), "; _GET_SCENARIO_POINT_COORDS %.1f %.1f %.1f", p.x, p.y, p.z);
+            } else if (!strcmp(r.name, "_0x29BD103B42C45009")) {
+                const Entity ped = PERSCHAR::_GET_PERSCHAR_PED_INDEX(e);
+                snprintf(more, sizeof(more), "; _GET_PERSCHAR_PED_INDEX valid %d, the player's ped %d", (int)ped.valid(), (int)(ped == me()));
+            } else if (exists) {
+                const Vector3 p = ENTITY::GET_ENTITY_COORDS(e, FALSE);
+                snprintf(more, sizeof(more), "; at %.1f %.1f %.1f", p.x, p.y, p.z);
+            }
+            snprintf(d, sizeof(d), "hash %d gave %llx/%llx; DOES_ENTITY_EXIST %d; the same as:%s%s", all[i], (unsigned long long)e.a, (unsigned long long)e.b, (int)exists, same.empty() ? " none of the named" : same.c_str(), more);
+            stInfo((std::string("B59 lookups: ") + r.name).c_str(), d);
+        }
+    }
+    // the door lookup takes its own hashes and gives one cell, which IS_DOOR_CLOSED takes
+    logLine("selftest: lookups: calling _0xB8F41C8FCC445A9F");
+    int doorValid = 0;
+    for (size_t i = 0; i < sizeof(kLkB8F4) / sizeof(kLkB8F4[0]); i++) {
+        const Any r = _UNNAMED::_0xB8F41C8FCC445A9F(kLkB8F4[i]);
+        calls++;
+        if (r != 0 && ++doorValid <= 6) {
+            snprintf(d, sizeof(d), "hash %d gave %llx; IS_DOOR_CLOSED %d", kLkB8F4[i], (unsigned long long)r, (int)OBJECT::IS_DOOR_CLOSED((Hash)r));
+            stInfo("B59 lookups: _0xB8F41C8FCC445A9F", d);
+        }
+    }
+    snprintf(d, sizeof(d), "%d of %zu hashes gave a nonzero answer", doorValid, sizeof(kLkB8F4) / sizeof(kLkB8F4[0]));
+    stInfo("B59 lookups, door: _0xB8F41C8FCC445A9F", d);
+    snprintf(d, sizeof(d), "%d lookup calls", calls);
+    check("B59: every by-name lookup call came back", true, d);
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
