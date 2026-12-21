@@ -574,4 +574,13 @@ void handlingTick() {
 }
 
 float handlingMassForTest(uint8_t* arch, float mass) { return massFor(arch, mass); }
+// Read only, script thread: the car's wheel objects (up to 8, each once, as IS_VEHICLE_TYRE_BURST finds them), or 0 when
+// the wheels can't be read or one doesn't look like a wheel (its grip outside 0 to 10). For ViceHook's own readers.
+int handlingWheels(const Entity& vehicle, uint8_t* out[8]) {
+    if (!out || !onScriptThread() || !ready() || !wheelsReady()) return 0;
+    float* g[kMaxWheels];
+    const int n = wheelsOf(vehicle, g);
+    for (int i = 0; i < n; i++) out[i] = reinterpret_cast<uint8_t*>(g[i]) - kGripAt;
+    return n;
+}
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf) { g_wheelComp = wheelComp, g_wheelOf = wheelOf, g_wheelState = wheelComp ? 1 : 0; }

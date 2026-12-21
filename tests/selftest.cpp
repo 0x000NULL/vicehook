@@ -1680,6 +1680,8 @@ int wmain(int argc, wchar_t** argv) {
         OnScriptThread on;
         float got = 0;
         const bool read = vehicleHandlingGet(v, VH_HANDLING_GRIP, &got) && got == 1.f;
+        uint8_t* ws[8] = {};
+        const bool listed = handlingWheels(v, ws) == 4 && ws[0] == car.wheel[0] && ws[3] == car.wheel[3];
         const bool refused = !vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.f) && !vehicleHandlingSet(v, VH_HANDLING_GRIP, 10.f) && *grip[0] == 1.f;
         const bool set = vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.5f) && *grip[0] == 0.5f && *grip[1] == 0.5f && *grip[2] == 0.5f && *grip[3] == 0.5f;
         *grip[2] = 1.f;  // the game puts one back
@@ -1697,8 +1699,8 @@ int wmain(int argc, wchar_t** argv) {
         *grip[1] = 50.f;  // a wheel that doesn't read as grip: nothing read or written
         const bool odd = !vehicleHandlingGet(v, VH_HANDLING_GRIP, &got) && !vehicleHandlingSet(v, VH_HANDLING_GRIP, 0.5f) && *grip[0] == 1.f;
         *grip[1] = 1.f;
-        expect(read && refused && set && held && back && letGo && odd,
-               "W21: a car's grip is read from its first wheel, set on every wheel and held each frame, refused out of range or "
+        expect(read && listed && refused && set && held && back && letGo && odd,
+               "W21: a car's wheels are listed and its grip read from the first, set on every wheel and held each frame, refused out of range or "
                "on a wheel that doesn't read right, put back on reset, and let go once the car is gone");
         handlingWheelsFakeForTest(nullptr, nullptr);
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
