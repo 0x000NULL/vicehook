@@ -11,6 +11,7 @@ What it looks for:
   - each ViceHook.ini key read with GetPrivateProfile*W, and each ViceMenu.ini key (menu.cpp savedFields, ini.get and ini.set),
     by key name, in any doc
   - each console command in src/console.cpp, by name, in docs/CONSOLE.md
+  - each table in the .md files: rows cut off from their header by a blank line show as plain text, not as a table
 A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini or command.
 """
 import pathlib
@@ -86,6 +87,33 @@ def allowed(root):
     return out
 
 
+SEPARATOR = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$")
+
+
+def split_tables(root):
+    """`file:line` of each run of table rows that has no header and separator row above it (a blank line cut it off)."""
+    out = []
+    for p in sorted(root.glob("**/*.md")):
+        rel = p.relative_to(root).as_posix()
+        if rel.split("/")[0] in ("build", "dist", "node_modules", "vendor", "third_party"):
+            continue
+        lines = read(root, rel).split("\n")
+        fenced, i = False, 0
+        while i < len(lines):
+            if lines[i].lstrip().startswith("```"):
+                fenced = not fenced
+            if not fenced and lines[i].startswith("|"):
+                j = i
+                while j < len(lines) and lines[j].startswith("|"):
+                    j += 1
+                if j - i < 2 or not SEPARATOR.match(lines[i + 1]):
+                    out.append("%s:%d" % (rel, i + 1))
+                i = j
+                continue
+            i += 1
+    return out
+
+
 def check(root):
     """The list of problems, each a line of text."""
     root = pathlib.Path(root)
@@ -114,6 +142,8 @@ def check(root):
     for n in sorted(commands(root)):
         if not re.search(r"\b%s\b" % n, console, re.I) and ("command", n.lower()) not in allow and ("command", n) not in allow:
             problems.append("console command %s is in src/console.cpp and not in docs/CONSOLE.md" % n.lower())
+    for where in split_tables(root):
+        problems.append("%s: table rows with no header row above them (a blank line inside the table?)" % where)
     return problems
 
 
@@ -169,7 +199,7 @@ def selftest():
             "menu/vh.lua": "function vh.ui.thing(a) end",
             "src/core.cpp": 'GetPrivateProfileIntW(L"debug", L"some_key", 0, p);',
             "src/console.cpp": 'if (cmd == "SPIN") {}',
-            "docs/lua-api.md": "| `vh.hello()` | x |\n| `vh.ui.thing()` | x |\n`vh.buffer(` buf:i32\n## Events\n| `ev_one` | x |\n| `ev_two` | x |\n",
+            "docs/lua-api.md": "| f | d |\n|---|---|\n| `vh.hello()` | x |\n| `vh.ui.thing()` | x |\n`vh.buffer(` buf:i32\n## Events\n| e | d |\n|---|---|\n| `ev_one` | x |\n| `ev_two` | x |\n",
             "docs/CONSOLE.md": "nothing here",
             "README.md": "",
         }.items():
@@ -183,6 +213,8 @@ def selftest():
         (root / "tools").mkdir(exist_ok=True)
         (root / "tools/doccheck-allow.txt").write_text("lua vh.bye why\nevent ev_three why\nini some_key why\ncommand spin why\n", encoding="utf-8")
         assert check(root) == [], check(root)
+        (root / "docs/split.md").write_text("| a | b |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n", encoding="utf-8")
+        assert "docs/split.md:5" in "\n".join(check(root)), check(root)
     print("doccheck selftest: ok")
 
 

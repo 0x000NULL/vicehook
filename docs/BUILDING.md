@@ -103,7 +103,8 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
   `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
 - `python tools/doccheck.py` checks the docs against the code. It fails when a Lua function, an event, an ini key (ViceHook.ini or
   ViceMenu.ini) or a console command in the code has no entry in the docs. With the release tags in the checkout it also fails when a
-  `Newer than` at the start of a row in `docs/lua-api.md` is not the release before the first one that has the function. A thing
+  `Newer than` at the start of a row in `docs/lua-api.md` is not the release before the first one that has the function. It also
+  fails when rows of a table in any `.md` file lost their header row to a blank line, which shows them as plain text. A thing
   that is meant to stay out of the docs goes in `tools/doccheck-allow.txt`, with the reason. CI runs it.
 
 ## ViceHook's self-test
