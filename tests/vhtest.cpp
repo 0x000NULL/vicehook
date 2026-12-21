@@ -2791,6 +2791,24 @@ void selftestHandling() {
                   v1[1] > 5.f && v1[0] < v1[1] * 0.85f && fabsf(wm2 - wm0) < 0.001f,
               d);
     }
+    // the brake bias at 0.1, braked with the pad from 14 m/s as the brake force check is (w29b-f39ac69: 7.6 and 7.7 m against
+    // B's 5.7 and 5.3, 1.33 and 1.45 times; w29b-a785f41: 5.8 against 2.9)
+    {
+        freshPair();
+        float bb0 = -1, bbB0 = -1, bb1 = -1, bbB1 = -1, bb2 = -1, bbF[2] = {}, bbT[2] = {-1, -1}, bbD[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb0), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB0);
+        const BOOL bbSet = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 0.1f), bbPast = vehicleHandlingSet(fc[0], VH_HANDLING_BRAKE_BIAS, 1.5f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb1), vehicleHandlingGet(fc[1], VH_HANDLING_BRAKE_BIAS, &bbB1);
+        for (int i = 0; i < 2; i++) brake(i, &bbF[i], &bbT[i], &bbD[i]);
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_BRAKE_BIAS, &bb2);
+        snprintf(d, sizeof(d), "brake bias A %.3f B %.3f; A to 0.1: %d (1.5: %d), now A %.3f B %.3f; braking with the pad from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
+                 bb0, bbB0, bbSet, bbPast, bb1, bbB1, bbF[0], bbT[0], bbD[0], bbF[1], bbT[1], bbD[1], sat[0], sat[1], bb2);
+        check("W29: the brake bias moved to the rear on one banshee makes it stop later while the other stops as before, and reset gives it back",
+              bbSet && !bbPast && fabsf(bb0 - 0.58f) < 0.01f && fabsf(bbB0 - bb0) < 0.001f && fabsf(bb1 - 0.1f) < 0.0001f && fabsf(bbB1 - bbB0) < 0.001f &&
+                  bbT[1] > 0.f && bbD[1] > 1.f && bbD[0] > bbD[1] * 1.2f && fabsf(bb2 - bb0) < 0.001f,
+              d);
+    }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made
     // in its place, likely in the same pool slot, keeps its own mass and nothing is written through the old one
     // A fresh car for it: the part's own B, driven off the road's end many times by now, had no mass ViceHook could read in

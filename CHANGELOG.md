@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A car's own brake bias: `VH_HANDLING_BRAKE_BIAS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** The split of the brakes
+  front to back, 0 to 1 (0.58 on a banshee), in the same chassis record as the brake force, so setting it changes only that car.
+  At 0.1 a banshee braking from 13 m/s took 7.6 m to stop where it took 5.4 stock.
+
 ## 0.29.2 (2026-12-21)
 
 0.29.0 and 0.29.1 were tagged but not released. 0.29.1's own self-test of ViceMenu failed before it went out: the test changed the player's

@@ -49,7 +49,10 @@
 // handbrake force (+0xCC) and the wheel mass (+0x188) are in the same record (0.735 rad, 0.5 and 19 kg on a banshee; seen in
 // game 2026-12-21, w29a-951831f: at half the lock a banshee turned 55 degrees in 1 s where a stock one turned 79, at a tenth
 // of the handbrake force it went 33 m without stopping where a stock one stopped in 14.5, and with 10 times the wheel mass
-// it was at 5.8 m/s 1 s into a pull where a stock one was at 8.2).
+// it was at 5.8 m/s 1 s into a pull where a stock one was at 8.2). The brake bias (+0xB8, 0.58 on a banshee) is read live
+// by each wheel through the store at the wheel's +0x1168, which is the car's own (front +0xB8, rear 1 less it; rpf-improve,
+// static; seen in game 2026-12-21, w29b-f39ac69: at 0.1 a banshee braking from 13 m/s took 7.6 and 7.7 m where it took
+// 5.8 and 4.9 stock, and 6.6 at 0.9).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -398,7 +401,8 @@ struct ChassisField {
     uint32_t field, at;
 };
 constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4},       {VH_HANDLING_TRACTION_BIAS, 0x100}, {VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0x108},
-                                     {VH_HANDLING_STEERING_LOCK, 0x8},     {VH_HANDLING_HANDBRAKE_FORCE, 0xCC}, {VH_HANDLING_WHEEL_MASS, 0x188}};
+                                     {VH_HANDLING_STEERING_LOCK, 0x8},     {VH_HANDLING_HANDBRAKE_FORCE, 0xCC}, {VH_HANDLING_WHEEL_MASS, 0x188},
+                                     {VH_HANDLING_BRAKE_BIAS, 0xB8}};
 constexpr int kChassisN = sizeof(kChassis) / sizeof(kChassis[0]), kLock = 3;
 constexpr uint32_t kLockInverse = 0xC;
 constexpr uint32_t kChassisKind = 0xEDF48412;
@@ -409,7 +413,7 @@ int chassisIndex(uint32_t field) {
 }
 bool chassisOk(int i, float v) {
     if (!std::isfinite(v)) return false;
-    if (i == 1) return v >= 0.f && v <= 1.f;     // the bias is a split, front to back
+    if (i == 1 || i == 6) return v >= 0.f && v <= 1.f;  // the traction and brake biases are splits, front to back
     if (i == kLock) return v > 0.f && v < 1.571f;  // radians, under a quarter turn
     if (i == 5) return v > 0.f && v < 1000.f;      // kg
     return v > 0.f && v < 10.f;
