@@ -1245,11 +1245,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); std::vector<std::string> phoneFeedResearch(); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); std::vector<std::string> phoneFeedResearch(); std::vector<std::string> phoneHomeResearch(); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonehome") {  // research, branch b41-calls-research, not for main
+        for (const std::string& l : phoneHomeResearch()) out.push_back({l, true});
+        return out;
+    }
     if (sub == "phonefeed") {  // research, branch b41-calls-research, not for main
         for (const std::string& l : phoneFeedResearch()) out.push_back({l, true});
         return out;
@@ -1848,25 +1852,76 @@ std::string phoneCommsWatch() {
 // Research (B41 feed, b41f1): the social media tables of 48391B87, {u32 id, u32 flags} each: T806 (516, the
 // save's ScriptSocialMedia #362c6e84, accounts with contact ids among them), T2266 (2176, #480afae2, posts?) and T920
 // (200, ScriptNewsApp #fd98f03c). Every filled slot, with the id's text when it is a text label (as message keys are).
+// Research (B41 reminders): the phone's home object, from the field phoneHomeApps last found the list in (g_phoneField,
+// the object is new each time the phone opens): 0x100 bytes before and after it as words, and each word that points at
+// a list {type, data, u32 count} with up to 64 elements: its elements' objects, 0x40 bytes each. A reminder on the
+// home screen, if the save has one, should show as a list of other items than the tiles.
+std::vector<std::string> phoneHomeResearch() {
+    std::vector<std::string> out;
+    uint64_t field;
+    {
+        std::lock_guard<std::mutex> lock(g_phoneMx);
+        field = g_phoneField;
+    }
+    if (!field) return {"phonehome: no home list seen yet (open the phone first)"};
+    char c[24];
+    std::string l = "phonehome field " + hex(field) + " words:";
+    std::vector<uint64_t> w(64);
+    if (!rd(field - 0x100, w.data(), w.size() * 8)) return {"phonehome: can't read around " + hex(field)};
+    for (size_t i = 0; i < w.size(); i++) snprintf(c, sizeof(c), " %llX", static_cast<unsigned long long>(w[i])), l += c;
+    out.push_back(l);
+    int lists = 0;
+    for (size_t i = 0; i < w.size() && lists < 24; i++) {
+        uint64_t hdr[3];
+        if (!heapPtr(w[i]) || !rd(w[i], hdr, sizeof(hdr)) || !heapPtr(hdr[1])) continue;
+        const uint32_t n = static_cast<uint32_t>(hdr[2]);
+        if (n == 0 || n > 64 || q32(hdr[1] + 8) < n) continue;
+        lists++;
+        std::string s = "phonehome list at -0x" + std::to_string(0x100 - 8 * static_cast<int>(i)) + " " + hex(w[i]) + " type " + recLabel(hdr[0] & kHeaderMask) + " count " + std::to_string(n) + ":";
+        for (uint32_t k = 0; k < n; k++) {
+            const uint64_t e = q64(hdr[1] + 0x28 + 8ull * k);
+            uint32_t o[16] = {};
+            if (!heapPtr(e) || !rd(e, o, sizeof(o))) { s += " [" + std::to_string(k) + "] " + hex(e); continue; }
+            s += " [" + std::to_string(k) + "] " + recLabel(q64(e) & kHeaderMask);
+            for (int m = 2; m < 16; m++) snprintf(c, sizeof(c), " %08X", o[m]), s += c;
+        }
+        out.push_back(s);
+    }
+    out.push_back("phonehome: " + std::to_string(lists) + " lists near the field");
+    for (const std::string& x : out) vhLog("%s", x.c_str());
+    return out;
+}
 std::vector<std::string> phoneFeedResearch() {
     std::vector<std::string> out;
     if (!storeReady()) return {"phonefeed: no store"};
     const uint64_t tag = q64(g_store.entries - 0x20);
-    const uint32_t types[] = {806, 2266, 920};
-    uint64_t at[3] = {};
+    const uint32_t types[] = {806, 2266, 920, 278};  // 278: the save's #86d3b6b4, {character, chain}
+    uint64_t at[4] = {};
     scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
         if (v != tag || left < 5 || static_cast<uint32_t>(w[2]) != 8) return;
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
             if (!at[i] && typeIs(w[4], kReadStateProgram, types[i])) at[i] = p;
     });
-    int texted[3] = {}, filled[3] = {};
-    for (int t = 0; t < 3; t++) {
+    int texted[4] = {}, filled[4] = {};
+    for (int t = 0; t < 4; t++) {
         if (!at[t]) { out.push_back("phonefeed T" + std::to_string(types[t]) + ": not found"); continue; }
         const uint32_t n = std::min<uint32_t>(q32(at[t] + 8), 4096);
         std::vector<uint32_t> w(n * 2ull);
         if (!rd(at[t] + 0x28, w.data(), w.size() * 4)) continue;
         int lines = 0;
+        static std::vector<uint32_t> last[4];  // v2 (B41 feed app run): the slots changed since the last call
+        int changed = 0;
+        if (last[t].size() == w.size())
+            for (uint32_t i = 0; i < n; i++)
+                if (last[t][i * 2ull] != w[i * 2ull] || last[t][i * 2ull + 1] != w[i * 2ull + 1]) {
+                    char b2[96];
+                    snprintf(b2, sizeof(b2), "phonefeed T%u [%u] changed: %08X %08X -> %08X %08X", types[t], i, last[t][i * 2ull], last[t][i * 2ull + 1], w[i * 2ull], w[i * 2ull + 1]);
+                    if (changed++ < 80) out.push_back(b2);
+                }
+        const bool firstLook = last[t].empty();
+        last[t] = w;
         for (uint32_t i = 0; i < n; i++) {
+            if (!firstLook) break;  // the full list once, then only changes
             if (!w[i * 2ull] && !w[i * 2ull + 1]) continue;
             filled[t]++;
             char text[200] = {}, b[64];
@@ -1876,7 +1931,7 @@ std::vector<std::string> phoneFeedResearch() {
             snprintf(b, sizeof(b), "phonefeed T%u [%u]: %08X %08X", types[t], i, w[i * 2ull], w[i * 2ull + 1]);
             out.push_back(std::string(b) + (hasText ? " \"" + std::string(text).substr(0, 100) + "\"" : ""));
         }
-        out.push_back("phonefeed T" + std::to_string(types[t]) + " at " + hex(at[t]) + ": " + std::to_string(n) + " slots, " + std::to_string(filled[t]) + " filled, " +
+        out.push_back("phonefeed T" + std::to_string(types[t]) + " at " + hex(at[t]) + ": " + std::to_string(n) + " slots, " + std::to_string(filled[t]) + " filled (first look), " + std::to_string(changed) + " changed, " +
                       std::to_string(texted[t]) + " ids are text labels");
     }
     for (const std::string& l : out) vhLog("%s", l.c_str());

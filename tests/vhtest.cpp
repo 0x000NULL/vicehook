@@ -1324,6 +1324,7 @@ void selftestPhoneRead();
 void selftestPhoneTexts();
 void selftestPhoneReload();
 void selftestPhoneComms();
+void selftestPhoneHomeFeed();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
@@ -1936,7 +1937,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonecomms", selftestPhoneComms}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonecomms", selftestPhoneComms}, {"phonehomefeed", selftestPhoneHomeFeed}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4773,6 +4774,64 @@ void selftestPhoneComms() {
     const std::string s = flowText("phonecomms", &ok);
     stInfo("B41 comms", s.substr(s.size() > 600 ? s.size() - 600 : 0).c_str());
     check("B41 research: phonecomms ran", ok && s.find("native arrays") != std::string::npos, s.substr(0, 200).c_str());
+}
+
+// ---- research part "phonehomefeed" (B41 reminders and feed, branch b41-calls-research, not for main; boot with
+// live.ps1 -NoPresses): the phone opened, a picture of its home screen and "flow phonehome" (the home object's lists:
+// a reminder would show there); the feed tables read ("flow phonefeed"); the focus walked to Social Media
+// (joaat "socialmedia") and the app opened with A, a picture, the feed tables read again (only changes are logged),
+// then 10 s later once more and a picture; the phone put away. Read only but for what opening the app does itself.
+void selftestPhoneHomeFeed() {
+    char d[300];
+    const uint32_t app = joaat("socialmedia");
+    phoneFocusedApp();  // the first call starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonehomefeed-pad", "pad CONNECT");
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    flowText("phonefeed");  // the first look: the full tables, before the phone opens
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    check("B41 research: the phone is open", open, "");
+    if (!open) return;
+    WAIT(2000);
+    shot("phonehomefeed-home", "frame");
+    const std::string home = flowText("phonehome");
+    stInfo("B41 home", home.substr(home.size() > 300 ? home.size() - 300 : 0).c_str());
+    flowText("phonefeed");  // changes from opening the phone
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    int presses = 0;
+    for (; phoneFocusedApp() != app && presses < 40; presses++) press(kSnake[presses % std::size(kSnake)]);
+    snprintf(d, sizeof(d), "focus %08X after %d presses", phoneFocusedApp(), presses);
+    check("B41 research: Social Media takes focus", phoneFocusedApp() == app, d);
+    if (phoneFocusedApp() == app) {
+        WAIT(1000);
+        shot("phonehomefeed-focus", "frame");  // a picture before the A
+        press("INPUT_GAME_MENU_ACCEPT");
+        WAIT(3000);
+        shot("phonehomefeed-app", "frame");
+        const std::string a = flowText("phonefeed");
+        stInfo("B41 feed after open", a.substr(0, 1500).c_str());
+        WAIT(10000);
+        shot("phonehomefeed-app10", "frame");
+        const std::string b = flowText("phonefeed");
+        stInfo("B41 feed after 10 s", b.substr(0, 1500).c_str());
+    }
+    for (int n = 0; n < 8 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
+        for (int p = 0; p < 3; p++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1500);
+    }
+    const std::string after = flowText("phonefeed");
+    stInfo("B41 feed after closing", after.substr(0, 1500).c_str());
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
