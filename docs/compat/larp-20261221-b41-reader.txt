@@ -1,0 +1,61 @@
+B41: flow.cpp's guarded reader keeps the readable regions for the frame, self-test parts phonetexts and flow at e99eadc under larp, 2026-12-21
+
+What was slow: the reader asked VirtualQuery about each 4 KB page of every read. phoneMessageState found the message
+store again on each call, through the script's imports, which is about a thousand such reads (counted from the code,
+not measured). The 229 state calls of the test save took 182 to 191 ms in most runs, and 823.3 ms (b41r1), 1152.9 ms
+(b41k3) and 1802.6 ms (b41s1) in slow ones. What slowed those runs on the test PC wasn't found.
+
+The change, in three steps:
+- b41s1-da303c9: the state table copied once a frame. 16 PASS, 1 FAIL: 1802.6 ms and a "without waiting" line.
+- b41s2-f302373: the store found once a frame too. 16 PASS, 1 FAIL: the state calls took 15.1 ms, but a warm
+  phoneThreads took 20.77 ms against its 20 ms limit.
+- b41s3-e99eadc: the reader keeps up to 8 regions VirtualQuery called readable, per thread, until the next frame. A
+  read that faults is still caught, and drops its region. A guard page is refused and never kept.
+
+The run, job b41s3-e99eadc on the second test PC, two boots, no time limit changed:
+- phonetexts with ViceLua.asi and scripts\vh-fields: 17 PASS, 0 FAIL. The 229 state calls took 0.1 ms (phoneThreads
+  had already read the table in that frame), a warm phoneThreads 8.29 ms, all 16 threads 8.4 ms in one frame.
+- flow, which reads through the same reader: 3 PASS, 0 FAIL.
+
+Offline, selftest: one VirtualQuery for a region read more than once in a frame, a new one the next frame; a page made
+PAGE_NOACCESS within the frame and a page freed within the frame are refused and their regions dropped; a guard page
+is refused, not kept, and keeps its guard. All pass.
+
+Lines:
+[14:11:32.558] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[14:11:32.563] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[14:11:32.570] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[14:11:32.570] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[14:11:32.587] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[14:11:32.587] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[14:11:32.587] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[14:11:32.588] selftest INFO: B41 read state (229 of 229 messages have a state (0.1 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[14:11:32.588] selftest PASS [strict]: B41: every message has a read state (all asked in under 1 s), and each thread's unread count is its unread messages (229 of 229 messages have a state (0.1 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[14:11:32.588] selftest PASS [strict]: B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1 (229 of 229 messages have a state (0.1 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[14:11:32.588] selftest INFO: B41 order (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[14:11:32.588] selftest PASS [strict]: B41: phoneThreads gives the threads newest first: the Messages app's 12 in its order, the other 4 among them as the order list has them (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[14:11:32.599] phoneSims: contacts 0x283752C28, SIMs 0x2837B5DF0, leads 0x283770850, thread lists 0x283777430 (scan 1; arrays of each type 1 1 1 3)
+[14:11:32.599] selftest PASS [strict]: B41: phoneSims gives the leads' SIMs: 87435872 is player_jason's, 1786051B player_lucia's (and the third, 3 in all) (3 SIMs; Jason's lead 072B3FF4 newest 32420F57, Lucia's lead D058819F; 11.7 ms for all the calls)
+[14:11:32.599] selftest PASS [strict]: B41: phoneSimThreads gives Jason's phone the Messages app's 12 in order and Lucia's the other list; together every thread (Jason 12 threads, Lucia 7, 16 different, phoneThreads 16; a SIM that isn't there -1)
+[14:11:32.599] selftest PASS [strict]: B41: phoneContacts gives the 18 contacts, each on one or both SIMs; joey only on Jason's, brian on both (18 contacts, 18 on the two SIMs only; joey 1, brian 1)
+[14:11:32.599] selftest PASS [strict]: B41: the SIM and contact calls take under 1 s together, even the first (it finds the tables) (18 contacts, 18 on the two SIMs only; joey 1, brian 1)
+[14:11:32.599] selftest INFO: B41 sims (87435872:072B3FF4:32420F57:32420F57+12125E23+E0C06D9F+FFC9F7A5+C08BC4AA+EC065CF0+020F180B+64E404B5+B5A11D21+92498FCA+6D69183A+0DDCCD3D,1786051B:D058819F:32420F57:32420F57+12125E23+E0C06D9F+BBD1E072+94FCE3A7+1A8D14C3+A4D5F6AB,26A2B782:0C5B75FB:00000000:,D93815D1:2:87435872+1786051B,3389FAE9:1:1786051B,934FC232:1:1786051B,072B3FF4:1:1786051B,D058819F:1:87435872,F7550E55:2:87435872+1786051B,2913C629:2:87435872+1786051B,715D2C95:1:87435872,5396F971:1:87435872,3BF4D69F:1:87435872,90F35B2F:1:87435872,)
+[14:11:32.607] selftest INFO: B41 cache (16 threads, 16 agree; phoneThreads 8.29 ms, slowest phoneMessages 0.01 ms, 8.4 ms in all, one frame; scans 1 before, 1 after)
+[14:11:32.607] selftest PASS [strict]: B41: every thread read in one frame from the cache: no scan, each call under 20 ms (16 threads, 16 agree; phoneThreads 8.29 ms, slowest phoneMessages 0.01 ms, 8.4 ms in all, one frame; scans 1 before, 1 after)
+[14:11:32.612] phoneThreads: the message store found at 0x2837DB150 (scan 2), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[14:11:32.615] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[14:11:32.617] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[14:11:32.626] selftest PASS [strict]: B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached (phonecache scans 1 entries 0x2837DB150 owner 0x283858520 field +24 (spoiled); then 16 threads in 9.5 ms, scans 1 -> 2, the next call 8.83 ms with scans 2; the same threads as before: yes)
+[14:11:33.237] selftest PASS [strict]: B41 lua: vh.phone.threads lists the threads, vh.phone.messages agrees with each, and a missing thread is nil and a reason (16 threads (nil), 16 agree; missing thread: nil no such thread)
+[14:11:33.237] selftest PASS [strict]: B41: the Lua mod read the threads under ViceLua (scripts\vh-fields), the same as phoneThreads (1 checks reported; 16 threads from the exports, Lua's list the same)
+[14:11:33.263] phoneSims: contacts 0x283752C28, SIMs 0x2837B5DF0, leads 0x283770850, thread lists 0x283777430 (scan 2; arrays of each type 1 1 1 3)
+[14:11:33.280] selftest PASS [strict]: B41 lua: vh.phone.sims and vh.phone.contacts list the SIMs and contacts, and a SIM that isn't there is nil and a reason (3 SIMs (nil); missing SIM: nil no such SIM)
+[14:11:33.288] selftest PASS [strict]: B41: the Lua mod read the SIMs and contacts, the same as phoneSims, phoneSimThreads and phoneContacts (1 checks reported; Lua's SIMs and contacts the same)
+[14:11:33.288] selftest: done (part): 17 PASS (0 accepted), 0 FAIL; ViceHook 0.29.1 dev e99eadc8; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[14:12:28.383] selftest PASS [strict]: story: flow status (program 0x3024000000  runner type rec 0x3024BDD578 (hash 0x8976664462BD8B56)  state rec 0x3024C5B9D0  provider rec 0x3024BBF428)
+[14:12:28.396] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[14:12:28.422] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[14:12:28.422] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.29.1 dev e99eadc8; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit e99eadc; ViceHook.dll 7D76DA3FFD7D77CB; ViceHookTest.asi A28A7DC124FCB486 (job b41s3-e99eadc). No crash lines, no
+"without waiting" line, no ViceHook-crash.txt, no dump.

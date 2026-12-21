@@ -140,13 +140,38 @@ uint32_t contentName(uint32_t node) {
     return 0;
 }
 
+std::atomic<uint64_t> g_flowFrame{0};  // flowTick's calls: one a script tick
+std::atomic<uint64_t> g_queries{0};    // VirtualQuery calls of readable (the self-test counts them)
+// The regions VirtualQuery last called readable, per thread, kept for the frame: a read inside one asks Windows nothing.
+// A heap walk's reads asked once per 4 KB page each (about a thousand kernel calls for one phone call, so 1.8 s for 229
+// on a busy PC, homePC b41s1). A guard page is never kept, and a read that faults drops its region (the copy is always
+// inside __try), so memory freed or protected within the frame is still refused.
+struct ReadRegion { uint64_t base, end; };
+thread_local ReadRegion t_regions[8];
+thread_local int t_regionN = 0, t_regionNext = 0;
+thread_local uint64_t t_regionFrame = ~0ull;
+void regionForget(uint64_t p) {
+    for (int i = 0; i < t_regionN; i++)
+        if (p >= t_regions[i].base && p < t_regions[i].end) t_regions[i] = t_regions[--t_regionN], i--;
+}
 bool readable(uint64_t p, size_t n) {
-    MEMORY_BASIC_INFORMATION mi;
     if (p < 0x10000 || p + n < p) return false;
-    for (uint64_t q = p & ~0xFFFull; q < p + n; q += 0x1000)
+    const uint64_t frame = g_flowFrame.load(std::memory_order_relaxed);
+    if (t_regionFrame != frame) t_regionN = 0, t_regionFrame = frame;
+    for (int i = 0; i < t_regionN; i++)
+        if (p >= t_regions[i].base && p + n <= t_regions[i].end) return true;
+    MEMORY_BASIC_INFORMATION mi;
+    for (uint64_t q = p & ~0xFFFull; q < p + n;) {
+        g_queries.fetch_add(1, std::memory_order_relaxed);
         if (!VirtualQuery(reinterpret_cast<void*>(q), &mi, sizeof(mi)) || mi.State != MEM_COMMIT ||
             (mi.Protect & (PAGE_GUARD | PAGE_NOACCESS)) || !(mi.Protect & 0xEE))
             return false;
+        const uint64_t base = reinterpret_cast<uint64_t>(mi.BaseAddress), end = base + mi.RegionSize;
+        if (end <= q) return false;
+        if (t_regionN < 8) t_regions[t_regionN++] = {base, end};
+        else t_regions[t_regionNext++ % 8] = {base, end};
+        q = end;
+    }
     return true;
 }
 
@@ -156,6 +181,7 @@ bool rd(uint64_t p, void* out, size_t n) {
         memcpy(out, reinterpret_cast<void*>(p), n);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        regionForget(p);
         return false;
     }
 }
@@ -166,6 +192,7 @@ bool wr(uint64_t p, const void* v, size_t n) {
         memcpy(reinterpret_cast<void*>(p), v, n);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
+        regionForget(p);
         return false;
     }
 }
@@ -1011,7 +1038,56 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
 
 }  // namespace
 
+
+// selftest: the guarded reader's region cache. A page read twice in a frame asks Windows once; a page freed, or made
+// PAGE_NOACCESS, after it was kept is refused (by the fault) and dropped; a guard page is refused and never kept, and
+// keeps its guard; a new frame asks again. "" when all hold, else what didn't.
+std::string flowReaderSelfTest() {
+    auto queries = [] { return g_queries.load(); };
+    std::string bad;
+    auto expect = [&](bool ok, const char* what) { if (!ok) bad += std::string(bad.empty() ? "" : "; ") + what; };
+    char* a = static_cast<char*>(VirtualAlloc(nullptr, 0x2000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE));
+    if (!a) return "VirtualAlloc failed";
+    a[0x10] = 42;
+    const uint64_t pa = reinterpret_cast<uint64_t>(a);
+    uint8_t v = 0;
+    g_flowFrame++;
+    uint64_t q0 = queries();
+    expect(rd(pa + 0x10, &v, 1) && v == 42, "a committed page reads");
+    const uint64_t q1 = queries();
+    uint64_t w[2] = {};
+    expect(rd(pa + 0x800, w, 16) && rd(pa + 0x1FF0, w, 16) && queries() == q1, "more reads in the same region ask Windows nothing");
+    expect(q1 - q0 == 1, "a two-page region is asked for once");
+    g_flowFrame++;
+    q0 = queries();
+    expect(rd(pa + 0x10, &v, 1) && queries() == q0 + 1, "a new frame asks again");
+    DWORD old = 0;
+    VirtualProtect(a, 0x1000, PAGE_NOACCESS, &old);  // within the frame, after the region was kept
+    expect(!rd(pa + 0x10, &v, 1), "a page made PAGE_NOACCESS within the frame is refused (the fault is caught)");
+    q0 = queries();
+    expect(!rd(pa + 0x10, &v, 1) && queries() > q0, "and its region was dropped: the next read asks Windows again");
+    VirtualProtect(a, 0x1000, PAGE_READWRITE, &old);
+    g_flowFrame++;
+    expect(rd(pa + 0x10, &v, 1), "the page reads again once readable");
+    VirtualFree(a, 0, MEM_RELEASE);
+    expect(!rd(pa + 0x10, &v, 1), "a freed page is refused (the fault is caught)");
+    q0 = queries();
+    expect(!readable(pa + 0x10, 1) && queries() > q0, "and its region was dropped");
+    char* g = static_cast<char*>(VirtualAlloc(nullptr, 0x1000, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE | PAGE_GUARD));
+    if (g) {
+        const uint64_t pg = reinterpret_cast<uint64_t>(g);
+        q0 = queries();
+        expect(!rd(pg, &v, 1) && !rd(pg, &v, 1) && queries() == q0 + 2, "a guard page is refused and never kept");
+        MEMORY_BASIC_INFORMATION mi{};
+        VirtualQuery(g, &mi, sizeof(mi));
+        expect((mi.Protect & PAGE_GUARD) != 0, "and keeps its guard");
+        VirtualFree(g, 0, MEM_RELEASE);
+    }
+    return bad;
+}
+
 void flowTick() {
+    g_flowFrame++;
     if (g_phoneSelectNew.exchange(false)) {  // an item of the phone was chosen: tell the plugins
         char json[80];
         snprintf(json, sizeof(json), "{\"focused\":%u,\"item\":%u,\"home\":%s}", g_phoneSelectOn.load(), g_phoneSelect.load(),
@@ -1682,15 +1758,21 @@ uint64_t stateTable(std::string* why) {
     }
     return a;
 }
-// The table's {key, flags} cells, empty with WHY when it can't be read
+// The table's {key, flags} cells, empty with WHY when it can't be read. Read once a frame (flowTick counts them) and kept for
+// the rest of it: a mod asking for every message's state read the whole 42 KB table for each (229 calls 0.19 s, and 0.8 s
+// to 1.2 s when the PC was busy, homePC b41k3 and b41r1).
 const std::vector<uint32_t>& stateCells(std::string* why) {
     static std::vector<uint32_t> cells;
-    cells.clear();
+    static uint64_t frame = ~0ull;
+    static int scans = -1;
+    if (frame == g_flowFrame.load() && scans == g_store.scans && !cells.empty()) return cells;  // no reads at all
     const uint64_t a = stateTable(why);
+    cells.clear(), frame = ~0ull;
     const uint32_t n = a ? q32(a + 8) : 0;
     if (!a || n > 65536) return cells;
     cells.resize(n * 2ull);
-    if (!rd(a + 0x28, cells.data(), cells.size() * 4)) cells.clear(), g_state.table = 0, *why = "the messages' read state can't be read";
+    if (!rd(a + 0x28, cells.data(), cells.size() * 4)) return cells.clear(), g_state.table = 0, *why = "the messages' read state can't be read", cells;
+    frame = g_flowFrame.load(), scans = g_store.scans;
     return cells;
 }
 std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
@@ -1779,11 +1861,18 @@ std::vector<uint32_t> simWords(int k, std::string* why) {
     return w;
 }
 // The store found (cached or scanned), as phoneMessageState wants it
+// Once found in a frame, taken as found for the rest of it: each look walks the script's imports and checks the store
+// with a VirtualQuery per read, about a thousand of them, so a mod asking for every message's state paid that for each
+// (229 calls 1.8 s on a busy PC, homePC b41s1).
 bool storeReady() {
+    static uint64_t okFrame = ~0ull;
+    if (okFrame == g_flowFrame.load() && g_store.entries) return true;
     std::string why;
     const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
     const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
-    return entryRec && listRec && (storeCached(prog, entryRec, listRec) || !phoneThreadsRead(&why).empty());
+    const bool ok = entryRec && listRec && (storeCached(prog, entryRec, listRec) || !phoneThreadsRead(&why).empty());
+    okFrame = ok ? g_flowFrame.load() : ~0ull;
+    return ok;
 }
 void simLog(const std::string& why) {
     static std::string last;

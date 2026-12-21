@@ -2176,6 +2176,11 @@ int wmain(int argc, wchar_t** argv) {
             expect(read && owner == 0x1454 && count == 0x10, what);
         }
     }
+    {
+        const std::string bad = flowReaderSelfTest();
+        expect(bad.empty(), ("flow's guarded reader keeps a region for the frame and still refuses what was freed, made PAGE_NOACCESS or "
+                             "is a guard page" + (bad.empty() ? std::string() : ": " + bad)).c_str());
+    }
     importTests();
     twoCopiesTests();  // last: it leaves ViceHook copies loaded
     printf(g_failed ? "FAIL (%d)\n" : "PASS\n", g_failed);

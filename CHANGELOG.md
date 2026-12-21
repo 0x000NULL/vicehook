@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The phone calls no longer slow down on a busy PC.** ViceHook asks Windows whether memory can be read before it reads
+  the game's script data, and it asked again for every 4 KB page of every read, about a thousand times for one phone
+  call. It now keeps the answer for the rest of the frame. `phoneMessageState` also reads the game's table once a frame:
+  asking for all 229 messages of a test save took 0.2 s, and up to 1.8 s in slow runs, and now takes under 1 ms once
+  the table is read. Memory that is freed or protected in between is still refused. Tested in game (B41).
+
 - **The player's wardrobe as a list: `wardrobeItems`.** `wardrobeItems(ped, out, cap)` writes the key of each item in the player's wardrobe to `out` (the key `itemCount` takes) and returns how many there are,
   so a plugin can walk the wardrobe instead of asking about one item at a time. It reads the container the game keeps them in, so it also lists an item a mod granted through an award (`awardAdd`,
   `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since next.
