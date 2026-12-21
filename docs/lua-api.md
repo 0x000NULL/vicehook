@@ -469,7 +469,7 @@ Since 0.12.0. Each one is ViceHook's plugin function of the same idea (docs/PLUG
 | `vh.marker_move(id, pos)`, `vh.marker_remove(id)`, `vh.marker_name(id, label)` | Move, remove, or name one with a text label (its key, or its hash). A mod's markers go when it reloads or is turned off. |
 | `vh.marker_sprite(id, sprite)`, `vh.marker_colour(id, colour)`, `vh.marker_scale(id, scale)` | A marker's icon (a sprite hash, or its name such as `"BLIP_BANK"`), its colour (`"red"`, `"green"`, `"light_blue"`, `"yellow"`, `"gold"`, `"orange"`, `"purple"`, `"pink"`, `"white"`, `"grey"`, a blip modifier hash, or `nil` for the style's own) and its size (above 0, up to 10). Each gives `false` for an id it doesn't know. |
 | `vh.marker_info(id) -> {style, sprite, category, scale} or nil` | What the game holds for a marker now. `category` is the pause map filter row it shows under. `nil` when it can't read it. |
-| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to six), as `phoneAppAdd`. A mod's tiles go when it reloads or is turned off. |
+| `vh.phone_app_add(id, icon)`, `vh.phone_app_remove(id)`, `vh.phone_app_shown(id)` | A tile on the phone's home screen (up to six), as `phoneAppAdd`. A seventh returns `false`. A mod's tiles go when it reloads or is turned off. |
 | `vh.flow_state() -> table or nil` | The story flow: `running`, `ticking` (false while a mission holds it), `busy`, `active` (how many nodes). nil when it can't be read. Game build 1.0.2.1. |
 | `vh.flow_active() -> {ids} or nil` | The active nodes' ids. |
 | `vh.flow(line) -> ok, text` | The console's `flow` command: `""` for the status, `"pass 0x1234ABCD"`, `"arm 0x1234ABCD"`, `"active 300"`. Build 1.0.2.1 only. |

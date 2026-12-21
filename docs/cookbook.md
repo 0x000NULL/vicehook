@@ -859,8 +859,9 @@ end)
 
 ## 50. A tile on the phone
 
-`vh.phone_app_add` puts a tile on the phone's home screen. The tile's name and screen come from a UI mod, as
-[examples/phone-app](../examples/phone-app) shows. `vh.phone_app_shown` says how often the phone showed it.
+`vh.phone_app_add` puts a tile on the phone's home screen. The tile's name comes from a UI mod, as
+[examples/phone-app](../examples/phone-app) shows. The screen can come from a UI mod too, or a mod can draw it with
+`vh.phone.show` (see Phone tiles in PLUGINS.md). `vh.phone_app_shown` says how often the phone showed the tile.
 
 ```lua
 local APP = vh.joaat("cookbookapp")  -- any id no game app has
