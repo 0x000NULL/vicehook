@@ -4476,8 +4476,16 @@ void selftestNoPlay() {
 // M12: the map's regions as places; 50 of them, spread over the list, each lands on the ground. Water and the regions
 // outside every county (open sea around the map) are left out of the sample.
 void goToTestStart();  // below
+VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut);  // B55 probe branch only
 void selftestPlaces() {
     char d[300];
+    {  // B55 probe branch only: log who takes worn pieces off while the part goes into interiors
+        uint32_t ecs = 0;
+        static VhWornPiece w0[512];
+        const int hooks = accessoryProbe(1, me(), &ecs);
+        snprintf(d, sizeof(d), "selftest: B55 probe: %d hooks, the player's entity id %08X, wearing %d pieces", hooks, ecs, pedWorn(me(), w0, 512));
+        logLine(d);
+    }
     goToTestStart();  // the parts before can leave the player up high (22.7 m in an M29 run), a bad spot to come back to
     int land = 0, named = 0;
     for (const MapPlace& p : kPlaces) land += !p.water && p.in, named += p.named;
@@ -4578,8 +4586,13 @@ void selftestPlaces() {
         // 0x0493F7588B5ED292 (528641 at -457 -876 94) is left out: its floor doesn't hold on some boots (M29 runs,
         // 2026-12-18), so the next one in the list stands in for it
         const FoundInterior& in = g_interiors[g_interiors[i].key == 0x0493F7588B5ED292ull && i + 1 < g_interiors.size() ? i + 1 : i];
+        static VhWornPiece wb[512], wa[512];
+        const int wornBefore = pedWorn(me(), wb, 512);
         goIntoInterior(in);
         WAIT(500);
+        for (int k = 0; k < 8; k++) WAIT(500);  // B55 probe branch only: give the game time to dress or undress
+        snprintf(d, sizeof(d), "selftest: B55 probe: interior %d: wearing %d pieces before, %d after", tried2 + 1, wornBefore, pedWorn(me(), wa, 512));
+        logLine(d);
         // a player who died in one (M29 run, 2026-12-17) can't be moved until they respawn: wait for that, and say so
         if (ENTITY::IS_ENTITY_DEAD(me())) {
             for (ULONGLONG end = GetTickCount64() + 30000; (ENTITY::IS_ENTITY_DEAD(me()) || CAM::IS_SCREEN_FADED_OUT()) && GetTickCount64() < end;) WAIT(250);
