@@ -1220,6 +1220,8 @@ void selftestDrive();
 void selftestSirenDbg();
 void selftestSirenDbg2();
 void selftestSirenDbg3();
+void selftestSirenDbg4();
+void selftestCloneProbe();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1444,7 +1446,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3}, {"sirendbg4", selftestSirenDbg4}, {"cloneprobe", selftestCloneProbe},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3373,6 +3375,279 @@ void selftestSirenDbg3() {
     }
     if (dbg) dbg(0, tests, sizeof(tests));
     check("sirendbg3: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "sirendbg4": W25, the last try (orchestrator 2026-12-21: more moving traffic, not a new save). sirendbg3
+// with six released wander drivers a round (15 m apart, the first 105 m ahead) instead of three, the chaser after
+// the last of them, and eight rounds, plain and flagged by turns; the same counts and the cars just ahead followed.
+void selftestSirenDbg4() {
+    using namespace drive;
+    char d[2400];
+    Ped p = me();
+    const uintptr_t game = (uintptr_t)getGameBase();
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    const BOOL got = vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, vec(-501.4f, -95.7f, 10.f), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE);
+    char ask[96];
+    snprintf(ask, sizeof(ask), "onfoot %.2f,%.2f,%.2f", got ? node.x + 4.f : -501.4f, got ? node.y + 4.f : -95.7f, got ? node.z + 1.f : 10.f);
+    std::string why;
+    const bool placed = fixture(ask, L"onfoot", &why);
+    pump(5000);
+    snprintf(d, sizeof(d), "road node %d at %.1f %.1f %.1f heading %.0f; fixture %s", got, node.x, node.y, node.z, heading[0], placed ? "took" : why.c_str());
+    stInfo("sirendbg4: setup", d);
+    if (!got) return check("sirendbg4: a road", false, d);
+    // try 2: the game's own make-way tests counted per round (sirenDbg, a research export of this branch)
+    using DbgFn = int (*)(int, char*, int);
+    auto dbg = reinterpret_cast<DbgFn>(GetProcAddress(GetModuleHandleW(L"ViceHook.dll"), "sirenDbg"));
+    char tests[300] = "no sirenDbg";
+    if (dbg) dbg(1, tests, sizeof(tests));
+    stInfo("sirendbg4: hooks", tests);
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0] * 3.14159265f / 180.f), g_dy = cosf(heading[0] * 3.14159265f / 180.f);
+    for (int round = 0; round < 8; round++) {
+        const bool flagged = round & 1;
+        Entity lead[6]{}, drv[6]{};
+        for (int k = 0; k < 6; k++) {
+            spawnVehicle(kCar, vec(ahead(105.f - 15.f * k).x, ahead(105.f - 15.f * k).y, node.z + 0.5f), g_heading, &lead[k]);
+            spawnPed(kDriver, vec(ahead(105.f - 15.f * k).x + 3.f, ahead(105.f - 15.f * k).y, node.z + 0.5f), 0.f, &drv[k]);
+            if (lead[k].valid() && drv[k].valid()) {
+                PED::SET_PED_INTO_VEHICLE(drv[k], lead[k], -1);
+                VEHICLE::SET_VEHICLE_ENGINE_ON(lead[k], TRUE, TRUE, FALSE);
+            }
+        }
+        Entity chase{}, chaseDrv{};
+        spawnVehicle(kCar, vec(ahead(5.f).x, ahead(5.f).y, node.z + 0.5f), g_heading, &chase);
+        spawnPed(kDriver, vec(ahead(5.f).x - 3.f, ahead(5.f).y, node.z + 0.5f), 0.f, &chaseDrv);
+        if (!chase.valid() || !chaseDrv.valid() || !lead[5].valid() || !drv[5].valid()) { stInfo("sirendbg4: a round", "spawn failed"); continue; }
+        PED::SET_PED_INTO_VEHICLE(chaseDrv, chase, -1);
+        PED::SET_BLOCKING_OF_NON_TEMPORARY_EVENTS(chaseDrv, TRUE);
+        pump(500);
+        for (int k = 0; k < 6; k++)
+            if (drv[k].valid()) {
+                TASK::TASK_VEHICLE_DRIVE_WANDER(drv[k], lead[k], 10.f, 0x104087, FALSE);
+                VEHICLE::SET_VEHICLE_FORWARD_SPEED(lead[k], 8.f, FALSE);
+                Entity dk = drv[k], lk = lead[k];  // released copies: the game owns them from here
+                ENTITY::SET_PED_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&dk));
+                ENTITY::SET_VEHICLE_AS_NO_LONGER_NEEDED(reinterpret_cast<Any>(&lk));
+            }
+        if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, TRUE);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(chase, 8.f, FALSE);
+        if (dbg) dbg(2, tests, sizeof(tests));  // drop what came before the round
+        const uint32_t listed = *(const uint32_t*)(game + 0xA1E8304);
+        float minSpeed[6] = {99.f, 99.f, 99.f, 99.f, 99.f, 99.f}, maxSide[6] = {}, closest[6] = {999.f, 999.f, 999.f, 999.f, 999.f, 999.f};
+        int close[6] = {};
+        Vector3 from[6];
+        for (int k = 0; k < 6; k++) from[k] = lead[k].valid() ? ENTITY::GET_ENTITY_COORDS(lead[k], FALSE) : Vector3{};
+        // try 3: the cars the game's pair test said yes for, followed: speed and heading at the first yes, then the lowest
+        // speed and the furthest move to the side of that heading in the next 5 s
+        struct Yes { Entity e; uint8_t* obj; Vector3 at; float speed, heading, low, side; int t0; };
+        std::vector<Yes> yes, ahead;  // try 4: ahead = moving cars just in front of the banshee, plain rounds too
+        using LookupFn = uint8_t* (*)(const Entity*);
+        const auto lookup = reinterpret_cast<LookupFn>(game + 0xD35050);
+        static Entity world[512];
+        if (dbg) dbg(3, nullptr, 0);
+        for (int t = 0; t < 20000; t += 250) {
+            if (dbg) {
+                uint64_t got[64];
+                const int n = dbg(3, reinterpret_cast<char*>(got), sizeof(got));
+                if (n > 0) {
+                    const int all = std::min(worldGetAll(VH_WORLD_VEHICLES, world, 512), 512);
+                    for (int g = 0; g < n && yes.size() < 12; g++) {
+                        bool known = false;
+                        for (auto& y : yes) known |= (uint64_t)y.obj == got[g];
+                        if (known) continue;
+                        for (int w = 0; w < all; w++)
+                            if ((uint64_t)lookup(&world[w]) == got[g]) {
+                                const Vector3 at = ENTITY::GET_ENTITY_COORDS(world[w], FALSE);
+                                const float sp = ENTITY::GET_ENTITY_SPEED(world[w]);
+                                yes.push_back({world[w], (uint8_t*)got[g], at, sp, ENTITY::GET_ENTITY_HEADING(world[w]) * 3.14159265f / 180.f, sp, 0.f, t});
+                                break;
+                            }
+                    }
+                }
+                for (auto& y : yes)
+                    if (t - y.t0 <= 5000 && ENTITY::DOES_ENTITY_EXIST(y.e)) {
+                        const Vector3 a = ENTITY::GET_ENTITY_COORDS(y.e, FALSE);
+                        y.low = std::min(y.low, ENTITY::GET_ENTITY_SPEED(y.e));
+                        y.side = std::max(y.side, fabsf((a.x - y.at.x) * cosf(y.heading) + (a.y - y.at.y) * sinf(y.heading)));
+                    }
+            }
+            if (t % 1000 == 0) {  // cars 3 to 25 m in front of the banshee, within 4 m of its line, moving: followed 5 s
+                const Vector3 c = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+                const float ch = ENTITY::GET_ENTITY_HEADING(chase) * 3.14159265f / 180.f, fx = -sinf(ch), fy = cosf(ch);
+                const int all = std::min(worldGetAll(VH_WORLD_VEHICLES, world, 512), 512);
+                for (int w = 0; w < all && ahead.size() < 24; w++) {
+                    if (world[w] == chase) continue;
+                    const Vector3 a = ENTITY::GET_ENTITY_COORDS(world[w], FALSE);
+                    const float fwd = (a.x - c.x) * fx + (a.y - c.y) * fy, lat = (a.x - c.x) * fy - (a.y - c.y) * fx;
+                    const float sp = ENTITY::GET_ENTITY_SPEED(world[w]);
+                    if (fwd < 3.f || fwd > 25.f || fabsf(lat) > 4.f || sp < 2.f || !VEHICLE::GET_PED_IN_VEHICLE_SEAT(world[w], -1).valid()) continue;
+                    bool known = false;
+                    for (auto& y : ahead) known |= y.e == world[w];
+                    if (!known) ahead.push_back({world[w], nullptr, a, sp, ENTITY::GET_ENTITY_HEADING(world[w]) * 3.14159265f / 180.f, sp, 0.f, t});
+                }
+            }
+            for (auto& y : ahead)
+                if (t - y.t0 <= 5000 && ENTITY::DOES_ENTITY_EXIST(y.e)) {
+                    const Vector3 a = ENTITY::GET_ENTITY_COORDS(y.e, FALSE);
+                    y.low = std::min(y.low, ENTITY::GET_ENTITY_SPEED(y.e));
+                    y.side = std::max(y.side, fabsf((a.x - y.at.x) * cosf(y.heading) + (a.y - y.at.y) * sinf(y.heading)));
+                }
+            if (t % 1000 == 0 && ENTITY::DOES_ENTITY_EXIST(lead[5]))
+                TASK::TASK_VEHICLE_DRIVE_TO_COORD(chaseDrv, chase, ENTITY::GET_ENTITY_COORDS(lead[5], FALSE), 12.f, 0, 0, 0x40000, 12.f, -1.f);
+            pump(250);
+            const Vector3 b = ENTITY::GET_ENTITY_COORDS(chase, FALSE);
+            for (int k = 0; k < 6; k++) {
+                if (!ENTITY::DOES_ENTITY_EXIST(lead[k])) continue;
+                const Vector3 a = ENTITY::GET_ENTITY_COORDS(lead[k], FALSE);
+                const float gap = flat(a, b);
+                closest[k] = std::min(closest[k], gap);
+                if (gap < 30.f && t > 2000) {
+                    close[k]++;
+                    minSpeed[k] = std::min(minSpeed[k], ENTITY::GET_ENTITY_SPEED(lead[k]));
+                    maxSide[k] = std::max(maxSide[k], fabsf((a.x - from[k].x) * g_dy - (a.y - from[k].y) * g_dx));
+                }
+            }
+        }
+        if (dbg) dbg(2, tests, sizeof(tests));
+        int n = snprintf(d, sizeof(d), "%s: siren list count %u; %s;", flagged ? "flagged (act as if siren on)" : "plain", listed, dbg ? tests : "no sirenDbg");
+        for (int k = 0; k < 6; k++)
+            n += snprintf(d + n, sizeof(d) - n, " lead %d: closest %.1f m, %d readings within 30 m, lowest speed %.1f m/s, furthest sideways %.1f m;", k + 1,
+                          closest[k], close[k], minSpeed[k], maxSide[k]);
+        for (auto& y : yes)
+            if (n < (int)sizeof(d) - 120)
+                n += snprintf(d + n, sizeof(d) - n, " yes car %s: %.1f m/s at the first yes, lowest %.1f in 5 s, %.1f m to the side;",
+                              std::find(std::begin(lead), std::end(lead), y.e) != std::end(lead) ? "(ours)" : "(ambient)", y.speed, y.low, y.side);
+        int pulled = 0;
+        for (auto& y : ahead) pulled += y.low < 1.f && y.side > 1.5f;
+        if (n < (int)sizeof(d) - 120)
+            n += snprintf(d + n, sizeof(d) - n, " cars just ahead of the banshee: %zu followed, %d stopped and moved over 1.5 m to the side;", ahead.size(), pulled);
+        stInfo("sirendbg4: a round", d);
+        if (flagged) VEHICLE::SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON(chase, FALSE);
+        for (Entity* e : {&chaseDrv, &chase})
+            if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        for (int k = 0; k < 6; k++)
+            for (Entity* e : {&drv[k], &lead[k]})
+                if (ENTITY::DOES_ENTITY_EXIST(*e)) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+        pump(2000);
+    }
+    if (dbg) dbg(0, tests, sizeof(tests));
+    check("sirendbg4: ran to the end (see the INFO lines)", true, "");
+}
+
+// ---- part "cloneprobe": W21 try 1 of 3 on the route (rpf-improve's probe, 2026-12-21). A car's own chassis record is
+// cloned by the record's vtable slot 3 (game+0x54DEE80) when the car is made, and something keeps the car's list of
+// records (+0 the shared gearbox block, +0x20 the clone); no static caller was found. So a log-only pass-through hook
+// on that function, installed only if its first 11 bytes are the expected ones, while one banshee is made: for each
+// clone of a chassis record (0.735 at +0x8), the return address (the builder), the source and the clone, the caller's
+// nonvolatile registers (one frame unwound from the hook) and 0x40 bytes of its stack; then which of those hold the
+// clone in their first 0x100 bytes (the list), and whether the car's entity points at any of them. Hook removed after.
+namespace cloneprobe {
+struct Hit { uintptr_t ret, src, clone, rsp, reg[8]; uint64_t stack[8]; bool unwound; };
+Hit g_hits[16];
+std::atomic<int> g_n{0};
+std::atomic<bool> g_armed{false};
+using CloneFn = void* (*)(void*, void*, void*, void*);
+CloneFn g_orig = nullptr;
+void* detour(void* a, void* b, void* c, void* d) {
+    alignas(16) CONTEXT ctx{};
+    RtlCaptureContext(&ctx);
+    DWORD64 base = 0;
+    bool unwound = false;
+    if (PRUNTIME_FUNCTION fe = RtlLookupFunctionEntry(ctx.Rip, &base, nullptr)) {  // our own frame off: the caller's registers
+        PVOID hd = nullptr;
+        DWORD64 ef = 0;
+        RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fe, &ctx, &hd, &ef, nullptr);
+        unwound = true;
+    }
+    void* r = g_orig(a, b, c, d);
+    if (g_armed.load() && r) {
+        float f = 0;
+        SIZE_T got = 0;
+        if (ReadProcessMemory(GetCurrentProcess(), static_cast<uint8_t*>(r) + 8, &f, 4, &got) && f == 0.735f) {
+            const int i = g_n.fetch_add(1);
+            if (i < 16) {
+                Hit& h = g_hits[i];
+                h.ret = ctx.Rip, h.src = (uintptr_t)a, h.clone = (uintptr_t)r, h.rsp = ctx.Rsp, h.unwound = unwound;
+                const DWORD64 regs[8] = {ctx.Rbx, ctx.Rsi, ctx.Rdi, ctx.Rbp, ctx.R12, ctx.R13, ctx.R14, ctx.R15};
+                for (int k = 0; k < 8; k++) h.reg[k] = regs[k];
+                if (!ReadProcessMemory(GetCurrentProcess(), (void*)ctx.Rsp, h.stack, sizeof(h.stack), &got)) memset(h.stack, 0, sizeof(h.stack));
+            }
+        }
+    }
+    return r;
+}
+}  // namespace cloneprobe
+void selftestCloneProbe() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    char d[2000];
+    pump(5000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const uint8_t want[11] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48};
+    void* target = reinterpret_cast<void*>(game + 0x54DEE80);
+    const int id = hookInstall(g_module, target, reinterpret_cast<void*>(&cloneprobe::detour), reinterpret_cast<void**>(&cloneprobe::g_orig), want, sizeof(want));
+    if (!id) {
+        uint8_t have[11] = {};
+        SIZE_T got = 0;
+        ReadProcessMemory(GetCurrentProcess(), target, have, sizeof(have), &got);
+        int n = snprintf(d, sizeof(d), "game base %p, target game+0x54DEE80 refused (bytes there:", (void*)game);
+        for (uint8_t b : have) n += snprintf(d + n, sizeof(d) - n, " %02X", b);
+        snprintf(d + n, sizeof(d) - n, ")");
+        return check("cloneprobe: the hook on the chassis record's clone (expected bytes 41 57 41 56 41 54 56 57 55 53 48)", false, d);
+    }
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    Entity car{};
+    cloneprobe::g_armed = true;
+    spawnVehicle(kCar, vec(at.x + 6.f, at.y + 6.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    cloneprobe::g_armed = false;
+    hookRemove(id);
+    pump(200);
+    const int n = (std::min)(cloneprobe::g_n.load(), 16);
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    snprintf(d, sizeof(d), "game base %p; the car %s, entity %p; %d chassis clones while it was made (%d calls kept)", (void*)game, car.valid() ? "made" : "NOT made", obj,
+             cloneprobe::g_n.load(), n);
+    stInfo("cloneprobe: the run", d);
+    static uintptr_t ent[0x8000 / 8];
+    memset(ent, 0, sizeof(ent));
+    SIZE_T got = 0;
+    for (size_t o = 0; obj && o < sizeof(ent); o += 0x1000)
+        if (!ReadProcessMemory(GetCurrentProcess(), obj + o, reinterpret_cast<uint8_t*>(ent) + o, 0x1000, &got)) break;
+    const char* names[8] = {"rbx", "rsi", "rdi", "rbp", "r12", "r13", "r14", "r15"};
+    for (int i = 0; i < n; i++) {
+        const cloneprobe::Hit& h = cloneprobe::g_hits[i];
+        int m = snprintf(d, sizeof(d), "clone %d: return game+0x%llX (%p), unwound %d, source %p, clone %p, caller rsp %p;", i + 1, (unsigned long long)(h.ret - game), (void*)h.ret,
+                         h.unwound, (void*)h.src, (void*)h.clone, (void*)h.rsp);
+        for (int k = 0; k < 8; k++) m += snprintf(d + m, sizeof(d) - m, " %s %p", names[k], (void*)h.reg[k]);
+        m += snprintf(d + m, sizeof(d) - m, "; stack:");
+        for (int k = 0; k < 8; k++) m += snprintf(d + m, sizeof(d) - m, " %llX", (unsigned long long)h.stack[k]);
+        stInfo("cloneprobe: a chassis clone", d);
+        // which register or stack value holds the clone in its first 0x100 bytes, and does the entity point at it
+        std::vector<std::pair<std::string, uintptr_t>> cands;
+        for (int k = 0; k < 8; k++) cands.push_back({names[k], h.reg[k]});
+        for (int k = 0; k < 8; k++) cands.push_back({"stack+0x" + std::to_string(k * 8), (uintptr_t)h.stack[k]});
+        m = snprintf(d, sizeof(d), "clone %d:", i + 1);
+        int found = 0;
+        for (auto& cd : cands) {
+            const uintptr_t v = cd.second;
+            if (v < 0x10000 || (v & 7) || v >= 0x7FF000000000ull) continue;
+            uintptr_t q[0x100 / 8];
+            if (!ReadProcessMemory(GetCurrentProcess(), (void*)v, q, sizeof(q), &got) || got != sizeof(q)) continue;
+            for (int j = 0; j < 0x100 / 8; j++)
+                if (q[j] == h.clone) {
+                    found++;
+                    m += snprintf(d + m, sizeof(d) - m, " %s (%p) holds it at +0x%X", cd.first.c_str(), (void*)v, j * 8);
+                    for (int e = 0; e < (int)(sizeof(ent) / 8) && m < (int)sizeof(d) - 80; e++)
+                        if (ent[e] && ent[e] + 0x100 > v && ent[e] <= v + 0x100)
+                            m += snprintf(d + m, sizeof(d) - m, " [entity+0x%X points at it%+lld]", e * 8, (long long)(ent[e] - v));
+                    m += snprintf(d + m, sizeof(d) - m, ";");
+                }
+        }
+        if (!found) m += snprintf(d + m, sizeof(d) - m, " no register or stack value holds the clone in its first 0x100 bytes");
+        stInfo("cloneprobe: where the clone went", d);
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("cloneprobe: the hook went in and out and saw the car's chassis clone (see the INFO lines)", n > 0, n ? "" : "no chassis clone while the car was made");
 }
 
 }  // namespace
