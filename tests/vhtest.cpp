@@ -1322,6 +1322,7 @@ void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestPhoneTexts();
+void selftestPhoneReload();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
@@ -1932,7 +1933,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4442,6 +4443,80 @@ void phoneCacheChecks(const std::vector<VhPhoneThread>& before) {
     snprintf(d, sizeof(d), "%s; then %d threads in %.1f ms, scans %d -> %d, the next call %.2f ms with scans %d; the same threads as before: %s",
              spoiled.c_str(), n2, rescanMs, s1, s2, warmMs, phoneScans(), phoneDigest(again) == want ? "yes" : "no");
     check("B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached", s2 == s1 + 1 && rescanMs < 1000 && phoneScans() == s2 && phoneDigest(again) == want, d);
+}
+
+// ---- part "phonereload": B41 slice 2a, the store's cache after a save loads. The threads are read (the cache filled),
+// then the pause menu loads another save of the test home: the next read must find the cache wrong by itself (one
+// scan more) and give that save's threads (not the same as before), and a spoiled cache then reads the same again.
+// The pause menu holds the scripts, so a thread of this plugin drives it through the run script (pipeask pad lines,
+// window pictures), with a picture before every A. Its steps are kLoadDrive, or vh-loaddrive.txt beside the plugin
+// when there is one: CONNECT START DOWN UP A B pad presses, pic:NAME a window picture, wait:MS. kLoadDrive is the path
+// of homePC b41l2-5d25410: Game, Load Game, the 4th save (the autosave is the 1st), YES. Boot with live.ps1 start
+// -NoPresses -HookIni '[ui]|skip_intro=1': the run scripts' input file presses A every 300 frames otherwise, which
+// pressed rows in the pause menu the drive didn't choose (b41o2, b41l1).
+constexpr const char* kLoadDrive = "CONNECT wait:2500 START wait:3000 pic:L-00 DOWN pic:L-01 A wait:1500 pic:L-02 DOWN pic:L-03 A wait:2000 "
+                                   "pic:L-04 DOWN DOWN DOWN pic:L-05 A wait:3000 pic:L-06 A wait:5000 pic:L-07";
+static bool askOffThread(const std::string& name, const std::string& line, const char* what) {
+    logLine(("selftest: " + std::string(what) + " " + name + " " + line).c_str());
+    const std::wstring dir = besideMe(L"shots\\"), base(name.begin(), name.end());
+    for (ULONGLONG end = GetTickCount64() + 20000; GetTickCount64() < end; Sleep(100))
+        if (DeleteFileW((dir + base + L".done").c_str())) return true;
+    return false;
+}
+static std::string phoneStoreAt() {  // the cached entries array's address, as "flow phonecache" says it
+    const std::string s = flowText("phonecache");
+    const size_t k = s.find("entries ");
+    return k == std::string::npos ? "" : s.substr(k + 8, s.find(' ', k + 8) - k - 8);
+}
+static std::vector<VhPhoneThread> phoneRead() {
+    std::vector<VhPhoneThread> t(256);
+    const int n = phoneThreads(t.data(), 256);
+    t.resize(n > 0 ? (std::min)(n, 256) : 0);
+    return t;
+}
+void selftestPhoneReload() {
+    char d[600];
+    if (lacks("phoneThreads")) return check("B41: phoneThreads", false, "this ViceHook.dll has no phoneThreads");
+    pump(5000);
+    const std::vector<VhPhoneThread> before = phoneRead();
+    const std::string d0 = phoneDigest(before);
+    const int s0 = phoneScans();
+    const std::string e0 = phoneStoreAt();
+    snprintf(d, sizeof(d), "%zu threads before, scans %d, the store at %s", before.size(), s0, e0.c_str());
+    stInfo("B41 reload", d);
+    bool ok = false;
+    std::string steps = readFileText(besideMe(L"vh-loaddrive.txt"), &ok);
+    if (!ok) steps = kLoadDrive;
+    std::atomic<bool> driven{false};
+    std::thread drive([&] {
+        int n = 0;
+        std::istringstream in(steps);
+        for (std::string w; in >> w;) {
+            if (w.rfind("pic:", 0) == 0) askOffThread(w.substr(4), "window", "picture");
+            else if (w.rfind("wait:", 0) == 0) Sleep(static_cast<DWORD>(atoi(w.c_str() + 5)));
+            else askOffThread("reload-pad-" + std::to_string(++n), "pad " + w, "pipeask"), Sleep(700);
+        }
+        driven = true;
+    });
+    for (ULONGLONG end = GetTickCount64() + 300000; !driven && GetTickCount64() < end;) WAIT(200);
+    drive.join();
+    // after a load: the loading screen gone, the player there and the store readable again
+    std::vector<VhPhoneThread> after;
+    for (ULONGLONG end = GetTickCount64() + 180000; GetTickCount64() < end; WAIT(1000))
+        if (!CAM::IS_SCREEN_FADED_OUT() && !DLC::GET_IS_LOADING_SCREEN_ACTIVE() && me().valid() && !(after = phoneRead()).empty()) break;
+    const int s1 = phoneScans();
+    const std::string d1 = phoneDigest(after), e1 = phoneStoreAt();
+    // the saves of the test home share their messages (b41l2: the same 16 threads in another order), so the proof is
+    // the place: the loaded save's store is a new one, and the cache found the old one wrong with one scan more
+    snprintf(d, sizeof(d), "%zu threads before, %zu after; scans %d before, %d after; the store at %s before, %s after; the list %s", before.size(),
+             after.size(), s0, s1, e0.c_str(), e1.c_str(), d1 == d0 ? "the same" : "different");
+    stInfo("B41 reload", d);
+    if (d1 != d0) stInfo("B41 reload, the list after", d1.substr(0, 500).c_str());
+    check("B41: after another save loads, the cache finds the old store wrong by itself (one scan more) and reads the new one", !after.empty() && s1 == s0 + 1 && !e0.empty() && e1 != e0, d);
+    const std::string spoiled = flowText("phonecache spoil");
+    const std::string d2 = phoneDigest(phoneRead());
+    snprintf(d, sizeof(d), "%s; then scans %d, the list %s", spoiled.c_str(), phoneScans(), d2 == d1 ? "the same as after the load" : "different");
+    check("B41: after the load, a spoiled cache scans again and reads the same threads", phoneScans() == s1 + 1 && d2 == d1, d);
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on

@@ -22,14 +22,21 @@ Two boots on the second test PC (job b41t-e5585b1), 9 PASS, 0 FAIL:
 Try 1 (job b41s-c55eee6) found the cache right, but the rescan took 10.7 s: the owner search read each heap word again
 with a checked read. It now uses the word the scan hands over. Its second boot ran the wrong part.
 
-Not shown yet: a save load. The store is checked through the program and its owner, so a load that makes a new store
-should fail the check and scan again. A self-test part for that (phonereload) loads another save of the test home
-through the pause menu. It is waiting, because the test runs pressed A in the pause menu on their own, which hit rows
-the drive didn't choose. The run scripts give larp an input file that presses A every 300 frames (up to frame 5400) to
-get through the intro, and larp presses it on a pad below ViceHook, so ViceHook's press log never shows it. A boot
-with -NoPresses and [ui] skip_intro=1 leaves it out. The spoil key covers a wrong cache for now.
+A save load (part phonereload, job b41l3-a23fbce, 2 PASS, 0 FAIL; b41l2-5d25410 passed the same path first): the part
+reads the threads, then a thread of ViceHookTest loads another save through the pause menu (Game, Load Game, the 4th
+save, YES), with a window picture before every A. Booted with live.ps1 start -NoPresses and [ui] skip_intro=1, so no
+A came that the drive didn't send. The save that loaded was Lab Fees (92%) (the autosave is the 1st row). After it,
+the message store was at a new place (0x2837DB150 before, 0x283807150 after, its Dictionary 0x283858520 before,
+0x283859E40 after), and the next call found the old one wrong by itself and scanned once more. A spoiled cache then
+scanned again and read the same threads. The test home's saves hold the same 16 threads (only their order differed),
+so the new place is the proof, not the list. The game wrote its saves folder during the loading screen, in the
+run's own copy.
 
-Accept presses the drive didn't send, seen while mapping the pause menu (all from the input file above):
+The pause-menu drive needs that boot. The run scripts give larp an input file that presses A every 300 frames (up to
+frame 5400) to get through the intro, and larp presses it on a pad below ViceHook, so ViceHook's press log never shows
+it. In the runs before -NoPresses those presses hit rows the drive didn't choose.
+
+Accept presses the drive didn't send, seen while mapping the pause menu (all from that input file):
 - b41o2-e5cbfcb: between 20:43:52.2 and 20:43:54.6 (opened Game from the first list), and between 20:44:08.7 and
   20:44:11.4 (pressed SAVE on an empty slot; the save went to the run's own copy, the backup is untouched).
 - b41l1-a611412: between 21:16:43.9 and 21:16:44.9 (opened Game from the first list).
@@ -55,3 +62,14 @@ Lines, boot 1 and boot 2:
 [20:05:10.934] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev e5585b1; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
 
 Build: commit e5585b1; ViceHook.dll DE3BE3C672101100; ViceHookTest.asi EF25FA5ABB49789F (job b41t-e5585b1). No crash lines, no ViceHook-crash.txt, no dump.
+
+The save load, job b41l3-a23fbce (commit a23fbce; ViceHook.dll ADC7CD926EAC3D97, ViceHookTest.asi C5A1E7F8CEB75DE8):
+[22:56:16.618] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[22:56:16.620] selftest INFO: B41 reload (16 threads before, scans 1, the store at 0x2837DB150)
+[22:57:35.500] phoneThreads: the message store found at 0x283807150 (scan 2), owner Dictionary 0x283859E40 field +16 (to the array's header -32)
+[22:57:35.502] selftest INFO: B41 reload (16 threads before, 16 after; scans 1 before, 2 after; the store at 0x2837DB150 before, 0x283807150 after; the list different)
+[22:57:35.502] selftest INFO: B41 reload, the list after (1A8D14C3:16:8DA37C8C,FFC9F7A5:30:FEE90BDC,92498FCA:5:8B0C88C2,64E404B5:60:2269695B,020F180B:18:6206F5E9,C08BC4AA:6:2597A62E,0DDCCD3D:13:E4148635,EC065CF0:1:E4D917AF,A4D5F6AB:3:90F3961F,B5A11D21:8:7C5583C0,94FCE3A7:21:72575C75,E0C06D9F:15:5F570B48,6D69183A:9:C824AAB8,BBD1E072:22:CF924DE3,12125E23:1:8E59D04D,32420F57:1:76783129)
+[22:57:35.502] selftest PASS [strict]: B41: after another save loads, the cache finds the old store wrong by itself (one scan more) and reads the new one (16 threads before, 16 after; scans 1 before, 2 after; the store at 0x2837DB150 before, 0x283807150 after; the list different)
+[22:57:35.590] phoneThreads: the message store found at 0x283807150 (scan 3), owner Dictionary 0x283859E40 field +16 (to the array's header -32)
+[22:57:35.592] selftest PASS [strict]: B41: after the load, a spoiled cache scans again and reads the same threads (phonecache scans 2 entries 0x283807150 owner 0x283859E40 field +24 (spoiled); then scans 3, the list the same as after the load)
+[22:57:35.592] selftest: done (part): 2 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev a23fbce; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
