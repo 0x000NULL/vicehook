@@ -5290,7 +5290,7 @@ void selftestPhysique() {
 // ---- part "names" (B59): natives called by the names data/native-names.json gave them, and by the _0x names they had. Read only: the weight
 // of Jason through VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK, his record's id through VI_GET_CHARACTER_ID_FROM_RECORD_HASH and the leads' relationship
 // through VI_GET_LEADS_RELATIONSHIP_VALUE, each next to the same call under its old name (the aliases in natives.h), and SET_VEHICLE_SIREN
-// under its new name on the player's own vehicle when there is one.
+// under its new name in a car the part makes outdoors.
 void selftestNames() {
     char d[400];
     const Hash jason = joaat("jason");
@@ -5303,13 +5303,25 @@ void selftestNames() {
     const float r1 = PLAYER::VI_GET_LEADS_RELATIONSHIP_VALUE(), r2 = PLAYER::_0x90E741FD01D39097();
     snprintf(d, sizeof(d), "relationship: %.1f by the new name, %.1f by the old", r1, r2);
     check("B59: VI_GET_LEADS_RELATIONSHIP_VALUE answers as _0x90E741FD01D39097 does (0 to 100)", r1 == r2 && r1 >= 0.f && r1 <= 100.f, d);
-    const Entity v = PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) ? PED::GET_VEHICLE_PED_IS_USING(me(), FALSE) : Entity{};
-    if (!v.valid()) return stInfo("B59 siren", "the player is not in a vehicle: SET_VEHICLE_SIREN was not called");
+    // the siren: the save starts in the penthouse, where no car can stand, so the player goes outdoors and gets a car first (as part radio does)
+    Vehicle v{};
+    if (!PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) {
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+        ENTITY::SET_ENTITY_COORDS(me(), vec(655.6f, 369.7f, 6.f), FALSE, FALSE, FALSE, FALSE, -1.0f);
+        WAIT(5000);
+        Vehicle made{};
+        if (spawnVehicle(0x4892BE1F9E76DE37ull, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 6, 0)), ENTITY::GET_ENTITY_HEADING(me()), &made))
+            PED::SET_PED_INTO_VEHICLE(me(), made, -1);
+        WAIT(3000);
+    }
+    if (PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE)) v = PED::GET_VEHICLE_PED_IS_USING(me(), FALSE);
+    check("B59: the player sits in a car for the siren check", v.valid(), "");
+    if (!v.valid()) return;
     VEHICLE::SET_VEHICLE_SIREN(v, TRUE);
-    WAIT(300);
+    WAIT(1500);
     const BOOL on = VEHICLE::IS_VEHICLE_SIREN_ON(v);
     VEHICLE::SET_VEHICLE_SIREN(v, FALSE);
-    WAIT(300);
+    WAIT(1500);
     const BOOL off = VEHICLE::IS_VEHICLE_SIREN_ON(v);
     snprintf(d, sizeof(d), "siren on after SET_VEHICLE_SIREN true: %d, after false: %d", on, off);
     check("B59: SET_VEHICLE_SIREN turns a vehicle's siren on and off", on && !off, d);
