@@ -1222,6 +1222,7 @@ void selftestSirenDbg2();
 void selftestSirenDbg3();
 void selftestSirenDbg4();
 void selftestCloneProbe();
+void selftestCloneProbe2();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1446,7 +1447,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3}, {"sirendbg4", selftestSirenDbg4}, {"cloneprobe", selftestCloneProbe},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3}, {"sirendbg4", selftestSirenDbg4}, {"cloneprobe", selftestCloneProbe}, {"cloneprobe2", selftestCloneProbe2},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3542,7 +3543,7 @@ void selftestSirenDbg4() {
 // nonvolatile registers (one frame unwound from the hook) and 0x40 bytes of its stack; then which of those hold the
 // clone in their first 0x100 bytes (the list), and whether the car's entity points at any of them. Hook removed after.
 namespace cloneprobe {
-struct Hit { uintptr_t ret, src, clone, rsp, reg[8]; uint64_t stack[8]; bool unwound; };
+struct Hit { uintptr_t ret, src, clone, rsp, reg[8]; uint64_t stack[8]; bool unwound; uintptr_t frames[10]; int nframes; };
 Hit g_hits[16];
 std::atomic<int> g_n{0};
 std::atomic<bool> g_armed{false};
@@ -3559,6 +3560,22 @@ void* detour(void* a, void* b, void* c, void* d) {
         RtlVirtualUnwind(UNW_FLAG_NHANDLER, base, ctx.Rip, fe, &ctx, &hd, &ef, nullptr);
         unwound = true;
     }
+    uintptr_t frames[10] = {};
+    int nf = 0;
+    if (unwound) {  // the call chain further up, return addresses only
+        CONTEXT up = ctx;
+        frames[nf++] = up.Rip;
+        while (nf < 10) {
+            DWORD64 b2 = 0;
+            PRUNTIME_FUNCTION f2 = RtlLookupFunctionEntry(up.Rip, &b2, nullptr);
+            if (!f2) break;
+            PVOID hd = nullptr;
+            DWORD64 ef = 0;
+            RtlVirtualUnwind(UNW_FLAG_NHANDLER, b2, up.Rip, f2, &up, &hd, &ef, nullptr);
+            if (!up.Rip) break;
+            frames[nf++] = up.Rip;
+        }
+    }
     void* r = g_orig(a, b, c, d);
     if (g_armed.load() && r) {
         float f = 0;
@@ -3570,6 +3587,8 @@ void* detour(void* a, void* b, void* c, void* d) {
                 h.ret = ctx.Rip, h.src = (uintptr_t)a, h.clone = (uintptr_t)r, h.rsp = ctx.Rsp, h.unwound = unwound;
                 const DWORD64 regs[8] = {ctx.Rbx, ctx.Rsi, ctx.Rdi, ctx.Rbp, ctx.R12, ctx.R13, ctx.R14, ctx.R15};
                 for (int k = 0; k < 8; k++) h.reg[k] = regs[k];
+                memcpy(h.frames, frames, sizeof(frames));
+                h.nframes = nf;
                 if (!ReadProcessMemory(GetCurrentProcess(), (void*)ctx.Rsp, h.stack, sizeof(h.stack), &got)) memset(h.stack, 0, sizeof(h.stack));
             }
         }
@@ -3648,6 +3667,81 @@ void selftestCloneProbe() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("cloneprobe: the hook went in and out and saw the car's chassis clone (see the INFO lines)", n > 0, n ? "" : "no chassis clone while the car was made");
+}
+
+// ---- part "cloneprobe2": W21 route try 2. The same hook. In game+0xFAE400 (the clone's caller) rsi is the car's
+// record store (+0x18 its record list); log the call chain 10 frames up, the store's head and list, then search the car's
+// entity (0x8000 bytes) and one level on (0x2000 bytes of each pointer in its first 0x2000) for a pointer at or near the store.
+void selftestCloneProbe2() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    char d[2000];
+    pump(5000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const uint8_t want[11] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48};
+    void* target = reinterpret_cast<void*>(game + 0x54DEE80);
+    const int id = hookInstall(g_module, target, reinterpret_cast<void*>(&cloneprobe::detour), reinterpret_cast<void**>(&cloneprobe::g_orig), want, sizeof(want));
+    if (!id) return check("cloneprobe2: the hook on the chassis record's clone (expected bytes 41 57 41 56 41 54 56 57 55 53 48)", false, "refused");
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    Entity car{};
+    cloneprobe::g_n = 0;
+    cloneprobe::g_armed = true;
+    spawnVehicle(kCar, vec(at.x + 6.f, at.y + 6.f, at.z + 0.5f), 0.f, &car);
+    pump(2000);
+    cloneprobe::g_armed = false;
+    hookRemove(id);
+    pump(200);
+    const int n = (std::min)(cloneprobe::g_n.load(), 16);
+    uint8_t* obj = car.valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&car) : nullptr;
+    snprintf(d, sizeof(d), "game base %p; the car %s, entity %p; %d chassis clones", (void*)game, car.valid() ? "made" : "NOT made", obj, cloneprobe::g_n.load());
+    stInfo("cloneprobe2: the run", d);
+    const HANDLE me_ = GetCurrentProcess();
+    SIZE_T got = 0;
+    static uintptr_t ent[0x8000 / 8];
+    memset(ent, 0, sizeof(ent));
+    for (size_t o = 0; obj && o < sizeof(ent); o += 0x1000)
+        if (!ReadProcessMemory(me_, obj + o, reinterpret_cast<uint8_t*>(ent) + o, 0x1000, &got)) break;
+    auto ptrish = [](uintptr_t v) { return v >= 0x10000 && !(v & 7) && v < 0x7FF000000000ull; };
+    int hits = 0;
+    for (int i = 0; i < n; i++) {
+        const cloneprobe::Hit& h = cloneprobe::g_hits[i];
+        const uintptr_t store = h.reg[1];  // rsi in game+0xFAE400
+        int m = snprintf(d, sizeof(d), "clone %d (%p): chain", i + 1, (void*)h.clone);
+        for (int k = 0; k < h.nframes; k++) {
+            const uintptr_t f = h.frames[k];
+            if (f >= game && f < game + 0x10000000) m += snprintf(d + m, sizeof(d) - m, " game+0x%llX", (unsigned long long)(f - game));
+            else m += snprintf(d + m, sizeof(d) - m, " %p", (void*)f);
+        }
+        uintptr_t head[6] = {};
+        ReadProcessMemory(me_, (void*)store, head, sizeof(head), &got);
+        m += snprintf(d + m, sizeof(d) - m, "; store %p:", (void*)store);
+        for (uintptr_t v : head) m += snprintf(d + m, sizeof(d) - m, " %llX", (unsigned long long)v);
+        uintptr_t list[6] = {};
+        if (ptrish(head[3])) ReadProcessMemory(me_, (void*)head[3], list, sizeof(list), &got);
+        m += snprintf(d + m, sizeof(d) - m, "; list (+0x18):");
+        for (uintptr_t v : list) m += snprintf(d + m, sizeof(d) - m, " %llX", (unsigned long long)v);
+        stInfo("cloneprobe2: the chain and the store", d);
+        // where the entity reaches the store: a value in [store-0x2000, store+0x100], or the list itself
+        auto near_ = [&](uintptr_t v) { return (v + 0x2000 >= store && v <= store + 0x100) || (head[3] && v == head[3]); };
+        m = snprintf(d, sizeof(d), "clone %d:", i + 1);
+        int found = 0;
+        for (int e = 0; e < (int)(sizeof(ent) / 8) && found < 12; e++)
+            if (near_(ent[e])) found++, m += snprintf(d + m, sizeof(d) - m, " entity+0x%X = %p (store%+lld);", e * 8, (void*)ent[e], (long long)(ent[e] - store));
+        static uintptr_t lv[0x2000 / 8];
+        for (int e = 0; e < 0x2000 / 8 && found < 12; e++) {
+            const uintptr_t p = ent[e];
+            if (!ptrish(p)) continue;
+            if (!ReadProcessMemory(me_, (void*)p, lv, sizeof(lv), &got) || got != sizeof(lv)) continue;
+            for (int j = 0; j < 0x2000 / 8 && found < 12; j++)
+                if (near_(lv[j])) found++, m += snprintf(d + m, sizeof(d) - m, " [entity+0x%X]+0x%X = %p (store%+lld);", e * 8, j * 8, (void*)lv[j], (long long)(lv[j] - store));
+            if ((e & 63) == 63) WAIT(0);
+        }
+        if (!found) m += snprintf(d + m, sizeof(d) - m, " nothing in the entity or one level on points at or near the store");
+        hits += found;
+        stInfo("cloneprobe2: how the entity reaches the store", d);
+    }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("cloneprobe2: the hook went in and out and saw the car's chassis clone (see the INFO lines)", n > 0, n ? "" : "no chassis clone while the car was made");
 }
 
 }  // namespace
