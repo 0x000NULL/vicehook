@@ -75,6 +75,7 @@ void setOn(bool on) {
 VH_API BOOL cameraRecoilScale(float scale) {
     if (!onScriptThread() || !(scale >= 0.f && scale <= 10.f)) return FALSE;
     if (scale == 1.f) {
+        if (g_on) logStats(g_scale);  // before the scale is reset, so the line names the scale the shots were fired at
         g_scale = 1.f;
         setOn(false);
         return patternNeed({P_CAM_KICK}).empty() ? TRUE : FALSE;
@@ -94,6 +95,7 @@ VH_API float cameraRecoilScaleGet() {
 
 // On reload: the game's own kick back, the hook removed.
 void camRecoilDrop() {
+    if (g_on) logStats(g_scale);
     g_scale = 1.f;
     setOn(false);
     if (g_at) MH_RemoveHook(g_at);
