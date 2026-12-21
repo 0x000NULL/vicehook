@@ -1245,11 +1245,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonecommswatch") {  // research, branch b41-calls-research, not for main
+        const std::string l = phoneCommsWatch();
+        return out.push_back({l, true}), out;
+    }
     if (sub == "phonecomms") {  // research, branch b41-calls-research, not for main
         for (const std::string& l : phoneCommsResearch()) out.push_back({l, true});
         return out;
@@ -1804,6 +1808,38 @@ std::string recLabel(uint64_t rec) {
     char b[40];
     snprintf(b, sizeof(b), "%08X:T%u", prog ? q32(prog + 0x10) : 0u, q32(rec + kRecIndex));
     return b;
+}
+// v4 (b41q3): T2908's one filled slot of b41q1 was gone in b41q3, so it is a queue that empties. phonecommswatch:
+// the T2908 array's filled slots in full, found by type once and kept; "same" when nothing changed since the last call.
+std::string phoneCommsWatch() {
+    static uint64_t at = 0;
+    static std::vector<uint32_t> last;
+    if (!storeReady()) return "phonecommswatch: no store";
+    const uint64_t tag = q64(g_store.entries - 0x20);
+    if (!at || q64(at) != tag || !typeIs(q64(at + 0x20), kReadStateProgram, 2908)) {
+        at = 0;
+        scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+            if (!at && v == tag && left >= 5 && static_cast<uint32_t>(w[2]) == 72 && typeIs(w[4], kReadStateProgram, 2908)) at = p;
+        });
+        if (!at) return "phonecommswatch: no T2908 array";
+        vhLog("phonecommswatch: T2908 at 0x%llX, %u slots", static_cast<unsigned long long>(at), q32(at + 8));
+    }
+    const uint32_t n = std::min<uint32_t>(q32(at + 8), 256);
+    std::vector<uint32_t> w(n * 18ull);
+    if (!rd(at + 0x28, w.data(), w.size() * 4)) return "phonecommswatch: can't read";
+    if (w == last) return "phonecommswatch: same";
+    last = w;
+    std::string l = "phonecommswatch: changed";
+    char c[16];
+    for (uint32_t i = 0; i < n; i++) {
+        bool any = false;
+        for (int k = 0; k < 18; k++) any |= w[i * 18ull + k] != 0;
+        if (!any) continue;
+        l += " | [" + std::to_string(i) + "]";
+        for (int k = 0; k < 18; k++) snprintf(c, sizeof(c), " %08X", w[i * 18ull + k]), l += c;
+    }
+    vhLog("%s", l.c_str());
+    return l;
 }
 std::vector<std::string> phoneCommsResearch() {
     std::vector<std::string> out;

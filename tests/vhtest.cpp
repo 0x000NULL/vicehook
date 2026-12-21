@@ -4762,6 +4762,15 @@ void selftestPhoneComms() {
     const std::string s = flowText("phonecomms", &ok);
     stInfo("B41 comms", s.substr(s.size() > 600 ? s.size() - 600 : 0).c_str());
     check("B41 research: phonecomms ran", ok && s.find("native arrays") != std::string::npos, s.substr(0, 200).c_str());
+    // v4: watch the pending comms queue (48391B87:T2908) once a second for 4 minutes; its changes go to ViceHook.log
+    int changes = 0;
+    for (int i = 0; i < 240; i++) {
+        changes += flowText("phonecommswatch").find("changed") != std::string::npos;
+        pump(1000);
+    }
+    char d[64];
+    snprintf(d, sizeof(d), "%d changes in 240 looks", changes);
+    stInfo("B41 comms watch", d);
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
