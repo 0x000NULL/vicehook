@@ -87,6 +87,8 @@ inline const ExportLine kExports[] = {
     {"itemInfoAdd", "next"},
     {"itemInfoRemove", "next"},
     {"itemInfoHas", "next"},
+    {"cameraRecoilScale", "next"},
+    {"cameraRecoilScaleGet", "next"},
     {"vehicleWheels", "next"},
     {"spawnObject", "0.3.0"},
     {"spawnVehicle", "0.3.0"},

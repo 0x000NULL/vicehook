@@ -1397,6 +1397,7 @@ void selftestItemInfoLua();
 void selftestItemInfoGive();
 void selftestItemInfoGive2();
 void selftestItemInfoCap();
+void selftestRecoilScale();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1940,7 +1941,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"recoilscale", selftestRecoilScale}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5965,6 +5966,64 @@ void selftestItemInfoGive2() {
     check("B54 give2: after the reload the table is the game's own (neither key is known) and the given item is read for 4 s with no fault", !itemInfoHas(kInfoKeyH) && !itemInfoHas(kInfoKeyG + 0x100u) && !itemInfoHas(kInfoKeyG + 0x101u) && !itemInfoHas(kInfoKeyG + 0x102u), d);
 }
 static const uint32_t kInfoKeyCap = 0xB54A0100u;
+// ---- part "recoilscale": B38, the camera's recoil climb (cameraRecoilScale). First the install and remove path: the game's kick function starts with its own bytes, a scale of 0.5 puts the
+// detour on (its first bytes change) and 1 takes it off (its own bytes again), a scale outside 0 to 10 is refused. Then real shots: the player stands at the street spot (the harness's onfoot
+// fixture) with a submachine gun, aims and fires through the control pipe's pad holds (pad LT RT 2500: aim and fire for 2.5 s), and the camera's pitch is read each frame; the climb (the highest pitch
+// minus the pitch before) is measured at scale 1, 0 and 1 again. The pipe takes a hold of 5000 ms at most.
+void selftestRecoilScale() {
+    char d[700];
+    check("B38 recoil scale: known on this build", getHookFeature("cameraRecoilScale") != 0, "");
+    static const uint8_t kOwn[19] = {0x41, 0x56, 0x56, 0x57, 0x53, 0x48, 0x83, 0xEC, 0x68, 0xC4, 0xC1, 0x78, 0x28, 0x01, 0x48, 0x8D, 0x7C, 0x24, 0x50};
+    const uint8_t* fn = static_cast<const uint8_t*>(getGameBase()) + 0x17B2CA0;
+    auto own = [&] { return memcmp(fn, kOwn, sizeof(kOwn)) == 0; };
+    check("B38 recoil scale: the kick function starts as it did in build 1.0.2.1 and no scale is held", own() && cameraRecoilScaleGet() == 1.f, "");
+    check("B38 recoil scale: a scale below 0 or above 10 is refused and nothing is hooked", !cameraRecoilScale(-0.5f) && !cameraRecoilScale(10.5f) && own() && cameraRecoilScaleGet() == 1.f, "");
+    check("B38 recoil scale: 1 with nothing hooked is TRUE and hooks nothing", cameraRecoilScale(1.f) && own(), "");
+    const BOOL half = cameraRecoilScale(0.5f);
+    snprintf(d, sizeof(d), "scale 0.5 took %d, held %g, the function is its own %d", half, cameraRecoilScaleGet(), own());
+    check("B38 recoil scale: 0.5 puts the detour on (the function's first bytes change)", half && cameraRecoilScaleGet() == 0.5f && !own(), d);
+    check("B38 recoil scale: 1 takes it off (the function's own bytes again)", cameraRecoilScale(1.f) && own() && cameraRecoilScaleGet() == 1.f, "");
+    // the shots
+    std::string why;
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    snprintf(d, sizeof(d), "fixture onfoot %s; at %.1f %.1f %.1f", ready ? "took" : why.c_str(), at.x, at.y, at.z);
+    stInfo("B38 recoil scale move", d);
+    const uint32_t gun = 0x78F78BADu;  // AdB PD-90, a submachine gun
+    if (!WEAPON::HAS_PED_GOT_WEAPON(me(), gun, 0, FALSE)) giveWeapon(me(), gun);
+    WEAPON::SET_CURRENT_PED_WEAPON(me(), gun, TRUE, 0, FALSE, FALSE, 0);
+    vh::invoke<void>(0x494358BE0455E1F9ull, me(), TRUE);  // SET_PED_INFINITE_AMMO_CLIP(ped, TRUE)
+    pump(1500);
+    const bool pad = pipeAsk("pad CONNECT");
+    pump(500);
+    auto pitch = [] { return vh::invoke<float>(0x57FC07D866552144ull); };  // GET_GAMEPLAY_CAM_RELATIVE_PITCH
+    // one burst at SCALE: how far the pitch rose over the burst (the highest minus the one before) and where it ended
+    auto burst = [&](float scale, float* climb, float* end) {
+        cameraRecoilScale(scale);
+        pump(800);
+        const float p0 = pitch();
+        float top = p0;
+        const bool sent = pipeAsk("pad LT RT 2500");
+        for (ULONGLONG until = GetTickCount64() + 3200; GetTickCount64() < until;) {
+            WAIT(0);
+            top = std::max(top, pitch());
+        }
+        *climb = top - p0, *end = pitch() - p0;
+        pump(1500);  // the camera settles
+        return sent;
+    };
+    float c1 = 0, e1 = 0, c0 = 0, e0 = 0, c2 = 0, e2 = 0;
+    const bool s1 = burst(1.f, &c1, &e1), s0 = burst(0.f, &c0, &e0), s2 = burst(1.f, &c2, &e2);
+    cameraRecoilScale(1.f);
+    vh::invoke<void>(0x494358BE0455E1F9ull, me(), FALSE);
+    snprintf(d, sizeof(d), "pad connect %d, holds sent %d %d %d; climb (highest pitch minus the start) / end: scale 1 %.2f / %.2f, scale 0 %.2f / %.2f, scale 1 again %.2f / %.2f degrees", pad, s1, s0, s2, c1, e1, c0, e0, c2, e2);
+    stInfo("B38 recoil scale shots", d);
+    check("B38 recoil scale: the shots were sent", pad && s1 && s0 && s2, d);
+    check("B38 recoil scale: at scale 1 the camera climbs while the gun fires (more than 0.5 degrees)", c1 > 0.5f && c2 > 0.5f, d);
+    check("B38 recoil scale: at scale 0 it climbs less than half as much as at scale 1", c0 < 0.5f * std::min(c1, c2), d);
+    check("B38 recoil scale: the detour is off at the end", own(), "");
+}
+
 void selftestItemInfoCap() {
     char d[300];
     static VhWornPiece worn[512];

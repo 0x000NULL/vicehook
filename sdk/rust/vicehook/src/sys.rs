@@ -180,6 +180,10 @@ extern "C" {
     /// Since ViceHook next.
     pub fn itemInfoHas(key: u32) -> BOOL;
     /// Since ViceHook next.
+    pub fn cameraRecoilScale(scale: f32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn cameraRecoilScaleGet() -> f32;
+    /// Since ViceHook next.
     pub fn vehicleWheels(vehicle: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.3.0.
     pub fn spawnObject(modelKey: u64, pos: Vector3, out: *mut Entity) -> BOOL;

@@ -490,6 +490,9 @@ const Pattern kPatterns[P_COUNT] = {
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
     {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    // cam_kick: the function that gives the on-foot camera the kick a held weapon's recoil adds (B38), called from one place: (recoil object, out buffer of two floats, two constant blocks); the camera
+    // multiplies the two floats by a constant and adds them to its pitch and yaw. Its start: push r14, rsi, rdi, rbx; sub rsp, 0x68; vmovaps xmm0, [r9]; lea rdi, [rsp + 0x50]. Build 1.0.2.1 game+0x17B2CA0.
+    {"cam_kick", "41 56 56 57 53 48 83 EC 68 C4 C1 78 28 01 48 8D 7C 24 50 4C 8D 74 24 30 48 89 D6 48 8D 5C 24 40 4C 89 F2 C5 F8 29 07 C4 C1 78 28 00 C5 F8 29 03 E8", -1, "cameraRecoilScale"},
     // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
     // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
     // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;

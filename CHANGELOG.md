@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The camera's recoil climb, scaled: `cameraRecoilScale`, `cameraRecoilScaleGet`.** Each frame the on-foot camera asks one game function for the kick a held weapon's recoil adds to its pitch and yaw.
+  `cameraRecoilScale(scale)` puts a detour on that function that multiplies the kick by the scale: 1 is the game's own, 0 takes the climb away, 2 doubles it. It only changes what the camera adds for the
+  local player's weapon, so other peds' recoil and the bullets' spread stay as they were. The detour goes on at the first call with a scale other than 1 (after the function's first bytes are checked),
+  comes off at 1, and comes off on a plugin reload. Lua has `vh.camera_recoil_scale` and `vh.camera_recoil_scale_get` (B38). Since next. Kerosene's research notes pointed at the camera adding
+  the recoil kick; the function, its checks and the hook are our own reading of the exe.
+
 - **A tab of a plugin's own in the Settings screen: `settingsSectionAdd`, `settingsSectionRemove`.** The Settings screen keeps its tabs in a
   list that it fills each time it opens. A plugin's tab goes on the end of that list, with the label the plugin gives it. It has no rows yet:
   the player can move to it and back out. Up to 4 tabs from all plugins, and a plugin's tabs go when it is unloaded. The console line

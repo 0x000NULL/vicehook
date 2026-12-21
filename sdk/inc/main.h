@@ -482,6 +482,12 @@ VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
 VH_API BOOL itemInfoRemove(uint32_t key);
 // Whether the game's own lookup finds an item by its key now: its own items and the ones itemInfoAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL itemInfoHas(uint32_t key);
+// Scales the camera's recoil climb for the local player (since next): SCALE 1 is the game's own, 0 takes the climb away, 2 doubles it; 0 to 10. Script thread. TRUE when it took; FALSE for a number outside
+// that, off the script thread, or on a build ViceHook can't find the game's code in (getHookFeature "cameraRecoilScale"). It changes only what the camera adds each frame for the weapon in the player's hand
+// (nothing in weapon data, so other peds' recoil and the bullets' spread are as they were; weaponStatSet has the spread). The first call with a scale other than 1 puts a detour on the game's kick function;
+// 1 takes it off again, and so does a plugin reload. cameraRecoilScaleGet gives the scale now (1 when none), -1 on a build ViceHook can't find the game's code in and off the script thread.
+VH_API BOOL cameraRecoilScale(float scale);
+VH_API float cameraRecoilScaleGet();
 // What a car's wheels are doing (since next), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
 // for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the

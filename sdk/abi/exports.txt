@@ -86,6 +86,8 @@ vehiclePedal  next  BOOL vehiclePedal(Ped vehicle, int pedal, float value, int m
 itemInfoAdd  next  BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey)
 itemInfoRemove  next  BOOL itemInfoRemove(uint32_t key)
 itemInfoHas  next  BOOL itemInfoHas(uint32_t key)
+cameraRecoilScale  next  BOOL cameraRecoilScale(float scale)
+cameraRecoilScaleGet  next  float cameraRecoilScaleGet()
 vehicleWheels  next  int vehicleWheels(Ped vehicle, VhWheel* out, int cap)
 spawnObject  0.3.0  BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out)
 spawnVehicle  0.3.0  BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out)

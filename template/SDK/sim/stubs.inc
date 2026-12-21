@@ -75,6 +75,8 @@ VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms) { simCalle
 VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) { simCalled("itemInfoAdd"); return {}; }
 VH_API BOOL itemInfoRemove(uint32_t key) { simCalled("itemInfoRemove"); return {}; }
 VH_API BOOL itemInfoHas(uint32_t key) { simCalled("itemInfoHas"); return {}; }
+VH_API BOOL cameraRecoilScale(float scale) { simCalled("cameraRecoilScale"); return {}; }
+VH_API float cameraRecoilScaleGet() { simCalled("cameraRecoilScaleGet"); return {}; }
 VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap) { simCalled("vehicleWheels"); return {}; }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) { simCalled("spawnVehicle"); return {}; }

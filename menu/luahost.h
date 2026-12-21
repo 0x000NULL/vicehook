@@ -246,6 +246,9 @@ struct Game {
     // another mod's change of the game's call), -3 not in this ViceHook. cameraViewModeSet(-1 gives it back): 1 done, 0 refused, -3 not in this ViceHook.
     virtual int cameraViewMode() { return -3; }
     virtual int cameraViewModeSet(int) { return -3; }
+    // B38: the camera's recoil climb scale. cameraRecoilScale: 1 took, 0 refused, -3 not in this ViceHook. cameraRecoilScaleGet: the scale, -1 when it can't be read on this build, -3 not in this ViceHook.
+    virtual int cameraRecoilScale(float) { return -3; }
+    virtual float cameraRecoilScaleGet() { return -3.f; }
     // B38: a weapon type's aim numbers by the weapon's hash and the stat's name. weaponStatGet: 1 read, 0 refused (no such weapon or stat, or a build ViceHook
     // doesn't know), -3 not in this ViceHook. weaponStatSet: 1 set and read back, 0 refused, -3 not in this ViceHook. weaponStatClear: 1 gave something back, 0 nothing.
     virtual int weaponStatGet(uint32_t, const char*, double*) { return -3; }
@@ -373,6 +376,7 @@ struct Mod {
     std::vector<Stat> weaponStats;          // vh.weapon_stat_set: the numbers it changed, given back when the mod closes or reloads
     std::vector<uint32_t> itemInfos;        // vh.item_info_add: the keys it made, taken out again when the mod closes or reloads
     bool cameraView = false;                // vh.camera_view_mode_set: the view it asked for is given back the same way
+    bool recoilScale = false;               // vh.camera_recoil_scale: a scale other than 1 is given back (to 1) the same way
     std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
     struct Swap { bool ui; uint64_t key; };
     std::vector<Swap> swaps;                // vh.map_sprite*, vh.ui_picture_swap: one per (kind, key), given back the same way

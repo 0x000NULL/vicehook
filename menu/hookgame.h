@@ -416,6 +416,14 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::cameraViewModeSet)>("cameraViewModeSet");
         return fn ? (fn(mode) != FALSE) : -3;
     }
+    int cameraRecoilScale(float scale) override {
+        static auto fn = hookProc<decltype(::cameraRecoilScale)>("cameraRecoilScale");
+        return fn ? (fn(scale) != FALSE) : -3;
+    }
+    float cameraRecoilScaleGet() override {
+        static auto fn = hookProc<decltype(::cameraRecoilScaleGet)>("cameraRecoilScaleGet");
+        return fn ? fn() : -3.f;
+    }
     void boneTransformClear(Entity ped, int tag) override {
         static auto fn = hookProc<decltype(::pedBoneTransformClear)>("pedBoneTransformClear");
         if (fn) fn(ped, tag);

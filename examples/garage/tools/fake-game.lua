@@ -1419,6 +1419,15 @@ local function api()
     fake.camera_view.mode = mode == -1 and 0 or mode
     return true
   end
+  -- fake.camera_recoil: the scale vh.camera_recoil_scale holds (1 = the game's own); set fake.camera_recoil_refuse = true to make it refuse
+  fake.camera_recoil = fake.camera_recoil or 1
+  function vh.camera_recoil_scale(scale)
+    if type(scale) ~= "number" or scale < 0 or scale > 10 then fail("vh.camera_recoil_scale: 0 to 10") end
+    if fake.camera_recoil_refuse then return false end
+    fake.camera_recoil = scale
+    return true
+  end
+  function vh.camera_recoil_scale_get() return fake.camera_recoil end
   function vh.bone_transform_clear(ped, bone)
     local tag = bone ~= nil and boneTag(bone) or nil
     local mine = fake.bone_xform[ped]

@@ -1570,6 +1570,54 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), to
               cg.notes.empty() ? "" : cg.notes[0]);
     }
 
+    // ---- the camera's recoil climb scale (B38): vh.camera_recoil_scale reaches the game, a scale outside 0 to 10 is an error, vh.camera_recoil_scale_get reads it back, nil and
+    // 'needs a newer ViceHook' without the export, and a scale other than 1 still on when the mod closes is given back (to 1)
+    struct RecoilGame : FakeGame {
+        std::vector<std::string> did;
+        float scale = 1.f;
+        int mode = 0;  // 0 works, -3 not in this ViceHook
+        int cameraRecoilScale(float s) override {
+            did.push_back("scale " + std::to_string(s).substr(0, 4));
+            if (mode) return mode;
+            scale = s;
+            return 1;
+        }
+        float cameraRecoilScaleGet() override { return mode ? static_cast<float>(mode) : scale; }
+    };
+    CreateDirectoryW((g_root + L"\\recoilscale").c_str(), nullptr);
+    put(L"recoilscale\\w\\main.lua", R"(
+local a = vh.camera_recoil_scale_get()
+local set = vh.camera_recoil_scale(0.5)
+local b = vh.camera_recoil_scale_get()
+local bad = pcall(vh.camera_recoil_scale, 11)
+local bad2 = pcall(vh.camera_recoil_scale, -1)
+vh.notify(string.format("recoil %s %s %s %s %s", tostring(a), tostring(set), tostring(b), tostring(bad), tostring(bad2)))
+)");
+    {
+        RecoilGame rg;
+        {
+            lh::Host rh(rg);
+            rh.loadAll(g_root + L"\\recoilscale");
+            check("camera recoil: vh.camera_recoil_scale sets the scale and vh.camera_recoil_scale_get reads it, a scale outside 0 to 10 is an error",
+                  rg.noted("recoil 1.0 true 0.5 false false"), rg.notes.empty() ? "" : rg.notes[0]);
+            rh.close();
+        }
+        check("camera recoil: the scale still on when the mod closes is given back (to 1)", rg.did.size() == 2 && rg.did[0] == "scale 0.50" && rg.did[1] == "scale 1.00", rg.did.empty() ? "" : rg.did.back());
+    }
+    {
+        RecoilGame rg;
+        CreateDirectoryW((g_root + L"\\recoilscale2").c_str(), nullptr);
+        put(L"recoilscale2\\w\\main.lua", R"(
+local a, why = vh.camera_recoil_scale_get()
+local set, why2 = vh.camera_recoil_scale(2)
+vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why):sub(1, 11), tostring(set), tostring(why2)))
+)");
+        rg.mode = -3;
+        lh::Host oh(rg);
+        oh.loadAll(g_root + L"\\recoilscale2");
+        check("camera recoil: nil and 'needs a newer ViceHook' when ViceHook has no export", rg.noted("nil|needs a new|nil|needs a newer ViceHook"), rg.notes.empty() ? "" : rg.notes[0]);
+    }
+
     // ---- a piece put on by its key (B38): vh.ped_worn_equip takes the 12-byte string of vh.ped_worn_keys; the ped and the key reach the game;
     // a string of another length is an error; nil and the reason when ViceHook has no export (-2)
     struct EquipGame : FakeGame {

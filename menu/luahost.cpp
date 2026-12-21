@@ -2639,6 +2639,21 @@ int vhCameraViewMode(lua_State* L) {
     if (m == -1) return lua_pushnil(L), lua_pushliteral(L, "not yet: the camera component is being caught (ask again in a few frames)"), 2;
     return lua_pushinteger(L, m), 1;
 }
+// vh.camera_recoil_scale / vh.camera_recoil_scale_get (B38): the camera's recoil climb scaled; a scale other than 1 is given back when the mod closes or reloads.
+int vhCameraRecoilScale(lua_State* L) {
+    const lua_Number s = luaL_checknumber(L, 1);
+    luaL_argcheck(L, s >= 0 && s <= 10, 1, "0 to 10");
+    const int r = gameOf(L).cameraRecoilScale(static_cast<float>(s));
+    if (r == -3) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    modOf(L).recoilScale = r == 1 && s != 1;
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhCameraRecoilScaleGet(lua_State* L) {
+    const float v = gameOf(L).cameraRecoilScaleGet();
+    if (v == -3.f) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (v < 0) return lua_pushnil(L), lua_pushliteral(L, "not on this game build"), 2;
+    return lua_pushnumber(L, v), 1;
+}
 int vhCameraViewModeSet(lua_State* L) {
     const lua_Integer mode = luaL_checkinteger(L, 1);
     luaL_argcheck(L, mode == -1 || mode == 0 || mode == 2, 1, "0 (third person), 2 (first person) or -1 (give it back)");
@@ -3254,7 +3269,7 @@ void openApi(lua_State* L, Mod& m) {
         {"timecycle_var", vhTimecycleVar}, {"timecycle_var_set", vhTimecycleVarSet}, {"timecycle_var_clear", vhTimecycleVarClear},
         {"bone_rotation", vhBoneRotation}, {"bone_rotation_clear", vhBoneRotationClear},
         {"bone_transform", vhBoneTransform}, {"bone_transform_clear", vhBoneTransformClear},
-        {"camera_view_mode", vhCameraViewMode}, {"camera_view_mode_set", vhCameraViewModeSet},
+        {"camera_view_mode", vhCameraViewMode}, {"camera_view_mode_set", vhCameraViewModeSet}, {"camera_recoil_scale", vhCameraRecoilScale}, {"camera_recoil_scale_get", vhCameraRecoilScaleGet},
         {"weapon_stat", vhWeaponStat}, {"weapon_stat_set", vhWeaponStatSet}, {"weapon_stat_clear", vhWeaponStatClear},
         {"vehicle_plate", vhVehiclePlate}, {"vehicle_plate_set", vhVehiclePlateSet}, {"paint_nearest", vhPaintNearest}, {"vehicle_paint_nearest", vhVehiclePaintNearest}, {"thumb", vhThumb},
         {"picture_dictionary", vhPictureDictionary}, {"map_sprite", vhMapSprite}, {"map_sprite_swap", vhMapSpriteSwap},
@@ -3539,6 +3554,7 @@ void Host::dropGameThings(Mod& m) {
     m.inputOwners.clear();
     undoShop(game_, m);
     if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
+    if (m.recoilScale) game_.cameraRecoilScale(1), m.recoilScale = false;  // the recoil scale goes back to the game's
     for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
     m.weaponStats.clear();
     for (auto it = m.itemInfos.rbegin(); it != m.itemInfos.rend(); ++it) game_.itemInfoRemove(*it);  // the items it made, newest first

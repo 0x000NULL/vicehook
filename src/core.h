@@ -248,7 +248,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
-                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR,
+                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_CAM_KICK,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_COUNT };
 struct PatternResult {
     const char* name;
@@ -268,6 +268,7 @@ uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread:
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written
 void camViewDrop();        // camview.cpp: the view request given back, on reload
+void camRecoilDrop();      // camrecoil.cpp: the recoil scale back to 1 and its hook removed, on reload
 void itemInfoDrop();       // iteminfo.cpp: the item table back as the game had it, on reload
 bool itemInfoSwapAllowed(unsigned swaps);  // iteminfo.cpp: whether another table swap is allowed after SWAPS of them this session (40 in all)
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload

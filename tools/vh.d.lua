@@ -631,6 +631,18 @@ function vh.camera_view_mode() end
 ---@return boolean? ok
 ---@return string? why
 function vh.camera_view_mode_set(mode) end
+---Scales the camera's recoil climb for the local player (since next): 1 is the game's own, 0 takes the climb away, 2 doubles it; 0 to 10 (anything else is an error). It changes only what the camera adds each
+---frame for the weapon in the player's hand: other peds' recoil and the bullets' spread are as they were (`vh.weapon_stat_set` has the spread). The first call with a scale other than 1 puts a detour on the
+---game's kick function; 1 takes it off again, and so does the mod closing or reloading. true when it took, false when ViceHook refuses (a game build it can't find the code in), nil and a reason in a
+---ViceHook without it.
+---@param scale number
+---@return boolean? ok
+---@return string? why
+function vh.camera_recoil_scale(scale) end
+---The scale `vh.camera_recoil_scale` holds now (1 when none; since next). nil and a reason on a game build ViceHook can't read it on, or in a ViceHook without it.
+---@return number? scale
+---@return string? why
+function vh.camera_recoil_scale_get() end
 ---A weapon type's aim number by the weapon (its hash or name, as `vh.give_weapon` takes it) and the stat: `"accuracy_spread"`,
 ---`"recoil_accuracy_max"`, `"recoil_error_time"` or `"recoil_recovery_rate"`. nil and a reason for no such weapon or stat or without that in
 ---this ViceHook (since next).
