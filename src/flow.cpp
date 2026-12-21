@@ -1876,16 +1876,21 @@ std::vector<std::string> phoneCommsResearch() {
     }
     // v2 (b41q1): the 72-byte records (48391B87:T2908 held one filled slot of 30 with both leads' names and a 4): every
     // array of any program with 72-byte elements and a filled slot, each filled slot in full (up to 40 in all)
+    // v3 (b41q2): 074C5C69:T889 used up the 40; now only the phone programs' and the story's (17CA1D94) types, 12 a type
     int recs72 = 0;
+    std::unordered_map<uint64_t, int> perType;
     for (const auto& [a, rec] : arrays) {
         const uint32_t count = q32(a + 8);
-        if (q32(a + 0x10) != 72 || !count || count > 1024 || recs72 >= 40) continue;
+        if (q32(a + 0x10) != 72 || !count || count > 1024 || recs72 >= 60) continue;
+        const uint64_t prog = q64(rec + kRecProgram);
+        const uint32_t ph = prog ? q32(prog + 0x10) : 0;
+        if (ph != kReadStateProgram && ph != kSimProgram && ph != kSimListProgram && ph != 0x17CA1D94) continue;
         std::vector<uint32_t> w(count * 18ull);
         if (!rd(a + 0x28, w.data(), w.size() * 4)) continue;
         for (uint32_t i = 0; i < count && recs72 < 40; i++) {
             bool any = false;
             for (int k = 0; k < 18; k++) any |= w[i * 18ull + k] != 0;
-            if (!any) continue;
+            if (!any || perType[rec]++ >= 12) continue;
             recs72++;
             std::string l = "phonecomms rec72 " + hex(a) + " count " + std::to_string(count) + " type " + recLabel(rec) + " [" + std::to_string(i) + "]:";
             for (int k = 0; k < 18; k++) snprintf(c, sizeof(c), " %08X", w[i * 18ull + k]), l += c;
