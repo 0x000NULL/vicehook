@@ -1269,6 +1269,7 @@ void selftestWheelBrake2();
 void selftestBrakeForce();
 void selftestBrakeCreate();
 void selftestBrakeCreate2();
+void selftestBrakePath();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1514,7 +1515,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"wheelbrake2", selftestWheelBrake2}, {"brakeforce", selftestBrakeForce}, {"brakecreate", selftestBrakeCreate}, {"brakecreate2", selftestBrakeCreate2}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"wheelbrake2", selftestWheelBrake2}, {"brakeforce", selftestBrakeForce}, {"brakecreate", selftestBrakeCreate}, {"brakecreate2", selftestBrakeCreate2}, {"brakepath", selftestBrakePath}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -7348,6 +7349,195 @@ void selftestBrakeCreate2() {
     cleanup();
     check("brakecreate2: ran to the end, every value as it was (see the INFO lines)", bBack && firstBack && !off,
           off ? "the run went off" : !bBack ? "car B's force differs or B went" : !firstBack ? "a first block's force differs" : "");
+}
+
+// ---- part "brakepath": W21, fresh try 4 of 5. brakecreate2 (w21dbg-245b913): car B's own chassis block +0xB4 at a
+// tenth made B brake from 18 m/s in over 40 m against about 10 (fBrakeForce, live, per car). A setter needs a cheap way
+// from a car to its block: chassisbrake's walk saw entity+0x38>+0x178>+0x770 land 0x540 into the car's place. Here,
+// for cars B and C (places told apart by scans as brakecreate2 does), every path four deep from the entity and its
+// handling component that lands on the place or the chassis block is logged, and the 0x540 one checked on both. Then
+// the done-when: B keeps its force at a tenth while C brakes (stock), then B brakes, then B put back and braking again.
+void selftestBrakePath() {
+    using namespace drive;
+    using namespace hscan;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using WheelFn = uint8_t* (*)(uint8_t*, uint32_t);
+    char d[1800];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("brakepath: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    SIZE_T got = 0;
+    auto objOf = [&](Entity& v) { return v.valid() && ENTITY::DOES_ENTITY_EXIST(v) ? reinterpret_cast<LookupFn>(game + 0xD35050)(&v) : nullptr; };
+    auto compOf = [&](Entity& v) -> uint8_t* {
+        uint8_t* obj = objOf(v);
+        return obj ? reinterpret_cast<CompFn>(game + 0x5056860)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+    };
+    auto wheels = [&](Entity& v, float* out[4]) {
+        uint8_t* obj = objOf(v);
+        uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        int n = 0;
+        for (uint32_t tag = 0x1E; w && tag < 0x22; tag++)
+            if (uint8_t* wh = reinterpret_cast<WheelFn>(game + 0x52EB880)(w, tag)) out[n++] = reinterpret_cast<float*>(wh);
+        return n;
+    };
+    MEMORY_BASIC_INFORMATION mi{};
+    uintptr_t g = 0;
+    auto placesOf = [&] {
+        std::vector<uintptr_t> out;
+        if (!VirtualQuery((void*)g, &mi, sizeof(mi))) return out;
+        const uint8_t* base = static_cast<const uint8_t*>(mi.BaseAddress);
+        for (size_t off = 0; off < mi.RegionSize && out.size() < 12; off += kChunk) {
+            const size_t len = (std::min)(kChunk, mi.RegionSize - off);
+            if (copyResident(base + off)) {
+                const uintptr_t* q = reinterpret_cast<const uintptr_t*>(g_buf);
+                for (size_t i = 0; i < len / 8; i++)
+                    if (q[i] == g && out.size() < 12) out.push_back((uintptr_t)(base + off + i * 8));
+            }
+            WAIT(0);
+        }
+        return out;
+    };
+    auto blockAt = [&](uintptr_t place) -> float* {
+        uintptr_t b = 0;
+        float f = 0;
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)(place + 0x20), &b, sizeof(b), &got) || !b) return nullptr;
+        if (!ReadProcessMemory(GetCurrentProcess(), (void*)(b + 8), &f, sizeof(f), &got) || !closeTo(f, 0.735f)) return nullptr;
+        return reinterpret_cast<float*>(b);
+    };
+    auto newPlace = [&](const std::vector<uintptr_t>& before, const std::vector<uintptr_t>& after) -> uintptr_t {
+        for (uintptr_t s : after)
+            if (std::find(before.begin(), before.end(), s) == before.end() && blockAt(s)) return s;
+        return 0;
+    };
+    Entity a{}, b{}, c{};
+    auto cleanup = [&] {
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+        pump(800);
+        for (Entity* e : {&a, &b, &c})
+            if (e->valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(e));
+    };
+    auto park = [&](Entity& car, float dx, float dy) { ENTITY::SET_ENTITY_COORDS_NO_OFFSET(car, vec(aside.x + dx, aside.y + dy, aside.z), FALSE, FALSE, FALSE, 0.f); };
+    spawnVehicle(kCar, vec(aside.x + 8.f, aside.y + 8.f, aside.z), 0.f, &a);
+    pump(1500);
+    uint8_t* ca = compOf(a);
+    if (!ca || !ReadProcessMemory(GetCurrentProcess(), ca + 0x18, &g, sizeof(g), &got) || !g) return cleanup(), check("brakepath: car A and its gearbox block", false, "none");
+    const std::vector<uintptr_t> s1 = placesOf();
+    spawnVehicle(kCar, vec(aside.x - 8.f, aside.y + 8.f, aside.z), 0.f, &b);
+    pump(1500);
+    const std::vector<uintptr_t> s2 = placesOf();
+    spawnVehicle(kCar, vec(aside.x + 8.f, aside.y - 8.f, aside.z), 0.f, &c);
+    pump(1500);
+    const std::vector<uintptr_t> s3 = placesOf();
+    const uintptr_t spotB = newPlace(s1, s2), spotC = newPlace(s2, s3);
+    float *blkB = spotB ? blockAt(spotB) : nullptr, *blkC = spotC ? blockAt(spotC) : nullptr;
+    snprintf(d, sizeof(d), "B's place %p block %p; C's place %p block %p", (void*)spotB, (void*)blkB, (void*)spotC, (void*)blkC);
+    stInfo("brakepath: the places", d);
+    if (!blkB || !blkC) return cleanup(), check("brakepath: B's and C's own chassis blocks", false, "not found");
+    // the walk: four deep from the entity and the handling component, 0x100 pointers a node
+    for (int k = 0; k < 2; k++) {
+        Entity& car = k ? c : b;
+        const uintptr_t spot = k ? spotC : spotB, blk = (uintptr_t)(k ? blkC : blkB);
+        uint8_t* obj = objOf(car);
+        uint8_t* cp = compOf(car);
+        struct Node { const uint8_t* a; std::string path; };
+        std::vector<Node> nodes{{obj, "entity"}, {cp, "c"}};
+        std::set<const uint8_t*> seen{obj, cp};
+        int found = 0;
+        for (size_t i = 0, depthEnd = nodes.size(), depth = 0; i < nodes.size() && nodes.size() < 60000; i++) {
+            if (i == depthEnd) depth++, depthEnd = nodes.size();
+            if (depth >= 4) break;
+            uintptr_t slot[0x100];
+            if (!nodes[i].a || !ReadProcessMemory(GetCurrentProcess(), nodes[i].a, slot, sizeof(slot), &got) || got != sizeof(slot)) continue;
+            for (uint32_t o = 0; o < 0x100; o++) {
+                const uintptr_t v = slot[o];
+                if (v && ((v + 0x800 >= spot && v <= spot + 0x800) || (v + 0x40 >= blk && v <= blk + 0x40)) && found < 12) {
+                    snprintf(d, sizeof(d), "car %c: %s+0x%X -> %s%+lld", k ? 'C' : 'B', nodes[i].path.c_str(), o * 8, (v + 0x800 >= spot && v <= spot + 0x800) ? "place" : "chassis block",
+                             (long long)(v - ((v + 0x800 >= spot && v <= spot + 0x800) ? spot : blk)));
+                    stInfo("brakepath: a path", d), found++;
+                }
+                const uint8_t* qq = reinterpret_cast<const uint8_t*>(v);
+                if (v < 0x10000 || (v & 7) || v >= 0x7FF000000000ull || seen.count(qq)) continue;
+                uint8_t probe;
+                if (!ReadProcessMemory(GetCurrentProcess(), qq, &probe, 1, &got)) continue;
+                seen.insert(qq);
+                char s[24];
+                snprintf(s, sizeof(s), "+0x%X>", o * 8);
+                nodes.push_back({qq, nodes[i].path + s});
+            }
+            if ((i & 63) == 0) WAIT(0);
+        }
+        uintptr_t q1 = 0, q2 = 0, q3 = 0;
+        const bool ok = obj && ReadProcessMemory(GetCurrentProcess(), obj + 0x38, &q1, 8, &got) && q1 && ReadProcessMemory(GetCurrentProcess(), (void*)(q1 + 0x178), &q2, 8, &got) && q2 &&
+                        ReadProcessMemory(GetCurrentProcess(), (void*)(q2 + 0x770), &q3, 8, &got);
+        snprintf(d, sizeof(d), "car %c: %zu nodes walked, %d paths; entity+0x38>+0x178>+0x770 = %p (%s, place%+lld)", k ? 'C' : 'B', nodes.size(), found, (void*)q3, ok ? "read" : "NOT read",
+                 (long long)(q3 - spot));
+        stInfo("brakepath: the walk", d);
+    }
+    pipeAsk("brakep-connect", "pad CONNECT");
+    bool off = false;
+    auto round = [&](Entity& car, const char* what) -> float {
+        float stopM = -1, stopS = -1, v0 = 0;
+        bool thrown = false;
+        VEHICLE::SET_VEHICLE_FIXED(car);
+        PED::SET_PED_INTO_VEHICLE(p, car, -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        place(car);
+        auto hold = [&] {
+            float* w[4];
+            for (int i = 0, n = wheels(car, w); i < n; i++) w[i][0xB08 / 4] = 2.f;
+        };
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 800;) hold(), WAIT(0);
+        VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 20.f, FALSE);
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 200;) hold(), WAIT(0);
+        const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        v0 = ENTITY::GET_ENTITY_SPEED(car);
+        pipeAsk("brakep-brake", "pad LT 3000");
+        const ULONGLONG t0 = GetTickCount64();
+        while (GetTickCount64() - t0 < 3000) {
+            hold(), WAIT(0);
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            const float v = ENTITY::GET_ENTITY_SPEED(car);
+            if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 90.f || !(v < 60.f)) {
+                thrown = true;
+                break;
+            }
+            if (stopS < 0 && v < 0.3f) stopS = (GetTickCount64() - t0) / 1000.f, stopM = flat(from, now);
+        }
+        if (!thrown && stopS < 0) stopM = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+        if (thrown) off = true, stInfo("brakepath: the run went off", "a car gone, 90 m off or over 60 m/s: nothing more is written");
+        snprintf(d, sizeof(d), "%s: from %.1f m/s, stopped in %.2f s and %.1f m (-1: not in 3 s)", what, v0, stopS, stopM);
+        stInfo("brakepath: braking from 20 m/s, grip 2.0", d);
+        return stopM;
+    };
+    auto holdsB = [&] {
+        uintptr_t q = 0;
+        return objOf(b) && ReadProcessMemory(GetCurrentProcess(), (void*)spotB, &q, sizeof(q), &got) && q == g;
+    };
+    const float stockB = blkB[0xB4 / 4];
+    park(b, -8.f, 8.f);
+    if (holdsB()) blkB[0xB4 / 4] = stockB * 0.1f;  // held at a tenth from here until put back
+    for (int r = 0; r < 2 && !off; r++) {
+        snprintf(d, sizeof(d), "car C (its own %.4g) while car B's is %.4g, round %d", blkC[0xB4 / 4], holdsB() ? blkB[0xB4 / 4] : -1.f, r + 1);
+        round(c, d);
+    }
+    park(c, 8.f, -8.f);
+    for (int r = 0; r < 2 && !off; r++) round(b, r ? "car B, its fBrakeForce at a tenth, round 2" : "car B, its fBrakeForce at a tenth, round 1");
+    if (holdsB()) blkB[0xB4 / 4] = stockB;
+    for (int r = 0; r < 2 && !off; r++) round(b, r ? "car B, put back, round 2" : "car B, put back, round 1");
+    const bool back = holdsB() && blkB[0xB4 / 4] == stockB;
+    cleanup();
+    check("brakepath: ran to the end, car B's force as it was (see the INFO lines)", back && !off, off ? "the run went off" : back ? "" : "B's force differs or B went");
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
