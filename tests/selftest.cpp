@@ -1915,6 +1915,10 @@ int wmain(int argc, wchar_t** argv) {
                    !gameFieldSet(Entity{1, 0}, "ped.knock_off_vehicle", 1) &&
                    gameFieldInfo("vehicle.nothing", why, sizeof(why)) == -1 && gameFieldInfo(nullptr, nullptr, 0) == -1,
                "game fields on a stand-in: unavailable with the reason, get and set FALSE, an unknown name -1");
+        double heat = 7;
+        expect(gameFieldInfo("police.heat_tier", why, sizeof(why)) == 0 && strstr(why, "unavailable: ") == why && !gameFieldGet(Entity{}, "police.heat_tier", &heat) && heat == 7 &&
+                   !gameFieldSet(Entity{}, "police.heat_tier", 0) && !gameFieldSet(Entity{}, "police.known_look.appearance", 0),
+               "police heat fields on a stand-in: unavailable with the reason, get and set FALSE");
     }
     {   // W28: paintNearest needs no game: the table is ViceHook's own
         uint32_t part = 0, colour = 0;

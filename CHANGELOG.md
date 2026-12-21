@@ -4,7 +4,7 @@
 
 - **The police heat as game fields: `police.heat_tier`, `police.known_look.appearance`, `police.known_look.clothing`, `police.known_look.vehicle`.** After the stars are gone the police keep searching: the
   heat shown under the minimap and the icons for what they know of the player (looks and vehicle). The game keeps them in records under an ECS component of the player, and ViceHook walks that
-  table (no memory scan). `gameFieldGet` reads the highest tier (0 to 6) and whether each look is held. `gameFieldSet` with 0 on the tier clears the heat through the game's own clear, so the HUD hears of it. The game then
+  table (no memory scan). `gameFieldGet` reads the highest tier (0 to 6) and whether each look is held. `gameFieldSet` with 0 on the tier clears the heat through the game's own clear. The game then
   drops those records, so the heat can't be given back: only 0 is taken for the tier. A 0 on a look hides it, keeping what was there, and 1 gives it back; a plugin reload gives hidden looks back. Lua has them through `vh.game_field` and `vh.game_field_set` (B38). Since next. Kerosene's research notes
   described the record's parts; every offset and the walk were found again in the game's code and in game.
 

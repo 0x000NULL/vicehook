@@ -1,0 +1,27 @@
+B38 heat fields: police.heat_tier, police.known_look.appearance, police.known_look.clothing and police.known_look.vehicle, through gameFieldGet and gameFieldSet and Lua vh.game_field and vh.game_field_set. ViceHookTest parts heatfields, heatfieldsafter, heatfieldstier and heatfieldslua, larp on homePC, build 1.0.2.1. Runs b38h15, b38h16, b38h17 and b38h18.
+
+== What a plugin does
+gameFieldGet(Entity{}, "police.heat_tier", &v) gives the highest tier (0 to 6) of the player's live heat records, 0 when there is none. The three look fields give 1 while a live record holds that look (what the police know of the player's appearance, clothing or vehicle), else 0.
+gameFieldSet 0 on a look hides it (the words are kept) and 1 gives it back. A plugin reload gives hidden looks back.
+gameFieldSet 0 on the tier clears the heat through the game's own clear. The game then drops the records, so the heat can't be given back: only 0 is taken, and a write above 0 returns FALSE.
+Without the game's functions (a stand-in, or a build where the two functions below are not found) every field says unavailable with the reason and get and set return FALSE.
+
+== Where it lives (read from the exe and in game, 1.0.2.1)
+game+0xC7FF90(entity id) gives the player's heat component. Its +0x58 is an outer table (a u32 group count, the groups at the pointer at +0x60), under it an inner table, under that a list of record pointers. A record is 0xD8 bytes:
++0xD0 is the tier as a hash (DCE6E966, B846A9F9, 79899614, 622EEB4E, 5D81EFFB and 9326A70C are tiers 1 to 6, 0 is none). +0xD4 is a tag: 6B1418B5 on a live record, 471C315C on an idle one. +0x10 to +0x2F is the appearance, +0x30 to +0x3B the clothing, +0x70 to +0x77 the vehicle.
+The game's own clear is game+0x2AED210(owner object, outer-handle object, inner key, record). It saves +0xD0, writes 0 and sends a status event. ViceHook calls it with the player's object for both objects, after checking its first 32 bytes, and only for records whose outer handle is the player's own slot.
+The layout of the record was first described in Kerosene's research notes. Every offset and the walk were found again in the game's code and in game.
+
+== Runs
+b38h15: the component's tables were read after a raise and a star clear: outer count 2, one outer handle (00020001, the player's slot), inner keys 11CA4541 (two records) and F10910B2 (one record). The records stay after CLEAR_PLAYER_WANTED_LEVEL for the 15 s watched.
+b38h16: the first fields run. The game's own clear ran on 2 records with no crash and the tier read 0. The give-backs after it read false (heat_tier, appearance and clothing).
+b38h17: a dump of every record's 54 words at each step (the dump export was only on a diagnostic branch). After the raise the player's component held 3 records: 2 live (tag 6B1418B5, tier word 5D81EFFB) and 1 idle (tag 471C315C, tier word 5D81EFFB). A look hid and came back on the live record. After the game's clear the 2 live records held tier 0 and kept their tag at 0 ms, and were gone from the list at 100 ms; the idle record stayed. So the game drops the records after the clear, and there is nothing left to give back.
+b38h18: the tier write became the game's own clear only (0 is the only value taken). All 20 strict checks passed: no live heat before the raise; tier 5 with looks 1 1 0 after the raise and the star clear; a tier above 0 refused; clothing and vehicle hide and give back; appearance hides and is left hidden; after the plugin reload the appearance reads 1 again (tier 5, looks 1 1 0); the tier clear reads 0 at once and 1.5 s later the tier and all three looks read 0; a tier above 0 is refused after the clear; clearing again is fine. The Lua mod read the four fields with no entity, took a write, and refused tier 3 and tier 7. The log said "police heat: 2 record(s) cleared by the game's own clear".
+
+== What the frame pictures show
+The harness counts the six pictures as shot FAILs because they have no spec in its list. The game did not fail. In the HUD at the top right, with the heat up there are red stars and three small icons under them (taken as the three looks), and the ammo of the held pistol.
+With the appearance hidden, two of the three icons were gone and one stayed, and the ammo was gone. After the tier clear, 1.5 s later, the stars and the three icons were still on screen while the fields read 0.
+So the look fields change the icons on screen, and the tier clear does not change the stars on screen within 1.5 s.
+
+== Not checked
+Why the stars stay after the tier clear, what the stars are driven by (the tier read 5 here, and we do not say a tier is a star count), and whether they update later than 1.5 s. Whether a heat made by the story, not by the raise native, has the same records. Whether the 3 records after a raise (two live, one idle) are the same on every raise.

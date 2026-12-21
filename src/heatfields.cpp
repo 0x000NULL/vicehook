@@ -5,8 +5,8 @@
 // pointers at +8}. A live record has the u32 6B1418B5 at +0xD4 and 1 as its second head word; +0xD0 is the heat tier as a hash (DCE6E966, B846A9F9, 79899614, 622EEB4E, 5D81EFFB, 9326A70C are tiers 1
 // to 6, 0 is none), +0x10..0x2F the appearance the police know (hair, face, hat, glasses), +0x30..0x3B the clothing (shirt, trousers), +0x70..0x77 the vehicle model they saw and a hash after it.
 // All of it was read in game on 1.0.2.1 (larp), and the layout was first described in Kerosene's research notes.
-// police.heat_tier: read gives the highest tier of the live records (0 none); write 0 clears the heat of the player's records through the game's own clear (game+0x2AED210: it writes +0xD0 = 0 and sends the
-// status event the HUD listens to). The game then drops those records within 100 ms (run b38h17), so nothing of the tier is kept and nothing can be given back: only 0 is taken. The look parts: read 1 when
+// police.heat_tier: read gives the highest tier of the live records (0 none); write 0 clears the heat of the player's records through the game's own clear (game+0x2AED210: it writes +0xD0 = 0 and sends its
+// status event). The game then drops those records within 100 ms (run b38h17), so nothing of the tier is kept and nothing can be given back: only 0 is taken. The look parts: read 1 when
 // any live record has a non-zero word there; write 0 zeroes them (kept), write 1 gives them back, and a plugin reload does too. Those writes are a compare-and-swap of the value read, so memory the game has
 // reused since is never written. Only game+0xC7FF90 and the clear are called, after their first bytes are checked; the rest are guarded reads, bounded.
 #define VICEHOOK_BUILDING
@@ -178,7 +178,7 @@ bool heatFieldSet(int which, double value) {
     const std::vector<Rec> recs = liveRecords(comp);
     if (which == 0) {
         if (!clearBytesOk()) return false;
-        // only the records the player owns (the outer handle is the player's slot in the ped pool) go through the game's clear, so the HUD hears of it
+        // only the records the player owns (the outer handle is the player's slot in the ped pool) go through the game's clear
         const uint32_t slot = get<uint32_t>(obj + 0x9C) & 0x1FFFF;
         int cleared = 0;
         for (const Rec& r : recs) {
