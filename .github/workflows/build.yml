@@ -80,6 +80,12 @@ jobs:
         run: |
           python tools/apidocs.py selftest
           python tools/apidocs.py check
+      # The docs against the code: each Lua function, event, ini key and console command has a doc entry. With the release
+      # tags in the checkout it also checks the "Newer than" versions in docs/lua-api.md.
+      - name: doccheck
+        run: |
+          python tools/doccheck.py selftest
+          python tools/doccheck.py
       - name: overlaytest
         run: build\Release\overlaytest.exe assets\social-preview.png overlay.png
       # The crash report: a child process dies in testplugin.asi and ViceHook-crash.txt names it.

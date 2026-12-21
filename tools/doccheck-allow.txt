@@ -1,0 +1,2 @@
+# Things the code has that the docs leave out on purpose, for tools/doccheck.py. One per line: kind name why.
+# kind is lua, event, ini or command. Say why. An empty list is the aim.
