@@ -5850,6 +5850,7 @@ void selftestChassisBrake() {
         WAIT(0);
     }
     float* blk = nullptr;
+    uintptr_t spot = 0;
     for (uintptr_t a : toG) {
         uintptr_t v[12] = {};
         if (!ReadProcessMemory(GetCurrentProcess(), (void*)(a - 0x20), v, sizeof(v), &got) || got != sizeof(v)) continue;
@@ -5858,7 +5859,7 @@ void selftestChassisBrake() {
         stInfo("chassisbrake: a place that points at the gearbox block", d);
         float f[2] = {};
         if (!blk && v[8] && ReadProcessMemory(GetCurrentProcess(), (void*)(v[8] + 0x14), f, sizeof(f), &got) && got == sizeof(f) && closeTo(f[0], 0.75f) && closeTo(f[1], 0.75f))
-            blk = reinterpret_cast<float*>(v[8]);
+            blk = reinterpret_cast<float*>(v[8]), spot = a;
     }
     snprintf(d, sizeof(d), "gearbox %p, store region %p (%zu MB), %zu places point at the gearbox block, chassis block %p", (void*)g, mi.BaseAddress, mi.RegionSize >> 20, toG.size(), (void*)blk);
     stInfo("chassisbrake: the scan", d);
@@ -5876,10 +5877,49 @@ void selftestChassisBrake() {
         for (int i = 2; i < 0x80 / 4; i++) n += snprintf(d + n, sizeof(d) - n, " +0x%X %.5g", i * 4, stock[i]);
         stInfo("chassisbrake: the chassis block", d);
     }
-    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
-    pump(800);
+    // The place that points at the gearbox block is the car's own (run 1 deleted its car first and found none) and
+    // the chassis block sits 0x500 after it, so both belong to this car: run 2 deleted the car and then wrote into the
+    // freed block, and the game crashed. So one car for the whole part, written only while it and its place still hold.
+    auto holds = [&] {
+        uintptr_t v[5] = {};
+        return car.valid() && ENTITY::DOES_ENTITY_EXIST(car) && ReadProcessMemory(GetCurrentProcess(), (void*)spot, v, sizeof(v), &got) && got == sizeof(v) && v[0] == g &&
+               v[4] == (uintptr_t)blk;
+    };
+    {  // how the car reaches its place: a walk from the entity and component, three deep, reads only
+        struct Node { const uint8_t* a; std::string path; };
+        std::vector<Node> nodes{{obj, "entity"}, {c, "c"}};
+        std::set<const uint8_t*> seen{obj, c};
+        int found = 0;
+        for (size_t i = 0, depthEnd = nodes.size(), depth = 0; i < nodes.size() && nodes.size() < 20000; i++) {
+            if (i == depthEnd) depth++, depthEnd = nodes.size();
+            if (depth >= 3) break;
+            uintptr_t slot[0x100];
+            if (!ReadProcessMemory(GetCurrentProcess(), nodes[i].a, slot, sizeof(slot), &got) || got != sizeof(slot)) continue;
+            for (uint32_t o = 0; o < 0x100; o++) {
+                const uintptr_t v = slot[o];
+                if (v + 0x40 >= spot && v < (uintptr_t)blk + 0x80 && found < 20) {
+                    snprintf(d, sizeof(d), "%s+0x%X -> place%+lld", nodes[i].path.c_str(), o * 8, (long long)(v - spot));
+                    stInfo("chassisbrake: the car points at its place", d), found++;
+                }
+                const uint8_t* qq = reinterpret_cast<const uint8_t*>(v);
+                if (v < 0x10000 || (v & 7) || seen.count(qq)) continue;
+                uint8_t probe;
+                if (!ReadProcessMemory(GetCurrentProcess(), qq, &probe, 1, &got)) continue;
+                seen.insert(qq);
+                char s[24];
+                snprintf(s, sizeof(s), "+0x%X>", o * 8);
+                nodes.push_back({qq, nodes[i].path + s});
+            }
+            if ((i & 127) == 0) WAIT(0);
+        }
+        snprintf(d, sizeof(d), "%zu nodes walked, %d pointers at the place or its chassis block", nodes.size(), found);
+        stInfo("chassisbrake: the walk", d);
+    }
     pipeAsk("chassisb-connect", "pad CONNECT");
-    int bBad = 0, left = 0;
+    VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+    PED::SET_PED_INTO_VEHICLE(p, car, -1);
+    pump(800);
+    int bBad = 0;
     bool off = false;
     std::vector<int> fields{-1};
     for (int i = 2; i < 0x60 / 4; i++)
@@ -5888,51 +5928,43 @@ void selftestChassisBrake() {
     for (int fi : fields) {
         if (off) break;
         for (int round = 0; round < 2 && !off; round++) {
+            if (!holds()) {
+                stInfo("chassisbrake: the run went off", "the car or its place is gone: nothing more is written");
+                off = true;
+                break;
+            }
             float stopM = 0, stopS = -1, half = 0, v0 = 0;
             bool thrown = false;
-            Entity car{};
+            VEHICLE::SET_VEHICLE_FIXED(car);
+            place(car);
+            pump(500);
             if (fi >= 0) blk[fi] = stock[fi] * 0.25f;
-            spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &car);
-            if (car.valid()) {
-                VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
-                PED::SET_PED_INTO_VEHICLE(p, car, -1);
-                pump(800);
-                place(car);
-                pump(500);
-                VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 14.f, FALSE);
-                pump(200);
-                const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
-                v0 = ENTITY::GET_ENTITY_SPEED(car);
-                pipeAsk("chassisb-brake", "pad LT 2000");
-                const ULONGLONG t0 = GetTickCount64();
-                while (GetTickCount64() - t0 < 2000) {
-                    WAIT(0);
-                    const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
-                    const float v = ENTITY::GET_ENTITY_SPEED(car);
-                    if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 60.f || !(v < 50.f)) {
-                        thrown = true;
-                        break;
-                    }
-                    const ULONGLONG el = GetTickCount64() - t0;
-                    if (el >= 480 && half == 0) half = v;
-                    if (stopS < 0 && v < 0.3f) stopS = el / 1000.f, stopM = flat(from, now);
+            pump(300);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 14.f, FALSE);
+            pump(200);
+            const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            v0 = ENTITY::GET_ENTITY_SPEED(car);
+            pipeAsk("chassisb-brake", "pad LT 2000");
+            const ULONGLONG t0 = GetTickCount64();
+            while (GetTickCount64() - t0 < 2000) {
+                WAIT(0);
+                const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+                const float v = ENTITY::GET_ENTITY_SPEED(car);
+                if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 60.f || !(v < 50.f)) {
+                    thrown = true;
+                    break;
                 }
-                if (!thrown && stopS < 0) stopM = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+                const ULONGLONG el = GetTickCount64() - t0;
+                if (el >= 480 && half == 0) half = v;
+                if (stopS < 0 && v < 0.3f) stopS = el / 1000.f, stopM = flat(from, now);
             }
-            if (fi >= 0) blk[fi] = stock[fi];  // the shared block back before anything else
-            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
-            pump(800);
-            if (car.valid()) {
-                const Entity was = car;
-                ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
-                pump(800);
-                if (ENTITY::DOES_ENTITY_EXIST(was)) left++;
-            }
+            if (fi >= 0 && holds()) blk[fi] = stock[fi];  // the car's own block back before anything else
+            if (!thrown && stopS < 0) stopM = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
             if (fi < 0) bBad = stopS < 0 || v0 < 10.f ? bBad + 1 : 0;
-            if (bBad >= 2 || left || thrown) {
-                snprintf(d, sizeof(d), "control didn't stop %d rounds running, cars left after delete %d, thrown %d: the part ends here", bBad, left, thrown);
+            if (bBad >= 2 || thrown) {
+                snprintf(d, sizeof(d), "control didn't stop %d rounds running, thrown %d: the part ends here", bBad, thrown);
                 stInfo("chassisbrake: the run went off", d);
-                off = bBad >= 2 || left;
+                off = true;
             }
             if (fi < 0)
                 snprintf(d, sizeof(d), "control, round %d: from %.1f m/s, %.1f after 0.5 s, stopped in %.2f s and %.1f m (-1: not in 2 s)", round + 1, v0, half, stopS, stopM);
@@ -5943,8 +5975,12 @@ void selftestChassisBrake() {
         }
     }
     float now[0x80 / 4] = {};
-    const bool back = ReadProcessMemory(GetCurrentProcess(), blk, now, sizeof(now), &got) && !memcmp(now, stock, sizeof(now));
-    check("chassisbrake: ran to the end, the chassis block as it was (see the INFO lines)", back && !off, back ? "" : "the block differs from its stock copy");
+    const bool alive = holds();
+    const bool back = alive && ReadProcessMemory(GetCurrentProcess(), blk, now, sizeof(now), &got) && !memcmp(now, stock, sizeof(now));
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(800);
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    check("chassisbrake: ran to the end, the car's chassis block as it was (see the INFO lines)", back && !off, back ? "" : alive ? "the block differs from its stock copy" : "the car went first");
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
