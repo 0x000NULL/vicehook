@@ -4,5 +4,5 @@
   "version": "1.0.0",
   "author": "ViceHook",
   "game_build": "1.0.2.1",
-  "needs": { "vicehook": "0.10.0", "vicerpf": "0.3.4" }
+  "needs": { "vicehook": "0.24.0", "vicerpf": "0.3.4" }
 }

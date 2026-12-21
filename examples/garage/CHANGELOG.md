@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.2.0
+## 1.2.0 (2026-12-16)
 
 - "Keep my last car" and the favourite's hotkey are on Garage's settings page (ViceMenu > Lua mods > Garage:
   settings), made with ViceHook 0.12.0's `vh.settings`. The hotkey can be picked there now: F11, F12, NUMPAD0, HOME

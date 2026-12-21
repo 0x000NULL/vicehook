@@ -1,6 +1,6 @@
 # Garage
 
-A Lua mod for ViceMenu (ViceHook 0.9.0 or newer, GTA VI) that keeps your vehicles.
+A Lua mod for ViceMenu (ViceHook 0.12.0 or newer, GTA VI) that keeps your vehicles.
 
 ## What it does
 
@@ -36,8 +36,8 @@ ViceHook's `docs/research/vehicle-parts.md` explains how the parts are read and 
 
 ## Install
 
-1. Install ViceHook 0.9.0 or newer, with its installer.
-2. Run ViceHook's installer with this zip: `install.bat -Mod garage-1.1.0.zip`. It puts the mod in
+1. Install ViceHook 0.12.0 or newer, with its installer.
+2. Run ViceHook's installer with this zip: `install.bat -Mod garage-1.2.0.zip`. It puts the mod in
    `scripts\garage\`, next to `ViceMenu.asi`, in every mods folder it finds. You can also unzip it into the mods
    folder yourself. The zip already has the `scripts\garage\` folders.
 3. Start the game. If it's already running, pick ViceMenu > Lua mods > Reload Lua mods.
