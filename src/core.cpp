@@ -2222,6 +2222,9 @@ VH_API int getHookFeature(const char* name) {
     for (const char* s : kSpawn)  // and the task layout of a known build
         if (!strcmp(name, s)) return knownBuild() && found({P_PIN, P_UNPIN});
     if (!strncmp(name, "settingsSection", 15)) return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
+    if (!strncmp(name, "settingsRow", 11))
+        return found({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD, P_SETTINGS_GROUP_SHOWN,
+                      P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
     if (!strcmp(name, "phoneAppAdd")) return storyLayoutKnown() && found({P_NEWOBJ, P_YOUNG_SPACE});
     if (!strncmp(name, "audio", 5)) return audioReady();  // Windows' sound, not the game's
     if (!strcmp(name, "giveItem")) return knownBuild() && found({P_PIN, P_UNPIN});

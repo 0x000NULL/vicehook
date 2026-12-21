@@ -520,6 +520,36 @@ const Pattern kPatterns[P_COUNT] = {
     // chassis_desc: the global that holds the chassis record's parser descriptor (W21), loaded by the game's own clone of a car's chassis record: mov rax, [rip + global];
     // mov r15d, ecx; mov rbx, r8; mov r8, r9; mov r14, rdx; mov ecx, [rax + 0x68] (the kind); call. Build 1.0.2.1: the code at game+0xFAD9BC, the global game+0x6DC9BC0.
     {"chassis_desc", "48 8B 05 ? ? ? ? 41 89 CF 4C 89 C3 4D 89 C8 49 89 D6 8B 48 68 E8", 3, "vehicleHandlingSet's chassis fields"},
+    // settingsRowAdd. The Settings object's item source (+0x1008) holds the shown tab's rows in groups: an array of 0x20-byte groups
+    // at +0x220 (count +0x21C, capacity +0x218), each {capacity, row count, row pointers, key, index, kind 1}.
+    // settings_rows_build: void(itemSource, const u32* tabKey): frees the groups and makes the tab's rows; called on each tab change.
+    // push r15, r14, r13, r12, rsi, rdi, rbp, rbx; sub rsp, 0x1B8; mov r12d, [rcx + 0x21C]; mov rbx, rdx; mov rsi, rcx. Build 1.0.2.1 game+0x239D470.
+    {"settings_rows_build", "41 57 41 56 41 55 41 54 56 57 55 53 48 81 EC B8 01 00 00 44 8B A1 1C 02 00 00 48 89 D3 48 89 CE 4D 85 E4", -1, "settingsRowAdd"},
+    // settings_group: void* group(itemSource, const u32 keyAndIndex[2]): the group with that key, made at the end when there is none.
+    // Build 1.0.2.1 game+0x239E120.
+    {"settings_group", "56 57 53 48 83 EC 20 48 85 D2 74 0B 48 89 D0 8B 12 44 8B 40 04 EB 05 31 D2 45 31 C0 4C 8B 89 20 02 00 00 44 8B 91 1C 02 00 00", -1, "settingsRowAdd"},
+    // settings_row_add: void(group, u32 label, u32 value, u32 flag): a row from the game's pool (0x90 bytes, label at +0x1C), added to
+    // the group. The controls tab makes its eight rows with it. Build 1.0.2.1 game+0x239E1F0.
+    {"settings_row_add", "41 56 56 57 55 53 48 83 EC 20 48 89 CE 48 8B 0D ? ? ? ? 49 BB 00 00 00 00 FF FF FF FF 48 8B 41 20 3D FE FF 01 00", -1, "settingsRowAdd"},
+    // settings_group_shown: u32(group): asks each row of the group whether it shows (vtable +0x40), sets the group's shown byte
+    // (+0x18) and returns the count; the controls tab calls it after adding its rows by hand. Build 1.0.2.1 game+0x239C710.
+    {"settings_group_shown", "41 57 41 56 56 57 53 48 83 EC 20 8B 59 04 48 89 CE 48 85 DB 74 27 4C 8B 76 08 48 C1 E3 03 45 31 FF 31 FF 4B 8B 0C 3E 48 8B 01 FF 50 40", -1,
+     "settingsRowAdd"},
+    // settings_rows_count and settings_rows_notify: the two calls at the end of settings_rows_build that give the list its length,
+    // void(itemSource, u32 lastLine) and void(itemSource + 0x228, u32 rows, u32 0): cmp edi, 2; mov rcx, rsi; adc edi, -1;
+    // mov edx, edi; call; add rsi, 0x228; mov edx, ebx; xor r8d, r8d; mov rcx, rsi; call. Build 1.0.2.1 game+0x230F020, +0x5A0ECA0.
+    {"settings_rows_count", "83 FF 02 48 89 F1 83 D7 FF 89 FA E8 ? ? ? ? 48 81 C6 28 02 00 00 89 DA 45 31 C0 48 89 F1 E8 ? ? ? ?", 12,
+     "settingsRowAdd"},
+    {"settings_rows_notify", "83 FF 02 48 89 F1 83 D7 FF 89 FA E8 ? ? ? ? 48 81 C6 28 02 00 00 89 DA 45 31 C0 48 89 F1 E8 ? ? ? ?", 32,
+     "settingsRowAdd"},
+    // settings_select: void(screen), what the Settings screen does for A (its event switch calls it for event C1008322): it looks
+    // up the focused row and opens a controller page when the row's kind (+0x48) is 1. push rsi, rdi; sub rsp, 0x28; mov rsi, rcx;
+    // lea rdi, [rsp+0x24]; add rcx, 0x1008; lea r9, [rsp+0x20]; mov edx, [rsi+0x1B70]; mov r8, rdi; call; cmp dword [rdi], 1.
+    // Build 1.0.2.1 game+0x23ACCD0. settings_row_at is that call: void(itemSource, u32 index, u32* kind, u32* value), game+0x23ACD20.
+    {"settings_select", "56 57 48 83 EC 28 48 89 CE 48 8D 7C 24 24 48 81 C1 08 10 00 00 4C 8D 4C 24 20 8B 96 70 1B 00 00 49 89 F8 E8 ? ? ? ? 83 3F 01", -1,
+     "settingsRowAdd (picks)"},
+    {"settings_row_at", "56 57 48 83 EC 28 48 89 CE 48 8D 7C 24 24 48 81 C1 08 10 00 00 4C 8D 4C 24 20 8B 96 70 1B 00 00 49 89 F8 E8 ? ? ? ? 83 3F 01", 36,
+     "settingsRowAdd (picks)"},
 };
 
 PatternResult g_found[P_COUNT];

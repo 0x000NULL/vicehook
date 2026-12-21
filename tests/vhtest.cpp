@@ -1662,13 +1662,17 @@ void selftestPausePass() {
 // "settingstab" says which tab is current, one picture, B out of Settings and B out of the pause menu. Nothing here is checked while paused: the
 // thread keeps what it saw, and the script thread reads it when the game is running again.
 struct TabDrive {
-    int builtBefore = 0, sections = 0, added = 0, tabs = 0, wrapTo = -9, afterPicture = -9;
+    int builtBefore = 0, sections = 0, added = 0, tabs = 0, wrapTo = -9, afterPicture = -9, rowBuilds = -1, rowsMade = -1, rowsPlain = -1, picksBefore = -1, picks = -1, lastPick = -9,
+        luaPicks = -1, lbTo = -9;
+    bool lua = false;  // the Lua mod took a tab: it is the last, ours the one before
     std::vector<int> walk;  // the current tab at the start and after each RB
     bool opened = false, pictured = false, closed = false, finished = false;
     std::string backed, closing;
 };
 TabDrive g_tabDrive;
 std::atomic<bool> g_tabScriptBack;  // the script thread runs again: the pause menu is closed
+std::atomic<int> g_setRowCalls, g_setRowLastId;  // settingsRowAdd's FN, on the game's UI thread
+void setRowCb(int id, void*) { g_setRowCalls++, g_setRowLastId = id; }
 std::atomic<int> g_tabAsk;
 std::string askFrom(const std::string& line) {  // another thread than the script's: Sleep, never WAIT
     char name[32];
@@ -1731,7 +1735,26 @@ void tabDriveThread(int rowId) {
             Sleep(900);
             d.walk.push_back(numAfter(askFrom("settingstab"), "current", -9));
         }
-        Sleep(1500);  // on our tab with nothing under it: the game must keep running
+        Sleep(1500);  // on our tab: the game must keep running
+        a = askFrom("settingstab");
+        d.rowBuilds = numAfter(a, "rowbuilds", -1), d.rowsMade = numAfter(a, "rowsmade", -1),
+        d.rowsPlain = numAfter(a, "rowsplain", -1), d.picksBefore = numAfter(a, "rowpicks", -1);
+        askFrom("pad A");  // on the last tab's row, which has the focus: the Lua mod's when it took a tab, else ours
+        Sleep(900);
+        a = askFrom("settingstab");
+        d.picks = numAfter(a, "rowpicks", -1), d.lastPick = numAfter(a, "lastpick", -9);
+        if (d.lua) {
+            d.luaPicks = d.picks;
+            askFrom("pad LB");  // back to our tab, and A on our row
+            Sleep(900);
+            d.lbTo = numAfter(askFrom("settingstab"), "current", -9);
+            askFrom("pad A");
+            Sleep(900);
+            a = askFrom("settingstab");
+            d.picks = numAfter(a, "rowpicks", -1), d.lastPick = numAfter(a, "lastpick", -9);
+            askFrom("pad RB");  // to the last tab again
+            Sleep(900);
+        }
         askFrom("pad RB");  // one more: it either wraps to the first tab or stays
         Sleep(900);
         d.wrapTo = numAfter(askFrom("settingstab"), "current", -9);
@@ -1773,6 +1796,34 @@ void selftestSettingsTab() {
         if (fill[i] > 0) settingsSectionRemove(fill[i]);
     check("settingstab: settingsSectionRemove takes a tab out once, and refuses another id", settingsSectionRemove(id + 1000) == FALSE && settingsSectionRemove(0) == FALSE,
           "a made-up id and 0 refused");
+    check("settingstab: getHookFeature knows settingsRowAdd and settingsRowRemove", getHookFeature("settingsRowAdd") == 1 && getHookFeature("settingsRowRemove") == 1,
+          "both 1 on a supported build");
+    check("settingstab: settingsRowAdd refuses an empty label, a label of 64 bytes and a tab that isn't there",
+          settingsRowAdd(id, "", setRowCb, nullptr) == 0 && settingsRowAdd(id, longLabel.c_str(), setRowCb, nullptr) == 0 &&
+              settingsRowAdd(id, nullptr, setRowCb, nullptr) == 0 && settingsRowAdd(id + 1000, "x", setRowCb, nullptr) == 0 && settingsRowAdd(0, "x", setRowCb, nullptr) == 0,
+          "all five refused");
+    const int gone = settingsSectionAdd("Gone"), goneRow = gone ? settingsRowAdd(gone, "Gone row", setRowCb, nullptr) : 0;
+    settingsSectionRemove(gone);
+    snprintf(dt, sizeof(dt), "tab %d, its row %d", gone, goneRow);
+    check("settingstab: a tab taken out takes its rows with it", gone > 0 && goneRow > 0 && settingsRowRemove(goneRow) == FALSE, dt);
+    const int setRow = settingsRowAdd(id, "ViceHook row", setRowCb, nullptr);
+    snprintf(dt, sizeof(dt), "settingsRowAdd id %d", setRow);
+    check("settingstab: settingsRowAdd takes a row on our tab", setRow > 0, dt);
+    g_setRowCalls = 0, g_setRowLastId = 0;
+    // With ViceLua.asi and scripts\vh-fields (tests/luamods) beside it, the Lua mod adds a tab and a row of its own too.
+    const bool lua = GetModuleHandleW(L"ViceLua.asi") && GetFileAttributesW(besideMe(L"scripts\\vh-fields\\main.lua").c_str()) != INVALID_FILE_ATTRIBUTES;
+    int luaTab = 0, luaRow = 0;
+    size_t luaAt = g_luaEvents.size();
+    if (lua) {
+        for (const char* ev : {"vhfields.setrow.ready", "vhfields.setrow.picked", "mod_loaded"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+        luaAt = g_luaEvents.size();
+        eventEmit("vhfields.setrow", "{}");
+        std::string got;
+        if (luaEvent("vhfields.setrow.ready", &luaAt, 15000, &got)) luaTab = atoi(got.c_str()), luaRow = atoi(got.c_str() + std::min(got.size(), got.find('\t') + 1));
+        snprintf(dt, sizeof(dt), "the mod said: %s", got.c_str());
+        check("settingstab: B12 lua: vh.settings_tab_add and vh.settings_row_add take the mod's tab and row", luaTab > 0 && luaRow > 0, dt);
+    } else stInfo("settingstab lua", "no ViceLua.asi and scripts\\vh-fields: the Lua checks were not run");
     const int rowId = pauseRowAdd("ViceHook pass row", "This page must not open.", pausePassCb, nullptr);
     g_passCalls = 0;
     VhPauseRowInfo in{};
@@ -1784,6 +1835,7 @@ void selftestSettingsTab() {
     while (waited < 60000 && !(CAM::IS_GAMEPLAY_CAM_RENDERING() && CAM::IS_SCREEN_FADED_IN())) WAIT(250), waited += 250;
     WAIT(2000);
     g_tabDrive = TabDrive{};
+    g_tabDrive.lua = luaTab > 0 && luaRow > 0;
     g_tabScriptBack = false;
     std::thread drive(tabDriveThread, rowId);
     bool stalled = false, resumed = false;
@@ -1804,13 +1856,41 @@ void selftestSettingsTab() {
     snprintf(dt, sizeof(dt), "opened %d, builds before %d, sections %d, added %d, tabs %d, walk [%s], one RB more -> %d, after the picture %d (taken %d)", d.opened, d.builtBefore, d.sections,
              d.added, d.tabs, walk.c_str(), d.wrapTo, d.afterPicture, d.pictured);
     check("settingstab: A on the row (its pick goes on to the game) opens the Settings screen, and it builds its tabs again", d.opened && g_passCalls >= 1, dt);
-    check("settingstab: our tab is in the screen's list: one section, at least one tab added, at least 8 tabs (the stock ones and ours)", d.sections == 1 && d.added >= 1 && d.tabs >= 8, dt);
+    check("settingstab: our tab is in the screen's list: one section (two with the Lua mod's), at least one tab added, at least 8 tabs (the stock ones and ours)",
+          d.sections == (d.lua ? 2 : 1) && d.added >= 1 && d.tabs >= 8, dt);
     bool inOrder = d.walk.size() >= 2 && d.tabs > 0 && static_cast<int>(d.walk.size()) == d.tabs;
     for (size_t i = 1; i < d.walk.size(); i++) inOrder = inOrder && d.walk[i] == d.walk[i - 1] + 1;
     inOrder = inOrder && !d.walk.empty() && d.walk.back() == d.tabs - 1;
     check("settingstab: RB goes through every tab in turn, each stock tab and then ours (one more each time, the last is the tab count minus 1)", inOrder, dt);
+    snprintf(dt, sizeof(dt), "on our tab: row builds %d, rows made %d, made plain %d", d.rowBuilds, d.rowsMade, d.rowsPlain);
+    check("settingstab: the game made the rows of each tab it showed, and our tab got the row of settingsRowAdd, the game says it shows, and it was made plain (no controller picture; the picture shows whether it is drawn)",
+          d.rowBuilds >= d.tabs - 1 && d.rowsMade >= 1 && d.rowsPlain >= 1, dt);
+    snprintf(dt, sizeof(dt), "picks before A %d, after the Lua tab's A %d, LB to tab %d, after our A %d, slot %d; FN ran %d time(s), last with id %d (row %d)",
+             d.picksBefore, d.luaPicks, d.lbTo, d.picks, d.lastPick, g_setRowCalls.load(), g_setRowLastId.load(), setRow);
+    check("settingstab: A on our row comes to ViceHook and not to the game, and runs the row's FN once with its id",
+          d.picksBefore >= 0 && d.picks == d.picksBefore + (d.lua ? 2 : 1) && d.lastPick >= 0 && d.lastPick < 16 && g_setRowCalls == 1 &&
+              g_setRowLastId == setRow && (!d.lua || (d.luaPicks == d.picksBefore + 1 && d.lbTo == d.tabs - 2)),
+          dt);
     snprintf(dt, sizeof(dt), "after B out of Settings: %s; after B out of the pause menu: %s", d.backed.substr(0, 160).c_str(), d.closing.substr(0, 160).c_str());
     check("settingstab: B out of Settings and B out of the pause menu leave a game that answers and runs the scripts again", d.closed && !d.backed.empty() && resumed, dt);
+    if (d.lua) {
+        std::string got, second;
+        const bool picked = luaEvent("vhfields.setrow.picked", &luaAt, 10000, &got);
+        const bool again = luaEvent("vhfields.setrow.picked", &luaAt, 2000, &second);
+        snprintf(dt, sizeof(dt), "picked %d (%s), a second pick %d (%s), row %d", picked, got.c_str(), again, second.c_str(), luaRow);
+        check("settingstab: B12 lua: A on the mod's row ran its fn once, on the mod's tick, with the row's id",
+              picked && !again && atoi(got.c_str()) == luaRow && got.substr(got.find('\t') + 1) == "1", dt);
+        // A .lua file more in the mod's folder makes the host reload the mod, which takes its tab and row out
+        const std::wstring stamp = besideMe(L"scripts\\vh-fields\\reload_stamp.lua");
+        size_t at = g_luaEvents.size();
+        if (FILE* f = _wfopen(stamp.c_str(), L"wb")) fputs("-- written by ViceHookTest's settingstab part to make the host reload this mod\n", f), fclose(f);
+        const bool reloaded = luaEvent("mod_loaded", &at, 15000);
+        DeleteFileW(stamp.c_str());
+        const BOOL rowLeft = settingsRowRemove(luaRow), tabLeft = settingsSectionRemove(luaTab);
+        snprintf(dt, sizeof(dt), "reloaded %d; the mod's row was still there %d, its tab %d", reloaded, rowLeft, tabLeft);
+        check("settingstab: B12 lua: the mod's reload takes its row and tab out", reloaded && !rowLeft && !tabLeft, dt);
+    }
+    check("settingstab: settingsRowRemove takes the row out, once", settingsRowRemove(setRow) == TRUE && settingsRowRemove(setRow) == FALSE, "removed, then refused");
     check("settingstab: settingsSectionRemove takes the tab out, once", settingsSectionRemove(id) == TRUE && settingsSectionRemove(id) == FALSE, "removed, then refused");
     pauseRowRemove(rowId);
 }

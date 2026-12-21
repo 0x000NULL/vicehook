@@ -318,6 +318,11 @@ struct Game {
     // B12: a tab of a mod's own in the Settings screen. settingsSectionAdd: the tab's id, 0 refused (ViceHook.log says why), -1 not in this ViceHook.
     virtual int settingsSectionAdd(const char* /*label*/) { return -1; }
     virtual bool settingsSectionRemove(int) { return false; }
+    // B12: a row on a mod's Settings tab. settingsRowAdd: the row's id, 0 refused (ViceHook.log says why), -1 not in this ViceHook.
+    // settingsRowFires gives the {mod number, row id} pairs picked since the last call, oldest first, as pauseRowFires.
+    virtual int settingsRowAdd(int /*mod*/, int /*tab*/, const char* /*label*/) { return -1; }
+    virtual bool settingsRowRemove(int) { return false; }
+    virtual int settingsRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
     // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
     // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),
     // 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such page, else bit 0 the game holds the page, bit 1 a press waits.
@@ -369,6 +374,8 @@ struct Mod {
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
     std::vector<int> alerts;                // vh.alert.open: the ids of its pages, closed the same way
+    struct SettingsRow { int id; int fn; int tab; };  // fn as PauseRow's; tab: the id of the mod's tab it is on
+    std::vector<SettingsRow> settingsRows;  // vh.settings_row_add: taken out with their tab, and the same way as the tabs
     std::vector<int> settingsTabs;          // vh.settings_tab_add: its tabs in the game's Settings screen, taken out the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
@@ -512,6 +519,7 @@ private:
     std::pair<const Mod*, int> phoneOwner_{nullptr, 0};
     int nextUid_ = 1;
     bool pauseDropSaid_ = false;  // the one log line about picks dropped from a full queue
+    bool settingsDropSaid_ = false;  // the same for Settings rows
     struct Builtin { std::string folder; const char* manifest; const char* main; };
     std::vector<Builtin> builtins_;
     std::vector<std::string> off_;

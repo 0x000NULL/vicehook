@@ -544,3 +544,19 @@ vh.on("vhfields.wheel", function()
   report("W26 lua: vh.wheel_item_remove takes it out", r == true and h2 == false, string.format("remove %s, has %s", tostring(r), tostring(h2)))
   vh.emit("vhfields.wready", "")
 end)
+
+-- B12: a row of the mod's own on a Settings tab, for the settingstab part. "vhfields.setrow" adds a tab and a row; the ids go back
+-- on "vhfields.setrow.ready" (tab, a tab, row, a tab, why). Each pick of the row says the row's id and the picks so far on
+-- "vhfields.setrow.picked", from the mod's tick.
+local setrow_picks = 0
+vh.on("vhfields.setrow", function()
+  local tab, why = vh.settings_tab_add("Lua tab")
+  local row, rwhy
+  if tab then
+    row, rwhy = vh.settings_row_add(tab, "Lua row", function(id)
+      setrow_picks = setrow_picks + 1
+      vh.emit("vhfields.setrow.picked", id .. "\t" .. setrow_picks)
+    end)
+  end
+  vh.emit("vhfields.setrow.ready", tostring(tab) .. "\t" .. tostring(row) .. "\t" .. tostring(why or rwhy or ""))
+end)

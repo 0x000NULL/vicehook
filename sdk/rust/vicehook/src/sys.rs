@@ -341,6 +341,10 @@ extern "C" {
     pub fn settingsSectionAdd(label: *const c_char) -> i32;
     /// Since ViceHook 0.29.0.
     pub fn settingsSectionRemove(id: i32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn settingsRowAdd(section: i32, label: *const c_char, fn_: *mut c_void, ctx: *mut c_void) -> i32;
+    /// Since ViceHook next.
+    pub fn settingsRowRemove(id: i32) -> BOOL;
     /// Since ViceHook 0.25.0.
     pub fn textureSwapAdd(store: *const c_char, offset: u64, storedSize: u32, size: u32, bytes: *const c_void) -> i32;
     /// Since ViceHook 0.25.0.

@@ -8,6 +8,13 @@
   `VI_COPY_PED_OUTFIT_TO_COLLECTION` and `VI_IS_OUTFIT_LOOK_LOADED`. The old `_0x` names still work, and so does any name a
   plugin used before. `docs/NATIVE-NAMES.md` says how a name is checked.
 
+- **Rows on a plugin's Settings tab: `settingsRowAdd`, `settingsRowRemove`.** `settingsRowAdd(tab, label, fn, ctx)` puts a row on a tab of
+  `settingsSectionAdd`, under a heading with the tab's label, up to 16 rows from all plugins. When the player picks it, `fn` runs on the game's
+  UI thread and nothing else happens in the game. A row shows the next time its tab is shown, a tab takes its rows with it when it is removed,
+  and a plugin's rows go when it is unloaded. Tested in game: the row shows on the tab with no controller picture beside it, and A on it ran
+  `fn` once with the row's id (B12). Lua mods get `vh.settings_row_add(tab, label, fn)` and `vh.settings_row_remove(id)`, 8 rows per mod,
+  where `fn(id)` runs on the mod's tick; they go when the mod unloads or reloads.
+
 ## 0.29.0 (2026-12-21)
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper

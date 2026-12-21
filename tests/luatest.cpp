@@ -2317,6 +2317,81 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.settings_tab_remove(id2)
         oh.loadAll(g_root + L"\\settingstab");
         check("settings_tab_add: nil and \"needs a newer ViceHook\" without the export", og.noted("add nil needs a newer ViceHook"), "");
     }
+    // ---- B12: rows on a mod's Settings tabs (vh.settings_row_add). Picks reach Lua as for pause rows: queued, then run on the host's tick.
+    struct SettingsRowGame : SettingsTabGame {
+        int rowMode = 1, nextRow = 50, lastMod = 0;
+        std::vector<std::pair<int, int>> rows;  // what the "engine" holds: {row id, tab id}
+        lh::PauseFires fires;
+        int settingsRowAdd(int mod, int tab, const char*) override {
+            lastMod = mod;
+            if (rowMode < 0) return -1;
+            if (std::find(tabs.begin(), tabs.end(), tab) == tabs.end() || rows.size() >= 16) return 0;
+            return rows.push_back({nextRow, tab}), nextRow++;
+        }
+        bool settingsRowRemove(int id) override {
+            auto it = std::find_if(rows.begin(), rows.end(), [&](const std::pair<int, int>& r) { return r.first == id; });
+            return it != rows.end() && (rows.erase(it), true);
+        }
+        bool settingsSectionRemove(int id) override {  // the engine takes the tab's rows with it
+            rows.erase(std::remove_if(rows.begin(), rows.end(), [&](const std::pair<int, int>& r) { return r.second == id; }), rows.end());
+            return SettingsTabGame::settingsSectionRemove(id);
+        }
+        int settingsRowFires(std::vector<std::pair<int, int>>* o) override { return fires.take(o); }
+        int count(const char* note) const { return static_cast<int>(std::count(notes.begin(), notes.end(), std::string(note))); }
+    };
+    CreateDirectoryW((g_root + L"\\settingsrow").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\settingsrow\\s").c_str(), nullptr);
+    put(L"settingsrow\\s\\main.lua", R"(
+local tab = vh.settings_tab_add("Tab one")
+local tab2 = vh.settings_tab_add("Tab two")
+local r1, why = vh.settings_row_add(tab, "Row one", function(i) vh.notify("picked " .. i) end)
+vh.notify("add " .. tostring(r1) .. " " .. tostring(why))
+local r2 = vh.settings_row_add(tab2, "Row two", function(i) vh.notify("picked2 " .. i) end)
+local rn, whyn = vh.settings_row_add(9999, "Row")
+vh.notify("notab " .. tostring(rn) .. " " .. tostring(whyn))
+local rl, whyl = vh.settings_row_add(tab, ("x"):rep(64))
+vh.notify("long " .. tostring(rl) .. " " .. tostring(whyl))
+local more = 0
+for i = 1, 8 do if vh.settings_row_add(tab, "More " .. i) then more = more + 1 end end
+local r9, why9 = vh.settings_row_add(tab, "Ninth")
+vh.notify("more " .. more .. " " .. tostring(r9) .. " " .. tostring(why9))
+vh.on("rm", function() vh.notify("rm " .. tostring(vh.settings_row_remove(r1)) .. " " .. tostring(vh.settings_row_remove(r1)) .. " " .. tostring(vh.settings_row_remove(9999))) end)
+vh.on("rmtab", function() vh.notify("rmtab " .. tostring(vh.settings_tab_remove(tab2))) end)
+)");
+    {
+        SettingsRowGame rg;
+        lh::Host rh(rg);
+        rh.loadAll(g_root + L"\\settingsrow");
+        const int uid = rg.lastMod;
+        check("settings_row_add gives the engine's ids, 8 rows per mod, and nil with a reason for a tab not the mod's, a label of 64 bytes or a ninth row",
+              rg.noted("add 50 nil") && rg.noted("notab nil no such tab") && rg.noted("long nil the label is 1 to 63 bytes") &&
+                  rg.noted("more 6 nil a mod has at most 8 Settings rows") && rg.rows.size() == 8,
+              rg.notes.empty() ? "" : rg.notes[0]);
+        rg.fires.push(uid, 50);
+        rh.frame();
+        check("settings_row_add: a picked row's function runs on the host's tick with the row's id", rg.count("picked 50") == 1, "");
+        rh.event("rm", "{}");
+        rh.frame();
+        check("settings_row_remove takes the row out of the engine, true once, false for a row already gone or not the mod's",
+              rg.noted("rm true false false") && rg.rows.size() == 7, "");
+        rg.fires.push(uid, 50);
+        rh.frame();
+        check("settings_row_add: a pick of a row removed before the tick is dropped", rg.count("picked 50") == 1, "");
+        rh.event("rmtab", "{}");
+        rh.frame();
+        rg.fires.push(uid, 51);
+        rh.frame();
+        check("settings_row_add: a tab taken out takes its rows, and a pick of one of them is dropped", rg.noted("rmtab true") && rg.rows.size() == 6 && rg.count("picked2 51") == 0, "");
+        rh.reloadMod(0);
+        check("settings_row_add: a reload takes the mod's old rows out before it adds new ones", rg.rows.size() == 8 && rg.noted("add 58 nil"), "");
+        rh.close();
+        check("settings_row_add: a mod's close takes its rows out", rg.rows.empty(), "");
+        SettingsRowGame og;
+        og.rowMode = -1;
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\settingsrow");
+        check("settings_row_add: nil and \"needs a newer ViceHook\" without the export", og.noted("add nil needs a newer ViceHook"), "");
+    }
     {
         lh::PauseFires q;
         int kept = 0;

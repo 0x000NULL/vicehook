@@ -30,6 +30,11 @@ inline lh::PauseFires& pauseFires() {
     return q;
 }
 inline void pauseRowPicked(int id, void* ctx) { pauseFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
+inline lh::PauseFires& settingsFires() {  // the same for rows on Settings tabs
+    static lh::PauseFires q;
+    return q;
+}
+inline void settingsRowPicked(int id, void* ctx) { settingsFires().push(static_cast<int>(reinterpret_cast<intptr_t>(ctx)), id); }
 
 struct HookGame : lh::Game {
     explicit HookGame(const char* who) : who_(who) {}
@@ -569,6 +574,16 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::settingsSectionRemove)>("settingsSectionRemove");
         return fn && fn(id) != FALSE;
     }
+    int settingsRowAdd(int mod, int tab, const char* label) override {
+        static auto fn = hookProc<decltype(::settingsRowAdd)>("settingsRowAdd");
+        if (!fn) return -1;
+        return fn(tab, label, &settingsRowPicked, reinterpret_cast<void*>(static_cast<intptr_t>(mod)));
+    }
+    bool settingsRowRemove(int id) override {
+        static auto fn = hookProc<decltype(::settingsRowRemove)>("settingsRowRemove");
+        return fn && fn(id) != FALSE;
+    }
+    int settingsRowFires(std::vector<std::pair<int, int>>* out) override { return settingsFires().take(out); }
     int alertOpen(const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");
         return fn ? fn(heading, body, buttons) : -1;

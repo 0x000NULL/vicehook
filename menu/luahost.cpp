@@ -1688,7 +1688,37 @@ int vhSettingsTabRemove(lua_State* L) {
     auto it = std::find(m.settingsTabs.begin(), m.settingsTabs.end(), id);
     if (it == m.settingsTabs.end()) return lua_pushboolean(L, 0), 1;  // not this mod's tab
     m.settingsTabs.erase(it);
+    for (auto r = m.settingsRows.begin(); r != m.settingsRows.end();)  // the engine takes the tab's rows out with it
+        if (r->tab == id) (r->fn ? luaL_unref(L, LUA_REGISTRYINDEX, r->fn) : void()), r = m.settingsRows.erase(r);
+        else ++r;
     return lua_pushboolean(L, gameOf(L).settingsSectionRemove(id)), 1;
+}
+// B12: rows on a mod's Settings tabs. A pick runs the mod's fn on the host's tick, as for pause rows.
+constexpr size_t kMaxSettingsRows = 8;  // per mod (the engine takes 16 in all, from every plugin)
+int vhSettingsRowAdd(lua_State* L) {
+    Mod& m = modOf(L);
+    const int tab = static_cast<int>(luaL_checkinteger(L, 1));
+    size_t ll = 0;
+    const char* label = luaL_checklstring(L, 2, &ll);
+    if (!lua_isnoneornil(L, 3)) luaL_checktype(L, 3, LUA_TFUNCTION);
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!ll || ll > kMaxSettingsLabel) return refuse("the label is 1 to 63 bytes");
+    if (std::find(m.settingsTabs.begin(), m.settingsTabs.end(), tab) == m.settingsTabs.end()) return refuse("no such tab");
+    if (m.settingsRows.size() >= kMaxSettingsRows) return refuse("a mod has at most 8 Settings rows");
+    const int id = gameOf(L).settingsRowAdd(m.uid, tab, label);
+    if (id < 0) return refuse("needs a newer ViceHook");
+    if (id == 0) return refuse("the Settings screen took no row (16 rows in all from every plugin, no control characters; ViceHook.log says which)");
+    m.settingsRows.push_back({id, lua_isnoneornil(L, 3) ? 0 : ref(L, 3), tab});
+    return lua_pushinteger(L, id), 1;
+}
+int vhSettingsRowRemove(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto it = std::find_if(m.settingsRows.begin(), m.settingsRows.end(), [&](const Mod::SettingsRow& r) { return r.id == id; });
+    if (it == m.settingsRows.end()) return lua_pushboolean(L, 0), 1;  // not this mod's row
+    if (it->fn) luaL_unref(L, LUA_REGISTRYINDEX, it->fn);
+    m.settingsRows.erase(it);
+    return lua_pushboolean(L, gameOf(L).settingsRowRemove(id)), 1;
 }
 // B12: the game's alert pages for a mod. A press shows only through vh.alert.poll (or state), when the mod asks on its tick: nothing
 // from the game's thread reaches Lua. The mod keeps the ids it opened; the engine holds the page, so a page of another mod is not its own.
@@ -3335,6 +3365,7 @@ void openApi(lua_State* L, Mod& m) {
         {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"settings_tab_add", vhSettingsTabAdd}, {"settings_tab_remove", vhSettingsTabRemove},
+        {"settings_row_add", vhSettingsRowAdd}, {"settings_row_remove", vhSettingsRowRemove},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
         {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},
@@ -3652,6 +3683,8 @@ void Host::dropGameThings(Mod& m) {
     m.pauseRows.clear();
     for (const int id : m.alerts) game_.alertClose(id);
     m.alerts.clear();
+    for (auto& r : m.settingsRows) game_.settingsRowRemove(r.id);  // the Lua refs go with the state
+    m.settingsRows.clear();
     for (const int id : m.settingsTabs) game_.settingsSectionRemove(id);
     m.settingsTabs.clear();
     m.sounds.clear();
@@ -3787,23 +3820,30 @@ void Host::frame() {
         for (size_t i = 0; i < mods_.size(); i++)
             if (luaStamp(mods_[i]->dir) != mods_[i]->stamp) reloadMod(i);
     }
-    std::vector<std::pair<int, int>> picks;  // B12: pause rows picked since the last tick, by mod number and row id
-    if (const int dropped = game_.pauseRowFires(&picks); dropped && !pauseDropSaid_) {
-        pauseDropSaid_ = true;
-        game_.log("Lua pause rows: the queue of picked rows was full, " + std::to_string(dropped) + " picks dropped (said once)");
-    }
-    for (auto& pk : picks)
-        for (auto& mp : mods_) {
-            Mod& m = *mp;
-            if (m.uid != pk.first) continue;
-            const auto it = std::find_if(m.pauseRows.begin(), m.pauseRows.end(), [&](const Mod::PauseRow& r) { return r.id == pk.second; });
-            if (m.on && it != m.pauseRows.end() && it->fn) {  // a row removed, or a mod gone, before this tick drops the pick
-                lua_rawgeti(m.L, LUA_REGISTRYINDEX, it->fn);
-                lua_pushinteger(m.L, pk.second);
-                run(m, 1);
+    // B12: pause rows and Settings rows picked since the last tick, by mod number and row id. A row removed, or a mod gone, before this
+    // tick drops the pick.
+    auto firePicks = [&](std::vector<std::pair<int, int>>& picks, int dropped, bool& said, const char* what, auto rowsOf) {
+        if (dropped && !said) said = true, game_.log(std::string("Lua ") + what + ": the queue of picked rows was full, " + std::to_string(dropped) + " picks dropped (said once)");
+        for (auto& pk : picks)
+            for (auto& mp : mods_) {
+                Mod& m = *mp;
+                if (m.uid != pk.first) continue;
+                auto& rows = rowsOf(m);
+                const auto it = std::find_if(rows.begin(), rows.end(), [&](const auto& r) { return r.id == pk.second; });
+                if (m.on && it != rows.end() && it->fn) {
+                    lua_rawgeti(m.L, LUA_REGISTRYINDEX, it->fn);
+                    lua_pushinteger(m.L, pk.second);
+                    run(m, 1);
+                }
+                break;
             }
-            break;
-        }
+    };
+    std::vector<std::pair<int, int>> picks;
+    int dropped = game_.pauseRowFires(&picks);
+    firePicks(picks, dropped, pauseDropSaid_, "pause rows", [](Mod& m) -> auto& { return m.pauseRows; });
+    picks.clear();
+    dropped = game_.settingsRowFires(&picks);
+    firePicks(picks, dropped, settingsDropSaid_, "Settings rows", [](Mod& m) -> auto& { return m.settingsRows; });
     std::vector<std::pair<std::string, std::string>> events;
     events.swap(eventQueue_);
     for (auto& ev : events) {

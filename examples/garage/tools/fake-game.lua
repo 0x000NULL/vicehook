@@ -1448,6 +1448,29 @@ local function api()
     local tabs = fake.settings_tabs or {}
     if not tabs[id] then return false end
     tabs[id] = nil
+    for rid, row in pairs(fake.settings_rows or {}) do
+      if row.tab == id then fake.settings_rows[rid] = nil end
+    end
+    return true
+  end
+  -- vh.settings_row_add: rows on the mod's tabs are kept in fake.settings_rows = {[id] = {tab, label, fn}}; a test picks one with its fn
+  local settings_row_next = 1
+  function vh.settings_row_add(tab, label, fn)
+    fake.settings_rows = fake.settings_rows or {}
+    if type(label) ~= "string" or #label < 1 or #label > 63 then return nil, "the label is 1 to 63 bytes" end
+    if not (fake.settings_tabs or {})[tab] then return nil, "no such tab" end
+    local n = 0
+    for _ in pairs(fake.settings_rows) do n = n + 1 end
+    if n >= 8 then return nil, "a mod has at most 8 Settings rows" end
+    local id = settings_row_next
+    settings_row_next = settings_row_next + 1
+    fake.settings_rows[id] = {tab = tab, label = label, fn = fn}
+    return id
+  end
+  function vh.settings_row_remove(id)
+    local rows = fake.settings_rows or {}
+    if not rows[id] then return false end
+    rows[id] = nil
     return true
   end
   -- fake.awards: the keys vh.award_add made (key = {item, like}); fake.awards_known holds the awards the game has and fake.award_likes the clothing items some award of the game gives (a name or hash set to true): the stand-in knows none unless a test fills them

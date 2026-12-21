@@ -980,6 +980,139 @@ void hkTabs(void* screen) {
     }
     g_tabsNow = tabCountGuarded(screen);
 }
+// B12 rows: a plugin's rows on its tab (settingsRowAdd). The game makes a tab's rows each time the tab is shown. For a tab of ours
+// with rows, after the game's builder returns, the rows go into one group (keyed and headed with the tab's label), then the list is
+// given its length again the way the builder's end does it for the controls tab (it set the length before it returned). The rows are
+// the controls tab's kind (game+0x239E1F0) made plain: +0x24 (the side panel; the controls tab's rows show the controller picture)
+// 0, and +0x48 (the kind; 1 opens a controller page on A) ours, with the row's slot in +0x4C, so A on it comes to hkSelect.
+using RowsBuildFn = void (*)(void*, const uint32_t*);
+using GroupFn = void* (*)(void*, const uint32_t*);
+using RowAddFn = void (*)(void*, uint32_t, uint32_t, uint32_t);
+using GroupShownFn = uint32_t (*)(void*);
+using RowsCountFn = void (*)(void*, uint32_t);
+using RowsNotifyFn = void (*)(void*, uint32_t, uint32_t);
+using SelectFn = void (*)(void*);
+using RowAtFn = void (*)(void*, uint32_t, uint32_t*, uint32_t*);
+constexpr uint32_t kRowKind = 0x56485230;  // "VHR0": the kind of our rows; the game's own are small numbers
+constexpr int kSetRows = 16;
+constexpr uint32_t kRowText = 0x56485430;  // "VHT0": row slot N's label
+struct SetRow {
+    int id;       // 0: free
+    int section;  // the slot of its tab in g_sections
+    HMODULE module;
+    VhSettingsRowFn fn;
+    void* ctx;
+};
+SetRow g_setRows[kSetRows];
+int g_nextSetRow = 1;
+bool g_rowsReady;
+RowsBuildFn g_rowsBuild;
+GroupFn g_group;
+RowAddFn g_rowAdd;
+GroupShownFn g_groupShown;
+RowsCountFn g_rowsCount;
+RowsNotifyFn g_rowsNotify;
+SelectFn g_select;
+RowAtFn g_rowAt;
+std::atomic<int> g_rowPicks, g_lastPick{-1};
+std::atomic<int> g_rowBuilds, g_rowsMade, g_rowsPlain;
+void rowsDrop(int section, HMODULE module) {  // g_lock held: the rows of a tab slot (-1: any) or of a plugin (null: any)
+    for (int r = 0; r < kSetRows; r++)
+        if (g_setRows[r].id && (section < 0 || g_setRows[r].section == section) && (!module || g_setRows[r].module == module))
+            textLabelClearFor(kRowText + r), g_setRows[r] = SetRow{};
+}
+// Adds the rows of slots SLOTS[0..N) to the tab's group (heading: the tab's label). The rows the game says show, or -1 on a fault or a
+// row that isn't laid out as known (it then keeps the controls tab's kind).
+int rowsAddGuarded(void* source, uint32_t heading, const int* slots, int n) {
+    __try {
+        const uint32_t key[2] = {heading, 0};
+        void* const group = g_group(source, key);
+        if (!group) return -1;
+        auto* const g = static_cast<uint8_t*>(group);
+        for (int k = 0; k < n; k++) {
+            const uint32_t label = kRowText + slots[k];
+            g_rowAdd(group, label, 0, 0);
+            const uint32_t c = *reinterpret_cast<uint32_t*>(g + 4);  // the new row is the group's last (+4 count, +8 row pointers)
+            uint8_t** const rows = *reinterpret_cast<uint8_t***>(g + 8);
+            if (!c || !rows || *reinterpret_cast<uint32_t*>(rows[c - 1] + 0x1C) != label) return -1;
+            *reinterpret_cast<uint32_t*>(rows[c - 1] + 0x24) = 0;
+            *reinterpret_cast<uint32_t*>(rows[c - 1] + 0x48) = kRowKind;
+            *reinterpret_cast<uint32_t*>(rows[c - 1] + 0x4C) = static_cast<uint32_t>(slots[k]);
+            g_rowsPlain++;
+        }
+        const uint32_t shown = g_groupShown(group);
+        // As the builder's end does it for the controls tab: lines = shown + 2 (the group's own lines), passed as lines - 1.
+        g_rowsCount(source, shown + 1);
+        g_rowsNotify(static_cast<uint8_t*>(source) + 0x228, shown, 0);
+        return static_cast<int>(shown);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+void hkRowsBuild(void* source, const uint32_t* tab) {
+    g_rowsBuild(source, tab);
+    g_rowBuilds++;
+    const uint32_t k = tab ? *tab : 0;
+    if (k < kSectionKey || k >= kSectionKey + kSections) return;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    const int i = static_cast<int>(k - kSectionKey);
+    if (!g_sections[i].id) return;
+    int slots[kSetRows], n = 0;
+    for (int r = 0; r < kSetRows; r++)
+        if (g_setRows[r].id && g_setRows[r].section == i) slots[n++] = r;
+    if (!n) return;
+    const int shown = rowsAddGuarded(source, kSectionText + i, slots, n);
+    if (shown > 0) g_rowsMade += shown;
+    else if (shown < 0) vhLog("settings rows: adding the rows of section %d faulted", g_sections[i].id);
+    else vhLog("settings rows: the rows of section %d do not show", g_sections[i].id);
+}
+// The slot of our row that has the focus, or -1 (another row, or a fault).
+int64_t pickedGuarded(void* screen) {
+    __try {
+        uint32_t kind = 0, value = ~0u;
+        g_rowAt(static_cast<uint8_t*>(screen) + 0x1008, *reinterpret_cast<uint32_t*>(static_cast<uint8_t*>(screen) + 0x1B70), &kind, &value);
+        return kind == kRowKind ? value : -1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+void hkSelect(void* screen) {
+    const int64_t v = g_rowAt ? pickedGuarded(screen) : -1;
+    if (v < 0) return g_select(screen);
+    g_rowPicks++, g_lastPick = static_cast<int>(v);  // A on our row never goes on to the game (it would open a controller page)
+    SetRow r{};
+    {
+        std::lock_guard<std::recursive_mutex> lock(g_lock);
+        if (v < kSetRows) r = g_setRows[v];
+    }
+    if (r.id && r.fn) callGuarded(r.fn, r.id, r.ctx, r.module);
+}
+void selectHook() {
+    const std::string need = patternNeed({P_SETTINGS_SELECT, P_SETTINGS_ROW_AT});
+    if (!need.empty()) return vhLog("settings rows: picks off: %s", need.c_str()), void();
+    g_rowAt = reinterpret_cast<RowAtFn>(pattern(P_SETTINGS_ROW_AT).at);
+    void* const target = pattern(P_SETTINGS_SELECT).at;
+    if (MH_CreateHook(target, reinterpret_cast<void*>(&hkSelect), reinterpret_cast<void**>(&g_select)) != MH_OK)
+        return vhLog("settings rows: picks off: hooking A failed"), void();
+    if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), vhLog("settings rows: picks off: hooking A failed"), void();
+}
+void rowsHook() {
+    const std::string need = patternNeed({P_SETTINGS_ROWS_BUILD, P_SETTINGS_GROUP, P_SETTINGS_ROW_ADD,
+                                              P_SETTINGS_GROUP_SHOWN, P_SETTINGS_ROWS_COUNT, P_SETTINGS_ROWS_NOTIFY});
+    if (!need.empty()) return vhLog("settings rows: %s", need.c_str()), void();
+    g_group = reinterpret_cast<GroupFn>(pattern(P_SETTINGS_GROUP).at);
+    g_rowAdd = reinterpret_cast<RowAddFn>(pattern(P_SETTINGS_ROW_ADD).at);
+    g_groupShown = reinterpret_cast<GroupShownFn>(pattern(P_SETTINGS_GROUP_SHOWN).at);
+    g_rowsCount = reinterpret_cast<RowsCountFn>(pattern(P_SETTINGS_ROWS_COUNT).at);
+    g_rowsNotify = reinterpret_cast<RowsNotifyFn>(pattern(P_SETTINGS_ROWS_NOTIFY).at);
+    void* const target = pattern(P_SETTINGS_ROWS_BUILD).at;
+    if (MH_CreateHook(target, reinterpret_cast<void*>(&hkRowsBuild), reinterpret_cast<void**>(&g_rowsBuild)) != MH_OK)
+        return vhLog("settings rows: hooking the row builder failed"), void();
+    if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), vhLog("settings rows: hooking the row builder failed"), void();
+    selectHook();
+    g_rowsReady = true;
+    vhLog("settings rows: ready (picks %s)", g_select ? "on" : "off");
+}
 bool installTabHooks() {  // g_hookLock held
     if (g_tabHooked) return true;
     const std::string need = patternNeed({P_SETTINGS_TABS, P_SETTINGS_ADD_TAB});
@@ -989,6 +1122,7 @@ bool installTabHooks() {  // g_hookLock held
     if (s != MH_OK) return vhLog("settings tabs: hooking the tab function failed (%s)", MH_StatusToString(s)), false;  // tried again later
     if (MH_EnableHook(target) != MH_OK) return MH_RemoveHook(target), false;
     g_addTab = reinterpret_cast<AddTabFn>(pattern(P_SETTINGS_ADD_TAB).at);
+    rowsHook();
     g_tabHooked = true;
     vhLog("settings tabs: ready");
     return true;
@@ -1004,7 +1138,8 @@ bool ensureTabHooks() {
 }
 void sectionsDrop(HMODULE module) {  // g_lock held
     for (int i = 0; i < kSections; i++)
-        if (g_sections[i].id && g_sections[i].module == module) textLabelClearFor(kSectionText + i), g_sections[i] = Section{};
+        if (g_sections[i].id && g_sections[i].module == module) rowsDrop(i, nullptr), textLabelClearFor(kSectionText + i), g_sections[i] = Section{};
+    rowsDrop(-1, module);
 }
 }  // namespace
 
@@ -1040,9 +1175,10 @@ std::string settingsTabLine() {
         for (const Section& s : g_sections) sections += s.id != 0;
     }
     void* const screen = g_screen;
-    char b[160];
-    snprintf(b, sizeof(b), "settingstab: ready %d sections %d built %d added %d tabs %d current %d", g_tabHooked ? 1 : 0, sections, g_tabsBuilt.load(),
-             g_tabsAdded.load(), g_tabsNow.load(), screen ? tabCurrentGuarded(screen) : -3);
+    char b[200];
+    snprintf(b, sizeof(b), "settingstab: ready %d sections %d built %d added %d tabs %d current %d rowbuilds %d rowsmade %d rowsplain %d rowpicks %d lastpick %d", g_tabHooked ? 1 : 0, sections,
+             g_tabsBuilt.load(), g_tabsAdded.load(), g_tabsNow.load(), screen ? tabCurrentGuarded(screen) : -3, g_rowBuilds.load(), g_rowsMade.load(),
+             g_rowsPlain.load(), g_rowPicks.load(), g_lastPick.load());
     return b;
 }
 
@@ -1064,7 +1200,33 @@ VH_API int settingsSectionAdd(const char* label) {
 VH_API BOOL settingsSectionRemove(int id) {
     std::lock_guard<std::recursive_mutex> lock(g_lock);
     for (int i = 0; i < kSections; i++)
-        if (id && g_sections[i].id == id) return textLabelClearFor(kSectionText + i), g_sections[i] = Section{}, TRUE;
+        if (id && g_sections[i].id == id) return rowsDrop(i, nullptr), textLabelClearFor(kSectionText + i), g_sections[i] = Section{}, TRUE;
+    return FALSE;
+}
+VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx) {
+    if (!textOk(label, 64) || !*label) return vhLog("settingsRowAdd: a label is 1 to 63 bytes, no control characters"), 0;
+    HMODULE m = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       fn ? reinterpret_cast<LPCWSTR>(fn) : reinterpret_cast<LPCWSTR>(_ReturnAddress()), &m);
+    if (!ensureTabHooks()) return vhLog("settingsRowAdd: Settings tabs are not ready (see above in ViceHook.log)"), 0;
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    if (!g_rowsReady) return vhLog("settingsRowAdd: Settings rows are not ready on this game build (see above in ViceHook.log)"), 0;
+    int s = -1;
+    for (int i = 0; i < kSections; i++)
+        if (section && g_sections[i].id == section) s = i;
+    if (s < 0) return vhLog("settingsRowAdd: there is no tab with id %d", section), 0;
+    for (int r = 0; r < kSetRows; r++) {
+        if (g_setRows[r].id) continue;
+        g_setRows[r] = SetRow{g_nextSetRow++, s, m, fn, ctx};
+        textLabelSetFor(nullptr, kRowText + r, label);
+        return g_setRows[r].id;
+    }
+    return vhLog("settingsRowAdd: the Settings screen takes %d rows of plugins, all in use", kSetRows), 0;
+}
+VH_API BOOL settingsRowRemove(int id) {
+    std::lock_guard<std::recursive_mutex> lock(g_lock);
+    for (int r = 0; r < kSetRows; r++)
+        if (id && g_setRows[r].id == id) return textLabelClearFor(kRowText + r), g_setRows[r] = SetRow{}, TRUE;
     return FALSE;
 }
 
