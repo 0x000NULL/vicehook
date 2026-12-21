@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.29.0 (2026-12-21)
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
   body, each only its own half, and the root bone is refused. Setting the same offset on both lifted a foot and the head by about 0.4 m for 0.4 m, and the ped's own coordinates did not move. This is

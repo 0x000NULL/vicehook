@@ -139,30 +139,30 @@ function vh.phone.home_apps() end
 ---looking, as home_apps. nil and a reason without it in this ViceHook.
 ---@return {id: integer, badge: boolean}[]?, string?
 function vh.phone.home_status() end
----Since next. The player's text message threads from the game's own store (what the phone's Messages app shows), each
+---Since 0.29.0. The player's text message threads from the game's own store (what the phone's Messages app shows), each
 ---{thread = hash, messages = n, newest = key, unread = n}. A message's key is its text label; unread is nil when the read state
 ---can't be read. {} when none can be read (a game build whose store ViceHook
 ---doesn't know, or before the story has loaded it). Newest first, the app's order. nil and a reason without it in this ViceHook.
 ---@return {thread: integer, messages: integer, newest: integer, unread: integer?}[]?, string?
 function vh.phone.threads() end
----Since next. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
+---Since 0.29.0. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
 ---@param thread integer
 ---@return integer[]?, string?
 function vh.phone.messages(thread) end
----Since next. A message's state: read, its reply ("waiting" for an answer, "replied", "none") and the choice picked (1 to 3, nil for none), with
+---Since 0.29.0. A message's state: read, its reply ("waiting" for an answer, "replied", "none") and the choice picked (1 to 3, nil for none), with
 ---flags, the word the game keeps. nil and "no such message", or a reason without it in this ViceHook.
 ---@param key integer
 ---@return {read: boolean, reply: "none"|"waiting"|"replied", choice: integer?, flags: integer}?, string?
 function vh.phone.message_state(key) end
----Since next. The phone's contacts, each {contact = joaat of its name, sims = the SIMs it is on (the first 4), sim_count = how many}.
+---Since 0.29.0. The phone's contacts, each {contact = joaat of its name, sims = the SIMs it is on (the first 4), sim_count = how many}.
 ---{} when none can be read, as threads. nil and a reason without it in this ViceHook.
 ---@return {contact: integer, sims: integer[], sim_count: integer}[]?, string?
 function vh.phone.contacts() end
----Since next. The phone's SIMs, one per character's phone, each {sim = id, lead = joaat of the character, such as joaat("player_jason") (nil when not
+---Since 0.29.0. The phone's SIMs, one per character's phone, each {sim = id, lead = joaat of the character, such as joaat("player_jason") (nil when not
 ---known), newest = the newest thread on it}. {} when none can be read. nil and a reason without it in this ViceHook.
 ---@return {sim: integer, lead: integer?, newest: integer}[]?, string?
 function vh.phone.sims() end
----Since next. The threads on a SIM's phone, newest first, the order its Messages app lists them in. nil and "no such SIM", or a reason
+---Since 0.29.0. The threads on a SIM's phone, newest first, the order its Messages app lists them in. nil and "no such SIM", or a reason
 ---without it in this ViceHook.
 ---@param sim integer
 ---@return integer[]?, string?
@@ -327,18 +327,18 @@ function vh.autosave_running() end
 function vh.give_weapon(ped, weapon) end
 ---Puts an item of the mod's own in the player's weapon wheel, by name or hash (a weapon copy the mod's catalogue adds). From then on ViceHook gives it again whenever
 ---the game takes it away, as it does at the session start, until `vh.wheel_item_remove` or the mod's reload. true when the wheel has it. nil and a reason in a
----ViceHook without it (since next).
+---ViceHook without it (since 0.29.0).
 ---@param item integer|string
 ---@return boolean? ok
 ---@return string? why
 function vh.wheel_item_add(item) end
 ---Takes an item `vh.wheel_item_add` put in the weapon wheel out again. An item the player had before stays. false when it wasn't added. nil and a reason in a ViceHook
----without it (since next).
+---without it (since 0.29.0).
 ---@param item integer|string
 ---@return boolean? ok
 ---@return string? why
 function vh.wheel_item_remove(item) end
----Whether the player's weapon wheel has the item now. nil and a reason in a ViceHook without it (since next).
+---Whether the player's weapon wheel has the item now. nil and a reason in a ViceHook without it (since 0.29.0).
 ---@param item integer|string
 ---@return boolean? has
 ---@return string? why
@@ -351,14 +351,14 @@ function vh.wheel_item_has(item) end
 function vh.ped_worn(ped) end
 ---What a ped wears with each piece's asset key: a list of {item = hash, category = hash, key = string}, in the order of `vh.ped_worn`. The
 ---key is the 12 bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a piece the builder has no version of for that body. It is the key
----the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (since next).
+---the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (since 0.29.0).
 ---@param ped integer
 ---@return table[]? pieces
 ---@return string? why
 function vh.ped_worn_keys(ped) end
 ---Puts a piece on a ped by its key (from `vh.ped_worn_keys`, a 12-byte string), as the game's own equip does: it asks the game to load the
 ---piece, waits up to 6 s, then equips it. true when the ped wears the piece afterwards (also when it already did), false for a key that isn't
----one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (since next).
+---one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (since 0.29.0).
 ---@param ped integer
 ---@param key string
 ---@return boolean? worn
@@ -601,7 +601,7 @@ function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
 function vh.bone_transform_clear(ped, bone) end
 ---The on-foot camera's view: 0 third person, 2 first person. nil and a reason when the game's camera isn't caught yet (the first call starts
 ---catching it: ask again in a few frames), when this game build isn't known or another mod has changed the game's camera call, or without
----that in this ViceHook (since next).
+---that in this ViceHook (since 0.29.0).
 ---@return integer? view
 ---@return string? why
 function vh.camera_view_mode() end
@@ -613,7 +613,7 @@ function vh.camera_view_mode() end
 function vh.camera_view_mode_set(mode) end
 ---A weapon type's aim number by the weapon (its hash or name, as `vh.give_weapon` takes it) and the stat: `"accuracy_spread"`,
 ---`"recoil_accuracy_max"`, `"recoil_error_time"` or `"recoil_recovery_rate"`. nil and a reason for no such weapon or stat or without that in
----this ViceHook (since next).
+---this ViceHook (since 0.29.0).
 ---@param weapon integer|string
 ---@param stat string
 ---@return number? value
@@ -634,7 +634,7 @@ function vh.weapon_stat_set(weapon, stat, value) end
 function vh.weapon_stat_clear(weapon, stat) end
 ---The weapons a ped has out on it, each with the ammo the game keeps for it: `weapon` (the hash, as `vh.give_weapon` takes it), `magazine_size`, `rounds` in the
 ---magazine and `total` (the magazine and the spare rounds: the HUD shows rounds / total - rounds). Only a weapon the game has an object for is listed. nil and a
----reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (since next).
+---reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (since 0.29.0).
 ---@param ped integer
 ---@return {weapon: integer, magazine_size: integer, rounds: integer, total: integer}[]? list
 ---@return string? why
@@ -650,7 +650,7 @@ function vh.ped_ammo(ped) end
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1, `ms` how long it lasts, 1 to 200 (default 55). It replaces what the
 ---driver is doing with that pedal for that long, so to hold a pedal call it again each frame. true when the game took it, false for a vehicle with no control component. nil and a reason in a ViceHook
----without it (since next).
+---without it (since 0.29.0).
 ---@param vehicle integer
 ---@param pedal "gas"|"brake"
 ---@param value number
@@ -658,7 +658,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return boolean? ok
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
----Gives the game an item it didn't have, as a copy of another item's info (since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
+---Gives the game an item it didn't have, as a copy of another item's info (since 0.29.0): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
 ---the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item: the game's give is a weapon give and turns it down, so give it through `vh.award_add` and `vh.item_award`. It only makes the item known: its model, its place in the wardrobe and its price are not
 ---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
@@ -667,27 +667,27 @@ function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---@return boolean? ok
 ---@return string? why
 function vh.item_info_add(new_key, clone_key) end
----Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (since next).
+---Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (since 0.29.0).
 ---@param key integer|string
 ---@return boolean? ok
 ---@return string? why
 function vh.item_info_remove(key) end
----Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made (since next). nil and a reason in a ViceHook without it.
+---Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made (since 0.29.0). nil and a reason in a ViceHook without it.
 ---@param key integer|string
 ---@return boolean? found
 ---@return string? why
 function vh.item_info_has(key) end
 ---A tab of the mod's own in the game's Settings screen, after the stock tabs, with LABEL (1 to 63 bytes) on it. It shows the next time the Settings screen opens and has no rows yet:
----the player can move to it and back out. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since next).
+---the player can move to it and back out. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since 0.29.0).
 ---This is not vh.settings, which makes the mod's own page in ViceMenu.
 ---@param label string
 ---@return integer?, string?
 function vh.settings_tab_add(label) end
----Takes one of the mod's Settings tabs out: true when it did, false for an id that is not one of this mod's (since next).
+---Takes one of the mod's Settings tabs out: true when it did, false for an id that is not one of this mod's (since 0.29.0).
 ---@param id integer
 ---@return boolean
 function vh.settings_tab_remove(id) end
----Gives the game an award that puts an item in the player's wardrobe (Since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
+---Gives the game an award that puts an item in the player's wardrobe (Since 0.29.0): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
 ---item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list
 ---reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it, false for a key the game
 ---already has, an item or a like it doesn't have, or a game build ViceHook can't read, nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
@@ -698,19 +698,19 @@ function vh.settings_tab_remove(id) end
 ---@return boolean? ok
 ---@return string? why
 function vh.award_add(new_key, item, like) end
----Takes out an award this mod made with `vh.award_add`. false for any other key. nil and a reason in a ViceHook without it (Since next).
+---Takes out an award this mod made with `vh.award_add`. false for any other key. nil and a reason in a ViceHook without it (Since 0.29.0).
 ---@param key integer|string
 ---@return boolean? ok
 ---@return string? why
 function vh.award_remove(key) end
----Whether the game's own award lookup finds a key now: its own awards and the ones `vh.award_add` made (Since next). nil and a reason in a ViceHook without it.
+---Whether the game's own award lookup finds a key now: its own awards and the ones `vh.award_add` made (Since 0.29.0). nil and a reason in a ViceHook without it.
 ---@param key integer|string
 ---@return boolean? found
 ---@return string? why
 function vh.award_has(key) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
----`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since next).
+---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since 0.29.0).
 ---@param vehicle integer
 ---@return {radius: number, rotation_speed: number, load: number, drive_share: number, driven: boolean}[]? wheels
 ---@return string? why
