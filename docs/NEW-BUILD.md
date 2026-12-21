@@ -43,7 +43,7 @@ If a PC build runs anti-cheat in story mode, ViceHook does not run there.
 
     build\Release\selftest.exe --report <path to the new exe>
 
-It maps the exe, binds natives as in game and searches the 7 engine patterns. It reports and fails nothing:
+It maps the exe, binds natives as in game and searches the engine patterns. It reports and fails nothing:
 
 - The build stamp, and whether ViceHook knows it.
 - The native count. Near 6,800 means the handler shape holds (`cmp dword [rcx+10h], 0`, then the id in a cold

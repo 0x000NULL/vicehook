@@ -19,7 +19,7 @@ stay off there and say so in `ViceHook.log`.
 
 | Build | PE timestamp | Natives bound | Engine patterns | Story tools, spawning, phone tiles | Status |
 |---|---|---|---|---|---|
-| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | 29 of 29, one match each | on | supported since 0.1.0 |
+| Xbox Series 1.0.2.1 | 1794606036 | 6,820 of the 6,829 in its table | all of them, one match each (46 of 46 in the 0.20.0 pass) | on | supported since 0.1.0 |
 
 ## Runs
 
@@ -179,7 +179,7 @@ ViceLuau took 14.1 ms once, as the four Luau scripts loaded together. Evidence: 
 | Mods | Report | What is known | Status |
 |---|---|---|---|
 | VicePeds with bbc-mods custom characters, and dance animations from OStimGTA | [issue 85](https://github.com/0x000NULL/vicehook/issues/85), ViceHook 0.20.0 | The crash file names the game's own image as the module that faulted, not ViceHook or a plugin: a null read at address 0x98 at game+0x3DE531D (1.0.2.1), in the code of the game's script interpreter, where a script reads a field of an object that is not there. The last natives called were VicePeds' per-frame checks. While the player is a swapped model the game no longer sees a story lead (`VI_GET_PLAYER_CHARACTER_HASH` reads 0, [player-model.md](research/player-model.md)). It was not reproduced: that needs the custom character and the animation mod, and their binaries are not run here | Open. Send `ViceHook.log` and the crash file from the newest ViceHook with only those mods. VicePeds 1.0.5 says it works alongside bbc-mods |
-| The "gta6-mod-sdk mods (ViceHook)" panel on F5 | same issue | `ViceModSdk.asi` opened its panel on F5 even with no mod in `mods\gta6-mod-sdk\`, and took F5, the arrow keys and Enter from the game, so another mod's F5 hotkey (bbc-mods') did not work next to it | Fixed: with no mod loaded it draws nothing and leaves the keys alone. In the release after 0.27.0 |
+| The "gta6-mod-sdk mods (ViceHook)" panel on F5 | same issue | `ViceModSdk.asi` opened its panel on F5 even with no mod in `mods\gta6-mod-sdk\`, and took F5, the arrow keys and Enter from the game, so another mod's F5 hotkey (bbc-mods') did not work next to it | Fixed: with no mod loaded it draws nothing and leaves the keys alone. In 0.27.1 |
 
 ### Other mod platforms
 
