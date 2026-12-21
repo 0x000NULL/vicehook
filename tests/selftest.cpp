@@ -363,6 +363,7 @@ void fakeWheelInSlot(NativeContext* c) {
 }
 void fakeWheelTake(NativeContext*) { g_fakeTakes++, g_fakeBat = false; }
 int g_fakeHeld;  // the count by GUID: the bat still owned, put away outside the wheel's slots
+void fakeWheelHasWeapon(NativeContext* c) { c->ret[0] = 0; }  // HAS_PED_GOT_WEAPON: no
 void fakeWheelCountByGuid(NativeContext* c) { c->ret[0] = reinterpret_cast<uint64_t*>(c->args[1])[1] == 0xABC ? g_fakeHeld : 0; }
 
 // W26: wheelItemRemove off a script fiber can't wait to see the item go, so it isn't TRUE: ViceHook's script takes it
@@ -370,7 +371,7 @@ void wheelRemoveTests() {
     const std::pair<uint64_t, void (*)(NativeContext*)> fakes[] = {
         {0x6471F11FF69D8A77ull, &fakeWheelPed}, {0x5C09919CEC2DCB5Dull, &fakeWheelInventory},
         {0x60C53ABAFCC11B47ull, &fakeWheelSlotCount}, {0x4DA0A53541FEDA8Eull, &fakeWheelInSlot}, {0x6E7EEB7AAE3C48EAull, &fakeWheelTake},
-        {0xFDC7DDEE3681F2DCull, &fakeWheelCountByGuid}};
+        {0xFDC7DDEE3681F2DCull, &fakeWheelCountByGuid}, {0x770BD74372134FD0ull, &fakeWheelHasWeapon}};
     for (const auto& f : fakes) g_natives[f.first] = reinterpret_cast<void*>(f.second);
     g_tickThread = GetCurrentThreadId();
     static Script standIn{nullptr, nullptr};  // the script thread with no fiber, as an unload handler or asScript

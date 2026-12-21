@@ -1400,12 +1400,20 @@ uint32_t handKey(Ped ped) {
 bool wheelOwned(Ped ped, WheelItem& w) {
     constexpr uint64_t kCountByGuid = 0xFDC7DDEE3681F2DCull;  // _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID
     if (const uint64_t g = wheelGuid(ped, w.key)) return w.guid = g, true;
+    if (pedHasWeapon(ped, w.key)) return true;  // put away: the game still says the player has it
     if (!w.guid) return false;
     nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
     const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
     uint64_t g[8] = {0x80000000, w.guid};
     nativeInit(kCountByGuid), nativePush64(inv), nativePush64(reinterpret_cast<uint64_t>(g)), nativePush64(1);
     return static_cast<int32_t>(nativeCall()[0]) > 0;
+}
+// Puts KEY back in the player's hand (SET_CURRENT_PED_WEAPON, equip now)
+void holdAgain(Ped ped, uint32_t key) {
+    constexpr uint64_t kSetCurrentWeapon = 0xAB6883F352096D4Dull;
+    nativeInit(kSetCurrentWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(key), nativePush64(1), nativePush64(0),
+        nativePush64(0), nativePush64(0), nativePush64(0);
+    nativeCall();
 }
 bool wheelTake(Ped ped, uint32_t key) {
     const uint64_t guid = wheelGuid(ped, key);
@@ -1494,8 +1502,10 @@ void wheelItemsMain() {
                 g_wheel[i].retryAt = now + (g_wheel[i].missSince ? 250 : 1000);
                 continue;
             }
+            const uint32_t held = handKey(ped);
             const bool ok = give("wheelItemAdd", ped, w.key, 2, 0xFFFFFFFF) && wheelGuid(ped, w.key);
             g_wheelGaveAt = GetTickCount64();
+            if (ok && held && held != w.key) holdAgain(ped, held);  // the give put it in hand: what the player held goes back
             if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);
             for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
                 if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.guid = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
