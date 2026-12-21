@@ -15,6 +15,7 @@
 
 #include "../sdk/inc/main.h"
 #include "core.h"
+#include "sysdelay.h"
 
 #pragma comment(lib, "version.lib")
 

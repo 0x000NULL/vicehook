@@ -11,6 +11,7 @@
 // kept in ViceMenu.ini beside the .asi.
 #include <windows.h>
 #include <delayimp.h>
+#include "../src/sysdelay.h"
 #include <d3d12.h>
 #include <winhttp.h>
 
