@@ -1383,6 +1383,7 @@ void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
 void selftestWorn();
+void selftestAccessoryProbe();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1767,7 +1768,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"accessoryprobe", selftestAccessoryProbe}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5156,6 +5157,67 @@ void selftestPhysique() {
     }
     snprintf(d, sizeof(d), "%d lines reported", checks);
     check("B38: the Lua mod read the attribute ranks under ViceLua (scripts\\vh-fields)", done && checks >= 1, d);
+}
+
+// ---- part "accessoryprobe": B55 step 1 diagnostic (not for main). A pass-through hook on the game's two "take a worn piece off" functions logs the
+// callers (ViceHook.log, "accessory-probe:"). The part lists what the player wears, takes one piece off and puts it back through ViceHook's own calls (the
+// baseline: which caller a plugin's removal is), tries a scenario animation, then waits 45 s with the hooks on so whatever the game does by itself shows.
+VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut);
+void selftestAccessoryProbe() {
+    uint32_t ecs = 0;
+    const int hooks = accessoryProbe(1, me(), &ecs);
+    char d[300];
+    snprintf(d, sizeof(d), "%d hooks, the player's entity id %08X", hooks, ecs);
+    check("B55: the probe hooked both removals", hooks == 2, d);
+    if (hooks != 2) return;
+    static VhWornKey keys[512];
+    const int n = std::min(pedWornKeys(me(), keys, 512), 512);
+    int cats[32][2] = {};
+    int nc = 0;
+    for (int i = 0; i < n; i++) {
+        int j = 0;
+        while (j < nc && (uint32_t)cats[j][0] != keys[i].category) j++;
+        if (j == nc && nc < 32) cats[nc][0] = (int)keys[i].category, cats[nc++][1] = 0;
+        if (j < nc) cats[j][1]++;
+    }
+    std::string line;
+    for (int j = 0; j < nc; j++) {
+        char t[40];
+        snprintf(t, sizeof(t), "%08X x%d, ", (uint32_t)cats[j][0], cats[j][1]);
+        line += t;
+    }
+    char hd[60];
+    snprintf(hd, sizeof(hd), "%d pieces; categories:", n);
+    stInfo("B55 the player's worn pieces", (std::string(hd) + " " + line).c_str());
+    for (int i = 0; i < n && i < 40; i++) {
+        char t[80];
+        snprintf(t, sizeof(t), "item %08X category %08X key %d", keys[i].item, keys[i].category, (int)keys[i].hasKey);
+        stInfo("B55 piece", t);
+    }
+    // the baseline: one piece off and back through ViceHook's own calls
+    int base = -1;
+    for (int i = 0; i < n; i++)
+        if (keys[i].hasKey) {
+            base = i;
+            break;
+        }
+    if (base >= 0) {
+        const bool off = pedWornRemove(me(), keys[base].item);
+        const bool on = off && pedWornEquip(me(), keys[base].key);
+        snprintf(d, sizeof(d), "item %08X category %08X: off %d, back %d", keys[base].item, keys[base].category, (int)off, (int)on);
+        check("B55: a plugin's removal and equip round trip (the baseline)", off && on, d);
+    }
+    // a scenario animation, as a script starts one
+    TASK::TASK_START_SCENARIO_IN_PLACE_HASH(me(), joaat("WORLD_HUMAN_STAND_IMPATIENT"), 0, TRUE, 0, 0.f, FALSE);
+    WAIT(6000);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    WAIT(2000);
+    const int after = std::min(pedWornKeys(me(), keys, 512), 512);
+    snprintf(d, sizeof(d), "%d pieces before, %d after the scenario", n, after);
+    stInfo("B55 the scenario", d);
+    for (int s = 0; s < 45; s++) WAIT(1000);
+    accessoryProbe(0, me(), nullptr);
+    check("B55: the probe ran to the end", true, "");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

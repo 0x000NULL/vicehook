@@ -1,0 +1,88 @@
+// DIAGNOSTIC (branch b55-probe, not for main): hooks the game's two "take a worn piece off" functions with a pass-through that
+// only logs who called (B55 plan step 1). Nothing is blocked.
+#define VICEHOOK_BUILDING
+#include "../sdk/inc/main.h"
+#include "core.h"
+
+#include <MinHook.h>
+#include <windows.h>
+#include <cstring>
+
+namespace {
+using CatFn = void(__fastcall*)(uint64_t obj, const uint32_t* slice);
+using ItemFn = void(__fastcall*)(uint32_t ecs, uint32_t item, uint32_t zero);
+CatFn g_cat;
+ItemFn g_item;
+uint8_t *g_catAt, *g_itemAt;
+volatile LONG g_lines;
+uint64_t g_base;
+volatile uint32_t g_playerEcs;
+
+void frames(char* out, size_t cap) {
+    void* f[6] = {};
+    const USHORT n = RtlCaptureStackBackTrace(2, 6, f, nullptr);
+    out[0] = 0;
+    for (USHORT i = 0; i < n; i++) {
+        const uint64_t a = reinterpret_cast<uint64_t>(f[i]);
+        char t[40];
+        if (a >= g_base && a < g_base + 0x10000000) snprintf(t, sizeof(t), "game+%llX ", a - g_base);
+        else snprintf(t, sizeof(t), "other+%llX ", a);
+        strncat(out, t, cap - strlen(out) - 1);
+    }
+}
+
+uint32_t ecsOf(Ped ped) {
+    __try {
+        const uint64_t obj = reinterpret_cast<uint64_t (*)(const Entity*)>(pattern(P_ENTITY_REF).at)(&ped);
+        return obj ? *reinterpret_cast<const uint32_t*>(obj + 0x9C) : 0;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+void __fastcall hkItem(uint32_t ecs, uint32_t item, uint32_t zero) {
+    if (InterlockedIncrement(&g_lines) < 400) {
+        char c[300];
+        frames(c, sizeof(c));
+        vhLog("accessory-probe: remove-item ecs %08X (%s) item %08X third %u thread %lu from %s", ecs, ecs == g_playerEcs ? "the player" : "other", item, zero, GetCurrentThreadId(), c);
+    }
+    g_item(ecs, item, zero);
+}
+
+void __fastcall hkCat(uint64_t obj, const uint32_t* slice) {
+    if (InterlockedIncrement(&g_lines) < 400) {
+        char c[300], cats[120] = "?";
+        uint32_t ecs = 0, count = 0;
+        __try {
+            ecs = *reinterpret_cast<const uint32_t*>(obj + 0x9C);
+            count = slice[2 * 0 + 2];  // slice = {u32* categories (8 bytes), u32 count, u32 pad}
+            const uint32_t* cs = *reinterpret_cast<const uint32_t* const*>(slice);
+            cats[0] = 0;
+            for (uint32_t i = 0; i < count && i < 8; i++) snprintf(cats + strlen(cats), sizeof(cats) - strlen(cats), "%08X ", cs[i]);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        frames(c, sizeof(c));
+        vhLog("accessory-probe: remove-categories ecs %08X (%s) count %u cats %s thread %lu from %s", ecs, ecs == g_playerEcs ? "the player" : "other", count, cats, GetCurrentThreadId(), c);
+    }
+    g_cat(obj, slice);
+}
+}  // namespace
+
+// on 1: hook both (once) and remember the player's entity id; on 0: unhook. Returns the number of hooks live, -1 when a pattern is missing.
+VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut) {
+    g_base = reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr));
+    if (!patternNeed({P_ENTITY_REF, P_METAPED_REMOVE, P_METAPED_REMOVE_ITEM}).empty()) return -1;
+    if (on) {
+        g_playerEcs = ecsOf(player);
+        if (ecsOut) *ecsOut = g_playerEcs;
+        if (!g_catAt) {
+            g_catAt = const_cast<uint8_t*>(pattern(P_METAPED_REMOVE).at), g_itemAt = const_cast<uint8_t*>(pattern(P_METAPED_REMOVE_ITEM).at);
+            if (MH_CreateHook(g_catAt, (void*)&hkCat, reinterpret_cast<void**>(&g_cat)) != MH_OK) return g_catAt = nullptr, -1;
+            if (MH_CreateHook(g_itemAt, (void*)&hkItem, reinterpret_cast<void**>(&g_item)) != MH_OK) return MH_RemoveHook(g_catAt), g_catAt = nullptr, -1;
+        }
+        MH_EnableHook(g_catAt), MH_EnableHook(g_itemAt);
+        return 2;
+    }
+    if (g_catAt) MH_DisableHook(g_catAt), MH_DisableHook(g_itemAt);
+    return 0;
+}
