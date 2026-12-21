@@ -2555,31 +2555,44 @@ void selftestHandling() {
             sat[i] = VEHICLE::GET_PED_IN_VEHICLE_SEAT(fc[i], -1) == me0;
         return sat[i];
     };
+    // A braking run, done once more (logged) when it didn't brake: the car not 3 m/s slower 1 s in, or more than 60 m from
+    // where it started (w29c-34836f1: 3 of 5 runs coasted about 30 m, the pad's brake not taken, and one car's place jumped
+    // 6251 m). A run that braked and missed its check's bar still fails that check.
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
-        *fromV = 0, *t = -1, *dist = 0;
-        if (!fc[i].valid()) return;
-        VEHICLE::SET_VEHICLE_FIXED(fc[i]);
-        seat(i);
-        VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
-        pump(800);
-        place(fc[i]);
-        pump(800);
-        VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 14.f, FALSE);
-        pump(200);
-        *fromV = ENTITY::GET_ENTITY_SPEED(fc[i]);
-        const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
-        pipeAsk(i == 0 ? "w21-brake-a" : "w21-brake-b", "pad LT 2000");
-        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
-            WAIT(0);
-            *dist = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
-            if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
-                *t = (GetTickCount64() - t0) / 1000.f;
-                break;
+        for (int round = 0; round < 2; round++) {
+            *fromV = 0, *t = -1, *dist = 0;
+            if (!fc[i].valid()) return;
+            VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+            seat(i);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
+            pump(800);
+            place(fc[i]);
+            pump(800);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 14.f, FALSE);
+            pump(200);
+            *fromV = ENTITY::GET_ENTITY_SPEED(fc[i]);
+            const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+            float at1 = -1;
+            pipeAsk(i == 0 ? "w21-brake-a" : "w21-brake-b", "pad LT 2000");
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 2500;) {
+                WAIT(0);
+                *dist = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+                const float v = ENTITY::GET_ENTITY_SPEED(fc[i]);
+                if (at1 < 0 && GetTickCount64() - t0 >= 1000) at1 = v;
+                if (v < 0.5f) {
+                    *t = (GetTickCount64() - t0) / 1000.f;
+                    break;
+                }
             }
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);  // off the road
+            pump(800);
+            const bool braked = (*t > 0.f && *t <= 1.f) || (at1 >= 0.f && at1 <= *fromV - 3.f);
+            if (round || (braked && *dist <= 60.f)) return;
+            char st[200];
+            snprintf(st, sizeof(st), "car %c: from %.1f m/s, %.1f m/s 1 s in, went %.1f m, stopped in %.2f s; player in the seat %d", 'A' + i, *fromV, at1, *dist, *t, sat[i]);
+            stInfo("handling: a brake run didn't brake, done again once", st);
         }
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
-        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(fc[i], vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), FALSE, FALSE, FALSE, 0.f);  // off the road
-        pump(800);
     };
     auto pullFar = [&](int i, float* v1, float* v3, float* dist) {
         *v1 = 0, *v3 = 0, *dist = 0;
