@@ -23,5 +23,10 @@ The harness counts the six pictures as shot FAILs because they have no spec in i
 With the appearance hidden, two of the three icons were gone and one stayed, and the ammo was gone. After the tier clear, 1.5 s later, the stars and the three icons were still on screen while the fields read 0.
 So the look fields change the icons on screen, and the tier clear does not change the stars on screen within 1.5 s.
 
+== The ammo on the HUD (b38h19)
+In b38h18's pictures the ammo of the held pistol (15 and the spare rounds, with a pistol, under the stars) was off the HUD when the appearance was hidden. b38h19 read the ammo the game keeps (pedAmmo) before the looks and after each hide and each give-back, took a picture after each, and read the ammo again after the plugin reload.
+The game's ammo count never changed: 15 in the magazine and 97 in all, after clothing hidden and given back, vehicle hidden and given back, appearance hidden and given back, and after the reload. So the look fields do not touch the inventory's ammo.
+On the HUD, the ammo was off in all three "hidden" pictures and on in all three "given back" pictures and in the picture after the reload. But the vehicle look read 0 before it was hidden, so that hide wrote nothing, and its picture still showed no ammo and two icons. So the pictures do not show that hiding a look takes the ammo off. In b38h16 the picture after the tier clear had no ammo and two icons, and in b38h18 the picture after the same clear had the ammo and three icons. The ammo on the HUD seems to come and go by itself. We did not take a control run of pictures with no write at all, so we do not know why it comes and goes.
+
 == Not checked
 Why the stars stay after the tier clear, what the stars are driven by (the tier read 5 here, and we do not say a tier is a star count), and whether they update later than 1.5 s. Whether a heat made by the story, not by the raise native, has the same records. Whether the 3 records after a raise (two live, one idle) are the same on every raise.
