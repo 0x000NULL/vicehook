@@ -193,7 +193,7 @@ in `%TEMP%\ViceHook`. So you can rebuild an `.asi` straight into the mods folder
 ## Native console
 
 Press `` ` `` in game. It's the key left of 1. Type a native's name and its arguments. The result shows up below it.
-Every call and result also goes to `ViceConsole.log`. That helps with working out the 4,700 natives that don't have a
+Every call and result also goes to `ViceConsole.log`. That helps with working out the natives that don't have a
 name yet.
 
 ```
