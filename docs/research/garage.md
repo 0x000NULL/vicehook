@@ -23,7 +23,7 @@ larp the same day: ViceMenu's self-test drives Garage's menu items (logs and pic
 | Put the player in the spawned car | `PED::SET_PED_INTO_VEHICLE` | 3775 | corroborated; ViceMenu's "Put me in spawned vehicles" uses it (menu.cpp:374) |
 | The model | `vh.model_key`: `GET_ENTITY_MODEL`, read as a 64-bit key | 1006 | corroborated; ViceMenu's garage uses it since 0.6 |
 | Spawn | `vh.spawn_vehicle`: the SDK's `spawnVehicle` | (SDK, not a native) | in game since 0.3 |
-| Parts | `vh.vehicle_parts` / `vh.add_part` / `vh.remove_part`: the part list and the add/remove natives' code (`_0xF8D9720AB9633C40`, `_0xBAF45734DD937C4E`) | 13674, 12220 | unnamed; read and checked in game 2026-12-11 (docs/research/vehicle-parts.md) |
+| Parts | `vh.vehicle_parts` / `vh.add_part` / `vh.remove_part`: the part list and the add/remove natives' code (`VI_ADD_VEHICLE_PART`, `VI_REMOVE_VEHICLE_PART`) | 13674, 12220 | named by ViceHook after this; read and checked in game 2026-12-11 (docs/research/vehicle-parts.md) |
 | Bring the last car back once per game run | `vh.session()` | (API) | the game process's start time |
 | The world around the player has loaded | `ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY` | 1042 | in game since 0.6 (ViceMenu's waypoint teleport) |
 | Put a fallen last car back and hold it | `ENTITY::SET_ENTITY_COORDS`, `SET_ENTITY_HEADING`, `FREEZE_ENTITY_POSITION` | 1150, 1158, 974 | ViceMenu uses each since 0.2; in game for this 2026-12-11 |

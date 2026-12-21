@@ -149,7 +149,7 @@ local muscle = vh.native(0x5BEA2E0B99571F5A, jason, 29)  -- 80 on the save this 
 local weight = vh.native(0x5BEA2E0B99571F5A, jason, 14)  -- 40
 ```
 
-`0x5BEA2E0B99571F5A` gets a character's base rank of an attribute: 0 health, 1 stamina, 14 weight (40, 60, 80 or 100), 29 muscle (40 to 100), 30 max health, 31 max stamina. With `vh.joaat("lucia")` it gives Lucia's. `0x0CDE8ACB5D22736D` turns the character's record hash (`0x072B3FF4` Jason, `0xD058819F` Lucia) into an id, and the get native takes that id too. For the lead you are playing, `ATTRIBUTE::GET_ATTRIBUTE_RANK(ped, attribute)` gives the same numbers. These are reads only. The training levels, the points and the body type are in the story's own data, and no native reaches them: Kerosene's Training Levels finds them by search. The three native ids and the attribute numbers are from Gamen0ut's notes for Kerosene; its set native (`0xC9441974E6FA0BD7`) is left out here because no run of ours has shown it work.
+`0x5BEA2E0B99571F5A` (`VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK`) gets a character's base rank of an attribute: 0 health, 1 stamina, 14 weight (40, 60, 80 or 100), 29 muscle (40 to 100), 30 max health, 31 max stamina. With `vh.joaat("lucia")` it gives Lucia's. `0x0CDE8ACB5D22736D` (`VI_GET_CHARACTER_ID_FROM_RECORD_HASH`) turns the character's record hash (`0x072B3FF4` Jason, `0xD058819F` Lucia) into an id, and the get native takes that id too. For the lead you are playing, `ATTRIBUTE::GET_ATTRIBUTE_RANK(ped, attribute)` gives the same numbers. These are reads only. The training levels, the points and the body type are in the story's own data, and no native reaches them: Kerosene's Training Levels finds them by search. The three native ids and the attribute numbers are from Gamen0ut's notes for Kerosene; its set native (`0xC9441974E6FA0BD7`) is left out here because no run of ours has shown it work.
 
 ### `vh.buffer(size) -> buffer`
 
@@ -750,7 +750,7 @@ The spawn functions return nil when the game refused the model. ViceHook.log say
 `vh.back_to_own` return false when they can't. ViceMenu says why in a notification. Save first, because missions
 expect the player's own character. While the player is a model, the game's autosave waits. ViceMenu takes them back
 to their own character first, then the game saves, then puts them back in the model. That guard covers `vh.change_model` only. A mod that calls
-the native ViceHook calls `CHANGE_PLAYER_PED` (`_UNNAMED::_0x0AB768C90340657C`, not the game's name) itself gets no guard. A save made then may load as the other
+`_UNNAMED::VI_CHANGE_PLAYER_PED` (`_0x0AB768C90340657C`) itself gets no guard. A save made then may load as the other
 lead.
 
 To make a spawned ped drive or fly, see [DRIVING.md](DRIVING.md): the driving-style flags and pilot task arguments.

@@ -120,6 +120,8 @@
   first has the thing, and "Since next" stands for the release being cut. `tools/doccheck.py` checks them against the release tags, and
   `tools/release.ps1` turns "Since next" into the number before it tags.
 
+- **27 natives have names.** 14 fit the game's own order, its code, its scripts or a game run, and 13 are names we gave after running the native in the game (they start with `VI_`). `docs/NATIVE-NAMES.md` says how a name is checked. The old `_0x` names still work, and so does any name a plugin used before. The natives page and the console show the new names with their confidence.
+
 ## 0.28.1 (2026-12-20)
 
 0.28.0 was tagged but not released: a test was out of date. Its changes, under 0.28.0 below, come out with 0.28.1.

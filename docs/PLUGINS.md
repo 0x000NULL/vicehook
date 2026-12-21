@@ -257,7 +257,7 @@ number: the type's place in the game's weather list, or -1 for none.
 | `weather.day_offset` | none | an int: the weather schedule's day offset, read where the game works out the schedule's time. Since 0.28.0 | the code that works out the schedule's time |
 | `weather.time_offset` | none | a float: the weather schedule's time-of-day offset, a fraction of a day. Since 0.28.0 | the code that works out the schedule's time |
 | `weather.season_count` | none | a word: how many seasons the weather has (4 in 1.0.2.1). Since 0.28.0 | the code that sets a season |
-| `weather.season` | none | an int: the active season, 0 winter to 3 autumn. The game's own season call (`_0xA1AFF1EBFAAD1345`, the name hashes of a season and its part) sets it. Since 0.28.0 | the code that gives the active season's name |
+| `weather.season` | none | an int: the active season, 0 winter to 3 autumn. The game's own season call (`VI_SET_WEATHER_SEASON`, the name hashes of a season and its part) sets it. Since 0.28.0 | the code that gives the active season's name |
 | `weather.season_part` | none | an int: the active part of the season, 0 early or 1 late. Set with the season. Since 0.28.0 | the code that gives the active season's name |
 | `relationship.value` | none | an int: Jason and Lucia's relationship, 0 to 100, the value the game's own read gives. Since 0.28.0 | the code that sets the relationship |
 | `relationship.range_high`, `relationship.range_low` | none | ints: the range of values the story allows now. The game's own set ignores a value outside it. Since 0.28.0 | the code that sets the relationship |
@@ -507,8 +507,8 @@ failed, and why.
 - Headings are in radians. Model keys are 64-bit.
 - `SET_PLAYER_MODEL` does nothing in build 1.0.2.1. It only queues a request in a ring that no code reads. No game
   script calls it. When the game switches between the leads it uses a native the table does not name
-  (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). ViceHook calls it
-  `CHANGE_PLAYER_PED`, which is not the game's name. So ViceMenu's Change model
+  (`_0x0AB768C90340657C`, called as `(GET_PLAYER_INDEX(), ped, FALSE, TRUE, FALSE)`). ViceHook's table names it
+  `VI_CHANGE_PLAYER_PED`. So ViceMenu's Change model
   spawns a ped of the model and switches the player into it the same way
   ([research/player-model.md](research/player-model.md)).
 - There's no global array. Shared script state is in module statics.

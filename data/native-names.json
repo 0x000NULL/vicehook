@@ -1,0 +1,505 @@
+{
+ "about": "Names ViceHook gave natives that had none. docs/NATIVE-NAMES.md says how a name is checked, tools/nativenames.py check enforces it, and tools/gen_natives.py applies this file over data/natives-1794606036.json. No addresses.",
+ "build": {
+  "pe_timestamp": 1794606036
+ },
+ "names": [
+  {
+   "id": "0x53852E42645E00E9",
+   "name": "IS_THIS_MODEL_A_CAR",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "the same as the named IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN apart from one type number."
+    },
+    {
+     "kind": "layout",
+     "text": "the seven sit in the order of their names."
+    }
+   ]
+  },
+  {
+   "id": "0x6241EB3F464A92E9",
+   "name": "IS_THIS_MODEL_A_HELI",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "the same as the named IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN apart from one type number."
+    },
+    {
+     "kind": "layout",
+     "text": "the seven sit in the order of their names."
+    }
+   ]
+  },
+  {
+   "id": "0xB9874E62FB539C94",
+   "name": "IS_THIS_MODEL_A_JETSKI",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "the same as the named IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN apart from one type number."
+    },
+    {
+     "kind": "layout",
+     "text": "the seven sit in the order of their names."
+    }
+   ]
+  },
+  {
+   "id": "0x535078529427C5E3",
+   "name": "IS_THIS_MODEL_A_PLANE",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "the same as the named IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN apart from one type number."
+    },
+    {
+     "kind": "layout",
+     "text": "the seven sit in the order of their names."
+    }
+   ]
+  },
+  {
+   "id": "0xEAFCEB0E8164EABF",
+   "name": "IS_THIS_MODEL_A_QUADBIKE",
+   "confidence": "inferred-medium",
+   "takes": "a",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "the same as the named IS_THIS_MODEL_A_BOAT and IS_THIS_MODEL_A_TRAIN apart from one type number."
+    },
+    {
+     "kind": "layout",
+     "text": "the seven sit in the order of their names."
+    }
+   ]
+  },
+  {
+   "id": "0x1B9107B9A2DDFF65",
+   "name": "SET_VEHICLE_SIREN",
+   "confidence": "inferred-high",
+   "takes": "e, b",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "layout",
+     "text": "between SET_VEHICLE_SHOOT_AT_TARGET and SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP."
+    },
+    {
+     "kind": "game",
+     "text": "of the five natives there that take a vehicle and a bool, only this one turned a car's siren on (`docs/compat/larp-20261218-f2.txt`, siren stages)."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261218-f2.txt"
+   ]
+  },
+  {
+   "id": "0xC9A1158E603136A2",
+   "name": "SET_SEETHROUGH",
+   "confidence": "inferred-high",
+   "takes": "b",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "it sets what GET_USINGSEETHROUGH reads."
+    },
+    {
+     "kind": "game",
+     "text": "thermal vision on and off under larp and VIctory-NVIDIA (`docs/compat/larp-20261218-f2.txt`, `docs/compat/victory-nvidia-20261216-m11.txt`)."
+    },
+    {
+     "kind": "layout",
+     "text": "fits."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261218-f2.txt",
+    "docs/compat/victory-nvidia-20261216-m11.txt"
+   ]
+  },
+  {
+   "id": "0x293DE5FCF74F740B",
+   "name": "SET_PED_INFINITE_AMMO",
+   "confidence": "inferred-medium",
+   "takes": "e, b, h",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "takes a ped, a bool and a weapon hash, finds the weapon by the hash and sets a flag in the same area as SET_PED_INFINITE_AMMO_CLIP."
+    },
+    {
+     "kind": "layout",
+     "text": "two before SET_PED_INFINITE_AMMO_CLIP."
+    }
+   ],
+   "notes": [
+    "Not run in game."
+   ]
+  },
+  {
+   "id": "0x07A9CA3BC0D587C8",
+   "name": "CANCEL_MUSIC_EVENT",
+   "confidence": "inferred-medium",
+   "takes": "i",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "scripts",
+     "text": "133 calls, 77 of them right before or after _TRIGGER_MUSIC_EVENT_WITH_HASH."
+    },
+    {
+     "kind": "code",
+     "text": "asks the audio manager with the hash."
+    },
+    {
+     "kind": "layout",
+     "text": "after CANCEL_ALL_POLICE_REPORTS."
+    }
+   ],
+   "notes": [
+    "Not run in game."
+   ]
+  },
+  {
+   "id": "0x09AEDBC5D4EFE526",
+   "name": "IS_ANY_POSITIONAL_SPEECH_PLAYING",
+   "confidence": "inferred-medium",
+   "takes": "",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "layout",
+     "text": "after IS_AMBIENT_SPEECH_PLAYING and before IS_ANY_SPEECH_PLAYING."
+    },
+    {
+     "kind": "scripts",
+     "text": "called next to IS_ANY_SPEECH_PLAYING."
+    }
+   ],
+   "notes": [
+    "Not run in game."
+   ]
+  },
+  {
+   "id": "0x2F40D851A5AE175E",
+   "name": "SET_NIGHTVISION",
+   "confidence": "inferred-medium",
+   "takes": "b",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "it sets what GET_USINGNIGHTVISION reads."
+    },
+    {
+     "kind": "layout",
+     "text": "fits."
+    }
+   ],
+   "notes": [
+    "It shows nothing on screen in 1.0.2.1 (its effect is missing from the game's data), so it is not checked in game."
+   ]
+  },
+  {
+   "id": "0x8534B36C6846E0EF",
+   "name": "_SET_LONGARM_CARRY_LIMIT",
+   "confidence": "inferred-high",
+   "takes": "i, i",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "the game's setter changes the long-gun carry limit and nothing else: set to 3 reads back 3, back to 2 reads 2, handguns untouched (`docs/compat/larp-20261220-b38-carry.txt`)."
+    },
+    {
+     "kind": "code",
+     "text": "sets the limit on the player's inventory."
+    },
+    {
+     "kind": "layout",
+     "text": "fits."
+    }
+   ],
+   "notes": [
+    "Name from Kerosene's research notes."
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-carry.txt"
+   ]
+  },
+  {
+   "id": "0xEA2BB98924C11E6C",
+   "name": "_REMOVE_PED_WEAPONS_OF_TYPE",
+   "confidence": "inferred-medium",
+   "takes": "e, i, a",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "removes the first carried weapon of a class from the ped."
+    },
+    {
+     "kind": "layout",
+     "text": "fits, and sorts after the next one."
+    }
+   ],
+   "notes": [
+    "Kerosene tested it in the game (2026-12-06).",
+    "Name from Kerosene's notes.",
+    "Not run by us."
+   ]
+  },
+  {
+   "id": "0xB6BD7F776A5B4AEC",
+   "name": "_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY",
+   "confidence": "inferred-medium",
+   "takes": "e, i, a",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "code",
+     "text": "removes every weapon of a class, stored ones too."
+    },
+    {
+     "kind": "layout",
+     "text": "same gap, and before the one above, as the names sort."
+    }
+   ],
+   "notes": [
+    "Name from Kerosene's notes.",
+    "Not run by us."
+   ]
+  },
+  {
+   "id": "0x5BEA2E0B99571F5A",
+   "name": "VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK",
+   "confidence": "verified-descriptive",
+   "takes": "h, i",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "a character's hash and an attribute number give that attribute's base rank (Jason's muscle 80, weight 40; Lucia's muscle 40). `docs/compat/larp-20261220-b38-physique.txt` (7 checks)."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-physique.txt"
+   ]
+  },
+  {
+   "id": "0x0CDE8ACB5D22736D",
+   "name": "VI_GET_CHARACTER_ID_FROM_RECORD_HASH",
+   "confidence": "verified-descriptive",
+   "takes": "i",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "a character's record hash gives the id the native above takes, and the ranks it then gives are the right ones. Same file."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-physique.txt"
+   ]
+  },
+  {
+   "id": "0xF8D9720AB9633C40",
+   "name": "VI_ADD_VEHICLE_PART",
+   "confidence": "verified-descriptive",
+   "takes": "e, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "puts the part on the vehicle, replacing the part in that slot. `docs/research/performance-parts.md`, `docs/research/vehicle-parts.md` (checked in game 2026-12-11), `docs/compat/larp-20261219-w24-parts.txt`."
+    }
+   ],
+   "sources": [
+    "docs/research/performance-parts.md",
+    "docs/research/vehicle-parts.md",
+    "docs/compat/larp-20261219-w24-parts.txt"
+   ]
+  },
+  {
+   "id": "0xBAF45734DD937C4E",
+   "name": "VI_REMOVE_VEHICLE_PART",
+   "confidence": "verified-descriptive",
+   "takes": "e, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "takes the part off (the part list drops from 152 to 151). Same files."
+    }
+   ],
+   "sources": [
+    "docs/research/performance-parts.md",
+    "docs/research/vehicle-parts.md",
+    "docs/compat/larp-20261219-w24-parts.txt"
+   ]
+  },
+  {
+   "id": "0xA1AFF1EBFAAD1345",
+   "name": "VI_SET_WEATHER_SEASON",
+   "confidence": "verified-descriptive",
+   "takes": "i, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "two name hashes, a season and its part. The game's season and part then read as set, and the first ones go back with the same call. `docs/compat/larp-20261220-b38-weather3.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-weather3.txt"
+   ]
+  },
+  {
+   "id": "0x90E741FD01D39097",
+   "name": "VI_GET_LEADS_RELATIONSHIP_VALUE",
+   "confidence": "verified-descriptive",
+   "takes": "",
+   "gives": "f",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "the relationship of Jason and Lucia, 0 to 100 (69 on the test save). It equals the value we read from the game's own memory. `docs/compat/larp-20261220-b38-relationship.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-relationship.txt"
+   ]
+  },
+  {
+   "id": "0xE511D254B392363D",
+   "name": "VI_SET_LEADS_RELATIONSHIP_VALUE",
+   "confidence": "verified-descriptive",
+   "takes": "i, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "the game's own set for it. With the range widened, a set to 41 reads back 41. Same file."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-relationship.txt"
+   ]
+  },
+  {
+   "id": "0x33E80177B03DA5B6",
+   "name": "VI_APPLY_ITEM_TO_PED",
+   "confidence": "verified-descriptive",
+   "takes": "e, a, i, b",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "puts a loaded wardrobe piece on a ped, and the ped wears it. `docs/compat/larp-20261220-b38-equip.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261220-b38-equip.txt"
+   ]
+  },
+  {
+   "id": "0xD790C2F4B1F419C5",
+   "name": "VI_DOES_SHOP_OFFER_ITEM",
+   "confidence": "verified-descriptive",
+   "takes": "i, i, i, i, i",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "asks whether a shop's counter offers an item. It answers false, then true after we add the item to the shop's list, then false after we remove it (91 pairs). `docs/compat/larp-20261218-l2-shop.txt`, `docs/compat/larp-20261218-w4.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261218-l2-shop.txt",
+    "docs/compat/larp-20261218-w4.txt"
+   ]
+  },
+  {
+   "id": "0xDDBB343E2839E45E",
+   "name": "VI_SET_BLIP_LABEL",
+   "confidence": "verified-descriptive",
+   "takes": "i, i",
+   "gives": "",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "gives a map marker a text label by its hash: with the hash of `CT_CONTACTS` the map shows \"Contacts\". `docs/research/peds-blips-mission-flag.md`."
+    }
+   ],
+   "sources": [
+    "docs/research/peds-blips-mission-flag.md"
+   ]
+  },
+  {
+   "id": "0x0AB768C90340657C",
+   "name": "VI_CHANGE_PLAYER_PED",
+   "confidence": "verified-descriptive",
+   "takes": "i, e, b, b, b",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "switches the player into another ped. ViceMenu's Change model uses it. `docs/research/player-model.md` (run 2026-12-12 under VIctory and larp)."
+    }
+   ],
+   "sources": [
+    "docs/research/player-model.md"
+   ]
+  },
+  {
+   "id": "0xC558FB942845F764",
+   "name": "VI_START_FREE_ROAM_AUTOSAVE",
+   "confidence": "verified-descriptive",
+   "takes": "",
+   "gives": "b",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "the game's free-roam autosave runs after it and writes the save. `docs/compat/larp-20261218-w5.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261218-w5.txt"
+   ]
+  },
+  {
+   "id": "0xD164F9540BA81328",
+   "name": "VI_GRANT_AWARD_TO_INVENTORY",
+   "confidence": "verified-descriptive",
+   "takes": "i, a",
+   "gives": "i",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "gives an inventory an award, and the award's pieces appear in the wardrobe (a locked piece goes from count 0 to 1 and stays after a save and a fresh boot). `docs/compat/larp-20261218-w5.txt`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261218-w5.txt"
+   ]
+  }
+ ]
+}

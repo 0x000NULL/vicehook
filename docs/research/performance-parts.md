@@ -9,7 +9,7 @@ The Looks page (paint, window tint, neon, wheels, rims) uses the game's vehicle 
 decoded it: `gta6-save-editor/vehparts.json`, built by `gta6-save-editor/schema/vehparts.py` from
 `data.rpf/4709429e5ea758d5`. That file maps a **slot hash** to its part ids. A slot hash is `joaat` of the slot's name,
 for example rims is `joaat("rims")` = `5fbd8e4d` (`tools/spawnlist.py` line 80, `LOOKS`). A part is put on with
-`_0xF8D9720AB9633C40(vehicle, part id)`, and adding one replaces the slot's current part.
+`VI_ADD_VEHICLE_PART(vehicle, part id)` (`_0xF8D9720AB9633C40`), and adding one replaces the slot's current part.
 
 ## The same check for performance parts
 

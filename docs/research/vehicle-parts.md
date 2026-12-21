@@ -22,7 +22,7 @@ addresses. tests/selftest.cpp checks that reading against the exe.
 
 | What | 1.0.2.1 | How it is found |
 |---|---|---|
-| Add-a-part native `_0xF8D9720AB9633C40` (vehicle, part) | handler +0x4A7E390 | by native id |
+| Add-a-part native `VI_ADD_VEHICLE_PART` (`_0xF8D9720AB9633C40`; vehicle, part) | handler +0x4A7E390 | by native id |
 | The natives' lock, and its lock and unlock functions | +0xAAD44E0, +0x4B40, +0x4D9DAB0 | `lea rdi` and the calls around the handler's body |
 | Its body | +0x4ABE000 | the handler's call after `vmovaps [rcx], xmm0` |
 | Entity to object | +0xD35050 | the body's first call |
@@ -32,7 +32,7 @@ addresses. tests/selftest.cpp checks that reading against the exe.
 | Apply one record | +0x3D1E560 (component, record, 0, expand) | part add's tail jump |
 | The component's list | count at +0x304, record pointers at +0x308 | apply's first two loads |
 | Parts waiting to go on / come off | lists at +0x288 / +0x290 ({.., u32 count +0xC, record pointers from +0x10}) | apply's loads |
-| Remove-a-part native `_0xBAF45734DD937C4E` | body +0x4AA5360, remove +0x3D1E200 (component, id, 0) | by native id; the body's tail jump |
+| Remove-a-part native `VI_REMOVE_VEHICLE_PART` (`_0xBAF45734DD937C4E`) | body +0x4AA5360, remove +0x3D1E200 (component, id, 0) | by native id; the body's tail jump |
 
 `0x5F92584040AFFA8B`, which earlier notes tried as a read-back and which answered -1, is not a parts native: its
 handler sits among the GET_CURRENT_PED_WEAPON natives.

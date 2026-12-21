@@ -314,6 +314,8 @@ jobs:
         run: |
           python tools/abi.py selftest
           python tools/gen_natives.py selftest
+          python tools/nativenames.py selftest
+          python tools/nativenames.py check
           python tools/abi.py check build\Release\ViceHook.dll
   # The test-mod action (.github/actions/test-mod) on Linux, as a mod's own repository would use it: on a new Lua mod
   mod-action:

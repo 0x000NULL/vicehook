@@ -83,6 +83,10 @@ void indexTable() {
         std::string key = n.name;  // callers look up upper case: unnamed natives are "_0x...", typed "_0X..."
         for (auto& c : key) c = static_cast<char>(toupper(static_cast<unsigned char>(c)));
         g_infoByName[key] = &n;
+        // a native that was given a name still answers to the _0x name it had (docs/NATIVE-NAMES.md): the console, the tracer
+        char typed[24];
+        snprintf(typed, sizeof(typed), "_0X%016llX", static_cast<unsigned long long>(n.id));
+        g_infoByName.emplace(typed, &n);
     }
 }
 

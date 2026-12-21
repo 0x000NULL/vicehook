@@ -48,6 +48,7 @@ interface VhNatives {
   "AUDIO::ADD_PED_TO_CONVERSATION": (p0: number, p1: Entity, p2: number) => void;
   "AUDIO::AUDIO_IS_MUSIC_PLAYING": () => boolean;
   "AUDIO::CANCEL_ALL_POLICE_REPORTS": () => void;
+  "AUDIO::CANCEL_MUSIC_EVENT": (p0: number) => boolean;
   "AUDIO::CLEAR_CONVERSATION_HISTORY": () => void;
   "AUDIO::CREATE_NEW_SCRIPTED_CONVERSATION": (p0: number) => boolean;
   "AUDIO::DEACTIVATE_AUDIO_SLOWMO_MODE": (p0: number) => void;
@@ -64,6 +65,7 @@ interface VhNatives {
   "AUDIO::GET_RADIO_STATION_NAME": (p0: number) => number;
   "AUDIO::IS_AMBIENT_SPEECH_DISABLED": (p0: Entity) => boolean;
   "AUDIO::IS_AMBIENT_SPEECH_PLAYING": (p0: Entity) => boolean;
+  "AUDIO::IS_ANY_POSITIONAL_SPEECH_PLAYING": () => boolean;
   "AUDIO::IS_ANY_SPEECH_PLAYING": (p0: Entity) => boolean;
   "AUDIO::IS_AUDIO_SCENE_ACTIVE": (p0: number) => boolean;
   "AUDIO::IS_MISSION_NEWS_STORY_UNLOCKED": (p0: number) => boolean;
@@ -866,6 +868,7 @@ interface VhNatives {
   "GRAPHICS::SET_PARTICLE_FX_NON_LOOPED_COLOUR": (p0: number, p1: number, p2: number) => void;
   "GRAPHICS::SET_PARTICLE_FX_OVERRIDE": (p0: number, p1: number) => void;
   "GRAPHICS::SET_SCRIPT_GFX_DRAW_ORDER": (p0: number) => void;
+  "GRAPHICS::SET_SEETHROUGH": (p0: boolean) => void;
   "GRAPHICS::SET_SKIDMARK_RANGE_SCALE": (p0: number) => void;
   "GRAPHICS::SET_TIMECYCLE_MODIFIER_STRENGTH": (p0: number) => void;
   "GRAPHICS::SET_TRACKED_POINT_INFO": (p0: number, p1: Vector3, p2: number) => void;
@@ -1255,6 +1258,7 @@ interface VhNatives {
   "MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY": (p0: Vector3, p1: Vector3, p2: number, p3: boolean, p4: number | string, p5: Entity, p6: boolean, p7: number, p8: boolean, p9: Entity, p10: Entity) => void;
   "MISC::SHOOT_SINGLE_BULLET_BETWEEN_COORDS_IGNORE_ENTITY_NEW": (p0: Vector3, p1: Vector3, p2: number, p3: boolean, p4: number | string, p5: Entity, p6: boolean, p7: number, p8: Entity, p9: boolean, p10: boolean, p11: boolean, p12: Entity) => void;
   "MISC::SHOULD_USE_METRIC_MEASUREMENTS": () => boolean;
+  "MISC::VI_SET_WEATHER_SEASON": (p0: number, p1: number) => void;
   "MISC::WATER_OVERRIDE_SET_STRENGTH": (p0: number) => void;
   "MISC::_0x03EA8FCE23FA8479": () => number;
   "MISC::_0x058300C864B3A9B4": (p0: number, p1: number, p2: boolean) => void;
@@ -2444,12 +2448,14 @@ interface VhNatives {
   "PLAYER::UPDATE_PLAYER_TELEPORT": (p0: number, p1: boolean) => boolean;
   "PLAYER::VI_CHARGE_SPECIAL_ABILITY": (p0: Entity, p1: number, p2: number, p3: boolean, p4: boolean) => void;
   "PLAYER::VI_FILL_PLAYER_SPECIAL_ABILITY_PART": (p0: Entity, p1: number, p2: number) => void;
+  "PLAYER::VI_GET_LEADS_RELATIONSHIP_VALUE": () => number;
   "PLAYER::VI_GET_PLAYERS_LAST_VEHICLE_B": () => Entity;
   "PLAYER::VI_GET_PLAYER_CHARACTER_HASH": (p0: number) => number;
   "PLAYER::VI_GET_PLAYER_SPECIAL_ABILITY_AMOUNT": (p0: Entity, p1: number) => number;
   "PLAYER::VI_GET_SECONDARY_PLAYER_PED": () => Entity;
   "PLAYER::VI_RAISE_PLAYER_WANTED_LEVEL": (p0: Entity, p1: number) => void;
   "PLAYER::VI_RESET_PLAYER_SPECIAL_ABILITY": (p0: Entity, p1: number) => void;
+  "PLAYER::VI_SET_LEADS_RELATIONSHIP_VALUE": (p0: number, p1: number) => void;
   "PLAYER::_0x00F6E2618E1D85F7": (p0: number) => void;
   "PLAYER::_0x0250A25D02FF11AC": () => boolean;
   "PLAYER::_0x0272DACEE5EA99AD": (p0: number, p1: number | bigint) => boolean;
@@ -3503,6 +3509,11 @@ interface VhNatives {
   "VEHICLE::IS_ENTRY_POINT_FOR_SEAT_CLEAR": (p0: Entity, p1: Entity, p2: number, p3: boolean, p4: boolean) => boolean;
   "VEHICLE::IS_HELI_PART_BROKEN": (p0: Entity, p1: boolean, p2: boolean, p3: boolean) => boolean;
   "VEHICLE::IS_THIS_MODEL_A_BOAT": (p0: number | string) => boolean;
+  "VEHICLE::IS_THIS_MODEL_A_CAR": (p0: number | bigint) => boolean;
+  "VEHICLE::IS_THIS_MODEL_A_HELI": (p0: number | bigint) => boolean;
+  "VEHICLE::IS_THIS_MODEL_A_JETSKI": (p0: number | bigint) => boolean;
+  "VEHICLE::IS_THIS_MODEL_A_PLANE": (p0: number | bigint) => boolean;
+  "VEHICLE::IS_THIS_MODEL_A_QUADBIKE": (p0: number | bigint) => boolean;
   "VEHICLE::IS_THIS_MODEL_A_TRAIN": (p0: number | string) => boolean;
   "VEHICLE::IS_VEHICLE_ALARM_ACTIVATED": (p0: Entity) => boolean;
   "VEHICLE::IS_VEHICLE_A_CONVERTIBLE": (p0: Entity, p1: boolean) => boolean;
@@ -3632,6 +3643,7 @@ interface VhNatives {
   "VEHICLE::SET_VEHICLE_PETROL_TANK_HEALTH": (p0: Entity, p1: number) => void;
   "VEHICLE::SET_VEHICLE_PROVIDES_COVER": (p0: Entity, p1: boolean, p2: boolean) => void;
   "VEHICLE::SET_VEHICLE_SHOOT_AT_TARGET": (p0: Entity, p1: Entity, p2: Entity, p3: boolean, p4: boolean) => void;
+  "VEHICLE::SET_VEHICLE_SIREN": (p0: Entity, p1: boolean) => void;
   "VEHICLE::SET_VEHICLE_STAYS_FROZEN_WHEN_CLEANED_UP": (p0: Entity, p1: boolean) => void;
   "VEHICLE::SET_VEHICLE_STEER_BIAS": (p0: Entity, p1: number) => void;
   "VEHICLE::SET_VEHICLE_STOP_INSTANTLY_WHEN_PLAYER_INACTIVE": (p0: Entity, p1: boolean) => void;
@@ -3893,6 +3905,7 @@ interface VhNatives {
   "VEHICLE::_IS_VEHICLE_DOOR_BROKEN": (p0: Entity, p1: number) => boolean;
   "VEHICLE::_SET_ALL_VEHICLE_GENERATORS_DISABLED_FOR_VOLUME": (p0: number, p1: boolean, p2: boolean) => void;
   "VEHICLE::_SET_CARGO_COMPARTMENT_OPEN": (p0: Entity, p1: boolean, p2: boolean, p3: number) => void;
+  "VEHICLE::_SET_LONGARM_CARRY_LIMIT": (p0: number, p1: number) => boolean;
   "VEHICLE::_SET_TRAIN_DESTRUCTION_ENABLED": (p0: Entity, p1: boolean) => void;
   "VEHICLE::_SET_TRAIN_LEAVE_STATION": (p0: Entity) => void;
   "VEHICLE::_SET_VEHICLE_MUD_LEVEL": (p0: Entity, p1: number) => void;
@@ -3967,6 +3980,7 @@ interface VhNatives {
   "WEAPON::SET_PED_CURRENT_WEAPON_VISIBLE": (p0: Entity, p1: boolean, p2: boolean, p3: boolean) => void;
   "WEAPON::SET_PED_DROPS_INVENTORY_WEAPON": (p0: Entity, p1: number | string, p2: Vector3, p3: boolean) => void;
   "WEAPON::SET_PED_DROPS_WEAPONS_WHEN_DEAD": (p0: Entity, p1: number, p2: boolean) => void;
+  "WEAPON::SET_PED_INFINITE_AMMO": (p0: Entity, p1: boolean, p2: number | string) => void;
   "WEAPON::SET_PED_INFINITE_AMMO_CLIP": (p0: Entity, p1: boolean) => void;
   "WEAPON::VI_CREATE_WORLD_ITEM_ASYNC": (p0: number | bigint, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: number | bigint, p9: number | bigint, p10: number | bigint, p11: number | bigint, p12: number | bigint, p13: number | bigint, p14: number | bigint, p15: number | bigint, p16: number | bigint, p17: number | bigint, p18: number | bigint, p19: number) => bigint;
   "WEAPON::VI_GIVE_ITEM_TO_PED_ASYNC": (p0: Entity, p1: number | bigint, p2: number | bigint, p3: number | bigint, p4: number | bigint, p5: number | bigint, p6: number | bigint, p7: number | bigint, p8: number) => bigint;
@@ -4024,6 +4038,17 @@ interface VhNatives {
   "WEAPON::_REMOVE_WEAPON_FROM_PED_BY_GUID": (p0: Entity, p1: number | bigint, p2: number | string) => number;
   "WEAPON::_SET_AMMO_TYPE_FOR_PED_WEAPON": (p0: Entity, p1: number | string, p2: number | string) => void;
   "WEAPON::_SET_PED_WEAPON_ATTACH_POINT_VISIBILITY": (p0: Entity, p1: number, p2: boolean) => void;
+  "_UNNAMED::SET_NIGHTVISION": (p0: boolean) => void;
+  "_UNNAMED::VI_ADD_VEHICLE_PART": (p0: Entity, p1: number) => void;
+  "_UNNAMED::VI_APPLY_ITEM_TO_PED": (p0: Entity, p1: number | bigint, p2: number, p3: boolean) => boolean;
+  "_UNNAMED::VI_CHANGE_PLAYER_PED": (p0: number, p1: Entity, p2: boolean, p3: boolean, p4: boolean) => boolean;
+  "_UNNAMED::VI_DOES_SHOP_OFFER_ITEM": (p0: number, p1: number, p2: number, p3: number, p4: number) => boolean;
+  "_UNNAMED::VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK": (p0: number | string, p1: number) => number;
+  "_UNNAMED::VI_GET_CHARACTER_ID_FROM_RECORD_HASH": (p0: number) => number;
+  "_UNNAMED::VI_GRANT_AWARD_TO_INVENTORY": (p0: number, p1: number | bigint) => number;
+  "_UNNAMED::VI_REMOVE_VEHICLE_PART": (p0: Entity, p1: number) => void;
+  "_UNNAMED::VI_SET_BLIP_LABEL": (p0: number, p1: number) => void;
+  "_UNNAMED::VI_START_FREE_ROAM_AUTOSAVE": () => boolean;
   "_UNNAMED::_0x0027EED4D15D9B32": () => void;
   "_UNNAMED::_0x002A59EEA87021CF": (p0: number | string) => void;
   "_UNNAMED::_0x004F03956E95666E": (p0: number) => Entity;
@@ -6855,4 +6880,6 @@ interface VhNatives {
   "_UNNAMED::_0xFF8FFA4D56ABFA09": (p0: boolean) => void;
   "_UNNAMED::_0xFF97598CE5A3A2CA": (p0: Entity, p1: number) => void;
   "_UNNAMED::_0xFFA7F63EF8C094CD": (p0: boolean) => void;
+  "_UNNAMED::_REMOVE_ALL_PED_WEAPONS_OF_CATEGORY": (p0: Entity, p1: number, p2: number | bigint) => void;
+  "_UNNAMED::_REMOVE_PED_WEAPONS_OF_TYPE": (p0: Entity, p1: number, p2: number | bigint) => void;
 }

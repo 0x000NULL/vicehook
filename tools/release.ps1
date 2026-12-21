@@ -115,6 +115,7 @@ if (-not ($Publish -or $Finish)) {
         # Version notes: "Since next" in the docs, the headers and the type stubs stands for the release being cut.
         # tools/doccheck.py since-next $Version turns it into the number (run it and commit before -Publish, so the tag
         # carries the real numbers); this fails while one is left, or a note says a release that is not the first with it.
+        Run python tools/nativenames.py check
         Run python tools/doccheck.py selftest
         Run python tools/doccheck.py release $Version
         Run python tools/abi.py selftest

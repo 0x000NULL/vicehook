@@ -85,7 +85,11 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators
 
-- `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`.
+- `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`: the NativeDB, with
+  the names in `data/native-names.json` over it ([NATIVE-NAMES.md](NATIVE-NAMES.md)). After a change, run `python tools/abi.py write`,
+  `luanatives.py`, `csnatives.py`, `jsnatives.py`, `rustsys.py`, `vscodenatives.py` and `simgen.py`, and copy `sdk/inc/natives.h`
+  and `sdk/sim/names.inc` into `template/SDK`. `python tools/nativenames.py check` fails on a name that breaks the rules in
+  NATIVE-NAMES.md; CI runs it.
 - `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
 - `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h`.
   `python tools/perflist.py VEHPARTS.json` regenerates `menu/perflist.h`. Each script says where its inputs come

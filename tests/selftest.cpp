@@ -117,7 +117,12 @@ void parserTests() {
     auto n = nativeByName("SET_ENTITY_COORDS");
     expect(n && n->id == 0xF9F5FD94F97BC258ull && std::string(n->params) == "evbbbbf", "name table: SET_ENTITY_COORDS");
     auto un = nativeByName("_0XF8D9720AB9633C40");  // the console upper-cases what is typed
-    expect(un && un->id == 0xF8D9720AB9633C40ull, "name table: an unnamed native by its typed name");
+    expect(un && un->id == 0xF8D9720AB9633C40ull, "name table: a native that has a name now still answers to its _0x name");
+    auto ours = nativeByName("VI_ADD_VEHICLE_PART");
+    expect(ours && ours == un && std::string(ours->confidence) == "verified-descriptive", "name table: a name of ours (data/native-names.json) is the same native, with its confidence");
+    auto wild = nativeByName("_0X1B9107B9A2DDFF65");
+    auto siren = nativeByName("SET_VEHICLE_SIREN");
+    expect(wild && siren && wild == siren && std::string(siren->params) == "eb", "name table: SET_VEHICLE_SIREN and its old _0x name are one native");
     expect(cellsOf("v") == 2 && cellsOf("") == 0 && cellsOf("c4") == 4 && cellsOf("i") == 1, "cellsOf");
 }
 

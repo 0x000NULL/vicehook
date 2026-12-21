@@ -1380,6 +1380,7 @@ void selftestGear();
 void selftestGear2();
 void selftestPedal();
 void selftestPhysique();
+void selftestNames();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1771,7 +1772,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5284,6 +5285,34 @@ void selftestPhysique() {
     }
     snprintf(d, sizeof(d), "%d lines reported", checks);
     check("B38: the Lua mod read the attribute ranks under ViceLua (scripts\\vh-fields)", done && checks >= 1, d);
+}
+
+// ---- part "names" (B59): natives called by the names data/native-names.json gave them, and by the _0x names they had. Read only: the weight
+// of Jason through VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK, his record's id through VI_GET_CHARACTER_ID_FROM_RECORD_HASH and the leads' relationship
+// through VI_GET_LEADS_RELATIONSHIP_VALUE, each next to the same call under its old name (the aliases in natives.h), and SET_VEHICLE_SIREN
+// under its new name on the player's own vehicle when there is one.
+void selftestNames() {
+    char d[400];
+    const Hash jason = joaat("jason");
+    const int w1 = _UNNAMED::VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK(jason, 14), w2 = _UNNAMED::_0x5BEA2E0B99571F5A(jason, 14);
+    snprintf(d, sizeof(d), "weight of jason: %d by the new name, %d by the old", w1, w2);
+    check("B59: VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK answers as _0x5BEA2E0B99571F5A does (a weight of 40, 60, 80 or 100)", w1 == w2 && (w1 == 40 || w1 == 60 || w1 == 80 || w1 == 100), d);
+    const int i1 = _UNNAMED::VI_GET_CHARACTER_ID_FROM_RECORD_HASH(0x072B3FF4), i2 = _UNNAMED::_0x0CDE8ACB5D22736D(0x072B3FF4);
+    snprintf(d, sizeof(d), "id of jason's record: %d by the new name, %d by the old", i1, i2);
+    check("B59: VI_GET_CHARACTER_ID_FROM_RECORD_HASH answers as _0x0CDE8ACB5D22736D does (629037996 for Jason)", i1 == i2 && i1 == 629037996, d);
+    const float r1 = PLAYER::VI_GET_LEADS_RELATIONSHIP_VALUE(), r2 = PLAYER::_0x90E741FD01D39097();
+    snprintf(d, sizeof(d), "relationship: %.1f by the new name, %.1f by the old", r1, r2);
+    check("B59: VI_GET_LEADS_RELATIONSHIP_VALUE answers as _0x90E741FD01D39097 does (0 to 100)", r1 == r2 && r1 >= 0.f && r1 <= 100.f, d);
+    const Entity v = PED::IS_PED_IN_ANY_VEHICLE(me(), FALSE, FALSE, FALSE) ? PED::GET_VEHICLE_PED_IS_USING(me(), FALSE) : Entity{};
+    if (!v.valid()) return stInfo("B59 siren", "the player is not in a vehicle: SET_VEHICLE_SIREN was not called");
+    VEHICLE::SET_VEHICLE_SIREN(v, TRUE);
+    WAIT(300);
+    const BOOL on = VEHICLE::IS_VEHICLE_SIREN_ON(v);
+    VEHICLE::SET_VEHICLE_SIREN(v, FALSE);
+    WAIT(300);
+    const BOOL off = VEHICLE::IS_VEHICLE_SIREN_ON(v);
+    snprintf(d, sizeof(d), "siren on after SET_VEHICLE_SIREN true: %d, after false: %d", on, off);
+    check("B59: SET_VEHICLE_SIREN turns a vehicle's siren on and off", on && !off, d);
 }
 
 // ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a

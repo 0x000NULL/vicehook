@@ -1,7 +1,7 @@
 # Changing the player model
 
 Status (2026-12-12): **ViceMenu 0.9.0 has Player → Change model, built on `CHANGE_PLAYER_PED`**
-(`_0x0AB768C90340657C`; the name is ViceHook's own, see below). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
+(`VI_CHANGE_PLAYER_PED`, `_0x0AB768C90340657C`; the name is ViceHook's own, see below). `SET_PLAYER_MODEL`, the native first picked for it, does nothing in this build. It was run
 in game on 2026-12-12 under VIctory and larp (see "In game"). Since 0.9.1 the game's saves wait while the player is a
 model (see "Saves while changed"). Addresses are RVAs in the Xbox Series build 1.0.2.1
 (`game_scarlett_master.exe`, PE timestamp `1794606036`), image-relative.
@@ -28,7 +28,7 @@ model (see "Saves while changed"). Addresses are RVAs in the Xbox Series build 1
 
 `sdk/inc/natives.h` declares it as `SET_PLAYER_MODEL(int, Hash, BOOL)`. No other native names a player or ped model
 change (searched: `*PLAYER_MODEL*`, `*PED_MODEL*`, `CHANGE_PLAYER*`, `*SWAP*`, `CLONE_PED*`). `CHANGE_PLAYER_PED`
-(below) is unnamed there, only `_0x0AB768C90340657C`, so that search missed it.
+(below) was unnamed there, only `_0x0AB768C90340657C`, so that search missed it.
 
 The handler takes the script lock, calls `0x451BDA0` and unlocks:
 
@@ -62,14 +62,14 @@ So `SET_PLAYER_MODEL` does nothing in 1.0.2.1: it queues a request no code reads
 
 The game changes who the player is by moving the player into another ped, as its own lead switch does.
 
-The game's table has no name for this native. ViceHook calls it `CHANGE_PLAYER_PED` because GTA V's native of that
-name does the same job. The game keeps its natives in order by name, and this one sits after `SET_PLAYER_MODEL`,
+The NativeDB had no name for this native. ViceHook's table names it `VI_CHANGE_PLAYER_PED` (the name is ours). GTA V's
+native `CHANGE_PLAYER_PED` does the same job, and the rest of this note calls it that. The game keeps its natives in order by name, and this one sits after `SET_PLAYER_MODEL`,
 where `CHANGE_PLAYER_PED` would not sort. So its real name is probably another one. `CHANGE_PLAYER_PED` below means
 this native.
 
 | Native | Hash | Handler | Params | NativeDB |
 |---|---|---|---|---|
-| `CHANGE_PLAYER_PED` | `0x0AB768C90340657C` | `0x44FCEA0` | int, entity, bool, bool, bool; returns bool | unnamed (`_UNNAMED::_0x0AB768C90340657C`) |
+| `CHANGE_PLAYER_PED` | `0x0AB768C90340657C` | `0x44FCEA0` | int, entity, bool, bool, bool; returns bool | `_UNNAMED::VI_CHANGE_PLAYER_PED` (it was `_UNNAMED::_0x0AB768C90340657C`) |
 
 - `0x44FCEA0` calls `0x451BC50`. That finds the player's info from the index byte and the ped from its 16-byte handle,
   then a manager from `0x5506990`, and calls `0x284A940`.
@@ -141,7 +141,7 @@ How the game saves, found offline from the exe and the script programs:
 
 | Save | Started by | What it does | Held |
 |---|---|---|---|
-| Free-roam autosave | the autosave manager in program `shared` calls `_0xC558FB942845F764` (handler `0x4461180`, its only call site); free roam asks for one every 5 minutes or 500 m, with a 60 s cooldown and a retry every 2 s while blocked | queues the job at `*0x78B2680` (worker `0x28B80B0`), which captures the game some frames later and writes slot 15, "SARC0015", labelled "(Autosave) <mission>" | yes |
+| Free-roam autosave | the autosave manager in program `shared` calls `VI_START_FREE_ROAM_AUTOSAVE` (`_0xC558FB942845F764`, handler `0x4461180`, its only call site); free roam asks for one every 5 minutes or 500 m, with a 60 s cooldown and a retry every 2 s while blocked | queues the job at `*0x78B2680` (worker `0x28B80B0`), which captures the game some frames later and writes slot 15, "SARC0015", labelled "(Autosave) <mission>" | yes |
 | `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1 | story scripts | fills a save buffer in memory (worker `0x289F070`); no path from it reaches the file writer, so no SARC file comes of it | yes |
 | Pause-menu save | the `saveload_menu` screen (handler `0x23519E0`, events "save" and "pause_save") through `0x28BBCF0`, its only caller | the job at `0x78CB768` (worker `0x2899EB0`) captures when the screen opens and writes the slot picked | no |
 

@@ -16,6 +16,8 @@ from collections import Counter
 from datetime import date
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import nativenames  # noqa: E402
 SRC = pathlib.Path(os.environ.get("VICEHOOK_NATIVES") or ROOT / "data" / "natives-1794606036.json")  # newbuild.ps1 sets it
 SITE = "https://projects.ethanaldrich.net"
 URL = SITE + "/vicehook/natives.html"
@@ -160,9 +162,11 @@ def faq(count, named, bound_note, verified):
 
 
 def build(db, when):
-    natives = db["natives"]
+    overlay = nativenames.load()
+    natives, _ = nativenames.apply(db["natives"], overlay, db["build"]["pe_timestamp"])
+    ours = {e["name"]: nativenames.evidence_line(e).replace("`", "") for e in overlay["names"]}  # ViceHook's own names show how they were checked
     data = sorted(((v["namespace"], name, v["id"][2:].upper(), ", ".join(v["params"]), v["ret"] or "void",
-                    v["confidence"]) for name, v in natives.items()))
+                    v["confidence"] + (" (" + ours[name] + ")" if name in ours and name in natives else "")) for name, v in natives.items()))
     count = len(data)
     named = sum(1 for d in data if not d[1].startswith("_0x"))
     verified = sum(1 for d in data if d[5].startswith("verified"))

@@ -5,6 +5,8 @@ The table is the GTA VI NativeDB from ScriptHook VI (github.com/modpapi/scriptho
 CC BY 4.0. Each wrapper keeps the entry's confidence so plugin authors can see which
 names are checked against the game and which are not.
 
+The names ViceHook gave natives itself (data/native-names.json, docs/NATIVE-NAMES.md) are applied over the NativeDB's.
+
 A name natives.h had (sdk/abi/natives.txt) that the table no longer has stays, as an alias of the same id under
 its new name. Then run python tools/abi.py write, which lists the new names.
 
@@ -17,6 +19,8 @@ import pathlib
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import nativenames  # noqa: E402
 SRC = pathlib.Path(os.environ.get("VICEHOOK_NATIVES") or ROOT / "data" / "natives-1794606036.json")  # newbuild.ps1 sets it
 OUT = ROOT / "sdk" / "inc" / "natives.h"
 TABLE = ROOT / "src" / "native_table.inc"
@@ -64,14 +68,21 @@ def selftest():
     got = aliases(natives, {"PLAYER::_0x0000000000000001": "0x0000000000000001", "PED::KEPT": "0x0000000000000002"})
     ok = [(ns, old, n) for ns, old, (n, _) in got] == [("PLAYER", "_0x0000000000000001", "NEW_NAME")]
     print(("pass" if ok else "FAIL") + " a renamed native keeps its old name as an alias of the new one")
-    return 0 if ok else 1
+    # a name from data/native-names.json is a rename too: the old _0x name stays as an alias
+    base = {"_0x0000000000000009": {"namespace": "VEHICLE", "id": "0x0000000000000009", "confidence": "unnamed"}}
+    given, n = nativenames.apply(base, {"build": {"pe_timestamp": 7}, "names": [{"id": "0x0000000000000009", "name": "SET_X", "confidence": "inferred-medium"}]}, 7)
+    kept = aliases(given, {"VEHICLE::_0x0000000000000009": "0x0000000000000009"})
+    ok2 = n == 1 and given["SET_X"]["confidence"] == "inferred-medium" and [(ns, old, new) for ns, old, (new, _) in kept] == [("VEHICLE", "_0x0000000000000009", "SET_X")]
+    print(("pass" if ok2 else "FAIL") + " a name of ours replaces _0x<id> and the old name stays as an alias")
+    return 0 if ok and ok2 else 1
 
 
 def main():
     if sys.argv[1:] == ["selftest"]:
         return selftest()
     db = json.loads(SRC.read_text(encoding="utf-8"))
-    natives = db["natives"]
+    natives, ours = nativenames.apply(db["natives"], nativenames.load(), db["build"]["pe_timestamp"])
+    print(f"{ours} names from data/native-names.json")
     by_ns = {}
     for name, v in natives.items():
         cells = sum(CELLS.get(p, 1) for p in v["params"])
