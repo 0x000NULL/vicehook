@@ -1223,6 +1223,7 @@ void selftestSirenDbg3();
 void selftestSirenDbg4();
 void selftestCloneProbe();
 void selftestCloneProbe2();
+void selftestStoreRoute();
 void selftestBoneGone();
 void selftestFields();
 void selftestKeys();
@@ -1447,7 +1448,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"catalog", selftestCatalog},
-                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3}, {"sirendbg4", selftestSirenDbg4}, {"cloneprobe", selftestCloneProbe}, {"cloneprobe2", selftestCloneProbe2},
+                                  {"fields", selftestFields}, {"drive", selftestDrive}, {"sirendbg", selftestSirenDbg}, {"sirendbg2", selftestSirenDbg2}, {"sirendbg3", selftestSirenDbg3}, {"sirendbg4", selftestSirenDbg4}, {"cloneprobe", selftestCloneProbe}, {"cloneprobe2", selftestCloneProbe2}, {"storeroute", selftestStoreRoute},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -3742,6 +3743,86 @@ void selftestCloneProbe2() {
     }
     if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     check("cloneprobe2: the hook went in and out and saw the car's chassis clone (see the INFO lines)", n > 0, n ? "" : "no chassis clone while the car was made");
+}
+
+// ---- part "storeroute": W21 route try 2. rpf-improve's static route from a car to its own record store: the vehicle
+// component pool, slot 0x17 (id = entity+0x9C; row = u16 table at game+0xABBDFF0, stride u32 game+0xABBDFE4; pool
+// G = game+0xABBE000, base G+0x170, size G+0x178). comp+0x08 the owner, comp+0x10 the store (inline), comp+0x28 its record
+// list, [list+0x20] the chassis. Checked against the store the clone hook sees for two new cars, and for a third car made
+// without the hook: the owner points back and the list's chassis record has the chassis vtable. Reads only.
+uintptr_t storeComp(uintptr_t game, const uint8_t* obj, char* why, size_t whyn) {
+    const HANDLE p = GetCurrentProcess();
+    SIZE_T got = 0;
+    uint32_t id = 0, stride = 0;
+    uint64_t tab = 0, G = 0, base = 0, size = 0;
+    uint16_t row = 0xFFFF;
+    if (!ReadProcessMemory(p, obj + 0x9C, &id, 4, &got)) return snprintf(why, whyn, "id unreadable"), 0;
+    if ((id & 0x3E0000) != 0x40000) return snprintf(why, whyn, "id %X fails the 0x3E0000 check", id), 0;
+    ReadProcessMemory(p, (void*)(game + 0xABBDFF0), &tab, 8, &got);
+    ReadProcessMemory(p, (void*)(game + 0xABBDFE4), &stride, 4, &got);
+    if (!tab || !ReadProcessMemory(p, (void*)(tab + 2ull * ((uint64_t)(id & 0x1FFFF) * stride + 0x17)), &row, 2, &got))
+        return snprintf(why, whyn, "id %X, table %llX stride %u unreadable", id, (unsigned long long)tab, stride), 0;
+    if (row == 0xFFFF) return snprintf(why, whyn, "id %X: no row in slot 0x17", id), 0;
+    ReadProcessMemory(p, (void*)(game + 0xABBE000), &G, 8, &got);
+    if (!G || !ReadProcessMemory(p, (void*)(G + 0x170), &base, 8, &got) || !ReadProcessMemory(p, (void*)(G + 0x178), &size, 8, &got))
+        return snprintf(why, whyn, "pool unreadable"), 0;
+    snprintf(why, whyn, "id %X row %u stride %u size %llu", id, row, stride, (unsigned long long)size);
+    return base + row * size;
+}
+void selftestStoreRoute() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    char d[1500], why[200];
+    pump(5000);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    const HANDLE p = GetCurrentProcess();
+    SIZE_T got = 0;
+    const uint8_t want[11] = {0x41, 0x57, 0x41, 0x56, 0x41, 0x54, 0x56, 0x57, 0x55, 0x53, 0x48};
+    void* target = reinterpret_cast<void*>(game + 0x54DEE80);
+    const Vector3 at = ENTITY::GET_ENTITY_COORDS(me(), FALSE);
+    Entity cars[3]{};
+    int good = 0;
+    for (int c = 0; c < 3; c++) {
+        const bool hooked = c < 2;
+        int id = 0;
+        if (hooked) {
+            id = hookInstall(g_module, target, reinterpret_cast<void*>(&cloneprobe::detour), reinterpret_cast<void**>(&cloneprobe::g_orig), want, sizeof(want));
+            if (!id) return check("storeroute: the hook on the chassis record's clone (expected bytes 41 57 41 56 41 54 56 57 55 53 48)", false, "refused");
+            cloneprobe::g_n = 0;
+            cloneprobe::g_armed = true;
+        }
+        spawnVehicle(kCar, vec(at.x + 6.f + 5.f * c, at.y + 6.f, at.z + 0.5f), 0.f, &cars[c]);
+        pump(1500);
+        if (hooked) {
+            cloneprobe::g_armed = false;
+            hookRemove(id);
+            pump(200);
+        }
+        const uint8_t* obj = cars[c].valid() ? reinterpret_cast<LookupFn>(game + 0xD35050)(&cars[c]) : nullptr;
+        const uintptr_t comp = obj ? storeComp(game, obj, why, sizeof(why)) : 0;
+        uint64_t owner = 0, list = 0, chassis = 0, vt = 0;
+        float lock = 0;
+        if (comp) {
+            ReadProcessMemory(p, (void*)(comp + 8), &owner, 8, &got);
+            ReadProcessMemory(p, (void*)(comp + 0x28), &list, 8, &got);
+            if (list) ReadProcessMemory(p, (void*)(list + 0x20), &chassis, 8, &got);
+            if (chassis) ReadProcessMemory(p, (void*)chassis, &vt, 8, &got), ReadProcessMemory(p, (void*)(chassis + 8), &lock, 4, &got);
+        }
+        const int n = hooked ? (std::min)(cloneprobe::g_n.load(), 16) : 0;
+        const uintptr_t hs = n ? cloneprobe::g_hits[n - 1].reg[1] : 0, hc = n ? cloneprobe::g_hits[n - 1].clone : 0;
+        const bool back = comp && (owner & ~0xFull) == (uintptr_t)obj;
+        const bool isChassis = vt == game + 0x65594C0 && lock == 0.735f;
+        const bool match = !hooked || (comp + 0x10 == hs && chassis == hc);
+        snprintf(d, sizeof(d), "car %d (%s): entity %p; %s; comp %p, owner %llX (back %d), store comp+0x10 %p, list %llX, chassis %llX (vtable game+0x%llX, lock %.3f); hook: %d clones, store %p, clone %p; match %d",
+                 c + 1, hooked ? "made with the hook in" : "made without the hook", obj, why, (void*)comp, (unsigned long long)owner, back, (void*)(comp + 0x10), (unsigned long long)list,
+                 (unsigned long long)chassis, (unsigned long long)(vt - game), lock, n, (void*)hs, (void*)hc, match);
+        stInfo("storeroute: a car", d);
+        good += back && isChassis && match;
+    }
+    for (auto& c : cars)
+        if (c.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&c));
+    snprintf(d, sizeof(d), "%d of 3 cars", good);
+    check("storeroute: the component route reaches each car's own store, owner and chassis record, and matches the hook's", good == 3, d);
 }
 
 }  // namespace
