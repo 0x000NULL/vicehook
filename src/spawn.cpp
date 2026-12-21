@@ -1358,7 +1358,7 @@ namespace {
 constexpr uint64_t kSlotCount = 0x60C53ABAFCC11B47ull, kEquippedInSlot = 0x4DA0A53541FEDA8Eull,
                    kRemoveByGuid = 0x6E7EEB7AAE3C48EAull, kPlayerPed = 0x6471F11FF69D8A77ull, kWheelParent = 0xBF370DB056C8D3CBull;
 constexpr uint32_t kWheelSlots[] = {0x1D2757A5, 0x2AE8F328, 0xB0D77466, 0x7A78C04D};
-struct WheelItem { uint32_t key; ULONGLONG retryAt, missSince; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
+struct WheelItem { uint32_t key; ULONGLONG retryAt, missSince; uint64_t guid; bool failing, ours; };  // guid: the last seen  // ours: ViceHook gave it, so it's ViceHook's to take
 std::vector<WheelItem> g_wheel;  // tick thread: the items wheelItemAdd put in the wheel
 std::vector<uint32_t> g_wheelTakes;  // tick thread: ours to take out, asked for off a script fiber; ViceHook's script takes them
 ULONGLONG g_wheelGaveAt;  // tick thread: ViceHook's last give of a wheel item, which puts it in the player's hand
@@ -1395,6 +1395,18 @@ uint32_t handKey(Ped ped) {
     nativeCall();
     return static_cast<uint32_t>(hash[0]);
 }
+// Whether the player still has W: in the wheel's slots, or, once put away after being in hand, still in the inventory by
+// the GUID last seen in the slots (larp 2026-12-21: an item put away outdoors leaves the four slots, but it's still theirs)
+bool wheelOwned(Ped ped, WheelItem& w) {
+    constexpr uint64_t kCountByGuid = 0xFDC7DDEE3681F2DCull;  // _INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID
+    if (const uint64_t g = wheelGuid(ped, w.key)) return w.guid = g, true;
+    if (!w.guid) return false;
+    nativeInit(kInventoryOfPed), nativePush64(ped.a), nativePush64(ped.b);
+    const uint64_t inv = static_cast<uint32_t>(nativeCall()[0]);
+    uint64_t g[8] = {0x80000000, w.guid};
+    nativeInit(kCountByGuid), nativePush64(inv), nativePush64(reinterpret_cast<uint64_t>(g)), nativePush64(1);
+    return static_cast<int32_t>(nativeCall()[0]) > 0;
+}
 bool wheelTake(Ped ped, uint32_t key) {
     const uint64_t guid = wheelGuid(ped, key);
     if (!guid) return false;
@@ -1420,7 +1432,7 @@ VH_API BOOL wheelItemAdd(uint32_t key) {
     if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF), g_wheelGaveAt = GetTickCount64();
     if (!wheelGuid(ped, key)) return vhLog("wheelItemAdd: 0x%08X is not in the wheel after the give (no item of that key, or one the wheel doesn't take)", key), FALSE;
     auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
-    if (it == g_wheel.end()) g_wheel.push_back({key, 0, 0, false, !had});
+    if (it == g_wheel.end()) g_wheel.push_back({key, 0, 0, 0, false, !had});
     else it->ours |= !had;
     return TRUE;
 }
@@ -1440,7 +1452,11 @@ VH_API BOOL wheelItemRemove(uint32_t key) {
     return TRUE;
 }
 
-VH_API BOOL wheelItemHas(uint32_t key) { return scriptCanCall() && key && wheelGuid(playerPed(), key) ? TRUE : FALSE; }
+VH_API BOOL wheelItemHas(uint32_t key) {
+    if (!scriptCanCall() || !key) return FALSE;
+    auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
+    return (it != g_wheel.end() ? wheelOwned(playerPed(), *it) : wheelGuid(playerPed(), key) != 0) ? TRUE : FALSE;
+}
 
 // Whether ViceHook's script gives an item again: only once it has been out of the wheel for kRegiveAfter ms in a row.
 // Putting the item in hand away moves it out of the wheel's slots for a moment (larp, 2026-12-21), and a give then put
@@ -1474,7 +1490,7 @@ void wheelItemsMain() {
             WheelItem w = g_wheel[i];
             if (now < w.retryAt || !knownBuild()) continue;
             const Ped ped = playerPed();
-            if (!ped.valid() || !wheelRegiveDue(g_wheel[i].missSince, wheelGuid(ped, w.key) != 0, now)) {
+            if (!ped.valid() || !wheelRegiveDue(g_wheel[i].missSince, wheelOwned(ped, g_wheel[i]), now)) {
                 g_wheel[i].retryAt = now + (g_wheel[i].missSince ? 250 : 1000);
                 continue;
             }
@@ -1482,7 +1498,7 @@ void wheelItemsMain() {
             g_wheelGaveAt = GetTickCount64();
             if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);
             for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
-                if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
+                if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.guid = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
         }
         if (!g_wheel.empty() && knownBuild()) {
             const Ped ped = playerPed();
@@ -1511,7 +1527,7 @@ void wheelItemsDrop() {
     g_wheelTakes.clear();
 }
 
-void wheelItemForTest(uint32_t key) { g_wheel.push_back({key, 0, 0, false, true}); }
+void wheelItemForTest(uint32_t key) { g_wheel.push_back({key, 0, 0, 0, false, true}); }
 size_t wheelTakesForTest() { return g_wheelTakes.size(); }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
