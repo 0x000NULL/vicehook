@@ -5752,6 +5752,16 @@ static void lookupsScan(const std::string& when) {
         calls++;
         if (r != 0) madeValid++;
     }
+    // IS_DOOR_CLOSED on ids that are no door's, to tell its 1 for the real ones from a 1 for any nonzero value (the low half of a real id is one of them)
+    logLine("selftest: lookups: calling IS_DOOR_CLOSED on ids that are no door's");
+    {
+        const unsigned long long ids[] = {1ull, 0x1949C714ull, 0xDEADBEEFCAFEF00Dull, 0x0123456789ABCDEFull};
+        std::string said;
+        for (const unsigned long long id : ids) said += " " + std::to_string((int)vh::invoke<BOOL>(0xEEBA5EB63ACE1175ull, (Any)id));
+        snprintf(d, sizeof(d), "IS_DOOR_CLOSED on 1, 0x1949C714, 0xDEADBEEFCAFEF00D, 0x0123456789ABCDEF said:%s", said.c_str());
+        stInfo(("B59 lookups " + when + ", door control").c_str(), d);
+        calls += 4;
+    }
     snprintf(d, sizeof(d), "%d of %zu script hashes gave a nonzero answer, %d of %zu answered the same twice; %d of 16 made-up hashes gave a nonzero answer", doorValid, nDoor, doorStable, nDoor, madeValid);
     stInfo(("B59 lookups " + when + ", door: _0xB8F41C8FCC445A9F").c_str(), d);
     snprintf(d, sizeof(d), "%d lookup calls", calls);
