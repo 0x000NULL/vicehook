@@ -5,6 +5,8 @@
 #   pwsh tools/release.ps1 0.6.0             build, test, stage\ and ViceHook-0.6.0-windows-x64.zip (+ .sha256), the
 #                                            Garage zip and the loader zip (+ .sha256), and build\release-page.md:
 #                                            docs/release-notes/0.6.0.md, the SHA-256 of bin\'s two files and footer.md
+#   pwsh tools/release.ps1 0.6.0 -Prebuilt   the same, from the build already in build\ (configured as below): the release workflow
+#                                            signs that build first, and building again here would relink some files unsigned
 #   pwsh tools/release.ps1 0.6.0 -Publish    on main, equal to origin/main, with build.yml passed on it: tag v0.6.0
 #                                            and push the tag, wait for the release workflow's draft, download its
 #                                            files to build\release-v0.6.0 and check each one's attestation and
@@ -26,7 +28,7 @@
 #
 # Needs: Visual Studio 2022 (C++), CMake, Python, git, and gh signed in (a plain run reads the published releases). The
 # site mirror is not done here: the steps for projects.ethanaldrich.net are printed at the end.
-param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived)
+param([Parameter(Mandatory)][string]$Version, [switch]$Publish, [switch]$Finish, [string]$Pass, [string]$PassWaived, [switch]$Prebuilt)
 $ErrorActionPreference = 'Stop'
 # -Pass as given, from the folder this was started in: the line after moves to the repository
 if ($Pass) { $Pass = [IO.Path]::GetFullPath($Pass, (Get-Location).Path) }
@@ -91,8 +93,12 @@ if (-not ($Publish -or $Finish)) {
     # define until the next configure, so the finally configures again with it OFF: later dev builds must not claim to
     # be releases.
     try {
-        Run cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVICEHOOK_RELEASE=ON
-        Run cmake --build build --config Release
+        if ($Prebuilt) {
+            if (-not (Test-Path build\Release\ViceHook.dll)) { throw "-Prebuilt: build\Release has no ViceHook.dll: build it first" }
+        } else {
+            Run cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVICEHOOK_RELEASE=ON
+            Run cmake --build build --config Release
+        }
         Run build\Release\selftest.exe
         Run build\Release\settingstest.exe
         Run build\Release\luatest.exe

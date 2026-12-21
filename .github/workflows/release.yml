@@ -64,8 +64,9 @@ jobs:
       # Signing with Azure Artifact Signing, once the repo variable ARTIFACT_SIGNING_ACCOUNT is set (with the variables
       # ARTIFACT_SIGNING_ENDPOINT and ARTIFACT_SIGNING_PROFILE and the secrets AZURE_CLIENT_ID, AZURE_TENANT_ID and
       # AZURE_SUBSCRIPTION_ID); until then releases go out unsigned, as before. This builds what release.ps1 builds,
-      # with the same flags, and signs ViceHook's own files there; release.ps1 then finds the build up to date, tests
-      # and stages the signed files, so the zips, their .sha256 and the attestations are of signed files.
+      # with the same flags, and signs ViceHook's own files there; release.ps1 -Prebuilt then tests and stages those
+      # signed files without building again (a second build relinked ViceLua.asi unsigned), so the zips, their .sha256
+      # and the attestations are of signed files.
       - name: Build to sign
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
@@ -116,7 +117,9 @@ jobs:
       # The same build, tests and packing as a dry run on a PC: stage/, the zips and their .sha256, build/release-page.md
       - name: Build, test and pack
         shell: pwsh
-        run: ./tools/release.ps1 $env:VERSION
+        env:
+          SIGNED: ${{ vars.ARTIFACT_SIGNING_ACCOUNT }}
+        run: if ($env:SIGNED) { ./tools/release.ps1 $env:VERSION -Prebuilt } else { ./tools/release.ps1 $env:VERSION }
       # A relink in release.ps1 would put unsigned files in the zips: every shipped copy of a signed file must still be signed
       - name: Check the shipped files are signed
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''

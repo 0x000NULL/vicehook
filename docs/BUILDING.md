@@ -51,8 +51,9 @@ None of these need the game.
 CI is GitHub Actions (`.github/workflows/build.yml`). It builds and runs all of these on every push and pull
 request. It also builds `template/`.
 
-Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow runs
-`tools/release.ps1 X.Y.Z`, which builds, tests and packs the release. Then it attests every file, and also `bin`'s two
+Releases are built by GitHub Actions too (`.github/workflows/release.yml`), from the tag `vX.Y.Z`. The workflow builds,
+signs ViceHook's own DLLs, .asi files and loaders (Azure Artifact Signing), then runs `tools/release.ps1 X.Y.Z -Prebuilt`,
+which tests and packs that signed build without building it again. Then it attests every file, and also `bin`'s two
 files and the loader's `xinput1_4.dll` on their own, and makes a draft release. On a PC, `pwsh tools/release.ps1 X.Y.Z`
 does the same build as a dry run, and its files are never shipped.
 
