@@ -97,6 +97,7 @@ jobs:
             ${{ github.workspace }}\build\Release\ViceHook.NET.asi
             ${{ github.workspace }}\build\Release\ViceHookConformance.asi
             ${{ github.workspace }}\build\Release\ViceHookKelvaroq.dll
+            ${{ github.workspace }}\build\Release\dotnet\ViceHook.NET.dll
           # the loader, xinput1_4.dll and the same loader under its other names
           files-folder: ${{ github.workspace }}\build\loader\Release
           files-folder-filter: dll
@@ -108,7 +109,7 @@ jobs:
         shell: pwsh
         run: |
           $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll'
-          $files = @($names | ForEach-Object { Get-Item "build\Release\$_" }) + @(Get-ChildItem build\loader\Release\*.dll)
+          $files = @($names | ForEach-Object { Get-Item "build\Release\$_" }) + @(Get-Item build\Release\dotnet\ViceHook.NET.dll) + @(Get-ChildItem build\loader\Release\*.dll)
           foreach ($f in $files) {
             $sig = Get-AuthenticodeSignature $f.FullName
             if ($sig.Status -ne 'Valid') { throw "$($f.FullName) is not signed: $($sig.Status) $($sig.StatusMessage)" }
@@ -125,7 +126,7 @@ jobs:
         if: vars.ARTIFACT_SIGNING_ACCOUNT != ''
         shell: pwsh
         run: |
-          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll'
+          $names = 'ViceHook.dll', 'ViceMenu.asi', 'ViceLua.asi', 'ViceLuau.asi', 'ViceModSdk.asi', 'ViceJS.asi', 'ViceHook.NET.asi', 'ViceHookConformance.asi', 'ViceHookKelvaroq.dll', 'ViceHook.NET.dll'
           $names += (Get-ChildItem build\loader\Release\*.dll).Name
           $shipped = Get-ChildItem stage, build\loader-stage, build\dotnet-stage, build\Release\ViceHookConformance.asi -Recurse -File -ErrorAction SilentlyContinue | Where-Object Name -in $names
           if (-not ($shipped | Where-Object Name -eq 'ViceHook.dll')) { throw "no ViceHook.dll found in stage" }
