@@ -1367,6 +1367,26 @@ local function api()
     fake.pedals[#fake.pedals + 1] = {vehicle = vehicle, pedal = pedal, value = value, ms = ms}
     return true
   end
+  -- fake.item_infos: the keys vh.item_info_add made (key = the key it was copied from); fake.items_known holds the items the game has (a name or hash set to true): the stand-in knows none unless a test fills it
+  fake.item_infos = fake.item_infos or {}
+  fake.items_known = fake.items_known or {}
+  local function item_key(k) if type(k) == "string" then return vh.joaat(k) end return k end
+  function vh.item_info_add(new_key, clone_key)
+    new_key, clone_key = item_key(new_key), item_key(clone_key)
+    if fake.items_known[new_key] or fake.item_infos[new_key] or not (fake.items_known[clone_key] or fake.item_infos[clone_key]) then return false end
+    fake.item_infos[new_key] = clone_key
+    return true
+  end
+  function vh.item_info_remove(key)
+    key = item_key(key)
+    if not fake.item_infos[key] then return false end
+    fake.item_infos[key] = nil
+    return true
+  end
+  function vh.item_info_has(key)
+    key = item_key(key)
+    return (fake.items_known[key] or fake.item_infos[key]) and true or false
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end

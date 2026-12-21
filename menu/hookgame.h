@@ -572,6 +572,18 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::itemCount)>("itemCount");
         return fn ? fn(ped, item) : -1;
     }
+    int itemInfoAdd(uint32_t newKey, uint32_t cloneKey) override {
+        static auto fn = hookProc<decltype(::itemInfoAdd)>("itemInfoAdd");
+        return fn ? (fn(newKey, cloneKey) != FALSE) : -2;
+    }
+    int itemInfoRemove(uint32_t key) override {
+        static auto fn = hookProc<decltype(::itemInfoRemove)>("itemInfoRemove");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
+    int itemInfoHas(uint32_t key) override {
+        static auto fn = hookProc<decltype(::itemInfoHas)>("itemInfoHas");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
     uint32_t itemAward(uint32_t award) override {
         static auto fn = hookProc<decltype(::itemAwardGrant)>("itemAwardGrant");
         return fn ? fn(award) : 0;

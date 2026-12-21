@@ -1386,6 +1386,7 @@ void selftestWheels();
 void selftestWorn();
 void selftestItemInfo();
 void selftestItemInfoAfter();
+void selftestItemInfoLua();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1770,7 +1771,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5243,6 +5244,8 @@ void selftestItemInfo() {
     check("B54: an item to copy is found", clone != 0, d);
     if (!clone) return;
     check("B54: the new keys are not known first", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB), "");
+    int had0 = 0;
+    for (int i = 0; i < n; i++) had0 += itemInfoHas(worn[i].item);
     const BOOL a = itemInfoAdd(kInfoKeyA, clone);
     check("B54: itemInfoAdd made the first item and the game's lookup finds it", a && itemInfoHas(kInfoKeyA) && itemInfoHas(clone), "");
     check("B54: the same key again is refused", !itemInfoAdd(kInfoKeyA, clone), "");
@@ -5253,16 +5256,37 @@ void selftestItemInfo() {
     check("B54: the first is taken out and the second stays", itemInfoRemove(kInfoKeyA) && !itemInfoHas(kInfoKeyA) && itemInfoHas(kInfoKeyB), "");
     check("B54: removing it twice is refused", !itemInfoRemove(kInfoKeyA), "");
     // every worn item the game had is still found, after the table was published twice and swapped back once
-    int same = 0, had = 0;
+    int had = 0;
     for (int i = 0; i < n; i++) had += itemInfoHas(worn[i].item);
-    same = had;
-    snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup", same, n);
-    check("B54: the game's own items are still all found", same >= 1 && itemInfoHas(clone), d);
+    snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup, %d before the first add", had, n, had0);
+    check("B54: the game's own items are still all found (as many as before the first add)", had == had0 && had0 >= 1 && itemInfoHas(clone), d);
     check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
+// part "iteminfolua": the same from a Lua mod under ViceLua (scripts\\vh-fields). The mod leaves one item added; the reload that follows must give it back
+// (part "iteminfoafter", with the key the Lua mod used).
+void selftestItemInfoLua() {
+    char d[300];
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B54 lua", "no ViceLua.asi: the Lua checks were not run");
+    for (const char* ev : {"vhfields.check", "vhfields.iready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.iteminfo", "{}");
+    const bool done = luaEvent("vhfields.iready", &cursor, 30000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d lines reported", checks);
+    check("B54: the Lua mod made, found and removed an item under ViceLua (scripts\\vh-fields)", done && checks >= 2, d);
+}
 void selftestItemInfoAfter() {
-    check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB), "");
+    check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB) && !itemInfoHas(joaat("vh_lua_item_b54_left")), "");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

@@ -621,6 +621,25 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return boolean? ok
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
+---Gives the game an item it didn't have, as a copy of another item's info (newer than 0.28.1): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
+---the game has. The game's own lookup finds the new key afterwards, so `vh.give_item` and `vh.item_count` take it. It only makes the item known: its model, its place in the wardrobe and its price are not
+---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
+---mod's items are taken out when it closes or reloads.
+---@param new_key integer|string
+---@param clone_key integer|string
+---@return boolean? ok
+---@return string? why
+function vh.item_info_add(new_key, clone_key) end
+---Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (newer than 0.28.1).
+---@param key integer|string
+---@return boolean? ok
+---@return string? why
+function vh.item_info_remove(key) end
+---Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made (newer than 0.28.1). nil and a reason in a ViceHook without it.
+---@param key integer|string
+---@return boolean? found
+---@return string? why
+function vh.item_info_has(key) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).

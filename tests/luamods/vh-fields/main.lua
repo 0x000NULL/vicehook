@@ -203,6 +203,31 @@ vh.on("vhfields.physique", function()
   end)
 end)
 
+-- B54: an item the game knows (vh.item_info_add / has / remove)
+vh.on("vhfields.iteminfo", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local worn = vh.ped_worn(me) or {}
+  local clone
+  for _, p in ipairs(worn) do
+    if vh.item_info_has(p.item) then clone = p.item break end
+  end
+  report("item info: a worn item the game's table has to copy from", clone ~= nil, clone and string.format("%X", clone) or "none")
+  if clone then
+    local before = vh.item_info_has("vh_lua_item_b54")
+    local made, why = vh.item_info_add("vh_lua_item_b54", clone)
+    local found = vh.item_info_has("vh_lua_item_b54")
+    local again = vh.item_info_add("vh_lua_item_b54", clone)
+    local nosrc = vh.item_info_add("vh_lua_item_b54_b", 0x12345679)
+    local foreign = vh.item_info_remove(clone)
+    local gone = vh.item_info_remove("vh_lua_item_b54")
+    local after = vh.item_info_has("vh_lua_item_b54")
+    report("item info: vh.item_info_add makes an item the game's lookup finds, a repeat and a missing source are refused, only this mod's item can be removed", before == false and made == true and found == true and again == false and nosrc == false and foreign == false and gone == true and after == false,
+      string.format("before %s, made %s (%s), found %s, again %s, no source %s, foreign remove %s, removed %s, after %s", tostring(before), tostring(made), tostring(why), tostring(found), tostring(again), tostring(nosrc), tostring(foreign), tostring(gone), tostring(after)))
+    vh.item_info_add("vh_lua_item_b54_left", clone)  -- left for the mod to close
+  end
+  vh.emit("vhfields.iready", "")
+end)
+
 -- B38: a ped's ammo
 vh.on("vhfields.ammo", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

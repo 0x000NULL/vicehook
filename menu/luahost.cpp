@@ -2731,6 +2731,29 @@ int vhItemCount(lua_State* L) {
     const int n = gameOf(L).itemCount(checkEntity(L, 1), itemArg(L, 2));
     return n < 0 ? (lua_pushnil(L), 1) : (lua_pushinteger(L, n), 1);
 }
+// vh.item_info_add / remove / has (B54): an item the game knows, made from another's info. This mod's keys are taken out again when it closes or reloads.
+int vhItemInfoAdd(lua_State* L) {
+    const uint32_t nk = itemArg(L, 1), ck = itemArg(L, 2);
+    const int r = gameOf(L).itemInfoAdd(nk, ck);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 1) modOf(L).itemInfos.push_back(nk);
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhItemInfoRemove(lua_State* L) {
+    const uint32_t key = itemArg(L, 1);
+    auto& mine = modOf(L).itemInfos;
+    const auto it = std::find(mine.begin(), mine.end(), key);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
+    const int r = gameOf(L).itemInfoRemove(key);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 1) mine.erase(it);
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhItemInfoHas(lua_State* L) {
+    const int r = gameOf(L).itemInfoHas(itemArg(L, 1));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on reload
     const uint32_t tx = gameOf(L).itemAward(itemArg(L, 1));
     return tx ? (lua_pushinteger(L, tx), 1) : (lua_pushnil(L), 1);
@@ -3185,7 +3208,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
@@ -3482,6 +3505,8 @@ void Host::dropGameThings(Mod& m) {
     if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
     for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
     m.weaponStats.clear();
+    for (auto it = m.itemInfos.rbegin(); it != m.itemInfos.rend(); ++it) game_.itemInfoRemove(*it);  // the items it made, newest first
+    m.itemInfos.clear();
     for (auto& b : m.bones)
         if (pedExists(game_, b.ped)) {
             if (b.rot) game_.boneClear(b.ped, b.tag);

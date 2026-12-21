@@ -158,6 +158,7 @@ VH_API BOOL itemInfoRemove(uint32_t key) {
         return vhLog("%s: the table could not be swapped in", what), FALSE;
     }
     g_added = keep;
+    vhLog("%s: 0x%08X is out; the table has %u records%s", what, key, n, keep.empty() ? " (the game's own again)" : "");
     if (keep.empty()) g_origBase = nullptr, g_origCount = 0;
     return TRUE;
 }

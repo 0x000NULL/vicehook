@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <map>
 #include <string>
+#include <set>
 #include <vector>
 
 #include "../menu/luahost.h"
@@ -1273,6 +1274,51 @@ end
         check(mode == 0 ? "vehicle wheels: vh.vehicle_wheels lists each wheel's radius, rotation speed, load, drive share and whether it is driven"
                         : mode == -1 ? "vehicle wheels: nil and the reason when ViceHook can't tell for the vehicle" : "vehicle wheels: nil and 'needs a newer ViceHook' when ViceHook has no export",
               wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
+    }
+
+    // ---- an item the game knows (B54): vh.item_info_add makes an item from another's info, vh.item_info_remove takes out only this mod's, vh.item_info_has asks the game; the mod's items go when it closes; nil and the reason for an old ViceHook
+    struct ItemInfoGame : FakeGame {
+        std::set<uint32_t> known{0xCA00E972u}, made;
+        std::vector<std::string> did;
+        int mode = 0;
+        int itemInfoAdd(uint32_t n, uint32_t c) override {
+            did.push_back("add " + std::to_string(n) + " " + std::to_string(c));
+            if (mode) return mode;
+            if (known.count(n) || made.count(n) || !(known.count(c) || made.count(c))) return 0;
+            return made.insert(n), 1;
+        }
+        int itemInfoRemove(uint32_t k) override {
+            did.push_back("remove " + std::to_string(k));
+            if (mode) return mode;
+            return made.erase(k) ? 1 : 0;
+        }
+        int itemInfoHas(uint32_t k) override { return mode ? mode : known.count(k) + made.count(k) ? 1 : 0; }
+    };
+    for (int mode : {0, -2}) {
+        ItemInfoGame ig;
+        ig.mode = mode;
+        const std::wstring dir = L"iteminfo" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local a, why = vh.item_info_add("vh_new_a", 0xCA00E972)
+local again = vh.item_info_add("vh_new_a", 0xCA00E972)
+local nosrc = vh.item_info_add("vh_new_b", 0x12345679)
+local has = vh.item_info_has("vh_new_a")
+local other = vh.item_info_remove(0xCA00E972)
+vh.item_info_add("vh_new_c", "vh_new_a")
+local gone = vh.item_info_remove("vh_new_a")
+vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(again), tostring(nosrc), tostring(has), tostring(other), tostring(gone)))
+)");
+        {
+            lh::Host ih(ig);
+            ih.loadAll(g_root + L"\\" + dir);
+            const char* want = mode == 0 ? "true|nil|false|false|true|false|true" : "nil|needs a newer ViceHook|nil|nil|nil|false|false";
+            check(mode == 0 ? "item info: vh.item_info_add makes an item from another's, refuses a repeat and a missing source, vh.item_info_has asks the game, and vh.item_info_remove only takes out this mod's"
+                            : "item info: nil and 'needs a newer ViceHook' when ViceHook has no export",
+                  ig.noted(want), ig.notes.empty() ? "" : ig.notes[0]);
+            ih.close();
+        }
+        if (mode == 0) check("item info: the item a mod still has when it closes is taken out again", ig.made.empty() && ig.did.back().rfind("remove ", 0) == 0, ig.did.empty() ? "" : ig.did.back());
     }
 
     // ---- a car's pedals (B38): vh.vehicle_pedal reaches the game with the vehicle, the pedal, the value and the time; a bad pedal, value or time is an error; nil and the reason for an old ViceHook
