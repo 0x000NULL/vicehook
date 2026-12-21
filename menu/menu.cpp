@@ -2854,6 +2854,20 @@ void selftestDone(const char* part = "") {
 
 // ---- 0.9.0 self-test: a vehicle's parts read from the game, and the Garage Lua mod (examples/garage, installed in
 // scripts\garage) driven through its own menu items, as the menu does when a player selects them.
+// Change model refuses while the game saves, and a step can run into an autosave (0.29.1 pass, menu run 2): wait up to
+// 10 s for the save to end and ask again.
+bool changeModelSteady(const SpawnModel& m) {
+    const ULONGLONG start = GetTickCount64();
+    bool waited = false, changed = false;
+    for (;;) {
+        for (; gameSaving() && GetTickCount64() < start + 10000; WAIT(250)) waited = true;
+        changed = changeModel(m);
+        if (changed || !gameSaving() || GetTickCount64() >= start + 10000) break;
+    }
+    if (waited) logLine(("selftest: change model waited " + std::to_string(GetTickCount64() - start) + " ms for the game's save").c_str());
+    return changed;
+}
+
 namespace gt {
 
 std::vector<uint32_t> partsOf(Vehicle v) {
@@ -2995,8 +3009,7 @@ void picture(const char* name, Entity e, Vector3 off, int ms, const std::functio
     CAM::RENDER_SCRIPT_CAMS(TRUE, FALSE, 0, TRUE, FALSE, 0);
     frames(4000);  // the session's first scripted camera still showed black after 1.5 s, in every T1 run (2026-12-17)
     // T1: a window picture taken while the screen is faded (a teleport, a model change) is black: wait for it, up to 5 s
-    for (ULONGLONG end = GetTickCount64() + 5000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) frames(100);
-    if (!CAM::IS_SCREEN_FADED_IN()) logLine((std::string("selftest: picture ") + name + ": the screen is still faded").c_str());
+    for (ULONGLONG end = GetTickCount64() + 15000; !CAM::IS_SCREEN_FADED_IN() && GetTickCount64() < end;) frames(100);
     // the world around E loaded (a spot left unloaded draws black), up to 5 s
     for (ULONGLONG end = GetTickCount64() + 5000; !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(e) && GetTickCount64() < end;) {
         STREAMING::REQUEST_COLLISION_AT_COORD(c);
@@ -3012,7 +3025,8 @@ void picture(const char* name, Entity e, Vector3 off, int ms, const std::functio
                  INTERIOR::GET_INTERIOR_FROM_ENTITY(e), CAM::IS_CAM_RENDERING(cam), CAM::IS_GAMEPLAY_CAM_RENDERING());
         logLine(st);
     }
-    ::shot(name, "window", [&] { if (each) each(); pump(1); });
+    if (CAM::IS_SCREEN_FADED_IN()) ::shot(name, "window", [&] { if (each) each(); pump(1); });
+    else check((std::string("picture ") + name + ": the screen has faded in").c_str(), false, "still faded after 15 s, not taken");
     frames(ms);
     CAM::RENDER_SCRIPT_CAMS(FALSE, FALSE, 0, TRUE, FALSE, 0);
     CAM::DESTROY_CAM(cam, FALSE);
@@ -3264,10 +3278,12 @@ void run() {
     size_t whileFar = g_luaSpawned.size() - spawns;
     teleportToward(home);
     Entity arrived{};
-    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && g_luaSpawned.size() == spawns;) {
+    // Until the car is back AND the trip has landed: nothing else ticks the teleport, and the car can spawn first.
+    for (ULONGLONG end = GetTickCount64() + 30000; GetTickCount64() < end && (g_tp.phase || g_luaSpawned.size() == spawns);) {
         if (g_tp.phase) tickWaypointTeleport();
         pump(50);
     }
+    check("garage: the trip back to the car lands", !g_tp.phase, "");
     if (g_luaSpawned.size() > spawns) arrived = g_luaSpawned.back();
     pump(1000);
     Vector3 a0 = arrived.valid() ? ENTITY::GET_ENTITY_COORDS(arrived, FALSE) : Vector3{};
@@ -3310,7 +3326,7 @@ void selftestModelDeath() {
     uint64_t ownKey = modelKey(own);
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
     gt::picture("model-own", own, gt::behind(own), 300);  // the same camera before and after (tests/shots)
-    bool changed = pm && changeModel(*pm);
+    bool changed = pm && changeModelSteady(*pm);
     Ped as = me();
     snprintf(d, sizeof(d), "ped %016llx:%016llx model %016llx, own %016llx:%016llx", (unsigned long long)as.a,
              (unsigned long long)as.b, (unsigned long long)modelKey(as), (unsigned long long)own.a, (unsigned long long)own.b);
@@ -3360,7 +3376,7 @@ void selftestEdge() {
     leaveVehicleForTest();
     state("before");
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    bool changed = pm && changeModel(*pm);
+    bool changed = pm && changeModelSteady(*pm);
     check("edge: changed to an ambient ped", changed, changed ? "" : "refused");
     state("changed");
     if (!changed) return;
@@ -3992,7 +4008,7 @@ void selftestPeds() {
             if (!dog && !strncmp(m.name, "crm_dog_", 8)) dog = &m;
             if (!bird && !strncmp(m.name, "crb_crow_", 9)) bird = &m;
         }
-    if (dog && changeModel(*dog)) {
+    if (dog && changeModelSteady(*dog)) {
         Ped a = me();
         check("animals: the player is an animal", ENTITY::GET_IS_ANIMAL(a) != FALSE, dog->name);
         float z0 = ENTITY::GET_ENTITY_COORDS(a, FALSE).z, top = z0;
@@ -4012,7 +4028,7 @@ void selftestPeds() {
     } else {
         check("animals: the player is an animal", false, dog ? dog->name : "no dog in the list");
     }
-    if (bird && changeModel(*bird)) {
+    if (bird && changeModelSteady(*bird)) {
         Ped a = me();
         float z0 = ENTITY::GET_ENTITY_COORDS(a, FALSE).z, top = z0;
         bool flew = animalFly();
@@ -4223,9 +4239,7 @@ void selftestWeapons() {
     // a new ped of another model holds nothing: the loadout gives every weapon back
     const Ped own = me();
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    // Change model refuses while the game saves, and a weapon given can start an autosave (M29 run, 2026-12-17)
-    for (ULONGLONG end = GetTickCount64() + 20000; gameSaving() && GetTickCount64() < end; WAIT(250)) {}
-    const bool changed = pm && changeModel(*pm);
+    const bool changed = pm && changeModelSteady(*pm);
     WAIT(1000);
     const size_t bare = heldWeapons().size();
     const int got = changed && saved ? giveLoadout(g_loadouts.back().weapons) : 0;
@@ -4990,7 +5004,7 @@ void selftestGuard() {
     leaveVehicleForTest();
     Ped own = me();
     const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
-    bool changed = pm && changeModel(*pm);
+    bool changed = pm && changeModelSteady(*pm);
     check("guard: changed to an ambient ped", changed, changed ? "" : "refused");
     if (!changed) return;
     uint32_t seen = 0;
@@ -5730,7 +5744,7 @@ void selftest() {
         uint64_t ownKey = modelKey(own);
         const SpawnModel* pm = findModel("a_f_m_aa_corporate_formal_mixed_high_00");
         gt::pictureHere("change-model-own");
-        bool changed = pm && changeModel(*pm);
+        bool changed = pm && changeModelSteady(*pm);
         Ped as = me();
         snprintf(d, sizeof(d), "on foot %d, ped %016llx:%016llx model %016llx (want %016llx), own %016llx parked %d", !car.valid() ||
                  !myVehicle().valid(), (unsigned long long)as.a, (unsigned long long)as.b, (unsigned long long)modelKey(as),
