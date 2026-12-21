@@ -55,7 +55,7 @@ powershell -ExecutionPolicy Bypass -File tools\vicemod.ps1 -Manifest vicemod.jso
 4. `data/`: `vicerpf mod install <game folder> <data> --mods <mods folder>`, with `vicerpf_mods.dll` put in the mods
    folder when it isn't there. It needs:
    - vicerpf: `-Vicerpf <vicerpf.exe>`, else on PATH, else beside install.bat. With none, it offers to download
-     vicerpf 0.3.4 from GitHub and checks the zip's SHA-256 before using it (`-GetVicerpf` downloads without asking).
+     the vicerpf release the installer is pinned to from GitHub and checks the zip's SHA-256 before using it (`-GetVicerpf` downloads without asking).
    - the game folder: `-GameDir <folder>`, asked once and remembered in `%LOCALAPPDATA%\ViceHook\installer.json`.
    - 40 GB free on the mods folder's drive (`-MinFreeGB`), since a rebuild of a big archive can write tens of GB.
 5. It writes what it put there to `ViceHook-mods\<id>.json` in the mods folder.
