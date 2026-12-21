@@ -344,6 +344,7 @@ VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle*
 namespace {
 // With ITEM, the task's reference to the item the game made (+0x28) goes there, and the give counts only when it is
 // set: a give the game turned down (an item it won't give, one the ped has already) ends with no error and it 0.
+bool g_giveQuiet;  // ViceHook's wheel script giving an item back: no "gave" line for each (one every few seconds while put away)
 BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amount, Entity* item = nullptr) {
     if (!key || !ready(what)) return FALSE;
     uint32_t token = tokenFor(kGiveTask);
@@ -360,7 +361,7 @@ BOOL give(const char* what, Ped ped, uint32_t key, uint32_t mode, uint32_t amoun
         if (item) vhLog("%s: the game gave nothing for 0x%08X (it turned the give down, or the ped has it already)", what, key);
         return FALSE;
     }
-    vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
+    if (!g_giveQuiet) vhLog("%s: gave 0x%08X (mode %u, amount %d)", what, key, mode, static_cast<int>(amount));
     return TRUE;
 }
 bool pedHasWeapon(Ped ped, uint32_t key) {
@@ -1503,7 +1504,9 @@ void wheelItemsMain() {
                 continue;
             }
             const uint32_t held = handKey(ped);
+            g_giveQuiet = true;
             const bool ok = give("wheelItemAdd", ped, w.key, 2, 0xFFFFFFFF) && wheelGuid(ped, w.key);
+            g_giveQuiet = false;
             g_wheelGaveAt = GetTickCount64();
             if (ok && held && held != w.key) holdAgain(ped, held);  // the give put it in hand: what the player held goes back
             if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);

@@ -42,8 +42,8 @@
   such as a weapon copy the mod's catalogue adds. The game drops items it doesn't count as owned when the session
   starts, so ViceHook gives the item again whenever it goes missing. Remove and the plugins' reload take it out, but an
   item the player had already is never taken. Lua has `vh.wheel_item_add`, `vh.wheel_item_remove` and `vh.wheel_item_has`.
-  When the player takes one in hand, plugins and mods get the event `wheel_item_chosen` with its key. ViceHook gives
-  an item back only after it has been gone 3 s, so putting it away doesn't put it back in hand. The wheel shows the
+  When the player takes one in hand, plugins and mods get the event `wheel_item_chosen` with its key. The game drops
+  such an item when the player puts it away, so ViceHook gives it back after 3 s and puts back what the player held. The wheel shows the
   name of the item's own two UI labels, so a copy made by vicerpf with the label fix shows its own name, and
   `textLabelSet` on its key changes it.
 

@@ -321,6 +321,23 @@ With vicerpf's fix (the label shown as a hash, and a copy given its own pool ent
 copy's own icon. So a copy's name is its two UI labels plus a text for them, from the package's lang table or from
 `textLabelSet` at runtime.
 
+## Putting it away and choosing it (2026-12-21)
+
+Outdoors, with a Lua mod's bat added by `vh.wheel_item_add` (in the penthouse the bat never went in hand):
+
+- `GET_CURRENT_PED_WEAPON` gives the key of what's in hand: `0x29E48687` for the bat, `0x5595784F` (Unarmed) with
+  nothing (vh-world's w26dbg-8cf53a0 first).
+- A give puts the item in the player's hand.
+- Putting the bat away (the wheel opened with it in hand, RT to Unarmed, LB let go) drops it: it leaves the wheel's
+  slots, its GUID no longer counts, and `HAS_PED_GOT_WEAPON` says false. So the game treats a given item as one it may
+  drop, as it does at the session start.
+- ViceHook gives it back 3 s later, and then puts back what the player held (`SET_CURRENT_PED_WEAPON`), so the item is
+  in the wheel again but not in hand. While the player holds something else this repeats every few seconds.
+- RT onto the bat in the wheel and LB let go put it in hand, and `wheel_item_chosen` came with its key. It came once
+  more when the game itself put the bat in hand after a move outdoors, and never for ViceHook's own gives.
+
+Not done: giving the item as one the game keeps, so it isn't dropped when put away.
+
 ## Finding the item again and taking it away (2026-12-20)
 
 One boot with the Easter Egg copy, given after the session start:
