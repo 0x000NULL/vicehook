@@ -157,9 +157,17 @@ def git(root, *args):
     return subprocess.run(["git", "-C", str(root)] + list(args), capture_output=True, text=True, encoding="utf-8", errors="replace").stdout
 
 
+# Tags on main that were never released: their changes came out with the next version, so a note names that one
+NOT_RELEASED = {
+    "v0.28.0": "tagged, never released: a test was out of date; its changes came out with 0.28.1",
+    "v0.29.0": "tagged, never released: the shipped ViceLua.asi wasn't signed; its changes come out with 0.29.1",
+}
+
+
 def release_tags(root):
-    # tags HEAD contains: a tag only a fork has (v0.3.4, v0.3.5) is not a release
-    return [t for t in git(root, "tag", "--merged", "HEAD", "--sort=version:refname").split() if re.match(r"^v\d+\.\d+\.\d+$", t)]
+    # tags HEAD contains: a tag only a fork has (v0.3.4, v0.3.5) is not a release, nor one in NOT_RELEASED
+    return [t for t in git(root, "tag", "--merged", "HEAD", "--sort=version:refname").split()
+            if re.match(r"^v\d+\.\d+\.\d+$", t) and t not in NOT_RELEASED]
 
 
 EXEMPT = ("CHANGELOG.md", "docs/release-notes/", "docs/compat/", "src/updates.cpp", "tests/oldsdk/", "tools/doccheck.py")
@@ -203,7 +211,7 @@ def pending_release(changelog, tags):
     """The version of CHANGELOG.md's top heading when no release tag has it yet: the release commit, before its tag."""
     m = re.search(r"^## (.+)$", changelog, re.M)
     v = re.match(r"^(\d+\.\d+\.\d+) \(", m.group(1)) if m else None
-    return v.group(1) if v and "v" + v.group(1) not in tags else None
+    return v.group(1) if v and "v" + v.group(1) not in tags and "v" + v.group(1) not in NOT_RELEASED else None
 
 
 def first_releases(root):
@@ -275,7 +283,9 @@ def dry_run(root):
 
 
 def selftest():
-    assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) == "0.29.0"
+    assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None, "a never-released version read as pending"
+    assert "v0.29.0" not in release_tags(ROOT) and "v0.28.0" not in release_tags(ROOT), "a tag in NOT_RELEASED counted as a release"
+    assert pending_release("# Changelog\n\n## 1.2.0 (2027-01-02)\n\n## 1.1.0 (2027-01-01)\n", ["v1.1.0"]) == "1.2.0"
     assert pending_release("# Changelog\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
     assert pending_release("# Changelog\n\n## Unreleased\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
     with tempfile.TemporaryDirectory() as d:

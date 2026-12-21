@@ -344,7 +344,7 @@ function vh.wheel_item_remove(item) end
 ---@return string? why
 function vh.wheel_item_has(item) end
 ---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
----build, or doesn't have it (since 0.28.0).
+---build, or doesn't have it (since 0.28.1).
 ---@param ped integer
 ---@return table[]? pieces
 ---@return string? why

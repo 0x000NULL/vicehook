@@ -370,7 +370,7 @@ VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out);
 // game pictures); -1 for another kind, a key
 // that isn't 8 or 16 lower-case hex digits, or when making it failed: thumbGetError gives the last reason. "ped" takes
 // the animals so far (vicerpf 0.8.1 or newer): for a person vicerpf says why it can't yet, and that's the reason.
-// Clothing comes later. Any thread. Since 0.22.0 ("ped": since 0.28.0).
+// Clothing comes later. Any thread. Since 0.22.0 ("ped": since 0.28.1).
 VH_API int thumbGet(const char* kind, const char* key, int size);
 VH_API int thumbGetError(char* out, int cap);
 // One vehicle's handling, not its model's (W21). VH_HANDLING_MASS is the car's mass in kg (1565 for a banshee), in the
@@ -899,7 +899,7 @@ VH_API void outfitRelease(uint32_t outfit);
 // so it gives 0 until the next frame; from then on ViceHook also raises ped_dressed ({"count":N}) each frame with
 // some. Script thread. Since 0.23.0.
 VH_API int pedsDressed(Ped* out, int cap);
-// What a ped wears, piece by piece (since 0.28.0). Script thread. pedWorn lists the pieces of PED's look into OUT (at
+// What a ped wears, piece by piece (since 0.28.1). Script thread. pedWorn lists the pieces of PED's look into OUT (at
 // most CAP) and returns how many it wears (more than CAP when OUT is short), or -1 when it can't tell: not a ped, a ped with no
 // look, or a game build ViceHook doesn't know (ViceHook.log says which). A piece is its item (the joaat of its id, what
 // giveItem and itemCount take) and its category (the slot it is worn in: hair, top, trousers and so on). pedWornRemove takes
@@ -1189,7 +1189,7 @@ VH_API int phoneHomeApps(uint32_t* out, int cap);
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap);
 // A counter that changes each time the phone's home list is rebuilt (the phone was opened again) or one of its tiles changes (a badge came or
 // went), so a plugin can tell a new grid from the same one. 0 and up; -1 when this game build's phone isn't known or this isn't the script thread
-// for the first call (it starts the looking, as phoneHomeApps). Since 0.28.0.
+// for the first call (it starts the looking, as phoneHomeApps). Since 0.28.1.
 VH_API int phoneHomeGeneration();
 // The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
 // It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
