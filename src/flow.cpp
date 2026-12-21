@@ -1245,11 +1245,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); std::vector<std::string> phoneFeedResearch(); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonefeed") {  // research, branch b41-calls-research, not for main
+        for (const std::string& l : phoneFeedResearch()) out.push_back({l, true});
+        return out;
+    }
     if (sub == "phonecommswatch") {  // research, branch b41-calls-research, not for main
         const std::string l = phoneCommsWatch();
         return out.push_back({l, true}), out;
@@ -1840,6 +1844,43 @@ std::string phoneCommsWatch() {
     }
     vhLog("%s", l.c_str());
     return l;
+}
+// Research (B41 feed, b41f1): the social media tables of 48391B87, {u32 id, u32 flags} each: T806 (516, the
+// save's ScriptSocialMedia #362c6e84, accounts with contact ids among them), T2266 (2176, #480afae2, posts?) and T920
+// (200, ScriptNewsApp #fd98f03c). Every filled slot, with the id's text when it is a text label (as message keys are).
+std::vector<std::string> phoneFeedResearch() {
+    std::vector<std::string> out;
+    if (!storeReady()) return {"phonefeed: no store"};
+    const uint64_t tag = q64(g_store.entries - 0x20);
+    const uint32_t types[] = {806, 2266, 920};
+    uint64_t at[3] = {};
+    scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+        if (v != tag || left < 5 || static_cast<uint32_t>(w[2]) != 8) return;
+        for (int i = 0; i < 3; i++)
+            if (!at[i] && typeIs(w[4], kReadStateProgram, types[i])) at[i] = p;
+    });
+    int texted[3] = {}, filled[3] = {};
+    for (int t = 0; t < 3; t++) {
+        if (!at[t]) { out.push_back("phonefeed T" + std::to_string(types[t]) + ": not found"); continue; }
+        const uint32_t n = std::min<uint32_t>(q32(at[t] + 8), 4096);
+        std::vector<uint32_t> w(n * 2ull);
+        if (!rd(at[t] + 0x28, w.data(), w.size() * 4)) continue;
+        int lines = 0;
+        for (uint32_t i = 0; i < n; i++) {
+            if (!w[i * 2ull] && !w[i * 2ull + 1]) continue;
+            filled[t]++;
+            char text[200] = {}, b[64];
+            const bool hasText = textLabelGet(w[i * 2ull], text, sizeof(text)) > 0 && text[0];
+            texted[t] += hasText;
+            if (lines++ >= 60) continue;
+            snprintf(b, sizeof(b), "phonefeed T%u [%u]: %08X %08X", types[t], i, w[i * 2ull], w[i * 2ull + 1]);
+            out.push_back(std::string(b) + (hasText ? " \"" + std::string(text).substr(0, 100) + "\"" : ""));
+        }
+        out.push_back("phonefeed T" + std::to_string(types[t]) + " at " + hex(at[t]) + ": " + std::to_string(n) + " slots, " + std::to_string(filled[t]) + " filled, " +
+                      std::to_string(texted[t]) + " ids are text labels");
+    }
+    for (const std::string& l : out) vhLog("%s", l.c_str());
+    return out;
 }
 std::vector<std::string> phoneCommsResearch() {
     std::vector<std::string> out;

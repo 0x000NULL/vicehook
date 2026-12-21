@@ -4769,6 +4769,7 @@ void selftestPhoneComms() {
     snprintf(d, sizeof(d), "%d changes in %d looks", changes, looks);
     stInfo("B41 comms watch", d);
     bool ok = false;
+    flowText("phonefeed");  // B41 feed research: its lines go to ViceHook.log
     const std::string s = flowText("phonecomms", &ok);
     stInfo("B41 comms", s.substr(s.size() > 600 ? s.size() - 600 : 0).c_str());
     check("B41 research: phonecomms ran", ok && s.find("native arrays") != std::string::npos, s.substr(0, 200).c_str());
