@@ -597,8 +597,8 @@ VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
 // An item of the mod's own in the player's weapon wheel, by the 32-bit joaat of its catalogue key (a weapon copy the
 // mod's catalogue adds, docs/research/weapon-wheel.md). wheelItemAdd gives it when the wheel hasn't got it, and TRUE
-// means the wheel has it now; from then on ViceHook gives it again whenever the game takes it away (the game drops
-// items it doesn't count as owned when the session starts, so a mod may call this before then). Only from a script
+// means the wheel has it now; from then on ViceHook gives it again whenever the game takes it away for 3 s (the game
+// drops items it doesn't count as owned when the session starts, so a mod may call this before then). Only from a script
 // fiber, as giveWeapon. wheelItemRemove takes it out of the wheel and stops that; TRUE once the item is gone. Off a
 // fiber it can't wait for that, so it's FALSE and ViceHook's own script takes the item out a moment later. The plugins'
 // reload takes out every one. An item the player had before wheelItemAdd stays theirs: neither takes it, and
