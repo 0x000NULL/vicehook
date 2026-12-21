@@ -531,10 +531,9 @@ Kerosene 的 Settings > Hotkeys > Reload Plugins 就是这样做的，因为 Opt
   把游戏恢复原样；其中不能等待，生成和 `giveWeapon` 会被拒绝）、`getFlowState`、`setFlowRunning`、`getFlowActiveNodes`
   （以数值读取和停止 / 启动剧情流程）以及 `nativeWatch`（游戏脚本每次调用某个原生函数后调用插件的回调；回调可能同时在
   多个游戏线程上运行，与插件自己的脚本并行，必须立即返回，不能调用原生函数），还有 `phoneAppAdd`、`phoneAppRemove`、
-  `phoneAppShown`（在游戏内手机主屏幕上、游戏自带应用之后添加插件自己的图标，最多六个；游戏会让它获得焦点并在
-  `ITEM_FOCUSED` 中报告其 id，但不会显示名称，选中后也不会打开任何东西：名称和图标背后的界面需要一个 UI 模组，
-  由 vicerpf 的模组加载器加载布局文件；[examples/phone-app/](examples/phone-app/) 是完整的例子：插件加图标，
-  脚本用你自己的游戏文件生成 UI 模组）。自 0.11.0 起新增的绘制函数：
+  `phoneAppShown`（在游戏内手机主屏幕上、游戏自带应用之后添加插件自己的图标，最多 14 个，0.28.1 之前为六个；游戏会让它获得焦点并在
+  `ITEM_FOCUSED` 中报告其 id，但游戏只为自带应用显示名称和打开界面，所以名称和界面要由插件自己用 `phoneScreenShow` 画出来；
+  [examples/phone-app/](examples/phone-app/) 就是这样的例子：一个插件，不需要 UI 模组，也不需要游戏文件）。自 0.11.0 起新增的绘制函数：
   `drawTextFont`（用另一种字体画 `drawText`：0 Segoe UI SemiBold、1 Impact、2-4 Bahnschrift、5 Georgia）、
   `drawPoly`（3 到 64 个点的填充多边形，奇偶规则）、`drawLine`（平头直线，宽度为窗口高度的比例，0 为细线）、`beginMask`、
   `endMask`（其间画的内容只在拉伸到整个窗口的不透明度网格允许处显示，最大 512 x 512，可嵌套）、`drawImageAdd`（把图片的光

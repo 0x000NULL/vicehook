@@ -11,9 +11,9 @@ To start a plugin, copy [template/](../template/). It's also on GitHub as the te
 `MyPlugin.asi` with its own copy of the SDK. It opens a one-item menu on F12 ("Heal me"). ViceMenu doesn't have a
 menu API for C++ plugins, so the template draws its own menu.
 
-[examples/phone-app/](../examples/phone-app/) puts an app of your own on the in-game phone. It has a plugin that adds
-the tile with `phoneAppAdd`. It also has a script that makes the UI mod for the tile's name and its screen from your own
-game files. The name under a tile always needs a UI mod. The screen doesn't: a plugin can draw it, see [Phone tiles](#phone-tiles).
+[examples/phone-app/](../examples/phone-app/) puts an app of your own on the in-game phone. It is one plugin. It adds
+the tile with `phoneAppAdd`, and draws the tile's name and its screen itself with `phoneScreenShow`. It needs no UI mod and no
+game files, see [Phone tiles](#phone-tiles).
 
 ```cpp
 #include "natives.h"   // includes main.h, types.h, nativecaller.h
@@ -99,7 +99,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
 | `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
 | `nativeWatch(id, watcher)` | `watcher` is called after each call a game script makes to that native, with its arguments and result, on the game thread that made the call (several at once, beside the plugin's own script): it must return at once and call no natives; one that faults is dropped. What the tracer logs, for a plugin (since 0.10.0) |
-| `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to 14, newer than 0.28.1, six before that; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps. The name under the tile comes from a UI mod (layout files loaded by vicerpf's mod loader), as [examples/phone-app/](../examples/phone-app/) shows. The screen can come from a UI mod too, or the plugin can draw it itself (see [Phone tiles](#phone-tiles)). A 15th tile is refused: `phoneAppAdd` returns FALSE and nothing is logged. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
+| `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to 14, newer than 0.28.1, six before that; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps. So the plugin draws the name and the screen itself with `phoneScreenShow`, as [examples/phone-app/](../examples/phone-app/) does (see [Phone tiles](#phone-tiles)). A UI mod (layout files loaded by vicerpf's mod loader) is the other way. A 15th tile is refused: `phoneAppAdd` returns FALSE and nothing is logged. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
 | `hudObjective(text, ms)`, `hudObjectiveClear()`, `hudObjectiveGet(buf, n)` | the game's own objective line with your words, never over one of the game's, and what the line holds now; script thread only; since 0.14.0 |
 | `hudHint(title, body, seconds)`, `hudHintClear(id)`, `hudMessageStatus(id)` | the game's own hint box with your words; script thread only; since 0.14.0 |
 | `hudSubtitle(text, ms)`, `hudSubtitleClear(handle)`, `hudSubtitleCount()` | a subtitle line through the game's own subtitle renderer; since 0.14.0 |
@@ -189,14 +189,19 @@ with `vh.phone_app_add`. The home screen shows 24 tiles, four a row in six rows,
 - `phoneAppRemove(id)` takes a tile off. `phoneAppShown(id)` says how many times the phone has shown it. A Lua mod's tiles go
   when it reloads or is turned off.
 
-The name under a tile needs a UI mod. No call sets it, because the game takes the name from its own app table by `id`.
-[examples/phone-app/](../examples/phone-app/) makes that mod from your own game files.
+The game names and opens only its own apps. No call sets the name in the game's own pill, because the game takes it from its
+own app table by `id`. So the plugin draws the name and the screen itself, on the phone's own screen. `phoneFocusedApp()` says
+which tile has focus. When the player chooses the tile, the event `phone_select` comes with `{"focused":id,"item":n,"home":bool}`,
+and `item` is `E15DE0A1` on the home screen. Record a layer with `layerBegin` and `layerEnd` and show it with
+`phoneScreenShow(layer)` (Lua: `vh.phone.show(layer)`). The plugin takes it away itself with `phoneScreenShow(0)`, when the focus
+moves or the phone closes. ViceHook has no Back handling for it.
 
-The screen behind a tile doesn't need one. The game opens nothing for a tile of yours, so the plugin does it. When the player
-chooses the tile, the event `phone_select` comes with `{"focused":id,"item":n,"home":bool}`, and `item` is `E15DE0A1` on the
-home screen. Then draw a layer on the phone's own screen with `phoneScreenShow(layer)` (Lua: `vh.phone.show(layer)`). The
-plugin closes it itself with `phoneScreenShow(0)`. ViceHook has no Back handling for it. Each part is tested in the game. A
-plugin tile that opens its own screen with no UI mod has not been run end to end yet.
+[examples/phone-app/](../examples/phone-app/) does all of this as one plugin, with no UI mod and no game files. It draws a name
+under the tile while the tile has focus, in the place of the game's own pill, and a screen of its own when the tile is chosen.
+It needs `phoneAppAdd`, `phoneScreenShow`, `phoneScreenOpen` and `nativeWatch` (0.24.0 or newer). It is tested in the game: the
+part `phoneapp` walks the focus to the tile, presses A and takes pictures. Its pill is drawn into the phone's screen picture, in
+the same place as the game's, and it has been run with the text "Example" only. A UI mod (layout files loaded by vicerpf's mod
+loader) is still the other way, and the example keeps it as an option.
 
 There is no call for the phone's text, call or message screens. To read the game's own tiles, their red badges and the
 wallpaper, use `phoneHomeApps`, `phoneHomeStatus`, `phoneHomeGeneration` and the `vh.phone` calls. To open one of the game's
