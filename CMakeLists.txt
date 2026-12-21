@@ -105,6 +105,7 @@ target_include_directories(ViceHook PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generate
 target_link_libraries(ViceHook PRIVATE minhook psapi gamepictures delayimp)
 # Loaded at first use, not with ViceHook: frame generation mods stand in for these beside the layer's program. The loader
 # loads ViceHook with its own folder in the program's place, so a plain import got Windows' copy, and a mod's copy never loaded.
+# src/sysdelay.h has the helper take Windows' own copies.
 target_link_options(ViceHook PRIVATE /DELAYLOAD:version.dll /DELAYLOAD:winhttp.dll)
 target_compile_options(ViceHook PRIVATE /W4 /EHa)
 # Its build (getHookBuild, the first line of ViceHook.log): the commit (--exclude=*: never a tag, which the release

@@ -8,6 +8,7 @@
 //   vise    vise_core.dll beside the exe, loaded first, as VISE's loader does (only when it's given)
 // A case passes when the child is still running 5 seconds after the image was handed over, ViceHook.log has its
 // start line and the image's, there's no ViceHook-crash.txt, and ViceHook brought in none of kProxyNames.
+// Beside each case's exe is a version.dll that can't load; the support bundle, which reads file versions, must still work.
 // One pass/FAIL line per check; the exit code is the number that failed.
 #include <windows.h>
 
@@ -111,6 +112,12 @@ uint8_t* makeImage() {
 // draws with them, and the layers import them themselves.
 const wchar_t* const kProxyNames[] = {L"version.dll", L"winhttp.dll", L"winmm.dll", L"wininet.dll", L"dbghelp.dll", L"dinput8.dll"};
 
+std::wstring widePath(const char* utf8) {
+    wchar_t w[1024] = L"";
+    MultiByteToWideChar(CP_UTF8, 0, utf8, -1, w, ARRAYSIZE(w));
+    return w;
+}
+
 // The layer's side, in the child: load, wait to be scanned, then hand the game over and keep running
 int child(const std::wstring& dir, bool vise) {
     g_big[0] = 1;
@@ -142,6 +149,15 @@ int child(const std::wstring& dir, bool vise) {
     if (!weaponStat) return 19;
     float stat = 0.f;
     if (weaponStat(0x298D4E30u, "accuracy_spread", &stat)) return 20;
+    // the first use of the delay-loaded version.dll: Windows' own copy, not the bad one beside this exe
+    auto bundle = reinterpret_cast<BOOL (*)(char*, int)>(GetProcAddress(vh, "supportBundle"));
+    if (!bundle) return 21;
+    char zip[1024] = "";
+    if (!bundle(zip, sizeof(zip))) return 22;
+    const bool versions = readAll(widePath(zip)).find("  version ") != std::string::npos;
+    DeleteFileW(widePath(zip).c_str());
+    if (!versions) return 23;
+    std::ofstream(dir + L"\\bundled.txt") << "ok";
     Sleep(INFINITE);
     return 0;
 }
@@ -160,12 +176,13 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     CreateDirectoryW(root.c_str(), nullptr);
     CreateDirectoryW(dir.c_str(), nullptr);
     CreateDirectoryW((dir + L"\\mods").c_str(), nullptr);
-    for (const wchar_t* f : {L"\\mods\\ViceHook.log", L"\\mods\\ViceHook-crash.txt", L"\\mods\\ViceHook.ini", L"\\took.txt"})
+    for (const wchar_t* f : {L"\\mods\\ViceHook.log", L"\\mods\\ViceHook-crash.txt", L"\\mods\\ViceHook.ini", L"\\took.txt", L"\\bundled.txt"})
         DeleteFileW((dir + f).c_str());
     std::wstring exe = dir + L"\\earlyhost.exe";
     bool copied = CopyFileW(here().c_str(), exe.c_str(), FALSE) &&
                   CopyFileW(hook.c_str(), (dir + L"\\mods\\ViceHook.dll").c_str(), FALSE) &&
                   (vise.empty() || CopyFileW(vise.c_str(), (dir + L"\\vise_core.dll").c_str(), FALSE));
+    std::ofstream(dir + L"\\version.dll") << "not a DLL";
     expect(copied, "the case's folder is set up");
     if (!copied) return;
 
@@ -199,6 +216,7 @@ void runCase(const char* name, const std::wstring& hook, const std::wstring& vis
     expect(alive, "the process is still running 5 seconds later", alive ? "" : codeText);
     expect(text.find("bone poses:") == std::string::npos, "no bone poses line: nothing set a bone, so the pose code is not hooked");
     expect(text.find("camera view mode:") == std::string::npos, "no camera view mode line: the view call was refused off the script thread, so the camera call is not touched");
+    expect(!readAll(dir + L"\\bundled.txt").empty(), "a support bundle has file versions with a version.dll that can't load beside the exe");
     bool crashFile = GetFileAttributesW((dir + L"\\mods\\ViceHook-crash.txt").c_str()) != INVALID_FILE_ATTRIBUTES;
     expect(!crashFile, "no ViceHook-crash.txt", crashFile ? firstLines(readAll(dir + L"\\mods\\ViceHook-crash.txt"), 4) : "");
 }
