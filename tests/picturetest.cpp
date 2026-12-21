@@ -33,6 +33,37 @@ VH_API BOOL gameAtlasSdfGlyph(const char*, const char*, uint32_t, VhAtlasPlace*)
 int wmain(int argc, wchar_t** argv) {
     using vm::Preview;
     gamepic::Request r;
+    // An installation on a later hint must not displace the first one, even if
+    // its dictionary is larger. Only the main store and its own pack layer compete.
+    const std::wstring suffix = L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
+    const std::wstring first = L"C:\\Games\\First";
+    const std::wstring second = L"D:\\Games\\Second";
+    const std::wstring patch = first + L"\\pack\\core_restofworld";
+    const std::wstring nested = first + L"\\Nested";
+    std::map<std::wstring, int64_t> sizes{
+        {first + suffix, 400}, {patch + suffix, 10}, {second + suffix, 900}, {nested + suffix, 200}
+    };
+    auto sizeOf = [&](const std::wstring& p) -> int64_t {
+        auto it = sizes.find(p);
+        return it == sizes.end() ? -1 : it->second;
+    };
+    gamepic::Stores candidates;
+    CHECK(!candidates.search(L"Z:\\Missing", sizeOf));
+    CHECK(candidates.search(first + L"\\mods", sizeOf));
+    CHECK(candidates.search(second, sizeOf));
+    CHECK(candidates.files.size() == 1 && candidates.best() == first + suffix);
+    gamepic::Stores layers;
+    CHECK(layers.search(patch + L"\\data\\ttdb\\ui", sizeOf));
+    CHECK(layers.files.size() == 2 && layers.best() == first + suffix && layers.files.back().path == patch + suffix);
+    CHECK(layers.search(second, sizeOf) && layers.best() == first + suffix);
+    gamepic::Stores child;
+    CHECK(child.search(nested, sizeOf) && child.files.size() == 1 && child.best() == nested + suffix);
+    gamepic::Stores noPatch;
+    CHECK(noPatch.search(first + L"/PACK/missing/", sizeOf) && noPatch.best() == first + suffix);
+    sizes[patch + suffix] = 500;
+    gamepic::Stores largerPatch;
+    CHECK(largerPatch.search(patch, sizeOf) && largerPatch.best() == patch + suffix);
+    CHECK(gamepic::under(L"").empty());
     CHECK(!gamepic::parse("game-preview:i/", r));
     CHECK(!gamepic::parse("game-preview:q/0000000000000001", r));
     CHECK(!gamepic::parse("game-preview:v/0000000000000000", r));
@@ -57,6 +88,19 @@ int wmain(int argc, wchar_t** argv) {
     auto miss = [&](const auto&) { ++calls; return -1; };
     CHECK(legacy.get(missing, miss) == -1 && !calls);
     CHECK(legacy.get(flamingo, miss) == -1 && legacy.get(flamingo, miss) == -1 && calls == 1);
+    const auto gator = vm::native::animal(ttpf::name64("crr_alligator_american_m_00"));
+    const auto sibling = vm::native::animal(ttpf::name64("crr_alligator_american_m_01"));
+    CHECK(gator.kind == Preview::Animal && gator.stem().empty());
+    CHECK(vm::native::picture(gator) == ttpf::name64("GRID_SML_L_ANML_ALLIGATOR_AMERICAN"));
+    CHECK(vm::native::picture(gator) == vm::native::picture(sibling));
+    CHECK(vm::native::animal(0).kind == Preview::None);
+    CHECK(vm::native::animal(ttpf::name64("player_story000_00")).kind == Preview::None);
+    CHECK(vm::native::animal(ttpf::name64("crr_alligator_twohead_m_00")).kind == Preview::None);
+    CHECK(legacy.get(gator, miss) == -1 && legacy.get(sibling, miss) == -1 && calls == 2);
+    CHECK(pending.get(gator, [&](const char* name) {
+        gamepic::Request photo;
+        return gamepic::parse(name, photo) && !photo.icon && !photo.raw && photo.key == vm::native::picture(gator) ? 42 : -1;
+    }) == 42);
     std::vector<Preview> rows;
     auto shelf = [&](const SpawnShelf& group, Preview::Kind kind) {
         for (int g = 0; g < group.count; ++g)
@@ -66,7 +110,19 @@ int wmain(int argc, wchar_t** argv) {
             }
     };
     shelf(kVehicles, Preview::Vehicle);
-    shelf(kPeds, Preview::None);
+    size_t animalCount = 0;
+    for (int g = 0; g < kPeds.count; ++g) {
+        const auto& group = kPeds.groups[g];
+        const bool animals = !strncmp(group.title, "Animals: ", 9);
+        for (int i = 0; i < group.count; ++i) {
+            const auto& model = group.models[i];
+            const auto p = vm::native::animal(model.key, model.name);
+            CHECK(animals || p.kind == Preview::None);
+            if (animals) ++animalCount;
+            rows.push_back({p.kind, model.key, model.name});
+        }
+    }
+    CHECK(animalCount >= std::size(vm::native::animals));
     for (const auto& group : kProps) shelf(group, Preview::Prop);
     for (const auto& group : kWeapons)
         for (int i = 0; i < group.count; ++i) rows.push_back({Preview::Weapon, group.weapons[i].key});
@@ -85,7 +141,8 @@ int wmain(int argc, wchar_t** argv) {
     CHECK(!rimPictures.empty() && rimPictures.size() == std::size(vm::native::rims));
     CHECK(!vm::native::picture({Preview::Rim, 0}));
     vm::PreviewCache files;
-    CHECK(files.texture(rows.back(), miss) == -1 && calls == 1);
+    CHECK(files.texture(rows.back(), miss) == -1 && calls == 2);
+    CHECK(files.texture(gator, miss) == -1 && calls == 2);
 
     CHECK(createTexture("game-preview:v/bad") == -1);
     // the game's folder on a layer's command line (larp run "<game>\\game_scarlett_master.exe")
@@ -96,19 +153,37 @@ int wmain(int argc, wchar_t** argv) {
     vm::native::Requests requests;
     auto request = [&](const Preview& row) { return requests.get(row, [](const char* file) { return createTexture(file); }); };
     if (live) {
-        if (!wcscmp(argv[1], L"--vodka")) {
+        if (!wcscmp(argv[1], L"--layers")) {
+            CHECK(argc >= 4);
+            const auto main = gamepic::under(argv[2]);
+            CHECK(!main.empty());
+            for (int i = 3; i < argc; ++i) CHECK(gamepic::under(argv[i]) == main);
+            SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", argv[3]);
+        } else if (!wcscmp(argv[1], L"--vodka")) {
             const auto dir = gamepic::vodkaFolder();
             CHECK(!dir.empty() && !gamepic::under(dir).empty());
             SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", dir.c_str());
         } else if (wcscmp(argv[1], L"--auto")) {
             SetEnvironmentVariableW(L"VICEHOOK_GAME_DIR", argv[1]);
         }
+        // Optionally give patch files as additional arguments. Rejection must leave the
+        // singleton available for the actual UI store.
+        for (int i = 3; i < argc && !wcscmp(argv[1], L"--layers"); ++i) {
+            std::string why;
+            const auto file = std::wstring(argv[i]) + L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
+            CHECK(!ttpf::open(file, &why, {vm::native::picture(gator), vm::native::picture(flamingo)}));
+            CHECK(!ttpf::isOpen() && why == "missing main UI artwork (possible patch layer)");
+        }
         CHECK(request(flamingo) == -2);
         CHECK(request(flamingo) == -2);
         openGamePictures();
         if (!wcscmp(argv[1], L"--missing")) {
             CHECK(request(flamingo) == -1);
-            printf("PASS missing store\n");
+            CHECK(g_gameStore == StoreState::Missing && request(flamingo) == -1);
+            g_retryStoreAt = 0;  // simulate the cooldown expiring without sleeping
+            CHECK(createTexture("game-preview:v/0123456789abcdef") == -2);
+            CHECK(g_gameStore == StoreState::Requested);
+            printf("PASS missing store and retry\n");
             return 0;
         }
         CHECK(ttpf::isOpen() && request(flamingo) == 0);
@@ -135,7 +210,7 @@ int wmain(int argc, wchar_t** argv) {
         CHECK(request(flamingo) == -2 && request(flamingo) == -2);
         CHECK(!ttpf::isOpen());
     }
-    int matches[Preview::Rim + 1] = {};
+    int matches[Preview::Animal + 1] = {};
     Soft sw;
     if (live) {
         // Exercise the 0.11 preload worker, software, release and additive paths
@@ -184,7 +259,9 @@ int wmain(int argc, wchar_t** argv) {
     }
     CHECK(matches[0] == 0 && matches[1] == std::size(vm::native::vehicles) &&
           matches[2] == std::size(vm::native::props) && matches[3] == std::size(vm::native::inventory) &&
-          matches[Preview::Rim] == std::size(vm::native::rims));
+          matches[Preview::Rim] == std::size(vm::native::rims) &&
+          matches[Preview::Animal] == std::size(vm::native::animals));
+    if (live) CHECK(request(gator) >= 0 && request(gator) == request(sibling));
     if (live) {
         CHECK(SUCCEEDED(CoInitializeEx(nullptr, COINIT_MULTITHREADED)));
         ID2D1Factory* factory = nullptr;
@@ -206,6 +283,7 @@ int wmain(int argc, wchar_t** argv) {
         factory->Release();
         CoUninitialize();
     }
+    printf("Animals %d of %zu, ", matches[Preview::Animal], animalCount);
     printf("PASS vehicles %d, props %d, inventory %d, rims %d, registered textures %zu\n",
            matches[1], matches[2], matches[3], matches[Preview::Rim], g_textures.size());
     return 0;

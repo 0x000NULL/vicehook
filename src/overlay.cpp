@@ -169,15 +169,27 @@ uint64_t g_texFrame = 1;  // overlay thread: counts painted frames
 enum class StoreState { Idle, Requested, Ready, Missing };
 std::atomic<StoreState> g_gameStore{StoreState::Idle};
 
+// Only the overlay thread does file I/O. Failed candidates leave the reader unopened.
+std::atomic<ULONGLONG> g_retryStoreAt{0};
+
 void openGamePictures() {
     if (g_gameStore != StoreState::Requested) return;
-    const auto path = gamepic::storePath(vhDir());
-    std::string why;
-    const bool ok = !path.empty() && ttpf::open(path, &why);
-    g_gameStore = ok ? StoreState::Ready : StoreState::Missing;
-    if (ok) vhLog("previews: opened the game's UI texture store");
-    else vhLog("previews: %s; local previews still available",
-               path.empty() ? "ttdb_ui.ttpf not found (set VICEHOOK_GAME_DIR)" : why.c_str());
+    const auto stores = gamepic::storeCandidates(vhDir());
+    for (const auto& file : stores.files) {
+        std::string why;
+        // Probe known pictures, not the selected row: some models have no artwork.
+        if (ttpf::open(file.path, &why, {ttpf::name64("GRID_SML_L_VEH_EMERUS"),
+                                        ttpf::name64("GRID_SML_L_VEH_FURIA"),
+                                        ttpf::name64("GRID_SML_L_ANML_ALLIGATOR_AMERICAN")})) {
+            g_gameStore = StoreState::Ready;
+            vhLog("previews: opened the game's UI texture store (%llu bytes): %ls", file.bytes, file.path.c_str());
+            return;
+        }
+        vhLog("previews: skipping %ls: %s", file.path.c_str(), why.c_str());
+    }
+    g_retryStoreAt = GetTickCount64() + 30000;
+    g_gameStore = StoreState::Missing;
+    vhLog("previews: no usable ttdb_ui.ttpf (set VICEHOOK_GAME_DIR); local previews still available");
 }
 
 struct Toast {
@@ -3184,7 +3196,8 @@ VH_API int createTexture(const char* utf8Path) {
         gamepic::Request r;
         if (!gamepic::parse(utf8Path, r)) return -1;
         auto state = g_gameStore.load();
-        if (state == StoreState::Idle && g_gameStore.compare_exchange_strong(state, StoreState::Requested)) {
+        if ((state == StoreState::Idle || (state == StoreState::Missing && GetTickCount64() >= g_retryStoreAt.load())) &&
+            g_gameStore.compare_exchange_strong(state, StoreState::Requested)) {
             if (g_wake) SetEvent(g_wake);
             return -2;  // pending: ViceMenu asks again on its next draw
         }

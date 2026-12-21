@@ -200,8 +200,11 @@ def since_next(root, version, files=None):
 
 
 def pending_release(changelog, tags):
-    """The version of CHANGELOG.md's top heading when no release tag has it yet: the release commit, before its tag."""
-    m = re.search(r"^## (.+)$", changelog, re.M)
+    """A release heading can still be waiting for its tag when a PR starts the next Unreleased section."""
+    headings = re.finditer(r"^## (.+)$", changelog, re.M)
+    m = next(headings, None)
+    if m and m.group(1).strip() == "Unreleased":
+        m = next(headings, None)
     v = re.match(r"^(\d+\.\d+\.\d+) \(", m.group(1)) if m else None
     return v.group(1) if v and "v" + v.group(1) not in tags else None
 
@@ -278,6 +281,8 @@ def selftest():
     assert pending_release("# Changelog\n\n## 0.29.0 (2026-12-21)\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) == "0.29.0"
     assert pending_release("# Changelog\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
     assert pending_release("# Changelog\n\n## Unreleased\n\n## 0.28.1 (2026-12-20)\n", ["v0.28.1"]) is None
+    assert pending_release("# Changelog\n\n## Unreleased\n\n- New entry\n\n## 0.29.0 (2026-12-21)\n", ["v0.28.1"]) == "0.29.0"
+    assert pending_release("# Changelog\n\n## Unreleased\n", []) is None
     with tempfile.TemporaryDirectory() as d:
         root = pathlib.Path(d)
         for rel, text in {

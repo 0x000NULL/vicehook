@@ -174,7 +174,7 @@ First it drives the Garage Lua mod's own menu items. Then, in order, it:
 - reads ViceMenu.ini again after something else changed it (the garage is kept)
 - changes the player's model and back
 - opens the menu for a minute while it changes the paint and rims every 8 s
-- draws three of the game's own previews (a vehicle, a weapon icon and a rim) for 2 s each
+- draws four of the game's own previews (a vehicle, a weapon icon, a rim and an animal) for 2 s each
 
 A word in the file runs only part of it:
 
@@ -182,7 +182,7 @@ A word in the file runs only part of it:
 - `model`: only Change model, and what dying as the other model does
 - `weather`: every weather type, time-cycle presets, thermal and night vision, with pictures; `weather1` is the
   first half (the sky pictures and every weather type), `weather2` the second (presets, thermal, night vision)
-- `gamepic`: only the game's own previews: a vehicle, a weapon icon and a rim, each from the game's UI texture
+- `gamepic`: only the game's own previews: a vehicle, a weapon icon, a rim and an animal, each from the game's UI texture
   store and drawn for 2 s, and a key the store doesn't have
 
 It waits 15 s after reaching the world. After a reload in a live game it waits 1 s, except `garage`, `guard` and

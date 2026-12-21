@@ -144,8 +144,11 @@ so in the PR, and test it in the game first.
 
   Point both commands at the game folder containing `data` and `pack`. The generator reads the UI texture index
   and uses ViceRPF to convert the story item catalog to temporary XML. Only the header is committed. Review any
-  missing keys and vehicle aliases when the game changes. Add `--check` to the Python command to compare without
-  writing. A normal build and the offline CI test use the committed header.
+  missing keys and the vehicle and animal aliases when the game changes. `tools/animalpictures.tsv` maps animal
+  model stems or full names to `GRID_SML_L_ANML_` suffixes or verified texture keys. A full name takes precedence.
+  Add `--check` to compare without writing. A normal build and the offline CI test use the committed header.
+  To check a layered install, pass `picturetest.exe --layers` the main game folder followed by one or more
+  patch directories such as `D:\Game\pack\core_restofworld`. Each path should contain `data\ttdb\ui\ttdb_ui.ttpf`.
 
 ## Issues
 

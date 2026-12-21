@@ -1526,6 +1526,7 @@ Item spawnItem(const SpawnModel* m, int kind) {
     Item i; i.label = i.id = m->name; i.model = m->key;
     if (kind == SPAWN_VEHICLE) i.preview = {vm::Preview::Vehicle, m->key, m->name};
     if (kind == SPAWN_OBJECT) i.preview = {vm::Preview::Prop, m->key, m->name};
+    if (kind == SPAWN_PED) i.preview = vm::native::animal(m->key, m->name);
     i.action = [m, kind] { spawnModel(kind, *m); };
     return i;
 }
@@ -3404,7 +3405,9 @@ void selftestPreview() {
         for (int k = 0; l.slot == vm::native::rimSlot && k < l.count && cases.size() < 3; k++)
             if (vm::native::picture({vm::Preview::Rim, l.ids[k]}))
                 cases.push_back({std::string("preview: a rim (") + (l.names ? l.names[k] : "?") + ")", {vm::Preview::Rim, l.ids[k]}});
-    check("preview: a vehicle, a weapon and a rim with pictures in the store", cases.size() == 3, std::to_string(cases.size()).c_str());
+    if (const SpawnModel* m = findModel("crr_alligator_american_m_00"))
+        cases.push_back({"preview: an animal (American alligator)", vm::native::animal(m->key, m->name)});
+    check("preview: a vehicle, a weapon, a rim and an animal with pictures in the store", cases.size() == 4, std::to_string(cases.size()).c_str());
     vm::native::Requests requests;
     for (size_t i = 0; i < cases.size(); i++) {
         int id = -2;

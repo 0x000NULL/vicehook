@@ -20,6 +20,7 @@ int modelPage() {
             it.label = m->name;
             it.id = "";
             it.action = [m] { changeModel(*m); };
+            it.preview = vm::native::animal(m->key, m->name);
             group.items.push_back(std::move(it));
         }
         shelf.items.push_back(link(kPeds.groups[g].title, addPage(std::move(group))));
@@ -57,22 +58,26 @@ void buildSavedLooks() {
     p.title = tr("Saved looks");
     p.items.clear();
     p.items.push_back(action("Save this look", [] { saveLook(); }));
-    for (uint64_t k : g_savedLooks)
+    for (uint64_t k : g_savedLooks) {
         p.items.push_back(action(lookName(k), [k] {
             static std::string name;
             name = lookName(k);
             changeModel(SpawnModel{name.c_str(), k});
         }));
+        p.items.back().preview = vm::native::animal(k);
+    }
     if (!g_savedLooks.empty()) p.items.push_back(link("Forget a saved look", LOOKS_FORGET_P));
     Page& f = g_pages[LOOKS_FORGET_P];
     f.title = tr("Forget a saved look");
     f.items.clear();
-    for (uint64_t k : g_savedLooks)
+    for (uint64_t k : g_savedLooks) {
         f.items.push_back(action(lookName(k), [k] {
             g_savedLooks.erase(std::remove(g_savedLooks.begin(), g_savedLooks.end(), k), g_savedLooks.end());
             notify("Forgotten");
             g_dirtyPages = true;
         }));
+        f.items.back().preview = vm::native::animal(k);
+    }
     if (f.items.empty()) f.items.push_back(info("No saved looks"));
     for (Page* pg : {&p, &f})
         for (auto& it : pg->items) it.id.clear();  // built again as the list changes: no hotkeys here

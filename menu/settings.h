@@ -597,7 +597,7 @@ inline char searchChar(int vk) {
 
 // Only static catalogue names or keys become filenames. The same key can occur on several pages.
 struct Preview {
-    enum Kind { None, Vehicle, Prop, Weapon, Rim } kind = None;
+    enum Kind { None, Vehicle, Prop, Weapon, Rim, Animal } kind = None;
     uint64_t key = 0;
     const char* model = nullptr;
 
@@ -622,7 +622,7 @@ class PreviewCache {
 
 public:
     template <typename Load> int texture(const Preview& p, Load load) {
-        if (p.kind == Preview::None || p.kind == Preview::Rim) return -1;  // rims only have in-game pictures
+        if (p.kind == Preview::None || p.kind == Preview::Rim || p.kind == Preview::Animal) return -1;
         auto [it, first] = ids.try_emplace(std::make_pair(p.kind, p.key), -1);
         if (first) {
             const std::string stem = p.stem();

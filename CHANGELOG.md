@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Animal previews in ViceMenu.** Spawn and Change model now show the game's own pictures for 243 animal models.
+  ViceHook keeps the game folder search order and prefers the larger UI store within the same installation.
+
 ## 0.29.0 (2026-12-21)
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
