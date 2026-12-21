@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the game's home screen is back",
+   "box": [
+    0.4,
+    0.22,
+    0.15,
+    0.35
+   ],
+   "expect": "differs",
+   "from": "phoneapp-screen",
+   "min": 0.5
+  }
+ ]
+}

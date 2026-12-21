@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the plugin's screen covers the phone's",
+   "box": [
+    0.4,
+    0.22,
+    0.15,
+    0.35
+   ],
+   "expect": "differs",
+   "from": "phoneapp-home",
+   "min": 0.5
+  }
+ ]
+}

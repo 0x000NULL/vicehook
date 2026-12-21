@@ -1323,6 +1323,7 @@ void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestPhoneMany();
 void selftestPhonePill();
+void selftestPhoneApp();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestStall();
@@ -1759,7 +1760,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4045,6 +4046,59 @@ void selftestPhonePill() {
         WAIT(1500);
     }
     layerFree(layer);
+}
+
+// ---- part "phoneapp": B14, the phone-app example with no UI mod. Run with the example's PhoneApp.asi beside this plugin
+// (rt.ps1 -Extra build\extra-phoneapp). The phone is opened and a picture taken with the first tile focused (the game's own
+// name pill); the focus is walked to the example's tile, where a picture shows the plugin's own name pill; A chooses it
+// and a picture shows the plugin's screen; one move of the focus takes the screen away and a picture shows the game's
+// home screen again. The pictures' specs compare each with the first.
+void selftestPhoneApp() {
+    char d[300];
+    const uint32_t app = joaat("examplephoneapp");
+    if (lacks("phoneFocusedApp") || lacks("phoneScreenOpen") || lacks("phoneAppShown"))
+        return check("B14: this ViceHook has the phone calls", false, "an older ViceHook.dll");
+    phoneFocusedApp();  // the first call starts the looking
+    phoneScreenOpen();
+    pipeAsk("phoneapp-pad", "pad CONNECT");
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    const int shown = phoneAppShown(app);
+    snprintf(d, sizeof(d), "phone open %d, the example's tile shown %d times (-1: PhoneApp.asi is not loaded)", open, shown);
+    check("B14: the phone is open and the example plugin's tile is in its list", open && shown >= 1, d);
+    if (!open || shown < 1) return;
+    WAIT(2000);
+    shot("phoneapp-home", "frame");
+    static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
+                                         "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_LEFT",  "INPUT_GAME_MENU_DOWN"};
+    int presses = 0;
+    for (; phoneFocusedApp() != app && presses < 40; presses++) press(kSnake[presses % std::size(kSnake)]);
+    snprintf(d, sizeof(d), "focus %08X after %d presses", phoneFocusedApp(), presses);
+    check("B14: the example's tile takes focus", phoneFocusedApp() == app, d);
+    WAIT(2000);
+    shot("phoneapp-focus", "frame");
+    press("INPUT_GAME_MENU_ACCEPT");
+    WAIT(1500);
+    shot("phoneapp-screen", "frame");
+    press("INPUT_GAME_MENU_LEFT");  // one move of the focus: the plugin's screen goes
+    WAIT(2000);
+    shot("phoneapp-back", "frame");
+    snprintf(d, sizeof(d), "focus %08X after a move left", phoneFocusedApp());
+    check("B14: moving the focus leaves the example's tile", phoneFocusedApp() != app && phoneFocusedApp() != 0, d);
+    for (int n = 0; n < 6 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
+        for (int p = 0; p < 3; p++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1500);
+    }
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its
