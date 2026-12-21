@@ -44,6 +44,7 @@
 #include <atomic>
 #include <map>
 #include <mutex>
+#include <vector>
 
 namespace {
 constexpr uint64_t kMaxSpeed = 0x6EAD60F401AD0CBBull;
@@ -516,7 +517,34 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     }
 }
 
-void handlingDrop() { vehicleHandlingReset(Vehicle{}); }
+// W25: a car traffic treats as if its siren were on. SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON (0x313396396BBC68B5) sets bit 0
+// of the car's main component +0x10 and puts its id in the game's siren list, where a real siren goes; ambient cars
+// close ahead of a car in that list run the game's give-way check for it (docs/research in the roadmap, w25 runs). The
+// cars it's on are kept here, script thread only, so a reload turns it off for them.
+namespace {
+std::vector<Vehicle> g_sirens;
+void actAsSiren(Vehicle v, bool on) {
+    nativeInit(0x313396396BBC68B5ull);
+    nativePush64(v.a), nativePush64(v.b), nativePush64(on ? 1 : 0);
+    nativeCall();
+}
+}  // namespace
+
+VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on) {
+    if (!onScriptThread() || !vehicle.valid() || !vehiclePointer(vehicle.a, vehicle.b)) return FALSE;
+    actAsSiren(vehicle, on != FALSE);
+    const auto it = std::find(g_sirens.begin(), g_sirens.end(), vehicle);
+    if (on && it == g_sirens.end()) g_sirens.push_back(vehicle);
+    if (!on && it != g_sirens.end()) g_sirens.erase(it);
+    return TRUE;
+}
+
+void handlingDrop() {
+    vehicleHandlingReset(Vehicle{});
+    for (const Vehicle& v : g_sirens)
+        if (vehiclePointer(v.a, v.b)) actAsSiren(v, false);
+    g_sirens.clear();
+}
 void handlingStandDown() { restorePatch(); }  // with every other hook off
 
 // selftest: the patch on a copy of the setter's bytes at F, jumping to STUB; then the bytes back

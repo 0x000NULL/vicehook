@@ -72,6 +72,7 @@ inline const ExportLine kExports[] = {
     {"vehicleHandlingSet", "0.22.0"},
     {"vehicleHandlingGet", "0.22.0"},
     {"vehicleHandlingReset", "0.22.0"},
+    {"vehicleSirenTraffic", "next"},
     {"pedBoneRotationSet", "0.20.0"},
     {"pedBoneRotationClear", "0.20.0"},
     {"pedBoneTransformSet", "0.28.1"},

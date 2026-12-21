@@ -149,6 +149,7 @@ extern "C" {
     pub fn vehicleHandlingGet(vehicle: Entity, field: u32, out: *mut f32) -> BOOL;
     /// Since ViceHook 0.22.0.
     pub fn vehicleHandlingReset(vehicle: Entity);
+    pub fn vehicleSirenTraffic(vehicle: Entity, on: BOOL) -> BOOL;
     /// Since ViceHook 0.20.0.
     pub fn pedBoneRotationSet(ped: Entity, boneTag: i32, x: f32, y: f32, z: f32) -> BOOL;
     /// Since ViceHook 0.20.0.

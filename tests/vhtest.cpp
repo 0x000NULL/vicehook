@@ -2243,6 +2243,25 @@ void selftestHandling() {
     vehicleHandlingGet(car[0], VH_HANDLING_TOP_SPEED, &a2), vehicleHandlingGet(car[0], VH_HANDLING_MASS, &ma3);
     snprintf(d, sizeof(d), "A after vehicleHandlingReset: top speed %.2f, mass %.1f", a2, ma3);
     check("W21: vehicleHandlingReset gives the car its model's values back", fabsf(a2 - a0) < 0.001f && fabsf(ma3 - ma0) < 0.01f, d);
+    // W25: vehicleSirenTraffic puts car A on the game's siren list and takes it off again (build 1.0.2.1: game+0xA1E8300,
+    // u32 cap, u32 count, u32 ids[32]; the game adds and removes through a queue, so the count is read a little later)
+    {
+        const uintptr_t list = (uintptr_t)getGameBase() + 0xA1E8300;
+        uint32_t c0 = 0, c1 = 0, c2 = 0;
+        SIZE_T got = 0;
+        auto count = [&](uint32_t* out) { ReadProcessMemory(GetCurrentProcess(), (void*)(list + 4), out, 4, &got); };
+        count(&c0);
+        const BOOL on = vehicleSirenTraffic(car[0], TRUE);
+        pump(500);
+        count(&c1);
+        const BOOL off = vehicleSirenTraffic(car[0], FALSE);
+        pump(500);
+        count(&c2);
+        const BOOL none = vehicleSirenTraffic(Vehicle{}, TRUE);
+        snprintf(d, sizeof(d), "siren list count %u; on %d, then %u; off %d, then %u; no vehicle %d", c0, on, c1, off, c2, none);
+        check("W25: vehicleSirenTraffic puts the car on the game's siren list and takes it off, and refuses no vehicle",
+              on && off && !none && c1 == c0 + 1 && c2 == c0, d);
+    }
     // the speed cap, in the same physics: 8 m/s on A (research w21dbg-67fe8e4: held, A drove at 8.00 at most against
     // B's 14.8), both driven again, then reset
     float ca0 = -1, cb0 = -1, ca1 = -1, cb1 = -1, ca2 = -1, ca3 = -1;

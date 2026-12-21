@@ -410,6 +410,13 @@ VH_API int thumbGetError(char* out, int cap);
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value);
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out);
 VH_API void vehicleHandlingReset(Vehicle vehicle);
+// A vehicle nearby traffic treats as if its siren were on, or off again (W25). It puts the car on the game's siren list,
+// the same list a real siren joins, so ambient drivers close ahead of it run the game's give-way check for it. In our
+// runs that check said yes only for a car with this on, and the cars it said yes for stopped, but a clean pull-over to
+// the side isn't shown yet. The siren doesn't sound or light, and IS_VEHICLE_SIREN_ON stays 0. It's
+// SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON, and a plugin reload turns it off for every car still on. FALSE for no such vehicle.
+// Script thread. Newer than 0.28.1.
+VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on);
 // Newer than ViceHook 0.19.0 (GetProcAddress for older ones). Script thread (FALSE off it).
 // A ped's bone turned on top of its animation, every frame until it is cleared or the plugins reload: X, then Y, then
 // Z degrees about the bone's own axes, after the animation's rotation, and the bones under it follow (a turned elbow

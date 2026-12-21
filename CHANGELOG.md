@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Traffic that treats a car as if its siren were on: `vehicleSirenTraffic(vehicle, on)`.** It puts the car on the game's siren
+  list, the same list a real siren joins, so ambient drivers close ahead of it run the game's give-way check for it. In our runs that
+  check said yes in 8 of 11 rounds with it on and in none of 11 without it, and the cars it said yes for stopped within 5 s. We
+  haven't shown a clean pull-over to the side yet, so don't count on one. The siren doesn't sound or light up. It's the game's
+  `SET_VEHICLE_ACT_AS_IF_HAS_SIREN_ON`, and a plugin reload turns it off again for every car that still has it.
+
 - **A tab of a plugin's own in the Settings screen: `settingsSectionAdd`, `settingsSectionRemove`.** The Settings screen keeps its tabs in a
   list that it fills each time it opens. A plugin's tab goes on the end of that list, with the label the plugin gives it. It has no rows yet:
   the player can move to it and back out. Up to 4 tabs from all plugins, and a plugin's tabs go when it is unloaded. The console line

@@ -1686,6 +1686,11 @@ int wmain(int argc, wchar_t** argv) {
                "puts the car's own back, and a car that's gone never has its old ratios written");
         handlingFakeForTest(nullptr, nullptr, nullptr, 0, 0, nullptr);
     }
+    {  // W25: vehicleSirenTraffic refuses off the script thread and for no vehicle, before any native is called
+        const bool off = !vehicleSirenTraffic(Vehicle{0x3333, 0x4444}, TRUE);
+        OnScriptThread on;
+        expect(off && !vehicleSirenTraffic(Vehicle{}, TRUE), "W25: vehicleSirenTraffic refuses off the script thread and a null vehicle");
+    }
     {  // W21: the wheel functions read out of IS_VEHICLE_TYRE_BURST's handler (its shape in build 1.0.2.1, the calls'
        // targets in a small buffer): vmovaps [rcx], xmm0; call body. In the body, mov ecx, [rax+0x9C]; call the wheel
        // component; then mov rcx, rax; call the wheel by tag, which starts by taking 0x1E from the tag
