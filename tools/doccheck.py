@@ -126,7 +126,7 @@ def release_tags(root):
 
 
 def versions(root):
-    """Problems with the "Newer than X" at the start of a lua-api.md row; None when this checkout has no release tags."""
+    """(problems, rows checked, release tags) for the "Newer than X" at the start of a lua-api.md row; None when this checkout has no release tags."""
     tags = release_tags(root)
     if len(tags) < 5:
         return None
@@ -143,7 +143,7 @@ def versions(root):
         names |= {"vh." + n for n in re.findall(r"\bfunction vh\.([a-z_.]+)\(", lua)}
         for n in names:
             first.setdefault(n, t[1:])
-    problems = []
+    problems, rows = [], 0
     for line in read(root, "docs/lua-api.md").split("\n"):
         cells = line.split("|")
         if not line.startswith("|") or len(cells) < 4:
@@ -153,9 +153,10 @@ def versions(root):
             continue
         for q in re.findall(r"`(vh(?:\.[a-z_0-9]+)+)", cells[1]):
             f = first.get(q)
+            rows += f is not None
             if f is not None and prev.get(f) != m.group(1):
                 problems.append("%s says Newer than %s in docs/lua-api.md, but %s is the first release that has it (so Newer than %s)" % (q, m.group(1), f, prev.get(f)))
-    return problems
+    return problems, rows, len(tags)
 
 
 def selftest():
@@ -194,7 +195,8 @@ if __name__ == "__main__":
     if v is None:
         print("doccheck: versions skipped (this checkout has no release tags)")
     else:
-        problems += v
+        problems += v[0]
+        print("doccheck: versions checked: %d Newer than lines of docs/lua-api.md against %d release tags" % (v[1], v[2]))
     for p in problems:
         print("doccheck:", p)
     print("doccheck:", "FAIL, %d problem(s)" % len(problems) if problems else "PASS")
