@@ -464,6 +464,12 @@ typedef struct VhAmmo {
 } VhAmmo;
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
+// A short gas or brake input for a car (newer than 0.28.1), through the game's own driver input path. Script thread. PEDAL is VH_PEDAL_GAS or VH_PEDAL_BRAKE, VALUE 0 to 1 and MS how long
+// it lasts, 1 to 200 ms: it replaces what the driver is doing with that pedal for that long, so to hold a pedal send it again each frame. TRUE when the game took it, FALSE for a bad argument, a
+// vehicle with no control component, or a build ViceHook can't find the game's code in (getHookFeature "vehiclePedal"). It works on the car's driver input, whoever is driving it.
+#define VH_PEDAL_GAS 0
+#define VH_PEDAL_BRAKE 1
+VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
 // What a car's wheels are doing (newer than 0.28.1), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
 // for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the

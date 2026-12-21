@@ -635,6 +635,16 @@ function vh.ped_ammo(ped) end
 ---@return boolean? ok
 ---@return string? why
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
+---A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1, `ms` how long it lasts, 1 to 200 (default 55). It replaces what the
+---driver is doing with that pedal for that long, so to hold a pedal call it again each frame. true when the game took it, false for a vehicle with no control component. nil and a reason in a ViceHook
+---without it (newer than 0.28.1).
+---@param vehicle integer
+---@param pedal "gas"|"brake"
+---@param value number
+---@param ms? integer
+---@return boolean? ok
+---@return string? why
+function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).

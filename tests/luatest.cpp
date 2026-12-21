@@ -1275,6 +1275,40 @@ end
               wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
     }
 
+    // ---- a car's pedals (B38): vh.vehicle_pedal reaches the game with the vehicle, the pedal, the value and the time; a bad pedal, value or time is an error; nil and the reason for an old ViceHook
+    struct PedalGame : FakeGame {
+        std::vector<std::string> did;
+        int mode = 0;
+        int vehiclePedal(Entity e, int pedal, float value, int ms) override {
+            did.push_back(std::to_string(e.a) + " " + std::to_string(pedal) + " " + std::to_string(static_cast<int>(value * 100)) + " " + std::to_string(ms));
+            if (mode) return mode;
+            return e.a == 9;
+        }
+    };
+    for (int mode : {0, -2}) {
+        PedalGame pg;
+        pg.mode = mode;
+        pg.results[0x6471F11FF69D8A77ull] = {9, 6};
+        const std::wstring dir = L"pedal" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\\\" + dir).c_str(), nullptr);
+        put((dir + L"\\\\w\\\\main.lua").c_str(), R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local a, why = vh.vehicle_pedal(car, "gas", 0.5, 80)
+local b = vh.vehicle_pedal(car, "brake", 1)
+local e1 = pcall(vh.vehicle_pedal, car, "clutch", 0.5)
+local e2 = pcall(vh.vehicle_pedal, car, "gas", 1.5)
+local e3 = pcall(vh.vehicle_pedal, car, "gas", 0.5, 0)
+vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(b), tostring(e1), tostring(e2), tostring(e3)))
+)");
+        lh::Host ph(pg);
+        ph.loadAll(g_root + L"\\\\" + dir);
+        const char* want = mode == 0 ? "true|nil|true|false|false|false" : "nil|needs a newer ViceHook|nil|false|false|false";
+        check(mode == 0 ? "vehicle pedal: vh.vehicle_pedal sends a pedal, true when the game took it, and a bad pedal, value or time is an error"
+                        : "vehicle pedal: nil and 'needs a newer ViceHook' when ViceHook has no export",
+              pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
+        if (mode == 0) check("vehicle pedal: the vehicle, the pedal, the value and the time reach the game (55 ms by default), and the errors never do", pg.did.size() == 2 && pg.did[0] == "9 0 50 80" && pg.did[1] == "9 1 100 55", pg.did.empty() ? "" : pg.did[0]);
+    }
+
     // ---- a ped's ammo (B38): vh.ped_ammo lists {weapon, magazine_size, rounds, total}, vh.ped_ammo_set reaches the game with the ped, the weapon and both numbers, a
     // weapon the game has no object for is false, numbers out of range are an error, and nil and the reason for a ped it can't tell (-1) and an old ViceHook (-2)
     struct AmmoGame : FakeGame {

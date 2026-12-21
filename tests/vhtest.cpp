@@ -1377,6 +1377,7 @@ void selftestCarry();
 void selftestBody();
 void selftestGear();
 void selftestGear2();
+void selftestPedal();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1765,7 +1766,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5094,6 +5095,42 @@ void selftestWheels() {
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
     gearLuaCheck("the wheels", "vhfields.wheels", "vhfields.wheready");
+}
+
+// ---- part "pedal": B38, vehiclePedal: a banshee with a driver standing at a road node takes gas sent each frame for 2.5 s and gets up to speed (over 3 m/s), then brake sent each frame slows it
+// (to under half of its top); a bad pedal, a value over 1, a time of 0 and no vehicle are refused; the same from Lua. Kerosene's research gives the two actions.
+void selftestPedal() {
+    char d[900];
+    Entity car{}, driver{};
+    const bool scene = gearScene(&car, &driver, d, sizeof(d));
+    check("B38: a car with a driver to read", scene, d);
+    if (!scene) return;
+    check("B38: the pedal call is known on this build", getHookFeature("vehiclePedal") != 0, "");
+    check("B38: a bad pedal, a value over 1, a time of 0 or over 200 and no vehicle are refused",
+          !vehiclePedal(car, 7, 0.5f, 50) && !vehiclePedal(car, VH_PEDAL_GAS, 1.5f, 50) && !vehiclePedal(car, VH_PEDAL_GAS, 0.5f, 0) && !vehiclePedal(car, VH_PEDAL_GAS, 0.5f, 201) && !vehiclePedal(Ped{}, VH_PEDAL_GAS, 0.5f, 50), "");
+    const double still = ENTITY::GET_ENTITY_SPEED(car);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(driver, FALSE, FALSE);
+    int took = 0, tries = 0;
+    double top = 0;
+    for (int i = 0; i < 50; i++) {
+        took += vehiclePedal(car, VH_PEDAL_GAS, 1.0f, 100) == TRUE, tries++;
+        pump(50);
+        top = std::max(top, static_cast<double>(ENTITY::GET_ENTITY_SPEED(car)));
+    }
+    snprintf(d, sizeof(d), "%d of %d sends taken; speed %.2f at the start, %.2f m/s at the top", took, tries, still, top);
+    check("B38: gas sent each frame for 2.5 s gets the car up to speed (over 3 m/s)", took == tries && top > 3.0, d);
+    double low = top;
+    int bt = 0;
+    for (int i = 0; i < 60; i++) {
+        bt += vehiclePedal(car, VH_PEDAL_BRAKE, 1.0f, 100) == TRUE;
+        pump(50);
+        low = std::min(low, static_cast<double>(ENTITY::GET_ENTITY_SPEED(car)));
+    }
+    snprintf(d, sizeof(d), "%d brake sends taken; from %.2f down to %.2f m/s", bt, top, low);
+    check("B38: brake sent each frame slows it (to under half of its top)", bt == 60 && low < top * 0.5, d);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
+    gearLuaCheck("the pedal", "vhfields.pedal", "vhfields.pready");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

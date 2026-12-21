@@ -1799,6 +1799,19 @@ int vhVehicleWheels(lua_State* L) {  // vh.vehicle_wheels(vehicle): each wheel a
     }
     return 1;
 }
+int vhVehiclePedal(lua_State* L) {  // vh.vehicle_pedal(vehicle, "gas" or "brake", value, ms)
+    const Entity e = checkEntity(L, 1);
+    const char* name = luaL_checkstring(L, 2);
+    const int pedal = !strcmp(name, "gas") ? 0 : !strcmp(name, "brake") ? 1 : -1;
+    luaL_argcheck(L, pedal >= 0, 2, "\"gas\" or \"brake\"");
+    const double value = luaL_checknumber(L, 3);
+    luaL_argcheck(L, value >= 0 && value <= 1, 3, "a number from 0 to 1");
+    const lua_Integer ms = luaL_optinteger(L, 4, 55);
+    luaL_argcheck(L, ms >= 1 && ms <= 200, 4, "1 to 200 milliseconds");
+    const int r = gameOf(L).vehiclePedal(e, pedal, static_cast<float>(value), static_cast<int>(ms));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhPedWornRemove(lua_State* L) {
     const Entity e = checkEntity(L, 1);
     const int r = gameOf(L).pedWornRemove(e, hashArg(L, 2));
@@ -3146,7 +3159,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},

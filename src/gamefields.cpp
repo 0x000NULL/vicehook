@@ -535,6 +535,25 @@ VH_API BOOL gameFieldGet(Entity e, const char* name, double* value) {
     return at && readField(g_fields[i], at, value) ? TRUE : FALSE;
 }
 
+// A vehicle's control component (its driver inputs), found the way the vehicle fields find their components (the vehicle's lookup read out of the siren native, then the typed getter
+// P_VEH_CONTROL), for vehiclePedal; null when the code isn't there or the entity isn't a vehicle. Script thread.
+uint8_t* vehicleControlOf(Entity vehicle) {
+    static Field f;
+    static bool ok = false;
+    static std::once_flag once;
+    std::call_once(once, [] {
+        f.name = "vehicle.control", f.entity = "vehicle", f.type = F_INT;
+        const char* why = "";
+        __try {
+            ok = decodeVehicleComponent(f, P_VEH_CONTROL, 0, 0, nullptr, &why);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            ok = false, why = "reading the siren native's code faulted";
+        }
+        if (!ok) vhLog("vehicle control component: unavailable: %s", why);
+    });
+    return ok ? fieldAt(f, vehicle) : nullptr;
+}
+
 VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     const int i = fieldIndex(name);
     if (i < 0) return FALSE;

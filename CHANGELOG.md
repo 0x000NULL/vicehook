@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **A short gas or brake input for a car: `vehiclePedal`.** `VH_PEDAL_GAS` or `VH_PEDAL_BRAKE`, a value from 0 to 1 and a time of 1 to 200 ms,
+  sent through the game's own driver input path. It replaces what the driver is doing with that pedal for that long, so a plugin that holds a
+  pedal sends it each frame. Lua has `vh.vehicle_pedal` (B38).
+
 - **The phone-app example needs no UI mod.** It draws its own name under the tile and its own screen on the phone's
   screen with `phoneScreenShow`: the name while the tile has focus, in the place of the game's own pill, and a screen when
   the tile is chosen. Moving the focus or closing the phone takes them away. The game names and opens only its own apps,

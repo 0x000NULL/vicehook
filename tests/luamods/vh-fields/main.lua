@@ -138,6 +138,24 @@ vh.on("vhfields.wheels", function()
   end)
 end)
 
+-- B38: a car's pedals
+vh.on("vhfields.pedal", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 8, z = 0})
+  local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, at, 0)  -- banshee
+  if not car then report("B38 lua: a car to read", false, "vh.spawn_vehicle gave nil") vh.emit("vhfields.pready", "") return end
+  vh.after(1000, function()
+    local a, why = vh.vehicle_pedal(car, "gas", 0.5, 80)
+    local b = vh.vehicle_pedal(car, "brake", 0.5)
+    report("B38 lua: vh.vehicle_pedal is taken by the game for gas and brake on a spawned car", a == true and b == true, string.format("gas %s (%s), brake %s", tostring(a), tostring(why), tostring(b)))
+    local e1 = pcall(vh.vehicle_pedal, car, "clutch", 0.5)
+    local e2 = pcall(vh.vehicle_pedal, car, "gas", 1.5)
+    local e3 = pcall(vh.vehicle_pedal, car, "gas", 0.5, 0)
+    report("B38 lua: a bad pedal, value or time is an error", not e1 and not e2 and not e3, string.format("%s %s %s", tostring(e1), tostring(e2), tostring(e3)))
+    vh.emit("vhfields.pready", "")
+  end)
+end)
+
 -- B38: a ped's ammo
 vh.on("vhfields.ammo", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

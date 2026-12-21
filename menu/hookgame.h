@@ -384,6 +384,10 @@ struct HookGame : lh::Game {
         for (int i = 0; i < n && i < 8; i++) out->push_back({v[i].radius, v[i].rotationSpeed, v[i].load, v[i].driveShare, v[i].driven != 0});
         return n;
     }
+    int vehiclePedal(Entity vehicle, int pedal, float value, int ms) override {
+        static auto fn = hookProc<decltype(::vehiclePedal)>("vehiclePedal");
+        return fn ? (fn(vehicle, pedal, value, ms) != FALSE) : -2;
+    }
     int pedAmmoSet(Entity ped, uint32_t weapon, int rounds, int total) override {
         static auto fn = hookProc<decltype(::pedAmmoSet)>("pedAmmoSet");
         return fn ? (fn(ped, weapon, rounds, total) != FALSE) : -2;

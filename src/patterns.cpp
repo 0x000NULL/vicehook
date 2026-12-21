@@ -478,6 +478,12 @@ const Pattern kPatterns[P_COUNT] = {
     // imul ecx, [rip+..]; mov rax, [rip+..]; add ecx, 0x2C; movzx eax, word [rax+rcx*2]; cmp rax, 0xFFFF; je; mov rcx, [rip+..]; imul rax, [rcx+0x2C8]; add rax, [rcx+0x2C0]; ret;
     // xor eax, eax; ret. Build 1.0.2.1 game+0x4D9F7C0.
     {"mover", "89 C8 25 00 00 3E 00 3D 00 00 06 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 2C 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 C8 02 00 00 48 03 81 C0 02 00 00 C3 31 C0 C3", -1, "ped.locomotion.* game fields"},
+    // veh_control: a vehicle's control component (its driver inputs) from its entity id (B38, vehiclePedal), the same shape of typed getter as veh_trans and veh_drive: a type check
+    // of 0x40000, the table lookups, add ecx, 0xC and the component at the table's base + index * stride + 0xC0 (stride at +0xC8). Build 1.0.2.1 game+0x4EC2D10.
+    {"veh_control", "89 C8 25 00 00 3E 00 3D 00 00 04 00 75 3A 81 E1 FF FF 01 00 0F AF 0D ? ? ? ? 48 8B 05 ? ? ? ? 83 C1 0C 0F B7 04 48 48 3D FF FF 00 00 74 17 48 8B 0D ? ? ? ? 48 0F AF 81 C8 00 00 00 48 03 81 C0 00 00 00 C3 31 C0 C3 CC CC CC CC", -1, "vehiclePedal"},
+    // pedal_write: writes one driver input into a control component, int64(u8* component, u64 action, const float pair[2], int 1, int milliseconds): sub rsp, 0x38; mov eax, [rsp+0x60];
+    // mov r10, [r8]; lea r8, [rsp+0x30]; mov [rsp+0x20], r9d; mov r9d, eax; mov [r8], r10; call the writer; nop; add rsp, 0x38; ret. Build 1.0.2.1 game+0x5299A50.
+    {"pedal_write", "48 83 EC 38 8B 44 24 60 4D 8B 10 4C 8D 44 24 30 44 89 4C 24 20 41 89 C1 4D 89 10 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "vehiclePedal"},
 };
 
 PatternResult g_found[P_COUNT];

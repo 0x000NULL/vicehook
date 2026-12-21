@@ -2223,6 +2223,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "timecycleVarSet")) return found({P_TC_VARS, P_TC_MANAGER, P_TC_PUSH});
     if (!strcmp(name, "itemCount")) return knownBuild() != nullptr;
     if (!strncmp(name, "shopItem", 8)) return found({P_SHOP_CATALOG});
+    if (!strcmp(name, "vehiclePedal")) return found({P_VEH_CONTROL, P_PEDAL_WRITE});
     if (!strncmp(name, "pedAmmo", 7)) return found({P_ENTITY_REF, P_AMMO_POOL, P_AMMO_VT});
     if (!strncmp(name, "weaponStat", 10)) return found({P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC});
     if (!strncmp(name, "cameraViewMode", 14)) return found({P_CAM_SWITCH, P_CAM_SITE});

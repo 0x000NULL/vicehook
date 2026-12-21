@@ -1343,6 +1343,17 @@ local function api()
     for i, w in ipairs(list) do out[i] = {radius = w.radius, rotation_speed = w.rotation_speed, load = w.load, drive_share = w.drive_share, driven = w.driven and true or false} end
     return out
   end
+  -- fake.pedals records each vh.vehicle_pedal call: {vehicle, pedal, value, ms}; a vehicle the stand-in doesn't know (not in fake.vehicles) says false
+  fake.pedals = fake.pedals or {}
+  function vh.vehicle_pedal(vehicle, pedal, value, ms)
+    if pedal ~= "gas" and pedal ~= "brake" then fail('vh.vehicle_pedal: "gas" or "brake"') end
+    if type(value) ~= "number" or value < 0 or value > 1 then fail("vh.vehicle_pedal: a number from 0 to 1") end
+    ms = ms or 55
+    if math.type(ms) ~= "integer" or ms < 1 or ms > 200 then fail("vh.vehicle_pedal: 1 to 200 milliseconds") end
+    if not (fake.vehicles and fake.vehicles[vehicle]) then return false end
+    fake.pedals[#fake.pedals + 1] = {vehicle = vehicle, pedal = pedal, value = value, ms = ms}
+    return true
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end
