@@ -3923,13 +3923,16 @@ void selftestPhoneScreen() {
 }
 
 // ---- part "phonemany": B14, more than six tiles. The list's array has room for 16 and the game puts 10 of its own in it,
-// so 16 tiles of ours need a bigger one (ViceHook.log says when it made it). The part adds 16 tiles and a 17th that must be
-// refused, opens the phone, checks that every tile was put in the list, walks the focus with the game's own controls in a
-// snake over a four-wide grid until each of ours has had focus (phoneFocusedApp follows the tiles of the home list, the
-// plugin's too), and takes a picture of the home screen at the start and where the walk ended. Then the tiles go.
+// so more than six tiles of ours need a bigger one (ViceHook.log says when it made it). The home screen shows 24 tiles (4 a
+// row, 6 rows) and does not scroll, so 14 is the most that fit beside the game's 10 (the first run added 16: the last two
+// took focus and were off the screen). The part adds 14 tiles and a 15th that must be refused, opens the phone, checks that
+// every tile was put in the list, walks the focus with the game's own controls in a snake over the four-wide grid until each
+// of ours has had focus (phoneFocusedApp follows the tiles of the home list, the plugin's too), and takes a picture of the
+// home screen at the start and where the walk ended; the pictures' specs look for our first and last tile on the screen.
+// Then the tiles go.
 void selftestPhoneMany() {
     char d[400];
-    constexpr int kN = 16;
+    constexpr int kN = 14;
     const uint64_t icon = 0x7F76BAFA77B67264ull;  // the game's placeholder icon
     uint32_t ids[kN + 1];
     for (int i = 0; i <= kN; i++) ids[i] = 0x56485420u + i;
@@ -3938,8 +3941,8 @@ void selftestPhoneMany() {
     int added = 0;
     for (int i = 0; i < kN; i++) added += phoneAppAdd(ids[i], icon) != FALSE;
     const BOOL more = phoneAppAdd(ids[kN], icon);
-    snprintf(d, sizeof(d), "%d of %d added, the 17th gave %d", added, kN, more);
-    check("B14: phoneAppAdd takes 16 tiles and refuses a 17th", added == kN && !more, d);
+    snprintf(d, sizeof(d), "%d of %d added, the 15th gave %d", added, kN, more);
+    check("B14: phoneAppAdd takes 14 tiles and refuses a 15th", added == kN && !more, d);
     auto removeAll = [&] {
         for (int i = 0; i <= kN; i++) phoneAppRemove(ids[i]);
     };
@@ -3961,7 +3964,7 @@ void selftestPhoneMany() {
     for (int i = 0; i < kN; i++) shown += phoneAppShown(ids[i]) >= 1;
     const int game = phoneHomeApps(nullptr, 0);
     snprintf(d, sizeof(d), "%d of %d tiles put in the list, the game's own %d, opened on pad %d", shown, kN, game, pad);
-    check("B14: all 16 tiles are in the list once the phone is open, and the game's own are still there", shown == kN && game >= 8, d);
+    check("B14: all 14 tiles are in the list once the phone is open, and the game's own are still there", shown == kN && game >= 8, d);
     const bool grew = logSinceLoad().find("phone apps: the list's array is now") != std::string::npos;
     const bool odd = logSinceLoad().find("phone apps: the bigger array was not as expected") != std::string::npos;
     snprintf(d, sizeof(d), "grew line %s, refusal line %s", grew ? "there" : "MISSING", odd ? "THERE" : "not there");
@@ -3988,7 +3991,7 @@ void selftestPhoneMany() {
             if (!seen[i]) missing += (missing.empty() ? "" : ",") + std::to_string(i);
         snprintf(d, sizeof(d), "%d of %d had focus after %d presses, last focus %08X%s%s", count, kN, presses, phoneFocusedApp(),
                  missing.empty() ? "" : ", missing tiles ", missing.c_str());
-        check("B14: every one of the 16 tiles takes focus when the controls walk the home screen", count == kN, d);
+        check("B14: every one of the 14 tiles takes focus when the controls walk the home screen", count == kN, d);
         WAIT(1000);
         shot("phone-many-end", "frame");
     }
@@ -4000,7 +4003,7 @@ void selftestPhoneMany() {
     int gone = 0;
     for (int i = 0; i < kN; i++) gone += phoneAppRemove(ids[i]) && phoneAppShown(ids[i]) == -1;
     snprintf(d, sizeof(d), "%d of %d taken off", gone, kN);
-    check("B14: phoneAppRemove takes all 16 off", gone == kN, d);
+    check("B14: phoneAppRemove takes all 14 off", gone == kN, d);
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its

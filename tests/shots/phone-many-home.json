@@ -1,0 +1,31 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "our first tile on the phone's home screen (row 3)",
+   "box": [
+    0.478,
+    0.52,
+    0.026,
+    0.048
+   ],
+   "expect": "colour",
+   "colour": "#76736F",
+   "tol": 14,
+   "min": 0.25
+  },
+  {
+   "name": "our 14th tile, the last one on the screen (row 6)",
+   "box": [
+    0.5,
+    0.752,
+    0.026,
+    0.048
+   ],
+   "expect": "colour",
+   "colour": "#76736F",
+   "tol": 14,
+   "min": 0.25
+  }
+ ]
+}

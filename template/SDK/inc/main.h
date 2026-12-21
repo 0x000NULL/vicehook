@@ -1052,7 +1052,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 // joaat of names such as "camera"). ICON is the name64 of a tiled texture's name (APP_ICON_CAMERA's is
 // 0xC25D6A6B7CA1E49F). The game knows nothing else about the app: it shows no name for it, and selecting it opens
 // nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
-// its icon. Up to six tiles, and only while the home screen has room (16 with the game's own). FALSE when ID is 0, six
+// its icon. Up to 14 tiles: the home screen shows 24 (four a row, six rows) and does not scroll, and the game puts 10 of
+// its own, so a tile after the 24th would be in the list but off the screen and is left out. FALSE when ID is 0, 14
 // are added, or this game build lacks what it needs. A reload removes every tile: add again from ScriptMain. This
 // creates objects in the game's script memory when the phone opens; if the game's list is not as ViceHook expects,
 // nothing is added and ViceHook.log says so once. Script thread only (from a script fiber; off it FALSE); phoneAppRemove

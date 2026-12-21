@@ -794,7 +794,10 @@ bool exportFailed(std::string& last, const char* fn, const std::string& why) {
 // pill and LaunchFocusedApp opens nothing.
 constexpr uint64_t kFieldChanged = 0x635B9DBEC306DF1Dull;
 constexpr uint32_t kSettingsApp = 0xA4FEB6F7;  // joaat("settings")
-constexpr int kMaxPhoneApps = 16;  // the list's own room is 16 with the game's 10 tiles in it; more tiles get a bigger array
+// The home screen shows 4 tiles a row and 6 rows and does not scroll: a tile after the 24th is in the list and takes
+// focus but is off the phone's screen (measured in game, the 15th and 16th of 16 added tiles). The game puts 10 of its own.
+constexpr uint32_t kPhoneVisible = 24;
+constexpr int kMaxPhoneApps = 14;  // what fits beside the game's 10; the list's own room is 16, so more tiles get a bigger array
 constexpr uint32_t kPhoneQuiet = 20000;  // notices with a tile added and no list seen before the log says so
 struct PhoneApp { uint32_t id; uint64_t icon; int shown; };
 // A watcher runs on the game thread whose script made the call, beside the script thread: g_phoneMx holds all of the
@@ -935,8 +938,11 @@ void phoneWatch(uint64_t, const uint64_t* args, int argc, const uint64_t*) {
     uint64_t block = reinterpret_cast<uint64_t>(vhGameBlock()), collections = block ? q64(block + kTlsHeap) + kHeapCollections : 0;
     if (!block || !readable(collections, 8)) return phoneSay("the VM heap's collection count is not readable, nothing added");
     int added = 0;
-    const uint32_t wanted = s.count + static_cast<uint32_t>(g_phoneAppN);  // the list's length when all our tiles are in
-    for (int a = 0; a < g_phoneAppN; a++) {
+    const uint32_t room = s.count < kPhoneVisible ? kPhoneVisible - s.count : 0;  // tiles that fit on the screen
+    const int put = static_cast<int>(std::min<uint32_t>(room, static_cast<uint32_t>(g_phoneAppN)));
+    if (put < g_phoneAppN && !g_phoneSaid) phoneSay("the home screen holds 24 tiles, so tiles of a plugin after them are left out");
+    const uint32_t wanted = s.count + static_cast<uint32_t>(put);  // the list's length when our tiles are in
+    for (int a = 0; a < put; a++) {
         const uint64_t gc0 = q64(collections);
         uint64_t tile = newObj(tileType), box = tile ? newObj(s.boxType) : 0;
         // No room for all of ours: a bigger array for the list's data, made now with the tile and box so one check of
