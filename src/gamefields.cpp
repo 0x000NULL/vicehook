@@ -104,6 +104,7 @@ struct Field {
     bool inv;            // "world": the field is a weapon carry limit, in the weapon part of the player's own inventory
     uint32_t via;        // entity fields: when not 0, the component's pointer at +via is the object the offset is in
     bool (*check)(const uint8_t* comp);  // entity fields: the component is what the field expects (null: no check)
+    int heat;            // "world": 1 + which police heat field it is (src/heatfields.cpp), 0 for none: no address, the records are walked
 };
 
 using LookupFn = uint8_t* (*)(const Entity*);
@@ -121,6 +122,16 @@ uint8_t* innerOf(uint64_t native, const char** why) {
     uint8_t* p = FIND(h, 0x60, "\xC5\xF8\x29\x01\xE8");
     return p ? rel32(p + 4, 5) : nullptr;
 }
+
+// The police heat fields (src/heatfields.cpp) are records walked from the player's heat component, not one address: decode only says the game's functions are there
+bool decodeHeat(Field& f, int which, const char** why) {
+    f.heat = which + 1;
+    return heatFieldsAvailable(why);
+}
+bool decodeHeatTier(Field& f, const char** why) { return decodeHeat(f, 0, why); }
+bool decodeHeatLookA(Field& f, const char** why) { return decodeHeat(f, 1, why); }
+bool decodeHeatLookC(Field& f, const char** why) { return decodeHeat(f, 2, why); }
+bool decodeHeatLookV(Field& f, const char** why) { return decodeHeat(f, 3, why); }
 
 bool decodeTopSpeed(Field& f, const char** why) {
     uint8_t* in = innerOf(0x8B353295CA526C73ull, why);  // MODIFY_VEHICLE_TOP_SPEED
@@ -339,6 +350,10 @@ Field g_fields[] = {
     {"weather.season_count", "world", F_WORD, 0, decodeSeasonCount},
     {"weather.season", "world", F_INT, 0, decodeSeason},
     {"weather.season_part", "world", F_INT, 0, decodeSeasonPart},
+    {"police.heat_tier", "world", F_INT, 0, decodeHeatTier},
+    {"police.known_look.appearance", "world", F_INT, 0, decodeHeatLookA},
+    {"police.known_look.clothing", "world", F_INT, 0, decodeHeatLookC},
+    {"police.known_look.vehicle", "world", F_INT, 0, decodeHeatLookV},
     {"relationship.value", "world", F_INT, 0, decodeRelValue},
     {"relationship.range_high", "world", F_INT, 0, decodeRelHigh},
     {"relationship.range_low", "world", F_INT, 0, decodeRelLow},
@@ -519,7 +534,8 @@ VH_API int gameFieldInfo(const char* name, char* out, int cap) {
     const Field& f = g_fields[i];
     char what[160];
     const char* type = f.type == F_FLOAT ? "a float" : f.type == F_INT ? "an int" : f.type == F_WORD ? "a word" : f.type == F_BYTE ? "a byte" : "bits";
-    if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type,
+    if (f.heat) snprintf(what, sizeof(what), "%s of the player's police heat records (no entity), found from the heat component", type);
+    else if (isWorld(f)) snprintf(what, sizeof(what), "%s of the game's %s (no entity), found by its code", type,
                              f.inv ? "weapon carry limits (the player's inventory)" : f.deref ? "relationship object" : "weather state");
     else snprintf(what, sizeof(what), "%s of a %s, at +0x%X of its %s", type, f.entity, f.offset, f.via ? "engine object" : "component");
     say(out, cap, what);
@@ -531,6 +547,7 @@ VH_API BOOL gameFieldGet(Entity e, const char* name, double* value) {
     if (i < 0 || !value) return FALSE;
     decodeAll();
     if (!g_ok[i]) return FALSE;
+    if (g_fields[i].heat) return heatFieldGet(g_fields[i].heat - 1, value) ? TRUE : FALSE;
     uint8_t* at = fieldAt(g_fields[i], e);
     return at && readField(g_fields[i], at, value) ? TRUE : FALSE;
 }
@@ -586,6 +603,7 @@ VH_API BOOL gameFieldSet(Entity e, const char* name, double value) {
     if (!g_ok[i]) return FALSE;
     if (g_fields[i].inv && !(value >= 0 && value <= kCarryMost))
         return vhLog("game field %s: %g is not 0 to %u", g_fields[i].name, value, kCarryMost), FALSE;
+    if (g_fields[i].heat) return heatFieldSet(g_fields[i].heat - 1, value) ? TRUE : FALSE;
     uint8_t* at = fieldAt(g_fields[i], e);
     return at && writeField(g_fields[i], at, value) ? TRUE : FALSE;
 }

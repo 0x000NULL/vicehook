@@ -490,6 +490,11 @@ const Pattern kPatterns[P_COUNT] = {
     // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB75A0.
     {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    // heat_comp: the ECS component getter for the player's police heat records (B38): u8*(u32 entity id): mov eax, 0x511; lea rdx, [table]; bextr eax, ecx, eax; imul r8, rax, 0x238; ... its +0x58 is the outer
+    // map of the heat records. Build 1.0.2.1 game+0xC7FF90.
+    {"heat_comp", "B8 11 05 00 00 48 8D 15 ? ? ? ? C4 E2 78 F7 C1 4C 69 C0 38 02 00 00 41 8B 44 10 14 85 C0 74 2E 4C 01 C2 44 0F B6 42 6D 41 81 F8 FF 00 00 00", -1, "the police heat fields"},
+    // heat_clear: the game's own clear of one heat record (B38): void(owner object, owner object, u32 key, u8* record): saves the tier at +0xD0, writes 0 there and sends the status event. Build 1.0.2.1 game+0x2AED210.
+    {"heat_clear", "48 83 EC 38 41 8B 81 D0 00 00 00 41 C7 81 D0 00 00 00 00 00 00 00 C6 44 24 28 00 89 44 24 20 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "the police heat fields"},
     // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
     // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
     // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;

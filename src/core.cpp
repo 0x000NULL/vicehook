@@ -1498,6 +1498,7 @@ void reloadPlugins() {
     asScript(wheelItemsDrop);
     bonePosesDrop();
     camViewDrop();
+    heatFieldsDrop();
     weaponStatsDrop();
     itemInfoDrop();
     asScript(picturesDrop);

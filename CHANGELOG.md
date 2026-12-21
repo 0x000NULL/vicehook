@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The police heat as game fields: `police.heat_tier`, `police.known_look.appearance`, `police.known_look.clothing`, `police.known_look.vehicle`.** After the stars are gone the police keep searching: the
+  red heat stars under the minimap and the icons for what they know of the player (looks and vehicle). The game keeps them in records under an ECS component of the player, and ViceHook walks that
+  table (no memory scan). `gameFieldGet` reads the highest tier (0 to 6) and whether each look is held; `gameFieldSet` with 0 clears the heat (through the game's own clear, so the HUD hears of it) or hides a
+  look, keeping what was there, and 1 (1 to 6 for the tier) gives it back; a plugin reload gives it back too. Lua has them through `vh.game_field` and `vh.game_field_set` (B38). Since next. Kerosene's research notes
+  described the record's parts; every offset and the walk were found again in the game's code and in game.
+
 - **A car's own low-speed traction loss: `VH_HANDLING_LOW_SPEED_TRACTION_LOSS` for `vehicleHandlingSet` and `vehicleHandlingGet`.**
   It's in the same chassis record as the brake force, so setting it changes only that car. It's how much the wheels spin pulling
   away: at 3 times a banshee was at 3.6 m/s 1 s after a full-throttle start where a stock one was at 8.0.
