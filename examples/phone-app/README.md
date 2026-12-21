@@ -1,18 +1,18 @@
 # PhoneApp: an app of your own on the in-game phone
 
-A tile on the phone's home screen that you scroll to and open like any other app, with its own screen and name.
-It is two halves that go together:
+A tile on the phone's home screen that you scroll to and open like any other app, with its own name and screen. It is
+one plugin, `PhoneApp.asi`, and it needs no UI mod and no game files.
 
-| Half | What it does | How it gets into the game |
-|---|---|---|
-| `src/plugin.cpp` | Adds the tile (`phoneAppAdd`) and tells the UI when it has focus | A ViceHook plugin, `PhoneApp.asi` in the mods folder |
-| `tools/make_mod.py` | Makes selecting the tile open a screen, and shows a name under it | A UI mod, built from your own game files and loaded by [vicerpf](https://github.com/0x000NULL/vicerpf)'s mod loader |
+- `phoneAppAdd` puts the tile on the home screen after the game's own. A plugin can add up to 14.
+- The game names and opens only the apps of its own table, so the plugin draws the rest itself on the phone's own screen
+  with `phoneScreenShow`: a name under the tile while it has focus, in the place of the game's own pill, and a screen of
+  its own when the tile is chosen. Moving the focus, or closing the phone, takes the drawing away.
 
-ViceHook works on the running game; it does not replace game files. The game reads its UI layouts itself, so that
-half is a mod. Without it the tile is still there and takes focus, but has no name and opens nothing.
+Tested in game on Xbox Series 1.0.2.1 under larp (the part `phoneapp` in `tests/vhtest.cpp` loads this plugin, walks the
+focus to the tile, chooses it and takes a picture of each step).
 
-Tested in game on Xbox Series 1.0.2.1 under VODKA. `make_mod.py` stops with a message when the stock files are not
-as it expects (another game build).
+If you would rather use the game's own layouts for the name and the screen, `tools/make_mod.py` makes a UI mod for
+that. See "Optional: the game's own layouts" below.
 
 ## Build the plugin
 
@@ -21,10 +21,27 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64
 cmake --build build --config Release
 ```
 
-Copy `build\Release\PhoneApp.asi` to the mods folder. It needs a ViceHook with `phoneAppAdd` and `nativeWatch`
-(0.10.0 or newer).
+Copy `build\Release\PhoneApp.asi` to the mods folder. It needs a ViceHook with `phoneAppAdd`, `phoneScreenShow` and
+`nativeWatch` (0.24.0 or newer).
 
-## Build the mod
+## How it draws
+
+`makeName` and `makeScreen` in `src/plugin.cpp` record a layer each with `layerBegin`, `drawRect` and `drawText`. The
+phone's screen is a 512 x 1024 picture and x and y of a layer run 0 to 1 across and down it, so a text size of 0.03 is
+30 pixels. The name's place and size are the game's own pill's (about 0.875 down the screen, 0.28 wide). The loop in
+`scriptMain` shows the right layer with `phoneScreenShow` and lets go with `phoneScreenShow(0)`. Only one layer is on
+the phone at a time, so a plugin that also draws on it takes turns with this one.
+
+## Optional: the game's own layouts (a UI mod)
+
+Set `kOwnScreen` to `false` in `src/plugin.cpp` and the plugin draws nothing, and only publishes whether its tile has
+focus. A UI mod made by `tools/make_mod.py` then shows the name and opens a screen from the game's own layouts. ViceHook
+works on the running game and does not replace game files, so that half is a mod, built from your own game files and
+loaded by [vicerpf](https://github.com/0x000NULL/vicerpf)'s mod loader. `make_mod.py` stops with a message when the stock
+files are not as it expects (another game build). Without the mod and with `kOwnScreen` false the tile takes focus but
+has no name and opens nothing.
+
+### Build the mod
 
 With vicerpf (`vicerpf` below; `G` is the game folder):
 
@@ -63,7 +80,7 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
   value. The game's own pill names only the game's apps.
 - **The screen** (`a7e0bb0b…`): a fixed title, and Back as the flow link `exit_app` to the home screen.
 
-## How the halves talk
+### How the halves talk
 
 - The game reports focus on the `CELLPHONE` script event channel. The plugin reads the phone script's own
   `EVENTS_UI_PEEK_MESSAGE` calls with `nativeWatch` (it never peeks or pops itself: that would take events from the
@@ -75,7 +92,7 @@ The script ships nothing of the game's: it reads the three stock layouts and wri
   so keep them lower-case on both sides.
 - The flow link is followed by the UI itself. The phone script is not involved, and does not know the app is open.
 
-## Changing it while the game runs
+### Changing it while the game runs
 
 `vicerpf mod live G mod` (started with the game closed) packs the mod, then writes later edits of the mod folder
 into the archive the running game has open. What the game picks up, as tested:

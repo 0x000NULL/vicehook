@@ -1,0 +1,25 @@
+B14: the phone-app example with no UI mod, branch b14-pill at e854c921 under larp, 2026-12-20
+
+Run on the second test PC (homePC b14a-e854c921, rt.ps1 -Layer larp -NoMenu -Word phoneapp -Extra build\extra-phoneapp,
+ViceHook and the example built there from e854c921). Run folder phoneapp-e854c921-larp-nomenu-phoneapp-20261220-180805-run1.
+
+The example plugin (examples/phone-app/src/plugin.cpp, built as PhoneApp.asi) is loaded beside the part's plugin. It adds
+its tile with phoneAppAdd and draws its own name and screen on the phone's screen with phoneScreenShow. No UI mod, no
+vicerpf step. The part phoneapp opens the phone, takes a picture with the first tile focused (the game's own pill), walks
+the focus to the example's tile, takes a picture, presses A, takes a picture, moves the focus, takes a picture, and closes
+the phone. 3 PASS, 0 FAIL, and the four pictures pass their specs (strict 7 of 7):
+- The phone is open and the example's tile is in the list (shown 1 time).
+- The tile takes focus after 10 presses (id 271271FD, joaat of "examplephoneapp").
+- phoneapp-focus: a blue pill with "Example" under the grid, where the game's own pill sits ("Settings" in phoneapp-back).
+- phoneapp-screen: after A, the plugin's screen covers the phone's own: a blue header with "Example", three lines of text
+  and the hint at the bottom.
+- phoneapp-back: after one move of the focus the plugin's screen is gone and the game's home screen is back, with its own
+  "Settings" pill.
+
+The pill's place and size come from the part phonepill (homePC b14p-574d5722): it draws coloured lines every 0.05 down the
+phone's screen next to the game's own pill, which sits between the 0.85 and the 0.90 line, in the middle, about 0.28 of
+the screen wide and 0.055 high.
+
+Not covered: the game's own pill is blurred and tilted with the phone, and ours is too, because it is drawn into the phone's
+screen. A longer name than about 12 characters would need a wider pill: the example's width grows with the name's length
+(0.12 plus 0.027 a character) but was run only with "Example".

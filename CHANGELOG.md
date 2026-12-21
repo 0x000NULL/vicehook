@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **The phone-app example needs no UI mod.** It draws its own name under the tile and its own screen on the phone's
+  screen with `phoneScreenShow`: the name while the tile has focus, in the place of the game's own pill, and a screen when
+  the tile is chosen. Moving the focus or closing the phone takes them away. The game names and opens only its own apps,
+  so before this the example needed a UI mod made with vicerpf. That route is still there behind `kOwnScreen` in
+  `examples/phone-app/src/plugin.cpp`. Tested in game (B14). Newer than 0.28.1.
+
 - **A plugin can put up to 14 tiles on the phone's home screen.** It was six. The game's list holds 16 and the game
   uses 10 of them, so more than six needed a longer array, which ViceHook now makes when the phone opens. The home
   screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game
