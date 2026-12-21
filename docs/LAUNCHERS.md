@@ -12,7 +12,8 @@ How a launcher or mod manager installs ViceHook, from the file every release has
 3. Download the zip from `zip.url`. Check that its SHA-256 is `zip.sha256` and its size is `zip.size`. Stop if
    either differs.
 4. For each entry in `files`, take `path` from the zip, check its `sha256`, and copy it to `to` in the layer's mods
-   folder (below). Today that's `bin/ViceHook.dll` and `bin/ViceMenu.asi`.
+   folder (below). Take whatever the bundle lists. Today that's `bin/ViceHook.dll`, `bin/ViceMenu.asi`,
+   `bin/ViceLua.asi` and `bin/ViceLuau.asi`.
 
 That's all ViceHook needs. The rest of the zip is the docs, the SDK and the installers.
 
