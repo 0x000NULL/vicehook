@@ -284,6 +284,7 @@ bool wheelsDecode(uint8_t* h, uint8_t** wheelComp, uint8_t** wheelOf, const char
 void handlingWheelsFakeForTest(uint8_t* wheelComp, uint8_t* wheelOf);
 struct Entity;
 int handlingWheels(const Entity& vehicle, uint8_t* out[8]);  // handling.cpp, script thread, read only: the car's wheel objects
+// The pointers are good for this frame only, since a deleted car's wheels may be freed with it. Look them up again each frame.
 uint8_t* vehicleControlOf(Entity vehicle);  // gamefields.cpp, script thread: a vehicle's control component (its driver inputs), or null
 void picturesDrop();       // picture.cpp, script thread: the mod's pictures out of the game's lookups, on reload
 bool spriteRecordRewrite(uint8_t* record, size_t size, uint64_t dictionary, uint32_t texture, int* dict, int* tex);  // picture.cpp
