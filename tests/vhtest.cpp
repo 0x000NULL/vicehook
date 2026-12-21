@@ -1400,6 +1400,7 @@ void selftestItemInfoCap();
 void selftestHeatFields();
 void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
+void selftestHeatFieldsTier();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1943,7 +1944,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -6208,10 +6209,10 @@ void selftestItemInfoGive2() {
     check("B54 give2: after the reload the table is the game's own (neither key is known) and the given item is read for 4 s with no fault", !itemInfoHas(kInfoKeyH) && !itemInfoHas(kInfoKeyG + 0x100u) && !itemInfoHas(kInfoKeyG + 0x101u) && !itemInfoHas(kInfoKeyG + 0x102u), d);
 }
 static const uint32_t kInfoKeyCap = 0xB54A0100u;
-// ---- parts "heatfields" and "heatfieldsafter": B38, the police heat as game fields (police.heat_tier, police.known_look.appearance, .clothing and .vehicle). At the street spot (the harness's onfoot
-// fixture) the level is raised with the story's order and cleared with CLEAR_PLAYER_WANTED_LEVEL (the heat records stay, as the heat roots run showed); the fields are read; the tier is cleared through
-// gameFieldSet (the game's own clear, so the HUD should hear of it) and given back, each look is hidden and given back, with a HUD frame picture before and after each; the last look is left hidden for
-// heatfieldsafter, which reads after the plugin reload that the game's values are back.
+// ---- parts "heatfields", "heatfieldsafter" and "heatfieldstier": B38, the police heat as game fields (police.heat_tier, police.known_look.appearance, .clothing and .vehicle). At the street spot (the harness's
+// onfoot fixture) the level is raised with the story's order and cleared with CLEAR_PLAYER_WANTED_LEVEL (the heat records stay, as the heat roots run showed); the fields are read; each look is hidden and
+// given back on the live record, with a HUD frame picture after each hide; the appearance is left hidden for heatfieldsafter, which reads after the plugin reload that the game's value is back. heatfieldstier
+// then raises the heat again and clears the tier through gameFieldSet (the game's own clear: run b38h17 showed the game drops the records within 100 ms, so the tier is not given back and only 0 is taken).
 void selftestHeatFields() {
     char d[600];
     auto get = [&](const char* name) {
@@ -6241,30 +6242,24 @@ void selftestHeatFields() {
     snprintf(d, sizeof(d), "after the raise and the clear: tier %g, looks %g %g %g", tier0, a0, c0, v0);
     stInfo("B38 heat fields heat", d);
     check("B38 heat fields: the heat survives the star clear and reads as a tier 1 to 6", tier0 >= 1 && tier0 <= 6, d);
+    check("B38 heat fields: a tier above 0 is refused (the game's clear can't be undone) and the tier stays", !gameFieldSet(Entity{}, "police.heat_tier", tier0) && get("police.heat_tier") == tier0, "");
     shot("heat-fields-1-before", "frame");
-    // the tier: cleared through the game's own clear, then given back
-    check("B38 heat fields: heat_tier 0 clears the heat", gameFieldSet(Entity{}, "police.heat_tier", 0) && get("police.heat_tier") == 0, "");
-    pump(1500);
-    shot("heat-fields-2-tier-cleared", "frame");
-    check("B38 heat fields: heat_tier back to the kept tier gives it back", gameFieldSet(Entity{}, "police.heat_tier", tier0) && get("police.heat_tier") == tier0, "");
-    pump(1500);
-    shot("heat-fields-3-tier-back", "frame");
-    // the looks: hidden and given back one by one
-    const char* looks[3] = {"police.known_look.appearance", "police.known_look.clothing", "police.known_look.vehicle"};
-    const double was[3] = {a0, c0, v0};
+    // the looks: hidden and given back one by one, the appearance last and left hidden for the reload
+    const char* looks[3] = {"police.known_look.clothing", "police.known_look.vehicle", "police.known_look.appearance"};
+    const double was[3] = {c0, v0, a0};
     for (int i = 0; i < 3; i++) {
         const bool last = i == 2;
         check((std::string("B38 heat fields: ") + looks[i] + " 0 hides it").c_str(), gameFieldSet(Entity{}, looks[i], 0) && get(looks[i]) == 0, "");
         pump(1200);
         char name[60];
-        snprintf(name, sizeof(name), "heat-fields-4-%s-hidden", i == 0 ? "appearance" : i == 1 ? "clothing" : "vehicle");
+        snprintf(name, sizeof(name), "heat-fields-2-%s-hidden", i == 0 ? "clothing" : i == 1 ? "vehicle" : "appearance");
         shot(name, "frame");
         if (!last || was[i] == 0) {
             check((std::string("B38 heat fields: ") + looks[i] + " 1 gives it back").c_str(), gameFieldSet(Entity{}, looks[i], 1) && get(looks[i]) == was[i], "");
             pump(800);
         }
     }
-    snprintf(d, sizeof(d), "left hidden for the reload: looks %g %g %g, tier %g", get(looks[0]), get(looks[1]), get(looks[2]), get("police.heat_tier"));
+    snprintf(d, sizeof(d), "left hidden for the reload: looks %g %g %g, tier %g", get("police.known_look.appearance"), get("police.known_look.clothing"), get("police.known_look.vehicle"), get("police.heat_tier"));
     stInfo("B38 heat fields end", d);
     check("B38 heat fields: the part ran to the end", true, d);
 }
@@ -6276,10 +6271,41 @@ void selftestHeatFieldsAfter() {
     gameFieldGet(Entity{}, "police.heat_tier", &tier);
     snprintf(d, sizeof(d), "after the reload: tier %g, looks %g %g %g", tier, v[0], v[1], v[2]);
     stInfo("B38 heat fields after reload", d);
-    check("B38 heat fields: after the reload the hidden look is back (read 1 while the heat lasts)", tier == 0 || v[2] == 0 || v[0] == 1 || v[1] == 1, d);
+    check("B38 heat fields: after the reload the hidden look is back (read 1 while the heat lasts)", tier == 0 || v[0] == 1, d);
 }
-
-// ---- part "heatfieldslua": B38, the same fields from a Lua mod (ViceLua.asi with scripts\vh-fields): confirmed, read with no entity, a write that changes nothing, a tier above 6 refused.
+void selftestHeatFieldsTier() {
+    char d[600];
+    auto get = [&](const char* name) {
+        double v = -1;
+        return gameFieldGet(Entity{}, name, &v) ? v : -1.0;
+    };
+    std::string whyMove;
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &whyMove);
+    snprintf(d, sizeof(d), "fixture onfoot %s", ready ? "took" : whyMove.c_str());
+    stInfo("B38 heat tier move", d);
+    pump(1500);
+    vh::invoke<void>(0x11DC91E6D75B42D3ull, 5);        // SET_MAX_WANTED_LEVEL(5)
+    vh::invoke<void>(0xEA51341D15921F32ull, 17010);    // _SET_MAX_WANTED_LEVEL_2(17010)
+    vh::invoke<void>(0x88C97E5E37D82C5Full, me(), 3);  // VI_RAISE_PLAYER_WANTED_LEVEL(ped, 3)
+    pump(2500);
+    vh::invoke<void>(0x6D738559B1B46693ull, me());     // CLEAR_PLAYER_WANTED_LEVEL(ped): the heat stays
+    pump(3000);
+    const double tier0 = get("police.heat_tier");
+    snprintf(d, sizeof(d), "after the raise and the clear: tier %g, looks %g %g %g", tier0, get("police.known_look.appearance"), get("police.known_look.clothing"), get("police.known_look.vehicle"));
+    stInfo("B38 heat tier heat", d);
+    check("B38 heat tier: the heat is there before the clear (tier 1 to 6)", tier0 >= 1 && tier0 <= 6, d);
+    shot("heat-fields-3-tier-before", "frame");
+    check("B38 heat tier: heat_tier 0 clears the heat and reads 0 at once", gameFieldSet(Entity{}, "police.heat_tier", 0) && get("police.heat_tier") == 0, "");
+    pump(1500);
+    shot("heat-fields-4-tier-cleared", "frame");
+    snprintf(d, sizeof(d), "1.5 s after the clear: tier %g, looks %g %g %g", get("police.heat_tier"), get("police.known_look.appearance"), get("police.known_look.clothing"), get("police.known_look.vehicle"));
+    stInfo("B38 heat tier after", d);
+    check("B38 heat tier: 1.5 s after the clear the tier still reads 0 and the game dropped the records (the looks read 0 too)",
+          get("police.heat_tier") == 0 && get("police.known_look.appearance") == 0 && get("police.known_look.clothing") == 0 && get("police.known_look.vehicle") == 0, d);
+    check("B38 heat tier: a tier above 0 is refused after the clear and the tier stays 0", !gameFieldSet(Entity{}, "police.heat_tier", tier0) && get("police.heat_tier") == 0, "");
+    check("B38 heat tier: clearing again with no heat is fine", gameFieldSet(Entity{}, "police.heat_tier", 0), "");
+}
+// ---- part "heatfieldslua": B38, the same fields from a Lua mod (ViceLua.asi with scripts\vh-fields): confirmed, read with no entity, a write that changes nothing, a tier above 0 refused.
 void selftestHeatFieldsLua() {
     char d[200];
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 lua", "no ViceLua.asi: the Lua checks were not run");

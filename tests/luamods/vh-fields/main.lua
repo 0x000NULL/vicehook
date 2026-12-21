@@ -354,10 +354,11 @@ vh.on("vhfields.heat", function()
   local look = vh.game_field(nil, "police.known_look.appearance")
   local w1 = vh.game_field_set(nil, "police.heat_tier", 0)
   local w2 = vh.game_field_set(nil, "police.known_look.appearance", 1)
+  local bad3 = vh.game_field_set(nil, "police.heat_tier", 3)
   local bad7 = vh.game_field_set(nil, "police.heat_tier", 7)
-  report("B38 lua: vh.game_field reads the heat fields with no entity, takes a write, and refuses a tier above 6",
-    tier ~= nil and look ~= nil and tier >= 0 and tier <= 6 and (look == 0 or look == 1) and w1 and w2 and not bad7,
-    string.format("tier %s, appearance %s, writes %s %s, tier 7 %s", tostring(tier), tostring(look), tostring(w1), tostring(w2), tostring(bad7)))
+  report("B38 lua: vh.game_field reads the heat fields with no entity, takes a write, and refuses a tier above 0",
+    tier ~= nil and look ~= nil and tier >= 0 and tier <= 6 and (look == 0 or look == 1) and w1 and w2 and not bad3 and not bad7,
+    string.format("tier %s, appearance %s, writes %s %s, tier 3 %s, tier 7 %s", tostring(tier), tostring(look), tostring(w1), tostring(w2), tostring(bad3), tostring(bad7)))
   vh.emit("vhfields.hready", "")
 end)
 

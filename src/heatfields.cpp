@@ -5,10 +5,10 @@
 // pointers at +8}. A live record has the u32 6B1418B5 at +0xD4 and 1 as its second head word; +0xD0 is the heat tier as a hash (DCE6E966, B846A9F9, 79899614, 622EEB4E, 5D81EFFB, 9326A70C are tiers 1
 // to 6, 0 is none), +0x10..0x2F the appearance the police know (hair, face, hat, glasses), +0x30..0x3B the clothing (shirt, trousers), +0x70..0x77 the vehicle model they saw and a hash after it.
 // All of it was read in game on 1.0.2.1 (larp), and the layout was first described in Kerosene's research notes.
-// police.heat_tier: read gives the highest tier of the live records (0 none); write 0 clears them all and keeps what was there, write 1 to 6 gives what was kept back. The clear goes through the
-// game's own clear (game+0x2AED210: it writes +0xD0 = 0 and sends the status event the HUD listens to) when the record's owner is the player, else it is a plain write. The look parts: read 1 when any
-// live record has a non-zero word there; write 0 zeroes them (kept), write 1 gives them back. Every plain write is a compare-and-swap of the value read, so memory the game has reused since is never
-// written, and a plugin reload gives all that was kept back. Only game+0xC7FF90 and the clear are called, after their first bytes are checked; the rest are guarded reads, bounded.
+// police.heat_tier: read gives the highest tier of the live records (0 none); write 0 clears the heat of the player's records through the game's own clear (game+0x2AED210: it writes +0xD0 = 0 and sends the
+// status event the HUD listens to). The game then drops those records within 100 ms (run b38h17), so nothing of the tier is kept and nothing can be given back: only 0 is taken. The look parts: read 1 when
+// any live record has a non-zero word there; write 0 zeroes them (kept), write 1 gives them back, and a plugin reload does too. Those writes are a compare-and-swap of the value read, so memory the game has
+// reused since is never written. Only game+0xC7FF90 and the clear are called, after their first bytes are checked; the rest are guarded reads, bounded.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -170,28 +170,42 @@ bool heatFieldGet(int which, double* v) {
 }
 
 bool heatFieldSet(int which, double value) {
-    if (which < 0 || which > 3 || !onScriptThread() || !(value >= 0 && value <= (which ? 1 : 6))) return false;
+    // the tier takes 0 only (the game's clear can't be undone); the looks take 0 (hide) and 1 (give back)
+    if (which < 0 || which > 3 || !onScriptThread() || !(value >= 0 && value <= (which ? 1 : 0))) return false;
     uint8_t* obj = playerObject();
     uint8_t* comp = heatComponent(obj);
     if (!comp) return false;
     const std::vector<Rec> recs = liveRecords(comp);
+    if (which == 0) {
+        if (!clearBytesOk()) return false;
+        // only the records the player owns (the outer handle is the player's slot in the ped pool) go through the game's clear, so the HUD hears of it
+        const uint32_t slot = get<uint32_t>(obj + 0x9C) & 0x1FFFF;
+        int cleared = 0;
+        for (const Rec& r : recs) {
+            if ((r.handle & 0x1FFFF) != slot || get<uint32_t>(r.at + kTierAt) == 0 || !engineClear(obj, r)) continue;
+            cleared++;
+            // the game drops the record soon after: a look kept from it has nowhere to go back to, so it is forgotten here and never written back
+            for (size_t i = 0; i < g_kept.size();) {
+                if (g_kept[i].at == r.at) g_kept.erase(g_kept.begin() + static_cast<long>(i));
+                else i++;
+            }
+        }
+        if (cleared) vhLog("police heat: %d record(s) cleared by the game's own clear", cleared);
+        return true;
+    }
     const Part& part = kParts[which];
-    int done = 0, viaEngine = 0;
     if (value == 0) {
+        int done = 0;
         for (const Rec& r : recs) {
             if (!anyWord(r.at, part)) continue;
             Kept k{r.at, which, {}};
             for (int w = 0; w < part.words; w++) k.was[w] = get<uint32_t>(r.at + part.at + w * 4);
             if (!keptFor(r.at, which)) g_kept.push_back(k);
-            // the tier goes through the game's own clear when the record is the player's own (the outer handle is the player's slot in the ped pool), so the HUD hears of it
-            bool engine = false;
-            if (which == 0 && clearBytesOk() && (r.handle & 0x1FFFF) == (get<uint32_t>(obj + 0x9C) & 0x1FFFF)) engine = engineClear(obj, r) && get<uint32_t>(r.at + kTierAt) == 0;
-            viaEngine += engine;
             for (int w = 0; w < part.words; w++)
                 if (k.was[w] && get<uint32_t>(r.at + part.at + w * 4) == k.was[w]) cas32(r.at + part.at + w * 4, k.was[w], 0);
             done++;
         }
-        if (done) vhLog("police heat: %d record(s) cleared (%s), %d by the game's own clear", done, which == 0 ? "tier" : which == 1 ? "appearance" : which == 2 ? "clothing" : "vehicle", viaEngine);
+        if (done) vhLog("police heat: %d record(s) hidden (%s)", done, which == 1 ? "appearance" : which == 2 ? "clothing" : "vehicle");
     } else {
         for (size_t i = 0; i < g_kept.size();) {
             if (g_kept[i].part == which) giveBack(g_kept[i]), g_kept.erase(g_kept.begin() + static_cast<long>(i));
