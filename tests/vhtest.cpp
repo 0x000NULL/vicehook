@@ -5838,8 +5838,7 @@ void selftestChassisBrake() {
     MEMORY_BASIC_INFORMATION mi{};
     if (!c || !ReadProcessMemory(GetCurrentProcess(), c + 0x18, &g, sizeof(g), &got) || !g || !VirtualQuery((void*)g, &mi, sizeof(mi)))
         return check("chassisbrake: a car, its component and gearbox block", false, car.valid() ? "no component" : "no car");
-    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
-    std::vector<uintptr_t> toG;
+    std::vector<uintptr_t> toG;  // the car stays until the block is read: hblockmap kept its car, run 1 deleted it and found no place
     const uint8_t* base = static_cast<const uint8_t*>(mi.BaseAddress);
     for (size_t off = 0; off < mi.RegionSize && toG.size() < 8; off += kChunk) {
         const size_t len = (std::min)(kChunk, mi.RegionSize - off);
@@ -5861,15 +5860,24 @@ void selftestChassisBrake() {
         if (!blk && v[8] && ReadProcessMemory(GetCurrentProcess(), (void*)(v[8] + 0x14), f, sizeof(f), &got) && got == sizeof(f) && closeTo(f[0], 0.75f) && closeTo(f[1], 0.75f))
             blk = reinterpret_cast<float*>(v[8]);
     }
-    if (!blk) return check("chassisbrake: the chassis block (+0x20 of a place pointing at the gearbox block, 0.75 0.75 at +0x14)", false, toG.empty() ? "no place" : "no match");
+    snprintf(d, sizeof(d), "gearbox %p, store region %p (%zu MB), %zu places point at the gearbox block, chassis block %p", (void*)g, mi.BaseAddress, mi.RegionSize >> 20, toG.size(), (void*)blk);
+    stInfo("chassisbrake: the scan", d);
+    if (!blk) {
+        if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+        return check("chassisbrake: the chassis block (+0x20 of a place pointing at the gearbox block, 0.75 0.75 at +0x14)", false, toG.empty() ? "no place" : "no match");
+    }
     alignas(16) float stock[0x80 / 4] = {};
-    if (!ReadProcessMemory(GetCurrentProcess(), blk, stock, sizeof(stock), &got) || got != sizeof(stock))
+    if (!ReadProcessMemory(GetCurrentProcess(), blk, stock, sizeof(stock), &got) || got != sizeof(stock)) {
+        if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
         return check("chassisbrake: reading the chassis block", false, "unreadable");
+    }
     {
         int n = snprintf(d, sizeof(d), "at %p:", (void*)blk);
         for (int i = 2; i < 0x80 / 4; i++) n += snprintf(d + n, sizeof(d) - n, " +0x%X %.5g", i * 4, stock[i]);
         stInfo("chassisbrake: the chassis block", d);
     }
+    if (car.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    pump(800);
     pipeAsk("chassisb-connect", "pad CONNECT");
     int bBad = 0, left = 0;
     bool off = false;
