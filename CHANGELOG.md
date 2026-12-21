@@ -56,7 +56,9 @@
   key is its text label, so `textLabelGet` gives its text. Build 1.0.2.1 only. The threads come newest first, the
   order the Messages app lists them in. Each thread also says how many of its messages are unread, and `phoneMessageState` gives a
   message's read and reply state. Lua mods get the same as `vh.phone.threads()`, `vh.phone.messages(thread)` and
-  `vh.phone.message_state(key)`. Newer than 0.28.1.
+  `vh.phone.message_state(key)`. `phoneContacts` lists the phone's contacts and the SIMs each is on, `phoneSims` each
+  lead's SIM with its newest thread, and `phoneSimThreads` the threads on one lead's phone in its own order. In Lua
+  they are `vh.phone.contacts()`, `vh.phone.sims()` and `vh.phone.sim_threads(sim)`. Newer than 0.28.1.
 - **A plugin can put up to 14 tiles on the phone's home screen.** It was six. The game's list holds 16 and the game
   uses 10 of them, so more than six needed a longer array, which ViceHook now makes when the phone opens. The home
   screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game

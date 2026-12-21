@@ -1,0 +1,72 @@
+B41 slice 3: the phone's contacts, its SIMs and each SIM's threads, self-test part phonetexts at b6d4572 under larp, 2026-12-21
+
+Where they are: each phone is a SIM. The message script 48391B87 keeps the contacts (type T3384, 200 slots of 44 bytes:
+the contact's joaat, up to 8 SIM ids, how many, a flag) and the SIMs (type T141: the SIM id and the phone's newest
+thread at +0x18). Program B6CB0CEB keeps a Dictionary from a character to its SIM (type T9685) and one from a SIM to
+its thread List (type T602, the List's array of type 48391B87:T3972, in the phone's Messages order). Read-only
+research runs on the second test PC found them (b41c1, b41c2). The leads' names are joaat("player_jason") 072B3FF4 and
+joaat("player_lucia") D058819F, so SIM 87435872 is Jason's and 1786051B Lucia's. ViceHook finds all four by their
+element type in one pass over the script heaps, keeps them with the store's cache, and checks them on every call.
+
+What the test save holds: 3 SIMs. Jason's has the Messages app's 12 threads in its order, Lucia's has 7, and 3 are on
+both, so the two lists hold all 16 threads. The third SIM (26A2B782, its character 0C5B75FB, name not known) has no
+threads. 18 contacts, each on Jason's SIM, Lucia's or both: joey only on Jason's, brian on both.
+
+The run, job b41k4-b6d4572 on the second test PC, 17 PASS, 0 FAIL, with ViceLua.asi and scripts\vh-fields:
+- phoneSims gives the 3 SIMs, with Jason's and Lucia's characters and newest threads.
+- phoneSimThreads gives Jason's phone the app's 12 in order and Lucia's the other 7; together every thread. A SIM that
+  isn't there is -1.
+- phoneContacts gives the 18 contacts, each on one or both of the two SIMs.
+- The SIM and contact calls take 77.5 ms together, the first of them finding the tables.
+- The Lua mod's SIMs, threads and contacts are the same as the exports'.
+- The slice 1, read state, order and cache checks pass as before (229 state calls 181.8 ms, warm calls about 3.4 ms).
+
+Try 1 (b41k1-c19f1ff) failed 2: the check wanted 2 SIMs, and three dictionaries have the lists' entry type, so the
+first one taken was the wrong one. Try 2 (b41k2-bf38bd5) failed 1: the new check refused all three, because a slot the
+right one never used is all zero; and a table not found was looked for on every call. Now the dictionary with an entry
+keyed by one of the SIMs whose value is a thread List is taken, and a table not found is looked for again after 10 s.
+Try 3 (b41k3-b6d4572, the same build) passed every new check but failed the read state's time limit: the 229 calls took
+1152.9 ms, every timing in that run was 2 to 4 times slower, and one "without waiting" line came in the cache step. The
+same build run again (this run) took 181.8 ms with no such line, so that run's slowness isn't explained. The test PC's
+results folder shows no other job during it: the job before ended at 05:39:48, try 3 built from 05:40:01 to 05:43:07
+and ran the game from 05:43:08 to 05:44:07, and the next job started after 06:06. Try 3 ran right after its own build,
+and this run reused that build with no build before it; but tries 1 and 2 also ran right after a build and were not
+slow, so that doesn't explain it either. The read state's time check stays in every following B41 run.
+
+Not shown: what the third SIM is, what the contacts' flag and the per-SIM contact lists in 08D17348 mean, and the
+order after a new message arrives during the session.
+
+Lines:
+[06:05:59.864] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[06:05:59.916] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[06:05:59.959] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[06:05:59.959] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[06:06:00.010] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[06:06:00.010] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[06:06:00.013] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[06:06:00.245] selftest INFO: B41 read state (229 of 229 messages have a state (181.8 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[06:06:00.245] selftest PASS [strict]: B41: every message has a read state (all asked in under 1 s), and each thread's unread count is its unread messages (229 of 229 messages have a state (181.8 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[06:06:00.246] selftest PASS [strict]: B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1 (229 of 229 messages have a state (181.8 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[06:06:00.246] selftest INFO: B41 order (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[06:06:00.246] selftest PASS [strict]: B41: phoneThreads gives the threads newest first: the Messages app's 12 in its order, the other 4 among them as the order list has them (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[06:06:00.317] phoneSims: contacts 0x283752C28, SIMs 0x2837B9DF0, leads 0x283770850, thread lists 0x283777430 (scan 1; arrays of each type 1 1 1 3)
+[06:06:00.323] selftest PASS [strict]: B41: phoneSims gives the leads' SIMs: 87435872 is player_jason's, 1786051B player_lucia's (and the third, 3 in all) (3 SIMs; Jason's lead 072B3FF4 newest 32420F57, Lucia's lead D058819F; 77.5 ms for all the calls)
+[06:06:00.325] selftest PASS [strict]: B41: phoneSimThreads gives Jason's phone the Messages app's 12 in order and Lucia's the other list; together every thread (Jason 12 threads, Lucia 7, 16 different, phoneThreads 16; a SIM that isn't there -1)
+[06:06:00.325] selftest PASS [strict]: B41: phoneContacts gives the 18 contacts, each on one or both SIMs; joey only on Jason's, brian on both (18 contacts, 18 on the two SIMs only; joey 1, brian 1)
+[06:06:00.325] selftest PASS [strict]: B41: the SIM and contact calls take under 1 s together, even the first (it finds the tables) (18 contacts, 18 on the two SIMs only; joey 1, brian 1)
+[06:06:00.329] selftest INFO: B41 sims (87435872:072B3FF4:32420F57:32420F57+12125E23+E0C06D9F+FFC9F7A5+C08BC4AA+EC065CF0+020F180B+64E404B5+B5A11D21+92498FCA+6D69183A+0DDCCD3D,1786051B:D058819F:32420F57:32420F57+12125E23+E0C06D9F+BBD1E072+94FCE3A7+1A8D14C3+A4D5F6AB,26A2B782:0C5B75FB:00000000:,D93815D1:2:87435872+1786051B,3389FAE9:1:1786051B,934FC232:1:1786051B,072B3FF4:1:1786051B,D058819F:1:87435872,F7550E55:2:87435872+1786051B,2913C629:2:87435872+1786051B,715D2C95:1:87435872,5396F971:1:87435872,3BF4D69F:1:87435872,90F35B2F:1:87435872,)
+[06:06:00.382] selftest INFO: B41 cache (16 threads, 16 agree; phoneThreads 3.40 ms, slowest phoneMessages 3.46 ms, 52.9 ms in all, one frame; scans 1 before, 1 after)
+[06:06:00.382] selftest PASS [strict]: B41: every thread read in one frame from the cache: no scan, each call under 20 ms (16 threads, 16 agree; phoneThreads 3.40 ms, slowest phoneMessages 3.46 ms, 52.9 ms in all, one frame; scans 1 before, 1 after)
+[06:06:00.467] phoneThreads: the message store found at 0x2837DB150 (scan 2), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[06:06:00.516] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[06:06:00.558] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[06:06:00.563] selftest PASS [strict]: B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached (phonecache scans 1 entries 0x2837DB150 owner 0x283858520 field +24 (spoiled); then 16 threads in 176.0 ms, scans 1 -> 2, the next call 4.30 ms with scans 2; the same threads as before: yes)
+[06:06:01.736] selftest PASS [strict]: B41 lua: vh.phone.threads lists the threads, vh.phone.messages agrees with each, and a missing thread is nil and a reason (16 threads (nil), 16 agree; missing thread: nil no such thread)
+[06:06:01.736] selftest PASS [strict]: B41: the Lua mod read the threads under ViceLua (scripts\vh-fields), the same as phoneThreads (1 checks reported; 16 threads from the exports, Lua's list the same)
+[06:06:01.894] phoneSims: contacts 0x283752C28, SIMs 0x2837B9DF0, leads 0x283770850, thread lists 0x283777430 (scan 2; arrays of each type 1 1 1 3)
+[06:06:01.936] selftest PASS [strict]: B41 lua: vh.phone.sims and vh.phone.contacts list the SIMs and contacts, and a SIM that isn't there is nil and a reason (3 SIMs (nil); missing SIM: nil no such SIM)
+[06:06:01.958] selftest PASS [strict]: B41: the Lua mod read the SIMs and contacts, the same as phoneSims, phoneSimThreads and phoneContacts (1 checks reported; Lua's SIMs and contacts the same)
+[06:06:01.958] selftest: done (part): 17 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev b6d4572; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit b6d4572; ViceHook.dll 36F9480001103928; ViceHookTest.asi 2DE50FBD5AEAA736 (job b41k4-b6d4572). No crash lines, no "without waiting" line, no
+ViceHook-crash.txt, no dump.

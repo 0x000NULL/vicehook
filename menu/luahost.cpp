@@ -821,6 +821,48 @@ int vhPhoneMessageState(lua_State* L) {
     lua_pushinteger(L, f), lua_setfield(L, -2, "flags");
     return 1;
 }
+// vh.phone.contacts(): the phone's contacts, each {contact = joaat of its name, sims = {SIM ids, the first 4}, sim_count = n}.
+// vh.phone.sims(): its SIMs, one per character's phone, each {sim = id, lead = joaat of the character, such as joaat("player_jason") (nil when not
+// known), newest = thread}. Both {} when none can be read here, as threads. vh.phone.sim_threads(sim): the threads on that SIM's
+// phone, newest first (nil and "no such SIM" when it isn't one, or none can be read).
+int vhPhoneContacts(lua_State* L) {
+    std::vector<std::array<uint32_t, 6>> c;
+    if (gameOf(L).phoneContacts(&c) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    lua_createtable(L, static_cast<int>(c.size()), 0);
+    for (size_t i = 0; i < c.size(); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushinteger(L, c[i][0]), lua_setfield(L, -2, "contact");
+        lua_pushinteger(L, c[i][1]), lua_setfield(L, -2, "sim_count");
+        lua_createtable(L, 4, 0);
+        for (uint32_t k = 0; k < c[i][1] && k < 4; k++) lua_pushinteger(L, c[i][2 + k]), lua_rawseti(L, -2, k + 1);
+        lua_setfield(L, -2, "sims");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhPhoneSims(lua_State* L) {
+    std::vector<std::array<uint32_t, 3>> s;
+    if (gameOf(L).phoneSims(&s) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    lua_createtable(L, static_cast<int>(s.size()), 0);
+    for (size_t i = 0; i < s.size(); i++) {
+        lua_createtable(L, 0, 3);
+        lua_pushinteger(L, s[i][0]), lua_setfield(L, -2, "sim");
+        if (s[i][1]) lua_pushinteger(L, s[i][1]), lua_setfield(L, -2, "lead");
+        lua_pushinteger(L, s[i][2]), lua_setfield(L, -2, "newest");
+        lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    }
+    return 1;
+}
+int vhPhoneSimThreads(lua_State* L) {
+    const uint32_t sim = static_cast<uint32_t>(luaL_checkinteger(L, 1));
+    std::vector<uint32_t> t;
+    const int r = gameOf(L).phoneSimThreads(sim, &t);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "no such SIM"), 2;
+    lua_createtable(L, static_cast<int>(t.size()), 0);
+    for (size_t i = 0; i < t.size(); i++) lua_pushinteger(L, t[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
 int vhPhoneState(lua_State* L) {
     Game& g = gameOf(L);
     int gen = 0;
@@ -3320,7 +3362,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"contacts", vhPhoneContacts}, {"sims", vhPhoneSims}, {"sim_threads", vhPhoneSimThreads}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {nullptr, nullptr}};

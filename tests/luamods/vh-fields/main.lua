@@ -492,6 +492,27 @@ vh.on("vhfields.phone", function()
   vh.after(0, step)
 end)
 
+-- B41: the phone's SIMs (each with its threads) and contacts, as a digest for the phonetexts part to compare with the exports
+vh.on("vhfields.sims", function()
+  local rows = {}
+  local s, why = vh.phone.sims()
+  for _, x in ipairs(s or {}) do
+    local ts = {}
+    for k, v in ipairs(vh.phone.sim_threads(x.sim) or {}) do ts[k] = string.format("%08X", v) end
+    rows[#rows + 1] = string.format("%08X:%08X:%08X:%s", x.sim, x.lead or 0, x.newest, table.concat(ts, "+"))
+  end
+  for _, c in ipairs(vh.phone.contacts() or {}) do
+    local ss = {}
+    for k, v in ipairs(c.sims) do ss[k] = string.format("%08X", v) end
+    rows[#rows + 1] = string.format("%08X:%d:%s", c.contact, c.sim_count, table.concat(ss, "+"))
+  end
+  local none, noneWhy = vh.phone.sim_threads(0x12345678)
+  report("B41 lua: vh.phone.sims and vh.phone.contacts list the SIMs and contacts, and a SIM that isn't there is nil and a reason",
+    s ~= nil and #s > 0 and none == nil and noneWhy == "no such SIM",
+    string.format("%s SIMs (%s); missing SIM: %s %s", tostring(s and #s), tostring(why), tostring(none), tostring(noneWhy)))
+  vh.emit("vhfields.simsready", table.concat(rows, ","))
+end)
+
 -- W26: a plugin's item in the weapon wheel, the bat (0x29E48687), which the "wheel" part has taken out again first
 vh.on("vhfields.wheel", function()
   local a, why = vh.wheel_item_add(0x29E48687)

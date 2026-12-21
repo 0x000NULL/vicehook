@@ -566,6 +566,25 @@ local function api()
     end
     return nil, "no such thread"
   end
+  -- fake.phone_contacts = {{contact = hash, sims = {SIM, ...}}, ...}, fake.phone_sims = {{sim = id, lead = hash or nil, newest = thread,
+  -- threads = {thread, ...}}, ...}: what vh.phone.contacts, vh.phone.sims and vh.phone.sim_threads read
+  function vh.phone.contacts()
+    local out = {}
+    for i, c in ipairs(fake.phone_contacts or {}) do out[i] = {contact = c.contact, sim_count = #c.sims, sims = table.move(c.sims, 1, math.min(#c.sims, 4), 1, {})} end
+    return out
+  end
+  function vh.phone.sims()
+    local out = {}
+    for i, s in ipairs(fake.phone_sims or {}) do out[i] = {sim = s.sim, lead = s.lead, newest = s.newest or 0} end
+    return out
+  end
+  function vh.phone.sim_threads(sim)
+    if math.type(sim) ~= "integer" then fail("vh.phone.sim_threads: a SIM's id") end
+    for _, s in ipairs(fake.phone_sims or {}) do
+      if s.sim == sim then return table.move(s.threads or {}, 1, #(s.threads or {}), 1, {}) end
+    end
+    return nil, "no such SIM"
+  end
   -- fake.phone_badges = {[id] = true} marks the tiles that carry the red dot; fake.phone_wallpaper is the {dictionary, texture} that holds it
   function vh.phone.home_status()
     local out = {}
@@ -1911,7 +1930,7 @@ function fake.restart(noLoad)
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
-  fake.phone_threads, fake.phone_states = nil, nil
+  fake.phone_threads, fake.phone_states, fake.phone_contacts, fake.phone_sims = nil, nil, nil, nil
   fake.pause_rows = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}

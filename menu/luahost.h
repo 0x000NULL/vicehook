@@ -295,6 +295,12 @@ struct Game {
     virtual int phoneThreads(std::vector<std::array<uint32_t, 4>>*) { return -1; }
     virtual int phoneMessages(uint32_t, std::vector<uint32_t>*) { return -1; }
     virtual int phoneMessageState(uint32_t, uint32_t*) { return -1; }
+    // B41: the phone's contacts {contact, how many SIMs, the first 4 SIMs} and SIMs {sim, lead, newest thread} into OUT (1), none
+    // readable here (0), not in this ViceHook (-1). phoneSimThreads: SIM's threads, newest first (1), no such SIM or none readable
+    // (0), not in this ViceHook (-1).
+    virtual int phoneContacts(std::vector<std::array<uint32_t, 6>>*) { return -1; }
+    virtual int phoneSims(std::vector<std::array<uint32_t, 3>>*) { return -1; }
+    virtual int phoneSimThreads(uint32_t, std::vector<uint32_t>*) { return -1; }
     // B12: a row of a mod's own in the pause menu. pauseRowAdd: the row's id, 0 refused (the engine says why in ViceHook.log: a length,
     // no room, a control character), -1 not in this ViceHook. MOD is the mod's number (Mod::uid), handed back with the id when the
     // row is picked. pauseRowInfo: 1 into OUT (ready, in the list, has the focus, times picked, its page is open), 0 no such row, -1 not in

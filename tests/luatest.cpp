@@ -2001,6 +2001,18 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
             if (mode == 1 && thread == 0xEC065CF0u) return *keys = {0x11111111u, 0xE4D917AFu}, 1;
             return mode == -1 ? -1 : 0;
         }
+        int phoneContacts(std::vector<std::array<uint32_t, 6>>* c) override {
+            if (mode == 1) *c = {{0xDFA7F6E3u, 1u, 0x87435872u, 0, 0, 0}, {0x2913C629u, 5u, 0x87435872u, 0x1786051Bu, 3u, 4u}};
+            return mode;
+        }
+        int phoneSims(std::vector<std::array<uint32_t, 3>>* s) override {
+            if (mode == 1) *s = {{0x87435872u, 0x072B3FF4u, 0x32420F57u}, {0x1786051Bu, 0u, 0u}};
+            return mode;
+        }
+        int phoneSimThreads(uint32_t sim, std::vector<uint32_t>* t) override {
+            if (mode == 1 && sim == 0x87435872u) return *t = {0x32420F57u, 0x12125E23u}, 1;
+            return mode == -1 ? -1 : 0;
+        }
     };
     CreateDirectoryW((g_root + L"\\phoneread").c_str(), nullptr);
     put(L"phoneread\\p\\main.lua", R"(
@@ -2026,6 +2038,17 @@ local function st(key)
   return string.format("%s %s %s %X", tostring(s.read), s.reply, tostring(s.choice), s.flags)
 end
 vh.notify("phonestate " .. st(0xE4D917AF) .. "|" .. st(0x11111111) .. "|" .. st(0x12345678))
+local c, cWhy = vh.phone.contacts()
+local cr = {}
+if c then for i, x in ipairs(c) do local s = {} for k, v in ipairs(x.sims) do s[k] = string.format("%X", v) end cr[i] = string.format("%X:%d:%s", x.contact, x.sim_count, table.concat(s, "+")) end end
+local s, sWhy = vh.phone.sims()
+local sr = {}
+if s then for i, x in ipairs(s) do sr[i] = string.format("%X:%s:%X", x.sim, x.lead and string.format("%X", x.lead) or "nil", x.newest) end end
+local st2, stWhy2 = vh.phone.sim_threads(0x87435872)
+local stn, stnWhy = vh.phone.sim_threads(0x12345678)
+vh.notify(string.format("phonesims %s %s|%s|%s %s|%s|%s %s|%s %s", c and ("#" .. #c) or "nil", tostring(cWhy), table.concat(cr, ","),
+  s and ("#" .. #s) or "nil", tostring(sWhy), table.concat(sr, ","),
+  st2 and table.concat({string.format("%X", st2[1] or 0), string.format("%X", st2[2] or 0)}, ",") or "nil", tostring(stWhy2), tostring(stn), tostring(stnWhy)))
 )");
     for (int mode : {1, 0, -1}) {
         PhoneReadGame pg;
@@ -2060,6 +2083,13 @@ vh.notify("phonestate " .. st(0xE4D917AF) .. "|" .. st(0x11111111) .. "|" .. st(
               : mode == 0 ? "phone: no state readable is nil and \"no such message\" for message_state"
                           : "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for message_state",
               pg.noted(wantState), pg.notes.size() > 3 ? pg.notes[3] : "");
+        const char* wantSims = mode == 1   ? "phonesims #2 nil|DFA7F6E3:1:87435872,2913C629:5:87435872+1786051B+3+4|#2 nil|87435872:72B3FF4:32420F57,1786051B:nil:0|32420F57,12125E23 nil|nil no such SIM"
+                               : mode == 0 ? "phonesims #0 nil||#0 nil||nil no such SIM|nil no such SIM"
+                                           : "phonesims nil needs a newer ViceHook||nil needs a newer ViceHook||nil needs a newer ViceHook|nil needs a newer ViceHook";
+        check(mode == 1   ? "phone: vh.phone.contacts gives {contact, sim_count, sims} (sims the first 4), sims {sim, lead, newest} (lead nil when 0) and sim_threads a SIM's threads; a missing SIM is nil and a reason"
+              : mode == 0 ? "phone: none readable is {} for contacts and sims, and \"no such SIM\" for sim_threads"
+                          : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for contacts, sims and sim_threads",
+              pg.noted(wantSims), pg.notes.size() > 4 ? pg.notes[4] : "");
     }
 
     // ---- vh.phone.state: the snapshot, from what the other calls read; kind from the list of tiles plugins added, not from the id

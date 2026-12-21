@@ -1700,6 +1700,95 @@ std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
         if (cells[i]) out[cells[i]] = cells[i + 1];
     return out;
 }
+// Contacts and SIMs (B41 slice 3, homePC b41c1 and b41c2, build 1.0.2.1). Each lead's phone is a SIM. Four native arrays,
+// in the form the store's are, found by element type:
+//   contacts 48391B87:T3384, 200 x 44 bytes {u32 contact = joaat of its name, u32 SIM ids x 8, u32 how many, u32 flag}
+//   SIMs     48391B87:T141,  4 x 28 bytes {u32 SIM id, 5 words not known, u32 the phone's newest thread}; the test
+//            save has 3, the third (26A2B782, its lead 0C5B75FB) with no threads (homePC b41k1)
+//   leads    B6CB0CEB:T9685, Dictionary<int lead, int SIM> entries {i32 hash, i32 next, u32 key, u32 value};
+//            the keys are joaat("player_jason"), joaat("player_lucia") and the third's
+//   lists    B6CB0CEB:T602,  Dictionary<int SIM, List> entries {i32 hash, i32 next, u32 key, pad, u64 value}: the
+//            List (E435BF6C:T533, +8 its 48391B87:T3972 array, +0x10 count) is that phone's threads in its Messages order.
+//            Three dictionaries have this entry type (b41k1): the one whose values are such Lists is taken
+// They are kept until the store's cache scans again, as the read state is, and checked on every call.
+constexpr uint32_t kSimProgram = 0xB6CB0CEB, kSimListProgram = 0xE435BF6C, kPhoneListType = 3972;
+bool typeIs(uint64_t rec, uint32_t prog, uint32_t idx) { return rec && q32(rec + kRecIndex) == idx && q32(q64(rec + kRecProgram) + 0x10) == prog; }
+struct SimArrays { uint64_t at[4] = {}; int storeScan = -1; ULONGLONG when = 0; };
+enum { kContacts, kSims, kLeads, kLists };
+struct SimKind { uint32_t prog, type, size; const char* what; };
+constexpr SimKind kSimKinds[4] = {{kReadStateProgram, 3384, 44, "contacts"}, {kReadStateProgram, 141, 28, "SIMs"},
+                                  {kSimProgram, 9685, 16, "leads' SIMs"}, {kSimProgram, 602, 24, "SIMs' thread lists"}};
+SimArrays g_simArrays;
+// A dictionary of the lists' kind with an entry whose key is one of the SIMs in array SIMS and whose value is a thread
+// List. A slot never used is all zero (b41k2: the right dictionary has 3 slots, 2 used), so a value of 0 is skipped.
+bool holdsLists(uint64_t a, uint64_t sims) {
+    const uint32_t n = q32(a + 8), ns = sims ? q32(sims + 8) : 0;
+    for (uint32_t i = 0; i < n && i < 64; i++) {
+        const uint64_t e = a + 0x28 + 24ull * i, v = q64(e + 16);
+        if (static_cast<int32_t>(q32(e)) < 0 || !v || !typeIs(q64(v) & kHeaderMask, kSimListProgram, 533)) continue;
+        for (uint32_t k = 0; k < ns && k < 64; k++)
+            if (const uint32_t sim = q32(sims + 0x28 + 28ull * k); sim && sim == q32(e + 8)) return true;
+    }
+    return false;
+}
+// The array of kind K, 0 with WHY when it can't be found. Call after the store is found (its tag).
+uint64_t simArray(int k, std::string* why) {
+    const uint64_t tag = g_store.entries ? q64(g_store.entries - 0x20) : 0;
+    if (!tag) return *why = "no message store", 0;
+    auto ok = [&](int i, uint64_t a) {
+        return a && q64(a) == tag && q32(a + 0x10) == kSimKinds[i].size && typeIs(q64(a + 0x20), kSimKinds[i].prog, kSimKinds[i].type) &&
+               (i != kLists || holdsLists(a, g_simArrays.at[kSims]));
+    };
+    SimArrays& c = g_simArrays;
+    // a table found is checked on every call; one not found is looked for again after 10 s, or when the store moves (b41k2:
+    // a scan on every call cost 70 ms each)
+    if (c.storeScan != g_store.scans || (c.at[k] ? !ok(k, c.at[k]) : GetTickCount64() - c.when > 10000)) {
+        SimArrays f;
+        f.storeScan = g_store.scans, f.when = GetTickCount64();
+        std::vector<uint64_t> found[4];
+        std::unordered_map<uint64_t, int> recs;  // each element type checked once: its kind, -1 for none
+        scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+            if (v != tag || left < 5) return;
+            const auto r = recs.try_emplace(w[4], -1);
+            if (r.second)
+                for (int i = 0; i < 4; i++)
+                    if (typeIs(w[4], kSimKinds[i].prog, kSimKinds[i].type)) r.first->second = i;
+            const int i = r.first->second;
+            if (i >= 0 && static_cast<uint32_t>(w[2]) == kSimKinds[i].size && found[i].size() < 16) found[i].push_back(p);
+        });
+        c = f;  // the SIMs (kind 1) are set before the lists (kind 3) are checked against them
+        for (int i = 0; i < 4; i++)  // shortcut: the first that fits is taken; one of each fit on every run
+            for (uint64_t a : found[i])
+                if (!c.at[i] && ok(i, a)) c.at[i] = a;
+        f = c;
+        vhLog("phoneSims: contacts 0x%llX, SIMs 0x%llX, leads 0x%llX, thread lists 0x%llX (scan %d; arrays of each type %d %d %d %d)",
+              static_cast<unsigned long long>(f.at[0]), static_cast<unsigned long long>(f.at[1]), static_cast<unsigned long long>(f.at[2]),
+              static_cast<unsigned long long>(f.at[3]), f.storeScan, static_cast<int>(found[0].size()), static_cast<int>(found[1].size()), static_cast<int>(found[2].size()), static_cast<int>(found[3].size()));
+    }
+    if (!c.at[k]) *why = std::string("the phone's ") + kSimKinds[k].what + " aren't in the script heaps";
+    return c.at[k];
+}
+// Kind K's elements as words, empty with WHY when they can't be read
+std::vector<uint32_t> simWords(int k, std::string* why) {
+    std::vector<uint32_t> w;
+    const uint64_t a = simArray(k, why);
+    const uint32_t n = a ? q32(a + 8) : 0;
+    if (!a || n > 4096) return w;
+    w.resize(n * (kSimKinds[k].size / 4ull));
+    if (!rd(a + 0x28, w.data(), w.size() * 4)) w.clear(), g_simArrays.at[k] = 0, *why = std::string("the phone's ") + kSimKinds[k].what + " can't be read";
+    return w;
+}
+// The store found (cached or scanned), as phoneMessageState wants it
+bool storeReady() {
+    std::string why;
+    const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
+    const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
+    return entryRec && listRec && (storeCached(prog, entryRec, listRec) || !phoneThreadsRead(&why).empty());
+}
+void simLog(const std::string& why) {
+    static std::string last;
+    if (why != last) vhLog("phoneSims: %s", why.empty() ? "readable again" : why.c_str()), last = why;
+}
 }  // namespace
 
 // The phone's message threads and their messages (sdk/inc/main.h). Script thread; -1 when this build isn't known.
@@ -1745,9 +1834,7 @@ VH_API int phoneMessageState(uint32_t message) {
     // one message: the caches checked and the table searched, no read of the store (b41o3: a mod asking for every
     // message's state read the whole store each time, 2 s for 229)
     std::string why;
-    const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
-    const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
-    if (!entryRec || !listRec || (!storeCached(prog, entryRec, listRec) && phoneThreadsRead(&why).empty())) return -1;
+    if (!storeReady()) return -1;
     const std::vector<uint32_t>& cells = stateCells(&why);
     for (size_t i = 0; i + 1 < cells.size(); i += 2)
         if (message && cells[i] == message) return static_cast<int>(cells[i + 1] & 0x7FFFFFFF);
@@ -1762,6 +1849,67 @@ VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) {
             for (int i = 0; i < cap && i < static_cast<int>(t.messages.size()); i++) out[i] = t.messages[i];
             return static_cast<int>(t.messages.size());
         }
+    return -1;
+}
+
+// The phone's contacts, its SIMs and each SIM's threads (sdk/inc/main.h). Script thread; -1 when they can't be read.
+VH_API int phoneContacts(VhPhoneContact* out, int cap) {
+    if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty() || !storeReady()) return -1;
+    std::string why;
+    const std::vector<uint32_t> w = simWords(kContacts, &why);
+    simLog(why);
+    if (w.empty()) return -1;
+    int n = 0;
+    for (size_t e = 0; e + 11 <= w.size(); e += 11) {
+        if (!w[e] || w[e + 9] > 8) continue;  // a free slot, or not a contact
+        if (n < cap) {
+            out[n] = {w[e], static_cast<int>(w[e + 9]), {}};
+            for (uint32_t i = 0; i < w[e + 9] && i < 4; i++) out[n].sims[i] = w[e + 1 + i];
+        }
+        n++;
+    }
+    return n;
+}
+
+VH_API int phoneSims(VhPhoneSim* out, int cap) {
+    if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty() || !storeReady()) return -1;
+    std::string why;
+    const std::vector<uint32_t> s = simWords(kSims, &why);
+    std::vector<uint32_t> l = s.empty() ? s : simWords(kLeads, &why);  // the leads are a dictionary: {hash, next, lead, SIM}
+    simLog(why);
+    if (s.empty()) return -1;
+    int n = 0;
+    for (size_t e = 0; e + 7 <= s.size(); e += 7) {
+        if (!s[e]) continue;
+        uint32_t lead = 0;
+        for (size_t d = 0; d + 4 <= l.size(); d += 4)
+            if (static_cast<int32_t>(l[d]) >= 0 && l[d + 3] == s[e]) lead = l[d + 2];
+        if (n < cap) out[n] = {s[e], lead, s[e + 6]};
+        n++;
+    }
+    return n;
+}
+
+VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) {
+    if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty() || !storeReady()) return -1;
+    std::string why;
+    const std::vector<uint32_t> d = simWords(kLists, &why);  // {hash, next, SIM, pad, List lo, List hi}
+    simLog(why);
+    const uint64_t tag = q64(g_store.entries - 0x20);
+    for (size_t e = 0; e + 6 <= d.size(); e += 6) {
+        if (static_cast<int32_t>(d[e]) < 0 || d[e + 2] != sim || !sim) continue;
+        const uint64_t list = d[e + 4] | static_cast<uint64_t>(d[e + 5]) << 32, arr = q64(list + 8);
+        const uint32_t n = q32(list + 0x10);
+        if (!typeIs(q64(list) & kHeaderMask, kSimListProgram, 533) || q64(arr) != tag || !typeIs(q64(arr + 0x20), kReadStateProgram, kPhoneListType) ||
+            q32(arr + 0x10) != 4 || n > q32(arr + 8)) {
+            simLog("SIM " + hex(sim) + "'s thread list isn't as expected");
+            return -1;
+        }
+        std::vector<uint32_t> t(n);
+        if (n && !rd(arr + 0x28, t.data(), n * 4ull)) return -1;
+        for (int i = 0; i < cap && i < static_cast<int>(n); i++) out[i] = t[i];
+        return static_cast<int>(n);
+    }
     return -1;
 }
 

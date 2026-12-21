@@ -154,6 +154,19 @@ function vh.phone.messages(thread) end
 ---@param key integer
 ---@return {read: boolean, reply: "none"|"waiting"|"replied", choice: integer?, flags: integer}?, string?
 function vh.phone.message_state(key) end
+---Since next. The phone's contacts, each {contact = joaat of its name, sims = the SIMs it is on (the first 4), sim_count = how many}.
+---{} when none can be read, as threads. nil and a reason without it in this ViceHook.
+---@return {contact: integer, sims: integer[], sim_count: integer}[]?, string?
+function vh.phone.contacts() end
+---Since next. The phone's SIMs, one per character's phone, each {sim = id, lead = joaat of the character, such as joaat("player_jason") (nil when not
+---known), newest = the newest thread on it}. {} when none can be read. nil and a reason without it in this ViceHook.
+---@return {sim: integer, lead: integer?, newest: integer}[]?, string?
+function vh.phone.sims() end
+---Since next. The threads on a SIM's phone, newest first, the order its Messages app lists them in. nil and "no such SIM", or a reason
+---without it in this ViceHook.
+---@param sim integer
+---@return integer[]?, string?
+function vh.phone.sim_threads(sim) end
 ---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
 ---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
 ---@param dictionary string

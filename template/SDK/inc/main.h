@@ -1169,6 +1169,28 @@ typedef struct VhPhoneThread {
 VH_API int phoneThreads(VhPhoneThread* out, int cap);
 VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap);
 VH_API int phoneMessageState(uint32_t message);
+// The phone's contacts, SIMs and each SIM's threads (build 1.0.2.1). Each lead has a phone with its own SIM; a
+// contact or a thread can be on both. phoneContacts: up to CAP contacts into OUT, and how many there are (CAP 0 counts).
+// A contact is the joaat of its name (joaat("brian")); SIMS holds the first 4 of the SIMs it is on and SIMCOUNT how
+// many there are (the game keeps up to 8 a contact). phoneSims: up to CAP SIMs into OUT, and how many there are. LEAD
+// is the joaat of the character whose phone it is (joaat("player_jason"), joaat("player_lucia"); the test save has a
+// third SIM, with no threads, whose name isn't known), 0 when that can't be read; NEWEST
+// the newest thread on that phone. phoneSimThreads: the threads on SIM's phone, newest first, the order its Messages
+// app lists them in, up to CAP into OUT, and how many there are; -1 when SIM has no thread list. All three: -1
+// as phoneThreads (ViceHook.log says why once). Since next.
+typedef struct VhPhoneContact {
+    uint32_t contact;  // joaat of the contact's name
+    int simCount;      // how many SIMs it is on
+    uint32_t sims[4];  // the first 4 of them, 0 past simCount
+} VhPhoneContact;
+typedef struct VhPhoneSim {
+    uint32_t sim;      // the SIM's id
+    uint32_t lead;     // the joaat of its character, such as joaat("player_jason"), 0 when not known
+    uint32_t newest;   // the newest thread on its phone, 0 when none
+} VhPhoneSim;
+VH_API int phoneContacts(VhPhoneContact* out, int cap);
+VH_API int phoneSims(VhPhoneSim* out, int cap);
+VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

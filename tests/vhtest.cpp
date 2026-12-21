@@ -4511,6 +4511,79 @@ void phoneOrderChecks(const std::vector<VhPhoneThread>& t) {
           app == std::vector<uint32_t>(std::begin(kApp), std::end(kApp)) && all == std::vector<uint32_t>(std::begin(kAll), std::end(kAll)), got.c_str());
 }
 
+// B41 slice 3, contacts and SIMs. On the test save (b41c1, b41c2): Jason's SIM 87435872 holds the Messages app's 12
+// threads in its order, Lucia's 1786051B holds 7 (3 of them on both), and the two lists hold every thread. 18 contacts:
+// joey only on Jason's SIM, brian on both. The leads are joaat("player_jason") and joaat("player_lucia"); a third SIM
+// (26A2B782, lead 0C5B75FB) has no threads (b41k1).
+static double msSince(LARGE_INTEGER a);
+static std::string simDigest();
+void phoneSimChecks(const std::vector<VhPhoneThread>& t) {
+    char d[600];
+    if (lacks("phoneSims")) return check("B41: phoneSims", false, "this ViceHook.dll has no phoneSims");
+    constexpr uint32_t kJason = 0x87435872, kLucia = 0x1786051B;
+    static const uint32_t kJasonThreads[] = {0x32420F57, 0x12125E23, 0xE0C06D9F, 0xFFC9F7A5, 0xC08BC4AA, 0xEC065CF0,
+                                             0x020F180B, 0x64E404B5, 0xB5A11D21, 0x92498FCA, 0x6D69183A, 0x0DDCCD3D};
+    static const uint32_t kLuciaThreads[] = {0x32420F57, 0x12125E23, 0xE0C06D9F, 0xBBD1E072, 0x94FCE3A7, 0x1A8D14C3, 0xA4D5F6AB};
+    LARGE_INTEGER t0;
+    QueryPerformanceCounter(&t0);
+    VhPhoneSim s[8] = {};
+    const int ns = phoneSims(s, 8);
+    uint32_t jt[64] = {}, lt[64] = {};
+    const int nj = phoneSimThreads(kJason, jt, 64), nl = phoneSimThreads(kLucia, lt, 64);
+    std::vector<VhPhoneContact> c(256);
+    const int nc = phoneContacts(c.data(), 256);
+    const double ms = msSince(t0);
+    uint32_t jasonLead = 0, luciaLead = 0, jasonNewest = 0;
+    for (int i = 0; i < ns && i < 8; i++) {
+        if (s[i].sim == kJason) jasonLead = s[i].lead, jasonNewest = s[i].newest;
+        if (s[i].sim == kLucia) luciaLead = s[i].lead;
+    }
+    snprintf(d, sizeof(d), "%d SIMs; Jason's lead %08X newest %08X, Lucia's lead %08X; %.1f ms for all the calls", ns, jasonLead, jasonNewest, luciaLead, ms);
+    check("B41: phoneSims gives the leads' SIMs: 87435872 is player_jason's, 1786051B player_lucia's (and the third, 3 in all)",
+          ns == 3 && jasonLead == joaat("player_jason") && luciaLead == joaat("player_lucia") && jasonNewest == t[0].thread, d);
+    std::set<uint32_t> both(jt, jt + (nj > 0 ? std::min(nj, 64) : 0)), all;
+    both.insert(lt, lt + (nl > 0 ? std::min(nl, 64) : 0));
+    for (const VhPhoneThread& th : t) all.insert(th.thread);
+    snprintf(d, sizeof(d), "Jason %d threads, Lucia %d, %zu different, phoneThreads %zu; a SIM that isn't there %d", nj, nl, both.size(), all.size(),
+             phoneSimThreads(0x12345678u, nullptr, 0));
+    check("B41: phoneSimThreads gives Jason's phone the Messages app's 12 in order and Lucia's the other list; together every thread",
+          nj == 12 && std::equal(jt, jt + 12, kJasonThreads) && nl == 7 && std::equal(lt, lt + 7, kLuciaThreads) && both == all &&
+              phoneSimThreads(0x12345678u, nullptr, 0) == -1, d);
+    int joey = -1, brian = -1, onKnown = 0;
+    for (int i = 0; i < nc && i < 256; i++) {
+        const VhPhoneContact& x = c[i];
+        bool known = x.simCount > 0;
+        for (int k = 0; k < x.simCount && k < 4; k++) known &= x.sims[k] == kJason || x.sims[k] == kLucia;
+        onKnown += known;
+        if (x.contact == joaat("joey")) joey = x.simCount == 1 && x.sims[0] == kJason;
+        if (x.contact == joaat("brian")) brian = x.simCount == 2;
+    }
+    snprintf(d, sizeof(d), "%d contacts, %d on the two SIMs only; joey %d, brian %d", nc, onKnown, joey, brian);
+    check("B41: phoneContacts gives the 18 contacts, each on one or both SIMs; joey only on Jason's, brian on both", nc == 18 && onKnown == nc && joey == 1 && brian == 1, d);
+    check("B41: the SIM and contact calls take under 1 s together, even the first (it finds the tables)", ms < 1000, d);
+    stInfo("B41 sims", simDigest().substr(0, 500).c_str());
+}
+// The SIMs with their threads, then the contacts, as the vh-fields mod writes them
+static std::string simDigest() {
+    std::string out;
+    char b[64];
+    VhPhoneSim s[8] = {};
+    const int ns = phoneSims(s, 8);
+    for (int i = 0; i < ns && i < 8; i++) {
+        snprintf(b, sizeof(b), "%s%08X:%08X:%08X:", out.empty() ? "" : ",", s[i].sim, s[i].lead, s[i].newest), out += b;
+        uint32_t th[64] = {};
+        const int n = phoneSimThreads(s[i].sim, th, 64);
+        for (int k = 0; k < n && k < 64; k++) snprintf(b, sizeof(b), "%s%08X", k ? "+" : "", th[k]), out += b;
+    }
+    std::vector<VhPhoneContact> c(256);
+    const int nc = phoneContacts(c.data(), 256);
+    for (int i = 0; i < nc && i < 256; i++) {
+        snprintf(b, sizeof(b), "%s%08X:%d:", out.empty() ? "" : ",", c[i].contact, c[i].simCount), out += b;
+        for (int k = 0; k < c[i].simCount && k < 4; k++) snprintf(b, sizeof(b), "%s%08X", k ? "+" : "", c[i].sims[k]), out += b;
+    }
+    return out;
+}
+
 // B41 slice 2b, the read state: every message has a flags word, each thread's unread count is its messages whose
 // word says unread, and Joey's text (the newest on this save, with the badge on the Messages tile) is unread. The
 // words on the test save, from b41v: 218 read, 9 unread, 2 replied.
@@ -4718,6 +4791,7 @@ void selftestPhoneTexts() {
     check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
     phoneStateChecks(t);
     phoneOrderChecks(t);
+    phoneSimChecks(t);
     phoneCacheChecks(t);
     // the same from Lua, with ViceLua.asi and scripts\vh-fields beside it: the mod's thread list must be the exports'
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B41 lua", "no ViceLua.asi: the Lua checks were not run");
@@ -4746,6 +4820,24 @@ void selftestPhoneTexts() {
              !done ? "never came" : lua == want ? "the same" : "different");
     check("B41: the Lua mod read the threads under ViceLua (scripts\\vh-fields), the same as phoneThreads", done && checks == 1 && lua == want, d);
     if (done && lua != want) stInfo("B41 lua list", lua.substr(0, 500).c_str());
+    // the SIMs and contacts from Lua, the same digest
+    eventSubscribe(g_module, "vhfields.simsready", [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    from = cursor = g_luaEvents.size();
+    eventEmit("vhfields.sims", "{}");
+    std::string luaSims;
+    const bool simsDone = luaEvent("vhfields.simsready", &cursor, 30000, &luaSims);
+    checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (name != "vhfields.check" || x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    const std::string wantSims = simDigest();
+    snprintf(d, sizeof(d), "%d checks reported; Lua's SIMs and contacts %s", checks, !simsDone ? "never came" : luaSims == wantSims ? "the same" : "different");
+    check("B41: the Lua mod read the SIMs and contacts, the same as phoneSims, phoneSimThreads and phoneContacts", simsDone && checks == 1 && luaSims == wantSims, d);
+    if (simsDone && luaSims != wantSims) stInfo("B41 lua sims", luaSims.substr(0, 500).c_str());
 }
 
 // ---- part "phoneread": B14, reading the phone's home screen. phoneHomeApps (called before the phone opens, which starts the

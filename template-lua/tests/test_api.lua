@@ -232,6 +232,24 @@ test("phone: threads and messages read the message store; a thread that isn't th
   eq(no, nil, "not a message")
   eq(noWhy, "no such message", "says so")
 end)
+test("phone: contacts, SIMs and a SIM's threads; a SIM that isn't there is nil and a reason", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(#vh.phone.contacts(), 0, "no contacts until the game has them")
+  fake.phone_contacts = {{contact = 0xDFA7F6E3, sims = {0x87435872}}, {contact = 0x2913C629, sims = {1, 2, 3, 4, 5}}}
+  fake.phone_sims = {{sim = 0x87435872, lead = 0x072B3FF4, newest = 0x32420F57, threads = {0x32420F57, 0x12125E23}}, {sim = 0x1786051B}}
+  local c = vh.phone.contacts()
+  eq(c[1].contact, 0xDFA7F6E3, "joey")
+  eq(c[1].sims[1], 0x87435872, "on Jason's SIM")
+  eq(c[2].sim_count .. " " .. #c[2].sims, "5 4", "the full count, the first 4 SIMs")
+  local s = vh.phone.sims()
+  eq(s[1].lead, 0x072B3FF4, "Jason's phone")
+  eq(s[2].lead, nil, "a lead not known is nil")
+  eq(table.concat(vh.phone.sim_threads(0x87435872), ","), 0x32420F57 .. "," .. 0x12125E23, "its threads in order")
+  local none, why = vh.phone.sim_threads(0x12345678)
+  eq(none, nil, "no such SIM")
+  eq(why, "no such SIM", "says so")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh

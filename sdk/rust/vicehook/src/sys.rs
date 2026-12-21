@@ -463,6 +463,12 @@ extern "C" {
     pub fn phoneMessages(thread: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook next.
     pub fn phoneMessageState(message: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneContacts(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneSims(out: *mut c_void, cap: i32) -> i32;
+    /// Since ViceHook next.
+    pub fn phoneSimThreads(sim: u32, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.24.0.
     pub fn phoneScreenShow(layer: i32) -> BOOL;
     /// Since ViceHook 0.24.0.

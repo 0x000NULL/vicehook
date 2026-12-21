@@ -499,6 +499,39 @@ struct HookGame : lh::Game {
         out->resize(std::min(out->size(), static_cast<size_t>(n)));
         return 1;
     }
+    int phoneContacts(std::vector<std::array<uint32_t, 6>>* out) override {
+        static auto fn = hookProc<decltype(::phoneContacts)>("phoneContacts");
+        if (!fn) return -1;
+        out->clear();
+        std::vector<VhPhoneContact> c;
+        int n = fn(nullptr, 0);  // the count first, then again when it grew between the calls
+        for (int tries = 0; tries < 3 && n > static_cast<int>(c.size()); tries++) c.resize(static_cast<size_t>(n)), n = fn(c.data(), n);
+        if (n < 0) return 0;
+        for (size_t i = 0; i < c.size() && i < static_cast<size_t>(n); i++)
+            out->push_back({c[i].contact, static_cast<uint32_t>(c[i].simCount), c[i].sims[0], c[i].sims[1], c[i].sims[2], c[i].sims[3]});
+        return 1;
+    }
+    int phoneSims(std::vector<std::array<uint32_t, 3>>* out) override {
+        static auto fn = hookProc<decltype(::phoneSims)>("phoneSims");
+        if (!fn) return -1;
+        out->clear();
+        std::vector<VhPhoneSim> s;
+        int n = fn(nullptr, 0);
+        for (int tries = 0; tries < 3 && n > static_cast<int>(s.size()); tries++) s.resize(static_cast<size_t>(n)), n = fn(s.data(), n);
+        if (n < 0) return 0;
+        for (size_t i = 0; i < s.size() && i < static_cast<size_t>(n); i++) out->push_back({s[i].sim, s[i].lead, s[i].newest});
+        return 1;
+    }
+    int phoneSimThreads(uint32_t sim, std::vector<uint32_t>* out) override {
+        static auto fn = hookProc<decltype(::phoneSimThreads)>("phoneSimThreads");
+        if (!fn) return -1;
+        out->clear();
+        int n = fn(sim, nullptr, 0);
+        for (int tries = 0; tries < 3 && n > static_cast<int>(out->size()); tries++) out->resize(static_cast<size_t>(n)), n = fn(sim, out->data(), n);
+        if (n < 0) return out->clear(), 0;
+        out->resize(std::min(out->size(), static_cast<size_t>(n)));
+        return 1;
+    }
     int phoneGeneration(int* gen) override {
         static auto fn = hookProc<decltype(::phoneHomeGeneration)>("phoneHomeGeneration");
         if (!fn) return -1;
