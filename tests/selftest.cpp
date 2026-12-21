@@ -386,6 +386,12 @@ void wheelRemoveTests() {
     for (const auto& f : fakes) g_natives.erase(f.first);
     g_current = nullptr;
     g_tickThread = 0;
+    // the re-give: a miss of one read (the item put away) isn't one; 3 s missing in a row is
+    ULONGLONG miss = 0;
+    const bool blip = wheelRegiveDue(miss, false, 10000) || wheelRegiveDue(miss, false, 10250) || wheelRegiveDue(miss, true, 10500);
+    expect(!blip && miss == 0, "wheel items: an item out of the wheel for a moment isn't given again");
+    const bool early = wheelRegiveDue(miss, false, 20000) || wheelRegiveDue(miss, false, 22999);
+    expect(!early && wheelRegiveDue(miss, false, 23000), "wheel items: an item gone for 3 s in a row is given again");
 }
 
 // Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls

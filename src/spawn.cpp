@@ -1358,7 +1358,7 @@ namespace {
 constexpr uint64_t kSlotCount = 0x60C53ABAFCC11B47ull, kEquippedInSlot = 0x4DA0A53541FEDA8Eull,
                    kRemoveByGuid = 0x6E7EEB7AAE3C48EAull, kPlayerPed = 0x6471F11FF69D8A77ull, kWheelParent = 0xBF370DB056C8D3CBull;
 constexpr uint32_t kWheelSlots[] = {0x1D2757A5, 0x2AE8F328, 0xB0D77466, 0x7A78C04D};
-struct WheelItem { uint32_t key; ULONGLONG retryAt; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
+struct WheelItem { uint32_t key; ULONGLONG retryAt, missSince; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
 std::vector<WheelItem> g_wheel;  // tick thread: the items wheelItemAdd put in the wheel
 std::vector<uint32_t> g_wheelTakes;  // tick thread: ours to take out, asked for off a script fiber; ViceHook's script takes them
 Ped playerPed() {
@@ -1409,7 +1409,7 @@ VH_API BOOL wheelItemAdd(uint32_t key) {
     if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF);
     if (!wheelGuid(ped, key)) return vhLog("wheelItemAdd: 0x%08X is not in the wheel after the give (no item of that key, or one the wheel doesn't take)", key), FALSE;
     auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
-    if (it == g_wheel.end()) g_wheel.push_back({key, 0, false, !had});
+    if (it == g_wheel.end()) g_wheel.push_back({key, 0, 0, false, !had});
     else it->ours |= !had;
     return TRUE;
 }
@@ -1431,6 +1431,16 @@ VH_API BOOL wheelItemRemove(uint32_t key) {
 
 VH_API BOOL wheelItemHas(uint32_t key) { return scriptCanCall() && key && wheelGuid(playerPed(), key) ? TRUE : FALSE; }
 
+// Whether ViceHook's script gives an item again: only once it has been out of the wheel for kRegiveAfter ms in a row.
+// Putting the item in hand away moves it out of the wheel's slots for a moment (larp, 2026-12-21), and a give then put
+// it straight back in the player's hand. MISS_SINCE is when it was first seen missing, 0 while it's there.
+bool wheelRegiveDue(ULONGLONG& missSince, bool present, ULONGLONG now) {
+    constexpr ULONGLONG kRegiveAfter = 3000;
+    if (present) return missSince = 0, false;
+    if (!missSince) missSince = now ? now : 1;
+    return now - missSince >= kRegiveAfter;
+}
+
 // ViceHook's own script: an item the game took away (the session start, a death) is given again, one try every 5 s
 // while it fails, with one log line for a run of failures
 void wheelItemsMain() {
@@ -1444,11 +1454,14 @@ void wheelItemsMain() {
             WheelItem w = g_wheel[i];
             if (now < w.retryAt || !knownBuild()) continue;
             const Ped ped = playerPed();
-            if (!ped.valid() || wheelGuid(ped, w.key)) { g_wheel[i].retryAt = now + 1000; continue; }
+            if (!ped.valid() || !wheelRegiveDue(g_wheel[i].missSince, wheelGuid(ped, w.key) != 0, now)) {
+                g_wheel[i].retryAt = now + (g_wheel[i].missSince ? 250 : 1000);
+                continue;
+            }
             const bool ok = give("wheelItemAdd", ped, w.key, 2, 0xFFFFFFFF) && wheelGuid(ped, w.key);
             if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);
             for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
-                if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
+                if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
         }
         scriptWait(250);
     }
@@ -1463,7 +1476,7 @@ void wheelItemsDrop() {
     g_wheelTakes.clear();
 }
 
-void wheelItemForTest(uint32_t key) { g_wheel.push_back({key, 0, false, true}); }
+void wheelItemForTest(uint32_t key) { g_wheel.push_back({key, 0, 0, false, true}); }
 size_t wheelTakesForTest() { return g_wheelTakes.size(); }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
