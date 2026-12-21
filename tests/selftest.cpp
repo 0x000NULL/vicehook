@@ -1542,7 +1542,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 117 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 119 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -2028,7 +2028,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "117 of 117 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "119 of 119 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {
