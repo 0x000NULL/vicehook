@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.29.1 (2026-12-21)
+
+0.29.0 was tagged but not released: its ViceLua.asi went into the zip unsigned. Its changes, under 0.29.0 below, come out with 0.29.1.
 
 - **Seven more natives have names.** 35 natives have names now, and 21 are names we gave after running the native in the game
   (they start with `VI_`). The new ones are `VI_CLEAR_HUD_MESSAGE` and `VI_GET_HUD_MESSAGE_STATUS`,
@@ -22,6 +24,8 @@
   mod's prices are taken out when it closes, before its awards and items (B54). Since next.
 
 ## 0.29.0 (2026-12-21)
+
+Tagged, not released. These changes came out with 0.29.1.
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
   body, each only its own half, and the root bone is refused. Setting the same offset on both lifted a foot and the head by about 0.4 m for 0.4 m, and the ped's own coordinates did not move. This is
@@ -254,6 +258,8 @@
   runs the function, A on Back closes the page (B12).
 
 ## 0.28.0 (2026-12-20)
+
+Tagged, not released. These changes came out with 0.28.1.
 
 - **Three weapon carry limit fields for `gameFieldGet` and `gameFieldSet`.** `inventory.weapon_carry_limit.long`,
   `.short` and `.third` are the numbers the game's room check counts the weapons the player carries against (2, 2 and 1).

@@ -71,9 +71,9 @@ Other commands:
 - `pauserow [ID]` gives the state of a plugin's pause row on one line. It also works while the pause menu holds the scripts.
   Since 0.28.1.
 - `settingstab` says how the Settings screen's tabs of plugins stand: sections added, screens built, tabs added and in the list, and the
-  current tab. It also works while the pause menu holds the scripts. Since 0.29.0.
+  current tab. It also works while the pause menu holds the scripts. Since 0.29.1.
 - `cursor` says how the hidden mouse cursor stands. `cursor hide MS` keeps it hidden for that long (0 to 10000), and `cursor off`
-  gives the game window's own handling back. See `[ui] hide_cursor` in [INSTALL.md](INSTALL.md#vicehookini). Since 0.29.0.
+  gives the game window's own handling back. See `[ui] hide_cursor` in [INSTALL.md](INSTALL.md#vicehookini). Since 0.29.1.
 
 ## The flow commands
 
