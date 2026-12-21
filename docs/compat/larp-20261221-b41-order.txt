@@ -1,0 +1,53 @@
+B41 slice 2b-2: the phone's threads newest first, in the Messages app's order, self-test part phonetexts at 3f2ccc0 under larp, 2026-12-21
+
+Where the order is: the message script 48391B87 keeps a list of every thread (type T1625, 200 slots on build 1.0.2.1),
+newest first, and one list per lead's phone (type T3972) that is the same order with the other phone's threads left
+out. On the test save the T1625 list holds all 16 threads, and one T3972 list holds exactly the 12 the Messages app
+showed (the screen in research run b41d, the picture in b41y), in the app's order. The other T3972 list holds the 3
+threads both share and the 4 the app doesn't show; it is most likely the other lead's phone, which isn't checked. Read-
+only research runs on the second test PC found them (b41u, b41v, then b41z once the scan counted only filled slots,
+since a List's array has room past its count). ViceHook finds the T1625 list by its element type and keeps it with the
+store's cache, as the read state; it checks on every call that the list holds only the store's threads.
+
+A message read during the session (research run b41y-23070d1, booted with -NoPresses): opening the first thread in
+Messages turned its message 76783129 from 0x401020 to 0x402020 (unread to read, still waiting for a reply), and that
+thread's unread count went from 1 to 0. Nothing else changed, and no reply was sent.
+
+The run, job b41o4-3f2ccc0 on the second test PC, 11 PASS, 0 FAIL, with ViceLua.asi and scripts\vh-fields:
+- phoneThreads gives the 16 threads newest first; kept to the app's 12, the order is the app's, and all 16 follow the
+  T1625 list.
+- The Lua mod's list is the same as the exports', now with each thread's unread count and its newest message's flags.
+- The read state, slice 1 and cache checks pass as before. The 229 phoneMessageState calls take 191 ms in all, warm
+  calls about 3.5 ms, and a rescan of the store, the read state and the order 175 ms.
+
+Try 1 (job b41o3-9e19b6a) passed the same 11 checks, but phoneMessageState read the whole store and built a map of
+every state for each call, so the 229 calls held the game 2.1 s ("without waiting" in ViceHook.log). It now checks the
+caches and searches the state table only, and the check wants the 229 calls under 1 s.
+
+Not shown: which lead's phone each thread is on, and the order after a new message arrives during the session.
+
+Lines:
+[02:39:18.630] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[02:39:18.684] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[02:39:18.727] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[02:39:18.727] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[02:39:18.779] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[02:39:18.779] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[02:39:18.782] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[02:39:19.023] selftest INFO: B41 read state (229 of 229 messages have a state (191.2 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[02:39:19.023] selftest PASS [strict]: B41: every message has a read state (all asked in under 1 s), and each thread's unread count is its unread messages (229 of 229 messages have a state (191.2 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[02:39:19.024] selftest PASS [strict]: B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1 (229 of 229 messages have a state (191.2 ms for all); 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[02:39:19.024] selftest INFO: B41 order (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[02:39:19.024] selftest PASS [strict]: B41: phoneThreads gives the threads newest first: the Messages app's 12 in its order, the other 4 among them as the order list has them (32420F57 12125E23 E0C06D9F FFC9F7A5 C08BC4AA EC065CF0 020F180B BBD1E072 94FCE3A7 1A8D14C3 A4D5F6AB 64E404B5 B5A11D21 92498FCA 6D69183A 0DDCCD3D)
+[02:39:19.077] selftest INFO: B41 cache (16 threads, 16 agree; phoneThreads 3.47 ms, slowest phoneMessages 3.17 ms, 53.1 ms in all, one frame; scans 1 before, 1 after)
+[02:39:19.077] selftest PASS [strict]: B41: every thread read in one frame from the cache: no scan, each call under 20 ms (16 threads, 16 agree; phoneThreads 3.47 ms, slowest phoneMessages 3.17 ms, 53.1 ms in all, one frame; scans 1 before, 1 after)
+[02:39:19.160] phoneThreads: the message store found at 0x2837DB150 (scan 2), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[02:39:19.209] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[02:39:19.251] phoneThreads: the thread order found at 0x28380AB10 (16 of 16 threads, 1 lists of its type)
+[02:39:19.256] selftest PASS [strict]: B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached (phonecache scans 1 entries 0x2837DB150 owner 0x283858520 field +24 (spoiled); then 16 threads in 174.5 ms, scans 1 -> 2, the next call 4.49 ms with scans 2; the same threads as before: yes)
+[02:39:19.930] selftest PASS [strict]: B41 lua: vh.phone.threads lists the threads, vh.phone.messages agrees with each, and a missing thread is nil and a reason (16 threads (nil), 16 agree; missing thread: nil no such thread)
+[02:39:19.930] selftest PASS [strict]: B41: the Lua mod read the threads under ViceLua (scripts\vh-fields), the same as phoneThreads (1 checks reported; 16 threads from the exports, Lua's list the same)
+[02:39:19.930] selftest: done (part): 11 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 3f2ccc0; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit 3f2ccc0; ViceHook.dll 92D00E4F02F50B6F; ViceHookTest.asi CB4B0F42CE62DB0F (job b41o4-3f2ccc0). No crash lines, no "without waiting" line, no
+ViceHook-crash.txt, no dump.

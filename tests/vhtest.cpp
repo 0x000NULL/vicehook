@@ -4388,19 +4388,45 @@ void selftestB48Off() {
     check("B48: [phone] read=0 keeps the home screen unread, and the log says so", apps == -1 && focus == 0 && phoneSaid, d);
 }
 
+// B41 slice 2b-2, the thread order: newest first, as the message script's order list has it. On this save the
+// Messages app lists 12 threads (b41d's screen, b41y's picture); the other 4 are on the other lead's phone, and the
+// list puts them among the 12 (b41z). Kept to the app's 12, phoneThreads' order must be the app's.
+void phoneOrderChecks(const std::vector<VhPhoneThread>& t) {
+    static const uint32_t kApp[] = {0x32420F57, 0x12125E23, 0xE0C06D9F, 0xFFC9F7A5, 0xC08BC4AA, 0xEC065CF0,
+                                    0x020F180B, 0x64E404B5, 0xB5A11D21, 0x92498FCA, 0x6D69183A, 0x0DDCCD3D};
+    static const uint32_t kAll[] = {0x32420F57, 0x12125E23, 0xE0C06D9F, 0xFFC9F7A5, 0xC08BC4AA, 0xEC065CF0, 0x020F180B, 0xBBD1E072,
+                                    0x94FCE3A7, 0x1A8D14C3, 0xA4D5F6AB, 0x64E404B5, 0xB5A11D21, 0x92498FCA, 0x6D69183A, 0x0DDCCD3D};
+    std::vector<uint32_t> app, all;
+    std::string got;
+    char b[16];
+    for (const VhPhoneThread& th : t) {
+        all.push_back(th.thread);
+        if (std::find(std::begin(kApp), std::end(kApp), th.thread) != std::end(kApp)) app.push_back(th.thread);
+        snprintf(b, sizeof(b), "%s%08X", got.empty() ? "" : " ", th.thread), got += b;
+    }
+    stInfo("B41 order", got.c_str());
+    check("B41: phoneThreads gives the threads newest first: the Messages app's 12 in its order, the other 4 among them as the order list has them",
+          app == std::vector<uint32_t>(std::begin(kApp), std::end(kApp)) && all == std::vector<uint32_t>(std::begin(kAll), std::end(kAll)), got.c_str());
+}
+
 // B41 slice 2b, the read state: every message has a flags word, each thread's unread count is its messages whose
 // word says unread, and Joey's text (the newest on this save, with the badge on the Messages tile) is unread. The
 // words on the test save, from b41v: 218 read, 9 unread, 2 replied.
+static double msSince(LARGE_INTEGER a);
 void phoneStateChecks(const std::vector<VhPhoneThread>& t) {
     char d[400];
     if (lacks("phoneMessageState")) return check("B41: phoneMessageState", false, "this ViceHook.dll has no phoneMessageState");
     int states = 0, keys = 0, unread = 0, replied = 0, threadsAgree = 0, joey = -1;
+    double stateMs = 0;
     for (const VhPhoneThread& th : t) {
         std::vector<uint32_t> m(th.messages > 0 ? th.messages : 0);
         const int k = phoneMessages(th.thread, m.data(), th.messages);
         int mine = 0;
         for (int i = 0; i < k && i < th.messages; i++) {
+            LARGE_INTEGER c;
+            QueryPerformanceCounter(&c);
             const int f = phoneMessageState(m[i]);
+            stateMs += msSince(c);
             keys++;
             if (f < 0) continue;
             states++;
@@ -4411,10 +4437,11 @@ void phoneStateChecks(const std::vector<VhPhoneThread>& t) {
         unread += mine;
         threadsAgree += th.unread == mine;
     }
-    snprintf(d, sizeof(d), "%d of %d messages have a state; %d unread, %d replied; %d of %zu threads' unread counts agree; Joey's text %X; a key that isn't a message: %d",
-             states, keys, unread, replied, threadsAgree, t.size(), static_cast<unsigned>(joey), phoneMessageState(0x12345678u));
+    snprintf(d, sizeof(d), "%d of %d messages have a state (%.1f ms for all); %d unread, %d replied; %d of %zu threads' unread counts agree; Joey's text %X; a key that isn't a message: %d",
+             states, keys, stateMs, unread, replied, threadsAgree, t.size(), static_cast<unsigned>(joey), phoneMessageState(0x12345678u));
     stInfo("B41 read state", d);
-    check("B41: every message has a read state, and each thread's unread count is its unread messages", keys > 0 && states == keys && threadsAgree == static_cast<int>(t.size()), d);
+    check("B41: every message has a read state (all asked in under 1 s), and each thread's unread count is its unread messages",
+          keys > 0 && states == keys && stateMs < 1000 && threadsAgree == static_cast<int>(t.size()), d);
     check("B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1", joey >= 0 && (joey & 0xFF000) == 0x1000 && phoneMessageState(0x12345678u) == -1, d);
 }
 
@@ -4588,12 +4615,14 @@ void selftestPhoneTexts() {
     check("B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save)", joey, d);
     check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
     phoneStateChecks(t);
+    phoneOrderChecks(t);
     phoneCacheChecks(t);
     // the same from Lua, with ViceLua.asi and scripts\vh-fields beside it: the mod's thread list must be the exports'
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B41 lua", "no ViceLua.asi: the Lua checks were not run");
     std::string want;
     for (const VhPhoneThread& th : t) {
-        snprintf(d, sizeof(d), "%s%08X:%d:%08X", want.empty() ? "" : ",", th.thread, th.messages, th.newest);
+        snprintf(d, sizeof(d), "%s%08X:%d:%08X:%d:%X", want.empty() ? "" : ",", th.thread, th.messages, th.newest, th.unread,
+                 static_cast<unsigned>(phoneMessageState(th.newest)));  // the read state too (-1 for none prints FFFFFFFF on both sides)
         want += d;
     }
     for (const char* ev : {"vhfields.check", "vhfields.phready"})

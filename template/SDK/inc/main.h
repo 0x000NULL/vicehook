@@ -1142,7 +1142,7 @@ VH_API uint32_t phoneFocusedApp();
 // one's key. A message's key is its text label: textLabelGet gives its text. phoneMessages: the keys of THREAD's messages,
 // oldest first, up to CAP into OUT, and how many there are; -1 when there's no such thread. Both read the game's script
 // memory: -1 when this game build's store isn't known, off the script thread, or before the story has loaded it
-// (ViceHook.log says why once). The order of the threads is the store's, not the app's. Build 1.0.2.1. Since next.
+// (ViceHook.log says why once). The threads come newest first, the order the phone's Messages app lists them in. Build 1.0.2.1. Since next.
 // phoneMessageState: MESSAGE's flags word as the game keeps it, -1 when it isn't one of the player's messages or the
 // state can't be read. (flags & 0xFF000) is 0x1000 for unread, 0x2000 for read; (flags & 0xFF0) the reply state, 0x10
 // none due, 0x20 waiting for a reply, 0x40 replied; (flags & 0xF) the reply picked, 1 to 3; (flags & 0xF00000) is

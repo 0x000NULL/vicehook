@@ -142,7 +142,7 @@ function vh.phone.home_status() end
 ---Since next. The player's text message threads from the game's own store (what the phone's Messages app shows), each
 ---{thread = hash, messages = n, newest = key, unread = n}. A message's key is its text label; unread is nil when the read state
 ---can't be read. {} when none can be read (a game build whose store ViceHook
----doesn't know, or before the story has loaded it). The order is the store's, not the app's. nil and a reason without it in this ViceHook.
+---doesn't know, or before the story has loaded it). Newest first, the app's order. nil and a reason without it in this ViceHook.
 ---@return {thread: integer, messages: integer, newest: integer, unread: integer?}[]?, string?
 function vh.phone.threads() end
 ---Since next. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.

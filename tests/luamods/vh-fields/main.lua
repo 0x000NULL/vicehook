@@ -478,7 +478,9 @@ vh.on("vhfields.phone", function()
     if t then
       local m = vh.phone.messages(t.thread)
       if m and #m == t.messages and (m[#m] or 0) == t.newest then agree = agree + 1 end
-      rows[i] = string.format("%08X:%d:%08X", t.thread, t.messages, t.newest)
+      -- the read state too (2b-1): the thread's unread count and its newest message's flags, -1 for none
+      local s = vh.phone.message_state(t.newest)
+      rows[i] = string.format("%08X:%d:%08X:%d:%X", t.thread, t.messages, t.newest, t.unread or -1, (s and s.flags or -1) & 0xFFFFFFFF)
       return vh.after(0, step)
     end
     local none, noneWhy = vh.phone.messages(0x12345678)

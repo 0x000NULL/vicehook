@@ -36,6 +36,7 @@
 #include <string>
 #include <type_traits>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "core.h"
@@ -1617,11 +1618,51 @@ constexpr uint32_t kReadStateProgram = 0x48391B87, kReadStateType = 3715;
 struct StateCache { uint64_t table = 0; int storeScan = -1; };
 StateCache g_state;
 bool stateType(uint64_t rec) { return rec && q32(rec + kRecIndex) == kReadStateType && q32(q64(rec + kRecProgram) + 0x10) == kReadStateProgram; }
+// The thread order (B41 slice 2b): a list of the same program (type T1625, 200 slots on 1.0.2.1) holds every thread,
+// newest first; each lead's phone list (type T3972) is that order with the other phone's threads left out (homePC
+// b41z). Found by its element type, as the read state is, and checked on every call to hold only the store's threads.
+constexpr uint32_t kThreadOrderType = 1625;
+struct OrderCache { uint64_t list = 0; int storeScan = -1; };
+OrderCache g_order;
+bool orderType(uint64_t rec) { return rec && q32(rec + kRecIndex) == kThreadOrderType && q32(q64(rec + kRecProgram) + 0x10) == kReadStateProgram; }
+// The list's filled items when every one is a thread of THREADS, else empty
+std::vector<uint32_t> orderAt(uint64_t a, const std::unordered_set<uint32_t>& threads) {
+    std::vector<uint32_t> items(q32(a + 8) <= 4096 ? q32(a + 8) : 0), out;
+    if (items.empty() || !rd(a + 0x28, items.data(), items.size() * 4)) return out;
+    for (uint32_t k : items)
+        if (k && !threads.count(k)) return {};
+        else if (k) out.push_back(k);
+    return out;
+}
+// The store's threads, newest first, from that list; empty with WHY when it can't be found. Call after phoneThreadsRead.
+std::vector<uint32_t> threadOrder(const std::unordered_set<uint32_t>& threads, std::string* why) {
+    const uint64_t tag = g_store.entries ? q64(g_store.entries - 0x20) : 0;
+    if (!tag) return *why = "no message store", std::vector<uint32_t>{};
+    if (g_order.storeScan == g_store.scans && g_order.list && q64(g_order.list) == tag && orderType(q64(g_order.list + 0x20)))
+        if (std::vector<uint32_t> o = orderAt(g_order.list, threads); !o.empty()) return o;
+    uint64_t best = 0;
+    size_t bestN = 0;
+    std::unordered_map<uint64_t, bool> recs;
+    std::vector<uint64_t> lists;
+    scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+        if (v != tag || left < 5 || static_cast<uint32_t>(w[2]) != 4 || lists.size() >= 64) return;
+        const auto r = recs.try_emplace(w[4], false);
+        if (r.second) r.first->second = orderType(w[4]);
+        if (r.first->second) lists.push_back(p);
+    });
+    for (uint64_t p : lists)  // the one holding the most of the store's threads, and nothing else
+        if (const size_t n = orderAt(p, threads).size(); n > bestN) best = p, bestN = n;
+    g_order = {best, g_store.scans};
+    if (!best) return *why = "the thread order isn't in the script heaps", std::vector<uint32_t>{};
+    vhLog("phoneThreads: the thread order found at 0x%llX (%zu of %zu threads, %zu lists of its type)", static_cast<unsigned long long>(best), bestN,
+          threads.size(), lists.size());
+    return orderAt(best, threads);
+}
 // Every message's flags in the table, by key; empty with WHY when the table can't be found. Call after phoneThreadsRead.
-std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
-    std::unordered_map<uint32_t, uint32_t> out;
+// The table's address, 0 with WHY when it can't be found. Call after the store is found (its tag).
+uint64_t stateTable(std::string* why) {
     const uint64_t tag = g_store.entries ? q64(g_store.entries - 0x20) : 0;  // the native arrays' tag, as the store's
-    if (!tag) return *why = "no message store", out;
+    if (!tag) return *why = "no message store", 0;
     uint64_t a = g_state.storeScan == g_store.scans ? g_state.table : 0;
     if (a && !(q64(a) == tag && q32(a + 0x10) == 8 && stateType(q64(a + 0x20)))) a = 0;
     if (!a) {
@@ -1634,16 +1675,29 @@ std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
             if (r.first->second && std::find(found.begin(), found.end(), p) == found.end()) found.push_back(p);
         });
         g_state = {found.empty() ? 0 : found[0], g_store.scans};
-        if (found.empty()) return *why = "the messages' read state isn't in the script heaps", out;
+        if (found.empty()) return *why = "the messages' read state isn't in the script heaps", 0;
         vhLog("phoneThreads: the messages' read state found at 0x%llX (%u slots)%s", static_cast<unsigned long long>(found[0]), q32(found[0] + 8),
               found.size() > 1 ? ", the first of more than one" : "");  // shortcut: the first is taken; one was seen on every run
         a = found[0];
     }
-    const uint32_t n = q32(a + 8);
-    std::vector<uint32_t> cells(n <= 65536 ? n * 2ull : 0);
-    if (cells.empty() || !rd(a + 0x28, cells.data(), cells.size() * 4)) return g_state.table = 0, *why = "the messages' read state can't be read", out;
-    for (uint32_t i = 0; i < n; i++)
-        if (cells[2 * i]) out[cells[2 * i]] = cells[2 * i + 1];
+    return a;
+}
+// The table's {key, flags} cells, empty with WHY when it can't be read
+const std::vector<uint32_t>& stateCells(std::string* why) {
+    static std::vector<uint32_t> cells;
+    cells.clear();
+    const uint64_t a = stateTable(why);
+    const uint32_t n = a ? q32(a + 8) : 0;
+    if (!a || n > 65536) return cells;
+    cells.resize(n * 2ull);
+    if (!rd(a + 0x28, cells.data(), cells.size() * 4)) cells.clear(), g_state.table = 0, *why = "the messages' read state can't be read";
+    return cells;
+}
+std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
+    std::unordered_map<uint32_t, uint32_t> out;
+    const std::vector<uint32_t>& cells = stateCells(why);
+    for (size_t i = 0; i + 1 < cells.size(); i += 2)
+        if (cells[i]) out[cells[i]] = cells[i + 1];
     return out;
 }
 }  // namespace
@@ -1652,7 +1706,7 @@ std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
 VH_API int phoneThreads(VhPhoneThread* out, int cap) {
     if (cap < 0 || (cap && !out) || !onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return -1;
     std::string why;
-    const std::vector<PhoneThread> t = phoneThreadsRead(&why);
+    std::vector<PhoneThread> t = phoneThreadsRead(&why);
     if (!why.empty()) {
         static std::string last;
         if (why != last) vhLog("phoneThreads: %s", why.c_str()), last = why;
@@ -1663,6 +1717,19 @@ VH_API int phoneThreads(VhPhoneThread* out, int cap) {
         st = messageStates(&why);
         static std::string last;
         if (why != last) vhLog("phoneThreads: %s", why.empty() ? "the read state is readable again" : why.c_str()), last = why;
+        // newest first, as the order list has them; a thread it doesn't hold yet goes after, in the store's order
+        std::string owhy;
+        std::unordered_set<uint32_t> keys;
+        for (const PhoneThread& x : t) keys.insert(x.thread);
+        const std::vector<uint32_t> order = threadOrder(keys, &owhy);
+        static std::string lastOrder;
+        if (owhy != lastOrder) vhLog("phoneThreads: %s", owhy.empty() ? "the thread order is readable again" : owhy.c_str()), lastOrder = owhy;
+        std::unordered_map<uint32_t, size_t> place;
+        for (size_t i = 0; i < order.size(); i++) place.emplace(order[i], i);
+        std::stable_sort(t.begin(), t.end(), [&](const PhoneThread& a, const PhoneThread& b) {
+            const auto pa = place.find(a.thread), pb = place.find(b.thread);
+            return (pa == place.end() ? SIZE_MAX : pa->second) < (pb == place.end() ? SIZE_MAX : pb->second);
+        });
     }
     for (int i = 0; i < cap && i < static_cast<int>(t.size()); i++) {
         int unread = st.empty() ? -1 : 0;
@@ -1675,11 +1742,16 @@ VH_API int phoneThreads(VhPhoneThread* out, int cap) {
 
 VH_API int phoneMessageState(uint32_t message) {
     if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return -1;
+    // one message: the caches checked and the table searched, no read of the store (b41o3: a mod asking for every
+    // message's state read the whole store each time, 2 s for 229)
     std::string why;
-    if (phoneThreadsRead(&why).empty()) return -1;
-    const std::unordered_map<uint32_t, uint32_t> st = messageStates(&why);
-    const auto s = st.find(message);
-    return s == st.end() ? -1 : static_cast<int>(s->second & 0x7FFFFFFF);
+    const uint64_t thread = scriptThread(), prog = thread ? libProgram(thread, false) : 0;
+    const uint64_t entryRec = prog ? typeRecord(prog, kThreadEntryType) : 0, listRec = prog ? typeRecord(prog, kThreadListType) : 0;
+    if (!entryRec || !listRec || (!storeCached(prog, entryRec, listRec) && phoneThreadsRead(&why).empty())) return -1;
+    const std::vector<uint32_t>& cells = stateCells(&why);
+    for (size_t i = 0; i + 1 < cells.size(); i += 2)
+        if (message && cells[i] == message) return static_cast<int>(cells[i + 1] & 0x7FFFFFFF);
+    return -1;
 }
 
 VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) {
