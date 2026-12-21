@@ -241,7 +241,6 @@ number: the type's place in the game's weather list, or -1 for none.
 | `vehicle.top_speed_modifier` | vehicle | a float: what `MODIFY_VEHICLE_TOP_SPEED` sets, without the clamp the native puts on it | `MODIFY_VEHICLE_TOP_SPEED` |
 | `vehicle.siren.state` | vehicle | a byte: the siren's state. The game counts the siren on when `(state & 0x38) != 0` | `IS_VEHICLE_SIREN_ON` |
 | `ped.knock_off_vehicle` | ped | 0 to 4: what `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` sets (bits 0 to 2 of its word). Setting 4 through the native also runs more of the game's code, so use the native for 4 | `SET_PED_CAN_BE_KNOCKED_OFF_VEHICLE` |
-
 | `vehicle.gearbox.gear_count`, `vehicle.gearbox.first_forward_gear`, `vehicle.gearbox.reverse_gear` | vehicle | ints: how many gears the car's gearbox has, which of them is the first forward gear, and which is reverse (-1 when there is none; the gears are numbered from 0 and reverse is below the first forward gear). Newer than 0.28.0 | the code that finds a vehicle's transmission |
 | `vehicle.gearbox.current_gear`, `vehicle.gearbox.target_gear` | vehicle | ints: the gear the car is in and the gear its automatic gearbox is changing to (numbered as above; the target can be -1 when it is not changing). A write is the raw number and the game's own gearbox is not told. Newer than 0.28.0 | the code that finds a vehicle's transmission |
 | `vehicle.gearbox.final_drive`, `vehicle.gearbox.cvt` | vehicle | a float: the final drive ratio; a byte: 1 for a gearbox that has no fixed gears (a CVT). Newer than 0.28.0 | the code that finds a vehicle's transmission |
@@ -251,28 +250,24 @@ number: the type's place in the game's weather list, or -1 for none.
 | `weather.frozen` | none | a byte: 1 when the weather is frozen (what `_SET_WEATHER_TYPE_FROZEN` sets). The game then skips its weather update. Newer than 0.27.1 | the top of the game's weather update |
 | `weather.change_type` | none | an int: the type of a timed change in progress, -1 when there is none. `SET_WEATHER_TYPE` over a number of seconds starts one. Newer than 0.27.1 | the code that reads the forced and the timed type |
 | `weather.override_type` | none | an int: the override weather, -1 when none. `CLEAR_OVERRIDE_WEATHER` makes it -1. Newer than 0.27.1 | the code that clears the override |
-
 | `weather.stay_after_change` | none | a byte: 1 when a timed change becomes the forced weather once it ends. `SET_WEATHER_TYPE` over a number of seconds always sets it to 1, whatever the script asked. Newer than 0.27.1 | the code that starts a timed change |
 | `weather.releasing` | none | a byte: 1 after the game's unnamed weather call `_0xB271E5BC174BBA1F` (a timed change with a second number), 0 after any other timed change. The game reads it where a timed change ends. Newer than 0.27.1 | the code that starts handing the weather back |
 | `weather.hold_until` | none | an int: the game's hold time for the weather slot it is in, 0 for none. It is a time in seconds, from the game's code; it stayed 0 in the tests. Newer than 0.27.1 | the code that forces a weather now |
 | `weather.scripted_type` | none | an int: the first weather type of a scripted change (`SET_CURR_WEATHER_STATE`), -1 when none is in progress. Newer than 0.27.1 | the code that ends a scripted change |
 | `weather.day_offset` | none | an int: the weather schedule's day offset, read where the game works out the schedule's time. Newer than 0.27.1 | the code that works out the schedule's time |
-
 | `weather.time_offset` | none | a float: the weather schedule's time-of-day offset, a fraction of a day. Newer than 0.27.1 | the code that works out the schedule's time |
 | `weather.season_count` | none | a word: how many seasons the weather has (4 in 1.0.2.1). Newer than 0.27.1 | the code that sets a season |
 | `weather.season` | none | an int: the active season, 0 winter to 3 autumn. The game's own season call (`_0xA1AFF1EBFAAD1345`, the name hashes of a season and its part) sets it. Newer than 0.27.1 | the code that gives the active season's name |
 | `weather.season_part` | none | an int: the active part of the season, 0 early or 1 late. Set with the season. Newer than 0.27.1 | the code that gives the active season's name |
-
 | `relationship.value` | none | an int: Jason and Lucia's relationship, 0 to 100, the value the game's own read gives. Newer than 0.27.1 | the code that sets the relationship |
 | `relationship.range_high`, `relationship.range_low` | none | ints: the range of values the story allows now. The game's own set ignores a value outside it. Newer than 0.27.1 | the code that sets the relationship |
 | `ped.locomotion.low_0` to `low_3`, `ped.locomotion.high_0` to `high_3` | ped | floats in m/s: the four speed bands of a ped's own movement, a low and a high speed for each band (the game blends between them with the ped's fitness, and in the research this is from, band 3 is the sprint). They are the ped's own copy: the game's shared speed tables are not touched. A set held for half a second in the game test; the game may recompute a band when the ped changes how it moves, so a plugin that wants a speed to hold sets it again each frame. Only a ped the game has a locomotion object for; a car is refused. The layout is Kerosene's research. Newer than 0.28.1 | the code that finds a ped's locomotion object from its entity id |
 | `relationship.blocked` | none | a byte: 1 when the game ignores a set of the value. Newer than 0.27.1 | the code that sets the relationship |
-
-The relationship fields are in an object the game makes when the story starts: before then they read as unavailable (`gameFieldGet` FALSE). A write is the raw field, so the range and the block are not checked.
-
 | `inventory.weapon_carry_limit.long` | none | an int: how many long guns the player's weapon inventory has room for (2 for Jason and Lucia). `INVENTORY::_SET_LONGARM_CARRY_LIMIT` sets it. Newer than 0.27.1 | the code that sets the long gun limit |
 | `inventory.weapon_carry_limit.short` | none | an int: the same for handguns (2). Newer than 0.27.1 | the code that sets the handgun limit |
 | `inventory.weapon_carry_limit.third` | none | an int: how many weapons of the third, limited kind (1). Newer than 0.27.1 | the game's room check |
+
+The relationship fields are in an object the game makes when the story starts: before then they read as unavailable (`gameFieldGet` FALSE). A write is the raw field, so the range and the block are not checked.
 
 The carry limits are the three numbers the game's room check counts the weapons the player carries against. They are in the player's own inventory (no entity), so before there is a player they read as unavailable. A write takes 0 to 50 and is the raw number: it takes no weapon away, where the game's own setter does when a limit drops below what is carried. In a test on 2026-12-05 raising them added no place to carry another weapon, because each weapon sits at a fixed place on the body, so a raised limit changes what the room check counts and little else.
 
