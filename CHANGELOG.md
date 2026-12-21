@@ -8,6 +8,10 @@
   asking for all 229 messages of a test save took 0.2 s, and up to 1.8 s in slow runs, and now takes under 1 ms once
   the table is read. Memory that is freed or protected in between is still refused. Tested in game (B41).
 
+- **Fixed: ViceHook could keep a mod's `version.dll` beside the game's program from loading.** Since 0.21.0 ViceHook loaded Windows' own `version.dll` and `winhttp.dll` when it started. With ViceHook's loader
+  (`xinput1_4.dll`, which Kerosene ships for larp) that came first, so Windows' copy took the name and the mod's file was never used. ViceHook and ViceMenu now load the two only when they need them, for the
+  support bundle and the online checks. Tested outside the game with a stand-in `version.dll`; not tested with a frame generation mod.
+
 - **The player's wardrobe as a list: `wardrobeItems`.** `wardrobeItems(ped, out, cap)` writes the key of each item in the player's wardrobe to `out` (the key `itemCount` takes) and returns how many there are,
   so a plugin can walk the wardrobe instead of asking about one item at a time. It reads the container the game keeps them in, so it also lists an item a mod granted through an award (`awardAdd`,
   `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since next.
