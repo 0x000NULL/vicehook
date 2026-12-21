@@ -1265,6 +1265,7 @@ void selftestChassisBrake();
 void selftestChassisBrake2();
 void selftestAxleBrake();
 void selftestWheelBrake();
+void selftestWheelBrake2();
 void selftestCatalog();
 void selftestDressed();
 void selftestThumbs();
@@ -1510,7 +1511,7 @@ void selftest() {
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
-                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
+                                  {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"sprite", selftestSprite}, {"spritedbg", selftestSpriteDbg}, {"steerblock", selftestSteerBlock}, {"driveblock", selftestDriveBlock}, {"brakeblock", selftestBrakeBlock}, {"gripblock", selftestGripBlock}, {"hblockscan", selftestHBlockScan}, {"hblockmap", selftestHBlockMap}, {"hblockdump", selftestHBlockDump}, {"hblockwheels", selftestHBlockWheels}, {"gearblock", selftestGearBlock}, {"tyrediff", selftestTyreDiff}, {"wheeldump", selftestWheelDump}, {"wheelgrip", selftestWheelGrip}, {"wheelgrip2a", selftestWheelGrip2a}, {"wheelgrip2b", selftestWheelGrip2b}, {"wheelgrip3a", selftestWheelGrip3a}, {"wheelgrip3b", selftestWheelGrip3b}, {"brakediff", selftestBrakeDiff}, {"chassisbrake", selftestChassisBrake}, {"chassisbrake2", selftestChassisBrake2}, {"axlebrake", selftestAxleBrake}, {"wheelbrake", selftestWheelBrake}, {"wheelbrake2", selftestWheelBrake2}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
                                   {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
@@ -6575,6 +6576,162 @@ void selftestWheelBrake() {
     pump(800);
     if (a.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
     check("wheelbrake: ran to the end (see the INFO lines)", !off, off ? "the run went off" : "");
+}
+
+// ---- part "wheelbrake2": W21 research, try 5 of 5. wheelbrake (w21dbg-f2a6cfa) found two wheel floats that, at a
+// tenth on all four wheels with grip held at 2.0, made the stop from 18 m/s longer: +0xC58 (1.0 on every wheel; 16.5 and
+// 16.1 m against a 10.1 m median) and +0xD70 (0.997 front, 0.999 back; not stopped in 3 s, 19.7 and 19.1 m). Brake force
+// or another grip? Each field here at 0.5, 0.1 and 2 times its own value, judged by braking from 20 m/s, and at a tenth
+// by a pull from rest (pad RT 3 s: a brake field shouldn't change it). Then car B of the same model brakes while car A
+// keeps the field at a tenth (it should brake as stock). Grip held at 2.0 on the car being driven.
+void selftestWheelBrake2() {
+    using namespace drive;
+    using LookupFn = uint8_t* (*)(const Entity*);
+    using CompFn = uint8_t* (*)(uint32_t);
+    using WheelFn = uint8_t* (*)(uint8_t*, uint32_t);
+    char d[600];
+    Ped p = me();
+    pump(5000);
+    std::string why;
+    fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    alignas(16) Vector3 node{};
+    alignas(16) float heading[4] = {};
+    if (!vh::invoke<BOOL>(0x34DBCCABDC3002B3ull, ENTITY::GET_ENTITY_COORDS(p, FALSE), reinterpret_cast<Any>(&node), reinterpret_cast<Any>(heading), 1, 3.0f, FALSE))
+        return check("wheelbrake2: a road", false, "no node");
+    g_node = node, g_heading = heading[0], g_dx = -sinf(heading[0]), g_dy = cosf(heading[0]);
+    const Vector3 aside = vec(node.x + 6.f, node.y + 6.f, node.z + 1.f);
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(1500);
+    const uintptr_t game = (uintptr_t)getGameBase();
+    auto wheels = [&](Entity& v, float* out[4]) {
+        uint8_t* obj = v.valid() && ENTITY::DOES_ENTITY_EXIST(v) ? reinterpret_cast<LookupFn>(game + 0xD35050)(&v) : nullptr;
+        uint8_t* w = obj ? reinterpret_cast<CompFn>(game + 0x515D910)(*(uint32_t*)(obj + 0x9C)) : nullptr;
+        int n = 0;
+        for (uint32_t tag = 0x1E; w && tag < 0x22; tag++)
+            if (uint8_t* wh = reinterpret_cast<WheelFn>(game + 0x52EB880)(w, tag)) out[n++] = reinterpret_cast<float*>(wh);
+        return n;
+    };
+    Entity a{}, b{};
+    spawnVehicle(kCar, vec(node.x, node.y, node.z + 0.5f), g_heading, &a);
+    spawnVehicle(kCar, vec(aside.x + 8.f, aside.y + 8.f, aside.z), 0.f, &b);
+    pump(1500);
+    float* wa[4];
+    if (wheels(a, wa) < 4) {
+        if (a.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
+        if (b.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+        return check("wheelbrake2: car A with four wheels", false, "fewer wheels or no car");
+    }
+    const uint32_t fields[] = {0xC58, 0xD70};
+    float stock[2][4];
+    for (int k = 0; k < 2; k++)
+        for (int i = 0; i < 4; i++) stock[k][i] = wa[i][fields[k] / 4];
+    const float gripA = wa[0][0xB08 / 4];
+    snprintf(d, sizeof(d), "car A's +0xC58 %.5g %.5g %.5g %.5g, +0xD70 %.5g %.5g %.5g %.5g, grip %.3g", stock[0][0], stock[0][1], stock[0][2], stock[0][3], stock[1][0], stock[1][1],
+             stock[1][2], stock[1][3], gripA);
+    stInfo("wheelbrake2: the fields", d);
+    pipeAsk("wheelb2-connect", "pad CONNECT");
+    bool off = false;
+    // writes field K of car A at SCALE times its own (K < 0: nothing); true when all four wheels were written
+    auto setA = [&](int k, float scale) {
+        float* w[4];
+        if (k < 0 || wheels(a, w) < 4) return false;
+        for (int i = 0; i < 4; i++) w[i][fields[k] / 4] = stock[k][i] * scale;
+        return true;
+    };
+    // one drive of CAR: braking from 20 m/s (pad LT 3 s), or a pull from rest (pad RT 3 s); the distance in m
+    auto drive = [&](Entity& car, bool pull, const char* what) -> float {
+        float stopM = -1, stopS = -1, v0 = 0;
+        bool thrown = false;
+        VEHICLE::SET_VEHICLE_FIXED(car);
+        PED::SET_PED_INTO_VEHICLE(p, car, -1);
+        VEHICLE::SET_VEHICLE_ENGINE_ON(car, TRUE, TRUE, FALSE);
+        place(car);
+        auto hold = [&] {
+            float* w[4];
+            for (int i = 0, n = wheels(car, w); i < n; i++) w[i][0xB08 / 4] = 2.f;
+        };
+        for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 800;) hold(), WAIT(0);
+        if (!pull) {
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 20.f, FALSE);
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 200;) hold(), WAIT(0);
+        }
+        const Vector3 from = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+        v0 = ENTITY::GET_ENTITY_SPEED(car);
+        pipeAsk(pull ? "wheelb2-pull" : "wheelb2-brake", pull ? "pad RT 3000" : "pad LT 3000");
+        const ULONGLONG t0 = GetTickCount64();
+        float v = 0;
+        while (GetTickCount64() - t0 < 3000) {
+            hold(), WAIT(0);
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(car, FALSE);
+            v = ENTITY::GET_ENTITY_SPEED(car);
+            if (!ENTITY::DOES_ENTITY_EXIST(car) || !std::isfinite(now.x) || flat(from, now) > 120.f || !(v < 60.f)) {
+                thrown = true;
+                break;
+            }
+            if (!pull && stopS < 0 && v < 0.3f) stopS = (GetTickCount64() - t0) / 1000.f, stopM = flat(from, now);
+        }
+        if (!thrown && (pull || stopS < 0)) stopM = flat(from, ENTITY::GET_ENTITY_COORDS(car, FALSE));
+        if (thrown) off = true, stInfo("wheelbrake2: the run went off", "a car gone, 120 m off or over 60 m/s: nothing more is written");
+        if (pull)
+            snprintf(d, sizeof(d), "%s: from rest, %.1f m and %.1f m/s after 3 s", what, stopM, v);
+        else
+            snprintf(d, sizeof(d), "%s: from %.1f m/s, stopped in %.2f s and %.1f m (-1: not in 3 s)", what, v0, stopS, stopM);
+        stInfo(pull ? "wheelbrake2: pulling from rest" : "wheelbrake2: braking from 20 m/s", d);
+        return stopM;
+    };
+    for (int r = 0; r < 2 && !off; r++) drive(a, false, "car A control");
+    for (int r = 0; r < 2 && !off; r++) drive(a, true, "car A control");
+    const float scales[] = {0.5f, 0.1f, 2.f};
+    for (int k = 0; k < 2 && !off; k++) {
+        for (float s : scales)
+            for (int r = 0; r < 2 && !off; r++) {
+                char what[96];
+                snprintf(what, sizeof(what), "car A, +0x%X at %.1f times, round %d", fields[k], s, r + 1);
+                const bool wrote = setA(k, s);
+                drive(a, false, wrote ? what : "car A, NOT WRITTEN (wheels not found)");
+                setA(k, 1.f);
+            }
+        for (int r = 0; r < 2 && !off; r++) {
+            char what[96];
+            snprintf(what, sizeof(what), "car A, +0x%X at 0.1 times, round %d", fields[k], r + 1);
+            const bool wrote = setA(k, 0.1f);
+            drive(a, true, wrote ? what : "car A, NOT WRITTEN (wheels not found)");
+            setA(k, 1.f);
+        }
+        // the other car of the same model, while car A keeps the field at a tenth (A parked aside)
+        if (!off && b.valid()) {
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(a, vec(aside.x - 8.f, aside.y + 8.f, aside.z), FALSE, FALSE, FALSE, 0.f);
+            pump(300);
+            const bool wrote = setA(k, 0.1f);
+            for (int r = 0; r < 2 && !off; r++) {
+                char what[128];
+                snprintf(what, sizeof(what), "car B (stock) while car A has +0x%X at 0.1 times%s, round %d", fields[k], wrote ? "" : " (NOT WRITTEN)", r + 1);
+                drive(b, false, what);
+            }
+            float* w[4];
+            float held = 0;
+            if (wheels(a, w) == 4) held = w[0][fields[k] / 4];
+            snprintf(d, sizeof(d), "car A's +0x%X after car B's rounds: %.5g (written %.5g)", fields[k], held, stock[k][0] * 0.1f);
+            stInfo("wheelbrake2: car A kept its value", d);
+            setA(k, 1.f);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(b, vec(aside.x + 8.f, aside.y + 8.f, aside.z), FALSE, FALSE, FALSE, 0.f);
+            pump(300);
+        }
+    }
+    for (int r = 0; r < 2 && !off; r++) drive(a, false, "car A control at the end");
+    float* w[4];
+    bool back = wheels(a, w) == 4;
+    for (int k = 0; k < 2 && back; k++)
+        for (int i = 0; i < 4; i++) back = back && w[i][fields[k] / 4] == stock[k][i];
+    for (Entity* car : {&a, &b}) {
+        float* g[4];
+        for (int i = 0, n = wheels(*car, g); i < n; i++) g[i][0xB08 / 4] = gripA;
+    }
+    ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, aside, FALSE, FALSE, FALSE, 0.f);
+    pump(800);
+    if (a.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&a));
+    if (b.valid()) ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&b));
+    check("wheelbrake2: ran to the end, car A's two fields as they were (see the INFO lines)", back && !off, off ? "the run went off" : back ? "" : "a field differs or the wheels are gone");
 }
 void wheelGripRun(const char* name, const std::vector<WheelGroup>& groups) {
     using namespace drive;
