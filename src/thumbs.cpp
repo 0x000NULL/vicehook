@@ -1,5 +1,5 @@
 // thumbGet: a small picture of a catalogue entry, made on the player's PC from the player's own game files (W19).
-// vicerpf (`catalog glb`, newer than 0.7.0) writes the entry's model as a .glb; src/glbthumb.h draws it on the CPU; the
+// vicerpf (`catalog glb`, 0.8.0 or newer) writes the entry's model as a .glb; src/glbthumb.h draws it on the CPU; the
 // picture is kept in %LOCALAPPDATA%\ViceHook\cache\thumbs\<build>, so each one is made once. The .glb is deleted after.
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
@@ -116,7 +116,7 @@ void make(std::string id, std::string kind, std::string key, int size) {
             const size_t at = out.rfind('\n');
             const std::string last = at == std::string::npos ? out : out.substr(at + 1);  // vicerpf's own "error: ..." line
             const bool old = out.find("unrecognized subcommand") != std::string::npos || out.find("invalid value 'glb'") != std::string::npos;
-            why = "vicerpf couldn't write the model" + std::string(old ? " (it needs a vicerpf newer than 0.7.0)" : "") + (last.empty() ? "" : ": " + last);
+            why = "vicerpf couldn't write the model" + std::string(old ? " (it needs vicerpf 0.8.0 or newer)" : "") + (last.empty() ? "" : ": " + last);
         } else {
             std::vector<uint8_t> bytes;
             glbthumb::Model model;

@@ -103,9 +103,15 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
   `apidocs.py check` fails when an export or a `vh` function has no page or nothing says what it does. CI runs it.
 - `python tools/doccheck.py` checks the docs against the code. It fails when a Lua function, an event, an ini key (ViceHook.ini or
   ViceMenu.ini) or a console command in the code has no entry in the docs. With the release tags in the checkout it also fails when a
-  `Newer than` at the start of a row in `docs/lua-api.md` is not the release before the first one that has the function. It also
-  fails when rows of a table in any `.md` file lost their header row to a blank line, which shows them as plain text. A thing
-  that is meant to stay out of the docs goes in `tools/doccheck-allow.txt`, with the reason. CI runs it.
+  `Since` at the start of a row in `docs/lua-api.md` is not the first release that has the function. It also fails when rows of a
+  table in any `.md` file lost their header row to a blank line, which shows them as plain text, and on any `Newer than X.Y.Z` left
+  in a file (the phrase is `Since X`). A thing that is meant to stay out of the docs goes in `tools/doccheck-allow.txt`, with the
+  reason. CI runs it.
+- A version note says `Since X`, with X the release that first has the thing. For something no release has yet, write `Since next`
+  (in the docs, in `sdk/inc/main.h`, in `tools/vh-api.d.lua`; then run `python tools/luanatives.py` for the copies of the stubs).
+  When you cut release V, run `python tools/doccheck.py since-next V` and commit the result before `tools/release.ps1 V -Publish`,
+  so the tag carries the real numbers. The script runs `python tools/doccheck.py release V` and stops while a `Since next` is
+  left. CI runs a dry run of the same rewrite on a temp copy, so a mistake shows up before a release does.
 
 ## ViceHook's self-test
 

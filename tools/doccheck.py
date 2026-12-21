@@ -1,9 +1,12 @@
 """Checks the docs against the code.
 
-    python tools/doccheck.py            fail when something the code defines has no doc entry, and (when this checkout has the
-                                        release tags) when a "Newer than X" at the start of a lua-api.md row is not the release
-                                        before the first one that has the function
-    python tools/doccheck.py selftest   check that the check fails for a missing entry and a wrong version
+    python tools/doccheck.py                fail when something the code defines has no doc entry, and (when this checkout has
+                                            the release tags) when a "Since X" at the start of a lua-api.md row is not the first
+                                            release that has the function ("Since next" while no release has it)
+    python tools/doccheck.py selftest       check that the check fails for a missing entry and a wrong version
+    python tools/doccheck.py since-next V   turn every "Since next" into "Since V" (run it when you cut release V, then commit)
+    python tools/doccheck.py release V      the full check for a release V: no "Since next" left, and the functions no tag has
+                                            yet say "Since V" (tools/release.ps1 runs it)
 
 What it looks for:
   - each Lua function bound in menu/luahost.cpp and menu/vh.lua, by name, in docs/lua-api.md
@@ -12,6 +15,9 @@ What it looks for:
     by key name, in any doc
   - each console command in src/console.cpp, by name, in docs/CONSOLE.md
   - each table in the .md files: rows cut off from their header by a blank line show as plain text, not as a table
+  - no "Newer than X.Y.Z" in a file that carries version notes: the phrase is "Since X", and "Since next" while the release
+    has no number yet. A dry run on a temp copy turns "Since next" into a made-up release and checks the result, so the
+    step release.ps1 runs does not first show up during a real release.
 A thing that is meant to stay out of the docs goes in tools/doccheck-allow.txt: `kind name  why`, kind lua, event, ini or command.
 """
 import pathlib
@@ -144,7 +150,7 @@ def check(root):
             problems.append("console command %s is in src/console.cpp and not in docs/CONSOLE.md" % n.lower())
     for where in split_tables(root):
         problems.append("%s: table rows with no header row above them (a blank line inside the table?)" % where)
-    return problems
+    return problems + left_behind(root)
 
 
 def git(root, *args):
@@ -152,16 +158,52 @@ def git(root, *args):
 
 
 def release_tags(root):
-    return [t for t in git(root, "tag", "--merged", "HEAD", "--sort=version:refname").split() if re.match(r"^v\d+\.\d+\.\d+$", t)]  # a tag only a fork has (v0.3.4, v0.3.5) is not a release
+    # tags HEAD contains: a tag only a fork has (v0.3.4, v0.3.5) is not a release
+    return [t for t in git(root, "tag", "--merged", "HEAD", "--sort=version:refname").split() if re.match(r"^v\d+\.\d+\.\d+$", t)]
 
 
-def versions(root):
-    """(problems, rows checked, release tags) for the "Newer than X" at the start of a lua-api.md row; None when this checkout has no release tags."""
+EXEMPT = ("CHANGELOG.md", "docs/release-notes/", "docs/compat/", "src/updates.cpp", "tests/oldsdk/", "tools/doccheck.py")
+TEXT = (".md", ".h", ".cpp", ".lua", ".txt", ".ps1", ".py", ".json", ".cs", ".rs", ".ts", ".c", ".zig")
+NEWER = re.compile(r"[Nn]ewer than (\d+\.\d+\.\d+)")
+NEXT = re.compile(r"(?<![`\"'])\b([Ss])ince next\b(?![`\"'])")  # `Since next` in backticks or quotes is the docs describing it
+
+
+def note_files(root):
+    """Tracked text files that carry version notes: all but the history (CHANGELOG, release notes, evidence)."""
+    out = git(root, "ls-files").split("\n")
+    if not any(out):  # not a git checkout
+        out = [p.relative_to(root).as_posix() for p in sorted(pathlib.Path(root).glob("**/*")) if p.is_file()]
+    return [f for f in out if f.endswith(TEXT) and not f.startswith(EXEMPT[1:5] + ("build/",)) and f not in EXEMPT]
+
+
+def left_behind(root):
+    """Each "Newer than X.Y.Z" still in a file that carries version notes."""
+    out = []
+    for rel in note_files(root):
+        for n, line in enumerate(read(root, rel).split("\n"), 1):
+            for m in NEWER.finditer(line):
+                out.append('%s:%d: "%s": the version note is "Since X" now, with X the release after %s ("Since next" while there is none)' % (rel, n, m.group(0), m.group(1)))
+    return out
+
+
+def since_next(root, version, files=None):
+    """Rewrite "Since next" as "Since VERSION" (and "since next" as "since VERSION"). The files it changed."""
+    changed = []
+    for rel in files if files is not None else note_files(root):
+        p = pathlib.Path(root) / rel
+        raw = p.read_bytes().decode("utf-8", errors="surrogateescape")
+        new = NEXT.sub(lambda m: m.group(1) + "ince " + version, raw)
+        if new != raw:
+            p.write_bytes(new.encode("utf-8", errors="surrogateescape"))
+            changed.append(rel)
+    return changed
+
+
+def first_releases(root):
+    """({Lua function: first release}, [release versions]) from the luahost.cpp and vh.lua of each release tag; None without the tags."""
     tags = release_tags(root)
     if len(tags) < 5:
         return None
-    rel = [t[1:] for t in tags]
-    prev = {b: a for a, b in zip(rel, rel[1:])}
     first = {}
     for t in tags:
         src = git(root, "show", t + ":menu/luahost.cpp")
@@ -173,20 +215,56 @@ def versions(root):
         names |= {"vh." + n for n in re.findall(r"\bfunction vh\.([a-z_.]+)\(", lua)}
         for n in names:
             first.setdefault(n, t[1:])
+    return first, [t[1:] for t in tags]
+
+
+def row_problems(api, first, bound, pending=None):
+    """(problems, rows checked) for the "Since X" at the start of a lua-api.md row. A function no release has yet is "Since next"
+    (or "Since PENDING" when that release is being cut)."""
     problems, rows = [], 0
-    for line in read(root, "docs/lua-api.md").split("\n"):
+    for line in api.split("\n"):
         cells = line.split("|")
         if not line.startswith("|") or len(cells) < 4:
             continue
-        m = re.match(r"\s*Newer than (\d+\.\d+\.\d+)", cells[2])
+        m = re.match(r"\s*Since (\d+\.\d+\.\d+|next)\b", cells[2])
         if not m:
             continue
         for q in re.findall(r"`(vh(?:\.[a-z_0-9]+)+)", cells[1]):
-            f = first.get(q)
-            rows += f is not None
-            if f is not None and prev.get(f) != m.group(1):
-                problems.append("%s says Newer than %s in docs/lua-api.md, but %s is the first release that has it (so Newer than %s)" % (q, m.group(1), f, prev.get(f)))
-    return problems, rows, len(tags)
+            want = first.get(q) or ((pending or "next") if q in bound else None)
+            if want is None:
+                continue
+            rows += 1
+            if m.group(1) != want:
+                problems.append("%s says Since %s in docs/lua-api.md, but %s (so Since %s)" % (
+                    q, m.group(1), "%s is the first release that has it" % want if q in first else "no release has it yet", want))
+    return problems, rows
+
+
+def versions(root, pending=None, api=None):
+    """(problems, rows checked, release tags) for the "Since X" at the start of a lua-api.md row; None when this checkout has no release tags."""
+    got = first_releases(root)
+    if got is None:
+        return None
+    first, rel = got
+    problems, rows = row_problems(api if api is not None else read(root, "docs/lua-api.md"), first, lua_names(root), pending)
+    return problems, rows, len(rel)
+
+
+def dry_run(root):
+    """Problems when "Since next" becomes a made-up release on a temp copy of the files that carry it."""
+    files = sorted({f for f in note_files(root) if NEXT.search(read(root, f))} | {"docs/lua-api.md"})
+    with tempfile.TemporaryDirectory() as d:
+        tmp = pathlib.Path(d)
+        for f in files:
+            (tmp / f).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / f).write_bytes((pathlib.Path(root) / f).read_bytes())
+        since_next(tmp, "9.9.9", files)
+        left = [f for f in files if NEXT.search(read(tmp, f))]
+        problems = ["dry run: %s still says Since next after since-next" % f for f in left]
+        v = versions(root, pending="9.9.9", api=read(tmp, "docs/lua-api.md"))
+        if v:
+            problems += ["dry run: " + p for p in v[0]]
+    return problems
 
 
 def selftest():
@@ -215,20 +293,50 @@ def selftest():
         assert check(root) == [], check(root)
         (root / "docs/split.md").write_text("| a | b |\n|---|---|\n| 1 | 2 |\n\n| 3 | 4 |\n", encoding="utf-8")
         assert "docs/split.md:5" in "\n".join(check(root)), check(root)
+        (root / "docs/split.md").unlink()
+        # the phrase: "Newer than" is caught, "Since next" is rewritten (keeping CRLF and the case), the docs may describe it in backticks
+        (root / "docs/old.md").write_bytes(b"A row. Newer than 0.20.0. Also newer than 0.7.0.\r\n")
+        got = "\n".join(check(root))
+        assert "docs/old.md:1" in got and got.count("docs/old.md") == 2, got
+        (root / "docs/old.md").unlink()
+        (root / "docs/new.md").write_bytes(b"One. Since next. Two (since next).\r\nThe `Since next` in backticks stays, so does \"since next\".\r\n")
+        assert since_next(root, "0.29.0") == ["docs/new.md"]
+        assert (root / "docs/new.md").read_bytes() == b"One. Since 0.29.0. Two (since 0.29.0).\r\nThe `Since next` in backticks stays, so does \"since next\".\r\n"
+        assert since_next(root, "0.29.0") == []
+        (root / "docs/new.md").unlink()
+    # the rows: a function in a release says that release, one in none says next (or the release being cut)
+    api = "| f | d |\n|---|---|\n| `vh.old()` | Since 0.12.0. x |\n| `vh.fresh()` | Since next. x |\n| `vh.wrong()` | Since 0.13.0. x |\n| `vh.late()` | Since next. x |\n| `vh.plain()` | x |\n"
+    first, bound = {"vh.old": "0.12.0", "vh.wrong": "0.14.0", "vh.late": "0.15.0"}, {"vh.old", "vh.fresh", "vh.wrong", "vh.late", "vh.plain"}
+    got, rows = row_problems(api, first, bound)
+    assert rows == 4 and len(got) == 2 and "vh.wrong says Since 0.13.0" in got[0] and "vh.late says Since next" in got[1], got
+    got, rows = row_problems(api.replace("`vh.fresh()` | Since next", "`vh.fresh()` | Since 0.29.0").replace("`vh.late()` | Since next", "`vh.late()` | Since 0.15.0"), first, bound, "0.29.0")
+    assert len(got) == 1 and "vh.wrong" in got[0], got
     print("doccheck selftest: ok")
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 1 and sys.argv[1] == "selftest":
+    args = sys.argv[1:]
+    if args[:1] == ["selftest"]:
         selftest()
         sys.exit(0)
+    if args[:1] == ["since-next"] and len(args) == 2 and re.match(r"^\d+\.\d+\.\d+$", args[1]):
+        for f in since_next(ROOT, args[1]):
+            print("doccheck: Since next is Since %s in %s" % (args[1], f))
+        sys.exit(0)
+    release = args[1] if args[:1] == ["release"] and len(args) == 2 and re.match(r"^\d+\.\d+\.\d+$", args[1]) else None
+    if args and not release:
+        sys.exit("usage: doccheck.py [selftest | since-next X.Y.Z | release X.Y.Z]")
     problems = check(ROOT)
-    v = versions(ROOT)
+    v = versions(ROOT, pending=release)
     if v is None:
         print("doccheck: versions skipped (this checkout has no release tags)")
     else:
         problems += v[0]
-        print("doccheck: versions checked: %d Newer than lines of docs/lua-api.md against %d release tags" % (v[1], v[2]))
+        print("doccheck: versions checked: %d Since lines of docs/lua-api.md against %d release tags" % (v[1], v[2]))
+        if release:
+            problems += ["%s still says Since next: run python tools/doccheck.py since-next %s and commit it" % (f, release) for f in note_files(ROOT) if NEXT.search(read(ROOT, f))]
+        else:
+            problems += dry_run(ROOT)
     for p in problems:
         print("doccheck:", p)
     print("doccheck:", "FAIL, %d problem(s)" % len(problems) if problems else "PASS")

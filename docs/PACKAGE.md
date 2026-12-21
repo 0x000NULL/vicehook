@@ -134,7 +134,7 @@ beside it.
   or `vise`. Its `entry` goes into the mods folder, since ViceHook runs all three kinds of plugin.
 - **VISE's `mods.json`** (`"schema": "vise.mod_package.v1"`): the `.asi` files its `files` list names. A Luau mod's
   `scripts/<name>.luau` and `scripts/lib/<name>.luau` go into `scripts\` in the mods folder, where `ViceLuau.asi` runs
-  them ([luau.md](luau.md)). Newer than 0.27.1.
+  them ([luau.md](luau.md)). Since 0.28.0.
 - **VISE's one-folder package** (`vise.mod.json`, `"schema": "vise.mod.v1"`, in a folder named by its `id`): the
   folder goes to `packages\<id>\` in the mods folder, where `ViceLuau.asi` runs its `entry`. The `.asi` files its
   `plugins` list names go into the mods folder itself; `.so` files are for Linux and stay out. A plugin named like one

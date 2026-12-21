@@ -112,6 +112,10 @@
   the builder has no version of. Lua has `vh.ped_worn_keys`. `pedWorn` is unchanged. Tested in
   the game on the player and on spawned peds (B38).
 
+- **The version notes say "Since X".** The docs, `sdk/inc/main.h` and the Lua type stubs said "Newer than X". They now name the release that
+  first has the thing, and "Since next" stands for the release being cut. `tools/doccheck.py` checks them against the release tags, and
+  `tools/release.ps1` turns "Since next" into the number before it tags.
+
 ## 0.28.1 (2026-12-20)
 
 0.28.0 was tagged but not released: a test was out of date. Its changes, under 0.28.0 below, come out with 0.28.1.

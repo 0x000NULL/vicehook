@@ -160,7 +160,7 @@ bool normalise(const char* text, char* out) {
 
 // The 8 characters of a vehicle's plate (the 4th and 5th sit under the plate's logo, and are blank on the game's own plates),
 // then a NUL: OUT needs room for 9. FALSE when the vehicle has no plate object yet (made less than a moment ago) or the
-// build isn't known. Script thread. Newer than 0.20.0.
+// build isn't known. Script thread. Since 0.21.0.
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
     if (!out || cap < static_cast<int>(kLen) + 1) return FALSE;
     out[0] = 0;
@@ -177,7 +177,7 @@ VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) {
 // with spaces on the right). It takes only until the plate is drawn, which the game does about a second after the vehicle
 // is made: call it right after spawnVehicle returns. FALSE for text that isn't valid, a vehicle that doesn't exist, a
 // plate that has been drawn already (the plate stays as it was) or a build the plates aren't known for. Script thread.
-// Newer than 0.20.0.
+// Since 0.21.0.
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) {
     char t[kLen];
     if (!normalise(text, t) || !ready()) return FALSE;

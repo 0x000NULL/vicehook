@@ -108,7 +108,7 @@ function vh.text_width(text, size) end
 function vh.texture(name) end
 ---A small square picture of a vehicle or a weapon, from the game's own files (kind "vehicle" or "weapon", key as catalogGet
 ---gives it, size 16 to 1024, 256 by default): a texture id for vh.draw.image, or nil and "pending" while it is made (the first
----call starts it, ask again on a later frame), or nil and the reason, or "needs a newer ViceHook". Needs a vicerpf newer than 0.7.0.
+---call starts it, ask again on a later frame), or nil and the reason, or "needs a newer ViceHook". Needs vicerpf 0.8.0 or newer.
 ---@param kind "vehicle"|"weapon"
 ---@param key string
 ---@param size? integer
@@ -139,12 +139,12 @@ function vh.phone.home_apps() end
 ---looking, as home_apps. nil and a reason without it in this ViceHook.
 ---@return {id: integer, badge: boolean}[]?, string?
 function vh.phone.home_status() end
----Newer than 0.28.1. The player's text message threads from the game's own store (what the phone's Messages app shows), each
+---Since next. The player's text message threads from the game's own store (what the phone's Messages app shows), each
 ---{thread = hash, messages = n, newest = key}. A message's key is its text label. {} when none can be read (a game build whose store ViceHook
 ---doesn't know, or before the story has loaded it). The order is the store's, not the app's. nil and a reason without it in this ViceHook.
 ---@return {thread: integer, messages: integer, newest: integer}[]?, string?
 function vh.phone.threads() end
----Newer than 0.28.1. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
+---Since next. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
 ---@param thread integer
 ---@return integer[]?, string?
 function vh.phone.messages(thread) end
@@ -307,21 +307,21 @@ function vh.autosave_running() end
 ---@return boolean
 function vh.give_weapon(ped, weapon) end
 ---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
----build, or doesn't have it (newer than 0.27.1).
+---build, or doesn't have it (since 0.28.0).
 ---@param ped integer
 ---@return table[]? pieces
 ---@return string? why
 function vh.ped_worn(ped) end
 ---What a ped wears with each piece's asset key: a list of {item = hash, category = hash, key = string}, in the order of `vh.ped_worn`. The
 ---key is the 12 bytes the game's own key builder makes for the piece on this ped's body from its item and pack (the high nibble of its byte 8, counting from 0, is the gender). It is absent for a piece the builder has no version of for that body. It is the key
----the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (newer than 0.28.1).
+---the game's asset requests and its equip command for one piece take; the equip command also wants the piece's asset requested first. nil and a reason as for `vh.ped_worn` (since next).
 ---@param ped integer
 ---@return table[]? pieces
 ---@return string? why
 function vh.ped_worn_keys(ped) end
 ---Puts a piece on a ped by its key (from `vh.ped_worn_keys`, a 12-byte string), as the game's own equip does: it asks the game to load the
 ---piece, waits up to 6 s, then equips it. true when the ped wears the piece afterwards (also when it already did), false for a key that isn't
----one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (newer than 0.28.1).
+---one, a piece the game doesn't load or put on, or no ped. nil and a reason without that in this ViceHook (since next).
 ---@param ped integer
 ---@param key string
 ---@return boolean? worn
@@ -341,7 +341,7 @@ function vh.ped_worn_remove(ped, item) end
 ---@return string? why
 function vh.ped_worn_remove_categories(ped, categories) end
 ---A ped's body controls: a list of {id = hash, value = number}, the id being the joaat of the control's name. nil and a reason when
----ViceHook can't tell for this ped or build, or doesn't have it (newer than 0.28.0).
+---ViceHook can't tell for this ped or build, or doesn't have it (since 0.28.1).
 ---@param ped integer
 ---@return table[]? controls
 ---@return string? why
@@ -587,7 +587,7 @@ function vh.bone_rotation_clear(ped, bone) end
 ---Moves and scales a bone on top of its animation, every frame, until cleared: `(tx, ty, tz)` metres are added to its place in its parent's
 ---frame and its scale is multiplied by `(sx, sy, sz)`; the bones under it follow. An offset is at most 1 m each way and a scale 0.1 to 4:
 ---false for more, for a bone the ped hasn't, or for 64 bones changed already. A bone is its tag or its name ("SKEL_HEAD"). A bone's turn
----(`vh.bone_rotation`) and its transform are separate. nil and a reason without that in this ViceHook (newer than 0.28.0).
+---(`vh.bone_rotation`) and its transform are separate. nil and a reason without that in this ViceHook (since 0.28.1).
 ---@param bone string|integer
 ---@return boolean?, string?
 function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
@@ -597,7 +597,7 @@ function vh.bone_transform(ped, bone, tx, ty, tz, sx, sy, sz) end
 function vh.bone_transform_clear(ped, bone) end
 ---The on-foot camera's view: 0 third person, 2 first person. nil and a reason when the game's camera isn't caught yet (the first call starts
 ---catching it: ask again in a few frames), when this game build isn't known or another mod has changed the game's camera call, or without
----that in this ViceHook (newer than 0.28.1).
+---that in this ViceHook (since next).
 ---@return integer? view
 ---@return string? why
 function vh.camera_view_mode() end
@@ -609,7 +609,7 @@ function vh.camera_view_mode() end
 function vh.camera_view_mode_set(mode) end
 ---A weapon type's aim number by the weapon (its hash or name, as `vh.give_weapon` takes it) and the stat: `"accuracy_spread"`,
 ---`"recoil_accuracy_max"`, `"recoil_error_time"` or `"recoil_recovery_rate"`. nil and a reason for no such weapon or stat or without that in
----this ViceHook (newer than 0.28.1).
+---this ViceHook (since next).
 ---@param weapon integer|string
 ---@param stat string
 ---@return number? value
@@ -630,7 +630,7 @@ function vh.weapon_stat_set(weapon, stat, value) end
 function vh.weapon_stat_clear(weapon, stat) end
 ---The weapons a ped has out on it, each with the ammo the game keeps for it: `weapon` (the hash, as `vh.give_weapon` takes it), `magazine_size`, `rounds` in the
 ---magazine and `total` (the magazine and the spare rounds: the HUD shows rounds / total - rounds). Only a weapon the game has an object for is listed. nil and a
----reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).
+---reason when it can't tell (not a ped, a game build ViceHook doesn't know) or in a ViceHook without it (since next).
 ---@param ped integer
 ---@return {weapon: integer, magazine_size: integer, rounds: integer, total: integer}[]? list
 ---@return string? why
@@ -646,7 +646,7 @@ function vh.ped_ammo(ped) end
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---A short gas or brake input for a car, through the game's own driver input path: `pedal` is `"gas"` or `"brake"`, `value` 0 to 1, `ms` how long it lasts, 1 to 200 (default 55). It replaces what the
 ---driver is doing with that pedal for that long, so to hold a pedal call it again each frame. true when the game took it, false for a vehicle with no control component. nil and a reason in a ViceHook
----without it (newer than 0.28.1).
+---without it (since next).
 ---@param vehicle integer
 ---@param pedal "gas"|"brake"
 ---@param value number
@@ -654,7 +654,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return boolean? ok
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
----Gives the game an item it didn't have, as a copy of another item's info (newer than 0.28.1): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
+---Gives the game an item it didn't have, as a copy of another item's info (since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
 ---the game has. The game's own lookup finds the new key afterwards, so `vh.give_item` and `vh.item_count` take it. It only makes the item known: its model, its place in the wardrobe and its price are not
 ---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
@@ -663,19 +663,19 @@ function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---@return boolean? ok
 ---@return string? why
 function vh.item_info_add(new_key, clone_key) end
----Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (newer than 0.28.1).
+---Takes out an item this mod made with `vh.item_info_add`. false for any other key. nil and a reason in a ViceHook without it (since next).
 ---@param key integer|string
 ---@return boolean? ok
 ---@return string? why
 function vh.item_info_remove(key) end
----Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made (newer than 0.28.1). nil and a reason in a ViceHook without it.
+---Whether the game's own item lookup finds a key now: its own items and the ones `vh.item_info_add` made (since next). nil and a reason in a ViceHook without it.
 ---@param key integer|string
 ---@return boolean? found
 ---@return string? why
 function vh.item_info_has(key) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
----`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).
+---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since next).
 ---@param vehicle integer
 ---@return {radius: number, rotation_speed: number, load: number, drive_share: number, driven: boolean}[]? wheels
 ---@return string? why

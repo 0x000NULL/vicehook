@@ -43,7 +43,7 @@ Other commands:
   After the first press, or after `pad CONNECT`, slot 0 stays a connected pad with nothing pressed. larp polls an
   empty slot only now and then, so send `pad CONNECT` first and a press lands every time.
   It holds the sticks too: `LX=`, `LY=`, `RX=` and `RY=` take a value from -1 to 1, up and right positive. So
-  `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Newer than 0.25.0.
+  `pad LX=-1 RT 3000` steers fully left with the throttle down for 3 seconds. Since 0.26.0.
 - `key F4 [ms]` holds keys down for a moment (150 ms unless given) for plugins such as ViceMenu, the game in front or
   not: `F1` to `F24`, `ENTER`, `ESC`, `BACK`, `UP`, `DOWN`, `LEFT`, `RIGHT`, `TAB`, `SPACE`, `DELETE`, a letter or a
   digit, several at once. The game itself doesn't get them. It's for test scripts, like `pad`.
@@ -53,25 +53,25 @@ Other commands:
 - `tasktypes [token]`, `pin` and `unpin` are for the spawning research.
 - `money` prints the four balances on one line: `wallet $5919, stash $20000, checking not open, savings $0`.
   Checking says `not open` for a save whose account the game hasn't opened yet (a $0 balance there would be a
-  guess) and `unreadable` when it can't be read. Newer than 0.19.0.
+  guess) and `unreadable` when it can't be read. Since 0.20.0.
 - `cash` runs the story cheat `playercash`, the same as ViceMenu's "Add cash". It was added in 0.5.0 and works on
   build 1.0.2.1 only.
 - `bundle` zips the logs, the crash report, the settings, the plugin list and the versions for a bug report, and prints the
-  path. Nothing is sent. Newer than 0.20.0.
+  path. Nothing is sent. Since 0.21.0.
 - `plate get $n` and `plate set $n TEXT` read and set the plate text of the vehicle in `$n`. `_` in `TEXT` is a space. The text is
-  1 to 8 of `A` to `Z` and `0` to `9`, and a plate that is already drawn can't be changed. Newer than 0.20.0.
+  1 to 8 of `A` to `Z` and `0` to `9`, and a plate that is already drawn can't be changed. Since 0.21.0.
 - `updates` says whether the update check is on and what it found. `updates yes` and `updates no` answer it, and `updates check`
-  starts a pass (one at most each minute). See `[updates]` in [INSTALL.md](INSTALL.md#vicehookini). Newer than 0.20.0.
+  starts a pass (one at most each minute). See `[updates]` in [INSTALL.md](INSTALL.md#vicehookini). Since 0.21.0.
 - `rpfmod info | list | install PATH | uninstall NAME | job N` runs vicerpf mods. Each of the first four starts a job. `job N` gives
-  its state and vicerpf's last lines. What a job builds is used from the next start. Newer than 0.12.0.
+  its state and vicerpf's last lines. What a job builds is used from the next start. Since 0.13.0.
 - `textures [add STORE OFFSET STORED SIZE FILE | replace STORE KEY PNG | remove ID]` swaps textures in the game's storage. It is for
-  testing. Newer than 0.24.0.
+  testing. Since 0.25.0.
 - `phone` says how the phone's screen stands. `phone show LAYER` puts a recorded layer on it (as `phoneScreenShow`) and `phone hide`
-  gives the game's screen back. Newer than 0.23.0.
+  gives the game's screen back. Since 0.24.0.
 - `pauserow [ID]` gives the state of a plugin's pause row on one line. It also works while the pause menu holds the scripts.
-  Newer than 0.28.0.
+  Since 0.28.1.
 - `cursor` says how the hidden mouse cursor stands. `cursor hide MS` keeps it hidden for that long (0 to 10000), and `cursor off`
-  gives the game window's own handling back. See `[ui] hide_cursor` in [INSTALL.md](INSTALL.md#vicehookini). Newer than 0.28.1.
+  gives the game window's own handling back. See `[ui] hide_cursor` in [INSTALL.md](INSTALL.md#vicehookini). Since next.
 
 ## The flow commands
 

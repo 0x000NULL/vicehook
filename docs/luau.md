@@ -15,7 +15,7 @@ ViceLuau runs its `entry` after the plain scripts, in `load_order`, then id orde
 package's own `scripts\lib\core.luau`, a plain `require` still reads `scripts\lib\`, `"@/assets/..."` names a file in
 the package, and `vise.mod` gives its id, name, version and entry. A package whose id isn't its folder's name, or whose
 entry isn't a `.luau` file inside it, is left out, and the log says why. One under `packages\.disabled\` is off.
-`install.bat -Mod` puts both kinds in place ([PACKAGE.md](PACKAGE.md)). Newer than 0.27.1.
+`install.bat -Mod` puts both kinds in place ([PACKAGE.md](PACKAGE.md)). Since 0.28.0.
 
 Save the file while the game runs and it reloads by itself. An edit that doesn't load leaves the script off, and the
 log says why. Lua mods (`scripts\<mod>\main.lua`) and Luau scripts (`scripts\*.luau`) share the folder and don't get
