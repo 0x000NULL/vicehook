@@ -4761,9 +4761,9 @@ void selftestPhoneComms() {
     // queue (48391B87:T2908) from the start, every 100 ms for 90 s, then once a second for 150 s; changes go to
     // ViceHook.log. The census runs after.
     int changes = 0, looks = 0;
-    for (int i = 0; i < 900 + 150; i++, looks++) {
+    for (int i = 0; i < 300; i++, looks++) {  // v6: 30 s only, the census is the point now
         changes += flowText("phonecommswatch").find("changed") != std::string::npos;
-        pump(i < 900 ? 100 : 1000);
+        pump(100);
     }
     char d[64];
     snprintf(d, sizeof(d), "%d changes in %d looks", changes, looks);

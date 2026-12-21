@@ -1850,6 +1850,9 @@ std::vector<std::string> phoneCommsResearch() {
     for (size_t e = 0; e + 11 <= cw.size(); e += 11)
         if (cw[e]) contacts.insert(cw[e]);
     if (contacts.empty()) return {"phonecomms: no contacts: " + why};
+    // v6 (b41q1: the 80 lines were all the leads' own hashes in per-character tables): the leads are left out, so only
+    // the other 16 contacts count as hits; 160 lines
+    contacts.erase(0x072B3FF4), contacts.erase(0xD058819F);
     const uint64_t tag = q64(g_store.entries - 0x20), contactsAt = g_simArrays.at[kContacts];
     struct Census { uint32_t size = 0; int arrays = 0; uint64_t items = 0, filled = 0, first = 0; };
     std::map<uint64_t, Census> census;  // by type record
@@ -1886,7 +1889,7 @@ std::vector<std::string> phoneCommsResearch() {
             }
         }
         if (a == contactsAt) continue;
-        for (uint32_t i = 0; i < count && lines < 80; i++) {
+        for (uint32_t i = 0; i < count && lines < 160; i++) {
             const uint8_t* e = items.data() + static_cast<size_t>(i) * size;
             bool hit = false;
             for (uint32_t off = 0; off < size; off += 4) hit |= contacts.count(*reinterpret_cast<const uint32_t*>(e + off)) > 0;
