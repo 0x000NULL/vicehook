@@ -489,3 +489,14 @@ vh.on("vhfields.phone", function()
   end
   vh.after(0, step)
 end)
+
+-- W26: a plugin's item in the weapon wheel, the bat (0x29E48687), which the "wheel" part has taken out again first
+vh.on("vhfields.wheel", function()
+  local a, why = vh.wheel_item_add(0x29E48687)
+  local h1 = vh.wheel_item_has(0x29E48687)
+  report("W26 lua: vh.wheel_item_add puts the bat in the wheel", a == true and h1 == true, string.format("add %s (%s), has %s", tostring(a), tostring(why), tostring(h1)))
+  local r = vh.wheel_item_remove(0x29E48687)
+  local h2 = vh.wheel_item_has(0x29E48687)
+  report("W26 lua: vh.wheel_item_remove takes it out", r == true and h2 == false, string.format("remove %s, has %s", tostring(r), tostring(h2)))
+  vh.emit("vhfields.wready", "")
+end)

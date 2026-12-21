@@ -3073,6 +3073,7 @@ void selftestShopReload() {
           counterOffers(0xF591E1D5, 0x11A918CA) == 0 && counterOffers(0x01B42DD9, 0x5E35092A) == 1, d);
 }
 
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want);
 // ---- parts "wheel", "wheelkeep" and "wheelreload": W26, a plugin's item in the weapon wheel, with the bat (item
 // 0x29E48687, which a give puts in the wheel parent's slot 0x1D2757A5). The save must not have a bat. "wheel" adds it,
 // takes it away with the game's own native as the session start does and waits for ViceHook to give it again, then
@@ -3103,6 +3104,7 @@ void selftestWheel() {
     pump(2000);
     snprintf(d, sizeof(d), "wheelItemRemove %d; 2 s later in the wheel %d", remove, wheelItemHas(kWheelBat));
     check("W26: wheelItemRemove takes it out and it stays out", remove && !wheelItemHas(kWheelBat), d);
+    gearLuaCheck("the wheel items (W26)", "vhfields.wheel", "vhfields.wready", 2);
 }
 void selftestWheelKeep() {
     char d[200];
