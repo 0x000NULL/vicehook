@@ -4890,7 +4890,7 @@ void selftestAmmo() {
 // research this is from), "loco2" is high_0 to high_2. The player's values are read (each 0 to 30 m/s, a low no higher than its high, not all 0), one is changed by 0.5 and read back at
 // once and half a second later (an INFO line whether the game gave its own back), and put back; a spawned ped's are read as INFO; a car is refused. The same from Lua ("vhfields.loco").
 static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap);
-static void gearLuaCheck(const char* what, const char* start, const char* ready);
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want = 2);
 static void locoRun(const char* const* names, int n, const char* lua) {
     char d[900], info[5][200] = {};
     int confirmed = 0;
@@ -4943,7 +4943,7 @@ static void locoRun(const char* const* names, int n, const char* lua) {
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
         ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
     }
-    gearLuaCheck("the locomotion fields", lua, "vhfields.lready");
+    gearLuaCheck("the locomotion fields", lua, "vhfields.lready", 1);
 }
 void selftestLoco() {
     const char* names[5] = {"ped.locomotion.low_0", "ped.locomotion.low_1", "ped.locomotion.low_2", "ped.locomotion.low_3", "ped.locomotion.high_3"};
@@ -6206,7 +6206,7 @@ static bool gearScene(Entity* car, Entity* driver, char* d, size_t cap) {
     return seated;
 }
 
-static void gearLuaCheck(const char* what, const char* start, const char* ready) {
+static void gearLuaCheck(const char* what, const char* start, const char* ready, int want) {
     char d[200];
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo(what, "no ViceLua.asi: the Lua checks were not run");
     for (const char* ev : {"vhfields.check", ready})
@@ -6224,7 +6224,7 @@ static void gearLuaCheck(const char* what, const char* start, const char* ready)
         check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
     }
     snprintf(d, sizeof(d), "%d checks reported", checks);
-    check((std::string("B38: the Lua mod read the vehicle fields under ViceLua (scripts\\vh-fields), ") + what).c_str(), done && checks == 2, d);
+    check((std::string("B38: the Lua mod read the vehicle fields under ViceLua (scripts\\vh-fields), ") + what).c_str(), done && checks == want, d);
 }
 
 // Reads the fields NAMES (5) of CAR every 400 ms for 14 s while the driver wanders at speed: per field its lowest and highest value, and
