@@ -4042,19 +4042,36 @@ void selftestPeds() {
     }
 }
 
+// One frame with no traffic near the player: nothing new spawns (the multipliers last one frame, so traffic is back once
+// the calls stop) and the closest vehicle within 20 m that isn't the player's own is deleted.
+void keepVehiclesAway() {
+    VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
+    VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
+    VEHICLE::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME(0.f);
+    Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(ENTITY::GET_ENTITY_COORDS(mover(), FALSE), 20.f, 0, 70);
+    if (!v.valid() || sameEntity(v, mover())) return;
+    ENTITY::SET_ENTITY_AS_MISSION_ENTITY(v, TRUE, TRUE);
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&v));
+}
+
 // Standing on something, judged apart from the teleport's own ground search: after a second the player is not in
 // the air, not falling, under 3 m above the ground, and its height moved under half a metre in that second.
 // Standing: still for a second, not in the air, near the ground. A player put down on a slope or a step can take a few
-// seconds to come to rest, so it is asked up to five times, a second apart.
-bool standsOnGround(char* why, size_t n) {
+// seconds to come to rest, so it is asked up to 10 times, a second apart.
+// EACH runs every frame of the waits.
+bool standsOnGround(char* why, size_t n, void (*each)() = nullptr) {
     const Entity e = mover();
-    WAIT(1000);
+    auto wait = [&] {
+        if (!each) return WAIT(1000);
+        for (ULONGLONG end = GetTickCount64() + 1000; GetTickCount64() < end; WAIT(0)) each();
+    };
+    wait();
     float z0 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z;
     bool ok = false;
     // Up to 10 s: in a live street the player can be knocked over by a car after the landing and roll a few metres
     // (0.17.0's release pass: z 5.0 -> 3.1 in the 6th second), so a still second can come later.
     for (int tries = 0; tries < 10 && !ok; tries++) {
-        WAIT(1000);
+        wait();
         const float z1 = ENTITY::GET_ENTITY_COORDS(e, FALSE).z, above = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(e, FALSE);
         const bool air = ENTITY::IS_ENTITY_IN_AIR(e) != FALSE, falling = PED::IS_PED_FALLING(me()) != FALSE;
         const bool ragdoll = PED::IS_PED_RAGDOLL(me()) != FALSE;
@@ -5194,15 +5211,23 @@ void selftest() {
     stInfo("waypoint query", d);
     // The waypoint teleport's ground wait (issue #9), toward a point 300 m away: no native sets a waypoint.
     Vector3 from = ENTITY::GET_ENTITY_COORDS(m, FALSE);
+    // No vehicles near the player until the landing is judged: in a 0.29.2 run they stood 2.3 m higher than where they landed.
     teleportToward(vec(from.x + 300.f, from.y + 300.f, 0.f));
     for (ULONGLONG end = GetTickCount64() + 15000; g_tp.phase && GetTickCount64() < end; WAIT(0))
-        tickWaypointTeleport();
+        keepVehiclesAway(), tickWaypointTeleport();
     Vector3 to = ENTITY::GET_ENTITY_COORDS(m, FALSE);
     float dx = to.x - g_tp.dest.x, dy = to.y - g_tp.dest.y;
     snprintf(d, sizeof(d), "at %.1f %.1f %.1f, toward %.1f %.1f", to.x, to.y, to.z, g_tp.dest.x, g_tp.dest.y);
     check("waypoint teleport", g_tp.phase == 0 && dx * dx + dy * dy < 9.f, d);
-    char stand[160] = "";
-    const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand));
+    char stand[320] = "";
+    const bool stands = g_tp.landed && standsOnGround(stand, sizeof(stand), keepVehiclesAway);
+    if (!stands) {
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(m, FALSE);
+        const Vehicle v = VEHICLE::GET_CLOSEST_VEHICLE(at, 50.f, 0, 70);
+        const size_t used = strlen(stand);
+        snprintf(stand + used, sizeof(stand) - used, "; x %.1f y %.1f, on a vehicle %d, nearest vehicle %.1f m (-1: none in 50)", at.x,
+                 at.y, PED::IS_PED_ON_VEHICLE(me(), FALSE), v.valid() ? gt::dist(at, ENTITY::GET_ENTITY_COORDS(v, FALSE)) : -1.f);
+    }
     check("waypoint teleport found the ground", stands, stand);
     // back where the step started: the point 300 m off can be a gap against a wall, where the game's camera draws black
     teleport(m, from);
