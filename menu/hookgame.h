@@ -375,6 +375,15 @@ struct HookGame : lh::Game {
         for (int i = 0; i < got && i < static_cast<int>(v.size()); i++) out->push_back({v[i].weapon, v[i].magazineSize, v[i].rounds, v[i].total});
         return got;
     }
+    int vehicleWheels(Entity vehicle, std::vector<Wheel>* out) override {
+        static auto fn = hookProc<decltype(::vehicleWheels)>("vehicleWheels");
+        if (!fn) return -2;
+        VhWheel v[8] = {};
+        const int n = fn(vehicle, v, 8);
+        if (n < 0) return -1;
+        for (int i = 0; i < n && i < 8; i++) out->push_back({v[i].radius, v[i].rotationSpeed, v[i].load, v[i].driveShare, v[i].driven != 0});
+        return n;
+    }
     int pedAmmoSet(Entity ped, uint32_t weapon, int rounds, int total) override {
         static auto fn = hookProc<decltype(::pedAmmoSet)>("pedAmmoSet");
         return fn ? (fn(ped, weapon, rounds, total) != FALSE) : -2;

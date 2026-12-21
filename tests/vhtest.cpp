@@ -1377,6 +1377,7 @@ void selftestGear();
 void selftestGear2();
 void selftestLoco();
 void selftestLoco2();
+void selftestWheels();
 void selftestWorn();
 void selftestKeys();
 void selftestTextStyle();
@@ -1762,7 +1763,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -4952,6 +4953,55 @@ void selftestLoco() {
 void selftestLoco2() {
     const char* names[3] = {"ped.locomotion.high_0", "ped.locomotion.high_1", "ped.locomotion.high_2"};
     locoRun(names, 3, "vhfields.loco2");
+}
+
+// ---- part "wheels": B38, vehicleWheels (read only) on a banshee with a driver: it has four wheels with a radius of about 0.38 m (0.1 to 1.5), a load of 1000 to 10000 N each, no wheel turning
+// while it stands, and, at about 12 m/s, each wheel's rotation speed times its radius is the car's speed (within 25%) and the driven wheels are the ones with a drive share; a car with no wheels
+// to read and a ped are refused or empty; the same from Lua. The radius, load and drive were found in game (homePC b38ao), the rotation speed is Kerosene's research.
+void selftestWheels() {
+    char d[900];
+    Entity car{}, driver{};
+    const bool scene = gearScene(&car, &driver, d, sizeof(d));
+    check("B38: a car with a driver to read", scene, d);
+    if (!scene) return;
+    static VhWheel w[8], again[8];
+    const int n = vehicleWheels(car, w, 8);
+    int sane = 0, still = 0, driven = 0;
+    double load = 0;
+    for (int i = 0; i < n && i < 8; i++) {
+        sane += w[i].radius > 0.1f && w[i].radius < 1.5f && w[i].load > 1000.f && w[i].load < 10000.f;
+        still += std::fabs(w[i].rotationSpeed) < 1.f;
+        driven += w[i].driven != 0;
+        load += w[i].load;
+    }
+    snprintf(d, sizeof(d), "%d wheels; radius %.3f %.3f %.3f %.3f, load %.0f %.0f %.0f %.0f (sum %.0f), rotation %.2f %.2f %.2f %.2f, drive share %.2f %.2f %.2f %.2f, %d driven", n, w[0].radius, w[1].radius, w[2].radius, w[3].radius,
+             w[0].load, w[1].load, w[2].load, w[3].load, load, w[0].rotationSpeed, w[1].rotationSpeed, w[2].rotationSpeed, w[3].rotationSpeed, w[0].driveShare, w[1].driveShare, w[2].driveShare, w[3].driveShare, driven);
+    check("B38: a standing banshee has four wheels with a radius of 0.1 to 1.5 m, a load of 1000 to 10000 N each and none turning", n == 4 && sane == 4 && still == 4, d);
+    check("B38: the list reads the same a second time, a short buffer or none still says how many, a bad capacity is -1",
+          vehicleWheels(car, again, 8) == n && vehicleWheels(car, nullptr, 0) == n && vehicleWheels(car, again, 2) == n && vehicleWheels(car, nullptr, 3) == -1 && vehicleWheels(car, again, -1) == -1, "");
+    stInfo("B38 wheels, drive", (std::string(driven ? "driven wheels: " : "no driven wheel: ") + std::to_string(driven) + " of " + std::to_string(n)).c_str());
+    VEHICLE::SET_VEHICLE_FORWARD_SPEED(car, 12.f, FALSE);
+    pump(400);
+    const int n2 = vehicleWheels(car, again, 8);
+    const double speed = ENTITY::GET_ENTITY_SPEED(car);
+    int match = 0;
+    std::string seen;
+    for (int i = 0; i < n2 && i < 8; i++) {
+        const double ground = static_cast<double>(again[i].rotationSpeed) * again[i].radius;
+        match += speed > 5.0 && std::fabs(ground - speed) < 0.25 * speed;
+        char h[64];
+        snprintf(h, sizeof(h), "%s%.2f rad/s (%.1f m/s)", i ? ", " : "", static_cast<double>(again[i].rotationSpeed), ground);
+        seen += h;
+    }
+    snprintf(d, sizeof(d), "the car at %.1f m/s: %s", speed, seen.c_str());
+    check("B38: at speed each wheel's rotation speed times its radius is the car's speed (within 25%)", n2 == 4 && match == 4, d);
+    pump(1500);
+    double ped = 0;
+    check("B38: a ped is not a car: no wheels listed", vehicleWheels(me(), again, 8) <= 0, "");
+    (void)ped;
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
+    ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
+    gearLuaCheck("the wheels", "vhfields.wheels", "vhfields.wheready");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

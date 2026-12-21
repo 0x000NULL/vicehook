@@ -12,6 +12,10 @@
   (`vh.game_field`). They are the ped's own copy, so the game's shared speed tables are untouched, and a set holds until the game
   recomputes the band (B38).
 
+- **A car's wheels: `vehicleWheels`.** Read only: each wheel's radius, how fast it turns, the load on it and its drive share, in the game's
+  own order. The rotation speed times the radius is the car's speed over the ground. Lua has `vh.vehicle_wheels`. It builds on
+  `handlingWheels`, so it adds no engine pattern (B38).
+
 - **The manifest.ini example in docs/lua-api.md was wrong.** It had notes after the values on the same line. ViceMenu only skips a whole line that starts with `#` or `;`, so a mod that copied the example got the note as part of its name, its `repo` and its `min_vicehook`. The notes are now on their own lines. Docs only, nothing in ViceMenu changed.
 - **A car's tyre grip.** `vehicleHandlingSet(car, VH_HANDLING_GRIP, value)` sets the grip on every wheel of one car (1 for
   a banshee), and the other cars of its model keep theirs. At 0.5 a banshee slid at 17.6 m/s in a turn at 22 m/s where a

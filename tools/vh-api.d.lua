@@ -602,6 +602,13 @@ function vh.ped_ammo(ped) end
 ---@return boolean? ok
 ---@return string? why
 function vh.ped_ammo_set(ped, weapon, rounds, total) end
+---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
+---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
+---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (newer than 0.28.1).
+---@param vehicle integer
+---@return {radius: number, rotation_speed: number, load: number, drive_share: number, driven: boolean}[]? wheels
+---@return string? why
+function vh.vehicle_wheels(vehicle) end
 ---The 8 characters on a car's license plate, like "AH3  76Y" (the two blanks in the middle sit under the plate's logo and are kept).
 ---nil and "no plate yet" for a car made a moment ago, or "needs a newer ViceHook" without it in this ViceHook.
 ---@return string?, string?

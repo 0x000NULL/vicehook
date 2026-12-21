@@ -1334,6 +1334,15 @@ local function api()
     end
     return false
   end
+  -- fake.wheels[vehicle] = {{radius = m, rotation_speed = rad/s, load = N, drive_share = n, driven = bool}, ...}: the stand-in car's wheels (nil: not a vehicle the stand-in knows)
+  fake.wheels = fake.wheels or {}
+  function vh.vehicle_wheels(vehicle)
+    local list = fake.wheels[vehicle]
+    if not list then return nil, "can't tell: not a vehicle, or a game build ViceHook doesn't know" end
+    local out = {}
+    for i, w in ipairs(list) do out[i] = {radius = w.radius, rotation_speed = w.rotation_speed, load = w.load, drive_share = w.drive_share, driven = w.driven and true or false} end
+    return out
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end

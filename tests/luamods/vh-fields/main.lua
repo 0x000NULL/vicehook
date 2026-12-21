@@ -117,6 +117,27 @@ vh.on("vhfields.weather3", function()
   vh.emit("vhfields.w3ready", "")
 end)
 
+-- B38: a car's wheels
+vh.on("vhfields.wheels", function()
+  local me = vh.native("PLAYER::PLAYER_PED_ID")
+  local at = vh.native("ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS", me, {x = 0, y = 8, z = 0})
+  local car = vh.spawn_vehicle(0x4892BE1F9E76DE37, at, 0)  -- banshee
+  if not car then report("B38 lua: a car to read", false, "vh.spawn_vehicle gave nil") vh.emit("vhfields.wheready", "") return end
+  vh.after(1500, function()
+    local w, why = vh.vehicle_wheels(car)
+    local ok = w ~= nil and #w == 4
+    local detail = {}
+    for i, x in ipairs(w or {}) do
+      ok = ok and x.radius > 0.1 and x.radius < 1.5 and x.load > 1000 and x.load < 10000
+      detail[#detail + 1] = string.format("%.2f m %.0f N %.2f", x.radius, x.load, x.drive_share)
+    end
+    local ped, pwhy = vh.vehicle_wheels(me)
+    report("B38 lua: vh.vehicle_wheels lists a banshee's four wheels with a radius and a load", ok, string.format("%s (%s); %s", tostring(w and #w), tostring(why), table.concat(detail, ", ")))
+    report("B38 lua: vh.vehicle_wheels on a ped lists no wheel", ped == nil or #ped == 0, tostring(ped and #ped or pwhy))
+    vh.emit("vhfields.wheready", "")
+  end)
+end)
+
 -- B38: a ped's ammo
 vh.on("vhfields.ammo", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")

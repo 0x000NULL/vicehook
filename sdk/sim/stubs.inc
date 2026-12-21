@@ -71,6 +71,7 @@ VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value) { simC
 VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat) { simCalled("weaponStatClear"); return {}; }
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap) { simCalled("pedAmmo"); return {}; }
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total) { simCalled("pedAmmoSet"); return {}; }
+VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap) { simCalled("vehicleWheels"); return {}; }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) { simCalled("spawnVehicle"); return {}; }
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) { simCalled("spawnPed"); return {}; }

@@ -1241,6 +1241,40 @@ vh.notify(string.format("%s|%s|%s|%s", tostring(a), tostring(why), tostring(r), 
               bg.notes.empty() ? "" : bg.notes[0]);
     }
 
+    // ---- a car's wheels (B38): vh.vehicle_wheels lists {radius, rotation_speed, load, drive_share, driven}; nil and the reason for a vehicle it can't tell (-1) and an old ViceHook (-2)
+    struct WheelGame : FakeGame {
+        int mode = 0;
+        int vehicleWheels(Entity e, std::vector<Wheel>* out) override {
+            if (mode) return mode;
+            if (e.a != 7) return -1;
+            out->push_back({0.38f, 27.5f, 3570.f, 0.f, false});
+            out->push_back({0.38f, 27.5f, 4100.f, 0.5f, true});
+            return 2;
+        }
+    };
+    for (int mode : {0, -1, -2}) {
+        WheelGame wg;
+        wg.mode = mode;
+        wg.results[0x6471F11FF69D8A77ull] = {7, 6};
+        const std::wstring dir = L"wheels" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local car = vh.native("PLAYER::PLAYER_PED_ID")
+local w, why = vh.vehicle_wheels(car)
+if w then
+  vh.notify(string.format("wheels %d %.2f %.1f %.0f %s %s %s", #w, w[1].radius, w[1].rotation_speed, w[2].load, tostring(w[1].driven), tostring(w[2].driven), tostring(w[2].drive_share)))
+else
+  vh.notify(string.format("%s|%s", tostring(w), tostring(why)))
+end
+)");
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\" + dir);
+        const char* want = mode == 0 ? "wheels 2 0.38 27.5 4100 false true 0.5" : mode == -1 ? "nil|can't tell: not a vehicle, or a game build ViceHook doesn't know" : "nil|needs a newer ViceHook";
+        check(mode == 0 ? "vehicle wheels: vh.vehicle_wheels lists each wheel's radius, rotation speed, load, drive share and whether it is driven"
+                        : mode == -1 ? "vehicle wheels: nil and the reason when ViceHook can't tell for the vehicle" : "vehicle wheels: nil and 'needs a newer ViceHook' when ViceHook has no export",
+              wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
+    }
+
     // ---- a ped's ammo (B38): vh.ped_ammo lists {weapon, magazine_size, rounds, total}, vh.ped_ammo_set reaches the game with the ped, the weapon and both numbers, a
     // weapon the game has no object for is false, numbers out of range are an error, and nil and the reason for a ped it can't tell (-1) and an old ViceHook (-2)
     struct AmmoGame : FakeGame {

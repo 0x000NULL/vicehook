@@ -464,6 +464,20 @@ typedef struct VhAmmo {
 } VhAmmo;
 VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap);
 VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
+// What a car's wheels are doing (newer than 0.28.1), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
+// the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
+// for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the
+// car's speed over the ground), LOAD the force the car presses on the wheel with, in newtons (about 3600 to 4100 on each wheel of a standing banshee), DRIVESHARE how much of the
+// engine's drive the wheel gets (0 for a wheel with none, 0.5 on each rear wheel of a rear-wheel-drive banshee) and DRIVEN is 1 for a driven wheel. The wheels come in the game's own
+// order, the front ones first on a car.
+typedef struct VhWheel {
+    float radius;
+    float rotationSpeed;
+    float load;
+    float driveShare;
+    uint32_t driven;
+} VhWheel;
+VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
