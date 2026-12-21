@@ -6327,7 +6327,12 @@ void selftestNames3() {
         const bool afterMine = loaded(lm), afterTheirs = loaded(lt), afterFresh = valid(fresh) && loaded(lf);
         const bool differ = lm[0] != lt[0] || lm[1] != lt[1];
         const BOOL back = outfitApply(me(), mine);
+        // two controls: an outfit nobody copied a ped into has nothing to load, and a released one takes no copy
+        const BOOL onFresh = valid(fresh) ? outfitApply(me(), fresh) : TRUE;
         for (uint32_t c : {mine, theirs, fresh}) if (valid(c)) release(c);
+        const bool staleCopy = valid(fresh) && copy(me(), fresh);
+        snprintf(d, sizeof(d), "an outfit with no ped copied into it: outfitApply %d; after the release a copy into it answered %d", onFresh, staleCopy);
+        check("B59: an outfit collection nobody copied a ped into does not load, and a released one takes no copy", valid(fresh) && !onFresh && !staleCopy, d);
         snprintf(d, sizeof(d), "handles %08X %08X %08X; copy of the player %d, of the ped %d; before any apply: the player's look (%llX %llX) loaded %d, an empty collection's look (%llX %llX); "
                  "applied: mine on the ped %d, theirs on me %d; the looks after: the player's (%llX %llX) loaded %d, the ped's (%llX %llX) loaded %d, the two differ %d, the empty collection's (%llX %llX) loaded %d; "
                  "mine back %d; all released",
