@@ -6244,20 +6244,48 @@ void selftestHeatFields() {
     check("B38 heat fields: the heat survives the star clear and reads as a tier 1 to 6", tier0 >= 1 && tier0 <= 6, d);
     check("B38 heat fields: a tier above 0 is refused (the game's clear can't be undone) and the tier stays", !gameFieldSet(Entity{}, "police.heat_tier", tier0) && get("police.heat_tier") == tier0, "");
     shot("heat-fields-1-before", "frame");
-    // the looks: hidden and given back one by one, the appearance last and left hidden for the reload
+    // the looks: hidden and given back one by one. The appearance goes last: it is hidden, given back (b38h18's picture showed the ammo of the held weapon leave the HUD with it), hidden again and left hidden for
+    // the reload. The ammo the game keeps for the player's weapons (pedAmmo) is read before and after each step: the heat fields must not touch it; the HUD is shown by pictures after each step.
+    auto ammoNow = [&] {
+        VhAmmo a[8];
+        const int n = std::min(pedAmmo(me(), a, 8), 8);
+        std::string t;
+        for (int k = 0; k < n; k++) t += (k ? ";" : "") + std::to_string(a[k].weapon) + ":" + std::to_string(a[k].rounds) + "/" + std::to_string(a[k].total);
+        return n < 0 ? std::string("unreadable") : t;
+    };
+    const std::string ammo0 = ammoNow();
+    snprintf(d, sizeof(d), "the player's ammo before the looks: %s", ammo0.c_str());
+    stInfo("B38 heat fields ammo", d);
     const char* looks[3] = {"police.known_look.clothing", "police.known_look.vehicle", "police.known_look.appearance"};
     const double was[3] = {c0, v0, a0};
     for (int i = 0; i < 3; i++) {
         const bool last = i == 2;
+        const char* nm = i == 0 ? "clothing" : i == 1 ? "vehicle" : "appearance";
+        char name[60];
         check((std::string("B38 heat fields: ") + looks[i] + " 0 hides it").c_str(), gameFieldSet(Entity{}, looks[i], 0) && get(looks[i]) == 0, "");
         pump(1200);
-        char name[60];
-        snprintf(name, sizeof(name), "heat-fields-2-%s-hidden", i == 0 ? "clothing" : i == 1 ? "vehicle" : "appearance");
+        snprintf(name, sizeof(name), "heat-fields-2-%s-hidden", nm);
         shot(name, "frame");
+        check((std::string("B38 heat fields: the ammo in the inventory is untouched with ") + nm + " hidden").c_str(), ammoNow() == ammo0, ammoNow().c_str());
         if (!last || was[i] == 0) {
             check((std::string("B38 heat fields: ") + looks[i] + " 1 gives it back").c_str(), gameFieldSet(Entity{}, looks[i], 1) && get(looks[i]) == was[i], "");
+            pump(1200);
+            snprintf(name, sizeof(name), "heat-fields-2-%s-back", nm);
+            shot(name, "frame");
+            check((std::string("B38 heat fields: the ammo in the inventory is untouched with ") + nm + " given back").c_str(), ammoNow() == ammo0, ammoNow().c_str());
+        } else {
+            // the appearance: given back and hidden again, with a picture of the HUD after the give-back
+            check("B38 heat fields: police.known_look.appearance 1 gives it back (before it is hidden again for the reload)", gameFieldSet(Entity{}, looks[i], 1) && get(looks[i]) == was[i], "");
+            pump(1200);
+            shot("heat-fields-2-appearance-back", "frame");
+            check("B38 heat fields: the ammo in the inventory is untouched with the appearance given back", ammoNow() == ammo0, ammoNow().c_str());
+            check("B38 heat fields: police.known_look.appearance hides again and stays hidden for the reload", gameFieldSet(Entity{}, looks[i], 0) && get(looks[i]) == 0, "");
             pump(800);
         }
+    }
+    {   // what the ammo was, for the part after the reload
+        FILE* f = _wfopen(besideMe(L"heat-ammo.txt").c_str(), L"wb");
+        if (f) fwrite(ammo0.data(), 1, ammo0.size(), f), fclose(f);
     }
     snprintf(d, sizeof(d), "left hidden for the reload: looks %g %g %g, tier %g", get("police.known_look.appearance"), get("police.known_look.clothing"), get("police.known_look.vehicle"), get("police.heat_tier"));
     stInfo("B38 heat fields end", d);
@@ -6272,6 +6300,17 @@ void selftestHeatFieldsAfter() {
     snprintf(d, sizeof(d), "after the reload: tier %g, looks %g %g %g", tier, v[0], v[1], v[2]);
     stInfo("B38 heat fields after reload", d);
     check("B38 heat fields: after the reload the hidden look is back (read 1 while the heat lasts)", tier == 0 || v[0] == 1, d);
+    pump(1200);
+    shot("heat-fields-5-after-reload", "frame");
+    VhAmmo a[8];
+    const int n = std::min(pedAmmo(me(), a, 8), 8);
+    std::string now;
+    for (int k = 0; k < n; k++) now += (k ? ";" : "") + std::to_string(a[k].weapon) + ":" + std::to_string(a[k].rounds) + "/" + std::to_string(a[k].total);
+    bool ok = false;
+    const std::string was = readFileText(besideMe(L"heat-ammo.txt"), &ok);
+    snprintf(d, sizeof(d), "the player's ammo after the reload: %s (before: %s)", now.c_str(), ok ? was.c_str() : "not saved");
+    stInfo("B38 heat fields ammo after reload", d);
+    check("B38 heat fields: the ammo in the inventory is the same after the reload", ok && n >= 0 && now == was, d);
 }
 void selftestHeatFieldsTier() {
     char d[600];
