@@ -392,6 +392,14 @@ void wheelRemoveTests() {
     expect(!blip && miss == 0, "wheel items: an item out of the wheel for a moment isn't given again");
     const bool early = wheelRegiveDue(miss, false, 20000) || wheelRegiveDue(miss, false, 22999);
     expect(!early && wheelRegiveDue(miss, false, 23000), "wheel items: an item gone for 3 s in a row is given again");
+    // the choose event: a change of hand to a registered item, not the first look and not ViceHook's own give
+    uint32_t hand = 0;
+    expect(!wheelChosen(hand, 0x29E48687, true, 9000) && hand == 0x29E48687, "wheel items: the first look at the hand isn't a choice");
+    expect(!wheelChosen(hand, 0x5595784F, false, 9000) && wheelChosen(hand, 0x29E48687, true, 9000),
+           "wheel items: Unarmed to the registered item is a choice");
+    expect(!wheelChosen(hand, 0x29E48687, true, 9000), "wheel items: still holding it isn't another choice");
+    wheelChosen(hand, 0x5595784F, false, 9000);
+    expect(!wheelChosen(hand, 0x29E48687, true, 500), "wheel items: in hand by ViceHook's own give isn't a choice");
 }
 
 // Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls

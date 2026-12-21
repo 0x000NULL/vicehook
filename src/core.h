@@ -261,6 +261,7 @@ void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
 void wheelItemsDrop();     // spawn.cpp, script thread: takes wheelItemAdd's items out of the wheel, on reload
 void wheelItemsMain();     // spawn.cpp: ViceHook's own script that gives them again when the game takes them
+bool wheelChosen(uint32_t& last, uint32_t hand, bool registered, ULONGLONG sinceGive);  // spawn.cpp: wheel_item_chosen
 bool wheelRegiveDue(ULONGLONG& missSince, bool present, ULONGLONG now);  // spawn.cpp: the re-give waits for a lasting miss
 void wheelItemForTest(uint32_t key);  // selftest: KEY as one wheelItemAdd gave
 size_t wheelTakesForTest();          // selftest: how many wait for ViceHook's script to take them

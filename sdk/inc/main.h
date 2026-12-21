@@ -1008,7 +1008,8 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 // ViceHook raises these itself, with "{}" unless said: player_spawned (a new player ped, or alive again),
 // player_died, entered_vehicle, left_vehicle, wanted_changed ({"level":N,"was":M}), mission_started and
 // mission_ended (the story flow's runner held and let go: build 1.0.2.1 only), save_started and save_done (the
-// free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called). ViceMenu raises menu_opened and menu_closed, and its Lua host
+// free-roam autosave; not a save from the pause menu), ped_dressed ({"count":N}, once pedsDressed has been called),
+// wheel_item_chosen ({"key":N}: the player took an item of wheelItemAdd's in hand, since next). ViceMenu raises menu_opened and menu_closed, and its Lua host
 // mod_loaded ({"mod":"<folder>"}) and mods_reloading. Since ViceHook 0.12.0 (GetProcAddress for older ones).
 typedef void (*VhEventHandler)(const char* name, const char* json, void* ctx);
 VH_API int eventSubscribe(HMODULE module, const char* name, VhEventHandler handler, void* ctx);

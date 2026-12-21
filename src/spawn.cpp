@@ -1361,6 +1361,8 @@ constexpr uint32_t kWheelSlots[] = {0x1D2757A5, 0x2AE8F328, 0xB0D77466, 0x7A78C0
 struct WheelItem { uint32_t key; ULONGLONG retryAt, missSince; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
 std::vector<WheelItem> g_wheel;  // tick thread: the items wheelItemAdd put in the wheel
 std::vector<uint32_t> g_wheelTakes;  // tick thread: ours to take out, asked for off a script fiber; ViceHook's script takes them
+ULONGLONG g_wheelGaveAt;  // tick thread: ViceHook's last give of a wheel item, which puts it in the player's hand
+uint32_t g_wheelHand;     // tick thread: what the player held at the last look, 0 before the first
 Ped playerPed() {
     nativeInit(kPlayerPed);
     const uint64_t* r = nativeCall();
@@ -1384,6 +1386,15 @@ uint64_t wheelGuid(Ped ped, uint32_t key) {
     }
     return 0;
 }
+// The key of what the player holds: the item's own key (an empty hand is Unarmed, 0x5595784F). Found on larp 2026-12-21.
+uint32_t handKey(Ped ped) {
+    constexpr uint64_t kCurrentWeapon = 0x465FE2ABC5781BB4ull;  // GET_CURRENT_PED_WEAPON
+    uint64_t hash[2] = {};
+    nativeInit(kCurrentWeapon), nativePush64(ped.a), nativePush64(ped.b), nativePush64(reinterpret_cast<uint64_t>(hash)),
+        nativePush64(0), nativePush64(0);
+    nativeCall();
+    return static_cast<uint32_t>(hash[0]);
+}
 bool wheelTake(Ped ped, uint32_t key) {
     const uint64_t guid = wheelGuid(ped, key);
     if (!guid) return false;
@@ -1406,7 +1417,7 @@ VH_API BOOL wheelItemAdd(uint32_t key) {
     const bool taking = take != g_wheelTakes.end();  // still ours: it's in the wheel only because it isn't taken yet
     if (taking) g_wheelTakes.erase(take);
     const bool had = !taking && wheelGuid(ped, key) != 0;  // the player's own: kept in the wheel, never taken
-    if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF);
+    if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF), g_wheelGaveAt = GetTickCount64();
     if (!wheelGuid(ped, key)) return vhLog("wheelItemAdd: 0x%08X is not in the wheel after the give (no item of that key, or one the wheel doesn't take)", key), FALSE;
     auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
     if (it == g_wheel.end()) g_wheel.push_back({key, 0, 0, false, !had});
@@ -1441,6 +1452,15 @@ bool wheelRegiveDue(ULONGLONG& missSince, bool present, ULONGLONG now) {
     return now - missSince >= kRegiveAfter;
 }
 
+// Whether the player just chose a wheel item: what they hold changed to HAND, a key wheelItemAdd put in the wheel
+// (REGISTERED), and not because ViceHook gave it (a give puts the item in hand: SINCE_GIVE ms since the last one).
+// LAST is what they held at the last look, 0 before the first, which counts as no change.
+bool wheelChosen(uint32_t& last, uint32_t hand, bool registered, ULONGLONG sinceGive) {
+    const uint32_t was = last;
+    last = hand;
+    return was && hand != was && registered && sinceGive >= 2000;
+}
+
 // ViceHook's own script: an item the game took away (the session start, a death) is given again, one try every 5 s
 // while it fails, with one log line for a run of failures
 void wheelItemsMain() {
@@ -1459,9 +1479,24 @@ void wheelItemsMain() {
                 continue;
             }
             const bool ok = give("wheelItemAdd", ped, w.key, 2, 0xFFFFFFFF) && wheelGuid(ped, w.key);
+            g_wheelGaveAt = GetTickCount64();
             if (!ok && !w.failing) vhLog("wheel items: 0x%08X went from the wheel and won't come back yet; trying every 5 s", w.key);
             for (WheelItem& x : g_wheel)  // the give waited: the list may have changed meanwhile
                 if (x.key == w.key) x.failing = !ok, x.ours |= ok, x.missSince = 0, x.retryAt = GetTickCount64() + (ok ? 1000 : 5000);
+        }
+        if (!g_wheel.empty() && knownBuild()) {
+            const Ped ped = playerPed();
+            if (ped.valid()) {
+                const uint32_t hand = handKey(ped);
+                const bool ours = std::any_of(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == hand; });
+                if (wheelChosen(g_wheelHand, hand, ours, GetTickCount64() - g_wheelGaveAt)) {
+                    char json[32];
+                    snprintf(json, sizeof(json), "{\"key\":%u}", hand);
+                    eventEmitFrom("wheel_item_chosen", json, nullptr);
+                }
+            }
+        } else {
+            g_wheelHand = 0;  // nothing to watch: the next item starts from a fresh look
         }
         scriptWait(250);
     }

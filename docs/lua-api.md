@@ -444,6 +444,7 @@ The game's events, from ViceHook:
 | `mod_loaded` | a Lua mod loaded | `{mod = "<folder>"}` |
 | `mods_reloading` | Reload Lua mods starts. The mods that get it are plugins and the mods loaded after it | `{}` |
 | `phone_select` | the player chooses an item of the phone. Since 0.26.0. It comes once a call has started the looking: the first `vh.phone.selected_app()`, or `phoneHomeApps` or `phoneFocusedApp` in a plugin | `{focused = id, item = n, home = true}` |
+| `wheel_item_chosen` | the player takes an item of `vh.wheel_item_add`'s (any mod's or plugin's) in hand, from the weapon wheel or otherwise. Not when ViceHook's own give puts it there. Since next | `{key = n}` |
 | `ped_dressed` | the game dressed some peds itself in the last frame, as it made them, streamed them in or changed them. Since 0.23.0. It comes once a plugin has called `pedsDressed`, each frame that has some | `{count = n}` |
 
 - Events whose names start with `vicehook.` are ViceHook's own. The console's `lua` and `menu` lines use them. Don't send them.
