@@ -1405,6 +1405,7 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestStoreWatch();
 void selftestFitCheck();
 void selftestWardrobeList();
 void selftestWardrobeListAfter();
@@ -2146,7 +2147,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"storewatch", selftestStoreWatch}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5976,6 +5977,152 @@ void selftestFitCheck() {
     stInfo("B54 S3c costs", d);
     check("B54 S3c: the made item has the like's costs through the game's own natives (the same count and the same first cost)", cnA > 0 && cnA == cnB && ga == gb && memcmp(ca, cb, 0x20) == 0, d);
     check("B54 S3c: the made item and its price are taken out again", itemPriceRemove(made) && itemInfoRemove(made) && !itemPriceHas(made), "");
+}
+
+// ---- part "storewatch": B54 S4 step 2 (research only; nothing is hooked: ViceHook's own nativeWatch, which logs what the game's scripts pass to a native after the call). The player is put at a spot near a clothing store
+// with the collision loaded first (frozen until it is, the height checked, put back if the player falls), stands there while the watched natives are logged (the baseline), then tries the interact buttons one at a
+// time through the control pipe, 3 s apart, reading after each press what the player's interaction target is and which watched natives fired. If the game asks a shop whether it offers an item (the store menu builds its list)
+// the presses stop at once and B is tapped to close the menu. The save is the run's own copy. A picture is taken only once a menu is seen, after the log is read; the picture step taps LB, which is a real input in a menu, so
+// every LB is logged. Candidates: Lisandra's Clothing (ViceHook's interior label, -2592.9 -3367.9 9.6) and the "If the Clothes Fit" landmark (-1900.8 -5500.1 3.31).
+struct WatchRec { uint64_t id; uint64_t a[6]; uint64_t ret; uint32_t ms; };
+static WatchRec g_wrec[2048];
+static std::atomic<int> g_wn{0};
+static std::atomic<int> g_wcnt[24];
+static uint64_t g_wids[24];
+static int g_wnids = 0;
+static void storeWatcher(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret) {
+    int slot = -1;
+    for (int i = 0; i < g_wnids; i++)
+        if (g_wids[i] == id) { slot = i; break; }
+    if (slot < 0) return;
+    const int c = g_wcnt[slot].fetch_add(1);
+    if (c >= 40) return;
+    const int k = g_wn.fetch_add(1);
+    if (k >= 2048) return;
+    WatchRec& r = g_wrec[k];
+    r.id = id, r.ms = static_cast<uint32_t>(GetTickCount64());
+    for (int i = 0; i < 6; i++) r.a[i] = args && i < argc ? args[i] : 0;
+    r.ret = ret ? ret[0] : 0;
+}
+void selftestStoreWatch() {
+    char d[900];
+    static const struct { uint64_t id; const char* name; } kNat[] = {
+        {0x09D93418D2E643B2ull, "CAN_START_ITEM_INTERACTION"}, {0x390A1492955C235Dull, "GET_ITEM_INTERACTION_STATE"}, {0xCAC66A344CAC8F2Aull, "_SET_ITEM_INTERACTION_STATE"},
+        {0x442FF77C7FBBDA3Bull, "GET_ITEM_INTERACTION_ITEM_ID"}, {0x010C80883550D433ull, "_SET_OBJECT_INTERACTION_PRESET"}, {0x3CD0DB1EC11E0857ull, "GET_PLAYER_INTERACTION_TARGET_ENTITY"},
+        {0x0742F4121381B7F0ull, "IS_PED_RUNNING_TASK_ITEM_INTERACTION"}, {0x58EB2497FA5FEFF1ull, "_GET_ITEM_INTERACTION_ENTITY_FROM_PED"}, {0xC05BDDEBB318ACDFull, "ITEMDATABASE_IS_BUYABLE_AWARD_VALID"},
+        {0x8985F65D4AD1DF09ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_ACQUIRE_COSTS"}, {0x319E2840072F6107ull, "_ITEMDATABASE_FILLOUT_BUY_AWARD_UI_DATA"}, {0xD790C2F4B1F419C5ull, "VI_DOES_SHOP_OFFER_ITEM"},
+        {0x2398539F4790833Dull, "_ITEMDATABASE_FILLOUT_UI_DATA"}, {0x6D2FBEBBFE02252Cull, "_ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT"}, {0x985DA88A988D57C3ull, "_ITEMDATABASE_GET_ACQUIRE_COST"},
+        {0xBE0F39BFDF49C015ull, "unnamed 0xBE0F39BFDF49C015 (world shops)"}, {0x8CABC09D884F1D98ull, "unnamed 0x8CABC09D884F1D98 (world shops)"}};
+    constexpr int kN = static_cast<int>(sizeof(kNat) / sizeof(kNat[0]));
+    int watching = 0;
+    for (int i = 0; i < kN; i++) {
+        g_wids[g_wnids++] = kNat[i].id;
+        watching += nativeWatch(kNat[i].id, &storeWatcher) != FALSE;
+    }
+    snprintf(d, sizeof(d), "%d of %d natives are watched", watching, kN);
+    stInfo("B54 store watch setup", d);
+    check("B54 store watch: the natives are watched (nothing is hooked by this part)", watching >= kN - 4, d);
+    const bool pad = pipeAsk("pad CONNECT");
+    pump(500);
+    check("B54 store watch: the control pipe has a pad", pad, "");
+    auto dump = [&](const char* when, int from) {
+        const int n = std::min(g_wn.load(), 2048);
+        for (int i = from; i < n; i++) {
+            const WatchRec& r = g_wrec[i];
+            const char* nm = "?";
+            for (int k = 0; k < kN; k++) if (kNat[k].id == r.id) nm = kNat[k].name;
+            snprintf(d, sizeof(d), "%s, %d ms before the dump: %s(%llX %llX %llX %llX %llX %llX) -> %llX", when, static_cast<int32_t>(static_cast<uint32_t>(GetTickCount64()) - r.ms), nm, (unsigned long long)r.a[0], (unsigned long long)r.a[1], (unsigned long long)r.a[2],
+                     (unsigned long long)r.a[3], (unsigned long long)r.a[4], (unsigned long long)r.a[5], (unsigned long long)r.ret);
+            if (i - from < 60) stInfo("B54 store watch call", d);
+        }
+        std::string counts;
+        for (int k = 0; k < kN; k++) if (g_wcnt[k].load()) counts += std::string(kNat[k].name) + " " + std::to_string(g_wcnt[k].load()) + "; ";
+        snprintf(d, sizeof(d), "%s: %d calls recorded; counts so far: %s", when, n - from, counts.empty() ? "none" : counts.c_str());
+        stInfo("B54 store watch counts", d);
+    };
+    const int offerSlot = 11;  // VI_DOES_SHOP_OFFER_ITEM
+    auto offers = [&] { return g_wcnt[offerSlot].load(); };
+    struct Spot { const char* name; float x, y, z; };
+    static const Spot kSpots[] = {{"Lisandra's Clothing", -2592.9f, -3367.9f, 9.6f}, {"If the Clothes Fit", -1900.8f, -5500.1f, 3.31f}};
+    const Entity ped = me();
+    const Vector3 home = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+    bool menu = false, fellOnce = false;
+    int lbTaps = 0;
+    for (const Spot& sp : kSpots) {
+        if (menu || fellOnce) break;
+        // put the player there with the collision loaded first
+        ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{sp.x, sp.y, sp.z}, FALSE, FALSE, FALSE, 0.f);
+        bool loaded = false;
+        for (int t = 0; t < 15000 && !loaded; t += 250) {
+            STREAMING::REQUEST_COLLISION_AT_COORD(Vector3{sp.x, sp.y, sp.z});
+            WAIT(250);
+            loaded = ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(ped) != FALSE;
+        }
+        alignas(16) float gz[4] = {};
+        alignas(16) float nrm[4] = {};
+        const BOOL ground = MISC::GET_GROUND_Z_AND_NORMAL_FOR_3D_COORD(Vector3{sp.x, sp.y, sp.z + 3.f}, reinterpret_cast<Any>(gz), reinterpret_cast<Any>(nrm));
+        const float z = ground ? gz[0] + 0.15f : sp.z;
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, Vector3{sp.x, sp.y, z}, FALSE, FALSE, FALSE, 0.f);
+        pump(500);
+        ENTITY::FREEZE_ENTITY_POSITION(ped, FALSE);
+        snprintf(d, sizeof(d), "%s: collision loaded %d, ground found %d at z %.2f (asked %.2f), player put at %.2f %.2f %.2f", sp.name, loaded, ground != FALSE, ground ? gz[0] : 0.f, sp.z, sp.x, sp.y, z);
+        stInfo("B54 store watch spot", d);
+        // stand there: is the ground holding?
+        float lowest = z;
+        for (int t = 0; t < 4000; t += 250) {
+            pump(250);
+            lowest = std::min(lowest, ENTITY::GET_ENTITY_COORDS(ped, FALSE).z);
+        }
+        const Vector3 now = ENTITY::GET_ENTITY_COORDS(ped, FALSE);
+        const bool fell = lowest < z - 3.0f || !loaded;
+        snprintf(d, sizeof(d), "%s: after 4 s the player is at %.2f %.2f %.2f, the lowest height seen %.2f%s; interior %d", sp.name, now.x, now.y, now.z, lowest, fell ? " (FELL or no collision: put back)" : "", INTERIOR::GET_INTERIOR_FROM_ENTITY(ped));
+        stInfo("B54 store watch stand", d);
+        if (fell) {
+            ENTITY::FREEZE_ENTITY_POSITION(ped, TRUE);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(ped, home, FALSE, FALSE, FALSE, 0.f);
+            pump(1500);
+            ENTITY::FREEZE_ENTITY_POSITION(ped, FALSE);
+            fellOnce = true;
+            continue;
+        }
+        const int base = g_wn.load();
+        dump("baseline", 0);
+        // the interact buttons, one at a time
+        static const char* kBtn[] = {"A", "X", "Y"};
+        for (const char* b : kBtn) {
+            if (offers() > 0) break;
+            char cmd[40];
+            snprintf(cmd, sizeof(cmd), "pad %s 300", b);
+            const int from = g_wn.load();
+            const bool sent = pipeAsk(cmd);
+            pump(3000);
+            const Entity target = vh::invoke<Entity>(0x3CD0DB1EC11E0857ull, vh::invoke<int>(0x26A8372BB81C7A4Full));  // GET_PLAYER_INTERACTION_TARGET_ENTITY(GET_PLAYER_INDEX())
+            Vector3 tp{};
+            Hash model = 0;
+            if (target.valid()) tp = ENTITY::GET_ENTITY_COORDS(target, FALSE), model = ENTITY::GET_ENTITY_MODEL(target);
+            snprintf(d, sizeof(d), "%s: pressed %s (sent %d): the interaction target is entity %llX %llX, model %08X at %.2f %.2f %.2f; shop offers asked %d times", sp.name, b, sent, (unsigned long long)target.a, (unsigned long long)target.b, model, tp.x, tp.y, tp.z, offers());
+            stInfo("B54 store watch press", d);
+            dump(b, from);
+        }
+        (void)base;
+        if (offers() > 0) {
+            menu = true;
+            snprintf(d, sizeof(d), "%s: the game asked a shop whether it offers an item %d times: a store menu is up. Everything read first; the log above is the evidence before any picture", sp.name, offers());
+            stInfo("B54 store watch menu", d);
+            lbTaps++;
+            shot("storewatch-menu", "frame");  // the picture step taps LB: counted
+            snprintf(d, sizeof(d), "LB taps by the picture step so far: %d (one, at the picture of the menu)", lbTaps);
+            stInfo("B54 store watch LB", d);
+            pipeAsk("pad B 300");
+            pump(1500);
+            pipeAsk("pad B 300");
+            pump(1500);
+        }
+    }
+    snprintf(d, sizeof(d), "%s; %d LB taps", menu ? "a store menu was seen" : (fellOnce ? "the first spot did not hold the player" : "no store menu was seen"), lbTaps);
+    stInfo("B54 store watch end", d);
+    check("B54 store watch: the part ran to the end", true, d);
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
