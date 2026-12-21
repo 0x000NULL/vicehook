@@ -629,6 +629,11 @@ VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count);
 // it; -1 when it can't be read (a build ViceHook doesn't know). A clothing piece the player owns, one the wardrobe
 // shows, counts 1 or more. Script thread (-1 off it). Since 0.19.0.
 VH_API int itemCount(Ped ped, uint32_t itemKey);
+// The items in the player's wardrobe (Since next): the 32-bit key of each one, as itemCount takes it, written to OUT (at most CAP of them) in the order the game keeps them, and how many there are in all (more than
+// CAP when OUT is short; with CAP 0 and OUT null it only counts). It covers what the game holds there, including an item a mod granted through an award (awardAdd, itemAwardGrant). PED must be the player's
+// ped: -1 for any other ped, a bad argument (CAP below 0, or CAP above 0 with OUT null), off the script thread, a build ViceHook doesn't know or a wardrobe that can't be read yet
+// (getHookFeature "wardrobeItems"). Read only. Script thread.
+VH_API int wardrobeItems(Ped ped, uint32_t* out, int cap);
 // Grants AWARD (joaat of its name) into the player's inventory, as the game's scripts grant one: whatever its item list
 // holds comes into the inventory, its unlocks open, and it stays with the save. The game's own clothing goes this way
 // (an award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it (given already, closed) or

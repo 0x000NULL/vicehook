@@ -1350,6 +1350,33 @@ VH_API int itemCount(Ped ped, uint32_t itemKey) {
     return static_cast<int32_t>(nativeCall()[0]);
 }
 
+// The items in the player's wardrobe (B54), by walking the container the game keeps them in: the local inventory (the function of P_LOCAL_INVENTORY) holds the wardrobe container at +0x90; its children are a
+// pointer at +8 and a u16 count at +0x10, and each child's item info (+0x38, a record's +8 in the item info table) has the item's key in the u32 just before it. Read in game on 1.0.2.1 (63 children in the test
+// save). Only reads, each guarded; the player's inventory only.
+VH_API int wardrobeItems(Ped ped, uint32_t* out, int cap) {
+    if (!knownBuild() || !onScriptThread() || !ped.valid() || cap < 0 || (cap > 0 && !out)) return -1;
+    if (!patternNeed({P_LOCAL_INVENTORY}).empty()) return -1;
+    nativeInit(kPlayerPedId);
+    const uint64_t* p = nativeCall();
+    if (p[0] != ped.a || p[1] != ped.b) return -1;  // the local inventory is the player's
+    uint8_t* inv = localInventoryGuarded(pattern(P_LOCAL_INVENTORY).at);
+    uint8_t* container = nullptr;
+    uint8_t* children = nullptr;
+    uint16_t count = 0;
+    if (!inv || !memRead(inv + 0x90, &container, 8) || !container || !memRead(container + 8, &children, 8) || !memRead(container + 0x10, &count, 2)) return -1;
+    if (count && !children) return -1;
+    int n = 0;
+    for (uint16_t i = 0; i < count; i++) {
+        uint8_t* child = nullptr;
+        uint8_t* info = nullptr;
+        uint32_t key = 0;
+        if (!memRead(children + static_cast<size_t>(i) * 8, &child, 8) || !child || !memRead(child + 0x38, &info, 8) || !info || !memRead(info - 8, &key, 4) || !key) continue;
+        if (n < cap) out[n] = key;
+        n++;
+    }
+    return n;
+}
+
 // W26, a plugin's own item in the weapon wheel (docs/research/weapon-wheel.md). The wheel's tiles are the items equipped
 // in slot 0x7A78C04D of one parent item of the player's inventory, and a given item goes into one of a tile's three
 // slots (a catalogue copy of a weapon into 0x1D2757A5), so the item is there when one of those slots holds its key.

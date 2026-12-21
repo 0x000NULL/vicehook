@@ -1,0 +1,17 @@
+B54: the player's wardrobe as a list (wardrobeItems), ViceHookTest parts wardrobelist and wardrobelistafter, larp on homePC, build 1.0.2.1. Run b54wl1.
+
+== What a plugin does
+wardrobeItems(ped, out, cap) writes the item key of each item in the player's wardrobe to out (at most cap) and returns how many there are in all. With cap 0 and out null it only counts. It is -1 for a ped that is not the player, a negative cap, a null out with a cap above 0, off the script thread, an unknown build, or a wardrobe that can't be read yet. It only reads.
+
+== Where it lives (read from the exe and in game, 1.0.2.1)
+The function of the local_inventory pattern gives the player's inventory object. The wardrobe container is the pointer at +0x90 of that object. The container's children are a pointer at +8 and a u16 count at +0x10, and each child is a pointer. A child's +0x38 is its item info (a record's +8 in the item info table), and the item's key is the u32 just before it. Every read is guarded and the count bounds the loop.
+This is the walk the B54 S0 read run found (63 children in the test save).
+
+== Run b54wl1 (10 strict PASS, no crash)
+The list had 63 items and the count was 63. All 63 had an itemCount of 1 or more and all 63 were in the game's item table. Of the 38 pieces the player wears, 7 were in the list.
+A short buffer got its first items and the full count; a negative cap, a null out with a cap, and a ped that is not the player were refused.
+A made item (itemInfoAdd, awardAdd, itemAwardGrant, transaction 720896) made the wardrobe 64 items: the made item was in the list and itemCount of it was 1. The list read the same on 240 frames.
+After the plugin reload the wardrobe still had 64 items, the made item was still in the list (the game holds the child), itemInfoHas of it was 0 (the game's own item table is back), and the list read the same on 240 frames with no fault.
+
+== Not checked
+Whether the game writes the granted item to the save file (a made item does not survive a save and a load, see the awards evidence). Another ped than the player (their inventories are not read). Whether every child of the container is clothing: in the test save all 63 counted as owned and known.

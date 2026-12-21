@@ -104,6 +104,7 @@ VH_API void uiPictureRestore(uint64_t key) { simCalled("uiPictureRestore"); }
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { simCalled("giveWeapon"); return {}; }
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) { simCalled("giveItem"); return {}; }
 VH_API int itemCount(Ped ped, uint32_t itemKey) { simCalled("itemCount"); return {}; }
+VH_API int wardrobeItems(Ped ped, uint32_t* out, int cap) { simCalled("wardrobeItems"); return {}; }
 VH_API uint32_t itemAwardGrant(uint32_t award) { simCalled("itemAwardGrant"); return {}; }
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemAdd"); return {}; }
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemRemove"); return {}; }

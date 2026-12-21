@@ -1404,6 +1404,8 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestWardrobeList();
+void selftestWardrobeListAfter();
 void selftestPriceAdd();
 void selftestPriceAfter();
 void selftestPriceHold();
@@ -2038,7 +2040,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5562,6 +5564,71 @@ void selftestPriceHold2() {
     stInfo("B54 S3a hold after reload", d);
     check("B54 S3a hold: the price was read for 240 frames after the reload with no fault", true, d);
     check("B54 S3a hold: the made price is gone from the game's table after the reload", !itemPriceHas(kPriceItem), "");
+}
+
+// ---- parts "wardrobelist" and "wardrobelistafter": B54, the player's wardrobe as a list (wardrobeItems). The list and its count against itemCount, the refusals (another ped, a negative cap, a null out), a short buffer, then a
+// made item (itemInfoAdd, awardAdd, itemAwardGrant) that the list must then hold, and after the plugin reload the list is read again with no fault.
+static uint32_t awardClone();
+static const uint32_t kListItem = 0xB54E0001u, kListAward = 0xB54F0001u;
+void selftestWardrobeList() {
+    char d[500];
+    const bool known = getHookFeature("wardrobeItems") != 0;
+    check("B54 wardrobe list: wardrobeItems is known on this build", known, "");
+    if (!known) return;
+    static uint32_t keys[1024];
+    const int n0 = wardrobeItems(me(), nullptr, 0);
+    const int n = wardrobeItems(me(), keys, 1024);
+    snprintf(d, sizeof(d), "the wardrobe has %d items (counted %d)", n, n0);
+    stInfo("B54 wardrobe list count", d);
+    check("B54 wardrobe list: the wardrobe has items and the count and the list agree", n0 > 0 && n == n0 && n <= 1024, d);
+    int owned = 0, known2 = 0;
+    for (int i = 0; i < std::min(n, 1024); i++) owned += itemCount(me(), keys[i]) >= 1, known2 += itemInfoHas(keys[i]) != FALSE;
+    static VhWornPiece worn[512];
+    const int nw = std::min(pedWorn(me(), worn, 512), 512);
+    int wornIn = 0;
+    for (int i = 0; i < nw; i++)
+        for (int k = 0; k < std::min(n, 1024); k++)
+            if (keys[k] == worn[i].item) { wornIn++; break; }
+    snprintf(d, sizeof(d), "of %d items: %d count 1 or more by itemCount, %d are in the game's item table; of %d worn pieces %d are in the list", n, owned, known2, nw, wornIn);
+    stInfo("B54 wardrobe list reads", d);
+    check("B54 wardrobe list: the items the list gives are ones the player owns and the game knows", owned * 10 >= n * 9 && known2 == n, d);
+    uint32_t few[3] = {};
+    check("B54 wardrobe list: a short buffer gets its first items and the full count", wardrobeItems(me(), few, 3) == n && few[0] == keys[0] && few[2] == keys[2], "");
+    check("B54 wardrobe list: a negative cap, a null out with a cap, and a ped that is not the player are refused", wardrobeItems(me(), keys, -1) == -1 && wardrobeItems(me(), nullptr, 5) == -1 && wardrobeItems(Ped{}, keys, 8) == -1, "");
+    const uint32_t clone = awardClone();
+    check("B54 wardrobe list: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    check("B54 wardrobe list: the made item and its award", itemInfoAdd(kListItem, clone) && awardAdd(kListAward, kListItem, clone), "");
+    const uint32_t tx = itemAwardGrant(kListAward);
+    pump(2500);
+    const int n1 = wardrobeItems(me(), keys, 1024);
+    bool has = false;
+    for (int k = 0; k < std::min(n1, 1024); k++) has |= keys[k] == kListItem;
+    snprintf(d, sizeof(d), "transaction %u; the wardrobe had %d items and has %d; the made item is in the list %d; itemCount of it %d", tx, n, n1, has, itemCount(me(), kListItem));
+    stInfo("B54 wardrobe list grant", d);
+    check("B54 wardrobe list: the list holds the item a mod granted through an award, one more than before", tx != 0 && has && n1 == n + 1, d);
+    int bad = 0;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        bad += wardrobeItems(me(), keys, 1024) != n1;
+    }
+    snprintf(d, sizeof(d), "240 frames: %d reads gave another count than %d", bad, n1);
+    check("B54 wardrobe list: the list reads the same on every frame", bad == 0, d);
+}
+void selftestWardrobeListAfter() {
+    char d[400];
+    static uint32_t keys[1024];
+    const int n = wardrobeItems(me(), keys, 1024);
+    bool has = false;
+    for (int k = 0; k < std::min(n, 1024); k++) has |= keys[k] == kListItem;
+    int bad = 0;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        bad += wardrobeItems(me(), keys, 1024) != n;
+    }
+    snprintf(d, sizeof(d), "after the reload the wardrobe has %d items, the made item is in the list %d, itemInfoHas of it %d; 240 frames, %d reads differ", n, has, itemInfoHas(kListItem) != FALSE, bad);
+    stInfo("B54 wardrobe list after reload", d);
+    check("B54 wardrobe list: after the reload the list is read for 240 frames with no fault", n > 0 && bad == 0, d);
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the

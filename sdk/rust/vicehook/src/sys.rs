@@ -237,6 +237,8 @@ extern "C" {
     pub fn giveItem(ped: Entity, itemKey: u32, count: i32) -> BOOL;
     /// Since ViceHook 0.19.0.
     pub fn itemCount(ped: Entity, itemKey: u32) -> i32;
+    /// Since ViceHook next.
+    pub fn wardrobeItems(ped: Entity, out: *mut u32, cap: i32) -> i32;
     /// Since ViceHook 0.19.0.
     pub fn itemAwardGrant(award: u32) -> u32;
     /// Since ViceHook 0.19.0.
