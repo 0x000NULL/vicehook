@@ -1403,6 +1403,7 @@ void selftestHeatFields();
 void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
+void selftestRootLift();
 void selftestAwardAdd();
 void selftestAwardAfter();
 void selftestAwardGrant();
@@ -1953,7 +1954,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5393,6 +5394,41 @@ void selftestBoneGone() {
              firstBack, pairs.c_str(), mid);
     check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30)",
           mid > 30.f && fabsf(untouched - firstBack) < 15.f, d);
+}
+
+// ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
+// offset on SKEL_SPINE_ROOT (0x2D31) lifts the upper body (the head read rose 0.412 m), each only its own half, and SKEL_ROOT (0xF936) is refused. So a lift takes both: the part sets +0.4 m on both, and the head
+// and a foot must both rise by about that, the player's own coordinates must not move, and clearing gives it all back. Bone tags are by main.h's formula (SKEL_HEAD 0x5226, SKEL_L_FOOT 0xB18E to read).
+void selftestRootLift() {
+    char d[500];
+    std::string why;
+    const bool ready = drive::fixture("onfoot -2328.3533,-5819.5137,1.24108", L"onfoot", &why);
+    snprintf(d, sizeof(d), "fixture onfoot %s", ready ? "took" : why.c_str());
+    stInfo("B38 rootlift move", d);
+    pump(2500);
+    check("B38 rootlift: pedBoneTransformSet is known on this build", getHookFeature("pedBoneTransformSet") == 1, "");
+    constexpr int kHead = 0x5226, kFoot = 0xB18E, kPelvis = 0xDB88, kSpineRoot = 0x2D31, kRoot = 0xF936;
+    const Vector3 e0 = ENTITY::GET_ENTITY_COORDS(me(), FALSE), h0 = boneAt(kHead), f0 = boneAt(kFoot);
+    snprintf(d, sizeof(d), "before: entity z %.3f, head z %.3f, foot z %.3f", e0.z, h0.z, f0.z);
+    stInfo("B38 rootlift before", d);
+    check("B38 rootlift: the head and the foot read a height (a bone tag that exists)", h0.z != 0.f && f0.z != 0.f && h0.z > f0.z + 1.f, d);
+    const BOOL rootOk = pedBoneTransformSet(me(), kRoot, 0, 0, 0.4f, 1, 1, 1);
+    check("B38 rootlift: SKEL_ROOT is refused (it is not a bone this call can move)", rootOk == FALSE, "");
+    const BOOL a = pedBoneTransformSet(me(), kPelvis, 0, 0, 0.4f, 1, 1, 1), b = pedBoneTransformSet(me(), kSpineRoot, 0, 0, 0.4f, 1, 1, 1);
+    pump(1500);
+    const Vector3 e1 = ENTITY::GET_ENTITY_COORDS(me(), FALSE), h1 = boneAt(kHead), f1 = boneAt(kFoot);
+    snprintf(d, sizeof(d), "pelvis set %d and spine root set %d, +0.4 m each: entity z %+.3f, head z %+.3f, foot z %+.3f (change from before)", a, b, e1.z - e0.z, h1.z - h0.z, f1.z - f0.z);
+    stInfo("B38 rootlift lifted", d);
+    check("B38 rootlift: the pelvis and the spine root both take the offset", a == TRUE && b == TRUE, d);
+    check("B38 rootlift: the head and the foot both rise by about 0.4 m with both set (0.3 to 0.5)", h1.z - h0.z > 0.3f && h1.z - h0.z < 0.5f && f1.z - f0.z > 0.3f && f1.z - f0.z < 0.5f, d);
+    check("B38 rootlift: the player's own coordinates do not move (the entity and its collision stay)", std::fabs(e1.z - e0.z) < 0.05f, d);
+    pedBoneTransformClear(me(), kPelvis);
+    pedBoneTransformClear(me(), kSpineRoot);
+    pump(1500);
+    const Vector3 h2 = boneAt(kHead), f2 = boneAt(kFoot);
+    snprintf(d, sizeof(d), "after both are cleared: head z %+.3f, foot z %+.3f from before", h2.z - h0.z, f2.z - f0.z);
+    stInfo("B38 rootlift cleared", d);
+    check("B38 rootlift: clearing gives the body back (the head and the foot within 0.05 m of before)", std::fabs(h2.z - h0.z) < 0.05f && std::fabs(f2.z - f0.z) < 0.05f, d);
 }
 
 // ---- part "bonexform": B38, a bone's position and scale (pedBoneTransformSet, pedBoneTransformClear) on W9's pose hook. First the

@@ -1,0 +1,12 @@
+B38 root lift: lifting a whole ped with pedBoneTransformSet (and Lua vh.bone_transform), ViceHookTest part rootlift, larp on homePC, build 1.0.2.1. Runs b38rl1, b38rl2 and b38rl3.
+
+== What a plugin does
+Set the same offset on SKEL_PELVIS (0xDB88) and SKEL_SPINE_ROOT (0x2D31): pedBoneTransformSet(ped, 0xDB88, 0, 0, h, 1, 1, 1) and pedBoneTransformSet(ped, 0x2D31, 0, 0, h, 1, 1, 1). SKEL_ROOT (0xF936) is refused. The tags come from the formula in main.h ((ElfHash of the upper-case name % 0xFE8F) + 0x170).
+
+== Runs
+b38rl1: the part used the bone tags of another game version: the set was refused and the bone reads were 0.000, so it did not answer.
+b38rl2: with this game's tags, +0.4 m on the pelvis moved the foot read up 0.410 m and the head read 0.009 m. +0.4 m on the spine root moved the head read up 0.412 m and the foot read 0.000 m. The root was refused. The player's own coordinates did not change in any of them. So each of the two bones carries only its own half of the body.
+b38rl3 (strict, 7 PASS): with both set +0.4 m, the head read rose 0.415 m and the foot read 0.411 m, the player's coordinates did not move (+0.000), SKEL_ROOT was refused, and clearing both gave the body back (head -0.001 m, foot +0.003 m). No pictures.
+
+== Not checked
+What the whole body looks like in a picture (the pictures of b38rl2 had the camera too close to show it). The legs stretched or straightened for a taller body (that needs a scale on the leg bones; the pelvis and the spine root also take a scale). Other peds than the player.

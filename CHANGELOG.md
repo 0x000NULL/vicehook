@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
+  body, each only its own half, and the root bone is refused. Setting the same offset on both lifted a foot and the head by about 0.4 m for 0.4 m, and the ped's own coordinates did not move. This is
+  the existing call, so no new hook is needed; the docs and a self-test part (`rootlift`) say so. Lua's `vh.bone_transform` works the same way (B38).
+
 - **Signed release files.** ViceHook.dll, the .asi files and the loader DLLs in a release now carry a code signature, with Ethan Aldrich as
   the publisher (Azure Artifact Signing). They are signed before they are zipped, so the .sha256 files and the attestations are of the signed files.
 
