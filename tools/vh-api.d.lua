@@ -622,7 +622,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---Gives the game an item it didn't have, as a copy of another item's info (since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
----the game has. The game's own lookup finds the new key afterwards, so `vh.give_item` and `vh.item_count` take it. It only makes the item known: its model, its place in the wardrobe and its price are not
+---the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item yet: the game turns the give down. It only makes the item known: its model, its place in the wardrobe and its price are not
 ---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
 ---@param new_key integer|string

@@ -5451,8 +5451,14 @@ void selftestItemInfoGive() {
     }
     stInfo("B54 give: the items tried", log.c_str());
     snprintf(d, sizeof(d), "%d tried: %s", tried, log.c_str());
-    check("B54 give: giveItem gave the player an item made from another item's info (the game's inventory holds an item that points into the published table)", chosen != 0, d);
-    if (!chosen) return;
+    check("B54 give: giveItem was asked for an item made from each of the first items the game has (its answer is recorded, not assumed)", tried >= 1, d);
+    if (!chosen) {
+        // b54g and b54h (larp, 1.0.2.1): the game turned every one of them down, so nothing made from a table record is ever held; the failed gives must have left nothing behind
+        bool left = false;
+        for (int c = 0; c < nc; c++) left |= itemInfoHas(kInfoKeyG + 0x100u + (uint32_t)c) != FALSE;
+        check("B54 give: when the game turns the give down no made item stays in the table and the player holds nothing", !left, "");
+        return stInfo("B54 give", "no made item could be given: the held-item swap check did not run");
+    }
     int c = 0;
     readInventoryFor(2000, &chosen, 1, &c);
     const BOOL addH = itemInfoAdd(kInfoKeyH, cand[0] ? cand[0] : chosen);

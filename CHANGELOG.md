@@ -5,7 +5,7 @@
 - **An item the game knows, made from another item's info: `itemInfoAdd`, `itemInfoRemove`, `itemInfoHas`.** The game keeps its items in one sorted table.
   `itemInfoAdd(newKey, cloneKey)` publishes a copy of that table with one more record, the record of an item the game has under a new key, so the game's
   own lookup finds the new key. `itemInfoRemove` takes one out again, and a plugin reload gives every item and the game's own table back. Nothing is touched
-  until the first call. It only makes the item known: its model, its place in the wardrobe and its price are not set. Lua has `vh.item_info_add`,
+  until the first call. It only makes the item known: its model, its place in the wardrobe and its price are not set, and `giveItem` still turns such an item down (the game's give refuses it; a copy of a weapon, a clothing piece and cash were tried on 1.0.2.1). Lua has `vh.item_info_add`,
   `vh.item_info_remove` and `vh.item_info_has`, and a mod's items are taken out when it closes (B54). The tables it publishes stay in memory until the game
   closes, because the items the game makes from one point into it: each swap keeps about 2.8 MB, so a session allows 40 swaps.
 

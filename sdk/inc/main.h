@@ -471,7 +471,7 @@ VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
 #define VH_PEDAL_BRAKE 1
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
 // Gives the game an item it didn't have, as a copy of another item's info (since next). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
-// clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it and giveItem and itemCount take it. Script thread. TRUE when the
+// clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it. giveItem does not give the player such an item yet: the game turns the give down (seen on 1.0.2.1 for copies of a weapon, a clothing piece and cash). Script thread. TRUE when the
 // game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in
 // (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
 // until the first call. It only makes the item known: its model and textures, its place in the wardrobe and its price are not set. itemInfoRemove takes one back out; a plugin reload
