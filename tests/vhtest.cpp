@@ -5403,43 +5403,85 @@ static void readInventoryFor(int ms, const uint32_t* keys, int nKeys, int* lastC
     }
 }
 void selftestItemInfoGive() {
-    char d[300];
+    char d[400];
     check("B54: the item info calls are known on this build", getHookFeature("itemInfoAdd") != 0, "");
+    // Items the game may give: the player's weapon, a weapon the player hasn't got, a worn piece (clothing comes by awards, so the game turned that one down in b54g), cash. The first one the
+    // game gives from a made key is the item the player holds while the table is swapped.
     static VhWornPiece worn[512];
-    const int n = std::min(pedWorn(me(), worn, 512), 512);
-    uint32_t clone = 0;
-    for (int i = 0; i < n && !clone; i++)
-        if (itemInfoHas(worn[i].item)) clone = worn[i].item;
-    check("B54: an item to copy is found", clone != 0, "");
-    if (!clone) return;
-    check("B54 give: the first item is made", itemInfoAdd(kInfoKeyG, clone), "");
-    const int before = itemCount(me(), kInfoKeyG);
-    const BOOL gave = giveItem(me(), kInfoKeyG, 1);
-    const int count1 = itemCount(me(), kInfoKeyG);
-    snprintf(d, sizeof(d), "count before %d, giveItem %d, count after %d", before, (int)gave, count1);
-    check("B54 give: giveItem takes an item made from a worn piece's info and the player has it (count 1)", gave == TRUE && count1 >= 1, d);
+    const int nw = std::min(pedWorn(me(), worn, 512), 512);
+    uint32_t cand[8] = {};
+    const char* what[8] = {};
+    int nc = 0;
+    Hash cur = 0;
+    vh::invoke<uint64_t>(0x465FE2ABC5781BB4ull, me(), &cur, 0, FALSE);  // GET_CURRENT_PED_WEAPON(ped, Hash*, int, bool)
+    if (cur) cand[nc] = cur, what[nc++] = "the player's weapon";
+    for (size_t g = 0; g < std::size(kWeapons) && nc < 4; g++)
+        for (int i = 0; i < kWeapons[g].count; i++)
+            if (kWeapons[g].weapons[i].key != 0x29E48687 && !WEAPON::HAS_PED_GOT_WEAPON(me(), kWeapons[g].weapons[i].key, 0, FALSE)) {
+                cand[nc] = kWeapons[g].weapons[i].key, what[nc++] = "a weapon the player hasn't got";
+                break;
+            }
+    cand[nc] = 0x7C407083u, what[nc++] = "cash";
+    for (int i = 0; i < nw && nc < 8; i++)
+        if (itemInfoHas(worn[i].item)) {
+            cand[nc] = worn[i].item, what[nc++] = "a worn piece";
+            break;
+        }
+    uint32_t chosen = 0;
+    int tried = 0;
+    std::string log;
+    for (int c = 0; c < nc && !chosen; c++) {
+        if (!itemInfoHas(cand[c])) {
+            snprintf(d, sizeof(d), "%s%s 0x%08X: not in the game's table; ", log.c_str(), what[c], cand[c]);
+            log = d;
+            continue;
+        }
+        const uint32_t key = kInfoKeyG + 0x100u + (uint32_t)c;
+        tried++;
+        const BOOL made = itemInfoAdd(key, cand[c]);
+        const int before = itemCount(me(), key);
+        const BOOL gave = made ? giveItem(me(), key, 1) : FALSE;
+        WAIT(300);
+        const int after = itemCount(me(), key);
+        const BOOL hasW = WEAPON::HAS_PED_GOT_WEAPON(me(), key, 0, FALSE);
+        snprintf(d, sizeof(d), "%s%s 0x%08X copied to 0x%08X: made %d, count %d, giveItem %d, count %d, has as a weapon %d; ", log.c_str(), what[c], cand[c], key, (int)made, before, (int)gave, after, (int)hasW);
+        log = d;
+        if (gave == TRUE && (after >= 1 || hasW)) chosen = key;
+        else if (made) itemInfoRemove(key);
+    }
+    stInfo("B54 give: the items tried", log.c_str());
+    snprintf(d, sizeof(d), "%d tried: %s", tried, log.c_str());
+    check("B54 give: giveItem gave the player an item made from another item's info (the game's inventory holds an item that points into the published table)", chosen != 0, d);
+    if (!chosen) return;
     int c = 0;
-    readInventoryFor(2000, &kInfoKeyG, 1, &c);
-    const BOOL addH = itemInfoAdd(kInfoKeyH, clone);
-    const BOOL outG = itemInfoRemove(kInfoKeyG);  // two more swaps: the table the item points into is not the published one any more
-    snprintf(d, sizeof(d), "second item made %d, first taken out %d", (int)addH, (int)outG);
-    check("B54 give: two more swaps while the player holds the first item", addH && outG, d);
-    const uint32_t keys[] = {kInfoKeyG, kInfoKeyH, clone};
+    readInventoryFor(2000, &chosen, 1, &c);
+    const BOOL addH = itemInfoAdd(kInfoKeyH, cand[0] ? cand[0] : chosen);
+    const BOOL outG = itemInfoRemove(chosen);  // more swaps: the table the item points into is not the published one any more
+    snprintf(d, sizeof(d), "second item made %d, the given item's key taken out %d", (int)addH, (int)outG);
+    check("B54 give: more swaps while the player holds the item", addH && outG, d);
+    const uint32_t keys[] = {chosen, kInfoKeyH, cand[0]};
     int last = 0;
     readInventoryFor(4000, keys, 3, &last);
-    const int count2 = itemCount(me(), kInfoKeyG);
-    snprintf(d, sizeof(d), "count of the given item after the swaps: %d (the game's table no longer has its key: %d)", count2, (int)!itemInfoHas(kInfoKeyG));
+    const int count2 = itemCount(me(), chosen);
+    snprintf(d, sizeof(d), "count of the given item after the swaps: %d (the game's table no longer has its key: %d)", count2, (int)!itemInfoHas(chosen));
     stInfo("B54 give", d);
-    check("B54 give: the player was read for 4 s after the swaps with no fault", true, d);
+    check("B54 give: the player's inventory and worn pieces were read for 4 s after the swaps with no fault", true, d);
+    // the key is remembered for the part after the reload
+    char k[40];
+    snprintf(k, sizeof(k), "%08X", chosen);
+    stInfo("B54 give key", k);
 }
 void selftestItemInfoGive2() {
     char d[300];
-    const int pre = itemCount(me(), kInfoKeyG);
+    uint32_t keys[8];
+    for (int i = 0; i < 8; i++) keys[i] = kInfoKeyG + 0x100u + (uint32_t)i;
+    int pre = 0;
+    for (int i = 0; i < 8; i++) pre += std::max(0, itemCount(me(), keys[i]));
     int c = 0;
-    readInventoryFor(4000, &kInfoKeyG, 1, &c);
-    snprintf(d, sizeof(d), "count of the given item %d, then %d after 4 s of reads; the game has its key: %d, its second key: %d", pre, c, (int)itemInfoHas(kInfoKeyG), (int)itemInfoHas(kInfoKeyH));
+    readInventoryFor(4000, keys, 8, &c);
+    snprintf(d, sizeof(d), "the given items' counts together %d, the last read %d after 4 s of reads; the game has its second key: %d", pre, c, (int)itemInfoHas(kInfoKeyH));
     stInfo("B54 give2", d);
-    check("B54 give2: after the reload the table is the game's own (neither key is known) and the given item is read for 4 s with no fault", !itemInfoHas(kInfoKeyG) && !itemInfoHas(kInfoKeyH), d);
+    check("B54 give2: after the reload the table is the game's own (neither key is known) and the given item is read for 4 s with no fault", !itemInfoHas(kInfoKeyH) && !itemInfoHas(kInfoKeyG + 0x100u) && !itemInfoHas(kInfoKeyG + 0x101u) && !itemInfoHas(kInfoKeyG + 0x102u), d);
 }
 static const uint32_t kInfoKeyCap = 0xB54A0100u;
 void selftestItemInfoCap() {
