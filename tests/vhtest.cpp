@@ -5770,9 +5770,16 @@ void selftestFitCheck() {
     const uint32_t cnA = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, like, 0), cnB = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, made, 0);  // _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(key, 0)
     alignas(16) uint8_t ca[512] = {}, cb[512] = {};
     const int ga = vh::invoke<int>(0x985DA88A988D57C3ull, like, 0, ca, 0, 0) & 0xFF, gb = vh::invoke<int>(0x985DA88A988D57C3ull, made, 0, cb, 0, 0) & 0xFF;  // _ITEMDATABASE_GET_ACQUIRE_COST(key, 0, out, 0, 0)
-    snprintf(d, sizeof(d), "costs count like %u, made %u; first cost like %d: %s; made %d: %s", cnA, cnB, ga, hexOf(ca, 0x20).c_str(), gb, hexOf(cb, 0x20).c_str());
+    // The last 16 bytes of the 32 are two pointers into memory the native fills per call (run b54fc1: they differ between the two calls), so the first 16 bytes are compared as they are and the pointers by what they point at.
+    uint8_t da[2][0x30] = {}, db[2][0x30] = {};
+    int derefOk = 0;
+    for (int i = 0; i < 2; i++) {
+        const uint8_t *pa = *reinterpret_cast<const uint8_t* const*>(ca + 16 + i * 8), *pb = *reinterpret_cast<const uint8_t* const*>(cb + 16 + i * 8);
+        if (pa && pb && !IsBadReadPtr(pa, 0x30) && !IsBadReadPtr(pb, 0x30)) memcpy(da[i], pa, 0x30), memcpy(db[i], pb, 0x30), derefOk++;
+    }
+    snprintf(d, sizeof(d), "costs count like %u, made %u; first cost like %d: %s; made %d: %s; pointed-to (like): %s %s; (made): %s %s; readable %d of 2", cnA, cnB, ga, hexOf(ca, 0x20).c_str(), gb, hexOf(cb, 0x20).c_str(), hexOf(da[0], 0x30).c_str(), hexOf(da[1], 0x30).c_str(), hexOf(db[0], 0x30).c_str(), hexOf(db[1], 0x30).c_str(), derefOk);
     stInfo("B54 S3c costs", d);
-    check("B54 S3c: the made item has the like's costs through the game's own natives (the same count and the same first cost)", cnA > 0 && cnA == cnB && ga == gb && memcmp(ca, cb, 0x20) == 0, d);
+    check("B54 S3c: the made item has the like's costs through the game's own natives (the same count, the same first 16 bytes, the same data behind the two pointers)", cnA > 0 && cnA == cnB && ga == gb && memcmp(ca, cb, 16) == 0 && derefOk == 2 && memcmp(da, db, sizeof(da)) == 0, d);
     check("B54 S3c: the made item and its price are taken out again", itemPriceRemove(made) && itemInfoRemove(made) && !itemPriceHas(made), "");
 }
 
