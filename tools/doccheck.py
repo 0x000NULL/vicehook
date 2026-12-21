@@ -152,7 +152,7 @@ def git(root, *args):
 
 
 def release_tags(root):
-    return [t for t in git(root, "tag", "--sort=version:refname").split() if re.match(r"^v\d+\.\d+\.\d+$", t)]
+    return [t for t in git(root, "tag", "--merged", "HEAD", "--sort=version:refname").split() if re.match(r"^v\d+\.\d+\.\d+$", t)]  # a tag only a fork has (v0.3.4, v0.3.5) is not a release
 
 
 def versions(root):
