@@ -1,0 +1,47 @@
+B54 S1: an item the game knows (itemInfoAdd, itemInfoRemove, itemInfoHas, Lua vh.item_info_add, vh.item_info_remove and vh.item_info_has), ViceHookTest parts iteminfo, iteminfolua and iteminfoafter, larp on the second game PC (homePC), 2026-12-20, ViceHook dev build 7f1b1c5 (branch b54-s1), game 1.0.2.1, one boot, ten parts, 69 checks passed and none failed, no crash.
+
+== what the exe shows (read from the game's own code, 1.0.2.1)
+The game keeps its items in one sorted table. The lookup (game+0xB1ED80, engine pattern item_info_lookup) takes the manager and a hash: it reads a u16 count at manager+0x60 and the records from the pointer at manager+0x58, does a binary search over records of 0x68 bytes (imul r10, r8, 0x68) on the u32 at the start of each record, and returns the record + 8. The manager comes from the global at game+0xABB75A0 (engine pattern item_info_mgr): the item factory at game+0x2EBAE30 loads it (mov rcx, [rip+...] at game+0x2EBAE49) and calls the lookup with the item's hash at +0x38 of its description.
+The table is not written by ViceHook: a bigger copy is built (the game's records plus the new one, sorted, with 8 spare records after the end) and swapped in by writing the base pointer and the count (the base first when it grows, the count first when it shrinks). The new record is the copied item's record with the u32 at +0 and the u32 at +0x10 set to the new key (both hold the item's hash in the game's own records). Removing the last item, or a plugin reload, writes the game's own pointer and count back.
+
+== ViceHook.log (homePC b54e-7f1b1c5), the itemInfo lines
+itemInfoAdd: item 0xB54A0001 now in the game's table as a copy of 0xCA00E972 (27115 records, were 27114)
+itemInfoAdd: the game already has item 0xB54A0001
+itemInfoAdd: the game has no item 0x12345679 to copy
+itemInfoAdd: item 0xB54A0002 now in the game's table as a copy of 0xCA00E972 (27116 records, were 27114)
+itemInfoRemove: 0xCA00E972 was not added by itemInfoAdd
+itemInfoRemove: 0xB54A0001 is out; the table has 27115 records
+itemInfoRemove: 0xB54A0001 was not added by itemInfoAdd
+itemInfoRemove: 0xB54A0002 is out; the table has 27114 records (the game's own again)
+itemInfoAdd: item 0xB54A0001 now in the game's table as a copy of 0xCA00E972 (27115 records, were 27114)
+itemInfoAdd: item 0xE3BE6F65 now in the game's table as a copy of 0xCA00E972 (27115 records, were 27114)
+itemInfoAdd: the game already has item 0xE3BE6F65
+itemInfoAdd: the game has no item 0x12345679 to copy
+itemInfoRemove: 0xE3BE6F65 is out; the table has 27114 records (the game's own again)
+itemInfoAdd: item 0x7DF1EF61 now in the game's table as a copy of 0xCA00E972 (27115 records, were 27114)
+itemInfoRemove: 0x7DF1EF61 was not added by itemInfoAdd
+
+== selftest lines
+PASS [strict]: B54: a key itemInfoAdd didn't make can't be removed ()
+PASS [strict]: B54: a second item beside the first ()
+PASS [strict]: B54: a source the game doesn't have is refused ()
+PASS [strict]: B54: after the reload the item is gone and the game's own table is back ()
+PASS [strict]: B54: an item to copy is found (a worn item the game's table has: 0xCA00E972 (of 38 worn))
+PASS [strict]: B54: itemInfoAdd made the first item and the game's lookup finds it ()
+PASS [strict]: B54: one is added again and left for the reload ()
+PASS [strict]: B54: removing it twice is refused ()
+PASS [strict]: B54: the Lua mod made, found and removed an item under ViceLua (scripts\vh-fields) (2 lines reported)
+PASS [strict]: B54: the first is taken out and the second stays ()
+PASS [strict]: B54: the game's own items are still all found (as many as before the first add) (7 of 38 worn items found by the game's lookup, 7 before the first add)
+PASS [strict]: B54: the item info calls are known on this build ()
+PASS [strict]: B54: the last item is taken out, the table is the game's again ()
+PASS [strict]: B54: the new keys are not known first ()
+PASS [strict]: B54: the same key again is refused ()
+
+== the Lua mod's checks (scripts\vh-fields under ViceLua)
+PASS [strict]: item info: a worn item the game's table has to copy from (CA00E972)
+PASS [strict]: item info: vh.item_info_add makes an item the game's lookup finds, a repeat and a missing source are refused, only this mod's item can be removed (before false, made true (nil), found true, again false, no source false, foreign remove false, removed true, after false)
+
+== the parts that read the same tables, same boot: shop 3, shopkeep 1, shopreload 1, worn 14, wornkey 11, ammo 8, camview 14, all passed
+
+== offline: ViceHook selftest against the game exe: pattern item_info_lookup: 1 match, game+0xB1ED80; pattern item_info_mgr: 1 match, game+0xABB75A0; 113 of 113 engine patterns resolved. luatest: 343 passed, 0 failed.
