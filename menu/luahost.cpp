@@ -1749,8 +1749,19 @@ int wheelResult(lua_State* L, int r) {
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r == 1), 1;
 }
-int vhWheelItemAdd(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemAdd(hashArg(L, 1))); }
-int vhWheelItemRemove(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemRemove(hashArg(L, 1))); }
+int vhWheelItemAdd(lua_State* L) {
+    const uint32_t key = hashArg(L, 1);
+    const int r = gameOf(L).wheelItemAdd(key);
+    auto& mine = modOf(L).wheelItems;
+    if (r == 1 && std::find(mine.begin(), mine.end(), key) == mine.end()) mine.push_back(key);
+    return wheelResult(L, r);
+}
+int vhWheelItemRemove(lua_State* L) {
+    const uint32_t key = hashArg(L, 1);
+    auto& mine = modOf(L).wheelItems;
+    mine.erase(std::remove(mine.begin(), mine.end(), key), mine.end());
+    return wheelResult(L, gameOf(L).wheelItemRemove(key));
+}
 int vhWheelItemHas(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemHas(hashArg(L, 1))); }
 // vh.ped_worn, vh.ped_worn_remove and vh.ped_worn_remove_categories (B38): what a ped wears, piece by piece, and taking pieces off
 int vhPedWorn(lua_State* L) {
@@ -3495,6 +3506,7 @@ bool Host::run(Mod& m, int nargs) {
 void Host::dropGameThings(Mod& m) {
     for (int id : m.markers) game_.markerRemove(id);
     for (uint32_t id : m.phoneApps) game_.phoneRemove(id);
+    for (uint32_t key : m.wheelItems) game_.wheelItemRemove(key);
     for (int id : m.sounds) game_.soundStop(id);
     for (int id : m.prompts) game_.hudClear(200, id);
     for (auto& c : m.choices)
@@ -3527,6 +3539,7 @@ void Host::dropGameThings(Mod& m) {
     m.timecycleVars.clear();
     m.markers.clear();
     m.phoneApps.clear();
+    m.wheelItems.clear();
     for (auto& r : m.pauseRows) game_.pauseRowRemove(r.id);  // the Lua refs go with the state
     m.pauseRows.clear();
     for (const int id : m.alerts) game_.alertClose(id);

@@ -1352,6 +1352,22 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostrin
         if (mode == 0) check("wheel items: the name is hashed and every key reaches the game", wg.did.size() == 4 && wg.did[1] == "has " + std::to_string(0xC00C2F64u),
                              wg.did.empty() ? "" : wg.did[0]);
     }
+    {  // a mod's wheel items go when the mod stops (a reload stops it first)
+        WheelItemGame wg;
+        CreateDirectoryW((g_root + L"\\wheelstop").c_str(), nullptr);
+        put(L"wheelstop\\w\\main.lua", R"(
+vh.wheel_item_add(0xC00C2F64)
+vh.wheel_item_add(0x29E48687)
+vh.wheel_item_remove(0x29E48687)
+)");
+        {
+            lh::Host sh(wg);
+            sh.loadAll(g_root + L"\\wheelstop");
+        }
+        const std::string want = "remove " + std::to_string(0xC00C2F64u);
+        check("wheel items: a mod's item is taken out when the mod stops, and one it removed itself isn't asked again",
+              wg.did.size() == 4 && wg.did[3] == want, wg.did.empty() ? "" : wg.did.back());
+    }
 
     // ---- a car's pedals (B38): vh.vehicle_pedal reaches the game with the vehicle, the pedal, the value and the time; a bad pedal, value or time is an error; nil and the reason for an old ViceHook
     struct PedalGame : FakeGame {

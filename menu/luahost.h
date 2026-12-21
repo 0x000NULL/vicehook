@@ -348,6 +348,7 @@ struct Mod {
     uint64_t stamp = 0;  // its .lua files' names, sizes and times when it loaded: a change reloads it
     std::vector<int> markers;               // vh.marker_add: removed when the mod closes, reloads or is turned off
     std::vector<uint32_t> phoneApps;        // vh.phone_app_add: the same
+    std::vector<uint32_t> wheelItems;       // vh.wheel_item_add: the same
     int uid = 0;                            // this load's number (not reused: a row picked before a reload finds no mod)
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
