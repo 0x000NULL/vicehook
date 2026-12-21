@@ -11,6 +11,7 @@
 #include <atomic>
 #include <cstring>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 #include "core.h"
@@ -1359,6 +1360,7 @@ constexpr uint64_t kSlotCount = 0x60C53ABAFCC11B47ull, kEquippedInSlot = 0x4DA0A
 constexpr uint32_t kWheelSlots[] = {0x1D2757A5, 0x2AE8F328, 0xB0D77466, 0x7A78C04D};
 struct WheelItem { uint32_t key; ULONGLONG retryAt; bool failing, ours; };  // ours: ViceHook gave it, so it's ViceHook's to take
 std::vector<WheelItem> g_wheel;  // tick thread: the items wheelItemAdd put in the wheel
+std::vector<uint32_t> g_wheelTakes;  // tick thread: ours to take out, asked for off a script fiber; ViceHook's script takes them
 Ped playerPed() {
     nativeInit(kPlayerPed);
     const uint64_t* r = nativeCall();
@@ -1400,7 +1402,10 @@ bool wheelTake(Ped ped, uint32_t key) {
 VH_API BOOL wheelItemAdd(uint32_t key) {
     if (!key || !ready("wheelItemAdd")) return FALSE;
     const Ped ped = playerPed();
-    const bool had = wheelGuid(ped, key) != 0;  // the player's own: kept in the wheel, never taken
+    const auto take = std::find(g_wheelTakes.begin(), g_wheelTakes.end(), key);
+    const bool taking = take != g_wheelTakes.end();  // still ours: it's in the wheel only because it isn't taken yet
+    if (taking) g_wheelTakes.erase(take);
+    const bool had = !taking && wheelGuid(ped, key) != 0;  // the player's own: kept in the wheel, never taken
     if (!had) give("wheelItemAdd", ped, key, 2, 0xFFFFFFFF);
     if (!wheelGuid(ped, key)) return vhLog("wheelItemAdd: 0x%08X is not in the wheel after the give (no item of that key, or one the wheel doesn't take)", key), FALSE;
     auto it = std::find_if(g_wheel.begin(), g_wheel.end(), [&](const WheelItem& w) { return w.key == key; });
@@ -1415,7 +1420,12 @@ VH_API BOOL wheelItemRemove(uint32_t key) {
     if (it == g_wheel.end()) return FALSE;
     const bool ours = it->ours;
     g_wheel.erase(it);
-    if (ours && !wheelTake(playerPed(), key) && wheelGuid(playerPed(), key)) return vhLog("wheelItemRemove: the game kept 0x%08X", key), FALSE;
+    if (!ours) return TRUE;
+    if (!scriptCanWait()) {  // can't wait to see it go, so not TRUE yet: ViceHook's script takes it out and waits
+        g_wheelTakes.push_back(key);
+        return vhLog("wheelItemRemove: 0x%08X is taken out by ViceHook's script in a moment (called off a script fiber)", key), FALSE;
+    }
+    if (!wheelTake(playerPed(), key) && wheelGuid(playerPed(), key)) return vhLog("wheelItemRemove: the game kept 0x%08X", key), FALSE;
     return TRUE;
 }
 
@@ -1425,6 +1435,10 @@ VH_API BOOL wheelItemHas(uint32_t key) { return scriptCanCall() && key && wheelG
 // while it fails, with one log line for a run of failures
 void wheelItemsMain() {
     for (;;) {
+        const std::vector<uint32_t> takes = std::exchange(g_wheelTakes, {});  // a take waits: the list may grow meanwhile
+        for (uint32_t key : takes)
+            if (wheelGuid(playerPed(), key) && !wheelTake(playerPed(), key))
+                vhLog("wheelItemRemove: the game kept 0x%08X (taken by ViceHook's script)", key);
         const ULONGLONG now = GetTickCount64();
         for (size_t i = 0; i < g_wheel.size(); i++) {
             WheelItem w = g_wheel[i];
@@ -1441,13 +1455,16 @@ void wheelItemsMain() {
 }
 
 void wheelItemsDrop() {
-    if (g_wheel.empty()) return;
     const Ped ped = playerPed();
-    int kept = 0;
-    for (const WheelItem& w : g_wheel) kept += w.ours && wheelGuid(ped, w.key) && !wheelTake(ped, w.key);
-    if (kept) vhLog("wheel items: the game kept %d of %zu on the reload", kept, g_wheel.size());
+    for (const WheelItem& w : g_wheel)
+        if (w.ours) g_wheelTakes.push_back(w.key);
+    for (uint32_t key : g_wheelTakes) wheelTake(ped, key);  // no fiber here, so nothing waits to see them go; nothing reads it either
     g_wheel.clear();
+    g_wheelTakes.clear();
 }
+
+void wheelItemForTest(uint32_t key) { g_wheel.push_back({key, 0, false, true}); }
+size_t wheelTakesForTest() { return g_wheelTakes.size(); }
 
 // Map markers (blips), with the game's own natives. What a marker needs to be drawn was seen in VISE 0.6.0
 // (github.com/letilav0/VISE, MIT; scripts/lib/game_ui.luau): BLIP_ADD_FOR_COORDS with a style that draws, where

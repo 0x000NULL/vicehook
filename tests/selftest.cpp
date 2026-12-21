@@ -352,6 +352,42 @@ void markerThreadTests() {
     g_tickThread = 0;
 }
 
+bool g_fakeBat;  // W26: the bat is in the fake wheel
+int g_fakeTakes;
+void fakeWheelPed(NativeContext* c) { c->ret[0] = 1, c->ret[1] = 1; }
+void fakeWheelInventory(NativeContext* c) { c->ret[0] = 7; }
+void fakeWheelSlotCount(NativeContext* c) { c->ret[0] = g_fakeBat && static_cast<uint32_t>(c->args[2]) == 0x1D2757A5; }
+void fakeWheelInSlot(NativeContext* c) {
+    uint64_t* out = reinterpret_cast<uint64_t*>(c->args[4]);
+    out[1] = 0xABC, out[2] = 0x29E48687;
+}
+void fakeWheelTake(NativeContext*) { g_fakeTakes++, g_fakeBat = false; }
+
+// W26: wheelItemRemove off a script fiber can't wait to see the item go, so it isn't TRUE: ViceHook's script takes it
+void wheelRemoveTests() {
+    const std::pair<uint64_t, void (*)(NativeContext*)> fakes[] = {
+        {0x6471F11FF69D8A77ull, &fakeWheelPed}, {0x5C09919CEC2DCB5Dull, &fakeWheelInventory},
+        {0x60C53ABAFCC11B47ull, &fakeWheelSlotCount}, {0x4DA0A53541FEDA8Eull, &fakeWheelInSlot}, {0x6E7EEB7AAE3C48EAull, &fakeWheelTake}};
+    for (const auto& f : fakes) g_natives[f.first] = reinterpret_cast<void*>(f.second);
+    g_tickThread = GetCurrentThreadId();
+    static Script standIn{nullptr, nullptr};  // the script thread with no fiber, as an unload handler or asScript
+    g_current = &standIn;
+    g_fakeBat = true;
+    wheelItemForTest(0x29E48687);
+    expect(wheelItemHas(0x29E48687), "wheel items: wheelItemHas finds the bat in the wheel");
+    bool offThread = true;
+    std::thread([&] { offThread = wheelItemRemove(0x29E48687) || wheelItemHas(0x29E48687); }).join();
+    expect(!offThread && wheelTakesForTest() == 0, "wheel items: FALSE off the script thread, and nothing is taken");
+    expect(!wheelItemRemove(0x29E48687) && g_fakeTakes == 0 && g_fakeBat && wheelTakesForTest() == 1,
+           "wheel items: wheelItemRemove off a fiber is FALSE while the item is still there; ViceHook's script takes it");
+    expect(!wheelItemRemove(0x29E48687) && wheelTakesForTest() == 1, "wheel items: a second remove is FALSE and asks nothing more");
+    wheelItemsDrop();
+    expect(g_fakeTakes == 1 && !g_fakeBat && wheelTakesForTest() == 0, "wheel items: the reload takes out what was waiting");
+    for (const auto& f : fakes) g_natives.erase(f.first);
+    g_current = nullptr;
+    g_tickThread = 0;
+}
+
 // Issue #9: a native that faults 3 plugin calls in a row is not called again; the console's calls
 // neither count nor are cut off.
 void cutoffTests() {
@@ -1453,7 +1489,7 @@ int wmain(int argc, wchar_t** argv) {
     offThreadTests();
     tracerTests();
     saveHoldTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    wheelRemoveTests();
     eventTests();
     memoryTests();
     pipeTests();

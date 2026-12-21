@@ -599,9 +599,10 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
 // mod's catalogue adds, docs/research/weapon-wheel.md). wheelItemAdd gives it when the wheel hasn't got it, and TRUE
 // means the wheel has it now; from then on ViceHook gives it again whenever the game takes it away (the game drops
 // items it doesn't count as owned when the session starts, so a mod may call this before then). Only from a script
-// fiber, as giveWeapon. wheelItemRemove takes it out of the wheel and stops that; the plugins' reload takes out every
-// one. An item the player had before wheelItemAdd stays theirs: neither takes it. wheelItemHas says whether the wheel
-// has it now. Script thread. Newer than 0.28.1.
+// fiber, as giveWeapon. wheelItemRemove takes it out of the wheel and stops that; TRUE once the item is gone. Off a
+// fiber it can't wait for that, so it's FALSE and ViceHook's own script takes the item out a moment later. The plugins'
+// reload takes out every one. An item the player had before wheelItemAdd stays theirs: neither takes it, and
+// wheelItemRemove is TRUE for it. wheelItemHas says whether the wheel has it now. Script thread. Newer than 0.28.1.
 VH_API BOOL wheelItemAdd(uint32_t key);
 VH_API BOOL wheelItemRemove(uint32_t key);
 VH_API BOOL wheelItemHas(uint32_t key);

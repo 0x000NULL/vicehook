@@ -259,6 +259,8 @@ void timecycleVarsDrop();  // on reload
 void shopItemsDrop();      // spawn.cpp: the shops' item lists back as the game had them, on reload
 void wheelItemsDrop();     // spawn.cpp, script thread: takes wheelItemAdd's items out of the wheel, on reload
 void wheelItemsMain();     // spawn.cpp: ViceHook's own script that gives them again when the game takes them
+void wheelItemForTest(uint32_t key);  // selftest: KEY as one wheelItemAdd gave
+size_t wheelTakesForTest();          // selftest: how many wait for ViceHook's script to take them
 int checkingStacks();       // spawn.cpp, script thread: how many cash stacks BuckMe checking has (0: not open yet), -1 when unreadable
 uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread: the engine object of a vehicle by its handle (the pool walked), 0 when not found
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
