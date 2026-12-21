@@ -6,6 +6,9 @@
   so a plugin can walk the wardrobe instead of asking about one item at a time. It reads the container the game keeps them in, so it also lists an item a mod granted through an award (`awardAdd`,
   `itemAwardGrant`). In the test save it listed 63 items, and 64 after a mod-granted item. It only reads, and only for the player's ped (B54). Since next.
 
+- **Animal previews in ViceMenu.** Spawn and Change model now show the game's own pictures for 243 animal models.
+  ViceHook keeps the game folder search order and prefers the larger UI store within the same installation.
+
 ## 0.29.1 (2026-12-21)
 
 0.29.0 was tagged but not released: its ViceLua.asi went into the zip unsigned. Its changes, under 0.29.0 below, come out with 0.29.1.

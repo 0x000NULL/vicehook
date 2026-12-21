@@ -283,10 +283,15 @@ spawns. They are kept in ViceMenu.ini's `[favourites]`. An option that is gone (
 ### Previews
 
 In Vehicle → Looks → Rims, open a letter and highlight a rim to see it before applying it.
+Highlight an animal in Spawn → Peds or Player → Change model to see its picture. Search, favorites, recent spawns
+and saved looks use the same pictures. Several models can share one species photo. Animals without artwork show no card.
 ViceMenu also shows pictures for vehicles, props and entries in Give weapons. It uses the
 game's own pictures where available. The overlay reads them from `data/ttdb/ui/ttdb_ui.ttpf` on demand.
-The current catalog has built-in pictures for all 475 rims, 278 vehicles, 26 props and 113 inventory entries on
+The current catalog has built-in pictures for all 475 rims, 278 vehicles, 243 of 260 animals, 26 props and 113 inventory entries on
 game build 1.0.2.1. These previews need no download and write no pictures to disk. Use the matching ViceHook.dll and ViceMenu.asi.
+ViceHook uses the first game folder found. If a path points into a patch under that game's pack folder, it tries
+the larger of the patch and main UI stores first. It checks the index before loading either file.
+If none works, it retries on a new request after 30 seconds. The selected file is logged in ViceHook.log.
 If the game is in a separate folder and the overlay cannot find it, set the `VICEHOOK_GAME_DIR`
 environment variable to the game folder before starting the launcher. VODKA's Linux launcher (`linux/run.sh`) sets
 `LARP_GAME_DIR`, which ViceHook also reads.

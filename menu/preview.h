@@ -2,7 +2,7 @@
 #pragma once
 #include "settings.h"
 #include "nativepictures.h"
-#include <set>
+#include <map>
 
 namespace vm {
 namespace native {
@@ -14,6 +14,7 @@ template <size_t N> inline uint64_t lookup(const Binding (&rows)[N], uint64_t id
 inline uint64_t picture(const Preview& p) {
     switch (p.kind) {
     case Preview::Vehicle: return lookup(vehicles, p.key);
+    case Preview::Animal: return lookup(animals, p.key);
     case Preview::Prop: return lookup(props, p.key);
     case Preview::Weapon: return lookup(inventory, p.key);
     case Preview::Rim: return lookup(rims, p.key);
@@ -21,19 +22,28 @@ inline uint64_t picture(const Preview& p) {
     }
 }
 
+// Only known animal keys get a row preview. Never request pictures for human peds.
+inline Preview animal(uint64_t key, const char* name = nullptr) {
+    return lookup(animals, key) ? Preview{Preview::Animal, key, name} : Preview{};
+}
+
 // See createTexture in sdk/inc/main.h. Retry -2 on the next frame.
-// An old host treats the request as a missing file, so remember misses.
+// Cache misses, but allow a later request if the game folder was not ready yet.
 class Requests {
-    std::set<uint64_t> missing;
+    std::map<uint64_t, ULONGLONG> missing;
 public:
     template<class Load> int get(const Preview& p, Load load) {
         const auto key = picture(p);
-        if (!key || missing.count(key)) return -1;
+        if (!key) return -1;
+        if (auto it = missing.find(key); it != missing.end()) {
+            if (GetTickCount64() < it->second) return -1;
+            missing.erase(it);
+        }
         char name[48];
-        snprintf(name, sizeof name, "game-preview:%c/%016llx", p.kind == Preview::Vehicle ? 'v' : 'i',
+        snprintf(name, sizeof name, "game-preview:%c/%016llx", (p.kind == Preview::Vehicle || p.kind == Preview::Animal) ? 'v' : 'i',
                  (unsigned long long)key);
         const int id = load(name);
-        if (id == -1) missing.insert(key);
+        if (id == -1) missing[key] = GetTickCount64() + 30000;
         return id;
     }
 };

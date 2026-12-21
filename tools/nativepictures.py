@@ -127,6 +127,36 @@ def unique_pictures(rows, ids, art):
     return {key: next(iter(values)) for key, values in matches.items() if len(values) == 1}
 
 
+def animal_pictures(spawn, available):
+    """Resolve only animals from the named ped groups. Sexes and coats may share a photo."""
+    aliases = {}
+    for line in Path(__file__).with_name("animalpictures.tsv").read_text(encoding="utf-8").splitlines():
+        if not line or line.startswith("#"):
+            continue
+        stem, suffix = line.split("\t")
+        if stem in aliases or not re.fullmatch(r"0x[0-9a-fA-F]{16}|[a-z0-9_]+", suffix):
+            raise ValueError(f"bad or duplicate animal alias: {line}")
+        aliases[stem] = suffix
+
+    animals, pictures = {}, {}
+    for group, count in re.findall(r'\{"Animals: [^"]+", (\w+), (\d+)\}', spawn):
+        group_models = models(spawn.split(f" {group}[] = {{", 1)[1].split("};", 1)[0])
+        if len(group_models) != int(count):
+            raise ValueError(f"unexpected animal list in {group}")
+        animals.update(group_models)
+
+    for key, name in animals.items():
+        # Cottonmouth uses BCPack BC1 (codec 0x04), unsupported by the current reader.
+        if name == "crr_snake_cottonmouthflorida_m_00":
+            continue
+        stem = re.sub(r"_[mf]_\d+$", "", name[4:])
+        suffix = aliases.get(name, aliases.get(stem, stem))
+        texture = int(suffix, 16) if suffix.startswith("0x") else name64("GRID_SML_L_ANML_" + suffix)
+        if texture in available:
+            pictures[key] = texture
+    return animals, pictures
+
+
 def generate(args):
     available = texture_keys(args.game / "data/ttdb/ui/ttdb_ui.ttpf")
     props, parts, icons, photos = read_catalog(args, available)
@@ -167,6 +197,7 @@ def generate(args):
         out.extend(["};", ""])
 
     table("vehicles", vehicles, cars)
+    table("animals", *animal_pictures(spawn, available))
     table("props", objects, unique_pictures(objects, props, icons))
     table("inventory", inventory, {k: next(iter(v)) for k, v in icons.items() if k in inventory and len(v) == 1})
     out.append(f"inline constexpr uint32_t rimSlot = 0x{int(RIM_SLOT, 16):08X}u;")

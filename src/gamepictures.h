@@ -99,16 +99,57 @@ inline std::wstring vodkaFolder() {
     return dir;
 }
 
-inline std::wstring under(std::wstring dir) {
-    for (int i = 0; i < 5 && !dir.empty(); ++i) {
-        auto p = dir + L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
-        DWORD attr = GetFileAttributesW(p.c_str());
-        if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) return p;
-        auto at = dir.find_last_of(L"/\\");
-        if (at == std::wstring::npos) break;
-        dir.resize(at);
+// Keep the original search order across installations. Only a store inside
+// <game>\pack\<layer> competes with its own game's main store.
+struct Stores {
+    struct File { std::wstring path; uint64_t bytes; };
+    std::vector<File> files;
+
+    template<class SizeOf> bool search(std::wstring dir, SizeOf sizeOf) {
+        if (!files.empty()) return true;
+        std::replace(dir.begin(), dir.end(), L'/', L'\\');
+        while (!dir.empty() && (dir.back() == L'\\' || dir.back() == L'"')) dir.pop_back();
+        const auto add = [&](const std::wstring& root) {
+            const auto path = root + L"\\data\\ttdb\\ui\\ttdb_ui.ttpf";
+            const auto bytes = sizeOf(path);
+            if (bytes < 0) return false;
+            files.push_back({path, uint64_t(bytes)});
+            return true;
+        };
+        for (int i = 0; i < 5 && !dir.empty(); ++i) {
+            const auto at = dir.rfind(L'\\');
+            const bool layer = at != dir.npos && at >= 5 && !_wcsnicmp(dir.c_str() + at - 5, L"\\pack", 5);
+            const bool found = add(dir);
+            if (layer) {
+                // Even a hint deep inside a patch may lead here. Do not walk
+                // into a second installation above the game root.
+                add(dir.substr(0, at - 5));
+                if (files.size() == 2 && files[1].bytes > files[0].bytes) std::swap(files[0], files[1]);
+                return !files.empty();
+            }
+            if (found) return true;
+            if (at == dir.npos) break;
+            dir.resize(at);
+        }
+        return false;
     }
-    return {};
+
+    bool search(const std::wstring& dir) {
+        return search(dir, [](const std::wstring& path) -> int64_t {
+            WIN32_FILE_ATTRIBUTE_DATA d{};
+            if (!GetFileAttributesExW(path.c_str(), GetFileExInfoStandard, &d) ||
+                (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) return -1;
+            return (int64_t(d.nFileSizeHigh) << 32) | d.nFileSizeLow;
+        });
+    }
+
+    std::wstring best() const { return files.empty() ? std::wstring{} : files.front().path; }
+};
+
+inline std::wstring under(const std::wstring& dir) {
+    Stores stores;
+    stores.search(dir);
+    return stores.best();
 }
 
 // The arguments of a command line after the program, split as Windows splits them for the simple cases: spaces between,
@@ -130,35 +171,44 @@ inline std::vector<std::wstring> argsAfterProgram(const std::wstring& line) {
     return out;
 }
 
-inline std::wstring storePath(const std::wstring& mods) {
+inline Stores storeCandidates(const std::wstring& mods) {
+    Stores stores;
     const auto overrideDir = env(L"VICEHOOK_GAME_DIR");
-    if (!overrideDir.empty()) return under(overrideDir);
-    if (auto p = under(mods); !p.empty()) return p;
+    if (!overrideDir.empty()) {
+        stores.search(overrideDir);
+        return stores;
+    }
+    if (stores.search(mods)) return stores;
     wchar_t buf[4096] = {};
     DWORD n = GetModuleFileNameW(nullptr, buf, 4096);
     if (n && n < 4096) {
         const std::wstring exe(buf, n);
-        if (auto p = under(exe.substr(0, exe.find_last_of(L"/\\"))); !p.empty()) return p;
+        if (stores.search(exe.substr(0, exe.find_last_of(L"/\\")))) return stores;
         if (exe.size() >= 9 && !_wcsicmp(exe.c_str() + exe.size() - 9, L"vodka.exe")) {
-            if (auto p = under(vodkaFolder()); !p.empty()) return p;
+            if (stores.search(vodkaFolder())) return stores;
         }
     }
     // VODKA's Linux launcher (linux/run.sh) has no launcher-config.json; it gives the game folder in LARP_GAME_DIR
-    if (auto p = under(env(L"LARP_GAME_DIR")); !p.empty()) return p;
+    if (stores.search(env(L"LARP_GAME_DIR"))) return stores;
     // larp run "<game folder>\game_scarlett_master.exe": the game is on the layer's own command line, wherever larp.exe is
     for (const std::wstring& a : argsAfterProgram(GetCommandLineW())) {
         if (a.find_first_of(L"\\/") == std::wstring::npos) continue;
         const DWORD attr = GetFileAttributesW(a.c_str());
         if (attr == INVALID_FILE_ATTRIBUTES) continue;
         const std::wstring dir = (attr & FILE_ATTRIBUTE_DIRECTORY) ? a : a.substr(0, a.find_last_of(L"\\/"));
-        if (auto p = under(dir); !p.empty()) return p;
+        if (stores.search(dir)) return stores;
     }
     n = GetCurrentDirectoryW(4096, buf);
-    return n && n < 4096 ? under(buf) : std::wstring{};
+    if (n && n < 4096) stores.search(buf);
+    return stores;
+}
+
+inline std::wstring storePath(const std::wstring& mods) {
+    return storeCandidates(mods).best();
 }
 
 // Inventory art has straight alpha. Centre it without distortion on a
-// dark, opaque 2:1 card. Vehicle pictures already fill the card.
+// dark, opaque 2:1 card. Vehicle and animal pictures already fill the card.
 inline bool decode(Request r, ttpf::Picture& pic, std::string& why) {
     if (r.raw) {  // as it is: halved while a side is over 2048, alpha premultiplied for the overlay
         if (!ttpf::decode(r.key, &pic, 1, &why)) return false;

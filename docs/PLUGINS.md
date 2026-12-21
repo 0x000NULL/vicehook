@@ -183,7 +183,7 @@ if (itemInfoAdd(kJacket, kStockJacket) && awardAdd(kJacketAward, kJacket, kStock
     itemAwardGrant(kJacketAward);
 ```
 
-For built-in pictures (target 0.12.0, unreleased), call `createTexture` with `game-preview:v/<key>` for a vehicle
+For built-in pictures, call `createTexture` with `game-preview:v/<key>` for a vehicle or animal photo
 or `game-preview:i/<key>` for an icon. Use the texture key from `menu/nativepictures.h` as 16 lowercase hex digits
 without `0x`. A return value of `-2` means the store is opening. Retry on a later frame. Treat `-1` as unavailable
 and cache only nonnegative ids, including zero. Ordinary file paths never return `-2`.
