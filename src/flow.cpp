@@ -1245,11 +1245,15 @@ VH_API int getFlowActiveNodes(uint32_t* out, int cap) {
     return static_cast<int>(act.size());
 }
 
-namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); std::vector<std::string> phoneFeedResearch(); std::vector<std::string> phoneHomeResearch(); }  // B41, with the phone's messages below
+namespace { std::string phoneCacheCommand(const std::string& sub); std::vector<std::string> phoneCommsResearch(); std::string phoneCommsWatch(); std::vector<std::string> phoneFeedResearch(); std::vector<std::string> phoneHomeResearch(); std::vector<std::string> phoneRefsResearch(); }  // B41, with the phone's messages below
 std::vector<std::pair<std::string, bool>> flowCommand(const std::vector<std::string>& t) {
     std::vector<std::pair<std::string, bool>> out;
     std::string sub = t.size() > 1 ? t[1] : "";
     for (auto& c : sub) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
+    if (sub == "phonerefs") {  // research, branch b41-calls-research, not for main
+        for (const std::string& l : phoneRefsResearch()) out.push_back({l, true});
+        return out;
+    }
     if (sub == "phonehome") {  // research, branch b41-calls-research, not for main
         for (const std::string& l : phoneHomeResearch()) out.push_back({l, true});
         return out;
@@ -1856,6 +1860,33 @@ std::string phoneCommsWatch() {
 // the object is new each time the phone opens): 0x100 bytes before and after it as words, and each word that points at
 // a list {type, data, u32 count} with up to 64 elements: its elements' objects, 0x40 bytes each. A reminder on the
 // home screen, if the save has one, should show as a list of other items than the tiles.
+std::vector<uint64_t> g_reminderObjs;  // research: the 17CA1D94:T4641 objects phonehome saw, for phonerefs
+// A valid type record: its program's own record at its index
+bool validRec(uint64_t rec) {
+    const uint64_t prog = rec ? q64(rec + kRecProgram) : 0;
+    return prog && typeRecord(prog, q32(rec + kRecIndex)) == rec;
+}
+// Research (B41 reminders, b41h2): who holds the reminder objects (17CA1D94:T4641) and the home list's nodes once the
+// phone is put away: every heap word that points at one of them (or at the list), with the object it sits in (the
+// nearest valid header up to 0x100 bytes before it) and its offset there. Up to 60 hits.
+std::vector<std::string> phoneRefsResearch() {
+    std::vector<std::string> out;
+    if (g_reminderObjs.empty()) return {"phonerefs: no reminder objects seen (run phonehome with the phone open first)"};
+    std::unordered_set<uint64_t> want(g_reminderObjs.begin(), g_reminderObjs.end());
+    std::vector<std::pair<uint64_t, uint64_t>> hits;
+    scanHeaps([&](uint64_t a, uint64_t v) {
+        if (want.count(v) && hits.size() < 60) hits.push_back({a, v});
+    });
+    for (const auto& [a, v] : hits) {
+        uint64_t owner = 0;
+        for (uint64_t o = a & ~7ull; o + 0x100 > a && o > 0x10000 && !owner; o -= 8)
+            if (validRec(q64(o) & kHeaderMask)) owner = o;
+        out.push_back("phonerefs " + hex(a) + " -> " + hex(v) + (owner ? " in " + hex(owner) + " " + recLabel(q64(owner) & kHeaderMask) + " +" + std::to_string(a - owner) : " (no object found)"));
+    }
+    out.push_back("phonerefs: " + std::to_string(want.size()) + " objects, " + std::to_string(hits.size()) + " references");
+    for (const std::string& x : out) vhLog("%s", x.c_str());
+    return out;
+}
 std::vector<std::string> phoneHomeResearch() {
     std::vector<std::string> out;
     uint64_t field;
@@ -1901,9 +1932,11 @@ std::vector<std::string> phoneHomeResearch() {
             if (heapPtr(e) && rd(e, ew, sizeof(ew)))
                 for (int m = 1; m < 12; m++)
                     if (heapPtr(ew[m]) && objs.size() < 10) objs.push_back(ew[m]);
+            if (heapPtr(e)) g_reminderObjs.push_back(e);  // the list's nodes too
             for (size_t oi = 0; oi < objs.size(); oi++) {
                 uint32_t o[24] = {};
                 if (!heapPtr(objs[oi]) || !rd(objs[oi], o, sizeof(o))) continue;
+                if (i == 33 && oi && typeIs(q64(objs[oi]) & kHeaderMask, kStoryProgram, 4641)) g_reminderObjs.push_back(objs[oi]);
                 std::string s = "phonehome +" + std::to_string(8 * (i - 32)) + " [" + std::to_string(k) + "]" + (oi ? "." + std::to_string(oi) : "") + " " +
                                 hex(objs[oi]) + " " + recLabel(q64(objs[oi]) & kHeaderMask) + ":";
                 std::string texts;

@@ -4834,6 +4834,9 @@ void selftestPhoneHomeFeed() {
     }
     const std::string after = flowText("phonefeed");
     stInfo("B41 feed after closing", after.substr(0, 1500).c_str());
+    WAIT(3000);  // v3: who holds the reminders with the phone away
+    const std::string refs = flowText("phonerefs");
+    stInfo("B41 reminder refs", refs.substr(refs.size() > 1500 ? refs.size() - 1500 : 0).c_str());
 }
 
 // ---- part "phonetexts": B41 slice 1, the phone's text messages from the game's store. phoneThreads and phoneMessages on
