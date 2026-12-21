@@ -139,6 +139,18 @@ Since 0.12.0. The same call by the native's 64-bit id, as in natives.h (`vh.nati
 integer, a number as a float, a boolean as 0 or 1, an entity, a vector, a buffer's address, nil as 0. Its result is
 the raw first cell, an integer.
 
+#### Example: Jason's and Lucia's body
+
+The game keeps each lead's ranks (health, stamina, weight, muscle) by character, and two natives it has no name for read them. Both work through `vh.native(id, ...)`:
+
+```lua
+local jason = vh.joaat("jason")
+local muscle = vh.native(0x5BEA2E0B99571F5A, jason, 29)  -- 80 on the save this was tested on
+local weight = vh.native(0x5BEA2E0B99571F5A, jason, 14)  -- 40
+```
+
+`0x5BEA2E0B99571F5A` gets a character's base rank of an attribute: 0 health, 1 stamina, 14 weight (40, 60, 80 or 100), 29 muscle (40 to 100), 30 max health, 31 max stamina. With `vh.joaat("lucia")` it gives Lucia's. `0x0CDE8ACB5D22736D` turns the character's record hash (`0x072B3FF4` Jason, `0xD058819F` Lucia) into an id, and the get native takes that id too. For the lead you are playing, `ATTRIBUTE::GET_ATTRIBUTE_RANK(ped, attribute)` gives the same numbers. These are reads only. The training levels, the points and the body type are in the story's own data, and no native reaches them: Kerosene's Training Levels finds them by search. The three native ids and the attribute numbers are from Gamen0ut's notes for Kerosene; its set native (`0xC9441974E6FA0BD7`) is left out here because no run of ours has shown it work.
+
 ### `vh.buffer(size) -> buffer`
 
 Since 0.12.0. Memory of `size` bytes (1 to 65,536), zeroed, for a native's pointer argument.

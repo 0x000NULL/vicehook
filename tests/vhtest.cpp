@@ -1378,6 +1378,7 @@ void selftestBody();
 void selftestGear();
 void selftestGear2();
 void selftestPedal();
+void selftestPhysique();
 void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
@@ -1766,7 +1767,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5131,6 +5132,30 @@ void selftestPedal() {
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&car));
     ENTITY::DELETE_ENTITY(reinterpret_cast<Any>(&driver));
     gearLuaCheck("the pedal", "vhfields.pedal", "vhfields.pready");
+}
+
+// ---- part "physique": B38, read only: Jason's and Lucia's attribute ranks through the three unnamed natives Gamen0ut's notes (Kerosene research/training) name, the get ones only: 0x0CDE8ACB5D22736D
+// turns a character hash into an id and 0x5BEA2E0B99571F5A gets a character's base rank of an attribute (0 health, 1 stamina, 14 weight, 29 muscle, 30 max health, 31 max stamina), called here
+// both with the id and with the hash; the player's own ped is read through GET_ATTRIBUTE_RANK for the lead played now. INFO-style lines, no write. The levels stay in the story VM's record (Kerosene's scan).
+void selftestPhysique() {
+    char d[900];
+    if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B38 physique", "no ViceLua.asi: nothing was read");
+    for (const char* ev : {"vhfields.check", "vhfields.sready"})
+        eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+    size_t from = g_luaEvents.size(), cursor = from;
+    eventEmit("vhfields.physique", "{}");
+    const bool done = luaEvent("vhfields.sready", &cursor, 60000);
+    int checks = 0;
+    for (size_t i = from; i < g_luaEvents.size(); i++) {
+        const auto& [name, text] = g_luaEvents[i];
+        if (name != "vhfields.check") continue;
+        const size_t x = text.find('\t'), y = text.find('\t', x == std::string::npos ? 0 : x + 1);
+        if (x == std::string::npos || y == std::string::npos) continue;
+        checks++;
+        check(text.substr(x + 1, y - x - 1).c_str(), text.substr(0, x) == "1", text.substr(y + 1).c_str());
+    }
+    snprintf(d, sizeof(d), "%d lines reported", checks);
+    check("B38: the Lua mod read the attribute ranks under ViceLua (scripts\\vh-fields)", done && checks >= 1, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

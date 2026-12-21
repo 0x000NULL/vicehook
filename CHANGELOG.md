@@ -12,6 +12,9 @@
   so before this the example needed a UI mod made with vicerpf. That route is still there behind `kOwnScreen` in
   `examples/phone-app/src/plugin.cpp`. Tested in game (B14). Newer than 0.28.1.
 
+- **Docs: reading Jason's and Lucia's weight, muscle and health.** Two natives the game has no name for read a lead's base ranks, and `vh.native` calls
+  them by id. The new example in docs/lua-api.md has the ids and the attribute numbers. A part of the self-test checks them in game for both leads (B38).
+
 - **A plugin can put up to 14 tiles on the phone's home screen.** It was six. The game's list holds 16 and the game
   uses 10 of them, so more than six needed a longer array, which ViceHook now makes when the phone opens. The home
   screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game

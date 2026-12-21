@@ -156,6 +156,53 @@ vh.on("vhfields.pedal", function()
   end)
 end)
 
+-- B38: Jason's and Lucia's attribute ranks (read only)
+vh.on("vhfields.physique", function()
+  vh.after(0, function()
+    local attrs = {0, 1, 14, 29, 30, 31}
+    local names = {jason = vh.joaat("jason"), lucia = vh.joaat("lucia")}
+    local byName = {}  -- the get native with the joaat of the character's name: what the docs say to use
+    local recordHash = {jason = 0x072B3FF4, lucia = 0xD058819F}
+    for _, who in ipairs({"jason", "lucia"}) do
+      for _, kind in ipairs({"joaat of the name", "the record's character hash"}) do
+        local hash = kind == "joaat of the name" and names[who] or recordHash[who]
+        local okid, id = pcall(vh.native, 0x0CDE8ACB5D22736D, hash)
+        local parts = {}
+        for _, a in ipairs(attrs) do
+          local ok1, byId = pcall(vh.native, 0x5BEA2E0B99571F5A, okid and id or 0, a)
+          local ok2, byHash = pcall(vh.native, 0x5BEA2E0B99571F5A, hash, a)
+          parts[#parts + 1] = string.format("%d: id %s hash %s", a, ok1 and tostring(byId) or "err", ok2 and tostring(byHash) or "err")
+        end
+        if kind == "joaat of the name" then
+          byName[who] = {}
+          for _, a in ipairs(attrs) do local ok, v = pcall(vh.native, 0x5BEA2E0B99571F5A, hash, a) byName[who][a] = ok and v or nil end
+        end
+        report("physique: " .. who .. ", " .. kind, true, string.format("hash %X, id %s; %s", hash, okid and tostring(id) or "err", table.concat(parts, "; ")))
+        vh.wait(0)
+      end
+    end
+    local me = vh.native("PLAYER::PLAYER_PED_ID")
+    local live = {}
+    for _, a in ipairs(attrs) do
+      local ok, v = pcall(vh.native, "ATTRIBUTE::GET_ATTRIBUTE_RANK", me, a)
+      live[#live + 1] = string.format("%d: %s", a, ok and tostring(v) or "err")
+    end
+    local okm, model = pcall(vh.native, "ENTITY::GET_ENTITY_MODEL", me)
+    local function tier(v, set) for _, x in ipairs(set) do if v == x then return true end end return false end
+    local weight, muscle = {40, 60, 80, 100}, {40, 60, 80, 90, 100}
+    local j, l = byName.jason, byName.lucia
+    local ok = j ~= nil and l ~= nil and tier(j[14], weight) and tier(l[14], weight) and tier(j[29], muscle) and tier(l[29], muscle) and (j[30] or 0) > 0 and (l[30] or 0) > 0 and (j[31] or 0) > 0 and (l[31] or 0) > 0
+    local function same(a, b) for _, x in ipairs(attrs) do if a == nil or b == nil or a[x] ~= b[x] then return false end end return true end
+    local mine = {}
+    for i, a in ipairs(attrs) do local okv, v = pcall(vh.native, "ATTRIBUTE::GET_ATTRIBUTE_RANK", me, a) mine[a] = okv and v or nil end
+    report("physique: the get native with joaat(name) gives each lead's weight (40, 60, 80 or 100), muscle (40 to 100) and a max health and max stamina above 0, and the player's own ped reads as Jason or Lucia", ok and (same(mine, j) or same(mine, l)),
+      string.format("jason weight %s muscle %s max health %s max stamina %s; lucia weight %s muscle %s max health %s max stamina %s; the player's ped is %s", tostring(j and j[14]), tostring(j and j[29]), tostring(j and j[30]), tostring(j and j[31]),
+        tostring(l and l[14]), tostring(l and l[29]), tostring(l and l[30]), tostring(l and l[31]), same(mine, j) and "Jason" or same(mine, l) and "Lucia" or "neither"))
+    report("physique: the player's own ped (GET_ATTRIBUTE_RANK)", true, string.format("model %s; %s; joaat jason %X lucia %X", okm and string.format("%X", model) or "err", table.concat(live, "; "), names.jason, names.lucia))
+    vh.emit("vhfields.sready", "")
+  end)
+end)
+
 -- B38: a ped's ammo
 vh.on("vhfields.ammo", function()
   local me = vh.native("PLAYER::PLAYER_PED_ID")
