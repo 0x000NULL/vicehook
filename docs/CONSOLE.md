@@ -4,7 +4,7 @@
 
 Press `` ` `` in game. That's the key left of 1, unless [`ViceHook.ini`](INSTALL.md#vicehookini) moves it. Type a
 native's name and its arguments. The result shows up below it. Every call and result also goes to
-`ViceConsole.log`. So you end up with a record you can use to name the 4,700 natives that don't have a name yet.
+`ViceConsole.log`. So you end up with a record you can use to name the natives that don't have a name yet.
 While the console is open, keys don't reach the game or plugins.
 
 ```
@@ -56,6 +56,22 @@ Other commands:
   guess) and `unreadable` when it can't be read. Newer than 0.19.0.
 - `cash` runs the story cheat `playercash`, the same as ViceMenu's "Add cash". It was added in 0.5.0 and works on
   build 1.0.2.1 only.
+- `bundle` zips the logs, the crash report, the settings, the plugin list and the versions for a bug report, and prints the
+  path. Nothing is sent. Newer than 0.20.0.
+- `plate get $n` and `plate set $n TEXT` read and set the plate text of the vehicle in `$n`. `_` in `TEXT` is a space. The text is
+  1 to 8 of `A` to `Z` and `0` to `9`, and a plate that is already drawn can't be changed. Newer than 0.20.0.
+- `updates` says whether the update check is on and what it found. `updates yes` and `updates no` answer it, and `updates check`
+  starts a pass (one at most each minute). See `[updates]` in [INSTALL.md](INSTALL.md#vicehookini). Newer than 0.20.0.
+- `rpfmod info | list | install PATH | uninstall NAME | job N` runs vicerpf mods. Each of the first four starts a job. `job N` gives
+  its state and vicerpf's last lines. What a job builds is used from the next start. Newer than 0.12.0.
+- `textures [add STORE OFFSET STORED SIZE FILE | replace STORE KEY PNG | remove ID]` swaps textures in the game's storage. It is for
+  testing. Newer than 0.24.0.
+- `phone` says how the phone's screen stands. `phone show LAYER` puts a recorded layer on it (as `phoneScreenShow`) and `phone hide`
+  gives the game's screen back. Newer than 0.23.0.
+- `pauserow [ID]` gives the state of a plugin's pause row on one line. It also works while the pause menu holds the scripts.
+  Newer than 0.28.0.
+- `cursor` says how the hidden mouse cursor stands. `cursor hide MS` keeps it hidden for that long (0 to 10000), and `cursor off`
+  gives the game window's own handling back. See `[ui] hide_cursor` in [INSTALL.md](INSTALL.md#vicehookini). Newer than 0.28.1.
 
 ## The flow commands
 
