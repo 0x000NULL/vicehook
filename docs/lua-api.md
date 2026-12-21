@@ -73,16 +73,22 @@ Files are only reached through `vh.read_file` and `vh.write_file`, and only in t
 ## manifest.ini
 
 ```ini
-id = garage            # the folder it installs to (tools/package.ps1); letters, digits, - and _
-name = Garage          # shown in ViceMenu > Lua mods; default: the folder name
+# The folder it installs to (tools/package.ps1 reads it, ViceMenu doesn't); letters, digits, - and _
+id = garage
+# Shown in ViceMenu > Lua mods. Default: the folder name
+name = Garage
 version = 1.0.0
 author = Your name
-min_vicehook = 0.9.0   # an older ViceHook does not run the mod, and says why
-min_api = 2            # the vh.api level the mod needs (since 0.12.0); a ViceMenu with less does not run it
-repo = you/my-mod      # since 0.12.0: its GitHub repo; Mods > Check for newer versions compares its latest release
+# An older ViceHook does not run the mod, and says why
+min_vicehook = 0.9.0
+# The vh.api level the mod needs (since 0.12.0). A ViceMenu with less does not run it
+min_api = 2
+# Since 0.12.0: its GitHub repo. Mods > Check for newer versions compares its latest release
+repo = you/my-mod
 ```
 
-A mod without `min_api` loads everywhere, as before.
+A comment is a whole line that starts with `#` or `;`. Text after a value on the same line is part of the value, so
+keep notes on their own lines. A mod without `min_api` loads everywhere, as before.
 
 ## Values
 
