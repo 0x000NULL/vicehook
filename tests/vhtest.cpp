@@ -6001,26 +6001,34 @@ void selftestRecoilScale() {
     // the first run (b38rs1-79ae537) moved the camera under 0.1 degrees in every burst: the part now also counts the frames the game says the player was aiming and shooting, so a gun that never fired
     // (pad holds that do not reach the game) is told apart from a camera that did not kick
     int aimFrames = 0, shootFrames = 0, frames = 0;
+    // b38rs3: the baseline is 1.001 so the detour stays on and counts the game's own kicks (logged by the plugin when the scale changes); two more cameras' pitch are read to see which one the climb shows in
+    float rotRange = 0, finRange = 0;
     auto burst = [&](float scale, float* climb, float* end) {
         cameraRecoilScale(scale);
         pump(800);
         const float p0 = pitch();
-        float top = p0;
+        float top = p0, rLo = 1e9f, rHi = -1e9f, fLo = 1e9f, fHi = -1e9f;
         const bool sent = pipeAsk("pad LT RT 2500");
         const int player = vh::invoke<int>(0x26A8372BB81C7A4Full);  // GET_PLAYER_INDEX
         for (ULONGLONG until = GetTickCount64() + 3200; GetTickCount64() < until;) {
             WAIT(0);
             top = std::max(top, pitch());
+            const float rx = CAM::GET_GAMEPLAY_CAM_ROT(2).x, fx = CAM::GET_FINAL_RENDERED_CAM_ROT(2).x;
+            rLo = std::min(rLo, rx), rHi = std::max(rHi, rx), fLo = std::min(fLo, fx), fHi = std::max(fHi, fx);
             frames++;
             aimFrames += vh::invoke<int>(0xB41E31626C906982ull, player) & 0xFF;     // IS_PLAYER_FREE_AIMING
             shootFrames += vh::invoke<int>(0x32F80E5ECB9E97D7ull, me()) & 0xFF;     // IS_PED_SHOOTING
         }
         *climb = top - p0, *end = pitch() - p0;
+        rotRange = rHi - rLo, finRange = fHi - fLo;
+        char rr[160];
+        snprintf(rr, sizeof(rr), "scale %g: relative pitch climb %.3f, gameplay cam rot x range %.3f, final rendered cam rot x range %.3f", scale, *climb, rotRange, finRange);
+        stInfo("B38 recoil scale burst", rr);
         pump(1500);  // the camera settles
         return sent;
     };
     float c1 = 0, e1 = 0, c0 = 0, e0 = 0, c2 = 0, e2 = 0;
-    const bool s1 = burst(1.f, &c1, &e1), s0 = burst(0.f, &c0, &e0), s2 = burst(1.f, &c2, &e2);
+    const bool s1 = burst(1.001f, &c1, &e1), s0 = burst(0.f, &c0, &e0), s2 = burst(1.001f, &c2, &e2);
     cameraRecoilScale(1.f);
     vh::invoke<void>(0x494358BE0455E1F9ull, me(), FALSE);
     snprintf(d, sizeof(d), "pad connect %d, holds sent %d %d %d; frames %d, the game said aiming on %d and shooting on %d; climb (highest pitch minus the start) / end: scale 1 %.2f / %.2f, scale 0 %.2f / %.2f, scale 1 again %.2f / %.2f degrees", pad, s1, s0, s2,

@@ -19,10 +19,24 @@ uint8_t* g_at;                // the function, once its hook is made
 bool g_on;                    // the hook is enabled
 volatile float g_scale = 1.f;
 ULONGLONG g_tried;
+// what the game's own kick looked like while the detour was on (counted before the scale is applied); logged and reset whenever the scale changes or the detour goes off
+volatile LONG g_calls, g_kicks;
+volatile float g_topPitch, g_topYaw;
+void logStats(float scale) {
+    if (g_calls) vhLog("camera recoil: at scale %g the game's kick function ran %ld times, %ld with a climb, biggest pitch %.4f, biggest yaw %.4f", scale, g_calls, g_kicks, g_topPitch, g_topYaw);
+    g_calls = 0, g_kicks = 0, g_topPitch = 0.f, g_topYaw = 0.f;
+}
 
 uint64_t __fastcall hkKick(void* holder, float* out, void* a, void* b) {
     const uint64_t r = g_orig(holder, out, a, b);
     const float s = g_scale;
+    if (out) {
+        g_calls++;
+        const float p = fabsf(out[0]), y = fabsf(out[1]);
+        if (p > 0.f || y > 0.f) g_kicks++;
+        if (p > g_topPitch) g_topPitch = p;
+        if (y > g_topYaw) g_topYaw = y;
+    }
     if (out && s != 1.f) out[0] *= s, out[1] *= s;
     return r;
 }
@@ -50,6 +64,7 @@ bool ensure() {
 }
 void setOn(bool on) {
     if (!g_at || on == g_on) return;
+    if (!on) logStats(g_scale);
     if ((on ? MH_EnableHook(g_at) : MH_DisableHook(g_at)) == MH_OK) g_on = on, vhLog("camera recoil: %s", on ? "scaling on" : "back to the game's own");
 }
 }  // namespace
@@ -65,6 +80,7 @@ VH_API BOOL cameraRecoilScale(float scale) {
         return patternNeed({P_CAM_KICK}).empty() ? TRUE : FALSE;
     }
     if (!ensure()) return FALSE;
+    if (g_on && scale != g_scale) logStats(g_scale);
     g_scale = scale;
     setOn(true);
     return g_on ? TRUE : FALSE;
