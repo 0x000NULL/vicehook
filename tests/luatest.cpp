@@ -1988,9 +1988,14 @@ vh.notify(string.format("phone %s %s|%s %s|%s|%d %d|%s %s", tostring(foreign), t
             if (mode == 1) *ids = {0x11111111u, 0xA4FEB6F7u}, *flags = {0x101u, 0x100u};
             return mode;
         }
-        int phoneThreads(std::vector<std::array<uint32_t, 3>>* t) override {
-            if (mode == 1) *t = {{0xEC065CF0u, 2u, 0xE4D917AFu}};
+        int phoneThreads(std::vector<std::array<uint32_t, 4>>* t) override {
+            if (mode == 1) *t = {{0xEC065CF0u, 2u, 0xE4D917AFu, 1u}, {0x12125E23u, 1u, 0x8E59D04Du, 0xFFFFFFFFu}};
             return mode;
+        }
+        int phoneMessageState(uint32_t key, uint32_t* f) override {
+            if (mode == 1 && key == 0xE4D917AFu) return *f = 0x401020u, 1;
+            if (mode == 1 && key == 0x11111111u) return *f = 0x402042u, 1;
+            return mode == -1 ? -1 : 0;
         }
         int phoneMessages(uint32_t thread, std::vector<uint32_t>* keys) override {
             if (mode == 1 && thread == 0xEC065CF0u) return *keys = {0x11111111u, 0xE4D917AFu}, 1;
@@ -2010,11 +2015,17 @@ if st then for i, t in ipairs(st) do rows[i] = string.format("%X=%s", t.id, tost
 vh.notify(string.format("phonestat %s %s|%s", st and ("#" .. #st) or "nil", tostring(stWhy), table.concat(rows, ",")))
 local th, thWhy = vh.phone.threads()
 local tr = {}
-if th then for i, t in ipairs(th) do tr[i] = string.format("%X:%d:%X", t.thread, t.messages, t.newest) end end
+if th then for i, t in ipairs(th) do tr[i] = string.format("%X:%d:%X:%s", t.thread, t.messages, t.newest, tostring(t.unread)) end end
 local m, mWhy = vh.phone.messages(0xEC065CF0)
 local none, noneWhy = vh.phone.messages(0x12345678)
 vh.notify(string.format("phonetexts %s %s|%s|%s %s|%s %s", th and ("#" .. #th) or "nil", tostring(thWhy), table.concat(tr, ","),
   m and table.concat({string.format("%X", m[1] or 0), string.format("%X", m[2] or 0)}, ",") or "nil", tostring(mWhy), tostring(none), tostring(noneWhy)))
+local function st(key)
+  local s, why = vh.phone.message_state(key)
+  if not s then return "nil " .. tostring(why) end
+  return string.format("%s %s %s %X", tostring(s.read), s.reply, tostring(s.choice), s.flags)
+end
+vh.notify("phonestate " .. st(0xE4D917AF) .. "|" .. st(0x11111111) .. "|" .. st(0x12345678))
 )");
     for (int mode : {1, 0, -1}) {
         PhoneReadGame pg;
@@ -2035,13 +2046,20 @@ vh.notify(string.format("phonetexts %s %s|%s|%s %s|%s %s", th and ("#" .. #th) o
               : mode == 0 ? "phone: nothing seen yet is {} for home_status, with no reason"
                           : "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for home_status",
               pg.noted(wantStat), pg.notes.size() > 1 ? pg.notes[1] : "");
-        const char* wantTexts = mode == 1   ? "phonetexts #1 nil|EC065CF0:2:E4D917AF|11111111,E4D917AF nil|nil no such thread"
+        const char* wantTexts = mode == 1   ? "phonetexts #2 nil|EC065CF0:2:E4D917AF:1,12125E23:1:8E59D04D:nil|11111111,E4D917AF nil|nil no such thread"
                                 : mode == 0 ? "phonetexts #0 nil||nil no such thread|nil no such thread"
                                             : "phonetexts nil needs a newer ViceHook||nil needs a newer ViceHook|nil needs a newer ViceHook";
-        check(mode == 1   ? "phone: vh.phone.threads gives {thread, messages, newest} and messages a thread's keys oldest first; a missing thread is nil and a reason"
+        check(mode == 1   ? "phone: vh.phone.threads gives {thread, messages, newest, unread} (unread nil when it can't be read) and messages a thread's keys oldest first; a missing thread is nil and a reason"
               : mode == 0 ? "phone: no store readable is {} for threads and \"no such thread\" for messages"
                           : "phone: a ViceHook without the exports gives nil and \"needs a newer ViceHook\" for threads and messages",
               pg.noted(wantTexts), pg.notes.size() > 2 ? pg.notes[2] : "");
+        const char* wantState = mode == 1   ? "phonestate false waiting nil 401020|true replied 2 402042|nil no such message"
+                                : mode == 0 ? "phonestate nil no such message|nil no such message|nil no such message"
+                                            : "phonestate nil needs a newer ViceHook|nil needs a newer ViceHook|nil needs a newer ViceHook";
+        check(mode == 1   ? "phone: vh.phone.message_state reads the flags: unread and waiting for a reply, read and replied with choice 2; a key that isn't a message is nil and a reason"
+              : mode == 0 ? "phone: no state readable is nil and \"no such message\" for message_state"
+                          : "phone: a ViceHook without the export gives nil and \"needs a newer ViceHook\" for message_state",
+              pg.noted(wantState), pg.notes.size() > 3 ? pg.notes[3] : "");
     }
 
     // ---- vh.phone.state: the snapshot, from what the other calls read; kind from the list of tiles plugins added, not from the id

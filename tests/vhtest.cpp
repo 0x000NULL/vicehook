@@ -4386,6 +4386,36 @@ void selftestB48Off() {
     check("B48: [phone] read=0 keeps the home screen unread, and the log says so", apps == -1 && focus == 0 && phoneSaid, d);
 }
 
+// B41 slice 2b, the read state: every message has a flags word, each thread's unread count is its messages whose
+// word says unread, and Joey's text (the newest on this save, with the badge on the Messages tile) is unread. The
+// words on the test save, from b41v: 218 read, 9 unread, 2 replied.
+void phoneStateChecks(const std::vector<VhPhoneThread>& t) {
+    char d[400];
+    if (lacks("phoneMessageState")) return check("B41: phoneMessageState", false, "this ViceHook.dll has no phoneMessageState");
+    int states = 0, keys = 0, unread = 0, replied = 0, threadsAgree = 0, joey = -1;
+    for (const VhPhoneThread& th : t) {
+        std::vector<uint32_t> m(th.messages > 0 ? th.messages : 0);
+        const int k = phoneMessages(th.thread, m.data(), th.messages);
+        int mine = 0;
+        for (int i = 0; i < k && i < th.messages; i++) {
+            const int f = phoneMessageState(m[i]);
+            keys++;
+            if (f < 0) continue;
+            states++;
+            mine += (f & 0xFF000) == 0x1000;
+            replied += (f & 0xFF0) == 0x40;
+            if (m[i] == 0xE4D917AFu) joey = f;
+        }
+        unread += mine;
+        threadsAgree += th.unread == mine;
+    }
+    snprintf(d, sizeof(d), "%d of %d messages have a state; %d unread, %d replied; %d of %zu threads' unread counts agree; Joey's text %X; a key that isn't a message: %d",
+             states, keys, unread, replied, threadsAgree, t.size(), static_cast<unsigned>(joey), phoneMessageState(0x12345678u));
+    stInfo("B41 read state", d);
+    check("B41: every message has a read state, and each thread's unread count is its unread messages", keys > 0 && states == keys && threadsAgree == static_cast<int>(t.size()), d);
+    check("B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1", joey >= 0 && (joey & 0xFF000) == 0x1000 && phoneMessageState(0x12345678u) == -1, d);
+}
+
 // B41 slice 2a, the store's cache: every thread read in one frame with no scan (time per call logged), then the
 // cache spoiled with "flow phonecache spoil": the next call scans again and reads the same threads.
 static int phoneScans() {
@@ -4555,6 +4585,7 @@ void selftestPhoneTexts() {
     check("B41: each thread's newest is the last of phoneMessages, and the keys are text labels", consistent == got && keys > 0 && texted * 100 >= keys * 95, d);
     check("B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save)", joey, d);
     check("B41: phoneMessages says -1 for a thread that isn't there", phoneMessages(0x12345678u, nullptr, 0) == -1, "");
+    phoneStateChecks(t);
     phoneCacheChecks(t);
     // the same from Lua, with ViceLua.asi and scripts\vh-fields beside it: the mod's thread list must be the exports'
     if (!GetModuleHandleW(L"ViceLua.asi")) return stInfo("B41 lua", "no ViceLua.asi: the Lua checks were not run");

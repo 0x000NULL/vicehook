@@ -779,18 +779,20 @@ int vhPhoneHomeStatus(lua_State* L) {
 // when it is not one of the game's tiles), focused_kind ("none", "stock_app" for one of the game's tiles, "mod_app" for a tile a plugin added with
 // phoneAppAdd: decided from the list of added tiles, which is for every plugin, not from the id) and generation (changes when the grid is rebuilt
 // or a tile's badge changes). nil and a reason only when an export is missing.
-// vh.phone.threads(): the player's text message threads from the game's store, each {thread = hash, messages = n, newest = key} ({} when
-// none can be read here: a game build whose store ViceHook doesn't know, or before the story has loaded it). vh.phone.messages(thread):
-// that thread's message keys, oldest first (nil and "no such thread" when it isn't there). A key is the message's text label.
+// vh.phone.threads(): the player's text message threads from the game's store, each {thread = hash, messages = n, newest = key, unread = n}
+// (unread nil when the read state can't be read; {} when none can be read here: a game build whose store ViceHook doesn't know, or before
+// the story has loaded it). vh.phone.messages(thread): that thread's message keys, oldest first (nil and "no such thread" when it isn't
+// there). A key is the message's text label. vh.phone.message_state(key): {read, reply = "none"|"waiting"|"replied", choice, flags}.
 int vhPhoneThreads(lua_State* L) {
-    std::vector<std::array<uint32_t, 3>> t;
+    std::vector<std::array<uint32_t, 4>> t;
     if (gameOf(L).phoneThreads(&t) < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     lua_createtable(L, static_cast<int>(t.size()), 0);
     for (size_t i = 0; i < t.size(); i++) {
-        lua_createtable(L, 0, 3);
+        lua_createtable(L, 0, 4);
         lua_pushinteger(L, t[i][0]), lua_setfield(L, -2, "thread");
         lua_pushinteger(L, t[i][1]), lua_setfield(L, -2, "messages");
         lua_pushinteger(L, t[i][2]), lua_setfield(L, -2, "newest");
+        if (static_cast<int32_t>(t[i][3]) >= 0) lua_pushinteger(L, t[i][3]), lua_setfield(L, -2, "unread");
         lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
     }
     return 1;
@@ -803,6 +805,20 @@ int vhPhoneMessages(lua_State* L) {
     if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "no such thread"), 2;
     lua_createtable(L, static_cast<int>(keys.size()), 0);
     for (size_t i = 0; i < keys.size(); i++) lua_pushinteger(L, keys[i]), lua_rawseti(L, -2, static_cast<lua_Integer>(i + 1));
+    return 1;
+}
+int vhPhoneMessageState(lua_State* L) {
+    const uint32_t key = static_cast<uint32_t>(luaL_checkinteger(L, 1));
+    uint32_t f = 0;
+    const int r = gameOf(L).phoneMessageState(key, &f);
+    if (r < 0) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 0) return lua_pushnil(L), lua_pushliteral(L, "no such message"), 2;
+    const uint32_t reply = f & 0xFF0;
+    lua_createtable(L, 0, 4);
+    lua_pushboolean(L, (f & 0xFF000) == 0x2000), lua_setfield(L, -2, "read");
+    lua_pushstring(L, reply == 0x20 ? "waiting" : reply == 0x40 ? "replied" : "none"), lua_setfield(L, -2, "reply");
+    if (f & 0xF) lua_pushinteger(L, f & 0xF), lua_setfield(L, -2, "choice");
+    lua_pushinteger(L, f), lua_setfield(L, -2, "flags");
     return 1;
 }
 int vhPhoneState(lua_State* L) {
@@ -3279,7 +3295,7 @@ void openApi(lua_State* L, Mod& m) {
                                     {"playing", animPlaying}, {nullptr, nullptr}};
     luaL_newlib(L, anim);
     lua_setfield(L, -2, "anim");
-    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
+    static const luaL_Reg phone[] = {{"is_open", vhPhoneIsOpen}, {"show", vhPhoneShow}, {"hide", vhPhoneHide}, {"screen", vhPhoneScreen}, {"home_apps", vhPhoneHomeApps}, {"home_status", vhPhoneHomeStatus}, {"threads", vhPhoneThreads}, {"messages", vhPhoneMessages}, {"message_state", vhPhoneMessageState}, {"wallpaper_set", vhPhoneWallpaperSet}, {"wallpaper_restore", vhPhoneWallpaperRestore}, {"selected_app", vhPhoneSelectedApp}, {"state", vhPhoneState}, {nullptr, nullptr}};
     luaL_newlib(L, phone);
     lua_setfield(L, -2, "phone");
     static const luaL_Reg pause[] = {{"row_add", vhPauseRowAdd}, {"row_remove", vhPauseRowRemove}, {"row_state", vhPauseRowState}, {"row_pass", vhPauseRowPass}, {nullptr, nullptr}};

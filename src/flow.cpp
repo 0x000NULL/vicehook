@@ -34,6 +34,8 @@
 #include <cstring>
 #include <mutex>
 #include <string>
+#include <type_traits>
+#include <unordered_map>
 #include <vector>
 
 #include "core.h"
@@ -242,6 +244,8 @@ struct Flow {
 
 // fn(address, header) for every 8-byte word of each GC heap's committed read-write regions (the spaces grow in
 // chunks), at most 1 GB in all. An allocation both spaces point into is walked once (B41: it was walked twice).
+// fn(address, header, words, left) also gets the region's copy from that word on (LEFT words), to read an object's
+// fields without a read of the game's memory each (B41: the read state search took 0.3 s that way).
 template <typename F>
 void scanHeaps(F&& fn) {
     static std::vector<uint64_t> buf;
@@ -264,7 +268,10 @@ void scanHeaps(F&& fn) {
             budget -= n;
             buf.resize(n / 8);
             if (!rd(lo, buf.data(), n)) continue;
-            for (size_t i = 0; i < buf.size(); i++) fn(lo + i * 8, buf[i] & kHeaderMask);
+            if constexpr (std::is_invocable_v<F&, uint64_t, uint64_t, const uint64_t*, size_t>)
+                for (size_t i = 0; i < buf.size(); i++) fn(lo + i * 8, buf[i] & kHeaderMask, buf.data() + i, buf.size() - i);
+            else
+                for (size_t i = 0; i < buf.size(); i++) fn(lo + i * 8, buf[i] & kHeaderMask);
         }
     }
 }
@@ -1600,6 +1607,45 @@ std::string phoneCacheCommand(const std::string& sub) {
     } else if (!sub.empty() && sub != "show") return "flow phonecache [show|spoil]";
     return "phonecache scans " + std::to_string(c.scans) + " entries " + hex(c.entries) + " owner " + hex(c.owner) + " field +" + std::to_string(c.off) + (sub == "spoil" ? " (spoiled)" : "");
 }
+// The read state (B41 slice 2b): each message's flags word, in a table of the script program 48391B87 (type T3715: a
+// native array of {u32 message key, u32 flags}, 5280 slots on 1.0.2.1, the save's ScriptTextMessage #2c453141[] slot
+// for slot; homePC b41u, b41v). The masks are the message script's own, as the save editor decoded them
+// (gta6-save-editor research/pso/findings/content.md). The table is found by its element type, in the native array
+// form the store has, and kept until the store's cache scans again (a save load makes a new store, b41l3); its type
+// is checked on every call too.
+constexpr uint32_t kReadStateProgram = 0x48391B87, kReadStateType = 3715;
+struct StateCache { uint64_t table = 0; int storeScan = -1; };
+StateCache g_state;
+bool stateType(uint64_t rec) { return rec && q32(rec + kRecIndex) == kReadStateType && q32(q64(rec + kRecProgram) + 0x10) == kReadStateProgram; }
+// Every message's flags in the table, by key; empty with WHY when the table can't be found. Call after phoneThreadsRead.
+std::unordered_map<uint32_t, uint32_t> messageStates(std::string* why) {
+    std::unordered_map<uint32_t, uint32_t> out;
+    const uint64_t tag = g_store.entries ? q64(g_store.entries - 0x20) : 0;  // the native arrays' tag, as the store's
+    if (!tag) return *why = "no message store", out;
+    uint64_t a = g_state.storeScan == g_store.scans ? g_state.table : 0;
+    if (a && !(q64(a) == tag && q32(a + 0x10) == 8 && stateType(q64(a + 0x20)))) a = 0;
+    if (!a) {
+        std::vector<uint64_t> found;
+        std::unordered_map<uint64_t, bool> recs;  // each element type checked once
+        scanHeaps([&](uint64_t p, uint64_t v, const uint64_t* w, size_t left) {
+            if (v != tag || left < 5 || static_cast<uint32_t>(w[2]) != 8 || found.size() >= 4) return;  // +0x10 element size
+            const auto r = recs.try_emplace(w[4], false);  // +0x20 element type
+            if (r.second) r.first->second = stateType(w[4]);
+            if (r.first->second && std::find(found.begin(), found.end(), p) == found.end()) found.push_back(p);
+        });
+        g_state = {found.empty() ? 0 : found[0], g_store.scans};
+        if (found.empty()) return *why = "the messages' read state isn't in the script heaps", out;
+        vhLog("phoneThreads: the messages' read state found at 0x%llX (%u slots)%s", static_cast<unsigned long long>(found[0]), q32(found[0] + 8),
+              found.size() > 1 ? ", the first of more than one" : "");  // shortcut: the first is taken; one was seen on every run
+        a = found[0];
+    }
+    const uint32_t n = q32(a + 8);
+    std::vector<uint32_t> cells(n <= 65536 ? n * 2ull : 0);
+    if (cells.empty() || !rd(a + 0x28, cells.data(), cells.size() * 4)) return g_state.table = 0, *why = "the messages' read state can't be read", out;
+    for (uint32_t i = 0; i < n; i++)
+        if (cells[2 * i]) out[cells[2 * i]] = cells[2 * i + 1];
+    return out;
+}
 }  // namespace
 
 // The phone's message threads and their messages (sdk/inc/main.h). Script thread; -1 when this build isn't known.
@@ -1612,9 +1658,28 @@ VH_API int phoneThreads(VhPhoneThread* out, int cap) {
         if (why != last) vhLog("phoneThreads: %s", why.c_str()), last = why;
         return -1;
     }
-    for (int i = 0; i < cap && i < static_cast<int>(t.size()); i++)
-        out[i] = {t[i].thread, static_cast<int>(t[i].messages.size()), t[i].messages.empty() ? 0 : t[i].messages.back()};
+    std::unordered_map<uint32_t, uint32_t> st;
+    if (cap) {
+        st = messageStates(&why);
+        static std::string last;
+        if (why != last) vhLog("phoneThreads: %s", why.empty() ? "the read state is readable again" : why.c_str()), last = why;
+    }
+    for (int i = 0; i < cap && i < static_cast<int>(t.size()); i++) {
+        int unread = st.empty() ? -1 : 0;
+        for (uint32_t m : t[i].messages)
+            if (const auto s = st.find(m); s != st.end() && (s->second & 0xFF000) == 0x1000) unread++;
+        out[i] = {t[i].thread, static_cast<int>(t[i].messages.size()), t[i].messages.empty() ? 0 : t[i].messages.back(), unread};
+    }
     return static_cast<int>(t.size());
+}
+
+VH_API int phoneMessageState(uint32_t message) {
+    if (!onScriptThread() || !storyLayoutKnown() || !patternNeed({P_OLD_SPACE, P_YOUNG_SPACE}).empty()) return -1;
+    std::string why;
+    if (phoneThreadsRead(&why).empty()) return -1;
+    const std::unordered_map<uint32_t, uint32_t> st = messageStates(&why);
+    const auto s = st.find(message);
+    return s == st.end() ? -1 : static_cast<int>(s->second & 0x7FFFFFFF);
 }
 
 VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) {

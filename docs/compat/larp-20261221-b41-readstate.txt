@@ -1,0 +1,55 @@
+B41 slice 2b-1: the read state of the phone's messages (VhPhoneThread.unread, phoneMessageState, Lua vh.phone.message_state), self-test parts phonetexts and flow at 4e16caa under larp, 2026-12-21
+
+Where it is: a table of the script program 48391B87, a native array of type T3715 with one {u32 message key, u32
+flags} slot each, 5280 slots on build 1.0.2.1. On the test save it holds the 229 messages of the message store, at the
+same slots as the save's ScriptTextMessage #2c453141[] (Joey's E4D917AF is slot 1908 in both). Two read-only research
+runs on the second test PC found it: b41u-5a0aabd listed the native arrays whose items are thread or message keys,
+and b41v-b17ee42 dumped what they hold. ViceHook finds the table by its element type, in the same native array form
+as the store, and keeps it until the store's cache scans again (a save load makes a new store).
+
+What the flags mean: the masks are the message script's own, and the save editor's research decoded them
+(gta6-save-editor, research/pso/findings/content.md, the message record section). 0xFF000 is 0x1000 unread or
+0x2000 read; 0xFF0 the reply state, 0x10 none due, 0x20 waiting for a reply, 0x40 replied; 0xF the reply picked, 1 to
+3; 0xF00000 the kind, 0x100000 plain, 0x400000 a message that asks for a reply. On the test save: 218 plain and read,
+5 plain and unread, 4 asking for a reply and unread (Joey's E4D917AF, 0x401010, among them), 1 replied with choice 1
+and 1 with choice 2.
+
+Two boots on the second test PC (job b41x-4e16caa), 13 PASS, 0 FAIL:
+- phonetexts, with ViceLua.asi and scripts\vh-fields: every message has a state (229 of 229), each thread's unread
+  count is its unread messages (16 of 16), Joey's text is unread, a key that isn't a message is -1. The slice 1 and
+  cache checks pass as before, and the Lua mod's thread list is the same as phoneThreads'.
+- flow: the story flow parts, which use the same heap scan.
+
+Try 1 (job b41w-34b5ebc) passed the same 10 checks, but the read state search read each native array's header from
+the game's memory, five reads each over about 11,000 arrays, which added 0.3 s to a scan (a rescan took 411 ms). The
+scan now hands the search its own copy of the region and checks each element type once: the search takes about 50
+ms and a rescan of the store and the table 130 ms.
+
+Not checked in game: the Lua side of the read state (vh.phone.message_state and unread in vh.phone.threads; luatest,
+the template's and Garage's tests cover it offline), and a message arriving or being read while the game runs.
+
+Lines, boot 1 and boot 2:
+[00:29:00.844] phoneThreads: the message store found at 0x2837DB150 (scan 1), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[00:29:00.896] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[00:29:00.896] selftest PASS [strict]: B41: phoneThreads gives the save's message threads (16 threads (count 16))
+[00:29:00.945] selftest PASS [strict]: B41: each thread's newest is the last of phoneMessages, and the keys are text labels (16 of 16 threads agree; 228 of 229 message keys have text)
+[00:29:00.945] selftest PASS [strict]: B41: Joey's text from Coastal Auto Care is a thread's newest (as the Messages app shows on this save) (16 of 16 threads agree; 228 of 229 message keys have text)
+[00:29:00.948] selftest PASS [strict]: B41: phoneMessages says -1 for a thread that isn't there ()
+[00:29:01.744] selftest INFO: B41 read state (229 of 229 messages have a state; 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[00:29:01.744] selftest PASS [strict]: B41: every message has a read state, and each thread's unread count is its unread messages (229 of 229 messages have a state; 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[00:29:01.747] selftest PASS [strict]: B41: Joey's text is unread (the Messages tile's badge), and a key that isn't a message is -1 (229 of 229 messages have a state; 9 unread, 2 replied; 16 of 16 threads' unread counts agree; Joey's text 401010; a key that isn't a message: -1)
+[00:29:01.797] selftest INFO: B41 cache (16 threads, 16 agree; phoneThreads 3.22 ms, slowest phoneMessages 2.99 ms, 50.1 ms in all, one frame; scans 1 before, 1 after)
+[00:29:01.797] selftest PASS [strict]: B41: every thread read in one frame from the cache: no scan, each call under 20 ms (16 threads, 16 agree; phoneThreads 3.22 ms, slowest phoneMessages 2.99 ms, 50.1 ms in all, one frame; scans 1 before, 1 after)
+[00:29:01.878] phoneThreads: the message store found at 0x2837DB150 (scan 2), owner Dictionary 0x283858520 field +16 (to the array's header -32)
+[00:29:01.926] phoneThreads: the messages' read state found at 0x2838C0428 (5280 slots)
+[00:29:01.931] selftest PASS [strict]: B41: a spoiled cache is found wrong: the next call scans again (under 1 s) and reads the same threads, the one after is cached (phonecache scans 1 entries 0x2837DB150 owner 0x283858520 field +24 (spoiled); then 16 threads in 129.7 ms, scans 1 -> 2, the next call 4.03 ms with scans 2; the same threads as before: yes)
+[00:29:02.656] selftest PASS [strict]: B41 lua: vh.phone.threads lists the threads, vh.phone.messages agrees with each, and a missing thread is nil and a reason (16 threads (nil), 16 agree; missing thread: nil no such thread)
+[00:29:02.656] selftest PASS [strict]: B41: the Lua mod read the threads under ViceLua (scripts\vh-fields), the same as phoneThreads (1 checks reported; 16 threads from the exports, Lua's list the same)
+[00:29:02.656] selftest: done (part): 10 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 4e16caa; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+[00:29:58.948] selftest PASS [strict]: story: flow status (program 0x3324000000  runner type rec 0x3324BDD578 (hash 0x8976664462BD8B56)  state rec 0x3324C5B9D0  provider rec 0x3324BBF428)
+[00:29:59.265] selftest PASS [strict]: story: getFlowState and getFlowActiveNodes agree (read 1: running 1 ticking 1 busy 0 active 1020; getFlowActiveNodes 1020, first 80375723)
+[00:29:59.849] selftest PASS [strict]: story: setFlowRunning stops and starts the flow (stop 1: running 0 ticking 0; start 1: running 1 ticking 1)
+[00:29:59.849] selftest: done (part): 3 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 4e16caa; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit 4e16caa; ViceHook.dll 72A72785A543D4BC; ViceHookTest.asi C9953C9D8E1F8915 (job b41x-4e16caa). No crash lines, no
+ViceHook-crash.txt, no dump.

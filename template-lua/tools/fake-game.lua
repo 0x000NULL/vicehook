@@ -538,11 +538,26 @@ local function api()
     if not a or not a.open or slot < 1 or slot > #a.buttons then return end
     a.open, a.pressed = false, slot
   end
-  -- fake.phone_threads = {{thread = hash, keys = {key, ...}}, ...}: the message store vh.phone.threads and vh.phone.messages read
+  -- fake.phone_threads = {{thread = hash, keys = {key, ...}}, ...}: the message store vh.phone.threads and vh.phone.messages read;
+  -- fake.phone_states = {[key] = flags}: each message's flags word, as the game keeps it (sdk/inc/main.h, phoneMessageState)
+  local function unreadOf(keys)
+    if not fake.phone_states then return nil end
+    local n = 0
+    for _, k in ipairs(keys) do if (fake.phone_states[k] or 0) & 0xFF000 == 0x1000 then n = n + 1 end end
+    return n
+  end
   function vh.phone.threads()
     local out = {}
-    for i, t in ipairs(fake.phone_threads or {}) do out[i] = {thread = t.thread, messages = #t.keys, newest = t.keys[#t.keys] or 0} end
+    for i, t in ipairs(fake.phone_threads or {}) do out[i] = {thread = t.thread, messages = #t.keys, newest = t.keys[#t.keys] or 0, unread = unreadOf(t.keys)} end
     return out
+  end
+  function vh.phone.message_state(key)
+    if math.type(key) ~= "integer" then fail("vh.phone.message_state: a message's key") end
+    local f = (fake.phone_states or {})[key]
+    if not f then return nil, "no such message" end
+    local reply = f & 0xFF0
+    return {read = f & 0xFF000 == 0x2000, reply = reply == 0x20 and "waiting" or reply == 0x40 and "replied" or "none",
+            choice = f & 0xF ~= 0 and f & 0xF or nil, flags = f}
   end
   function vh.phone.messages(thread)
     if math.type(thread) ~= "integer" then fail("vh.phone.messages: a thread's hash") end
@@ -1877,7 +1892,7 @@ function fake.restart(noLoad)
   fake.thumbs, fake.next_thumb = {}, nil
   fake.phone_open, fake.phone_layer, fake.phone_home, fake.phone_focus = nil, nil, nil, nil
   fake.phone_badges, fake.phone_wallpaper, fake.phone_mod_apps, fake.phone_generation = nil, nil, nil, nil
-  fake.phone_threads = nil
+  fake.phone_threads, fake.phone_states = nil, nil
   fake.pause_rows = nil
   fake.dictionaries, fake.map_swaps, fake.ui_swaps = {}, {}, {}
   fake.items, fake.awards, fake.awarded = {}, {}, {}

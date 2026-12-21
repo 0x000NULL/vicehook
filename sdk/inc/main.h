@@ -1143,13 +1143,19 @@ VH_API uint32_t phoneFocusedApp();
 // oldest first, up to CAP into OUT, and how many there are; -1 when there's no such thread. Both read the game's script
 // memory: -1 when this game build's store isn't known, off the script thread, or before the story has loaded it
 // (ViceHook.log says why once). The order of the threads is the store's, not the app's. Build 1.0.2.1. Since next.
+// phoneMessageState: MESSAGE's flags word as the game keeps it, -1 when it isn't one of the player's messages or the
+// state can't be read. (flags & 0xFF000) is 0x1000 for unread, 0x2000 for read; (flags & 0xFF0) the reply state, 0x10
+// none due, 0x20 waiting for a reply, 0x40 replied; (flags & 0xF) the reply picked, 1 to 3; (flags & 0xF00000) is
+// 0x400000 for a message that asks for a reply. Since next.
 typedef struct VhPhoneThread {
     uint32_t thread;   // the thread's hash
     int messages;      // how many messages it holds
     uint32_t newest;   // the newest message's key (its text label), 0 when it holds none
+    int unread;        // how many of its messages are unread, -1 when the read state can't be read
 } VhPhoneThread;
 VH_API int phoneThreads(VhPhoneThread* out, int cap);
 VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap);
+VH_API int phoneMessageState(uint32_t message);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

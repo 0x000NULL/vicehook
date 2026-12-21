@@ -140,14 +140,20 @@ function vh.phone.home_apps() end
 ---@return {id: integer, badge: boolean}[]?, string?
 function vh.phone.home_status() end
 ---Since next. The player's text message threads from the game's own store (what the phone's Messages app shows), each
----{thread = hash, messages = n, newest = key}. A message's key is its text label. {} when none can be read (a game build whose store ViceHook
+---{thread = hash, messages = n, newest = key, unread = n}. A message's key is its text label; unread is nil when the read state
+---can't be read. {} when none can be read (a game build whose store ViceHook
 ---doesn't know, or before the story has loaded it). The order is the store's, not the app's. nil and a reason without it in this ViceHook.
----@return {thread: integer, messages: integer, newest: integer}[]?, string?
+---@return {thread: integer, messages: integer, newest: integer, unread: integer?}[]?, string?
 function vh.phone.threads() end
 ---Since next. A thread's message keys, oldest first (each a text label). nil and "no such thread", or a reason without it in this ViceHook.
 ---@param thread integer
 ---@return integer[]?, string?
 function vh.phone.messages(thread) end
+---Since next. A message's state: read, its reply ("waiting" for an answer, "replied", "none") and the choice picked (1 to 3, nil for none), with
+---flags, the word the game keeps. nil and "no such message", or a reason without it in this ViceHook.
+---@param key integer
+---@return {read: boolean, reply: "none"|"waiting"|"replied", choice: integer?, flags: integer}?, string?
+function vh.phone.message_state(key) end
 ---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
 ---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
 ---@param dictionary string

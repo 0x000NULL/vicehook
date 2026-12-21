@@ -471,7 +471,7 @@ struct HookGame : lh::Game {
         ids->resize(got), flags->resize(got);
         return got ? 1 : 0;  // an export that can't tell (a game build it doesn't know) says -1: nothing seen
     }
-    int phoneThreads(std::vector<std::array<uint32_t, 3>>* out) override {
+    int phoneThreads(std::vector<std::array<uint32_t, 4>>* out) override {
         static auto fn = hookProc<decltype(::phoneThreads)>("phoneThreads");
         if (!fn) return -1;
         out->clear();
@@ -479,8 +479,15 @@ struct HookGame : lh::Game {
         int n = fn(nullptr, 0);  // the count first; a thread may start between the two calls, so read again when it did
         for (int tries = 0; tries < 3 && n > static_cast<int>(t.size()); tries++) t.resize(static_cast<size_t>(n)), n = fn(t.data(), n);
         if (n < 0) return 0;
-        for (size_t i = 0; i < t.size() && i < static_cast<size_t>(n); i++) out->push_back({t[i].thread, static_cast<uint32_t>(t[i].messages), t[i].newest});
+        for (size_t i = 0; i < t.size() && i < static_cast<size_t>(n); i++)
+            out->push_back({t[i].thread, static_cast<uint32_t>(t[i].messages), t[i].newest, static_cast<uint32_t>(t[i].unread)});
         return 1;
+    }
+    int phoneMessageState(uint32_t message, uint32_t* flags) override {
+        static auto fn = hookProc<decltype(::phoneMessageState)>("phoneMessageState");
+        if (!fn) return -1;
+        const int f = fn(message);
+        return f < 0 ? 0 : (*flags = static_cast<uint32_t>(f), 1);
     }
     int phoneMessages(uint32_t thread, std::vector<uint32_t>* out) override {
         static auto fn = hookProc<decltype(::phoneMessages)>("phoneMessages");

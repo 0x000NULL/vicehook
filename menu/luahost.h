@@ -287,11 +287,14 @@ struct Game {
     // A counter that changes when the home list is rebuilt or one of its tiles changes (0 and up, 0 when the build's phone isn't known) into GEN (1),
     // not in this ViceHook (-1).
     virtual int phoneGeneration(int*) { return -1; }
-    // B41: the phone's message threads {thread, messages, newest} into OUT (1), none readable here (0: this game build's store isn't
-    // known, or the story hasn't loaded it), not in this ViceHook (-1). phoneMessages: THREAD's message keys, oldest first (1), no such
-    // thread or none readable (0), not in this ViceHook (-1).
-    virtual int phoneThreads(std::vector<std::array<uint32_t, 3>>*) { return -1; }
+    // B41: the phone's message threads {thread, messages, newest, unread} into OUT (1; unread 0xFFFFFFFF when the read state can't be
+    // read), none readable here (0: this game build's store isn't known, or the story hasn't loaded it), not in this ViceHook (-1).
+    // phoneMessages: THREAD's message keys, oldest first (1), no such thread or none readable (0), not in this ViceHook (-1).
+    // phoneMessageState: MESSAGE's flags word into FLAGS (1, sdk/inc/main.h says the bits), not a message or not readable (0), not in
+    // this ViceHook (-1).
+    virtual int phoneThreads(std::vector<std::array<uint32_t, 4>>*) { return -1; }
     virtual int phoneMessages(uint32_t, std::vector<uint32_t>*) { return -1; }
+    virtual int phoneMessageState(uint32_t, uint32_t*) { return -1; }
     // B12: a row of a mod's own in the pause menu. pauseRowAdd: the row's id, 0 refused (the engine says why in ViceHook.log: a length,
     // no room, a control character), -1 not in this ViceHook. MOD is the mod's number (Mod::uid), handed back with the id when the
     // row is picked. pauseRowInfo: 1 into OUT (ready, in the list, has the focus, times picked, its page is open), 0 no such row, -1 not in
