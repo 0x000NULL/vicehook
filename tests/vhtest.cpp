@@ -6290,21 +6290,27 @@ void selftestNames3() {
         if (!other.valid()) return check("B59: the outfit natives step by step", false, "no ped to copy the outfit of");
         const uint32_t mine = request(), theirs = request(), fresh = request();
         const bool c1 = valid(mine) && copy(me(), mine), c2 = valid(theirs) && copy(other, theirs);
+        // the look is the game's request for the collection: it is made once the collection has been asked for (outfitApply asks), so before that it reads empty
+        uint64_t b0[2] = {}, e0[2] = {};
+        if (valid(mine)) look(mine, b0);
+        if (valid(fresh)) look(fresh, e0);
+        const bool beforeLoaded = loaded(b0);
+        const BOOL onOther = outfitApply(other, mine), onMe = outfitApply(me(), theirs);
         uint64_t lm[2] = {}, lt[2] = {}, lf[2] = {};
         if (valid(mine)) look(mine, lm);
         if (valid(theirs)) look(theirs, lt);
         if (valid(fresh)) look(fresh, lf);
+        const bool afterMine = loaded(lm), afterTheirs = loaded(lt), afterFresh = valid(fresh) && loaded(lf);
         const bool differ = lm[0] != lt[0] || lm[1] != lt[1];
-        const bool beforeMine = loaded(lm), beforeFresh = valid(fresh) && loaded(lf);
-        const BOOL onOther = outfitApply(other, mine), onMe = outfitApply(me(), theirs);
-        const bool afterMine = loaded(lm), afterTheirs = loaded(lt);
         const BOOL back = outfitApply(me(), mine);
         for (uint32_t c : {mine, theirs, fresh}) if (valid(c)) release(c);
-        snprintf(d, sizeof(d), "handles %08X %08X %08X; copy of the player %d, of the ped %d; the look of each (%llX %llX) (%llX %llX) (%llX %llX), the two differ %d; loaded before an apply: the player's %d, an empty collection %d; "
-                 "after the applies: the player's %d, the ped's %d; applied: mine on the ped %d, theirs on me %d, mine back %d; all released",
-                 mine, theirs, fresh, c1, c2, (unsigned long long)lm[0], (unsigned long long)lm[1], (unsigned long long)lt[0], (unsigned long long)lt[1], (unsigned long long)lf[0],
-                 (unsigned long long)lf[1], differ, beforeMine, beforeFresh, afterMine, afterTheirs, onOther, onMe, back);
-        check("B59: the outfit natives: a collection per request, a copy of each ped, a look that differs, loaded after the apply, and each released",
+        snprintf(d, sizeof(d), "handles %08X %08X %08X; copy of the player %d, of the ped %d; before any apply: the player's look (%llX %llX) loaded %d, an empty collection's look (%llX %llX); "
+                 "applied: mine on the ped %d, theirs on me %d; the looks after: the player's (%llX %llX) loaded %d, the ped's (%llX %llX) loaded %d, the two differ %d, the empty collection's (%llX %llX) loaded %d; "
+                 "mine back %d; all released",
+                 mine, theirs, fresh, c1, c2, (unsigned long long)b0[0], (unsigned long long)b0[1], beforeLoaded, (unsigned long long)e0[0], (unsigned long long)e0[1], onOther, onMe,
+                 (unsigned long long)lm[0], (unsigned long long)lm[1], afterMine, (unsigned long long)lt[0], (unsigned long long)lt[1], afterTheirs, differ,
+                 (unsigned long long)lf[0], (unsigned long long)lf[1], afterFresh, back);
+        check("B59: the outfit natives: a collection per request, a copy of each ped, a look per collection that reads loaded after the apply, and each released",
               valid(mine) && valid(theirs) && valid(fresh) && mine != theirs && theirs != fresh && c1 && c2 && differ && afterMine && afterTheirs && onOther && onMe && back, d);
     }
 }
