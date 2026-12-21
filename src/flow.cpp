@@ -1887,6 +1887,35 @@ std::vector<std::string> phoneHomeResearch() {
         }
         out.push_back(s);
     }
+    // v2 (b41h1: the home screen had a "Reminders, 6 Notifications" card; field+8 is a T723 list of 6): for the lists of
+    // the 4 words from the field on, each element's object and every object it points at (one level), 0x60 bytes each,
+    // with the text of every word that is a text label
+    for (size_t i = 32; i < 36; i++) {
+        uint64_t hdr[3];
+        if (!heapPtr(w[i]) || !rd(w[i], hdr, sizeof(hdr)) || !heapPtr(hdr[1])) continue;
+        const uint32_t n = std::min<uint32_t>(static_cast<uint32_t>(hdr[2]), 16);
+        for (uint32_t k = 0; k < n; k++) {
+            const uint64_t e = q64(hdr[1] + 0x28 + 8ull * k);
+            std::vector<uint64_t> objs{e};
+            uint64_t ew[12] = {};
+            if (heapPtr(e) && rd(e, ew, sizeof(ew)))
+                for (int m = 1; m < 12; m++)
+                    if (heapPtr(ew[m]) && objs.size() < 10) objs.push_back(ew[m]);
+            for (size_t oi = 0; oi < objs.size(); oi++) {
+                uint32_t o[24] = {};
+                if (!heapPtr(objs[oi]) || !rd(objs[oi], o, sizeof(o))) continue;
+                std::string s = "phonehome +" + std::to_string(8 * (i - 32)) + " [" + std::to_string(k) + "]" + (oi ? "." + std::to_string(oi) : "") + " " +
+                                hex(objs[oi]) + " " + recLabel(q64(objs[oi]) & kHeaderMask) + ":";
+                std::string texts;
+                for (int m = 2; m < 24; m++) {
+                    snprintf(c, sizeof(c), " %08X", o[m]), s += c;
+                    char t[160] = {};
+                    if (o[m] && textLabelGet(o[m], t, sizeof(t)) > 0 && t[0]) texts += std::string(" | ") + c + " = \"" + std::string(t).substr(0, 90) + "\"";
+                }
+                out.push_back(s + texts);
+            }
+        }
+    }
     out.push_back("phonehome: " + std::to_string(lists) + " lists near the field");
     for (const std::string& x : out) vhLog("%s", x.c_str());
     return out;

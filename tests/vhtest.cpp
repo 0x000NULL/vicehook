@@ -4802,8 +4802,8 @@ void selftestPhoneHomeFeed() {
     check("B41 research: the phone is open", open, "");
     if (!open) return;
     WAIT(2000);
+    const std::string home = flowText("phonehome");  // before the picture's LB
     shot("phonehomefeed-home", "frame");
-    const std::string home = flowText("phonehome");
     stInfo("B41 home", home.substr(home.size() > 300 ? home.size() - 300 : 0).c_str());
     flowText("phonefeed");  // changes from opening the phone
     static const char* const kSnake[] = {"INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_RIGHT", "INPUT_GAME_MENU_DOWN",
@@ -4813,17 +4813,19 @@ void selftestPhoneHomeFeed() {
     snprintf(d, sizeof(d), "focus %08X after %d presses", phoneFocusedApp(), presses);
     check("B41 research: Social Media takes focus", phoneFocusedApp() == app, d);
     if (phoneFocusedApp() == app) {
-        WAIT(1000);
-        shot("phonehomefeed-focus", "frame");  // a picture before the A
+        // v2 (b41h1): the harness presses LB before each picture, and LB moves the app's tab, so no picture in the app until
+        // the reads are done; the last picture's LB is then read on its own
         press("INPUT_GAME_MENU_ACCEPT");
         WAIT(3000);
-        shot("phonehomefeed-app", "frame");
         const std::string a = flowText("phonefeed");
         stInfo("B41 feed after open", a.substr(0, 1500).c_str());
         WAIT(10000);
-        shot("phonehomefeed-app10", "frame");
         const std::string b = flowText("phonefeed");
         stInfo("B41 feed after 10 s", b.substr(0, 1500).c_str());
+        shot("phonehomefeed-app", "frame");  // LB comes with it
+        WAIT(3000);
+        const std::string c = flowText("phonefeed");
+        stInfo("B41 feed after the picture's LB", c.substr(0, 1500).c_str());
     }
     for (int n = 0; n < 8 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
         for (int p = 0; p < 3; p++)
