@@ -2179,6 +2179,58 @@ vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.pause.row_remove(id2)) .
         ph.frame();
         check("pause: a mod's close takes its rows out, and a pick after the mod is gone is dropped", pg.rows.empty() && pg.count("picked 12") == 0, "");
     }
+    // ---- B12: a mod's tabs in the game's Settings screen (vh.settings_tab_add). vh.settings stays the ViceMenu page maker.
+    struct SettingsTabGame : FakeGame {
+        int mode = 1, nextId = 20;  // mode -1: not in this ViceHook
+        std::vector<int> tabs;      // what the "engine" holds (4 from every plugin)
+        int settingsSectionAdd(const char*) override {
+            if (mode < 0) return -1;
+            if (tabs.size() >= 4) return 0;
+            return tabs.push_back(nextId), nextId++;
+        }
+        bool settingsSectionRemove(int id) override {
+            auto it = std::find(tabs.begin(), tabs.end(), id);
+            return it != tabs.end() && (tabs.erase(it), true);
+        }
+    };
+    CreateDirectoryW((g_root + L"\\settingstab").c_str(), nullptr);
+    CreateDirectoryW((g_root + L"\\settingstab\\s").c_str(), nullptr);
+    put(L"settingstab\\s\\main.lua", R"(
+local id, why = vh.settings_tab_add("Tab one")
+vh.notify("add " .. tostring(id) .. " " .. tostring(why))
+local id2 = vh.settings_tab_add("Tab two")
+local id3, why3 = vh.settings_tab_add("Tab three")
+vh.notify("third " .. tostring(id3) .. " " .. tostring(why3))
+local idl, whyl = vh.settings_tab_add(("x"):rep(64))
+vh.notify("long " .. tostring(idl) .. " " .. tostring(whyl))
+local ide, whye = vh.settings_tab_add("")
+vh.notify("empty " .. tostring(ide) .. " " .. tostring(whye))
+vh.notify("page " .. type(vh.settings))
+vh.on("rm2", function() vh.notify("rm2 " .. tostring(vh.settings_tab_remove(id2)) .. " " .. tostring(vh.settings_tab_remove(id2)) .. " " .. tostring(vh.settings_tab_remove(9999))) end)
+)");
+    {
+        SettingsTabGame sg;
+        lh::Host sh(sg);
+        sh.loadAll(g_root + L"\\settingstab");
+        check("settings_tab_add gives the engine's ids, two tabs per mod, and nil with a reason past that or for a label of 0 or 64 bytes",
+              sg.noted("add 20 nil") && sg.noted("third nil a mod has at most 2 Settings tabs") && sg.noted("long nil the label is 1 to 63 bytes") &&
+                  sg.noted("empty nil the label is 1 to 63 bytes") && sg.tabs.size() == 2,
+              sg.notes.empty() ? "" : sg.notes[0]);
+        check("settings_tab_add: vh.settings is still the function that makes a mod's page", sg.noted("page function"), "");
+        sh.event("rm2", "{}");
+        sh.frame();
+        check("settings_tab_remove takes the tab out of the engine, true once, false for a tab already gone or not the mod's",
+              sg.noted("rm2 true false false") && sg.tabs.size() == 1, "");
+        sh.reloadMod(0);
+        check("settings_tab_add: a reload takes the mod's old tabs out before it adds new ones", sg.tabs.size() == 2 && sg.noted("add 22 nil"), "");
+        sh.close();
+        check("settings_tab_add: a mod's close takes its tabs out", sg.tabs.empty(), "");
+        SettingsTabGame og;
+        og.mode = -1;
+        lh::Host oh(og);
+        oh.loadAll(g_root + L"\\settingstab");
+        check("settings_tab_add: nil and \"needs a newer ViceHook\" without the export", og.noted("add nil needs a newer ViceHook"), "");
+    }
     {
         lh::PauseFires q;
         int kept = 0;

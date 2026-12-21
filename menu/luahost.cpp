@@ -1624,6 +1624,30 @@ int vhPauseRowPass(lua_State* L) {
     if (!got) return lua_pushnil(L), lua_pushstring(L, "no such row"), 2;
     return lua_pushboolean(L, 1), 1;
 }
+// B12: tabs of a mod's own in the game's Settings screen (vh.settings is the mod's own page in ViceMenu). The tab shows the next time the screen opens; it has no rows yet.
+constexpr size_t kMaxSettingsTabs = 2;    // per mod (the engine takes 4 in all, from every plugin)
+constexpr size_t kMaxSettingsLabel = 63;  // bytes, as settingsSectionAdd takes them
+int vhSettingsTabAdd(lua_State* L) {
+    Mod& m = modOf(L);
+    size_t ll = 0;
+    const char* label = luaL_checklstring(L, 1, &ll);
+    auto refuse = [&](const char* why) { return lua_pushnil(L), lua_pushstring(L, why), 2; };
+    if (!ll || ll > kMaxSettingsLabel) return refuse("the label is 1 to 63 bytes");
+    if (m.settingsTabs.size() >= kMaxSettingsTabs) return refuse("a mod has at most 2 Settings tabs");
+    const int id = gameOf(L).settingsSectionAdd(label);
+    if (id < 0) return refuse("needs a newer ViceHook");
+    if (id == 0) return refuse("the Settings screen took no tab (4 tabs in all from every plugin, no control characters; ViceHook.log says which)");
+    m.settingsTabs.push_back(id);
+    return lua_pushinteger(L, id), 1;
+}
+int vhSettingsTabRemove(lua_State* L) {
+    Mod& m = modOf(L);
+    const int id = static_cast<int>(luaL_checkinteger(L, 1));
+    auto it = std::find(m.settingsTabs.begin(), m.settingsTabs.end(), id);
+    if (it == m.settingsTabs.end()) return lua_pushboolean(L, 0), 1;  // not this mod's tab
+    m.settingsTabs.erase(it);
+    return lua_pushboolean(L, gameOf(L).settingsSectionRemove(id)), 1;
+}
 // B12: the game's alert pages for a mod. A press shows only through vh.alert.poll (or state), when the mod asks on its tick: nothing
 // from the game's thread reaches Lua. The mod keeps the ids it opened; the engine holds the page, so a page of another mod is not its own.
 constexpr size_t kMaxAlertHeading = 127, kMaxAlertBody = 4095, kMaxAlertButton = 63;  // bytes, as alertOpen takes them
@@ -3245,6 +3269,7 @@ void openApi(lua_State* L, Mod& m) {
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
         {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
+        {"settings_tab_add", vhSettingsTabAdd}, {"settings_tab_remove", vhSettingsTabRemove},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},
         {"imports", vhImports},       {"native_id", vhNativeId},  {"mem_string", vhMemString},
@@ -3560,6 +3585,8 @@ void Host::dropGameThings(Mod& m) {
     m.pauseRows.clear();
     for (const int id : m.alerts) game_.alertClose(id);
     m.alerts.clear();
+    for (const int id : m.settingsTabs) game_.settingsSectionRemove(id);
+    m.settingsTabs.clear();
     m.sounds.clear();
 }
 

@@ -6,7 +6,8 @@
   list that it fills each time it opens. A plugin's tab goes on the end of that list, with the label the plugin gives it. It has no rows yet:
   the player can move to it and back out. Up to 4 tabs from all plugins, and a plugin's tabs go when it is unloaded. The console line
   `settingstab` says how many tabs were added. Tested in game: the tab is last in the strip, the player moves to it and back out, and every stock tab
-  still opens (B12).
+  still opens (B12). Lua mods get the same as `vh.settings_tab_add(label)` and `vh.settings_tab_remove(id)`, 2 tabs per mod, taken out when
+  the mod unloads or reloads.
 
 - **An item the game knows, made from another item's info: `itemInfoAdd`, `itemInfoRemove`, `itemInfoHas`.** The game keeps its items in one sorted table.
   `itemInfoAdd(newKey, cloneKey)` publishes a copy of that table with one more record, the record of an item the game has under a new key, so the game's

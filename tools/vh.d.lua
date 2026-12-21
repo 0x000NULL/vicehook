@@ -697,6 +697,16 @@ function vh.item_info_remove(key) end
 ---@return boolean? found
 ---@return string? why
 function vh.item_info_has(key) end
+---A tab of the mod's own in the game's Settings screen, after the stock tabs, with LABEL (1 to 63 bytes) on it. It shows the next time the Settings screen opens and has no rows yet:
+---the player can move to it and back out. At most 2 per mod, 4 from every plugin. Its id, or nil and a reason. The mod's tabs go when it unloads or reloads (since next).
+---This is not vh.settings, which makes the mod's own page in ViceMenu.
+---@param label string
+---@return integer?, string?
+function vh.settings_tab_add(label) end
+---Takes one of the mod's Settings tabs out: true when it did, false for an id that is not one of this mod's (since next).
+---@param id integer
+---@return boolean
+function vh.settings_tab_remove(id) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since next).

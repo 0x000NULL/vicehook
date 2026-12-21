@@ -305,6 +305,9 @@ struct Game {
     // pauseRowPass: 1 done (a pick of the row goes on to the game, or not), 0 no such row, -1 not in this ViceHook.
     virtual int pauseRowPass(int /*id*/, bool /*pass*/) { return -1; }
     virtual int pauseRowFires(std::vector<std::pair<int, int>>*) { return 0; }  // the picks dropped since the last call (queue full)
+    // B12: a tab of a mod's own in the Settings screen. settingsSectionAdd: the tab's id, 0 refused (ViceHook.log says why), -1 not in this ViceHook.
+    virtual int settingsSectionAdd(const char* /*label*/) { return -1; }
+    virtual bool settingsSectionRemove(int) { return false; }
     // B12: the game's alert pages. BUTTONS is one label per line. alertOpen: the page's id, 0 refused (ViceHook.log says why), -1 not in
     // this ViceHook. alertUpdate: 1 done, 0 refused or no such page, -1 not in this ViceHook. alertPoll: the slot of the last press (1 to 4),
     // 0 none, -1 no such page, -2 not in this ViceHook. alertState: -1 no such page, else bit 0 the game holds the page, bit 1 a press waits.
@@ -356,6 +359,7 @@ struct Mod {
     struct PauseRow { int id; int fn; };  // fn: the Lua function (a registry ref), 0 for none
     std::vector<PauseRow> pauseRows;        // vh.pause.row_add: taken out when the mod closes, reloads or is turned off
     std::vector<int> alerts;                // vh.alert.open: the ids of its pages, closed the same way
+    std::vector<int> settingsTabs;          // vh.settings_tab_add: its tabs in the game's Settings screen, taken out the same way
     std::vector<int> sounds;                // vh.audio: stopped when the mod closes, reloads or is turned off
     std::vector<int> prompts;               // vh.hud.prompt: deleted the same way
     std::vector<uint32_t> labels;           // vh.text_label: given back to the game the same way

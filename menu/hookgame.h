@@ -528,6 +528,14 @@ struct HookGame : lh::Game {
         return fn(id, pass ? TRUE : FALSE) ? 1 : 0;
     }
     int pauseRowFires(std::vector<std::pair<int, int>>* out) override { return pauseFires().take(out); }
+    int settingsSectionAdd(const char* label) override {
+        static auto fn = hookProc<decltype(::settingsSectionAdd)>("settingsSectionAdd");
+        return fn ? fn(label) : -1;
+    }
+    bool settingsSectionRemove(int id) override {
+        static auto fn = hookProc<decltype(::settingsSectionRemove)>("settingsSectionRemove");
+        return fn && fn(id) != FALSE;
+    }
     int alertOpen(const char* heading, const char* body, const char* buttons) override {
         static auto fn = hookProc<decltype(::alertOpen)>("alertOpen");
         return fn ? fn(heading, body, buttons) : -1;

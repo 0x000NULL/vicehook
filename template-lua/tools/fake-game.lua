@@ -1412,6 +1412,25 @@ local function api()
     key = item_key(key)
     return (fake.items_known[key] or fake.item_infos[key]) and true or false
   end
+  -- vh.settings_tab_add: the mod's tabs in the game's Settings screen are kept in fake.settings_tabs = {[id] = label}
+  local settings_tab_next = 1
+  function vh.settings_tab_add(label)
+    fake.settings_tabs = fake.settings_tabs or {}
+    if type(label) ~= "string" or #label < 1 or #label > 63 then return nil, "the label is 1 to 63 bytes" end
+    local n = 0
+    for _ in pairs(fake.settings_tabs) do n = n + 1 end
+    if n >= 2 then return nil, "a mod has at most 2 Settings tabs" end
+    local id = settings_tab_next
+    settings_tab_next = settings_tab_next + 1
+    fake.settings_tabs[id] = label
+    return id
+  end
+  function vh.settings_tab_remove(id)
+    local tabs = fake.settings_tabs or {}
+    if not tabs[id] then return false end
+    tabs[id] = nil
+    return true
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end
