@@ -167,6 +167,11 @@ function vh.phone.sims() end
 ---@param sim integer
 ---@return integer[]?, string?
 function vh.phone.sim_threads(sim) end
+---Since next. The home screen's reminders card as the phone last showed it, each {source = a thread's, account's or news item's id,
+---title = text, action = text (nil for none), kind = "text"|"social"|"news" (nil when not known), title_key, action_key}. {} until
+---the phone has been opened; after it closes, the copy from the last time it was open. nil and a reason without it in this ViceHook.
+---@return {source: integer, title: string?, action: string?, kind: "text"|"social"|"news"|nil, title_key: integer, action_key: integer?}[]?, string?
+function vh.phone.reminders() end
 ---Answers the phone's wallpaper with a picture of the mod's: a texture of a dictionary the game or the mod streams, as vh.ui_picture_swap.
 ---One mod holds it at a time, and a mod's close, reload or turn-off gives it back. true, false when the picture can't be found, or nil and a reason.
 ---@param dictionary string

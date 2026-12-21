@@ -1326,6 +1326,7 @@ void selftestPhoneReload();
 void selftestPhoneMany();
 void selftestPhonePill();
 void selftestPhoneApp();
+void selftestPhoneReminders();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestStall();
@@ -2037,7 +2038,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"wheel", selftestWheel}, {"wheelkeep", selftestWheelKeep}, {"wheelreload", selftestWheelReload}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonetexts", selftestPhoneTexts}, {"flow", selftestFlow}, {"phonereload", selftestPhoneReload}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"phoneapp", selftestPhoneApp}, {"phonereminders", selftestPhoneReminders}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4689,6 +4690,87 @@ void selftestPhoneApp() {
             for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
         WAIT(1500);
     }
+}
+
+// ---- part "phonereminders": B41, the reminders card on the phone's home screen. Boot with live.ps1 -NoPresses (nothing
+// else may press A in the phone). The phone is opened and phoneReminders read: on the test save the card holds the six
+// of homePC b41h2 (two group chats, a news item, three social accounts), each with its title. With ViceLua.asi and
+// scripts\vh-fields beside it the Lua mod's list must be the same. The picture comes after the reads (the run script's
+// LB before a picture moves an app's tab). Then the phone is put away and, 5 s later, phoneReminders must give the same
+// copy: the game drops the card's objects when the phone closes, and ViceHook must not read them again.
+static std::string reminderDigest(const VhPhoneReminder* r, int n) {
+    static const char* const kKinds[] = {"nil", "text", "social", "news"};
+    std::string out;
+    char b[64];
+    for (int i = 0; i < n; i++)
+        snprintf(b, sizeof(b), "%s%08X:%08X:%08X:%s", i ? "," : "", r[i].source, r[i].title, r[i].action, r[i].kind >= 1 && r[i].kind <= 3 ? kKinds[r[i].kind] : "nil"),
+            out += b;
+    return out;
+}
+void selftestPhoneReminders() {
+    char d[600];
+    if (lacks("phoneReminders")) return check("B41: phoneReminders", false, "this ViceHook.dll has no phoneReminders");
+    struct Want { uint32_t source; const char* title; int kind; };
+    static const Want kWant[] = {{0x32420F57, "Vinny, Jason, Lucia", VH_REMINDER_TEXT},      {0x12125E23, "Dre'Quan, Jason, Lucia", VH_REMINDER_TEXT},
+                                 {0xD00A3366, "Breaking News!", VH_REMINDER_NEWS},            {0x56E83281, "@KilltelligenceProvisions", VH_REMINDER_SOCIAL},
+                                 {0x715D2C95, "@THE_DONDIDDLER", VH_REMINDER_SOCIAL},         {0x1C36C2D2, "@Cal_zone", VH_REMINDER_SOCIAL}};
+    const int before = phoneReminders(nullptr, 0);  // starts the looking
+    phoneScreenOpen();
+    pipeAsk("phonereminders-pad", "pad CONNECT");
+    int pad = 0;
+    auto press = [&](const char* control) {
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(pad, joaat(control), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 500;) WAIT(0);
+    };
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {
+        pad = tryN % 3;
+        press("INPUT_PHONE");
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    snprintf(d, sizeof(d), "phone open %d; before it opened phoneReminders said %d", open, before);
+    check("B41: the phone opens, and before that phoneReminders has nothing (0)", open && before == 0, d);
+    if (!open) return;
+    WAIT(2500);
+    VhPhoneReminder r[32] = {};
+    const int n = phoneReminders(r, 32);
+    int found = 0;
+    std::string got;
+    for (int i = 0; i < n && i < 32; i++) {
+        char t[160] = {}, a[160] = {};
+        textLabelGet(r[i].title, t, sizeof(t));
+        if (r[i].action) textLabelGet(r[i].action, a, sizeof(a));
+        for (const Want& w : kWant) found += r[i].source == w.source && strcmp(t, w.title) == 0 && r[i].kind == w.kind;
+        snprintf(d, sizeof(d), "%s%08X \"%s\" \"%s\" kind %d", got.empty() ? "" : "; ", r[i].source, t, a, r[i].kind), got += d;
+    }
+    stInfo("B41 reminders", got.substr(0, 1500).c_str());
+    snprintf(d, sizeof(d), "%d reminders, %d of the 6 of the test save found with their titles and kinds", n, found);
+    check("B41: phoneReminders gives the home screen's reminders card: the test save's six, each with its title and kind", n == 6 && found == 6, d);
+    const std::string want = reminderDigest(r, n > 0 ? std::min(n, 32) : 0);
+    if (GetModuleHandleW(L"ViceLua.asi")) {  // the same from Lua (scripts\vh-fields)
+        for (const char* ev : {"vhfields.check", "vhfields.remready"})
+            eventSubscribe(g_module, ev, [](const char* name, const char* json, void*) { g_luaEvents.push_back({name, jsonText(json)}); }, nullptr);
+        size_t cursor = g_luaEvents.size();
+        eventEmit("vhfields.reminders", "{}");
+        std::string lua;
+        const bool done = luaEvent("vhfields.remready", &cursor, 30000, &lua);
+        snprintf(d, sizeof(d), "Lua's list %s", !done ? "never came" : lua == want ? "the same" : "different");
+        check("B41: the Lua mod read the reminders under ViceLua (scripts\\vh-fields), the same as phoneReminders", done && lua == want, d);
+        if (done && lua != want) stInfo("B41 lua reminders", lua.substr(0, 500).c_str());
+    } else stInfo("B41 lua", "no ViceLua.asi: the Lua check was not run");
+    shot("phonereminders-home", "frame");  // after the reads: its LB is the run script's
+    for (int k = 0; k < 8 && phoneScreenOpen(); k++) {  // the phone away: cancel on each pad
+        for (int p = 0; p < 3; p++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1500);
+    }
+    const bool closed = !phoneScreenOpen();
+    WAIT(5000);
+    VhPhoneReminder again[32] = {};
+    const int n2 = phoneReminders(again, 32);
+    const std::string after = reminderDigest(again, n2 > 0 ? std::min(n2, 32) : 0);
+    snprintf(d, sizeof(d), "phone closed %d; 5 s later %d reminders, %s", closed, n2, after == want ? "the same copy" : "different");
+    check("B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone)", closed && n2 == n && after == want, d);
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its

@@ -1242,6 +1242,24 @@ typedef struct VhPhoneSim {
 VH_API int phoneContacts(VhPhoneContact* out, int cap);
 VH_API int phoneSims(VhPhoneSim* out, int cap);
 VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap);
+// The reminders card on the phone's home screen ("Reminders, 6 Notifications"), as the home screen last showed it: up to
+// CAP into OUT, and how many there are (CAP 0 counts). Each has its SOURCE (a message thread's hash, a social media
+// account's id or a news item's id), the text labels of its TITLE ("Vinny, Jason, Lucia", "@Cal_zone", "Breaking
+// News!") and its ACTION ("View recent posts", "View article"; 0 when it has none), and its KIND, VH_REMINDER_TEXT,
+// VH_REMINDER_SOCIAL or VH_REMINDER_NEWS (0 for one not seen yet). textLabelGet gives the texts. The game builds the card
+// each time the phone opens, so this is a copy ViceHook takes while the home screen is up: 0 until the phone has been
+// opened, and after it closes the copy from the last time it was open. -1 as phoneHomeApps; the first call starts the
+// looking. Build 1.0.2.1. Since next.
+#define VH_REMINDER_TEXT 1
+#define VH_REMINDER_SOCIAL 2
+#define VH_REMINDER_NEWS 3
+typedef struct VhPhoneReminder {
+    uint32_t source;   // a thread's hash, an account's id or a news item's id
+    uint32_t title;    // its title's text label
+    uint32_t action;   // its action's text label, 0 for none
+    int kind;          // VH_REMINDER_TEXT, VH_REMINDER_SOCIAL, VH_REMINDER_NEWS, 0 when not known
+} VhPhoneReminder;
+VH_API int phoneReminders(VhPhoneReminder* out, int cap);
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

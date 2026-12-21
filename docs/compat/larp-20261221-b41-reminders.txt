@@ -1,0 +1,39 @@
+B41 reminders: the phone's home-screen reminders card, self-test part phonereminders at 127a7e1 under larp, 2026-12-21
+
+What the card is: the phone's home screen shows a "Reminders, 6 Notifications" card on the test save (soft key
+REMINDERS on X). Read-only research runs on the second test PC (b41h1 to b41h3) found it beside the app list
+phoneHomeApps already reads: the word after the list's field is a list (E435BF6C:T723) of nodes (E435BF6C:T2061), each
+node's +8 an item of the story program (17CA1D94:T4641): +8 its source, +0x10 its title's text label, +0x20 its
+action's text label, +0x30 a name64 that is the same for every item of a kind. With the phone put away nothing in the
+heaps points at those items any more (b41h3), so the game builds the card each time the phone opens. ViceHook copies the
+values in the home-list watcher while it holds the list's field, checks every object's type first, and never reads the
+items again: phoneReminders gives that copy.
+
+The six on the test save: two group chats (threads 32420F57 "Vinny, Jason, Lucia" and 12125E23 "Dre'Quan, Jason,
+Lucia"), a news item (D00A3366 "Breaking News!" / "View article") and three social media accounts (56E83281
+"@KilltelligenceProvisions", 715D2C95 "@THE_DONDIDDLER", 1C36C2D2 "@Cal_zone", each "View recent posts").
+
+The run, job b41r1-127a7e1 on the second test PC, booted with nothing pressing A in the phone but the part, with
+ViceLua.asi and scripts\vh-fields: 4 strict PASS, 0 FAIL (the one failed line is the picture, which has no spec):
+- Before the phone opens phoneReminders gives 0.
+- With the phone open it gives the six above, each with its title and kind; the Lua mod's list is the same.
+- The phone put away and 5 s later: the same copy, no fault.
+- The picture after the reads shows the home screen with the card; the run script presses LB before a picture, which
+  came after the reads.
+The second boot of the same job ran phonetexts: 17 strict PASS, 0 FAIL. Its 229 read-state calls took 823.3 ms, under
+the 1 s check but slower than the 182 to 191 ms of the earlier runs, and the other timings of that boot were about
+twice the earlier ones (warm phoneMessages up to 8.8 ms against 3.5).
+
+Not shown: reminders of other kinds than these three, and what the card does when a reminder is chosen.
+
+Lines:
+[12:11:02.085] phone: the reminders card holds 6
+[12:11:02.690] selftest PASS [strict]: B41: the phone opens, and before that phoneReminders has nothing (0) (phone open 1; before it opened phoneReminders said 0)
+[12:11:05.210] selftest INFO: B41 reminders (32420F57 "Vinny, Jason, Lucia" "" kind 1; 12125E23 "Dre'Quan, Jason, Lucia" "" kind 1; D00A3366 "Breaking News!" "View article" kind 3; 56E83281 "@KilltelligenceProvisions" "View recent posts" kind 2; 715D2C95 "@THE_DONDIDDLER" "View recent posts" kind 2; 1C36C2D2 "@Cal_zone" "View recent posts" kind 2)
+[12:11:05.211] selftest PASS [strict]: B41: phoneReminders gives the home screen's reminders card: the test save's six, each with its title and kind (6 reminders, 6 of the 6 of the test save found with their titles and kinds)
+[12:11:05.333] selftest PASS [strict]: B41: the Lua mod read the reminders under ViceLua (scripts\vh-fields), the same as phoneReminders (Lua's list the same)
+[12:11:14.532] selftest PASS [strict]: B41: with the phone put away, phoneReminders gives the same copy (nothing read from the closed phone) (phone closed 1; 5 s later 6 reminders, the same copy)
+[12:11:14.532] selftest: done (part): 4 PASS (0 accepted), 0 FAIL; ViceHook 0.29.0 dev 127a7e1; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+Build: commit 127a7e1; ViceHook.dll 3D3CDBA0FD95D8C1; ViceHookTest.asi ED441110F6B67750 (job b41r1-127a7e1). No crash lines, no "without waiting" line, no
+ViceHook-crash.txt, no dump.

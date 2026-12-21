@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Read the phone's reminders card: `phoneReminders`.** The card on the phone's home screen ("Reminders, 6 Notifications")
+  lists new texts, news and social posts. `phoneReminders` gives each one's source (a message thread, a social account or
+  a news item), its title and action as text labels, and its kind. The game builds the card each time the phone opens, so
+  ViceHook keeps a copy from the last time the home screen was up. Lua mods get it as `vh.phone.reminders()`. Build
+  1.0.2.1 only.
+
 ## 0.29.2 (2026-12-21)
 
 0.29.0 and 0.29.1 were tagged but not released. 0.29.1's own self-test of ViceMenu failed before it went out: the test changed the player's

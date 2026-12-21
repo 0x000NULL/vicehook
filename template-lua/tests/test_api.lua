@@ -250,6 +250,17 @@ test("phone: contacts, SIMs and a SIM's threads; a SIM that isn't there is nil a
   eq(none, nil, "no such SIM")
   eq(why, "no such SIM", "says so")
 end)
+test("phone: reminders is the home screen's card as last seen; {} before the phone has been opened", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(#vh.phone.reminders(), 0, "none before the phone opens")
+  fake.phone_reminders = {{source = 0x32420F57, title = "Vinny, Jason, Lucia", kind = "text"},
+                          {source = 0x1C36C2D2, title = "@Cal_zone", action = "View recent posts", kind = "social"}}
+  local r = vh.phone.reminders()
+  eq(#r, 2, "two reminders")
+  eq(r[1].title .. "|" .. tostring(r[1].action) .. "|" .. r[1].kind, "Vinny, Jason, Lucia|nil|text", "a thread's reminder has no action")
+  eq(r[2].action .. "|" .. r[2].kind, "View recent posts|social", "an account's reminder")
+end)
 test("thumbs: a picture is pending once, then an id (0 is one); a kind, key or size the game refuses is a reason", function()
   fake.load("mod")
   local vh = fake.mod_vh
