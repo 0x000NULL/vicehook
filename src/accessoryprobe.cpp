@@ -70,7 +70,7 @@ void __fastcall hkCat(uint64_t obj, const uint32_t* slice, void* third, uint8_t 
 
 // on 1: hook both (once) and remember the player's entity id; on 0: unhook. Returns the number of hooks live, -1 when a pattern is missing.
 VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut) {
-    g_base = reinterpret_cast<uint64_t>(GetModuleHandleW(nullptr));
+    g_base = reinterpret_cast<uint64_t>(gameBase());  // the game image (under larp the process is larp.exe)
     if (!patternNeed({P_ENTITY_REF, P_METAPED_REMOVE, P_METAPED_REMOVE_ITEM}).empty()) return -1;
     if (on) {
         g_playerEcs = ecsOf(player);
