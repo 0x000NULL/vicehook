@@ -470,6 +470,17 @@ VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
 #define VH_PEDAL_GAS 0
 #define VH_PEDAL_BRAKE 1
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
+// Gives the game an item it didn't have, as a copy of another item's info (newer than 0.28.1). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
+// clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it and giveItem and itemCount take it. Script thread. TRUE when the
+// game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in
+// (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
+// until the first call. It only makes the item known: its model and textures, its place in the wardrobe and its price are not set. itemInfoRemove takes one back out; a plugin reload
+// puts every item and the game's own table back.
+VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
+// Takes out an item itemInfoAdd made (TRUE), the game's own table when none is left. FALSE for a key itemInfoAdd didn't make. Script thread.
+VH_API BOOL itemInfoRemove(uint32_t key);
+// Whether the game's own lookup finds an item by its key now: its own items and the ones itemInfoAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
+VH_API BOOL itemInfoHas(uint32_t key);
 // What a car's wheels are doing (newer than 0.28.1), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
 // for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the

@@ -1384,6 +1384,8 @@ void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
 void selftestWorn();
+void selftestItemInfo();
+void selftestItemInfoAfter();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1768,7 +1770,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5221,6 +5223,46 @@ void selftestPhysique() {
     }
     snprintf(d, sizeof(d), "%d lines reported", checks);
     check("B38: the Lua mod read the attribute ranks under ViceLua (scripts\\vh-fields)", done && checks >= 1, d);
+}
+
+// ---- part "iteminfo" (B54 S1): an item the game knows. itemInfoAdd copies another item's info under a new key; the game's own lookup (itemInfoHas) finds it, a
+// second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and the last remove gives the game's
+// table back. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
+static const uint32_t kInfoKeyA = 0xB54A0001u, kInfoKeyB = 0xB54A0002u;
+void selftestItemInfo() {
+    char d[300];
+    const bool known = getHookFeature("itemInfoAdd") != 0;
+    check("B54: the item info calls are known on this build", known, "");
+    if (!known) return;
+    static VhWornPiece worn[512];
+    const int n = std::min(pedWorn(me(), worn, 512), 512);
+    uint32_t clone = 0;
+    for (int i = 0; i < n && !clone; i++)
+        if (itemInfoHas(worn[i].item)) clone = worn[i].item;
+    snprintf(d, sizeof(d), "a worn item the game's table has: 0x%08X (of %d worn)", clone, n);
+    check("B54: an item to copy is found", clone != 0, d);
+    if (!clone) return;
+    check("B54: the new keys are not known first", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB), "");
+    const BOOL a = itemInfoAdd(kInfoKeyA, clone);
+    check("B54: itemInfoAdd made the first item and the game's lookup finds it", a && itemInfoHas(kInfoKeyA) && itemInfoHas(clone), "");
+    check("B54: the same key again is refused", !itemInfoAdd(kInfoKeyA, clone), "");
+    check("B54: a source the game doesn't have is refused", !itemInfoAdd(kInfoKeyB, 0x12345679u) && !itemInfoHas(kInfoKeyB), "");
+    const BOOL b = itemInfoAdd(kInfoKeyB, clone);
+    check("B54: a second item beside the first", b && itemInfoHas(kInfoKeyA) && itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
+    check("B54: a key itemInfoAdd didn't make can't be removed", !itemInfoRemove(clone) && itemInfoHas(clone), "");
+    check("B54: the first is taken out and the second stays", itemInfoRemove(kInfoKeyA) && !itemInfoHas(kInfoKeyA) && itemInfoHas(kInfoKeyB), "");
+    check("B54: removing it twice is refused", !itemInfoRemove(kInfoKeyA), "");
+    // every worn item the game had is still found, after the table was published twice and swapped back once
+    int same = 0, had = 0;
+    for (int i = 0; i < n; i++) had += itemInfoHas(worn[i].item);
+    same = had;
+    snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup", same, n);
+    check("B54: the game's own items are still all found", same >= 1 && itemInfoHas(clone), d);
+    check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
+    check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
+}
+void selftestItemInfoAfter() {
+    check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB), "");
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every

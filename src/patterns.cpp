@@ -484,6 +484,12 @@ const Pattern kPatterns[P_COUNT] = {
     // pedal_write: writes one driver input into a control component, int64(u8* component, u64 action, const float pair[2], int 1, int milliseconds): sub rsp, 0x38; mov eax, [rsp+0x60];
     // mov r10, [r8]; lea r8, [rsp+0x30]; mov [rsp+0x20], r9d; mov r9d, eax; mov [r8], r10; call the writer; nop; add rsp, 0x38; ret. Build 1.0.2.1 game+0x5299A50.
     {"pedal_write", "48 83 EC 38 8B 44 24 60 4D 8B 10 4C 8D 44 24 30 44 89 4C 24 20 41 89 C1 4D 89 10 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "vehiclePedal"},
+    // item_info_lookup: the item info lookup, u8*(manager, u32 item hash) -> the record + 8 or null (B54): push rsi, rdi; sub rsp, 0x28; mov esi, edx; mov rdi, rcx; call; test al, al; je;
+    // mov ecx, esi; call; ... movzx ecx, word [rdi + 0x60]; ... mov rdx, [rdi + 0x58]. A binary search over records of 0x68 bytes keyed by the u32 at their start. Build 1.0.2.1 game+0xB1ED80.
+    {"item_info_lookup", "56 57 48 83 EC 28 89 D6 48 89 CF E8 ? ? ? ? 84 C0 74 13 89 F1 E8 ? ? ? ? 48 85 FF 0F 94 C1 08 C1 74 07 EB 51 48 85 FF 74 4C 0F B7 4F 60 48 85 C9 74 43 48 8B 57 58", -1, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
+    // item_info_mgr: the global the item factory reads the item info manager from (B54), found at its call of the lookup: mov edx, [rsi + 0x38]; mov rcx, [rip + global]; call; test rax, rax; je.
+    // Build 1.0.2.1 game+0xABB75A0.
+    {"item_info_mgr", "8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", 6, "itemInfoAdd, itemInfoRemove, itemInfoHas"},
 };
 
 PatternResult g_found[P_COUNT];

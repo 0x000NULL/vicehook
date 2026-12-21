@@ -247,7 +247,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
-                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_COUNT };
+                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_COUNT };
 struct PatternResult {
     const char* name;
     uint8_t* at;  // the function or global; null unless the pattern matched exactly once
@@ -262,6 +262,7 @@ uint64_t vehiclePointer(uint64_t ha, uint64_t hb);  // spawn.cpp, script thread:
 void bonePosesTick();      // pose.cpp, script thread: each turned bone's ped found again
 void camViewTick();        // camview.cpp, script thread: the camera component caught or checked, the view request written
 void camViewDrop();        // camview.cpp: the view request given back, on reload
+void itemInfoDrop();       // iteminfo.cpp: the item table back as the game had it, on reload
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report
 bool camViewPatchRelForTest(uint8_t* call, int32_t was, int32_t now);  // camview.cpp: the byte rules, for the self-test

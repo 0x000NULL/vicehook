@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **An item the game knows, made from another item's info: `itemInfoAdd`, `itemInfoRemove`, `itemInfoHas`.** The game keeps its items in one sorted table.
+  `itemInfoAdd(newKey, cloneKey)` publishes a copy of that table with one more record, the record of an item the game has under a new key, so the game's
+  own lookup finds the new key. `itemInfoRemove` takes one out again, and a plugin reload gives every item and the game's own table back. Nothing is touched
+  until the first call. It only makes the item known: its model, its place in the wardrobe and its price are not set (B54).
+
 - **A short gas or brake input for a car: `vehiclePedal`.** `VH_PEDAL_GAS` or `VH_PEDAL_BRAKE`, a value from 0 to 1 and a time of 1 to 200 ms,
   sent through the game's own driver input path. It replaces what the driver is doing with that pedal for that long, so a plugin that holds a
   pedal sends it each frame. Lua has `vh.vehicle_pedal` (B38).
