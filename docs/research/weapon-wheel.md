@@ -210,7 +210,7 @@ V39 test crashed right after the game's own, unchanged `weapon_metadata.rpf` was
 Next form: the same egg without the language archives (no name label), to test the give, the inventory count and the
 wheel.
 
-## The Easter Egg copy, second run (homePC, 2026-12-20)
+## The Easter Egg copy, second run (the second PC, 2026-12-20)
 
 With nothing loose through `platform:` (packs.rpf and data.rpf rebuilt, the catalog parts loose under `story000:`) the
 game booted cleanly and stayed up.
@@ -222,14 +222,14 @@ game booted cleanly and stayed up.
   record for the new item.
 - `_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_ITEMID` still reads 0 for it, and also 0 for Easter Egg (not owned).
   Unarmed reads 1. That native may count something narrower than "held", for example items in a slot.
-- The wheel didn't open: in homePC's save the player sits with a phone in hand, and LB does nothing then. So the
+- The wheel didn't open: in the second PC's save the player sits with a phone in hand, and LB does nothing then. So the
   picture says nothing about the wheel.
 
 What would settle it: the count by GUID (`_INVENTORY_GET_INVENTORY_ITEM_COUNT_WITH_GUID` with `0xBC5BC323F237EBFD`), the
 wheel's slot reads after the give (the same trace as on 2026-12-20, with the wheel actually open), and a save where the
 player stands, as on the main PC.
 
-## The Easter Egg copy, third run (homePC, 2026-12-20)
+## The Easter Egg copy, third run (the second PC, 2026-12-20)
 
 The same build and package as the second run, with the player stood up from the penthouse stool first and every step
 in one script, so the wheel's slots could be read before and after the give and while LB held the wheel open.
@@ -306,6 +306,20 @@ through `g:`), and whose `0xAB4B056D` label entry points at a label of ours, "VH
 - letting LB go with the copy picked closes the wheel. Nothing shows in the player's hand, and the game's scripts call
   no inventory or current-weapon native for it (traced): picking an entry happens in the game's own code, so a choose
   event has to watch the item the game marks as in hand, not a native call
+
+## Finding the item again and taking it away (2026-12-20)
+
+One boot with the Easter Egg copy, given after the session start:
+
+- The wheel parent's slot `0x1D2757A5` gives the copy back: `INVENTORY_GET_CHILDREN_IN_SLOT_COUNT` and
+  `_INVENTORY_GET_INVENTORY_ITEM_EQUIPPED_IN_SLOT` fill a 64-byte record with its GUID at +8 and its key in the low 32
+  bits of +16. The count by that GUID reads 1. A second give makes a new GUID, so it is read fresh each time.
+- `INVENTORY_GET_GUID_FROM_ITEMID` faults (0xC0000005 writing address 1) for the copy's key, so it isn't used.
+- `_REMOVE_WEAPON_FROM_PED_BY_GUID` with the player, the GUID as `{0x80000000, GUID}` and the reason
+  `joaat("Default")` takes it out: the slot reads empty after, and the next give puts it back.
+
+`wheelItemAdd`, `wheelItemRemove` and `wheelItemHas` (sdk/inc/main.h) are built on these. ViceHook's own script gives
+an item again when the slot no longer holds it, which covers the session-start cleanup.
 
 ## Not known yet
 
