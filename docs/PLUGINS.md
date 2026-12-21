@@ -99,7 +99,7 @@ does nothing and returns FALSE, 0 or -1, as `main.h` says for each. The drawing 
 | `getVehicleParts(vehicle, out, cap)`, `addVehiclePart(vehicle, part)`, `removeVehiclePart(vehicle, part)` | the parts a vehicle has now (32-bit ids of the game's part catalogue: paint, rims, neon, body and performance parts; -1 when it can't tell), and put one on or take one off, the ones the game's add and remove natives refuse too; a change shows a frame later; script thread only; since 0.9.0 |
 | `holdGameSaves(ms)`, `dropHeldSaves(bits)`, `autosaveRunning()` | keep the game's own saves waiting for `ms` more milliseconds (the free-roam autosave and `_QUEUE_SAVEGAME_OPERATION` ops 0 and 1, not a pause-menu save; call it every frame); a save asked for meanwhile is made once the hold ends, unless dropped; whether the autosave is queued or being written (-1 when it can't tell). ViceMenu holds while its Change model is in use, so don't hold then; script thread only; since 0.9.1 |
 | `nativeWatch(id, watcher)` | `watcher` is called after each call a game script makes to that native, with its arguments and result, on the game thread that made the call (several at once, beside the plugin's own script): it must return at once and call no natives; one that faults is dropped. What the tracer logs, for a plugin (since 0.10.0) |
-| `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to six; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps. The name under the tile comes from a UI mod (layout files loaded by vicerpf's mod loader), as [examples/phone-app/](../examples/phone-app/) shows. The screen can come from a UI mod too, or the plugin can draw it itself (see [Phone tiles](#phone-tiles)). A seventh tile is refused: `phoneAppAdd` returns FALSE and nothing is logged. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
+| `phoneAppAdd(id, icon)`, `phoneAppRemove(id)`, `phoneAppShown(id)` | a tile of the plugin's own on the in-game phone's home screen, after the game's (up to 14, newer than 0.28.1, six before that; `icon` is the name64 of a tiled texture's name), and how many times it has been put there. The game gives the tile focus and reports `id` in `ITEM_FOCUSED`, but names and opens only its own apps. The name under the tile comes from a UI mod (layout files loaded by vicerpf's mod loader), as [examples/phone-app/](../examples/phone-app/) shows. The screen can come from a UI mod too, or the plugin can draw it itself (see [Phone tiles](#phone-tiles)). A 15th tile is refused: `phoneAppAdd` returns FALSE and nothing is logged. Nothing is added when the game's app list is not as expected (`ViceHook.log` says so once; `phoneAppShown` stays 0); since 0.10.0 |
 | `hudObjective(text, ms)`, `hudObjectiveClear()`, `hudObjectiveGet(buf, n)` | the game's own objective line with your words, never over one of the game's, and what the line holds now; script thread only; since 0.14.0 |
 | `hudHint(title, body, seconds)`, `hudHintClear(id)`, `hudMessageStatus(id)` | the game's own hint box with your words; script thread only; since 0.14.0 |
 | `hudSubtitle(text, ms)`, `hudSubtitleClear(handle)`, `hudSubtitleCount()` | a subtitle line through the game's own subtitle renderer; since 0.14.0 |
@@ -177,13 +177,14 @@ A picture stored with chunk codec 4 isn't read yet and gives `-1` when drawn. Ne
 
 ## Phone tiles
 
-A plugin can put up to six tiles of its own on the in-game phone's home screen, after the game's. A Lua mod does the same
-with `vh.phone_app_add`. The calls are in [Exports](#exports) and in the phone part of [lua-api.md](lua-api.md).
+A plugin can put up to 14 tiles of its own on the in-game phone's home screen, after the game's. It was six up to 0.28.1. A Lua mod does the same
+with `vh.phone_app_add`. The home screen shows 24 tiles, four a row in six rows, and doesn't scroll. The game puts 10 of its own there, so 14 of yours fit. The calls are in [Exports](#exports) and in the phone part of [lua-api.md](lua-api.md).
 
 - `phoneAppAdd(id, icon)` adds a tile and returns TRUE. `id` is a number no game app uses, such as the joaat of a name of
   your own. `icon` is the name64 of a tiled texture's name.
-- The seventh tile is refused. `phoneAppAdd` returns FALSE, nothing is drawn and nothing is logged. Adding an `id` you
-  already added only changes its icon and returns TRUE.
+- The 15th tile is refused. `phoneAppAdd` returns FALSE, nothing is drawn and nothing is logged. Adding an `id` you
+  already added only changes its icon and returns TRUE. If the game ever has more tiles of its own, fewer of yours are put
+  there, and `phoneAppShown` stays 0 for the ones left out.
 - `phoneAppRemove(id)` takes a tile off. `phoneAppShown(id)` says how many times the phone has shown it. A Lua mod's tiles go
   when it reloads or is turned off.
 
