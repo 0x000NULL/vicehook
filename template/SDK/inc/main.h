@@ -519,6 +519,17 @@ VH_API BOOL awardRemove(uint32_t key);
 // Whether the game's own lookup finds an award by its key now: its own awards and the ones awardAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
 VH_API BOOL awardHas(uint32_t key);
 // What a car's wheels are doing (since 0.29.0), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
+// Gives the store a price for an item (Since next). ITEM gets the price record of LIKE, an item the game's acquire-cost table has (a clothing piece, say), so it costs what LIKE costs: ITEM is the key of an
+// item the game knows (one of its own, or one itemInfoAdd made). Script thread. TRUE when the game's own lookup finds a price for ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for,
+// a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when this session has swapped the table too often already (the item table's budget) or when it can't
+// swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy of the first table, never freed, and nothing is touched until the first call. It only makes the
+// price known: the store's list (shopItemAdd) and the fit check are separate. itemPriceRemove takes one out; a plugin reload puts the game's own table back.
+VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like);
+// Takes out a price itemPriceAdd made (TRUE), the game's own table when none is left. FALSE for an item itemPriceAdd didn't make. Script thread.
+VH_API BOOL itemPriceRemove(uint32_t item);
+// Whether the game's own lookup finds a price for an item now: its own prices and the ones itemPriceAdd made. Script thread, FALSE off it and on a build ViceHook can't read.
+VH_API BOOL itemPriceHas(uint32_t item);
+// What a car's wheels are doing (since next), read only. Script thread. vehicleWheels lists VEHICLE's wheels into OUT (at most CAP) as VhWheel and returns how many
 // the car has (more than CAP when OUT is short; with CAP 0 it only counts; 0 when it has none or the game's wheels can't be read, as on a build ViceHook doesn't know), or -1
 // for a bad argument or off the script thread. RADIUS is the tyre's radius in metres, ROTATIONSPEED how fast the wheel turns in radians a second (times the radius it is the
 // car's speed over the ground), LOAD the force the car presses on the wheel with, in newtons (about 3600 to 4100 on each wheel of a standing banshee), DRIVESHARE how much of the

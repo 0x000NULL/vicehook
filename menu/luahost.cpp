@@ -2908,6 +2908,29 @@ int vhAwardHas(lua_State* L) {
     if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
     return lua_pushboolean(L, r == 1), 1;
 }
+// vh.item_price_add / remove / has (B54): a price the store finds for an item. This mod's prices are taken out again when it closes or reloads.
+int vhItemPriceAdd(lua_State* L) {
+    const uint32_t item = itemArg(L, 1), like = itemArg(L, 2);
+    const int r = gameOf(L).itemPriceAdd(item, like);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 1) modOf(L).prices.push_back(item);
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhItemPriceRemove(lua_State* L) {
+    const uint32_t key = itemArg(L, 1);
+    auto& mine = modOf(L).prices;
+    const auto it = std::find(mine.begin(), mine.end(), key);
+    if (it == mine.end()) return lua_pushboolean(L, false), 1;  // only what this mod made
+    const int r = gameOf(L).itemPriceRemove(key);
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    if (r == 1) mine.erase(it);
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhItemPriceHas(lua_State* L) {
+    const int r = gameOf(L).itemPriceHas(itemArg(L, 1));
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
 int vhItemAward(lua_State* L) {  // stays with the save: nothing to give back on reload
     const uint32_t tx = gameOf(L).itemAward(itemArg(L, 1));
     return tx ? (lua_pushinteger(L, tx), 1) : (lua_pushnil(L), 1);
@@ -3362,7 +3385,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"award_add", vhAwardAdd}, {"award_remove", vhAwardRemove}, {"award_has", vhAwardHas}, {"item_price_add", vhItemPriceAdd}, {"item_price_remove", vhItemPriceRemove}, {"item_price_has", vhItemPriceHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"settings_tab_add", vhSettingsTabAdd}, {"settings_tab_remove", vhSettingsTabRemove},
         {"settings_row_add", vhSettingsRowAdd}, {"settings_row_remove", vhSettingsRowRemove},
@@ -3662,6 +3685,8 @@ void Host::dropGameThings(Mod& m) {
     if (m.cameraView) game_.cameraViewModeSet(-1), m.cameraView = false;  // the view request is given back
     for (auto& s : m.weaponStats) game_.weaponStatClear(s.weapon, s.name.c_str());
     m.weaponStats.clear();
+    for (auto it = m.prices.rbegin(); it != m.prices.rend(); ++it) game_.itemPriceRemove(*it);  // the prices it made, newest first
+    m.prices.clear();
     for (auto it = m.awards.rbegin(); it != m.awards.rend(); ++it) game_.awardRemove(*it);  // the awards it made, newest first, before the items they give
     m.awards.clear();
     for (auto it = m.itemInfos.rbegin(); it != m.itemInfos.rend(); ++it) game_.itemInfoRemove(*it);  // the items it made, newest first

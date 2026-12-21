@@ -187,6 +187,12 @@ extern "C" {
     pub fn awardRemove(key: u32) -> BOOL;
     /// Since ViceHook 0.29.0.
     pub fn awardHas(key: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn itemPriceAdd(item: u32, like: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn itemPriceRemove(item: u32) -> BOOL;
+    /// Since ViceHook next.
+    pub fn itemPriceHas(item: u32) -> BOOL;
     /// Since ViceHook 0.29.0.
     pub fn vehicleWheels(vehicle: Entity, out: *mut c_void, cap: i32) -> i32;
     /// Since ViceHook 0.3.0.

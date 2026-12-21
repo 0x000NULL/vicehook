@@ -708,6 +708,25 @@ function vh.award_remove(key) end
 ---@return boolean? found
 ---@return string? why
 function vh.award_has(key) end
+---Gives the store a price for an item (Since next): `item` is a name (hashed with vh.joaat) or the hash of an item the game knows (one of its own or one `vh.item_info_add` made), `like` the id of an item the game's
+---acquire-cost table has, such as a clothing piece: `item` gets `like`'s price record, so it costs what `like` costs. It only makes the price known: the store's list (`vh.shop_item_add`) and the fit check are
+---separate. true when the game's own lookup finds a price for `item`, false for an item the game already has a price for, a `like` it has none for or a game build ViceHook can't read, nil and a reason in a
+---ViceHook without it. The mod's prices are taken out when it closes or reloads.
+---@param item integer|string
+---@param like integer|string
+---@return boolean? ok
+---@return string? why
+function vh.item_price_add(item, like) end
+---Takes out a price this mod made with `vh.item_price_add`. false for any other item. nil and a reason in a ViceHook without it (Since next).
+---@param item integer|string
+---@return boolean? ok
+---@return string? why
+function vh.item_price_remove(item) end
+---Whether the game's own price lookup finds an item now: its own prices and the ones `vh.item_price_add` made (Since next). nil and a reason in a ViceHook without it.
+---@param item integer|string
+---@return boolean? found
+---@return string? why
+function vh.item_price_has(item) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since 0.29.0).

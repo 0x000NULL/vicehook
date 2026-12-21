@@ -501,6 +501,10 @@ const Pattern kPatterns[P_COUNT] = {
     // award_mgr: the global the awards manager is read from (B54), at a function that looks an award up: mov rsi, rdx; mov edx, ecx; mov rcx, [rip + global]; call; mov rdi, rax; test rax, rax; je.
     // Build 1.0.2.1 game+0xABB81F8.
     {"award_mgr", "41 56 56 57 53 48 83 EC 28 48 89 D6 89 CA 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 89 C7 48 85 C0 74 51 0F B7 57 60 48 89 F1 E8", 17, "awardAdd, awardRemove, awardHas"},
+    // cost_lookup and cost_mgr: the acquire-cost lookup (B54): u8*(u32 item key, int variant) -> the variant's record or null: push rsi, rdi, rbx; test edx, edx; js; mov rax, [rip + global]; movzx r9d, word [rax + 0x38];
+    // test; je; mov r10, [rax + 0x30]; a binary search over records of 0x28 bytes keyed by the u32 at their start. Build 1.0.2.1 game+0x1907320; the global it loads is game+0xABB9AA8.
+    {"cost_lookup", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE", -1, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
+    {"cost_mgr", "56 57 53 85 D2 0F 88 ? ? ? ? 48 8B 05 ? ? ? ? 44 0F B7 48 38 4D 85 C9 74 ? 4C 8B 50 30 4D 89 CB 4D 89 D0 4C 89 DE 48 D1 EE", 14, "itemPriceAdd, itemPriceRemove, itemPriceHas"},
     // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
     // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
     // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;

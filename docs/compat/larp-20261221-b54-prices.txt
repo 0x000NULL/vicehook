@@ -1,0 +1,21 @@
+B54 S3a: a price the store finds for an item (itemPriceAdd, itemPriceRemove, itemPriceHas, Lua vh.item_price_add, vh.item_price_remove and vh.item_price_has). ViceHookTest parts priceadd, priceafter, pricehold and pricehold2, larp on homePC, build 1.0.2.1. Run b54s3a1.
+
+== What a plugin does
+itemPriceAdd(item, like) gives `item` the price record of `like`, an item the game's acquire-cost table already has (a clothing piece, say), so `item` costs what `like` costs and the game's own lookup finds it. itemPriceRemove takes it out and a plugin reload gives the game's own table back.
+It only makes the price known. The store's list (shopItemAdd) and the fit check are separate, and no store was opened in this run.
+
+== Where it lives (read from the exe and in game, 1.0.2.1)
+The acquire-cost table is a table object behind a global at game+0xABB9AA8. Its records start at the pointer at +0x30 and its count is the u16 at +0x38; a record is 0x28 bytes, sorted by the u32 item key at its start. A second table (records at +0x48, count at +0x50) is tried when the first has no record.
+The game's lookup is game+0x1907320 (an item key and a variant number): a binary search of the first table, then of the second, that gives the variant's 0x30-byte record from the record's variants (a pointer at +0x18, a u16 count at +0x20), or null.
+A record's +0 is the key, +8 a vtable pointer, +0x10 the hash again, +0x18 the variants. A made record is the like item's 0x28 bytes with the key and the hash set to the new item, so it shares the like item's variants (read only) and so its price.
+ViceHook never writes the game's table. It publishes a bigger copy of the first table (never freed, because the game may point into it, with a few spare records) by its two fields (the base first when it grows, the count first when it shrinks). A session allows 40 table swaps, counted with the item table's budget, and a refused call says so in ViceHook.log.
+The two patterns (cost_lookup and cost_mgr) each match once in the exe, and the game's lookup is called only after its first bytes are checked.
+The store's list is a different table: IS_SOURCE_LIST_ITEM (game+0x3E9B220) reads the global at game+0xABB8E50, the table shopItemAdd and shopItemRemove already edit, so the list needs no hook.
+
+== Run b54s3a1 (22 strict PASS in one boot, no crash)
+The game's own table had 25064 records. After itemPriceAdd it had 25065, and 25066 with a second price. The like item was 0xCA00E972, a clothing piece the player wears.
+The refusals were logged: a key of 0 (twice), a like the game has no price for (0x12345679), and an item that already has a price. A made price was found by the game's own lookup, the second beside it, a price that was not made by itemPriceAdd could not be removed, the first was taken out and the second stayed, and removing it twice was refused.
+Held-item rule: the made item was priced and read on 240 frames with none missing, the table was swapped twice, and it read the same on 240 frames after. After the plugin reload the made price read yes on 0 of 240 frames with no fault, and the game's own table was back.
+
+== Not checked
+A store opened with the item in its list, the price shown on screen and a purchase (the next slices need a store open). Whether the price record's variants hold more than the price. A price that differs from the like item's.

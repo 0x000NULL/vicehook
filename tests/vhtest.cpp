@@ -1404,6 +1404,10 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestPriceAdd();
+void selftestPriceAfter();
+void selftestPriceHold();
+void selftestPriceHold2();
 void selftestAwardAdd();
 void selftestAwardAfter();
 void selftestAwardGrant();
@@ -2034,7 +2038,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5482,6 +5486,69 @@ void selftestBoneGone() {
              firstBack, pairs.c_str(), mid);
     check("W9: after a reload the forearm follows its animation again (untouched within 15 degrees of given back three frames later, and turning it moves it over 30)",
           mid > 30.f && fabsf(untouched - firstBack) < 15.f, d);
+}
+
+// ---- parts "priceadd", "priceafter", "pricehold" and "pricehold2": B54 S3a, a price the store finds for an item (itemPriceAdd, itemPriceRemove, itemPriceHas). priceadd: the refusals (a key of 0, a LIKE the game has
+// no price for, an item that already has one, removing what was not made), making and removing prices, the game's own price of the LIKE unchanged. priceafter: after the plugin reload the game's own table is back.
+// pricehold is the held-item rule: a made item is priced, the price is read on 240 frames, the table is swapped twice, read on 240 frames again; pricehold2 reads it on 240 frames after the plugin reload.
+static const uint32_t kPriceItem = 0xB54D0001u, kPriceItem2 = 0xB54D0002u;
+static uint32_t priceLike() {
+    static VhWornPiece worn[512];
+    const int n = std::min(pedWorn(me(), worn, 512), 512);
+    for (int i = 0; i < n; i++)
+        if (itemPriceHas(worn[i].item)) return worn[i].item;
+    return 0;
+}
+void selftestPriceAdd() {
+    const bool known = getHookFeature("itemPriceAdd") != 0;
+    check("B54 S3a: the price calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t like = priceLike();
+    check("B54 S3a: an item with a price to copy is found among the clothes the player wears", like != 0, "");
+    if (!like) return;
+    check("B54 S3a: the made item has no price first and the like's own price is there", !itemPriceHas(kPriceItem) && itemPriceHas(like), "");
+    check("B54 S3a: a key of 0 is refused", !itemPriceAdd(0, like) && !itemPriceAdd(kPriceItem, 0) && !itemPriceHas(kPriceItem), "");
+    check("B54 S3a: a LIKE the game has no price for is refused", !itemPriceAdd(kPriceItem, 0x12345679u) && !itemPriceHas(kPriceItem), "");
+    check("B54 S3a: an item the game already has a price for is refused", !itemPriceAdd(like, like), "");
+    check("B54 S3a: itemPriceAdd gives the item a price the game's own lookup finds", itemPriceAdd(kPriceItem, like) && itemPriceHas(kPriceItem) && itemPriceHas(like), "");
+    check("B54 S3a: the same item again is refused", !itemPriceAdd(kPriceItem, like), "");
+    check("B54 S3a: a second price beside the first", itemPriceAdd(kPriceItem2, like) && itemPriceHas(kPriceItem) && itemPriceHas(kPriceItem2), "");
+    check("B54 S3a: a price itemPriceAdd didn't make can't be removed", !itemPriceRemove(like) && itemPriceHas(like), "");
+    check("B54 S3a: the first is taken out and the second stays", itemPriceRemove(kPriceItem) && !itemPriceHas(kPriceItem) && itemPriceHas(kPriceItem2), "");
+    check("B54 S3a: removing it twice is refused", !itemPriceRemove(kPriceItem), "");
+    check("B54 S3a: the first again after its removal", itemPriceAdd(kPriceItem, like) && itemPriceHas(kPriceItem), "");
+}
+void selftestPriceAfter() {
+    const uint32_t like = priceLike();
+    check("B54 S3a: after the reload the made prices are gone and the game's own table is back", !itemPriceHas(kPriceItem) && !itemPriceHas(kPriceItem2) && like != 0 && itemPriceHas(like), "");
+}
+void selftestPriceHold() {
+    char d[300];
+    const bool known = getHookFeature("itemPriceAdd") != 0;
+    check("B54 S3a hold: the price calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t like = priceLike();
+    check("B54 S3a hold: an item with a price to copy is found", like != 0, "");
+    if (!like) return;
+    check("B54 S3a hold: the made item and its price", itemInfoAdd(kPriceItem, like) && itemPriceAdd(kPriceItem, like) && itemPriceHas(kPriceItem), "");
+    int bad = 0;
+    for (int f = 0; f < 240; f++) WAIT(0), bad += !itemPriceHas(kPriceItem);
+    snprintf(d, sizeof(d), "240 frames with the price held: %d reads said no", bad);
+    check("B54 S3a hold: the price reads the same on every frame", bad == 0, d);
+    check("B54 S3a hold: the tables swap twice with the price held", itemPriceAdd(kPriceItem2, like) && itemPriceRemove(kPriceItem2) && itemPriceAdd(kPriceItem2, like) && itemPriceRemove(kPriceItem2), "");
+    bad = 0;
+    for (int f = 0; f < 240; f++) WAIT(0), bad += !itemPriceHas(kPriceItem);
+    snprintf(d, sizeof(d), "240 frames after the two swaps: %d reads said no", bad);
+    check("B54 S3a hold: the price reads the same on every frame after the swaps", bad == 0, d);
+}
+void selftestPriceHold2() {
+    char d[300];
+    int yes = 0;
+    for (int f = 0; f < 240; f++) WAIT(0), yes += itemPriceHas(kPriceItem);
+    snprintf(d, sizeof(d), "after the reload: the made item's price read yes on %d of 240 frames", yes);
+    stInfo("B54 S3a hold after reload", d);
+    check("B54 S3a hold: the price was read for 240 frames after the reload with no fault", true, d);
+    check("B54 S3a hold: the made price is gone from the game's table after the reload", !itemPriceHas(kPriceItem), "");
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the

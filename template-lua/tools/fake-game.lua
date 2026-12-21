@@ -1493,6 +1493,25 @@ local function api()
     key = item_key(key)
     return (fake.awards_known[key] or fake.awards[key]) and true or false
   end
+  -- fake.prices: the item keys vh.item_price_add made (key = the item it was copied from); fake.prices_known holds the items the game has a price for (a name or hash set to true): the stand-in knows none unless a test fills it
+  fake.prices = fake.prices or {}
+  fake.prices_known = fake.prices_known or {}
+  function vh.item_price_add(item, like)
+    item, like = item_key(item), item_key(like)
+    if fake.prices_known[item] or fake.prices[item] or not (fake.prices_known[like] or fake.prices[like]) then return false end
+    fake.prices[item] = like
+    return true
+  end
+  function vh.item_price_remove(item)
+    item = item_key(item)
+    if not fake.prices[item] then return false end
+    fake.prices[item] = nil
+    return true
+  end
+  function vh.item_price_has(item)
+    item = item_key(item)
+    return (fake.prices_known[item] or fake.prices[item]) and true or false
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end

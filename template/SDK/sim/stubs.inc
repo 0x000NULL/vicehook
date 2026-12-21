@@ -79,6 +79,9 @@ VH_API BOOL itemInfoHas(uint32_t key) { simCalled("itemInfoHas"); return {}; }
 VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) { simCalled("awardAdd"); return {}; }
 VH_API BOOL awardRemove(uint32_t key) { simCalled("awardRemove"); return {}; }
 VH_API BOOL awardHas(uint32_t key) { simCalled("awardHas"); return {}; }
+VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) { simCalled("itemPriceAdd"); return {}; }
+VH_API BOOL itemPriceRemove(uint32_t item) { simCalled("itemPriceRemove"); return {}; }
+VH_API BOOL itemPriceHas(uint32_t item) { simCalled("itemPriceHas"); return {}; }
 VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap) { simCalled("vehicleWheels"); return {}; }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) { simCalled("spawnVehicle"); return {}; }

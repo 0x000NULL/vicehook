@@ -1377,6 +1377,51 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), t
         check("award: the award a mod still has when it closes is taken out again", ag.made.empty() && !ag.did.empty() && ag.did.back().rfind("remove ", 0) == 0, ag.did.empty() ? "" : ag.did.back());
     }
 
+    // ---- a price the store finds (B54): vh.item_price_add gives an item the price of another, vh.item_price_remove takes out only this mod's, vh.item_price_has asks the game; the mod's prices go when it closes; nil and the reason for an old ViceHook
+    struct PriceGame : FakeGame {
+        std::set<uint32_t> known{0xCA00E972u}, made;
+        std::vector<std::string> did;
+        int mode = 0;
+        int itemPriceAdd(uint32_t n, uint32_t c) override {
+            did.push_back("add " + std::to_string(n));
+            if (mode) return mode;
+            if (known.count(n) || made.count(n) || !(known.count(c) || made.count(c))) return 0;
+            return made.insert(n), 1;
+        }
+        int itemPriceRemove(uint32_t k) override {
+            did.push_back("remove " + std::to_string(k));
+            if (mode) return mode;
+            return made.erase(k) ? 1 : 0;
+        }
+        int itemPriceHas(uint32_t k) override { return mode ? mode : known.count(k) + made.count(k) ? 1 : 0; }
+    };
+    for (int mode : {0, -2}) {
+        PriceGame pg;
+        pg.mode = mode;
+        const std::wstring dir = L"price" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local a, why = vh.item_price_add("vh_price_a", 0xCA00E972)
+local again = vh.item_price_add("vh_price_a", 0xCA00E972)
+local nolike = vh.item_price_add("vh_price_b", 0x12345679)
+local has = vh.item_price_has("vh_price_a")
+local other = vh.item_price_remove(0xCA00E972)
+vh.item_price_add("vh_price_c", "vh_price_a")
+local gone = vh.item_price_remove("vh_price_a")
+vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(again), tostring(nolike), tostring(has), tostring(other), tostring(gone)))
+)");
+        {
+            lh::Host ih(pg);
+            ih.loadAll(g_root + L"\\" + dir);
+            const char* want = mode == 0 ? "true|nil|false|false|true|false|true" : "nil|needs a newer ViceHook|nil|nil|nil|false|false";
+            check(mode == 0 ? "price: vh.item_price_add gives an item a price, refuses a repeat and a like with none, vh.item_price_has asks the game, and vh.item_price_remove only takes out this mod's"
+                            : "price: nil and 'needs a newer ViceHook' when ViceHook has no export",
+                  pg.noted(want), pg.notes.empty() ? "" : pg.notes[0]);
+            ih.close();
+        }
+        if (mode == 0) check("price: the price a mod still has when it closes is taken out again", pg.made.empty() && pg.did.back().rfind("remove ", 0) == 0, pg.did.empty() ? "" : pg.did.back());
+    }
+
     // ---- wheel items (W26): vh.wheel_item_add/remove/has reach the game with the key (a name hashed), true or false as it says, nil and the reason for an old ViceHook
     struct WheelItemGame : FakeGame {
         std::vector<std::string> did;

@@ -15,6 +15,12 @@
   `fn` once with the row's id (B12). Lua mods get `vh.settings_row_add(tab, label, fn)` and `vh.settings_row_remove(id)`, 8 rows per mod,
   where `fn(id)` runs on the mod's tick; they go when the mod unloads or reloads.
 
+- **A price the store finds for an item: `itemPriceAdd`, `itemPriceRemove`, `itemPriceHas`.** The game keeps what an item costs in one sorted table. `itemPriceAdd(item, like)` publishes a copy of that table with one
+  more record, the price record of `like` (an item that has one, such as a clothing piece) under the key `item`, so `item` costs what `like` costs and the game's own lookup finds it. `itemPriceRemove` takes one
+  out, and a plugin reload gives the game's own table back. Nothing is touched until the first call, the tables published are never freed (the game may point into them), and a session allows 40 table swaps,
+  counted with the item table's. It only makes the price known: the store's list (`shopItemAdd`) and the fit check are separate. Lua has `vh.item_price_add`, `vh.item_price_remove` and `vh.item_price_has`, and a
+  mod's prices are taken out when it closes, before its awards and items (B54). Since next.
+
 ## 0.29.0 (2026-12-21)
 
 - **How to lift a whole ped with `pedBoneTransformSet`.** The offset on the pelvis (`SKEL_PELVIS`, 0xDB88) lifts the legs and the offset on the spine root (`SKEL_SPINE_ROOT`, 0x2D31) lifts the upper
