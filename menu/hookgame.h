@@ -644,6 +644,18 @@ struct HookGame : lh::Game {
         static auto fn = hookProc<decltype(::itemInfoHas)>("itemInfoHas");
         return fn ? (fn(key) != FALSE) : -2;
     }
+    int awardAdd(uint32_t newKey, uint32_t item, uint32_t like) override {
+        static auto fn = hookProc<decltype(::awardAdd)>("awardAdd");
+        return fn ? (fn(newKey, item, like) != FALSE) : -2;
+    }
+    int awardRemove(uint32_t key) override {
+        static auto fn = hookProc<decltype(::awardRemove)>("awardRemove");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
+    int awardHas(uint32_t key) override {
+        static auto fn = hookProc<decltype(::awardHas)>("awardHas");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
     uint32_t itemAward(uint32_t award) override {
         static auto fn = hookProc<decltype(::itemAwardGrant)>("itemAwardGrant");
         return fn ? fn(award) : 0;

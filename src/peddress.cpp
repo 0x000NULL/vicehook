@@ -461,7 +461,7 @@ VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int cou
 // says which of its pointers (+0x10 + index * 8, 0xFF for none) is the store. The store's control list is at +0x20 (entries of 12
 // bytes: the id, the control's type, 2 bytes, then at +0xA the slot, a u16), its count at +0x50 and the values at +0x68 (a float per
 // slot). The body controls are the entries of type 0x2DEEFADD. The game's own set (param_set) writes one value. Each step was read
-// in the game's code (game+0xB49660 and game+0x4DB7870, notes in the roadmap work folder); the last steps and the list are confirmed
+// in the game's code (game+0xB49660 and game+0x4DB7870); the last steps and the list are confirmed
 // by part "body" in game. Build 1.0.2.1.
 namespace {
 constexpr uint32_t kBodyType = 0x2DEEFADD, kStoreList = 0x20, kStoreCount = 0x50, kStoreValues = 0x68, kEntrySlotAt = 0xA;

@@ -248,7 +248,7 @@ enum EnginePattern { P_PIN, P_UNPIN, P_SCRIPT_CALL, P_NEWOBJ, P_YOUNG_SPACE, P_O
                      P_ALERT_MANAGER, P_ALERT_PUSH, P_ALERT_REMOVE, P_ALERT_BUTTON, P_VT_UI_ROW, P_VT_FOCUS_IN, P_VT_FOCUS_OUT,
                      P_VT_ACCEPT, P_VT_TEXT1, P_VT_TEXT2, P_UI_READ_RESOURCE, P_ITEM_KEY, P_CAM_SWITCH, P_CAM_SITE, P_ASSET_RESIDENT, P_ASSET_REQUEST,
                      P_ITEM_DEF_BY_HASH, P_WSTAT_SPREAD, P_WSTAT_RMAX, P_WSTAT_RERR, P_WSTAT_RREC,
-                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR,
+                     P_AMMO_POOL, P_AMMO_VT, P_MOVER, P_VEH_CONTROL, P_PEDAL_WRITE, P_ITEM_INFO_LOOKUP, P_ITEM_INFO_MGR, P_HEAT_COMP, P_HEAT_CLEAR, P_AWARD_LOOKUP, P_AWARD_MGR,
                      P_SETTINGS_TABS, P_SETTINGS_ADD_TAB, P_VEH_STORE, P_CHASSIS_DESC, P_COUNT };
 struct PatternResult {
     const char* name;
@@ -275,6 +275,7 @@ bool heatFieldGet(int which, double* v);     // heatfields.cpp: 0 tier, 1 appear
 bool heatFieldSet(int which, double v);
 void heatFieldsDrop();     // heatfields.cpp: what the heat fields kept goes back, on reload
 void itemInfoDrop();       // iteminfo.cpp: the item table back as the game had it, on reload
+void awardDrop();          // awards.cpp: the awards table back as the game had it, on reload
 bool itemInfoSwapAllowed(unsigned swaps);  // iteminfo.cpp: whether another table swap is allowed after SWAPS of them this session (40 in all)
 void weaponStatsDrop();    // weaponstats.cpp: every weapon stat ViceHook changed given back, on reload
 std::string camViewCrashNote(const void* faultAt);  // camview.cpp: the redirect's state for the crash report

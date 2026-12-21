@@ -1,0 +1,24 @@
+B54 S2: an award that puts a made item in the wardrobe (awardAdd, awardRemove, awardHas, Lua vh.award_add, vh.award_remove and vh.award_has). ViceHookTest parts awardadd, awardafter, awardgrant, awardgrantafter, awardsave, awardsaveafter and awardsavemod, larp on homePC, build 1.0.2.1. Runs b54s2g to b54s2n, b54sv2 and b54sv3.
+
+== What a plugin does
+itemInfoAdd(newKey, cloneKey) makes an item the game's lookup finds (S1). awardAdd(newKey, item, like) then makes an award: the award of the clothing piece `like`, with its list cut down to `item`, put in the wardrobe where `like` goes, with the flags `like`'s award sets copied for `item`. itemAwardGrant(newKey) gives it through the game's own grant.
+giveItem does not do this: the game's give is a weapon give and turns a clothing piece or a made item down.
+A made item does not survive a save and a load. Grant it again each session (docs/PLUGINS.md has an example).
+
+== Where it lives (read from the exe and in game, 1.0.2.1)
+The awards are one sorted table: a manager (a global at game+0xABB81F8) holds the records from the pointer at +0x18 and a u16 count at +0x20, 0x70 bytes each, sorted by the u32 at the start of each record. The game's lookup is game+0x312600 and returns the record plus 8.
+A record holds a list of items (a pointer at +0x20, a u16 count at +0x28 and capacity at +0x2A) and a second list (a pointer at +0x30, a u16 count at +0x38 and capacity at +0x3A). An item node is 0x30 bytes: the item's hash, a second u32 that items of one kind share (it says where in the wardrobe the item goes), 1 for a flat item (0x00010000 for a tree), 0, then two empty sub lists.
+The clothing award A7328FCC is flat: 14 items. The character award 2C5540AB is a tree (a root item with containers and pieces under it), so a made award is built from a flat one.
+The second list of A7328FCC has 16 entries of 24 bytes: an item key, 4 bytes of padding, a pointer, and two u16 words (3 and 3). Each pointer goes to three 12-byte flag records. In b54s2m all 16 entries pointed at the same three records (D86924B3, 02589EF2 and 74E82225, each followed by 1 and 0). So the second list sets three flags for each item key. A made award has one entry for the made item with a copy of those three records.
+ViceHook never writes the game's table. It publishes a bigger copy (never freed, with a few spare records) by its two fields (the base first when it grows, the count first when it shrinks), and a session allows 40 swaps.
+
+== Runs
+b54s2i: a made award built from the character award (a tree) was granted (transaction 0xB0000) but the item count stayed 0.
+b54s2l: the award built from the flat clothing award was granted (transaction 720896) and the made item went from 0 to 1 in the inventory. The two tables were swapped twice with the item held and it read the same on 240 frames after. After the plugin reload it read with no fault on 240 frames, and the game's own tables were back. The game's unlocked test read 0 for the made item.
+b54s2n: with the flag records copied, the unlocked test reads 1 for the made item after the grant, and the stock piece it is like still reads 0.
+b54sv2 and b54sv3 (four boots on homePC's own copies of the save; the default backup was only read): boot 1 granted the made item (0 to 1) and the game's free-roam autosave wrote the save. Boot 2 loaded that copy without the made item or award, read the item as 0 on 240 frames with no fault, and the game saved again. Boot 3 loaded boot 2's save with the mod on and boot 4 loaded boot 1's copy with the mod on: in both the made item read 0 before and after the mod made it and 1 after a second grant, and the tables swapped twice with it held.
+b54sv3 read the wardrobe in every boot: 38 pieces worn, 7 of them owned, and the stock pieces 84E508BA and 28B9713F counted 1 and 1, the same each time. (b54sv2 failed a check that all worn pieces are owned; the save reads 7 of 38 in every boot, so the check was wrong.)
+No boot crashed. So the game loads a save that held the made item when the item is not made yet, saves again, and drops the item; nothing is stuck.
+
+== Not checked
+Whether a mod that makes the item before the game loads the save would keep it. The garment's model and textures, its name on screen and its price in a store (the slices after this one). A picture of the wardrobe menu with the made item in it.

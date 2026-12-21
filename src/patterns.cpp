@@ -495,6 +495,12 @@ const Pattern kPatterns[P_COUNT] = {
     {"heat_comp", "B8 11 05 00 00 48 8D 15 ? ? ? ? C4 E2 78 F7 C1 4C 69 C0 38 02 00 00 41 8B 44 10 14 85 C0 74 2E 4C 01 C2 44 0F B6 42 6D 41 81 F8 FF 00 00 00", -1, "the police heat fields"},
     // heat_clear: the game's own clear of one heat record (B38): void(owner object, owner object, u32 key, u8* record): saves the tier at +0xD0, writes 0 there and sends the status event. Build 1.0.2.1 game+0x2AED210.
     {"heat_clear", "48 83 EC 38 41 8B 81 D0 00 00 00 41 C7 81 D0 00 00 00 00 00 00 00 C6 44 24 28 00 89 44 24 20 E8 ? ? ? ? 90 48 83 C4 38 C3", -1, "the police heat fields"},
+    // award_lookup: the awards lookup, u8*(manager, u32 award hash) -> the record + 8 or null (B54): a binary search over records of 0x70 bytes keyed by the u32 at their start, from the pointer at
+    // manager + 0x18 and the u16 count at manager + 0x20. Build 1.0.2.1 game+0x312600.
+    {"award_lookup", "48 85 C9 74 4C 44 0F B7 41 20 4D 85 C0 74 42 48 8B 49 18 4D 89 C2 4D 89 C1 48 89 C8 49 D1 E9 4D 6B D9 70 42 39 14 18 73 0B 49 F7 D1 4A 8D 44 18 70", -1, "awardAdd, awardRemove, awardHas"},
+    // award_mgr: the global the awards manager is read from (B54), at a function that looks an award up: mov rsi, rdx; mov edx, ecx; mov rcx, [rip + global]; call; mov rdi, rax; test rax, rax; je.
+    // Build 1.0.2.1 game+0xABB81F8.
+    {"award_mgr", "41 56 56 57 53 48 83 EC 28 48 89 D6 89 CA 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 89 C7 48 85 C0 74 51 0F B7 57 60 48 89 F1 E8", 17, "awardAdd, awardRemove, awardHas"},
     // The Settings screen's tabs (settingsSectionAdd, src/pause.cpp). The screen's object keeps its tabs as a collection (+0xED8,
     // the pointers at +0xEF8); the tabs are made each time the screen opens, by one function that calls AddCategory eight times.
     // settings_tabs: that function, void(screen): push rsi, rdi; sub rsp, 0x58; mov rsi, rcx; add rcx, 0xED8; call (clear); call;

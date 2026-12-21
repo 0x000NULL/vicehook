@@ -1321,6 +1321,62 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tost
         if (mode == 0) check("item info: the item a mod still has when it closes is taken out again", ig.made.empty() && ig.did.back().rfind("remove ", 0) == 0, ig.did.empty() ? "" : ig.did.back());
     }
 
+    // ---- an award for the wardrobe (B54): vh.award_add makes an award that gives an item, vh.award_remove takes out only this mod's, vh.award_has asks the game; the mod's awards go when it closes, before its items; nil and the reason for an old ViceHook
+    struct AwardGame : FakeGame {
+        std::set<uint32_t> known{0xA7328FCCu}, made, items{0xCA00E972u}, likes{0xCA00E972u};
+        std::vector<std::string> did;
+        int mode = 0;
+        int awardAdd(uint32_t n, uint32_t item, uint32_t like) override {
+            did.push_back("add " + std::to_string(n));
+            if (mode) return mode;
+            if (known.count(n) || made.count(n) || !items.count(item) || !likes.count(like)) return 0;
+            return made.insert(n), 1;
+        }
+        int awardRemove(uint32_t k) override {
+            did.push_back("remove " + std::to_string(k));
+            if (mode) return mode;
+            return made.erase(k) ? 1 : 0;
+        }
+        int awardHas(uint32_t k) override { return mode ? mode : known.count(k) + made.count(k) ? 1 : 0; }
+    };
+    for (int mode : {0, -2}) {
+        AwardGame ag;
+        ag.mode = mode;
+        const std::wstring dir = L"award" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local a, why = vh.award_add("vh_award_a", 0xCA00E972, 0xCA00E972)
+local again = vh.award_add("vh_award_a", 0xCA00E972, 0xCA00E972)
+local noitem = vh.award_add("vh_award_b", 0x12345679, 0xCA00E972)
+local nolike = vh.award_add("vh_award_c", 0xCA00E972, 0x12345679)
+local has = vh.award_has("vh_award_a")
+local other = vh.award_remove(0xA7328FCC)
+vh.award_add("vh_award_d", "vh_no_item_name", 0xCA00E972)
+local gone = vh.award_remove("vh_award_a")
+vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(again), tostring(noitem), tostring(nolike), tostring(has), tostring(other), tostring(gone)))
+)");
+        {
+            lh::Host ih(ag);
+            ih.loadAll(g_root + L"\\" + dir);
+            const char* want = mode == 0 ? "true|nil|false|false|false|true|false|true" : "nil|needs a newer ViceHook|nil|nil|nil|nil|false|false";
+            check(mode == 0 ? "award: vh.award_add makes an award, refuses a repeat, a missing item and a missing like, vh.award_has asks the game, and vh.award_remove only takes out this mod's"
+                            : "award: nil and 'needs a newer ViceHook' when ViceHook has no export",
+                  ag.noted(want), ag.notes.empty() ? "" : ag.notes[0]);
+            ih.close();
+        }
+    }
+    {
+        // a mod that still holds an award when it closes: the award goes
+        AwardGame ag;
+        const std::wstring dir = L"award_left";
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), "vh.award_add('vh_award_left', 0xCA00E972, 0xCA00E972)\n");
+        lh::Host ih(ag);
+        ih.loadAll(g_root + L"\\" + dir);
+        ih.close();
+        check("award: the award a mod still has when it closes is taken out again", ag.made.empty() && !ag.did.empty() && ag.did.back().rfind("remove ", 0) == 0, ag.did.empty() ? "" : ag.did.back());
+    }
+
     // ---- wheel items (W26): vh.wheel_item_add/remove/has reach the game with the key (a name hashed), true or false as it says, nil and the reason for an old ViceHook
     struct WheelItemGame : FakeGame {
         std::vector<std::string> did;

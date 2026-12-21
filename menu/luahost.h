@@ -182,6 +182,10 @@ struct Game {
     virtual int itemInfoAdd(uint32_t, uint32_t) { return -2; }
     virtual int itemInfoRemove(uint32_t) { return -2; }
     virtual int itemInfoHas(uint32_t) { return -2; }
+    // B54: awardAdd (new key, item, like), awardRemove and awardHas: 1 yes, 0 no, -2 for a ViceHook without them. Script fiber only.
+    virtual int awardAdd(uint32_t, uint32_t, uint32_t) { return -2; }
+    virtual int awardRemove(uint32_t) { return -2; }
+    virtual int awardHas(uint32_t) { return -2; }
     virtual uint32_t itemAward(uint32_t) { return 0; }
     // W4: a shop's list of (item, category) pairs; -1 for no such shop. Script thread.
     virtual int shopItems(uint32_t, std::vector<uint32_t>*) { return -1; }
@@ -382,6 +386,7 @@ struct Mod {
     struct Stat { uint32_t weapon; std::string name; };
     std::vector<Stat> weaponStats;          // vh.weapon_stat_set: the numbers it changed, given back when the mod closes or reloads
     std::vector<uint32_t> itemInfos;        // vh.item_info_add: the keys it made, taken out again when the mod closes or reloads
+    std::vector<uint32_t> awards;           // vh.award_add: the same for its awards
     bool cameraView = false;                // vh.camera_view_mode_set: the view it asked for is given back the same way
     std::vector<Bone> bones;                // vh.bone_rotation and vh.bone_transform: one per (ped, tag), given back the same way
     struct Swap { bool ui; uint64_t key; };

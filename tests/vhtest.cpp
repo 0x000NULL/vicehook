@@ -1401,6 +1401,13 @@ void selftestHeatFields();
 void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
+void selftestAwardAdd();
+void selftestAwardAfter();
+void selftestAwardGrant();
+void selftestAwardGrantAfter();
+void selftestAwardSave();
+void selftestAwardSaveAfter();
+void selftestAwardSaveMod();
 void selftestKeys();
 void selftestTextStyle();
 void selftestLayers();
@@ -1944,7 +1951,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -6490,6 +6497,194 @@ void selftestItemInfoCap() {
     check("B54 cap: every item made before the refusal is still found, and the key that was refused is not", all && !itemInfoHas(kInfoKeyCap + refusedAt) && itemInfoHas(clone), "");
     check("B54 cap: taking out one of several items is refused too (it would swap again)", !itemInfoRemove(kInfoKeyCap) && itemInfoHas(kInfoKeyCap), "");
 }
+// ---- parts "awardadd", "awardafter", "awardgrant", "awardgrantafter": B54 S2b and S2c (the made award). awardAdd makes an award that puts an item in the wardrobe, built from the character award; the
+// grant parts give it through the game's own grant (itemAwardGrant) and read the item every frame after the tables were swapped twice and, in the next part, after a plugin reload (the held-item rule).
+VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like);
+VH_API BOOL awardRemove(uint32_t key);
+VH_API BOOL awardHas(uint32_t key);
+static const uint32_t kAwardKey = 0xB54B0001u, kAwardKey2 = 0xB54B0002u, kAwardItem = 0xB54C0001u, kAwardItem2 = 0xB54C0002u;
+// a wardrobe piece the game's clothing award 0xA7328FCC gives (its first item) and the item table has: the made item is a copy of it and the award puts it where this one goes
+static uint32_t awardClone() { return itemInfoHas(0x00663C84u) ? 0x00663C84u : 0; }
+void selftestAwardAdd() {
+    const bool known = getHookFeature("awardAdd") != 0;
+    check("B54 S2b: the award calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t clone = awardClone();
+    check("B54 S2b: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    check("B54 S2b: the new award is not known first", !awardHas(kAwardKey) && awardHas(0xA7328FCCu), "");
+    check("B54 S2b: an award for an item the game doesn't have is refused", !awardAdd(kAwardKey, kAwardItem, clone) && !awardHas(kAwardKey), "");
+    check("B54 S2b: the made item", itemInfoAdd(kAwardItem, clone) && itemInfoHas(kAwardItem), "");
+    check("B54 S2b: an award for a LIKE no award gives is refused", !awardAdd(kAwardKey, kAwardItem, 0x12345679u) && !awardHas(kAwardKey), "");
+    check("B54 S2b: awardAdd made the award and the game's lookup finds it", awardAdd(kAwardKey, kAwardItem, clone) && awardHas(kAwardKey) && awardHas(0xA7328FCCu), "");
+    check("B54 S2b: the same award again is refused", !awardAdd(kAwardKey, kAwardItem, clone), "");
+    check("B54 S2b: a second award beside the first", awardAdd(kAwardKey2, clone, clone) && awardHas(kAwardKey) && awardHas(kAwardKey2), "");
+    check("B54 S2b: an award awardAdd didn't make can't be removed", !awardRemove(0xA7328FCCu) && awardHas(0xA7328FCCu), "");
+    check("B54 S2b: the first is taken out and the second stays", awardRemove(kAwardKey) && !awardHas(kAwardKey) && awardHas(kAwardKey2), "");
+    check("B54 S2b: removing it twice is refused", !awardRemove(kAwardKey), "");
+    check("B54 S2b: the first again after its removal", awardAdd(kAwardKey, kAwardItem, clone) && awardHas(kAwardKey), "");
+}
+void selftestAwardAfter() {
+    check("B54 S2b: after the reload the awards are gone and the game's own table is back", !awardHas(kAwardKey) && !awardHas(kAwardKey2) && awardHas(0xA7328FCCu) && !itemInfoHas(kAwardItem), "");
+}
+void selftestAwardGrant() {
+    const bool known = getHookFeature("awardAdd") != 0;
+    check("B54 S2c: the award calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t clone = awardClone();
+    check("B54 S2c: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    check("B54 S2c: the made item and its award", itemInfoAdd(kAwardItem, clone) && awardAdd(kAwardKey, kAwardItem, clone), "");
+    char d[300];
+    const int before = itemCount(me(), kAwardItem);
+    const uint32_t tx = itemAwardGrant(kAwardKey);
+    pump(2500);
+    const int after = itemCount(me(), kAwardItem);
+    const int unlocked = vh::invoke<int>(0x49FBF18A3B499F38ull, kAwardItem, 0u) & 0xFF;  // the game's unlocked test of the W5 part
+    snprintf(d, sizeof(d), "transaction %u; the player had %d of the made item before and has %d after; unlocked %d (the clothing piece it is like: %d, unlocked %d)", tx, before, after, unlocked, itemCount(me(), clone),
+             vh::invoke<int>(0x49FBF18A3B499F38ull, clone, 0u) & 0xFF);
+    stInfo("B54 S2c grant", d);
+    check("B54 S2c: the game took the made award (a transaction id)", tx != 0, d);
+    check("B54 S2c: the made item is in the inventory after the grant", after >= 1, d);
+    check("B54 S2c: the game's unlocked test says the made item is unlocked after the grant (the award's second list carries the flags)", unlocked != 0, d);
+    // the held-item rule: the item table and the awards table are swapped twice, then the item is read on 240 frames in a row (a read of a freed table would fault)
+    check("B54 S2c: the tables swap twice with the item held", itemInfoAdd(kAwardItem2, clone) && awardAdd(kAwardKey2, kAwardItem2, clone) && awardRemove(kAwardKey2) && itemInfoRemove(kAwardItem2), "");
+    int bad = 0, last = -2;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        last = itemCount(me(), kAwardItem);
+        bad += last != after;
+    }
+    snprintf(d, sizeof(d), "240 frames after the two swaps: %d reads differ from %d (last %d)", bad, after, last);
+    check("B54 S2c: the item reads the same on every frame after the swaps", bad == 0, d);
+}
+void selftestAwardGrantAfter() {
+    // after the reload the game's own tables are back and the plugin's arrays stay allocated: the item the game made from them is read for 240 frames with no fault
+    char d[300];
+    int first = -2, last = -2, changed = 0;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        last = itemCount(me(), kAwardItem);
+        if (!f) first = last;
+        changed += last != first;
+    }
+    snprintf(d, sizeof(d), "after the reload: the made item reads %d on the first frame, %d on the 240th, %d frames differ", first, last, changed);
+    stInfo("B54 S2c after reload", d);
+    check("B54 S2c: the held item was read for 240 frames after the reload with no fault", true, d);
+    check("B54 S2c: the made award and item are gone from the game's tables", !awardHas(kAwardKey) && !itemInfoHas(kAwardItem), "");
+}
+
+// ---- parts "awardsave", "awardsaveafter" and "awardsavemod": B54, the copied-save check (three boots on the second PC's own copy of the game's data, never a real save). Boot 1 (awardsave) makes the item and the
+// award, grants it, and has the game write its story save through the free-roam autosave (as W5's wardrobesave does). Boot 2 (awardsaveafter) starts from a copy of that data WITHOUT the made item or award
+// (ViceHook is loaded but nothing calls itemInfoAdd or awardAdd): the game must load, the wardrobe must read, and the game must be able to save again with whatever the save holds. Boot 3 (awardsavemod) starts from
+// the same copy of boot 1's data and makes the item and award again: what the save kept is read before and after a second grant, and the tables swap twice with the item held.
+static bool autosaveWait(char* seenOut, size_t cap) {
+    std::string seen;
+    vh::invoke<int>(0xC558FB942845F764ull);
+    int last = -2;
+    bool ran = false, done = false;
+    for (ULONGLONG end = GetTickCount64() + 60000; GetTickCount64() < end; WAIT(100)) {
+        const int now = autosaveRunning();
+        if (now != last) seen += (seen.empty() ? "" : " ") + std::to_string(now), last = now;
+        if (now == 1) ran = true;
+        if (ran && now == 0) { done = true; break; }
+    }
+    pump(3000);  // the file is written after the job reads the player
+    snprintf(seenOut, cap, "autosaveRunning as it went: %s", seen.c_str());
+    return ran && done;
+}
+// what the save's wardrobe reads: how many pieces the player wears and how many of those the inventory counts, and two stock pieces the 2026-12-13 save owns (b54sv2 showed 38 worn and 7 owned in boot 2, so
+// owned == worn is not a test: the numbers are logged in every boot and compared, and the two stock pieces must still count)
+static void wardrobeReads(char* d, size_t cap, int* worn, int* owned, bool* stock) {
+    static VhWornPiece pieces[512];
+    const int n = std::min(pedWorn(me(), pieces, 512), 512);
+    int own = 0;
+    for (int i = 0; i < n; i++) own += itemCount(me(), pieces[i].item) >= 1;
+    const int a = itemCount(me(), 0x84E508BAu), b = itemCount(me(), 0x28B9713Fu);
+    snprintf(d, cap, "the player wears %d pieces and owns %d of them; the stock pieces 84E508BA and 28B9713F count %d and %d", n, own, a, b);
+    *worn = n, *owned = own, *stock = a >= 1 && b >= 1;
+}
+void selftestAwardSave() {
+    char d[400];
+    const bool known = getHookFeature("awardAdd") != 0;
+    check("B54 save 1: the award calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t clone = awardClone();
+    check("B54 save 1: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    check("B54 save 1: the made item and its award", itemInfoAdd(kAwardItem, clone) && awardAdd(kAwardKey, kAwardItem, clone), "");
+    int w1 = 0, o1 = 0;
+    bool s1 = false;
+    wardrobeReads(d, sizeof(d), &w1, &o1, &s1);
+    stInfo("B54 save 1 wardrobe before the grant", d);
+    check("B54 save 1: the wardrobe reads before the grant (pieces worn, the two stock pieces counted)", w1 > 0 && s1, d);
+    const int before = itemCount(me(), kAwardItem);
+    const uint32_t tx = itemAwardGrant(kAwardKey);
+    pump(2500);
+    const int after = itemCount(me(), kAwardItem);
+    wardrobeReads(d, sizeof(d), &w1, &o1, &s1);
+    stInfo("B54 save 1 wardrobe after the grant", d);
+    snprintf(d, sizeof(d), "transaction %u; the made item %d before, %d after", tx, before, after);
+    stInfo("B54 save 1 grant", d);
+    check("B54 save 1: the made item is in the inventory before the save", tx != 0 && after >= 1, d);
+    const bool saved = autosaveWait(d, sizeof(d));
+    check("B54 save 1: the game's free-roam autosave ran with the made item held", saved, d);
+}
+void selftestAwardSaveAfter() {
+    char d[400];
+    pump(3000);
+    check("B54 save 2: loaded without the made item or award (the game's own tables)", !awardHas(kAwardKey) && !itemInfoHas(kAwardItem), "");
+    int first = -2, last = -2, changed = 0;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        last = itemCount(me(), kAwardItem);
+        if (!f) first = last;
+        changed += last != first;
+    }
+    snprintf(d, sizeof(d), "the made item (not in the game's tables) reads %d on the first frame, %d on the 240th, %d frames differ", first, last, changed);
+    stInfo("B54 save 2 read", d);
+    check("B54 save 2: the unknown item was read for 240 frames with no fault", true, d);
+    int n = 0, owned = 0;
+    bool stock = false;
+    wardrobeReads(d, sizeof(d), &n, &owned, &stock);
+    stInfo("B54 save 2 wardrobe", d);
+    check("B54 save 2: the wardrobe reads (pieces worn, the two stock pieces the save owns still count)", n > 0 && stock, d);
+    const bool saved = autosaveWait(d, sizeof(d));
+    check("B54 save 2: the game saves again with whatever the save holds", saved, d);
+}
+void selftestAwardSaveMod() {
+    char d[400];
+    const uint32_t clone = awardClone();
+    check("B54 save 3: an item to copy is found", clone != 0, "");
+    if (!clone) return;
+    pump(3000);
+    const int held = itemCount(me(), kAwardItem);
+    int wn = 0, wo = 0;
+    bool ws = false;
+    wardrobeReads(d, sizeof(d), &wn, &wo, &ws);
+    stInfo("B54 save 3 wardrobe", d);
+    check("B54 save 3: the wardrobe reads before the mod makes the item (pieces worn, the two stock pieces count)", wn > 0 && ws, d);
+    check("B54 save 3: the made item and its award are made again", itemInfoAdd(kAwardItem, clone) && awardAdd(kAwardKey, kAwardItem, clone), "");
+    const int withMod = itemCount(me(), kAwardItem);
+    snprintf(d, sizeof(d), "the made item reads %d before the mod makes it and %d after", held, withMod);
+    stInfo("B54 save 3 read", d);
+    const uint32_t tx = itemAwardGrant(kAwardKey);
+    pump(2500);
+    const int again = itemCount(me(), kAwardItem);
+    snprintf(d, sizeof(d), "the made item reads %d before the mod makes it, %d after, and %d after a second grant (transaction %u)", held, withMod, again, tx);
+    stInfo("B54 save 3 grant", d);
+    check("B54 save 3: the made item is in the inventory after the grant", again >= 1, d);
+    check("B54 save 3: the tables swap twice with the item held", itemInfoAdd(kAwardItem2, clone) && awardAdd(kAwardKey2, kAwardItem2, clone) && awardRemove(kAwardKey2) && itemInfoRemove(kAwardItem2), "");
+    int bad = 0, last = -2;
+    for (int f = 0; f < 240; f++) {
+        WAIT(0);
+        last = itemCount(me(), kAwardItem);
+        bad += last != again;
+    }
+    snprintf(d, sizeof(d), "240 frames after the swaps: %d reads differ from %d (last %d)", bad, again, last);
+    check("B54 save 3: the item reads the same on every frame after the swaps", bad == 0, d);
+}
+
 void selftestItemInfoAfter() {
     check("B54: after the reload the item is gone and the game's own table is back", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB) && !itemInfoHas(joaat("vh_lua_item_b54_left")) && !itemInfoHas(kInfoKeyG) && !itemInfoHas(kInfoKeyH) && !itemInfoHas(kInfoKeyCap) && !itemInfoHas(kInfoKeyCap + 1), "");
 }

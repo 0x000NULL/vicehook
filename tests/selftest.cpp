@@ -1230,7 +1230,7 @@ const uint32_t kPatternWas[P_COUNT] = {0x381A110, 0x205D410, 0x3DE1F10, 0x7CD470
                                           0x2358900, 0x2358620, 0x6310470, 0x6317300, 0x6317340, 0x6318160, 0x61A2C90, 0x61A38E0, 0x9DF920,
                                           0x1A67930, 0xAA00F0, 0x4224439, 0x19E4DD0, 0x7A0E80,
                                           0x81790, 0xC91A15, 0xB1D72C, 0xC918BC, 0xC9182C,
-                                          0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210,
+                                          0xABBE940, 0x65FB960, 0x4D9F7C0, 0x4EC2D10, 0x5299A50, 0xB1ED80, 0xABB75A0, 0xC7FF90, 0x2AED210, 0x312600, 0xABB81F8,
                                           0x23A5590, 0x23A5790, 0x1943A10, 0x6DC9BC0};
 // The exe functions flow.cpp calls directly (kScriptCall, kNewObj): int3 padding, then their first 16 bytes.
 const struct { uint32_t rva; uint8_t head[16]; const char* what; } kFns[] = {
@@ -1563,7 +1563,7 @@ int wmain(int argc, wchar_t** argv) {
     {
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(std::string(pats).rfind("0 of 119 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
+        expect(std::string(pats).rfind("0 of 121 engine patterns resolved; not found: pin, unpin, script_call", 0) == 0, pats);
     }
     {  // text labels with the game's text lookup not found: refused, nothing read, nothing hooked
         char text[16] = "x";
@@ -2051,7 +2051,7 @@ int wmain(int argc, wchar_t** argv) {
         }
         char pats[256];
         getPatterns(pats, sizeof(pats));
-        expect(strcmp(pats, "119 of 119 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
+        expect(strcmp(pats, "121 of 121 engine patterns resolved") == 0 && patternNeed({P_PIN, P_UNPIN}).empty(), pats);
         expect(autosaveRunning() == 0, "autosaveRunning reads the job global: no job in the exe on disk, so 0");
         // Vehicle parts (src/vehparts.cpp): what the add-a-part native's code says, as read by hand from build 1.0.2.1.
         {

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **An award that puts an item in the wardrobe: `awardAdd`, `awardRemove`, `awardHas`.** The game hands out items through awards, not by key. `awardAdd(newKey, item, like)` publishes a copy of
+  the game's awards table with one more award: the award of the clothing piece `like`, with its list cut down to `item` and the unlock flags it sets copied for `item`. `itemAwardGrant(newKey)` then
+  gives `item` through the game's own grant, and `giveItem` is not needed. An item made with `itemInfoAdd` can be given this way. `awardRemove` takes one out, and a plugin reload gives the game's own
+  table back. Nothing is touched until the first call. A made item does not survive a save and a load: the game drops an item it doesn't know, so a plugin grants it again each session. Lua has `vh.award_add`, `vh.award_remove` and `vh.award_has`, and a mod's awards are taken out
+  when it closes, before its items (B54). Since next.
+
 - **A car's own steering lock, handbrake force and wheel mass: `VH_HANDLING_STEERING_LOCK`, `VH_HANDLING_HANDBRAKE_FORCE` and
   `VH_HANDLING_WHEEL_MASS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** They're in the same chassis record as the brake
   force, so setting one changes only that car. At half the steering lock a banshee turned 55 degrees in 1 s where a stock one

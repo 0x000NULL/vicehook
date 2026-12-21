@@ -692,7 +692,7 @@ function vh.ped_ammo_set(ped, weapon, rounds, total) end
 ---@return string? why
 function vh.vehicle_pedal(vehicle, pedal, value, ms) end
 ---Gives the game an item it didn't have, as a copy of another item's info (since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new item's id, `clone_key` the id of an item
----the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item yet: the game turns the give down. It only makes the item known: its model, its place in the wardrobe and its price are not
+---the game has. The game's own lookup finds the new key afterwards, `vh.give_item` does not give the player such an item: the game's give is a weapon give and turns it down, so give it through `vh.award_add` and `vh.item_award`. It only makes the item known: its model, its place in the wardrobe and its price are not
 ---set. true when the game's lookup finds it, false for a key the game already has, an item to copy it doesn't have or a game build ViceHook can't read, nil and a reason in a ViceHook without it. The
 ---mod's items are taken out when it closes or reloads.
 ---@param new_key integer|string
@@ -720,6 +720,27 @@ function vh.settings_tab_add(label) end
 ---@param id integer
 ---@return boolean
 function vh.settings_tab_remove(id) end
+---Gives the game an award that puts an item in the player's wardrobe (Since next): `new_key` is a name (hashed with vh.joaat) or the hash of the new award's id, `item` the id of an item the game's
+---item table has (one of its own or one `vh.item_info_add` made), `like` the id of a clothing piece some award of the game gives, of the kind `item` is. The new award is that piece's award with its list
+---reduced to `item`, placed in the wardrobe where `like` goes and given the flags it sets. Grant it with `vh.item_award(new_key)`. true when the game's own lookup finds it, false for a key the game
+---already has, an item or a like it doesn't have, or a game build ViceHook can't read, nil and a reason in a ViceHook without it. A made item does not survive a save and a load (the game drops an item it doesn't know), so grant it again each session. The mod's awards are taken
+---out when it closes or reloads.
+---@param new_key integer|string
+---@param item integer|string
+---@param like integer|string
+---@return boolean? ok
+---@return string? why
+function vh.award_add(new_key, item, like) end
+---Takes out an award this mod made with `vh.award_add`. false for any other key. nil and a reason in a ViceHook without it (Since next).
+---@param key integer|string
+---@return boolean? ok
+---@return string? why
+function vh.award_remove(key) end
+---Whether the game's own award lookup finds a key now: its own awards and the ones `vh.award_add` made (Since next). nil and a reason in a ViceHook without it.
+---@param key integer|string
+---@return boolean? found
+---@return string? why
+function vh.award_has(key) end
 ---What a car's wheels are doing, one table per wheel in the game's order (the front ones first on a car): `radius` in metres, `rotation_speed` in radians a second (times the radius it
 ---is the car's speed over the ground), `load` the force the car presses on the wheel with in newtons, `drive_share` how much of the engine's drive the wheel gets (0 for none) and
 ---`driven`. Read only. nil and a reason when it can't tell (not a vehicle, a game build ViceHook doesn't know) or in a ViceHook without it (since next).

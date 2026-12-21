@@ -1450,6 +1450,26 @@ local function api()
     tabs[id] = nil
     return true
   end
+  -- fake.awards: the keys vh.award_add made (key = {item, like}); fake.awards_known holds the awards the game has and fake.award_likes the clothing items some award of the game gives (a name or hash set to true): the stand-in knows none unless a test fills them
+  fake.awards = fake.awards or {}
+  fake.awards_known = fake.awards_known or {}
+  fake.award_likes = fake.award_likes or {}
+  function vh.award_add(new_key, item, like)
+    new_key, item, like = item_key(new_key), item_key(item), item_key(like)
+    if fake.awards_known[new_key] or fake.awards[new_key] or not (fake.items_known[item] or fake.item_infos[item]) or not fake.award_likes[like] then return false end
+    fake.awards[new_key] = {item = item, like = like}
+    return true
+  end
+  function vh.award_remove(key)
+    key = item_key(key)
+    if not fake.awards[key] then return false end
+    fake.awards[key] = nil
+    return true
+  end
+  function vh.award_has(key)
+    key = item_key(key)
+    return (fake.awards_known[key] or fake.awards[key]) and true or false
+  end
   function vh.camera_view_mode_set(mode)
     if mode ~= -1 and mode ~= 0 and mode ~= 2 then fail("vh.camera_view_mode_set: 0, 2 or -1") end
     if fake.camera_view.refuse then return false end
