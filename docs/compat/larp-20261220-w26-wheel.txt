@@ -1,0 +1,46 @@
+W26 (a plugin's own item in the weapon wheel: wheelItemAdd, wheelItemRemove, wheelItemHas, and Lua's vh.wheel_item_add,
+vh.wheel_item_remove, vh.wheel_item_has), self-test parts wheel, wheelkeep and wheelreload under larp, 2026-12-20
+
+What the parts do, with the bat (item 0x29E48687) and no keys or pad:
+- wheel: the bat isn't in the wheel first; wheelItemAdd puts it there. Then the part takes it with the game's own
+  remove-by-GUID native, as the game does at the session start, and ViceHook's script must give it back within 4 s.
+  wheelItemRemove takes it out and it must stay out 2 s later. Then a Lua mod (tests/luamods/vh-fields under
+  ViceLua) does the same through vh.wheel_item_add, vh.wheel_item_has and vh.wheel_item_remove.
+- wheelkeep: adds the bat and leaves it in the wheel.
+- wheelreload: after the plugins' reload, the bat must be gone and not given again.
+wheelItemRemove called off a script fiber (FALSE, ViceHook's own script takes the item out) isn't run in game; the
+offline selftest covers it (wheelRemoveTests, "wheel items: ...").
+
+Runs, each a fresh larp boot on the second PC, the binaries built there from the commit:
+(The commit ids are the branch's before it was rebased onto main; the code tested is the same.)
+1. 4b8c5f5: FAIL, wheel 4/2, wheelkeep 1/0, wheelreload 1/0. wheelItemRemove read the wheel in the same frame as
+   the remove native, so it said 0 though the bat was gone 2 s later; Lua's remove said false the same way. The
+   test was not changed. Fixed in the code: on a script fiber, remove waits up to 10 frames for the item to go.
+2. cc36ab0: PASS 8/0 (wheel 6/0, wheelkeep 1/0, wheelreload 1/0).
+3. 8cd51be (the tip; adds the off-fiber FALSE): PASS 8/0, below.
+
+== Self-test lines, run 1 (4b8c5f5, the failure)
+PASS [strict]: W26: wheelItemAdd puts the bat in the wheel (before 0; wheelItemAdd 1; after 1; getHookFeature 1)
+PASS [strict]: W26: the game takes the bat away and ViceHook gives it back (GUID DDD24C96A4DB397C; after the game's remove 0; 4 s later 1)
+FAIL [strict]: W26: wheelItemRemove takes it out and it stays out (wheelItemRemove 0; 2 s later in the wheel 0)
+PASS [strict]: W26 lua: vh.wheel_item_add puts the bat in the wheel (add true (nil), has true)
+FAIL [strict]: W26 lua: vh.wheel_item_remove takes it out (remove false, has true)
+PASS [strict]: B38: the Lua mod read the vehicle fields under ViceLua (scripts\vh-fields), the wheel items (W26) (2 checks reported)
+[19:59:03.036] selftest: done (part): 4 PASS (0 accepted), 2 FAIL; ViceHook 0.28.1 dev 4b8c5f5; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+PASS [strict]: W26: the bat is in the wheel (left there for the reload) (wheelItemAdd 1; in the wheel 1)
+[19:59:04.837] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 4b8c5f5; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+PASS [strict]: W26: after a reload the bat is gone from the wheel and not given again (after the reload, 2 s on: in the wheel 0)
+[19:59:08.468] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 4b8c5f5; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+
+== Self-test lines, run 3 (8cd51be)
+PASS [strict]: W26: wheelItemAdd puts the bat in the wheel (before 0; wheelItemAdd 1; after 1; getHookFeature 1)
+PASS [strict]: W26: the game takes the bat away and ViceHook gives it back (GUID DF9D0E9D4CCD75D0; after the game's remove 0; 4 s later 1)
+PASS [strict]: W26: wheelItemRemove takes it out and it stays out (wheelItemRemove 1; 2 s later in the wheel 0)
+PASS [strict]: W26 lua: vh.wheel_item_add puts the bat in the wheel (add true (nil), has true)
+PASS [strict]: W26 lua: vh.wheel_item_remove takes it out (remove true, has false)
+PASS [strict]: B38: the Lua mod read the vehicle fields under ViceLua (scripts\vh-fields), the wheel items (W26) (2 checks reported)
+[22:22:43.568] selftest: done (part): 6 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 8cd51be; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+PASS [strict]: W26: the bat is in the wheel (left there for the reload) (wheelItemAdd 1; in the wheel 1)
+[22:22:45.284] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 8cd51be; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
+PASS [strict]: W26: after a reload the bat is gone from the wheel and not given again (after the reload, 2 s on: in the wheel 0)
+[22:22:48.781] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 8cd51be; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

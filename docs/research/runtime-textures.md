@@ -128,4 +128,4 @@ the model's textures does the job; adding comes later, if at all.
 - One live storage request for a vehicle pool texture, to check the request layout above.
 - That a swapped request shows on the model under larp, then under VIctory-NVIDIA.
 - Where to make the bytes: vicerpf.exe called by ViceHook with the texture's header and the PNG (a small command to
-  agree with rpf-improve), or the encoder in ViceHook itself.
+  agree with vicerpf), or the encoder in ViceHook itself.
