@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A plugin can put up to 14 tiles on the phone's home screen.** It was six. The game's list holds 16 and the game
+  uses 10 of them, so more than six needed a longer array, which ViceHook now makes when the phone opens. The home
+  screen shows 24 tiles and does not scroll, so 14 is what fits. A 15th `phoneAppAdd` still gives FALSE, and if the game
+  ever has more tiles of its own, fewer of a plugin's are put there. Tested in game with 14 tiles (B14). Newer than 0.28.1.
+
 - **The manifest.ini example in docs/lua-api.md was wrong.** It had notes after the values on the same line. ViceMenu only skips a whole line that starts with `#` or `;`, so a mod that copied the example got the note as part of its name, its `repo` and its `min_vicehook`. The notes are now on their own lines. Docs only, nothing in ViceMenu changed.
 - **A car's tyre grip.** `vehicleHandlingSet(car, VH_HANDLING_GRIP, value)` sets the grip on every wheel of one car (1 for
   a banshee), and the other cars of its model keep theirs. At 0.5 a banshee slid at 17.6 m/s in a turn at 22 m/s where a

@@ -1,0 +1,25 @@
+B14: up to 14 plugin tiles on the phone's home screen, branch b14-tiles at f5889e2e under larp, 2026-12-20
+
+Run on the second test PC (homePC b14t-f5889e2e, rt.ps1 -Layer larp -NoMenu -Word phonemany, ViceHook built there from
+f5889e2e). Run folder phonemany-f5889e2e-larp-nomenu-phonemany-20261220-172336-run1.
+
+The phonemany part adds 14 tiles with phoneAppAdd and a 15th, opens the phone, and walks the focus with the game's own
+pad controls. 5 PASS, 0 FAIL, and both pictures pass their specs (strict 9 of 9):
+- 14 of 14 tiles added, and the 15th gave FALSE.
+- All 14 are in the home list once the phone is open, and the game's own 10 are still there.
+- ViceHook.log says "phone apps: the list's array is now 24 long (was 16)", and has no refusal line.
+- The focus walk reached all 14 in 23 presses.
+- phoneAppRemove took all 14 off.
+- The pictures phone-many-home and phone-many-end show our first tile (row 3) and our 14th (row 6) on the phone's screen.
+
+How: the home list's array holds 16 and the game fills 10, so six was the whole room. When the tiles do not fit, ViceHook
+makes a longer array with the VM's own array helper, checks it against the old one (young space, length, header, the
+words after it) and only then copies the box pointers over and points the list at it. If a check fails it adds nothing
+and logs the numbers.
+
+Why 14 and not 16: the first run (2aa5e0b7, b14t-2aa5e0b7) added 16. The list grew to 26 and all 16 took focus, but the
+home screen shows 24 tiles (four a row, six rows) and does not scroll, so the last two were off the screen. The limit is
+24 tiles in all, and the game's 10 leave 14.
+
+Not covered: a game with more than 10 of its own tiles (locked apps that unlock later). ViceHook then puts fewer of ours,
+up to the 24th tile, and phoneAppShown stays 0 for the ones left out.
