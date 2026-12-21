@@ -1,0 +1,24 @@
+B38 heat: a wanted level on larp, with the game's own natives (no ViceHook export is needed), ViceHookTest parts heatprobe, heatgate, heathold, heatarea and heatstreet, larp on homePC, build 1.0.2.1.
+
+== What a plugin does
+Stand the player on foot outside the larp start area, then call the natives the story calls: SET_MAX_WANTED_LEVEL(5), _SET_MAX_WANTED_LEVEL_2(17010), VI_RAISE_PLAYER_WANTED_LEVEL(ped, value).
+The call asked for 3 and the level became 5 here. We do not know why yet, so what the second argument means is not known: do not read it as a number of stars. Read the level with GET_PLAYER_WANTED_LEVEL after the call.
+At the start spot the same calls do nothing (one law event is sent and the level stays 0). CLEAR_PLAYER_WANTED_LEVEL(ped) takes the level back to 0 and the law record goes.
+
+== What the game's code shows (1.0.2.1, read from the exe)
+The level only rises when the law system makes a law record for the player. The per-player update makes one only when the create gate game+0xEA470(player record, slot 0) returns true. It returns false when:
+- game+0xEA540 says so: bit 0x20 of the dword at +0x14 of the player record (what _SET_DISABLE_PLAYER_WANTED_LEVEL sets), or the dword at +0x5F38, or the dword at +0x5F40 is not 0. +0x5F40 is the number of scripts that hold the wanted level off: their ids are u32s from +0x5F44, the capacity is at +0x5F3C. The native _0xB6D3463D3684A7C8(ped, bool) adds (1) or removes (0) the calling script's id.
+- the byte at game+0xA1E8940 has bit 7 set.
+- game+0xEA570(ped) is true. With the 0xE component null it asks game+0x4F68BD0(position, id, 31): component 0x33 of the player (game+0x4DA6540(id)), a pointer at +0x1080, bit 31 of the dword at that pointer's +0x18 (when the pointer is null, a lookup by position). Only this gate asks bit 31, so it reads as "no law here".
+- other flags: player record +0xCC64 bit 0 clear and game+0x4E3FA30(id) true (it reads a health-like float), +0xCCC0 bit 1 set, a valid handle at +0x664 of the 0xE component.
+
+== Runs
+Start spot (-5.4 -938.1 193.5), b38h12 and b38h13: the area dword at +0x18 is 86C66F72 (bit 31 set), game+0xEA570 says 1, the create gate says 0, +0x5F40 is 1 (one script, id 9, name hash 5B5EEFFE, the story's main script). The three law slots are empty (handle 0x1FFFF).
+b38h11 (hold removed with the game's own remove function game+0x178E840, put back with game+0x587CAC0): the hold list went 1 to 0 and back to 1, but at the start spot the create gate still said 0 and the level stayed 0 after the raise. The area flag was set too.
+Street spot (-2328.7 -5819.2 3.7, stood there by the test harness's onfoot fixture), b38h12 and b38h13: the area dword is 0 (bit 31 clear), game+0xEA570 says 0, the create gate says 1, and +0x5F40 is 0 (the script let go of its hold itself; nothing was removed).
+b38h13 at the street spot, after SET_MAX_WANTED_LEVEL(5), _SET_MAX_WANTED_LEVEL_2(17010) and VI_RAISE_PLAYER_WANTED_LEVEL(ped, 3): the level read 5 at 0.5 s and on all six samples over 8 s (player record +0x5F2C 5, threshold +0x5F28 9500), a law record in slot 0 (handle 0x20000, flags 04, level +0xB224 5, score +0xB1F0 9500), one law event sent. The call asked for 3 and the level became 5. We do not know why yet.
+A frame picture of the HUD showed the wanted-level row, three alert icons and "Crime reported"; it does not say how many of the icons were lit.
+3 s after CLEAR_PLAYER_WANTED_LEVEL(ped): level 0, the law record gone.
+
+== Not checked
+Which of the two (the area flag or the hold) is enough on its own: both changed together when the player left the start area. What sets the area flags (probably map zone data), and whether other places are marked. Why the call that asked for 3 gave 5, and what the second argument of VI_RAISE_PLAYER_WANTED_LEVEL maps to.
