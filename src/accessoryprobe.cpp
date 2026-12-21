@@ -86,3 +86,60 @@ VH_API int accessoryProbe(int on, Ped player, uint32_t* ecsOut) {
     if (g_catAt) MH_DisableHook(g_catAt), MH_DisableHook(g_itemAt);
     return 0;
 }
+
+// ---- second probe (B55, not for main): what the player could wear, and the keys to put it on
+namespace {
+uint8_t* inventoryNow() {
+    __try {
+        return reinterpret_cast<uint8_t* (*)()>(pattern(P_LOCAL_INVENTORY).at)();
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return nullptr;
+    }
+}
+int wardrobeItems(uint32_t* out, int cap) {
+    __try {
+        uint8_t* inv = inventoryNow();
+        if (!inv) return -1;
+        const uint8_t* container = *reinterpret_cast<uint8_t* const*>(inv + 0x90);
+        const uint8_t* children = *reinterpret_cast<uint8_t* const*>(container + 8);
+        const uint32_t count = *reinterpret_cast<const uint16_t*>(container + 0x10);
+        int n = 0;
+        for (uint32_t i = 0; i < count && n < cap; i++) {
+            const uint8_t* child = *reinterpret_cast<uint8_t* const*>(children + i * 8ull);
+            const uint8_t* info = *reinterpret_cast<uint8_t* const*>(child + 0x38);
+            if (info) out[n++] = *reinterpret_cast<const uint32_t*>(info - 8);
+        }
+        return n;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return -1;
+    }
+}
+bool makeKey(Ped ped, uint32_t item, uint8_t key[12]) {
+    __try {
+        const uint64_t obj = reinterpret_cast<uint64_t (*)(const Entity*)>(pattern(P_ENTITY_REF).at)(&ped);
+        if (!obj) return false;
+        const uint64_t model = *reinterpret_cast<const uint64_t*>(obj + 0x20);
+        if (model < 0x10000) return false;
+        const uint32_t g = *reinterpret_cast<const uint32_t*>(model + 0x264);
+        alignas(16) uint8_t k[16] = {};
+        reinterpret_cast<void (*)(uint8_t*, uint32_t, uint32_t, uint32_t)>(pattern(P_ITEM_KEY).at)(k, item, g != 0 && g != 0xF6A70676u ? 1u : 0u, 0u);
+        k[10] = 0x0F;
+        if (*reinterpret_cast<const uint32_t*>(k) != item || k[11] != 0xFF) return false;
+        memcpy(key, k, 12);
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+}  // namespace
+
+// The items in the player's wardrobe (the entry hashes), up to CAP: how many, -1 when it can't be read.
+VH_API int accessoryWardrobe(uint32_t* items, int cap) {
+    if (!patternNeed({P_LOCAL_INVENTORY}).empty()) return -1;
+    return wardrobeItems(items, cap);
+}
+// The key that puts ITEM on PED (as the game's own key builder makes it for that body): TRUE when there is one.
+VH_API BOOL accessoryKeyFor(Ped ped, uint32_t item, uint8_t* key12) {
+    if (!patternNeed({P_ENTITY_REF, P_ITEM_KEY}).empty()) return FALSE;
+    return makeKey(ped, item, key12);
+}

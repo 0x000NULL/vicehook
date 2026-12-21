@@ -1383,6 +1383,7 @@ void selftestLoco();
 void selftestLoco2();
 void selftestWheels();
 void selftestWorn();
+void selftestAccessoryProbe2();
 void selftestAccessoryProbe();
 void selftestKeys();
 void selftestTextStyle();
@@ -1768,7 +1769,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"accessoryprobe", selftestAccessoryProbe}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"accessoryprobe2", selftestAccessoryProbe2}, {"accessoryprobe", selftestAccessoryProbe}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5218,6 +5219,120 @@ void selftestAccessoryProbe() {
     for (int s = 0; s < 45; s++) WAIT(1000);
     accessoryProbe(0, me(), nullptr);
     check("B55: the probe ran to the end", true, "");
+}
+
+// ---- part "accessoryprobe2": B55 step 1, second scripted run (diagnostic, not for main). The log-only hook is on. The part puts on every wardrobe piece it can (hats, glasses,
+// earbuds are what is looked for), then counts the worn pieces before and after: a scenario animation, and four shop storefronts, each walked at from four headings with the
+// stick held forward through the control pipe (the pad line, as a test script sends it; ViceHook.ini needs [pipe] on = 1).
+VH_API int accessoryWardrobe(uint32_t* items, int cap);
+VH_API BOOL accessoryKeyFor(Ped ped, uint32_t item, uint8_t* key12);
+static std::string accPipe(const char* line) {
+    const char* name = "\\\\.\\pipe\\ViceHook";
+    HANDLE h = INVALID_HANDLE_VALUE;
+    for (int i = 0; i < 20 && h == INVALID_HANDLE_VALUE; i++) {
+        h = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        if (h == INVALID_HANDLE_VALUE) GetLastError() == ERROR_PIPE_BUSY ? (void)WaitNamedPipeA(name, 500) : Sleep(100);
+    }
+    if (h == INVALID_HANDLE_VALUE) return "no pipe (error " + std::to_string(GetLastError()) + ")";
+    std::string out, l = std::string(line) + "\n";
+    DWORD n = 0;
+    if (WriteFile(h, l.data(), (DWORD)l.size(), &n, nullptr)) {
+        char buf[512];
+        if (ReadFile(h, buf, sizeof(buf) - 1, &n, nullptr)) out.assign(buf, n);
+    }
+    CloseHandle(h);
+    return out;
+}
+void selftestAccessoryProbe2() {
+    char d[600];
+    uint32_t ecs = 0;
+    const int hooks = accessoryProbe(1, me(), &ecs);
+    check("B55: the probe hooked both removals", hooks == 2, "");
+    if (hooks != 2) return;
+    static VhWornPiece w[512];
+    static uint32_t items[128];
+    const int before = std::min(pedWorn(me(), w, 512), 512);
+    uint32_t cat0[64] = {};
+    for (int i = 0; i < before && i < 64; i++) cat0[i] = w[i].category;
+    const int nItems = accessoryWardrobe(items, 128);
+    int tried = 0, took = 0;
+    for (int i = 0; i < nItems && tried < 40; i++) {
+        bool worn = false;
+        for (int k = 0; k < before; k++) worn |= w[k].item == items[i];
+        uint8_t key[12];
+        if (worn || !accessoryKeyFor(me(), items[i], key)) continue;
+        tried++;
+        took += pedWornEquip(me(), key) == TRUE;
+    }
+    const int dressed = std::min(pedWorn(me(), w, 512), 512);
+    // which of these category names are worn now
+    const char* names[] = {"hats", "hat", "glasses", "earbuds", "earrings", "masks", "helmets", "caps", "headwear", "eyewear", "earpieces", "ears", "scarves", "gloves", "bracelets", "rings", "necklaces", "watches", "belts", "bags", "tops", "pants", "shoes", "hair"};
+    std::string named;
+    for (const char* nm : names)
+        for (int k = 0; k < dressed; k++)
+            if (w[k].category == joaat(nm)) named += std::string(nm) + " ", k = dressed;
+    snprintf(d, sizeof(d), "%d wardrobe items, tried %d, the game took %d; wearing %d pieces (was %d); named categories worn: %s", nItems, tried, took, dressed, before, named.c_str());
+    stInfo("B55 dressed", d);
+    int newCats = 0;
+    for (int k = 0; k < dressed; k++) {
+        bool had = false;
+        for (int i = 0; i < before && i < 64; i++) had |= cat0[i] == w[k].category;
+        if (!had) {
+            snprintf(d, sizeof(d), "item %08X category %08X", w[k].item, w[k].category);
+            stInfo("B55 new piece", d), newCats++;
+        }
+    }
+    check("B55: the player wears more kinds of pieces now", newCats >= 1, std::to_string(newCats).c_str());
+    auto count = [&](const char* step) {
+        static VhWornPiece x[512];
+        const int n = std::min(pedWorn(me(), x, 512), 512);
+        snprintf(d, sizeof(d), "%s: wearing %d pieces (dressed %d)", step, n, dressed);
+        stInfo("B55 step", d);
+        return n;
+    };
+    TASK::TASK_START_SCENARIO_IN_PLACE_HASH(me(), joaat("WORLD_HUMAN_STAND_IMPATIENT"), 0, TRUE, 0, 0.f, FALSE);
+    pump(6000);
+    TASK::CLEAR_PED_TASKS_IMMEDIATELY(me(), FALSE, FALSE);
+    pump(1500);
+    count("after the scenario");
+    snprintf(d, sizeof(d), "%s", accPipe("pad CONNECT").c_str());
+    stInfo("B55 pipe", d);
+    const Vector3 shops[] = {{-2329.5f, 3788.1f, 0}, {-2769.0f, 4129.2f, 0}, {-2666.7f, 4159.1f, 0}, {-2783.3f, 4566.7f, 0}};
+    int inside = 0;
+    for (int s = 0; s < 4; s++) {
+        Ped p = me();
+        TASK::CLEAR_PED_TASKS_IMMEDIATELY(p, FALSE, FALSE);
+        INTERIOR::CLEAR_ROOM_FOR_ENTITY(p);
+        const Vector3 spot = shops[s];
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, 250.f), FALSE, FALSE, FALSE, 0.f);
+        ENTITY::FREEZE_ENTITY_POSITION(p, TRUE);
+        STREAMING::REQUEST_COLLISION_AT_COORD(vec(spot.x, spot.y, 250.f));
+        for (int i = 0; i < 100 && !ENTITY::HAS_COLLISION_LOADED_AROUND_ENTITY(p); i++) pump(100), STREAMING::REQUEST_COLLISION_AT_COORD(vec(spot.x, spot.y, 250.f));
+        pump(500);
+        const float h = ENTITY::GET_ENTITY_HEIGHT_ABOVE_GROUND(p, TRUE);
+        ENTITY::SET_ENTITY_COORDS_NO_OFFSET(p, vec(spot.x, spot.y, 250.f - h + 0.6f), FALSE, FALSE, FALSE, 0.f);
+        ENTITY::FREEZE_ENTITY_POSITION(p, FALSE);
+        pump(1500);
+        const Vector3 at = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+        snprintf(d, sizeof(d), "shop %d at %.0f %.0f: ground %.1f m below the drop, now at %.1f %.1f %.1f", s + 1, spot.x, spot.y, h, at.x, at.y, at.z);
+        stInfo("B55 shop", d);
+        for (int head = 0; head < 4; head++) {
+            ENTITY::SET_ENTITY_HEADING(p, head * 90.f);
+            pump(300);
+            accPipe("pad LY=1 3000");
+            pump(3300);
+            const int in = INTERIOR::GET_INTERIOR_FROM_ENTITY(p);
+            inside += in != 0;
+            const Vector3 now = ENTITY::GET_ENTITY_COORDS(p, FALSE);
+            snprintf(d, sizeof(d), "shop %d heading %d: walked to %.1f %.1f %.1f, interior %d", s + 1, head * 90, now.x, now.y, now.z, in);
+            stInfo("B55 walk", d);
+            count("after the walk");
+        }
+    }
+    snprintf(d, sizeof(d), "%d of 16 walks ended inside an interior", inside);
+    stInfo("B55 doors", d);
+    accessoryProbe(0, me(), nullptr);
+    check("B55: the probe ran to the end", true, d);
 }
 
 // ---- part "atlassize": W16, atlases of other sizes. gameAtlasAt makes pricedown alone at 180 px to the em and every
