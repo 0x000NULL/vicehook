@@ -1874,6 +1874,24 @@ std::vector<std::string> phoneCommsResearch() {
             out.push_back(l);
         }
     }
+    // v2 (b41q1): the 72-byte records (48391B87:T2908 held one filled slot of 30 with both leads' names and a 4): every
+    // array of any program with 72-byte elements and a filled slot, each filled slot in full (up to 40 in all)
+    int recs72 = 0;
+    for (const auto& [a, rec] : arrays) {
+        const uint32_t count = q32(a + 8);
+        if (q32(a + 0x10) != 72 || !count || count > 1024 || recs72 >= 40) continue;
+        std::vector<uint32_t> w(count * 18ull);
+        if (!rd(a + 0x28, w.data(), w.size() * 4)) continue;
+        for (uint32_t i = 0; i < count && recs72 < 40; i++) {
+            bool any = false;
+            for (int k = 0; k < 18; k++) any |= w[i * 18ull + k] != 0;
+            if (!any) continue;
+            recs72++;
+            std::string l = "phonecomms rec72 " + hex(a) + " count " + std::to_string(count) + " type " + recLabel(rec) + " [" + std::to_string(i) + "]:";
+            for (int k = 0; k < 18; k++) snprintf(c, sizeof(c), " %08X", w[i * 18ull + k]), l += c;
+            out.push_back(l);
+        }
+    }
     for (const auto& [rec, k] : census) {
         std::string l = "phonecomms type " + recLabel(rec) + " size " + std::to_string(k.size) + " arrays " + std::to_string(k.arrays) + " items " +
                         std::to_string(k.items) + " filled " + std::to_string(k.filled) + " first " + hex(k.first) + ":";
