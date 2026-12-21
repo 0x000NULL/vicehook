@@ -315,3 +315,17 @@ down for a VISE plugin's code while the whole combo is held. The game and every 
 are 8 lines at most, and none by default. The combo still does what its buttons do in the game, so pick one the game
 ignores. The `key` line on the pipe and in the console now reaches those plugins the same way. A bad line is ignored
 and `ViceHook.log` says why.
+
+### Keys for testing only
+
+These lines in `ViceHook.ini` are for ViceHook's own tests. Do not use them for normal play. The three drills write a
+`TEST DRILL ON` warning to `ViceHook.log`. The two probes write what they see.
+
+| Line | What it does | Since |
+|---|---|---|
+| `[debug]` `detour_drill=1` | Puts a jump over the first bytes of four of the game's natives (`GET_GAME_TIMER`, `GET_FRAME_COUNT`, `GET_FRAME_TIME`, `GET_ID_OF_THIS_THREAD`), as another mod can. It checks that ViceHook still finds and runs them. It stays on for the whole run. | 0.25.0 |
+| `[debug]` `tick_drill=1` | Leaves the `PLAYER_PED_ID` tick off, so only the fallback tick starts the plugins. It checks that fallback. | after 0.28.1 |
+| `[debug]` `pool_bulk_fail=1` | Makes `worldGetAll`'s one read of an entity pool fail on purpose, so the slower slot by slot read runs. | 0.26.0 |
+| `[debug]` `pause_probe=1` | Hooks the pause menu's list from the start and logs what the parser and the list hold. It helps when a plugin's pause row does not show. | 0.28.1 |
+| `[debug]` `pad_probe=1` | Logs, at most every 250 ms and 60 times, when the pad the game reads shows A down and no ViceHook press holds it. It looks for stray accepts in the pause menu. | 0.28.1 |
+| `[updates]` `fixtures=0` | With a `ViceHookTest` plugin loaded, the update check answers from files. `0` makes that one run ask GitHub for real. The default is `1`. It does nothing without that plugin. | 0.21.0 |
