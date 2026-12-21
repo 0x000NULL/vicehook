@@ -463,6 +463,65 @@ vehGod=1
 The `;` notes in that example are only there for reading. In the real file a comment has to be a whole line starting
 with `;` or `#`. So leave them out. The Keys page writes `[keys]` and the hotkeys for you.
 
+### The `[menu]` keys
+
+ViceMenu saves each setting you change as one line in `[menu]`. A toggle is `1` (on) or `0` (off). A choice is the
+number of the option in its list, counting from 0. A line that is missing keeps its default. So does one ViceMenu
+can't read. The Item column is the English label in the menu. A `ViceMenu.theme` file wins over `accent` and `layout`.
+
+Toggles:
+
+| Key | Item | Default | Since |
+|---|---|---|---|
+| `god` | God mode | off | 0.6.0 |
+| `neverWanted` | Never wanted | off | 0.6.0 |
+| `policeIgnore` | Police ignore you | off | 0.6.0 |
+| `everyoneIgnore` | Everyone ignores you | off | 0.6.0 |
+| `noRagdoll` | No ragdoll | off | 0.6.0 |
+| `invisible` | Invisible | off | 0.6.0 |
+| `stamina` | Unlimited stamina | off | 0.6.0 |
+| `focus` | Unlimited focus | off | 0.14.0 |
+| `fastRun` | Fast run | off | 0.6.0 |
+| `superJump` | Super jump | off | 0.6.0 |
+| `walkOnWater` | Walk on water (on foot) | off | 0.10.0 |
+| `explosiveAmmo` | Explosive bullets (aimed target) | off | 0.6.0 |
+| `oneShot` | One-shot kills (aimed target) | off | 0.6.0 |
+| `infAmmo` | Infinite ammo (no reload) | off | 0.6.0 |
+| `vehGod` | Indestructible (vehicle) | off | 0.6.0 |
+| `vehAutoRepair` | Auto repair | off | 0.6.0 |
+| `seatbelt` | Seatbelt (never fall off) | off | 0.6.0 |
+| `vehInvisible` | Invisible vehicle | off | 0.6.0 |
+| `enterSpawned` | Put me in spawned vehicles | on | 0.6.0 |
+| `holdWeather` | Keep this weather | off | 0.6.0 |
+| `noCops` | No random police | off | 0.6.0 |
+| `noTrains` | No random trains | off | 0.6.0 |
+| `noBoats` | No random boats | off | 0.6.0 |
+| `fleePeds` | Pedestrians flee | off | 0.6.0 |
+| `showCoords` | Show position | off | 0.6.0 |
+| `showSpeed` | Speedometer | off | 0.6.0 |
+| `saveWarning` | Warn when a save starts with mods on | on | 0.24.0 |
+
+Choices:
+
+| Key | Item | Options | Default | Since |
+|---|---|---|---|---|
+| `regen` | Health regeneration | 0 Normal, 1 Off, 2 x2, 3 x5, 4 x10 | 0 | 0.14.0 |
+| `gunMode` | Gun mode | 0 Normal, 1 Delete, 2 Push, 3 Freeze, 4 Set on fire, 5 Teleport to | 0 | 0.14.0 |
+| `runRate` | Run speed | 0 x1.25, 1 x1.5, 2 x2, 3 x2.5, 4 x3 | 2 | 0.6.0 |
+| `wanted` | Wanted level to set | 0 to 5, the level itself | 0 | 0.6.0 |
+| `power` | Engine power | 0 x1, 1 x2, 2 x5, 3 x10, 4 x25, 5 x50 | 0 | 0.6.0 |
+| `weather` | Weather | 0 Sunny, 1 Clear, 2 High pressure, 3 Mixed, 4 Fog, 5 Heavy fog, 6 Heavy rain, 7 Thunderstorm, 8 Lightning, 9 Tropical storm, 10 Hurricane | 0 | 0.6.0 |
+| `rain` | Rain | 0 none, 1 0.25, 2 0.5, 3 1 | 0 | 0.6.0 |
+| `wind` | Wind speed | 0 0 m/s, 1 3 m/s, 2 8 m/s, 3 12 m/s | 0 | 0.6.0 |
+| `accent` | Accent | 0 Pink, 1 Orange, 2 Teal, 3 Green, 4 Purple, 5 Red | 0 | 0.12.0 |
+| `layout` | Layout | 0 Left, 1 Right, 2 Centre, 3 Compact, 4 Sidebar | 0 | 0.12.0 |
+| `traffic` | Traffic | 0 x0, 1 x0.25, 2 x0.5, 3 x0.75, 4 x1, 5 x1.5, 6 x2 | 4 | 0.6.0 |
+| `peds` | Pedestrians (how many) | 0 x0, 1 x0.25, 2 x0.5, 3 x0.75, 4 x1, 5 x1.5, 6 x2 | 4 | 0.6.0 |
+| `gravity` | Gravity | 0 Normal, 1 Low, 2 Very low, 3 None | 0 | 0.6.0 |
+
+Up to 0.11 the Time page's three settings were `[menu]` lines: `clockFrozen`, `clockSync` and `timeScale`. ViceMenu
+moves them once into `scripts\time\store.json`, if that file isn't there yet. The next save leaves them out.
+
 A `ViceMenu.ini` from 0.6 works without changes. Its keys stay the way they were, and the second keys get the
 defaults above. The pad's buttons are fixed. A `ViceMenu.ini` from 0.7 works too. Its three `[positions]` slots
 `p1`..`p3` become the saved positions "Position 1".."Position 3". Its hotkeys on "Go to position N" and "Save
