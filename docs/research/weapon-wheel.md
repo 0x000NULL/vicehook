@@ -307,6 +307,20 @@ through `g:`), and whose `0xAB4B056D` label entry points at a label of ours, "VH
   no inventory or current-weapon native for it (traced): picking an entry happens in the game's own code, so a choose
   event has to watch the item the game marks as in hand, not a native call
 
+## Its own name (2026-12-21)
+
+The wheel's script (thread 7) fills the focused item's UI data and item info by its own key
+(`_ITEMDATABASE_FILLOUT_UI_DATA`, `ITEMDATABASE_FILLOUT_ITEM_INFO`), then hands a label to `_0x2383CE86E9D52467`, which
+shows it. For the copy that label was the Easter Egg's `0xB77A8708`, not the copy's `0xC00C2F64`. The label comes from
+the item's UI record: its `_0xC9B8217D` array holds two entries, of types `0x73186832` and `0x1E32A1BB`, each with
+one label hash in a pool of labels. vicerpf showed that hash type as hex and didn't copy it, so the copy kept the
+egg's two pool entries.
+
+With vicerpf's fix (the label shown as a hash, and a copy given its own pool entries) and the copy's two labels set to
+`0xC00C2F64`, the wheel asked for `0xC00C2F64` and showed "VH TEST EGG" (the package's lang entry), with "IN HAND" and the
+copy's own icon. So a copy's name is its two UI labels plus a text for them, from the package's lang table or from
+`textLabelSet` at runtime.
+
 ## Finding the item again and taking it away (2026-12-20)
 
 One boot with the Easter Egg copy, given after the session start:

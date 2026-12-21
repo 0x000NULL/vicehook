@@ -43,8 +43,9 @@
   starts, so ViceHook gives the item again whenever it goes missing. Remove and the plugins' reload take it out, but an
   item the player had already is never taken. Lua has `vh.wheel_item_add`, `vh.wheel_item_remove` and `vh.wheel_item_has`.
   When the player takes one in hand, plugins and mods get the event `wheel_item_chosen` with its key. ViceHook gives
-  an item back only after it has been gone 3 s, so putting it away doesn't put it back in hand. The item's own name
-  isn't done yet (W26).
+  an item back only after it has been gone 3 s, so putting it away doesn't put it back in hand. The wheel shows the
+  name of the item's own two UI labels, so a copy made by vicerpf with the label fix shows its own name, and
+  `textLabelSet` on its key changes it.
 
 - **A short gas or brake input for a car: `vehiclePedal`.** `VH_PEDAL_GAS` or `VH_PEDAL_BRAKE`, a value from 0 to 1 and a time of 1 to 200 ms,
   sent through the game's own driver input path. It replaces what the driver is doing with that pedal for that long, so a plugin that holds a
