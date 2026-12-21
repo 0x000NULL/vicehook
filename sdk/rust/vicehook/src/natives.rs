@@ -8258,6 +8258,8 @@ pub mod _UNNAMED {
     /// verified-descriptive
     #[inline] pub fn VI_GET_CHARACTER_ID_FROM_RECORD_HASH(p0: i32) -> i32 { unsafe { invoke::<i32>(0x0CDE8ACB5D22736D, &[&p0]) } }
     /// verified-descriptive
+    #[inline] pub fn VI_GET_DOOR_ID_FROM_NAME_HASH(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB8F41C8FCC445A9F, &[&p0]) } }
+    /// verified-descriptive
     #[inline] pub fn VI_GRANT_AWARD_TO_INVENTORY(p0: i32, p1: u64) -> i32 { unsafe { invoke::<i32>(0xD164F9540BA81328, &[&p0, &p1]) } }
     /// verified-descriptive
     #[inline] pub fn VI_REMOVE_VEHICLE_PART(p0: Entity, p1: i32) { unsafe { invoke::<()>(0xBAF45734DD937C4E, &[&p0, &p1]) } }
@@ -12255,7 +12257,7 @@ pub mod _UNNAMED {
     #[inline] pub fn _0xB8E5B1CB4CD9C024(p0: Entity, p1: Entity) -> bool { unsafe { invoke::<bool>(0xB8E5B1CB4CD9C024, &[&p0, &p1]) } }
     /// unnamed
     #[inline] pub fn _0xB8EC41AD9BE24AB8(p0: u32, p1: i32, p2: i32, p3: u64, p4: u64, p5: u64, p6: u64) { unsafe { invoke::<()>(0xB8EC41AD9BE24AB8, &[&p0, &p1, &p2, &p3, &p4, &p5, &p6]) } }
-    /// unnamed
+    /// old name, now _UNNAMED::VI_GET_DOOR_ID_FROM_NAME_HASH
     #[inline] pub fn _0xB8F41C8FCC445A9F(p0: i32) -> u64 { unsafe { invoke::<u64>(0xB8F41C8FCC445A9F, &[&p0]) } }
     /// unnamed
     #[inline] pub fn _0xB8FF9C2BD602D457() { unsafe { invoke::<()>(0xB8FF9C2BD602D457, &[]) } }

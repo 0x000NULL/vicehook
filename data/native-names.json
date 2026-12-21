@@ -500,6 +500,26 @@
    "sources": [
     "docs/compat/larp-20261218-w5.txt"
    ]
+  },
+  {
+   "id": "0xB8F41C8FCC445A9F",
+   "name": "VI_GET_DOOR_ID_FROM_NAME_HASH",
+   "confidence": "verified-descriptive",
+   "takes": "i",
+   "gives": "a",
+   "evidence": [
+    {
+     "kind": "game",
+     "text": "gives the id of a door from the hash of its name, the id the door natives take. 21 of the 24 hashes the game's scripts pass it gave an id, the same one on a second call, and `IS_DOOR_CLOSED` read each as closed. 16 made-up hashes gave 0. `IS_DOOR_CLOSED` read 0 for 0 and for four ids that are no door's. `docs/compat/larp-20261221-b59-door-lookup.txt`."
+    },
+    {
+     "kind": "scripts",
+     "text": "the game's scripts pass its answer only to door natives: `IS_DOOR_CLOSED` 176 times, and `DOOR_SYSTEM_GET_IS_PHYSICS_LOADED`, `_DOOR_SYSTEM_CHECK_ACTION_FLAG` and `_DOOR_SYSTEM_CLEAR_FORCED_OPEN_PLAYER`."
+    }
+   ],
+   "sources": [
+    "docs/compat/larp-20261221-b59-door-lookup.txt"
+   ]
   }
  ]
 }

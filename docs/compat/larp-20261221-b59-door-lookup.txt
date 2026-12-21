@@ -1,0 +1,50 @@
+B59 (a door's name hash to its id, _0xB8F41C8FCC445A9F): self-test part lookups at 1923886 under larp, 2026-12-21
+
+A live run (homePC job b59lookups3-1923886, one fresh boot, no ViceMenu, built from main 1923886b). The native takes a hash and gives a 64-bit id.
+The part asks it about the 24 hashes the game's scripts pass it most, each twice, and about 16 made-up hashes. 21 of the 24 gave an id, the same one
+both times. The other 3 gave 0, and so did all 16 made-up hashes. IS_DOOR_CLOSED reads every nonzero id as closed. It reads 0 for the id 0 and for
+four ids that are no door's (1, 0x1949C714, 0xDEADBEEFCAFEF00D and 0x0123456789ABCDEF). An earlier run of the same part (b59lookups2-ca46789) gave
+the same answers. The game's scripts pass this native's answer only to door natives.
+
+The part also asks nine lookups of things by name (VI_GET_SCRIPT_ENTITY_BY_NAME and its kin, and five natives with no name yet). At the start of the
+game no script has registered a name, so each gave nothing for all 216 hashes. That says nothing about what they do.
+
+== Self-test lines
+[02:43:46.251] selftest INFO: B59 lookups at the start: the hashes (216 distinct hashes from the scripts' calls)
+[02:43:46.251] selftest INFO: B59 lookups at the start, named: VI_GET_SCRIPT_ENTITY_BY_NAME (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.297] selftest INFO: B59 lookups at the start, named: VI_GET_SCRIPT_PERSCHAR_BY_NAME (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.338] selftest INFO: B59 lookups at the start, named: VI_GET_SCRIPT_PROP_BY_NAME (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.373] selftest INFO: B59 lookups at the start, named: VI_GET_SCRIPT_VEHICLE_BY_NAME (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.415] selftest INFO: B59 lookups at the start: _0x0C201D841C5F1050 (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.457] selftest INFO: B59 lookups at the start: _0x29BD103B42C45009 (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.520] selftest INFO: B59 lookups at the start: _0x6F91CCCA2BDFBA5F (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.577] selftest INFO: B59 lookups at the start: _0x3E87DBFD88373C07 (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.629] selftest INFO: B59 lookups at the start: _0x478CCB452B238A2B (0 of 216 hashes gave a valid entity; the first:)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 899482546 gave a2c3ce8f1949c714 (again a2c3ce8f1949c714); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 549543156 gave 55063bf5c6c4293c (again 55063bf5c6c4293c); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -690409623 gave fc187b67101bca92 (again fc187b67101bca92); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 1231363252 gave a6609124a31e7ae0 (again a6609124a31e7ae0); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 1201639668 gave f5ff134bdc46163f (again f5ff134bdc46163f); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -401838913 gave 2cbb0cadf6e3b17b (again 2cbb0cadf6e3b17b); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 629037996 gave 0 (again 0); IS_DOOR_CLOSED 0, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 553811037 gave ddc194e556ed620f (again ddc194e556ed620f); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -847338286 gave 176767b7840b481d (again 176767b7840b481d); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 479636413 gave 267dbb9df962b729 (again 267dbb9df962b729); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -761933984 gave 32ab4442aa99d356 (again 32ab4442aa99d356); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 140677799 gave cb3b6ce022ce9901 (again cb3b6ce022ce9901); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -165275708 gave b8111c30dfd34221 (again b8111c30dfd34221); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -272716943 gave 0 (again 0); IS_DOOR_CLOSED 0, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 27535042 gave bfb6c6ead2752741 (again bfb6c6ead2752741); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 277709159 gave 5a71d98772638b3b (again 5a71d98772638b3b); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -251723553 gave e8af407238752938 (again e8af407238752938); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 1044549281 gave 2390824e009ef95c (again 2390824e009ef95c); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -1837743546 gave 6812ab5a722ab8ad (again 6812ab5a722ab8ad); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -319521437 gave 6fec00c002bd2a15 (again 6fec00c002bd2a15); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 803581780 gave 0 (again 0); IS_DOOR_CLOSED 0, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 1000424419 gave c066e06e9948353e (again c066e06e9948353e); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash -101071978 gave 3c376f2631f5e3be (again 3c376f2631f5e3be); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start: _0xB8F41C8FCC445A9F (hash 419673362 gave aa181d66498ab1bc (again aa181d66498ab1bc); IS_DOOR_CLOSED 1, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED 0, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start, door control (IS_DOOR_CLOSED on 1, 0x1949C714, 0xDEADBEEFCAFEF00D, 0x0123456789ABCDEF said: 0 0 0 0)
+[02:43:46.684] selftest INFO: B59 lookups at the start, door: _0xB8F41C8FCC445A9F (21 of 24 script hashes gave a nonzero answer, 24 of 24 answered the same twice; 0 of 16 made-up hashes gave a nonzero answer)
+[02:43:46.684] selftest PASS [strict]: B59: every by-name lookup call came back at the start (2012 lookup calls)
+[02:43:46.684] selftest: done (part): 1 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 1923886; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)

@@ -4045,6 +4045,7 @@ interface VhNatives {
   "_UNNAMED::VI_DOES_SHOP_OFFER_ITEM": (p0: number, p1: number, p2: number, p3: number, p4: number) => boolean;
   "_UNNAMED::VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK": (p0: number | string, p1: number) => number;
   "_UNNAMED::VI_GET_CHARACTER_ID_FROM_RECORD_HASH": (p0: number) => number;
+  "_UNNAMED::VI_GET_DOOR_ID_FROM_NAME_HASH": (p0: number) => bigint;
   "_UNNAMED::VI_GRANT_AWARD_TO_INVENTORY": (p0: number, p1: number | bigint) => number;
   "_UNNAMED::VI_REMOVE_VEHICLE_PART": (p0: Entity, p1: number) => void;
   "_UNNAMED::VI_SET_BLIP_LABEL": (p0: number, p1: number) => void;

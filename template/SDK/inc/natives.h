@@ -8209,6 +8209,8 @@ namespace _UNNAMED {
 	// verified-descriptive
 	static inline int VI_GET_CHARACTER_ID_FROM_RECORD_HASH(int p0) { return vh::invoke<int>(0x0CDE8ACB5D22736Dull, p0); }
 	// verified-descriptive
+	static inline Any VI_GET_DOOR_ID_FROM_NAME_HASH(int p0) { return vh::invoke<Any>(0xB8F41C8FCC445A9Full, p0); }
+	// verified-descriptive
 	static inline int VI_GRANT_AWARD_TO_INVENTORY(int p0, Any p1) { return vh::invoke<int>(0xD164F9540BA81328ull, p0, p1); }
 	// verified-descriptive
 	static inline void VI_REMOVE_VEHICLE_PART(Entity p0, int p1) { vh::invoke<void>(0xBAF45734DD937C4Eull, p0, p1); }
@@ -12206,7 +12208,7 @@ namespace _UNNAMED {
 	static inline BOOL _0xB8E5B1CB4CD9C024(Entity p0, Entity p1) { return vh::invoke<BOOL>(0xB8E5B1CB4CD9C024ull, p0, p1); }
 	// unnamed
 	static inline void _0xB8EC41AD9BE24AB8(Hash p0, int p1, int p2, Any p3, Any p4, Any p5, Any p6) { vh::invoke<void>(0xB8EC41AD9BE24AB8ull, p0, p1, p2, p3, p4, p5, p6); }
-	// unnamed
+	// old name, now _UNNAMED::VI_GET_DOOR_ID_FROM_NAME_HASH
 	static inline Any _0xB8F41C8FCC445A9F(int p0) { return vh::invoke<Any>(0xB8F41C8FCC445A9Full, p0); }
 	// unnamed
 	static inline void _0xB8FF9C2BD602D457() { vh::invoke<void>(0xB8FF9C2BD602D457ull); }
