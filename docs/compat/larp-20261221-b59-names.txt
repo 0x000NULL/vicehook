@@ -1,0 +1,19 @@
+B59 (27 natives named): self-test part names at 5e2f415 under larp, 2026-12-20
+
+A live run (homePC job b59names-5e2f415, one fresh boot, no ViceMenu, 13.4 s from reload to done).
+
+Three of the new VI_ names are called next to the _0x name they replace. Each pair gives the same answer: a weight of
+40 for Jason by both names, his record id 629037996 by both, and a relationship of 69.0 by both. The player is then
+put in a car outdoors, and SET_VEHICLE_SIREN true reads back as siren on, false reads back as siren off. The game
+closed normally. There were no unhandled exceptions, no device removed, no ViceHook-crash.txt and no dump.
+
+This covers the names the part runs. The other names rest on the evidence in docs/NATIVE-NAMES.md.
+
+== Self-test lines
+[22:46:08.355] selftest PASS [strict]: unload handler: natives work before the reload unloads ViceHookTest (player ped valid 1 at -5.4 -938.1 193.5)
+[22:46:09.552] selftest PASS [strict]: B59: VI_GET_CHARACTER_ATTRIBUTE_BASE_RANK answers as _0x5BEA2E0B99571F5A does (a weight of 40, 60, 80 or 100) (weight of jason: 40 by the new name, 40 by the old)
+[22:46:09.552] selftest PASS [strict]: B59: VI_GET_CHARACTER_ID_FROM_RECORD_HASH answers as _0x0CDE8ACB5D22736D does (629037996 for Jason) (id of jason's record: 629037996 by the new name, 629037996 by the old)
+[22:46:09.552] selftest PASS [strict]: B59: VI_GET_LEADS_RELATIONSHIP_VALUE answers as _0x90E741FD01D39097 does (0 to 100) (relationship: 69.0 by the new name, 69.0 by the old)
+[22:46:18.533] selftest PASS [strict]: B59: the player sits in a car for the siren check ()
+[22:46:21.586] selftest PASS [strict]: B59: SET_VEHICLE_SIREN turns a vehicle's siren on and off (siren on after SET_VEHICLE_SIREN true: 1, after false: 0)
+[22:46:21.586] selftest: done (part): 5 PASS (0 accepted), 0 FAIL; ViceHook 0.28.1 dev 5e2f415; game build 1794606036 (Xbox Series 1.0.2.1); layer larp (larp.exe; game image larp-image-b99f876b74d4a77f.dll)
