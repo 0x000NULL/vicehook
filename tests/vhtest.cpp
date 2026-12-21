@@ -5727,18 +5727,31 @@ void selftestLookups() {
             stInfo((std::string("B59 lookups: ") + r.name).c_str(), d);
         }
     }
-    // the door lookup takes its own hashes and gives one cell, which IS_DOOR_CLOSED takes
+    // The door lookup takes its own hashes (the ones the scripts pass it) and gives one cell of 64 bits, which the door natives take. So: all of them, each asked twice,
+    // then hashes made up here (a name no door has), and what the door natives say of each answer, passed on whole (IS_DOOR_CLOSED's wrapper takes 32 bits).
     logLine("selftest: lookups: calling _0xB8F41C8FCC445A9F");
-    int doorValid = 0;
-    for (size_t i = 0; i < sizeof(kLkB8F4) / sizeof(kLkB8F4[0]); i++) {
-        const Any r = _UNNAMED::_0xB8F41C8FCC445A9F(kLkB8F4[i]);
-        calls++;
-        if (r != 0 && ++doorValid <= 6) {
-            snprintf(d, sizeof(d), "hash %d gave %llx; IS_DOOR_CLOSED %d", kLkB8F4[i], (unsigned long long)r, (int)OBJECT::IS_DOOR_CLOSED((Hash)r));
-            stInfo("B59 lookups: _0xB8F41C8FCC445A9F", d);
-        }
+    const size_t nDoor = sizeof(kLkB8F4) / sizeof(kLkB8F4[0]);
+    int doorValid = 0, doorStable = 0, madeValid = 0;
+    for (size_t i = 0; i < nDoor; i++) {
+        const Any r = _UNNAMED::_0xB8F41C8FCC445A9F(kLkB8F4[i]), again = _UNNAMED::_0xB8F41C8FCC445A9F(kLkB8F4[i]);
+        calls += 2;
+        if (r != 0) doorValid++;
+        if (r == again) doorStable++;
+        const BOOL closed = vh::invoke<BOOL>(0xEEBA5EB63ACE1175ull, r);  // IS_DOOR_CLOSED
+        const BOOL loaded = OBJECT::DOOR_SYSTEM_GET_IS_PHYSICS_LOADED(r);
+        const BOOL flag = vh::invoke<BOOL>(0x4F3FC8D791D557F4ull, r, 1);  // _DOOR_SYSTEM_CHECK_ACTION_FLAG
+        snprintf(d, sizeof(d), "hash %d gave %llx (again %llx); IS_DOOR_CLOSED %d, DOOR_SYSTEM_GET_IS_PHYSICS_LOADED %d, _DOOR_SYSTEM_CHECK_ACTION_FLAG(id, 1) %d",
+                 kLkB8F4[i], (unsigned long long)r, (unsigned long long)again, (int)closed, (int)loaded, (int)flag);
+        stInfo("B59 lookups: _0xB8F41C8FCC445A9F", d);
     }
-    snprintf(d, sizeof(d), "%d of %zu hashes gave a nonzero answer", doorValid, sizeof(kLkB8F4) / sizeof(kLkB8F4[0]));
+    for (int k = 0; k < 16; k++) {
+        char nm[32];
+        snprintf(nm, sizeof(nm), "b59probe%d", k);
+        const Any r = _UNNAMED::_0xB8F41C8FCC445A9F((int)joaat(nm));
+        calls++;
+        if (r != 0) madeValid++;
+    }
+    snprintf(d, sizeof(d), "%d of %zu script hashes gave a nonzero answer, %d of %zu answered the same twice; %d of 16 made-up hashes gave a nonzero answer", doorValid, nDoor, doorStable, nDoor, madeValid);
     stInfo("B59 lookups, door: _0xB8F41C8FCC445A9F", d);
     snprintf(d, sizeof(d), "%d lookup calls", calls);
     check("B59: every by-name lookup call came back", true, d);
