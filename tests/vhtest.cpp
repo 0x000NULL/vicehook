@@ -1322,6 +1322,7 @@ void selftestTexSwap();
 void selftestTexSwapBack();
 void selftestPhoneRead();
 void selftestPhoneMany();
+void selftestPhonePill();
 void selftestB48Off();
 void selftestTickFallback();
 void selftestStall();
@@ -1758,7 +1759,7 @@ void selftest() {
                                   {"anim", selftestAnim}, {"cube", selftestCube},
                                   {"tcvar", selftestTcVar}, {"map", selftestMap},
                                   {"nofilter", selftestNofilter}, {"wardrobe", selftestWardrobe}, {"shop", selftestShop},
-                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
+                                  {"shopkeep", selftestShopKeep}, {"pools", selftestPools}, {"plates", selftestPlates}, {"paintnearest", selftestPaintNearest}, {"phonescreen", selftestPhoneScreen}, {"phoneread", selftestPhoneRead}, {"phonemany", selftestPhoneMany}, {"phonepill", selftestPhonePill}, {"b48off", selftestB48Off}, {"tickfallback", selftestTickFallback}, {"stall", selftestStall}, {"texswap", selftestTexSwap}, {"texswapback", selftestTexSwapBack}, {"scriptcounts", selftestScriptCounts}, {"updatesreal", selftestUpdatesReal}, {"vehmods", selftestVehMods}, {"updates", selftestUpdates}, {"bundle", selftestBundle}, {"shopreload", selftestShopReload}, {"scripts", selftestScripts},
                                   {"streamlist", selftestStreamList}, {"streamgone", selftestStreamGone},
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
@@ -4007,6 +4008,43 @@ void selftestPhoneMany() {
     for (int i = 0; i < kN; i++) gone += phoneAppRemove(ids[i]) && phoneAppShown(ids[i]) == -1;
     snprintf(d, sizeof(d), "%d of %d taken off", gone, kN);
     check("B14: phoneAppRemove takes all 14 off", gone == kN, d);
+}
+
+// ---- part "phonepill": B14, where the game puts the name pill of the focused tile on the phone's screen, so a plugin can
+// draw one of its own. Research: the phone is opened with the first tile focused (the game's pill shows), a picture is
+// taken, then a layer of coloured lines every 0.05 down the screen and three across is put on the phone's screen and a
+// second picture taken; the pill's place is read off that in fractions of the 512 x 1024 screen.
+void selftestPhonePill() {
+    char d[200];
+    pipeAsk("phonepill-pad", "pad CONNECT");
+    bool open = false;
+    for (int tryN = 0; tryN < 6 && !open; tryN++) {  // pads 0, 1, 2, twice, as the phone part does
+        for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(tryN % 3, joaat("INPUT_PHONE"), 1.0f);
+        for (ULONGLONG t = GetTickCount64(); GetTickCount64() < t + 3500 && !(open = phoneScreenOpen() != FALSE);) WAIT(100);
+    }
+    check("B14: the phone opens for the pill picture", open, open ? "open" : "not seen open in 6 tries");
+    if (!open) return;
+    WAIT(2500);  // the pill fades in under the focused tile
+    shot("phonepill-game", "frame");
+    static const uint32_t kRow[] = {0xFF0000FF, 0x00FF00FF, 0x0000FFFF, 0xFFFF00FF, 0xFF00FFFF, 0x00FFFFFF, 0xFFFFFFFF, 0xFF8000FF};
+    const int layer = layerBegin(0);
+    for (int i = 0; i < 8; i++) drawRect(0.f, 0.60f + 0.05f * i, 1.f, 0.004f, kRow[i]);  // 0.60 red, .65 green, .70 blue, .75 yellow, .80 magenta, .85 cyan, .90 white, .95 orange
+    drawRect(0.25f, 0.f, 0.004f, 1.f, 0xFF0000FF);   // x 0.25 red
+    drawRect(0.50f, 0.f, 0.004f, 1.f, 0x00FF00FF);   // x 0.50 green
+    drawRect(0.75f, 0.f, 0.004f, 1.f, 0x0000FFFF);   // x 0.75 blue
+    layerEnd();
+    const BOOL shown = phoneScreenShow(layer);
+    WAIT(2500);
+    shot("phonepill-grid", "frame");
+    snprintf(d, sizeof(d), "layer %d, phoneScreenShow %d", layer, shown);
+    check("B14: the calibration lines go on the phone's screen", layer > 0 && shown, d);
+    phoneScreenShow(0);
+    for (int n = 0; n < 6 && phoneScreenOpen(); n++) {  // the phone away: cancel on each pad
+        for (int p = 0; p < 3; p++)
+            for (int f = 0; f < 3; f++, WAIT(0)) PAD::SET_CONTROL_VALUE_NEXT_FRAME(p, joaat("INPUT_GAME_MENU_CANCEL"), 1.0f);
+        WAIT(1500);
+    }
+    layerFree(layer);
 }
 
 // ---- part "stall": B50, a script that doesn't wait for 20 s. The game's hang watchdog ends the game 30 s after its

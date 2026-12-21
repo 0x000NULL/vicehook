@@ -1,0 +1,17 @@
+{
+ "kind": "window",
+ "regions": [
+  {
+   "name": "the lines are on the phone's screen",
+   "box": [
+    0.42,
+    0.5,
+    0.15,
+    0.2
+   ],
+   "expect": "differs",
+   "from": "phonepill-game",
+   "min": 0.1
+  }
+ ]
+}
