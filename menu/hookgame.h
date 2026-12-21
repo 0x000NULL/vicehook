@@ -165,6 +165,18 @@ struct HookGame : lh::Game {
     uint32_t holdSaves(uint32_t ms) override { return holdGameSaves(ms); }
     int autosaveRunning() override { return ::autosaveRunning(); }
     bool giveWeapon(Entity ped, uint32_t key) override { return ::giveWeapon(ped, key) != FALSE; }
+    int wheelItemAdd(uint32_t key) override {
+        static auto fn = hookProc<decltype(::wheelItemAdd)>("wheelItemAdd");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
+    int wheelItemRemove(uint32_t key) override {
+        static auto fn = hookProc<decltype(::wheelItemRemove)>("wheelItemRemove");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
+    int wheelItemHas(uint32_t key) override {
+        static auto fn = hookProc<decltype(::wheelItemHas)>("wheelItemHas");
+        return fn ? (fn(key) != FALSE) : -2;
+    }
     int pedWorn(Entity ped, std::vector<std::pair<uint32_t, uint32_t>>* out) override {
         static auto fn = hookProc<decltype(::pedWorn)>("pedWorn");
         if (!fn) return -2;

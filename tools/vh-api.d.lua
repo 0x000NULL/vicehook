@@ -306,6 +306,24 @@ function vh.hold_saves(ms) end
 function vh.autosave_running() end
 ---@return boolean
 function vh.give_weapon(ped, weapon) end
+---Puts an item of the mod's own in the player's weapon wheel, by name or hash (a weapon copy the mod's catalogue adds). From then on ViceHook gives it again whenever
+---the game takes it away, as it does at the session start, until `vh.wheel_item_remove` or the mod's reload. true when the wheel has it. nil and a reason in a
+---ViceHook without it (newer than 0.28.1).
+---@param item integer|string
+---@return boolean? ok
+---@return string? why
+function vh.wheel_item_add(item) end
+---Takes an item `vh.wheel_item_add` put in the weapon wheel out again. An item the player had before stays. false when it wasn't added. nil and a reason in a ViceHook
+---without it (newer than 0.28.1).
+---@param item integer|string
+---@return boolean? ok
+---@return string? why
+function vh.wheel_item_remove(item) end
+---Whether the player's weapon wheel has the item now. nil and a reason in a ViceHook without it (newer than 0.28.1).
+---@param item integer|string
+---@return boolean? has
+---@return string? why
+function vh.wheel_item_has(item) end
 ---What a ped wears, piece by piece: a list of {item = hash, category = hash}. nil and a reason when ViceHook can't tell for this ped or
 ---build, or doesn't have it (since 0.28.0).
 ---@param ped integer

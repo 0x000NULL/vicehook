@@ -1744,6 +1744,14 @@ int vhGiveWeapon(lua_State* L) {
     const uint32_t key = hashArg(L, 2);
     return lua_pushboolean(L, gameOf(L).giveWeapon(checkEntity(L, 1), key)), 1;
 }
+// vh.wheel_item_add, vh.wheel_item_remove and vh.wheel_item_has (W26): an item of the mod's own in the weapon wheel, by name or hash
+int wheelResult(lua_State* L, int r) {
+    if (r == -2) return lua_pushnil(L), lua_pushliteral(L, "needs a newer ViceHook"), 2;
+    return lua_pushboolean(L, r == 1), 1;
+}
+int vhWheelItemAdd(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemAdd(hashArg(L, 1))); }
+int vhWheelItemRemove(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemRemove(hashArg(L, 1))); }
+int vhWheelItemHas(lua_State* L) { return wheelResult(L, gameOf(L).wheelItemHas(hashArg(L, 1))); }
 // vh.ped_worn, vh.ped_worn_remove and vh.ped_worn_remove_categories (B38): what a ped wears, piece by piece, and taking pieces off
 int vhPedWorn(lua_State* L) {
     std::vector<std::pair<uint32_t, uint32_t>> pieces;
@@ -3208,7 +3216,7 @@ void openApi(lua_State* L, Mod& m) {
         {"phone_app_add", vhPhoneAdd}, {"phone_app_remove", vhPhoneRemove}, {"phone_app_shown", vhPhoneShown},
         {"flow_state", vhFlowState},  {"flow_active", vhFlowActive}, {"flow", vhFlow},
         {"hold_saves", vhHoldSaves},  {"autosave_running", vhAutosaveRunning},
-        {"give_weapon", vhGiveWeapon}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
+        {"give_weapon", vhGiveWeapon}, {"wheel_item_add", vhWheelItemAdd}, {"wheel_item_remove", vhWheelItemRemove}, {"wheel_item_has", vhWheelItemHas}, {"item_info_add", vhItemInfoAdd}, {"item_info_remove", vhItemInfoRemove}, {"item_info_has", vhItemInfoHas}, {"ped_worn", vhPedWorn}, {"ped_worn_keys", vhPedWornKeys}, {"ped_ammo", vhPedAmmo}, {"ped_ammo_set", vhPedAmmoSet}, {"vehicle_pedal", vhVehiclePedal}, {"vehicle_wheels", vhVehicleWheels}, {"ped_worn_equip", vhPedWornEquip}, {"ped_worn_remove", vhPedWornRemove},
         {"ped_worn_remove_categories", vhPedWornRemoveCategories}, {"ped_body", vhPedBody}, {"ped_body_set", vhPedBodySet}, {"mem_read", vhMemRead},  {"game_base", vhGameBase},
         {"perf", vhPerf},
         {"on_unload", vhOnUnload},    {"platform", vhPlatform},   {"stats", vhStats},

@@ -248,6 +248,16 @@ test("plates: a text set right after the spawn is the plate, a drawn plate says 
   fails(function() vh.vehicle_plate_set(car, {}) end, "the text is a string")
   fails(function() vh.vehicle_plate("car") end, "takes a vehicle")
 end)
+test("wheel items: added by name or hash, read back, and removed once", function()
+  fake.load("mod")
+  local vh = fake.mod_vh
+  eq(vh.wheel_item_has("weapon_egg_copy"), false, "not there yet")
+  eq(vh.wheel_item_add("weapon_egg_copy"), true, "added by name")
+  eq(vh.wheel_item_has(vh.joaat("weapon_egg_copy")), true, "read back by hash")
+  eq(vh.wheel_item_remove("weapon_egg_copy"), true, "removed")
+  eq(vh.wheel_item_remove("weapon_egg_copy"), false, "not there to remove again")
+  eq(vh.wheel_item_has("weapon_egg_copy"), false, "gone")
+end)
 test("pictures: a dictionary, a sprite of the mod's own, swaps by name, and a restore gives back only the mod's own", function()
   fake.load("mod")
   local vh = fake.mod_vh

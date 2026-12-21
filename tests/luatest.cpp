@@ -1321,6 +1321,38 @@ vh.notify(string.format("%s|%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tost
         if (mode == 0) check("item info: the item a mod still has when it closes is taken out again", ig.made.empty() && ig.did.back().rfind("remove ", 0) == 0, ig.did.empty() ? "" : ig.did.back());
     }
 
+    // ---- wheel items (W26): vh.wheel_item_add/remove/has reach the game with the key (a name hashed), true or false as it says, nil and the reason for an old ViceHook
+    struct WheelItemGame : FakeGame {
+        std::vector<std::string> did;
+        int mode = 0;
+        bool in = false;
+        int wheelItemAdd(uint32_t key) override { did.push_back("add " + std::to_string(key)); return mode ? mode : (in = true); }
+        int wheelItemRemove(uint32_t key) override { did.push_back("remove " + std::to_string(key)); if (mode) return mode; const bool was = in; in = false; return was; }
+        int wheelItemHas(uint32_t key) override { did.push_back("has " + std::to_string(key)); return mode ? mode : in; }
+    };
+    for (int mode : {0, -2}) {
+        WheelItemGame wg;
+        wg.mode = mode;
+        const std::wstring dir = L"wheel" + std::to_wstring(-mode);
+        CreateDirectoryW((g_root + L"\\" + dir).c_str(), nullptr);
+        put((dir + L"\\w\\main.lua").c_str(), R"(
+local a, why = vh.wheel_item_add("weapon_egg_copy")
+local h = vh.wheel_item_has(0xC00C2F64)
+local r1 = vh.wheel_item_remove(0xC00C2F64)
+local r2 = vh.wheel_item_remove(0xC00C2F64)
+local e = pcall(vh.wheel_item_add, {})
+vh.notify(string.format("%s|%s|%s|%s|%s|%s", tostring(a), tostring(why), tostring(h), tostring(r1), tostring(r2), tostring(e)))
+)");
+        lh::Host wh(wg);
+        wh.loadAll(g_root + L"\\" + dir);
+        const char* want = mode == 0 ? "true|nil|true|true|false|false" : "nil|needs a newer ViceHook|nil|nil|nil|false";
+        check(mode == 0 ? "wheel items: vh.wheel_item_add, _has and _remove say what the game says, and a table is an error"
+                        : "wheel items: nil and 'needs a newer ViceHook' when ViceHook has no export",
+              wg.noted(want), wg.notes.empty() ? "" : wg.notes[0]);
+        if (mode == 0) check("wheel items: the name is hashed and every key reaches the game", wg.did.size() == 4 && wg.did[1] == "has " + std::to_string(0xC00C2F64u),
+                             wg.did.empty() ? "" : wg.did[0]);
+    }
+
     // ---- a car's pedals (B38): vh.vehicle_pedal reaches the game with the vehicle, the pedal, the value and the time; a bad pedal, value or time is an error; nil and the reason for an old ViceHook
     struct PedalGame : FakeGame {
         std::vector<std::string> did;

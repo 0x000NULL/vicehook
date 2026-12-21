@@ -110,6 +110,10 @@ struct Game {
     virtual uint32_t holdSaves(uint32_t) { return 0xFFFFFFFF; }
     virtual int autosaveRunning() { return -1; }
     virtual bool giveWeapon(Entity, uint32_t) { return false; }
+    // W26: an item of the mod's own in the player's weapon wheel. 1 TRUE, 0 FALSE, -2 not in this ViceHook.
+    virtual int wheelItemAdd(uint32_t) { return -2; }
+    virtual int wheelItemRemove(uint32_t) { return -2; }
+    virtual int wheelItemHas(uint32_t) { return -2; }
     // B38: what a ped wears, piece by piece. pedWorn gives the {item, category} pairs into OUT and how many (-1 ViceHook can't tell for
     // this ped or build, -2 not in this ViceHook). The removals: 1 the pieces are gone, 0 they are not (not worn, or the game kept
     // them), -2 not in this ViceHook.

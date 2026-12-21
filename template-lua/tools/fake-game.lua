@@ -1008,6 +1008,16 @@ local function api()
     fake.weapons[#fake.weapons + 1] = {ped = ped, key = type(key) == "string" and vh.joaat(key) or key}
     return ped ~= nil
   end
+  -- fake.wheel[hash] = true for each item vh.wheel_item_add put in the stand-in's weapon wheel
+  fake.wheel = fake.wheel or {}
+  local function wheel_key(item) return type(item) == "string" and vh.joaat(item) or item end
+  function vh.wheel_item_add(item) fake.wheel[wheel_key(item)] = true return true end
+  function vh.wheel_item_remove(item)
+    local had = fake.wheel[wheel_key(item)] ~= nil
+    fake.wheel[wheel_key(item)] = nil
+    return had
+  end
+  function vh.wheel_item_has(item) return fake.wheel[wheel_key(item)] == true end
   -- fake.worn[ped] = {{item = hash, category = hash}, ...}: what the stand-in ped wears (none: a ped with no look)
   fake.worn = fake.worn or {}
   function vh.ped_worn(ped)
