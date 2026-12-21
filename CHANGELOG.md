@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **The manifest.ini example in docs/lua-api.md was wrong.** It had notes after the values on the same line. ViceMenu only skips a whole line that starts with `#` or `;`, so a mod that copied the example got the note as part of its name, its `repo` and its `min_vicehook`. The notes are now on their own lines. Docs only, nothing in ViceMenu changed.
 - **A car's tyre grip.** `vehicleHandlingSet(car, VH_HANDLING_GRIP, value)` sets the grip on every wheel of one car (1 for
   a banshee), and the other cars of its model keep theirs. At 0.5 a banshee slid at 17.6 m/s in a turn at 22 m/s where a
   stock one slid at 3.1, and took 7.6 m to stop from 13 m/s against 4.9. It's held each frame, and reset and a plugin reload
