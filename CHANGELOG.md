@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **A car's own steering lock, handbrake force and wheel mass: `VH_HANDLING_STEERING_LOCK`, `VH_HANDLING_HANDBRAKE_FORCE` and
+  `VH_HANDLING_WHEEL_MASS` for `vehicleHandlingSet` and `vehicleHandlingGet`.** They're in the same chassis record as the brake
+  force, so setting one changes only that car. At half the steering lock a banshee turned 55 degrees in 1 s where a stock one
+  turned 79. At a tenth of the handbrake force it went 33 m on the handbrake without stopping where a stock one stopped in
+  14.5. With 10 times the wheel mass it was at 5.8 m/s 1 s into a full-throttle start where a stock one was at 8.2.
+
 - **The police heat as game fields: `police.heat_tier`, `police.known_look.appearance`, `police.known_look.clothing`, `police.known_look.vehicle`.** After the stars are gone the police keep searching: the
   heat shown under the minimap and the icons for what they know of the player (looks and vehicle). The game keeps them in records under an ECS component of the player, and ViceHook walks that
   table (no memory scan). `gameFieldGet` reads the highest tier (0 to 6) and whether each look is held. `gameFieldSet` with 0 on the tier clears the heat through the game's own clear. The game then

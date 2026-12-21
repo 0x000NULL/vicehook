@@ -45,6 +45,11 @@
 // a traction bias of 0.95 it pulled away 4.9 m in 4 s where a stock one did 28.2, and at 3 times the low-speed traction loss
 // it was at 3.6 m/s 1 s into a full-throttle start where a stock one was at 8.0). Those offsets aren't read out of code,
 // so the record counts only when all three read in range. They're written in place, the car's own kept to put back on reset.
+// The steering lock (VH_HANDLING_STEERING_LOCK, +0x8, with its inverse at +0xC, which the record keeps beside it), the
+// handbrake force (+0xCC) and the wheel mass (+0x188) are in the same record (0.735 rad, 0.5 and 19 kg on a banshee; seen in
+// game 2026-12-21, w29a-951831f: at half the lock a banshee turned 55 degrees in 1 s where a stock one turned 79, at a tenth
+// of the handbrake force it went 33 m without stopping where a stock one stopped in 14.5, and with 10 times the wheel mass
+// it was at 5.8 m/s 1 s into a pull where a stock one was at 8.2).
 #define VICEHOOK_BUILDING
 #include "../sdk/inc/main.h"
 #include "core.h"
@@ -392,16 +397,22 @@ void writePhysics(float* p, uint32_t field, float v) {
 struct ChassisField {
     uint32_t field, at;
 };
-constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4}, {VH_HANDLING_TRACTION_BIAS, 0x100}, {VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0x108}};
+constexpr ChassisField kChassis[] = {{VH_HANDLING_BRAKE_FORCE, 0xB4},       {VH_HANDLING_TRACTION_BIAS, 0x100}, {VH_HANDLING_LOW_SPEED_TRACTION_LOSS, 0x108},
+                                     {VH_HANDLING_STEERING_LOCK, 0x8},     {VH_HANDLING_HANDBRAKE_FORCE, 0xCC}, {VH_HANDLING_WHEEL_MASS, 0x188}};
+constexpr int kChassisN = sizeof(kChassis) / sizeof(kChassis[0]), kLock = 3;
+constexpr uint32_t kLockInverse = 0xC;
 constexpr uint32_t kChassisKind = 0xEDF48412;
 int chassisIndex(uint32_t field) {
-    for (int i = 0; i < 3; i++)
+    for (int i = 0; i < kChassisN; i++)
         if (kChassis[i].field == field) return i;
     return -1;
 }
 bool chassisOk(int i, float v) {
     if (!std::isfinite(v)) return false;
-    return i == 1 ? v >= 0.f && v <= 1.f : v > 0.f && v < 10.f;  // the bias is a split, front to back
+    if (i == 1) return v >= 0.f && v <= 1.f;     // the bias is a split, front to back
+    if (i == kLock) return v > 0.f && v < 1.571f;  // radians, under a quarter turn
+    if (i == 5) return v > 0.f && v < 1000.f;      // kg
+    return v > 0.f && v < 10.f;
 }
 uint8_t* g_chassisDesc;
 int g_chassisState;  // 0 not tried, 1 ready, -1 unavailable
@@ -435,8 +446,10 @@ uint8_t* chassisIn(uint8_t* store, uint8_t* obj) {
             const uint8_t* f = (*reinterpret_cast<uint8_t***>(r))[1];
             if (f[0] != 0x48 || f[1] != 0x8B || f[2] != 0x05 || f[7] != 0xC3) continue;  // mov rax, [rip+..]; ret
             if (*reinterpret_cast<uint8_t* const*>(f + 7 + *reinterpret_cast<const int32_t*>(f + 3)) != g_chassisDesc) continue;
-            for (int k = 0; k < 3; k++)
+            for (int k = 0; k < kChassisN; k++)
                 if (!chassisOk(k, *reinterpret_cast<float*>(r + kChassis[k].at))) return nullptr;
+            const float* lock = reinterpret_cast<float*>(r + kChassis[kLock].at);
+            if (fabsf(lock[0] * *reinterpret_cast<float*>(r + kLockInverse) - 1.f) >= 0.01f) return nullptr;  // the lock and its inverse
             return r;
         }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -450,7 +463,7 @@ uint8_t* chassisOf(Vehicle v) {
 }
 struct Chassis {
     Vehicle car;  // a car that's gone is dropped, and its old record never written
-    float stock[3];
+    float stock[kChassisN];
 };
 std::map<uint8_t*, Chassis> g_chassis;  // by record: cars with a chassis value set
 }  // namespace
@@ -499,10 +512,11 @@ VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) {
         auto it = g_chassis.find(r);
         if (it == g_chassis.end() || it->second.car != vehicle) {  // the car's own values, kept to put back
             Chassis k{vehicle, {}};
-            for (int i = 0; i < 3; i++) memcpy(&k.stock[i], r + kChassis[i].at, 4);
+            for (int i = 0; i < kChassisN; i++) memcpy(&k.stock[i], r + kChassis[i].at, 4);
             g_chassis[r] = k;
         }
         memcpy(r + kChassis[c].at, &value, 4);
+        if (c == kLock) *reinterpret_cast<float*>(r + kLockInverse) = 1.f / value;
         return TRUE;
     }
     if (field == VH_HANDLING_GRIP) {
@@ -587,7 +601,8 @@ VH_API void vehicleHandlingReset(Vehicle vehicle) {
     for (auto it = g_chassis.begin(); it != g_chassis.end();) {
         if (vehicle.valid() && it->second.car != vehicle) { ++it; continue; }
         if (chassisOf(it->second.car) == it->first)  // the car still there, with the same record
-            for (int i = 0; i < 3; i++) memcpy(it->first + kChassis[i].at, &it->second.stock[i], 4);
+            for (int i = 0; i < kChassisN; i++) memcpy(it->first + kChassis[i].at, &it->second.stock[i], 4),
+                *reinterpret_cast<float*>(it->first + kLockInverse) = 1.f / it->second.stock[kLock];
         it = g_chassis.erase(it);
     }
     for (auto it = g_held.begin(); it != g_held.end();) {

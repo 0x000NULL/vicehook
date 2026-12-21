@@ -2453,11 +2453,19 @@ void selftestHandling() {
     // brake force at a tenth, braked from 14 m/s with the pad as above (research: about 41 m to stop against 10); the traction
     // bias at 0.95, a 4 s pull from standing (research: 2.4 m against 31.5); the low-speed traction loss at 3 times, judged by the
     // speed 1 s into the same pull, where it shows (w21r3-85de56b: 3.6 m/s against 8.0). B stock each time, a fresh pair for each.
+    bool sat[2] = {};
+    auto seat = [&](int i) {  // the player in the driver's seat, waited for up to 2 s (w29a-12913c7: some drives never moved)
+        sat[i] = false;
+        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        for (ULONGLONG t0 = GetTickCount64(); !sat[i] && GetTickCount64() - t0 < 2000; WAIT(0))
+            sat[i] = VEHICLE::GET_PED_IN_VEHICLE_SEAT(fc[i], -1) == me0;
+        return sat[i];
+    };
     auto brake = [&](int i, float* fromV, float* t, float* dist) {
         *fromV = 0, *t = -1, *dist = 0;
         if (!fc[i].valid()) return;
         VEHICLE::SET_VEHICLE_FIXED(fc[i]);
-        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        seat(i);
         VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
         pump(800);
         place(fc[i]);
@@ -2482,7 +2490,7 @@ void selftestHandling() {
         *v1 = 0, *v3 = 0, *dist = 0;
         if (!fc[i].valid()) return;
         VEHICLE::SET_VEHICLE_FIXED(fc[i]);
-        PED::SET_PED_INTO_VEHICLE(me0, fc[i], -1);
+        seat(i);
         VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
         pump(800);
         place(fc[i]);
@@ -2526,8 +2534,8 @@ void selftestHandling() {
         for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_TRACTION_BIAS, &tb2);
-        snprintf(d, sizeof(d), "traction bias A %.3f B %.3f; A to 0.95: %d (1.5: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m; A after vehicleHandlingReset %.3f",
-                 tb0, tbB0, tbSet, tbPast, tb1, tbB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], tb2);
+        snprintf(d, sizeof(d), "traction bias A %.3f B %.3f; A to 0.95: %d (1.5: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
+                 tb0, tbB0, tbSet, tbPast, tb1, tbB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], tb2);
         check("W21: a traction bias set on one banshee changes how it pulls away while the other pulls away as before, and reset gives it back",
               tbSet && !tbPast && fabsf(tb0 - 0.5f) < 0.01f && fabsf(tbB0 - tb0) < 0.001f && fabsf(tb1 - 0.95f) < 0.0001f && fabsf(tbB1 - tbB0) < 0.001f &&
                   went[1] > 15.f && went[0] < went[1] * 0.5f && fabsf(tb2 - tb0) < 0.001f,
@@ -2544,11 +2552,106 @@ void selftestHandling() {
         for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
         vehicleHandlingReset(fc[0]);
         vehicleHandlingGet(fc[0], VH_HANDLING_LOW_SPEED_TRACTION_LOSS, &ll2);
-        snprintf(d, sizeof(d), "low-speed traction loss A %.3f B %.3f; A to 3 times: %d (0: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m; A after vehicleHandlingReset %.3f",
-                 ll0, llB0, llSet, llZero, ll1, llB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], ll2);
+        snprintf(d, sizeof(d), "low-speed traction loss A %.3f B %.3f; A to 3 times: %d (0: %d), now A %.3f B %.3f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
+                 ll0, llB0, llSet, llZero, ll1, llB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], ll2);
         check("W21: more low-speed traction loss set on one banshee makes it slower 1 s into a pull from standing while the other pulls away as before, and reset gives it back",
               llSet && !llZero && fabsf(ll0 - 0.7f) < 0.01f && fabsf(llB0 - ll0) < 0.001f && fabsf(ll1 - ll0 * 3.f) < 0.0001f && fabsf(llB1 - llB0) < 0.001f &&
                   v1[1] > 5.f && v1[0] < v1[1] * 0.7f && fabsf(ll2 - ll0) < 0.001f,
+              d);
+    }
+    // W29: the steering lock at half (and its inverse beside it), the player steering fully left for 1 s at 12 m/s as in the
+    // turn cap check; the handbrake force at a tenth, the handbrake pulled (SET_VEHICLE_HANDBRAKE) on an empty car from 14 m/s; the wheel mass
+    // at 10 times, a 4 s pull from standing. B stock each time, a fresh pair for each. The bars were set before the first run.
+    {
+        freshPair();
+        pipeAsk("w29-turn-connect", "pad CONNECT");
+        float sl0 = -1, slB0 = -1, sl1 = -1, slB1 = -1, sl2 = -1, turned[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl0), vehicleHandlingGet(fc[1], VH_HANDLING_STEERING_LOCK, &slB0);
+        const BOOL slSet = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, sl0 * 0.5f), slPast = vehicleHandlingSet(fc[0], VH_HANDLING_STEERING_LOCK, 2.f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl1), vehicleHandlingGet(fc[1], VH_HANDLING_STEERING_LOCK, &slB1);
+        for (int i = 0; i < 2; i++) {
+            if (!fc[i].valid()) continue;
+            VEHICLE::SET_VEHICLE_FIXED(fc[i]);
+            seat(i);
+            VEHICLE::SET_VEHICLE_ENGINE_ON(fc[i], TRUE, TRUE, FALSE);
+            vehicleHandlingSet(fc[i], VH_HANDLING_SPEED_CAP, 12.f);
+            pump(800);
+            place(fc[i]);
+            pump(300);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 12.f, FALSE);
+            pump(300);
+            pipeAsk(i == 0 ? "w29-turn-a" : "w29-turn-b", "pad LX=-1 RT 1200");
+            auto angle = [&] { const Vector3 f = ENTITY::GET_ENTITY_FORWARD_VECTOR(fc[i]); return atan2f(f.y, f.x) * 57.29578f; };
+            float last = angle(), sum = 0;
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 1000;) {
+                WAIT(0);
+                const float now = angle();
+                sum += fmodf(now - last + 540.f, 360.f) - 180.f, last = now;
+            }
+            turned[i] = fabsf(sum);
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+            pump(800);
+        }
+        vehicleHandlingReset(fc[0]), vehicleHandlingReset(fc[1]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_STEERING_LOCK, &sl2);
+        snprintf(d, sizeof(d), "steering lock A %.3f B %.3f; A to half: %d (2: %d), now A %.4f B %.3f; the player steering fully left for 1 s at 12 m/s: A turned %.1f degrees, B %.1f (player in the seat A %d B %d); A after vehicleHandlingReset %.3f",
+                 sl0, slB0, slSet, slPast, sl1, slB1, turned[0], turned[1], sat[0], sat[1], sl2);
+        check("W29: a smaller steering lock set on one banshee makes it turn less while the other turns as before, and reset gives it back",
+              slSet && !slPast && fabsf(sl0 - 0.735f) < 0.01f && fabsf(slB0 - sl0) < 0.001f && fabsf(sl1 - sl0 * 0.5f) < 0.0001f && fabsf(slB1 - slB0) < 0.001f &&
+                  turned[1] > 40.f && turned[0] < turned[1] * 0.75f && fabsf(sl2 - sl0) < 0.001f,
+              d);
+    }
+    {
+        freshPair();
+        float hb0 = -1, hbB0 = -1, hb1 = -1, hbB1 = -1, hb2 = -1, hFrom[2] = {}, hT[2] = {-1, -1}, hD[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, &hb0), vehicleHandlingGet(fc[1], VH_HANDLING_HANDBRAKE_FORCE, &hbB0);
+        const BOOL hbSet = vehicleHandlingSet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, hb0 * 0.1f), hbZero = vehicleHandlingSet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, 0.f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, &hb1), vehicleHandlingGet(fc[1], VH_HANDLING_HANDBRAKE_FORCE, &hbB1);
+        for (int i = 0; i < 2; i++) {
+            if (!fc[i].valid()) continue;
+            VEHICLE::SET_VEHICLE_FIXED(fc[i]);  // an empty car: no player input to override the handbrake (w29a-12913c7: with the player in, neither stopped)
+            pump(800);
+            place(fc[i]);
+            pump(800);
+            VEHICLE::SET_VEHICLE_FORWARD_SPEED(fc[i], 14.f, FALSE);
+            pump(200);
+            hFrom[i] = ENTITY::GET_ENTITY_SPEED(fc[i]);
+            const Vector3 start = ENTITY::GET_ENTITY_COORDS(fc[i], FALSE);
+            VEHICLE::SET_VEHICLE_HANDBRAKE(fc[i], TRUE);
+            for (ULONGLONG t0 = GetTickCount64(); GetTickCount64() - t0 < 3000;) {
+                WAIT(0);
+                hD[i] = flat(start, ENTITY::GET_ENTITY_COORDS(fc[i], FALSE));
+                if (ENTITY::GET_ENTITY_SPEED(fc[i]) < 0.5f) {
+                    hT[i] = (GetTickCount64() - t0) / 1000.f;
+                    break;
+                }
+            }
+            VEHICLE::SET_VEHICLE_HANDBRAKE(fc[i], FALSE);
+            pump(800);
+        }
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_HANDBRAKE_FORCE, &hb2);
+        snprintf(d, sizeof(d), "handbrake force A %.3f B %.3f; A to a tenth: %d (0: %d), now A %.4f B %.3f; the handbrake pulled on the empty car from about 14 m/s: A from %.1f stopped in %.2f s, %.1f m, B from %.1f in %.2f s, %.1f m (-1: not in 3 s, the distance then is how far it went); A after vehicleHandlingReset %.3f",
+                 hb0, hbB0, hbSet, hbZero, hb1, hbB1, hFrom[0], hT[0], hD[0], hFrom[1], hT[1], hD[1], hb2);
+        check("W29: a lower handbrake force set on one banshee makes it stop later on the handbrake while the other stops as before, and reset gives it back",
+              hbSet && !hbZero && fabsf(hb0 - 0.5f) < 0.01f && fabsf(hbB0 - hb0) < 0.001f && fabsf(hb1 - hb0 * 0.1f) < 0.0001f && fabsf(hbB1 - hbB0) < 0.001f &&
+                  hT[1] > 0.f && hD[1] > 1.f && hD[0] > hD[1] * 1.5f && fabsf(hb2 - hb0) < 0.001f,
+              d);
+    }
+    {
+        freshPair();
+        float wm0 = -1, wmB0 = -1, wm1 = -1, wmB1 = -1, wm2 = -1, v1[2] = {}, v3[2] = {}, went[2] = {};
+        vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm0), vehicleHandlingGet(fc[1], VH_HANDLING_WHEEL_MASS, &wmB0);
+        const BOOL wmSet = vehicleHandlingSet(fc[0], VH_HANDLING_WHEEL_MASS, wm0 * 10.f), wmZero = vehicleHandlingSet(fc[0], VH_HANDLING_WHEEL_MASS, 0.f);
+        vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm1), vehicleHandlingGet(fc[1], VH_HANDLING_WHEEL_MASS, &wmB1);
+        for (int i = 0; i < 2; i++) pullFar(i, &v1[i], &v3[i], &went[i]);
+        vehicleHandlingReset(fc[0]);
+        vehicleHandlingGet(fc[0], VH_HANDLING_WHEEL_MASS, &wm2);
+        snprintf(d, sizeof(d), "wheel mass A %.1f B %.1f; A to 10 times: %d (0: %d), now A %.1f B %.1f; 4 s at full throttle from standing (speed at 1 s, 3 s, distance): A %.1f, %.1f, %.1f m, B %.1f, %.1f, %.1f m (player in the seat A %d B %d); A after vehicleHandlingReset %.1f",
+                 wm0, wmB0, wmSet, wmZero, wm1, wmB1, v1[0], v3[0], went[0], v1[1], v3[1], went[1], sat[0], sat[1], wm2);
+        check("W29: heavier wheels set on one banshee make it slower 1 s into a pull from standing while the other pulls away as before, and reset gives them back",
+              wmSet && !wmZero && fabsf(wm0 - 19.f) < 0.5f && fabsf(wmB0 - wm0) < 0.001f && fabsf(wm1 - wm0 * 10.f) < 0.001f && fabsf(wmB1 - wmB0) < 0.001f &&
+                  v1[1] > 5.f && v1[0] < v1[1] * 0.85f && fabsf(wm2 - wm0) < 0.001f,
               d);
     }
     // a held car deleted: the hold lets go (DOES_ENTITY_EXIST, the handle's component checked each frame), so a car made

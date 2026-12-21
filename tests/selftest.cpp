@@ -1728,6 +1728,8 @@ int wmain(int argc, wchar_t** argv) {
             memcpy(recs[i], &v, 8);
             const float vals[3] = {0.45f, 0.5f, 0.7f};
             memcpy(recs[i] + 0xB4, &vals[0], 4), memcpy(recs[i] + 0x100, &vals[1], 4), memcpy(recs[i] + 0x108, &vals[2], 4);
+            const float lock[2] = {0.735f, 1.f / 0.735f}, hand = 0.5f, wheel = 19.f;  // the steering lock and its inverse, handbrake, wheel mass
+            memcpy(recs[i] + 0x8, lock, 8), memcpy(recs[i] + 0xCC, &hand, 4), memcpy(recs[i] + 0x188, &wheel, 4);
             list[i] = recs[i];
         }
         const uint64_t owner = reinterpret_cast<uint64_t>(obj) | 3;
