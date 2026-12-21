@@ -417,7 +417,10 @@ The game's events, from ViceHook:
 | `menu_opened`, `menu_closed` | ViceMenu opens or closes | `{}` |
 | `mod_loaded` | a Lua mod loaded | `{mod = "<folder>"}` |
 | `mods_reloading` | Reload Lua mods starts. The mods that get it are plugins and the mods loaded after it | `{}` |
+| `phone_select` | the player chooses an item of the phone. Newer than 0.25.0. It comes once a call has started the looking: the first `vh.phone.selected_app()`, or `phoneHomeApps` or `phoneFocusedApp` in a plugin | `{focused = id, item = n, home = true}` |
+| `ped_dressed` | the game dressed some peds itself in the last frame, as it made them, streamed them in or changed them. Newer than 0.22.0. It comes once a plugin has called `pedsDressed`, each frame that has some | `{count = n}` |
 
+- Events whose names start with `vicehook.` are ViceHook's own. The console's `lua` and `menu` lines use them. Don't send them.
 - `ped_spawned` and `vehicle_spawned` are not there yet. They need a reliable way to see the game make a ped or a
   vehicle.
 - A value that isn't JSON (a plugin may send any text) comes as the text.
