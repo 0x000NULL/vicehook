@@ -1388,7 +1388,12 @@ bool wheelTake(Ped ped, uint32_t key) {
     uint64_t g[8] = {0x80000000, guid};
     nativeInit(kRemoveByGuid), nativePush64(ped.a), nativePush64(ped.b), nativePush64(reinterpret_cast<uint64_t>(g)), nativePush64(0xE4DF46D5);
     nativeCall();
-    return !wheelGuid(ped, key);
+    if (!scriptCanWait()) return true;  // can't see yet: the game takes it out a frame or two later (seen on larp)
+    for (int frame = 0; frame < 10; frame++) {
+        scriptWait(0);
+        if (!wheelGuid(ped, key)) return true;
+    }
+    return false;
 }
 }  // namespace
 
