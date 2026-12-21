@@ -1405,6 +1405,7 @@ void selftestHeatFieldsAfter();
 void selftestHeatFieldsLua();
 void selftestHeatFieldsTier();
 void selftestRootLift();
+void selftestFitCheck();
 void selftestWardrobeList();
 void selftestWardrobeListAfter();
 void selftestShopList();
@@ -2145,7 +2146,7 @@ void selftest() {
                                   {"wardrobesave", selftestWardrobeSave}, {"wardrobeafter", selftestWardrobeAfter},
                                   {"atlas", selftestAtlas}, {"atlassize", selftestAtlasSize}, {"sdf", selftestSdf},
                                   {"bone", selftestBone}, {"bonegone", selftestBoneGone}, {"bonexform", selftestBoneXform}, {"ammo", selftestAmmo}, {"wstats", selftestWStats}, {"camview", selftestCamView}, {"sprite", selftestSprite}, {"cursor", selftestCursor}, {"introskip", selftestIntroSkip}, {"spritedbg", selftestSpriteDbg}, {"catalog", selftestCatalog}, {"dressed", selftestDressed}, {"thumbs", selftestThumbs},
-                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
+                                  {"fields", selftestFields}, {"weather", selftestWeather}, {"weather2", selftestWeather2}, {"weather3", selftestWeather3}, {"relationship", selftestRelationship}, {"names", selftestNames}, {"lookups", selftestLookups}, {"lookupsload", selftestLookupsLoad}, {"names3", selftestNames3}, {"loaderinfo", selftestLoaderInfo}, {"carry", selftestCarry}, {"body", selftestBody}, {"gear", selftestGear}, {"gear2", selftestGear2}, {"pedal", selftestPedal}, {"physique", selftestPhysique}, {"loco", selftestLoco}, {"loco2", selftestLoco2}, {"wheels", selftestWheels}, {"worn", selftestWorn}, {"iteminfo", selftestItemInfo}, {"iteminfoafter", selftestItemInfoAfter}, {"iteminfolua", selftestItemInfoLua}, {"iteminfogive", selftestItemInfoGive}, {"iteminfogive2", selftestItemInfoGive2}, {"iteminfocap", selftestItemInfoCap}, {"heatfields", selftestHeatFields}, {"heatfieldsafter", selftestHeatFieldsAfter}, {"heatfieldstier", selftestHeatFieldsTier}, {"rootlift", selftestRootLift}, {"fitcheck", selftestFitCheck}, {"wardrobelist", selftestWardrobeList}, {"wardrobelistafter", selftestWardrobeListAfter}, {"shoplist", selftestShopList}, {"shoplistafter", selftestShopListAfter}, {"priceadd", selftestPriceAdd}, {"priceafter", selftestPriceAfter}, {"pricehold", selftestPriceHold}, {"pricehold2", selftestPriceHold2}, {"awardadd", selftestAwardAdd}, {"awardafter", selftestAwardAfter}, {"awardgrant", selftestAwardGrant}, {"awardgrantafter", selftestAwardGrantAfter}, {"awardsave", selftestAwardSave}, {"awardsaveafter", selftestAwardSaveAfter}, {"awardsavemod", selftestAwardSaveMod}, {"heatfieldslua", selftestHeatFieldsLua}, {"wornkey", selftestWornKey}, {"drive", selftestDrive}, {"drill75", selftestDetourDrill}, {"radio", selftestRadio}, {"radiooff", selftestRadioOff}, {"radiotune2", selftestRadioTune2}, {"radiofreshoff", selftestRadioFreshOff}, {"handling", selftestHandling}, {"massreload", selftestMassReload},
                                   {"keys", selftestKeys}, {"textstyle", selftestTextStyle}, {"layers", selftestLayers}, {"shapes", selftestShapes}, {"framegen", selftestFramegen}, {"owners", selftestOwners}, {"entowner", selftestEntityOwner}, {"manifest", selftestManifest}};
     for (const Part& part : kParts)
         if (selftestOnly(part.word)) {
@@ -5912,6 +5913,69 @@ void selftestShopListAfter() {
     snprintf(d, sizeof(d), "after the reload: %zu shops list the piece, %d of them offer the made item, itemPriceHas of it %d", hits.size(), offeredAny, itemPriceHas(kShopItem) != FALSE);
     stInfo("B54 S3b after reload", d);
     check("B54 S3b: after the reload no shop offers the made item and its price is gone", !hits.empty() && offeredAny == 0 && !itemPriceHas(kShopItem), d);
+}
+
+// ---- part "fitcheck": B54 S3c (natives only, read only, a made item that is taken out again). The store's fit check and price go through the item database natives, which read the item's info record: the script
+// asks ITEMDATABASE_FILLOUT_ITEM_INFO for a 40-byte struct (its +4 is the item's kind word) and passes that to _ITEMDATABASE_CAN_EQUIP_ITEM_ON_CATEGORY, and reads the slots an item fits and its costs with the
+// natives below. itemInfoAdd copies the like item's record and itemPriceAdd its price record, so for the made item those natives should answer what they answer for the like: this part compares them
+// (the info struct, the fits and has slots, three tags the scripts test, the acquire costs count and the first cost), logging every value.
+static std::string hexOf(const uint8_t* p, size_t n) {
+    std::string s;
+    char h[4];
+    for (size_t i = 0; i < n; i++) snprintf(h, sizeof(h), "%02X", p[i]), s += h;
+    return s;
+}
+void selftestFitCheck() {
+    char d[700];
+    const bool known = getHookFeature("itemPriceAdd") != 0;
+    check("B54 S3c: the item and price calls are known on this build", known, "");
+    if (!known) return;
+    const uint32_t like = priceLike(), made = 0xB54C5001u;
+    check("B54 S3c: a priced clothing piece the player wears is found", like != 0, "");
+    if (!like) return;
+    check("B54 S3c: the made item is known and priced", itemInfoAdd(made, like) && itemPriceAdd(made, like) && itemPriceHas(made), "");
+    auto valid = [&](uint32_t k) { return vh::invoke<int>(0x77CCC02E92A2AE4Eull, k, 0) & 0xFF; };  // _ITEMDATABASE_IS_KEY_VALID(key, 0)
+    check("B54 S3c: the game's own key check says both are valid items", valid(like) == 1 && valid(made) == 1, "");
+    alignas(16) uint8_t ia[256] = {}, ib[256] = {};
+    const int fa = vh::invoke<int>(0x4023EC4D016F5443ull, like, ia, 0) & 0xFF, fb = vh::invoke<int>(0x4023EC4D016F5443ull, made, ib, 0) & 0xFF;  // ITEMDATABASE_FILLOUT_ITEM_INFO(key, struct, 0)
+    int diff = 0;
+    for (int i = 0; i < 10; i++) diff += memcmp(ia + i * 4, ib + i * 4, 4) != 0;
+    snprintf(d, sizeof(d), "FILLOUT_ITEM_INFO like %d: %s; made %d: %s; %d of 10 words differ", fa, hexOf(ia, 40).c_str(), fb, hexOf(ib, 40).c_str(), diff);
+    stInfo("B54 S3c item info", d);
+    check("B54 S3c: the item info struct of the made item has the like's kind word (+4) and at most the key words differ", fa == 1 && fb == 1 && memcmp(ia + 4, ib + 4, 4) == 0 && diff <= 2, d);
+    const uint32_t fitsA = vh::invoke<uint32_t>(0x403064B9D68F2E29ull, like, 0), fitsB = vh::invoke<uint32_t>(0x403064B9D68F2E29ull, made, 0);  // _ITEMDATABASE_GET_FITS_SLOT_COUNT(key, 0)
+    std::string slotsA, slotsB;
+    bool slotsSame = true;
+    for (uint32_t i = 0; i < std::min<uint32_t>(fitsA, 16); i++) {
+        uint32_t sa[4] = {}, sb[4] = {};
+        const int ra = vh::invoke<int>(0x9312AD9E88DEF3EBull, like, static_cast<int>(i), sa, 0) & 0xFF, rb = vh::invoke<int>(0x9312AD9E88DEF3EBull, made, static_cast<int>(i), sb, 0) & 0xFF;  // _..._GET_FITS_SLOT_INFO(key, i, out, 0)
+        char h[40];
+        snprintf(h, sizeof(h), "%s%08X", i ? "," : "", sa[0]), slotsA += h;
+        snprintf(h, sizeof(h), "%s%08X", i ? "," : "", sb[0]), slotsB += h;
+        slotsSame &= ra == rb && sa[0] == sb[0];
+    }
+    const uint32_t hasA = vh::invoke<uint32_t>(0xA86288EFBB6EAF97ull, like, 0), hasB = vh::invoke<uint32_t>(0xA86288EFBB6EAF97ull, made, 0);  // _ITEMDATABASE_GET_HAS_SLOT_COUNT(key, 0)
+    snprintf(d, sizeof(d), "fits slots like %u (%s), made %u (%s); has slots like %u, made %u", fitsA, slotsA.c_str(), fitsB, slotsB.c_str(), hasA, hasB);
+    stInfo("B54 S3c slots", d);
+    check("B54 S3c: the made item fits the same slots as the like and has the same slots", fitsA == fitsB && slotsSame && hasA == hasB, d);
+    static const int32_t kTags[3] = {1047206266, -1424585121, -98612622};  // the tags the scripts test
+    int tagsSame = 0;
+    std::string tagText;
+    for (int32_t t : kTags) {
+        const int ta = vh::invoke<int>(0xA52A97A900A04A9Full, like, static_cast<uint32_t>(t), 0) & 0xFF, tb = vh::invoke<int>(0xA52A97A900A04A9Full, made, static_cast<uint32_t>(t), 0) & 0xFF;  // _..._DOES_ITEM_HAVE_TAG(key, tag, 0)
+        tagsSame += ta == tb;
+        tagText += std::to_string(ta) + "/" + std::to_string(tb) + " ";
+    }
+    snprintf(d, sizeof(d), "three tags (like/made): %s", tagText.c_str());
+    stInfo("B54 S3c tags", d);
+    check("B54 S3c: the made item answers the like's for the three tags the scripts test", tagsSame == 3, d);
+    const uint32_t cnA = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, like, 0), cnB = vh::invoke<uint32_t>(0x6D2FBEBBFE02252Cull, made, 0);  // _ITEMDATABASE_GET_ACQUIRE_COSTS_COUNT(key, 0)
+    alignas(16) uint8_t ca[512] = {}, cb[512] = {};
+    const int ga = vh::invoke<int>(0x985DA88A988D57C3ull, like, 0, ca, 0, 0) & 0xFF, gb = vh::invoke<int>(0x985DA88A988D57C3ull, made, 0, cb, 0, 0) & 0xFF;  // _ITEMDATABASE_GET_ACQUIRE_COST(key, 0, out, 0, 0)
+    snprintf(d, sizeof(d), "costs count like %u, made %u; first cost like %d: %s; made %d: %s", cnA, cnB, ga, hexOf(ca, 0x20).c_str(), gb, hexOf(cb, 0x20).c_str());
+    stInfo("B54 S3c costs", d);
+    check("B54 S3c: the made item has the like's costs through the game's own natives (the same count and the same first cost)", cnA > 0 && cnA == cnB && ga == gb && memcmp(ca, cb, 0x20) == 0, d);
+    check("B54 S3c: the made item and its price are taken out again", itemPriceRemove(made) && itemInfoRemove(made) && !itemPriceHas(made), "");
 }
 
 // ---- part "rootlift": B38, lifting a whole ped with pedBoneTransformSet. Runs b38rl1 and b38rl2 found that on this game the offset on SKEL_PELVIS (0xDB88) lifts the legs (a foot read rose 0.410 m for 0.4 m) and the
