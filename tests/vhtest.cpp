@@ -2604,9 +2604,15 @@ void selftestHandling() {
             ready = now - good >= 2000 && (fadeSeen || now - cutAt >= 45000);
         }
         gaveUp = !ready;
-        me0 = me();
-        if (!playerOut()) ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+        auto putBack = [&] {
+            me0 = me();
+            if (playerOut()) return false;
+            ENTITY::SET_ENTITY_COORDS_NO_OFFSET(me0, back, FALSE, FALSE, FALSE, 0.f);
+            return true;
+        };
+        const bool put = putBack();
         pump(3000);
+        if (!put && putBack()) pump(3000);  // the player came back in those 3 s
         char st[160];
         snprintf(st, sizeof(st), "%.1f s, ready %d, a fade seen %d, the player dead %d", (GetTickCount64() - t0) / 1000.f, ready, fadeSeen, ENTITY::IS_ENTITY_DEAD(me0));
         stInfo("handling: waited for the game to go on", st);
@@ -2625,7 +2631,11 @@ void selftestHandling() {
             for (int i = 0; i < 2; i++) spawnVehicle(kCar, vec(node.x - 50.f - 8.f * i, node.y + 20.f, node.z + 0.5f), g_heading, &fc[i]);
             made = pairThere() || playerOut();
             pump(1000);
-            if (!made || !out()) return;
+            if (!made) return;
+            if (!out()) {
+                gaveUp = false;  // the game goes on, so a later wait gets its full time again
+                return;
+            }
         }
         lostEarly = !pairThere();
     };
