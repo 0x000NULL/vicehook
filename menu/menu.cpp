@@ -5680,18 +5680,32 @@ void selftest() {
         std::string before = clip();
         g_open = true;
         g_stack = {0, ABOUT_P};
-        g_cursor[ABOUT_P] = static_cast<int>(g_pages[ABOUT_P].items.size()) - 1;
-        bool onCopy = g_pages[ABOUT_P].items[g_cursor[ABOUT_P]].label == tr("Copy for bug report");
         std::string copied, heldBy;
-        for (ULONGLONG end = GetTickCount64() + 3000;;) {
-            InterlockedIncrement(&g_pressed[K_SELECT]);
-            handleInput();
-            copied = clip();
-            if (!copied.empty() || !held()) break;
-            heldBy = holder();
-            if (GetTickCount64() >= end) break;
-            WAIT(250);
-        }
+        auto pressCopy = [&](int row) {
+            g_cursor[ABOUT_P] = row;
+            copied.clear(), heldBy.clear();
+            for (ULONGLONG end = GetTickCount64() + 3000;;) {
+                InterlockedIncrement(&g_pressed[K_SELECT]);
+                handleInput();
+                copied = clip();
+                if (!copied.empty() || !held()) break;
+                heldBy = holder();
+                if (GetTickCount64() >= end) break;
+                WAIT(250);
+            }
+        };
+        // Copy the troubleshooting link, the row above it (B72)
+        const int last = static_cast<int>(g_pages[ABOUT_P].items.size()) - 1;
+        const bool onLink = last > 0 && g_pages[ABOUT_P].items[last - 1].label == tr("Copy the troubleshooting link");
+        if (onLink) pressCopy(last - 1);
+        const bool linkHeld = copied.empty() && !heldBy.empty();
+        const std::string linkWhy = "another program held the clipboard open the whole 3 s (" + heldBy + "), so it couldn't be written";
+        snprintf(d, sizeof(d), "selected %d, copied \"%.120s\"", onLink, copied.c_str());
+        checkAccepted("about: Copy the troubleshooting link puts the page's address on the clipboard",
+                      onLink && (linkHeld || copied == "https://github.com/0x000NULL/vicehook/blob/main/docs/TROUBLESHOOTING.md"),
+                      d, linkHeld ? linkWhy.c_str() : nullptr);
+        bool onCopy = g_pages[ABOUT_P].items[last].label == tr("Copy for bug report");
+        pressCopy(last);
         bool clipHeld = copied.empty() && !heldBy.empty();
         if (!before.empty()) copyText(before);
         g_open = false;
