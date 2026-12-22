@@ -54,6 +54,7 @@
 
 #include "../sdk/inc/natives.h"
 #include "../menu/weaponlist.h"
+#include "bonecount.h"
 
 namespace {
 
@@ -10744,15 +10745,18 @@ void selftestRadioTune2() {
 // and scripts\vh-kept (tests/luamods) in -Extra. The part writes scripts\vh-kept\stage.lua and the host reloads the mod. Stage 1: the first load that sets the eight
 // things (a label, a weapon stat, a wheel item, the camera view, a bone, an item key, its price, a shop item). Stages 2 and 3: good saves. Stage 4 sets all eight and then
 // fails, so stage 3's must be back. With no stage.lua the mod sets nothing, and all eight must read as the game's own again: the control. Every reading asks the
-// game. Anything that isn't as it must be before the first good save, a save that never reached the mod, and a bone the
-// elbow can't tell about (one line, the rest goes on) are SETUP, not FAIL. 33 checks.
+// game. The bone is read by counting ViceHook's 64 bone slots (tests/bonecount.h): 63 free is one turn on, 64 free is none. How the arm
+// looks is not judged. Anything that isn't as it must be before the first good save, a counter that doesn't show the part's own turn, a save that
+// never reached the mod or that the mod says was refused, and a bone the player no longer has are SETUP, not FAIL. 33 checks, and only
+// 33 PASS with no SETUP line is a pass.
 namespace kept {
 constexpr uint32_t kStat = 0x298D4E30u, kItem = 0xB54F0001u, kShop = 0x15812A9Bu, kShopItem = 0xF591E1D5u, kShopCat = 0x11A918CAu;
 constexpr const char* kNames[8] = {"label", "weapon stat", "wheel item", "camera view", "bone", "item key", "price", "shop item"};
-// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the elbow could tell; if not, is[4] means nothing.
+// is: as the stage set it (or, for stage 0, as the game has it). boneRead: the counter's bones are all still there; if not, is[4] means nothing.
 struct Now { bool is[8]; std::string said[8]; bool boneRead; };
-std::string g_label;       // the game's own text
-float g_stat = 0, g_bend = 0;  // the game's own stat; how far the turn moves the elbow
+std::string g_label;           // the game's own text
+float g_stat = 0;              // the game's own stat
+std::vector<int> g_boneTags;   // the 64 bones the counter uses, without the forearm
 size_t g_at = 0;
 std::wstring file(const wchar_t* name) { return besideMe(L"scripts\\vh-kept\\") + name; }
 std::string label() {
@@ -10765,61 +10769,20 @@ bool viewIs(int want) {
     for (int i = 0; i < 360 && v != want; i++) pump(17), v = cameraViewMode();
     return v == want;
 }
-// The elbow once HOLDS readings in a row, 10 frames apart, were each within 3 degrees of the one before: in first person the
-// bones' places follow a turn some frames late, and the player's own animation moves the elbow now and then. -1: it never held.
-float heldElbow(int holds = 8, int most = 60) {
-    float last = elbowAngle();
-    for (int looks = 0, still = 0; looks < most; looks++) {
-        for (int f = 0; f < 10; f++) WAIT(0);
-        const float e = elbowAngle();
-        still = fabsf(e - last) < 3.f ? still + 1 : 0;
-        last = e;
-        if (still >= holds) return e;
-    }
-    return -1.f;
+// How many of TAGS take a turn of 0, 0, 0 now, each given back at once. It never touches the forearm, so the mod's own turn stays on for the next save.
+template <class Tags>
+std::vector<int> freeBones(const Tags& tags) {
+    return bonecount::taken(tags, [](int tag) { return pedBoneRotationSet(me(), tag, 0.f, 0.f, 0.f) != FALSE; },
+                            [](int tag) { pedBoneRotationClear(me(), tag); });
 }
-// Is the turn of Z degrees on the forearm now: 1 yes, 0 no, -1 the elbow can't tell. Four readings: as it is, given back, the part's own
-// turn, given back again. Yes: it reads as the part's own turn does. No: giving it back moved nothing, though the part's own turn does.
-// WANTED false (the game's own): giving it back moved the elbow by half a turn or more is a yes too, even when the player's own move (71
-// degrees in one run) could have done it, so a turn that stayed on can't pass for that. WANTED true: the turn is put back on at the end,
-// as the mod left it, so the next save has one to take off.
-int turnOn(float z, bool wanted, std::string* said) {
-    constexpr float kSame = 4.f;
-    const float as = heldElbow(30, 100);  // longer: a save changes the camera view too, and the arm moves with it
-    pedBoneRotationClear(me(), kForearm);
-    const float back = heldElbow();
-    pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z);
-    const float turned = heldElbow();
-    pedBoneRotationClear(me(), kForearm);
-    const float again = heldElbow();
-    float left = -1.f;
-    if (wanted) pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z), left = heldElbow();
-    char b[200];
-    snprintf(b, sizeof(b), "the elbow %.1f, given back %.1f, the part's own turn %.1f, given back %.1f, turned for the next save %.1f", as, back, turned,
-             again, left);
-    *said = b;
-    if (as < 0 || back < 0) return -1;
-    if (!wanted && fabsf(as - back) >= g_bend / 2) return 1;
-    if (turned < 0 || again < 0 || fabsf(back - again) > kSame || fabsf(turned - again) < 3 * kSame) return -1;
-    if (wanted && fabsf(left - turned) > kSame) return -1;
-    return fabsf(as - turned) <= kSame ? 1 : fabsf(as - back) <= kSame ? 0 : -1;
+int freeSlots() { return static_cast<int>(freeBones(g_boneTags).size()); }
+// The counter's bones the player no longer has: a turn on one is refused as well, and that is no slot left on.
+int bonesGone() {
+    int n = 0;
+    for (const int tag : g_boneTags) n += PED::GET_PED_BONE_INDEX(me(), tag) < 0;
+    return n;
 }
-// How far a turn of Z degrees moves the elbow: the smaller of two, so one move of the player's own doesn't count as it.
-float worth(float z, std::string* said) {
-    float least = 180.f;
-    for (int i = 0; i < 2; i++) {
-        pedBoneRotationClear(me(), kForearm);
-        const float back = heldElbow();
-        pedBoneRotationSet(me(), kForearm, 0.f, 0.f, z);
-        const float turned = heldElbow();
-        char b[64];
-        snprintf(b, sizeof(b), "%s%+.0f: %.0f>%.0f", said->empty() ? "" : ", ", z, back, turned);
-        *said += b;
-        least = std::min(least, back < 0 || turned < 0 ? 0.f : fabsf(turned - back));
-    }
-    return least;
-}
-Now read(int stage, float z) {
+Now read(int stage) {
     Now n;
     char d[200];
     pump(1500);
@@ -10834,8 +10797,9 @@ Now read(int stage, float z) {
     for (int i = 0; i < 50 && (bat != FALSE) != (stage != 0); i++) pump(100), bat = wheelItemHas(kWheelBat);
     n.is[2] = (bat != FALSE) == (stage != 0), n.said[2] = "the bat in the wheel " + std::to_string(bat);
     n.is[3] = viewIs(stage ? 2 : 0), n.said[3] = "the view reads " + std::to_string(cameraViewMode());
-    const int turn = turnOn(z, stage != 0, &n.said[4]);
-    n.boneRead = turn >= 0, n.is[4] = turn == (stage ? 1 : 0);
+    const int gone = bonesGone(), slots = freeSlots(), wantSlots = bonecount::kSlots - (stage ? 1 : 0);
+    snprintf(d, sizeof(d), "%d bone slots free, want %d; %d of the counter's bones gone; the elbow at %.1f (not judged)", slots, wantSlots, gone, elbowAngle());
+    n.boneRead = gone == 0, n.is[4] = slots == wantSlots, n.said[4] = d;
     const BOOL item = itemInfoHas(kItem), price = itemPriceHas(kItem);
     n.is[5] = (item != FALSE) == (stage != 0), n.said[5] = "the game finds the item " + std::to_string(item);
     n.is[6] = (price != FALSE) == (stage != 0), n.said[6] = "the game finds its price " + std::to_string(price);
@@ -10844,8 +10808,9 @@ Now read(int stage, float z) {
     n.said[7] = "offered " + std::to_string(offered) + ", the counter's own item " + std::to_string(own);
     return n;
 }
-// Writes stage.lua in one step (the host looks every half second) and waits until the mod ran with it. False: said as SETUP.
-bool save(int stage, uint32_t clone, float z) {
+// Writes stage.lua in one step (the host looks every half second) and waits until the mod ran with it. False: said as SETUP. For stages 1 to 4 the mod's
+// own answers must hold no false and no nil: a call that was refused leaves the stage before in place, and that must not pass for this one.
+bool save(int stage, uint32_t clone) {
     char d[400];
     const std::string failed = "vh-kept: the edited files did not load";
     const auto count = [&] {
@@ -10860,7 +10825,7 @@ bool save(int stage, uint32_t clone, float z) {
         wrote = DeleteFileW(file(L"stage.lua").c_str()) != 0;
     } else if (FILE* f = _wfopen(file(L"stage.tmp").c_str(), L"wb")) {
         const int put = fprintf(f, "return {stage = %d, item = 0x%08X, like = 0x%08X, stat = %.3f, bone_z = %.0f, fail = %s}\n", stage, kItem, clone,
-                                g_stat + 0.5f * stage, z, stage == 4 ? "true" : "false");
+                                g_stat + 0.5f * stage, 80.f, stage == 4 ? "true" : "false");
         wrote = fclose(f) == 0 && put > 0 &&
                 MoveFileExW(file(L"stage.tmp").c_str(), file(L"stage.lua").c_str(), MOVEFILE_REPLACE_EXISTING);
     }
@@ -10876,14 +10841,16 @@ bool save(int stage, uint32_t clone, float z) {
     }
     snprintf(d, sizeof(d), "stage %d: written %d, the mod ran with it %d, loaded or failed as meant %d; the mod said: %s", stage, wrote, ran, asMeant, said.c_str());
     stInfo("luakept save", d);
-    if (ran && asMeant) return true;
-    stInfo("luakept SETUP", "that save never reached the mod as meant: nothing after it was tested");
+    const bool took = !stage || (said.find(" false") == std::string::npos && said.find(" nil") == std::string::npos);
+    if (ran && asMeant && took) return true;
+    stInfo("luakept SETUP", ran && asMeant ? "a call of the mod was refused in that save: nothing after it was tested"
+                                           : "that save never reached the mod as meant: nothing after it was tested");
     return false;
 }
 void checks(const char* when, const Now& n) {
     for (int i = 0; i < 8; i++) {
         if (i == 4 && !n.boneRead)
-            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, the player's own arm moved: " + n.said[i]).c_str());
+            stInfo("luakept SETUP", (std::string("the bone ") + when + " was not tested, the player has lost bones the counter uses: " + n.said[i]).c_str());
         else
             check((std::string("lua kept: ") + when + ": the " + kNames[i]).c_str(), n.is[i], n.said[i].c_str());
     }
@@ -10910,35 +10877,42 @@ void run() {
     if (!clone || !itemInfoHas(clone)) return setup("no worn item with a price to copy");
     cameraViewModeSet(2);
     const bool first = viewIs(2);
-    // The turn is measured in first person, where the stages are read.
-    float z = 80.f;
-    std::string pairs;
-    g_bend = first ? worth(z, &pairs) : 0;
-    if (first && g_bend < 40.f)
-        if (const float other = worth(-z, &pairs); other > g_bend) g_bend = other, z = -z;
-    pedBoneRotationClear(me(), kForearm);
     cameraViewModeSet(-1);
     const bool third = viewIs(0);
-    stInfo("luakept elbow, given back > turned", pairs.c_str());
     if (!first || !third) return setup("the camera view didn't go to 2 and back to 0 for the part itself");
-    if (g_bend < 30.f) return setup("turning the forearm moves the elbow under 30 degrees");
+    // the bone counter: 64 slots free, one fewer with the part's own turn on, 64 again when it is given back
+    g_boneTags = freeBones(bonecount::kTags);
+    const int empty = static_cast<int>(g_boneTags.size());
+    if (empty != bonecount::kSlots)
+        return setup("only " + std::to_string(empty) + " of 64 bone slots could be taken, so another turn is on or the player lacks bones");
+    const BOOL own = pedBoneRotationSet(me(), kForearm, 0.f, 0.f, 80.f);
+    const int with = freeSlots();
+    pedBoneRotationClear(me(), kForearm);
+    const int after = freeSlots();
+    char d[160];
+    snprintf(d, sizeof(d), "%d slots free, %d with the part's own turn on (set %d), %d when it is given back", empty, with, own, after);
+    stInfo("luakept bone counter", d);
+    if (!own || with != empty - 1 || after != empty) return setup(std::string("the bone counter doesn't show the part's own turn: ") + d);
     std::string bad;
-    if (!all(read(0, z), &bad)) return setup("before the mod set anything, " + bad);
+    const Now start = read(0);
+    stInfo("luakept bone at the start", start.said[4].c_str());
+    if (!start.boneRead || !all(start, &bad)) return setup("before the mod set anything, " + bad);
 
-    if (!save(1, clone, z)) return;
-    if (!all(read(1, z), &bad)) return setup("after the first load that sets them, " + bad);
-    if (!save(2, clone, z)) return;
-    checks("after a good save", read(2, z));
-    if (!save(3, clone, z)) return;
-    checks("after a second good save", read(3, z));
-    if (!save(4, clone, z)) return;
-    checks("after a save that fails, the second save's", read(3, z));
+    if (!save(1, clone)) return;
+    const Now one = read(1);
+    if (!one.boneRead || !all(one, &bad)) return setup("after the first load that sets them, " + bad);
+    if (!save(2, clone)) return;
+    checks("after a good save", read(2));
+    if (!save(3, clone)) return;
+    checks("after a second good save", read(3));
+    if (!save(4, clone)) return;
+    checks("after a save that fails, the second save's", read(3));
     const std::string log = logSinceLoad(true);
     const size_t line = log.find("could not be set again");
     check("lua kept: ViceHook.log has no \"could not be set again\"", line == std::string::npos,
           line == std::string::npos ? "none" : log.substr(line > 60 ? line - 60 : 0, 120).c_str());
-    if (!save(0, clone, z)) return;
-    checks("the control, a save that sets nothing gives back the game's", read(0, z));
+    if (!save(0, clone)) return;
+    checks("the control, a save that sets nothing gives back the game's", read(0));
 }
 }  // namespace kept
 void selftestLuaKept() {

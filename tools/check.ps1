@@ -52,7 +52,7 @@ $checks['generated'] = '(for %d in (tools sdk\inc sdk\abi sdk\rust\vicehook\src 
     ' && git diff --no-index --exit-code --stat --ignore-cr-at-eol js\types "%TEMP%\r\js\types"'
 $checks['lint'] = 'git grep -nE "GetCurrentFiber[[:space:]]*\(" -- src & if errorlevel 2 (exit 1) else if errorlevel 1 (exit 0)' +
     ' else (echo FAIL read the fiber with currentFiber in src/core.cpp, not GetCurrentFiber, #89& exit 1)'
-foreach ($t in 'selftest', 'luatest', 'luautest', 'modsdktest', 'nettest', 'jstest', 'presenttest', 'hidpadtest', 'dirtytest', 'atlastest',
+foreach ($t in 'selftest', 'luatest', 'luautest', 'modsdktest', 'nettest', 'jstest', 'presenttest', 'hidpadtest', 'dirtytest', 'bonetest', 'atlastest',
     'settingstest', 'picturetest', 'thumbtest', 'savebackuptest', 'oldhost', 'oldpluginhost') { $checks[$t] = "build\Release\$t.exe" }
 $checks['animtest'] = 'build\Release\animtest.exe C:\Windows\Fonts\georgia.ttf'
 $checks['reloadtest'] = 'build\Release\reloadtest.exe build\Release\testplugin.asi'
