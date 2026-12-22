@@ -15,6 +15,7 @@
 
 #include "../sdk/inc/main.h"
 #include "../src/core.h"
+#include "tmpdir.h"
 #include <MinHook.h>
 
 #pragma comment(lib, "d3d12.lib")
@@ -33,11 +34,7 @@ std::vector<OverlayBlur> g_testBlurs;  // overlay.cpp's drawBlur list, which thi
 void overlayBlurRects(std::vector<OverlayBlur>* out) { *out = g_testBlurs; }
 bool phoneScreenLayer(int) { return false; }  // overlay.cpp's (B14)
 const std::wstring& vhDir() {
-    static std::wstring d = [] {
-        wchar_t t[MAX_PATH];
-        GetTempPathW(MAX_PATH, t);
-        return std::wstring(t) + L"vh-presenttest";
-    }();
+    static std::wstring d = ownTemp(L"vh-presenttest");
     return d;
 }
 

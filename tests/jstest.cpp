@@ -1,13 +1,15 @@
 // ViceJS.asi without the game: build/Release/jstest.exe
-// Puts netvh.dll (a stand-in, as ViceHook.dll) and ViceJS.asi into %TEMP%\vh-js with three scripts in js\: one that
-// calls natives and spawns a car, one that doesn't compile and one that throws. Runs frames until they have run,
-// changes a script and waits for it to start again, then unloads.
+// Puts netvh.dll (a stand-in, as ViceHook.dll) and ViceJS.asi into %TEMP%\vh-js-<process ID> with three scripts in js\:
+// one that calls natives and spawns a car, one that doesn't compile and one that throws. Runs frames until they have
+// run, changes a script and waits for it to start again, then unloads.
 #include <windows.h>
 
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
+
+#include "tmpdir.h"
 
 namespace {
 int g_failed;
@@ -58,14 +60,12 @@ const char* kThrow = "vh.onTick(() => {\n  throw new Error(\"on purpose\");\n});
 }  // namespace
 
 int main() {
-    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    wchar_t exe[MAX_PATH];
     std::wstring here(exe, GetModuleFileNameW(nullptr, exe, MAX_PATH));
     here = here.substr(0, here.find_last_of(L'\\') + 1);
-    GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-js";
+    g_dir = ownTemp(L"vh-js");
     const std::wstring scripts = g_dir + L"\\js";
     CreateDirectoryW(g_dir.c_str(), nullptr);
-    DeleteFileW((g_dir + L"\\ViceHook.log").c_str());
     CreateDirectoryW(scripts.c_str(), nullptr);
     std::string hello = kHello;
     write(scripts + L"\\hello.js", hello.replace(hello.find("MSG"), 3, "hello").c_str());

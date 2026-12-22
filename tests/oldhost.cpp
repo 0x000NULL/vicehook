@@ -1,15 +1,17 @@
 // ViceMenu under an older ViceHook.dll or another project's build, without the game: build/Release/oldhost.exe
-// Copies oldhostvh.dll (ViceHook 0.2.0's 19 exports) to %TEMP%\vh-oldhost\ViceHook.dll with ViceMenu.asi beside it,
-// loads both, and checks that ViceMenu loads, logs what that DLL lacks, and runs the notice instead of the menu: a toast
-// at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so it isn't
-// ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last, the
-// ViceHook.dll built here, loaded second beside a plugin: it stays off, and says to remove the older first one.
+// Copies oldhostvh.dll (ViceHook 0.2.0's 19 exports) to %TEMP%\vh-oldhost-<process ID>\ViceHook.dll with ViceMenu.asi
+// beside it, loads both, and checks that ViceMenu loads, logs what that DLL lacks, and runs the notice instead of the
+// menu: a toast at start and on its open key. Then the same with oldhostvh_nolog.dll, which lacks logLine as well, so
+// it isn't ViceHook at all: ViceMenu's load fails, and it calls nothing in it. Then with no ViceHook.dll at all. Last,
+// the ViceHook.dll built here, loaded second beside a plugin: it stays off, and says to remove the older first one.
 #include <windows.h>
 
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
+
+#include "tmpdir.h"
 
 namespace {
 int g_failed;
@@ -41,16 +43,14 @@ std::string utf8(const std::wstring& w) {
 }  // namespace
 
 int main() {
-    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    wchar_t exe[MAX_PATH];
     GetModuleFileNameW(nullptr, exe, MAX_PATH);
     std::wstring built = exe;  // build\Release\, where the stand-ins and ViceMenu.asi are
     built.resize(built.find_last_of(L'\\') + 1);
-    GetTempPathW(MAX_PATH, tmp);
-    const std::wstring dir = std::wstring(tmp) + L"vh-oldhost", host = dir + L"\\ViceHook.dll",
+    const std::wstring dir = ownTemp(L"vh-oldhost"), host = dir + L"\\ViceHook.dll",
                        menu = dir + L"\\ViceMenu.asi", log = dir + L"\\ViceHook.log", ini = dir + L"\\ViceMenu.ini";
     const DWORD asPlugin = LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS;  // as ViceHook loads one
     CreateDirectoryW(dir.c_str(), nullptr);
-    DeleteFileW(log.c_str());
     expect(CopyFileW((built + L"oldhostvh.dll").c_str(), host.c_str(), FALSE) &&
                CopyFileW((built + L"ViceMenu.asi").c_str(), menu.c_str(), FALSE),
            "ViceHook 0.2.0's stand-in placed as ViceHook.dll, ViceMenu.asi beside it");

@@ -7,6 +7,8 @@
 #include "../sdk/inc/main.h"
 
 #include <cstdio>
+#include <mutex>
+#include <share.h>
 #include <string>
 
 static std::wstring g_log;
@@ -15,8 +17,15 @@ static KeyboardHandler g_keys;
 static void *g_test, *g_script;  // the fibers: oldhostRun's caller, and the script's
 
 static void note(const char* line) {
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, g_log.c_str(), L"a") || !f) return;
+    static std::mutex m;
+    std::lock_guard<std::mutex> lock(m);
+    // shared, since the test reads the log while ViceHook's start thread writes it; _wfopen_s fails then and the line
+    // is lost
+    FILE* f = _wfsopen(g_log.c_str(), L"a", _SH_DENYNO);
+    if (!f) {
+        printf("LOST from ViceHook.log (error %lu): %s\n", GetLastError(), line);
+        return;
+    }
     fprintf(f, "%s\n", line);
     fclose(f);
 }

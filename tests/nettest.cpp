@@ -1,13 +1,15 @@
 // ViceHook.NET.asi without the game: build/Release/nettest.exe (needs the .NET 8 runtime, as players do).
 // Puts netvh.dll (a stand-in, as ViceHook.dll), ViceHook.NET.asi and dotnet\ (the published managed half) into
-// %TEMP%\vh-net with three scripts: one that calls natives and spawns a car, one that doesn't compile and one that
-// throws. Runs frames until they have run, changes a script and waits for it to start again, then unloads.
+// %TEMP%\vh-net-<process ID> with three scripts: one that calls natives and spawns a car, one that doesn't compile
+// and one that throws. Runs frames until they have run, changes a script and waits for it to start again, then unloads.
 #include <windows.h>
 
 #include <cstdio>
 #include <fstream>
 #include <string>
 #include <vector>
+
+#include "tmpdir.h"
 
 namespace {
 int g_failed;
@@ -62,14 +64,12 @@ const char* kThrow = "using ViceHook;\npublic class Thrower : Script\n{\n    pub
 }  // namespace
 
 int main() {
-    wchar_t exe[MAX_PATH], tmp[MAX_PATH];
+    wchar_t exe[MAX_PATH];
     std::wstring here(exe, GetModuleFileNameW(nullptr, exe, MAX_PATH));
     here = here.substr(0, here.find_last_of(L'\\') + 1);
-    GetTempPathW(MAX_PATH, tmp);
-    g_dir = std::wstring(tmp) + L"vh-net";
+    g_dir = ownTemp(L"vh-net");
     const std::wstring scripts = g_dir + L"\\dotnet\\scripts";
     CreateDirectoryW(g_dir.c_str(), nullptr);
-    DeleteFileW((g_dir + L"\\ViceHook.log").c_str());
     copyDir(here + L"dotnet", g_dir + L"\\dotnet");
     CreateDirectoryW(scripts.c_str(), nullptr);
     std::string hello = kHello;
