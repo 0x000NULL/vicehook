@@ -2489,6 +2489,7 @@ VH_API int getHookFeature(const char* name) {
     if (!strcmp(name, "hudNotice")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER, P_TIP_CTOR, P_TOAST_CTOR});
     if (!strcmp(name, "hudPrompt")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_PROMPT_LOOKUP, P_PROMPT_SET_TEXT});
     if (!strcmp(name, "mapMarkerInfo")) return found({P_BLIP_POOL});
+    if (!strcmp(name, "mapMarkerScale")) return knownBuild() && found({P_BLIP_POOL});
     if (!strcmp(name, "hudHint")) return found({P_OBJECTIVE_SET, P_OBJECTIVE_CLEAR, P_HINT_BUILDER});
     if (!strcmp(name, "worldGetAll")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE, P_PICKUP_RESOLVE});
     if (!strcmp(name, "worldGetNear")) return found({P_PED_POOL, P_VEHICLE_POOL, P_OBJECT_POOL, P_ENTITY_HANDLE});

@@ -1862,6 +1862,8 @@ struct Marker {
     int id;
     Entity on;          // valid: the marker follows this entity
     uint32_t modifier;  // the colour's blip modifier mapMarkerColour put on, 0 for none
+    float size = 0;     // mapMarkerScale's, 0 for none
+    float own[2] = {}, put[2] = {};  // the sprite's own two sizes, and what markerSize wrote over them
 };
 std::vector<Marker> g_markers;  // script thread: the markers mapMarkerAdd* made and the game still has
 
@@ -1893,6 +1895,42 @@ bool markerGone(int id) {  // the game zeroes the id when it removed the marker
     nativePush64(reinterpret_cast<uint64_t>(&cell));
     nativeCall();
     return static_cast<uint32_t>(cell) == 0;
+}
+
+// A blip's record in the game's blip pool (see mapMarkerSprite), copied to B. Null when ID isn't in it any more.
+uint8_t* blipRecord(int id, uint8_t (&b)[0x150]) {
+    if (!id || !pattern(P_BLIP_POOL).at) return nullptr;
+    uint64_t poolAt = 0;
+    struct { uint64_t entries; uint32_t stride, count; } pool{};
+    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
+        pool.stride != sizeof(b) || !pool.entries)
+        return nullptr;
+    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
+    if (slot >= pool.count) return nullptr;
+    uint8_t* const at = reinterpret_cast<uint8_t*>(pool.entries + static_cast<uint64_t>(slot) * sizeof(b));
+    if (!memRead(at, b, sizeof(b))) return nullptr;
+    int32_t handle;
+    memcpy(&handle, b + 0x140, 4);
+    return handle == id && !b[0x14A] ? at : nullptr;  // another blip in the slot now, or removed
+}
+
+// The map draws a blip at the size at +0xE8 (+0xEC beside it is written with it). SET_BLIP_SCALE leaves both alone: it
+// asks the object at the blip's +0xB0, and a coords blip's object takes no size. The game writes the sprite's own size
+// there with every sprite, so a value that isn't ours is a new sprite's own.
+bool markerSize(Marker& m) {
+    uint8_t b[0x150];
+    uint8_t* const at = knownBuild() ? blipRecord(m.id, b) : nullptr;
+    if (!at) return false;
+    float now[2], own[2], want[2];
+    memcpy(now, b + 0xE8, 8);
+    for (int i = 0; i < 2; i++) {  // each by itself: the game may have written only one of them yet
+        own[i] = now[i] == m.put[i] ? m.own[i] : now[i];
+        if (!(own[i] > 0) || own[i] > 100) return false;  // not a size: nothing is written or kept
+        want[i] = own[i] * m.size;
+    }
+    if (memcmp(now, want, 8) && !memWrite(at + 0xE8, want, 8)) return false;
+    memcpy(m.own, own, 8), memcpy(m.put, want, 8);
+    return true;
 }
 
 int markerAdd(const char* what, Vector3 pos, uint32_t style, Entity on) {
@@ -1939,15 +1977,17 @@ VH_API BOOL mapMarkerName(int id, uint32_t label) {
     return TRUE;
 }
 
-// B15: a marker's sprite, colour and size with the game's natives, and what the game holds for it read from its blip
-// pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140 is its id, +0x88 its style,
-// +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash at +0x08, +0xE8 its
-// size), as VISE read them (MIT).
+// B15: a marker's sprite and colour with the game's natives, its size in its record (markerSize), and what the game
+// holds for it read from its blip pool (entries at +0x00, stride +0x08, count +0x0C; slot = id >> 8; a blip's +0x140
+// is its id, +0x88 its style, +0x110 the pause map's filter row it shows under, +0x128 its sprite record with the hash
+// at +0x08, +0xE8 its size), as VISE read them (MIT).
 VH_API BOOL mapMarkerSprite(int id, uint32_t sprite) {
-    if (!scriptCanCall() || !sprite || markerFind(id) == g_markers.end()) return FALSE;
+    if (!scriptCanCall() || !sprite) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
     nativeInit(0xF812ADA38B08B2CDull);  // SET_BLIP_SPRITE: id, sprite, the name from the sprite
     nativePush64(static_cast<uint32_t>(id)), nativePush64(sprite), nativePush64(1);
-    nativeCall();
+    nativeCall();  // the game sets the sprite and its own size a little later, and mapMarkersTick sees that
     return TRUE;
 }
 // The colour goes on as one of the game's blip modifiers (blip_data.zmt: each VH_MARKER_COLOUR_* only sets a colour
@@ -1970,28 +2010,17 @@ VH_API BOOL mapMarkerColour(int id, uint32_t colour) {
     return TRUE;
 }
 VH_API BOOL mapMarkerScale(int id, float scale) {
-    if (!scriptCanCall() || !(scale > 0) || scale > 10 || markerFind(id) == g_markers.end()) return FALSE;
-    uint32_t u;
-    memcpy(&u, &scale, 4);
-    nativeInit(0x84D05DA82C78BBE9ull);  // SET_BLIP_SCALE
-    nativePush64(static_cast<uint32_t>(id)), nativePush64(u);
-    nativeCall();
-    return TRUE;
+    if (!scriptCanCall() || !(scale > 0) || scale > 10) return FALSE;
+    auto it = markerFind(id);
+    if (it == g_markers.end()) return FALSE;
+    const float before = std::exchange(it->size, scale);
+    if (markerSize(*it)) return TRUE;
+    it->size = before;
+    return FALSE;
 }
 VH_API BOOL mapMarkerInfo(int id, VhMarkerInfo* out) {
-    if (!out || !id || !pattern(P_BLIP_POOL).at) return FALSE;
-    uint64_t poolAt = 0;
-    struct { uint64_t entries; uint32_t stride, count; } pool{};
-    if (!memRead(pattern(P_BLIP_POOL).at, &poolAt, 8) || !poolAt || !memRead(reinterpret_cast<void*>(poolAt), &pool, sizeof(pool)) ||
-        pool.stride != 0x150 || !pool.entries)
-        return FALSE;
-    const uint32_t slot = static_cast<uint32_t>(id) >> 8;
-    if (slot >= pool.count) return FALSE;
     uint8_t b[0x150];
-    if (!memRead(reinterpret_cast<void*>(pool.entries + static_cast<uint64_t>(slot) * 0x150), b, sizeof(b))) return FALSE;
-    int32_t handle;
-    memcpy(&handle, b + 0x140, 4);
-    if (handle != id || b[0x14A]) return FALSE;  // another blip in the slot now, or removed
+    if (!out || !blipRecord(id, b)) return FALSE;
     uint64_t spriteRec;
     memcpy(&out->style, b + 0x88, 4), memcpy(&out->category, b + 0x110, 4), memcpy(&out->scale, b + 0xE8, 4), memcpy(&spriteRec, b + 0x128, 8);
     out->sprite = 0;
@@ -2010,6 +2039,7 @@ VH_API BOOL mapMarkerRemove(int id) {
 void mapMarkersTick() {  // a marker whose entity is gone stays at its last place, for its owner to remove
     Vector3 pos;
     for (Marker& m : g_markers) {
+        if (m.size) markerSize(m);  // a style or a modifier can have set another sprite
         if (!m.on.valid()) continue;
         if (entityAt(m.on, &pos)) markerTo(m.id, pos);
         else m.on = Entity{};  // gone: not asked again, and a handle the game reuses is not followed

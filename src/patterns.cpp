@@ -182,7 +182,7 @@ const Pattern kPatterns[P_COUNT] = {
     // blip_pool: the global pointing at the map markers' pool, read by a slot lookup: mov r14, [pool]; mov rdx,
     // [r14+0x28] (the slots' flags); mov ecx, ebx; mov rdi, [r14] (the entries); and ecx, 0xFFFFFF. Build 1.0.2.1
     // game+0x7BC6828. The pool's layout was seen in VISE (MIT; core/src/game_ui.cpp).
-    {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo"},
+    {"blip_pool", "4C 8B 35 ? ? ? ? 49 8B 56 28 89 D9 49 8B 3E 81 E1 FF FF FF 00 8B", 3, "mapMarkerInfo, mapMarkerScale"},
     // text_lookup: the game's text label lookup, entry*(table*, u32 label, u8 exact, table* found); build 1.0.2.1
     // game+0x37580D0. Its callers (text_of_label below) ask the entry for its text through vtable slot 1, (entry, 0,
     // record), and read the text pointer at record+0x18; textlabel.cpp's entries answer the same way.

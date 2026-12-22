@@ -740,6 +740,97 @@ void markerThreadTests() {
     g_tickThread = 0;
 }
 
+// B15: a marker's size is written to the blip's record, times the sprite's own, and again when the game writes a sprite's own size there.
+uint8_t g_blips[3][0x150];
+float g_spriteOwn = 1.5f;  // the size the made-up game gives the next sprite
+bool g_spriteQueued;
+void markerSizeTests() {
+    OnScriptThread on;
+    static Script standIn{nullptr, nullptr};
+    Script* const wasScript = std::exchange(g_current, &standIn);
+    const uint32_t wasBuild = std::exchange(g_build, 1794606036u);
+    static constexpr int kId = 0x105;  // slot 1
+    static struct { uint64_t entries; uint32_t stride, count; } pool;
+    static void* poolAt = &pool;
+    pool = {reinterpret_cast<uint64_t>(&g_blips[0]), 0x150, 3};
+    void* const wasPool = std::exchange(const_cast<PatternResult&>(pattern(P_BLIP_POOL)).at, reinterpret_cast<uint8_t*>(&poolAt));
+    memset(g_blips, 0, sizeof(g_blips));
+    const auto put = [](float x, float y) { memcpy(g_blips[1] + 0xE8, &x, 4), memcpy(g_blips[1] + 0xEC, &y, 4); };
+    const auto is = [](float x, float y) {
+        float f[2];
+        memcpy(f, g_blips[1] + 0xE8, 8);
+        return fabsf(f[0] - x) < 1e-5f && fabsf(f[1] - y) < 1e-5f;
+    };
+    memcpy(g_blips[1] + 0x140, &kId, 4);
+    put(0.8f, 0.5f);
+    g_natives[0x09692FFDAAB262ACull] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext* c) { c->ret[0] = kId; }));  // BLIP_ADD_FOR_COORDS
+    g_natives[0xB8555AB50D3C3625ull] = reinterpret_cast<void*>(&fakeRemoveBlip);                                                 // REMOVE_BLIP
+    g_natives[0xF812ADA38B08B2CDull] = reinterpret_cast<void*>(static_cast<Handler>([](NativeContext*) {                          // SET_BLIP_SPRITE
+        g_spriteQueued = true;  // the game does it later, on its own
+    }));
+    const auto gameSetsSprite = [&] {
+        if (std::exchange(g_spriteQueued, false)) put(g_spriteOwn, g_spriteOwn);
+    };
+    const int id = mapMarkerAdd(Vector3{}, 0);
+    put(0, 0);
+    expect(!mapMarkerScale(id, 2) && is(0, 0), "marker size: FALSE for a marker the game has given no size yet");
+    put(0.8f, 0.5f), mapMarkersTick();
+    expect(id == kId && is(0.8f, 0.5f), "marker size: a marker without one keeps the sprite's own");
+    expect(getHookFeature("mapMarkerScale") == 1 && mapMarkerScale(id, 1.5f) && is(1.2f, 0.75f), "marker size: 1.5 times the sprite's own is written");
+    VhMarkerInfo info{};
+    expect(mapMarkerInfo(id, &info) && fabsf(info.scale - 1.2f) < 1e-5f, "marker size: mapMarkerInfo reads the size the game draws with");
+    mapMarkersTick(), mapMarkersTick();
+    expect(is(1.2f, 0.75f) && mapMarkerScale(id, 2) && is(1.6f, 1.0f), "marker size: it doesn't grow by itself, and a second size counts from the sprite's own");
+    const bool sprite = mapMarkerSprite(id, 7) != FALSE;
+    mapMarkersTick();
+    expect(sprite && is(1.6f, 1.0f), "marker size: it stays while the game hasn't set the new sprite yet");
+    gameSetsSprite(), mapMarkersTick();
+    expect(is(3, 3), "marker size: another sprite gets the same multiple of its own size");
+    put(0.5f, 0.5f), mapMarkersTick();
+    expect(is(1, 1), "marker size: written again after the game sets a sprite of a style or a modifier");
+    expect(mapMarkerScale(id, 1) && is(0.5f, 0.5f), "marker size: 1 is the sprite's own size");
+    expect(!mapMarkerScale(id, 0) && !mapMarkerScale(id, 10.5f) && !mapMarkerScale(id, NAN) && !mapMarkerScale(id + 1, 2) && is(0.5f, 0.5f),
+           "marker size: FALSE for a size out of range or a marker that isn't ours, and nothing is written");
+    put(1, 1), mapMarkersTick();  // a new marker has 1.0 until the game sets its sprite
+    expect(mapMarkerScale(id, 2) && is(2, 2), "marker size: taken before the game has set the first sprite");
+    put(0.8f, 0.5f), mapMarkersTick();
+    expect(is(1.6f, 1.0f), "marker size: then counted from the first sprite's own size");
+    g_spriteOwn = 0.5f;
+    expect(mapMarkerSprite(id, 8) && mapMarkerScale(id, 3) && is(2.4f, 1.5f), "marker size: another size while a new sprite waits");
+    gameSetsSprite(), mapMarkersTick();
+    expect(is(1.5f, 1.5f), "marker size: the new sprite gets the last size asked for");
+    const auto refused = [&](const char* what) { expect(!mapMarkerScale(id, 2) && !memcmp(g_blips[1] + 0xE8, g_blips[0], 8), what); };
+    put(0, 0);
+    refused("marker size: FALSE when what stands there isn't a size");
+    put(101, 101);
+    expect(!mapMarkerScale(id, 2) && is(101, 101), "marker size: FALSE when what stands there is too big for a size");
+    put(0.5f, 0.5f), mapMarkersTick();
+    expect(mapMarkerScale(id, 2) && is(1, 1), "marker size: a refused value is not kept as the sprite's own size");
+    put(1, 2), mapMarkersTick();  // the first is still what was written, the second is new
+    expect(is(1, 4), "marker size: when the game wrote only one of the two numbers, the other isn't made bigger again");
+    put(3, 3);
+    const auto kept = [&](const char* what) { expect(!mapMarkerScale(id, 2) && is(3, 3), what); };
+    g_blips[1][0x14A] = 1;
+    kept("marker size: FALSE for a marker the game removed");
+    g_blips[1][0x14A] = 0;
+    g_blips[1][0x141] = 9;
+    kept("marker size: FALSE when another blip has the place");
+    memcpy(g_blips[1] + 0x140, &kId, 4), pool.stride = 0x158;
+    kept("marker size: FALSE when the pool's records have another length");
+    pool.stride = 0x150, pool.count = 1;
+    kept("marker size: FALSE when the pool has no such place");
+    pool.count = 3, g_build = 1;
+    kept("marker size: FALSE on a game build ViceHook doesn't know");
+    expect(getHookFeature("mapMarkerScale") == 0, "marker size: getHookFeature says 0 there");
+    g_build = 1794606036u;
+    expect(mapMarkerScale(id, 2) && is(6, 6) && mapMarkerRemove(id), "marker size: it works again after a refusal");
+    put(1, 1), mapMarkersTick();
+    expect(is(1, 1), "marker size: nothing is written for a marker that was removed");
+    for (uint64_t n : {0x09692FFDAAB262ACull, 0xB8555AB50D3C3625ull, 0xF812ADA38B08B2CDull}) g_natives.erase(n);
+    const_cast<PatternResult&>(pattern(P_BLIP_POOL)).at = static_cast<uint8_t*>(wasPool);
+    g_build = wasBuild, g_current = wasScript;
+}
+
 int g_finiteCalls;     // natives that finiteTests' calls reached
 Vector3 g_finiteMoved;  // where the marker was put last
 
@@ -4428,7 +4519,7 @@ int wmain(int argc, wchar_t** argv) {
     tracerTests();
     saveHoldTests();
     pauseSaveTests();
-    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    finiteTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
+    inputTests();    padSpreadTests();    cutoffTests();    markerThreadTests();    markerSizeTests();    finiteTests();    worldNearTests();    raycastTests();    wheelRemoveTests();
     keyIsDownTests();
     eventTests();
     memoryTests();

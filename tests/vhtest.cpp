@@ -471,6 +471,24 @@ void selftestMarker() {
         const BOOL coloured = mapMarkerColour(pin, VH_MARKER_COLOUR_ORANGE);
         WAIT(500);
         const bool after = shot("marker-colour-orange", "frame");
+        // Its size, the same way: a picture with nothing changed (the control), one at three times the size, one back at its own
+        {
+            VhMarkerInfo own{}, big{}, again{};
+            WAIT(2500);  // a new marker pulses at first
+            const bool same = shot("marker-size-before", "frame");
+            const BOOL read = mapMarkerInfo(pin, &own), sized = mapMarkerScale(pin, 3);
+            WAIT(500);
+            const bool shown = shot("marker-size-big", "frame");
+            const BOOL readBig = mapMarkerInfo(pin, &big), undone = mapMarkerScale(pin, 1);
+            WAIT(500);
+            const bool shrunk = shot("marker-size-back", "frame");
+            const BOOL readBack = mapMarkerInfo(pin, &again);
+            snprintf(d, sizeof(d), "pin %d; set %d %d, an id not given %d; size %.2f -> %.2f -> %.2f; pictures %d %d %d", pin, sized, undone,
+                     mapMarkerScale(123456789, 2), own.scale, big.scale, again.scale, same, shown, shrunk);
+            check("B15: mapMarkerScale makes a marker three times as big (still so 500 ms later) and gives its own size back",
+                  pin && read && readBig && readBack && sized && undone && !mapMarkerScale(123456789, 2) && own.scale > 0 &&
+                      fabsf(big.scale - own.scale * 3) < 0.01f && fabsf(again.scale - own.scale) < 0.01f && same && shown && shrunk, d);
+        }
         const BOOL back = mapMarkerColour(pin, 0), unknown = mapMarkerColour(123456789, VH_MARKER_COLOUR_RED);
         snprintf(d, sizeof(d), "pin %d; orange %d, back to its own %d, an id not given %d; pictures %d %d", pin, coloured, back, unknown,
                  before, after);
