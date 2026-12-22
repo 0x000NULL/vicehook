@@ -1,2 +1,3 @@
-- **A plugin reload no longer leaves you frozen.** That happened when Insert reloaded the plugins with No-clip or Freeze in place on,
-  or while ViceMenu was taking you into an interior. ViceMenu lets you go before the reload now.
+- **A plugin reload no longer leaves you frozen with No-clip or Freeze in place on.** The same goes for a reload while
+  ViceMenu takes you into an interior or changes your model.
+- **No-clip lets go when you get into a car or out of it.** Before, you or the car could stay frozen.

@@ -396,7 +396,9 @@ bool switchCharacter() {
     if (g_ownPedFwd().valid()) return notify("Go back to your own character first"), false;
     Vector3 at = ENTITY::GET_ENTITY_COORDS(o, FALSE);
     if (at.z < -100.f || at.z > 3000.f) teleport(o, ENTITY::GET_OFFSET_FROM_ENTITY_IN_WORLD_COORDS(me(), vec(0, 2.5f, 0)));
+    const Ped was = me();
     if (!switchTo(o)) return notify("The game would not switch you"), false;
+    if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(was, FALSE);  // Freeze in place goes with the player
     notify("You are the other character now");
     return true;
 }
@@ -734,6 +736,7 @@ void park(Ped p, bool on);
 void deletePed(Ped p);
 Ped g_ownPed;    // the player's own character, parked while they are another model; none while they are themselves
 Ped g_modelPed;  // the ped made for the model they are now: the only one Change model ever deletes
+Ped g_parking;   // parked while Change model or Back waits for the game, when the player may still be it
 Ped g_ownPedFwd() { return g_ownPed; }
 
 // Kept in the process environment too, which outlives a plugin reload (Insert): the new ViceMenu reads it back, so
@@ -787,6 +790,26 @@ void park(Ped p, bool on) {
     ENTITY::SET_ENTITY_INVINCIBLE(p, on);
 }
 
+// The player is NOW and not WAS any more: WAS is their own character, or the last model's ped (forgetIfReplaced made sure)
+void becameModel(Ped was, Ped now) {
+    if (!g_ownPed.valid()) g_ownPed = was;
+    else deletePed(was);
+    g_modelPed = now;
+    rememberPeds();
+}
+
+// A plugin reload while Change model or Back waits: the rest of it never runs, so the player would stay parked.
+void endParking() {
+    if (!g_parking.valid() || !ENTITY::DOES_ENTITY_EXIST(g_parking)) return;
+    const Ped now = me();
+    if (sameEntity(now, g_parking)) {
+        park(now, false);
+        if (g_ownPed.valid()) park(g_ownPed, true);  // Back had let it out already
+    } else if (!sameEntity(now, g_ownPed)) {  // back in their own: the new ViceMenu clears up (forgetIfReplaced)
+        becameModel(g_parking, now);
+    }
+}
+
 // The game's saves read the player some frames after they are queued: one queued or running now would take the model.
 bool gameSaving() {
     return autosaveRunning() == 1 || MISC::_GET_STATUS_OF_SAVEGAME_OPERATION(0) == 1 ||
@@ -808,27 +831,27 @@ bool changeModel(const SpawnModel& m) {
     Ped cur = me();
     Vector3 at = ENTITY::GET_ENTITY_COORDS(cur, FALSE);
     float h = ENTITY::GET_ENTITY_HEADING(cur);
+    g_parking = cur;
     park(cur, true);  // out of the new ped's way
+    auto unpark = [&] { park(cur, false), g_parking = Ped{}; };
     Ped e{};
     if (!spawnPed(m.key, at, h, &e)) {
-        park(cur, false);
+        unpark();
         return notifyf("The game refused %s (ViceHook.log says why)", m.name), false;
     }
     // again: a save a game script queued on another thread as the hold went on has shown by now (spawnPed waits frames)
     if (gameSaving()) {
         deletePed(e);
-        park(cur, false);
+        unpark();
         return notify("The game is saving: try again in a moment"), false;
     }
     if (!switchTo(e)) {
         deletePed(e);
-        park(cur, false);
+        unpark();
         return notifyf("The game would not let you be %s", m.name), false;
     }
-    if (!g_ownPed.valid()) g_ownPed = cur;
-    else deletePed(cur);  // the last model's ped (forgetIfReplaced made sure it is)
-    g_modelPed = e;
-    rememberPeds();
+    becameModel(cur, e);
+    g_parking = Ped{};
     notifyf("You are now %s", m.name);
     return true;
 }
@@ -849,9 +872,12 @@ bool backToOwn() {
     if (myVehicle().valid()) return notify("Get out of the vehicle first"), false;
     teleport(own, ENTITY::GET_ENTITY_COORDS(cur, FALSE));
     ENTITY::SET_ENTITY_HEADING(own, ENTITY::GET_ENTITY_HEADING(cur));
+    g_parking = cur;
     park(cur, true);
     park(own, false);
-    if (!switchTo(own)) {
+    const bool back = switchTo(own);
+    g_parking = Ped{};
+    if (!back) {
         park(own, true);
         park(cur, false);
         return notify("The game would not switch you back"), false;
@@ -1112,8 +1138,19 @@ void setThermalVision(bool on) { vh::invoke<void>(0xC9A1158E603136A2ull, on ? TR
 // ---------------------------------------------------------------------------
 ULONGLONG g_lastSlow;
 
+Entity g_clipped;  // what no-clip holds: the player, or the car they are in
+void stopNoclip() {
+    if (g_clipped.valid() && !sameEntity(g_clipped, g_ownPed) && ENTITY::DOES_ENTITY_EXIST(g_clipped)) {  // a parked own one stays so
+        ENTITY::FREEZE_ENTITY_POSITION(g_clipped, FALSE);
+        ENTITY::SET_ENTITY_COLLISION(g_clipped, TRUE, TRUE, FALSE);
+    }
+    g_clipped = Entity{};
+}
+
 void tickNoclip() {
     Entity e = mover();
+    if (!sameEntity(e, g_clipped)) stopNoclip();  // into a car or out of it: let go of the one before
+    g_clipped = e;
     ENTITY::FREEZE_ENTITY_POSITION(e, TRUE);
     ENTITY::SET_ENTITY_COLLISION(e, FALSE, FALSE, FALSE);
     Vector3 p = ENTITY::GET_ENTITY_COORDS(e, FALSE);
@@ -1129,12 +1166,6 @@ void tickNoclip() {
     float u = (keyDown(VK_SPACE) ? 1.f : 0.f) - (keyDown(VK_CONTROL) ? 1.f : 0.f);
     if (f == 0 && u == 0) return;
     teleport(e, vec(p.x + dx * f * speed, p.y + dy * f * speed, p.z + dz * f * speed + u * speed));
-}
-
-void stopNoclip() {
-    Entity e = mover();
-    ENTITY::FREEZE_ENTITY_POSITION(e, FALSE);
-    ENTITY::SET_ENTITY_COLLISION(e, TRUE, TRUE, FALSE);
 }
 
 bool g_jumpBoosted;
@@ -6350,11 +6381,12 @@ void scriptMain() {
             keyLabel(K_OPEN).c_str());
     if (g_iniBad) notifyf("ViceMenu.ini: %d values not understood, left at their defaults", g_iniBad);
     // Insert unloads the plugins: the Lua mods put the game back first (vh.on_unload), as on Reload Lua mods. A held
-    // teleport, no-clip and Freeze in place are off after it, so the player is let go here or stays frozen
+    // teleport, a model change, no-clip and Freeze in place are over after it: the player is let go here or stays frozen
     if (auto atUnload = hookProc<decltype(::unloadHandlerRegister)>("unloadHandlerRegister"))
         atUnload(g_module, [] {
+            endParking();
             letGo();
-            if (S.noclip) stopNoclip();
+            stopNoclip();
             if (S.freeze) ENTITY::FREEZE_ENTITY_POSITION(me(), FALSE);
             g_lua.close("reload");
         });
