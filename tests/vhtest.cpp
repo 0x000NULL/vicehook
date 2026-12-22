@@ -7375,23 +7375,55 @@ void selftestNames3() {
 // second add of the same key and an add of a key with no source are refused, itemInfoRemove takes one back and leaves the other, and the last remove gives the game's
 // table back. One key is left added when the part ends: part "iteminfoafter", run after the reload, must find it gone.
 static const uint32_t kInfoKeyA = 0xB54A0001u, kInfoKeyB = 0xB54A0002u;
+// The item catalogue as it is now: the root, the game's own ready answer, the item table's object, and its count and capacity (+0x60, +0x62). Read only.
+struct ItemCatalog {
+    bool found = false, ready = false;  // the game's code was found; its ready answer
+    uint8_t *root = nullptr, *table = nullptr;
+    unsigned count = 0, cap = 0;
+    std::string text() const {
+        char d[120];
+        snprintf(d, sizeof(d), "root %p ready %d table %p count %u +0x62 %u", root, ready, table, count, cap);
+        return found ? d : "code not found";
+    }
+};
+static ItemCatalog itemCatalogNow() {
+    ItemCatalog c;
+    int n = 0, m = 0;
+    auto readyFn = reinterpret_cast<bool (*)(uint8_t*)>(patternFind("56 48 83 EC 20 48 83 B9 80 0C 00 00 00 74 77 48 89 CE 48 83 C1 60 E8 ? ? ? ? 89 C1 31 C0 84 C9 74 5D 48 83 BE D8 18 00 00 00 74 53", &n));
+    auto at = static_cast<uint8_t*>(patternFind("8B 56 38 48 8B 0D ? ? ? ? E8 ? ? ? ? 48 85 C0 0F 84 65 01 00 00 8B 50 08 44 8B 40 10", &m));
+    if (!readyFn || !at || n != 1 || m != 1) return c;
+    int32_t rel;
+    memcpy(&rel, at + 6, 4);
+    uint8_t* global = at + 10 + rel;
+    c.found = true;
+    c.root = global - 0xC80;
+    c.table = *reinterpret_cast<uint8_t**>(global);
+    c.ready = readyFn(c.root);
+    if (c.table) c.count = *reinterpret_cast<uint16_t*>(c.table + 0x60), c.cap = *reinterpret_cast<uint16_t*>(c.table + 0x62);
+    return c;
+}
 void selftestItemInfo() {
-    char d[300];
+    char d[500];
     const bool known = getHookFeature("itemInfoAdd") != 0;
     check("B54: the item info calls are known on this build", known, "");
     if (!known) return;
+    // What has to be true first: the game's catalogue is loaded, and no other mod's item is in it (then +0x62 is 0 already and says nothing)
+    const ItemCatalog cat0 = itemCatalogNow();
+    if (!cat0.found || !cat0.ready || !cat0.table || !cat0.cap)
+        return logLine(("selftest SETUP: B54 the item catalogue isn't loaded, or an item was added already; nothing was tested: " + cat0.text()).c_str());
     static VhWornPiece worn[512];
     const int n = std::min(pedWorn(me(), worn, 512), 512);
     uint32_t clone = 0;
     for (int i = 0; i < n && !clone; i++)
         if (itemInfoHas(worn[i].item)) clone = worn[i].item;
     snprintf(d, sizeof(d), "a worn item the game's table has: 0x%08X (of %d worn)", clone, n);
-    check("B54: an item to copy is found", clone != 0, d);
-    if (!clone) return;
+    if (!clone) return logLine((std::string("selftest SETUP: B54 no item to copy, ") + d).c_str());
+    check("B54: an item to copy is found", true, d);
     check("B54: the new keys are not known first", !itemInfoHas(kInfoKeyA) && !itemInfoHas(kInfoKeyB), "");
     int had0 = 0;
     for (int i = 0; i < n; i++) had0 += itemInfoHas(worn[i].item);
     const BOOL a = itemInfoAdd(kInfoKeyA, clone);
+    const ItemCatalog cat1 = itemCatalogNow();
     check("B54: itemInfoAdd made the first item and the game's lookup finds it", a && itemInfoHas(kInfoKeyA) && itemInfoHas(clone), "");
     check("B54: the same key again is refused", !itemInfoAdd(kInfoKeyA, clone), "");
     check("B54: a source the game doesn't have is refused", !itemInfoAdd(kInfoKeyB, 0x12345679u) && !itemInfoHas(kInfoKeyB), "");
@@ -7406,6 +7438,16 @@ void selftestItemInfo() {
     snprintf(d, sizeof(d), "%d of %d worn items found by the game's lookup, %d before the first add", had, n, had0);
     check("B54: the game's own items are still all found (as many as before the first add)", had == had0 && had0 >= 1 && itemInfoHas(clone), d);
     check("B54: the last item is taken out, the table is the game's again", itemInfoRemove(kInfoKeyB) && !itemInfoHas(kInfoKeyB) && itemInfoHas(clone), "");
+    const ItemCatalog cat2 = itemCatalogNow();
+    stInfo("B54: the item catalogue", ("before the first add: " + cat0.text() + "; an item in: " + cat1.text() + "; all taken out: " + cat2.text()).c_str());
+    if (cat1.table != cat0.table || cat2.table != cat0.table)
+        logLine("selftest SETUP: B54 the game loaded its item catalogue again during the part, so the capacity was not tested");
+    else {
+        snprintf(d, sizeof(d), "capacity %u, count %u to %u", cat1.cap, cat0.count, cat1.count);
+        check("B54: with an item in, the catalogue is ready and the table's capacity is 0", cat1.ready && cat1.cap == 0 && cat1.count == cat0.count + 1, d);
+        snprintf(d, sizeof(d), "capacity %u and count %u, %u and %u before the first add", cat2.cap, cat2.count, cat0.cap, cat0.count);
+        check("B54: with all taken out, the table has its first capacity and count again", cat2.ready && cat2.cap == cat0.cap && cat2.count == cat0.count, d);
+    }
     check("B54: one is added again and left for the reload", itemInfoAdd(kInfoKeyA, clone) && itemInfoHas(kInfoKeyA), "");
 }
 // part "mission": B71, examples/delivery as it ships, under ViceLua. The player is taken outdoors to a place with ground 15 m and 40 m

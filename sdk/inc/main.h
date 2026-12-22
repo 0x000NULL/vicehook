@@ -505,7 +505,8 @@ VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
 // (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
 // until the first call. It only makes the item known: its model and textures, its place in the wardrobe and its price are not set. itemInfoRemove takes one back out; a plugin reload
 // puts every item and the game's own table back. Each table ViceHook publishes stays in memory until the game closes (items the game makes from one point into it), about 2.8 MB a swap, so a
-// session allows 40 swaps; after that itemInfoAdd says FALSE.
+// session allows 40 swaps; after that itemInfoAdd says FALSE. It also says FALSE while the game's item catalogue is still loading: try again once the game is loaded. If the game loads the catalogue
+// again, added items, awards and prices are gone: add them again.
 VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
 // Takes out an item itemInfoAdd made (TRUE), the game's own table when none is left. FALSE for a key itemInfoAdd didn't make. Script thread.
 VH_API BOOL itemInfoRemove(uint32_t key);
@@ -517,7 +518,7 @@ VH_API BOOL itemInfoHas(uint32_t key);
 // with itemAwardGrant(NEWKEY); the game's own grant then puts ITEM in the wardrobe. Script thread. TRUE when the game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game
 // already has, an ITEM the game's item table doesn't have, a LIKE no award gives, a build ViceHook can't find the game's code in (getHookFeature "awardAdd") or when the table can't be swapped in;
 // ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy, never freed, and nothing is touched until the first call. A made item does not survive a save and a load (the game drops an item
-// it doesn't know when it loads, so grant it again each session). awardRemove takes one out; a plugin reload puts the game's own table back.
+// it doesn't know when it loads, so grant it again each session). awardRemove takes one out; a plugin reload puts the game's own table back. FALSE while the item catalogue is still loading (see itemInfoAdd).
 VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like);
 // Takes out an award awardAdd made (TRUE), the game's own table when none is left. FALSE for a key awardAdd didn't make. Script thread.
 VH_API BOOL awardRemove(uint32_t key);
@@ -528,7 +529,7 @@ VH_API BOOL awardHas(uint32_t key);
 // item the game knows (one of its own, or one itemInfoAdd made). Script thread. TRUE when the game's own lookup finds a price for ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for,
 // a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when this session has swapped the table too often already (the item table's budget) or when it can't
 // swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy of the first table, never freed, and nothing is touched until the first call. It only makes the
-// price known: the store's list (shopItemAdd) and the fit check are separate. itemPriceRemove takes one out; a plugin reload puts the game's own table back.
+// price known: the store's list (shopItemAdd) and the fit check are separate. itemPriceRemove takes one out; a plugin reload puts the game's own table back. FALSE while the item catalogue is still loading (see itemInfoAdd).
 VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like);
 // Takes out a price itemPriceAdd made (TRUE), the game's own table when none is left. FALSE for an item itemPriceAdd didn't make. Script thread.
 VH_API BOOL itemPriceRemove(uint32_t item);
