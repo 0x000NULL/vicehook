@@ -64,7 +64,8 @@ It maps the exe, binds natives as in game and searches the engine patterns. It r
 1.0.2.1 table keeps working while ids stay the same. `newbuild.ps1 -Regenerate` writes `data/natives-<new timestamp>.json`
 with `tools/restamp.py`: each name by id, at the new build's handler. A native the new exe doesn't have keeps its
 name with no address, and a new id is added unnamed. It then runs `tools/gen_natives.py`, `tools/luanatives.py` and
-`tools/nativedb_page.py` on that table (the `VICEHOOK_NATIVES` variable points them at it).
+`tools/nativedb_page.py` on that table (the `VICEHOOK_NATIVES` variable points them at it). `tools/sync.py` uses the 1.0.2.1
+table unless that variable is set.
 
 ## 5. The known-builds table
 

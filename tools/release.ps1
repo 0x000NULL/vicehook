@@ -81,6 +81,9 @@ if ($Publish) {
     $has = if ($Commit) { git cat-file -e "${Commit}:$notes" 2>$null; -not $LASTEXITCODE } else { Test-Path $notes }
     if (-not $has) { throw "write $notes first (the GitHub release text)" }
 }
+if (-not $Finish -and (git ls-tree --name-only $(if ($Commit) { $Commit } else { 'HEAD' }) changes/)) {
+    throw "changes/ still has changelog entries: run python tools/changes.py build $Version and commit"
+}
 $zip = "ViceHook-$Version-windows-x64.zip"
 $draft = "build\release-v$Version"  # -Publish downloads the draft's files here; -Finish publishes only these
 
@@ -144,7 +147,7 @@ if (-not ($Publish -or $Finish)) {
         Run powershell -NoProfile -ExecutionPolicy Bypass -File tests\installtest.ps1 build\Release
         Run python tools/langcheck.py
         if (Select-String -Path sdk/abi/exports.txt -Pattern '^\w+  next  ' -Quiet) {
-            throw "sdk/abi/exports.txt has exports whose first release is 'next': set them to $Version"
+            throw "sdk/abi/exports.txt has exports whose first release is 'next': set them to $Version and run python tools/sync.py"
         }
         # Version notes: "Since next" in the docs, the headers and the type stubs stands for the release being cut.
         # tools/doccheck.py since-next $Version turns it into the number (run it and commit before -Publish, so the tag
@@ -155,28 +158,16 @@ if (-not ($Publish -or $Finish)) {
         Run python tools/abi.py selftest
         Run python tools/abi.py check build\Release\ViceHook.dll
 
-        # The two templates, which -Finish also pushes to their own repos: they build and pass their tests, and the
-        # ViceHook files they carry copies of are current.
-        function Same([string]$original, [string]$copy) {
-            if ((git hash-object $original) -ne (git hash-object $copy)) { throw "${copy} is not the same as ${original}: copy it in" }
-        }
-        foreach ($h in Get-ChildItem sdk/inc/*.h) { Same $h.FullName "template/SDK/inc/$($h.Name)" }
-        foreach ($f in Get-ChildItem sdk/sim -File) { Same $f.FullName "template/SDK/sim/$($f.Name)" }
-        Same tools/natives.lua template-lua/tools/natives.lua
-        Same tools/natives.lua examples/garage/tools/natives.lua
-        Same tools/vh.d.lua template-lua/tools/vh.d.lua
-        Same tools/vh.d.lua examples/garage/tools/vh.d.lua
-        Same template-lua/tools/fake-game.lua examples/garage/tools/fake-game.lua
-        Same menu/vh.lua template-lua/tools/vh.lua
-        Same menu/vh.lua examples/garage/tools/vh.lua
-        Same data/LICENSE-nativedb template/SDK/LICENSE-nativedb
+        # The two templates, which -Finish also pushes to their own repos: they build and pass their tests, and every
+        # copy and generated file in the repository is current.
+        Run python tools/sync.py check
         if (-not (Select-String -Path template/NOTICE.md -SimpleMatch -Quiet "ViceHook $Version release")) {
             throw "template/NOTICE.md does not name the ViceHook $Version release: change it with the SDK copy"
         }
         $lib = [IO.File]::ReadAllText("$PWD\template\SDK\lib\ViceHook.lib", [Text.Encoding]::Latin1)
         $exports = Get-Content sdk/abi/exports.txt | Where-Object { $_ -and -not $_.StartsWith('#') } | ForEach-Object { ($_ -split '\s+')[0] }
         $missing = $exports | Where-Object { -not $lib.Contains("__imp_$_`0") }
-        if ($missing) { throw "template/SDK/lib/ViceHook.lib lacks $($missing -join ', '): copy in build\Release\ViceHook.lib" }
+        if ($missing) { throw "template/SDK/lib/ViceHook.lib lacks $($missing -join ', '): run python tools/sync.py after a build" }
         Run cmake -S template -B template/build -G "Visual Studio 17 2022" -A x64
         Run cmake --build template/build --config Release
         $lua = "$PWD\build\Release\lua.exe"

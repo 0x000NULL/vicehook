@@ -65,9 +65,8 @@ Every run also:
 
 - checks that the table in `installer/install.ps1` has the two `bin` files of every published release (the SHA-256
   on its release page, since 0.9.1)
-- checks that the templates' copies match ViceHook's (`template/SDK/inc` and `sdk/inc`;
-  `template/SDK/LICENSE-nativedb` and `data/LICENSE-nativedb`; `natives.lua` and `fake-game.lua` in `template-lua/`
-  and `examples/garage/`)
+- stops while `changes/` still has changelog entries (`python tools/changes.py build X.Y.Z` moves them into `CHANGELOG.md`)
+- runs `python tools/sync.py check`: the templates' copies and every generated file are current
 - checks that `template/SDK/lib/ViceHook.lib` has every export of `main.h`
 - builds `template/`
 - runs the Lua template's and Garage's tests
@@ -86,10 +85,12 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
 
 ## Generators
 
+- `python tools/sync.py` runs every generator below that needs only this repository, in the right order, and then makes the
+  copies in `template/`, `template-lua/`, `examples/garage/` and `vscode/`. It says which files it wrote.
+  `python tools/sync.py check` writes nothing and fails when one is stale.
 - `python tools/gen_natives.py` regenerates `sdk/inc/natives.h` and `src/native_table.inc` from `data/`: the NativeDB, with
-  the names in `data/native-names.json` over it ([NATIVE-NAMES.md](NATIVE-NAMES.md)). After a change, run `python tools/abi.py write`,
-  `luanatives.py`, `csnatives.py`, `jsnatives.py`, `rustsys.py`, `vscodenatives.py` and `simgen.py`, and copy `sdk/inc/natives.h`
-  and `sdk/sim/names.inc` into `template/SDK`. `python tools/nativenames.py check` fails on a name that breaks the rules in
+  the names in `data/native-names.json` over it ([NATIVE-NAMES.md](NATIVE-NAMES.md)). After a change, run `python tools/sync.py`,
+  which also makes the lists that come from `natives.h`. `python tools/nativenames.py check` fails on a name that breaks the rules in
   NATIVE-NAMES.md; CI runs it.
 - `python tools/storylist.py STORYFLOW.json` regenerates `menu/storylist.h` from the save editor's story data.
 - `python tools/landmarks.py ZDATB MISSIONS.tsv SCRIPTS.md` regenerates `menu/landmarks.h`.
@@ -113,8 +114,9 @@ repos. [CONTRIBUTING.md](../CONTRIBUTING.md) has what a pull request needs.
   in a file (the phrase is `Since X`). A thing that is meant to stay out of the docs goes in `tools/doccheck-allow.txt`, with the
   reason. CI runs it.
 - A version note says `Since X`, with X the release that first has the thing. For something no release has yet, write `Since next`
-  (in the docs, in `sdk/inc/main.h`, in `tools/vh-api.d.lua`; then run `python tools/luanatives.py` for the copies of the stubs).
-  When you cut release V, run `python tools/doccheck.py since-next V` and commit the result before `tools/release.ps1 V -Publish`,
+  (in the docs, in `sdk/inc/main.h`, in `tools/vh-api.d.lua`; then run `python tools/sync.py` for the copies).
+  When you cut release V, run `python tools/doccheck.py since-next V` and `python tools/changes.py build V`, change `next` to V in
+  `sdk/abi/exports.txt`, run `python tools/sync.py`, and commit the result before `tools/release.ps1 V -Publish`,
   so the tag carries the real numbers. The script runs `python tools/doccheck.py release V` and stops while a `Since next` is
   left. CI runs a dry run of the same rewrite on a temp copy, so a mistake shows up before a release does.
 

@@ -104,6 +104,7 @@ Check '-Publish: tags HEAD and pushes the tag alone' (
     -not ($global:said -contains 'git push origin HEAD'))
 Stops 'on a branch' @('^git rev-parse --abbrev-ref HEAD$', 'fix/x') 'check out main'
 Stops 'behind origin/main' @('^git rev-parse origin/main$', $other) 'HEAD is not origin/main'
+Stops 'a changelog entry left in changes/' @('^git ls-tree --name-only HEAD changes/$', 'changes/B1-one.md') 'run python tools/changes\.py build 9\.9\.9'
 Stops 'no CI run' @('^gh run list --workflow build\.yml', '[]') 'build\.yml has no run'
 Stops 'CI running' @('^gh run list --workflow build\.yml', '[{"conclusion":"","status":"in_progress"}]') 'still running'
 Stops 'CI failed' @('^gh run list --workflow build\.yml', '[{"conclusion":"failure","status":"completed"}]') 'ended in failure'

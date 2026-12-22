@@ -489,7 +489,8 @@ textureSwapRemove(id);
 it, and its declaration. A line is never removed or changed, so a plugin built against any release still loads.
 `python tools/abi.py check build\Release\ViceHook.dll` fails when a listed export is gone from `main.h` or the DLL,
 when its declaration changed, or when `main.h` has an export the list lacks. CI and `tools/release.ps1` run it. For a
-new export, run `python tools/abi.py write`: it adds the line with the next version.
+new export, run `python tools/sync.py`: it adds the line, with `next` as its first release, and writes the other files made
+from `main.h`.
 
 The conformance plugin (`ViceHookConformance.asi`, a zip of its own on each release page from 0.12.0) checks a
 ViceHook.dll in the game: every listed export is there and a set of them behave as this page says. Any build of the

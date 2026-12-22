@@ -25,6 +25,8 @@ cmake --build template/build --config Release
 cd template-lua && ..\build\Release\lua.exe tools/test.lua && cd ..   # the Lua template's tests
 cd examples\garage && ..\..\build\Release\lua.exe tools/test.lua && cd ..\..   # Garage's tests
 python tools/langcheck.py                                         # the zh-CN table covers every menu text
+python tools/sync.py check                                        # every copy and generated file is current
+python tools/changes.py check                                     # the changelog entries in changes/
 ```
 
 CI runs the same things on every push and pull request. It builds `template/` too. Anything that needs the game
@@ -59,23 +61,33 @@ To try it by hand, never run it against your own mods folders first. Stage the r
 `-DryRun` changes nothing. Name a folder that doesn't exist, not `''`. Windows PowerShell drops an empty argument to
 a program it starts, so the next option takes its place.
 
+## The changelog
+
+Don't edit `CHANGELOG.md`. Add a file for your change in `changes/`, such as `changes/B41-reminders.md`, with the text
+as the changelog gets it: `- **What changed.**` and the details, each line after the first two spaces in. That way two
+branches never edit the same lines. `python tools/changes.py check` checks the files. Whoever cuts release X.Y.Z runs
+`python tools/changes.py build X.Y.Z`, which moves them under that version's heading and deletes them.
+
 ## Templates and copies that must stay identical
 
 `template/` (C++) and `template-lua/` (Lua) are published as the template repos
 [vicehook-plugin-template](https://github.com/0x000NULL/vicehook-plugin-template) and
 [vicehook-lua-template](https://github.com/0x000NULL/vicehook-lua-template). `tools/release.ps1 -Publish` does it, one
-commit per release. Change them here, never in their repos. These files are copies, and `tools/release.ps1` stops if
-they differ:
+commit per release. Change them here, never in their repos.
 
-- `sdk/inc/*.h` and `template/SDK/inc/*.h`
-- `tools/natives.lua`, `template-lua/tools/natives.lua` and `examples/garage/tools/natives.lua`;
-- `tools/vh.d.lua`, `template-lua/tools/vh.d.lua` and `examples/garage/tools/vh.d.lua` (all made by
-  `tools/luanatives.py` from `tools/vh-api.d.lua`: change that file when a `vh` function is added)
-- `template-lua/tools/fake-game.lua` and `examples/garage/tools/fake-game.lua`
-- `data/LICENSE-nativedb` and `template/SDK/LICENSE-nativedb`
+Many files are copies of another file, or are made from one. Change the source, run `python tools/sync.py`, and commit
+everything it writes with your change. Never edit the files it writes, since the next run drops your edit. The sources are:
 
-A new export means copying two files. Copy `sdk/inc/main.h` into `template/SDK/inc`, and `build\Release\ViceHook.lib`
-into `template/SDK/lib`. release.ps1 also checks that every `VH_API` export in `main.h` is in that `.lib`.
+- `sdk/inc/main.h` for an export: the template's copy, the lists in `sdk/abi`, `sdk/conformance` and `sdk/sim`, and the Rust crate
+- `tools/vh-api.d.lua` for a `vh` function's stub: the three `vh.d.lua`
+- `data/` for the natives: `natives.h` and every list made from it
+- `menu/vh.lua`, and `template-lua/tools` for the same files in `examples/garage/tools`. `COPIES` in the script has the rest.
+
+If a merge conflicts, fix the sources by hand, take either side of every file sync writes, and run it again.
+`python tools/sync.py check` changes nothing and fails when a file is stale.
+
+`template/SDK/lib/ViceHook.lib` needs a build. sync copies it from `build\Release` when the template's lacks an export and
+that build has them all. A branch can leave it, but `tools/release.ps1` stops while it lacks an export.
 
 ## The natives page
 
@@ -125,7 +137,8 @@ so in the PR, and test it in the game first.
 - The Lua API (`menu/luahost.cpp`) has no game in it. What it needs from the game goes through `lh::Game`
   (ViceMenu's `MenuGame`, the stand-in in `tests/luatest.cpp`). A new `vh.` function gets:
   - a line in `docs/lua-api.md`
-  - a stub with the same checks in `template-lua/tools/fake-game.lua`, copied to `examples/garage/tools/`
+  - its types in `tools/vh-api.d.lua`
+  - a stub with the same checks in `template-lua/tools/fake-game.lua` (`tools/sync.py` copies it to Garage)
   - a check in `tests/luatest.cpp`
 
   Mods get nothing written for one mod alone. What Garage needed went in as a general function.
@@ -133,7 +146,8 @@ so in the PR, and test it in the game first.
   load early.
 - Generated files are committed. That's `menu/nativepictures.h`, `menu/spawnlist.h`, `menu/storylist.h`, `menu/landmarks.h`,
   `menu/perflist.h`, `menu/weaponlist.h`, `menu/luanatives.h`, the three `tools/natives.lua`, `src/native_table.inc` and
-  `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on.
+  `sdk/inc/natives.h`. Change their generator in `tools/` and say what it was run on. `tools/sync.py` runs the ones that need
+  nothing but this repository.
   To refresh the picture keys after updating `spawnlist.h` and `weaponlist.h`, run the following from the repo root
   with Python 3.9+ and [ViceRPF](https://github.com/0x000NULL/vicerpf) (tested with 0.3.4).
 
