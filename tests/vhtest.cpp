@@ -4394,6 +4394,7 @@ int texswapOn(const char* picture, Vehicle* carOut, bool onlySetup) {
     waitUntil([&] { return textureSwapReads(id) > 0; }, 10000);
     snprintf(d, sizeof(d), "the swap read %d times", textureSwapReads(id));
     const bool read = textureSwapReads(id) > 0;
+    if (!read && !ENTITY::DOES_ENTITY_EXIST(v)) return setupMiss("W27: the game reads the swap when the banshee comes in", "the car was gone before the swap was read"), textureSwapRemove(id), 0;
     result("W27: the game reads the swap when the banshee comes in", read);
     if (read || !onlySetup) texswapLights(v, picture);
     if (!read) return textureSwapRemove(id), texswapDrop(v), 0;  // a swap the game never used can't be seen to go
